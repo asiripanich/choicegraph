@@ -331,6 +331,22 @@ def test_workers_on_a_project_blocks_cannot_split_run_in_one_piece_and_say_so(tm
     assert load(tmp_path / "out").log.count() == 1000
 
 
+@pytest.mark.parametrize("writes", ["[]", "[zones]"])
+def test_a_python_step_that_reads_divided_tables_and_writes_nothing_or_a_whole_table_points_to_summaries(
+    tmp_path, writes
+):
+    project = city_project(tmp_path)
+    travel = project / "packages" / "travel"
+    with (travel / "steps.py").open("a") as f:
+        f.write("\n\ndef count_tours(step):\n    pass\n")
+    (travel / "package.yaml").write_text(
+        (travel / "package.yaml").read_text()
+        + f"  - python: steps.count_tours\n    description: counts the tours\n    reads: [tours]\n    writes: {writes}\n"
+    )
+    problems = plan_of(project).problems
+    assert any("models/summaries.yaml" in p and "`python:`" in p and "every household" in p for p in problems), problems
+
+
 def test_a_column_of_a_whole_table_that_adds_up_households_is_refused_in_blocks(tmp_path):
     project = city_project(tmp_path)
     entities = project / "packages" / "travel" / "entities.yaml"

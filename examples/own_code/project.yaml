@@ -1,0 +1,8 @@
+# The MTC starter project with a Python step and an extension kind of its own (see README.md).
+# options: and inputs: are the starter's; the packages and the run order are this project's.
+name: own_code
+extends: activitysim/mtc
+packages: [activitysim, mysteps]
+# mysteps.av runs before the long-term models (households meet in it, and in their location choices, so all three are
+# in the shared phase of a run in blocks), mysteps.cars after all of ActivitySim's models, and the final tables last
+run: [activitysim.accessibility, mysteps.av, activitysim.long_term, activitysim, mysteps, activitysim.outputs]

@@ -189,6 +189,100 @@ def memory() -> Memory:
     return Memory(own, total, peak)
 
 
+console = logging.getLogger("choicegraph.console")  # what a block says to the console: one short line a step (Compact)
+HEARTBEAT = (
+    120.0  # seconds between the lines a step that runs long says "still running" (heartbeat:, --heartbeat; 0: none)
+)
+
+
+def parse_heartbeat(value, where: str) -> float | None:
+    """`heartbeat:` of project.yaml, or `--heartbeat`: seconds between the lines a block says while a step runs long, a
+    number from 0 (no such lines). None when not given."""
+    from ..spec import SpecError
+
+    if value is None:
+        return None
+    try:
+        seconds = float(value) if not isinstance(value, bool) else float("nan")
+    except (TypeError, ValueError):
+        seconds = float("nan")
+    if not seconds >= 0 or seconds == float("inf"):  # also NaN
+        raise SpecError(
+            f"{where}: heartbeat: is the seconds between the lines a long step says it is running (0: none), not {value!r}"
+        )
+    return seconds
+
+
+def console_handler() -> logging.Handler:
+    """A handler that prints to the standard output, a line at a time, flushed as it goes (so a log file or a pipe gets
+    each line when it is said)."""
+    import sys
+
+    return logging.StreamHandler(sys.stdout)
+
+
+def _span(seconds: float) -> str:
+    """4m 12s, or 41s under a minute."""
+    s = int(seconds)
+    return f"{s // 60}m {s % 60:02d}s" if s >= 60 else f"{s}s"
+
+
+class Compact:
+    """How a block says its steps on the console: a line when a step ends, `b2  12/45  trip_destination  96.3 s  3.55 GB
+    block 4m 12s`, and one every HEARTBEAT seconds while a step runs. The block's whole table (rows, peak, engine) is
+    kept by the logger "choicegraph.run" in the block's steps-b<n>.log. `expected` is how long a block that has ended took:
+    it adds an estimate of the time left."""
+
+    def __init__(self, label: str, expected: float | None = None, heartbeat: float | None = None) -> None:
+        self.label, self.expected = label, expected
+        self.heartbeat = HEARTBEAT if heartbeat is None else heartbeat
+        self.began = time.perf_counter()
+
+    def _where(self, pkg: "PackageDecl", i: int) -> str:
+        total = len(pkg.steps)
+        return f"{_clock()}  {self.label}  {i + 1:>{len(str(total))}}/{total}  {pkg.steps[i].label:<{Progress._width(pkg)}}"
+
+    def _block(self) -> str:
+        spent = time.perf_counter() - self.began
+        text = f"block {_span(spent):>6}"
+        if self.expected is not None:
+            text += f"   eta ~{max(1, round(max(self.expected - spent, 0) / 60))}m"
+        return text
+
+    def ended(self, pkg: "PackageDecl", i: int, seconds: float, held: float | None) -> str:
+        return f"{self._where(pkg, i)}  {seconds:7.1f} s  {_size(held)}  {self._block()}"
+
+    def running(self, pkg: "PackageDecl", i: int, seconds: float) -> str:
+        return f"{self._where(pkg, i)}  ...running {_span(seconds)}  {self._block()}"
+
+    def stopped(self, pkg: "PackageDecl", i: int, seconds: float) -> str:
+        return f"{self._where(pkg, i)}  stopped after {seconds:.1f} s  {self._block()}"
+
+
+class _Heartbeat:
+    """Says `say()` every `every` seconds until cancelled."""
+
+    def __init__(self, every: float, say) -> None:
+        self.every, self.say, self._stopped = every, say, False
+        self._timer: threading.Timer | None = None
+        self._arm()
+
+    def _arm(self) -> None:
+        self._timer = threading.Timer(self.every, self._beat)
+        self._timer.daemon = True
+        self._timer.start()
+
+    def _beat(self) -> None:
+        if not self._stopped:
+            self.say()
+            self._arm()
+
+    def cancel(self) -> None:
+        self._stopped = True
+        if self._timer is not None:
+            self._timer.cancel()
+
+
 def _gb(n: int | None) -> float | None:
     return None if n is None else round(n / 1e9, 3)
 
@@ -207,6 +301,7 @@ class Progress:
     def __init__(self) -> None:
         self.rows: list[dict] = []
         self._at: tuple[str | None, int | None] = (None, None)  # the loop running now and its iteration
+        self.compact: Compact | None = None  # set in a block: its steps go to the console as short lines
 
     def package(self, pkg: "PackageDecl") -> None:
         """Head the rows of a package's steps."""
@@ -243,16 +338,24 @@ class Progress:
         name = pkg.steps[i].label
         where = f"{i + 1:>3}  {name:<{self._width(pkg)}}"
         row: dict = {"rows": None}
-        waiting = None
-        if logger.isEnabledFor(logging.INFO):
+        waiting: threading.Timer | _Heartbeat | None = None
+        start = time.perf_counter()
+        if self.compact is not None:
+            if self.compact.heartbeat > 0 and console.isEnabledFor(logging.INFO):
+                waiting = _Heartbeat(
+                    self.compact.heartbeat,
+                    lambda: console.info(self.compact.running(pkg, i, time.perf_counter() - start)),
+                )
+        elif logger.isEnabledFor(logging.INFO):
             waiting = threading.Timer(WAIT, lambda: logger.info("    %s  %s  running", _clock(), where))
             waiting.daemon = True
             waiting.start()
-        start = time.perf_counter()
         try:
             yield row
         except BaseException:
             logger.info("    %s  %s  stopped after %.1f s", _clock(), where, time.perf_counter() - start)
+            if self.compact is not None:
+                console.info(self.compact.stopped(pkg, i, time.perf_counter() - start))
             raise
         finally:
             if waiting is not None:
@@ -268,6 +371,8 @@ class Progress:
         rows = "" if row["rows"] is None else f"{row['rows']:,}"
         sizes = f"{_size(row['memory_gb'])}  {_size(row['peak_gb'])}"
         logger.info("    %s  %s  %7.1f  %9s  %s  %-6s", _clock(), where, seconds, rows, sizes, row["engine"] or "")
+        if self.compact is not None:
+            console.info(self.compact.ended(pkg, i, seconds, row["memory_gb"]))
 
     def frame(self) -> pl.DataFrame:
         return pl.DataFrame(self.rows, schema=SCHEMA)

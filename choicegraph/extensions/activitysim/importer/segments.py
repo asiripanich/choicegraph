@@ -99,7 +99,7 @@ def merge(specs: dict[str, dict], tables: dict[str, pl.DataFrame], by: str) -> t
         for seg in segs:
             row: dict = {"name": merged, "index": seg}
             for c in filled:
-                v = rows_of[seg][name][c] if seg in have else None
+                v = rows_of[seg][name].get(c) if seg in have else None  # a segment may lack an alternative
                 row[c] = 0.0 if v is None else v
             rows.append(row)
     named = [c for c in columns if c != "value"]

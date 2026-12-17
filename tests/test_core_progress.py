@@ -108,3 +108,46 @@ def test_mapped_files_are_not_own_memory(tmp_path):
     after = memory()
     assert after.total - before.total > 0.8 * size
     assert after.own - before.own < 0.2 * size
+
+
+def test_a_block_says_a_short_line_a_step_and_a_heartbeat(caplog, monkeypatch):
+    """A block's console: one line when a step ends (block label, step n of N, seconds, memory, time in the block), one
+    every HEARTBEAT seconds while it runs; the table of the step stays with the logger of the run."""
+    from choicegraph.core.blocks import block_label
+
+    assert [block_label(r, 12) for r in (0, 1, 11)] == ["b1 ", "b2 ", "b12"]
+    monkeypatch.setattr(progress, "HEARTBEAT", 0.01)
+    p = Progress()
+    p.compact = progress.Compact("b2", expected=600)
+    with (
+        caplog.at_level(logging.INFO, logger="choicegraph.console"),
+        caplog.at_level(logging.INFO, logger="choicegraph.run"),
+        p.step(package(), 0),
+    ):
+        until = time.perf_counter() + 1
+        while not caplog.records and time.perf_counter() < until:
+            time.sleep(0.005)
+    beat, done = [r.getMessage() for r in caplog.records if r.name == "choicegraph.console"][-2:] or ["", ""]
+    assert re.fullmatch(r"\d\d:\d\d:\d\d  b2  1/1  slow  \.\.\.running \d+s  block +\d+s   eta ~10m", beat)
+    assert re.fullmatch(r"\d\d:\d\d:\d\d  b2  1/1  slow +\d+\.\d s  +(\d+\.\d\d GB)?  block +\d+s   eta ~10m", done)
+    assert [r for r in caplog.records if r.name == "choicegraph.run"]  # the table row is still logged for steps.log
+    assert progress.Compact("b1").expected is None and progress._span(252) == "4m 12s" and progress._span(41) == "41s"
+
+
+def test_the_heartbeat_is_seconds_from_zero():
+    from choicegraph.spec import SpecError
+
+    assert progress.parse_heartbeat(None, "x") is None
+    assert progress.parse_heartbeat("30", "--heartbeat") == 30.0 and progress.parse_heartbeat(0, "x") == 0.0
+    for bad in (-1, "soon", True, float("nan"), float("inf")):
+        with pytest.raises(SpecError, match="heartbeat"):
+            progress.parse_heartbeat(bad, "project.yaml")
+
+
+def test_a_heartbeat_of_zero_says_nothing_while_a_step_runs(caplog, monkeypatch):
+    monkeypatch.setattr(progress, "HEARTBEAT", 0.01)
+    p = Progress()
+    p.compact = progress.Compact("b1", heartbeat=0)
+    with caplog.at_level(logging.INFO, logger="choicegraph.console"), p.step(package(), 0):
+        time.sleep(0.1)
+    assert [r.getMessage() for r in caplog.records if "running" in r.getMessage()] == []

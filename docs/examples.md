@@ -1,0 +1,108 @@
+# Examples
+
+Every folder under `examples/` is a project you can run. Each is explained the same four ways: what it shows,
+what to look at, how to run it and what you should see. They run from a clone of the repository (`git clone`,
+then `uv sync`), because the example folders are not in the pip package.
+
+| example | what it is | goes deeper |
+|---|---|---|
+| [`mtc_loop`](#mtc_loop) | the MTC models with a road assignment loop, 5,000 households | [Run the MTC loop example](mtc-loop.md) |
+| [`mtc_region`](#mtc_region) | the same loop for the whole Bay Area | [The whole region](region.md) |
+| [`own_code`](#own_code) | the MTC models plus a Python step, a summary and an extension kind of the project's own | [Write your own step](models/write-your-own-step.md), [Writing an extension](develop/extensions.md) |
+
+To start a project of your own, not run an example, use a starter:
+`choicegraph new NAME --from mtc` (or `sandag`, `mwcog`) copies a starter's `project.yaml` and packages
+([`new`](cli.md#new)). A starter is a starting point; an example is a finished project that shows one idea.
+
+## mtc_loop
+
+**What it shows.** Demand and supply repeating until they agree. ActivitySim's prototype_mtc example
+(25 zones of downtown San Francisco, 5,000 households) on choicegraph's models, with AequilibraE assigning
+the car trips to MTC's road network. The congested times go back to the models until under 1% of the car
+trips move. The project `extends: activitysim/mtc` and holds only what the loop changes.
+
+**What to look at.** `project.yaml` (`run:` has a `loop:`), `packages/aequilibrae/package.yaml` (the assignment
+steps and their settings) and `packages/aequilibrae/models/classes.yaml` (the classes of traffic). The folder's
+`README.md` lists every difference from the starter. The traffic is scaled up by 120 to load the sample's roads,
+so the run shows that the parts fit and says nothing about San Francisco.
+
+**How to run it.**
+
+```console
+$ uv sync --extra aequilibrae                       # on a Mac, first: brew install libomp
+$ activitysim create -e prototype_mtc -d /tmp/asim  # the example's data
+$ uv run python benchmarks/aequilibrae/network.py /tmp/cache examples/mtc_loop/inputs/network/links.parquet
+$ uv run choicegraph run examples/mtc_loop --option data_dir=/tmp/asim/prototype_mtc/data --out runs/mtc_loop
+```
+
+**Expected output.** Three passes, 49 seconds on a 4-core cloud machine, `done in 48.9 s: 161,710 choice
+rows, 0.80 GB peak`. `demand_change` (the share of car trips that moved) is 1.05% after pass 2 and 0.29%
+after pass 3, which stops the loop. [The walkthrough](mtc-loop.md) shows every command's real output.
+
+## mtc_region
+
+**What it shows.** The same models and loop at full size: all 1,454 zones, a sample of the region's households
+(50,000 by default) and no invented traffic, because the sample stands for the whole region.
+
+**What to look at.** `build.py`, which downloads and checks the data, draws the households and writes
+`WORK/project`, a project that extends `examples/mtc_loop`. The folder's `README.md` lists what differs
+(the data paths, the assignment's `scale:` and the loop's passes).
+
+**How to run it.**
+
+```console
+$ uv sync --extra aequilibrae
+$ uv run python examples/mtc_region/build.py WORK --households 50000   # downloads 1.0 GB once
+$ uv run choicegraph run WORK/project --out WORK/run
+```
+
+**Expected output.** On a 4-core, 15 GB cloud machine with warm kernels and skim store, the loop settles in
+four passes (4.56%, 1.13% and 0.67% of car trips moved after passes 2, 3 and 4) in 513 seconds, with a 5.5 GB
+peak. The first run also converts the skims into a 3.0 GB store, which later runs share. Nothing larger than
+50,000 households has been run on a 16 GB machine. [The whole region](region.md) has the picture.
+
+## own_code
+
+**What it shows.** Two ways a project adds code of its own to a run, on the MTC starter (500 households of
+ActivitySim's prototype_mtc data):
+
+1. a **Python step** and a **summary**: `cars_per_worker` adds a column to the households, and
+   `car_sufficiency` counts households by whether they have enough cars;
+2. a **model kind** from a small pip package: `av.target_share` makes autonomous vehicle ownership (a SANDAG ABM3
+   model that ActivitySim 1.6.0 does not have) come out at a 10% share.
+
+Neither changes a choice of the starter's models.
+
+**What to look at.** `project.yaml`: `packages: [activitysim, mysteps]` and a `run:` that names the new package's
+two stages (a package that `run:` does not name does not run). `packages/mysteps/package.yaml` (the two steps),
+`packages/mysteps/steps.py` (plain Polars), `packages/mysteps/models/summaries.yaml` and, for the kind,
+`cg_av/` (its `pyproject.toml` entry point and `KINDS`). The folder's `README.md` has the file-by-file guide.
+
+**How to run it.** The kind comes from the `cg-av` package, which `uv sync` installs here. Get ActivitySim's
+data (4.7 MB) once, then run:
+
+```console
+$ mkdir -p /tmp/asim_data && cd /tmp/asim_data
+$ B=https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data
+$ curl -fsSLO $B/land_use.csv && curl -fsSLO $B/households.csv && curl -fsSLO $B/persons.csv && curl -fsSLO $B/skims.omx
+$ cd -
+$ uv run choicegraph lint examples/own_code           # no data needed: the run order and what each step touches
+$ uv run choicegraph run examples/own_code --option data_dir=/tmp/asim_data \
+    --option skim_store=/tmp/asim_data/skims --option households=500 --out runs/own
+```
+
+The first run builds the skim store from `skims.omx` and takes about a minute on 4 cores.
+Add `--blocks 2` to run the households in two blocks: the choices, summaries and final tables come out the same.
+
+**Expected output.** 10 seconds once the store is built, with `done in 10.2 s: 16,179 choice rows, 0.28 GB peak`.
+The kind prints its line above the step's row:
+
+```text
+av_ownership: coef_av_target_share 0.0000 -> 1.6820; expected share 0.1000, chosen 0.1100 (target 0.1000)
+```
+
+The constant moved from 0 to 1.6820, so that the probabilities add up to 10.00% of the households; 55 of the 500
+then chose to own an AV (11.0%, within the noise of drawing). `runs/own/outputs/mysteps/summaries/` holds
+`car_sufficiency.csv` (no car 339, fewer cars than workers 35, enough cars 126) and `av_ownership.csv` (445
+without, 55 with). `final_households.parquet` has the new columns `cars_per_worker` and `av_ownership`.
+The starter's final persons (806), tours (971) and trips (2,302) are the same as without the added steps.
