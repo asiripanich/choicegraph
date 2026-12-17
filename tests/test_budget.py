@@ -310,3 +310,37 @@ def test_a_budget_that_asks_for_blocks_runs_them_for_real_and_reports_the_peaks(
     assert "in 2 blocks, 1 at once" in said
     assert "peak memory by part (real, estimated): part 1" in said and "the peak," in said
     assert (project / "runs" / "base" / "note.txt").exists()
+
+
+VM_STAT = """Mach Virtual Memory Statistics: (page size of 16384 bytes)
+Pages free:                               100000.
+Pages active:                             500000.
+Pages inactive:                           800000.
+Pages speculative:                         10000.
+Pages purgeable:                           20000.
+File-backed pages:                        300000.
+"""
+
+
+def test_macos_available_is_free_file_backed_and_purgeable_not_inactive(monkeypatch):
+    import subprocess
+
+    real_read = budget.Path.read_text
+
+    def no_meminfo(self, *a, **k):
+        if str(self) == "/proc/meminfo":
+            raise OSError
+        return real_read(self, *a, **k)
+
+    monkeypatch.setattr(budget.Path, "read_text", no_meminfo)
+    monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, stdout=VM_STAT, stderr=""))
+    assert budget.available_gb() == pytest.approx((100000 + 300000 + 20000) * 16384 / 1e9)
+
+
+def test_a_run_that_stops_at_a_step_still_says_its_memory(tmp_path, monkeypatch, capsys):
+    from choicegraph.cli import main
+
+    project = city_project(tmp_path)
+    monkeypatch.setattr(budget, "count_households", lambda decl, options: 3_000)
+    main(["run", str(project), "--no-compile", "-q", "--until", "travel", "--out", str(tmp_path / "o")])
+    assert "memory: " in capsys.readouterr().out

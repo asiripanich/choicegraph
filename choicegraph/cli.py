@@ -649,6 +649,8 @@ def _route(args) -> int | None:
             f"stopped: {', '.join(others)} cannot go with {', '.join(flags)}: blocks run to the end and save their part"
         )
         return 1
+    if others and args.project:  # these run in one piece; still say the memory the run has
+        _say_memory(args, cli_memory)
     if others or not args.project:
         return None
     if args.blocks is not None and args.blocks < 1:
@@ -685,6 +687,26 @@ def _route(args) -> int | None:
             )
             return None
     return _run_in_blocks(args, budget_gb, asked is not None, households, workers)
+
+
+def _say_memory(args, cli_memory: float | None) -> None:
+    """The memory line for a run that goes in one piece whatever the budget (--until, --from, --checkpoint)."""
+    from .core import budget
+    from .core.project import ProjectDecl
+    from .data import DataError
+
+    try:
+        decl = ProjectDecl.load(args.project, flow=args.flow)
+        asked = cli_memory if cli_memory is not None else decl.memory_gb
+        gb = asked if asked is not None else budget.default_budget_gb()
+        if gb is None:
+            return
+        how = "asked for" if asked is not None else budget._default_how
+        households = budget.count_households(decl, _pairs(args.option, "--option"))
+    except (SpecError, DataError, OSError, KeyError, ValueError):
+        return
+    count = f"; {households:,} households" if households is not None else ""
+    print(f"memory: {gb:.1f} GB ({how}){count}; this run goes in one piece", flush=True)
 
 
 def _run_in_blocks(
