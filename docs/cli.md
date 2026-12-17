@@ -43,7 +43,8 @@ attributes, links named by `link:`, measures read and published, and Python step
 finds any. `--packages travel,landuse` checks a subset. It also prints a note for each
 model whose logsum another model reads and that has no
 [compiled kernel](models/spec.md) plan, with the reason, so you see
-before a run that NumPy will compute its utilities.
+before a run that NumPy will compute its utilities, and for each coefficient the specs use that is
+-999 or lower, which `availability:` says better (see [the spec](models/spec.md)).
 
 A project that `extends:` another starts with the chain and the files it replaces and adds
 (`packages/activitysim: replaces 1 file of activitysim/mtc: package.yaml; adds 2 files: ...`).

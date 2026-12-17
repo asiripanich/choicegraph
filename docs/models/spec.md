@@ -91,6 +91,12 @@ a skim named by it, is written as an attribute.
 - `availability:` conditions, `derived:` names and `prepare:` formulas are single
   expressions, not lists.
 
+Mark an alternative that cannot be chosen with `availability:`, not with a coefficient of
+-999. A -999 term still computes the alternative's utilities and reads its skims, and a chooser
+whose every alternative has one gets a choice silently, where availability stops the run and
+says why. `choicegraph lint` notes each used coefficient at or below -999 so you can look at it;
+a calibrated value that low (a target share, say) is fine.
+
 When a chooser has no available alternative, the run stops and says why: each clause of
 the availability (the conditions joined by `and`) is worked out on its own for the
 choosers that fail, and the error lists the clauses that matter most, for example
