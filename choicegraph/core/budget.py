@@ -127,7 +127,10 @@ def available_gb() -> float | None:
 
     try:  # macOS: free, inactive, speculative and purgeable pages are available
         out = subprocess.run(["vm_stat"], capture_output=True, text=True, timeout=5, check=True).stdout
-        size = int(re.search(r"page size of (\d+) bytes", out).group(1))
+        found = re.search(r"page size of (\d+) bytes", out)
+        if found is None:
+            return None
+        size = int(found.group(1))
         pages = 0
         for name in ("Pages free", "Pages inactive", "Pages speculative", "Pages purgeable"):
             m = re.search(rf"{name}:\s+(\d+)", out)
