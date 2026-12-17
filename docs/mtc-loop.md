@@ -214,6 +214,21 @@ choices follow it. Choosing them again costs about 1.5 seconds a pass here (15 s
 
 ## 7. Read the results
 
+What you open is in `runs/mtc_loop/outputs/`: a folder for each package (ActivitySim's
+final tables, trip matrices and summaries; AequilibraE's loaded links) and `loop.parquet`,
+the loop's record. `state/` beside it is what choicegraph reads back, such as the choice log.
+
+<details>
+<summary>The whole run folder</summary>
+
+```{literalinclude} mtc_loop_output/run-folder.txt
+:language: text
+```
+
+[The run's folder](cli.md#run) says what each part holds.
+
+</details>
+
 Summaries are CSV files, ready for a spreadsheet. These are ActivitySim's own
 summaries, under its names:
 

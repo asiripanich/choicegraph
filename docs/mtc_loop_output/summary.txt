@@ -1,4 +1,4 @@
-$ cat runs/mtc_loop/summaries/trips_by_mode_count.csv
+$ cat runs/mtc_loop/outputs/activitysim/summaries/trips_by_mode_count.csv
 trip_mode,count,sum
 BIKE,721.0,723.0
 DRIVEALONEFREE,232.0,232.0
