@@ -19,6 +19,21 @@ choicegraph is 2.5 to 6 times faster than ActivitySim 1.6.0 with sharrow, and it
 
 Times are the middle of three runs. Memory is the peak of the whole run, including skim files. Every run had a 32 GB limit.
 
+```{image} _static/performance/v010-time.svg
+:alt: Run time. MTC 100,000 households on 1 core: choicegraph 72 s, ActivitySim 437 s. On 4 cores: 42 s and 222 s. SANDAG 50,000 on 1 core: 151 s and 375 s.
+:width: 100%
+```
+
+```{image} _static/performance/v010-memory.svg
+:alt: Peak memory. MTC 100,000 households on 1 core: choicegraph 4.9 GB, ActivitySim 13.6 GB. On 4 cores: 7.3 and 14.3 GB. SANDAG 50,000 on 1 core: 2.0 and 11.8 GB.
+:width: 100%
+```
+
+```{image} _static/performance/v010-region.svg
+:alt: Whole MTC region in choicegraph. 1 core: 33 min, 19 GB peak. 8 cores: 7 min, 24 GB peak.
+:width: 100%
+```
+
 <details>
 <summary>Every run, and the memory without skim files</summary>
 
