@@ -23,7 +23,7 @@ from __future__ import annotations
 import ast
 import functools
 from collections.abc import Mapping
-from typing import cast
+from typing import NamedTuple, cast
 
 import numpy as np
 import polars as pl
@@ -113,6 +113,21 @@ def aggregates(tree: ast.AST) -> list[ast.Call]:
 @functools.lru_cache(maxsize=None)
 def _inside_aggregates(tree: ast.AST) -> frozenset[int]:
     return frozenset(id(c) for a in _aggregates(tree) for arg in a.args for c in ast.walk(arg))
+
+
+class Reads(NamedTuple):
+    """What a formula reads: its bare column names, its aggregate calls and its link paths."""
+
+    names: frozenset[str]
+    aggregates: tuple[ast.Call, ...]
+    paths: frozenset[str]
+
+
+@functools.lru_cache(maxsize=None)
+def reads(source: str, where: str = "") -> Reads:
+    """`names`, `aggregates` and `paths` of a formula, worked out once per text (the trees are shared)."""
+    tree = parse(source, where)
+    return Reads(frozenset(names(tree)), tuple(aggregates(tree)), frozenset(paths(tree)))
 
 
 def _outside_aggregates(tree: ast.AST) -> set[int]:
