@@ -257,6 +257,24 @@ The adjustment applies to the sample model too, is explained as the term
 `shadow_price`. The step's result carries the prices and the fit by segment and zone
 (`result.shadow`), and a saved run keeps them in `state/shadow_prices/<model>.parquet`.
 
+**Reading a simulation result.** Compare shares, never headcounts:
+
+- `target` is the spec's target as written, not scaled to the number of choosers, and it
+  repeats on every segment that shares it, while `modelled` is one segment's choosers. So
+  add `modelled` over the segments that share a target, take that target once, and compare
+  each zone's share of the two totals. Target totals that differ from the number of
+  choosers are harmless: MTC's workplace targets are 90% of jobs, and the factor cancels
+  in the shares.
+- A `value` of −999 on nearly every zone is the usual end: a zone closes once it is at its
+  share or above (within `percent_tolerance`), and never reopens.
+- `converged` is false when more than `fail_threshold` percent of zones are more than
+  `percent_tolerance` percent off their share (zones with a target of `target_threshold`
+  or less are not judged). It does not say how far off they are, so a near miss and a bad
+  fit look the same. Zones left short can stay short: the method only moves people out of
+  full zones, and cannot pull them into a particular one.
+- `fail_threshold` and `percent_tolerance` also decide when the iterations stop, so
+  changing them can change choices, not only the flag.
+
 **Samples.** ctramp and daysim scale each segment's targets to the number of people
 choosing, so they also fit a run on a sample of households. ActivitySim does this only
 with `SCALE_SIZE_TABLE`; `scale_targets: false` compares the targets as given, its
