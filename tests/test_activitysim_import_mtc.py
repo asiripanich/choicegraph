@@ -52,6 +52,8 @@ WIRED = [
     "stop_frequency",
     "non_mandatory_tour_frequency",
     "atwork_subtour_scheduling",
+    "mandatory_tour_scheduling_work",
+    "mandatory_tour_scheduling_school",
 ]
 SAMPLES = ["workplace_location", "school_location", "non_mandatory_tour_destination", "atwork_subtour_destination"]
 
@@ -127,8 +129,10 @@ def test_sample_spec_matches_the_starter(imported, model):
 
 def test_wired_steps_match_the_starter(imported):
     def steps(path):
-        return {
-            s["use"].split(".")[1]: {k: v for k, v in s.items() if k not in ("stage", "use", "spec")}
+        return {  # a model's step, or one step per spec file where a model has several
+            Path(s["spec"]).stem if "spec" in s else s["use"].split(".")[1]: {
+                k: v for k, v in s.items() if k not in ("stage", "use", "spec")
+            }
             for s in yaml.safe_load(path.read_text())["steps"]
             if "use" in s
         }
@@ -156,3 +160,22 @@ def test_cdap_matches_the_starter(imported):
     for key in ("unit", "alternatives", "availability", "od"):
         assert got.get(key) == want.get(key), key
     assert len(got["utilities"]) == len(want["utilities"])
+
+
+def test_tdd_alternatives_have_the_starter_columns(imported):
+    """The columns of the start-and-end alternatives that scheduling and its logsum read."""
+
+    def derived(path):
+        return yaml.safe_load(path.read_text())["entities"]["tdd_alts"].get("derived") or {}
+
+    got: dict = {}
+    for path in sorted(imported.glob("packages/*/entities.yaml")):
+        if "tdd_alts" in yaml.safe_load(path.read_text())["entities"]:
+            got |= derived(path)
+    want: dict = {}
+    for path in sorted(STARTER.parent.glob("*/entities.yaml")) + [STARTER.parents[3] / "entities.yaml"]:
+        if path.exists() and "tdd_alts" in yaml.safe_load(path.read_text())["entities"]:
+            want |= derived(path)
+    assert want, "the starter has no tdd_alts columns"
+    for column in ("duration", "out_period", "in_period", "ls_duration_work", "ls_duration_school"):
+        assert " ".join(str(got[column]).split()) == " ".join(str(want[column]).split()), column
