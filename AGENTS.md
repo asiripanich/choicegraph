@@ -201,3 +201,7 @@ through every evaluator; do not keep a function table anywhere else.
 `docs/models/` (spec, prepare, steps, summaries, coefficients), `docs/concepts/`
 (entities, choice log, micro vs fractional), `docs/extensions/activitysim/`.
 Point to these rather than copying them here.
+
+Before judging a shadow pricing result, read "Reading a simulation result" in
+`docs/extensions/activitysim/kinds.md`: `converged: false`, −999 everywhere and targets that
+don't add up to the choosers are all expected of the simulation method.
