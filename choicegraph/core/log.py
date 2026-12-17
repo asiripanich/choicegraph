@@ -441,7 +441,7 @@ class ChoiceLog:
         self._write_small(folder, Path(record) if record is not None else None)
 
     @classmethod
-    def begin_part(cls, whole: str | Path, folder: str | Path, record: str | Path | None = None) -> "ChoiceLog":
+    def begin_stream(cls, whole: str | Path, folder: str | Path, record: str | Path | None = None) -> "ChoiceLog":
         """The log of a block that carries on from a saved run: the models and skims the saved log records,
         none of its choices (they stay in `whole`), and what the block logs streamed to `folder`."""
         log = cls.load(whole, record)

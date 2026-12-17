@@ -11,7 +11,7 @@ Each is worked out from the table at the end of the run (`from:`, optionally fil
 `where:`), every row counting its weight column, or 1. A Python summary takes
 the tables it names under `reads:` as its arguments and returns one table. A table named alone (`tours`) comes
 with every column; named as `table.column`, with those columns only (and its key, links and weight), which is
-all a run in blocks loads of it (core.stage3).
+all a run in blocks loads of it (core.combine).
 """
 
 from __future__ import annotations

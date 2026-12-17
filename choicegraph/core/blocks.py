@@ -1,19 +1,19 @@
-"""`choicegraph run --workers N` or `--blocks B`: one run in three parts, so that its peak memory is set by the
+"""`choicegraph run --workers N` or `--blocks B`: one run in three phases, so that its peak memory is set by the
 size of a block of households and not by the size of the region.
 
-    1 together      one process, every household: every step up to and including the last step where
+    shared          one process, every household: every step up to and including the last step where
                     households meet inside the step (shadow prices, lot capacity). Saved as a checkpoint
                     (what `run --until` makes), in a process that ends, so its memory is given back.
-    2 in blocks     B blocks, K at a time. A block is a keyed share of the households with their persons,
+    blocks          B blocks, K at a time. A block is a keyed share of the households with their persons,
                     tours and trips (a keyed split, so the choices do not depend on B). It
-                    loads its share of the part 1 save, runs every step that is left, streams its log,
-                    saves its part and exits.
-    3 whole region  the parts are put together (core.merge) by stacking files, what blocks left for the
+                    loads its share of the shared phase's save, runs every step that is left, streams its log,
+                    saves its own files and exits. Inside a block each step works in chunks of rows.
+    combine         the blocks' saves are put together (core.merge) by stacking files, what blocks left for the
                     whole (the trip matrices' sums, the steps that run once) is done, and the summaries and
                     tables are worked out from the columns they read, never from every table whole.
 
 A step that adds up households (od_matrices) is run in each block for its own households and the shares are
-added up in part 3; a python step that changes nothing in the world (it writes a file) is put off to part 3.
+added up in the combine phase; a python step that changes nothing in the world (it writes a file) is put off to the combine phase.
 Both are allowed only when no step that runs in a block reads what they make. `make_plan` works all this out
 from the declarations, before anything runs, and refuses what a block cannot do, naming the steps.
 """
@@ -34,7 +34,7 @@ from typing import TYPE_CHECKING, Any
 
 from .choice import EntityChoice, load_model
 from .decl import OD_MATRICES, StepDecl, step_model
-from .extensions import find_kind, joins_parts
+from .extensions import find_kind, joins_blocks
 from .progress import PeakWatch
 from .runs import DEFAULT_NAME
 from .team import BlockTeam, Job, TeamError, threads_for
@@ -44,25 +44,25 @@ if TYPE_CHECKING:
     from .project import Project
     from .runplan import PlanLoop
 
-TOGETHER, BLOCKS, PUT_OFF, ONCE = 1, 2, 3, 4
-STAGES = {
-    TOGETHER: "part 1 together",
-    BLOCKS: "part 2 in blocks",
-    PUT_OFF: "part 3 put off",
+SHARED, BLOCKS, COMBINE, ONCE = 1, 2, 3, 4
+PHASES = {
+    SHARED: "shared",
+    BLOCKS: "blocks",
+    COMBINE: "combine",
     ONCE: "once a pass",
 }
-SAVED_RUN = "outputs.saved_run"  # the run option that makes a part keep its world and log (core.project)
+SAVED_RUN = "outputs.saved_run"  # the run option that makes a phase keep its world and log (core.project)
 
 
 # ===================================================================== the plan
 @dataclass
 class Planned:
-    """One step of the run order and the stage it runs in."""
+    """One step of the run order and the phase it runs in."""
 
     package: str
     index: int
     label: str
-    stage: int
+    phase: int
     why: str = ""
     position: int = 0  # in the run plan (core.runplan)
 
@@ -76,66 +76,70 @@ class Plan:
     steps: list[Planned] = field(default_factory=list)
     problems: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
-    made: dict[str, str] = field(default_factory=dict)  # tables whose rows part 1 adds, with the step that does
-    loop: PlanLoop | None = None  # the loop that runs in passes of parts (core.passes); None: none does
-    part1_alone: str = ""  # why part 1 runs in one process whatever --workers says ('' : it may run on several)
+    made: dict[str, str] = field(
+        default_factory=dict
+    )  # tables whose rows the shared phase adds, with the step that does
+    loop: PlanLoop | None = None  # the loop that runs in passes (core.passes); None: none does
+    shared_alone: str = (
+        ""  # why the shared phase runs in one process whatever --workers says ('' : it may run on several)
+    )
 
-    def part1_processes(self, at_once: int, blocks: int | None = None) -> int:
-        """How many processes run part 1: `at_once` (each with its keyed share of the households) when households meet
-        in it only where the processes can add them up, else one. A block reads the save of one process, so the
-        processes divide the blocks: with `blocks` given, the most that do, up to `at_once` (the budget and
-        --workers choose blocks as a multiple of at_once, so there it is at_once; --blocks is the user's)."""
-        if at_once < 2 or self.part1_alone:
+    def shared_processes(self, at_once: int, blocks: int | None = None) -> int:
+        """How many processes run the shared phase: `at_once` (each with its keyed share of the households) when
+        households meet in it only where the processes can add them up, else one. A block reads the save of one
+        process, so the processes divide the blocks: with `blocks` given, the most that do, up to `at_once` (the budget
+        and --workers choose blocks as a multiple of at_once, so there it is at_once; --blocks is the user's)."""
+        if at_once < 2 or self.shared_alone:
             return 1
         if blocks is None:
             return at_once
         return next(n for n in range(min(at_once, blocks), 0, -1) if blocks % n == 0)
 
     # ---- a run with a loop in blocks (core.passes): before the loop, each pass, then after the last pass
-    def steps_in(self, stage: int, where: str) -> list[Planned]:
-        """The steps of a stage `where`: "before" the loop, "in" it or "after" it (a plan with no loop: all "before")."""
+    def steps_in(self, phase: int, where: str) -> list[Planned]:
+        """The steps of a phase `where`: "before" the loop, "in" it or "after" it (a plan with no loop: all "before")."""
         lp = self.loop
         if lp is None:
-            return self.in_stage(stage) if where == "before" else []
+            return self.in_phase(phase) if where == "before" else []
         pick = {
             "before": lambda k: k < lp.first,
             "in": lp.holds,
             "after": lambda k: k > lp.last,
         }[where]
-        return [s for s in self.steps if s.stage == stage and pick(s.position)]
+        return [s for s in self.steps if s.phase == phase and pick(s.position)]
 
     def meeting(self) -> list[str]:
-        """Why households meet in part 1: the steps that end it (shadow pricing, capacity), no steps that only run once."""
-        return sorted({s.why for s in self.in_stage(TOGETHER) if s.why and s.why not in (ZONES_ONLY, BEFORE_LOOP)})
+        """Why households meet in the shared phase: the steps that end it (shadow pricing, capacity), no steps that only run once."""
+        return sorted({s.why for s in self.in_phase(SHARED) if s.why and s.why not in (ZONES_ONLY, BEFORE_LOOP)})
 
     @property
     def split(self) -> Planned | None:
         """The first step that runs in a block, or None when every step has to run together."""
-        return next((s for s in self.steps if s.stage != TOGETHER), None)
+        return next((s for s in self.steps if s.phase != SHARED), None)
 
-    def in_stage(self, stage: int) -> list[Planned]:
-        return [s for s in self.steps if s.stage == stage]
+    def in_phase(self, phase: int) -> list[Planned]:
+        return [s for s in self.steps if s.phase == phase]
 
     def lines(self) -> list[str]:
         """What `run` prints and `lint --blocks` shows: where the blocks start and what is put off."""
         out = []
         split = self.split
-        stage1 = self.in_stage(TOGETHER)
+        shared = self.in_phase(SHARED)
         if split is None:
             out.append("every step runs together: the run is in one piece, whatever --blocks says")
         elif self.loop is not None:
             out += self._loop_lines()
         else:
-            reasons = sorted({s.why for s in stage1 if s.why})
+            reasons = sorted({s.why for s in shared if s.why})
             out.append(
-                f"part 1 together: {len(stage1)} steps"
+                f"shared: {len(shared)} steps"
                 + (f" ({'; '.join(reasons)})" if reasons else " (only the inputs are loaded and saved)")
             )
-            out.append(f"part 2 in blocks: from {split} on")
-            if self.part1_alone:
-                out.append(f"part 1 runs in one process: {self.part1_alone}")
-            for s in self.in_stage(PUT_OFF):
-                out.append(f"part 3 put off: {s}" + (f" ({s.why})" if s.why else ""))
+            out.append(f"blocks: from {split} on")
+            if self.shared_alone:
+                out.append(f"shared runs in one process: {self.shared_alone}")
+            for s in self.in_phase(COMBINE):
+                out.append(f"combine: {s}" + (f" ({s.why})" if s.why else ""))
         out += self.notes
         return out
 
@@ -143,37 +147,37 @@ class Plan:
         lp = self.loop
         assert lp is not None
         out = []
-        before = self.steps_in(TOGETHER, "before")
+        before = self.steps_in(SHARED, "before")
         if before:
             reasons = sorted({s.why for s in before if s.why and s.why != BEFORE_LOOP})
             out.append(
                 f"before the loop: {len(before)} steps together, once" + (f" ({'; '.join(reasons)})" if reasons else "")
             )
         out.append(f"loop {lp.name!r}, in passes of at most {lp.max_iterations}:")
-        part1 = self.steps_in(TOGETHER, "in")
+        shared_steps = self.steps_in(SHARED, "in")
         out.append(
-            f"  part 1 together: {len(part1)} steps"
+            f"  shared: {len(shared_steps)} steps"
             + (
-                f" ({'; '.join(sorted({s.why for s in part1 if s.why}))})"
-                if part1
+                f" ({'; '.join(sorted({s.why for s in shared_steps if s.why}))})"
+                if shared_steps
                 else " (none: blocks load what came before the loop)"
             )
         )
         inside = self.steps_in(BLOCKS, "in")
         if inside:
-            out.append(f"  part 2 in blocks: from {inside[0]} to {inside[-1]}")
+            out.append(f"  blocks: from {inside[0]} to {inside[-1]}")
         for s in self.steps_in(ONCE, "in"):
             out.append(f"  once a pass, after the blocks: {s}")
         tail = self.steps_in(BLOCKS, "after")
         if tail:
-            out.append(f"after the last pass, part 2 in blocks again: from {tail[0]} on")
-        for s in self.steps_in(PUT_OFF, "after"):
-            out.append(f"part 3 put off: {s}" + (f" ({s.why})" if s.why else ""))
+            out.append(f"after the last pass, blocks again: from {tail[0]} on")
+        for s in self.steps_in(COMBINE, "after"):
+            out.append(f"combine: {s}" + (f" ({s.why})" if s.why else ""))
         return out
 
 
 def make_plan(project: Project, graph: SystemGraph) -> Plan:
-    """The stages of every step of a project, from its declarations alone (no data is loaded)."""
+    """The phase of every step of a project, from its declarations alone (no data is loaded)."""
     from .reasons import partitioned_entities
 
     plan = Plan(graph)
@@ -208,13 +212,13 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
         for k in range(last + 1, lead):
             reasons[k] = ZONES_ONLY
         last = lead - 1
-    # a loop that reaches past part 1 runs in passes of parts (core.passes): what comes before it runs once, in
-    # one process, and part 1 of each pass is the loop's steps up to the last where households meet
+    # a loop that reaches past the shared phase runs in passes (core.passes): what comes before it runs once, in
+    # one process, and the shared phase of each pass is the loop's steps up to the last where households meet
     reaching = [lp for lp in run.loops if lp.last > last]
     if len(reaching) > 1:
         names = " and ".join(repr(lp.name) for lp in reaching)
         plan.problems.append(
-            f"--blocks: the loops {names} both run after part 1, and blocks can run one loop; run the project "
+            f"--blocks: the loops {names} both run after the shared phase, and blocks can run one loop; run the project "
             f"without --blocks"
         )
     elif reaching:
@@ -225,24 +229,24 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
     for k, (pkg, i) in enumerate(order):
         step = pkg.steps[i]
         plan.steps.append(
-            Planned(pkg.name, i, step.label, TOGETHER if k <= last else BLOCKS, reasons.get(k, ""), position=k)
+            Planned(pkg.name, i, step.label, SHARED if k <= last else BLOCKS, reasons.get(k, ""), position=k)
         )
     # steps in blocks: what a block cannot do
     where = {id(pkg.steps[i]): s for (pkg, i), s in zip(order, plan.steps)}
     writes_od: dict[str, Planned] = {}  # od_matrices NAME -> the step that sums it
     for k, ((pkg, i), planned) in enumerate(zip(order, plan.steps)):
         step = pkg.steps[i]
-        if (joins := joins_parts(step)) and planned.stage == TOGETHER:
+        if (joins := joins_blocks(step)) and planned.phase == SHARED:
             plan.problems.append(
                 f"--blocks: {planned} writes each household's rows, but households meet in {plan.steps[last]} after it, "
                 "so it would run once on every household together and leave nothing for the blocks; put it last"
             )
-        if planned.stage == TOGETHER:
+        if planned.phase == SHARED:
             continue
         loop = run.loop_of(k)
         if loop is not None and loop is not plan.loop:
             plan.problems.append(
-                f"--blocks: {planned} is in the loop {loop.name!r}, which runs after part 1 and cannot run in "
+                f"--blocks: {planned} is in the loop {loop.name!r}, which runs after the shared phase and cannot run in "
                 f"blocks beside the loop {plan.loop.name!r}; run the project without --blocks"
                 if plan.loop is not None
                 else f"--blocks: {planned} is in the loop {loop.name!r}; run the project without --blocks"
@@ -250,11 +254,11 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
             continue
         if step.kind == OD_MATRICES:
             writes_od[step.target] = planned
-            planned.why = f"{OD_WHY} in part 3"
+            planned.why = f"{OD_WHY} in the combine phase"
             if loop is not None:
                 planned.why = f"{OD_WHY} once a pass"
         elif joins:
-            planned.why = "each block writes its own households' files and part 3 puts them together"
+            planned.why = "each block writes its own households' files and the combine phase puts them together"
         elif step.kind == "python":
             c = project.contract(step)
             reads_split = sorted(t for t in c.reads if t in partitioned)
@@ -274,7 +278,7 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
                     "them, so it would see one block's households only"
                 )
             elif c.skims:
-                planned.stage, planned.why = ONCE, "runs once a pass, after the blocks, on the whole region's matrices"
+                planned.phase, planned.why = ONCE, "runs once a pass, after the blocks, on the whole region's matrices"
             elif not (c.written() or c.measures or c.log):
                 if reads_split:
                     plan.problems.append(
@@ -282,9 +286,9 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
                         "which blocks divide between them, so it would see one block's households only"
                     )
                 elif loop is not None:
-                    planned.stage, planned.why = ONCE, "runs once a pass, after the blocks"
+                    planned.phase, planned.why = ONCE, "runs once a pass, after the blocks"
                 else:
-                    planned.stage, planned.why = PUT_OFF, "runs once, after every block"
+                    planned.phase, planned.why = COMBINE, "runs once, after every block"
             elif whole and reads_split:
                 plan.problems.append(
                     f"--blocks: {planned} reads {', '.join(reads_split)} (which blocks divide between them) and "
@@ -293,7 +297,7 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
                 )
     if plan.loop is not None:
         _check_loop_order(plan)
-    plan.part1_alone = _part1_alone(project, plan, order, partitioned)
+    plan.shared_alone = _shared_alone(project, plan, order, partitioned)
     _check_reads(plan, order, touched, where, writes_od)
     made = plan.made = _rows_made(plan, order, touched, partitioned)
     if made and last >= 0:
@@ -305,7 +309,7 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
             )
         else:
             plan.notes.append(
-                f"part 1 makes {', '.join(sorted(made))} rows ({made[sorted(made)[0]]}) and {last_step} meets "
+                f"the shared phase makes {', '.join(sorted(made))} rows ({made[sorted(made)[0]]}) and {last_step} meets "
                 f"households after them ({reasons[last]}), so blocks will not bound the peak for this project"
             )
     return plan
@@ -314,11 +318,11 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
 MEETS_SUMMED = ("shadow pricing",)  # where households meet, the reasons a team of processes can add up
 
 
-def _part1_alone(project: Project, plan: Plan, order, partitioned: frozenset[str]) -> str:
-    """Why part 1 cannot run on several processes ('' when it can). Each process holds a keyed share of the households
+def _shared_alone(project: Project, plan: Plan, order, partitioned: frozenset[str]) -> str:
+    """Why the shared phase cannot run on several processes ('' when it can). Each process holds a keyed share of the households
     and they add up zone counts where households meet; what a process cannot do for the others it refuses here."""
-    # in a loop, what runs before it runs once in one process, and part 1 of each pass is the loop's steps in it
-    steps = plan.steps_in(TOGETHER, "in") if plan.loop is not None else plan.in_stage(TOGETHER)
+    # in a loop, what runs before it runs once in one process, and the shared phase of each pass is the loop's steps in it
+    steps = plan.steps_in(SHARED, "in") if plan.loop is not None else plan.in_phase(SHARED)
     together = [(order[s.position], s) for s in steps]
     if not any(s.why in MEETS_SUMMED for _, s in together):
         return "no step in it has households meet where processes could add them up"
@@ -349,12 +353,12 @@ def _check_loop_order(plan: Plan) -> None:
     adds up what the blocks made, may not follow a step that runs once."""
     lp = plan.loop
     assert lp is not None
-    once = [s for s in plan.steps if lp.holds(s.position) and s.stage == ONCE]
+    once = [s for s in plan.steps if lp.holds(s.position) and s.phase == ONCE]
     if not once:
         return
     first = once[0]
     for s in plan.steps:
-        if lp.holds(s.position) and s.stage == BLOCKS and s.position > first.position:
+        if lp.holds(s.position) and s.phase == BLOCKS and s.position > first.position:
             plan.problems.append(
                 f"--blocks: {s} runs in blocks but comes after {first}, which runs once a pass on the whole "
                 f"region; blocks run first, so put {s} before {first} in loop {lp.name!r}"
@@ -369,7 +373,7 @@ BEFORE_LOOP = "before the loop: runs once"
 
 def _leading(run, order, touched, partitioned: frozenset[str]) -> int:
     """How many steps at the start of the run touch no table that blocks divide (accessibility reads and writes
-    zones): they run once, in part 1, instead of again in every block."""
+    zones): they run once, in the shared phase, instead of again in every block."""
     n = 0
     for k, (pkg, i) in enumerate(order):
         t = touched.get(f"s:{pkg.name}:{i}")
@@ -401,46 +405,46 @@ def _meets(project: Project, step: StepDecl, partitioned: frozenset[str]) -> str
 
 
 def _check_reads(plan: Plan, order, touched, where, writes_od: dict[str, Planned]) -> None:
-    """A step that runs after the split must not read what part 1 made out of reach or what part 3 makes:
-    the matrices of an od_matrices step (summed in part 3), the matrices or choices of a step in part 1."""
+    """A step that runs after the split must not read what the shared phase made out of reach or what the combine phase makes:
+    the matrices of an od_matrices step (summed in the combine phase), the matrices or choices of a step in the shared phase."""
     made_in_1: dict[tuple[str, str], Planned] = {}
     for (pkg, i), planned in zip(order, plan.steps):
         t = touched.get(f"s:{pkg.name}:{i}")
         if t is None:
             continue
-        if planned.stage == TOGETHER:
+        if planned.phase == SHARED:
             for w in t.writes:
                 if w[0] in ("od_matrices", "log"):
                     made_in_1[w] = planned
             continue
         for w in sorted(t.reads):
-            if w[0] == "od_matrices" and w in made_in_1 and planned.stage != TOGETHER:
+            if w[0] == "od_matrices" and w in made_in_1 and planned.phase != SHARED:
                 plan.problems.append(
-                    f"--blocks: {planned} reads od_matrices.{w[1]}, which {made_in_1[w]} makes in part 1; its "
-                    "matrices are not kept for a block or for part 3"
+                    f"--blocks: {planned} reads od_matrices.{w[1]}, which {made_in_1[w]} makes in the shared phase; its "
+                    "matrices are not kept for a block or for the combine phase"
                 )
             if w[0] == "log" and w in made_in_1:
                 plan.problems.append(
-                    f"--blocks: {planned} reads the choices of {w[1]}, which {made_in_1[w]} made in part 1; a "
+                    f"--blocks: {planned} reads the choices of {w[1]}, which {made_in_1[w]} made in the shared phase; a "
                     "block's log holds only what the block chose"
                 )
             if (
                 w[0] == "od_matrices"
                 and w[1] in writes_od
-                and planned.stage == BLOCKS
+                and planned.phase == BLOCKS
                 and planned is not writes_od[w[1]]
             ):
                 plan.problems.append(
                     f"--blocks: {planned} reads od_matrices.{w[1]}, which {writes_od[w[1]]} adds up over the blocks "
-                    f"in part 3, so {planned} would see one block's trips"
+                    f"in the combine phase, so {planned} would see one block's trips"
                 )
 
 
 def _rows_made(plan: Plan, order, touched, partitioned: frozenset[str]) -> dict[str, str]:
-    """The tables other than households and persons whose rows part 1 adds, with the step that does."""
+    """The tables other than households and persons whose rows the shared phase adds, with the step that does."""
     made: dict[str, str] = {}
     for (pkg, i), planned in zip(order, plan.steps):
-        if planned.stage != TOGETHER:
+        if planned.phase != SHARED:
             continue
         t = touched.get(f"s:{pkg.name}:{i}")
         for w in sorted(t.writes if t else ()):
@@ -457,19 +461,17 @@ class Outcome:
     blocks: int
     at_once: int
     rows: int  # choice rows
-    stage_peaks_gb: (
-        dict  # part 1, part 2, part 3: own memory at its peak, summed over the processes alive together (hub included)
-    )
+    phase_peaks_gb: dict  # the shared phase, the blocks phase, the combine phase: own memory at its peak, summed over the processes alive together (hub included)
     skipped: dict  # households and share
     slowest: str
     folder: Path | None
-    seconds: dict = field(default_factory=dict)  # per part
-    households: int = 0  # the run's households, as part 1 loaded them
+    seconds: dict = field(default_factory=dict)  # per phase
+    households: int = 0  # the run's households, as the shared phase loaded them
     block_peaks_gb: list = field(default_factory=list)  # each block's peak, by block
     block_households: list = field(default_factory=list)  # each block's households, by block
-    passes: list = field(default_factory=list)  # a loop in blocks: each pass's seconds and peak by part (core.passes)
+    passes: list = field(default_factory=list)  # a loop in blocks: each pass's seconds and peak by phase (core.passes)
     loop_passes: int = 0  # a loop in blocks: how many passes it ran
-    part1: int = 1  # the processes part 1 ran on, each with a keyed share of the households
+    shared_procs: int = 1  # the processes the shared phase ran on, each with a keyed share of the households
 
 
 def run(
@@ -501,7 +503,7 @@ def run(
         flow=flow,
         options={**(options or {}), SAVED_RUN: True},
         folder=str(folder),
-        run_dir=str(folder / "stage1" / "run"),
+        run_dir=str(folder / "shared" / "run"),
         save=True,
         quiet=quiet,
         extra={
@@ -516,47 +518,44 @@ def run(
     seconds: dict = {}
     peaks: dict = {}
     try:
-        if plan.loop is not None:  # the loop runs in passes of parts
+        if plan.loop is not None:  # the loop runs in passes
             from .passes import run_passes
 
             return run_passes(folder, job, plan, blocks, at_once, out is not None, say)
-        # ---- part 1
+        # ---- the shared phase
         from .team import run_alone, run_team
 
-        procs = plan.part1_processes(at_once, blocks)
-        job.extra["part1"] = procs
+        procs = plan.shared_processes(at_once, blocks)
+        job.extra["shared_procs"] = procs
         if procs == 1:
-            say(
-                "-> part 1 together"
-                + (f" (in one process: {plan.part1_alone})" if at_once > 1 and plan.part1_alone else "")
-            )
+            say("-> shared" + (f" (in one process: {plan.shared_alone})" if at_once > 1 and plan.shared_alone else ""))
         else:
-            say(f"-> part 1 together, on {procs} processes")
+            say(f"-> shared, on {procs} processes")
         with PeakWatch() as watch:
             if procs == 1:
-                first = run_alone(job, _stage1)
+                first = run_alone(job, _shared)
             else:
-                first = _together(run_team(procs, job, _stage1, env=threads_for(procs)))
-        seconds["part 1"] = round(time.perf_counter() - t0, 1)
-        peaks["part 1"] = watch.peak  # the hub and the process that runs part 1
-        say(f"part 1 done in {seconds['part 1']} s ({first['steps']} steps)")
+                first = _together(run_team(procs, job, _shared, env=threads_for(procs)))
+        seconds["shared"] = round(time.perf_counter() - t0, 1)
+        peaks["shared"] = watch.peak  # the hub and the process that runs the shared phase
+        say(f"shared done in {seconds['shared']} s ({first['steps']} steps)")
         job.extra.update(skip_total=first["skip_total"], skipped=first["skipped"]["households"])
-        # ---- part 2
+        # ---- the blocks phase
         t1 = time.perf_counter()
-        say("-> part 2 in blocks")
+        say("-> blocks")
         with PeakWatch() as watch:
             results = run_blocks(blocks, at_once, job, say)
-        seconds["part 2"] = round(time.perf_counter() - t1, 1)
-        peaks["part 2"] = watch.peak  # the hub and the blocks alive together, summed
-        # ---- part 3
+        seconds["blocks"] = round(time.perf_counter() - t1, 1)
+        peaks["blocks"] = watch.peak  # the hub and the blocks alive together, summed
+        # ---- the combine phase
         t2 = time.perf_counter()
-        say("-> part 3 whole region")
-        from .stage3 import finish
+        say("-> combine")
+        from .combine import finish
 
         with PeakWatch() as watch:
             finish(folder, job, plan, first, results, out is not None)
-        seconds["part 3"] = round(time.perf_counter() - t2, 1)
-        peaks["part 3"] = watch.peak
+        seconds["combine"] = round(time.perf_counter() - t2, 1)
+        peaks["combine"] = watch.peak
         skipped = first["skipped"]["households"] + sum(r["skipped"]["households"] for r in results)
         share = skipped / first["skip_total"] if first["skip_total"] else 0.0
         return Outcome(
@@ -571,7 +570,7 @@ def run(
             first["households"],
             [None if r["peak"] is None else r["peak"] / 1e9 for r in results],
             [r["households"] for r in results],
-            part1=procs,
+            shared_procs=procs,
         )
     finally:
         if scratch:
@@ -591,13 +590,13 @@ def _households(project) -> int:
     return 0 if rows is None else rows.height
 
 
-# --------------------------------------------------------------------------- part 1, in a child process
-def _stage1(rank: int, size: int, job: Job, team) -> dict:
+# --------------------------------------------------------------------------- the shared phase, in a child process
+def _shared(rank: int, size: int, job: Job, team) -> dict:
     from .progress import logger, memory
     from .project import Project, ProjectDecl
 
     cut_threads(size)
-    where = part1_folders(job.folder, size)[rank]
+    where = shared_folders(job.folder, size)[rank]
     handler = None
     if rank == 0 and not job.quiet:  # one process says its steps: they are every process's steps
         handler = logging.StreamHandler(sys.stdout)
@@ -650,9 +649,10 @@ def cut_threads(size: int) -> None:
 
 
 def _together(firsts: list[dict]) -> dict:
-    """What part 1 on several processes returns, as one process would: counts add up, the rest is every process's own."""
+    """What the shared phase on several processes returns, as one process would: counts add up, the rest is every
+    process's own."""
     skipped = sum(f["skipped"]["households"] for f in firsts)
-    total = firsts[0].get("skip_total", 0)  # a pass's part 1 has the run's total from the hub
+    total = firsts[0].get("skip_total", 0)  # a pass's shared phase has the run's total from the hub
     return {
         **firsts[0],
         "rows": sum(f["rows"] for f in firsts),
@@ -663,7 +663,7 @@ def _together(firsts: list[dict]) -> dict:
     }
 
 
-# --------------------------------------------------------------------------- part 2, a process for each block
+# --------------------------------------------------------------------------- the blocks phase, a process for each block
 def run_blocks(blocks: int, at_once: int, job: Job, say, label: str = "") -> list[dict]:
     """The blocks, `at_once` alive at a time (a spawned process each, so its memory goes back when it ends).
     The first to fail stops the others and its error is raised here. Returns what each block returned, by block."""
@@ -735,26 +735,28 @@ def block_folder(base: str | Path, rank: int) -> Path:
     return Path(base) / "blocks" / str(rank)
 
 
-def part1_folders(base: str | Path, processes: int, name: str = "stage1") -> list[Path]:
-    """The saves of part 1: `name`/ for one process, `name`/<rank>/ for each of several (each a keyed share of the
-    households, saved as a checkpoint). A loop's pass saves its part 1 as passes/<k>/part1."""
+def shared_folders(base: str | Path, processes: int, name: str = "shared") -> list[Path]:
+    """The saves of the shared phase: `name`/ for one process, `name`/<rank>/ for each of several (each a keyed share of the
+    households, saved as a checkpoint). A loop's pass saves its shared phase as passes/<k>/shared_steps."""
     where = Path(base) / name
     return [where] if processes == 1 else [where / str(r) for r in range(processes)]
 
 
 def block_source(source: str | list[str], rank: int, blocks: int) -> Path:
-    """The save of part 1 that block `rank` of `blocks` loads its households from: `source` is one folder, or the
-    folders of the processes of part 1 (which divide the blocks, so block b is inside process b // (blocks / N))."""
+    """The save of the shared phase that block `rank` of `blocks` loads its households from: `source` is one folder, or the
+    folders of the processes of the shared phase (which divide the blocks, so block b is inside process b // (blocks / N))."""
     if isinstance(source, list):
         return Path(source[rank // (blocks // len(source))])
     return Path(source)
 
 
-def part1_of_block(job: Job, rank: int, blocks: int) -> Path:
-    """The save of part 1 that block `rank` of `blocks` loads its households from. Part 1 ran on `processes`
+def shared_of_block(job: Job, rank: int, blocks: int) -> Path:
+    """The save of the shared phase that block `rank` of `blocks` loads its households from. The shared phase ran on `processes`
     processes, which divide the blocks: the keyed split is nested (block b of B is inside process
     b // (B / N) of N), so a block reads the one save that holds its households."""
-    return block_source([str(p) for p in part1_folders(job.folder, int(job.extra.get("part1", 1)))], rank, blocks)
+    return block_source(
+        [str(p) for p in shared_folders(job.folder, int(job.extra.get("shared_procs", 1)))], rank, blocks
+    )
 
 
 def _block_main(rank: int, blocks: int, at_once: int, conn: Connection, skipped, job: Job) -> None:
@@ -796,7 +798,7 @@ def _block(rank: int, blocks: int, at_once: int, skipped, job: Job) -> dict:
     team = BlockTeam(rank, blocks, where, skipped)
     inside = job.extra.get("block")  # a pass of a loop in blocks (core.passes): which save to carry on from, how far
     if inside is None:
-        project = Project.resume(part1_of_block(job, rank, blocks), where, team=team)
+        project = Project.resume(shared_of_block(job, rank, blocks), where, team=team)
     else:
         source = inside["source"]
         project = Project.resume(

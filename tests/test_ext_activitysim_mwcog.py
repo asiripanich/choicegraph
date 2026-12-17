@@ -29,11 +29,13 @@ def test_starter_project_lints_clean():
 
 
 def test_starter_project_runs_activitysim_models_in_order():
-    assert [s.label for s in _steps()] == ["accessibility_peak", "accessibility_offpeak", *MODELS]
+    assert [s.label for s in _steps()] == ["accessibility_peak", "accessibility_offpeak", *MODELS, "write_tables"]
 
 
 def test_each_model_step_uses_the_extensions_definition():
     for step in _steps():
+        if step.label == "write_tables":
+            continue
         assert step.kind == "model"
         assert step.options["use"] == f"activitysim.{step.label.removesuffix('_peak').removesuffix('_offpeak')}"
         assert Path(step.target).parts[-2:] == ("models", f"{step.label}.yaml")

@@ -42,7 +42,7 @@ persons:
 
 The households are dealt out in chunks of `chunk_mb` (default 256 MB of working memory), the derived columns and link hops are
 worked out for one chunk at a time, and each chunk is written before the next is made, so a table is never held whole.
-In a run in blocks (`--blocks`, `--workers`) every block writes its own households' files in part 2, and part 3 puts the files one
+In a run in blocks (`--blocks`, `--workers`) every block writes its own households' files in the blocks phase, and the combine phase puts the files one
 after another; a table of no household (zones) is written once. Rows are in key order within a block, not across blocks.
 
 `choicegraph lint` reports a table that is not declared, a column the table does not have and a link hop that does not follow the links.

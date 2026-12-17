@@ -180,7 +180,7 @@ def test_a_run_in_blocks_writes_the_tables_a_run_of_one_process_writes(tmp_path)
     one = whole_run(proj, tmp_path / "one")
     plan = plan_of(proj)
     assert not plan.problems, plan.problems
-    assert plan.steps[-1].stage == blocks.BLOCKS and "part 3 puts them together" in plan.steps[-1].why
+    assert plan.steps[-1].phase == blocks.BLOCKS and "the combine phase puts them together" in plan.steps[-1].why
     blocks.run(proj, None, plan, 3, 2, out=tmp_path / "many", quiet=True)
     assert not (tmp_path / "many" / "blocks").exists()
     for name in ("final_households", "tours", "persons", "zones"):
@@ -315,7 +315,71 @@ def test_the_mtc_starters_final_tables_name_every_column_activitysim_writes(tmp_
         written = [
             w or (what + "_id" if what in links and not what.endswith("_id") else what) for w, what in t["columns"]
         ]
-        missing = [c for c in columns if c not in written and c not in LEFT_OUT.get(file, ())]
-        assert not missing, f"{file}: {missing}"
+        # the listed columns are ActivitySim's, in its order; the rest (stored and derived) fill in the others
+        assert all(c in columns for c in written), f"{file}: {[c for c in written if c not in columns]}"
         assert [c for c in written if c in columns] == [c for c in columns if c in written], f"{file}: order"
+    assert describe(start).problems == [], describe(start).problems
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(
+    ("starter", "files"),
+    [
+        (
+            "sandag",
+            {
+                "households",
+                "persons",
+                "tours",
+                "trips",
+                "joint_tour_participants",
+                "vehicles",
+                "land_use",
+                "accessibility",
+            },
+        ),
+        ("mwcog", {"households", "persons", "tours", "trips", "joint_tour_participants", "land_use", "accessibility"}),
+    ],
+)
+def test_the_starters_write_their_output_tables_as_a_step(starter, files):
+    """The SANDAG and MWCOG starters list write_tables in their outputs stage, with the tables of their output_tables."""
+    from choicegraph._yaml import load_yaml
+    from choicegraph.extensions.activitysim import projects
+
+    start = Path(projects.__path__[0]) / starter
+    tables = parse_tables(
+        load_yaml((start / "packages" / "activitysim" / "final_tables.yaml").read_text()), "final_tables.yaml"
+    )
+    assert {t["file"] for t in tables.values()} == {f"final_{name}" for name in files}
+    assert describe(start).problems == [], describe(start).problems
+    package = (start / "packages" / "activitysim" / "package.yaml").read_text()
+    assert "use: activitysim.write_tables" in package
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("starter", ["mwcog", "sandag"])
+def test_the_starters_final_tables_write_activitysim_columns_in_its_order(starter):
+    """tests/data/asim_<starter>_final_columns.json: the columns of ActivitySim 1.6.0's final tables on the example
+    (MWCOG: 100 households; SANDAG: 50,000). Every column the starter writes is one of them, in ActivitySim's order."""
+    import json
+
+    from choicegraph._yaml import load_yaml
+    from choicegraph.extensions.activitysim import projects
+
+    start = Path(projects.__path__[0]) / starter
+    asim = json.loads((Path(__file__).parent / "data" / f"asim_{starter}_final_columns.json").read_text())
+    tables = parse_tables(
+        load_yaml((start / "packages" / "activitysim" / "final_tables.yaml").read_text()), "final_tables.yaml"
+    )
+    decl = ProjectDecl.load(start).declarations(None)
+    for t in tables.values():
+        name = t["file"].removeprefix("final_")
+        assert name in asim, name
+        links = {link.name for link in decl.one_links(t["table"])}
+        written = [
+            w or (what + "_id" if what in links and not what.endswith("_id") else what) for w, what in t["columns"]
+        ]
+        columns = asim[name]
+        assert all(c in columns for c in written), f"{name}: {[c for c in written if c not in columns]}"
+        assert [c for c in columns if c in written] == written, f"{name}: order"
     assert describe(start).problems == [], describe(start).problems

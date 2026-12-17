@@ -54,10 +54,10 @@ def test_the_fewest_blocks_that_fit_are_picked_and_the_run_is_counted_in_all_thr
     plan = plan_of(shadow_with_tours(tmp_path / "project", "ctramp"))
     pick = budget.pick(2_875_192, 16.0, plan=plan, cores=1)  # one core: one block at a time
     assert pick.blocks is not None and pick.blocks > 1 and pick.at_once == 1
-    assert pick.fits and set(pick.parts) == {"part 1", "part 2", "part 3"}
+    assert pick.fits and set(pick.phases) == {"shared", "blocks", "combine"}
     # one block fewer would not have fit
-    assert budget.stage2_gb(2_875_192, pick.blocks - 1, 1) > 16.0
-    assert pick.parts["part 2"] == pytest.approx(budget.stage2_gb(2_875_192, pick.blocks, 1))
+    assert budget.blocks_gb(2_875_192, pick.blocks - 1, 1) > 16.0
+    assert pick.phases["blocks"] == pytest.approx(budget.blocks_gb(2_875_192, pick.blocks, 1))
     assert pick.block_households == pytest.approx(2_875_192 / pick.blocks)
 
 
@@ -80,8 +80,8 @@ def test_blocks_and_at_once_given_are_used_as_they_are(tmp_path):
 def test_part_1_that_does_not_fit_is_reported_because_blocks_cannot_lower_it(tmp_path):
     plan = plan_of(shadow_with_tours(tmp_path / "project", "ctramp"))
     pick = budget.pick(2_875_192, 4.0, plan=plan)
-    assert pick.blocks is not None and not pick.fits and pick.setting == "part 1"
-    assert any("part 1 alone takes" in n and "shadow pricing" in n for n in pick.notes)
+    assert pick.blocks is not None and not pick.fits and pick.setting == "shared"
+    assert any("the shared phase alone takes" in n and "shadow pricing" in n for n in pick.notes)
 
 
 def test_blocks_are_not_picked_when_part_1_makes_the_tours(tmp_path):
@@ -146,10 +146,10 @@ def test_one_piece_and_a_block_share_one_figure_and_the_full_region_pick_is_28_b
     plan = plan_of(shadow_with_tours(tmp_path / "project", "ctramp"))
     for given in (True, False):  # the same rule for an asked-for budget and the default
         pick = budget.pick(2_875_192, 16.0, plan=plan, cores=16, given=given)
-        # 24 blocks fit 7 at once; part 1 runs on 7 processes, so blocks are a multiple of 7
+        # 24 blocks fit 7 at once; the shared phase runs on 7 processes, so blocks are a multiple of 7
         assert (pick.blocks, pick.at_once) == (28, 7)
         assert any("rounded up from 24 to 28" in n for n in pick.notes)
-        assert pick.parts["part 2"] <= 0.85 * 16.0
+        assert pick.phases["blocks"] <= 0.85 * 16.0
     one_at_a_time = budget.pick(2_875_192, 16.0, plan=plan, cores=4, given=True)  # 4 cores: blocks stay big
     assert one_at_a_time.at_once == 4 and one_at_a_time.block_households >= 100_000
     small = budget.pick(300_000, 1.0, plan=plan, cores=8, given=True)  # no K keeps 100,000 households a block
@@ -163,26 +163,26 @@ def test_households_are_not_counted_when_the_project_does_not_say(tmp_path):
 
 
 # ------------------------------------------------------------------ after the run
-def test_the_report_sets_each_part_against_its_estimate_and_names_the_figure_to_use(tmp_path):
+def test_the_report_sets_each_phase_against_its_estimate_and_names_the_figure_to_use(tmp_path):
     plan = plan_of(shadow_with_tours(tmp_path / "project", "ctramp"))
     pick = budget.pick(100_000, 0.8, plan=plan)
     assert pick.blocks is not None
-    lines = budget.report(pick, {"part 1": 0.9, "part 2": 0.7, "part 3": 0.6}, [0.5, 0.7], [20_000, 20_000])
+    lines = budget.report(pick, {"shared": 0.9, "blocks": 0.7, "combine": 0.6}, [0.5, 0.7], [20_000, 20_000])
     said = "\n".join(lines)
-    assert "part 1 0.90 GB (" in said and "set by part 1" in said
+    assert "shared 0.90 GB (" in said and "set by shared" in said
     assert "busiest block took 0.70 GB for 20,000 households" in said and "12.5 KB per household" in said
-    assert budget.report(None, {"part 1": None, "part 2": None}, [], []) == []
+    assert budget.report(None, {"shared": None, "blocks": None}, [], []) == []
 
 
 # ------------------------------------------------------------------ the command
 def fake_blocks(monkeypatch):
-    """`blocks.run` stands in for the three parts: what it was asked for, and what a run says after."""
+    """`blocks.run` stands in for the three phases: what it was asked for, and what a run says after."""
     asked = []
 
     def run(root, packages, plan, nblocks, at_once, **kw):
         asked.append((nblocks, at_once))
         return blocks.Outcome(
-            nblocks, at_once, 0, {"part 1": 0.5, "part 2": 0.6, "part 3": 0.4}, {"households": 0, "share": 0.0}, "x",
+            nblocks, at_once, 0, {"shared": 0.5, "blocks": 0.6, "combine": 0.4}, {"households": 0, "share": 0.0}, "x",
             kw["out"], {}, 100_000, [0.6] * nblocks, [100_000 // nblocks] * nblocks,
         )  # fmt: skip
 
@@ -200,7 +200,7 @@ def test_memory_picks_the_blocks_and_the_report_follows_the_run(tmp_path, monkey
     said = capsys.readouterr().out
     assert asked and asked[0][0] > 1
     assert "memory: 16.0 GB (asked for)" in said and f"in {asked[0][0]} blocks" in said
-    assert "peak memory by part (real, estimated)" in said and "busiest block took" in said
+    assert "peak memory by phase (real, estimated)" in said and "busiest block took" in said
 
 
 def test_blocks_given_override_the_pick_and_the_budget_is_default_available_less_a_margin(
@@ -257,9 +257,14 @@ def test_workers_are_blocks_at_once_in_blocks_even_when_one_piece_fits(tmp_path,
     assert "so the run is in" not in said  # one piece would have fitted: the user asked for the cores
     monkeypatch.setattr(budget, "count_households", lambda decl, options: 2_875_192)
     assert main(["run", str(project), "--workers", "4", "--memory", "16", "--no-compile", "-q"]) == 0
-    assert asked[1][1] == 4 and asked[1][0] >= 4 and asked[1][0] % 4 == 0  # a block reads one part 1 process's save
+    assert (
+        asked[1][1] == 4 and asked[1][0] >= 4 and asked[1][0] % 4 == 0
+    )  # a block reads one shared-phase process's save
     assert main(["run", str(project), "--workers", "4", "--blocks", "6", "--no-compile", "-q"]) == 0
-    assert asked[2] == (6, 4)  # the user's blocks are left alone; part 1 then uses the 3 processes that divide 6
+    assert asked[2] == (
+        6,
+        4,
+    )  # the user's blocks are left alone; the shared phase then uses the 3 processes that divide 6
     assert main(["run", str(project), "--workers", "auto", "--memory", "16", "--no-compile", "-q"]) == 0
     assert asked[3][1] >= 1 and asked[3][0] >= asked[3][1]  # what the budget picks for 16 GB
 
@@ -270,35 +275,35 @@ def test_workers_that_do_not_fit_are_lowered_and_it_is_said():
     assert budget.for_workers(100_000, 8.0, 4, blocks=6) == (6, 4, [])
     blocks_n, at_once, notes = budget.for_workers(2_875_192, 16.0, 4)
     assert at_once == 4 and blocks_n > 4 and not notes
-    assert budget.stage2_gb(2_875_192, blocks_n, 4) <= 16.0
+    assert budget.blocks_gb(2_875_192, blocks_n, 4) <= 16.0
     blocks_n, at_once, notes = budget.for_workers(2_875_192, 3.0, 8)
     assert at_once < 8 and notes and "would not fit 3.0 GB" in notes[0]
-    assert budget.stage2_gb(2_875_192, blocks_n, at_once) <= 6.0
+    assert budget.blocks_gb(2_875_192, blocks_n, at_once) <= 6.0
 
 
-def test_part_1_processes_divide_the_blocks_the_budget_rounds_up_and_the_user_is_left_alone(tmp_path):
+def test_shared_processes_divide_the_blocks_the_budget_rounds_up_and_the_user_is_left_alone(tmp_path):
     plan = plan_of(shadow_with_tours(tmp_path / "project", "ctramp"))
-    assert plan.part1_alone == ""
-    # --workers 4 with part 1 on 4 processes: blocks are multiples of 4, whatever fits
-    assert budget.for_workers(100_000, 8.0, 4, part1=True) == (4, 4, [])
-    blocks_n, at_once, _ = budget.for_workers(2_875_192, 16.0, 4, part1=True)
-    assert at_once == 4 and blocks_n % 4 == 0 and budget.stage2_gb(2_875_192, blocks_n, 4) <= 16.0
+    assert plan.shared_alone == ""
+    # --workers 4 with the shared phase on 4 processes: blocks are multiples of 4, whatever fits
+    assert budget.for_workers(100_000, 8.0, 4, shared=True) == (4, 4, [])
+    blocks_n, at_once, _ = budget.for_workers(2_875_192, 16.0, 4, shared=True)
+    assert at_once == 4 and blocks_n % 4 == 0 and budget.blocks_gb(2_875_192, blocks_n, 4) <= 16.0
     assert budget.for_workers(2_875_192, 16.0, 4)[0] <= blocks_n  # without it the fewest blocks that fit, any number
-    # a part 1 that stays one process has no need of it
-    plan.part1_alone = "capacity"
-    assert plan.part1_processes(4, 8) == 1
-    plan.part1_alone = ""
-    # the budget's own pick is rounded up and says so; a --blocks the user gave is not, and part 1 uses fewer processes
+    # a shared phase that stays one process has no need of it
+    plan.shared_alone = "capacity"
+    assert plan.shared_processes(4, 8) == 1
+    plan.shared_alone = ""
+    # the budget's own pick is rounded up and says so; a --blocks the user gave is not, and the shared phase uses fewer processes
     picked = budget.pick(2_875_192, 16.0, plan=plan, cores=16)
     assert (picked.blocks, picked.at_once) == (28, 7) and any("rounded up from 24 to 28" in n for n in picked.notes)
     fixed = budget.pick(2_875_192, 16.0, plan=plan, cores=16, blocks=26, at_once=4)
     assert fixed.blocks == 26 and not any("rounded" in n for n in fixed.notes)
-    assert plan.part1_processes(4, 26) == 2 and plan.part1_processes(4, 28) == 4 and plan.part1_processes(4, 5) == 1
-    # part 1 on several processes: the hub and each process at its share of the households
-    assert budget._part1(plan, 100_000, 1) == pytest.approx(budget.FIGURES["part 1 meeting"].gb(100_000))
-    assert budget._part1(plan, 100_000, 4) == pytest.approx(
-        budget.HUB_GB + 4 * budget.PART1_PROCESS.gb(25_000)
-    ) and budget._part1(plan, 100_000, 4) > budget._part1(plan, 100_000, 1)
+    assert plan.shared_processes(4, 26) == 2 and plan.shared_processes(4, 28) == 4 and plan.shared_processes(4, 5) == 1
+    # the shared phase on several processes: the hub and each process at its share of the households
+    assert budget._shared_gb(plan, 100_000, 1) == pytest.approx(budget.FIGURES["shared meeting"].gb(100_000))
+    assert budget._shared_gb(plan, 100_000, 4) == pytest.approx(
+        budget.HUB_GB + 4 * budget.SHARED_PROCESS.gb(25_000)
+    ) and budget._shared_gb(plan, 100_000, 4) > budget._shared_gb(plan, 100_000, 1)
 
 
 def test_workers_is_a_number_or_auto(tmp_path, capsys):
@@ -335,7 +340,7 @@ def test_a_budget_that_asks_for_blocks_runs_them_for_real_and_reports_the_peaks(
     assert main(["run", str(project), "--memory", "0.9", "--blocks", "2", "-q", "--no-compile"]) == 0
     said = capsys.readouterr().out
     assert "in 2 blocks, 1 at once" in said
-    assert "peak memory by part (real, estimated): part 1" in said and "the peak," in said
+    assert "peak memory by phase (real, estimated): shared" in said and "the peak," in said
     assert (project / "runs" / "base" / "note.txt").exists()
 
 

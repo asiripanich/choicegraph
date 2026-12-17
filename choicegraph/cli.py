@@ -241,7 +241,7 @@ def cmd_config(args) -> int:
 
 
 def _lint_blocks(args, g) -> int:
-    """`lint --blocks`: the part each step runs in under blocks (core.blocks), what that run would refuse, and the blocks
+    """`lint --blocks`: the phase each step runs in under blocks (core.blocks), what that run would refuse, and the blocks
     the memory budget would pick."""
     from .core import blocks, budget
     from .core.project import Project, ProjectDecl
@@ -254,7 +254,7 @@ def _lint_blocks(args, g) -> int:
     for line in plan.lines():
         print(f"  {line}")
     for s in plan.steps:
-        print(f"    {blocks.STAGES[s.stage]:18s} {s}" + (f"  ({s.why})" if s.why else ""))
+        print(f"    {blocks.PHASES[s.phase]:18s} {s}" + (f"  ({s.why})" if s.why else ""))
     for p in plan.problems:
         print(f"  - {p}")
     decl = ProjectDecl.load(args.project, flow=args.flow)
@@ -713,7 +713,7 @@ def _say_memory(args, cli_memory: float | None) -> None:
 def _run_in_blocks(
     args, budget_gb: float | None, asked: bool, households: int | None, workers: int | str | None = None
 ) -> int | None:
-    """`run --blocks B`, `run --workers N`, or a run whose memory budget asks for blocks: the project in three parts
+    """`run --blocks B`, `run --workers N`, or a run whose memory budget asks for blocks: the project in three phases
     (core.blocks). None: the plan cannot split (or blocks would not help), so the run goes on in one piece."""
     from .core import blocks, budget, runs
     from .core.graph import describe
@@ -758,7 +758,7 @@ def _run_in_blocks(
         else:  # a number of workers, or auto with one piece that fits: as many as the cores
             want = workers if isinstance(workers, int) else budget.cores_at_once()
             args.blocks, at_once, notes = budget.for_workers(
-                households, budget_gb, want, args.blocks, part1=not plan.part1_alone
+                households, budget_gb, want, args.blocks, shared=not plan.shared_alone
             )
         if households is not None and budget_gb is not None:
             picked = budget.pick(households, budget_gb, plan=plan, given=asked, blocks=args.blocks, at_once=at_once)
@@ -820,7 +820,7 @@ def _run_in_blocks(
             flow=args.flow,
         )
         print(f"done in {time.perf_counter() - t:.1f} s: {blocks.describe(outcome)}")
-        for line in budget.report(picked, outcome.stage_peaks_gb, outcome.block_peaks_gb, outcome.block_households):
+        for line in budget.report(picked, outcome.phase_peaks_gb, outcome.block_peaks_gb, outcome.block_households):
             print(line)
         if outcome.skipped["households"]:
             where = (
@@ -834,7 +834,7 @@ def _run_in_blocks(
             )
         if saved.folder:
             print(f"saved the run to {saved.folder}")
-            peaks = [v for v in outcome.stage_peaks_gb.values() if v is not None]
+            peaks = [v for v in outcome.phase_peaks_gb.values() if v is not None]
             saved.end("finished", peak=max(peaks) * 1e9 if peaks else None)
     except (SpecError, DataError, KeyError, ValueError) as exc:
         print(f"stopped: {exc}")
@@ -1078,7 +1078,7 @@ def build_parser() -> argparse.ArgumentParser:
     lint.add_argument(
         "--blocks",
         action="store_true",
-        help="also show the stage each step would run in under `run --blocks`: where the blocks start, which steps "
+        help="also show the phase each step would run in under `run --blocks`: where the blocks start, which steps "
         "are put off, and what a run in blocks cannot do",
     )
     lint.set_defaults(fn=cmd_lint)
@@ -1191,7 +1191,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--workers",
         metavar="N",
         help="run N blocks of households at the same time, for speed (a number, or auto: what the memory budget "
-        "picks). Part 1 (steps where households meet) runs on everyone together first. The choices are the same as "
+        "picks). The shared phase (steps where households meet) runs on everyone together first. The choices are the same as "
         "in one piece. Default: the memory budget decides",
     )
     r.add_argument(
