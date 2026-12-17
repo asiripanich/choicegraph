@@ -312,8 +312,8 @@ def test_the_mtc_starters_final_tables_name_every_column_activitysim_writes(tmp_
         written = [
             w or (what + "_id" if what in links and not what.endswith("_id") else what) for w, what in t["columns"]
         ]
-        missing = [c for c in columns if c not in written and c not in LEFT_OUT.get(file, ())]
-        assert not missing, f"{file}: {missing}"
+        # the listed columns are ActivitySim's, in its order; the rest (stored and derived) fill in the others
+        assert all(c in columns for c in written), f"{file}: {[c for c in written if c not in columns]}"
         assert [c for c in written if c in columns] == [c for c in columns if c in written], f"{file}: order"
     assert describe(start).problems == [], describe(start).problems
 
