@@ -79,6 +79,7 @@ def test_blocks_and_at_once_given_are_used_as_they_are(tmp_path):
 
 def test_part_1_that_does_not_fit_is_reported_because_blocks_cannot_lower_it(tmp_path):
     plan = plan_of(shadow_with_tours(tmp_path / "project", "ctramp"))
+    plan.summaries = 0  # with summaries the combine phase is the larger (test below)
     pick = budget.pick(2_875_192, 4.0, plan=plan)
     assert pick.blocks is not None and not pick.fits and pick.setting == "shared"
     assert any("the shared phase alone takes" in n and "shadow pricing" in n for n in pick.notes)
@@ -376,3 +377,25 @@ def test_a_run_that_stops_at_a_step_still_says_its_memory(tmp_path, monkeypatch,
     monkeypatch.setattr(budget, "count_households", lambda decl, options: 3_000)
     main(["run", str(project), "--no-compile", "-q", "--until", "travel", "--out", str(tmp_path / "o")])
     assert "memory: " in capsys.readouterr().out
+
+
+def test_a_project_with_summaries_is_given_the_bigger_combine_figure(tmp_path):
+    """The combine phase of a project with summaries loads the columns they read for all households: 9.64 GB at the
+    full region on the cloud against 3.1 GB for the tables alone."""
+    plan = plan_of(shadow_with_tours(tmp_path / "project", "ctramp"))
+    assert plan.summaries == 1  # the test project's one summary
+    plan.summaries = 0
+    plain = budget.pick(2_875_192, 16.0, plan=plan, cores=1).phases["combine"]
+    assert plain == pytest.approx(budget.FIGURES["combine"].gb(2_875_192))
+    plan.summaries = 24
+    with_summaries = budget.pick(2_875_192, 16.0, plan=plan, cores=1).phases["combine"]
+    assert with_summaries == pytest.approx(budget.FIGURES["combine with summaries"].gb(2_875_192))
+    assert (
+        9.64 <= with_summaries <= 11.0 and with_summaries > plain * 3
+    )  # a line through the cloud runs: 9.64 real at 2,875,192
+    assert budget.FIGURES["combine with summaries"].gb(100_000) >= 0.66  # and above the 100,000-household run
+    assert budget.FIGURES["combine with summaries"].gb(500_000) >= 2.09  # and the 500,000-household run
+    # and a budget under it is told that more blocks cannot help
+    small = budget.pick(2_875_192, 4.0, plan=plan, cores=1)
+    assert small.setting == "combine" and not small.fits
+    assert any("the combine phase alone takes" in n and "24 summaries" in n for n in small.notes)

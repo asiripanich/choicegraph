@@ -83,6 +83,7 @@ class Plan:
     shared_alone: str = (
         ""  # why the shared phase runs in one process whatever --workers says ('' : it may run on several)
     )
+    summaries: int = 0  # how many summaries the run's packages declare: the combine phase loads the columns they read
 
     def shared_processes(self, at_once: int, blocks: int | None = None) -> int:
         """How many processes run the shared phase: `at_once` (each with its keyed share of the households) when
@@ -182,6 +183,7 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
 
     plan = Plan(graph)
     decl = project.declarations
+    plan.summaries = sum(len(p.summaries) for p in decl.packages.values())
     partitioned = partitioned_entities(decl)
     run = project.plan
     order = [(decl.packages[p], i) for p, i in run.steps]
