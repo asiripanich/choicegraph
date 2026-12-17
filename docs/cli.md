@@ -244,18 +244,23 @@ With `--packages`, the graph shows the packages named.
 
 ```console
 $ choicegraph compile choicegraph/extensions/activitysim/projects/mtc
-activitysim_mtc: 2 kernels to build
+activitysim_mtc: 2 kernels and 5 helpers to build
   trip_mode_out, trip_mode_back: compiled in 32.6 s
   tour_mode_choice: compiled in 37.8 s
-2 of 2 kernels compiled in 38.9 s, kept in ~/.cache/choicegraph; a run on this machine now loads them (a new CPU model compiles them again)
+  gather: compiled in 0.2 s
+  ...
+7 of 7 kernels compiled in 39.4 s, kept in ~/.cache/choicegraph; a run on this machine now loads them (a new CPU model compiles them again)
 ```
 
 Builds, before a run, every compiled [kernel](models/spec.md) the project's models use.
 The first call of a kernel compiles it, about 40 s and 0.7 GB for the mode choice of a
 large region, so a run on a cold cache pays that inside its first steps, and so would each
-of several scenarios started together. `compile` reads the specs (no data is loaded),
-plans the kernel of every model whose logsum has one, and compiles them in separate
-processes at once (`--processes N`, default 4 or the number of cores if fewer; `--cores N` caps the processes and their threads at N). Models
+of several scenarios started together. `compile` builds the skim store first if it is not built
+yet, as a run does, because a kernel is built for the types of the skims a run reads and a store keeps
+them as small codes (with no store and nothing to build it from, it stops and says so). It reads the
+specs (no data is loaded), plans the kernel of every model whose logsum has one, and compiles them in separate
+processes at once, with the four small helper kernels every run shares (skim lookups, draws of choices
+and of zone samples) (`--processes N`, default 4 or the number of cores if fewer; `--cores N` caps the processes and their threads at N). Models
 whose specs give one source share a kernel. The kernels are kept in the
 [cache folder](install.md), so the runs that follow load them in a fraction of a second:
 the first run of the MTC project takes as long as the second. Run it again after

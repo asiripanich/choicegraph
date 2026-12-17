@@ -212,17 +212,37 @@ def test_compile_on_the_mtc_project(monkeypatch, capsys):
 
     from choicegraph import compile_kernels
 
+    helpers = 5  # gather, gather_coded for each of two code types, the draws of choices and of zone samples
+
     def pretend(kernels, processes=None, coding=None):
-        assert processes == 2 and len(kernels) == KERNELS
+        assert processes == 2 and len(kernels) == KERNELS + helpers and coding == {"A": "uint8", "B": "uint16"}
         for k in kernels:
             yield compile_kernels.Result(k, 1.5, True)
 
     monkeypatch.setattr(compile_kernels, "compile_all", pretend)
+    monkeypatch.setattr(compile_kernels, "built_coding", lambda project: ({"A": "uint8", "B": "uint16"}, []))
     assert cli(["compile", str(MTC), "--processes", "2"]) == 0
     out = capsys.readouterr().out
-    assert f"{KERNELS} kernels to build" in out and "tour_mode_choice: compiled in 1.5 s" in out
+    assert f"{KERNELS} kernels and {helpers} helpers to build" in out and "tour_mode_choice: compiled in 1.5 s" in out
     assert "vehicle_type_choice: compiled in 1.5 s" in out and "trip_destination@sample: compiled" in out
-    assert f"{KERNELS} of {KERNELS} kernels compiled" in out
+    assert "gather_coded (uint8 codes): compiled in 1.5 s" in out and "sample_rows: compiled in 1.5 s" in out
+    assert f"{KERNELS + helpers} of {KERNELS + helpers} kernels compiled" in out
+
+
+@pytest.mark.slow
+def test_compile_stops_when_the_skim_store_cannot_be_built(monkeypatch, capsys):
+    """Kernels are built for the types of the skims a run reads, and a store keeps them as codes: with no store
+    to read the types from, compile says so and builds nothing, rather than building for float32 skims."""
+    from choicegraph import compile_kernels
+
+    def never(*args, **kwargs):
+        raise AssertionError("nothing may compile for skims of unknown types")
+
+    monkeypatch.setattr(compile_kernels, "built_coding", lambda project: ({}, ["/data/store"]))
+    monkeypatch.setattr(compile_kernels, "compile_all", never)
+    assert cli(["compile", str(MTC)]) == 1
+    out = capsys.readouterr().out
+    assert "stopped: the skim store /data/store is not built" in out and "kernels to build" not in out
 
 
 def test_a_logsum_from_each_zone_is_a_second_kernel_of_the_sub_model():
@@ -312,3 +332,98 @@ def test_a_run_goes_on_when_it_cannot_tell_which_kernels_are_missing(monkeypatch
     assert cli(["run", str(CITY), "--option", "households=20", "--option", "firms=10", "-q"]) == 0
     out = capsys.readouterr().out
     assert "not compiled ahead of the run (OSError: no cache folder)" in out and "running " in out
+
+
+def _omx_with_coded_skims(path):
+    """An omx file of three skims: few distinct values (uint8 codes), more (uint16 codes) and many (float32)."""
+    h5py = pytest.importorskip("h5py")
+    rng = np.random.default_rng(3)
+    with h5py.File(path, "w") as f:
+        f.attrs["OMX_VERSION"] = np.bytes_("0.2")
+        f.attrs["SHAPE"] = np.array([300, 300], np.int32)
+        f.create_group("lookup").create_dataset("zone_number", data=np.arange(1, 301))
+        data = f.create_group("data")
+        for name, distinct in (("FEW", 40), ("SOME", 3000), ("MANY", 90_000)):  # MANY: every cell its own value
+            values = rng.uniform(1, 90, distinct)
+            data.create_dataset(
+                f"{name}__AM", data=rng.choice(values, (300, 300)) if distinct < 90_000 else values.reshape(300, 300)
+            )
+    return path
+
+
+def test_compile_builds_the_skim_store_and_the_helpers_take_the_types_a_run_reads(tmp_path):
+    """`built_coding` converts the omx files first, as a run does, so that the kernels are built for the coded
+    skims; and each helper is warmed with arrays of the types the run's own lookups hand it (data.gather_od)."""
+    from types import SimpleNamespace
+
+    from choicegraph.compile_kernels import _helper_call, built_coding, helpers
+    from choicegraph.core.catalog import SkimCatalog, SkimSource
+
+    catalog = SkimCatalog()
+    catalog.add(SkimSource(store=tmp_path / "store", omx=[_omx_with_coded_skims(tmp_path / "skims.omx")]))
+    project = SimpleNamespace(world=SimpleNamespace(skim_catalog=catalog))
+    assert not (tmp_path / "store" / "manifest.json").exists()
+    coding, unbuilt = built_coding(project)  # type: ignore[arg-type]
+    assert (tmp_path / "store" / "manifest.json").exists() and unbuilt == []
+    assert coding == {"FEW": "uint8", "SOME": "uint16"}
+    assert [h.label for h in helpers(coding)] == [
+        "gather",
+        "gather_coded (uint16 codes)",
+        "gather_coded (uint8 codes)",
+        "inverse_cdf",
+        "sample_rows",
+    ]
+    store = SkimStore(tmp_path / "store")
+    for matrix in (store.matrix("MANY", "AM"), store.transposed("MANY", "AM")):  # float32 skims, as stored
+        _, args = _helper_call(helpers(coding)[0])
+        assert numba.typeof(args[0]) == numba.typeof(np.asarray(matrix))
+    for name, kind in coding.items():
+        for matrix in (store.matrix(name, "AM"), store.transposed(name, "AM")):
+            _, args = _helper_call(next(h for h in helpers(coding) if h.codes == kind))
+            assert numba.typeof(args[0]) == numba.typeof(np.asarray(matrix.codes))
+            assert numba.typeof(args[1]) == numba.typeof(np.asarray(matrix.values))
+    # no store folder and nothing to build it from: reported, not built for float32
+    nothing = SkimCatalog()
+    nothing.add(SkimSource(store=tmp_path / "other"))
+    assert built_coding(SimpleNamespace(world=SimpleNamespace(skim_catalog=nothing))) == ({}, [str(tmp_path / "other")])  # type: ignore[arg-type]
+
+
+@pytest.mark.slow
+def test_a_run_compiles_no_helper_after_compile_has_warmed_them(tmp_path):
+    """The helper kernels (skim lookups, draws of choices and of zone samples) are built by compile for a store's
+    types: a second process makes the run's own calls and Numba loads every one from its cache."""
+    root = tmp_path / "root"
+    env = {**os.environ, "CHOICEGRAPH_CACHE": str(root)}
+    env.pop("NUMBA_CACHE_DIR", None)
+    warm = (
+        "from choicegraph import compile_kernels as ck\n"
+        "hs = ck.helpers({'a': 'uint8', 'b': 'uint16'})\n"
+        "print('missing before', len(ck.missing(hs)), 'of', len(hs), flush=True)\n"
+        "print('compiled', sum(ck._warm(h).compiled for h in hs), flush=True)\n"
+        "ck._READY.clear()\n"
+        "print('missing after', len(ck.missing(hs)), flush=True)\n"
+    )
+    first = subprocess.run([sys.executable, "-I", "-c", warm], env=env, capture_output=True, text=True, check=True)
+    assert first.stdout.splitlines() == ["missing before 5 of 5", "compiled 5", "missing after 0"]
+    run = (
+        "import numpy as np\n"
+        "from choicegraph import _gather, _pick, data, rng\n"
+        "n, side = data.PARALLEL_GATHER_MIN + 1, 50\n"
+        "r = np.random.default_rng(1)\n"
+        "o, d, rows = (r.integers(0, side, n), r.integers(0, side, n), np.arange(n))\n"
+        "def stored(a):\n"
+        "    return np.frombuffer(a.tobytes(), dtype=a.dtype).reshape(a.shape)  # read-only, as a store's map\n"
+        "plain = stored(r.random((side, side)).astype(np.float32))\n"
+        "for kind in ('uint8', 'uint16'):\n"
+        "    codes = stored(r.integers(0, 40, (side, side)).astype(kind))\n"
+        "    m = data.CodedMatrix(codes, stored(r.random(40).astype(np.float32)))\n"
+        "    data.gather_od(m, o, d, rows, np.empty(n))\n"
+        "data.gather_od(plain, o, d, rows, np.empty(n))\n"
+        "P = r.random((2000, 600))\n"
+        "rng.pick(P, r.random(2000))\n"
+        "rng.sample_rows(P[:50], np.arange(2000) % 50, r.random((2000, 8)), np.full(2000, 8))\n"
+        "kernels = (_gather.gather, _gather.gather_coded, _pick.inverse_cdf, _pick.sample_rows)\n"
+        "print([sum(k.stats.cache_misses.values()) for k in kernels], [sum(k.stats.cache_hits.values()) for k in kernels])\n"
+    )
+    second = subprocess.run([sys.executable, "-I", "-c", run], env=env, capture_output=True, text=True, check=True)
+    assert second.stdout.strip() == "[0, 0, 0, 0] [1, 2, 1, 1]"

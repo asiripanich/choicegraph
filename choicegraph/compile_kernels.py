@@ -8,6 +8,11 @@ cache folder (`_cache`), so the scenarios that follow load them in a fraction of
 and a spec edit shows its compile cost once, here, rather than in the first step that uses it.
 
 A model whose logsum has no plan is listed with the reason; a run computes its utilities in NumPy.
+
+Besides the models' kernels, a run uses four small ones that every project shares (`Helper`): the
+lookup of a skim by origin and destination (`_gather`, once for each type of skim the store keeps),
+and the draws of choices and zone samples (`_pick`). They compile for the types the run gives them,
+so they are built here for the store's skims, which is why the store is built before anything compiles.
 """
 
 from __future__ import annotations
@@ -19,7 +24,10 @@ from collections.abc import Iterable, Iterator
 from concurrent.futures import Future, ProcessPoolExecutor, as_completed
 from dataclasses import dataclass, field
 
-from . import _cores
+import numba
+import numpy as np
+
+from . import _cache, _cores
 from .core.project import Project
 from .engine import SAMPLE_KEY, CompiledModel
 from .skimstore import SkimStore
@@ -50,10 +58,37 @@ class Kernel:
         origin = ", zone as origin" if self.plan.varies == "orig" else ""
         return f"{len(self.plan.alternatives)} alternatives{origin}"
 
+    @property
+    def label(self) -> str:
+        return ", ".join(self.models)
+
+
+@dataclass(frozen=True)
+class Helper:
+    """A small kernel that every project's runs share, built for the types a run gives it: the lookup
+    of a skim by origin and destination (`codes` says the type of the skim's codes, None for float32
+    skims) or the draw of choices (`inverse_cdf`) and of zone samples (`sample_rows`)."""
+
+    function: str  # gather, gather_coded, inverse_cdf or sample_rows
+    codes: str | None = None  # gather_coded: "uint8" or "uint16"
+
+    @property
+    def label(self) -> str:
+        return f"{self.function} ({self.codes} codes)" if self.codes else self.function
+
+    @property
+    def what(self) -> str:
+        return {
+            "gather": "skim lookups, float32 skims",
+            "gather_coded": f"skim lookups, {self.codes} codes",
+            "inverse_cdf": "draws of choices",
+            "sample_rows": "draws of zone samples",
+        }[self.function]
+
 
 @dataclass
 class Result:
-    kernel: Kernel
+    kernel: "Kernel | Helper"
     seconds: float
     compiled: bool  # false: it was in the cache already
 
@@ -141,8 +176,69 @@ def store_coding(project: Project) -> tuple[dict[str, str], list[str]]:
     return {n: k for n, k in coding.items() if n not in odd}, missing
 
 
-def _warm(kernel: Kernel, coding: dict[str, str] | None = None, check: bool = False) -> Result:
+def built_coding(project: Project) -> tuple[dict[str, str], list[str]]:
+    """`store_coding`, once the project's skim store is built from its omx files if need be, as a run
+    builds it before its first step: a kernel compiles for the types of the skims it will read, so
+    the types are known only when the store is. The second part lists the stores that cannot be
+    built (no manifest and nothing to build them from)."""
+    project.world.skim_catalog.build_stores()
+    return store_coding(project)
+
+
+def helpers(coding: dict[str, str] | None = None) -> list[Helper]:
+    """The helper kernels a run uses besides the models' own, for the skims a store keeps as `coding` says."""
+    found = [Helper("gather")]
+    found += [Helper("gather_coded", kind) for kind in sorted(set((coding or {}).values()))]
+    return found + [Helper("inverse_cdf"), Helper("sample_rows")]
+
+
+_READY: set[Helper] = set()  # helpers this process has made ready
+
+
+def _helper_call(helper: Helper) -> tuple[object, tuple]:
+    """The kernel and a call over one row, with arrays of the types the run gives it (see `data.gather_od`,
+    `rng.pick` and `rng.sample_rows`): skims as a store holds them, read-only; the rest writable and contiguous."""
+    from . import _gather, _pick
+
+    def read_only(a: np.ndarray) -> np.ndarray:
+        a.flags.writeable = False
+        return a
+
+    ints, floats = np.zeros(1, dtype=np.int64), np.zeros((1, 1))
+    values = read_only(np.zeros(1, dtype=np.float32))
+    if helper.function == "gather":
+        return _gather.gather, (read_only(np.zeros((1, 1), dtype=np.float32)), ints, ints, ints, np.zeros(1))
+    if helper.function == "gather_coded":
+        codes = read_only(np.zeros((1, 1), dtype=str(helper.codes)))
+        return _gather.gather_coded, (codes, values, ints, ints, ints, np.zeros(1))
+    one = np.ones((1, 1))
+    if helper.function == "inverse_cdf":
+        return _pick.inverse_cdf, (one, floats.copy(), np.zeros((1, 1), dtype=np.int64), 1)
+    taken = np.zeros((1, 1), dtype=np.int64)
+    return _pick.sample_rows, (one, one.copy(), ints, floats.copy(), ints + 1, taken, taken.copy(), floats.copy())
+
+
+def _warm_helper(helper: Helper, check: bool = False) -> Result:
+    """Compile the helper's kernel for a run's types or load it; with `check`, only look at Numba's index."""
+    if helper in _READY:
+        return Result(helper, 0.0, False)
+    compiled, args = _helper_call(helper)
+    if check:
+        return Result(helper, 0.0, logsum_numba._in_cache(compiled, tuple(numba.typeof(a) for a in args)) is not True)  # type: ignore[arg-type]
+    with _cache.lock(f"helper-{helper.function}-{helper.codes or 'float32'}"):
+        start = time.perf_counter()
+        before = sum(compiled.stats.cache_misses.values())  # type: ignore[attr-defined]  # not in the stubs
+        compiled(*args)  # type: ignore[operator]  # one row: it compiles or loads, and computes nothing of use
+        seconds = time.perf_counter() - start
+        fresh = sum(compiled.stats.cache_misses.values()) > before  # type: ignore[attr-defined]
+    _READY.add(helper)
+    return Result(helper, seconds, fresh)
+
+
+def _warm(kernel: "Kernel | Helper", coding: dict[str, str] | None = None, check: bool = False) -> Result:
     """Compile the kernel or load it; with `check`, only say (in `compiled`) whether it would compile."""
+    if isinstance(kernel, Helper):
+        return _warm_helper(kernel, check)
     if isinstance(kernel.plan, LogsumPlan):
         seconds, compiled = logsum_numba.warm(kernel.plan, coding, check)
     else:
@@ -151,14 +247,14 @@ def _warm(kernel: Kernel, coding: dict[str, str] | None = None, check: bool = Fa
     return Result(kernel, seconds, compiled)
 
 
-def missing(kernels: list[Kernel], coding: dict[str, str] | None = None) -> list[Kernel]:
+def missing(kernels: "list[Kernel | Helper]", coding: dict[str, str] | None = None) -> "list[Kernel | Helper]":
     """The kernels Numba's cache does not hold yet, for the skims of the stores: a look at its
     index for each, with nothing loaded or compiled, so that a warm cache costs a fraction of a second."""
     return [k for k in kernels if _warm(k, coding, check=True).compiled]
 
 
 def compile_all(
-    kernels: list[Kernel], processes: int | None = None, coding: dict[str, str] | None = None
+    kernels: "list[Kernel | Helper]", processes: int | None = None, coding: dict[str, str] | None = None
 ) -> Iterator[Result]:
     """Compile the kernels, giving each result as it is done. In `processes` separate
     processes (default: one for each, up to the cores and MAX_PROCESSES); one runs here.
@@ -182,7 +278,7 @@ class Background:
     meanwhile). `wait` joins it and says what happened."""
 
     def __init__(self, project: Project, processes: int | None = None, coding: dict[str, str] | None = None):
-        self.kernels: list[Kernel] = []  # the ones the cache lacks, once the thread has found them
+        self.kernels: list[Kernel | Helper] = []  # the ones the cache lacks, once the thread has found them
         self.results: list[Result] = []
         self.failure: Exception | None = None
         self.started = time.perf_counter()
@@ -192,7 +288,7 @@ class Background:
     def _go(self, project: Project, processes: int | None, coding: dict[str, str] | None) -> None:
         try:
             kernels, _ = find(compiled_models(project))
-            self.kernels = missing(kernels, coding)
+            self.kernels = missing([*kernels, *(helpers(coding) if kernels else [])], coding)
             if self.kernels:
                 print(f"kernels: compiling the {len(self.kernels)} the cache lacks while the data loads", flush=True)
                 for done in compile_all(self.kernels, processes, coding):
@@ -219,8 +315,7 @@ def start(project: Project, processes: int | None = None) -> Background:
     """Start, in the background, compiling the kernels the project's models need and the cache
     lacks: the up-front compile of `choicegraph run`. `project` is made with `build=False`, so no
     data is loaded. Its skim store is built here if need be, before this returns, because a kernel
-    compiles for the types of its skims (`store_coding`); the planning of the kernels, the look at
+    compiles for the types of its skims (`built_coding`); the planning of the kernels, the look at
     the cache and the compiling go on in the background."""
-    project.world.skim_catalog.build_stores()
-    coding, _ = store_coding(project)
+    coding, _ = built_coding(project)
     return Background(project, processes, coding)
