@@ -125,14 +125,14 @@ def available_gb() -> float | None:
         return max(free, 0.0)
     import subprocess
 
-    try:  # macOS: free, inactive, speculative and purgeable pages are available
+    try:  # macOS: free, file-backed (the cache that can be dropped) and purgeable pages; "inactive" holds app memory
         out = subprocess.run(["vm_stat"], capture_output=True, text=True, timeout=5, check=True).stdout
         found = re.search(r"page size of (\d+) bytes", out)
         if found is None:
             return None
         size = int(found.group(1))
         pages = 0
-        for name in ("Pages free", "Pages inactive", "Pages speculative", "Pages purgeable"):
+        for name in ("Pages free", "File-backed pages", "Pages purgeable"):
             m = re.search(rf"{name}:\s+(\d+)", out)
             pages += int(m.group(1)) if m else 0
         return pages * size / 1e9
