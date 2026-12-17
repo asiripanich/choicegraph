@@ -168,7 +168,7 @@ def test_a_row_with_no_coefficient_in_any_column_is_no_term_and_is_not_translate
     (tmp_path / "s.csv").write_text(
         "Label,Description,Expression,car,bus\n"
         "util_ivt,time,time,coef_ivt,coef_ivt\n"
-        "util_blank,nothing,\"@reindex(land_use.area_type, df.dest_taz) < 2\",,\n"
+        'util_blank,nothing,"@reindex(land_use.area_type, df.dest_taz) < 2",,\n'
     )
     got = imp.import_spec(tmp_path / "s.csv", COEFS, model="m", unit="tours")
     assert got.skipped == []
