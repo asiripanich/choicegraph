@@ -230,6 +230,15 @@ models:
       file: PROBS_SPEC
       match: [primary_purpose, outbound, person_type]
       between: {start: [depart_range_start, depart_range_end]}
+  trip_destination:
+    skip: [purpose_index_num]   # the size terms are the spec's own, not a column of the trip
+    names: {od_logsum: logsum.trip_mode_out, dp_logsum: logsum.trip_mode_back}
+    skim_ends: {orig: "where(tour.tour_category == 'atwork', person.workplace_zone_id, person.home_zone_id)", dest: destination}
+    destination: {trips: true}
+    prepare:   # what the trip mode choice's logsums read of the trip: its person and household, and a subtour's parent
+      hhsize: person.household.hhsize
+      is_atwork_subtour: tour.tour_category == 'atwork'
+      parent_tour_mode: "where(tour.tour_category == 'atwork', tour.parent_tour.tour_mode, '')"
   trip_scheduling:
     probabilities:
       file: PROBS_SPEC
