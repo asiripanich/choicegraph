@@ -94,37 +94,61 @@ def parse(source: str, where: str = "") -> ast.AST:
     return tree
 
 
-def aggregates(tree: ast.AST) -> list[ast.Call]:
-    """The aggregate calls in an expression; each becomes one column named by its text."""
-    return [
+# What an expression reads is asked of the same (shared, never changed) trees many times: for every chunk of every
+# step, and by each aggregate for every formula of its table. The answers are kept per tree; callers get their own copy.
+@functools.lru_cache(maxsize=None)
+def _aggregates(tree: ast.AST) -> tuple[ast.Call, ...]:
+    return tuple(
         n
         for n in ast.walk(tree)
         if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in AGGREGATES
-    ]
+    )
+
+
+def aggregates(tree: ast.AST) -> list[ast.Call]:
+    """The aggregate calls in an expression; each becomes one column named by its text."""
+    return list(_aggregates(tree))
+
+
+@functools.lru_cache(maxsize=None)
+def _inside_aggregates(tree: ast.AST) -> frozenset[int]:
+    return frozenset(id(c) for a in _aggregates(tree) for arg in a.args for c in ast.walk(arg))
 
 
 def _outside_aggregates(tree: ast.AST) -> set[int]:
     """ids of nodes inside an aggregate's arguments (they read another table)."""
-    return {id(c) for a in aggregates(tree) for arg in a.args for c in ast.walk(arg)}
+    return set(_inside_aggregates(tree))
+
+
+@functools.lru_cache(maxsize=None)
+def _names(tree: ast.AST) -> frozenset[str]:
+    skip = _inside_aggregates(tree)
+    called = {id(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call)} | skip
+    inner = {id(c) for a in ast.walk(tree) if isinstance(a, ast.Attribute) for c in ast.walk(a.value)}
+    return frozenset(
+        n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and id(n) not in called and id(n) not in inner
+    )
 
 
 def names(tree: ast.AST) -> set[str]:
     """Bare column names an expression reads (aggregates' insides excluded)."""
-    skip = _outside_aggregates(tree)
-    called = {id(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call)} | skip
-    inner = {id(c) for a in ast.walk(tree) if isinstance(a, ast.Attribute) for c in ast.walk(a.value)}
-    return {n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and id(n) not in called and id(n) not in inner}
+    return set(_names(tree))
 
 
-def paths(tree: ast.AST) -> set[str]:
-    """Dotted link paths an expression reads, e.g. {'parcel.zone_id'}."""
+@functools.lru_cache(maxsize=None)
+def _paths(tree: ast.AST) -> frozenset[str]:
     out = set()
-    inner = _outside_aggregates(tree)
+    inner = set(_inside_aggregates(tree))
     for n in ast.walk(tree):
         if isinstance(n, ast.Attribute) and id(n) not in inner:
             out.add(ast.unparse(n))
             inner |= {id(c) for c in ast.walk(n.value)}
-    return out
+    return frozenset(out)
+
+
+def paths(tree: ast.AST) -> set[str]:
+    """Dotted link paths an expression reads, e.g. {'parcel.zone_id'}."""
+    return set(_paths(tree))
 
 
 def compared(tree: ast.AST) -> list[tuple[ast.AST, object]]:

@@ -31,9 +31,10 @@ A table writes every column it holds, as ActivitySim does: the stored ones (attr
 then the derived ones, which are formulas over the others. `columns:` only says which come first, and `only: true`
 writes just those.
 
-The households of a table go through in chunks (`chunk_mb`), the derived columns and link hops worked out for one
-chunk of households at a time, and each chunk is appended to the file as it is made, so the widened table is never
-held whole. In a run in blocks, each block writes its own households' file and the combine phase puts them one after another.
+The households go through in chunks (`chunk_mb`): one copy of the world holds a chunk's households (their persons,
+tours and trips), every table's rows for them are worked out from it (derived columns, link hops, logsums read from the
+log for those rows alone) and appended to each file, and the copy is let go before the next chunk. So no table is ever
+held widened whole, and the step holds one chunk above the world, whatever the number of households. In a run in blocks, each block writes its own households' file and the combine phase puts them one after another.
 """
 
 from __future__ import annotations
@@ -301,11 +302,14 @@ def written_name(project: Project, table: str, out_name: str, what: str) -> str:
     return what + SUFFIX if what in links and not what.endswith(SUFFIX) else what
 
 
-def logsums(project: Project, models: tuple[str, ...]) -> pl.DataFrame:
+def logsums(project: Project, models: tuple[str, ...]) -> pl.LazyFrame:
     """key, logsum of the choosers of these models (the rows of one table that several models choose for, such as
     tour mode choice and at-work subtour mode choice): from this run's log, and from the log of the save a block
-    carried on from (the choices the shared phase made, which the block's own log does not hold)."""
-    found: list[pl.DataFrame] = []
+    carried on from (the choices the shared phase made, which the block's own log does not hold).
+
+    A scan of the two columns, not the rows themselves: each chunk of households reads only its own rows' logsums
+    (chunk_frame), so the step never holds every chooser's logsum, nor the log's other columns."""
+    found: list[pl.LazyFrame] = []
     logs = [project.log]
     saved = getattr(project, "_saved_run", None)
     if saved is not None and not project.team.alone:
@@ -314,12 +318,10 @@ def logsums(project: Project, models: tuple[str, ...]) -> pl.DataFrame:
         logs.append(ChoiceLog.load(Layout.of(saved).log, None))
     for model in models:
         for log in logs:
-            df = log.choices(model)
-            if df.height:
-                found.append(df.select(pl.col("key").cast(pl.Int64), pl.col("logsum").cast(pl.Float32)))
+            found += log.scan_choices(model, ("key", "logsum"))
     if not found:
         raise SpecError(f"logsum({', '.join(models)}): the run has no choices of these models")
-    return pl.concat(found).unique(subset="key", keep="last", maintain_order=True)
+    return pl.concat([f.select(pl.col("key").cast(pl.Int64), pl.col("logsum").cast(pl.Float32)) for f in found])
 
 
 def chunk_frame(
@@ -346,8 +348,14 @@ def chunk_frame(
             out.append(pl.lit(extras[what]).alias(out_name or what))
             continue
         if (named := logsum_of(what)) is not None:
-            keyed = (sums or {})[named] if sums and named in sums else logsums(project, named)
-            joined = df.select(e.key).join(keyed, left_on=e.key, right_on="key", how="left", maintain_order="left")
+            scan = (sums or {})[named] if sums and named in sums else logsums(project, named)
+            keys = df[e.key].cast(pl.Int64)
+            keyed = scan.filter(pl.col("key").is_in(keys.implode())).unique(
+                subset="key", keep="last", maintain_order=True
+            )
+            joined = df.select(keys).join(
+                keyed.collect(), left_on=e.key, right_on="key", how="left", maintain_order="left"
+            )
             out.append(pl.lit(joined["logsum"]).alias(out_name or what))
             continue
         filled = fill_of(what)
@@ -361,7 +369,8 @@ def chunk_frame(
     if not spec["only"]:
         links = {link.name for link in project.declarations.one_links(table)}
         taken = {x for x in (_name(o) for o in out)}
-        for c in [*(c for c in df.columns if c not in derived), *(c for c in df.columns if c in derived)]:
+        # derived in the order the table declares them: what a snapshot worked out first must not move them
+        for c in [*(c for c in df.columns if c not in derived), *(c for c in e.derived if c in df.columns)]:
             if c in used:
                 continue
             name = c + SUFFIX if c in links and not c.endswith(SUFFIX) else c
@@ -386,37 +395,57 @@ def write_tables(
     joined: bool = True,
 ) -> None:
     """Write each table of `tables` to folder/<file>.<format>, a chunk of households at a time.
-    joined False leaves the files as parquet files for join_tables to put together (a block of a run in blocks)."""
+    joined False leaves the files as parquet files for join_tables to put together (a block of a run in blocks).
+
+    The chunks are the outer loop: one copy of the world holds a chunk's households, and every table is written from
+    it, so a household's derived columns are worked out once for all the tables that read them (persons and trips read
+    their household's), and the copy is let go before the next chunk. What the step holds above the world is then one
+    chunk's, whatever the number of households."""
     from .call import DEFAULT_CHUNK_MB
 
     folder.mkdir(parents=True, exist_ok=True)
     chunks = household_chunks(project, chunk_mb or DEFAULT_CHUNK_MB)
-    sums: dict[tuple[str, ...], pl.DataFrame] = {}
+    specs = []
     for spec in tables.values():
-        table = spec["table"]
-        if table not in project.declarations.entities:
-            warnings.warn(f"tables: {table!r} is not a declared table", stacklevel=2)
+        if spec["table"] not in project.declarations.entities:
+            warnings.warn(f"tables: {spec['table']!r} is not a declared table", stacklevel=2)
             continue
+        specs.append(spec)
+    sums: dict[tuple[str, ...], pl.LazyFrame] = {}
+    for spec in specs:
         for _, what in spec["columns"] or ():
             if (named := logsum_of(what)) is not None and named not in sums:
                 sums[named] = logsums(project, named)
-        held = table in chunks.ids and chunks.n > 1
+    files: dict[str, list[Path]] = {}
+    for spec in specs:
         scratch = folder / f".{spec['file']}"
         shutil.rmtree(scratch, ignore_errors=True)
         scratch.mkdir()
-        files: list[Path] = []
-        for c in range(chunks.n if held else 1):
-            part = chunks.project(project, c) if held else project
-            frame = chunk_frame(part, table, spec, sums)
-            files.append(scratch / f"{c:05d}.parquet")
-            frame.write_parquet(files[-1])
-            del frame, part
+        files[spec["file"]] = []
+    split = [s for s in specs if s["table"] in chunks.ids and chunks.n > 1]
+    for c in range(chunks.n if split else 0):
+        part = chunks.project(project, c)
+        for spec in split:
+            _write_part(chunk_frame(part, spec["table"], spec, sums), folder, spec, files)
+        part.world._snapshot = None  # the snapshot and the world refer to each other: let both go now, not at gc
+        del part
+    for spec in specs:
+        if spec not in split:
+            _write_part(chunk_frame(project, spec["table"], spec, sums), folder, spec, files)
+    for spec in specs:
         target = folder / f"{spec['file']}.parquet"
-        _stack(files, target)
-        shutil.rmtree(scratch)
+        _stack(files[spec["file"]], target)
+        shutil.rmtree(folder / f".{spec['file']}")
         if joined and format == "csv":
             pl.scan_parquet(target).sink_csv(target.with_suffix(".csv"))
             target.unlink()
+
+
+def _write_part(frame: pl.DataFrame, folder: Path, spec: dict[str, Any], files: dict[str, list[Path]]) -> None:
+    """One chunk of a table, to the table's scratch folder in chunk order."""
+    found = files[spec["file"]]
+    found.append(folder / f".{spec['file']}" / f"{len(found):05d}.parquet")
+    frame.write_parquet(found[-1])
 
 
 def _stack(files: list[Path], target: Path) -> None:
