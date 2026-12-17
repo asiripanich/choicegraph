@@ -54,6 +54,11 @@ choosers had to leave, not what a zone is worth, and most zones end closed.
 (ActivitySim's MODE_CHOICE_LOGSUM_COLUMN_NAME), for later models to read:
 
       with: {keep: {workplace_modechoice_logsum: tour_mode_choice}}
+
+`logsum_as:` stores the model's own logsum (the log of the sum over the zones of exp(utility) the chooser
+faced; ActivitySim's DEST_CHOICE_LOGSUM_COLUMN_NAME) in a column of the choosers:
+
+      with: {logsum_as: workplace_location_logsum}
 """
 
 from __future__ import annotations
@@ -93,20 +98,25 @@ _SP = {
 def location(step, model, compiled):
     where = f"{model.name} (kind activitysim.location)"
     opts = step.step.options.get("with") or {}
-    if set(opts) - {"shadow_pricing", "keep"}:
-        raise SpecError(f"{where}: with: takes shadow_pricing: and keep: only")
+    if set(opts) - {"shadow_pricing", "keep", "logsum_as"}:
+        raise SpecError(f"{where}: with: takes shadow_pricing:, keep: and logsum_as: only")
     keep = opts.get("keep") or {}
     for name in keep.values():
         if name not in compiled.spec.logsums:
             raise SpecError(
                 f"{where}: keep: {name!r} is not one of the spec's logsums: {sorted(compiled.spec.logsums)}"
             )
-    if keep and step.mode != "micro":
-        raise SpecError(f"{where}: keep: stores a value at the zone each chooser chose, so it runs in micro mode")
+    as_column = opts.get("logsum_as")
+    if (keep or as_column) and step.mode != "micro":
+        raise SpecError(f"{where}: keep: and logsum_as: store a value for each chooser, so they run in micro mode")
     prepared = step.prepare(model)
     final = _simulate(step, model, compiled, prepared, opts, where)
+    values = {}
     if keep and len(final.keys):
         values = {column: _logsum_at(step, compiled, prepared, final, name) for column, name in keep.items()}
+    if as_column and len(final.keys):  # ActivitySim's DEST_CHOICE_LOGSUM_COLUMN_NAME: the model's own logsum
+        values[str(as_column)] = final.logsum
+    if values:
         step.project._keep(model, final.keys, values)
     return final
 
@@ -169,9 +179,9 @@ def call_inputs(call, shadow):
 
 
 def writes(model, options) -> dict[str, list[str]]:
-    """The columns `keep:` stores on the choosers, for lint and the graph."""
-    keep = options.get("keep") or {}
-    return {model.choosers: list(keep)} if keep else {}
+    """The columns `keep:` and `logsum_as:` store on the choosers, for lint and the graph."""
+    columns = [*(options.get("keep") or {}), *([str(options["logsum_as"])] if options.get("logsum_as") else [])]
+    return {model.choosers: columns} if columns else {}
 
 
 def meets(model, options: dict) -> str | None:

@@ -22,7 +22,7 @@ from . import accessibility, annotate, cdap, location, scheduling, segments
 from . import spec as imp
 from .configs import Configs
 from .report import ModelLine, Report
-from .tables import Tables, read_tables, targets
+from .tables import TABLES, Tables, read_tables, self_reads, targets
 
 PARENTS = {
     "persons": {"households": "household"},
@@ -48,7 +48,7 @@ def import_project(config_dirs: list, out: str | Path, name: str | None = None) 
     out = Path(out)
     settings = cfgs.settings()
     report = Report()
-    wiring = yaml.safe_load((resources.files(__package__) / "wiring.yaml").read_text())
+    wiring = yaml.safe_load(_wiring_text(cfgs))
     ext = _data("models.yaml")["models"]
     name = name or re.sub(
         r"\W+", "_", cfgs.dirs[0].parent.name if cfgs.dirs[0].name == "configs" else cfgs.dirs[0].name
@@ -291,10 +291,15 @@ def import_model(
         }
         pre_csv = cfgs.path((yml.get("preprocessor") or {}).get("SPEC"))
         if pre_csv is not None:
+            # a mode choice's logsum is also computed for a person's or a trip's chooser, which has no `person` of its
+            # own: the columns of the merged tables are the chooser's (the callers' prepare: gives them)
+            chooser_names = {
+                k: f"chooser.{k}" if re.match(r"(person|household|tour)\.", v) else v for k, v in names.items()
+            }
             mode_derived, mode_skipped = imp.import_preprocessor(
                 pre_csv,
                 constants=constants,
-                names={**names, **mode.get("names", {})},
+                names={**chooser_names, **mode.get("names", {})},
                 flags=flags,
                 skip=set(mode.get("skip", [])),  # rows that the prepare: block below gives
             )
@@ -387,6 +392,8 @@ def import_model(
                 sample.coefficients.write_csv(folder / f"{model}_sample.csv")
                 (folder / f"{model}_sample.yaml").write_text(imp.dump_yaml(sample.yaml))
         elif over.get("destination") is not None:
+            if yml.get("DEST_CHOICE_LOGSUM_COLUMN_NAME"):
+                tables.dest_logsum[label] = str(yml["DEST_CHOICE_LOGSUM_COLUMN_NAME"])
             selector = yml.get("SIZE_TERM_SELECTOR") or yml.get("MODEL_SELECTOR")
             top = location.top_keys(yml, cfgs, unit=unit, model=model)
             report.notes += location.destination(got, yml, cfgs, unit=unit, selector=selector, model=model)
@@ -467,7 +474,7 @@ def import_model(
         report.notes.append(
             f"{asim}: reads mode_choice_logsum without LOGSUM_SETTINGS (ActivitySim does not set it): read as 0"
         )
-    _wire(got, over, cfgs, folder, report, asim)
+    _wire(got, over, cfgs, folder, report, asim, tables)
     if (over.get("alternatives_rename") or {}).get("alt") == "tdd":  # tour scheduling reads alt.duration
         tables.alt_derived.setdefault("tdd_alts", {}).setdefault("duration", "end - start")
     if got.skipped or skipped:
@@ -555,6 +562,22 @@ def _household_columns(spec: dict, prepare: dict, unit: str, tables: Tables) -> 
     return out
 
 
+_MTC_PERIODS = [(5, "EA"), (9, "AM"), (14, "MD"), (18, "PM"), (24, "EV")]
+
+
+def _wiring_text(cfgs: Configs) -> str:
+    """wiring.yaml, with its skim period chains (written for MTC's five periods) made of the configs' own
+    network_los.yaml skim_time_periods."""
+    text = (resources.files(__package__) / "wiring.yaml").read_text()
+    periods = _periods(cfgs)
+    if not periods:
+        return text
+    for column in ("start", "end", "depart"):
+        mtc = scheduling._chain(column, [(hi, repr(label)) for hi, label in _MTC_PERIODS], "<=")
+        text = text.replace(mtc, scheduling._chain(column, [(hi, repr(label)) for hi, label in periods], "<="))
+    return text
+
+
 def _periods(cfgs: Configs) -> list[tuple[int, str]]:
     try:
         return scheduling.period_edges(cfgs)
@@ -626,7 +649,9 @@ def _finish(got: imp.Imported, entry: dict, tables: Tables, wiring: dict, over: 
                 got.yaml["availability"] = {rename.get(k, k): v for k, v in got.yaml["availability"].items()}
 
 
-def _wire(got: imp.Imported, over: dict, cfgs: Configs, folder: Path, report: Report, asim: str) -> None:
+def _wire(
+    got: imp.Imported, over: dict, cfgs: Configs, folder: Path, report: Report, asim: str, tables: Tables
+) -> None:
     """What wiring.yaml says about this model: renamed alternatives, the spec keys no config file holds
     (filter, files, sequence ...), and the files those keys name, copied beside the spec."""
     rename = over.get("alternatives_rename") or {}
@@ -642,6 +667,11 @@ def _wire(got: imp.Imported, over: dict, cfgs: Configs, folder: Path, report: Re
         else:
             (folder / name).write_bytes(src.read_bytes())
     spec = dict(over.get("spec") or {})
+    for column, extra in (over.get("exclude") or {}).items():  # a model that ran before this one marks who is left out
+        if column in tables.done.get(got.yaml["unit"], set()) and spec.get("filter"):
+            spec["filter"] = (
+                f"({spec['filter']}) and {extra}" if " or " in spec["filter"] else f"{spec['filter']} and {extra}"
+            )
     if not spec:
         return
     wired_av = spec.pop("availability", None)
@@ -706,6 +736,7 @@ def _write_project(
 ) -> None:
     data = out / "packages" / "activitysim"  # the tables' columns add to the extension's entities.yaml
     data.mkdir(parents=True, exist_ok=True)
+    _store_destination_logsums(data / "models", tables, steps, written)
     _discover_inputs(data / "models", tables)
     _complete_chooser_columns(data / "models", tables)
     entities: dict = {}
@@ -750,10 +781,22 @@ def _write_project(
     }
     taz = cfgs.yaml("network_los").get("taz_skims")
     omx = taz.get("omx") if isinstance(taz, dict) else taz
-    if isinstance(omx, str) and "*" in omx:
-        report.notes.append(
-            f"network_los taz_skims is the pattern {omx}: name the skims file under skims: in project.yaml"
+    if isinstance(omx, str) and "*" in omx:  # a pattern: the files of the example's data folder that it matches
+        found = (
+            sorted(f.name for f in (cfgs.dirs[0].parent / "data").glob(omx))
+            if (cfgs.dirs[0].parent / "data").is_dir()
+            else []
         )
+        if found:
+            project["skims"] = {"store": "{skim_store}", "omx": ["{data_dir}/" + f for f in found]}
+            tables.options["skim_store"] = "inputs/skims/base"
+            report.notes.append(
+                f"network_los taz_skims is the pattern {omx}: it matched {', '.join(found)} next to the configs"
+            )
+        else:
+            report.notes.append(
+                f"network_los taz_skims is the pattern {omx}: name the skims files under skims: in project.yaml"
+            )
     elif isinstance(omx, str):
         project["skims"] = {"store": "{skim_store}", "omx": "{data_dir}/" + omx}
         tables.options["skim_store"] = "inputs/skims/base"
@@ -766,10 +809,21 @@ def _write_project(
 
 
 CHOOSER_PARENTS = {  # a chooser's table -> the tables whose columns ActivitySim merges onto it, nearest first
-    "persons": [("households", "household")],
-    "tours": [("persons", "person"), ("households", "person.household")],
-    "trips": [("tours", "tour"), ("persons", "person"), ("households", "person.household")],
-    "joint_tour_participants": [("persons", "person"), ("tours", "tour"), ("households", "person.household")],
+    "households": [("zones", "home_zone_id")],  # persons_merged and the tables after it carry the home zone's columns
+    "persons": [("households", "household"), ("zones", "household.home_zone_id")],
+    "tours": [("persons", "person"), ("households", "person.household"), ("zones", "person.household.home_zone_id")],
+    "trips": [
+        ("tours", "tour"),
+        ("persons", "person"),
+        ("households", "person.household"),
+        ("zones", "person.household.home_zone_id"),
+    ],
+    "joint_tour_participants": [
+        ("persons", "person"),
+        ("tours", "tour"),
+        ("households", "person.household"),
+        ("zones", "person.household.home_zone_id"),
+    ],
 }
 
 _READS = (  # (table, how a written spec names a column of it)
@@ -777,6 +831,26 @@ _READS = (  # (table, how a written spec names a column of it)
     ("persons", re.compile(r"\bperson\.(\w+)")),
     ("households", re.compile(r"\b(?:person\.)?household\.(\w+)")),
 )
+
+
+def _store_destination_logsums(models: Path, tables: Tables, steps: list, written: dict) -> None:
+    """A location model's DEST_CHOICE_LOGSUM_COLUMN_NAME, when a later spec reads it (MWCOG's work from home reads
+    workplace_location_logsum): the step stores the model's logsum there (with: logsum_as:)."""
+    if not tables.dest_logsum:
+        return
+    texts = {p.name: p.read_text() for p in models.glob("*.yaml")}
+    for step in steps:
+        label = Path(str(step.get("spec", ""))).stem
+        name = tables.dest_logsum.get(label)
+        if name is None:
+            continue
+        reads = any(re.search(rf"\bchooser\.{re.escape(name)}\b", t) for k, t in texts.items() if k != f"{label}.yaml")
+        if reads:
+            step.setdefault("with", {})["logsum_as"] = name
+            unit = (yaml.safe_load(texts.get(f"{label}.yaml", "")) or {}).get("unit")
+            if unit and name not in written.get(unit, []):
+                written.setdefault(unit, []).append(name)
+            tables.done.setdefault(str(unit), set()).add(name)
 
 
 def _discover_inputs(models: Path, tables: Tables) -> None:
@@ -792,6 +866,7 @@ def _discover_inputs(models: Path, tables: Tables) -> None:
             set(entity.get("attrs") or []) | set(entity.get("links") or {}) | set(entity.get("derived") or {})
         )
         have[table] |= set(tables.done.get(table, ())) | set(tables.agg_derived.get(table, {}))
+    later: list[tuple[str, str]] = []  # a persons or households model's chooser.X: the table's own, or a parent's
     for path in sorted(models.glob("*.yaml")):
         text = path.read_text()
         spec = yaml.safe_load(text) or {}
@@ -800,12 +875,18 @@ def _discover_inputs(models: Path, tables: Tables) -> None:
         for table, pattern in _READS:
             reads += [(table, c) for c in pattern.findall(text)]
         unit = spec.get("unit")
-        if unit in tables.open:  # a persons or households model reads its own table's columns as the chooser's
-            reads += [(unit, c) for c in re.findall(r"\bchooser\.(\w+)", text) if c not in made]
+        if unit in tables.open:
+            later += [(unit, c) for c in re.findall(r"\bchooser\.(\w+)", text) if c not in made]
         for table, column in reads:
             if table in tables.open and column not in have[table] and not column.startswith("_"):
                 have[table].add(column)
                 tables.discovered.setdefault(table, []).append(column)
+    parents = {"persons": ("households", "zones"), "households": ("zones",)}
+    for table, column in later:
+        above = set().union(*(have.get(t, set()) for t in parents.get(table, ())))
+        if column not in have[table] and column not in above and not column.startswith("_"):
+            have[table].add(column)
+            tables.discovered.setdefault(table, []).append(column)
 
 
 def _complete_chooser_columns(models: Path, tables: Tables) -> None:
@@ -898,13 +979,20 @@ def annotate_tables(
         aliases=tables.aliases,
     )
     for table, csvs in tables.annotate.items():
+        if table in tables.open:  # a column the file has and its annotate file changes: the file's is `<name>_input`
+            for _name, path in csvs:
+                for column in self_reads(path, {v: k for k, v in TABLES.items()}.get(table, table)):
+                    tables.input_columns.setdefault(table, set()).add(column)
+                    if column not in tables.columns.setdefault(table, []):
+                        tables.columns[table].append(column)
         made = {t for _name, path in csvs for t in targets(path)}
         for column in sorted(made & tables.input_columns.get(table, set())):
             state.renames.setdefault(table, {})[column] = f"{column}_input"
             decl = tables.inputs[table]
-            original = next((a for a, b in decl.get("rename", {}).items() if b == column), column)
-            decl.setdefault("rename", {})[original] = f"{column}_input"
-            tables.columns[table] = [c for c in tables.columns[table] if c != column] + [f"{column}_input"]
+            if f"{column}_input" not in decl.get("rename", {}).values():  # not already read as <column>_input
+                original = next((a for a, b in decl.get("rename", {}).items() if b == column), column)
+                decl.setdefault("rename", {})[original] = f"{column}_input"
+                tables.columns[table] = [c for c in tables.columns[table] if c != column] + [f"{column}_input"]
             columns[table].add(f"{column}_input")
     out: dict[str, dict[str, str]] = {}
     for table, csvs in tables.annotate.items():

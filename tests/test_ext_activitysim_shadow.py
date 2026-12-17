@@ -153,7 +153,7 @@ def test_ctramp_term_is_the_size_factor():
     [
         ("{shadow_pricing: {method: fancy}}", "one of"),
         ("{shadow_pricing: {tolerance: 1}}", "unknown"),
-        ("{other: 1}", "shadow_pricing: and keep: only"),
+        ("{other: 1}", "keep: and logsum_as: only"),
         ("{keep: {reach: mode}}", "not one of the spec's logsums"),
         ("{shadow_pricing: {damping: 2}}", "damping"),
         ("{shadow_pricing: {scale_targets: 2}}", "scale_targets"),
