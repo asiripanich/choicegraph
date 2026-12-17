@@ -5,7 +5,6 @@ coef_mpg,,0.007
 coef_crange,,0.018
 coef_crangeltwk,,-0.781
 coef_ln_chpc_ev,,354.347
-coef_unavail,,-999
 coef_cprice0,,-0.00010
 coef_cprice25,,-0.00009
 coef_cprice50,,-0.00008

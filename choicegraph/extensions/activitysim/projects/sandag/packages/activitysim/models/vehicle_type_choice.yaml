@@ -13,6 +13,10 @@ alternatives_from: vehicle_types
 files: {vehicle_types: vehicle_type_data.csv}   # where the table comes from: a file beside this spec
 coefficients: vehicle_type_choice.csv
 alternatives: [vehicle_type]
+availability:
+  vehicle_type: >-
+    not (household.av_ownership and not alt.is_av and household.num_hh_veh_owned == 0)
+    and not (not household.av_ownership and alt.is_av)
 utilities:
   - p.coef_ln_nmods * (log(1 + alt.NumModels))
   - p.coef_ln_nmakes * (log(1 + alt.NumMakes))
@@ -20,8 +24,6 @@ utilities:
   - p.coef_crange * (alt.Range)
   - p.coef_crangeltwk * (where((alt.Range < household.avg_hh_dist_to_work * 2) and (alt.fuel_type=='BEV'), 1, 0))
   - p.coef_ln_chpc_ev * (log(1 + 0.00034592) * ((alt.fuel_type=='PEV') or (alt.fuel_type=='BEV')))
-  - p.coef_unavail * (household.av_ownership and not alt.is_av and household.num_hh_veh_owned == 0)
-  - p.coef_unavail * (not household.av_ownership and alt.is_av)
   - p.coef_cprice0 * (((household.income17 < 25000) and (household.income17 > -1)) * alt.NewPrice)
   - p.coef_cprice25 * (((household.income17 < 50000) and (household.income17 >= 25000)) * alt.NewPrice)
   - p.coef_cprice50 * (((household.income17 < 100000) and (household.income17 >=50000)) * alt.NewPrice)

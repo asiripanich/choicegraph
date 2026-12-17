@@ -22,9 +22,10 @@ prepare:
 
 alternatives: [zone]
 utilities:
-  - p.parking_size * where(alt.parking_spaces > 0, log(max(alt.parking_spaces, 1)), -999)
+  - p.parking_size * log(max(alt.parking_spaces, 1))
   - p.walk_distance * vd.DISTWALK
-  - p.unavailable * (vd.DISTWALK == 0)
-  - p.unavailable * ((vd.DISTWALK > 0.75) * (alt.zone_id != chooser.destination))
 availability:
-  zone: alt.is_parking_zone                 # ALTERNATIVE_FILTER_COLUMN_NAME
+  zone: >-
+    alt.is_parking_zone and alt.parking_spaces > 0 and vd.DISTWALK != 0
+    and not (vd.DISTWALK > 0.75 and alt.zone_id != chooser.destination)
+  # was zone: alt.is_parking_zone                 # ALTERNATIVE_FILTER_COLUMN_NAME

@@ -586,6 +586,9 @@ def _add_step(
     parts = [model, getattr(model, "spec", None)]
     parts += model.parts() if isinstance(model, ExtensionModel) else []
     g.notes += [n for p in parts for n in getattr(p, "notes", ()) if n not in g.notes]
+    for part in parts:
+        if isinstance(part, ChoiceModel):
+            _note_unavailable_coefficients(g, where, part)
 
     spec: ExtensionModel | ChoiceModel
     own: set[str] = set()  # columns the model's prepare: makes for itself
@@ -986,6 +989,36 @@ def _note_utilities_without_kernel(g, where, model: ChoiceModel) -> None:
         note = f"{where} {model.name}: its kernel is given from NumPy: {', '.join(ast.unparse(t) for t in plan.givens)}"
     if note not in g.notes:
         g.notes.append(note)
+
+
+UNAVAILABLE_AT = -999.0  # a coefficient at or below this reads as ActivitySim's way to mark an alternative unavailable
+
+
+def _note_unavailable_coefficients(g, where, model: ChoiceModel) -> None:
+    """Warn, from the specs alone, about a coefficient the spec uses whose value is -999 or lower: such a term
+    computes utilities for an alternative that can never win. availability: skips them instead, and
+    makes a chooser with nothing available stop, where -999 terms pick one silently. A calibrated value that is
+    meant to be that low stays as it is; the note only points."""
+    if not model.coefficients:
+        return
+    import polars as pl
+
+    from ..engine import load_coefficients
+
+    try:
+        table = load_coefficients(model.coefficients)
+    except (SpecError, OSError, KeyError, TypeError, ValueError, pl.exceptions.PolarsError):
+        return  # reported where the model is compiled
+    used = model.parameter_names()
+    low = table.filter(pl.col("name").is_in(used) & (pl.col("value") <= UNAVAILABLE_AT))
+    for name, rows in low.group_by("name", maintain_order=True):
+        note = (
+            f"{where} {model.name}: coefficient {name[0]} is at or below {UNAVAILABLE_AT:g} in {rows.height} "
+            f"rows of {Path(model.coefficients).name}; if it marks an alternative unavailable, write "
+            f"availability: for it instead (a calibrated value that low is fine)"
+        )
+        if note not in g.notes:
+            g.notes.append(note)
 
 
 def _note_without_kernel(g, where, model: ChoiceModel, name: str, sub: ChoiceModel) -> None:

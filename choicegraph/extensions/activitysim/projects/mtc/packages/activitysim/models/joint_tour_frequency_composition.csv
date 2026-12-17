@@ -1,5 +1,4 @@
 name,index,value
-coef_unavailable,"",-999.0
 coef_constant_for_shopping_tour,"",0.0
 coef_constant_for_maintenance_tour,"",-1.477
 coef_constant_for_eating_out_tour,"",0.5796

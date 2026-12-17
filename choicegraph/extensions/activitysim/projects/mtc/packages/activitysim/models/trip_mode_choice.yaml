@@ -200,13 +200,13 @@ availability:
   DRIVEALONEPAY: |-
     not (sovtoll_available == False) and not (chooser.auto_ownership == 0) and not (chooser.age < 16) and not (is_joint == True) and not (chooser.is_atwork_subtour and (not work_tour_is_SOV)) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_walk_transit) and not (tour_mode_is_drive_transit) and not (tour_mode_is_ride_hail) and not (chooser.num_escortees >= 1)
   SHARED2FREE: |-
-    not (hov2_available == False) and not (is_joint and chooser.number_of_participants > 2) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_drive_transit) and not (chooser.num_escortees >= 2)
+    not (hov2_available == False) and not (is_joint and chooser.number_of_participants > 2) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_drive_transit) and not (chooser.num_escortees >= 2) and not (is_indiv and tour_mode_is_SOV and chooser.primary_purpose != 'escort')
   SHARED2PAY: |-
-    not (hov2toll_available == False) and not (is_joint and chooser.number_of_participants > 2) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_drive_transit) and not (chooser.num_escortees >= 2)
+    not (hov2toll_available == False) and not (is_joint and chooser.number_of_participants > 2) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_drive_transit) and not (chooser.num_escortees >= 2) and not (is_indiv and tour_mode_is_SOV and chooser.primary_purpose != 'escort')
   SHARED3FREE: |-
-    not (hov3_available == False) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_drive_transit)
+    not (hov3_available == False) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_drive_transit) and not (is_indiv and tour_mode_is_SOV and chooser.primary_purpose != 'escort') and not (is_indiv and tour_mode_is_SR2)
   SHARED3PAY: |-
-    not (hov3toll_available == False) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_drive_transit)
+    not (hov3toll_available == False) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_drive_transit) and not (is_indiv and tour_mode_is_SOV and chooser.primary_purpose != 'escort') and not (is_indiv and tour_mode_is_SR2)
   WALK: not (tour_mode_is_drive_transit) and not (tour_mode_is_walk and od.DISTWALK > 3)
   BIKE: |-
     not (chooser.is_atwork_subtour and (not work_tour_is_bike)) and not (tour_mode_is_auto) and not (tour_mode_is_walk) and not (tour_mode_is_walk_transit) and not (tour_mode_is_drive_transit) and not (tour_mode_is_ride_hail) and not (tour_mode_is_walk and od.DISTBIKE > 8)

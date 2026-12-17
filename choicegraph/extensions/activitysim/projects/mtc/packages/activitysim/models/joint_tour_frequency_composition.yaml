@@ -30,6 +30,11 @@ prepare:
     othdiscr_accessibility: 0
 alternatives:
 - alt
+availability:
+  alt: >-
+    not (chooser.num_travel_active_adults < 2 and (alt.party1 == 1 or alt.party2 == 1))
+    and not (chooser.num_travel_active_children < 2 and (alt.party1 == 2 or alt.party2 == 2))
+    and not (chooser.num_travel_active_adults * chooser.num_travel_active_children == 0 and (alt.party1 == 3 or alt.party2 == 3))
 utilities:
   - p.coef_constant_for_shopping_tour * (alt.shopping)
   - p.coef_constant_for_maintenance_tour * (alt.othmaint)
@@ -110,9 +115,6 @@ utilities:
   - p.coef_log_of_max_window_overlaps_between_adults * (chooser.log_time_window_overlap_adult*(alt.party1==1)+chooser.log_time_window_overlap_adult*(alt.party2==1))
   - p.coef_log_of_max_window_overlaps_between_children * ((chooser.log_time_window_overlap_child*(alt.party1==2)+chooser.log_time_window_overlap_child*(alt.party2==2)))
   - p.coef_log_of_max_window_overlaps_between_adult_child * ((chooser.log_time_window_overlap_adult_child*(alt.party1==3)+chooser.log_time_window_overlap_adult_child*(alt.party2==3)))
-  - p.coef_unavailable * ((chooser.num_travel_active_adults < 2)*(((alt.party1==1)+(alt.party2==1))>0))
-  - p.coef_unavailable * ((chooser.num_travel_active_children < 2)*(((alt.party1==2)+(alt.party2==2))>0))
-  - p.coef_unavailable * (((chooser.num_travel_active_adults*chooser.num_travel_active_children) ==0)*(((alt.party1==3)+(alt.party2==3))>0))
   - p.coef_adjustment_for_children_party_shopping_tour * (((alt.purpose1==5)*(alt.party1==2))+((alt.purpose2==5)*(alt.party2==2)))
   - p.coef_adjustment_for_children_party_maintenance_tour * (((alt.purpose1==6)*(alt.party1==2))+((alt.purpose2==6)*(alt.party2==2)))
   - p.coef_adjustment_for_children_party_eating_out_tour * (((alt.purpose1==7)*(alt.party1==2))+((alt.purpose2==7)*(alt.party2==2)))

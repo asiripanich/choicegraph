@@ -34,6 +34,8 @@ prepare:
     nmRetail: household.home_zone_id.nmRetail
 alternatives:
 - alt
+availability:
+  alt: not (alt.tot_tours > 5) and not (alt.tot_tours == 0 and chooser.num_mand == 0 and chooser.num_hh_joint_tours == 0) and not (alt.tot_tours == 5 and chooser.ptype in [2, 3, 4, 6, 7, 8]) and not (alt.tot_tours == 4 and chooser.ptype in [6, 7]) and not (chooser.num_mand > 0 and alt.tot_tours == 4 and chooser.ptype in [3, 4, 5, 6, 7]) and not (chooser.num_mand > 0 and alt.tot_tours > 4 and chooser.ptype in [3, 4, 5, 6, 7]) and not (chooser.num_hh_joint_tours > 0 and alt.tot_tours == 3 and chooser.ptype == 7) and not (chooser.num_hh_joint_tours > 0 and alt.tot_tours == 4 and chooser.ptype in [3, 5, 6, 7]) and not (chooser.num_hh_joint_tours > 0 and alt.tot_tours > 4 and chooser.ptype in [2, 3, 5, 6, 7])
 keys:
   ptype: {from: chooser.ptype, values: [1, 2, 3, 4, 5, 6, 7, 8]}
 utilities:
