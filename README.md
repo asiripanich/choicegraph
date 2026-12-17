@@ -90,7 +90,7 @@ no installed extension has, or whose `writes` or `reads` fails.
 
 ## Running the tests
 
-Python 3.11 or newer, with [uv](https://docs.astral.sh/uv/) managing the environment.
+Python 3.11 or 3.12, with [uv](https://docs.astral.sh/uv/) managing the environment.
 
 ```
 uv sync                          # environment from uv.lock, with the dev tools
