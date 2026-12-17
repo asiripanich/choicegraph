@@ -74,7 +74,9 @@ def import_cdap(
     interaction rows there are, and the step's `with:`."""
     indiv_csv = cfgs.path(yml["INDIV_AND_HHSIZE1_SPEC"])
     coef_csv = cfgs.path(yml["COEFFICIENTS"])
-    inter_csv = cfgs.path(yml["INTERACTION_COEFFICIENTS"])
+    inter_csv = cfgs.path(
+        yml.get("INTERACTION_COEFFICIENTS", "cdap_interaction_coefficients.csv")
+    )  # ActivitySim's default name
     if indiv_csv is None or coef_csv is None or inter_csv is None:
         raise imp.ImportError_("cdap needs INDIV_AND_HHSIZE1_SPEC, COEFFICIENTS and INTERACTION_COEFFICIENTS files")
     coefs = imp.read_coefficients(coef_csv)
@@ -96,6 +98,11 @@ def import_cdap(
             **{k: v for k, v in indiv.yaml.items() if k not in ("#", "model", "type", "unit")},
         }
     rows = interactions(inter_csv)
+    for r in rows:  # a coefficient cell that is a number (MWCOG) is its own named coefficient
+        if re.fullmatch(r"[-+]?\d*\.?\d+(e[-+]?\d+)?", r["coef"], re.IGNORECASE):
+            name = "coef_" + r["coef"].replace("-", "neg").replace("+", "").replace(".", "_")
+            coefs[name] = float(r["coef"])
+            r["coef"] = name
     shared = pl.DataFrame(
         [{"name": r["coef"], "index": "", "value": float(coefs[r["coef"]])} for r in rows if r["coef"] in coefs]
         + [{"name": c, "index": "", "value": float(v)} for c, v in coefs.items() if c.startswith("coef_joint")],
