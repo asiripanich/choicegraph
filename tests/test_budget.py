@@ -201,12 +201,15 @@ def test_memory_picks_the_blocks_and_the_report_follows_the_run(tmp_path, monkey
     assert "peak memory by part (real, estimated)" in said and "busiest block took" in said
 
 
-def test_blocks_given_override_the_pick_and_the_budget_is_default_available_less_a_margin(tmp_path, monkeypatch, capsys):
+def test_blocks_given_override_the_pick_and_the_budget_is_default_available_less_a_margin(
+    tmp_path, monkeypatch, capsys
+):
     from choicegraph.cli import main
 
     project = shadow_with_tours(tmp_path / "project", "ctramp")
     monkeypatch.setattr(budget, "count_households", lambda decl, options: 2_875_192)
     monkeypatch.setattr(budget, "default_budget_gb", lambda: 16.0)
+    monkeypatch.setattr(budget, "_default_how", "")
     asked = fake_blocks(monkeypatch)
     assert main(["run", str(project), "--blocks", "3", "--workers", "2", "--no-compile", "-q"]) == 0
     assert asked == [(3, 2)]
@@ -227,7 +230,7 @@ def test_memory_in_project_yaml_is_the_budget_and_an_estimate_that_fits_runs_in_
     asked = fake_blocks(monkeypatch)
     assert main(["run", str(project), "--no-compile", "-q", "--no-save"]) == 0
     said = capsys.readouterr().out
-    assert asked == [] and "memory: 8.0 GB asked for; 3,000 households fit in one piece" in said
+    assert asked == [] and "memory: 8.0 GB (asked for); 3,000 households fit in one piece" in said
 
 
 def test_a_budget_that_cannot_be_read_or_that_goes_with_a_checkpoint_stops_the_command(tmp_path, capsys):
