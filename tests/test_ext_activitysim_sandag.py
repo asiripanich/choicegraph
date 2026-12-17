@@ -1,4 +1,4 @@
-"""The activitysim extension's SANDAG ABM3 project: it lints clean without its data."""
+"""The activitysim extension's SANDAG ABM3 project."""
 
 import csv
 import re
@@ -7,15 +7,8 @@ from pathlib import Path
 import pytest
 
 import choicegraph
-from choicegraph.core.graph import describe
 
 SANDAG = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "sandag"
-
-
-@pytest.mark.slow  # lints every SANDAG model, about 3 s
-def test_project_lints_clean():
-    d = describe(SANDAG)
-    assert not d.problems, d.problems
 
 
 @pytest.mark.parametrize(

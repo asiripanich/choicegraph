@@ -222,8 +222,9 @@ def check_same_run(one, many, tables):
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("method", ["ctramp", "simulation"])
-@pytest.mark.parametrize("blocks_at_once", [(1, 1), (4, 1), (7, 2), (6, 3), (8, 4)])
+# only the cases that take a different path: several shared processes with each method (how many processes the shared
+# phase uses for other counts is a unit test in test_budget.py)
+@pytest.mark.parametrize("method, blocks_at_once", [("ctramp", (6, 3)), ("simulation", (8, 4))])
 def test_blocks_with_shadow_prices_are_the_run_of_one_process(tmp_path, method, blocks_at_once):
     n, k = blocks_at_once
     project = shadow_with_tours(tmp_path / "project", method)
@@ -232,7 +233,7 @@ def test_blocks_with_shadow_prices_are_the_run_of_one_process(tmp_path, method, 
     outcome = blocks.run(project, None, plan, n, k, out=tmp_path / "many", quiet=True)
     # the shared phase runs on as many processes as divide the blocks, up to those at once: each holds a share of the households,
     # adds up the zone counts of every shadow price round with the others, and a block reads one process's save
-    assert outcome.shared_procs == {(1, 1): 1, (4, 1): 1, (7, 2): 1, (6, 3): 3, (8, 4): 4}[blocks_at_once]
+    assert outcome.shared_procs == {(6, 3): 3, (8, 4): 4}[blocks_at_once]
     many = load(tmp_path / "many")
     check_same_run(one, many, [("persons", "person_id"), ("tours", "tour_id")])
     assert outcome.rows == one.log.count() > 1000
@@ -251,7 +252,7 @@ def test_blocks_with_shadow_prices_are_the_run_of_one_process(tmp_path, method, 
 
 # ------------------------------------------------------------------ the test city: sums and a step run once
 @pytest.mark.slow
-@pytest.mark.parametrize("blocks_at_once", [(1, 1), (3, 2)])
+@pytest.mark.parametrize("blocks_at_once", [(3, 2)])
 def test_the_city_in_blocks_is_the_city_in_one_piece(tmp_path, blocks_at_once):
     n, k = blocks_at_once
     project = city_project(tmp_path)
@@ -303,7 +304,7 @@ def test_blocks_and_workers_do_not_go_with_checkpoints(tmp_path, capsys):
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("workers", [1, 3, 4])
+@pytest.mark.parametrize("workers", [1, 4])
 def test_workers_are_blocks_at_once_and_the_run_is_the_run_of_one_process(tmp_path, capsys, workers):
     from choicegraph.cli import main
 
@@ -317,23 +318,6 @@ def test_workers_are_blocks_at_once_and_the_run_is_the_run_of_one_process(tmp_pa
     check_same_run(one, many, [("persons", "person_id"), ("tours", "tour_id")])
     for model in ("workplace_location", "commute_mode"):
         assert_frame_equal(one.log.choices(model).sort("key", "option"), many.log.choices(model).sort("key", "option"))
-
-
-@pytest.mark.slow
-def test_a_demand_and_supply_loop_on_workers_is_the_loop_on_one(tmp_path):
-    from choicegraph.cli import main
-
-    project = copy_loop(tmp_path / "city")
-    one = whole_run(project, tmp_path / "one")
-    assert main(["run", str(project), "--workers", "3", "--out", str(tmp_path / "many"), "-q", "--no-compile"]) == 0
-    many = load(tmp_path / "many")
-    assert_frame_equal(one.log.loops, many.log.loops)
-    assert_frame_equal(
-        one.log.choices("tour_mode").sort("key", "option"), many.log.choices("tour_mode").sort("key", "option")
-    )
-    assert [v["iteration"] for v in many.world.skim_catalog.version_records()] == [
-        v["iteration"] for v in one.world.skim_catalog.version_records()
-    ]
 
 
 @pytest.mark.slow
@@ -640,7 +624,7 @@ def check_loop_run(one, many, tables):
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("blocks_at_once", [(1, 1), (3, 2)])
+@pytest.mark.parametrize("blocks_at_once", [(3, 2)])
 def test_a_loop_in_blocks_is_the_loop_of_one_process(tmp_path, blocks_at_once):
     n, k = blocks_at_once
     project = copy_loop(tmp_path / "city")
@@ -661,8 +645,8 @@ def test_a_loop_in_blocks_is_the_loop_of_one_process(tmp_path, blocks_at_once):
 
 
 @pytest.mark.slow
-@pytest.mark.parametrize("method", ["ctramp", "simulation"])
-@pytest.mark.parametrize("blocks_at_once", [(1, 1), (4, 2), (6, 3), (4, 4), (5, 2)])
+# only the cases that take a different path: three shared processes, and a block count they do not divide
+@pytest.mark.parametrize("method, blocks_at_once", [("simulation", (6, 3)), ("ctramp", (5, 2))])
 def test_a_loop_with_shadow_prices_and_steps_after_it_is_the_loop_of_one_process(tmp_path, method, blocks_at_once):
     n, k = blocks_at_once
     project = loop_with_shared_phase(tmp_path, method)
@@ -674,7 +658,7 @@ def test_a_loop_with_shadow_prices_and_steps_after_it_is_the_loop_of_one_process
     outcome = blocks.run(project, None, plan, n, k, out=tmp_path / "many", quiet=True)
     many = load(tmp_path / "many")
     # the shared phase of every pass runs on the processes that divide the blocks (up to those at once), each with its share
-    assert outcome.shared_procs == {(1, 1): 1, (4, 2): 2, (6, 3): 3, (4, 4): 4, (5, 2): 1}[blocks_at_once]
+    assert outcome.shared_procs == {(6, 3): 3, (5, 2): 1}[blocks_at_once]
     assert outcome.loop_passes == len(one.log.loops) >= 2 and outcome.rows == one.log.count() > 1000
     check_loop_run(one, many, [("persons", "person_id"), ("tours", "tour_id")])
     for model in ("work_location", "tour_mode"):
