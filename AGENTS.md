@@ -159,7 +159,10 @@ These were decided by the project owner. Don't change them without being asked.
 `choicegraph run --workers N` / `--blocks B` (N blocks at once; `core/blocks.py`, `core/stage3.py`, `core/share.py`, `core/merge.py`) is a run in
 three parts (a household goes to a block by a keyed draw, `World.in_slice`: an `inputs:` entry takes its share with `sample:`, an adapter by
 calling `world.sample("households", ...)`; a household and everything linked to it, `partitioned_entities`, is in one block and other tables are whole in every block): part 1 runs every household together up to the last step where households meet inside the step
-(`Kind.meets`, or `capacity:`/`match:`) and the steps at the start that touch no household table, in a child process,
+(`Kind.meets`, or `capacity:`/`match:`) and the steps at the start that touch no household table, in a child process (with `--workers N`, on N processes, and each pass's part 1 of a loop (`core/passes.py`) the same way,
+`core/team.py` `run_team`: each holds a keyed share of the households and the hub adds up `team.sum`/`gather`/`once`, the shadow price rounds'
+zone counts; each saves to `stage1/<rank>/` and a block loads the one that holds its households, so N divides the blocks:
+`Plan.part1_processes`, `Plan.part1_alone` says when part 1 stays one process),
 and saves a checkpoint; part 2 starts B blocks, K at a time, each `Project.resume(stage1, team=BlockTeam)`: it loads only its
 share of the save (`World.load(slice=)`, `core/share.py`), runs the rest, streams its log, saves its part and exits;
 part 3 stacks the parts file by file (`merge.stack_files`), adds up what blocks left for the whole (`od_matrices` sums,

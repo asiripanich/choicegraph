@@ -8,7 +8,18 @@ A block never waits for another block; the project it holds calls its `Team`:
     team.add_skipped(n)               # households skipped so far, over every block (one counter)
 
 `ALONE`, the team of a run in one piece, returns what its calls are given, so the code that calls a team needs no
-second path. A step where households meet (shadow prices, capacity, match) runs in part 1, which holds every household.
+second path. A step where households meet (shadow prices) runs in part 1.
+
+Part 1 runs on one process, or on `--workers` processes (`run_team`): each holds a keyed share of the households (the
+split the blocks make, so a block reads one process's save), and the processes meet where households do:
+
+    team.sum("name", array)        # the sum over the processes, the same in every process (zone counts, per round)
+    team.gather("name", value)     # every process's value, in process order
+    team.once("name", fn)          # process 0 runs fn and every process gets its (small) result
+    team.add_skipped(n)            # households skipped so far, over all processes
+
+Every process of the team must make the same calls in the same order; the name says which call it is and the hub (the
+process that started them) stops the run when they differ.
 """
 
 from __future__ import annotations
@@ -18,7 +29,7 @@ import os
 import pickle
 import traceback
 from dataclasses import dataclass, field
-from multiprocessing.connection import Connection
+from multiprocessing.connection import Connection, wait
 from pathlib import Path
 from typing import Any, Callable
 
@@ -38,8 +49,12 @@ class Team:
         return self.size == 1
 
     def sum(self, what: str, value: Any) -> Any:
-        """The sum of every block's value (OdMatrices add). Alone: the value."""
+        """The sum of every process's value (numbers, arrays and OdMatrices add). Alone: the value."""
         return value
+
+    def gather(self, what: str, value: Any) -> list:
+        """Every process's value, by process."""
+        return [value]
 
     def once(self, what: str, fn: Callable[[], Any]) -> Any:
         """A step that runs once: alone, fn runs here."""
@@ -51,6 +66,34 @@ class Team:
 
 
 ALONE = Team()
+
+
+class _Member(Team):
+    """One process's end of the hub, in part 1 on several processes."""
+
+    def __init__(self, rank: int, size: int, conn: Connection, skipped) -> None:
+        self.rank, self.size, self._conn, self._skipped = rank, size, conn, skipped
+
+    def _call(self, op: str, what: str, value: Any) -> Any:
+        self._conn.send((op, what, value))
+        reply = self._conn.recv()
+        if isinstance(reply, _Stop):
+            raise TeamError(reply.why)
+        return reply
+
+    def sum(self, what: str, value: Any) -> Any:
+        return self._call("sum", what, value)
+
+    def gather(self, what: str, value: Any) -> list:
+        return self._call("gather", what, value)
+
+    def once(self, what: str, fn: Callable[[], Any]) -> Any:
+        return self._call("once", what, fn() if self.rank == 0 else None)
+
+    def add_skipped(self, n: int) -> int:
+        with self._skipped.get_lock():
+            self._skipped.value += int(n)
+            return int(self._skipped.value)
 
 
 class BlockTeam(Team):
@@ -77,6 +120,9 @@ class BlockTeam(Team):
         value.save(self.part / "sums" / f"{what[len(OD_SUM) :]}.npz")
         return value
 
+    def gather(self, what: str, value: Any) -> list:
+        raise TeamError(f"{what!r}: households meet in this step, which a block cannot do; run it in part 1")
+
     def once(self, what: str, fn: Callable[[], Any]) -> Any:
         return None  # put off to part 3
 
@@ -87,6 +133,22 @@ class BlockTeam(Team):
 
 
 OD_SUM = "od_matrices "
+
+
+@dataclass(frozen=True)
+class _Stop:
+    why: str
+
+
+def add(values: list) -> Any:
+    """The sum of values, in process order: numbers, arrays, and anything with an `added` method (OdMatrices)."""
+    first, *rest = values
+    if hasattr(first, "added"):
+        return first.added(rest)
+    total = first
+    for v in rest:
+        total = total + v
+    return total
 
 
 @dataclass
@@ -166,3 +228,125 @@ def _main(conn: Connection, job: Job, work) -> None:
             pass
     finally:
         conn.close()
+
+
+def run_team(
+    size: int, job: Job, work: Callable[[int, int, Job, Team], Any], env: dict[str, str] | None = None
+) -> list:
+    """Run `work(rank, size, job, team)` in `size` processes (spawned, never forked) and answer their calls to the team.
+    Returns what each returned. The first to fail stops the others, and its error is raised here.
+    env: environment variables the processes start with (this process keeps its own)."""
+    ctx = mp.get_context("spawn")
+    skipped = ctx.Value("q", int(job.extra.get("skipped", 0)))  # households skipped before: by the passes before
+    conns: list[Connection] = []
+    procs = []
+    before = {k: os.environ.get(k) for k in env or {}}
+    try:
+        os.environ.update(env or {})  # a spawned process starts with this process's environment
+        for rank in range(size):
+            mine, theirs = ctx.Pipe()
+            p = ctx.Process(target=_member_main, args=(rank, size, theirs, skipped, job, work), name=f"part-{rank}")
+            p.start()
+            theirs.close()
+            conns.append(mine)
+            procs.append(p)
+        for k, v in before.items():
+            os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+        return _serve(conns, procs)
+    finally:
+        for k, v in before.items():
+            os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+        for p in procs:
+            if p.is_alive():
+                p.terminate()
+        for p in procs:
+            p.join(timeout=10)
+        for c in conns:
+            c.close()
+
+
+def _member_main(rank: int, size: int, conn: Connection, skipped, job: Job, work) -> None:
+    team = _Member(rank, size, conn, skipped)
+    try:
+        conn.send(("done", "", work(rank, size, job, team)))
+    except BaseException as exc:  # noqa: BLE001 - reported to the hub, which raises it
+        try:
+            pickle.loads(pickle.dumps(exc))
+            reported: BaseException = exc
+        except Exception:  # an error that cannot cross the pipe
+            reported = TeamError(f"{type(exc).__name__}: {exc}")
+        try:
+            conn.send(("failed", traceback.format_exc(), reported))
+        except (OSError, BrokenPipeError):
+            pass
+    finally:
+        conn.close()
+
+
+def _serve(conns: list[Connection], procs) -> list:
+    size = len(conns)
+    results: dict[int, Any] = {}
+    waiting: dict[int, tuple[str, str, Any]] = {}
+    alive = set(range(size))
+    while alive:
+        ready = wait([conns[r] for r in alive] + [procs[r].sentinel for r in alive])
+        for rank in sorted(alive):
+            conn, proc = conns[rank], procs[rank]
+            if conn in ready:
+                try:
+                    message = conn.recv()
+                except EOFError:
+                    message = ("died", "", None)
+            elif proc.sentinel in ready and not conn.poll():
+                message = ("died", "", None)
+            else:
+                continue
+            op, what, value = message
+            if op == "done":
+                results[rank] = value
+                alive.discard(rank)
+            elif op == "failed":
+                _stop_all(conns, alive - {rank}, f"process {rank} stopped")
+                raise value
+            elif op == "died":
+                _stop_all(conns, alive - {rank}, f"process {rank} died")
+                raise TeamError(f"process {rank} died (exit code {proc.exitcode}); it may have run out of memory")
+            else:
+                waiting[rank] = (op, what, value)
+        if waiting and len(waiting) == len(alive) and len(alive) == size:
+            _answer(conns, waiting)
+            waiting.clear()
+        elif waiting and len(alive) < size:
+            gone = sorted(set(range(size)) - alive)
+            names = ", ".join(f"{w[1]!r}" for w in waiting.values())
+            _stop_all(conns, alive, f"process {gone[0]} finished while the others waited at {names}")
+            raise TeamError(
+                f"process {gone[0]} finished while processes {sorted(waiting)} waited at {names}: "
+                "every process must make the same calls"
+            )
+    return [results[r] for r in range(size)]
+
+
+def _answer(conns: list[Connection], waiting: dict[int, tuple[str, str, Any]]) -> None:
+    ops = {(op, what) for op, what, _ in waiting.values()}
+    if len(ops) != 1:
+        why = "; ".join(f"process {r} is at {op} {what!r}" for r, (op, what, _) in sorted(waiting.items()))
+        _stop_all(conns, set(waiting), f"processes made different calls: {why}")
+        raise TeamError(f"processes made different calls: {why}")
+    ((op, what),) = ops
+    values = [waiting[r][2] for r in sorted(waiting)]
+    try:
+        reply = add(values) if op == "sum" else (values if op == "gather" else values[0])
+    except Exception as exc:  # noqa: BLE001
+        _stop_all(conns, set(waiting), f"the sum {what!r} failed: {exc}")
+        raise TeamError(f"adding the processes' {what!r} failed: {type(exc).__name__}: {exc}") from exc
+    for rank in waiting:
+        conns[rank].send(reply)
+
+
+def _stop_all(conns: list[Connection], ranks: set[int], why: str) -> None:
+    for r in ranks:
+        try:
+            conns[r].send(_Stop(why))
+        except (OSError, BrokenPipeError):
+            pass

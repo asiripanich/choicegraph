@@ -123,14 +123,16 @@ def test_options_of_project_yaml_and_extends_count_before_option_flags(tmp_path)
     assert budget.count_households(decl, {"hh": "big.csv"}) == 60  # --option on top
 
 
-def test_one_piece_and_a_block_share_one_figure_and_the_full_region_pick_is_24_blocks_7_at_once(tmp_path):
+def test_one_piece_and_a_block_share_one_figure_and_the_full_region_pick_is_28_blocks_7_at_once(tmp_path):
     f = budget.FIGURES["block"]
     assert budget.FIGURES["one piece"] is f
     assert 0.7 < f.gb(25_000) < 0.8 and 8.8 < f.gb(1_440_000) < 9.0 and 16.0 < f.gb(2_875_192) < 16.2
     plan = plan_of(shadow_with_tours(tmp_path / "project", "ctramp"))
     for given in (True, False):  # the same rule for an asked-for budget and the default
         pick = budget.pick(2_875_192, 16.0, plan=plan, cores=16, given=given)
-        assert (pick.blocks, pick.at_once) == (24, 7)
+        # 24 blocks fit 7 at once; part 1 runs on 7 processes, so blocks are a multiple of 7
+        assert (pick.blocks, pick.at_once) == (28, 7)
+        assert any("rounded up from 24 to 28" in n for n in pick.notes)
         assert pick.parts["part 2"] <= 0.85 * 16.0
     one_at_a_time = budget.pick(2_875_192, 16.0, plan=plan, cores=4, given=True)  # 4 cores: blocks stay big
     assert one_at_a_time.at_once == 4 and one_at_a_time.block_households >= 100_000
@@ -236,9 +238,9 @@ def test_workers_are_blocks_at_once_in_blocks_even_when_one_piece_fits(tmp_path,
     assert "so the run is in" not in said  # one piece would have fitted: the user asked for the cores
     monkeypatch.setattr(budget, "count_households", lambda decl, options: 2_875_192)
     assert main(["run", str(project), "--workers", "4", "--memory", "16", "--no-compile", "-q"]) == 0
-    assert asked[1][1] == 4 and asked[1][0] >= 4
+    assert asked[1][1] == 4 and asked[1][0] >= 4 and asked[1][0] % 4 == 0  # a block reads one part 1 process's save
     assert main(["run", str(project), "--workers", "4", "--blocks", "6", "--no-compile", "-q"]) == 0
-    assert asked[2] == (6, 4)
+    assert asked[2] == (6, 4)  # the user's blocks are left alone; part 1 then uses the 3 processes that divide 6
     assert main(["run", str(project), "--workers", "auto", "--memory", "16", "--no-compile", "-q"]) == 0
     assert asked[3][1] >= 1 and asked[3][0] >= asked[3][1]  # what the budget picks for 16 GB
 
@@ -253,6 +255,31 @@ def test_workers_that_do_not_fit_are_lowered_and_it_is_said():
     blocks_n, at_once, notes = budget.for_workers(2_875_192, 3.0, 8)
     assert at_once < 8 and notes and "would not fit 3.0 GB" in notes[0]
     assert budget.stage2_gb(2_875_192, blocks_n, at_once) <= 6.0
+
+
+def test_part_1_processes_divide_the_blocks_the_budget_rounds_up_and_the_user_is_left_alone(tmp_path):
+    plan = plan_of(shadow_with_tours(tmp_path / "project", "ctramp"))
+    assert plan.part1_alone == ""
+    # --workers 4 with part 1 on 4 processes: blocks are multiples of 4, whatever fits
+    assert budget.for_workers(100_000, 8.0, 4, part1=True) == (4, 4, [])
+    blocks_n, at_once, _ = budget.for_workers(2_875_192, 16.0, 4, part1=True)
+    assert at_once == 4 and blocks_n % 4 == 0 and budget.stage2_gb(2_875_192, blocks_n, 4) <= 16.0
+    assert budget.for_workers(2_875_192, 16.0, 4)[0] <= blocks_n  # without it the fewest blocks that fit, any number
+    # a part 1 that stays one process has no need of it
+    plan.part1_alone = "capacity"
+    assert plan.part1_processes(4, 8) == 1
+    plan.part1_alone = ""
+    # the budget's own pick is rounded up and says so; a --blocks the user gave is not, and part 1 uses fewer processes
+    picked = budget.pick(2_875_192, 16.0, plan=plan, cores=16)
+    assert (picked.blocks, picked.at_once) == (28, 7) and any("rounded up from 24 to 28" in n for n in picked.notes)
+    fixed = budget.pick(2_875_192, 16.0, plan=plan, cores=16, blocks=26, at_once=4)
+    assert fixed.blocks == 26 and not any("rounded" in n for n in fixed.notes)
+    assert plan.part1_processes(4, 26) == 2 and plan.part1_processes(4, 28) == 4 and plan.part1_processes(4, 5) == 1
+    # part 1 on several processes: the hub and each process at its share of the households
+    assert budget._part1(plan, 100_000, 1) == pytest.approx(budget.FIGURES["part 1 meeting"].gb(100_000))
+    assert budget._part1(plan, 100_000, 4) == pytest.approx(
+        budget.HUB_GB + 4 * budget.PART1_PROCESS.gb(25_000)
+    ) and budget._part1(plan, 100_000, 4) > budget._part1(plan, 100_000, 1)
 
 
 def test_workers_is_a_number_or_auto(tmp_path, capsys):

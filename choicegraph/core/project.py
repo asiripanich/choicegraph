@@ -113,12 +113,13 @@ from .reasons import (
     NONE,
     Reasons,
     Scope,
+    end_households,
     households_of,
     link_path,
     logging_reasons,
     parse_reasons,
 )
-from .store import World
+from .store import HOUSEHOLDS, World
 from .team import ALONE, OD_SUM, Team
 from .summaries import Summary, compute
 
@@ -423,10 +424,24 @@ class Project:
             if decl.data:
                 options = {**decl.options, **data_options}
                 _load_function(decl.adapter_root(decl.data), decl.data)(self.world, packages=self.packages, **options)
+            if (decl.inputs or decl.data) and not team.alone:
+                self._keep_share()
             if decl.inputs or decl.data:
                 check_inputs(self.world)
             if decl.inputs and not decl.data:  # a data: function may fill what inputs: does not
                 check_needed(self.world, self.graph)
+
+    def _keep_share(self) -> None:
+        """Part 1 on several processes: keep this process's households and what belongs to them, for an input adapter that
+        did not take its share through world.sample, and make the skipped-households limit one for the whole run: its
+        total is the households' weight over every process."""
+        world = self.world
+        if HOUSEHOLDS in world._rows:
+            table = world._rows[HOUSEHOLDS]
+            mine = world.in_slice(table[self.declarations.entities[HOUSEHOLDS].key])
+            if not mine.all():
+                end_households(world, table.filter(pl.Series(~mine))[self.declarations.entities[HOUSEHOLDS].key])
+        self.skip.share_total(self.team)
 
     # ---------------------------------------------------------------- the described system
     @property

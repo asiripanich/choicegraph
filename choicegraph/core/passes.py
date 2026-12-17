@@ -33,13 +33,26 @@ from typing import TYPE_CHECKING
 
 import polars as pl
 
-from .blocks import BLOCKS, OD_WHY, ONCE, TOGETHER, Outcome, Plan, _stage1, block_folder, run_blocks
+from .blocks import (
+    BLOCKS,
+    OD_WHY,
+    ONCE,
+    TOGETHER,
+    Outcome,
+    Plan,
+    _stage1,
+    _together,
+    block_folder,
+    cut_threads,
+    part1_folders,
+    run_blocks,
+)
 from .decl import OD_MATRICES
 from .matrices import OdMatrices
 from .merge import merge_steps
 from .progress import logger, memory
 from .progress import PeakWatch
-from .team import Job, run_alone
+from .team import Job, run_alone, run_team, threads_for
 
 if TYPE_CHECKING:
     from .project import Project
@@ -72,7 +85,7 @@ def enter_pass(project: "Project", inside: dict, block: bool) -> int:
         else:
             project.skip._skipped = set(removed.tolist())
             project.skip.remove()
-    if not block and inside.get("shadow"):
+    if not block and inside.get("shadow"):  # the pass before's part 1 save: with several processes, process 0's
         folder = Layout(inside["shadow"], flat=True).shadow
         for path in sorted(folder.glob("*.parquet")) if folder.exists() else []:
             project.results[path.stem] = ChoiceSummary(path.stem, "", "", 0, shadow=pl.read_parquet(path))
@@ -86,21 +99,24 @@ def _versions_gone(before: list[dict], after: list[dict]) -> list[Path]:
 
 # ===================================================================== the processes of a pass
 def _part1(rank: int, size: int, job: Job, team) -> dict:
-    """Part 1 of a pass: every household, the loop's steps up to the last where households meet."""
+    """Part 1 of a pass: every household (on one process, or a keyed share on each of several that add up where
+    households meet), the loop's steps up to the last where households meet."""
     import logging
     import sys
 
     from .project import Project
 
     inside = job.extra["inside"]
-    where = Path(inside["dest"])
+    where = part1_folders(inside["dest"], size, "")[rank] if size > 1 else Path(inside["dest"])
+    cut_threads(size)
     handler = None
-    if not job.quiet:
+    if rank == 0 and not job.quiet:
         handler = logging.StreamHandler(sys.stdout)
         logger.addHandler(handler)
         logger.setLevel(logging.INFO)
         logger.propagate = False
-    project = Project.resume(inside["source"], where, part=True, skims=inside["versions"])
+    # each process of part 1 holds a keyed share of the households (the team gives it its slice)
+    project = Project.resume(inside["source"], where, part=True, team=team, skims=inside["versions"])
     if job.extra.get("graph") is not None:
         project.graph = job.extra["graph"]
     project.skip._total = float(job.extra["skip_total"])
@@ -261,6 +277,7 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
             peaks[part] = max(peaks.get(part, 0), peak)
 
     stage1 = folder / "stage1"
+    procs = plan.part1_processes(at_once, blocks)  # part 1 of each pass: a process each, or one
     say("-> before the loop, together")
     t = time.perf_counter()
     with PeakWatch() as watch:
@@ -284,28 +301,39 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
         pass_base = folder / "passes" / str(k)
         here = {"k": k, "loop": lp.name, "versions": looped.versions}
         record: dict = {"pass": k}
-        source, rows_last = stage1, 0
+        source: str | list[str] = str(stage1)
+        rows_last = 0
         # ---- part 1
         if part1:
             say(f"-> pass {k}, part 1 together")
             t = time.perf_counter()
             dest = pass_base / "part1"
             inner = {**here, "removed": sorted(looped.skipped_ids), "source": str(source), "dest": str(dest)}
+            task = replace(
+                job,
+                extra={
+                    **job.extra,
+                    "inside": {**inner, "stop": stop_in, "shadow": shadow},
+                    "skipped": len(looped.skipped_ids),
+                },
+            )
             with PeakWatch() as watch:
-                got = run_alone(
-                    replace(job, extra={**job.extra, "inside": {**inner, "stop": stop_in, "shadow": shadow}}),
-                    _part1,
-                )
-            source = shadow = dest
+                if procs == 1:
+                    got = run_alone(task, _part1)
+                else:
+                    got = _together(run_team(procs, task, _part1, env=threads_for(procs)))
+            saves = part1_folders(pass_base, procs, "part1")
+            source = [str(p) for p in saves] if procs > 1 else str(dest)
+            shadow = saves[0]  # every process works out the same prices: the next pass reads process 0's
             record["part 1"] = (round(time.perf_counter() - t, 1), watch.peak)
             seconds["part 1"] += record["part 1"][0]
             keep("part 1", watch.peak)
             say(f"pass {k}, part 1 done in {record['part 1'][0]} s")
             looped.skipped_ids |= set(got["skipped_ids"])
             rows_last += got["rows"]
-            _take(looped, [dest])
+            _take(looped, saves, pass_base / "steps-part1" if procs > 1 else None)
         # ---- part 2
-        parts = [source]
+        parts = [Path(p) for p in source] if isinstance(source, list) else [Path(source)]
         results = []
         if inside:
             say(f"-> pass {k}, part 2 in blocks")
@@ -313,7 +341,7 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
             block = {
                 **here,
                 "removed": [] if part1 else sorted(looped.skipped_ids),  # part 1 took them out of what it saved
-                "source": str(source),
+                "source": source,
                 "per_block": False,
                 "stop": min([s.position for s in once], default=lp.last + 1),  # the steps for the whole region wait
             }
@@ -372,18 +400,24 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
         )
     looped.averages = {n: m.average for n, m in msa.items() if m.average is not None}
     last = folder / "passes" / str(k)
-    before = [stage1] + ([last / "part1"] if part1 else [])
+    before = [stage1] + (part1_folders(last, procs, "part1") if part1 else [])
     # ---- the steps after the loop, in blocks again, from the last pass's parts
     if tail:
         say("-> after the last pass, part 2 in blocks")
         t = time.perf_counter()
-        source = last if inside else (last / "part1" if part1 else stage1)
+        saves = part1_folders(last, procs, "part1")
+        if inside:
+            source = str(last)
+        elif part1:
+            source = [str(p) for p in saves] if procs > 1 else str(saves[0])
+        else:
+            source = str(stage1)
         block = {
             "k": k,
             "loop": lp.name,
             "versions": looped.versions,
             "removed": [] if (inside or part1) else sorted(looped.skipped_ids),
-            "source": str(source),
+            "source": source,
             "per_block": bool(inside),
             "stop": len(plan.steps),
             "after": True,
@@ -436,6 +470,7 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
         [r["households"] for r in results],
         passes=looped.passes,
         loop_passes=k,
+        part1=procs,
     )
 
 

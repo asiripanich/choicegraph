@@ -54,6 +54,10 @@ class Figure:
         return min(first, self.after_fixed_gb + households * self.after_kb / 1e6)
 
 
+# part 1 on several processes (`--workers N`): the hub and N processes, each at households / N. A process holds what the
+# one process of part 1 does less the hub, so with N = 1 this is "part 1 meeting". Not measured at the full region.
+PART1_PROCESS = Figure(0.6, 1.9)
+
 # A block and a run in one piece (one block of everyone) share one figure. It errs high, never low.
 BLOCK_FIGURE = Figure(PROCESS_GB, 12.0, 1.7, 5.0)
 
@@ -61,7 +65,7 @@ FIGURES = {
     "one piece": BLOCK_FIGURE,  # 0.75 GB at 25k, 1.05 at 50k, 16.1 at the 2.9 million households (real 14.5 to 16.1)
     # part 1 up to a step where households meet (location choice with shadow prices), hub included: 6.26 GB at the
     # full region (real 5.67 and 6.20); its price array is capped by the chunk, so most of it is fixed
-    "part 1 meeting": Figure(0.8, 1.9),
+    "part 1 meeting": Figure(0.8, 1.9),  # one process; on several, each is `PART1_PROCESS` at its share
     "part 1 inputs": Figure(0.55, 0.6),  # part 1 that only loads the inputs and the zones' steps
     "block": BLOCK_FIGURE,  # a block: its process, and its households (8.89 GB at 1.44 million, real 8.90)
     "part 3": Figure(
@@ -241,7 +245,7 @@ def pick(
             )
         return out
     assert plan is not None
-    part1 = _part1(plan, households)
+    part1 = _part1(plan, households, plan.part1_processes(at_once or 1, blocks))
     part3 = FIGURES["part 3"].gb(households)
     once = FIGURES["loop once-steps"].gb(households) if plan.loop is not None else None
     if blocks is None and whole <= budget_gb:
@@ -264,6 +268,13 @@ def pick(
     if at_once is None and user_blocks and given:
         while k < min(cores, blocks) and stage2_gb(households, blocks, k + 1) <= budget_gb:
             k += 1
+    procs = plan.part1_processes(k)
+    if not user_blocks and procs > 1 and blocks % procs:  # a block reads one part 1 process's save: blocks a multiple
+        out.notes.append(
+            f"blocks rounded up from {blocks} to {-(-blocks // procs) * procs}: part 1 runs on {procs} processes"
+        )
+        blocks = -(-blocks // procs) * procs
+    part1 = _part1(plan, households, plan.part1_processes(k, blocks))
     out.blocks, out.at_once = blocks, k
     out.block_households = households / blocks
     out.parts = {"part 1": part1, "part 2": stage2_gb(households, blocks, k)}
@@ -284,11 +295,12 @@ def cores_at_once() -> int:
 
 
 def for_workers(
-    households: float | None, budget_gb: float | None, workers: int, blocks: int | None = None
+    households: float | None, budget_gb: float | None, workers: int, blocks: int | None = None, *, part1: bool = False
 ) -> tuple[int, int, list[str]]:
     """(blocks, at once, notes) for `--workers N`: N blocks at once, in blocks even when one piece would fit.
 
-    B is the smallest B >= N for which the hub and N blocks of households / B fit the budget (B = N when that fits);
+    B is the smallest B >= N for which the hub and N blocks of households / B fit the budget (B = N when that fits; a
+    multiple of N when part 1 runs on N processes, `part1`, since a block reads the save of one of them);
     when no B does, N is lowered to the most that fits, and a note says so. `blocks` (--blocks) fixes B. Without a
     household count or a budget the blocks are N."""
     notes: list[str] = []
@@ -298,7 +310,8 @@ def for_workers(
         return workers, workers, notes
     most = max(1, int(households // MIN_BLOCK_HOUSEHOLDS))
     for n in range(workers, 0, -1):
-        b = next((b for b in range(n, max(n, most) + 1) if stage2_gb(households, b, n) <= budget_gb), None)
+        step = n if part1 else 1
+        b = next((b for b in range(n, max(n, most) + 1, step) if stage2_gb(households, b, n) <= budget_gb), None)
         if b is not None:
             if n < workers:
                 notes.append(
@@ -327,10 +340,13 @@ def _several_at_once(households: float, budget_gb: float, cores: int, at_once: i
     return None
 
 
-def _part1(plan: Plan, households: float) -> float:
-    """Part 1's estimate: as large as one piece when it makes tours or trips, else by what it does."""
+def _part1(plan: Plan, households: float, processes: int = 1) -> float:
+    """Part 1's estimate: as large as one piece when it makes tours or trips, else by what it does. On several processes
+    the hub and each process at its share of the households."""
     if plan.made:
         return one_piece_gb(households)
+    if processes > 1:
+        return HUB_GB + processes * PART1_PROCESS.gb(households / processes)
     return FIGURES["part 1 meeting" if plan.meeting() else "part 1 inputs"].gb(households)
 
 

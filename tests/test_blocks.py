@@ -36,6 +36,21 @@ def test_shadow_pricing_runs_in_stage_1_and_what_follows_in_blocks(tmp_path):
     assert plan.notes == []  # part 1 makes no tours
 
 
+def test_part_1_runs_on_several_processes_only_where_they_can_add_households_up(tmp_path, capsys):
+    plan = plan_of(shadow_with_tours(tmp_path / "project", "ctramp"))
+    assert plan.part1_alone == ""
+    assert [plan.part1_processes(k) for k in (1, 2, 4)] == [1, 2, 4]
+    # a block reads one process's save, so the processes divide the blocks: the most that do, up to those at once
+    assert [plan.part1_processes(4, b) for b in (4, 8, 6, 7, 10)] == [4, 4, 3, 1, 2]
+    assert not any("part 1 runs in one process" in line for line in plan.lines())
+    none = plan_of(city_project(tmp_path / "city"))  # no step has households meet: nothing to split
+    assert "no step in it has households meet" in none.part1_alone and none.part1_processes(4) == 1
+    assert "part 1 runs in one process: no step" in "\n".join(none.lines())
+    looped = plan_of(copy_loop(tmp_path / "loop"))  # a loop with no step in it where households meet
+    assert "no step in it has households meet" in looped.part1_alone and looped.part1_processes(4, 8) == 1
+    assert plan_of(loop_with_part_1(tmp_path / "meet", "ctramp")).part1_processes(4, 8) == 4  # shadow prices in a loop
+
+
 def test_every_step_meeting_means_one_piece(tmp_path):
     plan = plan_of(shadow_project(tmp_path / "project", "ctramp"))
     assert plan.split is None and "one piece" in plan.lines()[0]
@@ -204,13 +219,16 @@ def check_same_run(one, many, tables):
 
 @pytest.mark.slow
 @pytest.mark.parametrize("method", ["ctramp", "simulation"])
-@pytest.mark.parametrize("blocks_at_once", [(1, 1), (4, 1), (7, 2)])
+@pytest.mark.parametrize("blocks_at_once", [(1, 1), (4, 1), (7, 2), (6, 3), (8, 4)])
 def test_blocks_with_shadow_prices_are_the_run_of_one_process(tmp_path, method, blocks_at_once):
     n, k = blocks_at_once
     project = shadow_with_tours(tmp_path / "project", method)
     one = whole_run(project, tmp_path / "one")
     plan = plan_of(project)
     outcome = blocks.run(project, None, plan, n, k, out=tmp_path / "many", quiet=True)
+    # part 1 runs on as many processes as divide the blocks, up to those at once: each holds a share of the households,
+    # adds up the zone counts of every shadow price round with the others, and a block reads one process's save
+    assert outcome.part1 == {(1, 1): 1, (4, 1): 1, (7, 2): 1, (6, 3): 3, (8, 4): 4}[blocks_at_once]
     many = load(tmp_path / "many")
     check_same_run(one, many, [("persons", "person_id"), ("tours", "tour_id")])
     assert outcome.rows == one.log.count() > 1000
@@ -350,6 +368,32 @@ def test_a_part_that_holds_every_household_runs_in_one_process_and_gives_back_it
     with pytest.raises(DataError, match="no work"):
         run_alone(job, _fails)
     assert ALONE.sum("x", 4) == 4 and ALONE.once("x", lambda: 5) == 5
+
+
+@pytest.mark.slow
+def test_a_team_of_processes_adds_up_gathers_and_runs_once_and_stops_on_different_calls(tmp_path):
+    from choicegraph.core.team import Job, TeamError, run_team
+
+    job = Job("p", None, "run", "micro", {}, str(tmp_path), "")
+    got = run_team(3, job, _meet)
+    assert [g["sum"] for g in got] == [[3.0, 6.0]] * 3 and [g["gather"] for g in got] == [[0, 10, 20]] * 3
+    assert [g["once"] for g in got] == ["from 0"] * 3
+    assert max(g["skipped"] for g in got) == 6  # one counter (1 + 2 + 3): the last add sees the total
+    with pytest.raises(TeamError, match="different calls"):
+        run_team(2, job, _disagree)
+
+
+def _meet(rank, size, job, team):
+    return {
+        "sum": team.sum("x", np.array([1.0, 2.0]) * (rank + 1) / 2).tolist(),
+        "gather": team.gather("g", rank * 10),
+        "once": team.once("o", lambda: f"from {rank}"),
+        "skipped": team.add_skipped(rank + 1),
+    }
+
+
+def _disagree(rank, size, job, team):
+    return team.sum("a" if rank == 0 else "b", 1)
 
 
 def _answer(rank, size, job, team):
@@ -592,7 +636,7 @@ def test_a_loop_in_blocks_is_the_loop_of_one_process(tmp_path, blocks_at_once):
 
 @pytest.mark.slow
 @pytest.mark.parametrize("method", ["ctramp", "simulation"])
-@pytest.mark.parametrize("blocks_at_once", [(1, 1), (4, 2)])
+@pytest.mark.parametrize("blocks_at_once", [(1, 1), (4, 2), (6, 3), (4, 4), (5, 2)])
 def test_a_loop_with_shadow_prices_and_steps_after_it_is_the_loop_of_one_process(tmp_path, method, blocks_at_once):
     n, k = blocks_at_once
     project = loop_with_part_1(tmp_path, method)
@@ -603,6 +647,8 @@ def test_a_loop_with_shadow_prices_and_steps_after_it_is_the_loop_of_one_process
     one = whole_run(project, tmp_path / "one")
     outcome = blocks.run(project, None, plan, n, k, out=tmp_path / "many", quiet=True)
     many = load(tmp_path / "many")
+    # part 1 of every pass runs on the processes that divide the blocks (up to those at once), each with its share
+    assert outcome.part1 == {(1, 1): 1, (4, 2): 2, (6, 3): 3, (4, 4): 4, (5, 2): 1}[blocks_at_once]
     assert outcome.loop_passes == len(one.log.loops) >= 2 and outcome.rows == one.log.count() > 1000
     check_loop_run(one, many, [("persons", "person_id"), ("tours", "tour_id")])
     for model in ("work_location", "tour_mode"):

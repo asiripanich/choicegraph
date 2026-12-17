@@ -78,6 +78,18 @@ class Plan:
     notes: list[str] = field(default_factory=list)
     made: dict[str, str] = field(default_factory=dict)  # tables whose rows part 1 adds, with the step that does
     loop: PlanLoop | None = None  # the loop that runs in passes of parts (core.passes); None: none does
+    part1_alone: str = ""  # why part 1 runs in one process whatever --workers says ('' : it may run on several)
+
+    def part1_processes(self, at_once: int, blocks: int | None = None) -> int:
+        """How many processes run part 1: `at_once` (each with its keyed share of the households) when households meet
+        in it only where the processes can add them up, else one. A block reads the save of one process, so the
+        processes divide the blocks: with `blocks` given, the most that do, up to `at_once` (the budget and
+        --workers choose blocks as a multiple of at_once, so there it is at_once; --blocks is the user's)."""
+        if at_once < 2 or self.part1_alone:
+            return 1
+        if blocks is None:
+            return at_once
+        return next(n for n in range(min(at_once, blocks), 0, -1) if blocks % n == 0)
 
     # ---- a run with a loop in blocks (core.passes): before the loop, each pass, then after the last pass
     def steps_in(self, stage: int, where: str) -> list[Planned]:
@@ -120,6 +132,8 @@ class Plan:
                 + (f" ({'; '.join(reasons)})" if reasons else " (only the inputs are loaded and saved)")
             )
             out.append(f"part 2 in blocks: from {split} on")
+            if self.part1_alone:
+                out.append(f"part 1 runs in one process: {self.part1_alone}")
             for s in self.in_stage(PUT_OFF):
                 out.append(f"part 3 put off: {s}" + (f" ({s.why})" if s.why else ""))
         out += self.notes
@@ -272,6 +286,7 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
                 )
     if plan.loop is not None:
         _check_loop_order(plan)
+    plan.part1_alone = _part1_alone(project, plan, order, partitioned)
     _check_reads(plan, order, touched, where, writes_od)
     made = plan.made = _rows_made(plan, order, touched, partitioned)
     if made and last >= 0:
@@ -287,6 +302,39 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
                 f"households after them ({reasons[last]}), so blocks will not bound the peak for this project"
             )
     return plan
+
+
+MEETS_SUMMED = ("shadow pricing",)  # where households meet, the reasons a team of processes can add up
+
+
+def _part1_alone(project: Project, plan: Plan, order, partitioned: frozenset[str]) -> str:
+    """Why part 1 cannot run on several processes ('' when it can). Each process holds a keyed share of the households
+    and they add up zone counts where households meet; what a process cannot do for the others it refuses here."""
+    # in a loop, what runs before it runs once in one process, and part 1 of each pass is the loop's steps in it
+    steps = plan.steps_in(TOGETHER, "in") if plan.loop is not None else plan.in_stage(TOGETHER)
+    together = [(order[s.position], s) for s in steps]
+    if not any(s.why in MEETS_SUMMED for _, s in together):
+        return "no step in it has households meet where processes could add them up"
+    for (pkg, i), planned in together:
+        step = pkg.steps[i]
+        if planned.why and planned.why not in (*MEETS_SUMMED, ZONES_ONLY, BEFORE_LOOP):
+            return f"{planned} has households meet ({planned.why}), which processes do not add up yet"
+        if step.kind != "python":
+            continue
+        c = project.contract(step)
+        reads_split = sorted(t for t in c.reads if t in partitioned)
+        whole = [t for t in c.written() if t not in partitioned] + sorted(c.measures)
+        if c.skims:
+            return f"{planned} writes skims"
+        if not (c.written() or c.measures or c.log):
+            if reads_split:
+                return f"{planned} changes nothing in the world and reads {', '.join(reads_split)}, which each process holds a share of"
+        elif whole and reads_split:
+            return (
+                f"{planned} reads {', '.join(reads_split)} (a share in each process) and writes {', '.join(whole)} "
+                "(which every process holds whole)"
+            )
+    return ""
 
 
 def _check_loop_order(plan: Plan) -> None:
@@ -414,6 +462,7 @@ class Outcome:
     block_households: list = field(default_factory=list)  # each block's households, by block
     passes: list = field(default_factory=list)  # a loop in blocks: each pass's seconds and peak by part (core.passes)
     loop_passes: int = 0  # a loop in blocks: how many passes it ran
+    part1: int = 1  # the processes part 1 ran on, each with a keyed share of the households
 
 
 def run(
@@ -465,11 +514,22 @@ def run(
 
             return run_passes(folder, job, plan, blocks, at_once, out is not None, say)
         # ---- part 1
-        from .team import run_alone
+        from .team import run_alone, run_team
 
-        say("-> part 1 together")
+        procs = plan.part1_processes(at_once, blocks)
+        job.extra["part1"] = procs
+        if procs == 1:
+            say(
+                "-> part 1 together"
+                + (f" (in one process: {plan.part1_alone})" if at_once > 1 and plan.part1_alone else "")
+            )
+        else:
+            say(f"-> part 1 together, on {procs} processes")
         with PeakWatch() as watch:
-            first = run_alone(job, _stage1)
+            if procs == 1:
+                first = run_alone(job, _stage1)
+            else:
+                first = _together(run_team(procs, job, _stage1, env=threads_for(procs)))
         seconds["part 1"] = round(time.perf_counter() - t0, 1)
         peaks["part 1"] = watch.peak  # the hub and the process that runs part 1
         say(f"part 1 done in {seconds['part 1']} s ({first['steps']} steps)")
@@ -504,6 +564,7 @@ def run(
             first["households"],
             [None if r["peak"] is None else r["peak"] / 1e9 for r in results],
             [r["households"] for r in results],
+            part1=procs,
         )
     finally:
         if scratch:
@@ -528,9 +589,10 @@ def _stage1(rank: int, size: int, job: Job, team) -> dict:
     from .progress import logger, memory
     from .project import Project, ProjectDecl
 
-    where = Path(job.folder) / "stage1"
+    cut_threads(size)
+    where = part1_folders(job.folder, size)[rank]
     handler = None
-    if not job.quiet:
+    if rank == 0 and not job.quiet:  # one process says its steps: they are every process's steps
         handler = logging.StreamHandler(sys.stdout)
         logger.addHandler(handler)
         logger.setLevel(logging.INFO)
@@ -539,12 +601,15 @@ def _stage1(rank: int, size: int, job: Job, team) -> dict:
         ProjectDecl.load(job.project, flow=job.flow),
         job.packages,
         run_id=job.run_id,
-        run_dir=Path(job.run_dir or job.folder),
+        run_dir=Path(job.run_dir or job.folder) if size == 1 else where / "run",
+        team=team,
         **job.options,
     )
     if job.extra.get("graph") is not None:
         project.graph = job.extra["graph"]  # described once, by the command: a process need not do it again
     project.log.stream_to(where / "log")
+    if size > 1 and project.skip._total is None:  # a project with no inputs: every process still adds its share up
+        project.skip.share_total(team)
     skip_total = project.skip.total()  # the whole region's weight, before any household is skipped
     loop_first = job.extra.get("loop_first")
     if loop_first is None:
@@ -565,6 +630,29 @@ def _stage1(rank: int, size: int, job: Job, team) -> dict:
         "skipped_ids": sorted(project.skip._skipped),
         "steps": len(project.progress.rows),
         "versions": project.world.skim_catalog.version_records(),
+    }
+
+
+def cut_threads(size: int) -> None:
+    """The cores shared out among `size` processes alive together (Numba's threads; Polars' and BLAS's are cut by the
+    environment the processes start with, team.threads_for)."""
+    if size > 1 and "NUMBA_NUM_THREADS" not in os.environ:
+        import numba
+
+        numba.set_num_threads(max(1, min(numba.get_num_threads(), (os.cpu_count() or 1) // size)))
+
+
+def _together(firsts: list[dict]) -> dict:
+    """What part 1 on several processes returns, as one process would: counts add up, the rest is every process's own."""
+    skipped = sum(f["skipped"]["households"] for f in firsts)
+    total = firsts[0].get("skip_total", 0)  # a pass's part 1 has the run's total from the hub
+    return {
+        **firsts[0],
+        "rows": sum(f["rows"] for f in firsts),
+        "peak": None if any(f["peak"] is None for f in firsts) else sum(f["peak"] for f in firsts),
+        "households": sum(f["households"] for f in firsts),
+        "skipped": {"households": skipped, "share": skipped / total if total else 0.0},
+        "skipped_ids": sorted({i for f in firsts for i in f["skipped_ids"]}),
     }
 
 
@@ -640,6 +728,28 @@ def block_folder(base: str | Path, rank: int) -> Path:
     return Path(base) / "blocks" / str(rank)
 
 
+def part1_folders(base: str | Path, processes: int, name: str = "stage1") -> list[Path]:
+    """The saves of part 1: `name`/ for one process, `name`/<rank>/ for each of several (each a keyed share of the
+    households, saved as a checkpoint). A loop's pass saves its part 1 as passes/<k>/part1."""
+    where = Path(base) / name
+    return [where] if processes == 1 else [where / str(r) for r in range(processes)]
+
+
+def block_source(source: str | list[str], rank: int, blocks: int) -> Path:
+    """The save of part 1 that block `rank` of `blocks` loads its households from: `source` is one folder, or the
+    folders of the processes of part 1 (which divide the blocks, so block b is inside process b // (blocks / N))."""
+    if isinstance(source, list):
+        return Path(source[rank // (blocks // len(source))])
+    return Path(source)
+
+
+def part1_of_block(job: Job, rank: int, blocks: int) -> Path:
+    """The save of part 1 that block `rank` of `blocks` loads its households from. Part 1 ran on `processes`
+    processes, which divide the blocks: the keyed split is nested (block b of B is inside process
+    b // (B / N) of N), so a block reads the one save that holds its households."""
+    return block_source([str(p) for p in part1_folders(job.folder, int(job.extra.get("part1", 1)))], rank, blocks)
+
+
 def _block_main(rank: int, blocks: int, at_once: int, conn: Connection, skipped, job: Job) -> None:
     import pickle
     import traceback
@@ -679,11 +789,11 @@ def _block(rank: int, blocks: int, at_once: int, skipped, job: Job) -> dict:
     team = BlockTeam(rank, blocks, where, skipped)
     inside = job.extra.get("block")  # a pass of a loop in blocks (core.passes): which save to carry on from, how far
     if inside is None:
-        project = Project.resume(Path(job.folder) / "stage1", where, team=team)
+        project = Project.resume(part1_of_block(job, rank, blocks), where, team=team)
     else:
-        source = Path(inside["source"])
+        source = inside["source"]
         project = Project.resume(
-            block_folder(source, rank) / "save" if inside["per_block"] else source,
+            block_folder(source, rank) / "save" if inside["per_block"] else block_source(source, rank, blocks),
             where,
             team=team,
             keep_log=inside["per_block"],  # the steps after a loop read the choices the pass's blocks made

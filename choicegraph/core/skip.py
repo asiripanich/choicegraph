@@ -111,6 +111,12 @@ class Skipper:
         table = self.project.world.snapshot().raw(ROOT)
         return float(table["weight"].sum()) if "weight" in table.columns else float(table.height)
 
+    def share_total(self, team) -> None:
+        """Part 1 on several processes: add up the households' weight over the processes now, while every process is at
+        this call, because skipping asks for it when a process finds a household to skip, and the others are not
+        waiting."""
+        self._total = float(team.sum("skip: weight of the households", self._weight()))
+
     def summary(self) -> dict:
         """What run.json and the run's last line say: how many households, and which share."""
         total = self.total() if self.skipped else 0.0

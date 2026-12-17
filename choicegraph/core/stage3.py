@@ -19,7 +19,7 @@ from pathlib import Path
 import polars as pl
 
 from . import runs
-from .blocks import BLOCKS, PUT_OFF, Plan, block_folder
+from .blocks import BLOCKS, PUT_OFF, Plan, block_folder, part1_folders
 from .decl import Declarations, OD_MATRICES
 from .layout import Layout
 from .matrices import OdMatrices
@@ -102,16 +102,17 @@ def finish(
     declarations = decl.declarations(job.packages)
     user = job.extra["options"]
     outputs = Project(decl, job.packages, build=False, **user).outputs  # as the user set them, not as the parts ran
-    stage1 = folder / "stage1"
+    firsts = part1_folders(folder, int(job.extra.get("part1", 1)))  # part 1's saves: one, or one for each process
+    stage1 = firsts[0]
     if parts is None:
         parts = [block_folder(folder, r) / "save" for r in range(len(results))]
-    before = [stage1] if before is None else before
+    before = firsts if before is None else before
     run_dir = folder if saving else None
     if saving:
         meta = merge(parts, folder, declarations, partitioned_entities(declarations), before=before)
         if looped is None:
-            merge_skipped([stage1, *parts], folder)
-            _steps(stage1, parts, folder)
+            merge_skipped([*firsts, *parts], folder)
+            _steps(firsts, parts, folder)
             skipped = first["skipped"]["households"] + sum(r["skipped"]["households"] for r in results)
         else:
             _looped_files(looped, meta, folder)
@@ -192,10 +193,13 @@ def _looped_files(looped, meta: dict, folder: Path) -> None:
     ]
 
 
-def _steps(stage1: Path, parts: list[Path], out: Path) -> None:
-    """steps.csv: the rows of part 1, then a row for each step of the blocks as the slowest block took it."""
+def _steps(firsts: list[Path], parts: list[Path], out: Path) -> None:
+    """steps.csv: the rows of part 1 (as the slowest of its processes took each step), then a row for each step of the
+    blocks as the slowest block took it."""
     merge_steps(parts, out)
-    first, rest = stage1 / "steps.csv", out / "steps.csv"
+    if len(firsts) > 1:
+        merge_steps(firsts, firsts[0])  # part 1's rows, in the first save
+    first, rest = firsts[0] / "steps.csv", out / "steps.csv"
     if first.exists() and rest.exists():
         pl.concat(
             [pl.read_csv(first, try_parse_dates=True), pl.read_csv(rest, try_parse_dates=True)], how="diagonal_relaxed"
