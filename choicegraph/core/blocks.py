@@ -812,6 +812,7 @@ def _block(rank: int, blocks: int, at_once: int, skipped, job: Job) -> dict:
     handlers: list[tuple[logging.Logger, logging.Handler]] = []
     # the table of the steps (rows, peak, engine) goes to the block's steps-b<n>.log; the console gets a short line a step
     if not job.quiet:
+        Path(job.folder).mkdir(parents=True, exist_ok=True)  # a pass of a loop has no folder until its blocks save
         handlers.append(
             (logger, logging.FileHandler(Path(job.folder) / f"steps-{block_label(rank, blocks).strip()}.log"))
         )
