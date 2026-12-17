@@ -38,6 +38,7 @@ which, and the columns between them). Every saved run holds this page as `graph.
 | know what works today | [Status](status.md) |
 | write or change a model | [Writing a model](models/index.md) |
 | understand the ideas | [Concepts](concepts/index.md) |
+| see why it is faster than ActivitySim | [Why choicegraph is faster](why-faster.md) |
 | change choicegraph's own code | [Developer guide](develop/index.md) |
 
 <details>
@@ -114,6 +115,7 @@ two-zone
 cli
 workers-memory-chunks
 performance
+why-faster
 ```
 
 ```{toctree}

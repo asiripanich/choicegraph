@@ -4,7 +4,7 @@ and the diagrams in docs/_static/, ready to include.
 conf.py calls `build()`. It writes into docs/_generated/showcase/:
 
     coefficients.txt                         `choicegraph coefficients` on one of the MTC example's specs
-    workflow.html, loop.html, run-flow.html, workers-blocks.html  the diagrams in docs/_static/, as figures
+    workflow.html, loop.html, run-flow.html, workers-blocks.html, why-faster.html  the diagrams in docs/_static/, as figures
 
 Output that needs a run of examples/mtc_loop (its data and a download, about 90 seconds) is
 kept in docs/mtc_loop_output/ and made again with docs/capture_mtc_loop.py.
@@ -46,6 +46,7 @@ def build(docs: Path, root: Path) -> None:
         "skim-versions",
         "workers-run",
         "loop-blocks",
+        "why-faster",
     ):
         svg = (docs / "_static" / f"{diagram}.svg").read_text()
         (out / f"{diagram}.html").write_text(f'<div class="cg-figure">\n{svg}</div>\n')
