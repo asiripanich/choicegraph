@@ -17,7 +17,7 @@ from pathlib import Path
 
 import yaml
 
-from . import annotate, location, segments
+from . import annotate, cdap, location, segments
 from . import spec as imp
 from .configs import Configs
 from .report import ModelLine, Report
@@ -99,7 +99,9 @@ def import_project(config_dirs: list, out: str | Path, name: str | None = None) 
             continue
         line = import_model(asim, model, ext[model], cfgs, tables, wiring, models_dir, report)
         report.models.append(line)
-        step = {"use": f"activitysim.{model}", "spec": f"models/{model}.yaml"}
+        step: dict = {"use": f"activitysim.{model}", "spec": f"models/{model}.yaml"}
+        if line.with_:
+            step["with"] = line.with_
         steps.append({**step, **((wiring.get("models") or {}).get(model, {}).get("step") or {})})
     _write_project(out, name, tables, written, steps, cfgs, notes, report)
     report.write(out)
@@ -116,6 +118,21 @@ def import_model(
     step = ModelLine(asim, model, 0, 0)
     why = None
     spec_csv = cfgs.path(yml.get("SPEC")) if yml.get("SPEC") else None
+    if over.get("cdap"):
+        constants = {**cfgs.yaml("constants"), **(yml.get("CONSTANTS") or {})}
+        try:
+            indiv, n_inter, withs = cdap.import_cdap(
+                yml, cfgs, constants=constants, names=column_names(unit, tables), folder=folder
+            )
+        except (imp.ImportError_, KeyError, ValueError, TypeError) as exc:
+            _stub(folder / f"{model}.yaml", model, unit, f"{exc}")
+            step.note = f"not imported: {exc}"
+            return step
+        step.rows, step.unconverted = indiv.rows, len(indiv.skipped)
+        report.add_rows(asim, str(yml["INDIV_AND_HHSIZE1_SPEC"]), indiv.skipped)
+        step.note = f"{n_inter} interaction rows; cdap.yaml, cdap_indiv.yaml, cdap_extra.yaml and cdap.csv"
+        step.with_ = withs[0]
+        return step
     seg_col = yml.get("SEGMENT_COL")
     seg_list = yml.get("SPEC_SEGMENTS") if isinstance(yml.get("SPEC_SEGMENTS"), list) and seg_col else None
     if seg_list and spec_csv is None:  # a spec file per segment: the first names the model's rows in the report

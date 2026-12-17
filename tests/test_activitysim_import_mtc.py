@@ -141,3 +141,18 @@ def test_wired_steps_match_the_starter(imported):
         ):  # the starter's location steps carry prototype_mtc_extended's shadow pricing
             continue
         assert got[model] == want[model], model
+
+
+def test_cdap_matches_the_starter(imported):
+    """cdap is four files, not one spec: the individual spec, the household interactions, the fixed shares."""
+    got_folder = imported / "packages/activitysim/models"
+
+    def load(folder, name):
+        return yaml.safe_load((folder / f"{name}.yaml").read_text())
+
+    got, want = load(got_folder, "cdap"), load(STARTER / "models", "cdap")
+    assert got == want
+    got, want = load(got_folder, "cdap_indiv"), load(STARTER / "models", "cdap_indiv")
+    for key in ("unit", "alternatives", "availability", "od"):
+        assert got.get(key) == want.get(key), key
+    assert len(got["utilities"]) == len(want["utilities"])

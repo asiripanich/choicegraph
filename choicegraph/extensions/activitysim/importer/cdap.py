@@ -1,0 +1,134 @@
+"""ActivitySim's cdap: its individual spec, interaction coefficients and fixed proportions as the
+four files of the extension's `activitysim.joint` kind.
+
+- cdap_indiv.yaml: INDIV_AND_HHSIZE1_SPEC, a multinomial logit of M, N and H for each person.
+- cdap.yaml: the household model, with an `interactions:` row for each row of
+  INTERACTION_COEFFICIENTS (`H,124,coef` is the types [1, 2, 4]; `M,***,coef` is every one of a
+  three-person household).
+- cdap_extra.yaml: members beyond the first five take FIXED_RELATIVE_PROPORTIONS_SPEC as log shares.
+- cdap.csv: every coefficient these use.
+"""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+
+import polars as pl
+
+from . import spec as imp
+from .configs import Configs
+
+
+def interactions(csv: Path) -> list[dict]:
+    """INTERACTION_COEFFICIENTS rows as the kind's `interactions:` entries."""
+    out: list[dict] = []
+    for line in csv.read_text().splitlines()[1:]:
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        alt, kind, coef = (c.strip() for c in line.split(",")[:3])
+        if re.fullmatch(r"\d+", kind):
+            out.append({"alt": alt, "types": [int(c) for c in kind], "coef": coef})
+        elif re.fullmatch(r"\*+", kind):
+            out.append({"alt": alt, "all_members": len(kind), "coef": coef})
+        else:
+            raise imp.ImportError_(f"cdap interaction {kind!r} of {coef}")
+    return out
+
+
+def fixed_proportions(csv: Path, constants: dict, names: dict) -> dict:
+    """FIXED_RELATIVE_PROPORTIONS_SPEC as a spec of log shares: a person's alternative is
+    chosen in proportion to the row that its expression selects."""
+    df = pl.read_csv(csv, infer_schema=False)
+    alts = [c for c in df.columns if c not in ("Description", "Expression")]
+    attributes, availability = {}, {}
+    for alt in alts:
+        terms = []
+        for row in df.iter_rows(named=True):
+            value = (row[alt] or "").strip()
+            if value in ("", "0", "0.0"):
+                continue
+            cond = imp.ast.unparse(imp.translate(row["Expression"], constants, names, {}))
+            terms.append(f"{value} * ({cond})")
+        total = " + ".join(terms) or "0"
+        attributes[alt] = {"fixed": f"log(max({total}, 1e-300))"}
+        availability[alt] = total
+    return {
+        "model": "cdap_extra",
+        "type": "mnl",
+        "unit": "persons",
+        "coefficients": "cdap.csv",
+        "alternatives": alts,
+        "attributes": attributes,
+        "utilities": ["fixed"],
+        "availability": availability,
+    }
+
+
+def import_cdap(
+    yml: dict, cfgs: Configs, *, constants: dict, names: dict, folder: Path
+) -> tuple[imp.Imported, int, list]:
+    """Write cdap.yaml, cdap_indiv.yaml, cdap_extra.yaml and cdap.csv into `folder`.
+
+    Returns the individual model's Imported (rows and skipped rows for the report), how many
+    interaction rows there are, and the step's `with:`."""
+    indiv_csv = cfgs.path(yml["INDIV_AND_HHSIZE1_SPEC"])
+    coef_csv = cfgs.path(yml["COEFFICIENTS"])
+    inter_csv = cfgs.path(yml["INTERACTION_COEFFICIENTS"])
+    if indiv_csv is None or coef_csv is None or inter_csv is None:
+        raise imp.ImportError_("cdap needs INDIV_AND_HHSIZE1_SPEC, COEFFICIENTS and INTERACTION_COEFFICIENTS files")
+    coefs = imp.read_coefficients(coef_csv)
+    indiv = imp.import_spec(
+        indiv_csv,
+        coefs,
+        model="cdap_indiv",
+        unit="persons",
+        constants=constants,
+        names=names,
+        header="from ActivitySim's cdap_indiv_and_hhsize1.csv",
+    )
+    indiv.yaml["coefficients"] = "cdap.csv"
+    if "orig." in imp.dump_yaml(indiv.yaml):  # zone columns of the person's home zone
+        indiv.yaml = {k: v for k, v in indiv.yaml.items()}
+        indiv.yaml = {
+            **{k: indiv.yaml[k] for k in ("#", "model", "type", "unit") if k in indiv.yaml},
+            "od": {"orig": "chooser.home_zone_id"},
+            **{k: v for k, v in indiv.yaml.items() if k not in ("#", "model", "type", "unit")},
+        }
+    rows = interactions(inter_csv)
+    shared = pl.DataFrame(
+        [{"name": r["coef"], "index": "", "value": float(coefs[r["coef"]])} for r in rows if r["coef"] in coefs]
+        + [{"name": c, "index": "", "value": float(v)} for c, v in coefs.items() if c.startswith("coef_joint")],
+        schema={"name": pl.String, "index": pl.String, "value": pl.Float64},
+    ).unique(subset=["name"], keep="first", maintain_order=True)
+    table = pl.concat(
+        [indiv.coefficients, shared.filter(~pl.col("name").is_in(indiv.coefficients["name"].implode()))], how="diagonal"
+    )
+    table.write_csv(folder / "cdap.csv")
+    text = imp.dump_yaml(indiv.yaml)
+    if text.startswith("'# ': "):  # the importer's header key, as a plain comment
+        text = "# " + text[len("'# ': ") :]
+    (folder / "cdap_indiv.yaml").write_text(text)
+    persons = yml.get("PERSON_TYPE_MAP") or {}
+    members = {
+        "model": "cdap",
+        "type": "activitysim.joint",
+        "group": "household",
+        "member": "person_id",
+        "order": "cdap_rank",
+        "member_type": "ptype",
+        "member_alternatives": ["M", "N", "H"],
+        "max_members": 5,
+        "max_cardinality": 3,
+        "member_model": "cdap_indiv.yaml",
+        "overflow_model": "cdap_extra.yaml",
+        "interactions_min_group": 2,
+        "coefficients": "cdap.csv",
+        "interactions": rows,
+    }
+    (folder / "cdap.yaml").write_text(imp.dump_yaml(members))
+    prop_csv = cfgs.path(yml.get("FIXED_RELATIVE_PROPORTIONS_SPEC"))
+    if prop_csv is not None:
+        (folder / "cdap_extra.yaml").write_text(imp.dump_yaml(fixed_proportions(prop_csv, constants, names)))
+    step_with = {"workers": persons.get("WORKER") or [], "children": persons.get("CHILD") or []}
+    return indiv, len(rows), [step_with]
