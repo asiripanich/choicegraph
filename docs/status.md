@@ -24,7 +24,8 @@ scenarios side by side on one machine.
 | SANDAG ABM3 | works | every resident model through parking location, ActivitySim's final tables and ABM3's trip matrices (it has no summarize step) |
 | Several scenarios at once | not yet | designed, in the backlog ([issue 276](https://github.com/asiripanich/choicegraph/issues/276)) |
 | `inputs:` in project.yaml | works | which file fills which table, with Python only as a per-table adapter ([inputs](models/inputs.md#inputs)) |
-| `constants.yaml`, targets | not yet | designed |
+| Named constants (`constants.yaml`, `c.name`) | not yet | designed |
+| Targets | not yet | designed |
 
 <details>
 <summary>Speed and memory in numbers</summary>
