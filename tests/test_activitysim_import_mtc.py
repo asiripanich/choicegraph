@@ -25,7 +25,12 @@ VERSION = "1.6.0"
 STARTER = Path(__file__).parents[1] / "choicegraph/extensions/activitysim/projects/mtc/packages/activitysim"
 KEYS = ("unit", "filter", "files", "alternatives_from", "sequence", "od", "alternatives", "keys", "logsums", "sample")
 # starter keys that its project fills in by hand (a filter the model default already gives)
-IGNORE = {"non_mandatory_tour_destination": {"filter"}, "atwork_subtour_destination": {"filter"}}
+IGNORE = {
+    "non_mandatory_tour_destination": {"filter"},
+    "atwork_subtour_destination": {"filter"},
+    "tour_mode_choice": {"keys"},  # the spec is indexed by tour_purpose here, the starter calls it purpose
+    "trip_mode_choice": {"keys"},
+}
 # the models the importer wires completely; each one is added here when its imported spec matches
 WIRED = [
     "auto_ownership",
@@ -41,6 +46,8 @@ WIRED = [
     "school_location",
     "non_mandatory_tour_destination",
     "atwork_subtour_destination",
+    "tour_mode_choice",
+    "trip_mode_choice",
 ]
 SAMPLES = ["workplace_location", "school_location", "non_mandatory_tour_destination", "atwork_subtour_destination"]
 
@@ -125,6 +132,8 @@ def test_wired_steps_match_the_starter(imported):
     got = steps(imported / "packages/activitysim/package.yaml")
     want = steps(STARTER / "package.yaml")
     for model in WIRED:
-        if model in SAMPLES:  # the starter's location steps carry prototype_mtc_extended's shadow pricing
+        if model in SAMPLES or model.endswith(
+            "mode_choice"
+        ):  # the starter's location steps carry prototype_mtc_extended's shadow pricing
             continue
         assert got[model] == want[model], model

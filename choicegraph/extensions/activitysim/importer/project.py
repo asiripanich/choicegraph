@@ -23,7 +23,11 @@ from .configs import Configs
 from .report import ModelLine, Report
 from .tables import Tables, read_tables, targets
 
-PARENTS = {"persons": {"households": "household"}}  # a chooser table -> the tables its links reach, by link name
+PARENTS = {
+    "persons": {"households": "household"},
+    "tours": {"persons": "person"},
+    "trips": {"tours": "tour", "persons": "person"},
+}  # a chooser table -> the tables its links reach, by link name
 
 
 def _data(name: str) -> dict:
@@ -88,6 +92,11 @@ def import_project(config_dirs: list, out: str | Path, name: str | None = None) 
     models_dir.mkdir(parents=True, exist_ok=True)
     steps = []
     for asim, model in plan:
+        same = ((wiring.get("models") or {}).get(model) or {}).get("same_as")
+        if same and any(m == same for _, m in plan):  # one spec for both, as ActivitySim runs one yaml twice
+            report.models.append(ModelLine(asim, model, 0, 0, f"uses the spec of {same}"))
+            steps.append({"use": f"activitysim.{model}", "spec": f"models/{same}.yaml"})
+            continue
         line = import_model(asim, model, ext[model], cfgs, tables, wiring, models_dir, report)
         report.models.append(line)
         step = {"use": f"activitysim.{model}", "spec": f"models/{model}.yaml"}
@@ -123,6 +132,7 @@ def import_model(
     coef_csv = cfgs.path(yml.get("COEFFICIENTS")) if yml.get("COEFFICIENTS") else None
     coefs = imp.read_coefficients(coef_csv) if coef_csv else {}
     constants = {**cfgs.yaml("constants"), **(yml.get("CONSTANTS") or {})}
+    constants |= {f"setting:{k}": v for k, v in cfgs.settings().items() if isinstance(v, (int, float, str, bool))}
     template = None
     if yml.get("COEFFICIENT_TEMPLATE"):
         template = imp.read_template(cfgs.path(yml["COEFFICIENT_TEMPLATE"]))
@@ -130,7 +140,7 @@ def import_model(
     skipped: list = []
     pre = yml.get("preprocessor") or {}
     prepare: dict = {}
-    if pre.get("SPEC"):
+    if pre.get("SPEC") and not over.get("mode"):
         pre_csv = cfgs.path(pre["SPEC"])
         if pre_csv is not None:
             state = annotate.State(
@@ -146,6 +156,35 @@ def import_model(
             step.rows += result.rows
             step.unconverted += len(result.skipped)
 
+    mode = over.get("mode")
+    flags: dict = {}
+    mode_derived: dict = {}
+    if mode:  # a mode choice: the preprocessor's rows are attributes that read the skims' zones
+        flags = {
+            "_DF_IS_TOUR": unit == "tours",
+            "_HAVE_PARENT_TOURS": unit == "tours",
+            "reindex:land_use:df[dest_col_name]": "dest",
+            "reindex:land_use:df[orig_col_name]": "orig",
+            "has:tour_category": unit == "tours",
+            "has:land_use.access_dist_transit": "access_dist_transit" in tables.columns.get("zones", []),
+            "lognormal_sd_zero": True,  # waits are their means, as the starter does
+            **mode.get("flags", {}),
+        }
+        pre_csv = cfgs.path((yml.get("preprocessor") or {}).get("SPEC"))
+        if pre_csv is not None:
+            mode_derived, mode_skipped = imp.import_preprocessor(
+                pre_csv,
+                constants=constants,
+                names={**names, **mode.get("names", {})},
+                flags=flags,
+                skip=set(mode.get("skip", [])),  # rows that the prepare: block below gives
+            )
+            report.add_rows(asim, pre_csv.name, mode_skipped)
+            skipped += mode_skipped
+            step.rows += len(mode_derived) + len(mode_skipped)
+            step.unconverted += len(mode_skipped)
+        prepare = dict(mode.get("prepare") or {})
+
     def run(csv: Path) -> imp.Imported:
         return imp.import_spec(
             csv,
@@ -158,6 +197,9 @@ def import_model(
             template=template,
             segment=over.get("segment"),
             header=f"from ActivitySim's {csv.name}",
+            derived=mode_derived or None,
+            flags=flags or None,
+            od=mode.get("od") if mode else None,
         )
 
     try:
@@ -230,11 +272,16 @@ def import_model(
 
 def column_names(unit: str, tables: Tables) -> dict[str, str]:
     """Plain column name -> `namespace.column`, for the columns a chooser of this table does not hold
-    itself: its parent tables by link name (household.income) and the zones (orig.TOTHH)."""
+    itself: its parent tables by link name (household.income, tour.tour_type) and the zones (orig.TOTHH)."""
     names: dict[str, str] = {}
-    own = set(tables.columns.get(unit, []))
-    for table, link in PARENTS.get(unit, {}).items():
-        for column in tables.columns.get(table, []):
+    entities = _data("entities.yaml")["entities"]
+    own = set(tables.columns.get(unit, [])) | set((entities.get(unit) or {}).get("attrs") or [])
+    parents = {
+        t: (link, set(tables.columns.get(t, [])) | set((entities.get(t) or {}).get("attrs") or []))
+        for t, link in PARENTS.get(unit, {}).items()
+    }
+    for table, (link, columns) in parents.items():
+        for column in sorted(columns):
             if column not in own and column not in names:
                 names[column] = f"{link}.{column}"
     for column in tables.columns.get("zones", []):
