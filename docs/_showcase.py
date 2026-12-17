@@ -32,6 +32,20 @@ def build(docs: Path, root: Path) -> None:
         raise RuntimeError(f"choicegraph coefficients failed:\n{done.stdout}")
     shown = "$ choicegraph coefficients " + SPEC + " coef_asc\n" + done.stdout.replace(f"{root}/", "")
     (out / "coefficients.txt").write_text(shown.rstrip() + "\n")
-    for diagram in ("workflow", "loop", "mtc-cycle", "run-flow", "code-map", "workers-blocks", "quickstart-steps", "dev-workflow", "kernel-pipeline", "skims-flow", "skim-versions", "workers-run", "loop-blocks"):
+    for diagram in (
+        "workflow",
+        "loop",
+        "mtc-cycle",
+        "run-flow",
+        "code-map",
+        "workers-blocks",
+        "quickstart-steps",
+        "dev-workflow",
+        "kernel-pipeline",
+        "skims-flow",
+        "skim-versions",
+        "workers-run",
+        "loop-blocks",
+    ):
         svg = (docs / "_static" / f"{diagram}.svg").read_text()
         (out / f"{diagram}.html").write_text(f'<div class="cg-figure">\n{svg}</div>\n')
