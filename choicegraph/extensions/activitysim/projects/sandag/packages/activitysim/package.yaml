@@ -257,3 +257,7 @@ steps:
         "nmottrips_{period}.omx":
           WALK: WALK
           BIKE: BIKE
+  # ActivitySim's write_tables: final_households, final_persons, ... in results/tables (final_tables.yaml says which columns)
+  - use: activitysim.write_tables
+    description: ActivitySim's final tables for the SANDAG example's output_tables
+    with: {tables: final_tables.yaml, format: parquet}

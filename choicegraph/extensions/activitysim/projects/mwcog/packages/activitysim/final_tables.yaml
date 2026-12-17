@@ -1,0 +1,33 @@
+# ActivitySim's final_* tables of the MWCOG prototype: its output_tables in configs/settings.yaml, minus checkpoints.
+# Each table keeps every stored column; a link is written as <link>_id; a tour or trip's household is its person's.
+# ActivitySim's derived columns are not written: name them here as they are ported.
+households:
+  file: final_households
+  rest: true
+persons:
+  file: final_persons
+  rest: true
+tours:
+  file: final_tours
+  columns:
+    - {household_id: person.household}
+  rest: true
+trips:
+  file: final_trips
+  columns:
+    - {household_id: person.household}
+  rest: true
+joint_tour_participants:
+  table: tour_participants
+  file: final_joint_tour_participants
+  columns:
+    - {household_id: person.household}
+  rest: true
+land_use:
+  table: zones
+  file: final_land_use
+  rest: true
+accessibility:
+  table: zones
+  file: final_accessibility
+  rest: true

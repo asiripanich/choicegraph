@@ -272,3 +272,38 @@ def test_the_mtc_starters_final_tables_name_every_column_activitysim_writes(tmp_
         assert not missing, f"{file}: {missing}"
         assert [c for c in written if c in columns] == [c for c in columns if c in written], f"{file}: order"
     assert describe(start).problems == [], describe(start).problems
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize(
+    ("starter", "files"),
+    [
+        (
+            "sandag",
+            {
+                "households",
+                "persons",
+                "tours",
+                "trips",
+                "joint_tour_participants",
+                "vehicles",
+                "land_use",
+                "accessibility",
+            },
+        ),
+        ("mwcog", {"households", "persons", "tours", "trips", "joint_tour_participants", "land_use", "accessibility"}),
+    ],
+)
+def test_the_starters_write_their_output_tables_as_a_step(starter, files):
+    """The SANDAG and MWCOG starters list write_tables in their outputs stage, with the tables of their output_tables."""
+    from choicegraph._yaml import load_yaml
+    from choicegraph.extensions.activitysim import projects
+
+    start = Path(projects.__path__[0]) / starter
+    tables = parse_tables(
+        load_yaml((start / "packages" / "activitysim" / "final_tables.yaml").read_text()), "final_tables.yaml"
+    )
+    assert {t["file"] for t in tables.values()} == {f"final_{name}" for name in files}
+    assert describe(start).problems == [], describe(start).problems
+    package = (start / "packages" / "activitysim" / "package.yaml").read_text()
+    assert "use: activitysim.write_tables" in package
