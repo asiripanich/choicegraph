@@ -19,8 +19,11 @@ class Tables:
     inputs: dict = field(default_factory=dict)  # project.yaml's inputs: block
     options: dict = field(default_factory=dict)
     columns: dict[str, list[str]] = field(default_factory=dict)  # table -> its columns, the key first
+    input_columns: dict[str, set[str]] = field(default_factory=dict)  # the ones the input file has
     annotate: dict[str, list[tuple[str, str]]] = field(default_factory=dict)  # table -> [(csv name, table it reads)]
-    zone_columns_from: list[str] = field(default_factory=list)  # extra zone columns: accessibility targets
+    constants: dict = field(default_factory=dict)  # constants.yaml and settings as setting:name, for expressions
+    known: dict[str, set[str]] = field(default_factory=dict)  # every table's columns, with the extension's and models'
+    renames: dict[str, dict[str, str]] = field(default_factory=dict)  # input columns read as <name>_input
 
     def table_of(self, column: str) -> str | None:
         return next((t for t, cols in self.columns.items() if column in cols), None)
@@ -71,6 +74,7 @@ def read_tables(cfgs: Configs, settings: dict, report: Report) -> Tables:
         key = rename.get(index, index) if index else KEYS.get(table)
         keep = [rename.get(str(c), str(c)) for c in entry.get("keep_columns") or []]
         out.columns[table] = [c for c in dict.fromkeys([key, *keep]) if c]
+        out.input_columns[table] = set(out.columns[table])
         for column, how in (entry.get("recode_columns") or {}).items():
             report.notes.append(
                 f"{table}.{column}: recode_columns {how!r} is not applied; the ids are read as they are in the file"

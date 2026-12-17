@@ -1,0 +1,398 @@
+"""ActivitySim annotate CSVs (Description, Target, Expression) -> an entity's `derived:` columns.
+
+An annotate file adds columns to one table with pandas expressions on `persons`, `households`
+and `land_use`. choicegraph writes the same thing as a derived column of the entity: a column of
+the same table is its bare name, a parent's column goes through the link (`household.income`,
+`workplace_zone_id.area_type`), and what ActivitySim counts or sums over a household's persons
+or a person's tours is `count(members, ...)`, `sum(members, ...)` and `count(tours, ...)`.
+
+    other_than(persons.household_id, persons.ptype == 4)   household.n_non_worker - (ptype == 4) > 0
+    _PERSON_COUNT('16 <= age', persons, households)        count(members, 16 <= age)
+    x.groupby(persons.household_id).sum()...               sum(members, x)
+    tours[tours.tour_type == 'work'].groupby(...).size()   count(tours, tour_type == 'work')
+    reindex(land_use.area_type, persons.workplace_zone_id) workplace_zone_id.area_type
+    skim_dict.lookup(a, b, ('SOV_TIME', 'MD'))              skim('SOV_TIME', 'MD', a, b)
+
+A row it cannot convert is returned with the reason.
+"""
+
+from __future__ import annotations
+
+import ast
+import copy
+import re
+from dataclasses import dataclass, field
+
+import polars as pl
+
+from . import spec as imp
+
+CHILDREN = {"households": ("persons", "members"), "persons": ("tours", "tours")}  # table -> (child table, name)
+PARENTS = {  # (table, parent table) -> the link that reaches the parent
+    ("persons", "households"): "household",
+    ("households", "zones"): "home_zone_id",
+    ("persons", "zones"): "home_zone_id",
+    ("tours", "persons"): "person",
+    ("tours", "zones"): "destination",
+    ("trips", "tours"): "tour",
+    ("trips", "persons"): "person",
+}
+ASIM_TABLE = {"land_use": "zones"}
+PERIOD = "MD"  # a skim read with no period: the store ignores the period of a skim without one
+
+
+@dataclass
+class Annotated:
+    derived: dict[str, str] = field(default_factory=dict)  # target -> expression, in file order
+    aggregates: dict[str, dict[str, str]] = field(default_factory=dict)  # table -> {column: expression}
+    skipped: list[tuple[str, str, str]] = field(default_factory=list)  # (target, expression, reason)
+    draws: dict[str, str] = field(default_factory=dict)  # a column drawn once per row -> its stream name
+    implied: dict[str, dict[str, str]] = field(default_factory=dict)
+    rows: int = 0
+
+
+class _Annot(imp._Translate):
+    """Translates one expression in the context of one table."""
+
+    def __init__(self, table: str, state: "State", flags=None):
+        super().__init__(state.constants, {}, {}, "", flags or {}, set())
+        self.table, self.state = table, state
+
+    # ---- names
+    def _data(self, name: str) -> ast.AST:
+        if name in self.state.temps:
+            return copy.deepcopy(self.state.temps[name])
+        if name in self.state.constants:
+            v = self.state.constants[name]
+            if isinstance(v, (list, tuple)):
+                return ast.List([ast.Constant(x) for x in v], ast.Load())
+            if isinstance(v, dict):
+                raise imp.ImportError_(f"constant {name} is a mapping")
+            return ast.Constant(v)
+        if name in self.state.columns.get(self.table, set()):
+            return ast.Name(self.state.rename(self.table, name), ast.Load())
+        raise imp.ImportError_(f"unknown name {name}")
+
+    def visit_Name(self, node):
+        if node.id in ("True", "False"):
+            return ast.Constant(node.id == "True")
+        if node.id in ("df", "np", "pd", "persons", "households", "land_use", "tours"):
+            raise imp.ImportError_(f"bare {node.id}")
+        return self._data(node.id)
+
+    def _table(self, node) -> str | None:
+        if isinstance(node, ast.Name) and node.id in ("persons", "households", "land_use", "tours", "trips"):
+            return ASIM_TABLE.get(node.id, node.id)
+        if isinstance(node, ast.Name) and node.id == "df":  # the chooser table of a model's preprocessor
+            return self.table
+        return None
+
+    def visit_Attribute(self, node):
+        table = self._table(node.value)
+        if table is not None:
+            return self.column(table, node.attr)
+        if isinstance(node.value, ast.Name) and node.value.id == "np":
+            if node.attr in ("inf", "nan"):
+                return ast.Constant(float("inf") if node.attr == "inf" else None)
+            if node.attr == "pi":
+                return ast.Constant(3.141592653589793)
+        return super().visit_Attribute(node)
+
+    def column(self, table: str, name: str) -> ast.AST:
+        """`table.name` as written from this translator's table."""
+        if table == self.table:
+            if name in self.state.temps:
+                return copy.deepcopy(self.state.temps[name])
+            if name == "home_zone_id" and table == "persons" and name not in self.state.columns.get(table, set()):
+                self.state.implied.setdefault(table, {})[name] = "household.home_zone_id"
+                self.state.columns.setdefault(table, set()).add(name)
+            if name not in self.state.columns.get(table, set()):
+                raise imp.ImportError_(f"unknown column {table}.{name}")
+            return ast.Name(self.state.rename(table, name), ast.Load())
+        link = PARENTS.get((self.table, table))
+        if link is None:
+            raise imp.ImportError_(f"{table}.{name} from {self.table}")
+        if name not in self.state.columns.get(table, set()):
+            raise imp.ImportError_(f"unknown column {table}.{name}")
+        return ast.Attribute(ast.Name(link, ast.Load()), self.state.rename(table, name), ast.Load())
+
+    def _in(self, table: str) -> "_Annot":
+        return _Annot(table, self.state, self.flags)
+
+    def visit_Compare(self, node):
+        """'tour_type' in df.columns, and 'x' in land_use: whether the table has the column, settled here."""
+        if len(node.ops) == 1 and isinstance(node.ops[0], (ast.In, ast.NotIn)) and isinstance(node.left, ast.Constant):
+            right = node.comparators[0]
+            table = (
+                self._table(right.value)
+                if isinstance(right, ast.Attribute) and right.attr == "columns"
+                else self._table(right)
+            )
+            if table is not None:
+                has = node.left.value in self.state.columns.get(table, set())
+                return ast.Constant(has != isinstance(node.ops[0], ast.NotIn))
+        return super().visit_Compare(node)
+
+    # ---- calls
+    def visit_Call(self, node):
+        f = node.func
+        text = ast.unparse(node)
+        if isinstance(f, ast.Attribute) and f.attr in ("astype",):
+            return self.visit(f.value)
+        if isinstance(f, ast.Name) and f.id == "other_than":
+            return self.other_than(node)
+        if isinstance(f, ast.Name) and f.id == "reindex":
+            return self.reindex(node)
+        if isinstance(f, ast.Name) and f.id == "setting":
+            return super().visit_Call(node)
+        if isinstance(f, ast.Name) and f.id in self.state.lambdas:
+            return self.counted(node, f.id)
+        if isinstance(f, ast.Attribute) and f.attr == "lookup" and ast.unparse(f.value).endswith("skim_dict"):
+            return self.skim(node)
+        if isinstance(f, ast.Attribute) and f.attr in ("fillna",) and ".groupby(" in text:
+            return self.visit(f.value)
+        if isinstance(f, ast.Attribute) and f.attr == "reindex" and ".groupby(" in text:
+            return self.visit(f.value)
+        if isinstance(f, ast.Attribute) and f.attr in ("sum", "size") and isinstance(f.value, ast.Call):
+            return self.grouped(node)
+        if isinstance(f, ast.Attribute) and f.attr == "lognormal_for_df":
+            return self.lognormal(node)
+        if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id == "pd" and f.attr == "cut":
+            return self.cut(node)
+        if isinstance(f, ast.Attribute) and f.attr == "map":
+            return self.mapped(node)
+        if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id == "np":
+            if (
+                f.attr in ("log1p", "log10", "int8", "int16", "int32", "int64", "float32", "float64")
+                or f.attr in imp.NP_FUNCS
+            ):
+                return super().visit_Call(node)
+            raise imp.ImportError_(f"np.{f.attr}")
+        return super().visit_Call(node)
+
+    def other_than(self, node):
+        """other_than(persons.household_id, cond): is there another person in the household for whom cond holds."""
+        key, cond = node.args
+        if ast.unparse(key) != "persons.household_id" or self.table != "persons":
+            raise imp.ImportError_(f"other_than over {ast.unparse(key)}")
+        test = self.visit(cond)
+        name = self.state.aggregate("households", "n", test)
+        parent = ast.Attribute(ast.Name("household", ast.Load()), name, ast.Load())
+        return ast.Compare(ast.BinOp(parent, ast.Sub(), test), [ast.Gt()], [ast.Constant(0)])
+
+    def reindex(self, node):
+        src, key = node.args
+        if not isinstance(src, ast.Attribute):
+            raise imp.ImportError_(f"reindex of {ast.unparse(src)}")
+        table, col = self._table(src.value), src.attr
+        if table is None or not isinstance(key, ast.Attribute):
+            raise imp.ImportError_(f"reindex({ast.unparse(src)}, {ast.unparse(key)})")
+        owner, link = self._table(key.value), key.attr
+        if owner != self.table:
+            raise imp.ImportError_(f"reindex key {ast.unparse(key)} is not this table's")
+        link = {"household_id": "household"}.get(link, link)  # the column that holds the household link
+        if col not in self.state.columns.get(table, set()):
+            raise imp.ImportError_(f"unknown column {table}.{col}")
+        return ast.Attribute(ast.Name(link, ast.Load()), self.state.rename(table, col), ast.Load())
+
+    def counted(self, node, name: str):
+        """_PERSON_COUNT('16 <= age', persons, households) and _PERSON_TOUR_COUNT(query, persons, tours)."""
+        child_table = self.state.lambdas[name]
+        query = node.args[0]
+        text = _query_text(query, self.state)
+        sub = self._in(child_table)
+        cond = sub.visit(ast.parse(text, mode="eval").body)
+        return imp._call("count", ast.Name(CHILDREN[self.table][1], ast.Load()), cond)
+
+    def grouped(self, node):
+        """x.groupby(persons.household_id).sum() or tours[cond].groupby('person_id').size()."""
+        f = node.func
+        by = f.value
+        if not (isinstance(by, ast.Call) and isinstance(by.func, ast.Attribute) and by.func.attr == "groupby"):
+            raise imp.ImportError_(f"call {ast.unparse(node)}")
+        child = CHILDREN.get(self.table)
+        if child is None:
+            raise imp.ImportError_(f"groupby from {self.table}")
+        sub = self._in(child[0])
+        source = by.func.value
+        name = ast.Name(child[1], ast.Load())
+        if (
+            f.attr == "size"
+            and isinstance(source_name(by.func.value), str)
+            and source_name(by.func.value) == "joint_tour_participants"
+        ):
+            return imp._call("count", ast.Name("joint_tours", ast.Load()))
+        if f.attr == "size":
+            cond = None
+            if isinstance(source, ast.Subscript):  # tours[cond]
+                cond = sub.visit(source.slice)
+            elif not (isinstance(source, ast.Name) and source.id in ("tours", "persons")):
+                raise imp.ImportError_(f"size of {ast.unparse(source)}")
+            return imp._call("count", name, cond) if cond is not None else imp._call("count", name)
+        return imp._call("sum", name, sub.visit(source))
+
+    def skim(self, node):
+        a, b, which = node.args
+        o, d = self.visit(a), self.visit(b)
+        if isinstance(which, ast.Tuple):
+            skim, period = (ast.Constant(e.value) for e in which.elts)
+        else:
+            skim, period = ast.Constant(which.value), ast.Constant(PERIOD)
+        return imp._call("skim", skim, period, o, d)
+
+    def lognormal(self, node):
+        """rng.lognormal_for_df(df, mu=M, sigma=S): exp(M + S z), z a standard normal drawn once per row."""
+        kw = {k.arg: k.value for k in node.keywords}
+        stream = self.state.draw()
+        mu, sigma = self.visit(kw["mu"]), self.visit(kw["sigma"])
+        z = ast.Name(stream, ast.Load())
+        return imp._call("exp", ast.BinOp(mu, ast.Add(), ast.BinOp(sigma, ast.Mult(), z)))
+
+    def cut(self, node):
+        kw = {k.arg: k.value for k in node.keywords}
+        bins = [_value(b, self.state) for b in kw["bins"].elts]
+        labels = [_value(b, self.state) for b in kw["labels"].elts]
+        x = self.visit(node.args[0])
+        out: ast.AST = ast.Constant(labels[-1])
+        for b, lab in reversed(list(zip(bins[1:-1], labels[:-1], strict=True))):  # right-closed bins
+            out = imp._call(
+                "where", ast.Compare(copy.deepcopy(x), [ast.LtE()], [ast.Constant(b)]), ast.Constant(lab), out
+            )
+        return out
+
+    def mapped(self, node):
+        """x.map({k: v for k, v in setting('name').items()}) or x.map(CONSTANT)."""
+        arg = node.args[0]
+        mapping = None
+        if isinstance(arg, ast.DictComp):
+            it = arg.generators[0].iter  # setting('name').items() or NAME.items()
+            inner = it.func.value
+            if isinstance(inner, ast.Call) and getattr(inner.func, "id", "") == "setting":
+                mapping = self.state.constants.get(f"setting:{inner.args[0].value}")
+            elif isinstance(inner, ast.Name):
+                mapping = self.state.constants.get(inner.id)
+        elif isinstance(arg, ast.Name):
+            mapping = self.state.constants.get(arg.id)
+        if not isinstance(mapping, dict):
+            raise imp.ImportError_(f"map over {ast.unparse(arg)}")
+        x = self.visit(node.func.value)
+        items = list(mapping.items())
+        out: ast.AST = ast.Constant(items[-1][1])
+        for k, v in reversed(items[:-1]):
+            out = imp._call("where", ast.Compare(copy.deepcopy(x), [ast.Eq()], [ast.Constant(k)]), ast.Constant(v), out)
+        return out
+
+
+def source_name(node) -> str | None:
+    return node.id if isinstance(node, ast.Name) else None
+
+
+def _value(node, state: "State"):
+    """A literal (numbers, np.inf, constants by name) as a Python value."""
+    if isinstance(node, ast.Name):
+        return state.constants[node.id]
+    text = ast.unparse(node).replace("np.inf", "1e300")
+    return ast.literal_eval(text)
+
+
+def _query_text(node, state: "State") -> str:
+    """The query string of _PERSON_COUNT('...') or _PERSON_TOUR_COUNT('tour_type==%s' % _Q('work'))."""
+    if isinstance(node, ast.Constant):
+        return str(node.value)
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mod) and isinstance(node.left, ast.Constant):
+        arg = node.right
+        if isinstance(arg, ast.Call) and getattr(arg.func, "id", "") == "_Q" and isinstance(arg.args[0], ast.Constant):
+            word = str(arg.args[0].value)
+            return str(node.left.value) % f"'{word}'"
+    raise imp.ImportError_(f"query {ast.unparse(node)}")
+
+
+@dataclass
+class State:
+    """What the rows of one annotate file share: columns known so far, temporaries, constants."""
+
+    constants: dict
+    columns: dict[str, set[str]]  # table -> column names (own and made so far)
+    renames: dict[str, dict[str, str]] = field(default_factory=dict)  # table -> {input column: its _input name}
+    temps: dict[str, ast.AST] = field(default_factory=dict)
+    lambdas: dict[str, str] = field(default_factory=dict)  # lambda temp -> the child table it counts
+    aggregates: dict[str, dict[str, str]] = field(default_factory=dict)
+    draws: dict[str, str] = field(default_factory=dict)
+    assigned: set[tuple[str, str]] = field(default_factory=set)
+    implied: dict[str, dict[str, str]] = field(default_factory=dict)  # columns the expressions needed that are derived
+    target: str = ""
+
+    def rename(self, table: str, name: str) -> str:
+        """A column read before the file assigns it is the input's, renamed `<name>_input`."""
+        if name in self.renames.get(table, {}) and (table, name) not in self.assigned:
+            return self.renames[table][name]
+        return name
+
+    def aggregate(self, table: str, prefix: str, test: ast.AST) -> str:
+        """A household column that counts its persons for whom `test` holds (made once)."""
+        text = f"count(members, {ast.unparse(test)})"
+        have = self.aggregates.setdefault(table, {})
+        for col, expr in have.items():
+            if expr == text:
+                return col
+        col = f"{prefix}_{_slug(ast.unparse(test))}"
+        have[col] = text
+        return col
+
+    def draw(self) -> str:
+        """A standard normal drawn once per household, named after the column that needs it."""
+        name = f"{self.target}_draw"
+        self.draws[name] = self.target
+        return name
+
+
+def _slug(text: str) -> str:
+    return re.sub(r"_+", "_", re.sub(r"\W+", "_", text)).strip("_")[:40]
+
+
+def translate_file(
+    csv: str,
+    table: str,
+    state: State,
+    result: Annotated,
+) -> None:
+    """The rows of one annotate CSV, in order, added to result and to state's columns."""
+    df = pl.read_csv(csv, infer_schema=False, comment_prefix=None, truncate_ragged_lines=True)
+    df = df.rename({c: c.strip() for c in df.columns})
+    for r in df.iter_rows(named=True):
+        desc = (r.get("Description") or "").strip()
+        target = (r.get("Target") or "").strip()
+        expr = (r.get("Expression") or "").strip()
+        if desc.startswith("#") or not target or not expr:
+            continue
+        result.rows += 1
+        try:
+            state.target = target
+            if expr.startswith("lambda"):
+                lam = ast.parse(expr, mode="eval").body
+                args = [a.arg for a in lam.args.args] if isinstance(lam, ast.Lambda) else []
+                if target.startswith("_PERSON_COUNT") or ("persons" in args and "households" in args):
+                    state.lambdas[target] = "persons"
+                elif "tours" in args:
+                    state.lambdas[target] = "tours"
+                continue
+            again = target in result.derived and not target.startswith("_")
+            if again:  # x = f(x): the earlier definition is what the row reads
+                state.temps[target] = ast.parse(result.derived[target], mode="eval").body
+            try:
+                tree = _Annot(table, state).visit(ast.parse(expr.replace("\n", " "), mode="eval").body)
+            finally:
+                if again:
+                    state.temps.pop(target, None)
+            tree = ast.fix_missing_locations(tree)
+        except (imp.ImportError_, SyntaxError, KeyError, IndexError, AttributeError, ValueError, TypeError) as exc:
+            result.skipped.append((target, expr, str(exc)))
+            continue
+        if target.startswith("_"):
+            state.temps[target] = tree
+            continue
+        text = ast.unparse(tree)
+        state.assigned.add((table, target))
+        state.columns.setdefault(table, set()).add(target)
+        result.derived[target] = text
+    result.aggregates, result.draws, result.implied = state.aggregates, state.draws, state.implied

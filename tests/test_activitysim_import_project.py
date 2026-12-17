@@ -14,6 +14,7 @@ SETTINGS = """
 inherit_settings: true
 models:
   - initialize_landuse
+  - initialize_households
   - auto_ownership_simulate
   - free_parking
   - write_tables
@@ -41,12 +42,21 @@ util_hh,zone households,TOTHH,,coef_zone,coef_zone
 util_asc,constant,1,,coef_asc1,coef_asc2
 """
 AUTO_COEFS = "coefficient_name,value\ncoef_inc1,0.1\ncoef_inc2,0.2\ncoef_zone,0.01\ncoef_asc1,-1\ncoef_asc2,-2\n"
-FREE_YAML = "SPEC: free_parking.csv\nCOEFFICIENTS: free_parking_coefficients.csv\n"
+FREE_YAML = (
+    "SPEC: free_parking.csv\nCOEFFICIENTS: free_parking_coefficients.csv\n"
+    "preprocessor:\n  SPEC: free_parking_pre\n  DF: persons\n  TABLES: [land_use]\n"
+)
+ANNOTATE_YAML = (
+    "annotate_tables:\n  - tablename: households\n    annotate: {SPEC: annotate_households, DF: households}\n"
+)
+ANNOTATE = 'Description,Target,Expression\n,income_k,"(households.income / 1000).clip(lower=0)"\n'
+FREE_PRE = 'Description,Target,Expression\n,county,"reindex(land_use.county_id, persons.workplace_zone_id)"\n'
 FREE_SPEC = """Label,Description,Expression,free,pay
 util_age,age,@df.age > 60,coef_age,0
+util_county,county,@df.county == 3,coef_county,0
 util_bad,not translatable,@df.age.rank(),coef_rank,0
 """
-FREE_COEFS = "coefficient_name,value\ncoef_age,0.5\ncoef_rank,0.1\n"
+FREE_COEFS = "coefficient_name,value\ncoef_age,0.5\ncoef_rank,0.1\ncoef_county,0.3\n"
 
 
 def make_configs(folder: Path) -> Path:
@@ -59,6 +69,9 @@ def make_configs(folder: Path) -> Path:
         "free_parking.yaml": FREE_YAML,
         "free_parking.csv": FREE_SPEC,
         "free_parking_coefficients.csv": FREE_COEFS,
+        "free_parking_pre.csv": FREE_PRE,
+        "initialize_households.yaml": ANNOTATE_YAML,
+        "annotate_households.csv": ANNOTATE,
         "network_los.yaml": "taz_skims:\n  omx: skims.omx\n",
     }.items():
         (folder / name).write_text(text)
@@ -91,7 +104,12 @@ def test_the_project_has_inputs_run_order_and_specs(tmp_path):
     ents = yaml.safe_load((out / "packages/small/entities.yaml").read_text())["entities"]
     assert ents["households"]["attrs"] == ["income", "auto_ownership_input", "auto_ownership"]
     assert ents["persons"]["attrs"] == ["age", "free_parking_at_work"]  # household_id is the link
-    assert [m.model for m in report.models if m.note.startswith("covered")] == ["initialize_landuse", "write_tables"]
+    assert ents["households"]["derived"] == {"income_k": "max(income / 1000, 0)"}  # annotate_households.csv
+    assert [m.model for m in report.models if m.note.startswith("covered")] == [
+        "initialize_landuse",
+        "initialize_households",
+        "write_tables",
+    ]
 
 
 def test_a_person_model_reads_its_household_by_link_name(tmp_path):
@@ -100,6 +118,8 @@ def test_a_person_model_reads_its_household_by_link_name(tmp_path):
     free = yaml.safe_load((out / "packages/activitysim/models/free_parking.yaml").read_text())
     assert free["unit"] == "persons"
     assert free["utilities"][0] == "p.coef_age[alt] * (chooser.age > 60)"
+    assert free["prepare"] == {"derived": {"county": "workplace_zone_id.county_id"}}  # the preprocessor, as prepare:
+    assert "p.coef_county[alt] * (chooser.county == 3)" in free["utilities"]
 
 
 def test_rows_left_are_in_the_report_and_lint_fails(tmp_path, capsys):
@@ -141,3 +161,14 @@ def test_the_import_command(tmp_path, capsys):
     printed = capsys.readouterr().out
     assert "2 steps; 1 rows not converted" in printed
     assert (tmp_path / "out" / "import_report.md").is_file()
+
+
+def test_a_file_the_configs_do_not_have_is_reported_not_raised(tmp_path):
+    configs = make_configs(tmp_path / "configs")
+    (configs / "auto_ownership.yaml").write_text(AUTO_YAML + "COEFFICIENT_TEMPLATE: missing_template.csv\n")
+    (configs / "network_los.yaml").write_text("taz_skims: skims*.omx\n")
+    report = import_project([configs], tmp_path / "out", name="small")
+    line = next(m for m in report.models if m.model == "auto_ownership_simulate")
+    assert line.note.startswith("not imported: missing_template.csv not found") and "--configs-dir" in line.note
+    assert any("skims*.omx" in n for n in report.notes)
+    assert "skims" not in yaml.safe_load((tmp_path / "out" / "project.yaml").read_text())

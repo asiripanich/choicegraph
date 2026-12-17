@@ -41,8 +41,11 @@ flags; `--configs-dir` adds the later ones, and a file comes from the first fold
 ActivitySim). `settings.yaml`'s `input_table_list` becomes `inputs:`, its `models:` list the run order, and each
 model with a step here (`models.yaml`) gets its spec and coefficients imported, as below. Rows the importer
 cannot convert are listed in `OUT_DIR/import_report.md` with the reason, and that step's spec carries
-`not_imported:`, so `choicegraph lint` fails until you write them. The import is being built up: the
-report also lists the models and annotate files it does not convert yet.
+`not_imported:`, so `choicegraph lint` fails until you write them. The annotate files (`annotate_persons.csv`
+and the rest) and each model's preprocessor become derived columns of the entity and `prepare:` blocks of the
+spec: `persons.age` is `age`, a household's persons are `members`, `other_than(...)` is a household count,
+`reindex(land_use.area_type, persons.workplace_zone_id)` is `workplace_zone_id.area_type`. The import is being
+built up: the report also lists the models it does not convert yet.
 
 ## Specs from ActivitySim's
 
