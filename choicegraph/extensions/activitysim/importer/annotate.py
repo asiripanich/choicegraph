@@ -109,6 +109,10 @@ class _Annot(imp._Translate):
                 self.state.implied.setdefault(table, {})[name] = "household.home_zone_id"
                 self.state.columns.setdefault(table, set()).add(name)
             if name not in self.state.columns.get(table, set()):
+                if (
+                    reach := self._parent_column(name)
+                ) is not None:  # tours_merged: the person's and household's columns
+                    return reach
                 raise imp.ImportError_(f"unknown column {table}.{name}")
             return ast.Name(self.state.rename(table, name), ast.Load())
         link = PARENTS.get((self.table, table))
@@ -120,6 +124,17 @@ class _Annot(imp._Translate):
         for part in link.split(".")[1:]:  # a link of a link: person.household
             owner = ast.Attribute(owner, part, ast.Load())
         return ast.Attribute(owner, self.state.rename(table, name), ast.Load())
+
+    def _parent_column(self, name: str) -> ast.AST | None:
+        """A column of a table this one links to (a tour's person, the person's household), as ActivitySim's
+        merged choosers (tours_merged) hold it: person.age, person.household.auto_ownership."""
+        for (child, parent), link in PARENTS.items():
+            if child == self.table and parent != "zones" and name in self.state.columns.get(parent, set()):
+                owner: ast.expr = ast.Name(link.split(".")[0], ast.Load())
+                for part in link.split(".")[1:]:
+                    owner = ast.Attribute(owner, part, ast.Load())
+                return ast.Attribute(owner, self.state.rename(parent, name), ast.Load())
+        return None
 
     def _in(self, table: str) -> "_Annot":
         return _Annot(table, self.state, self.flags)
@@ -166,6 +181,9 @@ class _Annot(imp._Translate):
             return self.cut(node)
         if isinstance(f, ast.Attribute) and f.attr == "map":
             return self.mapped(node)
+        if isinstance(f, ast.Attribute) and f.attr == "where" and len(node.args) == 2:
+            # series.where(cond, other): the series where cond holds, other elsewhere
+            return imp._call("where", self.visit(node.args[0]), self.visit(f.value), self.visit(node.args[1]))
         if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id == "np":
             if (
                 f.attr in ("log1p", "log10", "int8", "int16", "int32", "int64", "float32", "float64")
