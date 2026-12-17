@@ -28,7 +28,7 @@ TABLES = """
 households:
   file: final_households
   columns: [hh_id, income, income_group, home_zone]
-  rest: false
+  only: true
 tours:
   columns:
     - tour_id
@@ -40,7 +40,7 @@ tours:
 persons: all
 zones:
   columns: [zone_id, parking_cost]
-  rest: false
+  only: true
 """
 
 
@@ -93,7 +93,7 @@ def test_tables_are_written_in_the_order_and_names_the_file_gives(tmp_path):
         .select("tour_id", "tour_mode", "income_group")
         .equals(seen.sort("tour_id").select("tour_id", "tour_mode", "income_group"))
     )
-    assert {"purpose", "period", "weight"} <= set(tours.columns[6:])  # rest: the other stored columns
+    assert {"purpose", "period", "weight"} <= set(tours.columns[6:])  # the other stored columns follow
     # household_id is the person's household (a link hop), and the logsum is the choice log's
     persons = cg.view("persons").select(pl.col("person_id"), pl.col("household").alias("hh"))
     assert tours.join(persons, left_on="person_id", right_on="person_id")["hh"].equals(tours["household_id"])
@@ -103,14 +103,14 @@ def test_tables_are_written_in_the_order_and_names_the_file_gives(tmp_path):
     people = read(out, "persons")
     e = cg.declarations.entities["persons"]
     assert {e.key, *e.attrs, "household_id", "work_zone_id"} <= set(people.columns)
-    assert not set(e.derived) & set(people.columns)
+    assert set(e.derived) <= set(people.columns)  # every column: the derived ones too
     assert read(out, "zones").columns == ["zone_id", "parking_cost"]
     assert choicegraph.load(out).view("tours").height == tours.height  # still a saved run
 
 
-def test_rest_is_true_unless_the_file_says_false():
-    kept = parse_tables({"tours": {"columns": ["tour_id"]}, "persons": {"columns": ["person_id"], "rest": False}}, "t")
-    assert kept["tours"]["rest"] is True and kept["persons"]["rest"] is False
+def test_only_is_false_unless_the_file_says_true():
+    kept = parse_tables({"tours": {"columns": ["tour_id"]}, "persons": {"columns": ["person_id"], "only": True}}, "t")
+    assert kept["tours"]["only"] is False and kept["persons"]["only"] is True
 
 
 def test_fill_writes_a_number_for_an_empty_link_and_a_name_ending_in_id_is_kept(tmp_path):
@@ -126,7 +126,7 @@ def test_fill_writes_a_number_for_an_empty_link_and_a_name_ending_in_id_is_kept(
     assert written_name(stub, "tours", "", "home_zone_id") == "home_zone_id"  # already ActivitySim's name
     assert written_name(stub, "tours", "", "person") == "person_id"
     out = tmp_path / "out"
-    tables = "persons:\n  columns: [person_id, {work_zone_id: 'fill(work_zone, -1)'}]\n  rest: false\n"
+    tables = "persons:\n  columns: [person_id, {work_zone_id: 'fill(work_zone, -1)'}]\n  only: true\n"
     proj = loop_project(tmp_path, tables)
     assert describe(proj).problems == []
     cg = run(proj, out)
@@ -138,16 +138,20 @@ def test_fill_writes_a_number_for_an_empty_link_and_a_name_ending_in_id_is_kept(
     )
 
 
-def test_derived_true_writes_every_derived_column_after_the_stored_ones(tmp_path):
+def test_a_table_writes_every_column_stored_then_derived_and_columns_only_come_first(tmp_path):
     out = tmp_path / "out"
-    cg = run(loop_project(tmp_path, "persons:\n  columns: [person_id]\n  derived: true\n"), out)
+    cg = run(loop_project(tmp_path, "persons:\n  columns: [person_id, licensed_adult]\n"), out)
     e = cg.declarations.entities["persons"]
     people = read(out, "persons")
-    assert people.columns[0] == "person_id" and set(e.derived) <= set(people.columns)
-    stored = [c for c in people.columns if c not in e.derived]
-    assert people.columns == [*stored, *[c for c in people.columns if c in e.derived]]  # derived last
+    assert people.columns[:2] == ["person_id", "licensed_adult"]
+    assert set(e.derived) <= set(people.columns) and {*e.attrs, "household_id", "weight"} <= set(people.columns)
+    rest = [c for c in people.columns[2:]]
+    assert rest == [
+        *(c for c in rest if c not in e.derived),
+        *(c for c in rest if c in e.derived),
+    ]  # stored, then derived
     want = cg.view("persons").sort("person_id")
-    assert people.sort("person_id")["licensed_adult"].to_list() == want["licensed_adult"].to_list()
+    assert people.sort("person_id")["has_transit_pass"].to_list() == want["has_transit_pass"].to_list()
 
 
 def test_a_run_without_the_step_writes_no_tables(tmp_path):
@@ -241,7 +245,7 @@ def test_lint_names_tables_and_columns_that_are_not_there(tmp_path):
 
 
 def test_a_column_that_is_not_there_is_said_and_left_out(tmp_path):
-    proj = loop_project(tmp_path, "tours:\n  columns: [tour_id, tour_mode, mod]\n  rest: false\n")
+    proj = loop_project(tmp_path, "tours:\n  columns: [tour_id, tour_mode, mod]\n  only: true\n")
     with pytest.warns(UserWarning, match="no column mod"):
         run(proj, tmp_path / "out")
     assert read(tmp_path / "out", "tours").columns == ["tour_id", "tour_mode"]
@@ -255,13 +259,12 @@ def test_outputs_no_longer_takes_tables(tmp_path):
 @pytest.mark.parametrize(
     "raw, says",
     [
-        ({"outputs": {"takes": 1}}, "takes table:, file:, columns:, rest: and derived:"),
+        ({"outputs": {"takes": 1}}, "takes table:, file:, columns: and only:"),
         ({"tours": {"columns": []}}, "is a list of columns"),
         ({"tours": {"columns": [{"a": "b", "c": "d"}]}}, "a name, or"),
         ({"tours": {"columns": ["tour_id", "tour_id"]}}, "written twice"),
-        ({"tours": {"rest": "yes"}}, "true or false"),
-        ({"tours": {"derived": 1}}, "derived: is true or false"),
-        ({"tours": {"columns": ["tour_id"], "rest": False, "derived": True}}, "goes with rest: true"),
+        ({"tours": {"columns": ["tour_id"], "only": "yes"}}, "only: is true or false"),
+        ({"tours": {"only": True}}, "needs columns:"),
         ({"tours": {"file": "a/b"}}, "is a name"),
         ({"tours": {"file": "x"}, "trips": {"file": "x"}}, "same file"),
     ],

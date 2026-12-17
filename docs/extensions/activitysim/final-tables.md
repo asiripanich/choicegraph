@@ -27,7 +27,7 @@ persons:
     - household_id: person.household           # a link hop: the person's household
     - workplace_location_logsum: logsum(workplace_location)   # a model's logsum, from the choice log
     - origin: origin           # a link kept under its own name
-  rest: false                  # true (the default): then every other stored column; false: only the ones listed
+  only: true                   # write just the columns listed (default false: every other column follows)
 ```
 
 - **Column names.** A link is written under its name with `_id` after it (`household` as `household_id`), the way ActivitySim
@@ -35,10 +35,8 @@ persons:
   Name `{origin: origin}` to keep a link's own name.
 - **`fill(column, -1)`** is the column with its empty values replaced by the number: ActivitySim writes -1 for a person with no
   workplace or school, where the link is empty.
-- **Derived columns** are formulas over the others, and there are often many more of them than stored columns, so `rest`
-  leaves them out. Name the ones to write.
 - **`logsum(model)`** is the logsum the choice log holds for the chooser of that model; the table must be the model's choosers.
-- **`rest`** is true unless the file says false: the stored columns the list does not name (a weight, columns a step made) are written after the named ones. `rest: false` writes only the list. `derived: true` (with `rest`) also writes every derived column the list does not name, after the stored ones, as ActivitySim writes every column a table holds; they are worked out for one chunk of households at a time like the named ones.
+- **Every column is written by default**, as ActivitySim writes every column a table holds: the stored ones (attributes, links, a weight, columns a step made), then the derived ones. `columns:` only says which come first. `only: true` writes just the ones listed. Derived columns are formulas, worked out for one chunk of households at a time, and a table with many of them takes more time and memory than one with few; `only: true` skips the ones it does not name.
 
 ## Memory
 
