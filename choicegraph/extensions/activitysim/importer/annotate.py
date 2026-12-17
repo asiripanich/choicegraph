@@ -80,7 +80,7 @@ class _Annot(imp._Translate):
             if isinstance(v, dict):
                 raise imp.ImportError_(f"constant {name} is a mapping")
             return ast.Constant(v)
-        if name in self.state.columns.get(self.table, set()):
+        if self.state.has(self.table, name):
             return ast.Name(self.state.rename(self.table, name), ast.Load())
         raise imp.ImportError_(f"unknown name {name}")
 
@@ -127,7 +127,7 @@ class _Annot(imp._Translate):
             if name == "home_zone_id" and table == "persons" and name not in self.state.columns.get(table, set()):
                 self.state.implied.setdefault(table, {})[name] = "household.home_zone_id"
                 self.state.columns.setdefault(table, set()).add(name)
-            if name not in self.state.columns.get(table, set()):
+            if not self.state.has(table, name):
                 if (
                     reach := self._parent_column(name)
                 ) is not None:  # tours_merged: the person's and household's columns
@@ -139,7 +139,7 @@ class _Annot(imp._Translate):
         link = PARENTS.get((self.table, table))
         if link is None:
             raise imp.ImportError_(f"{table}.{name} from {self.table}")
-        if name not in self.state.columns.get(table, set()):
+        if not self.state.has(table, name):
             raise imp.ImportError_(f"unknown column {table}.{name}")
         owner: ast.expr = ast.Name(link.split(".")[0], ast.Load())
         for part in link.split(".")[1:]:  # a link of a link: person.household
@@ -174,7 +174,36 @@ class _Annot(imp._Translate):
             if table is not None:
                 has = node.left.value in self.state.columns.get(table, set())
                 return ast.Constant(has != isinstance(node.ops[0], ast.NotIn))
+        nxt = self._next_tour_type(node)
+        if nxt is not None:
+            return nxt
         return super().visit_Compare(node)
+
+    def _next_tour_type(self, node) -> ast.AST | None:
+        """df.tour_type.shift(-1) == 'work' on a person's mandatory tours (ActivitySim lists them in order: the
+        tour after one of a type that has more is of that type, the tour after the last of its type is the other
+        type): whether the person's next tour is of that type."""
+        left = node.left
+        if not (
+            self.table == "tours"
+            and len(node.ops) == 1
+            and isinstance(node.ops[0], ast.Eq)
+            and isinstance(node.comparators[0], ast.Constant)
+            and isinstance(left, ast.Call)
+            and isinstance(left.func, ast.Attribute)
+            and left.func.attr == "shift"
+            and ast.unparse(left.args[0]) == "-1"
+            and isinstance(left.func.value, ast.Attribute)
+            and left.func.value.attr == "tour_type"
+        ):
+            return None
+        want = str(node.comparators[0].value)
+        other = {"work": "school", "school": "work"}.get(want)
+        if other is None:
+            return None
+        same = f"tour_type == '{want}' and tour_type_num < tour_type_count"
+        after = f"tour_type == '{other}' and tour_num < tour_count and tour_type_num == tour_type_count"
+        return ast.parse(f"({same}) or ({after})", mode="eval").body
 
     # ---- calls
     def visit_Call(self, node):
@@ -223,6 +252,15 @@ class _Annot(imp._Translate):
         if isinstance(f, ast.Attribute) and f.attr == "where" and len(node.args) == 2:
             # series.where(cond, other): the series where cond holds, other elsewhere
             return imp._call("where", self.visit(node.args[0]), self.visit(f.value), self.visit(node.args[1]))
+        if (
+            isinstance(f, ast.Attribute)
+            and isinstance(f.value, ast.Name)
+            and f.value.id == "np"
+            and f.attr in ("zeros", "ones")
+            and node.args
+            and ast.unparse(node.args[0]).startswith("len(")
+        ):  # np.zeros(len(persons)): a column of one value, which the rows after it overlay with np.where
+            return ast.Constant(0 if f.attr == "zeros" else 1)
         if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id == "np":
             if (
                 f.attr in ("log1p", "log10", "int8", "int16", "int32", "int64", "float32", "float64")
@@ -235,7 +273,7 @@ class _Annot(imp._Translate):
     def other_than(self, node):
         """other_than(persons.household_id, cond): is there another person in the household for whom cond holds."""
         key, cond = node.args
-        if ast.unparse(key) != "persons.household_id" or self.table != "persons":
+        if ast.unparse(key) not in ("persons.household_id", "df.household_id") or self.table != "persons":
             raise imp.ImportError_(f"other_than over {ast.unparse(key)}")
         test = self.visit(cond)
         name = self.state.aggregate("households", "n", test)
@@ -260,10 +298,11 @@ class _Annot(imp._Translate):
         owner, link = self._table(key.value), key.attr
         if owner != self.table:
             raise imp.ImportError_(f"reindex key {ast.unparse(key)} is not this table's")
+        link = self.state.aliases.get((owner, link), link)  # TAZ = home_zone_id: the link is the zone column
         link = {"household_id": "household", "person_id": "person", "tour_id": "tour"}.get(
             link, link
         )  # the link a key column names
-        if col not in self.state.columns.get(table, set()) and not (
+        if not self.state.has(table, col) and not (
             isinstance(src.value, ast.Name) and src.value.id == "accessibility" and col in self.state.accessibility
         ):
             raise imp.ImportError_(f"unknown column {table}.{col}")
@@ -346,6 +385,13 @@ class _Annot(imp._Translate):
         """od_skims['DIST'] and od_skims[('SOV_TIME', 'MD')] in a prepare column: the value from the zones that
         wiring.yaml skim_ends names (a prepare column has no od pair of its own)."""
         v, key = node.value, node.slice
+        if (
+            isinstance(v, ast.Name)
+            and isinstance(key, ast.Constant)
+            and isinstance(key.value, str)
+            and v.id in ("persons", "households", "land_use", "tours", "df")
+        ):  # persons['age'] is persons.age
+            return self.visit(ast.Attribute(v, key.value, ast.Load()))
         if self.state.skim_ends and isinstance(v, ast.Name) and v.id in ("od_skims", "skims", "skim_od"):
             if isinstance(key, ast.Constant) and isinstance(key.value, str):
                 name, period = key.value, PERIOD
@@ -577,6 +623,20 @@ class State:
     assigned: set[tuple[str, str]] = field(default_factory=set)
     implied: dict[str, dict[str, str]] = field(default_factory=dict)  # columns the expressions needed that are derived
     target: str = ""
+    aliases: dict[tuple[str, str], str] = field(default_factory=dict)  # (table, column) that is another column as is
+    open: set[str] = field(default_factory=set)  # input tables whose settings list no keep_columns: the file has more
+    discovered: dict[str, list[str]] = field(default_factory=dict)  # the columns read from those: table -> names
+
+    def has(self, table: str, name: str) -> bool:
+        """Is `name` a column of the table; an input table the settings do not list columns for takes any
+        column an expression reads (the data's own, which the run checks against the file)."""
+        if name in self.columns.get(table, set()):
+            return True
+        if table in self.open and name.isidentifier() and not name.startswith("_"):
+            self.columns.setdefault(table, set()).add(name)
+            self.discovered.setdefault(table, []).append(name)
+            return True
+        return False
 
     def rename(self, table: str, name: str) -> str:
         """A column read before the file assigns it is the input's, renamed `<name>_input`."""
@@ -693,6 +753,8 @@ def translate_file(
             state.temps[target] = tree
             continue
         text = ast.unparse(tree)
+        if isinstance(tree, ast.Name) and tree.id.endswith("_zone_id"):
+            state.aliases[(table, target)] = tree.id
         state.defs[target] = tree
         state.assigned.add((table, target))
         state.columns.setdefault(table, set()).add(target)

@@ -1,10 +1,5 @@
-# ActivitySim's tour mode choice (prototype_mtc tour_mode_choice.csv and its
-# annotate preprocessor), as one nested logit. Two steps run it with the prepare: block
-# below: tour_mode_choice on the tours, before at-work subtours exist, and
-# atwork_subtour_mode_choice on the subtours, as ActivitySim runs tour_mode_choice.yaml
-# twice. The location and scheduling models use it for their mode choice logsums, with
-# the tour columns (purpose, periods, flags) supplied by their own prepare: blocks, as
-# ActivitySim's nontour preprocessor does.
+# Used by tour_mode_choice, atwork_subtour_mode_choice, and the location and scheduling models' mode choice
+# logsums, which supply the tour columns (purpose, periods, flags) in their own prepare: blocks.
 model: tour_mode_choice
 type: nested_logit
 unit: tours
@@ -16,11 +11,8 @@ od:
 coefficients: tour_mode_choice.csv
 prepare:
   derived:
-    # tours merged with persons_merged of the tour's person (a joint tour's point person)
-    # (subtours: the atwork purpose, from the workplace)
     tour_purpose: where(tour_category == 'atwork', 'atwork', where(tour_type == 'school' and person.is_university, 'univ', tour_type))
     origin: where(tour_category == 'atwork', person.workplace_zone_id, person.home_zone_id)
-    # skim periods of network_los.yaml, from the scheduled start and end hours
     out_period: where(start <= 5, 'EA', where(start <= 9, 'AM', where(start <= 14, 'MD', where(start <= 18, 'PM', 'EV'))))
     in_period: where(end <= 5, 'EA', where(end <= 9, 'AM', where(end <= 14, 'MD', where(end <= 18, 'PM', 'EV'))))
     age: person.age
@@ -29,7 +21,6 @@ prepare:
     hhsize: person.household.hhsize
     num_workers: person.household.num_workers
     density_index: person.household.home_zone_id.density_index
-    # tour_mode_choice_annotate_choosers_preprocessor.csv
     parent_tour_mode: where(tour_category == 'atwork', parent_tour.tour_mode, '')
     is_mandatory: tour_category == 'mandatory'
     is_joint: tour_category == 'joint'
@@ -238,7 +229,7 @@ utilities:
 availability:
   # drive to transit is not available on at-work subtours: ActivitySim's coefficients give those
   # alternatives about -999 (ASC_auto_deficient and ASC_auto_sufficient, atwork) instead
-  # prototype_mtc_extended's school escort lines: no driving alone with children in the car, no shared ride for two with two
+  # school escorting: no driving alone with children in the car, no shared ride for two with two
   DRIVEALONEFREE: |-
     not (sov_available == False) and not (chooser.auto_ownership == 0) and not (chooser.age < 16) and not (chooser.is_joint == True) and not (chooser.is_atwork_subtour and (not work_tour_is_SOV)) and not (chooser.is_escort) and not (chooser.escortees_in_car >= 1)
   DRIVEALONEPAY: |-

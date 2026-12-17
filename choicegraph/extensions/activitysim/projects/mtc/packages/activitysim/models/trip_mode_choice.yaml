@@ -1,9 +1,5 @@
-# ActivitySim's trip mode choice (prototype_mtc trip_mode_choice.csv and its annotate
-# preprocessor), one nested logit segmented by the tour's primary purpose. The
-# trip_mode_choice step runs it with the prepare: block below; trip destination uses it
-# for its two mode choice logsums (origin to stop, stop to the half tour's end), with
-# trip_period from its own prepare: block. The taxi and TNC wait
-# times are the clipped means of ActivitySim's lognormal draws.
+# Trip destination also uses it for its two mode choice logsums, with trip_period from its own prepare: block.
+# The taxi and TNC wait times are the clipped means of ActivitySim's lognormal draws.
 model: trip_mode_choice
 type: nested_logit
 unit: trips
@@ -15,7 +11,6 @@ od:
 coefficients: trip_mode_choice.csv
 prepare:
   derived:
-    # the skim period of the hour the trip leaves (network_los.yaml periods)
     trip_period: where(depart <= 5, 'EA', where(depart <= 9, 'AM', where(depart <= 14, 'MD', where(depart <= 18, 'PM', 'EV'))))
 keys:
   primary_purpose: chooser.primary_purpose
@@ -194,7 +189,7 @@ utilities:
 - p.joint_drive_transit_ASC_lightrail[primary_purpose, alt] * ((is_joint and tour_mode_is_drive_transit) and (not drive_ferry_available))
 - p.joint_drive_transit_ASC_ferry[primary_purpose, alt] * ((is_joint and tour_mode_is_drive_transit) and drive_ferry_available)
 availability:
-  # prototype_mtc_extended's school escort lines: no driving alone with children in the car, no shared ride for two with two
+  # school escorting: no driving alone with children in the car, no shared ride for two with two
   DRIVEALONEFREE: |-
     not (sov_available == False) and not (chooser.auto_ownership == 0) and not (chooser.age < 16) and not (is_joint == True) and not (chooser.is_atwork_subtour and (not work_tour_is_SOV)) and not (tour_mode_is_walk) and not (tour_mode_is_bike) and not (tour_mode_is_walk_transit) and not (tour_mode_is_drive_transit) and not (tour_mode_is_ride_hail) and not (chooser.num_escortees >= 1)
   DRIVEALONEPAY: |-

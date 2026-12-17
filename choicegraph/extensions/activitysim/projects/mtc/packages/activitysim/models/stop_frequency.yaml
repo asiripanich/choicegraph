@@ -1,24 +1,20 @@
-# ActivitySim's stop_frequency: imported from stop_frequency_<purpose>.csv, one spec and
-# coefficient file per primary purpose. Here each coefficient is indexed by
-# chooser.primary_purpose (0 where a purpose leaves the term out); a coefficient that two
-# purposes use with different expressions is numbered per expression. Every tour
-# chooses how many stops it makes out and back (16 alternatives).
+# ActivitySim's coefficient files per primary purpose are one here, indexed by chooser.primary_purpose (0 where a
+# purpose leaves a term out); a coefficient two purposes use with different expressions is numbered per expression.
 model: stop_frequency
 type: mnl
 unit: tours
 coefficients: stop_frequency.csv
-files: {stop_alts: stop_frequency_alternatives.csv}   # where the table comes from: a file beside this spec
+files: {stop_alts: stop_frequency_alternatives.csv}
 prepare:
   derived:
     # tours merged with persons_merged of the tour's person (a joint tour's point person);
     # a subtour starts from its work tour's destination
     origin: where(tour_category == 'atwork', parent_tour.destination, person.home_zone_id)
-    return_purpose: where(tour_category == 'atwork', 'work', 'home')  # the last trip back's purpose
+    return_purpose: where(tour_category == 'atwork', 'work', 'home')
     hhsize: person.household.hhsize
     income_in_thousands: person.household.income_in_thousands
     auto_ownership: person.household.auto_ownership
     female: person.female
-    # stop_frequency_annotate_tours_preprocessor.csv
     distance_in_miles: skim('DIST', 'MD', origin, destination)
     is_joint: tour_category == 'joint'
     num_full: person.household.num_full
@@ -49,9 +45,8 @@ prepare:
       where(atwork_subtour_frequency == 'eat' or atwork_subtour_frequency == 'business1' or atwork_subtour_frequency == 'maint', 1, 0))
     num_hh_shop_tours: person.household.num_hh_shop_tours
     num_hh_maint_tours: person.household.num_hh_maint_tours
-    # starts in the AM (6 to 9) or PM (15 to 18) skim period
     tour_starts_in_peak: (start >= 6 and start <= 9) or (start >= 15 and start <= 18)
-    # retail accessibility at home and at the destination, by the tour's mode
+    # retail accessibility by the tour's mode
     hhacc: |-
       where(tour_mode_is_transit, where(tour_starts_in_peak, person.household.home_zone_id.trPkRetail, person.household.home_zone_id.trOpRetail),
       where(tour_mode_is_non_motorized, person.household.home_zone_id.nmRetail, 0))
@@ -151,7 +146,7 @@ utilities:
 - p.coef_subtour_return_time_greater_or_equal_to_2pm[primary_purpose, alt] * (chooser.end > 16)
 - p.coef_subtour_distance_in_miles_from_tour_destination_to_subtour_primary_destination_one_way_[primary_purpose, alt] * chooser.distance_in_miles
 availability:
-  # prototype_mtc_extended's school escort lines: no stops on an escorted half tour (escorting.trips makes its trips)
+  # no stops on an escorted half tour: escorting.trips makes its trips
   0out_1in: (chooser.primary_purpose == 'atwork' or (not (chooser.tour_mode_is_drive_transit))) and not chooser.is_inbound_school_escort
   0out_2in: (chooser.primary_purpose == 'atwork' or (not (chooser.tour_mode_is_drive_transit))) and not chooser.is_inbound_school_escort
   0out_3in: (chooser.primary_purpose == 'atwork' or (not (chooser.tour_mode_is_drive_transit))) and not chooser.is_inbound_school_escort

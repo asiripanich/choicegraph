@@ -1,20 +1,15 @@
-# ActivitySim's trip_destination: trip_destination.csv on each stop, one segment per
-# primary purpose: the detour's distance (origin to stop to the half tour's end), the
-# trip purpose's size term and the trip mode logsums of both legs, among 30 zones drawn
-# from the sample model.
 model: trip_destination
 unit: trips
 alternatives_from: zones
-# od: the trip's origin to each zone; dp.: each zone to the half tour's end (tour_leg_dest)
+# od: the trip's origin to each zone; dp.: each zone to the half tour's end
 od: {orig: chooser.origin, primary: chooser.tour_leg_dest, period: chooser.trip_period}
 coefficients: trip_destination.csv
 logsums: {trip_mode_out: trip_mode_choice.yaml, trip_mode_back: trip_mode_choice.yaml}
-sample: {size: 30, spec: trip_destination_sample.yaml}   # SAMPLE_SIZE
+sample: {size: 30, spec: trip_destination_sample.yaml}
 
 prepare:
   derived:
-    # trip_destination_annotate_trips_preprocessor.csv: the skim period of the tour's
-    # start on the way out, of its end on the way back (network_los.yaml periods)
+    # the tour's start on the way out, its end on the way back
     trip_period: |-
       where(where(outbound, tour.start, tour.end) <= 5, 'EA',
         where(where(outbound, tour.start, tour.end) <= 9, 'AM',
@@ -28,8 +23,6 @@ attributes:
   tour_mode_is_walk: chooser.tour_mode == 'WALK'
   tour_mode_is_bike: chooser.tour_mode == 'BIKE'
   detour_distance: od.DIST + dp.DIST
-  # "no attractions": the zone has none of the purpose's size columns (those with a
-  # non-zero weight in the trip rows of destination_choice_size_terms.csv)
   attractions: >
     where(chooser.purpose == 'work', dest.RETEMPN + dest.FPSEMPN + dest.HEREMPN + dest.OTHEMPN + dest.AGREMPN + dest.MWTEMPN,
       where(chooser.purpose == 'escort', dest.TOTHH + dest.RETEMPN + dest.HEREMPN + dest.AGE0519 + dest.HSENROLL,
@@ -56,8 +49,6 @@ utilities:
       + p.size_COLLPTE[purpose] * dest.COLLPTE)
   - p.mode_choice_logsum * logsum.trip_mode_out
   - p.mode_choice_logsum * logsum.trip_mode_back
-# "no attractions" (size term 0), a leg the tour's mode can't make (logsum below -100),
-# and walk and bike tours beyond 3 and 8 miles (max_walk_distance, max_bike_distance)
 availability:
   zone: >
     attractions > 0

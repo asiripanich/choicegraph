@@ -1,8 +1,6 @@
-# The simpler model each joint and non-mandatory tour draws 30 zones from: the destination model
-# without the tour mode logsum and the calibration terms, with the same coefficients file; it
-# reads the columns the destination model prepares. ABM3's leaves the zone's size out for escort
-# tours; with it the draws go to the zones a tour is likelier to choose, and the choice corrects
-# for how each zone was drawn either way.
+# Reads the columns the destination model prepares. ABM3's leaves the zone's size out for escort tours; with it
+# the draws go to the zones a tour is likelier to choose, and the choice corrects for how each zone was drawn
+# either way.
 model: non_mandatory_tour_destination_sample
 unit: tours
 alternatives_from: zones
@@ -41,7 +39,7 @@ utilities:
       + p.size_collegeenroll[tour_type] * dest.collegeenroll
       + p.size_parkactive[tour_type] * dest.parkactive
       + p.size_beachactive[tour_type] * dest.beachactive)
-availability:         # a place of a kind the tour's purpose counts
+availability:
   zone: >-
     where(chooser.tour_purpose == 'escort', dest.hh + dest.emp_total,
     where(chooser.tour_purpose == 'shopping', dest.emp_ret,

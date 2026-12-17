@@ -14,14 +14,14 @@ inputs:                           # which file fills which table; adapters.py ho
   households:
     file: "{data_dir}/households.csv"
     rename: {hhid: household_id, persons: hhsize, hworkers: num_workers, veh: auto_ownership_input, mgra: home_zone_id, hinc: income, hht: HHT}
-    draw: {ebike_draw: {uniform: ebike}}   # annotate_households.csv gives a household an e-bike with one uniform draw
+    draw: {ebike_draw: {uniform: ebike}}
     python: adapters.py:select_households
     args: {households: "{households}"}
   persons:
     file: "{data_dir}/persons.csv"
     rename: {hhid: household_id, perid: person_id, pnum: PNUM, pstudent: pstudent_input}
     links: {household: household_id}
-    # annotate_persons.csv draws two lognormal time factors; entities.yaml makes them from these standard normal draws
+    # entities.yaml makes the two time factors from these standard normal draws
     draw: {time_factor_work_draw: {normal: time_factor_work}, time_factor_nonwork_draw: {normal: time_factor_nonwork}}
     python: adapters.py:naics_code
 skims: {store: "{skim_store}/large", small_zones: "{skim_store}/small"}

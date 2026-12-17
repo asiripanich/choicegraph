@@ -1,8 +1,5 @@
-# ActivitySim's cdap (coordinated daily activity pattern): each household's members
-# choose M (mandatory), N (non-mandatory) or H (home) together. The interactions are
-# cdap_interaction_coefficients.csv row by row: utility added when members of the given
-# person types (ptype) share the alternative, or when all members of a household of that
-# size do. Members beyond max_members take cdap_extra (cdap_fixed_relative_proportions.csv).
+# Each household's members choose M (mandatory), N (non-mandatory) or H (home) together.
+# Members beyond max_members take cdap_extra.
 model: cdap
 type: activitysim.joint
 group: household
@@ -10,13 +7,12 @@ member: person_id
 order: cdap_rank                  # filled by the activitysim.cdap kind
 member_type: ptype
 member_alternatives: [M, N, H]
-max_members: 5                    # MAX_HHSIZE
+max_members: 5
 max_cardinality: 3
 member_model: cdap_indiv.yaml
 overflow_model: cdap_extra.yaml
 interactions_min_group: 2         # one-person households: member utilities only
-# ActivitySim's joint tour option (ADD_JOINT_TOUR_UTILITY, as in SANDAG ABM3) is off in
-# prototype_mtc. To turn it on, add this block; the cdap kind then stores households.has_joint_tour:
+# ActivitySim's joint tour option, off in prototype_mtc. To turn it on, uncomment:
 # group_option:
 #   label: J
 #   requires: "n('M') + n('N') >= 2"

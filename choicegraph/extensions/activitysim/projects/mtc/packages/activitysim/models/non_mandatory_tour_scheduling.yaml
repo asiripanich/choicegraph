@@ -1,17 +1,13 @@
-# ActivitySim's non_mandatory_tour_scheduling: imported from tour_scheduling_nonmandatory.csv.
-# Rounds by tour_num on each person's own windows, which mandatory and joint scheduling
-# filled. ActivitySim computes no mode logsum here.
 model: non_mandatory_tour_scheduling
 type: mnl
 unit: tours
 filter: chooser.tour_category == 'non_mandatory'
 sequence: {rounds: tour_num, timetable: person, carry: [start, end], keep: [start, end, duration]}
 alternatives_from: tdd_alts
-files: {tdd_alts: tour_departure_and_duration_alternatives.csv}   # where the table comes from: a file beside this spec
+files: {tdd_alts: tour_departure_and_duration_alternatives.csv}
 coefficients: non_mandatory_tour_scheduling.csv
 prepare:
   derived:
-    # tours merged with persons_merged, as ActivitySim's scheduling choosers are
     ptype: person.ptype
     adult: person.adult
     num_children: person.household.num_children
@@ -19,8 +15,7 @@ prepare:
     roundtrip_auto_time_to_work: person.roundtrip_auto_time_to_work
     num_escort_tours: person.num_escort_tours
     num_non_escort_tours: person.num_non_escort_tours
-    # non_mandatory_tour_scheduling_annotate_tours_preprocessor.csv
-    destination_in_cbd: destination.area_type < 2   # setting cbd_threshold
+    destination_in_cbd: destination.area_type < 2
     num_person_joint_tours: person.num_joint_tours
 alternatives:
 - tdd
@@ -114,8 +109,8 @@ utilities:
   - p.coef_escort_tour_duration_constants_11_to_13_hours * ((chooser.tour_type == 'escort') * (alt.duration > 10) * (alt.duration < 14))
   - p.coef_escort_tour_duration_constants_14_to_18_hours * ((chooser.tour_type == 'escort') * (alt.duration > 13) * (alt.duration < 19))
 availability:
-  # prototype_mtc_extended's school escort lines: a pure escort tour keeps the hour escorting
-  # gave it (its start out, its end back) and ends before the chauffeur's next one starts
+  # a pure escort tour keeps the hour escorting gave it (its start out, its end back) and ends before the
+  # chauffeur's next one starts
   tdd: |-
     tt.fits and not (alt.start < chooser.end_previous and chooser.tour_type_num > 1)
     and not (chooser.is_outbound_pure_escort and (alt.start != chooser.start or (chooser.next_pure_escort_start > 0 and alt.end > chooser.next_pure_escort_start)))

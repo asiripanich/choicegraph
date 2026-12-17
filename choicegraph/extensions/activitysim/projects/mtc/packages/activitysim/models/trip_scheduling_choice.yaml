@@ -1,19 +1,14 @@
-# ARC's trip_scheduling_choice (stage one of its trip timing, with trip_departure_choice as
-# stage two): an alternative to trip_scheduling, used by projects that swap it in. Converted
-# from ARC's trip_scheduling_choice.csv (column stage_one) and
-# trip_scheduling_choice_preprocessor.csv by hand-checked rules. Each tour with a stop picks
-# how many hours it spends on its stops out and back (schedule_alts); its main leg, from the
-# last stop out to the first stop back, takes the rest of the tour. ActivitySim offers a
-# tour only the splits that add up to its duration and that give no hours to a leg with no
-# stops; those are the availability: conditions here (its -999 rows). The spec's own tour
-# periods are ARC's half hours (start/48); MTC's are hours, kept as ARC wrote them. ARC's
-# inbound row for discretionary stops over 2 hours counts the outbound ones; kept too.
+# An alternative to trip_scheduling (package.yaml shows how to swap it in), with trip_departure_choice after it.
+# Each tour with a stop picks how many hours it spends on its stops out and back; its main leg takes the rest.
+# The availability: conditions are ActivitySim's -999 rows. The spec's own tour periods are ARC's half hours
+# (start/48); MTC's are hours, kept as ARC wrote them. ARC's inbound row for discretionary stops over 2 hours
+# counts the outbound ones; kept too.
 model: trip_scheduling_choice
 type: mnl
 unit: tours
 filter: chooser.num_outbound_stops + chooser.num_inbound_stops > 0
 alternatives_from: schedule_alts
-files: {schedule_alts: trip_scheduling_choice_alternatives.csv}   # where the table comes from: a file beside this spec
+files: {schedule_alts: trip_scheduling_choice_alternatives.csv}
 coefficients: trip_scheduling_choice.csv
 prepare:
   derived:
@@ -28,7 +23,6 @@ prepare:
     cos_4pi_start: cos(4 * 3.141592653589793 * start / 48)
 attributes:
   main_leg: chooser.duration - alt.outbound_duration - alt.inbound_duration
-  # the hours per stop on each leg (a leg with no stops has no hours)
   avg_stop_ob: alt.outbound_duration / max(chooser.num_outbound_stops, 1)
   avg_stop_ib: alt.inbound_duration / max(chooser.num_inbound_stops, 1)
 alternatives:

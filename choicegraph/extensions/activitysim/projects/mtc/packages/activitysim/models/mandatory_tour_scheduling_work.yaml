@@ -1,5 +1,3 @@
-# ActivitySim's mandatory_tour_scheduling, work segment: imported from tour_scheduling_work.csv
-# (ActivitySim's work spec and coefficients; the timetable rows are tt.* features).
 model: mandatory_tour_scheduling_work
 type: mnl
 unit: tours
@@ -7,11 +5,10 @@ filter: chooser.tour_type == 'work'
 logsums: {tour_mode_choice: tour_mode_choice.yaml}
 sequence: {rounds: tour_num, timetable: person, carry: [start, end], keep: [start, end, duration]}
 alternatives_from: tdd_alts
-files: {tdd_alts: tour_departure_and_duration_alternatives.csv}   # where the table comes from: a file beside this spec
+files: {tdd_alts: tour_departure_and_duration_alternatives.csv}
 coefficients: mandatory_tour_scheduling_work.csv
 prepare:
   derived:
-    # tours merged with persons_merged, as ActivitySim's scheduling choosers are
     ptype: person.ptype
     is_worker: person.is_worker
     is_student: person.is_student
@@ -24,7 +21,6 @@ prepare:
     workplace_in_cbd: person.workplace_in_cbd
     work_and_school_and_worker: person.work_and_school_and_worker
     work_and_school_and_student: person.work_and_school_and_student
-    # what the tour mode logsum reads (tour_mode_choice_annotate_choosers_preprocessor);
     # the periods and duration come from each alternative (logsum_inputs)
     tour_purpose: where(tour_type == 'school' and person.is_university, 'univ', tour_type)
     origin: person.home_zone_id

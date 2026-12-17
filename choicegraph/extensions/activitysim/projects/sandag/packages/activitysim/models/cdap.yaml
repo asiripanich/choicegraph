@@ -1,9 +1,6 @@
-# SANDAG ABM3's cdap (coordinated daily activity pattern): each household's members choose
-# M (mandatory), N (non-mandatory) or H (home) together, and whether the household makes a
-# joint tour (J). The interactions are cdap_interaction_coefficients.csv's: utility added when
-# members of the given person types share the alternative, or when all members of a household
-# of that size do. Those whose coefficient is 0 are left out. So are types 187, 287 and 487,
-# which never match in ActivitySim (it sorts the types, so those households match 178, 278 and 478).
+# Also chooses whether the household makes a joint tour (J). Interactions with a coefficient of 0 are left out, as
+# are types 187, 287 and 487, which never match in ActivitySim (it sorts the types, so those households match 178,
+# 278 and 478).
 model: cdap
 type: activitysim.joint
 group: household
@@ -16,7 +13,7 @@ max_cardinality: 3
 member_model: cdap_indiv.yaml
 overflow_model: cdap_extra.yaml
 interactions_min_group: 2         # one-person households: member utilities only
-group_option:                     # ADD_JOINT_TOUR_UTILITY; the pick becomes households.has_joint_tour
+group_option:                     # the pick becomes households.has_joint_tour
   label: J
   requires: "n('M') + n('N') >= 2"
   member_model: cdap_joint_tour.yaml

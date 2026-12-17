@@ -1,6 +1,4 @@
-# ActivitySim's non_mandatory_tour_destination_sample.csv: the simpler model each tour
-# draws 30 zones from for joint_tour_destination (and later non_mandatory_tour_destination).
-# It is the destination model without the tour mode logsum, with the same coefficients file.
+# Shared by joint_tour_destination and non_mandatory_tour_destination.
 model: non_mandatory_tour_destination_sample
 unit: tours
 alternatives_from: zones
@@ -23,8 +21,6 @@ utilities:
       + p.size_OTHEMPN[tour_type] * dest.OTHEMPN
       + p.size_AGE0519[tour_type] * dest.AGE0519
       + p.size_HSENROLL[tour_type] * dest.HSENROLL)
-# "No attractions" (-999 where the size term is 0): the zone has none of the tour
-# type's size columns (the ones with a non-zero weight)
 availability:
   zone: >
     where(chooser.tour_type == 'shopping', dest.RETEMPN,

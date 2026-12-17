@@ -249,6 +249,22 @@ class _Translate(ast.NodeTransformer):
             left = c
         return out[0] if len(out) == 1 else ast.BoolOp(ast.And(), out)
 
+    def _reindexed(self, src, key):
+        """reindex(land_use.X, key) as the namespace the caller names; reindex(land_use.X * 640, key) reads each
+        column of the arithmetic the same way."""
+        if isinstance(src, ast.BinOp):
+            return ast.BinOp(self._reindexed(src.left, key), src.op, self._reindexed(src.right, key))
+        if isinstance(src, ast.Constant):
+            return src
+        if not (isinstance(src, ast.Attribute) and isinstance(src.value, ast.Name)):
+            raise ImportError_(f"reindex of {ast.unparse(src)}")
+        table, col = src.value.id, src.attr
+        keyname = self.flags.get(ast.unparse(key), ast.unparse(key))
+        ns = self.flags.get(f"reindex:{table}:{keyname}")
+        if ns is None:
+            raise ImportError_(f"no namespace for reindex({table}, {keyname})")
+        return ast.Attribute(ast.Name(ns, ast.Load()), col, ast.Load())
+
     def visit_Call(self, node):
         f = node.func
         if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id == "tt":
@@ -257,14 +273,7 @@ class _Translate(ast.NodeTransformer):
             return ast.Constant(self.constants[f"setting:{node.args[0].value}"])
         if isinstance(f, ast.Name) and f.id == "reindex":
             src, key = node.args
-            if not (isinstance(src, ast.Attribute) and isinstance(src.value, ast.Name)):
-                raise ImportError_(f"reindex of {ast.unparse(src)}")
-            table, col = src.value.id, src.attr
-            keyname = self.flags.get(ast.unparse(key), ast.unparse(key))
-            ns = self.flags.get(f"reindex:{table}:{keyname}")
-            if ns is None:
-                raise ImportError_(f"no namespace for reindex({table}, {keyname})")
-            return ast.Attribute(ast.Name(ns, ast.Load()), col, ast.Load())
+            return self._reindexed(src, key)
         if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id == "pd" and f.attr == "cut":
             kw = {k.arg: k.value for k in node.keywords}
             bins = ast.literal_eval(ast.unparse(kw["bins"]).replace("np.inf", "1e300"))
@@ -381,6 +390,7 @@ TT_CALLS = {
     "previous_tour_ends": ("ends_at_start", ("start",)),
     "previous_tour_begins": ("begins_at_end", ("end",)),
     "remaining_periods_available": ("remaining", ("start", "end")),
+    "max_time_block_available": ("longest_free", ()),
 }
 
 

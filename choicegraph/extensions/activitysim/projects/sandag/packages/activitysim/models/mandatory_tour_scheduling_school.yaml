@@ -1,7 +1,5 @@
-# SANDAG ABM3's tour_scheduling_school.csv: the half hours (1 to 48) a tour to grade or high
-# school starts and ends in. Terms whose coefficients are 0 are left out; one is the tour mode
-# choice logsum's, so this model has none. Kept from ABM3 because its coefficients were
-# calibrated with it: the age groups' length terms look at when the tour starts, not at its
+# Terms with coefficients of 0 are left out, the tour mode choice logsum's among them. Kept from ABM3 because its
+# coefficients were calibrated with it: the age groups' length terms look at when the tour starts, not at its
 # length, to tell short from long.
 model: mandatory_tour_scheduling_school
 type: mnl
@@ -9,7 +7,7 @@ unit: tours
 filter: chooser.tour_type == 'school' and not person.is_university
 sequence: {rounds: tour_num, timetable: person, carry: [start, end], keep: [start, end, duration]}
 alternatives_from: tdd_alts
-files: {tdd_alts: tour_departure_and_duration_alternatives.csv}   # where the table comes from: a file beside this spec
+files: {tdd_alts: tour_departure_and_duration_alternatives.csv}
 coefficients: mandatory_tour_scheduling_school.csv
 prepare:
   derived:

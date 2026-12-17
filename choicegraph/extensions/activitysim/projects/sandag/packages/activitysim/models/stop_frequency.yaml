@@ -1,22 +1,17 @@
-# SANDAG ABM3's stop frequency (stop_frequency_<purpose>.csv): how many stops each tour makes on
-# the way out and on the way back, up to three each. Coefficients depend on the tour's primary
-# purpose, and are 0 where a purpose's file leaves a term out.
-#
-# Kept as ABM3 runs it: only work, university and escort tours lose their stops on a half tour
-# with school children in the car. A child's own school tour still draws stops, which
-# escorting.trips then replaces.
-#
-# Left out, because they never apply: the terms for driving alone, shared rides and transit,
-# which look for mode names ABM3 does not have (SOV, HOV2, WALK_TRANSIT), and the terms for 2016.
+# Coefficients are by the tour's primary purpose, 0 where a purpose's file leaves a term out.
+# Kept as ABM3 runs it: only work, university and escort tours lose their stops on a half tour with school
+# children in the car. A child's own school tour still draws stops, which escorting.trips then replaces.
+# Left out, because they never apply: the terms for driving alone, shared rides and transit, which look for mode
+# names ABM3 does not have (SOV, HOV2, WALK_TRANSIT), and the terms for 2016.
 model: stop_frequency
 type: mnl
 unit: tours
 coefficients: stop_frequency.csv
-files: {stop_alts: stop_frequency_alternatives.csv}   # where the table comes from: a file beside this spec
+files: {stop_alts: stop_frequency_alternatives.csv}
 prepare:
   derived:
     origin: where(tour_category == 'atwork', person.workplace_zone_id, person.home_zone_id)
-    return_purpose: where(tour_category == 'atwork', 'work', 'home')   # the last trip back's purpose
+    return_purpose: where(tour_category == 'atwork', 'work', 'home')
     miles: skim('DIST', 'MD', origin, destination)
     is_joint: tour_category == 'joint'
     age: person.age
@@ -34,7 +29,6 @@ prepare:
     num_children_5_to_15: person.household.num_children_5_to_15
     num_nonwork_tours: person.num_tours - person.num_work_tours
     non_mandatory_accessibility: (person.household.othdiscr_accessibility + person.household.shopping_accessibility) / 2
-    # no stops on the way to and from park and ride, kiss and ride and ride-hail to transit, nor on the school bus
     can_stop: >-
       not (used_transit_by_car or primary_purpose == 'school' and tour_mode == 'SCH_BUS')
     loses_stops: primary_purpose == 'work' or primary_purpose == 'univ' or primary_purpose == 'escort'

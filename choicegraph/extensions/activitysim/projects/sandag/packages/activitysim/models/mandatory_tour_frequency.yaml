@@ -1,15 +1,12 @@
-# SANDAG ABM3's mandatory_tour_frequency.csv: how many work and school tours each person with
-# a mandatory day makes. Most coefficients have a row per person type.
-#
-# Two terms of ABM3's never apply, so they are left out. The travel times to work are written
-# `ptype==1 * time`, which Python reads as ptype == time; and the university students' income
-# term compares income in thousands of dollars with 60000.
+# Two of ABM3's terms never apply and are left out: the travel times to work are written `ptype==1 * time`, which
+# Python reads as ptype == time; and the university students' income term compares income in thousands of dollars
+# with 60000.
 model: mandatory_tour_frequency
 type: mnl
 unit: persons
 filter: chooser.cdap_activity == 'M'
 coefficients: mandatory_tour_frequency.csv
-files: {mtf_alts: mandatory_tour_frequency_alternatives.csv}   # where the table comes from: a file beside this spec
+files: {mtf_alts: mandatory_tour_frequency_alternatives.csv}
 alternatives: [work1, work2, school1, school2, work_and_school]
 keys:
   person_type: {from: chooser.ptype, values: [1, 2, 3, 4, 5, 6, 7, 8]}
@@ -21,7 +18,6 @@ utilities:
 - p.female[person_type, alt] * chooser.female
 - p.full_time_18_to_35[alt] * (chooser.ptype == 1 and 17 < chooser.age <= 35)
 - p.university_over_35[alt] * (chooser.ptype == 3 and chooser.age > 35)
-# distances in miles
 - p.work_within_half_mile[person_type, alt] * (chooser.distance_to_work <= 0.5)
 - p.work_half_to_3_miles[person_type, alt] * (0.5 < chooser.distance_to_work <= 3)
 - p.school_half_to_2_miles[person_type, alt] * (0.5 < chooser.distance_to_school <= 2)

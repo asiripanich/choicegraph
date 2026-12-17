@@ -1,13 +1,12 @@
-# SANDAG ABM3's tour_scheduling_atwork.csv: when each at-work subtour starts and ends, in half
-# hours, inside its work tour, the work tour's first subtour before its second. ABM3's separate
-# calibration constants are added to the constants they correct in the CSV.
+# The work tour's first subtour is scheduled before its second. ABM3's separate calibration constants are added
+# to the constants they correct in the CSV.
 model: atwork_subtour_scheduling
 type: mnl
 unit: tours
 filter: chooser.tour_category == 'atwork'
 sequence: {rounds: tour_num, timetable: parent_tour, inside: [start, end], keep: [start, end, duration]}
 alternatives_from: tdd_alts
-files: {tdd_alts: tour_departure_and_duration_alternatives.csv}   # where the table comes from: a file beside this spec
+files: {tdd_alts: tour_departure_and_duration_alternatives.csv}
 coefficients: atwork_subtour_scheduling.csv
 prepare:
   derived:
@@ -41,7 +40,6 @@ utilities:
   - p.before_noon_eat * is_eat * before_noon
   - p.after_noon_eat * is_eat * after_noon
   - p.same_period_eat * is_eat * same_period
-  # when it starts
   - p.start_before_16 * clip(16 - alt.start, 0, 9)
   - p.start_to_16 * (alt.start <= 16)
   - p.start_17 * (alt.start == 17)
@@ -50,7 +48,6 @@ utilities:
   - p.start_20 * (alt.start == 20)
   - p.start_from_21 * (alt.start >= 21)
   - p.sqrt_start_after_21 * sqrt(clip(alt.start - 21, 0, 11))
-  # when it ends
   - p.end_before_14 * clip(14 - alt.end, 0, 9)
   - p.end_to_18 * (alt.end <= 18)
   - p.end_19 * (alt.end == 19)
@@ -60,7 +57,6 @@ utilities:
   - p.end_23 * (alt.end == 23)
   - p.end_from_24 * (alt.end >= 24)
   - p.end_after_24 * clip(alt.end - 24, 0, 10)
-  # how long it takes
   - p.same_period * same_period
   - p.duration_2 * (alt.duration == 2)
   - p.duration_3 * (alt.duration == 3)

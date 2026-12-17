@@ -1,19 +1,11 @@
-# ActivitySim's vehicle type choice (prototype_mtc_extended, vehicle_type_choice.yaml with
-# vehicle_type_choice_op4.csv): each of a household's vehicles picks a body type, age and
-# fuel type from the 500 rows of vehicle_types (vehicle_type_data.csv), one vehicle number
-# at a time, so the second vehicle sees the first (household.num_hh_Van and the rest, which
-# count the household's vehicles chosen so far; see entities.yaml).
-#
-# The terms follow op4's order: makes and models, range, chargers per capita, price and age
-# by income, home density by body and fuel type, vehicles above drivers, children, distance
-# to work, vehicles already owned, constants, age constants, rural homes, and the San
-# Francisco region's terms (CBSA SFO). The rows for other regions and for metro areas under
-# a million people (MSA_POP 3,320,000) are zero here and left out. CHARGERS_PER_CAP is
+# One vehicle number at a time, so the second vehicle sees the first (household.num_hh_Van and the rest count the
+# vehicles chosen so far). The terms are in vehicle_type_choice_op4.csv's order. The rows for other regions and
+# for metro areas under a million people (MSA_POP 3,320,000) are zero here and left out. CHARGERS_PER_CAP is
 # 0.000721205. As in op4, i150p_age repeats the 100k-150k income range.
 model: vehicle_type_choice
 unit: vehicles
 alternatives_from: vehicle_types
-files: {vehicle_types: vehicle_type_data.csv}   # where the table comes from: a file beside this spec
+files: {vehicle_types: vehicle_type_data.csv}
 coefficients: vehicle_type_choice.csv
 alternatives: [vehicle_type]
 utilities:
@@ -150,5 +142,5 @@ utilities:
   - p.coef_sfo_ev * (((alt.fuel_type=='PEV') or (alt.fuel_type=='BEV')))
   - p.coef_sfo_age * (alt.age)
 sequence:
-  rounds: vehicle_num         # first vehicles, then second vehicles, ...
+  rounds: vehicle_num
   keep: [body_type, age, fuel_type, auto_operating_cost, Range, MPG]   # onto each vehicle

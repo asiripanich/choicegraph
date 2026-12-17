@@ -1,5 +1,4 @@
-# The classes that drive. `modes` and `occupancy` are what the od_matrices step sums into each class's
-# trips (the other modes don't load the roads); the rest is what the assignment does with the class.
+# od_matrices sums `modes` and `occupancy` into each class's trips; the assignment uses the rest.
 classes:
   DRIVEALONEFREE: {modes: [DRIVEALONEFREE], cost: "cost_DA_{period}", closed: "closed_DA_FREE_{period}", skims: {time: SOV_TIME, distance: SOV_DIST}}
   DRIVEALONEPAY: {modes: [DRIVEALONEPAY], cost: "cost_DA_{period}", closed: "closed_DA_PAY_{period}", skims: {time: SOVTOLL_TIME, distance: SOVTOLL_DIST}}

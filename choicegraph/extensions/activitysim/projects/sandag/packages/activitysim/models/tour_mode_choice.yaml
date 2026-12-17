@@ -1,12 +1,5 @@
-# SANDAG ABM3's tour mode choice (tour_mode_choice.csv and its annotate preprocessor): a
-# nested logit over 23 modes. The location and scheduling models use it for their mode
-# choice logsums, with the tour columns supplied by their own prepare: blocks, as ABM3's
-# nontour preprocessor does.
-#
-# Each mode's travel is summed up in shared attributes, so the utilities are short: ivt, wait,
-# xwait, xwalk and access are minutes as the person feels them (minutes x time factor),
-# transfers is the transfer penalty and cost is in cents. Constants of constants.yaml are
-# written where they are used.
+# The utilities share attributes: ivt, wait, xwait, xwalk and access are minutes as the person feels them
+# (minutes x time factor), transfers is the transfer penalty and cost is in cents.
 #
 # Kept from ABM3 because its coefficients were calibrated with them:
 # - Several terms apply the person's time factor to the way back only: every transfer
@@ -41,7 +34,6 @@ prepare:
   derived:
     tour_purpose: where(tour_category == 'atwork', 'atwork', where(tour_type == 'school' and person.is_university, 'univ', tour_type))
     origin: where(tour_category == 'atwork', person.workplace_zone_id, person.home_zone_id)
-    # network_los.yaml's periods, from the half hours (1 to 48) the tour starts and ends in
     out_period: where(start <= 6, 'EA', where(start <= 12, 'AM', where(start <= 25, 'MD', where(start <= 32, 'PM', 'EV'))))
     in_period: where(end <= 6, 'EA', where(end <= 12, 'AM', where(end <= 25, 'MD', where(end <= 32, 'PM', 'EV'))))
     is_joint: tour_category == 'joint'
@@ -61,8 +53,7 @@ prepare:
     district27: person.household.home_zone_id.district27
     owns_transponder: where(person.household.transponder_ownership == True, True, False)
     has_transit_pass: where(person.transit_pass_subsidy == True or person.transit_pass_ownership == True, True, False)
-    # the vehicle allocated to the tour at each occupancy (a subtour takes its work tour's),
-    # 32.5 cents a mile (costPerMile) for one from outside the household
+    # 32.5 cents a mile for a vehicle from outside the household; a subtour takes its work tour's
     op_cost_1: where(op_cost_given_1 > 0, op_cost_given_1, 32.5)
     op_cost_2: where(op_cost_given_2 > 0, op_cost_given_2, 32.5)
     op_cost_3: where(op_cost_given_3 > 0, op_cost_given_3, 32.5)
@@ -107,7 +98,6 @@ attributes:
   vot_bin_da: where(value_of_time < 8.81, 1, where(value_of_time < 18, 2, 3))
   vot_bin_s2: where(value_of_time / 0.57 < 8.81, 1, where(value_of_time / 0.57 < 18, 2, 3))
   vot_bin_s3: where(value_of_time / 0.37 < 8.81, 1, where(value_of_time / 0.37 < 18, 2, 3))
-  # skims by the person's value of time (low, medium, high), and for driving alone by transponder
   da_dist_out: where(chooser.owns_transponder, where(vot_bin_da == 1, od.SOV_TR_L_DIST, where(vot_bin_da == 2, od.SOV_TR_M_DIST, od.SOV_TR_H_DIST)), where(vot_bin_da == 1, od.SOV_NT_L_DIST, where(vot_bin_da == 2, od.SOV_NT_M_DIST, od.SOV_NT_H_DIST)))
   da_time_out: where(chooser.owns_transponder, where(vot_bin_da == 1, od.SOV_TR_L_TIME, where(vot_bin_da == 2, od.SOV_TR_M_TIME, od.SOV_TR_H_TIME)), where(vot_bin_da == 1, od.SOV_NT_L_TIME, where(vot_bin_da == 2, od.SOV_NT_M_TIME, od.SOV_NT_H_TIME)))
   da_toll_out: where(chooser.owns_transponder, where(vot_bin_da == 1, od.SOV_TR_L_TOLLCOST, where(vot_bin_da == 2, od.SOV_TR_M_TOLLCOST, od.SOV_TR_H_TOLLCOST)), where(vot_bin_da == 1, od.SOV_NT_L_TOLLCOST, where(vot_bin_da == 2, od.SOV_NT_M_TOLLCOST, od.SOV_NT_H_TOLLCOST)))
@@ -134,23 +124,21 @@ attributes:
   s3_rel_in: where(vot_bin_s3 == 1, do.HOV3_L_REL, where(vot_bin_s3 == 2, do.HOV3_M_REL, do.HOV3_H_REL))
   senior: chooser.age >= 65
   terminal: orig.terminal_time + dest.terminal_time
-  # parking, in cents: full-time workers and university students can pay by the month
+  # in cents; full-time workers and university students can pay by the month
   _day: 100 * min(dest.exp_daily, dest.exp_hourly * chooser.duration / 2)
   _month: 100 * min(dest.exp_monthly / 22, dest.exp_daily, dest.exp_hourly * chooser.duration / 2)
   parking: where(chooser.free_parking_available, 0, where((chooser.ptype == 1 or chooser.ptype == 3) and not chooser.is_joint, _month, _day))
   # an agent's share of parking on a shared ride
   share2: where(chooser.is_joint, 1, 0.57)
   share3: where(chooser.is_joint, 1, 0.37)
-  # ride-hail waits: one lognormal draw at each end of the tour, at most 50 minutes
+  # ride-hail waits: one lognormal draw at each end of the tour
   _orig_tnc_wait: min(exp(orig.tnc_wait_mu + orig.tnc_wait_sigma * chooser.orig_tnc_draw), 50)
   _dest_tnc_wait: min(exp(dest.tnc_wait_mu + dest.tnc_wait_sigma * chooser.dest_tnc_draw), 50)
   _taxi_wait: min(exp(orig.taxi_wait_mu + orig.taxi_wait_sigma * chooser.orig_taxi_draw), 50) + min(exp(dest.taxi_wait_mu + dest.taxi_wait_sigma * chooser.dest_taxi_draw), 50)
-  # shuttles door to door: NEVs up to 3 miles, microtransit up to 4.5
   nev_available: orig.nev > 0 and orig.nev == dest.nev and s3_dist_out < 3 and s3_dist_in < 3
   microtransit_available: orig.microtransit > 0 and orig.microtransit == dest.microtransit and s3_dist_out < 4.5 and s3_dist_in < 4.5
   _nev_time: max(s3_dist_out / 17 * 60, s3_time_out) + max(s3_dist_in / 17 * 60, s3_time_in)
   _microtransit_time: max(s3_dist_out / 30 * 60, s3_time_out) + max(s3_dist_in / 30 * 60, s3_time_in)
-  # shuttles to the bus or train in place of ride-hail, for TNC_LOC, TNC_PRM and TNC_MIX
   _nev_access_LOC: orig.nev > 0 and od.KNROUT_LOC_ACC * 25 / 60 < 3 and od.KNRIN_LOC_ACC * 25 / 60 < 3
   _microtransit_access_LOC: orig.microtransit > 0 and od.KNROUT_LOC_ACC * 25 / 60 < 4.5 and od.KNRIN_LOC_ACC * 25 / 60 < 4.5
   _nev_access_time_LOC: (od.KNROUT_LOC_ACC * 25 / 60 + od.KNRIN_LOC_ACC * 25 / 60) / 17 * 60
@@ -337,7 +325,6 @@ utilities:
   - p.coef_xfer[purpose] * walk_transfers
   - p.coef_xferdrive[purpose] * drive_transfers
   - p.coef_income[purpose] * cost / cost_sensitivity
-  # walking and cycling
   - p.coef_walktime[purpose] * walk_time
   - p.coef_LUnorm_walk[purpose] * walk_land_use
   - p.coef_dEmpNorm_walk[purpose] * walk_employment
@@ -349,7 +336,6 @@ utilities:
   - p.coef_oMlCoast2p_bike[purpose] * max(miles_to_coast - 2, 0)
   - p.coef_oMlCoast5p_bike[purpose] * max(miles_to_coast - 5, 0)
   - p.coef_inc100plus_bike[purpose] * by_bike * (chooser.income > 99999)
-  # the person and the household
   - p.coef_age1624[purpose, alt] * (chooser.age >= 16 and chooser.age <= 24)
   - p.coef_age4155[purpose, alt] * (chooser.age >= 41 and chooser.age <= 55)
   - p.coef_age5664[purpose, alt] * (chooser.age >= 56 and chooser.age <= 64)
@@ -360,7 +346,6 @@ utilities:
   - p.coef_hhsize4p[purpose, alt] * (chooser.hhsize > 3)
   - p.coef_child_schoolbus_0612[purpose, alt] * (chooser.age >= 6 and chooser.age <= 12)
   - p.coef_child_schoolbus_1315[purpose, alt] * (chooser.age >= 13 and chooser.age <= 15)
-  # calibration constants
   - p.calib_no_auto[purpose, alt] * (not chooser.is_joint and chooser.auto_ownership == 0)
   - p.calib_few_autos[purpose, alt] * (not chooser.is_joint and chooser.auto_ownership > 0 and chooser.auto_ownership < chooser.num_adults)
   - p.calib_enough_autos[purpose, alt] * (not chooser.is_joint and chooser.auto_ownership > 0 and chooser.auto_ownership >= chooser.num_adults)

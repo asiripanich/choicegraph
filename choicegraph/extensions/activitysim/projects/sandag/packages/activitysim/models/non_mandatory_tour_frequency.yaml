@@ -1,15 +1,11 @@
-# SANDAG ABM3's non_mandatory_tour_frequency.csv: how many escorting, shopping, maintenance, eating
-# out, social and discretionary tours each person who goes out makes, one of the 197 combinations in
-# nmtf_alts. ABM3 has a segment and a coefficient file for each person type; here each coefficient
-# has a row per person type, and 0 where ABM3 leaves the term out.
-#
-# ABM3's extra constants for 2016 apply with its PRE_COVID switch on. It is off, so they are left out.
+# ABM3's coefficient files per person type are one here: a row per person type, 0 where ABM3 leaves the term out.
+# Its extra constants for 2016 apply with its PRE_COVID switch on. It is off, so they are left out.
 model: non_mandatory_tour_frequency
 type: mnl
 unit: persons
 filter: chooser.cdap_activity == 'M' or chooser.cdap_activity == 'N'
 alternatives_from: nmtf_alts
-files: {nmtf_alts: non_mandatory_tour_frequency_alternatives.csv}   # where the table comes from: a file beside this spec
+files: {nmtf_alts: non_mandatory_tour_frequency_alternatives.csv}
 coefficients: non_mandatory_tour_frequency.csv
 prepare:
   python: free_time.daytime_hours
@@ -29,7 +25,6 @@ keys:
   person_type: {from: chooser.ptype, values: [1, 2, 3, 4, 5, 6, 7, 8]}
 alternatives: [alt]
 utilities:
-  # tours of each type, and in all
   - p.asc_escort[person_type] * alt.escort
   - p.asc_othdiscr[person_type] * alt.othdiscr
   - p.asc_shopping[person_type] * alt.shopping
@@ -48,7 +43,6 @@ utilities:
   - p.joint_1_tour[person_type] * (chooser.num_joint_tours > 0 and alt.tot_tours == 1)
   - p.joint_2_up_tours[person_type] * (chooser.num_joint_tours > 0 and alt.tot_tours >= 2)
   - p.school_escort_tours_escort[person_type] * chooser.num_escort_tours * alt.escort
-  # income
   - p.low_income_escort[person_type] * chooser.low_income * alt.escort
   - p.low_income_shopping[person_type] * chooser.low_income * alt.shopping
   - p.low_income_othmaint[person_type] * chooser.low_income * alt.othmaint
@@ -61,7 +55,6 @@ utilities:
   - p.high_income_escort[person_type] * chooser.high_income * alt.escort
   - p.high_income_shopping[person_type] * chooser.high_income * alt.shopping
   - p.high_income_othdiscr[person_type] * chooser.high_income * alt.othdiscr
-  # cars
   - p.no_car_1_tour[person_type] * (household.auto_ownership == 0 and alt.tot_tours == 1)
   - p.no_car_2_tours[person_type] * (household.auto_ownership == 0 and alt.tot_tours == 2)
   - p.no_car_2_up_tours[person_type] * (household.auto_ownership == 0 and alt.tot_tours >= 2)
@@ -78,7 +71,6 @@ utilities:
   - >-
     p.fewer_cars_than_adults_3_up_tours[person_type]
     * (0 < household.auto_ownership < household.num_adults and alt.tot_tours >= 3)
-  # the household
   - p.children_escort[person_type] * household.num_children * alt.escort
   - p.children_shopping[person_type] * household.num_children * alt.shopping
   - p.children_othmaint[person_type] * household.num_children * alt.othmaint
@@ -95,7 +87,6 @@ utilities:
   - p.household_size_social[person_type] * household.hhsize * alt.social
   - p.household_size_othdiscr[person_type] * household.hhsize * alt.othdiscr
   - p.all_retired_escort[person_type] * (household.num_retired_adults == household.hhsize) * alt.escort
-  # age
   - p.age_80_up_escort[person_type] * (chooser.age >= 80) * alt.escort
   - p.age_80_up_eatout[person_type] * (chooser.age >= 80) * alt.eatout
   - p.age_19_to_24_escort[person_type] * (18 < chooser.age <= 24) * alt.escort
@@ -111,7 +102,6 @@ utilities:
   - p.age_50_to_79_othdiscr[person_type] * (50 <= chooser.age <= 79) * alt.othdiscr
   - p.age_80_up_2_tours[person_type] * (chooser.age >= 80 and alt.tot_tours == 2)
   - p.age_19_to_24_2_tours[person_type] * (18 < chooser.age <= 24 and alt.tot_tours == 2)
-  # hours free from 7 am to 10 pm
   - p.log_free_hours_escort[person_type] * chooser.log_free_hours * alt.escort
   - p.log_free_hours_shopping[person_type] * chooser.log_free_hours * alt.shopping
   - p.log_free_hours_othmaint[person_type] * chooser.log_free_hours * alt.othmaint
@@ -123,14 +113,12 @@ utilities:
   - p.longest_free_hours_othmaint[person_type] * chooser.longest_free_hours * alt.othmaint
   - p.longest_free_hours_eatout[person_type] * chooser.longest_free_hours * alt.eatout
   - p.longest_free_hours_othdiscr[person_type] * chooser.longest_free_hours * alt.othdiscr
-  # disaggregate accessibilities
   - p.shopping_accessibility_escort[person_type] * household.shopping_accessibility * alt.escort
   - p.shopping_accessibility_shopping[person_type] * household.shopping_accessibility * alt.shopping
   - p.shopping_accessibility_othmaint[person_type] * household.shopping_accessibility * alt.othmaint
   - p.othdiscr_accessibility_eatout[person_type] * household.othdiscr_accessibility * alt.eatout
   - p.othdiscr_accessibility_othdiscr[person_type] * household.othdiscr_accessibility * alt.othdiscr
   - p.othdiscr_accessibility_social[person_type] * household.othdiscr_accessibility * alt.social
-  # working from home
   - p.work_from_home_2_tours[person_type] * (chooser.work_from_home == True and alt.tot_tours == 2)
   - p.work_from_home_3_up_tours[person_type] * (chooser.work_from_home == True and alt.tot_tours >= 3)
   - p.telecommute_2_or_3_days_2_tours[person_type] * (telecommutes_2_or_3_days and alt.tot_tours == 2)

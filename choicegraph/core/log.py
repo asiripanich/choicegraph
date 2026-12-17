@@ -340,6 +340,18 @@ class ChoiceLog:
         """The choices of one model (default: all), read from only its partitions."""
         return self._read("choices", SCHEMA, model)
 
+    def scan_choices(self, model: str, columns: tuple[str, ...]) -> list[pl.LazyFrame]:
+        """These columns of one model's choices, as scans of its partitions that read nothing until collected (in
+        memory: its frames); [] when the model has none. For a reader that wants a few rows or columns of a big log."""
+        if self.folder is None:
+            return [
+                choices.lazy().select(columns)
+                for (_, _, m), (choices, _) in self._parts.items()
+                if m == model and choices is not None and choices.height
+            ]
+        files = _files(self.folder, "choices", model)
+        return [pl.scan_parquet(files).select(columns)] if files else []
+
     def reasons_for(self, model: str | None = None) -> pl.DataFrame:
         """The reasons of one model (default: all), read from only its partitions."""
         return self._read("reasons", REASON_SCHEMA, model)

@@ -1,7 +1,7 @@
 model: work_from_home
 type: mnl
 unit: persons
-filter: chooser.is_worker                 # CHOOSER_FILTER_COLUMN_NAME in work_from_home.yaml
+filter: chooser.is_worker
 coefficients: work_from_home.csv
 alternatives: [work_at_home, work_away_from_home]
 utilities:

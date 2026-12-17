@@ -1,7 +1,4 @@
-# SANDAG ABM3's trip_purpose: each stop's purpose, drawn from the observed shares in
-# trip_purpose_probs.csv (ABM3's file, unchanged) for the tour's primary purpose, the direction,
-# the person type and the half hour the tour starts. The last trip of each direction got its
-# purpose from stop_frequency.
+# The last trip of each direction got its purpose from stop_frequency.
 model: trip_purpose
 unit: trips
 prepare:

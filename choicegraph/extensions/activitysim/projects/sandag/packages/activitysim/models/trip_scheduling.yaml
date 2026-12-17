@@ -1,9 +1,6 @@
-# SANDAG ABM3's trip_scheduling, in relative mode: how many half hours after the trip before
-# it each stop's trip leaves, drawn from the observed shares in
-# trip_scheduling_probs_purpose_stops.csv (ABM3's file, unchanged; its All column is left out)
-# for the direction, whether the tour is mandatory, whether more stops follow on the half tour
-# and the half hours left in its window (trip_scheduling_preprocessor.csv). The kind gives
-# each trip its window, earliest to latest, round by round.
+# Relative mode: each stop's trip leaves a number of half hours after the trip before it. The All column of
+# trip_scheduling_probs_purpose_stops.csv is left out. The kind gives each trip its window, earliest to latest,
+# round by round.
 model: trip_scheduling
 unit: trips
 prepare:

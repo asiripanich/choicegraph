@@ -1,9 +1,7 @@
-# Off-peak accessibility: auto and transit in the midday period, and walking.
-# Each option is a zone column: log(1 + the sum over destination zones of its expression),
-# as in ActivitySim's compute_accessibility. Constants from accessibility.yaml are in accessibility.csv.
-# ABM3's off-peak transit time back is the peak one (it adds _trPkTime_do, not _trOpTime_do),
-# and its walk distance is the road distance. The models were estimated and checked with both,
-# so they stay: do. is the way back in the PM period and do_out. the way back at midday.
+# Each option is a zone column: log(1 + the sum over destination zones of its expression).
+# ABM3's off-peak transit time back is the peak one (it adds _trPkTime_do, not _trOpTime_do), and its walk distance
+# is the road distance. The models were estimated and checked with both, so they stay: do. is the way back in the
+# PM period and do_out. the way back at midday.
 model: accessibility_offpeak
 unit: zones
 od:

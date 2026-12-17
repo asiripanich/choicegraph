@@ -1,5 +1,4 @@
-# SANDAG ABM3's transit_pass_subsidy.csv and its preprocessor. Only people with transit from
-# home to work in the morning choose.
+# Only people with transit from home to work in the morning choose.
 model: transit_pass_subsidy
 unit: persons
 filter: chooser.transit_to_work_available

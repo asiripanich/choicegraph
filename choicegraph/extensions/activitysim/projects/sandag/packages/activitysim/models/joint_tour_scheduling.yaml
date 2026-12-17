@@ -1,16 +1,13 @@
-# SANDAG ABM3's tour_scheduling_joint.csv: the half hours (1 to 48) each joint tour starts and ends
-# in, a household's first joint tour before its second, when everybody who goes is free. ABM3 has
-# a block of some 45 terms for each tour type. The blocks have one shape, so here they are one
-# set of terms with coefficients by tour type: constants for the usual half hours, and for what
-# comes before and after them a constant and a slope (<name>_each). Terms whose coefficients are
-# 0 are left out. ABM3 reads no mode choice logsum here.
+# ABM3 has a block of some 45 terms for each tour type. They have one shape, so here they are one set with
+# coefficients by tour type: constants for the usual half hours, and for what comes before and after them a
+# constant and a slope (<name>_each). Terms with coefficients of 0 are left out.
 model: joint_tour_scheduling
 type: mnl
 unit: tours
 filter: chooser.tour_category == 'joint'
 sequence: {rounds: tour_num, previous_by: household, timetable: participants, keep: [start, end, duration]}
 alternatives_from: tdd_alts
-files: {tdd_alts: tour_departure_and_duration_alternatives.csv}   # where the table comes from: a file beside this spec
+files: {tdd_alts: tour_departure_and_duration_alternatives.csv}
 coefficients: joint_tour_scheduling.csv
 prepare:
   derived:
@@ -19,7 +16,7 @@ prepare:
     medium_income: person.is_income_25K_to_60K
     miles: skim('DIST', 'MD', person.home_zone_id, destination)
 attributes:
-  # where each tour type's early, evening and late half hours begin (99: it has no such term)
+  # 99: it has no such term
   early_start: where(chooser.tour_type == 'shopping', 13, where(chooser.tour_type == 'othmaint', 14, where(chooser.tour_type == 'social', 13, where(chooser.tour_type == 'othdiscr', 10, 0))))
   evening_start: where(chooser.tour_type == 'eatout', 30, where(chooser.tour_type == 'social', 30, where(chooser.tour_type == 'othdiscr', 29, 0)))
   late_start: where(chooser.tour_type == 'shopping', 17, where(chooser.tour_type == 'othmaint', 13, where(chooser.tour_type == 'eatout', 34, where(chooser.tour_type == 'social', 34, where(chooser.tour_type == 'othdiscr', 33, 99)))))

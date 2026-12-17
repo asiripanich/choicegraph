@@ -1,4 +1,3 @@
-# SANDAG ABM3's work_from_home.csv.
 # The constant for years before 2021 (PRE_COVID) is left out.
 model: work_from_home
 unit: persons

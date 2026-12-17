@@ -1,7 +1,5 @@
-# ActivitySim's joint_tour_participation.csv: whether each candidate (a member of the household
-# of a joint tour whom the tour's composition allows) goes. The kind draws again for tours whose
-# party does not fit the composition. Like ActivitySim's spec, tour_type == 'eat' and 'disc'
-# never match its purposes, and the "child, more automobiles than workers" terms read adult.
+# The kind draws again for tours whose party does not fit the composition. As in ActivitySim, tour_type == 'eat'
+# and 'disc' never match, and the "child, more automobiles than workers" terms read adult.
 model: joint_tour_participation
 type: mnl
 unit: joint_tour_participants

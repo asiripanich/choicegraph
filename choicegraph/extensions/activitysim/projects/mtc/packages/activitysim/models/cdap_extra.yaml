@@ -1,5 +1,4 @@
-# Members beyond max_members: ActivitySim's cdap_fixed_relative_proportions.csv, as
-# log-shares, so the probabilities are the proportions by person type.
+# Log-shares, so the probabilities are the fixed proportions by person type.
 model: cdap_extra
 type: mnl
 unit: persons
