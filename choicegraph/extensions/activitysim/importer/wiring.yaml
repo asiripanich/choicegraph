@@ -33,3 +33,56 @@ models:
   tour_mode_choice: {segment: chooser.tour_purpose}
   atwork_subtour_mode_choice: {segment: chooser.tour_purpose}
   trip_mode_choice: {segment: chooser.primary_purpose}
+
+  # What ActivitySim's python decides for a model, which its configs do not say: who chooses, the
+  # alternatives file, the order of the rounds. `spec:` keys go into the imported spec, `files:` are
+  # copied beside it; `step:` keys go on the run-order step.
+  free_parking:
+    spec: {filter: chooser.workplace_zone_id >= 0}
+  mandatory_tour_frequency:
+    spec:
+      filter: chooser.cdap_activity == 'M'
+      files: {mtf_alts: mandatory_tour_frequency_alternatives.csv}
+    step: {with: {counts: mtf_alts}}
+  joint_tour_frequency:
+    spec:
+      filter: chooser.participates_in_jtf_model
+      od: {orig: chooser.home_zone_id}
+      files: {jtf_alts: joint_tour_frequency_alternatives.csv}
+    step: {with: {counts: jtf_alts}}
+  joint_tour_composition:
+    spec: {filter: "chooser.tour_category == 'joint'"}
+  atwork_subtour_frequency:
+    spec:
+      filter: chooser.tour_type == 'work'
+      files: {subtour_alts: atwork_subtour_frequency_alternatives.csv}
+    step: {with: {counts: subtour_alts}}
+  # tour scheduling: the one alternative is any start and end hour (the tdd_alts table), and the
+  # spec's start, end and duration are the alternative's
+  non_mandatory_tour_scheduling:
+    names: &tdd_names {start: alt.start, end: alt.end, duration: alt.duration}
+    alternatives_rename: &tdd_alt {alt: tdd}
+    spec:
+      filter: "chooser.tour_category == 'non_mandatory'"
+      alternatives_from: tdd_alts
+      files: &tdd_files {tdd_alts: tour_departure_and_duration_alternatives.csv}
+      sequence: {rounds: tour_num, timetable: person, carry: [start, end], keep: [start, end, duration]}
+      availability: {tdd: tt.fits}
+  joint_tour_scheduling:
+    names: *tdd_names
+    alternatives_rename: *tdd_alt
+    spec:
+      filter: "chooser.tour_category == 'joint'"
+      alternatives_from: tdd_alts
+      files: *tdd_files
+      sequence: {rounds: tour_num, previous_by: household, timetable: participants, carry: [start, end], keep: [start, end, duration]}
+      availability: {tdd: tt.fits}
+  atwork_subtour_scheduling:
+    names: *tdd_names
+    alternatives_rename: *tdd_alt
+    spec:
+      filter: "chooser.tour_category == 'atwork'"
+      alternatives_from: tdd_alts
+      files: *tdd_files
+      sequence: {rounds: tour_num, timetable: parent_tour, inside: [start, end], keep: [start, end, duration]}
+      availability: {tdd: tt.fits}

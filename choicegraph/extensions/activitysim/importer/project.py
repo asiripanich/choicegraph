@@ -90,7 +90,8 @@ def import_project(config_dirs: list, out: str | Path, name: str | None = None) 
     for asim, model in plan:
         line = import_model(asim, model, ext[model], cfgs, tables, wiring, models_dir, report)
         report.models.append(line)
-        steps.append({"use": f"activitysim.{model}", "spec": f"models/{model}.yaml"})
+        step = {"use": f"activitysim.{model}", "spec": f"models/{model}.yaml"}
+        steps.append({**step, **((wiring.get("models") or {}).get(model, {}).get("step") or {})})
     _write_project(out, name, tables, written, steps, cfgs, notes, report)
     report.write(out)
     return report
@@ -125,7 +126,7 @@ def import_model(
     template = None
     if yml.get("COEFFICIENT_TEMPLATE"):
         template = imp.read_template(cfgs.path(yml["COEFFICIENT_TEMPLATE"]))
-    names = column_names(unit, tables)
+    names = {**column_names(unit, tables), **(over.get("names") or {})}
     skipped: list = []
     pre = yml.get("preprocessor") or {}
     prepare: dict = {}
@@ -168,6 +169,7 @@ def import_model(
     if prepare:
         got.yaml = _insert_after(got.yaml, "od" if "od" in got.yaml else "unit", {"prepare": {"derived": prepare}})
     _finish(got, entry, tables, wiring, over)
+    _wire(got, over, cfgs, folder, report, asim)
     if got.skipped or skipped:
         got.yaml["not_imported"] = [f"{label}: {why}" for label, _expr, why in [*skipped, *got.skipped]]
     _write(got, folder, model)
@@ -208,6 +210,39 @@ def _finish(got: imp.Imported, entry: dict, tables: Tables, wiring: dict, over: 
             )
             if "availability" in got.yaml:
                 got.yaml["availability"] = {rename.get(k, k): v for k, v in got.yaml["availability"].items()}
+
+
+def _wire(got: imp.Imported, over: dict, cfgs: Configs, folder: Path, report: Report, asim: str) -> None:
+    """What wiring.yaml says about this model: renamed alternatives, the spec keys no config file holds
+    (filter, files, sequence ...), and the files those keys name, copied beside the spec."""
+    rename = over.get("alternatives_rename") or {}
+    if rename:
+        got.yaml["alternatives"] = [rename.get(a, a) for a in got.yaml["alternatives"]]
+        got.coefficients = got.coefficients.rename({a: b for a, b in rename.items() if a in got.coefficients.columns})
+        if "availability" in got.yaml:
+            got.yaml["availability"] = {rename.get(k, k): v for k, v in got.yaml["availability"].items()}
+    spec = dict(over.get("spec") or {})
+    if not spec:
+        return
+    wired_av = spec.pop("availability", None)
+    if wired_av:
+        have = got.yaml.get("availability") or {}
+        for alt, expr in wired_av.items():
+            if alt in have:
+                rest = have[alt]
+                rest = f"({rest})" if " or " in rest else rest
+                have[alt] = f"{expr} and {rest}"
+            else:
+                have[alt] = expr
+        got.yaml["availability"] = have
+    anchor = "od" if "od" in got.yaml else "unit"
+    got.yaml = _insert_after(got.yaml, anchor, {k: v for k, v in spec.items() if k not in got.yaml})
+    for name in (spec.get("files") or {}).values():
+        src = cfgs.path(name)
+        if src is None:
+            report.notes.append(f"{asim}: {name} (wiring.yaml files:) is not in the configs folders")
+        else:
+            (folder / name).write_bytes(src.read_bytes())
 
 
 def _insert_after(d: dict, key: str, new: dict) -> dict:

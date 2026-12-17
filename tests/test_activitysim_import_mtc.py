@@ -1,0 +1,90 @@
+"""The import of ActivitySim's prototype_mtc configs, held against the hand-built MTC starter.
+
+The configs come from ActivitySim 1.6.0's source distribution on PyPI (or the folder in
+$ACTIVITYSIM_PROTOTYPE_MTC_CONFIGS); a machine that cannot reach it skips these tests. For each
+model the importer wires, the imported spec has the same choosers, filter, files, sequence and
+alternatives as the starter's, and the run-order step the same keys.
+"""
+
+import io
+import json
+import os
+import tarfile
+import tempfile
+import urllib.request
+from pathlib import Path
+
+import pytest
+import yaml
+
+from choicegraph.extensions.activitysim.importer.project import import_project
+
+pytestmark = pytest.mark.slow
+
+VERSION = "1.6.0"
+STARTER = Path(__file__).parents[1] / "choicegraph/extensions/activitysim/projects/mtc/packages/activitysim"
+KEYS = ("type", "unit", "filter", "files", "alternatives_from", "sequence", "od", "alternatives")
+# the models the importer wires completely; each one is added here when its imported spec matches
+WIRED = [
+    "auto_ownership",
+    "free_parking",
+    "mandatory_tour_frequency",
+    "joint_tour_frequency",
+    "joint_tour_composition",
+    "joint_tour_participation",
+    "joint_tour_scheduling",
+    "non_mandatory_tour_scheduling",
+    "atwork_subtour_frequency",
+]
+
+
+def _configs() -> Path:
+    if os.environ.get("ACTIVITYSIM_PROTOTYPE_MTC_CONFIGS"):
+        return Path(os.environ["ACTIVITYSIM_PROTOTYPE_MTC_CONFIGS"])
+    folder = Path(tempfile.gettempdir()) / f"choicegraph-activitysim-{VERSION}"
+    configs = folder / "activitysim/examples/prototype_mtc/configs"
+    if configs.exists():
+        return configs
+    try:
+        with urllib.request.urlopen(f"https://pypi.org/pypi/activitysim/{VERSION}/json", timeout=30) as r:
+            url = next(f["url"] for f in json.load(r)["urls"] if f["packagetype"] == "sdist")
+        with urllib.request.urlopen(url, timeout=120) as r:
+            data = r.read()
+    except Exception as exc:  # no network, or PyPI changed
+        pytest.skip(f"ActivitySim {VERSION} source not reachable: {exc}")
+    with tarfile.open(fileobj=io.BytesIO(data)) as tar:
+        prefix = f"activitysim-{VERSION}/activitysim/examples/prototype_mtc/configs/"
+        members = [m for m in tar.getmembers() if m.name.startswith(prefix) and m.isfile()]
+        for m in members:
+            target = folder / "activitysim/examples/prototype_mtc/configs" / m.name[len(prefix) :]
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(tar.extractfile(m).read())  # type: ignore[union-attr]
+    return configs
+
+
+@pytest.fixture(scope="module")
+def imported(tmp_path_factory):
+    out = tmp_path_factory.mktemp("imported_mtc")
+    import_project([_configs()], out)
+    return out
+
+
+@pytest.mark.parametrize("model", WIRED)
+def test_wired_spec_matches_the_starter(imported, model):
+    got = yaml.safe_load((imported / f"packages/activitysim/models/{model}.yaml").read_text())
+    want = yaml.safe_load((STARTER / f"models/{model}.yaml").read_text())
+    assert {k: got.get(k) for k in KEYS} == {k: want.get(k) for k in KEYS}
+
+
+def test_wired_steps_match_the_starter(imported):
+    def steps(path):
+        return {
+            s["use"].split(".")[1]: {k: v for k, v in s.items() if k not in ("stage", "use", "spec")}
+            for s in yaml.safe_load(path.read_text())["steps"]
+            if "use" in s
+        }
+
+    got = steps(imported / "packages/activitysim/package.yaml")
+    want = steps(STARTER / "package.yaml")
+    for model in WIRED:
+        assert got[model] == want[model], model
