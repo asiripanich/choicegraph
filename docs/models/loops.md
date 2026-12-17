@@ -29,7 +29,7 @@ car trips moved, after three passes:
 :language: pycon
 ```
 
-[Run an example](../quickstart.md) goes through it step by step.
+[Run an example](../mtc-loop.md) goes through it step by step.
 
 Every iteration starts from the tables as they stood before the loop. The tours,
 trips, links, columns and time windows that the loop's steps made are dropped, and the

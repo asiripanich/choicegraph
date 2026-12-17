@@ -1,4 +1,4 @@
-"""Capture the output that docs/quickstart.md shows, from a real run of examples/mtc_loop.
+"""Capture the output that docs/mtc-loop.md shows, from a real run of examples/mtc_loop.
 
     python docs/capture_mtc_loop.py MTC_DATA LINKS CACHE_DIR OUT_DIR
 
