@@ -296,3 +296,11 @@ def test_mwcog_runs_every_step_on_the_examples_data(tmp_path):
     assert len(steps) - 1 == 37
     package = (project / "packages/activitysim/package.yaml").read_text()
     assert "logsum_as: workplace_location_logsum" in package
+
+
+def test_arc_imports_its_stop_frequency_whose_segments_have_different_alternatives(tmp_path):
+    """ARC's stop frequency specs do not all list the same alternatives (a segment lacks 1out_2in): the merged
+    spec has 0 for the segments that lack it."""
+    report = import_project([_configs("prototype_arc")], tmp_path / "arc")
+    stop = next(m for m in report.models if m.model == "stop_frequency")
+    assert not stop.note.startswith("not imported")
