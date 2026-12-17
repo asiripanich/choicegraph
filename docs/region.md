@@ -22,7 +22,7 @@ $ uv run choicegraph run WORK/project --out WORK/run
 
 `build.py` draws the households, makes the road network table and writes `WORK/project`,
 a project that extends `examples/mtc_loop` and reads them. `--households` is the number of households
-(`all` for 2.8 million) and `--passes` the loop's most passes.
+(`all` for the 2.9 million) and `--passes` the loop's most passes.
 
 </details>
 
@@ -61,8 +61,10 @@ a limit of 10 passes:
   (2.87 million households over 50,000), so the roads carry the region's traffic without
   anything invented. Trucks, commercial vehicles and trips from outside the region are
   left out.
-- Memory grows with the households. Nothing above 50,000 was run; all 2.8 million need a
-  machine with much more than 16 GB.
+- Memory grows with the households. This example has not been run above 50,000 households.
+  The MTC models alone have run on all 2.9 million in under 12 GB, in blocks
+  ([figures](performance.md#less-memory-say-how-much-you-have)); `--memory` keeps a run of this
+  example inside a budget the same way, pass by pass.
 - School and workplace location run without shadow pricing: on a sample the method
   closes most zones for good.
 

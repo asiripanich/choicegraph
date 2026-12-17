@@ -36,7 +36,7 @@ loop cannot go on to another step; open it again.
 ## Which models
 
 A model with named alternatives, nested or not, works. So does a destination model, a
-choice among entities (households choosing a zone, firms a site), and a model of one
+choice among entities (households choosing a zone to live in), and a model of one
 of those that reads another model's logsum. So does a step whose model kind is one plain
 choice underneath (see [model kinds](#model-kinds)). A model of another shape, such as CDAP,
 a kind that does not say it is one choice per chooser (it makes rows, or draws in rounds),

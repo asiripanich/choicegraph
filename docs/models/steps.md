@@ -43,7 +43,7 @@ gives every column; so does naming both.
 
 `choicegraph lint` checks the names against the declarations, and reads the step's
 code (with `ast`, not running it) for calls that touch something it does not name,
-such as `step.table("firms")` with no `firms` under `reads:`. While the step runs,
+such as `step.table("vehicles")` with no `vehicles` under `reads:`. While the step runs,
 `step.table`, `step.world`, `step.snapshot`, `step.log`, `step.attach` and
 `step.publish` refuse anything else. `choicegraph graph` draws the names: lines
 from the tables it reads, and to what it writes.
@@ -52,10 +52,10 @@ A model step with a `then:` hook names the hook's reads and writes the same way;
 the model's own reads come from its spec:
 
 ```yaml
-  - model: models/birth.yaml
-    then: steps.births
-    reads: [persons]
-    writes: [persons]
+  - model: models/residential_location.yaml
+    then: steps.post_vacancies
+    reads: [zones]
+    writes: [zones.vacant_dwellings]
 ```
 
 A step that an extension ships whole, with no spec of the project's, is written the same way:

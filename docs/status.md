@@ -1,24 +1,28 @@
 # Status
 
-On main in mid-December 2026, every ActivitySim 1.6 model of prototype_mtc runs, matches
-ActivitySim statistically, and takes under a third of its time. What is left before the
-platform meets its goal is scale: memory per household, the full region end to end, and
-several scenarios side by side on one machine.
+On main on 17 December 2026, every ActivitySim 1.6 model of prototype_mtc runs, matches
+ActivitySim statistically, and takes under a third of its time. The models alone have run
+on the whole MTC region (2.9 million households) inside 12 GB. What is left before the
+platform meets its goal is the whole region with the road assignment loop, and several
+scenarios side by side on one machine.
 
 | Area | State | Where it stands |
 | --- | --- | --- |
 | Specs and checks | works | YAML specs and CSV coefficients; `lint`, `graph` and `schema` read them without data |
 | ActivitySim models | works | every ActivitySim 1.6 step of prototype_mtc, [full parity](performance.md#parity-with-activitysim) on its 5,000 households |
+| Import ActivitySim configs | in progress | `choicegraph import activitysim` makes a project from a configs folder; its report lists what is not converted yet |
 | Compiled kernels | works | every MTC model step computes its utilities in a Numba kernel; `choicegraph compile` builds them ahead of a run |
-| Demand and supply loop | works | [AequilibraE road assignment](extensions/aequilibrae.md), shown on the [MTC example](mtc-loop.md); roads only, no transit |
+| Demand and supply loop | works | [AequilibraE road assignment](extensions/aequilibrae.md), shown on the [MTC example](mtc-loop.md) and [a 50,000-household sample of the region](region.md); roads only, no transit |
 | Call one model | works | [`cg.model(name)`](models/call.md) computes one model's utilities on a saved run, and again with new coefficients |
 | Checkpoints and resume | works | off by default; `--checkpoint`, `--from`, `--resume-after` |
 | Choosers with no alternative, or blank utilities | works | the run stops and names the clause or the term; opt-in `skip_failed_households` |
+| Unavailable alternatives | works | `availability:` skips an alternative (no utilities, no skim reads); the shipped specs use it in place of -999 terms, and `lint` notes coefficients at or below -999 |
 | Skims shared across runs | works | the [skim store](skims.md) keeps one copy in RAM for every run on a machine |
-| Memory per household | in progress | about 15 KB per household measured; the next changes aim at about 1.6 KB |
-| SANDAG ABM3 | works | every resident model through parking location, and ABM3's trip matrices (it has no summarize step); the whole-sample run is not repeated here |
-| Full region end to end | not yet | 2.9 million households has not run to the end since the latest fixes |
-| Several scenarios at once | not yet | the `scenarios/` folder is designed, with no runner yet |
+| A run in a fixed amount of memory | works | `--memory 16` runs households in blocks; `--workers N` runs N at once ([workers, memory and chunks](workers-memory-chunks.md)) |
+| Full region, models only | works | 2.9 million households, measured on a Mac (below) |
+| Full region with the loop | not yet | the road assignment loop has run on 50,000 households, not on the whole region |
+| SANDAG ABM3 | works | every resident model through parking location, ActivitySim's final tables and ABM3's trip matrices (it has no summarize step) |
+| Several scenarios at once | not yet | designed, in the backlog ([issue 276](https://github.com/asiripanich/choicegraph/issues/276)) |
 | `inputs:` in project.yaml | works | which file fills which table, with Python only as a per-table adapter ([inputs](models/inputs.md#inputs)) |
 | `constants.yaml`, targets | not yet | designed |
 
@@ -28,25 +32,17 @@ several scenarios side by side on one machine.
 On prototype_mtc's 5,000 households, one thread: see [Performance](performance.md) for
 time and memory against ActivitySim and sharrow, and how they were measured.
 
-At full-region scale (MTC, 1,454 zones) memory is the limit. Runs measured on a Mac
-before the latest memory changes peaked at 4.0 GB for 100,000 households, 10.4 GB for
-500,000 and 17.9 GB for a million, which puts the full 2.9 million near 47 GB. Two
-changes since (results trimmed once logged, trip matrices held sparse) cut what a
-50,000-household run holds at its end from 2.83 GB to 1.09 GB. `benchmarks/memory/`
-measures what a run holds, table by table, and `tests/test_memory_held.py` keeps it from
-growing back.
+The whole MTC region (1,454 zones, 2,875,192 households, the MTC starter with shadow
+pricing, no summaries) on an 11-core Mac, memory summed over every process of the run:
 
-</details>
+| how it ran | peak memory | time |
+| --- | --- | --- |
+| one piece | 15.6 GB | 20 min |
+| 16 blocks, 4 at once | 8.9 GB | 10 min |
+| `--memory 16` (it picked 24 blocks, 7 at once) | 11.7 GB | not comparable (on battery) |
 
-<details>
-<summary>What is being worked on now</summary>
-
-- **Memory:** keep derived columns only while a later step reads them, a copy-free view
-  of the tables and a one-state store are done; narrower stored types come next.
-- **Trip destination:** a compiled zone sample, the step's largest cost
-  (22 s to 15 s at 100,000 households).
-- **Next for kernels:** compute the utilities of models with named alternatives, such as mode choice and
-  stop frequency, in the utility kernel too.
+The choices are the same however the run is split. `benchmarks/memory/` measures what a
+run holds, table by table, and `tests/test_memory_held.py` keeps it from growing back.
 
 </details>
 
