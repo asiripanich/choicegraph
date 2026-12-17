@@ -110,27 +110,25 @@ def test_mapped_files_are_not_own_memory(tmp_path):
     assert after.own - before.own < 0.2 * size
 
 
-def test_block_lines_start_with_the_block_and_are_flushed(capfd):
-    """Blocks that run at once share one output: each line says its block, and reaches the output as it is logged."""
+def test_a_block_says_a_short_line_a_step_and_a_heartbeat(caplog, monkeypatch):
+    """A block's console: one line when a step ends (block label, step n of N, seconds, memory, time in the block), one
+    every HEARTBEAT seconds while it runs; the table of the step stays with the logger of the run."""
     from choicegraph.core.blocks import block_label
 
     assert [block_label(r, 12) for r in (0, 1, 11)] == ["b1 ", "b2 ", "b12"]
-    assert block_label(0, 2) == "b1"
-    before = logger.level, logger.propagate
-    handlers = [progress.console_handler(block_label(r, 2)) for r in (0, 1)]
-    for h in handlers:
-        logger.addHandler(h)
-    logger.setLevel(logging.INFO)
-    logger.propagate = False
-    try:
-        logger.info("    09:50:49   45  write_tables   83.0")
-        out = capfd.readouterr().out  # nothing waits in a buffer: the line is out before the handler goes
-    finally:
-        for h in handlers:
-            logger.removeHandler(h)
-        logger.setLevel(before[0])
-        logger.propagate = before[1]
-    assert out.splitlines() == [
-        "b1      09:50:49   45  write_tables   83.0",
-        "b2      09:50:49   45  write_tables   83.0",
-    ]
+    monkeypatch.setattr(progress, "HEARTBEAT", 0.01)
+    p = Progress()
+    p.compact = progress.Compact("b2", expected=600)
+    with (
+        caplog.at_level(logging.INFO, logger="choicegraph.console"),
+        caplog.at_level(logging.INFO, logger="choicegraph.run"),
+        p.step(package(), 0),
+    ):
+        until = time.perf_counter() + 1
+        while not caplog.records and time.perf_counter() < until:
+            time.sleep(0.005)
+    beat, done = [r.getMessage() for r in caplog.records if r.name == "choicegraph.console"][-2:] or ["", ""]
+    assert re.fullmatch(r"\d\d:\d\d:\d\d  b2  1/1  slow  \.\.\.running \d+s  block +\d+s   eta ~10m", beat)
+    assert re.fullmatch(r"\d\d:\d\d:\d\d  b2  1/1  slow +\d+\.\d s  +(\d+\.\d\d GB)?  block +\d+s   eta ~10m", done)
+    assert [r for r in caplog.records if r.name == "choicegraph.run"]  # the table row is still logged for steps.log
+    assert progress.Compact("b1").expected is None and progress._span(252) == "4m 12s" and progress._span(41) == "41s"

@@ -514,6 +514,7 @@ def run(
             "options": options or {},
             "graph": plan.graph,
             "name": name or run_id,
+            "log_kept": out is not None,  # the blocks' steps-b<n>.txt stay in `out`
         },
     )
     say = (lambda *_: None) if quiet else (lambda m: print(m, flush=True))
@@ -688,7 +689,12 @@ def run_blocks(blocks: int, at_once: int, job: Job, say, label: str = "") -> lis
                 )
                 p.start()
                 theirs.close()
-                say(f"{label}block {rank + 1} of {blocks} started")
+                where = (
+                    f"   (full table: steps-{block_label(rank, blocks).strip()}.txt)"
+                    if job.extra.get("log_kept")
+                    else ""
+                )
+                say(f"{label}block {rank + 1} of {blocks} started{where}")
                 alive[rank] = (p, mine, time.perf_counter())
             ready = wait([c for _, c, _ in alive.values()] + [p.sentinel for p, _, _ in alive.values()])
             for rank in sorted(alive):
@@ -707,6 +713,9 @@ def run_blocks(blocks: int, at_once: int, job: Job, say, label: str = "") -> lis
                     del alive[rank]
                     proc.join(timeout=30)
                     peak = value["peak"]
+                    job.extra["block_seconds"] = (
+                        time.perf_counter() - began
+                    )  # blocks that start now can say how long is left
                     say(
                         f"{label}block {rank + 1} of {blocks} done in {time.perf_counter() - began:.1f} s"
                         + ("" if peak is None else f", {peak / 1e9:.2f} GB peak")
@@ -790,7 +799,7 @@ def _block_main(rank: int, blocks: int, at_once: int, conn: Connection, skipped,
 
 
 def _block(rank: int, blocks: int, at_once: int, skipped, job: Job) -> dict:
-    from .progress import console_handler, logger, memory
+    from .progress import Compact, console, console_handler, logger, memory
     from .project import Project
 
     if _cores.share_numba_threads():  # the cores shared out among the blocks alive together
@@ -798,12 +807,17 @@ def _block(rank: int, blocks: int, at_once: int, skipped, job: Job) -> dict:
 
         numba.set_num_threads(max(1, min(numba.get_num_threads(), _cores.available() // at_once)))
     where = block_folder(job.folder, rank) / "save"
-    handler = None
-    if not job.quiet:  # every block says its steps, each line starting with the block (b1, b2, ...)
-        handler = console_handler(block_label(rank, blocks))
-        logger.addHandler(handler)
-        logger.setLevel(logging.INFO)
-        logger.propagate = False
+    handlers: list[tuple[logging.Logger, logging.Handler]] = []
+    # the table of the steps (rows, peak, engine) goes to the block's steps-b<n>.txt; the console gets a short line a step
+    if not job.quiet:
+        handlers.append(
+            (logger, logging.FileHandler(Path(job.folder) / f"steps-{block_label(rank, blocks).strip()}.txt"))
+        )
+        handlers.append((console, console_handler()))
+    for log, handler in handlers:
+        log.addHandler(handler)
+        log.setLevel(logging.INFO)
+        log.propagate = False
     team = BlockTeam(rank, blocks, where, skipped)
     inside = job.extra.get("block")  # a pass of a loop in blocks (core.passes): which save to carry on from, how far
     if inside is None:
@@ -820,6 +834,8 @@ def _block(rank: int, blocks: int, at_once: int, skipped, job: Job) -> dict:
     if job.extra.get("graph") is not None:
         project.graph = job.extra["graph"]
     project.skip._total = float(job.extra["skip_total"])
+    if not job.quiet:
+        project.progress.compact = Compact(block_label(rank, blocks), job.extra.get("block_seconds"))
     if inside is None:
         project.finish()
     else:
@@ -829,8 +845,9 @@ def _block(rank: int, blocks: int, at_once: int, skipped, job: Job) -> dict:
         project.run_range(project._upto[0] if project._upto else 0, stop, job.mode)
         project._upto = (stop, False)
     project.save(where, final=False)
-    if handler is not None:
-        logger.removeHandler(handler)
+    for log, handler in handlers:
+        log.removeHandler(handler)
+        handler.close()
     return {
         "rows": project.log.count(),
         "peak": memory().peak,
