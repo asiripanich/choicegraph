@@ -38,7 +38,10 @@ than of a full region.
 :width: 100%
 ```
 
+(many-cores-workers)=
 ### Many cores: `--workers`
+
+The options and how they fit together are on [Workers, memory and chunks](workers-memory-chunks.md).
 
 Threads help only the compiled kernels (1.85x on 4 cores on the MTC region, 50,000 households). The rest of
 a run is NumPy, Polars and Python that runs one call at a time, so threads stop near 1.6x however many cores
@@ -73,6 +76,7 @@ households meet cannot be split, so `--workers` runs it in one piece and says so
 world, such as the trip matrices file, runs once in part 3. In a [demand and supply loop](models/loops.md) each pass
 runs the three parts again (see below). `--workers` is not for checkpoints (`--until`, `--checkpoint`, `--from`).
 
+(less-memory-say-how-much-you-have)=
 ### Less memory: say how much you have
 
 A run's peak memory grows with the number of households, because every step holds its tables. Tell choicegraph how

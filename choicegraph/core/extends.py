@@ -197,7 +197,7 @@ def _shown(files: list[str], most: int = 6) -> str:
 
 
 # --------------------------------------------------------------------------- choicegraph config
-_DEFAULTS = {"seed": 0, "method": "eet", "chunk_mb": 256, "memory": "half of the machine's"}
+_DEFAULTS = {"seed": 0, "method": "eet", "chunk_mb": 256, "memory": "available memory less 10%"}
 
 
 def _value(value: object, width: int = 60) -> str:

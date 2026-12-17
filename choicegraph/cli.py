@@ -1165,24 +1165,23 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument(
         "--workers",
         metavar="N",
-        help="run N blocks of households at the same time (a number, or auto: what the memory budget picks), in "
-        "blocks even when one piece would fit. A block loads its share of the households, runs to the end, saves its "
-        "share and leaves, after the steps where households meet have run on all of them together. The skims are "
-        "shared, and the choices are the same as in one piece. Default: the memory budget decides",
+        help="run N blocks of households at the same time, for speed (a number, or auto: what the memory budget "
+        "picks). Part 1 (steps where households meet) runs on everyone together first. The choices are the same as "
+        "in one piece. Default: the memory budget decides",
     )
     r.add_argument(
         "--blocks",
         metavar="B",
         type=int,
         help="the number of blocks of households, instead of the one --memory (or --workers) picks; the peak memory "
-        "is set by the size of a block",
+        "is set by the size of a block. Rarely needed",
     )
     r.add_argument(
         "--memory",
-        metavar="GB",
+        metavar="GB|PERCENT",
         help="the memory the run may use, in GB of its own (the skims, which every process shares, are not "
-        "counted); choicegraph picks how many blocks of households to run, and how many at once, to stay "
-        "under it. Default: project.yaml's memory:, else the memory available at start less 10% of the machine's. --workers and --blocks override",
+        "counted); the one option most runs need. choicegraph picks how many blocks of households to run, and how many at once, to stay "
+        "under it. Default: project.yaml's memory:, else the memory available at start less 10% of the machine's (GB such as 16 or 16GB, or a percent such as 80%). --workers and --blocks override",
     )
     r.add_argument("-q", "--quiet", action="store_true", help="print no row per step")
     r.add_argument(

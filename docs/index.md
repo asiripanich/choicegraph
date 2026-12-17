@@ -108,6 +108,7 @@ models/index
 skims
 two-zone
 cli
+workers-memory-chunks
 performance
 ```
 
