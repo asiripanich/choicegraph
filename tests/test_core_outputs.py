@@ -310,16 +310,17 @@ def test_the_starters_write_their_output_tables_as_a_step(starter, files):
 
 
 @pytest.mark.slow
-def test_the_mwcog_starters_final_tables_write_activitysim_columns_in_its_order():
-    """tests/data/asim_mwcog_final_columns.json: the columns of ActivitySim 1.6.0's final tables on prototype_mwcog
-    (100 households). Every column the starter writes is one of them, in ActivitySim's order."""
+@pytest.mark.parametrize("starter", ["mwcog", "sandag"])
+def test_the_starters_final_tables_write_activitysim_columns_in_its_order(starter):
+    """tests/data/asim_<starter>_final_columns.json: the columns of ActivitySim 1.6.0's final tables on the example
+    (MWCOG: 100 households; SANDAG: 50,000). Every column the starter writes is one of them, in ActivitySim's order."""
     import json
 
     from choicegraph._yaml import load_yaml
     from choicegraph.extensions.activitysim import projects
 
-    start = Path(projects.__path__[0]) / "mwcog"
-    asim = json.loads((Path(__file__).parent / "data" / "asim_mwcog_final_columns.json").read_text())
+    start = Path(projects.__path__[0]) / starter
+    asim = json.loads((Path(__file__).parent / "data" / f"asim_{starter}_final_columns.json").read_text())
     tables = parse_tables(
         load_yaml((start / "packages" / "activitysim" / "final_tables.yaml").read_text()), "final_tables.yaml"
     )

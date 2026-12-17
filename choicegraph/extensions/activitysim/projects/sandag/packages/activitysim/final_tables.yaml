@@ -1,37 +1,319 @@
-# ActivitySim's final_* tables of the SANDAG ABM3 example: its output_tables in configs/settings.yaml, minus
-# checkpoints and proto_disaggregate_accessibility (no choicegraph table of that name yet). Each table keeps
-# every stored column; a link is written as <link>_id; a tour or trip's household is its person's.
-# ActivitySim's derived columns are not written: name them here as they are ported.
+# ActivitySim's final_* tables of the SANDAG ABM3 example, in its columns and order (its output_tables, first 50,000
+# households, checked against ActivitySim 1.6.0's own output headers). A link is written as <link>_id; columns
+# choicegraph does not keep are left out (see the PR).
+accessibility:
+  table: zones
+  file: final_accessibility
+  columns:
+    - auPkRetail
+    - auPkTotal
+    - auOpRetail
+    - auOpTotal
+    - trPkRetail
+    - trPkTotal
+    - trPkHH
+    - trOpRetail
+    - trOpTotal
+    - nmRetail
+    - nmTotal
+    - zone_id
+  rest: false
 households:
   file: final_households
-  rest: true
-persons:
-  file: final_persons
-  rest: true
-tours:
-  file: final_tours
   columns:
-    - {household_id: person.household}
-  rest: true
-trips:
-  file: final_trips
-  columns:
-    - {household_id: person.household}
-  rest: true
+    - income
+    - hhsize
+    - HHT
+    - auto_ownership
+    - num_workers
+    - bldgsz
+    - unittype
+    - poverty
+    - income_in_thousands
+    - income_segment
+    - num_non_workers
+    - num_drivers
+    - num_adults
+    - num_children
+    - num_young_children
+    - num_children_6_to_12
+    - num_children_5_to_15
+    - num_children_16_to_17
+    - num_gradeschool
+    - num_highschool
+    - num_college_age
+    - num_young_adults
+    - num_predrive_child
+    - num_nonworker_adults
+    - num_university_students
+    - num_fullTime_workers
+    - num_partTime_workers
+    - num_retired_adults
+    - num_highschool_graduates
+    - num_children_6_to_15
+    - num_young_retirees
+    - num_old_retirees
+    - non_family
+    - family
+    - home_is_urban
+    - home_is_rural
+    - ebike_owner
+    - av_ownership
+    - workplace_location_accessibility
+    - shopping_accessibility
+    - othdiscr_accessibility
+    - numAVowned
+    - transponder_ownership
+    - has_joint_tour
+    - num_under16_not_at_school
+    - num_travel_active
+    - num_travel_active_adults
+    - num_travel_active_preschoolers
+    - num_travel_active_children
+    - num_travel_active_non_preschoolers
+    - participates_in_jtf_model
+    - {school_escorting_outbound: school_escorting_outbound}
+    - {school_escorting_inbound: school_escorting_inbound}
+    - {school_escorting_outbound_cond: school_escorting_outbound_cond}
+    - {TAZ: home_zone}
+    - joint_tour_frequency_composition
+    - num_hh_joint_tours
+    - household_id
+  rest: false
 joint_tour_participants:
   table: tour_participants
   file: final_joint_tour_participants
   columns:
+    - {tour_id: tour}
     - {household_id: person.household}
-  rest: true
-vehicles:
-  file: final_vehicles
-  rest: true
+    - {person_id: person}
+    - participant_num
+    - participant_id
+  rest: false
 land_use:
   table: zones
   file: final_land_use
-  rest: true
-accessibility:
-  table: zones
-  file: final_accessibility
-  rest: true
+  columns:
+    - TAZ
+    - pop
+    - hh
+    - emp_gov
+    - emp_mil
+    - emp_ag_min
+    - emp_bus_svcs
+    - emp_fin_res_mgm
+    - emp_educ
+    - emp_hlth
+    - emp_ret
+    - emp_trn_wrh
+    - emp_con
+    - emp_utl
+    - emp_mnf
+    - emp_whl
+    - emp_ent
+    - emp_accm
+    - emp_food
+    - emp_oth
+    - emp_non_ws_wfh
+    - emp_non_ws_oth
+    - emp_total
+    - pseudomsa
+    - enrollgradekto8
+    - enrollgrade9to12
+    - collegeenroll
+    - othercollegeenroll
+    - parkactive
+    - beachactive
+    - district27
+    - milestocoast
+    - acres
+    - MicroAccessTime
+    - totint
+    - duden
+    - empden
+    - popden
+    - PopEmpDenPerMi
+    - microtransit
+    - nev
+    - exp_hourly
+    - exp_daily
+    - exp_monthly
+    - parking_type
+    - parking_spaces
+    - external_work
+    - external_nonwork
+    - external_MAZ
+    - walk_dist_local_bus
+    - walk_dist_premium_transit
+    - micro_dist_local_bus
+    - micro_dist_premium_transit
+    - ML_DIST
+    - AVGTTS
+    - PCTDETOUR
+    - terminal_time
+    - household_density
+    - population_density
+    - is_cbd
+    - tot_collegeenroll
+    - preschool_target
+    - is_parking_zone
+    - total_emp_revised
+    - employment_density
+    - density_index
+    - zone_id
+  rest: false
+persons:
+  file: final_persons
+  columns:
+    - {household_id: household}
+    - age
+    - PNUM
+    - sex
+    - pemploy
+    - pstudent
+    - ptype
+    - educ
+    - soc2
+    - age_16_to_19
+    - age_16_p
+    - adult
+    - male
+    - female
+    - has_non_worker
+    - has_retiree
+    - has_preschool_kid
+    - has_driving_kid
+    - has_school_kid
+    - has_full_time
+    - has_part_time
+    - has_university
+    - student_is_employed
+    - nonstudent_to_school
+    - is_student
+    - is_preschool
+    - is_gradeschool
+    - is_highschool
+    - is_university
+    - school_segment
+    - is_worker
+    - is_fulltime_worker
+    - is_parttime_worker
+    - is_internal_worker
+    - is_external_worker
+    - home_zone_id
+    - time_factor_work
+    - time_factor_nonwork
+    - naics_code
+    - occupation
+    - is_income_less25K
+    - is_income_25K_to_60K
+    - is_income_60K_to_120K
+    - is_income_greater60K
+    - is_income_greater120K
+    - is_non_worker_in_HH
+    - is_all_adults_full_time_workers
+    - is_pre_drive_child_in_HH
+    - work_from_home
+    - is_out_of_home_worker
+    - school_zone_id
+    - distance_to_school
+    - roundtrip_auto_time_to_school
+    - workplace_zone_id
+    - workplace_modechoice_logsum
+    - distance_to_work
+    - workplace_in_cbd
+    - work_zone_area_type
+    - auto_time_home_to_work
+    - roundtrip_auto_time_to_work
+    - work_auto_savings
+    - exp_daily_work
+    - toll_dist_work
+    - transit_pass_subsidy
+    - transit_pass_ownership
+    - free_parking_at_work
+    - telecommute_frequency
+    - is_telecommuting
+    - cdap_activity
+    - travel_active
+    - under16_not_at_school
+    - has_preschool_kid_at_home
+    - has_school_kid_at_home
+    - mandatory_tour_frequency
+    - work_and_school_and_worker
+    - work_and_school_and_student
+    - num_mand
+    - num_work_tours
+    - has_pre_school_child_with_mandatory
+    - has_driving_age_child_with_mandatory
+    - num_joint_tours
+    - non_mandatory_tour_frequency
+    - num_non_mand
+    - num_escort_tours
+    - num_eatout_tours
+    - num_shop_tours
+    - num_maint_tours
+    - num_discr_tours
+    - num_non_escort_tours
+    - num_add_shop_maint_tours
+    - num_add_soc_discr_tours
+    - person_id
+  rest: false
+tours:
+  file: final_tours
+  columns:
+    - {person_id: person}
+    - tour_type
+    - tour_type_count
+    - tour_type_num
+    - tour_num
+    - tour_count
+    - tour_category
+    - number_of_participants
+    - {destination: destination}
+    - {household_id: person.household}
+    - start
+    - end
+    - duration
+    - school_esc_outbound
+    - school_esc_inbound
+    - num_escortees
+    - composition
+    - is_external_tour
+    - vehicle_occup_1
+    - vehicle_occup_2
+    - tour_mode
+    - atwork_subtour_frequency
+    - {parent_tour_id: parent_tour}
+    - stop_frequency
+    - tour_id
+  rest: false
+trips:
+  file: final_trips
+  columns:
+    - {person_id: person}
+    - {household_id: person.household}
+    - trip_num
+    - outbound
+    - trip_count
+    - {destination: destination}
+    - {origin: origin}
+    - {tour_id: tour}
+    - escort_participants
+    - purpose
+    - depart
+    - trip_mode
+    - ebike_owner
+    - {parking_zone: parking_zone}
+    - inbound
+    - trip_id
+  rest: false
+vehicles:
+  file: final_vehicles
+  columns:
+    - vehicle_num
+    - auto_operating_cost
+    - Range
+    - MPG
+    - vehicle_year
+    - vehicle_id
+  rest: false
