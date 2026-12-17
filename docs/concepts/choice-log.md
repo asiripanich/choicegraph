@@ -12,7 +12,7 @@ fractional run:
 |---|---|
 | `run` | the run's id |
 | `model` | the model that made the choice |
-| `chooser` | the entity that chose (tours, firms, households) |
+| `chooser` | the entity that chose (households, persons, tours, trips) |
 | `key` | the chooser's key |
 | `option` | the option chosen (micro) or the option this row is for (fractional) |
 | `prob` | probability of that option |
@@ -44,8 +44,8 @@ A sample or a list of households keeps every chooser linked to those households:
 their persons, the persons' tours, and so on through the links the packages declare,
 in every model. The sample is keyed by household alone, not by the project's
 `seed`, so the same households are explained in every run and scenario and two runs
-can be compared household by household. A chooser with no link to households, such
-as a firm, is sampled on its own key; a list of households keeps none of them.
+can be compared household by household. A chooser with no link to households is
+sampled on its own key; a list of households keeps none of them.
 
 Without `log: reasons:` a run keeps none. To explain a few choices, rerun with the
 households asked about: `--option log.reasons="{households: [1001]}"`.
@@ -75,11 +75,11 @@ number when the spec names its alternatives by whole numbers (`alternatives: [0,
 `explain` answers "why did these choosers choose this":
 
 ```python
-project.log.where(model="firm_location", chosen_zone=412).explain()
-# 18 firms chose zone 412; top reasons: access +1.5, rent -1.1
+project.log.where(model="workplace_location", chosen_zone_id=13).explain()
+# 58 persons chose zone_id 13; top reasons: ...
 ```
 
-A filter on an attribute of the chosen option, such as `chosen_zone`, is read from
+A filter on an attribute of the chosen option, such as `chosen_zone_id`, is read from
 the world as it stands. The same works from the command line, here on the
 [MTC starter project](../extensions/activitysim/index.md):
 

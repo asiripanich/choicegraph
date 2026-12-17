@@ -18,7 +18,7 @@ ActivitySim's and below sharrow's.
 | ActivitySim with sharrow | 69.8 s | 1.08 GB |
 
 Each figure is the median of three runs, after one warm-up run, with choicegraph at
-commit `1e0a12d`. The first run of a fresh checkout is slower, because Numba compiles
+commit `1e0a12d` (15 December 2026, before the memory and blocks work). The first run of a fresh checkout is slower, because Numba compiles
 the kernels once and caches them: 61.6 s and 1.21 GB in a run measured for this page.
 This is one small model on one machine, so treat it as a reading of this setup rather
 than of a full region.
@@ -97,26 +97,31 @@ A run has three phases: **shared**, **blocks** and **combine**.
 :file: _generated/showcase/workers-blocks.html
 ```
 
-The picker prefers one piece when its estimate fits, then the fewest blocks that fit (each block pays a fixed cost to
-load its share and start its kernels), then raises how many run at once while that many blocks fit and there are
-cores for them. It counts all three phases, not only the blocks. Take the MTC region's 2,875,192 households with
-shadow pricing on:
+The picker prefers one piece when its estimate fits. When it does not, it runs as many blocks at once as the cores
+(up to 8) and 85% of the budget allow, with at least 100,000 households in each block (each block pays a fixed cost
+to load its share and start its kernels); with no such pick it runs one block at a time, in the fewest blocks that
+fit. It counts all three phases, not only the blocks. Measured on the MTC region's 2,875,192 households with shadow
+pricing on (the MTC starter, no summaries, an 11-core Mac, memory summed over every live process):
 
-| memory | what the run does | estimated peak by phase |
-|---|---|---|
-| 32 GB | one piece | 16.2 GB |
-| 16 GB | 2 blocks of about 1.4 million households, one at a time | the shared phase 5.6, the blocks phase 8.7, the combine phase 4.9 GB |
-| 8 GB | 3 blocks of about 1.0 million households, one at a time | the shared phase 5.6, the blocks phase 6.0, the combine phase 4.9 GB |
+| how it ran | peak memory | the shared, blocks and combine phases | time |
+|---|---|---|---|
+| one piece | 15.6 GB | | 1,212 s |
+| 2 blocks, one at a time | 9.1 GB | 6.2, 9.1, 3.1 GB | 1,217 s |
+| 16 blocks, 4 at once | 8.9 GB | 5.7, 8.9, 2.9 GB | 602 s |
+| 16 blocks, 4 at once, `--workers 4` (shared phase on 4 processes) | 10.0 GB | 9.2 GB for the shared phase | 577 s |
+| `--memory 16`: it picked 24 blocks, 7 at once | 11.7 GB | 4.1, 11.7, 3.0 GB | not comparable (on battery) |
+
+The choices, tables and shadow prices were the same as in one piece in every row.
 
 Below about 6 GB more blocks cannot help: the shared phase holds every household while location choice with shadow prices
-runs, and the run prints that the shared phase alone is over the budget instead of refusing to start. `choicegraph lint
+runs on one process, and the run prints that the shared phase alone is over the budget instead of refusing to start. `choicegraph lint
 --blocks` prints the pick without running anything, and after a run in blocks `run` prints each phase's real peak
 beside its estimate, which phase set the peak, and the memory a household took in the busiest block, so that a
 budget can be set with the real figure.
 
-The estimates are straight lines through measured runs of the MTC region (`FIGURES` in `core/budget.py`: 0.45 GB for a
-process, 5.6 KB for each household in a block). They are meant to be a little high, and a project whose steps are
-bigger or smaller than MTC's will see the real figures differ.
+The estimates are lines through measured runs of the MTC region (`FIGURES` in `core/budget.py`: a block costs 0.45 GB
+and 12 KB a household until its steps fill their chunks, then 1.7 GB and 5 KB a household). They are meant to be a
+little high, and a project whose steps are bigger or smaller than MTC's will see the real figures differ.
 
 `--workers N` sets how many blocks run at once and `--blocks B` sets how many there are, whatever the budget picks:
 `choicegraph run --blocks 4 --workers 2` runs in four blocks, two at a time. `choicegraph run --blocks 4` prints the plan first: which steps run together,

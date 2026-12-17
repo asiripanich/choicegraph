@@ -447,15 +447,14 @@ When the alternatives are rows of an entity, name the chooser and the
 alternatives with their filters:
 
 ```yaml
-model: firm_location
-chooser: firms[relocating]
-alternatives: buildings[vacant_floorspace > 0]
+model: residential_location
+chooser: households[moving]
+alternatives: zones[vacant_dwellings > 0]
 utility:
   - p.access * travel.logsum(zone, purpose=work)
-  - p.rent   * price
-  - p.office * (use == 'office')
-capacity: {supply: vacant_floorspace, demand: space_need, balance: price}
-coefficients: firm_location.csv
+  - p.size   * log(dwellings)
+capacity: {supply: vacant_dwellings, balance: shadow}
+coefficients: residential_location.csv
 ```
 
 `coefficients:` names a CSV beside the spec, with one row per `p.` name, as for any
@@ -467,8 +466,7 @@ no alternative columns:
 
 name,index,value
 access,,0.8
-rent,,-0.006
-office,,0.4
+size,,1.0
 ```
 
 Values are never written in the spec itself (there is no `parameters:` key); a
@@ -479,7 +477,7 @@ utility that uses `p.` names without a `coefficients:` file is an error.
 - `balance: target` matches demand to supply shares (shadow pricing),
 - `balance: shadow` treats supply as a ceiling,
 - `balance: price` does the same and turns each balancing constant into a price
-  change through the price coefficient, so a step can post the new rents.
+  change through the price coefficient, so a step can post the new prices.
 
 `available:` keeps only the alternatives a chooser can take, in the same words as
 the utility: `available: zone != chooser.home_zone`.

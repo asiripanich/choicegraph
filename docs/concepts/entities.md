@@ -3,7 +3,7 @@
 ## Entities
 
 An entity is a table of things that choose or are chosen: households, persons,
-tours, zones, firms, buildings. Each package declares the entities it uses in its
+tours, trips, vehicles, zones. Each package declares the entities it uses in its
 `entities.yaml`:
 
 ```yaml
@@ -82,7 +82,7 @@ bare; if both say what it holds, they must agree.
 ## Links
 
 A link joins one entity to another: a person's household, a household's home
-zone, a firm's building. It is declared under the entity that holds it:
+zone, a person's work zone. It is declared under the entity that holds it:
 
 ```yaml
 entities:

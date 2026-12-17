@@ -18,8 +18,8 @@ run:                                   # how the packages' steps fit together
 
 `run:` arranges the packages' stages, in order. An entry is a package (all its steps), a
 `package.stage` (the steps from that [stage](../models/steps.md#stages) to the next), or a
-`loop:` that repeats the entries under `steps:` ([loops](../models/loops.md)). So `run: [travel]`
-runs one package, `run: [travel, landuse]` several, and a loop can hold stages of several
+`loop:` that repeats the entries under `steps:` ([loops](../models/loops.md)). So `run: [activitysim]`
+runs one package, `run: [aequilibrae.free_flow, activitysim]` several, and a loop can hold stages of several
 packages. A package named beside some of its stages stands for the stages no other entry
 names, in the package's order. Each stage runs at one place in the run, and a package that
 has no steps (it only declares entities or models) is listed under `packages:` alone.
@@ -28,10 +28,10 @@ Leave `run:` out to run every package that has steps, in the order of `packages:
 `base:`, `years:` and `each_year:` are refused.
 
 `run:` may name several flows instead of one list, as in
-`run: {peak: [travel], full: [travel, landuse, housing]}`. The first flow is the default;
-`--flow full` runs another, and lint, graph, status and compile take `--flow` too. Lint checks every flow
+`run: {full: [...], demand: [activitysim]}`. The first flow is the default;
+`--flow demand` runs another, and lint, graph, status and compile take `--flow` too. Lint checks every flow
 unless `--flow` names one. A saved run
-keeps the name of its flow when that is not the default, so `runs/full`, and it records the flow
+keeps the name of its flow when that is not the default, so `runs/demand`, and it records the flow
 so that `--from` and `status` carry on with the same one.
 
 `seed` sets the keyed random streams, so the same project and seed give the same
@@ -174,20 +174,20 @@ A python step names what it reads and writes; see [python steps](../models/steps
 
 A model step logs its choices and can then:
 
-- `as: relocating` make the choice a column of the chooser for the rest of the run
-  (`as: {relocating: move}` makes it true or false instead; alternatives named by whole
+- `as: moving` make the choice a column of the chooser for the rest of the run
+  (`as: {moving: move}` makes it true or false instead; alternatives named by whole
   numbers, `alternatives: [0, 1, 2, 3, 4]`, make a number column that later specs can
   count and compare with),
-- `link: building` move the chooser to the chosen entity, as a link that overwrites the one the chooser has (a
+- `link: home_zone` move the chooser to the chosen entity, as a link that overwrites the one the chooser has (a
   destination model, `alternatives_from: zones`, chooses an entity too: `link: work_zone`),
-- `then: steps.post_rents` call a Python function with the result,
+- `then: steps.post_vacancies` call a Python function with the result,
 - `chunk_mb: 200` run in chunks that fit 200 MB, in place of the project's `chunk_mb:`.
 
 A `loop:` of `run:` repeats the stages it names until the demand they sum with an
 `od_matrices` step stops changing; see [demand and supply loops](../models/loops.md).
 
-Packages share entities through the world. Land use and travel can both declare
-`zones`, each listing the attributes it reads.
+Packages share entities through the world. A region package and the activitysim
+extension can both declare `zones`, each listing the attributes it reads.
 
 ## Extensions
 

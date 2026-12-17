@@ -20,5 +20,5 @@
   <rect x="10" y="150" width="14" height="14" fill="#fdf3e7" stroke="#d68910"/><text x="30" y="162">new bytes on disk: what the step changed</text>
   <rect x="10" y="172" width="14" height="14" fill="#eaf5ea" stroke="#3c8d40"/><text x="30" y="184">a hard link to the file of the checkpoint before: no new bytes</text>
   <text x="10" y="216" fill="#333">--checkpoint-keep latest: delete 001 and 002; 003 keeps every file it links to.</text>
-  <text x="10" y="236" fill="#333">--from run --resume-after tour_mode --year 2026 resumes the folder made after that step.</text>
+  <text x="10" y="236" fill="#333">--from run --resume-after tour_mode resumes from the folder made after that step.</text>
 </svg>

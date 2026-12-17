@@ -15,7 +15,11 @@ $ choicegraph --help
 | [`graph`](#graph) | YAML only | draws the model system |
 | [`run`](#run) | everything | lints, then runs the project in its run order |
 | [`new`](#new) | a starter | makes a project folder that extends a starter (or copies it) |
+| [`import`](#import) | another tool's configs | turns an ActivitySim configs folder into a project |
 | [`runs`](#runs) | each run's run.json | lists the project's saved runs |
+| [`status`](#status) | a saved run and the YAML | says which steps of a saved run an edit made stale |
+| [`trace`](#trace) | YAML only | says where a column comes from and which steps use it |
+| [`compile`](#compile) | YAML only | builds the kernels the project's models need, so that runs start warm |
 | [`explain`](#explain) | a saved run | says why choosers chose what they chose |
 | [`coefficients`](#coefficients) | one spec and its CSV | prints coefficients by key and alternative |
 | [`spec show`](#spec-show) | one spec | prints the joined terms and attributes |
@@ -40,7 +44,7 @@ Checks each YAML file against its [schema](#schema) (a key that no loader reads,
 such as a misspelt `nestz:`, is a problem), then entity and link declarations, model specs, chooser and alternative
 attributes, links named by `link:`, measures read and published, and Python steps
 (read from their source, not run). It exits with 1 and lists each problem when it
-finds any. `--packages travel,landuse` checks a subset. It also prints a note for each
+finds any. `--packages activitysim` checks a subset, and `--flow NAME` one flow of `run:`. It also prints a note for each
 model whose logsum another model reads and that has no
 [compiled kernel](models/spec.md) plan, with the reason, so you see
 before a run that NumPy will compute its utilities, and for each coefficient the specs use that is
@@ -108,6 +112,16 @@ plus `inputs/` (its README.md says which files go there), `runs/`, `README.md` a
 project folder, which is then extended by path. `--copy` writes the starter's files instead (project.yaml, adapters and
 the project's packages, resolved as a run's `config/` is), for a team that wants to own every file. The
 folder must not exist or be empty.
+
+## import
+
+```console
+$ choicegraph import activitysim CONFIGS_DIR OUT_DIR [--configs-dir MORE ...] [--name NAME]
+```
+
+Makes a project folder from an ActivitySim configs folder, and writes `OUT_DIR/import_report.md` with
+what it could not convert and why. [Importing a configs folder](extensions/activitysim/index.md#importing-a-configs-folder)
+says what becomes what.
 
 ## runs
 
@@ -269,7 +283,9 @@ and load it.
 
 | option | meaning |
 |---|---|
+| `--memory GB` | the memory the run may use, of its own: `16`, `16GB` or a percent of the machine's, `80%` (the skims, which every process shares, are not counted). choicegraph picks how many blocks of households to run, and how many at once, to stay under it. Default: `memory:` in project.yaml, else the memory available at the start less 10% of the machine's. [Which option when](workers-memory-chunks.md) |
 | `--packages a,b` | run a subset of packages |
+| `--flow NAME` | run another flow of `run:` than the first; the run is then named after the flow unless `--name` is given |
 | `--mode micro` or `--mode fractional` | individuals, or weighted segments (a project whose steps use `as:` to make a column needs micro) |
 | `--option name=value` | a data option, repeatable; `--option log.reasons=1%` sets whose reasons are kept for this run (`all`, `none`, a percent, or `"{households: [1001]}"`; none by default) |
 | `--name NAME` | the run's name: it is saved to `PROJECT/runs/NAME` (default `base`; letters, digits, `-`, `_`, `.`). A rerun under the same name replaces that run, and says so on its first line; another name keeps both. Only a folder that holds a `run.json` is ever cleared, and a run still being written is refused |
@@ -280,8 +296,8 @@ and load it.
 | `--checkpoint-keep latest` | keep only the newest checkpoint folder |
 | `--resume-after STEP` | with `--from` a run's folder: carry on from the checkpoint made after that step (default: the latest checkpoint before the first step [`status`](#status) calls stale) |
 | `--from folder` | carry on from a checkpoint, through the rest of the run; leave the project out, the checkpoint knows it. `--name` (or `--out`) is required and names the new run, which is written beside the old one: the checkpoint's own run is left as it was, and giving its name is refused (`run --from runs/base --name base2`). From a run's folder with no `--resume-after` it runs `status` first, starts at the latest checkpoint before the first stale step, and does nothing when no step is stale; it stops when no checkpoint is early enough (make them with `--checkpoint all`). Refused when a file a saved step read changed |
-| `--workers N` | run N blocks of households at the same time, in blocks even when one piece would fit (a number, or `auto`: what the memory budget picks). The choices are the same as in one piece. Where households meet the step runs once on everyone, so those steps do not use the other cores. Not with `--from`, `--until` or `--checkpoint`. [Which option when](workers-memory-chunks.md) |
-| `--blocks B` | the number of blocks of households, instead of the one `--workers` or `--memory` picks. Each block loads its share, runs to the end, saves its own files and leaves, after the steps where households meet (shadow pricing, lot capacity) and the steps that touch no household table have run once on everyone. The peak memory is set by the size of a block, not of the region; the choices are the same as in one piece. Without `--workers` one block runs at a time (or as many as `--memory` allows). A [demand and supply loop](models/loops.md) runs the parts again in every pass. [Which option when](workers-memory-chunks.md) |
+| `--workers N` | run N blocks of households at the same time, in blocks even when one piece would fit (a number, or `auto`: what the memory budget picks). The choices are the same as in one piece. The steps where households meet (the shared phase) run on N processes too when shadow prices are the only place they meet; with `capacity:`, `match:` or `with: pnr` they run on one. Not with `--from`, `--until` or `--checkpoint`. [Which option when](workers-memory-chunks.md) |
+| `--blocks B` | the number of blocks of households, instead of the one `--workers` or `--memory` picks. Each block loads its share, runs to the end, saves its own files and leaves, after the steps where households meet (shadow pricing, lot capacity) and the steps that touch no household table have run once on everyone. The peak memory is set by the size of a block, not of the region; the choices are the same as in one piece. Without `--workers` one block runs at a time (or as many as `--memory` allows). A [demand and supply loop](models/loops.md) runs the shared and blocks phases again in every pass. [Which option when](workers-memory-chunks.md) |
 | `--option kernels=require` | a model that is asked for a compiled kernel and has none stops the run with an error naming the model and why, instead of falling back to NumPy; for tests and benchmarks |
 | `--option outputs.saved_run=false` | leave the world and the choice log out of the saved run, to save disk |
 | `-q` | no row per step, only the start and the result |
@@ -494,5 +510,5 @@ loaders still check the rest, such as expressions and alternative names.
 
 - `choicegraph check`: everything `lint` checks, plus input files against
   `inputs:`, constants and scenarios; runs no model.
-- `choicegraph run . --scenario free_bus`: run a scenario into `outputs/free_bus/`.
+- `choicegraph run . --scenario free_bus`: run a scenario into `runs/free_bus/` ([issue 276](https://github.com/asiripanich/choicegraph/issues/276)).
 :::

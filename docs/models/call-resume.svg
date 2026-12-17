@@ -7,7 +7,7 @@
   <rect x="310" y="30" width="120" height="40" rx="6" fill="#ffffff" stroke="#c0392b" stroke-width="2"/>
   <text x="370" y="55" text-anchor="middle">accessibility</text>
   <rect x="460" y="30" width="120" height="40" rx="6" fill="#ffffff" stroke="#999"/>
-  <text x="520" y="55" text-anchor="middle">later years</text>
+  <text x="520" y="55" text-anchor="middle">later steps</text>
   <path d="M130 50h30M280 50h30M430 50h30" stroke="#555" fill="none"/>
   <path d="M295 78V100" stroke="#c0392b" stroke-width="2"/>
   <text x="295" y="115" text-anchor="middle" fill="#c0392b">run_until("accessibility", save="ck")</text>

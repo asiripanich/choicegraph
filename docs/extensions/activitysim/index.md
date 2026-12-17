@@ -23,11 +23,12 @@ model's own name. That is how ActivitySim's tour mode choice
 and at-work subtour mode choice can share one `tour_mode_choice.yaml`, as they share it
 in ActivitySim.
 
-`projects/mtc` in the extension is a starter project to copy, on ActivitySim's
-prototype_mtc data, and `projects/mwcog` does the same on prototype_mwcog for the
-models MTC doesn't run (work from home, transit passes, free parking, telecommute
-frequency, and SANDAG ABM3's telecommute status). `projects/sandag` is SANDAG's ABM3
-resident model on its small sample, being ported. They are demonstrations and parity checks, not the scope: the extension
+`projects/mtc` in the extension is a starter project on ActivitySim's prototype_mtc
+data, which `choicegraph new myregion --from mtc` extends (or copies, with `--copy`).
+`projects/mwcog` does the same on prototype_mwcog for the models MTC doesn't run (work
+from home, transit passes, free parking, telecommute frequency, and SANDAG ABM3's
+telecommute status), and `projects/sandag` is SANDAG's ABM3 resident model on its small
+sample. They are demonstrations and parity checks, not the scope: the extension
 covers every model ActivitySim 1.6.0 registers.
 
 ## Importing a configs folder

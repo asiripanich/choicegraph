@@ -55,9 +55,11 @@ which, and the columns between them). Every saved run holds this page as `graph.
   weighted population segments that receive choice shares.
 - **A fast skim store:** float32 matrices, memory-mapped and shared by every process
   on a machine, with only the matrices a model uses read from disk.
-- **A command line:** `lint`, `graph`, `compile`, `run` and `explain`.
-- **Land use and housing too:** they share one data model with travel, so a project
-  that needs them can run beside it in the same run.
+- **A command line:** `new`, `lint`, `graph`, `compile`, `run`, `status` and `explain`.
+- **A run in a fixed amount of memory:** `--memory 16` runs the households in blocks,
+  and `--workers N` runs N blocks at once, with the same choices as one piece.
+- **Choices among any entities:** a model can choose among the rows of any table, with
+  capacity that fills up, so a project can add its own choices beside ActivitySim's.
 
 </details>
 
