@@ -47,7 +47,11 @@ html_extra_path = ["_generated", "_extra"]  # the graph pages drawn below, serve
 html_baseurl = "https://cg.amarin.dev/"  # the site's own address, for canonical links
 html_static_path = ["_static"]
 html_css_files = ["showcase.css"]  # inks for the charts and diagrams drawn into the pages
+html_favicon = "_static/logo/mark-light.svg"
 html_theme_options = {
+    "light_logo": "logo/choicegraph-light.svg",
+    "dark_logo": "logo/choicegraph-dark.svg",
+    "sidebar_hide_name": True,  # the logo already spells the name
     "source_repository": "https://github.com/asiripanich/choicegraph/",
     "source_branch": "main",
     "source_directory": "docs/",
