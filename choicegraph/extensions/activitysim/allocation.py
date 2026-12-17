@@ -58,7 +58,8 @@ def allocation(step, model, compiled):
     draws = [step.project.streams.step(f"{model.name}_{_suffix(level)}") for level in levels]
     eet = METHOD.get() == "eet"  # an error per tour and vehicle, new at each level (its own stream)
     parts: list[list] = [[] for _ in levels]
-    for bound in step.model_chunks(compiled, model, variants=variants):
+    # the kind asks for no term values (it keeps no reasons), so a model worth one may compute in a kernel
+    for bound in step.model_chunks(compiled, model, variants=variants, terms=False):
         ids = np.asarray(bound.ids).astype(np.int64)
         P = np.asarray(bound.probabilities(), dtype=np.float64)
         cum = np.cumsum(P, axis=1)
