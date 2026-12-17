@@ -24,6 +24,7 @@ uv run choicegraph lint PROJECT                                    # check decla
 uv run choicegraph config PROJECT                                  # print what project.yaml resolves to, each value with the file it came from (no run)
 uv run choicegraph runs PROJECT                                    # list the project's saved runs: name, status, time, memory, households, disk
 uv run choicegraph new NAME                                        # make a project folder from a starter: it extends the starter, or copies it with --copy
+uv run choicegraph import TOOL                                     # turn another tool's configs into a project: import activitysim CONFIGS OUT
 uv run choicegraph trace PROJECT COLUMN                            # where a column comes from and which steps use it: trace PROJECT tours.cars
 uv run choicegraph status RUN PROJECT                              # which steps of a saved run an edit made stale; no data is loaded
 uv run choicegraph compile PROJECT                                 # build the kernels the project's models need, so that runs start warm; no data is loaded
@@ -60,7 +61,8 @@ export UV_CACHE_DIR="$TMPDIR/uv-cache"    # keep it set for later uv commands
 AR="$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/bin/ar" uv sync --extra aequilibrae
 ```
 
-Porting an ActivitySim model: `benchmarks/activitysim/scripts/asim_spec.py` turns a spec
+Importing ActivitySim configs: `choicegraph import activitysim CONFIGS_DIR OUT_DIR` (`extensions/activitysim/importer/`: `spec.py` converts one spec, `project.py` a whole folder, `annotate.py` annotate and preprocessor CSVs,
+`wiring.yaml` holds what ActivitySim's names and configs don't say). Porting one ActivitySim model: `benchmarks/activitysim/scripts/asim_spec.py` turns a spec
 CSV and its coefficients into a choicegraph spec and CSV (one term per row, one CSV
 column per alternative), and
 `benchmarks/activitysim/scripts/asim_reference.py` makes ActivitySim reference runs up
@@ -92,6 +94,7 @@ choicegraph/core/                                    # general core: declaration
 choicegraph/core/graph_page/                         # the interactive page of `choicegraph graph -o page.html`; holds vis-network, not ours to edit
 choicegraph/extensions/                              # extensions that ship with choicegraph, one folder each
 choicegraph/extensions/activitysim/                  # the activitysim extension: models.yaml (every ActivitySim model) and its kinds
+choicegraph/extensions/activitysim/importer/         # `choicegraph import activitysim`: spec.py converts one spec, project.py a whole configs folder, wiring.yaml
 choicegraph/extensions/activitysim/projects/mtc/     # starter project on prototype_mtc data: a demo and parity check
 choicegraph/extensions/activitysim/projects/mwcog/   # starter project on prototype_mwcog data: work from home, transit passes, free parking, telecommute
 choicegraph/extensions/activitysim/projects/sandag/  # SANDAG ABM3 on its small sample: two zone systems, external travel (being ported)

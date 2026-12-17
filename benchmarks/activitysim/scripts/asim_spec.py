@@ -9,7 +9,7 @@ Plain column names become chooser.<column> unless --name maps them (to household
 orig., alt. ...). --constants reads CONSTANTS from an ActivitySim model yaml. Each row
 becomes one term, and its cells one row of the coefficients CSV. Rows the
 importer cannot convert are printed, so they can be written by hand. The importer
-itself is asim_importer.py beside this script (expression translation,
+itself is choicegraph/extensions/activitysim/importer/spec.py (expression translation,
 unavailable cells, templates, nests).
 """
 
@@ -20,7 +20,7 @@ from pathlib import Path
 
 import yaml
 
-import asim_importer as imp
+from choicegraph.extensions.activitysim.importer import spec as imp
 
 
 def main(argv=None):

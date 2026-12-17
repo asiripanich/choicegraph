@@ -574,6 +574,13 @@ def load_sample_spec(model: ChoiceModel) -> ChoiceModel:
 def parse_spec(raw: dict, base: str | Path = ".") -> ChoiceModel:
     """The spec in raw; base is the folder a probabilities: table is read from."""
     lookup = None
+    if "not_imported" in raw:
+        rows = raw["not_imported"]
+        shown = "; ".join(rows[:3]) + ("; ..." if len(rows) > 3 else "") if isinstance(rows, list) else rows
+        raise SpecError(
+            f"{raw.get('model', 'spec')}: the ActivitySim import could not convert {shown} "
+            f"(import_report.md lists every row); write them as terms and delete not_imported:"
+        )
     if "probabilities" in raw:
         raw, lookup = _parse_probabilities(raw, Path(base))
     if "utilities" not in raw:

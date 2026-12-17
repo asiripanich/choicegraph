@@ -46,7 +46,7 @@ from pathlib import Path
 import polars as pl
 import yaml
 
-import asim_importer as imp
+from choicegraph.extensions.activitysim.importer import spec as imp
 
 STAGES = ("outbound", "inbound", "outbound_cond")
 ALT_COLS = ["bundle1", "bundle2", "bundle3", "chauf1", "chauf2", "chauf3", "nbund1", "nbund2", "nbundles"]

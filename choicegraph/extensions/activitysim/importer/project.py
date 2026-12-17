@@ -1,0 +1,344 @@
+"""A whole ActivitySim configs folder -> a choicegraph project folder, and a report of what was left.
+
+    choicegraph import activitysim CONFIGS_DIR OUT_DIR [--configs-dir MORE ...]
+
+settings.yaml's `models:` is the run order. Each model with a step in ../models.yaml becomes
+`use: activitysim.<model>` with its spec and coefficients imported (spec.py); the others
+are listed in the report. A step whose spec has rows the importer could not convert carries
+`not_imported:`, so `choicegraph lint` fails until those are written by hand: the report
+(import_report.md) lists each row with the reason.
+"""
+
+from __future__ import annotations
+
+import re
+from importlib import resources
+from pathlib import Path
+
+import yaml
+
+from . import annotate
+from . import spec as imp
+from .configs import Configs
+from .report import ModelLine, Report
+from .tables import Tables, read_tables, targets
+
+PARENTS = {"persons": {"households": "household"}}  # a chooser table -> the tables its links reach, by link name
+
+
+def _data(name: str) -> dict:
+    return yaml.safe_load(resources.files("choicegraph.extensions.activitysim").joinpath(name).read_text())
+
+
+def outputs(entry: dict) -> list[str]:
+    """The columns a model writes on its choosers (models.yaml `as:`)."""
+    as_ = entry.get("as")
+    if isinstance(as_, dict):
+        return [str(k) for k in as_]
+    return [str(as_)] if as_ else []
+
+
+def import_project(config_dirs: list, out: str | Path, name: str | None = None) -> Report:
+    cfgs = Configs(config_dirs)
+    out = Path(out)
+    settings = cfgs.settings()
+    report = Report()
+    wiring = yaml.safe_load((resources.files(__package__) / "wiring.yaml").read_text())
+    ext = _data("models.yaml")["models"]
+    name = name or re.sub(
+        r"\W+", "_", cfgs.dirs[0].parent.name if cfgs.dirs[0].name == "configs" else cfgs.dirs[0].name
+    )
+    tables = read_tables(cfgs, settings, report)
+
+    plan: list[tuple[str, str]] = []  # (ActivitySim's name, the extension's model)
+    for asim in settings.get("models") or []:
+        if asim in wiring["covered"]:
+            report.models.append(ModelLine(asim, "", 0, 0, f"covered: {wiring['covered'][asim]}"))
+            continue
+        model = wiring["aliases"].get(asim, asim)
+        if model not in ext:
+            report.models.append(ModelLine(asim, "", 0, 0, "no choicegraph step for this model yet"))
+            continue
+        plan.append((asim, model))
+
+    written: dict[str, list[str]] = {}  # table -> the columns models write
+    for _, model in plan:
+        table = ext[model]["choosers"]
+        written.setdefault(table, []).extend(c for c in outputs(ext[model]) if c not in written.get(table, []))
+    for table, columns in written.items():  # an input column that a model also writes is that model's input
+        decl = tables.inputs.get(table)
+        for column in columns:
+            if decl is None or column not in tables.columns.get(table, []):
+                continue
+            original = next((a for a, b in decl.get("rename", {}).items() if b == column), column)
+            decl.setdefault("rename", {})[original] = f"{column}_input"
+            tables.columns[table] = [c if c != column else f"{column}_input" for c in tables.columns[table]]
+
+    for asim, _model in plan:  # annotate_persons: and annotate_households: blocks of a model's yaml
+        yml = cfgs.yaml(asim) or cfgs.yaml(_model)
+        for key, table in (("annotate_persons", "persons"), ("annotate_households", "households")):
+            csv = cfgs.path((yml.get(key) or {}).get("SPEC"))
+            if csv is not None:
+                tables.annotate.setdefault(table, []).append((str(yml[key]["SPEC"]), str(csv)))
+                have = tables.columns.setdefault(table, [])
+                have += [t for t in targets(str(csv)) if t not in have]
+    notes = annotate_tables(cfgs, settings, tables, report, written)
+
+    models_dir = out / "packages" / "activitysim" / "models"
+    models_dir.mkdir(parents=True, exist_ok=True)
+    steps = []
+    for asim, model in plan:
+        line = import_model(asim, model, ext[model], cfgs, tables, wiring, models_dir, report)
+        report.models.append(line)
+        steps.append({"use": f"activitysim.{model}", "spec": f"models/{model}.yaml"})
+    _write_project(out, name, tables, written, steps, cfgs, notes, report)
+    report.write(out)
+    return report
+
+
+def import_model(
+    asim: str, model: str, entry: dict, cfgs: Configs, tables: Tables, wiring: dict, folder: Path, report: Report
+) -> ModelLine:
+    """One model's spec and coefficients into folder/<model>.yaml and .csv."""
+    unit = entry["choosers"]
+    yml = cfgs.yaml(asim) or cfgs.yaml(model)
+    step = ModelLine(asim, model, 0, 0)
+    why = None
+    spec_csv = cfgs.path(yml.get("SPEC")) if yml.get("SPEC") else None
+    over = (wiring.get("models") or {}).get(model, {})
+    if spec_csv is None:
+        why = "no single SPEC csv (segmented or kind-specific models are imported with their wiring)"
+    elif missing := [
+        yml[k] for k in ("COEFFICIENTS", "COEFFICIENT_TEMPLATE") if yml.get(k) and cfgs.path(yml[k]) is None
+    ]:
+        why = f"{', '.join(missing)} not found in the configs folders (a folder that this one inherits from? --configs-dir)"
+    elif yml.get("COEFFICIENT_TEMPLATE") and not over.get("segment"):
+        why = "a coefficient template needs the column that segments it (wiring.yaml segment:)"
+    if why:
+        _stub(folder / f"{model}.yaml", model, unit, why)
+        step.note = f"not imported: {why}"
+        return step
+    assert spec_csv is not None
+    coef_csv = cfgs.path(yml.get("COEFFICIENTS")) if yml.get("COEFFICIENTS") else None
+    coefs = imp.read_coefficients(coef_csv) if coef_csv else {}
+    constants = {**cfgs.yaml("constants"), **(yml.get("CONSTANTS") or {})}
+    template = None
+    if yml.get("COEFFICIENT_TEMPLATE"):
+        template = imp.read_template(cfgs.path(yml["COEFFICIENT_TEMPLATE"]))
+    names = column_names(unit, tables)
+    skipped: list = []
+    pre = yml.get("preprocessor") or {}
+    prepare: dict = {}
+    if pre.get("SPEC"):
+        pre_csv = cfgs.path(pre["SPEC"])
+        if pre_csv is not None:
+            state = annotate.State(
+                constants={**tables.constants, **(yml.get("CONSTANTS") or {})},
+                columns={t: set(c) for t, c in tables.known.items()},
+                renames=tables.renames,
+            )
+            result = annotate.Annotated()
+            annotate.translate_file(str(pre_csv), unit, state, result)
+            prepare = {**state.implied.get(unit, {}), **result.derived}
+            report.add_rows(asim, pre_csv.name, result.skipped)
+            skipped += result.skipped
+            step.rows += result.rows
+            step.unconverted += len(result.skipped)
+    try:
+        got = imp.import_spec(
+            spec_csv,
+            coefs,
+            model=model,
+            unit=unit,
+            constants=constants,
+            names=names,
+            nests=yml.get("NESTS"),
+            template=template,
+            segment=over.get("segment"),
+            header=f"from ActivitySim's {spec_csv.name}",
+        )
+    except (imp.ImportError_, NotImplementedError, KeyError, ValueError, TypeError) as exc:
+        _stub(folder / f"{model}.yaml", model, unit, f"{exc}")
+        step.note = f"not imported: {exc}"
+        return step
+    step.rows += got.rows
+    step.unconverted += len(got.skipped)
+    report.add_rows(asim, spec_csv.name, got.skipped)
+    report.unavailable += [(asim, spec_csv.name, *u) for u in got.unavailable]
+    if prepare:
+        got.yaml = _insert_after(got.yaml, "od" if "od" in got.yaml else "unit", {"prepare": {"derived": prepare}})
+    _finish(got, entry, tables, wiring, over)
+    if got.skipped or skipped:
+        got.yaml["not_imported"] = [f"{label}: {why}" for label, _expr, why in [*skipped, *got.skipped]]
+    _write(got, folder, model)
+    return step
+
+
+def column_names(unit: str, tables: Tables) -> dict[str, str]:
+    """Plain column name -> `namespace.column`, for the columns a chooser of this table does not hold
+    itself: its parent tables by link name (household.income) and the zones (orig.TOTHH)."""
+    names: dict[str, str] = {}
+    own = set(tables.columns.get(unit, []))
+    for table, link in PARENTS.get(unit, {}).items():
+        for column in tables.columns.get(table, []):
+            if column not in own and column not in names:
+                names[column] = f"{link}.{column}"
+    for column in tables.columns.get("zones", []):
+        if column not in own and column not in names:
+            names[column] = f"orig.{column}"
+    return names
+
+
+def _finish(got: imp.Imported, entry: dict, tables: Tables, wiring: dict, over: dict) -> None:
+    """The spec's od: block, when it reads zone columns, and alternatives named by numbers."""
+    text = yaml.dump(got.yaml)
+    unit = got.yaml["unit"]
+    if "orig." in text:
+        origin = (wiring.get("origin") or {}).get(unit)
+        if origin:
+            got.yaml = _insert_after(got.yaml, "unit", {"od": {"orig": origin}})
+    strip = over.get("alternatives_strip")
+    if strip:
+        alts = got.yaml["alternatives"]
+        if all(re.fullmatch(rf"{strip}\d+", a) for a in alts):
+            rename = {a: int(a[len(strip) :]) for a in alts}
+            got.yaml["alternatives"] = list(rename.values())
+            got.coefficients = got.coefficients.rename(
+                {a: str(i) for a, i in rename.items() if a in got.coefficients.columns}
+            )
+            if "availability" in got.yaml:
+                got.yaml["availability"] = {rename.get(k, k): v for k, v in got.yaml["availability"].items()}
+
+
+def _insert_after(d: dict, key: str, new: dict) -> dict:
+    out: dict = {}
+    for k, v in d.items():
+        out[k] = v
+        if k == key:
+            out.update(new)
+    return out
+
+
+def _write(got: imp.Imported, folder: Path, name: str) -> None:
+    path = got.write(folder, name)
+    text = path.read_text()
+    if text.startswith("'# ': "):  # the importer's header key, as a plain comment
+        path.write_text("# " + text[len("'# ': ") :])
+
+
+def _stub(path: Path, model: str, unit: str, why: str) -> None:
+    path.write_text(yaml.dump({"model": model, "unit": unit, "not_imported": [why]}, sort_keys=False, width=110))
+
+
+def _write_project(
+    out: Path,
+    name: str,
+    tables: Tables,
+    written: dict,
+    steps: list,
+    cfgs: Configs,
+    derived: dict,
+    report: Report,
+) -> None:
+    data = out / "packages" / name
+    data.mkdir(parents=True, exist_ok=True)
+    entities: dict = {}
+    links = {t: set(e.get("links") or {}) for t, e in _data("entities.yaml")["entities"].items()}
+    for table, columns in tables.columns.items():
+        in_links = links.get(table, set()) | set((tables.inputs.get(table) or {}).get("links", {}).values())
+        declared = [c for c in columns if c not in _annotated(tables, table) and c not in in_links]
+        key = declared[0] if declared else None
+        attrs = [c for c in declared[1:]] + [c for c in written.get(table, []) if c not in declared]
+        entities[table] = {"key": key, "attrs": attrs}
+        if derived.get(table):
+            entities[table]["derived"] = derived[table]
+    (data / "package.yaml").write_text(
+        f"package: {name}\ndescription: the tables of the imported ActivitySim configs\nsteps: []\n"
+    )
+    (data / "entities.yaml").write_text(
+        "# columns of the input tables (settings.yaml input_table_list) and what models write on them\n"
+        + yaml.dump({"entities": entities}, sort_keys=False, width=110)
+    )
+    pkg = {
+        "package": "activitysim",
+        "description": "ActivitySim's models in the imported project's order",
+        "steps": steps,
+    }
+    (out / "packages" / "activitysim" / "package.yaml").write_text(yaml.dump(pkg, sort_keys=False, width=110))
+    project: dict = {
+        "name": name,
+        "packages": [name, "activitysim"],
+        "seed": 0,
+        "method": "monte_carlo",
+        "inputs": tables.inputs,
+    }
+    taz = cfgs.yaml("network_los").get("taz_skims")
+    omx = taz.get("omx") if isinstance(taz, dict) else taz
+    if isinstance(omx, str) and "*" in omx:
+        report.notes.append(
+            f"network_los taz_skims is the pattern {omx}: name the skims file under skims: in project.yaml"
+        )
+    elif isinstance(omx, str):
+        project["skims"] = {"store": "{skim_store}", "omx": "{data_dir}/" + omx}
+        tables.options["skim_store"] = "inputs/skims/base"
+    project["options"] = tables.options
+    project["run"] = ["activitysim"]
+    (out / "project.yaml").write_text(
+        f"# imported from ActivitySim configs {', '.join(str(d) for d in cfgs.dirs)}; import_report.md says what is left\n"
+        + yaml.dump(project, sort_keys=False, width=110)
+    )
+
+
+def _annotated(tables: Tables, table: str) -> set[str]:
+    """Columns the annotate files make (not read from the input file)."""
+    made: set[str] = set()
+    for _name, path in tables.annotate.get(table, []):
+        made |= set(targets(path))
+    return made
+
+
+def annotate_tables(
+    cfgs: Configs, settings: dict, tables: Tables, report: Report, written: dict
+) -> dict[str, dict[str, str]]:
+    """Every annotate file as the derived columns of its table: {table: {column: expression}}.
+
+    An input column that an annotate file assigns (ActivitySim's pstudent) is read as `<column>_input`."""
+    from .annotate import Annotated, translate_file
+
+    constants = {
+        **cfgs.yaml("constants"),
+        **{f"setting:{k}": v for k, v in settings.items()},
+    }
+    columns = {t: set(c) | set(written.get(t, [])) for t, c in tables.columns.items()}
+    for table, entity in _data("entities.yaml")["entities"].items():  # tours, trips ...: the extension's
+        columns.setdefault(table, set()).update(entity.get("attrs") or [])
+        columns[table].update(entity.get("links") or {})
+    tables.constants, tables.known, tables.renames = constants, columns, {}
+    state = annotate.State(constants=constants, columns=columns, renames=tables.renames)
+    for table, csvs in tables.annotate.items():
+        made = {t for _name, path in csvs for t in targets(path)}
+        for column in sorted(made & tables.input_columns.get(table, set())):
+            state.renames.setdefault(table, {})[column] = f"{column}_input"
+            decl = tables.inputs[table]
+            original = next((a for a, b in decl.get("rename", {}).items() if b == column), column)
+            decl.setdefault("rename", {})[original] = f"{column}_input"
+            tables.columns[table] = [c for c in tables.columns[table] if c != column] + [f"{column}_input"]
+            columns[table].add(f"{column}_input")
+    out: dict[str, dict[str, str]] = {}
+    for table, csvs in tables.annotate.items():
+        result = Annotated()
+        for csv_name, path in csvs:
+            before = (len(result.derived), result.rows, len(result.skipped))
+            translate_file(path, table, state, result)
+            rows = result.rows - before[1]
+            bad = result.skipped[before[2] :]
+            report.models.append(ModelLine(csv_name, "", rows, len(bad), f"annotate of {table}"))
+            report.add_rows(csv_name, csv_name, bad)
+        got = {**state.implied.get(table, {}), **result.derived}
+        out[table] = got
+        for parent, aggs in result.aggregates.items():
+            out.setdefault(parent, {}).update(aggs)
+        for column, stream in result.draws.items():
+            tables.inputs.setdefault("households", {}).setdefault("draw", {})[column] = {"normal": stream}
+            tables.columns.setdefault("households", []).append(column)
+    return out

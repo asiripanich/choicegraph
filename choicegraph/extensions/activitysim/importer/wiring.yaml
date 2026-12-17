@@ -1,0 +1,35 @@
+# What the importer knows about ActivitySim's model names that no config file says.
+# Per-kind defaults (who chooses, what a step writes) are on the models in ../models.yaml;
+# only what differs for one ActivitySim model is here.
+
+# ActivitySim's name in settings.yaml `models:` -> the extension's model (models.yaml)
+aliases:
+  compute_accessibility: accessibility
+  auto_ownership_simulate: auto_ownership
+  cdap_simulate: cdap
+  tour_mode_choice_simulate: tour_mode_choice
+  parking_location: parking_location_choice
+
+# Models with no step of their own, and what covers them
+covered:
+  initialize_landuse: "the input tables (inputs: in project.yaml, annotate_landuse in the package's entities.yaml)"
+  initialize_households: "the input tables (inputs: in project.yaml, annotate_households and annotate_persons in the package's entities.yaml)"
+  write_data_dictionary: "nothing to run (choicegraph tables describes every table)"
+  track_skim_usage: "nothing to run"
+  write_tables: "use activitysim.write_tables in the run order, as the starters do"
+  write_trip_matrices: "the od_matrices step and matrices.write_trip_matrices of the starters"
+  summarize: "summaries.yaml of the starters"
+
+# Where a chooser's own table does not hold the zone: the column that gives a model's origin zone.
+# households and persons choose from their home zone.
+origin:
+  households: chooser.home_zone_id
+  persons: chooser.home_zone_id
+
+# Per ActivitySim model: what its configs do not say
+models:
+  auto_ownership:
+    alternatives_strip: cars   # the choice is the number of cars: cars0, cars1 ... are 0, 1 ...
+  tour_mode_choice: {segment: chooser.tour_purpose}
+  atwork_subtour_mode_choice: {segment: chooser.tour_purpose}
+  trip_mode_choice: {segment: chooser.primary_purpose}

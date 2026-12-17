@@ -69,6 +69,7 @@ include = ["choicegraph*"]
 # packages and the Python files of its inputs. Data a user downloads next to them (prototype_mtc/, skims/) stays out of the wheel.
 "choicegraph.extensions" = [
     "*/*.yaml",
+    "*/importer/*.yaml",
     "*/projects/*/project.yaml",
     "*/projects/*/README.md",
     "*/projects/*/*.py",
