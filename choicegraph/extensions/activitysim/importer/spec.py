@@ -369,6 +369,10 @@ class _Translate(ast.NodeTransformer):
                 if hi is not None:
                     obj = _call("min", obj, hi)
                 return obj
+            if m in ("isna", "isnull"):
+                return _call("isnull", obj)
+            if m in ("notna", "notnull"):
+                return ast.UnaryOp(ast.Not(), _call("isnull", obj))
             if m in ("astype", "fillna"):
                 return obj
             if m == "where" and len(args) == 2:  # Series.where(cond, other): keep where cond
