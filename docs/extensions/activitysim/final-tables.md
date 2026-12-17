@@ -20,7 +20,7 @@ and edits it.
 ```yaml
 persons:
   file: final_persons          # outputs/activitysim/final_persons.parquet (default: the table's name)
-  columns:                     # written in this order
+  columns:                     # written in this order: the id columns first, then the rest
     - person_id                # a column: stored, derived, or made by a step
     - household                # a link: written as household_id
     - age_16_p                 # a derived column, by name
@@ -30,13 +30,14 @@ persons:
   only: true                   # write just the columns listed (default false: every other column follows)
 ```
 
+- **Id columns come first.** A table's own key goes first, then its parent keys nearest to farthest (a trip: its tour, its person, its household), then any other id column such as a zone. The other columns follow.
 - **Column names.** A link is written under its name with `_id` after it (`household` as `household_id`), the way ActivitySim
   names a column that holds an id; a link whose name ends in `_id` already (`home_zone_id`, `workplace_zone_id`) is written as it is.
   Name `{origin: origin}` to keep a link's own name.
 - **`fill(column, -1)`** is the column with its empty values replaced by the number: ActivitySim writes -1 for a person with no
   workplace or school, where the link is empty.
 - **`logsum(model)`** is the logsum the choice log holds for the chooser of that model; the table must be the model's choosers.
-- **Every column is written by default**, as ActivitySim writes every column a table holds: the stored ones (attributes, links, a weight, columns a step made), then the derived ones. `columns:` only says which come first. `only: true` writes just the ones listed. Derived columns are formulas, worked out for one chunk of households at a time, and a table with many of them takes more time and memory than one with few; `only: true` skips the ones it does not name.
+- **Every column is written by default**, as ActivitySim writes every column a table holds: the stored ones (attributes, links, a weight, columns a step made), then the derived ones. `columns:` only says which come first (the id columns, in the order above). `only: true` writes just the ones listed. Derived columns are formulas, worked out for one chunk of households at a time, and a table with many of them takes more time and memory than one with few; `only: true` skips the ones it does not name.
 
 ## Memory
 

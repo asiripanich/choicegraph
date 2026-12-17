@@ -1,8 +1,12 @@
-# ActivitySim's final_* tables, in its column names and order (output_tables in its settings.yaml).
-# A link is written as <link>_id; after them come the columns choicegraph keeps that ActivitySim does not, stored then derived (`only: true` leaves them out).
+# ActivitySim's final_* tables, in its column names (output_tables in its settings.yaml). A link is written as <link>_id.
+# The id columns come first: the table's own key, then its parent keys nearest to farthest (trips: tour, person, household),
+# then any other id column (zone ids, parent_tour). Then ActivitySim's columns in its order, then the columns choicegraph keeps
+# that ActivitySim does not, stored then derived (`only: true` leaves them out).
 households:
   file: final_households
   columns:
+    - household_id
+    - home_zone_id
     - income
     - hhsize
     - HHT
@@ -35,12 +39,14 @@ households:
     - participates_in_jtf_model
     - joint_tour_frequency
     - num_hh_joint_tours
-    - household_id
-    - home_zone_id
 persons:
   file: final_persons
   columns:
+    - person_id
     - household
+    - home_zone_id
+    - {school_zone_id: "fill(school_zone_id, -1)"}      # -1 for no school, as ActivitySim
+    - {workplace_zone_id: "fill(workplace_zone_id, -1)"}  # -1 for no workplace
     - age
     - PNUM
     - sex
@@ -100,14 +106,13 @@ persons:
     - num_discr_tours
     - num_social_tours
     - num_non_escort_tours
-    - person_id
-    - home_zone_id
-    - {school_zone_id: "fill(school_zone_id, -1)"}      # -1 for no school, as ActivitySim
-    - {workplace_zone_id: "fill(workplace_zone_id, -1)"}  # -1 for no workplace
 tours:
   file: final_tours
   columns:
+    - tour_id
     - person
+    - {household_id: person.household}
+    - parent_tour
     - tour_type
     - tour_type_count
     - tour_type_num
@@ -115,7 +120,6 @@ tours:
     - tour_count
     - tour_category
     - number_of_participants
-    - {household_id: person.household}
     - start
     - end
     - duration
@@ -123,44 +127,43 @@ tours:
     - tour_mode
     - {mode_choice_logsum: "logsum(tour_mode_choice, atwork_subtour_mode_choice)"}
     - atwork_subtour_frequency
-    - parent_tour
     - stop_frequency
     - primary_purpose
-    - tour_id
     - {destination: destination}
 trips:
   file: final_trips
   columns:
+    - trip_id
+    - tour
     - person
     - {household_id: person.household}
     - primary_purpose
     - trip_num
     - outbound
     - trip_count
-    - tour
     - purpose
     - depart
     - trip_mode
     - {mode_choice_logsum: logsum(trip_mode_choice)}
-    - trip_id
     - {origin: origin}
     - {destination: destination}
 joint_tour_participants:
   file: final_joint_tour_participants
   columns:
-    - tour
-    - {household_id: person.household}
-    - person
-    - participant_num
     - participant_id
+    - tour
+    - person
+    - {household_id: person.household}
+    - participant_num
   only: true
 land_use:
   table: zones
   file: final_land_use
   columns:
+    - zone_id
+    - county_id
     - DISTRICT
     - SD
-    - county_id
     - TOTHH
     - TOTPOP
     - TOTACRE
@@ -186,12 +189,12 @@ land_use:
     - employment_density
     - density_index
     - is_cbd
-    - zone_id
   only: true
 accessibility:
   table: zones
   file: final_accessibility
   columns:
+    - zone_id
     - auPkRetail
     - auPkTotal
     - auOpRetail
@@ -202,10 +205,15 @@ accessibility:
     - trOpTotal
     - nmRetail
     - nmTotal
-    - zone_id
   only: true
 # Not in ActivitySim's output_tables, but a run makes them and users read only outputs/: every column the world holds
 vehicles:
   file: final_vehicles
+  columns:
+    - vehicle_id
+    - household
 escort_bundles:
   file: final_escort_bundles
+  columns:
+    - bundle_id
+    - household
