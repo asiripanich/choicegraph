@@ -35,6 +35,7 @@ term-by-term tracing, estimation export and the compiled kernel working.
 from __future__ import annotations
 
 import ast
+import sys
 import copy
 import functools
 import hashlib
@@ -1635,7 +1636,16 @@ def _unparse(body: ast.AST) -> str:
         return type(n)(**fields, **{a: getattr(n, a) for a in n._attributes if hasattr(n, a)})
 
     shared = any(n is not body and getattr(n, "_local_key", None) is not None for n in _walk_own(body))
-    return ast.unparse(collapse(body) if shared else body)
+    # a utility of hundreds of terms is a left-nested sum as deep as it is long, and ast.unparse recurses
+    depth, node = 0, body
+    while isinstance(node, ast.BinOp):
+        depth, node = depth + 1, node.left
+    keep = sys.getrecursionlimit()
+    sys.setrecursionlimit(max(keep, 8 * depth + 2000))
+    try:
+        return ast.unparse(collapse(body) if shared else body)
+    finally:
+        sys.setrecursionlimit(keep)
 
 
 def _walk_own(body: ast.AST):
