@@ -14,8 +14,10 @@ def cars_per_worker(households: pl.DataFrame) -> pl.DataFrame:
 def car_sufficiency(households: pl.DataFrame) -> pl.DataFrame:
     """How many households have no car, fewer cars than workers, or enough cars."""
     group = (
-        pl.when(pl.col("auto_ownership") == 0).then(pl.lit("no car"))
-        .when(pl.col("cars_per_worker") < 1).then(pl.lit("fewer cars than workers"))
+        pl.when(pl.col("auto_ownership") == 0)
+        .then(pl.lit("no car"))
+        .when(pl.col("cars_per_worker") < 1)
+        .then(pl.lit("fewer cars than workers"))
         .otherwise(pl.lit("enough cars"))
     )
     return households.group_by(group.alias("group")).agg(households=pl.len()).sort("group")
