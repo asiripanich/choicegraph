@@ -154,11 +154,11 @@ utilities:
 - p.coef_home_urban_work_and_school[alt] * (chooser.ptype == 3 and household.home_is_urban)
 - p.coef_home_urban_work_and_school[alt] * (chooser.ptype == 6 and household.home_is_urban)
 availability:
-  work1: not (chooser.ptype == 6) and not (chooser.ptype == 8) and not (not chooser.workplace_zone_id > -1)
+  work1: not (chooser.ptype == 6) and not (chooser.ptype == 8) and where(chooser.workplace_zone_id >= 0, True, False)
   work2: |-
-    not (chooser.ptype == 6) and not (chooser.ptype == 7) and not (chooser.ptype == 8) and not (not chooser.workplace_zone_id > -1)
-  school1: not (not chooser.school_zone_id > -1)
+    not (chooser.ptype == 6) and not (chooser.ptype == 7) and not (chooser.ptype == 8) and where(chooser.workplace_zone_id >= 0, True, False)
+  school1: where(chooser.school_zone_id >= 0, True, False)
   school2: |-
-    not (chooser.ptype == 1) and not (chooser.ptype == 2) and not (chooser.ptype == 4) and not (chooser.ptype == 5) and not (chooser.ptype == 8) and not (not chooser.school_zone_id > -1)
+    not (chooser.ptype == 1) and not (chooser.ptype == 2) and not (chooser.ptype == 4) and not (chooser.ptype == 5) and not (chooser.ptype == 8) and where(chooser.school_zone_id >= 0, True, False)
   work_and_school: |-
-    not (chooser.ptype == 4) and not (chooser.ptype == 5) and not (chooser.ptype == 7) and not (chooser.ptype == 8) and not (not chooser.workplace_zone_id > -1) and not (not chooser.school_zone_id > -1)
+    not (chooser.ptype == 4) and not (chooser.ptype == 5) and not (chooser.ptype == 7) and not (chooser.ptype == 8) and where(chooser.workplace_zone_id >= 0, True, False) and where(chooser.school_zone_id >= 0, True, False)

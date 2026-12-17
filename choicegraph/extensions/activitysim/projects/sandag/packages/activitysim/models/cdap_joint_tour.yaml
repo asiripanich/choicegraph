@@ -11,7 +11,7 @@ attributes:
 utilities:
 - p.adult[alt] * (chooser.ptype < 7)
 - p.child[alt] * (chooser.ptype > 6)
-- p.work_accessibility[alt] * where(chooser.workplace_zone >= 0, chooser.workplace_modechoice_logsum, 0)
+- p.work_accessibility[alt] * where(chooser.workplace_zone_id >= 0, chooser.workplace_modechoice_logsum, 0)
 - p.constant * household_term
 - p.hhsize_2 * household_term * (household.hhsize == 2)
 - p.hhsize_3 * household_term * (household.hhsize == 3)

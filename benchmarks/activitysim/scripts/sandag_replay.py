@@ -107,15 +107,15 @@ class Reference:
 
 LINKS = {  # table: {reference column: link}
     "households": {},
-    "persons": {"workplace_zone_id": "workplace_zone", "school_zone_id": "school_zone"},
+    "persons": {"workplace_zone_id": "workplace_zone_id", "school_zone_id": "school_zone_id"},
     "vehicles": {"household_id": "household"},
     "tours": {"person_id": "person", "destination": "destination", "parent_tour_id": "parent_tour"},
-    "tour_participants": {"tour_id": "tour", "person_id": "person"},
+    "joint_tour_participants": {"tour_id": "tour", "person_id": "person"},
     "escort_bundles": {"household_id": "household", "chauf_id": "chauffeur", "chauf_tour_id": "chauffeur_tour"},
     "trips": {"tour_id": "tour", "person_id": "person", "origin": "origin", "destination": "destination"},
 }
-TABLES = {"tour_participants": "joint_tour_participants"}  # ActivitySim's name, where it differs
-ROWS = ("vehicles", "tours", "tour_participants", "escort_bundles", "trips")  # tables whose rows models make
+TABLES = {"joint_tour_participants": "joint_tour_participants"}  # ActivitySim's name, where it differs
+ROWS = ("vehicles", "tours", "joint_tour_participants", "escort_bundles", "trips")  # tables whose rows models make
 
 
 class _Draws:
@@ -213,13 +213,13 @@ class Replay:
             return
         self._participants_set = True
         # the participation check adds every candidate: ActivitySim's are the only ones from here
-        have = world.snapshot().raw("tour_participants")["participant_id"]
+        have = world.snapshot().raw("joint_tour_participants")["participant_id"]
         if have.len():
-            world.remove("tour_participants", have.to_numpy())
-        world.add("tour_participants", df.select("participant_id", "participant_num"))
+            world.remove("joint_tour_participants", have.to_numpy())
+        world.add("joint_tour_participants", df.select("participant_id", "participant_num"))
         for source, column, target in (
-            ("tour_participants.tour", "participant_id", "tour_id"),
-            ("tour_participants.person", "participant_id", "person_id"),
+            ("joint_tour_participants.tour", "participant_id", "tour_id"),
+            ("joint_tour_participants.person", "participant_id", "person_id"),
             ("tours.participants", "tour_id", "person_id"),
         ):
             world.link(source, df[column].to_numpy(), df[target].to_numpy())
@@ -817,9 +817,9 @@ def participation(run: Replay, model: str) -> tuple[int, int]:
     world = run.cg.world
     cand = candidates(SimpleNamespace(project=run.cg, table=world.snapshot().table))
     ids = cand["participant_id"].to_numpy()
-    world.add("tour_participants", cand.select("participant_id", pl.lit(None).alias("participant_num")))
-    world.link("tour_participants.tour", ids, cand["tour_id"].to_numpy())
-    world.link("tour_participants.person", ids, cand["person_id"].to_numpy())
+    world.add("joint_tour_participants", cand.select("participant_id", pl.lit(None).alias("participant_num")))
+    world.link("joint_tour_participants.tour", ids, cand["tour_id"].to_numpy())
+    world.link("joint_tour_participants.person", ids, cand["person_id"].to_numpy())
     _, bound_ids, bound = run.bind(model)
     cand = pl.DataFrame({"participant_id": bound_ids}).join(cand, on="participant_id", maintain_order="left")
     tour, adult, party = (cand[c].to_numpy() for c in ("tour_id", "adult", "composition"))

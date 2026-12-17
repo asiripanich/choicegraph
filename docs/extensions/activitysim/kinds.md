@@ -131,7 +131,7 @@ work_and_school,1,1
     columns: {type: tour_type, num: tour_num, count: tour_count,
               type_num: tour_type_num, type_count: tour_type_count}
     set: {tour_category: mandatory}
-    links: {destination: {work: workplace_zone, school: school_zone}}   # optional
+    links: {destination: {work: workplace_zone_id, school: school_zone_id}}   # optional
     add: 1                       # optional: rows each type gets beyond its count
     last: {purpose: {out: primary_purpose, in: return_purpose}}   # optional
 ```
@@ -296,14 +296,14 @@ no nests.
 ```yaml
 - use: activitysim.tour_od_choice
   spec: models/tour_od_choice.yaml
-  with: {origins: is_port_of_entry, origin: origin, destination: destination, home: home_zone}
+  with: {origins: is_port_of_entry, origin: origin, destination: destination, home: home_zone_id}
 ```
 
 ## participation
 
 Who goes on each joint tour. The kind makes the candidates itself (each member of the
 household of the tour's person whom the tour's composition allows) as
-`tour_participants` rows, runs the spec on them (unit `tour_participants`), and draws
+`joint_tour_participants` rows, runs the spec on them (unit `joint_tour_participants`), and draws
 again for the tours whose party doesn't fit until each fits or `max_iterations` is
 reached. It runs in micro mode only, and reads `persons.adult` and `persons.PNUM`.
 

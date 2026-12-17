@@ -26,7 +26,7 @@ prepare:
     num_adults: household.num_adults
     income: household.income
     ebike_owner: household.ebike_owner
-    district27: household.home_zone.district27
+    district27: household.home_zone_id.district27
     owns_transponder: "False"        # these are not chosen yet
     has_transit_pass: "False"
     free_parking_available: "False"

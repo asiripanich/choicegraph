@@ -3,7 +3,7 @@ type: mnl
 unit: persons
 # ActivitySim picks persons with a work zone; its work from home model clears the work
 # zone of those who work at home, so they are left out here too.
-filter: chooser.workplace_zone >= 0 and not chooser.work_from_home
+filter: chooser.workplace_zone_id >= 0 and not chooser.work_from_home
 coefficients: free_parking.csv
 alternatives: [free, pay]
 utilities:

@@ -9,7 +9,7 @@ its prepare: block, and the function sits here in the extension:
       adds: [time_window_overlap_adult, time_window_overlap_child, time_window_overlap_adult_child]
 
 A spec on tours names windows.tour_overlaps instead, for the household of the
-tour's person. A spec on tour_participants names windows.participant_overlaps:
+tour's person. A spec on joint_tour_participants names windows.participant_overlaps:
 the longest overlap of the participant's person with any other member, by kind
 (ActivitySim's person_time_window_overlap).
 
@@ -19,7 +19,7 @@ person's longest run of free hours (ActivitySim's person_max_window).
 A person is free in an hour unless the hour lies strictly inside one of their
 tours (start < hour < end), as in ActivitySim's timetable, over the hours of
 the tdd_alts table. A person's tours are those they lead (tours.person) and the
-joint tours they go on (tour_participants), once scheduled. For each pair of members, the overlap is the longest run
+joint tours they go on (joint_tour_participants), once scheduled. For each pair of members, the overlap is the longest run
 of hours both are free; a household's value is the longest overlap among its
 adult pairs (adult), child pairs (child) and adult-child pairs (adult_child),
 0 where it has no such pair. It reads the persons' household link and their
@@ -59,7 +59,7 @@ def tour_overlaps(ctx, tours: pl.DataFrame) -> pl.DataFrame:
 
 
 def participant_overlaps(ctx, participants: pl.DataFrame) -> pl.DataFrame:
-    key = ctx.project.declarations.entities["tour_participants"].key
+    key = ctx.project.declarations.entities["joint_tour_participants"].key
     pairs = _overlapping_pairs(ctx)
     either = pl.concat(
         [
@@ -89,9 +89,9 @@ def _person_tours(ctx) -> pl.DataFrame:
     """person, start, end of every tour a person leads or goes on."""
     tkey = ctx.project.declarations.entities["tours"].key
     tours = _read(ctx, "tours", {"person", "start", "end"}).select(tkey, "person", "start", "end")
-    if "tour_participants" not in ctx.project.declarations.entities:
+    if "joint_tour_participants" not in ctx.project.declarations.entities:
         return tours.drop(tkey)
-    joint = _read(ctx, "tour_participants", {"tour", "person"}).select("tour", "person")
+    joint = _read(ctx, "joint_tour_participants", {"tour", "person"}).select("tour", "person")
     joint = joint.join(tours.select(pl.col(tkey).alias("tour"), "start", "end"), on="tour", how="inner").drop("tour")
     return pl.concat([tours.drop(tkey), joint.select(tours.drop(tkey).columns)], how="vertical_relaxed")
 

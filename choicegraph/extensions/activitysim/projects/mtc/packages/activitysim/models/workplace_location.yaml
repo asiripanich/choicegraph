@@ -28,7 +28,7 @@ prepare:
     auto_ownership: household.auto_ownership_input
     hhsize: household.hhsize
     num_workers: household.num_workers
-    density_index: household.home_zone.density_index
+    density_index: household.home_zone_id.density_index
     number_of_participants: 1
     parent_tour_mode: "''"
     is_mandatory: "False"            # ActivitySim's nontour choosers have no tour category

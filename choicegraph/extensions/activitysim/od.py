@@ -18,7 +18,7 @@ households link of that name; a household with more than one tour takes its firs
 tour's origin), as ActivitySim gives the cross-border households the port of entry as
 their home zone. The step's with: names the options:
 
-    with: {origins: is_port_of_entry, origin: origin, destination: destination, home: home_zone}
+    with: {origins: is_port_of_entry, origin: origin, destination: destination, home: home_zone_id}
 """
 
 from __future__ import annotations

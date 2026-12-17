@@ -162,7 +162,7 @@ def test_mwcog_adds_where_persons_work_when_given_a_file(tmp_path):
         {"person_id": [1, 2], "workplace_zone_id": [7, -1], "workplace_location_logsum": [0.5, 0.0], "x": [0, 0]}
     ).write_csv(tmp_path / "w.csv")
     out = mod.add_workplaces(None, persons, "w.csv", tmp_path)
-    assert out["workplace_zone"].to_list() == [7, None, None] and out["workplace_location_logsum"].to_list() == [
+    assert out["workplace_zone_id"].to_list() == [7, None, None] and out["workplace_location_logsum"].to_list() == [
         0.5,
         0.0,
         None,

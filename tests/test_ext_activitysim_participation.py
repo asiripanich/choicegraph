@@ -38,7 +38,7 @@ entities:
     key: tour_id
     attrs: [tour_category, composition, number_of_participants]
     links: {person: {to: persons}, participants: {to: persons, many: true}}
-  tour_participants:
+  joint_tour_participants:
     key: participant_id
     attrs: [participant_num]
     links: {tour: {to: tours}, person: {to: persons, back: joint_tours}}
@@ -46,7 +46,7 @@ entities:
 
 SPEC = """
 model: joint_tour_participation
-unit: tour_participants
+unit: joint_tour_participants
 alternatives: [participate, not_participate]
 attributes:
   participate: {is_participate: 1}
@@ -89,7 +89,7 @@ def make(tmp_path, with_="{participate: participate, max_iterations: 5000}"):
 def test_every_party_fits_and_tours_point_to_participant_one(tmp_path):
     cg = choicegraph.open(make(tmp_path))
     cg.simulate()
-    parts = cg.view("tour_participants").sort("participant_id")
+    parts = cg.view("joint_tour_participants").sort("participant_id")
     tours = cg.view("tours").sort("tour_id")
     persons = cg.view("persons").select(pl.col("person_id").alias("person"), "adult")
     p = parts.join(persons, on="person")
@@ -125,7 +125,11 @@ def test_a_run_is_reproducible(tmp_path):
     b = choicegraph.open(make(tmp_path / "b"))
     a.simulate()
     b.simulate()
-    assert a.view("tour_participants").sort("participant_id").equals(b.view("tour_participants").sort("participant_id"))
+    assert (
+        a.view("joint_tour_participants")
+        .sort("participant_id")
+        .equals(b.view("joint_tour_participants").sort("participant_id"))
+    )
 
 
 def test_chunks_keep_each_party_whole(tmp_path):
@@ -135,7 +139,7 @@ def test_chunks_keep_each_party_whole(tmp_path):
             f.write(mb)
         cg = choicegraph.open(root)
         cg.simulate()
-        return cg.log.frame.sort("model", "key"), cg.view("tour_participants").sort("participant_id")
+        return cg.log.frame.sort("model", "key"), cg.view("joint_tour_participants").sort("participant_id")
 
     whole, small = run(tmp_path / "whole", ""), run(tmp_path / "small", "chunk_mb: 0.000001\n")  # one tour a chunk
     assert small[0].equals(whole[0]) and small[1].equals(whole[1])

@@ -20,7 +20,7 @@ entities:
     key: person_id
     attrs: [seg]
     links:
-      workplace_zone: {to: zones}
+      workplace_zone_id: {to: zones}
 """
 
 DATA = """
@@ -88,7 +88,7 @@ def counts(proj):
     cg = choicegraph.open(proj)
     cg.simulate()
     p = cg.view("persons")
-    got = p.group_by("seg", "workplace_zone").len().sort("seg", "workplace_zone")
+    got = p.group_by("seg", "workplace_zone_id").len().sort("seg", "workplace_zone_id")
     out = np.zeros((2, 5))
     for seg, z, n in got.iter_rows():
         out[seg - 1, z - 1] = n
@@ -133,7 +133,7 @@ def test_no_choosers_is_not_an_error(tmp_path, method):
     spec.write_text(spec.read_text().replace("unit: persons\n", "unit: persons\nfilter: chooser.seg > 2\n"))
     cg = choicegraph.open(proj)
     cg.simulate()
-    assert cg.view("persons")["workplace_zone"].null_count() == 1000
+    assert cg.view("persons")["workplace_zone_id"].null_count() == 1000
 
 
 def test_ctramp_term_is_the_size_factor():
@@ -191,7 +191,7 @@ def test_keep_stores_a_logsum_at_the_zone_each_chose(tmp_path):
     cg = choicegraph.open(proj)
     cg.simulate()
     p = cg.view("persons")
-    there = (p["workplace_zone"] == 5).to_numpy()
+    there = (p["workplace_zone_id"] == 5).to_numpy()
     assert 0 < there.sum() < len(p)
     assert np.allclose(p["reach"].to_numpy(), np.log1p(np.exp(1.5 * there * p["seg"].to_numpy())))
 

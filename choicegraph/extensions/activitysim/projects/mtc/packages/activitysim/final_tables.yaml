@@ -36,7 +36,7 @@ households:
     - joint_tour_frequency
     - num_hh_joint_tours
     - household_id
-    - home_zone
+    - home_zone_id
   rest: true
 persons:
   file: final_persons
@@ -103,8 +103,8 @@ persons:
     - num_non_escort_tours
     - person_id
     - home_zone_id
-    - school_zone_id
-    - workplace_zone_id
+    - {school_zone_id: "fill(school_zone_id, -1)"}      # -1 for no school, as ActivitySim
+    - {workplace_zone_id: "fill(workplace_zone_id, -1)"}  # -1 for no workplace
   rest: true
 tours:
   file: final_tours
@@ -150,7 +150,6 @@ trips:
     - {destination: destination}
   rest: true
 joint_tour_participants:
-  table: tour_participants
   file: final_joint_tour_participants
   columns:
     - tour

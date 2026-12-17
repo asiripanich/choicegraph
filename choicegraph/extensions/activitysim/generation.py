@@ -30,7 +30,7 @@ The step's `with:` names everything the rows get, so nothing is hidden:
       type_count: tour_type_count     #   how many of the type (optional)
     set: {tour_category: mandatory}   # fixed values (optional)
     links:                            # links of the new rows, by type, from the chooser's links (optional)
-      destination: {work: workplace_zone, school: school_zone}
+      destination: {work: workplace_zone_id, school: school_zone_id}
     add: 1                            # optional: each type gets this many rows more than its
                                       # count (a tour leg has one trip more than it has stops)
     last:                             # optional: columns the last row of each type takes from
