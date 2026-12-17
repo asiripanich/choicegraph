@@ -15,7 +15,8 @@ step in `collecting()`; the engine reports into it as it computes, and the step'
 `collecting(require=True)` (run option `kernels=require`) turns a refusal into an error naming
 the model and the reason, for tests and benchmarks that must not fall back. A model too small
 to be worth a kernel is not a refusal: its rows count as `numpy_pairs`, so the share stays
-visible, but they do not change the `engine` label, which only a refusal does.
+visible, and a step whose models are all of that kind says plain `numpy`, with no `kernel_note`. Only a
+refusal adds a note, or turns `kernel` into `mixed`, so a kernel that was expected and fell back stays visible.
 
 Every kernel reports through `computed`, so later kernels (utilities, not only logsums) show up
 in the same columns. Outside `collecting()` nothing is counted and nothing is required.

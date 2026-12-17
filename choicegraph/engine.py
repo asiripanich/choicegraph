@@ -1546,8 +1546,10 @@ class BoundModel:
             linear, fixed, avail = from_kernel
         else:
             linear, fixed, avail = self._numpy_utilities()
-            # a model with a kernel that was too small to use it counts: a logsum sub-model's rows are counted where it is called
-            if self.spec.alternatives_from or (not self.terms and isinstance(self.compiled.row_kernel(), tuple)):
+            # every model chosen from counts, so that a step that computes utilities never shows a blank engine: the
+            # bind asked for no terms (a logsum sub-model's rows are counted where it is called), and a model too
+            # small to be worth a kernel is plain numpy, a refused one gets its note (kernel_report.refused)
+            if self.spec.alternatives_from or not self.terms:
                 computed(self.spec.name, self.n * self.J, kernel=False)
         if self.picks is not None:  # sample: drawn alternatives only, with the correction
             avail &= self.picks > 0

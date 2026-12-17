@@ -344,7 +344,7 @@ with how far demand moved.
 - `steps.csv` also has `kernel_pairs` and `numpy_pairs`, the rows each engine computed (NumPy
   computes utilities for steps under 4,096 pairs on purpose), and `kernel_note`, why a kernel was refused,
   as `model: reason`. `numpy` with a note means a model fell back; without a note, it was
-  too small to need a kernel.
+  too small to need a kernel. A blank `engine` means the step computes no utilities.
 
 The same rows go to the run's `steps.csv`, `-q` or not, so you can compare time and
 memory between scenarios:

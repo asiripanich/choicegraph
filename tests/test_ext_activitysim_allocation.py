@@ -88,6 +88,8 @@ def test_each_level_writes_the_chosen_vehicle_type_or_non_hh_veh(tmp_path):
     # 2 and 3.5 pick the second vehicle where the household has one, else the first
     assert by_level["vehicle_allocation_2"] == [0, 1, 2]
     assert by_level["vehicle_allocation_3_5"] == [0, 1, 2]
+    step = cg.progress.frame().filter(name="va").row(0, named=True)
+    assert step["engine"] == "numpy" and step["numpy_pairs"] > 0 and step["kernel_note"] is None  # not blank
 
 
 def test_keep_writes_columns_of_the_chosen_vehicle(tmp_path):

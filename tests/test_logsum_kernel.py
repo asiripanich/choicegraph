@@ -626,7 +626,9 @@ def test_a_plain_model_is_not_worth_a_kernel(ctx, rows, monkeypatch):
     assert logsum_plan.worth_a_row_kernel(plan_logsums(heavy.spec))
     with kernel_report.collecting(require=True) as report:
         engine.BoundModel(plain_model, ctx, ctx.table("tours"), build=False, terms=False)._compute_utilities()
-    assert not report.kernel and not report.numpy and not report.why  # said nothing: it never had a kernel
+    # its rows count as NumPy's, which the step shows as plain `numpy`; it never had a kernel, so no refusal and no note
+    assert not report.kernel and report.numpy == {"m": 240} and not report.why
+    assert report.row()["engine"] == "numpy" and report.row()["kernel_note"] is None
 
 
 def test_the_od_a_plan_reads_must_be_declared():
