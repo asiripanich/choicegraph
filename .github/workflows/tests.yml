@@ -1,9 +1,20 @@
 name: tests
 
+# Changes to only docs, the changelog, the README or licence files skip these jobs (they
+# cannot break lint or tests). AGENTS.md is not listed: a test checks its generated blocks.
+# No check is a required status, so a skipped workflow cannot leave a PR pending; if one
+# becomes required, switch to a changes-detection job instead of paths-ignore.
 on:
   push:
     branches: [main]
+    paths-ignore: &docs_only
+      - "docs/**"
+      - "CHANGELOG.md"
+      - "README.md"
+      - "LICENSE"
+      - "NOTICE"
   pull_request:
+    paths-ignore: *docs_only
   workflow_dispatch:
 
 concurrency:
