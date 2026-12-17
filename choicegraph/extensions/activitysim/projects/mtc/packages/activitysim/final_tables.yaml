@@ -1,5 +1,5 @@
 # ActivitySim's final_* tables, in its column names and order (output_tables in its settings.yaml).
-# A link is written as <link>_id; `rest: true` adds the columns choicegraph keeps that ActivitySim does not.
+# A link is written as <link>_id; after them come the columns choicegraph keeps that ActivitySim does not (`rest: false` leaves them out).
 households:
   file: final_households
   columns:
@@ -37,7 +37,6 @@ households:
     - num_hh_joint_tours
     - household_id
     - home_zone_id
-  rest: true
 persons:
   file: final_persons
   columns:
@@ -105,7 +104,6 @@ persons:
     - home_zone_id
     - {school_zone_id: "fill(school_zone_id, -1)"}      # -1 for no school, as ActivitySim
     - {workplace_zone_id: "fill(workplace_zone_id, -1)"}  # -1 for no workplace
-  rest: true
 tours:
   file: final_tours
   columns:
@@ -130,7 +128,6 @@ tours:
     - primary_purpose
     - tour_id
     - {destination: destination}
-  rest: true
 trips:
   file: final_trips
   columns:
@@ -148,7 +145,6 @@ trips:
     - trip_id
     - {origin: origin}
     - {destination: destination}
-  rest: true
 joint_tour_participants:
   file: final_joint_tour_participants
   columns:
