@@ -13,6 +13,7 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT="$(dirname "$HERE")"
 
 OLD=origin/main NEW=HEAD HOUSEHOLDS=5k RUNS=3 COLD=1 THREADS=1
+RUN_ARGS="" MAX_GB="" MAX_CPU_RATIO=""
 PROJECT=choicegraph/extensions/activitysim/projects/mtc
 DATA="${CHOICEGRAPH_DATA_PACK:-/mnt/project-files/data-pack}"
 WORK="${CHOICEGRAPH_BENCH_WORK:-$HOME/choicegraph-bench}"
@@ -26,7 +27,10 @@ usage: benchmarks/run_region.sh [options]
   --households N      5k, 50k or full (default 5k); the pack's region-N folder
   --runs N            warm runs per side (default 3)
   --no-cold           skip the cold run; the kernels are compiled first, unmeasured
-  --threads N         threads per run (default 1)
+  --threads N|all     threads per run (default 1); all sets none, so choicegraph's own core rules (--cores, --workers) apply
+  --run-args "ARGS"   extra arguments for every \`choicegraph run\`, for example "--workers 4 --memory 16 --cores 1"
+  --max-gb GB         stop a run whose process tree's resident memory passes GB (macOS has no hard memory cap); it is recorded as failed
+  --max-cpu-ratio R   fail a run whose CPU time / wall time is above R (1.05 for a one-core run)
   --data DIR          the data pack, see scripts/data_pack.sh (default \$CHOICEGRAPH_DATA_PACK or /mnt/project-files/data-pack)
   --work DIR          worktrees, environments, kernel caches, the local copy of the data (default ~/choicegraph-bench)
   --out DIR           results folder (default WORK/results/N-OLD-NEW)
@@ -45,6 +49,9 @@ while [ $# -gt 0 ]; do
     --runs) RUNS="$2"; shift 2 ;;
     --no-cold) COLD=0; shift ;;
     --threads) THREADS="$2"; shift 2 ;;
+    --run-args) RUN_ARGS="$2"; shift 2 ;;
+    --max-gb) MAX_GB="$2"; shift 2 ;;
+    --max-cpu-ratio) MAX_CPU_RATIO="$2"; shift 2 ;;
     --data) DATA="$2"; shift 2 ;;
     --work) WORK="$2"; shift 2 ;;
     --out) OUT="$2"; shift 2 ;;
@@ -61,6 +68,12 @@ say() { echo "[$(date +%H:%M:%S)] $*" >&2; }
 
 command -v uv >/dev/null || die "uv is needed (https://docs.astral.sh/uv/)"
 case "$HOUSEHOLDS" in 5k|50k|full) ;; *) die "--households is 5k, 50k or full" ;; esac
+[ "$THREADS" = all ] || case "$THREADS" in ''|*[!0-9]*) die "--threads is a number or all" ;; esac
+# --run-args is split into words, so quote nothing inside it (a path with spaces does not fit)
+read -r -a RUN_ARGV <<< "$RUN_ARGS"
+HARNESS_OPTS=()
+[ -z "$MAX_GB" ] || HARNESS_OPTS+=(--kill-above-gb "$MAX_GB")
+[ -z "$MAX_CPU_RATIO" ] || HARNESS_OPTS+=(--max-cpu-ratio "$MAX_CPU_RATIO")
 [ -d "$DATA/region-$HOUSEHOLDS" ] || die "no $DATA/region-$HOUSEHOLDS: point --data at the data pack"
 
 SHA_OLD="$(git -C "$ROOT" rev-parse --verify --short=7 "$OLD^{commit}")" || die "unknown ref $OLD"
@@ -122,7 +135,7 @@ SK_OLD="$(skims_for old "$WT_OLD" "$SKIMS_OLD")"
 SK_NEW="$(skims_for new "$WT_NEW" "$SKIMS_NEW")"
 
 # ---- what was measured, for the report
-export B_OLD="$OLD" B_NEW="$NEW" B_SHA_OLD="$SHA_OLD" B_SHA_NEW="$SHA_NEW" B_HH="$HOUSEHOLDS" B_RUNS="$RUNS" B_THREADS="$THREADS" B_COLD="$COLD" B_PACK="$PACK_ID" B_OUT="$OUT" B_ROOT="$ROOT"
+export B_OLD="$OLD" B_NEW="$NEW" B_SHA_OLD="$SHA_OLD" B_SHA_NEW="$SHA_NEW" B_HH="$HOUSEHOLDS" B_RUNS="$RUNS" B_THREADS="$THREADS" B_RUN_ARGS="$RUN_ARGS" B_COLD="$COLD" B_PACK="$PACK_ID" B_OUT="$OUT" B_ROOT="$ROOT"
 python3 - <<'PY'
 import json, os, platform, subprocess
 def git(*a):
@@ -145,7 +158,8 @@ def side(name):
     label = sha if ref == sha else f"{ref} {sha}"
     return {"ref": ref, "sha": sha, "label": label, "subject": git("log", "-1", "--format=%s", sha)}
 meta = {"old": side("old"), "new": side("new"), "households": os.environ["B_HH"], "runs": int(os.environ["B_RUNS"]),
-        "threads": int(os.environ["B_THREADS"]), "cold": os.environ["B_COLD"] == "1", "pack": os.environ["B_PACK"],
+        "threads": int(os.environ["B_THREADS"]) if os.environ["B_THREADS"].isdigit() else os.environ["B_THREADS"],
+        "run_args": os.environ["B_RUN_ARGS"], "cold": os.environ["B_COLD"] == "1", "pack": os.environ["B_PACK"],
         "machine": f"{cpu()}, {os.cpu_count()} vCPU, {mem()} RAM", "date": subprocess.run(["date", "-u", "+%FT%TZ"], capture_output=True, text=True).stdout.strip()}
 json.dump(meta, open(os.path.join(os.environ["B_OUT"], "meta.json"), "w"), indent=1)
 PY
@@ -163,8 +177,16 @@ run_one() {  # run_one SIDE KIND(cold|run1|...)
   say "$side $kind"
   # cd into the worktree (harness cwd): `python -m choicegraph` puts the cwd first on the path
   BENCH_THREADS="$THREADS" CHOICEGRAPH_CACHE="$WORK/cache_$side" \
-    python3 -I "$HERE/region/harness.py" "$json" "$wt" "$wt/.venv/bin/python" -m choicegraph run "$PROJECT" "${opts[@]}" --out "$tmp" \
-    || { python3 -c "import json,sys; [print(l) for _,l in json.load(open(sys.argv[1]))['lines'][-25:]]" "$json"; die "$side $kind failed (log: $json)"; }
+    python3 -I "$HERE/region/harness.py" ${HARNESS_OPTS[@]+"${HARNESS_OPTS[@]}"} "$json" "$wt" "$wt/.venv/bin/python" -m choicegraph run "$PROJECT" "${opts[@]}" ${RUN_ARGV[@]+"${RUN_ARGV[@]}"} --out "$tmp" \
+    || {
+      # a run stopped by a check (over the memory cap, over the CPU ratio) is a result: the report lists it as failed
+      if python3 -I -c "import json,sys; sys.exit(0 if json.load(open(sys.argv[1])).get('failed') else 1)" "$json" 2>/dev/null; then
+        say "$side $kind FAILED: $(python3 -I -c "import json,sys; print(json.load(open(sys.argv[1]))['failed'])" "$json"); carrying on"
+        [ ! -f "$tmp/steps.csv" ] || cp "$tmp/steps.csv" "$OUT/raw/${side}_${kind}_steps.csv"
+        rm -rf "$tmp"; return 0
+      fi
+      python3 -c "import json,sys; [print(l) for _,l in json.load(open(sys.argv[1]))['lines'][-25:]]" "$json"; die "$side $kind failed (log: $json)"
+    }
   cp "$tmp/steps.csv" "$OUT/raw/${side}_${kind}_steps.csv" || die "$side $kind wrote no steps.csv"
   rm -rf "$tmp"
 }

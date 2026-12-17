@@ -40,14 +40,14 @@ def read_steps(path: Path) -> list[dict]:
 
 
 def load_side(raw: Path, side: str, runs: int) -> dict:
-    out: dict = {"warm": [], "cold": None, "failed": []}
+    out: dict = {"warm": [], "cold": None, "failed": []}  # failed: "run2" or "run2 (over 16 GB)"
     for kind in ["cold", *[f"run{i}" for i in range(1, runs + 1)]]:
         f = raw / f"{side}_{kind}.json"
         if not f.exists():
             continue
         r = json.loads(f.read_text())
-        if r["rc"] != 0:
-            out["failed"].append(kind)
+        if r["rc"] != 0 or r.get("failed"):
+            out["failed"].append(f"{kind} ({r['failed']})" if r.get("failed") else kind)
             continue
         steps_file = raw / f"{side}_{kind}_steps.csv"
         r["steps"] = read_steps(steps_file) if steps_file.exists() else []
@@ -71,6 +71,7 @@ def summarize(side: dict) -> dict:
         "warm_walls_s": [r["wall_s"] for r in warm],
         "warm_wall_s": med([r["wall_s"] for r in warm]),
         "warm_steps_sum_s": med([r["steps_sum"] for r in warm]),
+        "warm_cpu_wall": med([r["cpu_s"] / r["wall_s"] for r in warm]),
         "warm_peak_gb": med([r["peak_sampled_gb"] for r in warm]),
         "warm_maxrss_gb": med([r["maxrss_gb"] for r in warm]),
         "held_mean_gb": med([st.mean(h) for h in held]),
@@ -103,6 +104,15 @@ def step_table(data: dict) -> list[dict]:
     return rows
 
 
+def threads_text(meta: dict) -> str:
+    return "threads left to choicegraph" if meta["threads"] == "all" else f"{meta['threads']} thread(s)"
+
+
+def run_args_text(meta: dict) -> str:
+    args = meta.get("run_args") or ""
+    return f"; run arguments `{args}`" if args else ""
+
+
 def fmt(v: float | None, digits: int = 1) -> str:
     return "-" if v is None else f"{v:.{digits}f}"
 
@@ -119,7 +129,7 @@ def write_markdown(path: Path, meta: dict, s: dict) -> None:
     lines = [
         f"# {meta['households']} households: {meta['old']['label']} vs {meta['new']['label']}",
         "",
-        f"{meta['machine']}; {meta['threads']} thread(s); runs one at a time and interleaved (old, new, old, new ...); "
+        f"{meta['machine']}; {threads_text(meta)}{run_args_text(meta)}; runs one at a time and interleaved (old, new, old, new ...); "
         f"medians of {meta['runs']} warm runs; the cold run starts with an empty kernel cache.",
         "",
         f"| | {meta['old']['label']} | {meta['new']['label']} | change |",
@@ -129,6 +139,7 @@ def write_markdown(path: Path, meta: dict, s: dict) -> None:
         ("warm run, wall (s)", "warm_wall_s", 1),
         ("sum of step times, warm (s)", "warm_steps_sum_s", 1),
         ("cold first run, wall (s)", "cold_wall_s", 1),
+        ("CPU time / wall time, warm", "warm_cpu_wall", 2),
         ("peak process memory, warm (GB)", "warm_peak_gb", 2),
         ("peak process memory, cold (GB)", "cold_peak_gb", 2),
         ("held between steps, mean (GB)", "held_mean_gb", 2),
@@ -138,7 +149,10 @@ def write_markdown(path: Path, meta: dict, s: dict) -> None:
         lines.append(f"| {label} | {fmt(o[key], digits)} | {fmt(n[key], digits)} | {change(o[key], n[key])} |")
     for side in SIDES:
         if s[side]["failed_runs"]:
-            lines += ["", f"Failed runs on the {side} side (left out): {', '.join(s[side]['failed_runs'])}."]
+            lines += [
+                "",
+                f"Failed runs on the {side} side (left out of the medians): {', '.join(s[side]['failed_runs'])}.",
+            ]
     lines += [
         "",
         'Peak is the process tree\'s resident memory, sampled every 0.1 s, so skim pages that are memory-mapped count; "held" is '
@@ -184,7 +198,7 @@ def charts(out: Path, meta: dict, s: dict, steps: list[dict]) -> None:
         ax.set_yticks([])
         ax.set_ylim(0, max(a, b) * 1.18)
     fig.suptitle(
-        f"choicegraph, {meta['households']} households, {meta['threads']} thread(s): "
+        f"choicegraph, {meta['households']} households, {threads_text(meta)}: "
         f"{old} (grey) and {new} (blue), same machine, medians of {meta['runs']}",
         x=0.01,
         ha="left",
