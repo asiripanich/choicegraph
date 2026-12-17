@@ -129,6 +129,10 @@ choicegraph explain runs/mtc_loop tour_mode_choice --shares
 choicegraph explain runs/mtc_loop tour_mode_choice --shares --analytic   # do the draws match the probabilities?
 ```
 
+Big runs: `choicegraph run PROJECT --memory 16` keeps a run inside 16 GB by running households in blocks;
+`--workers N` runs N blocks at once for speed. See
+[Workers, memory and chunks](docs/workers-memory-chunks.md).
+
 Inside the repository, `uv run choicegraph ...` runs the command from the project's environment.
 
 ## Releases

@@ -20,7 +20,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-SPEC = "examples/mtc_loop/packages/activitysim/models/auto_ownership.yaml"
+SPEC = "choicegraph/extensions/activitysim/projects/mtc/packages/activitysim/models/auto_ownership.yaml"
 
 
 def build(docs: Path, root: Path) -> None:

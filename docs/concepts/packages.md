@@ -233,7 +233,7 @@ says tells `graph` and `lint` so, with functions of the step's parsed spec and `
 | `reads` | the same, for what the kind reads that the spec doesn't name |
 | `chooses` | `False` for a kind that works out columns and chooses nothing (default `True`) |
 | `plain` | `True` for a kind that makes one plain choice per chooser, so `cg.model` can compute utilities for it alone |
-| `meets` | `(model, options)` to the reason households meet inside the step ("shadow pricing"), or `None`: a run in [blocks](../performance.md#less-memory-blocks) runs such a step on every household together, before the blocks start. A step that calls `team.sum` or `team.gather` must say so here |
+| `meets` | `(model, options)` to the reason households meet inside the step ("shadow pricing"), or `None`: a run in [blocks](../workers-memory-chunks.md) runs such a step on every household together, before the blocks start. A step that calls `team.sum` or `team.gather` must say so here |
 
 ```python
 from choicegraph.core.extensions import Kind
