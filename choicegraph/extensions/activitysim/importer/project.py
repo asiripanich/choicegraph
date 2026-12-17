@@ -346,6 +346,7 @@ def import_model(
     step.unconverted += len(got.skipped)
     report.add_rows(asim, spec_csv.name, got.skipped)
     report.unavailable += [(asim, spec_csv.name, *u) for u in got.unavailable]
+    prepare = {**_household_columns(got.yaml, prepare, unit, tables), **prepare}
     if prepare:
         got.yaml = _insert_after(got.yaml, "od" if "od" in got.yaml else "unit", {"prepare": {"derived": prepare}})
     _finish(got, entry, tables, wiring, over)
@@ -407,6 +408,24 @@ def _import_probabilities(
     step.note = f"{src.name} copied as the table of shares"
     step.with_ = {k: yml[v] for k, v in (spec.get("with") or {}).items() if v in yml}
     return step
+
+
+def _household_columns(spec: dict, prepare: dict, unit: str, tables: Tables) -> dict[str, str]:
+    """A tour's or trip's spec reads its household's columns (hhsize, income) as the chooser's own, as
+    ActivitySim's merged tables have them: the link of a link is a prepare: column."""
+    if unit not in ("tours", "trips"):
+        return {}
+    text = yaml.dump(spec)
+    own = set(tables.columns.get(unit, [])) | set(prepare)
+    out: dict[str, str] = {}
+    for column in tables.columns.get("households", []):
+        if column not in own and re.search(rf"chooser\.{re.escape(column)}\b", text):
+            out[column] = (
+                f"person.household.{column}_input"
+                if f"{column}_input" in tables.columns.get("households", [])
+                else f"person.household.{column}"
+            )
+    return out
 
 
 def _logsum_columns(spec: dict, tables: Tables, owner: str, unit: str) -> dict[str, str]:
@@ -540,7 +559,7 @@ def _write_project(
         if derived.get(table):
             entities[table]["derived"] = derived[table]
     for table, made in tables.alt_derived.items():  # an alternatives table's columns that models read
-        entities[table] = {"derived": made}
+        entities[table] = {"key": _data("entities.yaml")["entities"][table]["key"], "derived": made}
     (data / "entities.yaml").write_text(
         "# columns of the input tables (settings.yaml input_table_list) and what models write on them\n"
         + yaml.dump({"entities": entities}, sort_keys=False, width=110)

@@ -33,9 +33,11 @@ PARENTS = {  # (table, parent table) -> the link that reaches the parent
     ("households", "zones"): "home_zone_id",
     ("persons", "zones"): "home_zone_id",
     ("tours", "persons"): "person",
+    ("tours", "households"): "person.household",
     ("tours", "zones"): "destination",
     ("trips", "tours"): "tour",
     ("trips", "persons"): "person",
+    ("trips", "households"): "person.household",
 }
 ASIM_TABLE = {"land_use": "zones"}
 PERIOD = "MD"  # a skim read with no period: the store ignores the period of a skim without one
@@ -114,7 +116,10 @@ class _Annot(imp._Translate):
             raise imp.ImportError_(f"{table}.{name} from {self.table}")
         if name not in self.state.columns.get(table, set()):
             raise imp.ImportError_(f"unknown column {table}.{name}")
-        return ast.Attribute(ast.Name(link, ast.Load()), self.state.rename(table, name), ast.Load())
+        owner: ast.expr = ast.Name(link.split(".")[0], ast.Load())
+        for part in link.split(".")[1:]:  # a link of a link: person.household
+            owner = ast.Attribute(owner, part, ast.Load())
+        return ast.Attribute(owner, self.state.rename(table, name), ast.Load())
 
     def _in(self, table: str) -> "_Annot":
         return _Annot(table, self.state, self.flags)
