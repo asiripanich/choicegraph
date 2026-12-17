@@ -32,11 +32,11 @@ The choices are the same whichever way a run is split.
 | exactly B blocks | `--blocks B` | overrides the number the budget picks |
 | a step to use less working memory | `chunk_mb:` | smaller chunks inside a step |
 
-With nothing set, the run is given half of the machine's memory and runs in one piece if that fits.
+With nothing set, the run is given the memory available when it starts (as the OS reports it) less a margin of 10% of the machine's RAM, and runs in one piece if that fits. The run prints the figure and how it was worked out.
 
 ## Memory: `--memory`
 
-The run's own memory in GB. The skims, which every process maps from the same files, are not counted. If the whole run
+The run's own memory, in GB (`16` or `16GB`) or as a percent of the machine's RAM (`80%`). The skims, which every process maps from the same files, are not counted. If the whole run
 fits, it runs in one piece. If not, the households are divided into blocks, and only as many blocks as fit are alive at
 a time, so the peak depends on the size of a block and not of the region. `choicegraph lint PROJECT --blocks` prints
 the pick without running, and a run in blocks prints each part's real peak beside its estimate.
