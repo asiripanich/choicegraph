@@ -51,7 +51,8 @@ before a run that NumPy will compute its utilities, and for each coefficient the
 -999 or lower, which `availability:` says better (see [the spec](models/spec.md)).
 
 A project that `extends:` another starts with the chain and the files it replaces and adds
-(`packages/activitysim: replaces 1 file of activitysim/mtc: package.yaml; adds 2 files: ...`).
+(`packages/activitysim: replaces 1 file of activitysim/mtc: package.yaml; adds 2 files: ...`). An `entities.yaml` replaces nothing: it adds
+columns to the tables of the one below it, and lint lists them by table (`adds columns to activitysim extension's tables: zones +25 (...)`).
 
 Each problem starts with the file and line it points at, so an editor or terminal
 can jump there:
@@ -182,7 +183,7 @@ column's table.
 $ choicegraph graph examples/mtc_loop                    # Mermaid text to stdout
 $ choicegraph graph examples/mtc_loop -o mtc_loop.html   # an interactive page to explore
 $ choicegraph graph examples/mtc_loop -o mtc_loop.svg    # also .dot, .json, .mmd, .md
-$ choicegraph graph examples/mtc_loop --packages mtc -o mtc.svg
+$ choicegraph graph examples/mtc_loop --packages activitysim -o activitysim.svg
 $ choicegraph graph examples/mtc_loop --io -o mtc_loop-io.svg
 ```
 

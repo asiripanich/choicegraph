@@ -1,0 +1,5 @@
+# The columns of the road network's links table beyond the extension's from_node and to_node.
+entities:
+  links:
+    key: link_id   # MTC's 2015 road network, one row a direction (benchmarks/aequilibrae/network.py)
+    attrs: [distance, free_flow_time, capacity, alpha, cost_DA_EA, closed_DA_PAY_EA, closed_DA_FREE_EA, cost_S2_EA, closed_S2_PAY_EA, closed_S2_FREE_EA, cost_S3_EA, closed_S3_PAY_EA, closed_S3_FREE_EA, cost_DA_AM, closed_DA_PAY_AM, closed_DA_FREE_AM, cost_S2_AM, closed_S2_PAY_AM, closed_S2_FREE_AM, cost_S3_AM, closed_S3_PAY_AM, closed_S3_FREE_AM, cost_DA_MD, closed_DA_PAY_MD, closed_DA_FREE_MD, cost_S2_MD, closed_S2_PAY_MD, closed_S2_FREE_MD, cost_S3_MD, closed_S3_PAY_MD, closed_S3_FREE_MD, cost_DA_PM, closed_DA_PAY_PM, closed_DA_FREE_PM, cost_S2_PM, closed_S2_PAY_PM, closed_S2_FREE_PM, cost_S3_PM, closed_S3_PAY_PM, closed_S3_FREE_PM, cost_DA_EV, closed_DA_PAY_EV, closed_DA_FREE_EV, cost_S2_EV, closed_S2_PAY_EV, closed_S2_FREE_EV, cost_S3_EV, closed_S3_PAY_EV, closed_S3_FREE_EV]

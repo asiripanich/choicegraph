@@ -82,7 +82,7 @@ def test_the_project_has_inputs_run_order_and_specs(tmp_path):
     out = tmp_path / "out"
     report = import_project([make_configs(tmp_path / "configs")], out, name="small")
     project = yaml.safe_load((out / "project.yaml").read_text())
-    assert project["packages"] == ["small", "activitysim"]
+    assert project["packages"] == ["activitysim"]
     assert project["inputs"]["households"]["rename"] == {
         "HHID": "household_id",
         "VEHICL": "auto_ownership_input",  # a model writes auto_ownership, so the file's is its input
@@ -101,7 +101,7 @@ def test_the_project_has_inputs_run_order_and_specs(tmp_path):
     assert auto["od"] == {"orig": "chooser.home_zone_id"}
     assert any("orig.TOTHH" in t for t in auto["utilities"])
     assert "not_imported" not in auto
-    ents = yaml.safe_load((out / "packages/small/entities.yaml").read_text())["entities"]
+    ents = yaml.safe_load((out / "packages/activitysim/entities.yaml").read_text())["entities"]
     assert ents["households"]["attrs"] == ["income", "auto_ownership_input", "auto_ownership"]
     assert ents["persons"]["attrs"] == ["age", "free_parking_at_work"]  # household_id is the link
     assert ents["households"]["derived"] == {"income_k": "max(income / 1000, 0)"}  # annotate_households.csv

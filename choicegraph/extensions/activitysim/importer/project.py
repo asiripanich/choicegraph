@@ -418,7 +418,7 @@ def _write_project(
     derived: dict,
     report: Report,
 ) -> None:
-    data = out / "packages" / name
+    data = out / "packages" / "activitysim"  # the tables' columns add to the extension's entities.yaml
     data.mkdir(parents=True, exist_ok=True)
     entities: dict = {}
     links = {t: set(e.get("links") or {}) for t, e in _data("entities.yaml")["entities"].items()}
@@ -430,9 +430,6 @@ def _write_project(
         entities[table] = {"key": key, "attrs": attrs}
         if derived.get(table):
             entities[table]["derived"] = derived[table]
-    (data / "package.yaml").write_text(
-        f"package: {name}\ndescription: the tables of the imported ActivitySim configs\nsteps: []\n"
-    )
     (data / "entities.yaml").write_text(
         "# columns of the input tables (settings.yaml input_table_list) and what models write on them\n"
         + yaml.dump({"entities": entities}, sort_keys=False, width=110)
@@ -445,7 +442,7 @@ def _write_project(
     (out / "packages" / "activitysim" / "package.yaml").write_text(yaml.dump(pkg, sort_keys=False, width=110))
     project: dict = {
         "name": name,
-        "packages": [name, "activitysim"],
+        "packages": ["activitysim"],
         "seed": 0,
         "method": "monte_carlo",
         "inputs": tables.inputs,

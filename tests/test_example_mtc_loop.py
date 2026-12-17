@@ -37,8 +37,8 @@ def test_extends_the_starter_and_holds_only_what_it_changes():
     assert files == [
         "packages/activitysim/package.yaml",
         "packages/aequilibrae/classes.yaml",
+        "packages/aequilibrae/entities.yaml",
         "packages/aequilibrae/package.yaml",
-        "packages/mtc/entities.yaml",
     ]
     decl = ProjectDecl.load(EXAMPLE)
     assert [layer.folder for layer in decl.chain] == [EXAMPLE, STARTER]

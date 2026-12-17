@@ -1,5 +1,5 @@
 # The tables ActivitySim's models work on: keys and links only. A project's own
-# package (projects/mtc/packages/mtc) declares its region's columns on these tables.
+# packages/activitysim/entities.yaml (projects/mtc has one) adds its region's columns to these tables.
 # Each link sits under the table that holds it.
 entities:
   zones:      {key: zone_id, attrs: []}

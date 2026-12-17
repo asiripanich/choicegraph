@@ -8,12 +8,12 @@ project.yaml names the packages, the files that fill the tables (core.inputs) an
 a plain list of packages:
 
     name: mtc_loop
-    packages: [mtc, aequilibrae, activitysim]
+    packages: [aequilibrae, activitysim]
     seed: 0
     inputs:                        # which file fills which table
       households: {file: inputs/households, rename: {HHID: household_id}}
     data: data.py:build            # optional: more of the data, from a function build(world, **options)
-    run: [mtc, aequilibrae, activitysim]
+    run: [aequilibrae, activitysim]
 
 A run is one year: there is one state of every table and no history.
 

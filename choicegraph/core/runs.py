@@ -33,8 +33,9 @@ from pathlib import Path
 
 import yaml
 
+from .._yaml import load_yaml
 from ..spec import SpecError
-from . import extends
+from . import entity_files, extends
 from .runplan import DEFAULT_FLOW
 
 DEFAULT_NAME = "base"
@@ -319,7 +320,25 @@ def write_config(decl, folder: str | Path) -> Path:
                 if not target.exists():
                     target.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy2(src / rel, target)
+        _unite_entities(decl, name, dest / "packages" / name)
     return dest
+
+
+def _unite_entities(decl, name: str, folder: Path) -> None:
+    """Each project of the chain may add columns in its own packages/<name>/entities.yaml; the copy holds
+    them as one file, so it adds to the installed extension's the way the chain's files did."""
+    files = [
+        layer.folder / "packages" / name / "entities.yaml"
+        for layer in decl.chain
+        if (layer.folder / "packages" / name / "entities.yaml").is_file()
+    ]
+    if len(files) < 2:
+        return
+    united = entity_files.merge_files([(load_yaml(f.read_text()) or {}).get("entities") or {} for f in files], name)
+    text = yaml.safe_dump({"entities": united}, sort_keys=False, width=120)
+    (folder / "entities.yaml").write_text(
+        f"# the entities.yaml files of the project and the projects it extends, united\n{text}"
+    )
 
 
 # --------------------------------------------------------------------------- replacing a run

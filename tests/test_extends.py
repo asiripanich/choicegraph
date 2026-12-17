@@ -96,7 +96,7 @@ def test_the_starter_of_an_installed_extension_is_named_extension_slash_starter(
     child.mkdir()
     (child / "project.yaml").write_text("extends: activitysim/mtc\nname: mine\n")
     decl = ProjectDecl.load(child)
-    assert decl.name == "mine" and decl.packages == ["mtc", "activitysim"] and decl.chain[1].label == "activitysim/mtc"
+    assert decl.name == "mine" and decl.packages == ["activitysim"] and decl.chain[1].label == "activitysim/mtc"
     assert decl.chain[1].folder.name == "mtc"
 
 

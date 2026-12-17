@@ -111,6 +111,10 @@ tests/data/city/                                     # the one-year test city: t
 
 A project is a folder with `project.yaml`; read `docs/concepts/packages.md` before
 changing how packages, extensions or kinds are found.
+A package's files are found first match wins, except `entities.yaml`: every folder's file is used, nearest first, and each adds to the
+ones below (`core/entity_files.py`: keys agree, columns, derived columns, links and checks are united), so a project adds its region's columns in
+`packages/activitysim/entities.yaml` (the starters do) or a road network's in `packages/aequilibrae/entities.yaml` without copying the extension's file. Never make a
+package only to carry columns.
 
 ## Locked rules
 

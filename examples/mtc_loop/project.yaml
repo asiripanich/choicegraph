@@ -5,7 +5,7 @@
 # which file each setting comes from. options: and inputs: merge with the starter's, by key.
 name: mtc_loop
 extends: activitysim/mtc
-packages: [mtc, aequilibrae, activitysim]
+packages: [aequilibrae, activitysim]
 method: eet                      # draws with explicit error terms; the starter sets monte_carlo to compare with ActivitySim
 inputs:
   links:      {file: "{links}", python: adapters.py:region_links}   # the road network, cut to this run's zones
