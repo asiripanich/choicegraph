@@ -16,6 +16,7 @@ An alternative's availability holds for the segments that set it, and only for t
 from __future__ import annotations
 
 import argparse
+import copy
 import re
 from pathlib import Path
 
@@ -43,9 +44,37 @@ def terms(utilities: list) -> list[tuple[str, bool, str | None]]:
     return out
 
 
+NUMBER_TERM = re.compile(r"^(-?\d+(?:\.\d+)?) \* (.+)$", re.S)
+
+
+def _named_numbers(specs: dict[str, dict], tables: dict[str, pl.DataFrame]) -> tuple[dict, dict]:
+    """A term whose coefficient is a number (SEMCOG's `0.5 * (alt.tot_tours == 1)`, a coefficient the file gave
+    as a value) is a coefficient of its own, named for the number, so segments that lack it can have 0."""
+    specs = copy.deepcopy(specs)
+    tables = dict(tables)
+    for seg, spec in specs.items():
+        extra: list[dict] = []
+        for i, t in enumerate(spec["utilities"]):
+            m = NUMBER_TERM.match(str(t).strip())
+            if m:
+                name = "fixed_" + m.group(1).replace("-", "m").replace(".", "_")
+                spec["utilities"][i] = f"p.{name} * {m.group(2)}"
+                if name not in {r["name"] for r in extra}:
+                    extra.append({"name": name, "value": float(m.group(1))})
+        if extra:
+            df = tables[seg]
+            add = pl.DataFrame(extra, schema={"name": pl.String, "value": pl.Float64})
+            add = add.with_columns(
+                pl.lit(None).cast(dtype).alias(c) for c, dtype in df.schema.items() if c not in add.columns
+            )
+            tables[seg] = pl.concat([df, add.select(df.columns).cast(dict(df.schema))])
+    return specs, tables
+
+
 def merge(specs: dict[str, dict], tables: dict[str, pl.DataFrame], by: str) -> tuple[list, pl.DataFrame]:
     """The merged utilities and coefficient table of `{segment: spec}`, indexed by
     the key that `segment_key(by)` declares."""
+    specs, tables = _named_numbers(specs, tables)
     segs = list(specs)
     rows_of = {seg: {r["name"]: r for r in tables[seg].iter_rows(named=True)} for seg in segs}
     kinds: dict[str, list[tuple[bool, str | None]]] = {}  # NAME -> distinct uses

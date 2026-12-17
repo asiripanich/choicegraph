@@ -173,3 +173,25 @@ def test_a_row_with_no_coefficient_in_any_column_is_no_term_and_is_not_translate
     got = imp.import_spec(tmp_path / "s.csv", COEFS, model="m", unit="tours")
     assert got.skipped == []
     assert got.yaml["utilities"] == ["p.coef_ivt * chooser.time"]
+
+
+def test_pandas_eval_reads_and_not_as_a_condition():
+    """cdap_fixed_relative_proportions.csv of SEMCOG has `ptype == 1 & not work_from_home`, which pandas' eval accepts."""
+    import ast
+
+    tree = imp.translate("ptype == 1 & not work_from_home", {}, {}, {})
+    assert ast.unparse(tree) == "chooser.ptype == 1 and (not chooser.work_from_home)"
+
+
+def test_a_number_coefficient_is_a_coefficient_of_its_own_when_segments_merge(tmp_path):
+    """SEMCOG's `0.5 * (alt.tot_tours == 1)` is a coefficient given as a value: the segments that lack it get 0."""
+    specs, tables = {}, {}
+    for seg, extra in (("a", "\nutil_fixed,fixed,0.5 * (age > 3),coef_ivt,,"), ("b", "")):
+        (tmp_path / f"{seg}.csv").write_text(SPEC.splitlines()[0] + "\n" + SPEC.splitlines()[1] + extra + "\n")
+        got = imp.import_spec(tmp_path / f"{seg}.csv", COEFS, model="m", unit="tours")
+        specs[seg], tables[seg] = got.yaml, got.coefficients
+    specs["a"]["utilities"].append("0.5 * (chooser.age > 3)")
+    utilities, table = asim_segments.merge(specs, tables, "chooser.purpose")
+    fixed = table.filter(pl.col("name") == "fixed_0_5")
+    assert fixed["index"].to_list() == ["a", "b"] and fixed["value"].to_list() == [0.5, 0.0]
+    assert any(u.startswith("p.fixed_0_5[purpose]") for u in utilities)

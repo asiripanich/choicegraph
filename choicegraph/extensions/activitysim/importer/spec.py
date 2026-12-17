@@ -446,6 +446,9 @@ def translate(
     if text.startswith("@"):
         text = text[1:]
     text = " ".join(text.split())
+    text = re.sub(
+        r"\s*&\s*not\b", " and not", re.sub(r"\s*\|\s*not\b", " or not", text)
+    )  # pandas' eval reads `a & not b`
     tree = ast.parse(text, mode="eval").body
     tr = _Translate(constants, names, temps, default_ns, flags, locals_)
     tr.coef_values, tr.segment = coef_values or {}, segment
