@@ -137,7 +137,7 @@ build() {
   local cache=$work/source out=$work/pack
   command -v uv >/dev/null || die "build needs uv"
   mkdir -p "$cache" "$out"
-  local run=(uv run --extra omx python)
+  local run=(uv run python)
   local source
   source=$("${run[@]}" -c 'import sys; sys.path.insert(0, "benchmarks/aequilibrae"); import region; print(region.SOURCE)')
 

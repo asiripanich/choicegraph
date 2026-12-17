@@ -77,7 +77,7 @@ prepare_tree() {
     mkdir -p "$WORK/wt"
     git -C "$ROOT" worktree add --detach "$wt" "$sha" >/dev/null
   fi
-  (cd "$wt" && uv sync --frozen --no-dev --extra omx -q) || die "uv sync failed in $wt"
+  (cd "$wt" && uv sync --frozen --no-dev -q) || die "uv sync failed in $wt"
   echo "$wt"
 }
 say "preparing worktrees"

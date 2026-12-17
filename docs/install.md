@@ -16,12 +16,6 @@ $ cd choicegraph
 $ uv sync
 ```
 
-Add the `omx` extra to read and write OMX skim files:
-
-```console
-$ uv sync --extra omx
-```
-
 The environment has the `choicegraph` command; `uv run` runs it from there.
 
 ```console

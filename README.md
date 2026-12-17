@@ -142,3 +142,8 @@ package from the release's tag and uploads it to PyPI as `choicegraph`. Anything
 uploaded is public, so only publish a release when the code it points at is meant
 to be public. The `pypi-reserve` branch holds a placeholder (version 0.0.1) used to
 reserve the name.
+
+## Licence
+
+choicegraph is released under the BSD 3-Clause License (see `LICENSE`). Third-party
+material, including the ActivitySim-derived starter projects, is listed in `NOTICE`.

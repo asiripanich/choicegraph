@@ -206,6 +206,7 @@ name = "choicegraph"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "h5py" },
     { name = "numba" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
@@ -218,14 +219,10 @@ dependencies = [
 aequilibrae = [
     { name = "aequilibrae" },
 ]
-omx = [
-    { name = "h5py" },
-]
 
 [package.dev-dependencies]
 dev = [
     { name = "aequilibrae", marker = "sys_platform == 'linux'" },
-    { name = "h5py" },
     { name = "mypy" },
     { name = "pytest" },
     { name = "pytest-cov" },
@@ -244,19 +241,18 @@ docs = [
 [package.metadata]
 requires-dist = [
     { name = "aequilibrae", marker = "extra == 'aequilibrae'", specifier = ">=2.0,<3" },
-    { name = "h5py", marker = "extra == 'omx'", specifier = ">=3.8" },
+    { name = "h5py", specifier = ">=3.8" },
     { name = "numba", specifier = ">=0.60" },
     { name = "numpy", specifier = ">=1.26" },
     { name = "polars", specifier = ">=1.34" },
     { name = "pyarrow", specifier = ">=14" },
     { name = "pyyaml", specifier = ">=6" },
 ]
-provides-extras = ["omx", "aequilibrae"]
+provides-extras = ["aequilibrae"]
 
 [package.metadata.requires-dev]
 dev = [
     { name = "aequilibrae", marker = "sys_platform == 'linux'", specifier = ">=2.0,<3" },
-    { name = "h5py", specifier = ">=3.8" },
     { name = "mypy", specifier = ">=2.4.1" },
     { name = "pytest", specifier = ">=8" },
     { name = "pytest-cov", specifier = ">=7.1.0" },
