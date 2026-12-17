@@ -83,10 +83,10 @@ STEPS = """
 
 
 def make(tmp_path, od=OD, with_="{origins: poe, home: home_zone}", probs=PROBS, seed=1, sample=None, extra=""):
-    pkg = tmp_path / "packages" / "activitysim"
+    pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
     (tmp_path / "project.yaml").write_text(
-        f"packages: [activitysim]\nseed: {seed}\ndata: data.py:build\nrun: [activitysim]\n{extra}"
+        f"packages: [travel]\nseed: {seed}\ndata: data.py:build\nrun: [travel]\n{extra}"
     )
     (tmp_path / "data.py").write_text(f"ZONES = {ZONES!r}\n" + DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
@@ -96,7 +96,7 @@ def make(tmp_path, od=OD, with_="{origins: poe, home: home_zone}", probs=PROBS, 
     (pkg / "models" / "od.yaml").write_text(od)
     (pkg / "models" / "probs.csv").write_text(probs)
     (pkg / "models" / "schedule.yaml").write_text(SCHEDULE)
-    (pkg / "package.yaml").write_text("package: activitysim\nsteps:" + STEPS.format(with_=with_))
+    (pkg / "package.yaml").write_text("package: travel\nsteps:" + STEPS.format(with_=with_))
     return tmp_path
 
 
@@ -190,7 +190,7 @@ def test_errors_name_what_is_wrong(tmp_path):
 
 def test_a_poisson_sample_is_refused(tmp_path):
     proj = make(tmp_path, sample=4)
-    path = proj / "packages" / "activitysim" / "models" / "od.yaml"
+    path = proj / "packages" / "travel" / "models" / "od.yaml"
     path.write_text(path.read_text().replace("spec: od_sample.yaml}", "spec: od_sample.yaml, method: poisson}"))
     with pytest.raises(SpecError, match="draws its origin and destination pairs with replacement"):
         run(proj)

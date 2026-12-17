@@ -48,6 +48,7 @@ from ..spec import SpecError
 from ..yaml_lines import at_file, key_lines, shown
 from . import expr as cexpr
 from .columns import CheckDecl, ColumnDecl, merge, parse_attrs, parse_checks
+from .entity_files import merge_files
 from .runplan import STAGE_ID, check_labels
 from .summaries import Summary, parse_summaries
 
@@ -156,6 +157,10 @@ class PackageDecl:
             if p.exists():
                 return p
         return None
+
+    def entity_files(self) -> list[Path]:
+        """Every entities.yaml of the package, nearest folder first: each adds to the one below it."""
+        return [r / "entities.yaml" for r in self.roots if (r / "entities.yaml").exists()]
 
     def relative(self, path: str | Path) -> Path:
         """`path` relative to whichever of the package's folders holds it."""
@@ -275,25 +280,27 @@ def load_package(roots: str | Path | list) -> PackageDecl:
     path = find("package.yaml")
     if path is None:
         raise SpecError(f"{roots[0]}: no package.yaml")
-    with at_file(path, find("entities.yaml")):
-        return _load_package(roots, path, find)
+    # entities.yaml is not looked up first-wins like the other files: every folder's file is united
+    # (core/entity_files.py), so a project adds its region's columns without repeating the extension's file
+    entity_files = [r / "entities.yaml" for r in roots if (r / "entities.yaml").exists()]
+    with at_file(path, *entity_files):
+        return _load_package(roots, path, find, entity_files)
 
 
-def _load_package(roots: list[Path], path: Path, find) -> PackageDecl:
+def _load_package(roots: list[Path], path: Path, find, entity_files: list[Path]) -> PackageDecl:
     text = path.read_text()
     raw = load_yaml(text) or {}
     lines = key_lines(text)
     name = raw.get("package") or path.parent.name
     decl_raw = dict(raw)
-    ent_path = find("entities.yaml")
-    if ent_path is not None:
-        extra = load_yaml(ent_path.read_text()) or {}
-        for k in ("entities",):
-            clash = set(extra.get(k) or {}) & set(decl_raw.get(k) or {})
-            if clash:
-                raise SpecError(f"{name}: {k} {sorted(clash)} are declared in both package.yaml and entities.yaml")
-            decl_raw[k] = {**(decl_raw.get(k) or {}), **(extra.get(k) or {})}
-    if "links" in decl_raw or (ent_path is not None and "links" in (load_yaml(ent_path.read_text()) or {})):
+    loaded = [load_yaml(p.read_text()) or {} for p in entity_files]
+    if entity_files:
+        extra = merge_files([f.get("entities") or {} for f in loaded], name)
+        clash = set(extra) & set(decl_raw.get("entities") or {})
+        if clash:
+            raise SpecError(f"{name}: entities {sorted(clash)} are declared in both package.yaml and entities.yaml")
+        decl_raw["entities"] = {**(decl_raw.get("entities") or {}), **extra}
+    if "links" in decl_raw or any("links" in f for f in loaded):
         raise SpecError(
             f"{name}: links are declared under the entity that holds them "
             f"(entities: {{persons: {{links: {{household: {{to: households}}}}}}}}), not in a links: list"

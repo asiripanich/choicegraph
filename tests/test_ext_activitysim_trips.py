@@ -75,16 +75,16 @@ STEPS = """
 
 
 def make(tmp_path, tries=8, steps=STEPS, seed=1):
-    pkg = tmp_path / "packages" / "activitysim"
+    pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text(
-        f"packages: [activitysim]\nseed: {seed}\ndata: data.py:build\nrun: [activitysim]\n"
-    )
+    (tmp_path / "project.yaml").write_text(f"packages: [travel]\nseed: {seed}\ndata: data.py:build\nrun: [travel]\n")
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
+    # the step is the extension's; a package of its own declares only these tables, so it names the module
+    (pkg / "trips.py").write_text("from choicegraph.extensions.activitysim.trips import trip_purpose_and_destination\n")
     (pkg / "models" / "purpose.yaml").write_text(PURPOSE)
     (pkg / "models" / "dest.yaml").write_text(DEST)
-    (pkg / "package.yaml").write_text("package: activitysim\nsteps:" + steps.format(tries=tries))
+    (pkg / "package.yaml").write_text("package: travel\nsteps:" + steps.format(tries=tries))
     return tmp_path
 
 

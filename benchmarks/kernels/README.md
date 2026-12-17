@@ -1,9 +1,8 @@
 # Kernels: where a run's time goes, and whether a change keeps the choices
 
-Scripts behind [the plan for wider Numba coverage](../../docs/plans/numba-coverage.md).
 They time a project step by step, compare two runs choice by choice, and show where a
-step's time and a kernel's compile time go. Each pull request of the plan runs them and
-records what `compare_runs.py` prints.
+step's time and a kernel's compile time go. A pull request that changes a kernel runs them
+and records what `compare_runs.py` prints.
 
 | Script | What it does |
 | --- | --- |

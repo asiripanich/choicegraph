@@ -1227,8 +1227,8 @@ def build_parser() -> argparse.ArgumentParser:
         "--workers",
         metavar="N",
         help="run N blocks of households at the same time, for speed (a number, or auto: what the memory budget "
-        "picks). The shared phase (steps where households meet) runs on everyone together first. The choices are the same as "
-        "in one piece. Default: the memory budget decides",
+        "picks). The shared phase (steps where households meet) runs on N processes too when shadow prices are the "
+        "only place they meet, else on one. The choices are the same as in one piece. Default: the memory budget decides",
     )
     r.add_argument(
         "--blocks",

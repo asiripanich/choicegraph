@@ -64,8 +64,8 @@ the log keeps:
 :caption: examples/mtc_loop/project.yaml
 ```
 
-**`packages/mtc/entities.yaml`** declares the road network as a table, `links`: a row
-for each direction of a road, with its free-flow time, capacity, the delay curve's
+**`packages/aequilibrae/entities.yaml`** adds to the extension's `links` table (a row
+for each direction of a road) the columns of the road network: its its free-flow time, capacity, the delay curve's
 `alpha`, and for each class and period its toll cost and whether it may use the link.
 The `links` entry under `inputs:` fills it from the network file. The one Python function it
 names cuts the network to the zones the run has:

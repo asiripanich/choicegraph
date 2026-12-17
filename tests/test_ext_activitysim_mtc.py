@@ -20,7 +20,7 @@ def test_starter_project_runs_activitysim_models_in_order():
     from choicegraph.core.project import ProjectDecl
 
     decl = ProjectDecl.load(MTC)
-    assert decl.packages == ["mtc", "activitysim"]
+    assert decl.packages == ["activitysim"]
     steps = decl.declarations(decl.packages).packages["activitysim"].steps
     assert [s.label for s in steps] == [
         "accessibility_peak",

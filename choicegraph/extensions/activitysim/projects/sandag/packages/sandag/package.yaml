@@ -1,5 +1,0 @@
-package: sandag
-description: >
-  SANDAG's columns on ActivitySim's tables, with ABM3's annotate steps (annotate_landuse,
-  annotate_households, annotate_persons, annotate_persons_after_hh) written as derived columns.
-steps: []

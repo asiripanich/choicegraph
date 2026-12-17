@@ -2,7 +2,7 @@
 # https://github.com/ActivitySim/sandag-abm3-example (README.md says which version).
 # Clone it and point data_dir at its data folder.
 name: activitysim_sandag
-packages: [sandag, activitysim]
+packages: [activitysim]
 seed: 0
 method: monte_carlo   # draws as ActivitySim does, so runs compare with its own; leave out for explicit error terms
 inputs:                           # which file fills which table; adapters.py holds the three that need code

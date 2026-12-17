@@ -94,8 +94,7 @@ def record(project: Project) -> dict:
         reads[f"{name}:{step.label}"] = {_shown(project, p): _digest(p) for p in reads_of(project, step) if p.exists()}
     declared = {}
     for name in project.declarations.packages:
-        path = project.declarations.packages[name].find("entities.yaml")
-        if path:
+        for path in project.declarations.packages[name].entity_files():
             declared[_shown(project, Path(path).resolve())] = _digest(Path(path))
     if project._upto is None and not any(name in project._ran for name in project.plan.packages):
         return {}  # nothing has run

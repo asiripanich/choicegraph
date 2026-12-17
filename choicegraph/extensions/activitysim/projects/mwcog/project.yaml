@@ -3,7 +3,7 @@
 # and ownership, telecommute frequency). Get the data with
 # `activitysim create -e prototype_mwcog -d <folder>` and point data_dir at its data folder.
 name: activitysim_mwcog
-packages: [mwcog, activitysim]
+packages: [activitysim]
 seed: 0
 method: monte_carlo   # draws as ActivitySim does, so runs compare with its own; leave out for explicit error terms
 inputs:                          # which file fills which table

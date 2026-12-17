@@ -2,7 +2,7 @@
 # Get ActivitySim's example data (land_use, households, persons .csv and skims.omx) from its prototype_mtc/data folder
 # and point data_dir at its data folder.
 name: activitysim_mtc
-packages: [mtc, activitysim]
+packages: [activitysim]
 seed: 0
 method: monte_carlo   # draws as ActivitySim does, so runs compare with its own; leave out for explicit error terms
 inputs:                          # which file fills which table; `choicegraph tables` says what each holds

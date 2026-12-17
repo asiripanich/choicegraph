@@ -367,9 +367,16 @@ def package_roots(project_folders: str | Path | Sequence[str | Path], name: str)
     if ext is not None:
         roots.append(ext)
     if not roots:
+        moved = (
+            f"; the mtc, sandag and mwcog starters' region columns are now in the activitysim package "
+            f"(packages/activitysim/entities.yaml): take {name!r} out of packages:, and move a copy of your own "
+            f"packages/{name}/entities.yaml to packages/activitysim/entities.yaml"
+            if name in ("mtc", "sandag", "mwcog")
+            else ""
+        )
         raise SpecError(
             f"package {name!r}: no folder packages/{name} in the project or a project it extends, and no "
-            f"installed extension of that name (installed: {sorted(installed())})"
+            f"installed extension of that name (installed: {sorted(installed())}){moved}"
         )
     if not any((r / "package.yaml").exists() for r in roots):
         raise SpecError(f"package {name!r}: no package.yaml in {', '.join(str(r) for r in roots)}")
