@@ -145,6 +145,17 @@ wheels = [
 ]
 
 [[package]]
+name = "cg-av"
+version = "0.0.1"
+source = { editable = "examples/own_code/cg_av" }
+dependencies = [
+    { name = "choicegraph" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "choicegraph" }]
+
+[[package]]
 name = "charset-normalizer"
 version = "3.5.3"
 source = { registry = "https://pypi.org/simple" }
@@ -223,6 +234,7 @@ aequilibrae = [
 [package.dev-dependencies]
 dev = [
     { name = "aequilibrae", marker = "sys_platform == 'linux'" },
+    { name = "cg-av" },
     { name = "mypy" },
     { name = "pytest" },
     { name = "pytest-cov" },
@@ -254,6 +266,7 @@ provides-extras = ["aequilibrae"]
 [package.metadata.requires-dev]
 dev = [
     { name = "aequilibrae", marker = "sys_platform == 'linux'", specifier = ">=2.0,<3" },
+    { name = "cg-av", editable = "examples/own_code/cg_av" },
     { name = "mypy", specifier = ">=2.4.1" },
     { name = "pytest", specifier = ">=8" },
     { name = "pytest-cov", specifier = ">=7.1.0" },

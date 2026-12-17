@@ -1,0 +1,16 @@
+[project]
+name = "cg-av"
+version = "0.0.1"
+description = "An extension for choicegraph: the model kind av.target_share, a choice whose share is set by a target"
+requires-python = ">=3.11"
+dependencies = ["choicegraph"]
+
+[project.entry-points."choicegraph.packages"]
+av = "cg_av"
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["cg_av"]

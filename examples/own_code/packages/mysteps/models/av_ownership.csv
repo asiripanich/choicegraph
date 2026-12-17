@@ -1,0 +1,5 @@
+name,index,value,owns_av
+coef_low_income,,,-1.0
+coef_high_income,,,1.0
+coef_static,,,-3.5
+coef_av_target_share,,,0.0

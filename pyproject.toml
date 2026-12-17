@@ -58,8 +58,12 @@ dev = [
     "aequilibrae>=2.0,<3; sys_platform == 'linux'",   # so that CI tests the extension; no macOS wheels
     "pytest-xdist>=3.9.0",
     "pytest-testmon>=2.4.2",
+    "cg-av",   # examples/own_code/cg_av: the extension that the own_code example's av.target_share kind comes from
 ]
 docs = ["sphinx>=8", "myst-parser>=4", "furo>=2024.8", "sphinx-copybutton>=0.5"]
+
+[tool.uv.sources]
+cg-av = { path = "examples/own_code/cg_av", editable = true }   # a dev install, so that the tests find its entry point
 
 [tool.setuptools.packages.find]
 include = ["choicegraph*"]
