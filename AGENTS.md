@@ -181,7 +181,7 @@ merged `steps.csv` and the skim versions. Tests: `tests/test_blocks.py` (the run
 process, and the refusals); `benchmarks/memory/blocks.py` measures memory over all live processes and the DIGEST.
 
 The user does not choose B and K: `memory: 16` in project.yaml or `--memory 16` (GB of own memory, skims not counted; default
-half of the machine's) is the budget, and `core/budget.py` picks (`cli._route`): one piece when its estimate fits, else the
+the memory available at start less 10% of the machine's) is the budget, and `core/budget.py` picks (`cli._route`): one piece when its estimate fits, else the
 fewest blocks that fit, then K up while K blocks fit, counting part 1 and part 3 too. Its estimates are the numbers in
 `budget.FIGURES`, the only place they live: re-fit them from `benchmarks/memory/blocks.py` runs when steps change; `run`
 prints each part's real peak beside its estimate to show when they have drifted. `--workers N` runs N blocks at once, in blocks even when one piece fits (`budget.for_workers`: the fewest blocks, at least N, that fit; `--workers auto` is what `budget.pick` gives), and `--blocks` overrides the count. In
