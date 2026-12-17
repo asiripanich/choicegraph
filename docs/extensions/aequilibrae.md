@@ -62,14 +62,14 @@ steps:
       origin: home_zone
       destination: dest_zone
       period: period
-      classes: classes.yaml#classes
+      classes: models/classes.yaml#classes
   - use: aequilibrae.assign
     with:
       matrices: demand
       periods: {AM: 2, PM: 3}              # the skims' periods, and how many hours each lasts
       links: {time: free_flow_time, capacity: capacity}   # minutes, and vehicles an hour
       bpr: {alpha: 0.15, beta: 4}          # numbers, or columns of links
-      classes: classes.yaml#classes        # or the classes written out here
+      classes: models/classes.yaml#classes        # or the classes written out here
       algorithm: bfw
       gap: 1.0e-4
       max_iterations: 500
@@ -77,7 +77,7 @@ steps:
 ```
 
 ```yaml
-# packages/aequilibrae/classes.yaml: one file for the matrices step and the assignment
+# packages/aequilibrae/models/classes.yaml: one file for the matrices step and the assignment
 classes:
   car:
     modes: [drive_alone]               # what od_matrices sums into the class (occupancy: for people per vehicle)

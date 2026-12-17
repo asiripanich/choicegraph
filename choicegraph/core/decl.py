@@ -135,7 +135,7 @@ class PackageDecl:
     reads: list[str] = field(default_factory=list)
     publishes: dict[str, MeasureDecl] = field(default_factory=dict)
     description: str = ""
-    summaries: dict[str, Summary] = field(default_factory=dict)  # summaries.yaml, by name
+    summaries: dict[str, Summary] = field(default_factory=dict)  # models/summaries.yaml, by name
 
     @property
     def stage_ids(self) -> dict[str, list[int]]:
@@ -411,10 +411,13 @@ def _load_package(roots: list[Path], path: Path, find, entity_files: list[Path])
     for m, body in (raw.get("publishes") or {}).items():
         publishes[m] = MeasureDecl(name, m, body["key"], _as_list(body.get("by")))
     summaries = {}
-    path = find("summaries.yaml")
+    stray = find("summaries.yaml")
+    if stray is not None:  # it would be read by nothing
+        raise SpecError(f"{stray}: summaries.yaml belongs in the package's models/: move it to models/summaries.yaml")
+    path = find("models/summaries.yaml")
     if path is not None:
         with at_file(path):
-            summaries = parse_summaries(load_yaml(path.read_text()) or {}, f"{name}/summaries.yaml")
+            summaries = parse_summaries(load_yaml(path.read_text()) or {}, f"{name}/models/summaries.yaml")
     return PackageDecl(
         name,
         roots,

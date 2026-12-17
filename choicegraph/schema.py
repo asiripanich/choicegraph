@@ -683,13 +683,15 @@ def check(path: str | Path, kind: str) -> list[str]:
 
 
 # ---------------------------------------------------------------- writing for editors
+# files of a package's models/ that are not model specs, by the names the starters give them
+NOT_MODELS = ("summaries.yaml", "write_tables.yaml", "trip_matrices.yaml", "classes.yaml")
 GLOBS = {
     "project": ["**/project.yaml"],
     "package": ["**/package.yaml"],
     "entities": ["**/entities.yaml"],
-    "model": ["**/models/**/*.yaml"],
+    "model": ["**/models/**/*.yaml", *(f"!**/models/**/{name}" for name in NOT_MODELS)],
     "extension_models": [],
-    "summaries": ["**/summaries.yaml"],
+    "summaries": ["**/models/summaries.yaml"],
 }
 
 

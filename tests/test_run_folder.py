@@ -272,23 +272,26 @@ def test_runs_lists_the_projects_runs_and_names_stand_for_their_folders(city, lo
     assert runs.resolve_run("base", city) == city / "runs" / "base"
 
 
-def test_new_makes_a_project_that_extends_a_starter_or_copies_it(tmp_path, capsys):
+def test_new_copies_a_starter_or_makes_a_project_that_extends_it(tmp_path, capsys):
     mine = tmp_path / "mine"
     assert main(["new", str(mine), "--from", "mtc"]) == 0
-    assert (mine / "project.yaml").read_text().count("extends: activitysim/mtc") == 1
+    assert "a copy of mtc" in capsys.readouterr().out
+    assert "extends" not in (mine / "project.yaml").read_text() and "name: mine" in (mine / "project.yaml").read_text()
+    assert (mine / "packages" / "activitysim" / "package.yaml").exists()
+    assert (mine / "packages" / "activitysim" / "models" / "auto_ownership.yaml").exists()
     assert (mine / "inputs" / "README.md").exists() and (mine / "runs").is_dir()
     assert "inputs/" in (mine / ".gitignore").read_text().splitlines()
-    capsys.readouterr()
-    assert main(["config", str(mine)]) == 0  # reads the starter through extends:
-    assert "extends activitysim/mtc" in capsys.readouterr().out
     assert main(["new", str(mine)]) == 2 and "not empty" in capsys.readouterr().err
-    own = tmp_path / "own"
-    assert main(["new", str(own), "--from", "mtc", "--copy"]) == 0
-    assert "extends" not in (own / "project.yaml").read_text() and "name: own" in (own / "project.yaml").read_text()
-    assert (own / "packages" / "activitysim" / "package.yaml").exists()
+    thin = tmp_path / "thin"
+    assert main(["new", str(thin), "--from", "mtc", "--extends"]) == 0
+    assert (thin / "project.yaml").read_text().count("extends: activitysim/mtc") == 1
+    assert not (thin / "packages").exists()
+    capsys.readouterr()
+    assert main(["config", str(thin)]) == 0  # reads the starter through extends:
+    assert "extends activitysim/mtc" in capsys.readouterr().out
     assert main(["new", str(tmp_path / "x"), "--from", "nope"]) == 2
     assert "starters:" in capsys.readouterr().err and not (tmp_path / "x").exists()
     # a project folder is a starter too, extended by path
     kid = tmp_path / "kid"
-    assert main(["new", str(kid), "--from", str(own)]) == 0
-    assert "extends: ../own" in (kid / "project.yaml").read_text()
+    assert main(["new", str(kid), "--from", str(mine), "--extends"]) == 0
+    assert "extends: ../mine" in (kid / "project.yaml").read_text()

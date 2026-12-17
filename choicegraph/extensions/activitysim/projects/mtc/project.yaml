@@ -23,6 +23,6 @@ options:
   households: null               # null: all; or a random 1000 or 10%, or ids: [12, 15]
 run: [activitysim]
 # The final tables (final_households, final_persons, final_tours, final_trips ...) are a step of the activitysim package,
-# `use: activitysim.write_tables`, in its outputs stage: drop the step to write none, or edit final_tables.yaml for other columns.
+# `use: activitysim.write_tables`, in its outputs stage: drop the step to write none, or edit models/write_tables.yaml for other columns.
 # outputs:
 #   saved_run: false               # true keeps what `choicegraph explain` reads, at several times the disk

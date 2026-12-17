@@ -23,7 +23,7 @@ uv run choicegraph graph PROJECT                                   # draw the mo
 uv run choicegraph lint PROJECT                                    # check declarations, models, links and measures without loading data
 uv run choicegraph config PROJECT                                  # print what project.yaml resolves to, each value with the file it came from (no run)
 uv run choicegraph runs PROJECT                                    # list the project's saved runs: name, status, time, memory, households, disk
-uv run choicegraph new NAME                                        # make a project folder from a starter: it extends the starter, or copies it with --copy
+uv run choicegraph new NAME                                        # make a project folder from a starter: a copy of its files, or with --extends only your changes
 uv run choicegraph import TOOL                                     # turn another tool's configs into a project: import activitysim CONFIGS OUT
 uv run choicegraph trace PROJECT COLUMN                            # where a column comes from and which steps use it: trace PROJECT tours.cars
 uv run choicegraph status RUN PROJECT                              # which steps of a saved run an edit made stale; no data is loaded

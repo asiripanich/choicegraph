@@ -1,7 +1,7 @@
 $ choicegraph lint examples/mtc_loop
 extends activitysim/mtc
 packages/mtc: replaces 1 file of activitysim/mtc: entities.yaml
-packages/aequilibrae: replaces 1 file of aequilibrae extension: package.yaml; adds 1 file: classes.yaml
+packages/aequilibrae: replaces 1 file of aequilibrae extension: package.yaml; adds 1 file: models/classes.yaml
 packages/activitysim: replaces 1 file of activitysim/mtc: package.yaml
 mtc_loop: runs aequilibrae.free_flow → loop demand_supply [activitysim: accessibility .. trips, aequilibrae.assign] → activitysim.outputs
 mtc_loop: 12 notes

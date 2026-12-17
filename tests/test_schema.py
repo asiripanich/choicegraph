@@ -10,7 +10,7 @@ import yaml
 
 from choicegraph.cli import main as cli
 from choicegraph.core.graph import describe
-from choicegraph.schema import KINDS, check, problems, schema
+from choicegraph.schema import GLOBS, KINDS, NOT_MODELS, check, problems, schema
 
 ROOT = Path(__file__).resolve().parents[1]
 NAMED = {
@@ -28,6 +28,8 @@ def _repo_files():
         if rel.startswith((".", "benchmarks/activitysim/activitysim_configs")) or "/." in rel:
             continue
         kind = NAMED.get(f.name)
+        if kind is None and f.name in NOT_MODELS:
+            continue
         if kind is None and ("/models/" in rel or rel.startswith(("benchmarks/skims/specs/", "tests/data/"))):
             kind = "model"
         if kind is not None:
@@ -121,7 +123,8 @@ def test_the_schema_command_writes_schemas_and_vscode_settings(tmp_path, capsys)
     assert cli(["schema", str(root), "--vscode"]) == 0
     got = json.loads(settings.read_text())
     assert got["editor.tabSize"] == 2
-    assert got["yaml.schemas"][".choicegraph/schemas/model.schema.json"] == ["**/models/**/*.yaml"]
+    assert got["yaml.schemas"][".choicegraph/schemas/model.schema.json"] == GLOBS["model"]
+    assert "!**/models/**/summaries.yaml" in GLOBS["model"]  # not a model spec, though it sits in models/
     assert yaml.safe_load((root / ".choicegraph/schemas/project.schema.json").read_text())["title"]
 
     settings.write_text('{\n  // a comment\n  "editor.tabSize": 2\n}\n')

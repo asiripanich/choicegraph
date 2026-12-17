@@ -170,7 +170,7 @@ steps:
       origin: origin
       destination: destination
       period: depart_period
-      classes: trip_matrices.yaml#classes
+      classes: models/trip_matrices.yaml#classes
   - python: matrices.write_trip_matrices
     description: the trip matrices as OMX files in the run folder's matrices/
     reads: [od_matrices.trip_matrices]
@@ -205,7 +205,6 @@ steps:
           WALK: DISTWALK
           BIKE: DISTBIKE
   # ActivitySim's write_tables: final_households, final_persons, ... in outputs/activitysim, once the loop has settled
-  # (final_tables.yaml is the starter's: ActivitySim's column names and order)
+  # (write_tables.yaml is the starter's: ActivitySim's column names and order)
   - use: activitysim.write_tables
     description: ActivitySim's final tables, in its column names and order
-    with: {tables: final_tables.yaml, format: parquet}

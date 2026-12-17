@@ -24,7 +24,7 @@ and at-work subtour mode choice can share one `tour_mode_choice.yaml`, as they s
 in ActivitySim.
 
 `projects/mtc` in the extension is a starter project on ActivitySim's prototype_mtc
-data, which `choicegraph new myregion --from mtc` extends (or copies, with `--copy`).
+data, which `choicegraph new myregion --from mtc` copies (or extends, with `--extends`).
 `projects/mwcog` does the same on prototype_mwcog for the models MTC doesn't run (work
 from home, transit passes, free parking, telecommute frequency, and SANDAG ABM3's
 telecommute status), and `projects/sandag` is SANDAG's ABM3 resident model on its small

@@ -1,9 +1,9 @@
 # Summaries and targets
 
-A package's `summaries.yaml` says what every run reports.
+A package's `models/summaries.yaml` says what every run reports.
 
 ```yaml
-# summaries.yaml
+# models/summaries.yaml
 summaries:
   mode_share:           {from: tours, share_of: tour_mode}
   mode_share_by_income: {from: tours, share_of: tour_mode, within: [income_group]}
@@ -39,7 +39,7 @@ first also holds its lower edge. A value outside them is an error, so end with `
 when there is no top. `bins: {start: 0, width: 0.25}` makes equal bins up to the
 largest value.
 
-`summaries.yaml` sits beside `package.yaml`. A project's own file replaces the one of
+`summaries.yaml` sits in the package's `models/`, with the specs. A project's own file replaces the one of
 the extension package it overlays. `choicegraph lint` checks that each table is
 declared and that some step or declaration makes each column.
 

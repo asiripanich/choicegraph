@@ -8,7 +8,7 @@ steps:
       periods: {EA: 3, AM: 4, MD: 5, PM: 4, EV: 8}   # hours each lasts, as in MTC's HwyAssign.job
       links: {time: free_flow_time, capacity: capacity}
       bpr: {alpha: alpha, beta: 6}
-      classes: classes.yaml#classes
+      classes: models/classes.yaml#classes
       algorithm: bfw
       gap: 1.0e-4
       max_iterations: 500
@@ -24,7 +24,7 @@ steps:
       origin: origin
       destination: destination
       period: depart_period
-      classes: classes.yaml#classes
+      classes: models/classes.yaml#classes
   - use: aequilibrae.assign
     with:
       <<: *roads

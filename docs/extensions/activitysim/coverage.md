@@ -32,7 +32,7 @@ project's README and `benchmarks/activitysim/results/mtc_full_parity.json`).
 | trip_mode_choice | plain model | full parity |
 | parking_location | plain model through the parking zone | probabilities on prototype_arc to 8.6e-8 |
 | tour_od_choice, tour_scheduling_probabilistic, initialize_tours | od and start_end kinds; the project makes the tours | small project only |
-| summarize | the core's `summaries.yaml`, and `summaries.*` python for distances, ratios and quantiles | ActivitySim's own expressions on the same MTC trips: all 24 outputs identical |
+| summarize | the core's `models/summaries.yaml`, and `summaries.*` python for distances, ratios and quantiles | ActivitySim's own expressions on the same MTC trips: all 24 outputs identical |
 | write_trip_matrices | the core's `od_matrices` step and python step `matrices.write_trip_matrices` | ActivitySim's own preprocessor expressions on the same MTC trips: all 115 matrices identical. SANDAG ABM3's: its 205 tables over 25 files, with `tables:` naming them as ABM3 does, equal ABM3's expressions on the same trips |
 
 ## Gaps

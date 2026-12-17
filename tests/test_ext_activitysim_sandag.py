@@ -56,7 +56,7 @@ def test_trip_matrices_name_ABM3s_files_and_tables():
     import yaml
 
     packages = SANDAG / "packages"
-    classes = yaml.safe_load((packages / "activitysim" / "trip_matrices.yaml").read_text())["classes"]
+    classes = yaml.safe_load((packages / "activitysim" / "models" / "trip_matrices.yaml").read_text())["classes"]
     step = next(
         s
         for s in yaml.safe_load((packages / "activitysim" / "package.yaml").read_text())["steps"]

@@ -83,7 +83,10 @@ def test_bad_settings_are_refused(body, message):
 
 def test_python_summary_takes_the_tables_it_reads(tmp_path):
     (tmp_path / "package.yaml").write_text("package: p\n")
-    (tmp_path / "summaries.yaml").write_text("summaries:\n  total: {python: summaries.total, reads: [trips]}\n")
+    (tmp_path / "models").mkdir()
+    (tmp_path / "models" / "summaries.yaml").write_text(
+        "summaries:\n  total: {python: summaries.total, reads: [trips]}\n"
+    )
     (tmp_path / "summaries.py").write_text("def total(trips):\n    return trips.select('miles').sum()\n")
     pkg = load_package(tmp_path)
     out = compute(pkg.summaries["total"], pkg, lambda name: TRIPS)
@@ -92,7 +95,8 @@ def test_python_summary_takes_the_tables_it_reads(tmp_path):
 
 def test_a_python_summary_names_the_columns_it_reads(tmp_path):
     (tmp_path / "package.yaml").write_text("package: p\n")
-    (tmp_path / "summaries.yaml").write_text(
+    (tmp_path / "models").mkdir()
+    (tmp_path / "models" / "summaries.yaml").write_text(
         "summaries:\n  total: {python: summaries.total, reads: [trips.miles, trips.am]}\n"
     )
     pkg = load_package(tmp_path)
@@ -118,7 +122,7 @@ def test_a_run_writes_its_summaries(tmp_path):
 def test_lint_names_a_python_summarys_column_no_step_makes(tmp_path):
     root = tmp_path / "city"
     shutil.copytree(CITY, root)
-    (root / "packages" / "travel" / "summaries.yaml").write_text(
+    (root / "packages" / "travel" / "models" / "summaries.yaml").write_text(
         "summaries:\n  x: {python: summaries.x, reads: [tours.colour]}\n"
     )
     (root / "packages" / "travel" / "summaries.py").write_text("def x(tours):\n    return tours\n")
@@ -128,5 +132,14 @@ def test_lint_names_a_python_summarys_column_no_step_makes(tmp_path):
 def test_lint_names_a_column_no_step_makes(tmp_path):
     root = tmp_path / "city"
     shutil.copytree(CITY, root)
-    (root / "packages" / "travel" / "summaries.yaml").write_text("summaries:\n  x: {from: tours, share_of: colour}\n")
+    (root / "packages" / "travel" / "models" / "summaries.yaml").write_text(
+        "summaries:\n  x: {from: tours, share_of: colour}\n"
+    )
     assert any("colour" in p for p in describe(root, packages=["travel"]).problems)
+
+
+def test_a_summaries_file_beside_package_yaml_is_refused(tmp_path):
+    (tmp_path / "package.yaml").write_text("package: p\n")
+    (tmp_path / "summaries.yaml").write_text("summaries:\n  total: {python: summaries.total, reads: [trips]}\n")
+    with pytest.raises(SpecError, match="move it to models/summaries.yaml"):
+        load_package(tmp_path)

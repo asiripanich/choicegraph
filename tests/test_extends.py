@@ -136,9 +136,9 @@ def test_config_prints_each_value_with_the_file_it_came_from(child, parent, caps
 
 
 def test_a_run_keeps_the_resolved_config_and_opens_without_the_parent(child, parent, tmp_path):
-    (child / "packages" / "travel").mkdir(parents=True)
-    (child / "packages" / "travel" / "summaries.yaml").write_text(
-        (parent / "packages" / "travel" / "summaries.yaml").read_text() + "\n"
+    (child / "packages" / "travel" / "models").mkdir(parents=True)
+    (child / "packages" / "travel" / "models" / "summaries.yaml").write_text(
+        (parent / "packages" / "travel" / "models" / "summaries.yaml").read_text() + "\n"
     )
     assert main(["run", str(child), *OPT]) == 0
     run = child / "runs" / "base"
@@ -146,7 +146,8 @@ def test_a_run_keeps_the_resolved_config_and_opens_without_the_parent(child, par
     kept = yaml.safe_load((config / "project.yaml").read_text())
     assert "extends" not in kept and kept["seed"] == 42 and kept["options"] == {"households": 20, "firms": 2000}
     assert (config / "data.py").exists() and (config / "packages" / "travel" / "models" / "tour_mode.csv").exists()
-    assert (config / "packages" / "travel" / "summaries.yaml").read_text().endswith("\n\n")  # the child's own file
+    kept_summaries = config / "packages" / "travel" / "models" / "summaries.yaml"
+    assert kept_summaries.read_text().endswith("\n\n")  # the child's own file
     assert json.loads((run / "run.json").read_text())["extends"] == [str(parent)]
     shutil.rmtree(parent)
     assert choicegraph.load(run).log.count() > 0
