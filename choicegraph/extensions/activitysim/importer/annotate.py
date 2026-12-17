@@ -308,6 +308,8 @@ class _Annot(imp._Translate):
 
     def counted(self, node, name: str):
         """_PERSON_COUNT('16 <= age', persons, households) and _PERSON_TOUR_COUNT(query, persons, tours)."""
+        if self.table in ("tours", "trips"):  # a household column, read through the person
+            return self.counted_for_owner(node)
         child_table = self.state.lambdas[name]
         query = node.args[0]
         text = _query_text(query, self.state)
@@ -431,6 +433,7 @@ class State:
     defs: dict[str, ast.AST] = field(default_factory=dict)  # the columns this file made, to read inside a count
     periods: list[tuple[int, str]] = field(default_factory=list)  # network_los skim periods: (last hour, label)
     accessibility: set[str] = field(default_factory=set)  # the zone columns the accessibility model makes
+    skip: set[str] = field(default_factory=set)  # targets a python hook makes (wiring.yaml windows:), not translated
     skim_ends: tuple[str, str] | None = None  # the zones od_skims[...] reads, as expressions: (origin, destination)
     lambdas: dict[str, str] = field(default_factory=dict)  # lambda temp -> the child table it counts
     aggregates: dict[str, dict[str, str]] = field(default_factory=dict)
@@ -484,6 +487,8 @@ def translate_file(
         target = (r.get("Target") or "").strip()
         expr = (r.get("Expression") or "").strip()
         if desc.startswith("#") or not target or not expr:
+            continue
+        if target in state.skip:  # the python hook of the step makes it
             continue
         result.rows += 1
         try:

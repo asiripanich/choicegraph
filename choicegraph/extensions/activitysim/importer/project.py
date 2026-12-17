@@ -193,12 +193,14 @@ def import_model(
                 columns={t: set(c) for t, c in tables.known.items()},
                 renames=tables.renames,
                 skim_ends=tuple(over["skim_ends"].values()) if over.get("skim_ends") else None,
+                skip=set((over.get("windows") or {}).get("skip", [])),
                 periods=_periods(cfgs),
                 accessibility=set(targets(str(cfgs.path("accessibility.csv"))))
                 if cfgs.path("accessibility.csv")
                 else set(),
             )
             result = annotate.Annotated()
+            state.columns.setdefault(unit, set()).update((over.get("windows") or {}).get("adds", []))
             annotate.translate_file(str(pre_csv), unit, state, result)
             prepare = {**state.implied.get(unit, {}), **result.derived}
             for (
@@ -364,8 +366,13 @@ def import_model(
                 if column in prepare:
                     tables.agg_derived.setdefault(table, {})[column] = prepare.pop(column)
     prepare = {**_household_columns(got.yaml, prepare, unit, tables), **prepare}
-    if prepare:
-        got.yaml = _insert_after(got.yaml, "od" if "od" in got.yaml else "unit", {"prepare": {"derived": prepare}})
+    if prepare or over.get("windows"):
+        pblock: dict = {}
+        if over.get("windows"):  # columns a python hook makes (the time windows' overlaps)
+            pblock = {"python": over["windows"]["python"], "adds": over["windows"]["adds"]}
+        if prepare:
+            pblock["derived"] = prepare
+        got.yaml = _insert_after(got.yaml, "od" if "od" in got.yaml else "unit", {"prepare": pblock})
     _finish(got, entry, tables, wiring, over)
     _wire(got, over, cfgs, folder, report, asim)
     if (over.get("alternatives_rename") or {}).get("alt") == "tdd":  # tour scheduling reads alt.duration
