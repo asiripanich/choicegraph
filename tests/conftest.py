@@ -70,14 +70,21 @@ def pytest_collection_modifyitems(config, items):
                 item.add_marker(skip)
 
 
+def _traced(config) -> bool:
+    """Whether coverage or testmon traces this run (CI's --cov run, the recording run on main)."""
+    option = config.option
+    testmon = getattr(option, "testmon", False) or getattr(option, "testmon_noselect", False)
+    return bool(getattr(option, "cov_source", None) or (testmon and not getattr(option, "testmon_nocollect", False)))
+
+
 def _quick_limit(config) -> float:
-    """The quick-suite limit; coverage tracing (CI's --cov run) roughly doubles run time."""
-    return QUICK_LIMIT * (2 if getattr(config.option, "cov_source", None) else 1)
+    """The quick-suite limit; tracing roughly doubles run time."""
+    return QUICK_LIMIT * (2 if _traced(config) else 1)
 
 
 @pytest.fixture
 def quick_limit(request) -> float:
-    """The quick-suite limit in CPU seconds, for a test that asserts its own time (it doubles under coverage)."""
+    """The quick-suite limit in CPU seconds, for a test that asserts its own time (it doubles when a run is traced)."""
     return _quick_limit(request.config)
 
 
