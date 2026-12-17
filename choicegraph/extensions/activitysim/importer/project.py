@@ -152,6 +152,8 @@ def import_model(
         step.note = f"{n_inter} interaction rows; cdap.yaml, cdap_indiv.yaml, cdap_extra.yaml and cdap.csv"
         step.with_ = withs[0]
         return step
+    if over.get("probabilities"):
+        return _import_probabilities(asim, label, unit, yml, over, cfgs, tables, folder, report, step)
     seg_col = yml.get("SEGMENT_COL")
     seg_list = yml.get("SPEC_SEGMENTS") if isinstance(yml.get("SPEC_SEGMENTS"), list) and seg_col else None
     if seg_list and spec_csv is None:  # a spec file per segment: the first names the model's rows in the report
@@ -353,6 +355,57 @@ def import_model(
     if got.skipped or skipped:
         got.yaml["not_imported"] = [f"{label}: {why}" for label, _expr, why in [*skipped, *got.skipped]]
     _write(got, folder, label)
+    return step
+
+
+def _import_probabilities(
+    asim: str,
+    label: str,
+    unit: str,
+    yml: dict,
+    over: dict,
+    cfgs: Configs,
+    tables: Tables,
+    folder: Path,
+    report: Report,
+    step: ModelLine,
+) -> ModelLine:
+    """A model that draws from a table of observed shares (trip_purpose, trip_scheduling): there are no
+    utilities, so the spec is the preprocessor's columns and a probabilities: block over that table."""
+    spec = over["probabilities"]
+    src = cfgs.path(yml.get(spec["file"]))
+    if src is None:
+        _stub(folder / f"{label}.yaml", label, unit, f"{yml.get(spec['file'])} is not in the configs folders")
+        step.note = "not imported: the probabilities table is missing"
+        return step
+    derived: dict = dict(spec.get("prepare") or {})
+    skipped: list = []
+    pre_csv = cfgs.path((yml.get("preprocessor") or {}).get("SPEC"))
+    if pre_csv is not None:
+        state = annotate.State(
+            constants={**tables.constants, **(yml.get("CONSTANTS") or {})},
+            columns={t: set(c) for t, c in tables.known.items()},
+            renames=tables.renames,
+        )
+        result = annotate.Annotated()
+        annotate.translate_file(str(pre_csv), unit, state, result)
+        derived = {**state.implied.get(unit, {}), **result.derived, **derived}
+        skipped = result.skipped
+        step.rows, step.unconverted = result.rows, len(skipped)
+        report.add_rows(asim, pre_csv.name, skipped)
+    (folder / src.name).write_bytes(src.read_bytes())
+    probabilities = {"table": src.name, **{k: v for k, v in spec.items() if k in ("match", "between")}}
+    out: dict = {"model": label, "unit": unit}
+    if derived:
+        out["prepare"] = {"derived": derived}
+    out["probabilities"] = probabilities
+    if skipped:
+        out["not_imported"] = [f"{name}: {why}" for name, _expr, why in skipped]
+    (folder / f"{label}.yaml").write_text(
+        f"# from ActivitySim's {src.name}\n" + yaml.dump(out, sort_keys=False, width=110)
+    )
+    step.note = f"{src.name} copied as the table of shares"
+    step.with_ = {k: yml[v] for k, v in (spec.get("with") or {}).items() if v in yml}
     return step
 
 

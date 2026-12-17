@@ -141,7 +141,7 @@ class _Annot(imp._Translate):
             return self.visit(f.value)
         if isinstance(f, ast.Name) and f.id == "other_than":
             return self.other_than(node)
-        if isinstance(f, ast.Name) and f.id == "reindex":
+        if isinstance(f, ast.Name) and f.id in ("reindex", "reindex_i"):
             return self.reindex(node)
         if isinstance(f, ast.Name) and f.id == "setting":
             return super().visit_Call(node)
@@ -190,7 +190,9 @@ class _Annot(imp._Translate):
         owner, link = self._table(key.value), key.attr
         if owner != self.table:
             raise imp.ImportError_(f"reindex key {ast.unparse(key)} is not this table's")
-        link = {"household_id": "household"}.get(link, link)  # the column that holds the household link
+        link = {"household_id": "household", "person_id": "person", "tour_id": "tour"}.get(
+            link, link
+        )  # the link a key column names
         if col not in self.state.columns.get(table, set()):
             raise imp.ImportError_(f"unknown column {table}.{col}")
         return ast.Attribute(ast.Name(link, ast.Load()), self.state.rename(table, col), ast.Load())

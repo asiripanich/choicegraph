@@ -23,7 +23,19 @@ pytestmark = pytest.mark.slow
 
 VERSION = "1.6.0"
 STARTER = Path(__file__).parents[1] / "choicegraph/extensions/activitysim/projects/mtc/packages/activitysim"
-KEYS = ("unit", "filter", "files", "alternatives_from", "sequence", "od", "alternatives", "keys", "logsums", "sample")
+KEYS = (
+    "unit",
+    "filter",
+    "files",
+    "alternatives_from",
+    "sequence",
+    "od",
+    "alternatives",
+    "keys",
+    "logsums",
+    "sample",
+    "probabilities",
+)
 # starter keys that its project fills in by hand (a filter the model default already gives)
 IGNORE = {
     "non_mandatory_tour_destination": {"filter"},
@@ -54,6 +66,8 @@ WIRED = [
     "atwork_subtour_scheduling",
     "mandatory_tour_scheduling_work",
     "mandatory_tour_scheduling_school",
+    "trip_purpose",
+    "trip_scheduling",
 ]
 SAMPLES = ["workplace_location", "school_location", "non_mandatory_tour_destination", "atwork_subtour_destination"]
 

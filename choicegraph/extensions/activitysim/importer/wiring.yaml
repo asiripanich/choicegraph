@@ -188,3 +188,17 @@ models:
           probs: models/non_mandatory_tour_frequency_extension_probs.csv
           by: [ptype, has_mandatory_tour, has_joint_tour]
   cdap: {cdap: true}   # importer/cdap.py: four files, not one spec
+
+  # models that draw from a table of observed shares: the table is copied, the columns that pick its row
+  # are named here (no utilities, so no spec to translate)
+  trip_purpose:
+    probabilities:
+      file: PROBS_SPEC
+      match: [primary_purpose, outbound, person_type]
+      between: {start: [depart_range_start, depart_range_end]}
+  trip_scheduling:
+    probabilities:
+      file: PROBS_SPEC
+      match: [primary_purpose, outbound, tour_hour, trip_num]
+      prepare: {tour_hour: "where(outbound, tour.start, tour.end)"}   # ActivitySim: the tour's start going out, its end coming back
+      with: {first_hour: DEPART_ALT_BASE, max_iterations: MAX_ITERATIONS}
