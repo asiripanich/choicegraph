@@ -35,6 +35,8 @@ which, and the columns between them). Every saved run holds this page as `graph.
 | --- | --- |
 | run something now | [Quickstart](quickstart.md) |
 | see a demand and supply loop | [Run the MTC loop example](mtc-loop.md) |
+| see every example project, and how to run each | [Examples](examples.md) |
+| add Python or an extension of your own | [Write your own step](models/write-your-own-step.md) |
 | know what works today | [Status](status.md) |
 | write or change a model | [Writing a model](models/index.md) |
 | understand the ideas | [Concepts](concepts/index.md) |
@@ -106,6 +108,13 @@ status
 
 ```{toctree}
 :hidden:
+:caption: Examples
+
+examples
+```
+
+```{toctree}
+:hidden:
 :caption: User guide
 
 concepts/index
@@ -133,6 +142,7 @@ extensions/aequilibrae
 develop/index
 develop/kernels
 develop/workflow
+develop/extensions
 ```
 
 ```{toctree}
