@@ -89,7 +89,8 @@ the spec knows each alternative's terms and the code can split by alternative.
 <summary>Compiling ahead of a run</summary>
 
 `choicegraph compile PROJECT` builds every kernel the project's models need without
-loading data, so the first run starts warm. The MTC project has 28. The cache is
+loading data (it builds the skim store first, for the types of its skims), so the first run starts warm.
+The MTC project has 29, and `compile_kernels.helpers` adds the small ones every run shares (`_gather`, `_pick`). The cache is
 `CHOICEGRAPH_CACHE`, or `choicegraph` in the user's cache folder, readable by the user
 alone. A lock stops two processes compiling the same kernel at once. `choicegraph run` does
 this too, unless `--no-compile`: `compile_kernels.start` plans the kernels, builds the skim stores

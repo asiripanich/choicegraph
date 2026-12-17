@@ -25,6 +25,11 @@ import yaml
 TERM = re.compile(r"^p\.(\w+)(\[alt\])?(?: \* (.+))?$", re.S)
 
 
+def _lit(x: str) -> str:
+    """A segment value as a literal: whole numbers stay numbers, text is quoted."""
+    return x if re.fullmatch(r"-?\d+", x) else repr(x)
+
+
 def terms(utilities: list) -> list[tuple[str, bool, str | None]]:
     """(NAME, has [alt], EXPR) of each term; a 0 adds nothing."""
     out = []
@@ -96,11 +101,11 @@ def combine(specs: dict[str, dict], tables: dict[str, pl.DataFrame], by: str) ->
             continue
         if len(by_expr) == 2 and None in by_expr:  # the segments name every value of BY
             expr = next(e for e in by_expr if e is not None)
-            availability[alt] = " or ".join(f"{by} == '{x}'" for x in by_expr[None]) + f" or ({expr})"
+            availability[alt] = " or ".join(f"{by} == {_lit(x)}" for x in by_expr[None]) + f" or ({expr})"
             continue
         parts: list[str] = []
         for cond, ss in by_expr.items():
-            who = " or ".join(f"{by} == '{x}'" for x in ss)
+            who = " or ".join(f"{by} == {_lit(x)}" for x in ss)
             parts.append(f"({who})" if cond is None else f"(({who}) and ({cond}))")
         availability[alt] = " or ".join(parts)
     spec = {k: v for k, v in first.items() if k not in ("utilities", "availability")}

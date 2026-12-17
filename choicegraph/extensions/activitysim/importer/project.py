@@ -11,13 +11,14 @@ are listed in the report. A step whose spec has rows the importer could not conv
 
 from __future__ import annotations
 
+import copy
 import re
 from importlib import resources
 from pathlib import Path
 
 import yaml
 
-from . import annotate, cdap, location, scheduling, segments
+from . import accessibility, annotate, cdap, location, scheduling, segments
 from . import spec as imp
 from .configs import Configs
 from .report import ModelLine, Report
@@ -60,6 +61,9 @@ def import_project(config_dirs: list, out: str | Path, name: str | None = None) 
             report.models.append(ModelLine(asim, "", 0, 0, f"covered: {wiring['covered'][asim]}"))
             continue
         model = wiring["aliases"].get(asim, asim)
+        if asim in (wiring.get("python_steps") or {}):  # a step of python that the extension has, not a spec
+            plan.append((asim, ""))
+            continue
         if model not in ext:
             report.models.append(ModelLine(asim, "", 0, 0, "no choicegraph step for this model yet"))
             continue
@@ -67,6 +71,8 @@ def import_project(config_dirs: list, out: str | Path, name: str | None = None) 
 
     written: dict[str, list[str]] = {}  # table -> the columns models write
     for _, model in plan:
+        if not model:
+            continue
         table = ext[model]["choosers"]
         written.setdefault(table, []).extend(c for c in outputs(ext[model]) if c not in written.get(table, []))
     for table, columns in written.items():  # an input column that a model also writes is that model's input
@@ -79,6 +85,8 @@ def import_project(config_dirs: list, out: str | Path, name: str | None = None) 
             tables.columns[table] = [c if c != column else f"{column}_input" for c in tables.columns[table]]
 
     for asim, _model in plan:  # annotate_persons: and annotate_households: blocks of a model's yaml
+        if not _model:
+            continue
         yml = cfgs.yaml(asim) or cfgs.yaml(_model)
         for key, table in (("annotate_persons", "persons"), ("annotate_households", "households")):
             csv = cfgs.path((yml.get(key) or {}).get("SPEC"))
@@ -92,6 +100,14 @@ def import_project(config_dirs: list, out: str | Path, name: str | None = None) 
     models_dir.mkdir(parents=True, exist_ok=True)
     steps = []
     for asim, model in plan:
+        if not model:  # python_steps: in wiring.yaml; max_iterations is the model's MAX_ITERATIONS setting
+            pstep = copy.deepcopy(wiring["python_steps"][asim])
+            tries = (cfgs.yaml(asim) or {}).get("MAX_ITERATIONS")
+            if tries is not None and "max_iterations" in (pstep.get("with") or {}):
+                pstep["with"]["max_iterations"] = int(tries)
+            report.models.append(ModelLine(asim, pstep["python"], 0, 0, "a step of python: " + pstep["description"]))
+            steps.append(pstep)
+            continue
         same = ((wiring.get("models") or {}).get(model) or {}).get("same_as")
         if same and any(m == same for _, m in plan):  # one spec for both, as ActivitySim runs one yaml twice
             report.models.append(ModelLine(asim, model, 0, 0, f"uses the spec of {same}"))
@@ -151,6 +167,20 @@ def import_model(
         report.add_rows(asim, str(yml["INDIV_AND_HHSIZE1_SPEC"]), indiv.skipped)
         step.note = f"{n_inter} interaction rows; cdap.yaml, cdap_indiv.yaml, cdap_extra.yaml and cdap.csv"
         step.with_ = withs[0]
+        return step
+    if over.get("accessibility"):
+        constants = {**cfgs.yaml("constants"), **(yml.get("CONSTANTS") or {})}
+        csv = cfgs.path("accessibility.csv")
+        if csv is None:
+            _stub(folder / f"{label}.yaml", label, unit, "accessibility.csv not found")
+            step.note = "not imported: accessibility.csv not found"
+            return step
+        spec, skipped_rows, step.rows = accessibility.import_accessibility(csv, constants, model=label)
+        step.unconverted = len(skipped_rows)
+        report.add_rows(asim, csv.name, skipped_rows)
+        if skipped_rows:
+            spec["not_imported"] = [f"{t}: {why}" for t, _expr, why in skipped_rows]
+        (folder / f"{label}.yaml").write_text("# from ActivitySim's accessibility.csv\n" + imp.dump_yaml(spec))
         return step
     if over.get("probabilities"):
         return _import_probabilities(asim, label, unit, yml, over, cfgs, tables, folder, report, step)
@@ -321,7 +351,8 @@ def import_model(
                 )
                 sample.yaml["model"] = f"{model}_sample"
                 sample.yaml.pop("not_imported", None)
-                sample.yaml["coefficients"] = f"{model}.csv"
+                sample.yaml["coefficients"] = f"{model}_sample.csv"  # its rows carry numbers, named by their labels
+                sample.coefficients.write_csv(folder / f"{model}_sample.csv")
                 (folder / f"{model}_sample.yaml").write_text(imp.dump_yaml(sample.yaml))
         elif over.get("destination") is not None:
             selector = yml.get("SIZE_TERM_SELECTOR") or yml.get("MODEL_SELECTOR")
@@ -381,6 +412,11 @@ def import_model(
             for column in columns:
                 if column in prepare:
                     tables.agg_derived.setdefault(table, {})[column] = prepare.pop(column)
+    for column in [
+        c for c, e in prepare.items() if re.search(r"\b(?:count|sum)\(\s*(?:members|tours|joint_tours)\b", str(e))
+    ]:
+        # a count over the chooser's children is a column of the table itself, as the starter writes it
+        tables.agg_derived.setdefault(unit, {})[column] = prepare.pop(column)
     for table, made in (over.get("aggregates") or {}).items():  # counts of the household's tours a later spec reads
         tables.agg_derived.setdefault(table, {}).update(made)
     prepare = {**_household_columns(got.yaml, prepare, unit, tables), **(over.get("prepare") or {}), **prepare}
@@ -465,11 +501,12 @@ def _household_columns(spec: dict, prepare: dict, unit: str, tables: Tables) -> 
             if column not in own and re.search(rf"chooser\.{re.escape(column)}\b", text):
                 out[column] = f"person.{column}"
         own |= set(out)
-    for column in tables.columns.get("households", []):
-        if column not in own and re.search(rf"chooser\.{re.escape(column)}\b", text):
+    for column in [*tables.columns.get("households", []), *sorted(tables.done.get("households", set()))]:
+        if column not in own and column not in out and re.search(rf"chooser\.{re.escape(column)}\b", text):
+            ran = column in tables.done.get("households", set())  # a model has written it: the model's, not the input's
             out[column] = (
                 f"person.household.{column}_input"
-                if f"{column}_input" in tables.columns.get("households", [])
+                if f"{column}_input" in tables.columns.get("households", []) and not ran
                 else f"person.household.{column}"
             )
     return out
@@ -501,9 +538,18 @@ def column_names(unit: str, tables: Tables) -> dict[str, str]:
     itself: its parent tables by link name (household.income, tour.tour_type) and the zones (orig.TOTHH)."""
     names: dict[str, str] = {}
     entities = _data("entities.yaml")["entities"]
-    own = set(tables.columns.get(unit, [])) | set((entities.get(unit) or {}).get("attrs") or [])
-    parents = {
-        t: (link, set(tables.columns.get(t, [])) | set((entities.get(t) or {}).get("attrs") or []))
+    own = (
+        set(tables.columns.get(unit, []))
+        | set((entities.get(unit) or {}).get("attrs") or [])
+        | tables.done.get(unit, set())
+    )
+    parents = {  # a parent's columns include what the models before this one wrote to it
+        t: (
+            link,
+            set(tables.columns.get(t, []))
+            | set((entities.get(t) or {}).get("attrs") or [])
+            | tables.done.get(t, set()),
+        )
         for t, link in PARENTS.get(unit, {}).items()
     }
     for table, (link, columns) in parents.items():
@@ -546,6 +592,12 @@ def _wire(got: imp.Imported, over: dict, cfgs: Configs, folder: Path, report: Re
         got.coefficients = got.coefficients.rename({a: b for a, b in rename.items() if a in got.coefficients.columns})
         if "availability" in got.yaml:
             got.yaml["availability"] = {rename.get(k, k): v for k, v in got.yaml["availability"].items()}
+    for name in over.get("copy") or []:  # files a step reads that no spec names
+        src = cfgs.path(name)
+        if src is None:
+            report.notes.append(f"{asim}: {name} (wiring.yaml copy:) is not in the configs folders")
+        else:
+            (folder / name).write_bytes(src.read_bytes())
     spec = dict(over.get("spec") or {})
     if not spec:
         return
@@ -606,7 +658,11 @@ def _write_project(
     links = {t: set(e.get("links") or {}) for t, e in _data("entities.yaml")["entities"].items()}
     for table, columns in tables.columns.items():
         in_links = links.get(table, set()) | set((tables.inputs.get(table) or {}).get("links", {}).values())
-        declared = [c for c in columns if c not in _annotated(tables, table) and c not in in_links]
+        declared = [
+            c
+            for c in columns
+            if c not in _annotated(tables, table) and c not in in_links and c not in tables.attached.get(table, ())
+        ]
         key = declared[0] if declared else None
         attrs = [c for c in declared[1:]] + [c for c in written.get(table, []) if c not in declared]
         entities[table] = {"key": key, "attrs": attrs}

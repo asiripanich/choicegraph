@@ -43,6 +43,7 @@ IGNORE = {
     "tour_mode_choice": {"keys"},  # the spec is indexed by tour_purpose here, the starter calls it purpose
     "trip_mode_choice": {"keys"},
     "non_mandatory_tour_frequency": {"od"},  # the starter leaves out the origin it does not read
+    "atwork_subtour_frequency": {"od"},  # the starter reads the home zone from a prepare: column
 }
 # the models the importer wires completely; each one is added here when its imported spec matches
 WIRED = [
@@ -196,7 +197,7 @@ def test_tdd_alternatives_have_the_starter_columns(imported):
         assert " ".join(str(got[column]).split()) == " ".join(str(want[column]).split()), column
 
 
-LEFT = {"accessibility"}  # the models whose rows are not all converted yet
+LEFT: set[str] = set()  # the models whose rows are not all converted yet
 
 
 def test_only_the_models_not_yet_converted_have_rows_left(imported):
@@ -219,3 +220,37 @@ def test_lint_of_the_import_lists_only_the_models_left(imported, capsys):
     problems = [ln for ln in out.split("problems", 1)[-1].splitlines() if ln.startswith("  - ")]
     assert len(problems) == len(LEFT), problems
     assert all("not_imported" in ln or "could not convert" in ln for ln in problems), problems
+
+
+def test_the_retry_step_is_the_starters(imported):
+    """trip_purpose_and_destination is a step of python, with ActivitySim's MAX_ITERATIONS."""
+
+    def python_steps(path):
+        steps = yaml.safe_load(path.read_text())["steps"]
+        return [s for s in steps if s.get("python") == "trips.trip_purpose_and_destination"]
+
+    got = python_steps(imported / "packages/activitysim/package.yaml")
+    assert got and got == python_steps(STARTER / "package.yaml")
+
+
+def test_accessibility_is_the_asim_csv_with_the_skim_periods_named(imported):
+    spec = yaml.safe_load((imported / "packages/activitysim/models/accessibility.yaml").read_text())
+    assert spec["alternatives"][:2] == ["auPkRetail", "auPkTotal"]
+    peak = spec["attributes"]["auPkRetail"]["jobs_auPkRetail"]
+    assert peak == "dest.RETEMPN * exp((od.SOVTOLL_TIME__AM + do.SOVTOLL_TIME__PM) * -0.05)"
+
+
+def test_every_coefficient_a_spec_reads_is_in_its_file(imported):
+    """The run compiles each spec with its coefficients file: a name missing there stops the run."""
+    import csv
+    import re
+
+    folder = imported / "packages/activitysim/models"
+    for path in sorted(folder.glob("*.yaml")):
+        spec = yaml.safe_load(path.read_text())
+        if not isinstance(spec, dict) or not spec.get("coefficients") or "not_imported" in spec:
+            continue
+        names = {r["name"] for r in csv.DictReader((folder / spec["coefficients"]).open())}
+        text = yaml.dump({k: v for k, v in spec.items() if k not in ("coefficients", "not_imported")})
+        read = set(re.findall(r"\bp\.([A-Za-z_]\w*)", text))
+        assert read <= names, (path.name, sorted(read - names)[:5])

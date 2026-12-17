@@ -101,7 +101,10 @@ def test_a_run_shows_the_engine_of_each_step(tmp_path, plain, caplog, monkeypatc
     # logsum.X as a value NumPy hands the kernel (a given): not a refusal, so the label is kernel
     assert dest["engine"] == "kernel" and dest["kernel_pairs"] > 0
     assert dest["kernel_note"] == "tour_destination: given logsum.tour_mode"
-    assert steps.filter(name="tour_mode")["engine"].to_list() == [None]  # it computes utilities for no sub-model
+    # tour_mode is chosen from (150 households: too few rows to be worth a kernel): plain numpy, with no note
+    mode = steps.filter(name="tour_mode").row(0, named=True)
+    assert mode["engine"] == "numpy" and mode["numpy_pairs"] > 0 and mode["kernel_pairs"] == 0
+    assert mode["kernel_note"] is None
     assert steps.filter(name="make_tours")["engine"].to_list() == [None]
     table = [r.getMessage() for r in caplog.records if r.getMessage().startswith("    ")]
     assert table[0].rstrip().endswith("engine")
