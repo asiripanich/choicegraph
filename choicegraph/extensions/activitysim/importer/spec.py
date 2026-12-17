@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import ast
 import copy
+import math
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -45,7 +46,11 @@ NP_FUNCS = {
     "sqrt": "sqrt",
     "fmin": "min",
     "fmax": "max",
+    "sin": "sin",
+    "cos": "cos",
+    "absolute": "abs",
 }
+NP_CONSTANTS = {"pi": math.pi, "e": math.e}  # np.pi * x: a number
 SKIM_NS = {
     "odt_skims": "od",
     "od_skims": "od",
@@ -56,6 +61,10 @@ SKIM_NS = {
     "dot_skim": "do",
     "odr_skims": "od_back",
     "dor_skims": "do_out",
+    "dp_skims": "dp",  # each candidate stop to the tour's primary destination (od.primary)
+    "dpt_skims": "dp",
+    "op_skims": "ov",  # origin to the parking zone (od.via: alt)
+    "pd_skims": "vd",  # parking zone to the destination
 }
 
 
@@ -170,6 +179,8 @@ class _Translate(ast.NodeTransformer):
     def visit_Attribute(self, node):
         if isinstance(node.value, ast.Name) and node.value.id == "df":
             return self._data(node.attr)
+        if isinstance(node.value, ast.Name) and node.value.id == "np" and node.attr in NP_CONSTANTS:
+            return ast.Constant(NP_CONSTANTS[node.attr])
         if isinstance(node.value, ast.Name) and node.value.id in ("np", "pd"):
             raise ImportError_(f"{node.value.id}.{node.attr} outside a call")
         raise ImportError_(f"attribute {ast.unparse(node)}")
@@ -180,9 +191,10 @@ class _Translate(ast.NodeTransformer):
         if isinstance(v, ast.Name) and v.id == "df" and isinstance(key, ast.Constant):
             return self._data(key.value)
         if isinstance(v, ast.Name) and v.id in SKIM_NS:
-            if isinstance(key, ast.Constant) and isinstance(key.value, str):
-                return ast.Attribute(ast.Name(SKIM_NS[v.id], ast.Load()), key.value, ast.Load())
-            raise ImportError_(f"skim lookup with a fixed period {ast.unparse(node)}")
+            name = _skim_key(key)
+            if name is None:
+                raise ImportError_(f"skim lookup that is not a name or a (name, period) pair {ast.unparse(node)}")
+            return ast.Attribute(ast.Name(SKIM_NS[v.id], ast.Load()), name, ast.Load())
         raise ImportError_(f"subscript {ast.unparse(node)}")
 
     def visit_BinOp(self, node):
@@ -285,9 +297,9 @@ class _Translate(ast.NodeTransformer):
             and isinstance(f.value, ast.Name)
             and f.value.id in SKIM_NS
             and f.attr in ("reverse", "max")
-            and isinstance(node.args[0], ast.Constant)
+            and _skim_key(node.args[0]) is not None
         ):
-            name = node.args[0].value  # od_skims.reverse('X') / od_skims.max('X')
+            name = _skim_key(node.args[0])  # od_skims.reverse('X') / od_skims.max(('X', 'MD'))
             back = ast.Attribute(ast.Name("do", ast.Load()), name, ast.Load())
             if f.attr == "reverse":
                 return back
@@ -298,11 +310,28 @@ class _Translate(ast.NodeTransformer):
             if self.flags.get("lognormal_sd_zero"):
                 return self.visit(kw["mu"])
             raise ImportError_("random draw in an expression")
+        if (
+            isinstance(f, ast.Attribute)
+            and f.attr == "astype"
+            and not (isinstance(f.value, ast.Name) and f.value.id == "np")
+        ):
+            return self.visit(f.value)  # a type: values are computed in double precision
+        if (
+            isinstance(f, ast.Attribute)
+            and f.attr == "apply"
+            and len(node.args) == 1
+            and isinstance(node.args[0], ast.Attribute)
+            and isinstance(node.args[0].value, ast.Name)
+            and node.args[0].value.id == "np"
+        ):  # column.apply(np.log1p): the function of the column
+            return self.visit(ast.Call(node.args[0], [f.value], []))
         args = [self.visit(a) for a in node.args]
         kw = {k.arg: self.visit(k.value) for k in node.keywords}
         if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id == "np":
             if f.attr == "log1p":
                 return _call("log", ast.BinOp(ast.Constant(1), ast.Add(), args[0]))
+            if f.attr == "log10" and len(args) == 1:
+                return ast.BinOp(_call("log", args[0]), ast.Div(), ast.Constant(math.log(10)))
             if f.attr in NP_FUNCS:
                 if kw:
                     raise ImportError_(f"np.{f.attr} with keywords")
@@ -351,6 +380,20 @@ TT_CALLS = {
     "previous_tour_begins": ("begins_at_end", ("end",)),
     "remaining_periods_available": ("remaining", ("start", "end")),
 }
+
+
+def _skim_key(key: ast.AST) -> str | None:
+    """The skim a lookup key names: 'X' is skim X at the model's period; ('X', 'MD') is X__MD, fixed to MD
+    (ActivitySim's od_skims[('SOV_TIME', 'MD')]; the store names a matrix at a period NAME__PERIOD)."""
+    if isinstance(key, ast.Constant) and isinstance(key.value, str):
+        return key.value
+    if (
+        isinstance(key, ast.Tuple)
+        and len(key.elts) == 2
+        and all(isinstance(e, ast.Constant) and isinstance(e.value, str) for e in key.elts)
+    ):
+        return f"{key.elts[0].value}__{key.elts[1].value}"
+    return None
 
 
 def _timetable_call(node):
