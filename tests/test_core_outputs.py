@@ -138,6 +138,18 @@ def test_fill_writes_a_number_for_an_empty_link_and_a_name_ending_in_id_is_kept(
     )
 
 
+def test_derived_true_writes_every_derived_column_after_the_stored_ones(tmp_path):
+    out = tmp_path / "out"
+    cg = run(loop_project(tmp_path, "persons:\n  columns: [person_id]\n  derived: true\n"), out)
+    e = cg.declarations.entities["persons"]
+    people = read(out, "persons")
+    assert people.columns[0] == "person_id" and set(e.derived) <= set(people.columns)
+    stored = [c for c in people.columns if c not in e.derived]
+    assert people.columns == [*stored, *[c for c in people.columns if c in e.derived]]  # derived last
+    want = cg.view("persons").sort("person_id")
+    assert people.sort("person_id")["licensed_adult"].to_list() == want["licensed_adult"].to_list()
+
+
 def test_a_run_without_the_step_writes_no_tables(tmp_path):
     proj = copy_loop(tmp_path / "loop")
     run(proj, tmp_path / "out")
@@ -243,11 +255,13 @@ def test_outputs_no_longer_takes_tables(tmp_path):
 @pytest.mark.parametrize(
     "raw, says",
     [
-        ({"outputs": {"takes": 1}}, "takes table:, file:, columns: and rest:"),
+        ({"outputs": {"takes": 1}}, "takes table:, file:, columns:, rest: and derived:"),
         ({"tours": {"columns": []}}, "is a list of columns"),
         ({"tours": {"columns": [{"a": "b", "c": "d"}]}}, "a name, or"),
         ({"tours": {"columns": ["tour_id", "tour_id"]}}, "written twice"),
         ({"tours": {"rest": "yes"}}, "true or false"),
+        ({"tours": {"derived": 1}}, "derived: is true or false"),
+        ({"tours": {"columns": ["tour_id"], "rest": False, "derived": True}}, "goes with rest: true"),
         ({"tours": {"file": "a/b"}}, "is a name"),
         ({"tours": {"file": "x"}, "trips": {"file": "x"}}, "same file"),
     ],
