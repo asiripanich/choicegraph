@@ -240,6 +240,15 @@ def test_the_engine_gives_the_registrys_numbers(name):
     same(got, want, name)
 
 
+@pytest.mark.parametrize("name", ["div", "floordiv", "mod"])
+def test_a_zero_divisor_gives_the_numbers_pandas_gives_without_a_warning(name, recwarn):
+    # MTC's non-mandatory scheduling divides by the periods left, which is 0 for an alternative that fills them
+    got = OPERATIONS[name].numpy(np.array([1.0, -2.0, 0.0, True]), np.zeros(4))
+    assert not [w for w in recwarn if issubclass(w.category, RuntimeWarning)]
+    if name == "div":
+        assert got[[0, 1, 3]].tolist() == [INF, -INF, INF] and np.isnan(got[2])
+
+
 @pytest.mark.parametrize("name", sorted(LIST_CASES))
 def test_the_engine_reads_the_list_after_in(name):
     df = pl.DataFrame({"a": [1.0, 2.5, 0.0, -1.0, NAN]})
