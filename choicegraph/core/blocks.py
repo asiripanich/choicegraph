@@ -286,7 +286,7 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
                 if reads_split:
                     plan.problems.append(
                         f"--blocks: {planned} changes nothing in the world and reads {', '.join(reads_split)}, "
-                        "which blocks divide between them, so it would see one block's households only"
+                        "which blocks divide between them, so it would see one block's households only" + SUMMARY_HINT
                     )
                 elif loop is not None:
                     planned.phase, planned.why = ONCE, "runs once a pass, after the blocks"
@@ -296,7 +296,7 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
                 plan.problems.append(
                     f"--blocks: {planned} reads {', '.join(reads_split)} (which blocks divide between them) and "
                     f"writes {', '.join(whole)} (which every block holds whole), so each block would write its own "
-                    "households' answer"
+                    "households' answer" + SUMMARY_HINT
                 )
     if plan.loop is not None:
         _check_loop_order(plan)
@@ -370,6 +370,11 @@ def _check_loop_order(plan: Plan) -> None:
 
 
 OD_WHY = "its trips are added up over the blocks"  # what an od_matrices step's reason starts with
+# the refusal's way out for a python step that reads a divided table and changes nothing or writes a whole table
+SUMMARY_HINT = (
+    " A summary in the package's models/summaries.yaml with `python:` runs once on every household, "
+    "in the combine phase (docs/models/summaries.md)."
+)
 ZONES_ONLY = "no household table: runs once"
 BEFORE_LOOP = "before the loop: runs once"
 
