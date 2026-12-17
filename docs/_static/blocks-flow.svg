@@ -1,0 +1,56 @@
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 440" role="img" aria-label="A run in three phases. Shared: one process runs every household up to the last step where households meet. Blocks: the households are split into blocks, N blocks run at once, and inside each block every step works through its rows in chunks. Combine: the blocks' files are joined, the trip matrices added up and the steps that run once are run, giving one saved run.">
+  <defs><marker id="cg-bfhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <rect class="cg-cmd" x="40" y="14" width="680" height="64" rx="10"/>
+  <text class="cg-name" x="58" y="40">Shared</text>
+  <text class="cg-sub" x="58" y="60">one process, every household: the steps where households meet (shadow prices, capacity)</text>
+  <text class="cg-sub" x="702" y="40" text-anchor="end">saves a checkpoint, then exits</text>
+  <path class="cg-arrow" d="M380,78 L380,106" marker-end="url(#cg-bfhead)"/>
+  <rect class="cg-zone" x="24" y="108" width="712" height="222" rx="14"/>
+  <text class="cg-name" x="42" y="134">Blocks</text>
+  <text class="cg-sub" x="718" y="134" text-anchor="end">households split by a keyed draw; N blocks at once (--workers)</text>
+  <rect class="cg-box" x="40" y="150" width="134" height="164" rx="10"/>
+  <text class="cg-name" x="54" y="174">Block 0</text>
+  <text class="cg-sub" x="54" y="192">loads its share,</text>
+  <text class="cg-sub" x="54" y="207">runs the steps left</text>
+  <rect class="cg-cmd" x="54" y="224" width="32" height="18" rx="4"/>
+  <rect class="cg-cmd" x="92" y="224" width="32" height="18" rx="4"/>
+  <rect class="cg-cmd" x="130" y="224" width="32" height="18" rx="4"/>
+  <text class="cg-sub" x="54" y="260">chunks of rows</text>
+  <text class="cg-sub" x="54" y="275">(chunk_mb) keep its</text>
+  <text class="cg-sub" x="54" y="290">memory low</text>
+  <rect class="cg-box" x="222" y="150" width="134" height="164" rx="10"/>
+  <text class="cg-name" x="236" y="174">Block 1</text>
+  <text class="cg-sub" x="236" y="192">loads its share,</text>
+  <text class="cg-sub" x="236" y="207">runs the steps left</text>
+  <rect class="cg-cmd" x="236" y="224" width="32" height="18" rx="4"/>
+  <rect class="cg-cmd" x="274" y="224" width="32" height="18" rx="4"/>
+  <rect class="cg-cmd" x="312" y="224" width="32" height="18" rx="4"/>
+  <text class="cg-sub" x="236" y="260">chunks of rows</text>
+  <text class="cg-sub" x="236" y="275">(chunk_mb) keep its</text>
+  <text class="cg-sub" x="236" y="290">memory low</text>
+  <rect class="cg-box" x="404" y="150" width="134" height="164" rx="10"/>
+  <text class="cg-name" x="418" y="174">Block 2</text>
+  <text class="cg-sub" x="418" y="192">loads its share,</text>
+  <text class="cg-sub" x="418" y="207">runs the steps left</text>
+  <rect class="cg-cmd" x="418" y="224" width="32" height="18" rx="4"/>
+  <rect class="cg-cmd" x="456" y="224" width="32" height="18" rx="4"/>
+  <rect class="cg-cmd" x="494" y="224" width="32" height="18" rx="4"/>
+  <text class="cg-sub" x="418" y="260">chunks of rows</text>
+  <text class="cg-sub" x="418" y="275">(chunk_mb) keep its</text>
+  <text class="cg-sub" x="418" y="290">memory low</text>
+  <rect class="cg-box" x="586" y="150" width="134" height="164" rx="10"/>
+  <text class="cg-name" x="600" y="174">Block 3</text>
+  <text class="cg-sub" x="600" y="192">loads its share,</text>
+  <text class="cg-sub" x="600" y="207">runs the steps left</text>
+  <rect class="cg-cmd" x="600" y="224" width="32" height="18" rx="4"/>
+  <rect class="cg-cmd" x="638" y="224" width="32" height="18" rx="4"/>
+  <rect class="cg-cmd" x="676" y="224" width="32" height="18" rx="4"/>
+  <text class="cg-sub" x="600" y="260">chunks of rows</text>
+  <text class="cg-sub" x="600" y="275">(chunk_mb) keep its</text>
+  <text class="cg-sub" x="600" y="290">memory low</text>
+  <path class="cg-arrow" d="M380,330 L380,358" marker-end="url(#cg-bfhead)"/>
+  <rect class="cg-cmd" x="40" y="360" width="680" height="64" rx="10"/>
+  <text class="cg-name" x="58" y="386">Combine</text>
+  <text class="cg-sub" x="58" y="406">join the blocks' files, add up the trip matrices, run the steps that run once</text>
+  <text class="cg-sub" x="702" y="386" text-anchor="end">one saved run, as from one process</text>
+</svg>
