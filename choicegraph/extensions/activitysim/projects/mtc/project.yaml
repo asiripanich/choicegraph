@@ -9,7 +9,7 @@ inputs:                          # which file fills which table; `choicegraph ta
   zones:      {file: "{data_dir}/land_use", rename: {TAZ: zone_id, COUNTY: county_id}}
   households:
     file: "{data_dir}/households"
-    rename: {HHID: household_id, PERSONS: hhsize, workers: num_workers, VEHICL: auto_ownership_input, TAZ: home_zone}
+    rename: {HHID: household_id, PERSONS: hhsize, workers: num_workers, VEHICL: auto_ownership_input, TAZ: home_zone_id}
     draw: {vot_draw: {normal: vot}}      # a standard normal draw per household for its value of time
     sample: "{households}"
   persons:

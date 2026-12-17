@@ -147,7 +147,7 @@ These were decided by the project owner. Don't change them without being asked.
   `World._rows` or `Snapshot.table` into arithmetic. A model step is given only the columns
   describe lists for it, so a kind that reads a column by name declares it in its `reads`.
 - **Link names are nouns named after the target:** `person`, `household`,
-  `home_zone`, `workplace_zone`; plurals for many (`participants`).
+  `home_zone_id`, `workplace_zone_id` (the activitysim extension names a link as ActivitySim names the column, `_id` and all); plurals for many (`participants`).
 - **Extensions define their models; projects own specs, coefficients, preprocessors
   and the step list.** An extension's `models.yaml` says who chooses, where the
   choice goes and which kind runs it; a project's step `use:`s a model and gives

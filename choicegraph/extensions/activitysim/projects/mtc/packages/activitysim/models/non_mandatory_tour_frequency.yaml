@@ -29,9 +29,9 @@ prepare:
     # persons_merged columns
     person_income: household.income_in_thousands
     home_is_urban: household.home_is_urban
-    auOpRetail: household.home_zone.auOpRetail
-    trOpRetail: household.home_zone.trOpRetail
-    nmRetail: household.home_zone.nmRetail
+    auOpRetail: household.home_zone_id.auOpRetail
+    trOpRetail: household.home_zone_id.trOpRetail
+    nmRetail: household.home_zone_id.nmRetail
 alternatives:
 - alt
 keys:

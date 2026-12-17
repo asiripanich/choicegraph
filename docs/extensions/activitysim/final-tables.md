@@ -30,8 +30,11 @@ persons:
   rest: true                   # then every other stored column (the default when columns: is left out)
 ```
 
-- **Column names.** A link is written under its name with `_id` after it (`home_zone` as `home_zone_id`), the way ActivitySim
-  names a column that holds an id. Name `{origin: origin}` to keep a link's own name.
+- **Column names.** A link is written under its name with `_id` after it (`household` as `household_id`), the way ActivitySim
+  names a column that holds an id; a link whose name ends in `_id` already (`home_zone_id`, `workplace_zone_id`) is written as it is.
+  Name `{origin: origin}` to keep a link's own name.
+- **`fill(column, -1)`** is the column with its empty values replaced by the number: ActivitySim writes -1 for a person with no
+  workplace or school, where the link is empty.
 - **Derived columns** are formulas over the others, and there are often many more of them than stored columns, so `rest`
   leaves them out. Name the ones to write.
 - **`logsum(model)`** is the logsum the choice log holds for the chooser of that model; the table must be the model's choosers.

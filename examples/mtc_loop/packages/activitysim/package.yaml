@@ -27,7 +27,7 @@ steps:
   #       households: models/proto_households.csv
   #       persons: models/proto_persons.csv
   #       tours: models/proto_tours.csv
-  #     origins: {link: households.home_zone, size: 5000, weight: TOTPOP}   # ORIGIN_SAMPLE_SIZE, ORIGIN_WEIGHTING_COLUMN
+  #     origins: {link: households.home_zone_id, size: 5000, weight: TOTPOP}   # ORIGIN_SAMPLE_SIZE, ORIGIN_WEIGHTING_COLUMN
   #     destinations: 0.5                                                  # DESTINATION_SAMPLE_SIZE
   #     columns:
   #       workplace_location_accessibility: {step: workplace_location}
@@ -132,7 +132,7 @@ steps:
     description: the school escort trips in place of the escorted half tours' trips
     reads:
       - escort_bundles
-      - households.home_zone
+      - households.home_zone_id
       - tours.tour_type
       - tours.school_escort_direction
       - tours.school_esc_outbound

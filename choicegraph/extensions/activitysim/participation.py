@@ -3,9 +3,9 @@
 For every joint tour (tours with tour_category 'joint'), each member of the
 household of the tour's person is a candidate, unless the tour's composition
 rules them out (adults only, children only; persons.adult says which). The
-kind adds the candidates as tour_participants rows, keyed tour_id * 100 + PNUM
+kind adds the candidates as joint_tour_participants rows, keyed tour_id * 100 + PNUM
 as in ActivitySim, linked to the tour and the person, and runs the project's
-spec on them (unit: tour_participants; its prepare: block can reach person.,
+spec on them (unit: joint_tour_participants; its prepare: block can reach person.,
 tour. and person.household. columns, and windows.participant_overlaps).
 
 A tour's draw stands once its party fits the composition: two or more for an
@@ -19,7 +19,7 @@ the alternative that means taking part:
 With force: true (ActivitySim's FORCE_PARTICIPATION), a tour whose party still does not
 fit by then takes every candidate who could go, in place of an error.
 
-Afterwards the tour_participants rows are the participants, numbered 1.. by
+Afterwards the joint_tour_participants rows are the participants, numbered 1.. by
 person within each tour (participant_num), and they last for the run. Each
 tour's person becomes participant 1, tours.number_of_participants counts them,
 and tours.participants links each tour to its participants' persons.
@@ -33,7 +33,7 @@ import polars as pl
 from choicegraph.core.extensions import Kind
 from choicegraph.spec import SpecError
 
-TABLE = "tour_participants"
+TABLE = "joint_tour_participants"
 MAX_PNUM = 100  # ActivitySim's MAX_PARTICIPANT_PNUM
 
 

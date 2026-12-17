@@ -8,8 +8,8 @@ filter: chooser.is_out_of_home_worker
 coefficients: external_worker_identification.csv
 prepare:
   derived:
-    dist_to_external_zone: household.home_zone.dist_to_external_zone
-    nearest_external_work: household.home_zone.closest_external_zone.external_work
+    dist_to_external_zone: household.home_zone_id.dist_to_external_zone
+    nearest_external_work: household.home_zone_id.closest_external_zone.external_work
 alternatives: [work_external, work_internal]
 utilities:
 - p.coef_dist_to_nearest_ext_station[alt] * chooser.dist_to_external_zone

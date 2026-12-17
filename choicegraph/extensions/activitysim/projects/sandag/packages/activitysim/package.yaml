@@ -33,7 +33,7 @@ steps:
         households: models/proto_households.csv
         persons: models/proto_persons.csv
         tours: models/proto_tours.csv
-      origins: {link: households.home_zone, size: 5000, weight: pop}
+      origins: {link: households.home_zone_id, size: 5000, weight: pop}
       destinations: 100
       columns:                       # one for each number of cars
         workplace_location_accessibility_0: {step: workplace_location, where: {auto_ownership: 0}}
@@ -56,7 +56,7 @@ steps:
     as: {is_external_worker: work_external}
   - model: models/external_workplace_location.yaml
     kind: activitysim.location
-    link: workplace_zone
+    link: workplace_zone_id
     with: {keep: {workplace_modechoice_logsum: tour_mode_choice}}   # cdap reads it
   - use: activitysim.school_location
     with: {shadow_pricing: {method: simulation, max_iterations: 10, fail_threshold: 1}}
@@ -168,7 +168,7 @@ steps:
     description: the school escort trips in place of the escorted half tours' trips
     reads:
       - escort_bundles
-      - households.home_zone
+      - households.home_zone_id
       - tours.tour_type
       - tours.school_escort_direction
       - tours.school_esc_outbound

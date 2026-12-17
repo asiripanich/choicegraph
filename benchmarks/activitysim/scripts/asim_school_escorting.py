@@ -142,7 +142,7 @@ def preprocessor(csv: Path, constants: dict) -> dict[str, str]:
     flags = {f"reindex:persons:{k}": v for k, v in LINKS.items()}
     flags |= {f"reindex:persons:df.{k}": v for k, v in LINKS.items()}
     temps: dict[str, ast.AST] = {k: ast.Name(v, ast.Load()) for k, v in LINKS.items()}
-    temps["home_zone_id"] = ast.Name("home_zone", ast.Load())
+    temps["home_zone_id"] = ast.Name("home_zone_id", ast.Load())
     for stage in ("outbound", "inbound"):
         for c in ALT_COLS:
             temps[f"{c}_{stage}"] = ast.Attribute(ast.Name(f"escort_{stage}", ast.Load()), c, ast.Load())

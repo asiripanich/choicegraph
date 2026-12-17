@@ -53,8 +53,8 @@ prepare:
     tour_starts_in_peak: (start >= 6 and start <= 9) or (start >= 15 and start <= 18)
     # retail accessibility at home and at the destination, by the tour's mode
     hhacc: |-
-      where(tour_mode_is_transit, where(tour_starts_in_peak, person.household.home_zone.trPkRetail, person.household.home_zone.trOpRetail),
-      where(tour_mode_is_non_motorized, person.household.home_zone.nmRetail, 0))
+      where(tour_mode_is_transit, where(tour_starts_in_peak, person.household.home_zone_id.trPkRetail, person.household.home_zone_id.trOpRetail),
+      where(tour_mode_is_non_motorized, person.household.home_zone_id.nmRetail, 0))
     pracc: |-
       where(tour_mode_is_transit, where(tour_starts_in_peak, destination.trPkRetail, destination.trOpRetail),
       where(tour_mode_is_non_motorized, destination.nmRetail, 0))

@@ -31,7 +31,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-ENTITIES = ("households", "persons", "tours", "trips", "vehicles", "tour_participants")
+ENTITIES = ("households", "persons", "tours", "trips", "vehicles", "joint_tour_participants")
 
 
 def run(seed: int, out: Path, data: str, skims: str, method: str | None = None) -> None:
@@ -67,7 +67,7 @@ def asim_tables(d: Path) -> dict[str, pl.DataFrame]:
     r["vehicles"] = v.with_columns(
         body_type=parts.list.get(0), age=parts.list.get(1).cast(pl.Int64), fuel_type=parts.list.get(2)
     )
-    r["tour_participants"] = pl.read_csv(d / "final_joint_tour_participants.csv")
+    r["joint_tour_participants"] = pl.read_csv(d / "final_joint_tour_participants.csv")
     return r
 
 
@@ -203,7 +203,7 @@ def _joint(t):
         **per_household(j, "tour_type", hh, "joint "),
         **shares(j, "composition"),
         **means(j, ["number_of_participants"]),
-        "joint tour participants per household": len(t["tour_participants"]) / hh,
+        "joint tour participants per household": len(t["joint_tour_participants"]) / hh,
     }
 
 
