@@ -126,6 +126,7 @@ def test_cli(tmp_path, capsys):
                 "--out",
                 str(out),
                 "-q",
+                "--no-compile",  # compiling the kernels ahead takes seconds; tests/test_compile.py covers it
             ]
         )
         == 0
