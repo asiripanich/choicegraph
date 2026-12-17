@@ -1,7 +1,7 @@
 model: telecommute_status
 type: mnl
 unit: persons
-filter: chooser.is_worker                 # CHOOSER_FILTER_COLUMN_NAME, as in ActivitySim
+filter: chooser.is_worker
 coefficients: telecommute_status.csv
 alternatives: [telecommuting, commuting]
 # SANDAG ABM3's spec: the odds of telecommuting today are the days a week telecommuted

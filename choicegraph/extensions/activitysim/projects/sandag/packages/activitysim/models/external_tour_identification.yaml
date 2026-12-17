@@ -1,8 +1,6 @@
-# SANDAG ABM3's external_non_mandatory_identification.csv: which joint and non-mandatory tours
-# leave the region. ABM3 runs it on joint tours, then on non-mandatory tours, with one set of
-# coefficients, and so does package.yaml. Later models read the answer from is_external_tour.
-# ABM3's second run also sets the joint tours back to internal, after their destinations are
-# chosen; here they stay external. Nothing in ABM3 reads the column after that.
+# package.yaml runs it on joint and then on non-mandatory tours, with one set of coefficients, as ABM3 does.
+# ABM3's second run also sets the joint tours back to internal after their destinations are chosen; here they
+# stay external. Nothing in ABM3 reads the column after that.
 model: external_tour_identification
 unit: tours
 coefficients: external_tour_identification.csv

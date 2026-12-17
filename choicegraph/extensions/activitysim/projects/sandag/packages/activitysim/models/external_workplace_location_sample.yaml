@@ -1,5 +1,3 @@
-# The simpler model each external worker draws 30 stations from for external_workplace_location:
-# the same without the tour mode logsum, with the same coefficients file.
 model: external_workplace_location_sample
 unit: persons
 alternatives_from: zones

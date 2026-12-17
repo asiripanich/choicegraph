@@ -1,19 +1,16 @@
-# ActivitySim's non_mandatory_tour_frequency: imported from non_mandatory_tour_frequency.csv.
-# ActivitySim segments it by person type, one coefficient file each; here each coefficient
-# is indexed by chooser.ptype (0 where a segment leaves the term out). Persons who go out
-# that day (cdap_activity M or N) choose among the 96 alternatives of nmtf_alts.
+# ActivitySim's coefficient files per person type are one here, indexed by chooser.ptype (0 where a type leaves
+# a term out).
 model: non_mandatory_tour_frequency
 type: mnl
 unit: persons
 filter: chooser.cdap_activity == 'M' or chooser.cdap_activity == 'N'
 alternatives_from: nmtf_alts
-files: {nmtf_alts: non_mandatory_tour_frequency_alternatives.csv}   # where the table comes from: a file beside this spec
+files: {nmtf_alts: non_mandatory_tour_frequency_alternatives.csv}
 coefficients: non_mandatory_tour_frequency.csv
 prepare:
   python: windows.person_windows
   adds: [max_window]
   derived:
-    # non_mandatory_tour_frequency_annotate_persons_preprocessor.csv
     log_max_window: log(1 + max_window)
     medium_low_income: person_income > 20 and person_income <= 50
     medium_high_income: person_income > 50 and person_income <= 100
@@ -26,7 +23,6 @@ prepare:
     num_hh_joint_maint_tours: household.num_hh_joint_maint_tours
     num_hh_joint_social_tours: household.num_hh_joint_social_tours
     num_hh_joint_othdiscr_tours: household.num_hh_joint_othdiscr_tours
-    # persons_merged columns
     person_income: household.income_in_thousands
     home_is_urban: household.home_is_urban
     auOpRetail: household.home_zone_id.auOpRetail

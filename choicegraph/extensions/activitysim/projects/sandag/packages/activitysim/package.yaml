@@ -28,7 +28,7 @@ steps:
       - households.othdiscr_accessibility_0
       - households.othdiscr_accessibility_1
       - households.othdiscr_accessibility_2
-    with:                            # disaggregate_accessibility.yaml
+    with:
       templates:
         households: models/proto_households.csv
         persons: models/proto_persons.csv
@@ -83,11 +83,10 @@ steps:
   - use: activitysim.telecommute_status
   - stage: daily_pattern
     use: activitysim.cdap
-    with: {workers: [1, 2], children: [6, 7, 8]}   # cdap.yaml PERSON_TYPE_MAP
+    with: {workers: [1, 2], children: [6, 7, 8]}   # ptype codes
   - use: activitysim.mandatory_tour_frequency
     with: {counts: mtf_alts}
-  # Work first: a person who makes a work and a school tour schedules the work tour first, and
-  # university students' school tours have their own spec
+  # work first: a person with a work and a school tour schedules the work tour first
   - use: activitysim.mandatory_tour_scheduling
     spec: models/mandatory_tour_scheduling_work.yaml
   - use: activitysim.mandatory_tour_scheduling
@@ -105,7 +104,7 @@ steps:
   - python: escorting.tours
     description: the escort bundles, the pure escort tours, and the escorted tours moved to the school hours
     reads:
-      - persons.time_home_to_school            # the order: option below
+      - persons.time_home_to_school
       - households.school_escorting_outbound_cond
       - households.school_escorting_inbound
       - tours.tour_type
@@ -123,7 +122,7 @@ steps:
   - use: activitysim.external_joint_tour_identification
     spec: models/external_tour_identification.yaml
   - use: activitysim.joint_tour_participation
-    with: {force: true}   # FORCE_PARTICIPATION
+    with: {force: true}
   - use: activitysim.joint_tour_destination
     spec: models/non_mandatory_tour_destination.yaml
   - use: activitysim.external_joint_tour_destination
@@ -132,7 +131,7 @@ steps:
   - stage: non_mandatory_tours
     use: activitysim.non_mandatory_tour_frequency
     with:
-      order: [escort, shopping, othmaint, eatout, social, othdiscr]   # in the order of ABM3's file
+      order: [escort, shopping, othmaint, eatout, social, othdiscr]
       extend:
         probs: models/non_mandatory_tour_frequency_extension_probs.csv
         by: [ptype, has_mandatory_tour, has_joint_tour]
@@ -184,20 +183,19 @@ steps:
     writes: [trips, log]
     with: {purpose: trip_purpose, destination: trip_destination, max_iterations: 2}
   - use: activitysim.trip_scheduling
-    with: {first_hour: 0, relative: true}   # DEPART_ALT_BASE, scheduling_mode: relative (logic_version 2)
+    with: {first_hour: 0, relative: true}
   - use: activitysim.trip_mode_choice
   - python: escorting.trip_modes
     description: escorted children's school escort trips take their chauffeur's trip mode
     reads: [escort_bundles, trips.school_escort, trips.escort_participants, trips.trip_mode]
     writes: [trips.trip_mode]
   - use: activitysim.parking_location_choice
-  # ABM3's write_trip_matrices: trips between large zones (TAZs) by mode and period, a joint trip counting all its
-  # participants. The classes (trip_matrices.yaml) are named for ABM3's tables; the files and their tables are ABM3's
+  # trips between large zones (TAZs); the classes, files and tables are named as ABM3's
   - stage: outputs
     od_matrices:
       name: trip_matrices
       from: trips
-      mode_column: trip_mode         # the column: escorted children's modes are set after the choice
+      mode_column: trip_mode         # escorting changes some modes after the choice
       weight: num_participants       # a joint trip is one row
       origin: origin
       destination: destination
@@ -257,7 +255,6 @@ steps:
         "nmottrips_{period}.omx":
           WALK: WALK
           BIKE: BIKE
-  # ActivitySim's write_tables: final_households, final_persons, ... in outputs/activitysim (final_tables.yaml says which columns)
   - use: activitysim.write_tables
     description: ActivitySim's final tables for the SANDAG example's output_tables
     with: {tables: final_tables.yaml, format: parquet}

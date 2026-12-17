@@ -1,4 +1,3 @@
-# CDAP member utilities, from ActivitySim's cdap_indiv_and_hhsize1.csv
 model: cdap_indiv
 type: mnl
 unit: persons

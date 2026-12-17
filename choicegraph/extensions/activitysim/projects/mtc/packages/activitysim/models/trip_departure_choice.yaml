@@ -1,10 +1,7 @@
-# ARC's trip_departure_choice (stage two of its trip timing, after trip_scheduling_choice):
-# an alternative to trip_scheduling, used by projects that swap it in. Converted from ARC's
-# trip_departure_choice.csv (columns outbound and inbound, here the index out and in of
-# each coefficient) and trip_departure_choice_preprocessor.csv. Each trip between a leg's
-# first and last gets utilities for every number of hours at the stop before it; the kind adds up a
-# leg's trips for each split of the leg's hours (see the kind's description). ARC's row
-# that marks too many hours compares them with the hours out for trips back as well; kept.
+# An alternative to trip_scheduling (package.yaml shows how to swap it in), after trip_scheduling_choice.
+# Each trip between a leg's first and last gets utilities for every number of hours at the stop before it; the
+# kind adds up a leg's trips for each split of the leg's hours. ARC's row that marks too many hours compares
+# them with the hours out for trips back as well; kept.
 model: trip_departure_choice
 type: mnl
 unit: trips
@@ -14,7 +11,6 @@ alternatives_from:
 coefficients: trip_departure_choice.csv
 prepare:
   derived:
-    # the hours trip_scheduling_choice gave the trip's leg, which the kind reads
     leg_duration: where(outbound, tour.outbound_duration, tour.inbound_duration)
     direction: where(outbound, 'out', 'in')   # the index of ARC's coefficients
     outbound_duration: tour.outbound_duration

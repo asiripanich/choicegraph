@@ -1,12 +1,8 @@
-# ActivitySim's trip_purpose (prototype_mtc): each stop's purpose, drawn from the
-# observed shares in trip_purpose_probs.csv (ActivitySim's file, unchanged) for the
-# tour's primary purpose, the direction, the person type and the tour's start hour.
 # The last trip of each direction got its purpose from stop_frequency.
 model: trip_purpose
 unit: trips
 prepare:
   derived:
-    # trip_purpose_annotate_trips_preprocessor (primary_purpose is a trips column)
     person_type: >
       where(person.ptype == 1, 'PTYPE_FULL', where(person.ptype == 2, 'PTYPE_PART',
       where(person.ptype == 3, 'PTYPE_UNIVERSITY', where(person.ptype == 4, 'PTYPE_NONWORK',

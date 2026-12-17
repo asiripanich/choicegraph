@@ -1,7 +1,5 @@
-# SANDAG ABM3's cdap_indiv_and_hhsize1.csv: what M, N and H are worth to one member.
-# The constants for years before 2021 (PRE_COVID) are left out, but not works_from_home_2016:
-# ABM3 applies it in every year. age_under_35 uses the full-time workers' N for part-time
-# workers too, as ABM3 does.
+# Constants for years before 2021 (PRE_COVID) are left out, but not works_from_home_2016: ABM3 applies it every
+# year. age_under_35 uses the full-time workers' N for part-time workers too, as ABM3 does.
 model: cdap_indiv
 type: mnl
 unit: persons

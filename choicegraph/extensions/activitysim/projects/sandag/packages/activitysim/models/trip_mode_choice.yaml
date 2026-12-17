@@ -1,16 +1,6 @@
-# SANDAG ABM3's trip mode choice (trip_mode_choice.csv and its annotate preprocessor): a
-# nested logit over the 23 modes of tour_mode_choice.yaml, for a trip one way, from its origin
-# to its destination in the period it leaves. The tour's mode decides which modes are open.
-# trip_destination uses it for its logsums.
-#
-# The attributes have tour mode choice's names: ivt, wait, xwait, xwalk and access are minutes
-# as the person feels them (minutes x time factor), transfers is the transfer penalty and cost
-# is in cents.
-#
-# The calibration constants of trip_mode_choice.csv are by the tour's mode and purpose, summed
-# up from ABM3's tables: calib_individual and calib_joint, and calib_first and calib_last for
-# the first trip out and the last trip back when there are stops. Where ABM3 closes a mode with
-# a constant of -999, availability: says so instead.
+# The tour's mode decides which modes are open. The attributes are tour mode choice's.
+# Calibration constants are summed up from ABM3's tables into calib_individual, calib_joint, calib_first and
+# calib_last (by tour mode and purpose). Where ABM3 closes a mode with -999, availability: says so instead.
 #
 # Kept from ABM3 because its coefficients were calibrated with them:
 # - Parking costs only what the tour's main destination charges, split over the trips; the
@@ -81,12 +71,11 @@ skim_sets:                                     # od: on the way out, od_back: on
 attributes:
   out: chooser.outbound
   tf: chooser.time_factor
-  # the person's value of time and its bins: trips' columns, which write_trip_matrices reads too
+  # trips' columns, which write_trip_matrices reads too
   cost_sensitivity: chooser.cost_sensitivity
   vot_bin_da: chooser.vot_bin_da
   vot_bin_s2: chooser.vot_bin_s2
   vot_bin_s3: chooser.vot_bin_s3
-  # skims by the person's value of time (low, medium, high), and for driving alone by transponder
   da_dist: where(chooser.owns_transponder, where(vot_bin_da == 1, od.SOV_TR_L_DIST, where(vot_bin_da == 2, od.SOV_TR_M_DIST, od.SOV_TR_H_DIST)), where(vot_bin_da == 1, od.SOV_NT_L_DIST, where(vot_bin_da == 2, od.SOV_NT_M_DIST, od.SOV_NT_H_DIST)))
   da_time: where(chooser.owns_transponder, where(vot_bin_da == 1, od.SOV_TR_L_TIME, where(vot_bin_da == 2, od.SOV_TR_M_TIME, od.SOV_TR_H_TIME)), where(vot_bin_da == 1, od.SOV_NT_L_TIME, where(vot_bin_da == 2, od.SOV_NT_M_TIME, od.SOV_NT_H_TIME)))
   da_toll: where(chooser.owns_transponder, where(vot_bin_da == 1, od.SOV_TR_L_TOLLCOST, where(vot_bin_da == 2, od.SOV_TR_M_TOLLCOST, od.SOV_TR_H_TOLLCOST)), where(vot_bin_da == 1, od.SOV_NT_L_TOLLCOST, where(vot_bin_da == 2, od.SOV_NT_M_TOLLCOST, od.SOV_NT_H_TOLLCOST)))
@@ -108,17 +97,15 @@ attributes:
   share3: where(chooser.num_participants > 1, 1, 0.37)
   land_use_mix: orig.duden * orig.empden / max(orig.duden + orig.empden, 1e-9)
   walks_too_far: od.walkTime >= 60
-  # ride-hail waits: one lognormal draw at each end of the trip, at most 50 minutes
+  # ride-hail waits: one lognormal draw at each end of the trip
   _orig_tnc_wait: min(exp(orig.tnc_wait_mu + orig.tnc_wait_sigma * chooser.orig_tnc_draw), 50)
   _dest_tnc_wait: min(exp(dest.tnc_wait_mu + dest.tnc_wait_sigma * chooser.dest_tnc_draw), 50)
   _taxi_wait: min(exp(orig.taxi_wait_mu + orig.taxi_wait_sigma * chooser.orig_taxi_draw), 50)
-  # shuttles door to door: NEVs up to 3 miles, microtransit up to 4.5
   nev_available: orig.nev > 0 and orig.nev == dest.nev and s3_dist < 3
   microtransit_available: orig.microtransit > 0 and orig.microtransit == dest.microtransit and s3_dist < 4.5
   has_shuttle: nev_available or microtransit_available
   _nev_time: max(s3_dist / 17 * 60, s3_time)
   _microtransit_time: max(s3_dist / 30 * 60, s3_time)
-  # shuttles between the home end and the stop in place of ride-hail, for TNC_LOC, TNC_PRM and TNC_MIX
   _shuttle_dist_LOC: 25 / 60 * where(chooser.outbound, od.KNROUT_LOC_ACC, od.KNRIN_LOC_ACC)
   _nev_LOC: where(chooser.outbound, orig.nev, dest.nev) > 0 and _shuttle_dist_LOC < 3
   _microtransit_LOC: where(chooser.outbound, orig.microtransit, dest.microtransit) > 0 and _shuttle_dist_LOC < 4.5
@@ -299,7 +286,6 @@ utilities:
   - p.coef_xfer[purpose] * walk_transfers
   - p.coef_xferdrive[purpose] * drive_transfers
   - p.coef_income[purpose] * cost / cost_sensitivity
-  # walking and cycling
   - p.coef_walkTime[purpose] * walk_time
   - p.coef_oMix_nmot[purpose] * walk_mix
   - p.coef_dEmpDen_nmot[purpose] * walk_employment
@@ -309,12 +295,10 @@ utilities:
   - p.walk_tour_too_far * on_foot * walks_too_far
   - p.coef_bikeLogsum * bike_logsum
   - p.micro_access_too_far * too_far
-  # the person and the household
   - p.coef_dEmpDen_dTran[purpose] * drive_employment
   - p.coef_female[purpose, alt] * chooser.female
   - p.coef_hhsize3[purpose, alt] * (chooser.hhsize == 3)
   - p.coef_hhsize4p[purpose, alt] * (chooser.hhsize > 3)
-  # calibration constants
   - p.calib_individual[tour_by, purpose, alt] * (not chooser.joint_tour)
   - p.calib_joint[tour_by, purpose, alt] * chooser.joint_tour
   - p.calib_first[tour_by, purpose, alt] * (chooser.outbound and chooser.trip_num == 1 and chooser.trip_count > 1)
@@ -322,7 +306,6 @@ utilities:
   - p.calib_no_auto[tour_by, purpose, alt] * (chooser.auto_ownership == 0)
   - p.calib_few_autos[tour_by, purpose, alt] * (chooser.auto_ownership > 0 and chooser.auto_ownership < chooser.num_adults)
   - p.calib_shuttle * by_shuttle
-# the modes open to a trip, by the tour's mode (tour_by)
 availability:
   DRIVEALONE: >-
     (chooser.age >= 16 or chooser.no_car and chooser.age >= 13) and chooser.num_participants == 1

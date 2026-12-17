@@ -1,5 +1,4 @@
-# ActivitySim's summarize (prototype_mtc's summarize.csv): the same summaries, under the
-# same names, written to summaries/<name>.csv by `choicegraph run --out`.
+# written to summaries/<name>.csv by `choicegraph run --out`
 summaries:
   households_count:  {from: households, stat: count}
   persons_count:     {from: persons, stat: count}

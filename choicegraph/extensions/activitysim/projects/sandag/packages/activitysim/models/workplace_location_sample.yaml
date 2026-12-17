@@ -1,6 +1,4 @@
-# ABM3's workplace_location_sample.csv: the simpler model each worker draws 30 zones from for
-# workplace_location. It is workplace_location without the tour mode logsum and the calibration
-# constants, with the same coefficients file; it reads the columns workplace_location prepares.
+# Reads the columns workplace_location's prepare: makes.
 model: workplace_location_sample
 unit: persons
 alternatives_from: zones
@@ -37,7 +35,7 @@ utilities:
       + p.size_emp_utl[occupation] * dest.emp_utl
       + p.size_emp_whl[occupation] * dest.emp_whl
       + p.size_emp_mil[occupation] * dest.emp_mil)
-availability:         # jobs of a kind the occupation counts
+availability:
   zone: >-
     where(chooser.occupation == 'military', dest.emp_mil,
     dest.emp_accm + dest.emp_bus_svcs + dest.emp_con + dest.emp_educ + dest.emp_ent + dest.emp_fin_res_mgm + dest.emp_food + dest.emp_gov + dest.emp_hlth + dest.emp_mnf + dest.emp_oth + dest.emp_ret + dest.emp_utl + dest.emp_whl

@@ -1,6 +1,4 @@
-# Peak accessibility: out in the AM period, back in the PM period.
-# Each option is a zone column: log(1 + the sum over destination zones of its expression),
-# as in ActivitySim's compute_accessibility. Constants from accessibility.yaml are in accessibility.csv.
+# Each option is a zone column: log(1 + the sum over destination zones of its expression).
 model: accessibility_peak
 unit: zones
 od:

@@ -1,7 +1,5 @@
-# ActivitySim's final_* tables of the SANDAG example: its output_tables, in ActivitySim's names. The id columns come first:
-# the table's own key, then its parent keys nearest to farthest (trips: tour, person, household), then any other id column.
-# Then every stored column and every derived column follows, as the writer writes them. accessibility lists its exact columns (`only: true`).
-# A link is written as <link>_id.
+# ActivitySim's output_tables. Id columns come first (own key, parent keys nearest to farthest, then other ids),
+# then every stored and derived column (`only: true`: the listed ones alone). A link is written as <link>_id.
 households:
   file: final_households
   columns:

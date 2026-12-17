@@ -1,6 +1,4 @@
-# ActivitySim's trip_destination_sample.csv: the simpler model each stop draws 30 zones
-# from: the destination model without the trip mode logsums. Its inbound proximity to
-# home reads the distance from the trip's origin, as ActivitySim's sample spec does.
+# Its inbound proximity to home reads the distance from the trip's origin, as ActivitySim's sample spec does.
 model: trip_destination_sample
 unit: trips
 alternatives_from: zones
@@ -14,8 +12,6 @@ attributes:
   tour_mode_is_walk: chooser.tour_mode == 'WALK'
   tour_mode_is_bike: chooser.tour_mode == 'BIKE'
   detour_distance: od.DIST + dp.DIST
-  # "no attractions": the zone has none of the purpose's size columns (those with a
-  # non-zero weight in the trip rows of destination_choice_size_terms.csv)
   attractions: >
     where(chooser.purpose == 'work', dest.RETEMPN + dest.FPSEMPN + dest.HEREMPN + dest.OTHEMPN + dest.AGREMPN + dest.MWTEMPN,
       where(chooser.purpose == 'escort', dest.TOTHH + dest.RETEMPN + dest.HEREMPN + dest.AGE0519 + dest.HSENROLL,

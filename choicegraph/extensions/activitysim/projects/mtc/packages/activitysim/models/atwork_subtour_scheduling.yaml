@@ -1,23 +1,19 @@
-# ActivitySim's atwork_subtour_scheduling: imported from tour_scheduling_atwork.csv.
-# Rounds by tour_num inside each parent work tour's span (its start..end hours free, the
-# rest of the day taken), so a second subtour fits around the first. ActivitySim computes
-# no mode logsum here; 30 below is its constant time_cap.
+# Rounds by tour_num inside the parent work tour's hours, so a second subtour fits around the first.
+# 30 below is ActivitySim's constant time_cap.
 model: atwork_subtour_scheduling
 type: mnl
 unit: tours
 filter: chooser.tour_category == 'atwork'
 sequence: {rounds: tour_num, timetable: parent_tour, inside: [start, end], keep: [start, end, duration]}
 alternatives_from: tdd_alts
-files: {tdd_alts: tour_departure_and_duration_alternatives.csv}   # where the table comes from: a file beside this spec
+files: {tdd_alts: tour_departure_and_duration_alternatives.csv}
 coefficients: atwork_subtour_scheduling.csv
 prepare:
   derived:
-    # tours merged with persons_merged, as ActivitySim's scheduling choosers are
     num_mand: person.num_mand
     num_joint_tours: person.num_joint_tours
     num_non_mand: person.num_non_mand
-    # tour_scheduling_atwork_preprocessor.csv: off-peak auto time from the workplace (the
-    # parent tour's destination, the subtour's origin) to the subtour's destination and back
+    # the subtour's origin is its parent tour's destination
     sovtimemd: skim('SOV_TIME', 'MD', parent_tour.destination, destination)
     sovtimemd_t: skim('SOV_TIME', 'MD', destination, parent_tour.destination)
 alternatives:

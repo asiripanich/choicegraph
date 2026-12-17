@@ -1,6 +1,5 @@
-# SANDAG ABM3's transponder_ownership.csv and its preprocessor: which households have a toll
-# transponder. Those with a vehicle from 2029 on, or a self-driving one, always do.
-# The constant for years before 2021 (PRE_COVID) is left out, as is everyone_owns, which is 0.
+# Households with a vehicle from 2029 on, or a self-driving one, always have one. The constant for years before
+# 2021 (PRE_COVID) is left out, as is everyone_owns, which is 0.
 model: transponder_ownership
 unit: households
 coefficients: transponder_ownership.csv

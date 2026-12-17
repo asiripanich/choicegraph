@@ -1,67 +1,31 @@
 package: activitysim
 description: ActivitySim's models in prototype_mtc's order. The extension defines each model; this project gives its spec and coefficients.
 steps:
-  # Long-term choices are made inside the loop, as MTC's Travel Model One does in each feedback
-  # pass, so people react to congestion. Every pass starts from the tables as they were before the
-  # loop: the choices, the zones' accessibilities and the vehicles are made again, not added to.
   - stage: accessibility
     use: activitysim.accessibility
     spec: models/accessibility_peak.yaml
   - use: activitysim.accessibility
     spec: models/accessibility_offpeak.yaml
-  # prototype_mtc_extended's disaggregate accessibility (disaggregate_accessibility.yaml):
-  # location logsums of a made-up population in every zone, onto the households. No model in
-  # this list reads them, and the step's time grows with the square of the number of zones, so
-  # it is off. Uncomment it for a model that does, such as SANDAG ABM3's specs:
-  # - python: disaggregate.accessibility
-  #   description: destination choice logsums of made-up households in each zone, averaged onto the households
-  #   skims: [DIST]
-  #   reads: [zones, households]
-  #   writes:
-  #     - households.workplace_location_accessibility
-  #     - households.school_location_accessibility
-  #     - households.shopping_accessibility
-  #     - households.othdiscr_accessibility
-  #   with:
-  #     templates:
-  #       households: models/proto_households.csv
-  #       persons: models/proto_persons.csv
-  #       tours: models/proto_tours.csv
-  #     origins: {link: households.home_zone_id, size: 5000, weight: TOTPOP}   # ORIGIN_SAMPLE_SIZE, ORIGIN_WEIGHTING_COLUMN
-  #     destinations: 0.5                                                  # DESTINATION_SAMPLE_SIZE
-  #     columns:
-  #       workplace_location_accessibility: {step: workplace_location}
-  #       school_location_accessibility: {step: school_location}
-  #       shopping_accessibility: {step: non_mandatory_tour_destination, where: {tour_type: shopping}}
-  #       othdiscr_accessibility: {step: non_mandatory_tour_destination, where: {tour_type: othdiscr}}
-  #     merge_on: [auto_ownership_input, income_segment]   # MERGE_ON by; auto ownership is the input's until the model runs
-  #     nearest: {skim: DIST, period: MD}                  # NEAREST_METHOD skims
-  # prototype_mtc_extended's shadow_pricing.yaml
   - stage: long_term
     use: activitysim.school_location
   - use: activitysim.workplace_location
   - use: activitysim.auto_ownership
   - use: activitysim.free_parking
-  # from prototype_mtc_extended, which runs on the same data
   - stage: vehicles
     python: vehicles.initialize_vehicles
     description: one vehicle per car each household owns, for the run
     reads: [households.auto_ownership]
     writes: [vehicles]
   - use: activitysim.vehicle_type_choice
-  # prototype_mtc again
   - stage: daily_pattern
     use: activitysim.cdap
-    with: {workers: [1, 2], children: [6, 7, 8]}   # cdap.yaml PERSON_TYPE_MAP
+    with: {workers: [1, 2], children: [6, 7, 8]}   # ptype codes
   - use: activitysim.mandatory_tour_frequency
     with: {counts: mtf_alts}
-  # ActivitySim's SPEC_SEGMENTS: work, then school (university students' school tours use
-  # the school spec with the univ mode choice logsum)
   - use: activitysim.mandatory_tour_scheduling
     spec: models/mandatory_tour_scheduling_work.yaml
   - use: activitysim.mandatory_tour_scheduling
     spec: models/mandatory_tour_scheduling_school.yaml
-  # prototype_mtc_extended's school escorting, in its order: after mandatory tour scheduling
   - stage: school_escorting
     python: escorting.participants
     description: the children to escort to school and the adults who could take them, for the run
@@ -73,7 +37,7 @@ steps:
   - python: escorting.tours
     description: the escort bundles, the pure escort tours, and the escorted tours moved to the school hours
     reads:
-      - persons.time_home_to_school            # the order: option below
+      - persons.time_home_to_school
       - households.school_escorting_outbound_cond
       - households.school_escorting_inbound
       - tours.tour_type
@@ -86,11 +50,6 @@ steps:
       - tdd_alts
     writes: [escort_bundles, tours]
     with: {order: time_home_to_school}   # drop-off order: nearest school first
-  # prototype_mtc again
-  # SANDAG ABM3 chooses joint tours and their parties at once: to run it, put this step in
-  # place of joint_tour_frequency and joint_tour_composition
-  #   - use: activitysim.joint_tour_frequency_composition
-  #     spec: models/joint_tour_frequency_composition.yaml
   - stage: joint_tours
     use: activitysim.joint_tour_frequency
     with: {counts: jtf_alts}
@@ -111,8 +70,8 @@ steps:
   - use: activitysim.non_mandatory_tour_destination
   - use: activitysim.non_mandatory_tour_scheduling
   - stage: tour_mode
-    use: activitysim.vehicle_allocation   # prototype_mtc_extended
-    with: {levels: [1, 2, 3.5]}   # OCCUPANCY_LEVELS
+    use: activitysim.vehicle_allocation
+    with: {levels: [1, 2, 3.5]}
   - use: activitysim.tour_mode_choice
   - python: escorting.tour_modes
     description: escorted children's school tours take their chauffeur's tour mode
@@ -146,26 +105,19 @@ steps:
     description: another try for the legs whose stops found no zone; what still fails is dropped
     reads: [trips, log]
     writes: [trips, log]
-    with: {purpose: trip_purpose, destination: trip_destination, max_iterations: 5}   # MAX_ITERATIONS
-  # ARC chooses the hours each tour spends on its stops, then each trip's hour: to run it,
-  # put these two steps in place of trip_scheduling
-  #   - use: activitysim.trip_scheduling_choice
-  #     spec: models/trip_scheduling_choice.yaml
-  #   - use: activitysim.trip_departure_choice
-  #     spec: models/trip_departure_choice.yaml
+    with: {purpose: trip_purpose, destination: trip_destination, max_iterations: 5}
   - use: activitysim.trip_scheduling
-    with: {first_hour: 5, max_iterations: 100}   # DEPART_ALT_BASE, MAX_ITERATIONS
+    with: {first_hour: 5, max_iterations: 100}
   - use: activitysim.trip_mode_choice
   - python: escorting.trip_modes
     description: escorted children's school escort trips take their chauffeur's trip mode
     reads: [escort_bundles, trips.school_escort, trips.escort_participants, trips.trip_mode]
     writes: [trips.trip_mode]
-  # ActivitySim's write_trip_matrices: trips by mode and period, origin to destination
   - stage: outputs
     od_matrices:
       name: trip_matrices
       from: trips
-      mode_column: trip_mode         # the column: escorted children's modes are set after the choice
+      mode_column: trip_mode         # escorting changes some modes after the choice
       weight: number_of_participants   # a joint trip is one row
       origin: origin
       destination: destination
@@ -178,7 +130,6 @@ steps:
     with:
       matrices: trip_matrices
       files: {EA: trips_ea.omx, AM: trips_am.omx, MD: trips_md.omx, PM: trips_pm.omx, EV: trips_ev.omx}
-  # ActivitySim's summarize: summaries.yaml, with the distances its preprocessor works out
   - python: summaries.trip_distances
     description: each trip's distance by car and on foot or by bike, from the skims
     reads: [trips.trip_mode, trips.depart_period]
@@ -186,7 +137,7 @@ steps:
     skims: [SOV_DIST, HOV2_DIST, HOV3_DIST, SOVTOLL_DIST, HOV2TOLL_DIST, HOV3TOLL_DIST, DRV_COM_WLK_DDIST, DRV_EXP_WLK_DDIST, DRV_HVY_WLK_DDIST, DRV_LOC_WLK_DDIST, DRV_LRF_WLK_DDIST, DISTWALK, DISTBIKE]
     with:
       columns:
-        auto_distance:                 # summarize_preprocessor.csv: a shared taxi or TNC is a shared ride
+        auto_distance:                 # a shared taxi or TNC is a shared ride
           DRIVEALONEFREE: SOV_DIST
           DRIVEALONEPAY: SOVTOLL_DIST
           SHARED2FREE: HOV2_DIST
@@ -204,8 +155,6 @@ steps:
         nonmotorized_distance:
           WALK: DISTWALK
           BIKE: DISTBIKE
-  # ActivitySim's write_tables: final_households, final_persons, ... in outputs/activitysim, once the loop has settled
-  # (final_tables.yaml is the starter's: ActivitySim's column names and order)
   - use: activitysim.write_tables
     description: ActivitySim's final tables, in its column names and order
     with: {tables: final_tables.yaml, format: parquet}

@@ -1,7 +1,5 @@
-# SANDAG ABM3's tour_scheduling_university.csv: the half hours (1 to 48) a university student's
-# school tour starts and ends in, against a usual start in 11 (8:00 to 8:30) and length of 8
-# (4 hours), up to a limit. ABM3 has more terms for a first school tour with a work tour after
-# it. They never apply, for work comes first when a person makes both; left out.
+# Half hours: the usual start is 11 (8:00 to 8:30), the usual length 8, up to a limit. ABM3's terms for a first
+# school tour with a work tour after it never apply (work comes first when a person makes both); left out.
 model: mandatory_tour_scheduling_univ
 type: mnl
 unit: tours
@@ -9,14 +7,13 @@ filter: chooser.tour_type == 'school' and person.is_university
 logsums: {tour_mode_choice: tour_mode_choice.yaml}
 sequence: {rounds: tour_num, timetable: person, carry: [start, end], keep: [start, end, duration]}
 alternatives_from: tdd_alts
-files: {tdd_alts: tour_departure_and_duration_alternatives.csv}   # where the table comes from: a file beside this spec
+files: {tdd_alts: tour_departure_and_duration_alternatives.csv}
 coefficients: mandatory_tour_scheduling_univ.csv
 prepare:
   python: waits.ride_hail_draws
   adds: [orig_taxi_draw, dest_taxi_draw, orig_tnc_draw, dest_tnc_draw]
   derived:
-    # what the tour mode logsum reads (tour_mode_choice.yaml); the periods and the duration
-    # come from each alternative (logsum_inputs), and no vehicle is allocated yet
+    # the periods and duration come from each alternative (logsum_inputs); no vehicle is allocated yet
     tour_purpose: "'univ'"
     origin: person.home_zone_id
     is_joint: "False"

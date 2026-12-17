@@ -1,23 +1,19 @@
-# ActivitySim's joint_tour_frequency_composition, from the SANDAG ABM3 example's
-# joint_tour_frequency_composition.csv and _coeffs.csv: each household chooses its joint tours
-# and their parties at once, among the 150 alternatives of jtfc_alts (one or two tours; there
-# is no alternative with none). The MTC starter runs joint_tour_frequency and
-# joint_tour_composition instead; package.yaml shows how to swap them for this step.
+# One or two tours chosen with their parties at once; package.yaml shows how to use it in place of
+# joint_tour_frequency and joint_tour_composition.
 # Terms are kept as SANDAG wrote them, including:
 # - the "1 visiting tour" constant tests social == 2, as the 2 visiting tour constant does
 # - the income 30-60k "eating out" term multiplies by othmaint
 # - the driving-age children "children party" term tests party == 1 (adults)
 # - the maintenance HOV accessibility term reads shopping_accessibility
-# SANDAG's households choose when CDAP gave them a joint tour (has_joint_tour), from CDAP's
-# joint tour option; here they choose with participates_in_jtf_model, as MTC's do.
-# shopping_accessibility and othdiscr_accessibility come from disaggregate accessibility,
-# which package.yaml leaves off, so they are 0.
+# SANDAG's households choose when CDAP gave them a joint tour (has_joint_tour); here they choose with
+# participates_in_jtf_model, as MTC's do. package.yaml leaves disaggregate accessibility off, so
+# shopping_accessibility and othdiscr_accessibility are 0.
 model: joint_tour_frequency_composition
 type: mnl
 unit: households
 filter: chooser.participates_in_jtf_model
 alternatives_from: jtfc_alts
-files: {jtfc_alts: joint_tour_frequency_composition_alternatives.csv}   # where the table comes from: a file beside this spec
+files: {jtfc_alts: joint_tour_frequency_composition_alternatives.csv}
 coefficients: joint_tour_frequency_composition.csv
 prepare:
   python: windows.household_overlaps

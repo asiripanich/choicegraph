@@ -1,13 +1,10 @@
-# SANDAG ABM3's at-work subtour frequency: how many subtours (eat, business, maint) each work
-# tour has. The step's with: names the alternatives file (counts:).
-#
-# Left out: the term for work tours driven alone, as it looks for modes ABM3 does not have
-# (DRIVEALONEFREE and DRIVEALONEPAY) and so never applies.
+# Left out: the term for work tours driven alone. It looks for modes ABM3 does not have (DRIVEALONEFREE and
+# DRIVEALONEPAY), so it never applies.
 model: atwork_subtour_frequency
 type: mnl
 unit: tours
 coefficients: atwork_subtour_frequency.csv
-files: {subtour_alts: atwork_subtour_frequency_alternatives.csv}   # where the table comes from: a file beside this spec
+files: {subtour_alts: atwork_subtour_frequency_alternatives.csv}
 filter: chooser.tour_type == 'work'
 prepare:
   derived:
@@ -36,7 +33,6 @@ utilities:
   - p.medium_income[alt] * (chooser.income_segment == 2)
   - p.high_income[alt] * (chooser.income_segment > 2)
   - p.no_cars[alt] * (chooser.auto_ownership == 0)
-  # the person's other tours
   - p.discr_tours_full_time[alt] * (chooser.pemploy == 1) * chooser.num_discr_tours
   - p.discr_tours_part_time[alt] * (chooser.pemploy == 2) * chooser.num_discr_tours
   - p.eatout_tours[alt] * chooser.num_eatout_tours
@@ -46,7 +42,6 @@ utilities:
   - p.joint_discr_tours[alt] * chooser.num_joint_discr
   - p.two_work_tours[alt] * (chooser.num_work_tours == 2)
   - p.non_mandatory_tours[alt] * chooser.works_or_studies * chooser.num_non_mand
-  # the work tour and the work place; the duration is in half hours
   - p.log_duration[alt] * log(chooser.duration + 0.5)
   - p.urban_workplace[alt] * (chooser.work_zone_area_type < 4)
   - p.suburban_workplace[alt] * (chooser.work_zone_area_type > 3 and chooser.work_zone_area_type < 6)

@@ -1,13 +1,8 @@
-# ABM3's parking_location_choice: each drive trip to a zone that charges for parking
-# (parking_type 1) chooses where to park, among those zones, by the parking spaces there
-# and how far it is to walk on to the destination. ABM3 splits the trips into four segments
-# by tour id, all with the same coefficients, so here they are one.
-#
-# Left out: the spec's two parking cost rows read the trip's own cost_parking, which is the
-# same for every zone a trip can park in, so they don't change the choice.
+# ABM3's four segments by tour id have the same coefficients, so here they are one. Left out: the two parking cost
+# rows read the trip's own cost_parking, the same for every zone, so they don't change the choice.
 model: parking_location_choice
 unit: trips
-filter: chooser.is_park_eligible            # CHOOSER_FILTER_COLUMN_NAME
+filter: chooser.is_park_eligible
 alternatives_from: zones
 # vd.: from the parking zone on to the trip's destination (pd_skims), DISTWALK is a skim
 # between pairs of small zones
@@ -15,7 +10,7 @@ od: {orig: chooser.origin, dest: chooser.destination, via: alt}
 coefficients: parking_location_choice.csv
 
 prepare:
-  derived:   # parking_location_choice_annotate_trips_preprocessor.csv
+  derived:
     is_park_eligible: >
       (trip_mode == 'DRIVEALONE' or trip_mode == 'SHARED2' or trip_mode == 'SHARED3')
       and purpose != 'home' and destination.parking_type == 1
@@ -28,4 +23,3 @@ availability:
   zone: >-
     alt.is_parking_zone and alt.parking_spaces > 0 and vd.DISTWALK != 0
     and not (vd.DISTWALK > 0.75 and alt.zone_id != chooser.destination)
-  # was zone: alt.is_parking_zone                 # ALTERNATIVE_FILTER_COLUMN_NAME

@@ -1,7 +1,5 @@
-# SANDAG ABM3's external_worker_identification.csv: which workers work outside the region.
-# The external.nearest_station step finds each zone's nearest station on the region's edge.
-# The constant for years before 2021 (PRE_COVID) is left out. So is coef_part_time: ABM3
-# compares a true or false column with the text 'TRUE', so its term is always 0.
+# The constant for years before 2021 (PRE_COVID) is left out. So is coef_part_time: ABM3 compares a true or false
+# column with the text 'TRUE', so its term is always 0.
 model: external_worker_identification
 unit: persons
 filter: chooser.is_out_of_home_worker

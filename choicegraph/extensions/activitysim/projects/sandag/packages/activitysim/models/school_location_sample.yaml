@@ -1,6 +1,4 @@
-# ABM3's school_location_sample.csv: the simpler model each student draws 30 zones from for
-# school_location. It is school_location without the tour mode logsum and the calibration
-# constants, with the same coefficients file; it reads the columns school_location prepares.
+# Reads the columns school_location's prepare: makes.
 model: school_location_sample
 unit: persons
 alternatives_from: zones

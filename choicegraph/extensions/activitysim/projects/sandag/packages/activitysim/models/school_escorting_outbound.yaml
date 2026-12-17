@@ -1,17 +1,12 @@
-# SANDAG ABM3's school escorting, outbound stage (school_escorting_outbound.csv). A household with
-# children to escort picks one of escort_alts' bundles: which children go together, and whether
-# a chauffeur takes them on the way to their own tour (ride share, odd chauf) or as a trip of its
-# own (pure escort, even chauf). ActivitySim's coef_unavail terms are the availability: conditions.
-#
-# The terms and coefficients are prototype_mtc_extended's, so utilities: and availability: are
-# the MTC project's. The prepare: block is ABM3's school_escorting_preprocessor_outbound.csv, with its
-# own skims and half-hour periods, translated by benchmarks/activitysim/scripts/asim_school_escorting.py
-# (its docstring says how).
+# A bundle says which children go together, and whether a chauffeur takes them on the way to their own tour
+# (ride share, odd chauf) or as a trip of its own (pure escort, even chauf).
+# utilities:, availability: and the coefficients are the MTC project's; prepare: is ABM3's preprocessor,
+# translated by benchmarks/activitysim/scripts/asim_school_escorting.py.
 model: school_escorting_outbound
 type: mnl
 unit: households
 alternatives_from: escort_alts
-files: {escort_alts: school_escorting_alts.csv}   # where the table comes from: a file beside this spec
+files: {escort_alts: school_escorting_alts.csv}
 coefficients: school_escorting_outbound.csv
 prepare:
   derived:

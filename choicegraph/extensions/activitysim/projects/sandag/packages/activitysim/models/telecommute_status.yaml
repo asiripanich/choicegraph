@@ -1,5 +1,4 @@
-# SANDAG ABM3's telecommute_status.csv: the odds of telecommuting today are the days a week
-# telecommuted against the days commuted, of five.
+# The odds of telecommuting today are the days a week telecommuted against the days commuted, of five.
 model: telecommute_status
 unit: persons
 filter: chooser.is_worker
