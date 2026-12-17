@@ -365,7 +365,9 @@ def import_model(
             for column in columns:
                 if column in prepare:
                     tables.agg_derived.setdefault(table, {})[column] = prepare.pop(column)
-    prepare = {**_household_columns(got.yaml, prepare, unit, tables), **prepare}
+    for table, made in (over.get("aggregates") or {}).items():  # counts of the household's tours a later spec reads
+        tables.agg_derived.setdefault(table, {}).update(made)
+    prepare = {**_household_columns(got.yaml, prepare, unit, tables), **(over.get("prepare") or {}), **prepare}
     if prepare or over.get("windows"):
         pblock: dict = {}
         if over.get("windows"):  # columns a python hook makes (the time windows' overlaps)
@@ -437,11 +439,16 @@ def _import_probabilities(
 def _household_columns(spec: dict, prepare: dict, unit: str, tables: Tables) -> dict[str, str]:
     """A tour's or trip's spec reads its household's columns (hhsize, income) as the chooser's own, as
     ActivitySim's merged tables have them: the link of a link is a prepare: column."""
-    if unit not in ("tours", "trips"):
+    if unit not in ("tours", "trips", "joint_tour_participants"):
         return {}
     text = yaml.dump(spec)
     own = set(tables.columns.get(unit, [])) | set(prepare)
     out: dict[str, str] = {}
+    if unit == "joint_tour_participants":  # ActivitySim's participants: the persons' columns, merged
+        for column in tables.columns.get("persons", []):
+            if column not in own and re.search(rf"chooser\.{re.escape(column)}\b", text):
+                out[column] = f"person.{column}"
+        own |= set(out)
     for column in tables.columns.get("households", []):
         if column not in own and re.search(rf"chooser\.{re.escape(column)}\b", text):
             out[column] = (

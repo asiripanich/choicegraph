@@ -193,3 +193,16 @@ def test_tdd_alternatives_have_the_starter_columns(imported):
     assert want, "the starter has no tdd_alts columns"
     for column in ("duration", "out_period", "in_period", "ls_duration_work", "ls_duration_school"):
         assert " ".join(str(got[column]).split()) == " ".join(str(want[column]).split()), column
+
+
+LEFT = {"accessibility", "trip_destination"}  # the models whose rows are not all converted yet
+
+
+def test_only_the_models_not_yet_converted_have_rows_left(imported):
+    """`choicegraph lint` of the imported project says what is left to run it: the models in LEFT, nothing else."""
+    left = {
+        model
+        for model in (p.stem for p in (imported / "packages/activitysim/models").glob("*.yaml"))
+        if "not_imported" in yaml.safe_load((imported / f"packages/activitysim/models/{model}.yaml").read_text())
+    }
+    assert left == LEFT

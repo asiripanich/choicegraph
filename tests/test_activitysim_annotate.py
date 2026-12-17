@@ -193,3 +193,80 @@ def test_a_tour_reads_counts_of_its_household_and_person_and_the_period_of_an_ho
     assert result.derived["dist"] == "skim('DIST', 'MD', person.home_zone_id, destination)"
     assert result.derived["dist_md"] == "skim('SOV_TIME', 'MD', person.home_zone_id, destination)"
     assert result.aggregates["persons"].popitem()[1] == "count(tours, tour_type == 'work')"
+
+
+def test_a_counting_lambda_that_fills_its_own_query_counts_what_the_call_names(tmp_path):
+    """_PEMPLOY_CDAP_PATTERN_COUNT(PEMPLOY_FULL, 'H', households, persons) counts persons whose pemploy is
+    PEMPLOY_FULL and cdap_activity is 'H', not 'the persons that match the first argument'."""
+    csv = tmp_path / "a.csv"
+    csv.write_text(
+        "Description,Target,Expression\n"
+        ",_PTYPE_COUNT,\"lambda ptype, activity, households, persons: persons.query('ptype == %s and "
+        "cdap_activity==\\'%s\\'' % (ptype, activity)).groupby('household_id').size()"
+        '.reindex(households.index).fillna(0)"\n'
+        ",home_nonwork,\"_PTYPE_COUNT(4, 'H', households, persons).clip(0,3)\"\n"
+        ",home_full,\"_PTYPE_COUNT(PEMPLOY_FULL, 'N', households, persons)\"\n"
+    )
+    state = annotate.State(
+        constants={"PEMPLOY_FULL": 1},
+        columns={"persons": {"ptype", "cdap_activity"}, "households": {"hhsize"}},
+    )
+    result = annotate.Annotated()
+    annotate.translate_file(str(csv), "households", state, result)
+    assert result.skipped == []
+    assert result.derived["home_nonwork"] == "min(max(count(members, ptype == 4 and cdap_activity == 'H'), 0), 3)"
+    assert result.derived["home_full"] == "count(members, ptype == 1 and cdap_activity == 'N')"
+
+
+def test_participants_read_their_person_tour_and_household(tmp_path):
+    """joint_tour_participation's `participants` is the person merged with the tour and the household."""
+    got = run(
+        tmp_path,
+        "joint_tour_participants",
+        [
+            ",person_is_full,participants.ptype == 1",
+            ",tour_type_is_eat,participants.tour_type=='eat'",
+            ",high_income,participants.income > 60",
+        ],
+        columns={**COLUMNS, "joint_tour_participants": set(), "tours": {"tour_type", "composition"}},
+    )
+    assert got.skipped == []
+    assert got.derived["person_is_full"] == "person.ptype == 1"
+    assert got.derived["tour_type_is_eat"] == "tour.tour_type == 'eat'"
+    assert got.derived["high_income"] == "person.household.income > 60"
+
+
+def test_a_tour_set_and_the_participants_of_joint_tours_are_counted_for_their_owner(tmp_path):
+    """nmtf: persons read their household's joint tours (_JOINT_TOURS = tours[...]); a tour reads the
+    joint tours its person goes on (joint_tour_participants.groupby('person_id'))."""
+    csv = tmp_path / "a.csv"
+    csv.write_text(
+        "Description,Target,Expression\n"
+        ",_JOINT_TOURS,tours[tours.tour_category=='joint']\n"
+        ",num_hh_joint,\"reindex_i(_JOINT_TOURS.groupby('household_id').size(), persons.household_id)\"\n"
+        ",num_hh_joint_shop,\"reindex_i(_JOINT_TOURS[_JOINT_TOURS.tour_type=='shopping'].groupby('household_id').size(), "
+        'persons.household_id)"\n'
+    )
+    state = annotate.State(
+        constants={}, columns={"persons": {"age"}, "households": set(), "tours": {"tour_type", "tour_category"}}
+    )
+    result = annotate.Annotated()
+    annotate.translate_file(str(csv), "persons", state, result)
+    assert result.skipped == []
+    assert result.derived["num_hh_joint"].startswith("household.n_n_")
+    assert "count(tours, tour_category == 'joint' and tour_type == 'shopping')" in result.aggregates["persons"].values()
+
+    csv.write_text(
+        "Description,Target,Expression\n"
+        ",_PARTICIPANTS,\"pd.merge(joint_tour_participants[['tour_id', 'person_id']], tours[['tour_type']], "
+        "left_on='tour_id', right_index=True, how='left')\"\n"
+        ",num_joint,\"reindex_i(joint_tour_participants.groupby('person_id').size(), joint_tours.person_id)\"\n"
+        ",num_disc,\"reindex_i(_PARTICIPANTS[_PARTICIPANTS.tour_type=='othdiscr'].groupby('person_id').size(), df.person_id)\"\n"
+    )
+    state = annotate.State(constants={}, columns={"tours": {"tour_type"}, "persons": set(), "households": set()})
+    result = annotate.Annotated()
+    annotate.translate_file(str(csv), "tours", state, result)
+    assert result.skipped == []
+    assert result.derived["num_joint"] == "person.n_joint"
+    assert result.derived["num_disc"].startswith("person.n_joint_")
+    assert "count(joint_tours, tour.tour_type == 'othdiscr')" in result.aggregates["persons"].values()

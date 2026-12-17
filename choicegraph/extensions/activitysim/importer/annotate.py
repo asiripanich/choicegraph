@@ -38,8 +38,17 @@ PARENTS = {  # (table, parent table) -> the link that reaches the parent
     ("trips", "tours"): "tour",
     ("trips", "persons"): "person",
     ("trips", "households"): "person.household",
+    ("joint_tour_participants", "persons"): "person",  # ActivitySim's `participants`: persons merged with the tour
+    ("joint_tour_participants", "tours"): "tour",
+    ("joint_tour_participants", "households"): "person.household",
 }
 ASIM_TABLE = {"land_use": "zones"}
+TOUR_ALIASES = (
+    "joint_tours",
+    "non_mandatory_tours",
+    "mandatory_tours",
+    "atwork_subtours",
+)  # the tours a model's chooser is
 PERIOD = "MD"  # a skim read with no period: the store ignores the period of a skim without one
 
 
@@ -85,8 +94,12 @@ class _Annot(imp._Translate):
     def _table(self, node) -> str | None:
         if isinstance(node, ast.Name) and node.id in ("persons", "households", "land_use", "tours", "trips"):
             return ASIM_TABLE.get(node.id, node.id)
+        if isinstance(node, ast.Name) and node.id == "participants":  # joint_tour_participation's chooser table
+            return "joint_tour_participants"
         if isinstance(node, ast.Name) and node.id == "df":  # the chooser table of a model's preprocessor
             return self.table
+        if isinstance(node, ast.Name) and node.id in TOUR_ALIASES and self.table == "tours":
+            return "tours"
         if isinstance(node, ast.Name) and node.id == "accessibility":
             return "zones"
         return None
@@ -104,6 +117,10 @@ class _Annot(imp._Translate):
 
     def column(self, table: str, name: str) -> ast.AST:
         """`table.name` as written from this translator's table."""
+        if name == "origin" and table == "tours" == self.table and self.state.skim_ends:  # a tour's start zone
+            return ast.parse(self.state.skim_ends[0], mode="eval").body
+        if name == "destination" and table == "tours" == self.table:  # a link, not a column
+            return ast.Name("destination", ast.Load())
         if table == self.table:
             if name in self.state.temps:
                 return copy.deepcopy(self.state.temps[name])
@@ -169,6 +186,20 @@ class _Annot(imp._Translate):
             return self.reindex(node)
         if isinstance(f, ast.Name) and f.id == "setting":
             return super().visit_Call(node)
+        if (
+            isinstance(f, ast.Attribute)
+            and f.attr == "reverse"
+            and isinstance(f.value, ast.Name)
+            and f.value.id in ("od_skims", "skims", "skim_od")
+            and self.state.skim_ends
+        ):  # od_skims.reverse(('SOV_TIME', 'MD')): the skim from the destination to the origin
+            name, period = (
+                (e.value for e in node.args[0].elts)
+                if isinstance(node.args[0], ast.Tuple)
+                else (node.args[0].value, PERIOD)
+            )
+            origin, destination = (ast.parse(e, mode="eval").body for e in self.state.skim_ends)
+            return imp._call("skim", ast.Constant(name), ast.Constant(period), destination, origin)
         if isinstance(f, ast.Name) and f.id in self.state.lambdas:
             return self.counted(node, f.id)
         if isinstance(f, ast.Attribute) and f.attr == "lookup" and ast.unparse(f.value).endswith("skim_dict"):
@@ -211,8 +242,12 @@ class _Annot(imp._Translate):
 
     def reindex(self, node):
         src, key = node.args
+        if self.table == "tours" and isinstance(src, ast.Call) and self._person_participants(src) is not None:
+            return self._person_participants(src)
         if self.table in ("tours", "trips") and isinstance(src, ast.Call):
             return self.counted_for_owner(src)
+        if self.table == "persons" and isinstance(src, ast.Call) and self._household_tours(src) is not None:
+            return self._household_tours(src)
         if not isinstance(src, ast.Attribute):
             raise imp.ImportError_(f"reindex of {ast.unparse(src)}")
         table, col = self._table(src.value), src.attr
@@ -229,6 +264,79 @@ class _Annot(imp._Translate):
         ):
             raise imp.ImportError_(f"unknown column {table}.{col}")
         return ast.Attribute(ast.Name(link, ast.Load()), self.state.rename(table, col), ast.Load())
+
+    def _person_participants(self, src) -> ast.AST | None:
+        """reindex_i(joint_tour_participants.groupby('person_id').size(), joint_tours.person_id), and the same for
+        _PARTICIPANTS[cond] (participants merged with their tour): a column of the person that counts the joint
+        tours they go on, as the tour's person's column."""
+        f = src.func
+        if not (
+            isinstance(f, ast.Attribute)
+            and f.attr == "size"
+            and isinstance(f.value, ast.Call)
+            and isinstance(f.value.func, ast.Attribute)
+            and f.value.func.attr == "groupby"
+            and ast.unparse(f.value.args[0]) == "'person_id'"
+        ):
+            return None
+        source = f.value.func.value
+        cond = None
+        if isinstance(source, ast.Subscript):
+            cond, source = source.slice, source.value
+        if not (
+            isinstance(source, ast.Name)
+            and (source.id == "joint_tour_participants" or source.id in self.state.participant_sets)
+        ):
+            return None
+
+        class Plain(ast.NodeTransformer):  # _PARTICIPANTS.tour_type is the participant's tour's
+            def visit_Name(self, node):
+                return ast.Name("participants", ast.Load()) if node.id in self.names else node
+
+            names = set(self.state.participant_sets)
+
+        test = (
+            self._in("joint_tour_participants").visit(Plain().visit(copy.deepcopy(cond))) if cond is not None else None
+        )
+        col = self.state.aggregate("persons", "n_joint", test, over="joint_tours")
+        return ast.Attribute(ast.Name("person", ast.Load()), col, ast.Load())
+
+    def _household_tours(self, src) -> ast.AST | None:
+        """reindex(SET[cond].groupby('household_id').size(), persons.household_id): the household's count of the
+        tours of SET (a _X = tours[cond] temp) that hold cond, as a household column (the sum of its persons' counts)."""
+        f = src.func
+        if not (
+            isinstance(f, ast.Attribute)
+            and f.attr == "size"
+            and isinstance(f.value, ast.Call)
+            and isinstance(f.value.func, ast.Attribute)
+            and f.value.func.attr == "groupby"
+            and ast.unparse(f.value.args[0]) == "'household_id'"
+        ):
+            return None
+        source = f.value.func.value
+        conds: list[ast.expr] = []
+        if isinstance(source, ast.Subscript):
+            conds.append(source.slice)
+            source = source.value
+        if not (isinstance(source, ast.Name) and source.id in self.state.subsets):
+            return None
+        conds.insert(0, self.state.subsets[source.id])
+
+        class Plain(ast.NodeTransformer):  # SET.tour_type is tours.tour_type
+            def visit_Name(self, node):
+                return ast.Name("tours", ast.Load()) if node.id in self.names else node
+
+            names = set(self.state.subsets)
+
+        tours = self._in("tours")
+        parts = [tours.visit(Plain().visit(copy.deepcopy(c))) for c in conds]
+        cond = parts[0]
+        for more in parts[1:]:
+            cond = ast.BoolOp(ast.And(), [cond, more])
+        col = self.state.aggregate("persons", "n", cond, over="tours")
+        total = self.state.aggregate("households", "n", ast.Name(col, ast.Load()), fn="sum")
+        return ast.Attribute(ast.Name("household", ast.Load()), total, ast.Load())
 
     def visit_Subscript(self, node):
         """od_skims['DIST'] and od_skims[('SOV_TIME', 'MD')] in a prepare column: the value from the zones that
@@ -275,9 +383,7 @@ class _Annot(imp._Translate):
         as a column of that household or person that the tour reads through its links."""
         f = src.func
         if isinstance(f, ast.Name) and f.id in self.state.lambdas:
-            cond = self._in(self.state.lambdas[f.id]).visit(
-                ast.parse(_query_text(src.args[0], self.state), mode="eval").body
-            )
+            cond = self._in(self.state.lambdas[f.id]).visit(ast.parse(self.state.query_of(f.id, src), mode="eval").body)
             col = self.state.aggregate("households", "n", cond)
             return ast.Attribute(
                 ast.Attribute(ast.Name("person", ast.Load()), "household", ast.Load()), col, ast.Load()
@@ -311,8 +417,7 @@ class _Annot(imp._Translate):
         if self.table in ("tours", "trips"):  # a household column, read through the person
             return self.counted_for_owner(node)
         child_table = self.state.lambdas[name]
-        query = node.args[0]
-        text = _query_text(query, self.state)
+        text = self.state.query_of(name, node)
         sub = self._in(child_table)
         cond = sub.visit(ast.parse(text, mode="eval").body)
         return imp._call("count", ast.Name(CHILDREN[self.table][1], ast.Load()), cond)
@@ -408,6 +513,26 @@ def _value(node, state: "State"):
     return ast.literal_eval(text)
 
 
+def _lambda_template(lam: ast.Lambda, params: list[str]) -> ast.BinOp | None:
+    """The `'ptype == %s' % (ptype, activity)` of a lambda that fills its own query from its arguments."""
+    for node in ast.walk(lam.body):
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "query":
+            q = node.args[0]
+            if (
+                isinstance(q, ast.BinOp)
+                and isinstance(q.op, ast.Mod)
+                and isinstance(q.left, ast.Constant)
+                and (
+                    isinstance(q.right, ast.Name)
+                    and q.right.id in params
+                    or isinstance(q.right, ast.Tuple)
+                    and all(isinstance(e, ast.Name) and e.id in params for e in q.right.elts)
+                )
+            ):
+                return q
+    return None
+
+
 def _query_text(node, state: "State") -> str:
     """The query string of _PERSON_COUNT('...') or _PERSON_TOUR_COUNT('tour_type==%s' % _Q('work'))."""
     if isinstance(node, ast.Constant):
@@ -436,6 +561,13 @@ class State:
     skip: set[str] = field(default_factory=set)  # targets a python hook makes (wiring.yaml windows:), not translated
     skim_ends: tuple[str, str] | None = None  # the zones od_skims[...] reads, as expressions: (origin, destination)
     lambdas: dict[str, str] = field(default_factory=dict)  # lambda temp -> the child table it counts
+    lambda_queries: dict[str, tuple[list[str], ast.BinOp]] = field(
+        default_factory=dict
+    )  # lambda -> (params, its query)
+    participant_sets: set[str] = field(
+        default_factory=set
+    )  # _PARTICIPANTS = pd.merge(joint_tour_participants, tours...)
+    subsets: dict[str, ast.expr] = field(default_factory=dict)  # _JOINT_TOURS = tours[cond]: temp -> cond on tours
     aggregates: dict[str, dict[str, str]] = field(default_factory=dict)
     draws: dict[str, str] = field(default_factory=dict)
     assigned: set[tuple[str, str]] = field(default_factory=set)
@@ -448,15 +580,38 @@ class State:
             return self.renames[table][name]
         return name
 
-    def aggregate(self, table: str, prefix: str, test: ast.AST, over: str = "members", fn: str = "count") -> str:
+    def query_of(self, name: str, call: ast.Call) -> str:
+        """The query a counting lambda runs for this call: its own template filled with the call's arguments
+        (lambda ptype, activity, ...: persons.query('ptype == %s and ...' % (ptype, activity))), or the
+        first argument when the lambda takes the query itself."""
+        if name not in self.lambda_queries:
+            return _query_text(call.args[0], self)
+        params, template = self.lambda_queries[name]
+        values = {}
+        for param, arg in zip(params, call.args, strict=False):
+            if isinstance(arg, ast.Constant):
+                values[param] = arg.value
+            elif isinstance(arg, ast.Name) and arg.id in self.constants:
+                values[param] = self.constants[arg.id]
+            else:
+                values[param] = None
+        left = template.left.value if isinstance(template.left, ast.Constant) else ""
+        right = template.right
+        names = [ast.unparse(e) for e in right.elts] if isinstance(right, ast.Tuple) else [ast.unparse(right)]
+        picked = [values.get(n) for n in names]
+        if any(v is None for v in picked):
+            raise imp.ImportError_(f"query of {name}({', '.join(ast.unparse(a) for a in call.args)})")
+        return str(left) % tuple(picked)
+
+    def aggregate(self, table: str, prefix: str, test: ast.AST | None, over: str = "members", fn: str = "count") -> str:
         """A column of `table` that counts its children (`over`: a household's members, a person's tours)
         for whom `test` holds (made once)."""
-        text = f"{fn}({over}, {ast.unparse(test)})"
+        text = f"{fn}({over}, {ast.unparse(test)})" if test is not None else f"{fn}({over})"
         have = self.aggregates.setdefault(table, {})
         for col, expr in have.items():
             if expr == text:
                 return col
-        col = f"{prefix}_{_slug(ast.unparse(test))}"
+        col = f"{prefix}_{_slug(ast.unparse(test))}" if test is not None else prefix
         while col in have:  # the name is a shortened slug: another condition may share it
             col += "_"
         have[col] = text
@@ -496,12 +651,27 @@ def translate_file(
             if expr.startswith("lambda"):
                 lam = ast.parse(expr, mode="eval").body
                 args = [a.arg for a in lam.args.args] if isinstance(lam, ast.Lambda) else []
+                template = _lambda_template(lam, args) if isinstance(lam, ast.Lambda) else None
+                if template is not None:
+                    state.lambda_queries[target] = (args, template)
                 if target.startswith("_PERSON_COUNT") or ("persons" in args and "households" in args):
                     state.lambdas[target] = "persons"
                 elif "tours" in args:
                     state.lambdas[target] = "tours"
                 elif "persons" in args:  # lambda exp, persons: persons.query(exp).groupby('household_id').size()
                     state.lambdas[target] = "persons"
+                continue
+            subset = ast.parse(expr.replace("\n", " "), mode="eval").body
+            if (
+                target.startswith("_")
+                and isinstance(subset, ast.Subscript)
+                and isinstance(subset.value, ast.Name)
+                and subset.value.id == "tours"
+            ):  # a set of tours: what the counts of it read, on the tours' side
+                state.subsets[target] = subset.slice
+                continue
+            if target.startswith("_") and expr.startswith("pd.merge(joint_tour_participants"):
+                state.participant_sets.add(target)  # the participants with their tour's columns
                 continue
             again = target in result.derived and not target.startswith("_")
             if again:  # x = f(x): the earlier definition is what the row reads
