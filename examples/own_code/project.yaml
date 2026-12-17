@@ -1,0 +1,6 @@
+# The MTC starter project with a Python step of its own (see README.md).
+# options: and inputs: are the starter's; the packages and the run order are this project's.
+name: own_code
+extends: activitysim/mtc
+packages: [activitysim, mysteps]
+run: [activitysim, mysteps, activitysim.outputs]   # mysteps after auto ownership, before the final tables are written

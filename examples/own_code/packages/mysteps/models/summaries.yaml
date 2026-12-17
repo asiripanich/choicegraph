@@ -1,0 +1,3 @@
+# written to summaries/car_sufficiency.csv by a run saved with --out (see docs/models/summaries.md)
+summaries:
+  car_sufficiency: {python: steps.car_sufficiency, reads: [households]}
