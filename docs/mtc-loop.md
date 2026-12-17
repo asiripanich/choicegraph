@@ -23,8 +23,8 @@ saved run, so you can ask as many questions as you like without running again.
 
 ## Before you start
 
-You need Linux or Windows (AequilibraE has no macOS wheels), ActivitySim's data for the
-example, and MTC's road network, which one script downloads (11 MB, once; it is not in
+You need ActivitySim's data for the
+example (and on a Mac, `brew install libomp`, see [install](install.md#road-assignment)), and MTC's road network, which one script downloads (11 MB, once; it is not in
 this repository because its source states no licence):
 
 ```console

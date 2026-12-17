@@ -19,8 +19,8 @@ The assignment steps of the [MTC loop example](mtc-loop.md) use AequilibraE, an 
 $ pip install "choicegraph[aequilibrae]"
 ```
 
-AequilibraE has no macOS wheels, so the loop needs Linux or Windows. Everything else runs on
-macOS too.
+AequilibraE has no macOS wheels, so on a Mac it is compiled while installing: first run
+`brew install libomp` ([details](extensions/aequilibrae.md)).
 
 ## Make a project
 
