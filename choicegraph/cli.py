@@ -773,7 +773,9 @@ def _run_in_blocks(
             args.blocks, at_once = by_budget.blocks, by_budget.at_once
         else:  # a number of workers, or auto with one piece that fits: as many as the cores
             want = workers if isinstance(workers, int) else budget.cores_at_once()
-            args.blocks, at_once, notes = budget.for_workers(households, budget_gb, want, args.blocks)
+            args.blocks, at_once, notes = budget.for_workers(
+                households, budget_gb, want, args.blocks, shared=not plan.shared_alone
+            )
         if households is not None and budget_gb is not None:
             picked = budget.pick(households, budget_gb, plan=plan, given=asked, blocks=args.blocks, at_once=at_once)
             picked.notes += notes

@@ -52,8 +52,9 @@ and `--memory` bounds the run. `--workers auto` takes what the memory budget pic
 ```text
                        choicegraph run --workers 4
                                     |
-   SHARED    every household together, up to the last step where households meet
-                                    |
+   SHARED    process 0    process 1    process 2    process 3       each holds a share of the households and
+             25%          25%          25%          25%             adds up the zone counts every shadow price
+                                    |                            round, up to the last step where households meet
    BLOCKS    block 0       block 1       block 2       block 3       each loads its share,
               25%           25%           25%           25%          runs every step left on it
                                     |
@@ -70,9 +71,18 @@ households. The blocks share the cores for their threads. With `--workers N` the
 would fit, because you asked for the cores; the number of blocks is the smallest one that is at least N and keeps the
 run inside the memory budget, and if N blocks at once do not fit the budget, fewer run at once and the run says so.
 
-Where households meet (shadow prices, `capacity:`, `match:`, `with: pnr`) the step runs in the shared phase, on every household, in
-one process: location choice with shadow pricing does not use the other cores. A project whose every step has
-households meet cannot be split, so `--workers` runs it in one piece and says so. A step that changes nothing in the
+Where households meet inside a step, the step runs in the shared phase. With `--workers N`, the shared phase runs on N
+processes, as ActivitySim's multiprocessing does: each process holds the keyed share of the households that a block
+would, chooses for them, and every shadow price round adds up the zone counts of all N (a few small arrays), so each
+process works out the same prices and the choices and the saved shadow prices are those of one process. Each process
+saves its share, and a block loads from the save of the one process that holds its households, so the number of blocks
+is a multiple of N (the run rounds it up when the memory budget picks it; with `--blocks` you give, the shared phase
+uses the most processes up to N that divide your blocks). In a [demand and supply loop](models/loops.md) the shared
+phase of every pass runs on the N processes the same way, and each pass reads the shadow prices that the pass before
+saved (every process saved the same ones). The shared phase runs in one process, and the plan says why, when it has a
+step where households meet that processes cannot add up yet (`capacity:`, `match:`, `with: pnr`), or a python step that
+writes skims or reads household tables and writes whole ones.
+A project whose every step has households meet cannot be split, so `--workers` runs it in one piece and says so. A step that changes nothing in the
 world, such as the trip matrices file, runs once in the combine phase. In a [demand and supply loop](models/loops.md) each pass
 runs the three phases again (see below). `--workers` is not for checkpoints (`--until`, `--checkpoint`, `--from`).
 

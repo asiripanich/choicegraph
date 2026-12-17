@@ -55,6 +55,12 @@ class Figure:
         return min(first, self.after_fixed_gb + households * self.after_kb / 1e6)
 
 
+# the shared phase on several processes (`--workers N`): the hub and N processes, each at households / N. Measured on 4 processes:
+# the full region on a Mac (2,875,192 households, 16 blocks) 9.21 GB summed, 2.25 GB a process; on 4 vCPU 100,000
+# households 0.91, 1.63 and 3.04 GB for 1, 2 and 4 processes (0.7 GB a process added) and 50,000 households 0.68,
+# 1.11 and 1.90 GB. A process costs more at the full region than a line through the small runs says, so this errs high there.
+SHARED_PROCESS = Figure(1.0, 1.8)
+
 # A block and a run in one piece (one block of everyone) share one figure. It errs high, never low.
 BLOCK_FIGURE = Figure(PROCESS_GB, 12.0, 1.7, 5.0)
 
@@ -62,7 +68,7 @@ FIGURES = {
     "one piece": BLOCK_FIGURE,  # 0.75 GB at 25k, 1.05 at 50k, 16.1 at the 2.9 million households (real 14.5 to 16.1)
     # the shared phase up to a step where households meet (location choice with shadow prices), hub included: 6.26 GB at the
     # full region (real 5.67 and 6.20); its price array is capped by the chunk, so most of it is fixed
-    "shared meeting": Figure(0.8, 1.9),
+    "shared meeting": Figure(0.8, 1.9),  # one process; on several, each is `SHARED_PROCESS` at its share
     "shared inputs": Figure(0.55, 0.6),  # the shared phase that only loads the inputs and the zones' steps
     "block": BLOCK_FIGURE,  # a block: its process, and its households (8.89 GB at 1.44 million, real 8.90)
     "combine": Figure(0.5, 0.9),  # the combine phase: the tables and columns the summaries read (3.09; real 2.92, 3.05)
@@ -305,7 +311,7 @@ def pick(
             )
         return out
     assert plan is not None
-    shared_gb = _shared_gb(plan, households)
+    shared_gb = _shared_gb(plan, households, plan.shared_processes(at_once or 1, blocks))
     combine_gb = FIGURES["combine"].gb(households)
     once = FIGURES["loop once-steps"].gb(households) if plan.loop is not None else None
     if blocks is None and whole <= budget_gb:
@@ -328,6 +334,15 @@ def pick(
     if at_once is None and user_blocks and given:
         while k < min(cores, blocks) and blocks_gb(households, blocks, k + 1) <= budget_gb:
             k += 1
+    procs = plan.shared_processes(k)
+    if (
+        not user_blocks and procs > 1 and blocks % procs
+    ):  # a block reads one shared-phase process's save: blocks a multiple
+        out.notes.append(
+            f"blocks rounded up from {blocks} to {-(-blocks // procs) * procs}: the shared phase runs on {procs} processes"
+        )
+        blocks = -(-blocks // procs) * procs
+    shared_gb = _shared_gb(plan, households, plan.shared_processes(k, blocks))
     out.blocks, out.at_once = blocks, k
     out.block_households = households / blocks
     out.phases = {"shared": shared_gb, "blocks": blocks_gb(households, blocks, k)}
@@ -348,11 +363,12 @@ def cores_at_once() -> int:
 
 
 def for_workers(
-    households: float | None, budget_gb: float | None, workers: int, blocks: int | None = None
+    households: float | None, budget_gb: float | None, workers: int, blocks: int | None = None, *, shared: bool = False
 ) -> tuple[int, int, list[str]]:
     """(blocks, at once, notes) for `--workers N`: N blocks at once, in blocks even when one piece would fit.
 
-    B is the smallest B >= N for which the hub and N blocks of households / B fit the budget (B = N when that fits);
+    B is the smallest B >= N for which the hub and N blocks of households / B fit the budget (B = N when that fits; a
+    multiple of N when the shared phase runs on N processes, `shared`, since a block reads the save of one of them);
     when no B does, N is lowered to the most that fits, and a note says so. `blocks` (--blocks) fixes B. Without a
     household count or a budget the blocks are N."""
     notes: list[str] = []
@@ -362,7 +378,8 @@ def for_workers(
         return workers, workers, notes
     most = max(1, int(households // MIN_BLOCK_HOUSEHOLDS))
     for n in range(workers, 0, -1):
-        b = next((b for b in range(n, max(n, most) + 1) if blocks_gb(households, b, n) <= budget_gb), None)
+        step = n if shared else 1
+        b = next((b for b in range(n, max(n, most) + 1, step) if blocks_gb(households, b, n) <= budget_gb), None)
         if b is not None:
             if n < workers:
                 notes.append(
@@ -391,10 +408,13 @@ def _several_at_once(households: float, budget_gb: float, cores: int, at_once: i
     return None
 
 
-def _shared_gb(plan: Plan, households: float) -> float:
-    """The shared phase's estimate: as large as one piece when it makes tours or trips, else by what it does."""
+def _shared_gb(plan: Plan, households: float, processes: int = 1) -> float:
+    """The shared phase's estimate: as large as one piece when it makes tours or trips, else by what it does. On several
+    processes the hub and each process at its share of the households."""
     if plan.made:
         return one_piece_gb(households)
+    if processes > 1:
+        return HUB_GB + processes * SHARED_PROCESS.gb(households / processes)
     return FIGURES["shared meeting" if plan.meeting() else "shared inputs"].gb(households)
 
 

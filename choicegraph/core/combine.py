@@ -19,7 +19,7 @@ from pathlib import Path
 import polars as pl
 
 from . import runs
-from .blocks import BLOCKS, COMBINE, Plan, block_folder
+from .blocks import BLOCKS, COMBINE, Plan, block_folder, shared_folders
 from .decl import Declarations, OD_MATRICES
 from .extensions import find_step, joins_blocks
 from .layout import Layout
@@ -91,16 +91,17 @@ def finish(
     declarations = decl.declarations(job.packages)
     user = job.extra["options"]
     outputs = Project(decl, job.packages, build=False, **user).outputs  # as the user set them, not as the blocks ran
-    shared = folder / "shared"
+    firsts = shared_folders(folder, int(job.extra.get("shared_procs", 1)))  # the shared phase's saves: one, or one each
+    shared = firsts[0]
     if saves is None:
         saves = [block_folder(folder, r) / "save" for r in range(len(results))]
-    before = [shared] if before is None else before
+    before = firsts if before is None else before
     run_dir = folder if saving else None
     if saving:
         meta = merge(saves, folder, declarations, partitioned_entities(declarations), before=before)
         if looped is None:
-            merge_skipped([shared, *saves], folder)
-            _steps(shared, saves, folder)
+            merge_skipped([*firsts, *saves], folder)
+            _steps(firsts, saves, folder)
             skipped = first["skipped"]["households"] + sum(r["skipped"]["households"] for r in results)
         else:
             _looped_files(looped, meta, folder)
@@ -186,10 +187,13 @@ def _looped_files(looped, meta: dict, folder: Path) -> None:
     ]
 
 
-def _steps(shared: Path, saves: list[Path], out: Path) -> None:
-    """steps.csv: the rows of the shared phase, then a row for each step of the blocks as the slowest block took it."""
+def _steps(firsts: list[Path], saves: list[Path], out: Path) -> None:
+    """steps.csv: the rows of the shared phase (as the slowest of its processes took each step), then a row for each
+    step of the blocks as the slowest block took it."""
     merge_steps(saves, out)
-    first, rest = shared / "steps.csv", out / "steps.csv"
+    if len(firsts) > 1:
+        merge_steps(firsts, firsts[0])  # the shared phase's rows, in the first save
+    first, rest = firsts[0] / "steps.csv", out / "steps.csv"
     if first.exists() and rest.exists():
         pl.concat(
             [pl.read_csv(first, try_parse_dates=True), pl.read_csv(rest, try_parse_dates=True)], how="diagonal_relaxed"
