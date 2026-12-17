@@ -74,11 +74,11 @@ WIRED = [
 SAMPLES = ["workplace_location", "school_location", "non_mandatory_tour_destination", "atwork_subtour_destination"]
 
 
-def _configs() -> Path:
-    if os.environ.get("ACTIVITYSIM_PROTOTYPE_MTC_CONFIGS"):
+def _configs(example: str = "prototype_mtc") -> Path:
+    if example == "prototype_mtc" and os.environ.get("ACTIVITYSIM_PROTOTYPE_MTC_CONFIGS"):
         return Path(os.environ["ACTIVITYSIM_PROTOTYPE_MTC_CONFIGS"])
     folder = Path(tempfile.gettempdir()) / f"choicegraph-activitysim-{VERSION}"
-    configs = folder / "activitysim/examples/prototype_mtc/configs"
+    configs = folder / f"activitysim/examples/{example}/configs"
     if configs.exists():
         return configs
     try:
@@ -89,10 +89,10 @@ def _configs() -> Path:
     except Exception as exc:  # no network, or PyPI changed
         pytest.skip(f"ActivitySim {VERSION} source not reachable: {exc}")
     with tarfile.open(fileobj=io.BytesIO(data)) as tar:
-        prefix = f"activitysim-{VERSION}/activitysim/examples/prototype_mtc/configs/"
+        prefix = f"activitysim-{VERSION}/activitysim/examples/{example}/configs/"
         members = [m for m in tar.getmembers() if m.name.startswith(prefix) and m.isfile()]
         for m in members:
-            target = folder / "activitysim/examples/prototype_mtc/configs" / m.name[len(prefix) :]
+            target = configs / m.name[len(prefix) :]
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(tar.extractfile(m).read())  # type: ignore[union-attr]
     return configs
@@ -254,3 +254,16 @@ def test_every_coefficient_a_spec_reads_is_in_its_file(imported):
         text = yaml.dump({k: v for k, v in spec.items() if k not in ("coefficients", "not_imported")})
         read = set(re.findall(r"\bp\.([A-Za-z_]\w*)", text))
         assert read <= names, (path.name, sorted(read - names)[:5])
+
+
+def test_mwcog_imports_whole_and_lints_clean(tmp_path, capsys):
+    """MWCOG's configs list no columns for their input tables, split the non-mandatory scheduling by purpose, take
+    their cdap interactions as numbers and read period hours by purpose: the import still converts every row,
+    imports every model and lints clean."""
+    from choicegraph.cli import main as cli
+
+    report = import_project([_configs("prototype_mwcog")], tmp_path / "mwcog")
+    assert sum(m.unconverted for m in report.models) == 0
+    assert not [m for m in report.models if m.note.startswith("not imported")]
+    cli(["lint", str(tmp_path / "mwcog")])
+    assert "no problems" in capsys.readouterr().out

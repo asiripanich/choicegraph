@@ -169,7 +169,11 @@ def trip_top_keys(yml: dict, model: str) -> dict:
     """The spec keys a trip destination has beside its utilities: the zones, the od pair, the logsums and the sample."""
     top: dict = {
         "alternatives_from": "zones",
-        "od": {"orig": "chooser.origin", "primary": "chooser.tour_leg_dest", "period": "chooser.trip_period"},
+        "od": {
+            "orig": "chooser.origin",
+            "primary": f"chooser.{yml.get('PRIMARY_DEST') or 'tour_leg_dest'}",
+            "period": "chooser.trip_period",
+        },
     }
     stem = Path(str(yml.get("LOGSUM_SETTINGS", "trip_mode_choice.yaml"))).name
     top["logsums"] = {"trip_mode_out": stem, "trip_mode_back": stem}
@@ -235,6 +239,9 @@ def chooser_block(
     choosers before it computes the tour mode logsum of each zone. `base` is the fixed columns of
     wiring.yaml, `extra` the person and household columns the logsum's spec reads."""
     out_hour, in_hour = (_one(yml.get(k)) for k in ("OUT_PERIOD", "IN_PERIOD"))
+    by_segment = (
+        isinstance(yml.get("OUT_PERIOD"), dict) and isinstance(yml.get("IN_PERIOD"), dict) and out_hour is None
+    )  # hours that differ by purpose (MWCOG): a where() over the segment column
     purpose = yml.get("LOGSUM_TOUR_PURPOSE")
     if isinstance(purpose, dict):  # by segment name
         groups: dict[str, list] = {}
@@ -258,7 +265,17 @@ def chooser_block(
     inputs: dict = {}
     if unit == "persons":
         block["destination"] = orig
-    if out_hour is not None and in_hour is not None:
+    if by_segment:
+        col = "tour_type" if unit == "tours" else str(segment_col)
+        out_h, in_h = yml["OUT_PERIOD"], yml["IN_PERIOD"]
+        block["out_period"] = _where_segment(col, {k: f"'{period_label(cfgs, int(v))}'" for k, v in out_h.items()})
+        block["in_period"] = _where_segment(col, {k: f"'{period_label(cfgs, int(v))}'" for k, v in in_h.items()})
+        durations = {k: str(int(in_h[k]) - int(out_h[k])) for k in out_h if k in in_h}
+        if unit == "persons":
+            block["duration"] = _where_segment(col, durations)
+        else:
+            inputs = {"duration": _where_segment(col, durations)}
+    elif out_hour is not None and in_hour is not None:
         block["out_period"] = f"'{period_label(cfgs, out_hour)}'"
         block["in_period"] = f"'{period_label(cfgs, in_hour)}'"
         if unit == "persons":
@@ -271,6 +288,15 @@ def chooser_block(
         inputs["number_of_participants"] = 1
         block.pop("number_of_participants", None)
     return block, inputs
+
+
+def _where_segment(col: str, by_segment: dict[str, str]) -> str:
+    """where(col == 'a', x, where(col == 'b', y, z)): one expression per segment, the last one the default."""
+    items = [(str(k), v) for k, v in by_segment.items()]
+    expr = items[-1][1]
+    for key, value in reversed(items[:-1]):
+        expr = f"where({col} == '{key}', {value}, {expr})"
+    return expr
 
 
 def _one(value) -> int | None:

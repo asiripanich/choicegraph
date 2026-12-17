@@ -270,3 +270,45 @@ def test_a_tour_set_and_the_participants_of_joint_tours_are_counted_for_their_ow
     assert result.derived["num_joint"] == "person.n_joint"
     assert result.derived["num_disc"].startswith("person.n_joint_")
     assert "count(joint_tours, tour.tour_type == 'othdiscr')" in result.aggregates["persons"].values()
+
+
+def test_a_column_that_starts_from_zeros_and_is_overlaid_reads_its_columns_by_subscript(tmp_path):
+    """np.zeros(len(persons)) then np.where(persons['age'] >= 65, ..., x): the subscript is the column, the zeros a value."""
+    got = run(
+        tmp_path,
+        "persons",
+        [
+            ",ptype,np.zeros(len(persons))",
+            ",ptype,\"np.where(persons['age'] >= 65, 5, ptype)\"",
+        ],
+    )
+    assert got.skipped == []
+    assert got.derived == {"ptype": "where(age >= 65, 5, 0)"}
+
+
+def test_other_than_over_df_household_id(tmp_path):
+    got = run(tmp_path, "persons", [',other_adult,"other_than(df.household_id, df.adult)"'])
+    assert got.skipped == []
+    assert "household." in got.derived["other_adult"]
+
+
+def test_the_next_mandatory_tour_by_type_and_count(tmp_path):
+    """df.tour_type.shift(-1) == 'work': the next tour is of that type when the tour's type has more tours, or
+    when it is the last of its type and another tour follows."""
+    columns = {"tours": {"tour_type", "tour_num", "tour_count", "tour_type_num", "tour_type_count"}}
+    got = run(tmp_path, "tours", [",next_work,\"df.tour_type.shift(-1) == 'work'\""], columns=columns)
+    assert got.skipped == []
+    assert got.derived["next_work"] == (
+        "tour_type == 'work' and tour_type_num < tour_type_count or "
+        "(tour_type == 'school' and tour_num < tour_count and (tour_type_num == tour_type_count))"
+    )
+
+
+def test_a_table_without_listed_columns_takes_the_columns_that_are_read(tmp_path):
+    csv = tmp_path / "a.csv"
+    csv.write_text("Description,Target,Expression\n,old,persons.age >= 65\n")
+    state = annotate.State(constants={}, columns={"persons": {"person_id"}}, open={"persons"})
+    result = annotate.Annotated()
+    annotate.translate_file(str(csv), "persons", state, result)
+    assert result.skipped == []
+    assert state.discovered == {"persons": ["age"]}
