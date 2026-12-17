@@ -9,7 +9,7 @@ description = "Prototype discrete choice simulation framework for strategic tran
 readme = "README.md"
 license = "BSD-3-Clause"
 license-files = ["LICENSE", "NOTICE"]
-authors = [{ name = "Em" }]
+authors = [{ name = "Amarin" }]
 keywords = ["travel demand", "discrete choice", "activitysim", "transport modelling", "simulation"]
 classifiers = [
     "Development Status :: 3 - Alpha",
