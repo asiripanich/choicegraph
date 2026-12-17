@@ -17,6 +17,11 @@ the project leaves out, so its own runs are not the project's reference:
 - a bug: its trip mode preprocessor counts every trip as escorting one child
   (len(''.split('_')) is 1), so no trip drives alone.
 
+Both examples share one more bug, fixed here too: the stop frequency preprocessor
+looks up the household's shopping and maintenance tour counts by person id
+(num_hh_shop_tours, num_hh_maint_tours), so most tours get 0 and their negative
+terms drop out, which gives more stops than the specs intend.
+
 Run ActivitySim with `-c OUT -c configs -c configs_extended/configs`: OUT holds
 prototype_mtc_extended's settings and shadow pricing, the files whose only change
 is school escorting, and prototype_mtc's specs with the school escort rows added.
@@ -62,6 +67,13 @@ WITH_ESCORT_ROWS = [
 BUGGY = "df.escort_participants.fillna('').apply(lambda x: len(x.split('_')))"
 FIXED = "df.escort_participants.fillna('').apply(lambda x: len(x.split('_')) if x else 0)"
 
+# the stop frequency preprocessor's household tour counts, looked up by person id
+STOP_FREQUENCY = "stop_frequency_annotate_tours_preprocessor.csv"
+STOP_BUGGY = [
+    "reindex_i(df[df.tour_type==SHOP_TOUR].groupby('household_id').size(), df.person_id)",
+    "reindex_i(df[df.tour_type==MAINT_TOUR].groupby('household_id').size(), df.person_id)",
+]
+
 
 def escort_rows(base: list[str], ext: list[str]) -> list[str]:
     have = set(base)
@@ -75,6 +87,11 @@ def main(argv=None) -> None:
     out.mkdir(parents=True, exist_ok=True)
     for f in AS_IS:
         shutil.copy(ext / f, out / f)
+    text = (out / STOP_FREQUENCY).read_text()
+    for buggy in STOP_BUGGY:
+        assert buggy in text
+        text = text.replace(buggy, buggy.replace("df.person_id)", "df.household_id)"))
+    (out / STOP_FREQUENCY).write_text(text)
     for f in WITH_ESCORT_ROWS:
         base = (mtc / f).read_text().rstrip("\n").splitlines()
         add = escort_rows(base, (ext / f).read_text().rstrip("\n").splitlines())

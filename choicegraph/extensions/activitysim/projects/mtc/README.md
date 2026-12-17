@@ -96,6 +96,10 @@ prototype_mtc's specs with the models only prototype_mtc_extended has, and
 configs that match it. It leaves out prototype_mtc_extended's demonstration rows and
 re-estimated terms, and fixes its trip mode preprocessor, which counts every trip as
 escorting a child (`len(''.split('_'))` is 1), so that no trip there drives alone.
+It also fixes the stop frequency preprocessor both examples share, which looks up the
+household's shopping and maintenance tour counts by person id, so most tours get 0
+and make more stops than the specs intend (about 0.3% more trips on MTC 100k). The
+40-seed results above came before that fix.
 
 To rerun:
 
