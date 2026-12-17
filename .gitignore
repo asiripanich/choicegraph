@@ -40,3 +40,4 @@ docs/_generated/
 choicegraph/extensions/activitysim/projects/*/prototype_mtc/
 choicegraph/extensions/activitysim/projects/*/sandag-abm3-example/
 choicegraph/extensions/activitysim/projects/*/skims/
+.testmondata*

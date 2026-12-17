@@ -14,7 +14,8 @@ uv run pytest                                                      # quick suite
 uv run pytest -n 0                                                 # the same in one process, for pdb or a single test
 uv run pytest --runslow                                            # also run tests marked slow (Numba compilation, large examples)
 uv run pytest --runbenchmark                                       # also run tests marked benchmark (need external data)
-uv run pytest -q --runslow                                         # what CI runs on every PR
+uv run pytest -q --runslow                                         # every test, as CI runs them on main (a PR runs the affected ones, below)
+uv run python scripts/ci_tests.py                                  # what CI runs: only the tests a PR's change affects, or every test (below)
 uv run ruff check .                                                # lint (bug rules only); CI fails on any finding
 uv run ruff format --check .                                       # formatting; run `uv run ruff format .` to fix
 uv run mypy                                                        # mypy on choicegraph/ at its default level; CI fails on any error
@@ -44,6 +45,11 @@ merge and record the results in the PR.
 
 `.github/workflows/tests.yml` runs on a self-hosted Docker runner on Em's Mac (`scripts/ci_runner/`,
 see its README), so CI jobs wait in the queue while that runner is off; they use no Actions minutes.
+A PR runs only the tests its change affects (pytest-testmon, `scripts/ci_tests.py`): a green push to main runs
+every test traced and saves the record the PRs compare with. A PR runs every test instead when the record is missing
+or when a file that testmon cannot see changed since it: anything except `.py` under `choicegraph/` or `tests/`
+(docs and text files aside), `tests/conftest.py`, or code that runs in spawned processes (`blocks.py`, `team.py`,
+`combine.py`, `passes.py`, `merge.py`, `compile_kernels.py`). Cloud threads don't use it: run the quick relevant tests.
 
 uv manages the environment: change dependencies with `uv add`/`uv remove` (or edit
 `pyproject.toml` and run `uv lock`) and commit `uv.lock`. Run the checks listed above

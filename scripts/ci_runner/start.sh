@@ -14,9 +14,11 @@
 # container, RUNNER_CPUS (a whole number; default: Docker's CPUs divided by RUNNERS)
 # and RUNNER_MEMORY (for example 8g; unset means no limit).
 #
-# Three Docker volumes keep caches between containers, and are shared by all runners at
-# once: uv's download cache, the Python builds, and choicegraph's compiled kernels (so
-# a job does not compile them again; processes lock a kernel while they compile it).
+# Four Docker volumes keep files between containers, and are shared by all runners at
+# once: uv's download cache, the Python builds, choicegraph's compiled kernels (so
+# a job does not compile them again; processes lock a kernel while they compile it), and
+# main's test record (scripts/ci_tests.py), which lets a pull request run only the tests
+# its change affects.
 #
 # Written for the bash 3.2 that macOS ships.
 set -euo pipefail
@@ -75,6 +77,7 @@ worker() {
         -v choicegraph-ci-uv:/home/runner/.cache/uv \
         -v choicegraph-ci-uv-python:/home/runner/.cache/uv-python \
         -v choicegraph-ci-kernels:/home/runner/.cache/choicegraph \
+        -v choicegraph-ci-testmon:/home/runner/.cache/choicegraph-testmon \
         "$image" || echo "runner $1 stopped with status $?"
     else
       echo "runner $1: GitHub gave no registration token"
