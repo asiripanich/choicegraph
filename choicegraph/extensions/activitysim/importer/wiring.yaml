@@ -30,9 +30,6 @@ origin:
 models:
   auto_ownership:
     alternatives_strip: cars   # the choice is the number of cars: cars0, cars1 ... are 0, 1 ...
-  tour_mode_choice: {segment: chooser.tour_purpose}
-  atwork_subtour_mode_choice: {segment: chooser.tour_purpose}
-  trip_mode_choice: {segment: chooser.primary_purpose}
 
   # What ActivitySim's python decides for a model, which its configs do not say: who chooses, the
   # alternatives file, the order of the rounds. `spec:` keys go into the imported spec, `files:` are
@@ -117,3 +114,35 @@ models:
         free_parking_available: "False"
   atwork_subtour_destination: *tour_destination
   joint_tour_destination: *tour_destination
+
+  # mode choices: the preprocessor's rows become attributes that read the origin and destination zones and the skims
+  tour_mode_choice: &tour_mode
+    segment: chooser.tour_purpose
+    names: {}
+    mode:
+      skip: [_parent_tour_mode]
+      names: {_parent_tour_mode: chooser.parent_tour_mode}
+      od: {orig: chooser.origin, dest: chooser.destination, period: chooser.out_period, back_period: chooser.in_period}
+      prepare:   # what ActivitySim's python and persons_merged give a tour mode choice chooser
+        tour_purpose: where(tour_category == 'atwork', 'atwork', where(tour_type == 'school' and person.is_university, 'univ', tour_type))
+        origin: where(tour_category == 'atwork', person.workplace_zone_id, person.home_zone_id)
+        out_period: where(start <= 5, 'EA', where(start <= 9, 'AM', where(start <= 14, 'MD', where(start <= 18, 'PM', 'EV'))))
+        in_period: where(end <= 5, 'EA', where(end <= 9, 'AM', where(end <= 14, 'MD', where(end <= 18, 'PM', 'EV'))))
+        age: person.age
+        value_of_time: person.value_of_time
+        auto_ownership: person.household.auto_ownership
+        hhsize: person.household.hhsize
+        num_workers: person.household.num_workers
+        density_index: person.household.home_zone_id.density_index
+        parent_tour_mode: where(tour_category == 'atwork', parent_tour.tour_mode, '')
+  atwork_subtour_mode_choice: {same_as: tour_mode_choice}
+  trip_mode_choice:
+    segment: chooser.primary_purpose
+    mode:
+      od: {orig: chooser.origin, dest: chooser.destination, period: chooser.trip_period, back_period: chooser.trip_period}
+      flags: {"reindex:land_use:df[ORIGIN]": orig, "reindex:land_use:df[DESTINATION]": dest}
+      skip: [is_atwork_subtour, parent_tour_mode]
+      prepare:
+        is_atwork_subtour: tour.tour_category == 'atwork'
+        parent_tour_mode: where(tour.tour_category == 'atwork', tour.parent_tour.tour_mode, '')
+        trip_period: where(depart <= 5, 'EA', where(depart <= 9, 'AM', where(depart <= 14, 'MD', where(depart <= 18, 'PM', 'EV'))))
