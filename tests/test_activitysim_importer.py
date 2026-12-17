@@ -195,3 +195,10 @@ def test_a_number_coefficient_is_a_coefficient_of_its_own_when_segments_merge(tm
     fixed = table.filter(pl.col("name") == "fixed_0_5")
     assert fixed["index"].to_list() == ["a", "b"] and fixed["value"].to_list() == [0.5, 0.0]
     assert any(u.startswith("p.fixed_0_5[purpose]") for u in utilities)
+
+
+def test_isna_and_notna_are_isnull():
+    import ast
+
+    assert ast.unparse(imp.translate("df.parking_hourly.isna()", {}, {}, {})) == "isnull(chooser.parking_hourly)"
+    assert ast.unparse(imp.translate("df.parking_hourly.notna()", {}, {}, {})) == "not isnull(chooser.parking_hourly)"

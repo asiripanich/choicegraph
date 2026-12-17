@@ -40,6 +40,7 @@ CASES: dict[str, tuple[str, str]] = {
     "sin": ("sin({0})", "n"),
     "cos": ("cos({0})", "n"),
     "log1p": ("log1p({0})", "n"),
+    "isnull": ("isnull({0})", "n"),
     "min": ("min({0}, {1})", "nn"),
     "max": ("max({0}, {1})", "nn"),
     "clip": ("clip({0}, {1}, {2})", "nnn"),
