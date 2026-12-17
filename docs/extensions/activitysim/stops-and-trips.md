@@ -7,7 +7,7 @@ linked to its tour and person. Until trip destination picks the stops, an outbou
 runs from the tour's origin to its destination and an inbound trip the other way.
 ActivitySim keeps one spec and coefficient file per primary purpose; the MTC project has
 one `stop_frequency.yaml` whose coefficients are indexed by `chooser.primary_purpose`,
-written by `benchmarks/activitysim/scripts/asim_segments.py` from the ten converted
+written by `choicegraph/extensions/activitysim/importer/segments.py` from the ten converted
 specs. Its probabilities match the ten specs' within 1e-15. `primary_purpose` is a tours
 column in the MTC package (univ for a university student's school tour, atwork for a
 subtour), so the trip models can read it too.

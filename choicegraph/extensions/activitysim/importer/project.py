@@ -17,7 +17,7 @@ from pathlib import Path
 
 import yaml
 
-from . import annotate, location
+from . import annotate, location, segments
 from . import spec as imp
 from .configs import Configs
 from .report import ModelLine, Report
@@ -111,16 +111,20 @@ def import_model(
 ) -> ModelLine:
     """One model's spec and coefficients into folder/<model>.yaml and .csv."""
     unit = entry["choosers"]
-    yml = cfgs.yaml(asim) or cfgs.yaml(model)
+    over = (wiring.get("models") or {}).get(model, {})
+    yml = cfgs.yaml(over.get("yaml") or asim) or cfgs.yaml(asim) or cfgs.yaml(model)
     step = ModelLine(asim, model, 0, 0)
     why = None
     spec_csv = cfgs.path(yml.get("SPEC")) if yml.get("SPEC") else None
-    over = (wiring.get("models") or {}).get(model, {})
+    seg_col = yml.get("SEGMENT_COL")
+    seg_list = yml.get("SPEC_SEGMENTS") if isinstance(yml.get("SPEC_SEGMENTS"), list) and seg_col else None
+    if seg_list and spec_csv is None:  # a spec file per segment: the first names the model's rows in the report
+        spec_csv = cfgs.path(seg_list[0].get("SPEC"))
     if spec_csv is None:
         why = "no single SPEC csv (segmented or kind-specific models are imported with their wiring)"
     elif missing := [
         yml[k] for k in ("COEFFICIENTS", "COEFFICIENT_TEMPLATE") if yml.get(k) and cfgs.path(yml[k]) is None
-    ]:
+    ] + [e["COEFFICIENTS"] for e in seg_list or [] if e.get("COEFFICIENTS") and cfgs.path(e["COEFFICIENTS"]) is None]:
         why = f"{', '.join(missing)} not found in the configs folders (a folder that this one inherits from? --configs-dir)"
     elif yml.get("COEFFICIENT_TEMPLATE") and not over.get("segment"):
         why = "a coefficient template needs the column that segments it (wiring.yaml segment:)"
@@ -137,6 +141,9 @@ def import_model(
     if yml.get("COEFFICIENT_TEMPLATE"):
         template = imp.read_template(cfgs.path(yml["COEFFICIENT_TEMPLATE"]))
     names = {**column_names(unit, tables), **(over.get("names") or {})}
+    alt_file = cfgs.path(over.get("alternative_columns"))  # an alternatives table: its columns are the alternative's
+    if alt_file is not None:
+        names |= {c.strip(): f"alt.{c.strip()}" for c in alt_file.read_text().splitlines()[0].split(",")}
     skipped: list = []
     pre = yml.get("preprocessor") or {}
     prepare: dict = {}
@@ -185,10 +192,47 @@ def import_model(
             step.unconverted += len(mode_skipped)
         prepare = dict(mode.get("prepare") or {})
 
-    def run(csv: Path) -> imp.Imported:
+    def run_segments() -> imp.Imported:
+        """A spec per value of a chooser column, merged into one with coefficients indexed by that column."""
+        assert seg_list and seg_col
+        specs, frames, parts = {}, {}, []
+        for e in seg_list:
+            value = str(e.get(seg_col, e.get(seg_col.upper(), e.get("NAME"))))
+            column = e.get("NAME") if over.get("segment_columns") else None  # the spec column that is this segment's
+            one = run(
+                cfgs.path(e.get("SPEC") or yml.get("SPEC")),
+                imp.read_coefficients(cfgs.path(e["COEFFICIENTS"])),
+                [column] if column else None,
+            )
+            if column:  # every segment's column is the one alternative, alt
+                one.yaml["alternatives"] = ["alt"]
+                if "availability" in one.yaml:
+                    one.yaml["availability"] = {"alt": next(iter(one.yaml["availability"].values()))}
+                one.coefficients = one.coefficients.rename(
+                    {column: "alt"} if column in one.coefficients.columns else {}
+                )
+            specs[value], frames[value] = one.yaml, one.coefficients
+            parts.append(one)
+        merged, table = segments.combine(specs, frames, f"chooser.{seg_col}")
+        values = [int(v) if re.fullmatch(r"-?\d+", v) else v for v in specs]
+        merged["keys"] = {seg_col: {"from": f"chooser.{seg_col}", "values": values}}
+        skipped_rows: list = []
+        for o in parts:  # the rows a segment could not convert, each once
+            skipped_rows += [s for s in o.skipped if s[0] not in {r[0] for r in skipped_rows}]
+        return imp.Imported(
+            merged,
+            table,
+            skipped_rows,
+            rows=sum(o.rows for o in parts),
+            unavailable=[u for o in parts for u in o.unavailable],
+        )
+
+    def run(csv: Path | None, coefficients: dict | None = None, alts: list | None = None) -> imp.Imported:
+        assert csv is not None
         return imp.import_spec(
             csv,
-            coefs,
+            coefficients if coefficients is not None else coefs,
+            alternatives=alts,
             model=model,
             unit=unit,
             constants=constants,
@@ -203,7 +247,7 @@ def import_model(
         )
 
     try:
-        got = run(spec_csv)
+        got = run_segments() if seg_list else run(spec_csv)
         sample = None
         sample_csv = cfgs.path(yml.get("SAMPLE_SPEC"))
         if over.get("destination") is not None and sample_csv is not None:

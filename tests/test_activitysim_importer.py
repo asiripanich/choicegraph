@@ -1,18 +1,12 @@
 """The ActivitySim importer: an ActivitySim spec CSV becomes one list of terms and
 a coefficient CSV with a column per alternative."""
 
-import sys
-from pathlib import Path
-
 import polars as pl
 import pytest
 
 from choicegraph import compile_model, parse_spec
+from choicegraph.extensions.activitysim.importer import segments as asim_segments
 from choicegraph.extensions.activitysim.importer import spec as imp
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "benchmarks" / "activitysim" / "scripts"))
-
-import asim_segments  # noqa: E402  (needs the path above)
 
 SPEC = """Label,Description,Expression,car,bus,walk
 util_ivt,time,time,coef_ivt,coef_ivt,coef_ivt
