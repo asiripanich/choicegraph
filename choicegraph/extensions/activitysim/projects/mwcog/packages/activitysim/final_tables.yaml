@@ -1,33 +1,204 @@
-# ActivitySim's final_* tables of the MWCOG prototype: its output_tables in configs/settings.yaml, minus checkpoints.
-# Each table keeps every stored column; a link is written as <link>_id; a tour or trip's household is its person's.
-# ActivitySim's derived columns are not written: name them here as they are ported.
+# ActivitySim's final_* tables of prototype_mwcog 1.6.0, in its columns and order (its 100-household sample):
+# output_tables minus checkpoints and vehicles. A link is written as <link>_id. Columns choicegraph does not keep are
+# left out (listed in the PR).
+accessibility:
+  table: zones
+  file: final_accessibility
+  columns:
+    - auPkRetail
+    - auPkTotal
+    - auOpRetail
+    - auOpTotal
+    - trPkRetail
+    - trPkTotal
+    - trOpRetail
+    - trOpTotal
+    - nmRetail
+    - nmTotal
+    - zone_id
+  rest: false
 households:
   file: final_households
-  rest: true
-persons:
-  file: final_persons
-  rest: true
-tours:
-  file: final_tours
   columns:
-    - {household_id: person.household}
-  rest: true
-trips:
-  file: final_trips
-  columns:
-    - {household_id: person.household}
-  rest: true
+    - hhsize
+    - auto_ownership
+    - HHT
+    - income
+    - income_in_thousands
+    - income_segment
+    - num_workers
+    - num_non_workers
+    - num_drivers
+    - num_adults
+    - num_children
+    - num_young_children
+    - num_children_5_to_15
+    - num_children_6_to_12
+    - num_children_16_to_17
+    - num_college_age
+    - num_young_adults
+    - non_family
+    - family
+    - home_is_urban
+    - home_is_rural
+    - {TAZ: home_zone}
+    - num_predrive_child
+    - num_nonworker_adults
+    - num_fullTime_workers
+    - num_partTime_workers
+    - retired_adults_only_hh
+    - hh_work_auto_savings_ratio
+    - household_id
+  rest: false
 joint_tour_participants:
   table: tour_participants
   file: final_joint_tour_participants
   columns:
+    - {tour_id: tour}
     - {household_id: person.household}
-  rest: true
+    - {person_id: person}
+    - participant_num
+    - participant_id
+  rest: false
 land_use:
   table: zones
   file: final_land_use
-  rest: true
-accessibility:
-  table: zones
-  file: final_accessibility
-  rest: true
+  columns:
+    - HH
+    - HHPOP
+    - GQPOP
+    - TOTPOP
+    - TOTEMP
+    - INDEMP
+    - RETEMP
+    - OFFEMP
+    - OTHEMP
+    - JURCODE
+    - LANDAREA
+    - HHINCIDX
+    - ADISTTOX
+    - K_8
+    - G9_12
+    - COLLEGE
+    - Park_Acres
+    - GC_Acres
+    - PRKCST
+    - OPRKCST
+    - TERMINAL
+    - AREATYPE
+    - household_density
+    - employment_density
+    - density_index
+    - zone_id
+  rest: false
+persons:
+  file: final_persons
+  columns:
+    - {household_id: household}
+    - per_num
+    - age
+    - SEX
+    - WKHP
+    - WKW
+    - ESR
+    - SCHG
+    - MIL
+    - age_0_to_5
+    - age_6_to_12
+    - age_16_to_19
+    - age_16_p
+    - adult
+    - young
+    - old
+    - male
+    - female
+    - pemploy
+    - pstudent
+    - ptype
+    - has_non_worker
+    - has_retiree
+    - has_preschool_kid
+    - has_driving_kid
+    - has_school_kid
+    - has_full_time
+    - has_part_time
+    - has_university
+    - student_is_employed
+    - nonstudent_to_school
+    - is_student
+    - is_gradeschool
+    - is_highschool
+    - is_university
+    - school_segment
+    - is_worker
+    - home_zone_id
+    - PNUM
+    - income
+    - income_in_thousands
+    - income_segment
+    - is_fulltime_worker
+    - is_parttime_worker
+    - is_income_less25K
+    - is_income_25K_to_60K
+    - is_income_60K_to_120K
+    - is_income_greater60K
+    - is_income_greater120K
+    - is_non_worker_in_HH
+    - is_all_adults_full_time_workers
+    - is_pre_drive_child_in_HH
+    - has_young_children
+    - has_children_6_to_12
+    - hh_child
+    - workplace_location_logsum
+    - distance_to_work
+    - workplace_in_cbd
+    - work_zone_area_type
+    - roundtrip_auto_time_to_work
+    - work_auto_savings
+    - work_auto_savings_ratio
+    - work_from_home
+    - transit_pass_subsidy
+    - transit_pass_ownership
+    - free_parking_at_work
+    - telecommute_frequency
+    - person_id
+  rest: false
+tours:
+  file: final_tours
+  columns:
+    - {person_id: person}
+    - tour_type
+    - tour_type_count
+    - tour_type_num
+    - tour_num
+    - tour_count
+    - tour_category
+    - number_of_participants
+    - {destination: destination}
+    - {household_id: person.household}
+    - start
+    - end
+    - duration
+    - composition
+    - tour_mode
+    - atwork_subtour_frequency
+    - {parent_tour_id: parent_tour}
+    - stop_frequency
+    - tour_id
+  rest: false
+trips:
+  file: final_trips
+  columns:
+    - {person_id: person}
+    - {household_id: person.household}
+    - trip_num
+    - outbound
+    - trip_count
+    - {destination: destination}
+    - {origin: origin}
+    - {tour_id: tour}
+    - purpose
+    - depart
+    - trip_mode
+    - trip_id
+  rest: false

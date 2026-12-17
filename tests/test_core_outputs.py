@@ -307,3 +307,29 @@ def test_the_starters_write_their_output_tables_as_a_step(starter, files):
     assert describe(start).problems == [], describe(start).problems
     package = (start / "packages" / "activitysim" / "package.yaml").read_text()
     assert "use: activitysim.write_tables" in package
+
+
+@pytest.mark.slow
+def test_the_mwcog_starters_final_tables_write_activitysim_columns_in_its_order():
+    """tests/data/asim_mwcog_final_columns.json: the columns of ActivitySim 1.6.0's final tables on prototype_mwcog
+    (100 households). Every column the starter writes is one of them, in ActivitySim's order."""
+    import json
+
+    from choicegraph._yaml import load_yaml
+    from choicegraph.extensions.activitysim import projects
+
+    start = Path(projects.__path__[0]) / "mwcog"
+    asim = json.loads((Path(__file__).parent / "data" / "asim_mwcog_final_columns.json").read_text())
+    tables = parse_tables(
+        load_yaml((start / "packages" / "activitysim" / "final_tables.yaml").read_text()), "final_tables.yaml"
+    )
+    decl = ProjectDecl.load(start).declarations(None)
+    for t in tables.values():
+        name = t["file"].removeprefix("final_")
+        assert name in asim, name
+        links = {link.name for link in decl.one_links(t["table"])}
+        written = [w or (what + "_id" if what in links else what) for w, what in t["columns"]]
+        columns = asim[name]
+        assert all(c in columns for c in written), f"{name}: {[c for c in written if c not in columns]}"
+        assert [c for c in columns if c in written] == written, f"{name}: order"
+    assert describe(start).problems == [], describe(start).problems
