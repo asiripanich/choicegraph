@@ -264,6 +264,10 @@ run. This has not been measured on its own.
 - **It is established.** ActivitySim is the widely used open-source model system, with years of
   use behind it. choicegraph is an alpha, and [Status](status.md) lists what it does not
   do yet.
+- **Memory on a small model.** At 5,000 households, ActivitySim used 0.77 GB and choicegraph
+  0.82 GB. choicegraph's advantage in memory shows at region size.
+- **Start-up.** choicegraph takes about 8 s to start, against 2 to 3 s, and its first run
+  after an install compiles the kernels.
 - **Sharrow is a real answer to the same problem.** It also compiles models and reads
   coded skims. It takes ActivitySim's specs unchanged, which is its strength. choicegraph
   designed its specs and kernels together, which is why it can compile faster, and it pays
