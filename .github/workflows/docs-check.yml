@@ -1,0 +1,54 @@
+name: docs check
+
+# Builds the documentation with Sphinx in strict mode, so any warning, broken link or bad
+# docstring fails the PR. Runs only when a change could affect the docs: the docs
+# themselves, the package's sources (their docstrings are rendered), the project
+# metadata and lock file (the docs group's dependencies), the README or this workflow.
+# It does not publish anything; docs.yml does that, by hand.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "docs/**"
+      - "choicegraph/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - "README.md"
+      - ".github/workflows/docs-check.yml"
+  pull_request:
+    paths:
+      - "docs/**"
+      - "choicegraph/**"
+      - "pyproject.toml"
+      - "uv.lock"
+      - "README.md"
+      - ".github/workflows/docs-check.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: sphinx build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.11"
+          enable-cache: true
+
+      - name: Install
+        run: uv sync --locked --group docs
+
+      - name: Build (strict)
+        run: uv run sphinx-build -W --keep-going -b html docs docs/_build/html
