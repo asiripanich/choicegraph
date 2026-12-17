@@ -46,7 +46,7 @@ persons:
     - PNUM
     - sex
     - pemploy
-    - {pstudent: pstudent_input}
+    - pstudent
     - ptype
     - age_16_to_19
     - age_16_p
@@ -103,8 +103,8 @@ persons:
     - num_non_escort_tours
     - person_id
     - home_zone_id
-    - school_zone
-    - {workplace_zone_id: work_zone}
+    - school_zone_id
+    - workplace_zone_id
   rest: true
 tours:
   file: final_tours
@@ -138,7 +138,7 @@ trips:
     - {household_id: person.household}
     - primary_purpose
     - trip_num
-    - direction
+    - outbound
     - trip_count
     - tour
     - purpose

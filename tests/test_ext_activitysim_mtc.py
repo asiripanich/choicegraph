@@ -67,6 +67,7 @@ def test_starter_project_runs_activitysim_models_in_order():
         "od_matrices.trip_matrices",
         "write_trip_matrices",
         "trip_distances",
+        "write_tables",
     ]
 
 
