@@ -92,3 +92,8 @@ details.cg-more, article details {
 }
 article details > summary { cursor: pointer; font-weight: 600; }
 article details[open] > summary { margin-bottom: 0.5rem; }
+.cg-flow .cg-wait { fill: none; stroke: var(--color-foreground-border); stroke-width: 1.5; stroke-dasharray: 4 3; }
+.cg-flow .cg-done { fill: var(--color-background-secondary); stroke: var(--color-foreground-border); stroke-width: 1.5; opacity: 0.55; }
+.cg-flow .cg-strong { font-weight: 600; fill: var(--color-foreground-primary); }
+.cg-flow .cg-bracket { stroke: var(--color-foreground-muted); stroke-width: 1.2; fill: none; }
+.cg-flow .cg-zoomline { stroke: var(--color-foreground-border); stroke-width: 1.2; stroke-dasharray: 3 3; fill: none; }
