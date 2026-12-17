@@ -10,7 +10,7 @@ several scenarios side by side on one machine.
 | Specs and checks | works | YAML specs and CSV coefficients; `lint`, `graph` and `schema` read them without data |
 | ActivitySim models | works | every ActivitySim 1.6 step of prototype_mtc, [full parity](performance.md#parity-with-activitysim) on its 5,000 households |
 | Compiled kernels | works | every MTC model step computes its utilities in a Numba kernel; `choicegraph compile` builds them ahead of a run |
-| Demand and supply loop | works | [AequilibraE road assignment](extensions/aequilibrae.md), shown on the [MTC example](quickstart.md); roads only, no transit |
+| Demand and supply loop | works | [AequilibraE road assignment](extensions/aequilibrae.md), shown on the [MTC example](mtc-loop.md); roads only, no transit |
 | Call one model | works | [`cg.model(name)`](models/call.md) computes one model's utilities on a saved run, and again with new coefficients |
 | Checkpoints and resume | works | off by default; `--checkpoint`, `--from`, `--resume-after` |
 | Choosers with no alternative, or blank utilities | works | the run stops and names the clause or the term; opt-in `skip_failed_households` |

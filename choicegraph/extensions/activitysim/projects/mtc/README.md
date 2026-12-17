@@ -15,12 +15,18 @@ so on) come from the activitysim extension itself.
 
 ## Run it
 
+From `pip install choicegraph`, make a project and bring ActivitySim's example data (4.7 MB):
+
 ```
-activitysim create -e prototype_mtc -d /tmp/asim
-choicegraph run choicegraph/extensions/activitysim/projects/mtc --option data_dir=/tmp/asim/prototype_mtc/data
+choicegraph new myregion --from mtc
+cd myregion/inputs
+B=https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data
+curl -fsSLO $B/land_use.csv -O $B/households.csv -O $B/persons.csv -O $B/skims.omx
+cd ..
+choicegraph run . --option households=1000
 ```
 
-The first run makes a float32 skim store from `skims.omx` in `inputs/skims/base/`. Copy the data into `inputs/` of your project (the default `data_dir`) or name it with `--option data_dir=`.
+The first run makes a float32 skim store from `skims.omx` in `inputs/skims/base/`. The data goes in `inputs/` of your project (the default `data_dir`), or name its folder with `--option data_dir=`.
 
 Two steps are ActivitySim's write_trip_matrices: trips by mode and
 period in `matrices/trips_<period>.omx` under the run's folder (`choicegraph run
