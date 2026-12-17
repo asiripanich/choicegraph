@@ -1,0 +1,7 @@
+package: mysteps
+description: The project's own Python steps, run after ActivitySim's models and before its final tables.
+steps:
+  - python: steps.cars_per_worker
+    description: cars each household owns per worker, for the final households table
+    reads: [households.auto_ownership, households.num_workers]
+    writes: [households.cars_per_worker]
