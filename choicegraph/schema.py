@@ -181,6 +181,10 @@ PROJECT = obj(
             "the cores the run may use, in threads and in processes (blocks at once, --workers); default: every core. "
             "`--cores` on the command line wins",
         ),
+        "heartbeat": described(
+            {"type": "number", "minimum": 0},
+            "seconds between the lines a block says while a step runs long (default 120; 0: none). `--heartbeat` on the command line wins",
+        ),
         "skip_failed_households": described(
             {"type": ["string", "integer"]},
             "go on without households whose choosers have no available alternative: none (stop, the default), "
