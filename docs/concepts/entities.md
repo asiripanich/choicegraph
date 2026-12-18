@@ -124,10 +124,11 @@ empty where the row has none), so a view of the table is the stored table. Remov
 row empties the links that point at it. A link to many rows is stored as pairs of
 source and target keys.
 
-## One state, no history
+## One state
 
-Every table has one state: no history, no validity years, and no year in `project.yaml`,
-specs or formulas. A record that needs an age carries it, as `persons.age` does above.
+Every table in a run has one state: no history, no validity years, and no year in
+`project.yaml`, specs or formulas. A record that needs an age carries it, as
+`persons.age` does above.
 
 ## Measures
 

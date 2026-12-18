@@ -24,7 +24,7 @@ packages. A package named beside some of its stages stands for the stages no oth
 names, in the package's order. Each stage runs at one place in the run, and a package that
 has no steps (it only declares entities or models) is listed under `packages:` alone.
 Leave `run:` out to run every package that has steps, in the order of `packages:`.
-`choicegraph lint` and the first lines of a run print the order this makes. A run has no years:
+`choicegraph lint` and the first lines of a run print the order this makes. A run has no years;
 `base:`, `years:` and `each_year:` are refused.
 
 `run:` may name several flows instead of one list, as in

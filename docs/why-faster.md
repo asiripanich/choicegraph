@@ -268,11 +268,11 @@ an edit made stale. This has not been timed.
 </details>
 
 <details>
-<summary>No history held</summary>
+<summary>One state, no history</summary>
 
 A run holds one state of the households, tours and trips, and no history carried beside
 it. The usual use is to repeat the demand models and the road assignment until trips
-settle. Nothing is held for years or earlier states. This has not been measured on its own.
+settle. Nothing is held for earlier states. This has not been measured on its own.
 
 </details>
 
