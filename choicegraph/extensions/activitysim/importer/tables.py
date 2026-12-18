@@ -143,6 +143,7 @@ def read_tables(cfgs: Configs, settings: dict, report: Report) -> Tables:
             report.notes.append(
                 f"{table}.{column}: recode_columns {how!r} is not applied; the ids are read as they are in the file"
             )
+    _check_files(cfgs, settings, out, report)
     for init in ("initialize_landuse", "initialize_households"):
         for annotate in cfgs.yaml(init).get("annotate_tables") or []:
             spec = annotate.get("annotate") or {}
@@ -158,3 +159,24 @@ def read_tables(cfgs: Configs, settings: dict, report: Report) -> Tables:
         have += [t for t in targets(str(acc)) if t not in have]
         out.attached.setdefault("zones", set()).update(targets(str(acc)))
     return out
+
+
+def _check_files(cfgs: Configs, settings: dict, tables: Tables, report: Report) -> None:
+    """The data files that sit beside the configs (the examples' data/ folder), against the columns the settings keep:
+    ActivitySim stops on a keep_columns entry its file lacks, and so does choicegraph's run."""
+    folder = cfgs.dirs[0].parent / str(settings.get("data_dir") or "data")
+    if not folder.is_dir():
+        return
+    for entry in settings.get("input_table_list") or []:
+        path = folder / str(entry.get("filename") or f"{entry['tablename']}.csv")
+        if not path.is_file() or path.suffix != ".csv" or not entry.get("keep_columns"):
+            continue
+        with path.open() as f:
+            header = {c.strip() for c in f.readline().split(",")}
+        renamed = {str(b): str(a) for a, b in (entry.get("rename_columns") or {}).items()}  # new name -> the file's
+        lacks = [str(c) for c in entry["keep_columns"] if renamed.get(str(c), str(c)) not in header]
+        if lacks:
+            report.notes.append(
+                f"{path.name}: settings keep_columns lists {', '.join(lacks)}, which the file lacks: "
+                "add the column to the file, or delete it from the settings if a model makes it"
+            )

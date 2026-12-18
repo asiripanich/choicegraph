@@ -474,7 +474,6 @@ ENTITY_SPEC = obj(
             {"supply": STR, "demand": STR, "balance": STR, "price": {}, "damping": NUM, "tol": NUM, "max_iter": INT},
             ("supply",),
         ),
-        "match": obj({"reply": _UTILITY, "by": NAMES}),
         "coefficients": STR,
         "description": STR,
         "reasons": REASONS,

@@ -84,8 +84,7 @@ a skim named by it, is written as an attribute.
 - To subtract, put the minus on the term: `- -p.b_cost * od.toll`.
 - Write the list as a block list (`- term` lines): in YAML's `[...]` form, the
   brackets of `p.asc[alt]` break the list.
-- `utility:` in a choice among entities, and `match: reply:`, take the same kind of
-  list.
+- `utility:` in a choice among entities takes the same kind of list.
 - A model with `alternatives_from:` has one utility for every row of its table, so
   it takes no `[alt]`.
 - Shadow pricing is not a term in the list. A destination model with a
@@ -534,41 +533,6 @@ coefficients: residential_location.csv
 the utility: `available: zone != chooser.home_zone`.
 
 </details>
-
-### Matching
-
-`match:` pairs choosers with alternatives that choose them back: partners,
-flatmates, a worker and a vacancy. Each alternative goes to one chooser at most,
-and only if both sides accept the pair:
-
-```yaml
-model: partner_match
-chooser: persons[seeking and female]
-alternatives: persons[seeking and not female]
-utility:
-  - p.age_gap * abs(chooser.age - age)
-available: household != chooser.household
-match: {reply: [p.reply_age_gap * abs(chooser.age - age)], by: [region]}
-coefficients: partner_match.csv
-```
-
-- `utility:` is the choosers' view of each alternative. `reply:` is the
-  alternatives' view of each chooser, written the same way round: `chooser.x` is
-  the one replying and bare names are the one it looks at. Without `reply:` both
-  sides use `utility:`.
-- `available:` must hold both ways for a pair to be possible.
-- Each side adds a Gumbel error drawn for the pair, keyed by both keys, and the
-  pairs are a stable matching: no chooser and alternative would both rather have
-  each other than the partners they got. The choosers propose, so each gets the
-  best partner a stable matching can give them; anyone left without an
-  acceptable partner stays unmatched.
-- `by:` splits the market into groups with the same values on both sides, so the
-  pairs are worked out a group at a time.
-
-The log holds one row per pair, keyed by the chooser, with the alternative's key
-as the option, so `link: partner` on the step links each chooser to its match.
-`prob` is the chooser's logit probability of that partner before the match. A
-match runs in micro mode, on rows of weight 1.
 
 A model that chooses from a table of alternatives, such as time-of-day options,
 names it with `alternatives_from:` and reads its columns as `alt.x`.

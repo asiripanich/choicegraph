@@ -609,8 +609,6 @@ def open_call(project: Project, name: str, sample: int | str | None, shadow: Any
     plain_kind = kind is None or find_kind(kind).plain
     entity = None
     if isinstance(model, EntityChoice):
-        if model.match is not None:
-            raise SpecError(f"{pkg.name}.{step.label}: a choice with match: has cannot be called on its own yet")
         entity, model = model, model.spec
     if not isinstance(model, ChoiceModel) or not plain_kind:
         what = kind or type(model).__name__

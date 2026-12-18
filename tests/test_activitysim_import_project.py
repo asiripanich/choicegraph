@@ -172,3 +172,29 @@ def test_a_file_the_configs_do_not_have_is_reported_not_raised(tmp_path):
     assert line.note.startswith("not imported: missing_template.csv not found") and "--configs-dir" in line.note
     assert any("skims*.omx" in n for n in report.notes)
     assert "skims" not in yaml.safe_load((tmp_path / "out" / "project.yaml").read_text())
+
+
+def test_a_keep_columns_entry_the_data_file_lacks_is_reported(tmp_path):
+    configs = make_configs(tmp_path / "ex" / "configs")
+    data = tmp_path / "ex" / "data"
+    data.mkdir()
+    (data / "households.csv").write_text(
+        "HHID,TAZ,income\n1,1,10\n"
+    )  # no VEHICL, which keep_columns names as auto_ownership
+    (data / "persons.csv").write_text("PERID,household_id,age\n1,1,30\n")
+    report = import_project([configs], tmp_path / "out", name="small")
+    assert any("households.csv: settings keep_columns lists auto_ownership" in n for n in report.notes)
+    assert not any("persons.csv" in n for n in report.notes)
+
+
+def test_a_column_annotate_starts_at_a_number_and_a_model_sets_is_reported(tmp_path):
+    configs = make_configs(tmp_path / "configs")
+    (configs / "settings.yaml").write_text(
+        SETTINGS.replace(", auto_ownership]", "]").replace("VEHICL: auto_ownership, ", "")
+    )
+    (configs / "annotate_households.csv").write_text(ANNOTATE + ",auto_ownership,0\n")
+    out = tmp_path / "out"
+    report = import_project([configs], out, name="small")
+    assert any("households.auto_ownership: ActivitySim's annotate starts it at 0" in n for n in report.notes)
+    # the settings keep no auto_ownership column, so the input file's is never read: nothing is renamed
+    assert "auto_ownership_input" not in (out / "project.yaml").read_text()

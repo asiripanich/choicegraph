@@ -682,6 +682,31 @@ def read_coefficients(path) -> dict:
     return {r["coefficient_name"].strip(): float(r["value"]) for r in df.iter_rows(named=True) if r["coefficient_name"]}
 
 
+def name_cells(spec_csv, columns: list[str], folder) -> tuple[Path, dict[str, dict]]:
+    """A spec whose columns hold the coefficients as numbers (ARC's trip_departure_choice: a column per direction),
+    written to `folder` with each row's numbers named after the row, the same name in every column, so the columns
+    merge into one term each. Returns the new file and each column's named values."""
+    df = _read_spec(spec_csv)
+    label = df.columns[0]
+    seen: dict[str, int] = {}
+    rows: list = []
+    values: dict[str, dict] = {c: {} for c in columns}
+    for r in df.iter_rows(named=True):
+        if (r.get("Expression") or "").strip():
+            base = re.sub(r"\W+", "_", (r.get(label) or "row").strip()).strip("_").lower() or "row"
+            seen[base] = seen.get(base, 0) + 1
+            name = f"coef_{base}" if seen[base] == 1 else f"coef_{base}_{seen[base]}"
+            for c in columns:
+                cell = (r.get(c) or "").strip()
+                if cell:
+                    values[c][name] = float(cell)
+                    r[c] = name
+        rows.append(r)
+    out = Path(folder) / Path(spec_csv).name
+    pl.DataFrame(rows, schema=df.schema).write_csv(out)
+    return out, values
+
+
 def coefficient_values(coefs: dict, template: dict | None) -> dict:
     """The coefficients an expression may read by name: a number, or a number per segment (a template's)."""
     out: dict = dict(coefs)

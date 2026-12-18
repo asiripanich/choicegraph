@@ -76,7 +76,7 @@ With choosers it prepared itself, it binds through
 `step.chunks(compiled, data, choosers)`, which yields the model bound to one chunk of
 choosers at a time, or cuts its own rows with `step.row_chunks(frame, bytes_per_row)` when its
 memory is not one plain bind. `together=` keeps a group's rows (a household's persons) in one
-chunk. A computation that needs every row at once (capacity balancing, a stable match) runs
+chunk. A computation that needs every row at once (capacity balancing) runs
 inside `with step.all_at_once("why"):`, and the reason shows in the step's row of steps.csv.
 A kind that binds a model to its choosers any other way stops the run with an error naming
 the step, and `tests/test_core_bind_gate.py` lists the few places in the shipped extensions
