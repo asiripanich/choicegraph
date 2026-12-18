@@ -8,6 +8,7 @@ Build locally with:
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import tomllib
@@ -46,7 +47,9 @@ napoleon_numpy_docstring = True
 html_theme = "furo"
 html_title = f"choicegraph {release}"
 html_extra_path = ["_generated", "_extra"]  # the graph pages drawn below, served at /graphs/...; _extra holds CNAME
-html_baseurl = "https://cg.amarin.dev/"  # the site's own address, for canonical links
+html_baseurl = os.environ.get(
+    "DOCS_BASEURL", "https://cg.amarin.dev/stable/"
+)  # the site's own address, for canonical links; each version sets its own
 html_static_path = ["_static"]
 templates_path = ["_templates"]
 html_sidebars = {  # furo's own list, with the version under the logo
@@ -60,6 +63,7 @@ html_sidebars = {  # furo's own list, with the version under the logo
         "sidebar/scroll-end.html",
     ]
 }
+html_js_files = ["versions.js"]  # the version picker
 html_css_files = ["showcase.css"]  # inks for the charts and diagrams drawn into the pages
 html_favicon = "_static/logo/mark-light.svg"
 html_theme_options = {
