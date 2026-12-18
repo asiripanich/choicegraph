@@ -5,8 +5,7 @@ are YAML specs and CSV coefficients. The usual run is a demand and supply loop: 
 models and a road assignment repeat until trips settle.
 
 :::{note}
-choicegraph is an **alpha**. Names and file formats still change, with no backward
-compatibility. [Status](status.md) says what works today.
+choicegraph is an **early release**. Names and file formats may still change. [Status](status.md) says what works today.
 :::
 
 ## Faster than ActivitySim, in less memory
