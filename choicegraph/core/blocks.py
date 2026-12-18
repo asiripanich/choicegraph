@@ -407,6 +407,8 @@ def _meets(project: Project, step: StepDecl, partitioned: frozenset[str]) -> str
     if isinstance(model, EntityChoice) and model.chooser in partitioned:
         if model.shadow_pricing is not None:
             return "capacity"
+    elif not name and "shadow_pricing" in (step.options.get("with") or {}):
+        return "shadow pricing"  # the expected method adds up every chooser's demand (summed across a team)
     return ""
 
 

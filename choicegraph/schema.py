@@ -452,7 +452,7 @@ CHOICE_SPEC = obj(
             },
             ("size", "spec"),
         ),
-        "shadow_pricing": obj({"supply": STR, "segment": STR, "balance": {"enum": ["match"]}}, ("supply",)),
+        "shadow_pricing": obj({"supply": STR, "segment": STR, "balance": {"enum": ["match", "ceiling"]}}, ("supply",)),
         "prepare": obj({"derived": EXPRS, "python": NAMES, "adds": NAMES}),
         "probabilities": obj(
             {"table": STR, "match": NAMES, "between": {"type": "object", "additionalProperties": {"type": "array"}}},

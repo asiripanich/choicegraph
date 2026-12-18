@@ -34,6 +34,7 @@ from .. import coef_edit
 from ..data import DataError
 from ..engine import SAMPLE_KEY, BoundModel, CompiledModel
 from ..spec import ChoiceModel, SpecError
+from . import expected
 from . import expr as cexpr
 from .capacity import Solve, balance
 from .choice import EntityChoice, _chunks, _with_measures, chunk_rows, opened
@@ -212,6 +213,8 @@ class ModelCall:
         """What the step's kind binds besides the spec (its call_inputs hook): shadow prices."""
         kind = self.step.options.get("kind")
         hook = find_kind(kind).call_inputs if kind else None
+        if not kind and "shadow_pricing" in (self.step.options.get("with") or {}) and self.entity is None:
+            hook = expected.call_inputs  # the core's own shadow prices on a zone model
         if hook is None:
             if not (self.shadow is None or (isinstance(self.shadow, str) and self.shadow == "run")):
                 raise SpecError(f"{self.spec.name}: shadow= is for a step whose kind has shadow prices")

@@ -224,7 +224,7 @@ def check_same_run(one, many, tables):
 @pytest.mark.slow
 # only the cases that take a different path: several shared processes with each method (how many processes the shared
 # phase uses for other counts is a unit test in test_budget.py)
-@pytest.mark.parametrize("method, blocks_at_once", [("ctramp", (6, 3)), ("simulation", (8, 4))])
+@pytest.mark.parametrize("method, blocks_at_once", [("ctramp", (6, 3)), ("simulation", (8, 4)), ("expected", (6, 3))])
 def test_blocks_with_shadow_prices_are_the_run_of_one_process(tmp_path, method, blocks_at_once):
     n, k = blocks_at_once
     project = shadow_with_tours(tmp_path / "project", method)

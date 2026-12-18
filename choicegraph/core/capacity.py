@@ -98,7 +98,14 @@ class Solve:
             raise SpecError(f"{where}: unknown keys {sorted(unknown)}")
         out = cls(**raw)
         if out.method not in METHODS:
-            raise SpecError(f"{where}.method: the core solves with {METHODS}, got {out.method!r}")
+            raise SpecError(
+                f"{where}.method: the core solves with {METHODS}, not {out.method!r}"
+                + (
+                    "; ctramp, daysim and simulation are ActivitySim's methods: name kind: activitysim.location in the step"
+                    if out.method in ("ctramp", "daysim", "simulation")
+                    else ""
+                )
+            )
         if not (isinstance(out.max_iterations, int) and out.max_iterations >= 0):
             raise SpecError(f"{where}.max_iterations must be a whole number >= 0")
         if not out.damping > 0 or not out.tolerance > 0:

@@ -997,7 +997,7 @@ class BoundModel:
                     raise DataError(f"{self.spec.name}: picks must be (choosers, alternatives), {(self.n, self.J)}")
                 self.picks, self.pick_prob = counts, prob
             elif self.spec.sample:
-                self._draw_sample(draws, unit, shadow)
+                self._draw_sample(draws, unit, shadow if shadow is None or shadow.in_sample else None)
             self._warm_skims()
             self._compute_utilities()
 

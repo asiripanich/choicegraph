@@ -67,8 +67,12 @@ def shadow_project(tmp_path, method):
     (pkg / "models" / "workplace_location.yaml").write_text(SPEC)
     (pkg / "models" / "workplace_location_sample.yaml").write_text(SAMPLE)
     (pkg / "models" / "workplace_location.csv").write_text("name,index,value\npull,,1.5\n")
-    step = "  - use: activitysim.workplace_location\n    spec: models/workplace_location.yaml\n"
-    step += f"    with: {{shadow_pricing: {{method: {method}, max_iterations: 8, target_threshold: 0}}}}\n"
+    if method == "expected":  # the core's method, on a step of the core's
+        step = "  - model: models/workplace_location.yaml\n    link: workplace_zone_id\n"
+        step += "    with: {shadow_pricing: {method: expected}}\n"
+    else:
+        step = "  - use: activitysim.workplace_location\n    spec: models/workplace_location.yaml\n"
+        step += f"    with: {{shadow_pricing: {{method: {method}, max_iterations: 8, target_threshold: 0}}}}\n"
     (pkg / "package.yaml").write_text(f"package: work\nsteps:\n{step}")
     return tmp_path
 
