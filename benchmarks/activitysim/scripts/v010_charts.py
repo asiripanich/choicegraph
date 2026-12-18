@@ -61,8 +61,68 @@ def region(path):
     path.write_text("\n".join(out) + "\n")
 
 
+def region_vs(path):
+    """Whole region against ActivitySim, shadow pricing off, 8 cores (minutes; ActivitySim is the sum of 10 runs)."""
+    h, left, plot = 150, 260, 300
+    rows = [("choicegraph, one run", 6.4, CG, "6.4 min"), ("ActivitySim, 10 runs of a tenth", 119.75, ASIM, "2 hours")]
+    out = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 {h}" width="720" height="{h}" '
+        'font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" fill="#444">',
+        f'<rect width="720" height="{h}" rx="6" fill="#fff"/>',
+        '<text x="16" y="24" font-weight="600">Whole MTC region, 8 cores, shadow pricing off (shorter is faster)</text>',
+    ]
+    y = 44
+    for label, mins, col, text in rows:
+        out.append(f'<text x="{left - 8}" y="{y + 13}" text-anchor="end">{label}</text>')
+        out.append(f'<rect x="{left}" y="{y}" width="{plot * mins / 119.75:.1f}" height="18" rx="3" fill="{col}"/>')
+        out.append(f'<text x="{left + plot * mins / 119.75 + 6:.1f}" y="{y + 14}">{text}</text>')
+        y += 30
+    out.append(f'<text x="16" y="{h - 14}" font-size="12">ActivitySim could not hold the region in one run, so it ran a tenth at a time.</text>')
+    out.append("</svg>")
+    path.write_text("\n".join(out) + "\n")
+
+
+GAPS = [  # gap in standard errors, expected by chance, seen as run, seen with the four causes removed
+    ("over 3", 56, 99, 57),
+    ("over 4", 12, 50, 13),
+    ("over 5", 3, 36, 3),
+    ("over 8", 0, 21, 0),
+]
+
+
+def gaps(path):
+    """Figures (of about 3,780) that differ by more than N standard errors, full region."""
+    w, left, plot = 720, 120, 360
+    cols = [("expected by chance", "#9aa4b2"), ("as run", ASIM), ("four causes removed", CG)]
+    h = 70 + len(GAPS) * 4 * 20 + 16
+    out = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}" width="{w}" height="{h}" '
+        'font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" fill="#444">',
+        f'<rect width="{w}" height="{h}" rx="6" fill="#fff"/>',
+        '<text x="16" y="24" font-weight="600">Whole region: figures that differ from ActivitySim by more than N standard errors</text>',
+    ]
+    x = 16
+    for name, col in cols:
+        out.append(f'<rect x="{x}" y="38" width="12" height="12" rx="2" fill="{col}"/>')
+        out.append(f'<text x="{x + 18}" y="49">{name}</text>')
+        x += 220
+    y = 66
+    for label, *vals in GAPS:
+        out.append(f'<text x="{left - 8}" y="{y + 28}" text-anchor="end">{label}</text>')
+        for v, (_, col) in zip(vals, cols):
+            bw = plot * v / 99
+            out.append(f'<rect x="{left}" y="{y}" width="{max(bw, 1.5):.1f}" height="14" fill="{col}"/>')
+            out.append(f'<text x="{left + max(bw, 1.5) + 6:.1f}" y="{y + 12}">{v}</text>')
+            y += 20
+        y += 20
+    out.append("</svg>")
+    path.write_text("\n".join(out) + "\n")
+
+
 if __name__ == "__main__":
     d = Path(sys.argv[1])
     chart(d / "v010-time.svg", "Run time, middle of three runs (shorter is faster)", 0, "s", lambda v: f"{v:g}")
     chart(d / "v010-memory.svg", "Peak memory, with skim files (shorter is smaller)", 1, "GB", lambda v: f"{v:.1f}")
     region(d / "v010-region.svg")
+    region_vs(d / "v010-region-vs.svg")
+    gaps(d / "v010-gaps.svg")

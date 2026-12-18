@@ -16,25 +16,29 @@ two costs. The figures below are all from runs at that scale.
 | MTC, 100,000 households, 1 core | 72 s, 4.9 GB | 437 s, 13.6 GB | 6 times faster |
 | MTC, 100,000 households, 4 cores | 42 s, 7.3 GB | 222 s, 14.3 GB | 5.3 times faster |
 | SANDAG ABM3, 50,000 households, 1 core | 151 s, 2.0 GB | 375 s, 11.8 GB | 2.5 times faster, 6 times less memory |
-| MTC whole region, 2.9 million households, 1 core | 33 min, 19.3 GB | not run | |
-| MTC whole region, 8 cores | 7 min, 24 GB | not run | |
+| MTC whole region, 2.9 million households, 8 cores, no shadow pricing | 6.4 min, 21 to 25 GB | 2 hours, in ten runs of a tenth, 18 to 19 GB each | 19 times faster, 9 times less CPU time |
+| MTC whole region, 1 core, shadow pricing on | 33 min, 19.3 GB | not run | |
+| MTC whole region, 8 cores, shadow pricing on | 7 min, 24 GB | not run | |
 
 Times are the middle of three runs and memory is the peak of the whole run, including the
 skim files. Everything ran on one Apple M3 Pro in Docker (8 cores, 31 GB, a 32 GB limit for
 every run), choicegraph at commit `6069dc1` and ActivitySim 1.6.0 with sharrow, one run at a
 time, and both tools got the same households, models and cores.
 
-choicegraph is not faster because it does less: against ActivitySim 1.6.0 on the same 5,000
-households, 336 of 377 summaries are within two standard errors of ActivitySim's
-([parity](performance.md#parity-with-activitysim)), and at 100,000 households the counts
-agree within 0.5%. The whole-region rows have no ActivitySim run beside them, so nothing is
-claimed for it there. ActivitySim's memory limit (its "chunking") was off, so it could be
-made to use less. Two gaps are explained: a bug in ActivitySim's stop frequency step accounts
-for choicegraph's 0.4% fewer trips, and the 3.7% fewer joint tour participants are chance (the
-joint models give the same choices on the same draws). The SANDAG run skipped 12 of 50,000
-households because of a parking bug that is fixed since. Detail is on
-[Performance](performance.md#v0-1-0-benchmark). Nothing here is an estimate, and where a
-number is missing the page says so.
+The whole-region ActivitySim run could not be done in one go (location choice alone held 23.6 GB at a
+fifth of the households), so ActivitySim ran ten slices one after another on 8 threads, and its peak memory is per
+slice. choicegraph's peak with files is the higher of the two there. ActivitySim did not write trip matrices;
+choicegraph did.
+
+choicegraph is not faster because it does less. Fed ActivitySim's own random draws, it makes the same
+choices in 20 of 24 steps on 10,000 households, and the 4 others differ in 9 to 55 choices, all traced to ActivitySim.
+On the whole region, 10 choicegraph runs against one ActivitySim run, about 3,780 figures agree to within chance once four
+known causes are removed (three are ActivitySim's, one is a school pick-up bug in both).
+At 100,000 households the counts agree within 0.5%
+([parity](performance.md#parity-with-activitysim)). ActivitySim's memory limit (its "chunking") was off, so it
+could be made to use less. The SANDAG run skipped 12 of 50,000 households because of a parking bug that is
+fixed since. Detail is on [Performance](performance.md#v0-1-0-benchmark). Nothing here is an estimate, and where
+a number is missing the page says so.
 
 ## The nine choices, in one picture
 

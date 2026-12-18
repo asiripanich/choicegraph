@@ -7,17 +7,18 @@ and [whether the two simulate the same thing](#parity-with-activitysim).
 (v0-1-0-benchmark)=
 ## The v0.1.0 benchmark
 
-choicegraph is 2.5 to 6 times faster than ActivitySim 1.6.0 with sharrow, and its peak memory is a half to a sixth of ActivitySim's.
+choicegraph is 2.5 to 6 times faster than ActivitySim 1.6.0 with sharrow, and its peak memory is a half to a sixth of ActivitySim's. On the whole MTC region it is about 19 times faster, and ActivitySim could not run the region in one go.
 
 | Test | choicegraph | ActivitySim | choicegraph is |
 | --- | --- | --- | --- |
 | MTC, 100,000 households, 1 core | 72 s, 4.9 GB | 437 s, 13.6 GB | 6 times faster |
 | MTC, 100,000 households, 4 cores | 42 s, 7.3 GB | 222 s, 14.3 GB | 5.3 times faster |
 | SANDAG ABM3, 50,000 households, 1 core | 151 s, 2.0 GB | 375 s, 11.8 GB | 2.5 times faster |
-| MTC whole region, 2.9 million households, 1 core | 33 min, 19.3 GB | not run | |
-| MTC whole region, 8 cores | 7 min, 24 GB | not run | |
+| MTC whole region, 2.9 million households, 8 cores, no shadow pricing | 6.4 min, 21 to 25 GB | 2 hours (ten runs of a tenth), 18 to 19 GB each | 19 times faster, 9 times less CPU time |
+| MTC whole region, 1 core, shadow pricing on | 33 min, 19.3 GB | not run | |
+| MTC whole region, 8 cores, shadow pricing on | 7 min, 24 GB | not run | |
 
-Times are the middle of three runs. Memory is the peak of the whole run, including skim files. Every run had a 32 GB limit.
+The first whole-region row is the only one with ActivitySim beside it, so read it with the caveats in "The whole region against ActivitySim" below. Times are the middle of three runs. Memory is the peak of the whole run, including skim files. Every run had a 32 GB limit.
 
 ```{image} _static/performance/v010-time.svg
 :alt: Run time. MTC 100,000 households on 1 core: choicegraph 72 s, ActivitySim 437 s. On 4 cores: 42 s and 222 s. SANDAG 50,000 on 1 core: 151 s and 375 s.
@@ -29,10 +30,37 @@ Times are the middle of three runs. Memory is the peak of the whole run, includi
 :width: 100%
 ```
 
-```{image} _static/performance/v010-region.svg
-:alt: Whole MTC region in choicegraph. 1 core: 33 min, 19 GB peak. 8 cores: 7 min, 24 GB peak.
+```{image} _static/performance/v010-region-vs.svg
+:alt: Whole MTC region on 8 cores, shadow pricing off. choicegraph 6.4 minutes in one run. ActivitySim 2 hours, as ten runs of a tenth of the households.
 :width: 100%
 ```
+
+```{image} _static/performance/v010-region.svg
+:alt: Whole MTC region in choicegraph with shadow pricing on. 1 core: 33 min, 19 GB peak. 8 cores: 7 min, 24 GB peak.
+:width: 100%
+```
+
+<details>
+<summary>The whole region against ActivitySim</summary>
+
+Both tools ran all 2,875,192 households on 8 cores with shadow pricing off (18 December 2026, choicegraph at `6069dc1`).
+
+| | choicegraph | ActivitySim |
+| --- | --- | --- |
+| How it ran | all households in one run, in blocks | 10 runs of a tenth of the households, one after another |
+| Time | 6.4 min (388, 384, 383 s) | 2 hours (7,185 s, the ten added up) |
+| CPU time | 48 min | 7.2 hours |
+| Own memory | 15.5 to 16.0 GB | 16.0 to 17.6 GB per run |
+| Peak memory with files | 21.1 to 24.7 GB | 18.1 to 18.9 GB per run |
+
+choicegraph's peak with files is the higher of the two, and each ActivitySim figure is for a tenth of the households.
+
+- ActivitySim could not run the region in one process: at 20% of the households location choice already held 23.6 GB, because it joins all households before it splits them into chunks. The ten runs give the same values as one run (on 287,519 households run both ways, every value matched except the sample rate and 181 logsums that differ by less than 5e-7).
+- ActivitySim used 8 threads in one process, not its multiprocessing, so this is not its best possible time.
+- ActivitySim ran with the stop frequency fix (see below) and did not write trip matrices. choicegraph did.
+- The whole-region rows with shadow pricing on (33 and 7 min) are a different test and are not comparable with these.
+
+</details>
 
 <details>
 <summary>Every run, and the memory without skim files</summary>
@@ -308,6 +336,92 @@ The figures, with ranges, stage times and memory samples, are in
 
 ## Parity with ActivitySim
 
+choicegraph is built to make the same choices as ActivitySim 1.6.0 from the same specs, so a
+faster run is only worth having if the results agree. Three checks, from the closest to the
+widest:
+
+| Check | Result |
+| --- | --- |
+| **Same random draws**, 10,000 households, every step | 20 of 24 steps give exactly ActivitySim's choices. The other 4 differ in a few choices (9 to 55), all traced to ActivitySim. The check also found two small choicegraph bugs, now fixed |
+| **Whole region**, 2.9 million households, 10 choicegraph runs against 1 ActivitySim run | About 3,780 figures compared. Four causes explain every gap; with them removed, the gaps are no bigger than chance |
+| **40 seeds a side**, 5,000 households | 336 of 377 summaries within two standard errors; the gaps beyond that are small |
+
+### Same random draws, every step
+
+Chance hides small differences, so this check removes it. ActivitySim ran 10,000 households of
+the MTC region with seed 0 and saved its tables after every step. For each step choicegraph
+loaded ActivitySim's tables from just before it, used ActivitySim's own random draw for every
+chooser, and compared each choice. If the specs and the code agree, every choice is the same.
+They are the same in 20 of the 24 steps, including all the location,
+scheduling, tour mode and trip mode choices (logsums within 1e-6).
+
+The check found two real bugs in choicegraph's MTC starter, fixed in
+[PR 437](https://github.com/asiripanich/choicegraph/pull/437): school location computed its
+logsum for the wrong period (3% of school choices moved), and the logsum for at-work
+subtours left drive-to-transit available (19 of 2,954 choices moved). The four steps that still
+differ do so because of ActivitySim:
+
+| Step | Choices that differ | Why |
+| --- | --- | --- |
+| Trip mode, trips in school escort bundles | 14 of 12,024 | ActivitySim gives the driver the last child's mode (the second cause below), and labels 14 university trips "school" |
+| School escorting | 9 of 30,673 | ActivitySim tests that a work zone is above 0 after zone numbers start at 0, so a worker in the first zone looks like they have no work location |
+| Non-mandatory tour frequency | 7 persons of 58,628 | ActivitySim keeps a person's old time windows when escorting moved their tour |
+| Stop frequency | 55 of 95,634 trips (origin only) | Inbound escort trips, not chased further |
+
+### The whole region
+
+All 2,875,192 households, shadow pricing off, 10 choicegraph runs (different seeds) against
+one ActivitySim run, on about 3,780 figures: shares, means and counts per model. With one
+ActivitySim run, a very small real gap could still hide in the noise.
+
+Four causes explain every gap that is bigger than chance. Three are ActivitySim's, one is
+shared:
+
+1. **A school pick-up of two or more children goes to the wrong school first, in both tools.**
+   About 28,000 tours in a full run. ActivitySim never visits the first school; choicegraph's trip chain jumps from one
+   school to the other. This is a real bug in choicegraph's output and is not fixed yet.
+2. **ActivitySim copies escort trip modes the wrong way.** The driver takes the last child's mode
+   and the children keep their own. Walk is 11.79% of trips in ActivitySim and 11.05% in
+   choicegraph. Leave out escorted trips and no mode share differs by more than 0.024 points.
+3. **ActivitySim leaves tour durations out of date after school escorting** (255,638 tours), and its
+   stop frequency step reads them.
+4. **ActivitySim labels some university students' escort trips "school".** Count the two
+   purposes together and no stop purpose differs.
+
+```{image} _static/performance/v010-gaps.svg
+:alt: Figures differing from ActivitySim by more than 3, 4, 5 and 8 standard errors. Expected by chance 56, 12, 3 and 0. As run 99, 50, 36 and 21. With the four causes removed 57, 13, 3 and 0.
+:width: 100%
+```
+
+Where chance alone would give 56 figures over 3 standard errors, the run has 99 and, with the four
+causes removed, 57. Over 5 it is 36 against 3 expected, then 3. Over 8 it is 21, then none.
+
+<details>
+<summary>One figure per model, ActivitySim against choicegraph</summary>
+
+| Model | Figure | ActivitySim | choicegraph | Widest gap among its figures |
+| --- | --- | --- | --- | --- |
+| Work and school location | Mean miles to work | 11.49 | 11.50 | 0.2% |
+| Car ownership | Households with no car | 9.68% | 9.70% | 0.02 points |
+| Vehicle type | Vehicles per household | 1.743 | 1.742 | 0.02 points |
+| Daily activity pattern | Full-time workers going to work | 82.7% | 82.7% | 0.20 points |
+| Work and school timing | Mean work tour start hour | 7.97 | 7.97 | 0.1% |
+| School escorting | Households escorting in the morning | 18.65% | 18.68% | 0.03 points |
+| Joint tours | Participants per household | 0.160 | 0.159 | 0.9% |
+| Other tours | Shopping tours per household | 0.401 | 0.401 | 0.2% |
+| Tour mode | Work and school tours by walking | 4.63% | 4.61% | 0.06 points |
+| Stops | Work and school tours with no stop | 62.3% | 62.3% | 0.11 points |
+| Trips | Trips in total | 27,372,876 | 27,378,494 | 0.4% |
+
+The widest gaps in trip mode (the whole day, all trips) are the escort ones: walk 11.79% against
+11.05%, single ride-hail 3.70% against 4.07%, two-person car 18.51% against 18.86%.
+
+</details>
+
+<details>
+<summary>Earlier check: 40 seeds a side, 5,000 households</summary>
+
+
 Every model, from accessibility to trip mode choice, was run 40 times with independent
 seeds in each engine, on the same 5,000 households, against ActivitySim 1.6.0. That
 gives 377 summaries (zone shares, shares by alternative, means and counts per
@@ -346,3 +460,5 @@ The 40-seed comparison was last run at commit `ff0beb2`. The numbers are in
 and the
 [starter project's README](https://github.com/asiripanich/choicegraph/tree/main/choicegraph/extensions/activitysim/projects/mtc)
 says how to rerun it.
+
+</details>

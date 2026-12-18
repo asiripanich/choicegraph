@@ -37,7 +37,8 @@ The v0.1.0 benchmark (an Apple M3 Pro in Docker, 8 cores, 32 GB limit): the whol
 (1,454 zones, 2,875,192 households, shadow pricing on) runs in 33 min on 1 core (19.3 GB peak with
 skim files) and 7 min on 8 cores (24 GB). On 100,000 households choicegraph is 6 times faster than
 ActivitySim with sharrow on 1 core (72 s against 437 s) and 5.3 times on 4 cores; on SANDAG's
-50,000 households it is 2.5 times faster. [Performance](performance.md#v0-1-0-benchmark) has the
+50,000 households it is 2.5 times faster. On the whole region with shadow pricing off, 8 cores, it takes 6.4 min
+against ActivitySim's 2 hours (which had to run in ten slices; about 19 times faster). [Performance](performance.md#v0-1-0-benchmark) has the
 table and what was found.
 
 The choices are the same however the run is split. `benchmarks/memory/` measures what a

@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 150" width="720" height="150" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" fill="#444">
+<rect width="720" height="150" rx="6" fill="#fff"/>
+<text x="16" y="24" font-weight="600">Whole MTC region, 8 cores, shadow pricing off (shorter is faster)</text>
+<text x="252" y="57" text-anchor="end">choicegraph, one run</text>
+<rect x="260" y="44" width="16.0" height="18" rx="3" fill="#257de0"/>
+<text x="282.0" y="58">6.4 min</text>
+<text x="252" y="87" text-anchor="end">ActivitySim, 10 runs of a tenth</text>
+<rect x="260" y="74" width="300.0" height="18" rx="3" fill="#f47230"/>
+<text x="566.0" y="88">2 hours</text>
+<text x="16" y="136" font-size="12">ActivitySim could not hold the region in one run, so it ran a tenth at a time.</text>
+</svg>
