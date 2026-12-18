@@ -15,7 +15,7 @@ ROOT="$(dirname "$HERE")"
 OLD=origin/main NEW=HEAD HOUSEHOLDS=5k RUNS=3 COLD=1 THREADS=1
 RUN_ARGS="" MAX_GB="" MAX_CPU_RATIO=""
 PROJECT=choicegraph/extensions/activitysim/projects/mtc
-DATA="${CHOICEGRAPH_DATA_PACK:-/mnt/project-files/data-pack}"
+DATA="${CHOICEGRAPH_DATA_PACK:-}"
 WORK="${CHOICEGRAPH_BENCH_WORK:-$HOME/choicegraph-bench}"
 OUT="" SKIMS_OLD="" SKIMS_NEW=""
 
@@ -31,7 +31,7 @@ usage: benchmarks/run_region.sh [options]
   --run-args "ARGS"   extra arguments for every \`choicegraph run\`, for example "--workers 4 --memory 16 --cores 1"
   --max-gb GB         stop a run whose process tree's resident memory passes GB (macOS has no hard memory cap); it is recorded as failed
   --max-cpu-ratio R   fail a run whose CPU time / wall time is above R (1.05 for a one-core run)
-  --data DIR          the data pack, see scripts/data_pack.sh (default \$CHOICEGRAPH_DATA_PACK or /mnt/project-files/data-pack)
+  --data DIR          the data pack, see scripts/data_pack.sh (required: or set \$CHOICEGRAPH_DATA_PACK)
   --work DIR          worktrees, environments, kernel caches, the local copy of the data (default ~/choicegraph-bench)
   --out DIR           results folder (default WORK/results/N-OLD-NEW)
   --project DIR       the project to run, inside each worktree (default the MTC starter)
@@ -74,6 +74,7 @@ read -r -a RUN_ARGV <<< "$RUN_ARGS"
 HARNESS_OPTS=()
 [ -z "$MAX_GB" ] || HARNESS_OPTS+=(--kill-above-gb "$MAX_GB")
 [ -z "$MAX_CPU_RATIO" ] || HARNESS_OPTS+=(--max-cpu-ratio "$MAX_CPU_RATIO")
+[ -n "$DATA" ] || die "no data pack: pass --data DIR or set CHOICEGRAPH_DATA_PACK (see scripts/data_pack.sh)"
 [ -d "$DATA/region-$HOUSEHOLDS" ] || die "no $DATA/region-$HOUSEHOLDS: point --data at the data pack"
 
 SHA_OLD="$(git -C "$ROOT" rev-parse --verify --short=7 "$OLD^{commit}")" || die "unknown ref $OLD"

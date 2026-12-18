@@ -85,8 +85,8 @@ person-id order, and CDAP ties in age and type break by person id). Main gives t
   `15881988247005771864`, tours `[189161, "3568532732257145870"]`, trips `[474078, "4172863321016583569"]`.
   Counts and shares of tours and trips by purpose and mode, before and after, differ by no more
   than sampling noise (largest 3.2 standard errors of 62 comparisons; trips of one purpose
-  cluster by tour, so their standard error is larger than the one used); the table is in
-  `/mnt/project-files/single-year/step-3-noise-check.txt`.
+  cluster by tour, so their standard error is larger than the one used); the full table was kept
+  outside the repository.
 - Before this change, with the same sorted input, the households hash was `13354532471299426146`
   (the last bits of the float sums over members, such as `total_hh_dist_to_work`) and the other
   three tables were the same as above. With the input shuffled, the old code gave other results in
