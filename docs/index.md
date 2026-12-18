@@ -23,12 +23,12 @@ not run it in one go) and the 2.7 hours ActivitySim publishes for its own
 full-region run ([its benchmark page](https://activitysim.github.io/activitysim/v1.6.0/users-guide/example_performance.html)).
 
 ```{image} _static/performance/v010-region-vs.svg
-:alt: Whole MTC region on 8 cores. choicegraph 7 minutes with shadow pricing on, against ActivitySim's published 160.6 minutes (run in spring 2024 on a different machine). With shadow pricing off, choicegraph 6.4 minutes against ActivitySim 1.6 at 2 hours, run in ten slices.
+:alt: Whole MTC region on 8 cores. choicegraph 7 minutes with shadow pricing on, against ActivitySim's published 160.6 minutes (a pre-release of 1.3, a different machine). With shadow pricing off, choicegraph 6.4 minutes against ActivitySim 1.6 at 2 hours, run in ten slices.
 :width: 100%
 ```
 
-ActivitySim's published figure was run in spring 2024 on a Windows server with 24 cores and
-500 GB of memory, so it is a rough guide, not a like-for-like run. [The numbers, the memory charts and how they were
+ActivitySim's published figure (still on the page in its 1.6.0 documentation) is from a
+pre-release of ActivitySim 1.3 (spring 2024) on a 24-core server with 500 GB of memory, so it is a rough guide, not a like-for-like run. [The numbers, the memory charts and how they were
 measured](performance.md#v0-1-0-benchmark) are on the Performance page.
 
 ## How a run flows
