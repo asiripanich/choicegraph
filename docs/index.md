@@ -148,9 +148,9 @@ examples
 
 concepts/index
 models/index
+cli
 skims
 two-zone
-cli
 workers-memory-chunks
 performance
 why-faster
