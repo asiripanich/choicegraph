@@ -49,6 +49,21 @@ def test_project_reads_the_given_folders_and_scales_the_trips(tmp_path):
     assert [s["with"]["scale"] for s in assigned] == [57.5]
 
 
+def test_the_run_keeps_the_reasons_of_the_household_to_explain(tmp_path):
+    project = build.make_project(
+        tmp_path / "project", tmp_path / "data", tmp_path / "links.parquet", tmp_path / "skims", 57.5, explain=41
+    )
+    assert yaml.safe_load((project / "project.yaml").read_text())["log"] == {"reasons": {"households": [41]}}
+    data = tmp_path / "data"
+    data.mkdir()
+    pl.DataFrame({"HHID": [3, 7, 9, 12], "PERSONS": [2, 3, 4, 3], "workers": [1, 0, 2, 1]}).write_parquet(
+        data / "households.parquet"
+    )
+    assert build.example_household(data) == 9  # the first of 3 or more people with a worker
+    pl.DataFrame({"HHID": [3], "PERSONS": [1], "workers": [1]}).write_parquet(data / "households.parquet")
+    assert build.example_household(data) is None
+
+
 def test_the_loop_stops_at_the_passes_asked_for(tmp_path):
     project = build.make_project(
         tmp_path / "project", tmp_path / "data", tmp_path / "links.parquet", tmp_path / "skims", 57.5, passes=6

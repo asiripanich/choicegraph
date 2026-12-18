@@ -1,70 +1,21 @@
-runs/mtc_loop/
+WORK/run/
   config/
     packages/  ...
-    inputs.py
+    adapters.py
+    constants.yaml
     project.yaml
-  console.txt
-  graph.html
   outputs/
-    activitysim/
-      summaries/
-        households_count.csv
-        low_income_share_by_taz_deciles.csv
-        non_mandatory_tours_tod_count.csv
-        non_motorized_trip_distance_bins.csv
-        person_tours.csv
-        person_trips.csv
-        persons_count.csv
-        school_tours_tod_count.csv
-        taz_population_density_quintiles.csv
-        total_vmt.csv
-        tour_mode_to_trip_mode.csv
-        tours_count.csv
-        tours_per_household_count.csv
-        trip_by_income_category_major_mode.csv
-        trip_purpose_by_time_of_day.csv
-        trips_by_mode_count.csv
-        trips_by_purpose_count.csv
-        trips_count.csv
-        trips_per_household_count.csv
-        vmt_per_capita.csv
-        vmt_per_capita_by_home_taz.csv
-        vmt_per_capita_by_home_taz_quintiles.csv
-        vmt_per_capita_by_work_taz.csv
-        work_tours_tod_count.csv
-      final_accessibility.parquet
-      final_escort_bundles.parquet
-      final_households.parquet
-      final_joint_tour_participants.parquet
-      final_land_use.parquet
-      final_persons.parquet
-      final_tours.parquet
-      final_trips.parquet
-      final_vehicles.parquet
-      trips_am.omx
-      trips_ea.omx
-      trips_ev.omx
-      trips_md.omx
-      trips_pm.omx
-    aequilibrae/
-      links.parquet
+    activitysim/  ...
+    aequilibrae/  ...
     loop.parquet
   state/
     chains/  ...
     extra/  ...
-    log/
-      choices/  ...
-      reasons/  ...
-      demand.parquet
-      models.json
-      skims.parquet
-    skims/
-      iter_03/  ...
-      iter_04/  ...
-    world/
-      entity/  ...
-      link/  ...
-      keys.json
+    log/  ...
+    skims/  ...
+    world/  ...
     timetables.npz
+  console.txt
+  graph.html
   run.json
   steps.csv

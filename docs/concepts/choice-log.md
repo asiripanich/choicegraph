@@ -101,12 +101,12 @@ chose and its probability, and for one choice it says so in the first line:
 For a single tour the line reads, for example:
 
 ```console
-$ choicegraph explain runs/mtc_loop tour_mode_choice --where key=72220001
-tour_id 72220001 chose TNC_SINGLE (p 0.37, ahead by 1.05); top reasons: ...
+$ choicegraph explain WORK/run tour_mode_choice --where key=480412317
+tour_id 480412317 chose DRIVEALONEFREE (p 0.703, ahead by 1.73); top reasons: ...
 ```
 
 A choice made with error terms (`method: eet`, the default) also says how far ahead of the
-runner-up it came: `ahead by 1.05` above. A small margin
+runner-up it came: `ahead by 1.73` above. A small margin
 marks a chooser who a small change to the utilities would move. The engine can show the
 error terms themselves. On a model bound to its choosers (`compile_model(...).bind(...)`),
 `bound.explain(584, errors=stream)` adds each alternative's error term and its utility

@@ -1,2 +1,2 @@
-$ choicegraph explain runs/mtc_loop tour_mode_choice --where option=WALK --top 3
-4,060 tours chose WALK (no reasons were kept for these choices; rerun with --option log.reasons=all (or a percent such as 1%, or {households: [ids]}))
+$ choicegraph explain WORK/run tour_mode_choice --where option=WALK --top 3
+12,121 tours chose WALK (no reasons were kept for these choices; rerun with --option log.reasons=all (or a percent such as 1%, or {households: [ids]}))

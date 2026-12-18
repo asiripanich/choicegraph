@@ -8,7 +8,7 @@ The data are ActivitySim's prototype_mtc_full example (1,454 zones, 2.8 million 
 network (11 MB). The households are a random sample of that example, or all of them with
 --households all. The project extends examples/mtc_loop (`extends:` in its project.yaml) with four changes
 (README.md): the data and road folders, the traffic scale that stands the sample for every household,
-no household 72220 to explain, and a limit on the loop's passes. Its run: is the loop's with the limit set
+one sampled household to explain, and a limit on the loop's passes. Its run: is the loop's with the limit set
 (a project's run: replaces its parent's whole), and its one package file is the loop's aequilibrae package with the scale set,
 so that the models and the loop stay the ones mtc_loop has.
 """
@@ -20,6 +20,7 @@ import shutil
 import sys
 from pathlib import Path
 
+import polars as pl
 import yaml
 
 HERE = Path(__file__).resolve().parent
@@ -27,7 +28,7 @@ ROOT = HERE.parents[1]
 LOOP = ROOT / "examples" / "mtc_loop"
 BENCH = ROOT / "benchmarks" / "aequilibrae"
 DEFAULT_HOUSEHOLDS = 50_000
-DEFAULT_PASSES = 4
+DEFAULT_PASSES = 10  # the loop example's own limit: it stops sooner when the car trips settle
 
 
 def make_project(
@@ -40,12 +41,14 @@ def make_project(
     passes: int = DEFAULT_PASSES,
     loop: Path = LOOP,
     chunk_mb: int = 256,
+    explain: int | None = None,
 ) -> Path:
     """A project in `out` that extends the loop example: its project.yaml sets the data, links and skims
     folders, and its one package file is the loop's aequilibrae package.yaml with the trips scaled by `scale`; its run: is the loop's,
     stopping at `passes`.
 
-    The loop stops at `passes` if under 1% of the car trips haven't moved by then."""
+    The loop stops at `passes` if under 1% of the car trips haven't moved by then. `explain` is a household
+    whose reasons the run keeps for `choicegraph explain` (none by default)."""
     shutil.rmtree(out, ignore_errors=True)
     package = out / "packages" / "aequilibrae" / "package.yaml"
     package.parent.mkdir(parents=True)
@@ -53,7 +56,8 @@ def make_project(
         "name": "mtc_region",
         "extends": str(loop.resolve()),  # the models, the loop and the road assignment stay the loop's
         "options": {"data_dir": str(data), "links": str(links), "skim_store": str(skims), "households": None},
-        "log": {"reasons": "none"},  # household 72220 is the 25-zone example's; the sample may not hold it
+        # household 72220 is the 25-zone example's; the sample may not hold it
+        "log": {"reasons": {"households": [explain]} if explain is not None else "none"},
         "chunk_mb": chunk_mb,  # 1,454 zones need smaller parts than 25
     }
     run = yaml.safe_load((loop / "project.yaml").read_text())["run"]
@@ -72,6 +76,13 @@ def make_project(
     return out
 
 
+def example_household(data: Path) -> int | None:
+    """The first sampled household of 3 or more people with a worker: one with several choices to explain."""
+    households = pl.read_parquet(data / "households.parquet")
+    found = households.filter((pl.col("PERSONS") >= 3) & (pl.col("workers") >= 1)).sort("HHID")
+    return int(found["HHID"][0]) if found.height else None
+
+
 def main() -> None:
     cli = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     cli.add_argument("work", type=Path, help="the folder to build in: data/, links.parquet and project/")
@@ -81,6 +92,12 @@ def main() -> None:
     cli.add_argument("--seed", type=int, default=0, help="the sample's seed")
     cli.add_argument(
         "--passes", type=int, default=DEFAULT_PASSES, help="the loop's most passes (it stops sooner when trips settle)"
+    )
+    cli.add_argument(
+        "--explain",
+        type=int,
+        help="the household whose reasons the run keeps for `choicegraph explain` "
+        "(default: the first sampled household of 3 or more people with a worker)",
     )
     cli.add_argument("--cache", type=Path, help="where the downloads go and stay (default WORK/cache)")
     args = cli.parse_args()
@@ -101,8 +118,10 @@ def main() -> None:
     data = work / "data"
     n_households, n_persons = region.sample(files, data, wanted, args.seed)
     scale = everyone / n_households  # each household's trips stand for this many households'
-    project = make_project(work / "project", data, links, work / "skims", scale, passes=args.passes)
+    explain = args.explain if args.explain is not None else example_household(data)
+    project = make_project(work / "project", data, links, work / "skims", scale, passes=args.passes, explain=explain)
     print(f"{n_households:,} households with {n_persons:,} people; their trips are scaled by {scale:.4g}")
+    print(f"the run keeps the reasons of household {explain} (`choicegraph explain`)")
     print(f"run it:  choicegraph run {project} --out {work / 'run'}")
 
 

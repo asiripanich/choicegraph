@@ -1,15 +1,33 @@
 # Run the MTC loop example
 
 This one runs from a clone of the repository (`git clone`, then `uv sync --extra aequilibrae`), because the example
-folder is not in the pip package. To run the MTC models alone, from `pip install choicegraph`, use the
+folders are not in the pip package. To run the MTC models alone, from `pip install choicegraph`, use the
 [quickstart](quickstart.md).
 
-`examples/mtc_loop` is ActivitySim's prototype_mtc example (25 zones of downtown San
-Francisco, 5,000 households) on choicegraph's models, run the way most runs go: with demand and supply repeated until they agree. The models make the day's trips,
-AequilibraE assigns the car trips to MTC's own 2015 road network, and the congested times
-go back to the models, until under 1% of the car trips move. Where people work and study
-and how many cars they own are chosen again in every pass, on the latest skims. It takes
-under a minute on 4 cores once its kernels are compiled, and peaks under 1 GB.
+`examples/mtc_region` is ActivitySim's prototype_mtc_full example, the whole Bay Area (1,454 zones), on
+choicegraph's models, run the way most runs go: with demand and supply repeated until they agree. The models make the
+day's trips, AequilibraE assigns the car trips to MTC's own 2015 road network, and the congested times go back to the
+models, until under 1% of the car trips move. Where people work and study and how many cars they own are chosen again
+in every pass, on the latest skims. The run below simulates 50,000 households (131,787 people), a random 1.7% of the
+region's 2.88 million, and it settled in four passes: **4 minutes 14 seconds, with a peak of 3.5 GB** for the run
+itself, on a laptop in Docker.
+
+```{raw} html
+:file: mtc_loop_output/time.html
+```
+
+| | |
+| --- | --- |
+| run time | 254 s: 12 s of set-up, four passes of about 60 s (29 s of models, 30 s of road assignment), 4 s of outputs |
+| memory | peak 3.5 GB by the run's own count; the 3.0 GB skim store is mapped from disk and shared with every other run on the machine |
+| passes | 4: 4.48%, 1.11% and 0.67% of the car trips moved after passes 2, 3 and 4, under the 1% that stops the loop |
+| every assignment | settled (gap under 1e-4, 45 to 54 AequilibraE iterations of the busiest period) |
+
+*Measured on 2026-12-18 in a Docker container limited to 8 cores and 30 GB on a Mac laptop (arm64, Linux, Python 3.11),
+with warm kernels and a warm skim store. The first run on a machine also compiles the kernels and turns the 734 MB
+skims file into the 3.0 GB store: it took 316 s, with a 2.9 GB peak. The run's own count was 2.9 to 3.5 GB across three
+runs; the container as a whole peaked at 8 to 9 GB, which includes the operating system's file cache for the skims and
+the tables.*
 
 Four commands take you from the project folder to an answer.
 
@@ -22,41 +40,49 @@ saved run, so you can ask as many questions as you like without running again.
 
 ## Before you start
 
-You need ActivitySim's data for the
-example (and on a Mac, `brew install libomp`, see [install](install.md#road-assignment)), and
-MTC's road network, which one script downloads (11 MB, once; it is not in
-this repository because its source states no licence):
+You need Python 3.11 or 3.12, a clone of the repository and AequilibraE (on a Mac, first `brew install libomp`, see
+[install](install.md#road-assignment)). One script then downloads ActivitySim's data (1.0 GB, checked against
+ActivitySim's own fingerprints, and once only) and MTC's road network (11 MB; it is not in this repository because its
+source states no licence), draws the households and writes the project:
 
 ```console
 $ uv sync --extra aequilibrae
-$ activitysim create -e prototype_mtc -d /tmp/asim
-$ uv run python benchmarks/aequilibrae/network.py /tmp/cache examples/mtc_loop/inputs/network/links.parquet
+$ uv run python examples/mtc_region/build.py WORK --households 50000
 ```
 
+`--households` is the sample's size (`all` for the 2.88 million) and `--passes` the loop's most passes (10 by
+default; this run stopped at the fourth).
+
 :::{important}
-**The traffic is scaled up by 120.** The example's 5,000 households are a sample, and
-its roads also carry the rest of the region's traffic, which the example doesn't have.
-Left alone, the sample puts about 350 car trips on 28,000 links and the roads stay empty,
-so the loop would have nothing to settle. The assignment step takes `scale: 1169.83`,
-which is 9.7486 (the example's households to every household of the 25 zones) times 120
-(traffic invented to load the roads). The run shows that the parts fit together, and that
-times and trips answer each other. It says nothing about San Francisco. Set
-`scale: 9.7486` to run without the extra traffic.
+**The sample stands for the whole region.** The assignment step takes `scale: 57.5`, which is every household of the
+region (2,875,192) over the sample's 50,000, so the roads carry the region's households and nothing is invented. Trucks,
+commercial vehicles and trips from outside the region are not in the models, so the roads are lighter than the real
+ones (`benchmarks/aequilibrae/README.md` has the checks of the network against ActivitySim's skims). The 25-zone
+example, [below](#the-small-version), scales its traffic by 120 more to load its roads; this one does not.
 :::
 
-The output below was captured from a run of this project on a 4-core cloud machine
-(`docs/capture_mtc_loop.py` makes it again). The docs build can't run it, because it
-needs the data and the download.
+The output on this page was captured from a run of this project (`docs/capture_mtc_loop.py` makes it again). The docs
+build can't run it, because it needs the data, the download and about ten minutes.
 
 ## 1. The setting files
 
-The project is the [MTC starter project](extensions/activitysim/index.md) (33 models,
-with their specs and coefficients) plus the files below. Everything that makes it a loop
-is in plain YAML, with one small Python file for the assignment.
+`build.py` writes `WORK/project`, a project that `extends:` `examples/mtc_loop` and holds only what the region
+changes: its `project.yaml` and one `package.yaml`. The models, the loop and the road assignment are the loop
+example's, which in turn is the [MTC starter project](extensions/activitysim/index.md) (33 models, with their specs and
+coefficients) plus a few files. Everything that makes it a loop is in plain YAML, with one small Python file for the
+assignment.
 
-**`project.yaml`** lists the packages (`aequilibrae` is the road assignment's extension),
-which file fills which table under `inputs:`, the road network among them, and whose reasons
-the log keeps:
+**`WORK/project/project.yaml`** points at the data, the road network and the skim store, keeps the reasons of one
+household (the first of 3 or more people with a worker, `--explain` picks another) for `choicegraph explain`, and gives
+the loop its limit of passes. Its `run:` is the loop example's:
+
+```{literalinclude} mtc_loop_output/region-project.yaml
+:language: yaml
+:caption: WORK/project/project.yaml
+```
+
+**`examples/mtc_loop/project.yaml`** is what it extends: the packages (`aequilibrae` is the road assignment's
+extension), which file fills which table under `inputs:`, the road network among them, and the order of the run:
 
 ```{literalinclude} ../examples/mtc_loop/project.yaml
 :language: yaml
@@ -64,10 +90,10 @@ the log keeps:
 ```
 
 **`packages/aequilibrae/entities.yaml`** adds to the extension's `links` table (a row
-for each direction of a road) the columns of the road network: its its free-flow time, capacity, the delay curve's
+for each direction of a road) the columns of the road network: its free-flow time, capacity, the delay curve's
 `alpha`, and for each class and period its toll cost and whether it may use the link.
 The `links` entry under `inputs:` fills it from the network file. The one Python function it
-names cuts the network to the zones the run has:
+names cuts the network to the zones the run has (all 1,454 here, so it keeps all 33,815 links):
 
 ```{literalinclude} ../examples/mtc_loop/adapters.py
 :language: python
@@ -76,8 +102,8 @@ names cuts the network to the zones the run has:
 ```
 
 **`packages/activitysim/package.yaml`** is the starter project's but for the shadow pricing of the two
-location models (a sample is too small for it): every model from accessibility to trip mode
-choice, 43 steps in their stages, the long-term choices among them (where people work and
+location models (see the end of this page): every model from accessibility to trip mode
+choice, 45 steps in their stages, the long-term choices among them (where people work and
 study, how many cars they own and what type). It knows nothing of roads.
 
 **`packages/aequilibrae/package.yaml`** is the supply side, a package of its own. Its first step
@@ -88,7 +114,8 @@ are the time and the capacity, the delay curve, the six classes of driver, and w
 stops. The steps are the extension's own (`use: aequilibrae.free_flow` and `aequilibrae.assign`), so the
 package lists no reads, writes or Python: the step reads `links` and the road trips, and
 writes one skim for each name a class gives. Between the two, in the `assign` stage, an
-`od_matrices` step sums the drivers' trips:
+`od_matrices` step sums the drivers' trips. The region's copy of this file differs in one
+number, the assignment's `scale:`:
 
 ```{literalinclude} ../examples/mtc_loop/packages/aequilibrae/package.yaml
 :language: yaml
@@ -96,9 +123,8 @@ writes one skim for each name a class gives. Between the two, in the `assign` st
 ```
 
 `classes.yaml` is the one file of classes. Each class names the modes it sums (the six that
-drive, so that the loop stops when the *car* trips settle; most of this sample walks, and
-would hide them) and what the assignment does with it: its cost, the links closed to it and
-the skims it writes.
+drive, so that the loop stops when the *car* trips settle; walking and transit trips are left out) and what the
+assignment does with it: its cost, the links closed to it and the skims it writes.
 
 ## 2. Check it
 
@@ -120,11 +146,12 @@ $ choicegraph graph examples/mtc_loop -o mtc_loop.html
 
 Open the page in a browser. An arrow says the second step reads what the first
 writes: click a step to see what feeds it and what it feeds. With 33 models it is too big
-for a picture; <a href="graphs/mtc-loop.html">open this example's page</a>.
+for a picture; <a href="graphs/mtc-loop.html">open this example's page</a> (the region's project
+is the same graph).
 
 ## 4. One pass of the loop
 
-Each pass goes round four stops. A pass takes about 15 seconds, a third of it the assignment.
+Each pass goes round four stops. A pass takes about a minute for 50,000 households, half of it the assignment.
 
 ```{raw} html
 :file: _generated/showcase/mtc-cycle.html
@@ -133,32 +160,38 @@ Each pass goes round four stops. A pass takes about 15 seconds, a third of it th
 1. **The MTC models run** on the skims they have: the empty roads' in the first pass, the
    last assignment's after that. First the long-term choices (the zones' accessibilities,
    where each person works or studies, how many cars each household owns and which
-   vehicles), then the day's tours and trips for the 5,000 households, the last of them
+   vehicles), then the day's tours and trips for the 50,000 households, the last of them
    `trip_mode_choice`. Every pass chooses all of them again, as MTC's own Travel Model One
    does in each feedback pass, so that people can react to congestion.
 2. **They produce the trip matrices.** `od_matrices.road_trips` sums the trips whose mode
    drives into a matrix for each class and period (EA, AM, MD, PM, EV), counting people, or
-   vehicles where occupancy is given. The loop averages them with the earlier passes' and
-   `scale` scales them up (see the note above).
+   vehicles where occupancy is given. The loop averages them with the earlier passes' (the first pass, on empty
+   roads, is left out of the average) and `scale` scales them up to the region's households.
 3. **They pass to AequilibraE.** `aequilibrae.assign` loads each period's matrices onto the
-   roads with the Frank-Wolfe variant `bfw`, until the gap is under 1e-4: up to 141 of its
-   own iterations in the busiest pass.
+   roads with the Frank-Wolfe variant `bfw`, until the gap is under 1e-4: 45 to 54 of its
+   own iterations in the busiest period, in each of the four passes.
 4. **AequilibraE feeds the skims back.** The congested times and distances between the
    zones become a new version of the skims (`SOV_TIME`, `HOV2_TIME` and the rest), and
    the next pass's models read them.
 
 ## 5. Run it
 
+```console
+$ uv run choicegraph run WORK/project --out WORK/run
+```
+
 ```{literalinclude} mtc_loop_output/run-short.txt
 :language: console
 :class: cg-tall
 ```
 
-Each step prints its time and memory as it ends (the middle pass is left out
-here; [more on these rows](cli.md#run)). `run` lints first and stops if lint finds a problem. The run is saved to `runs/base` in the project (`--name` picks another name, `--out` another folder, `--no-save`
-keeps nothing): the world, the
-choice log and the project's [summaries](models/summaries.md), so you can query them
-later.
+Each step prints its time and memory as it ends (the middle passes are left out
+here; [more on these rows](cli.md#run)). `run` lints first and stops if lint finds a problem. `--out` saves the run
+to that folder (`--name` saves it to `runs/NAME` in the project instead, `--no-save` keeps nothing): the world, the
+choice log and the project's [summaries](models/summaries.md), so you can query them later.
+
+The time chart above is made from the run's `steps.csv`. The assignment is a little over half of every pass, and the
+models for 50,000 households do not change much between passes, which is why every pass costs the same.
 
 ## 6. See the loop settle
 
@@ -170,23 +203,26 @@ The choice log keeps one row for each pass:
 
 `demand_change` is the share of car trips that moved since the average of the passes
 before. The loop stops when it falls under the `until:` in `project.yaml`'s `run:`: here it takes
-three passes: 1.1% of the car trips move after the first and 0.3% after the second. `skim_change` is the most minutes any skim cell moved, and `gap` is AequilibraE's own gap in the last
-assignment (the target is 1e-4). `trips` counts the sample's car trips a day, before the
-scaling. The sample has only about 340 car trips, so a single trip is 0.3% of them.
+four passes: 4.5% of the car trips move after the second, 1.1% after the third and 0.67% after the fourth.
+`skim_change` is the most minutes any skim cell moved (one of the 1,454 by 1,454 origin and destination pairs in one
+of the five periods, so a single route that flips counts), and `gap` is AequilibraE's own gap in the last
+assignment (the target is 1e-4). `trips` counts the sample's car trips a day, before the scaling: about 259,000, so a
+single trip is 0.0004% of them.
 
 ```{raw} html
 :file: mtc_loop_output/convergence.html
 ```
 
-The roads show the same thing. The maps are the PM peak on the links that the sample's
-drivers load, 468 of the network's 28,500 between the zones. The first shows how full they
-are after the first pass (volume over capacity). The other three show how much each
-link's time moved: from empty roads to the first pass, then from each pass to the next.
-Each map has its own colour scale, given under it: the biggest move is 0.6 minutes on
-one link, then 0.12, then 0.06.
+The roads show the same thing. The maps are the PM peak, on the region's whole network
+(33,815 links, 26,902 of which carry cars in some pass). The first shows the last pass: each link's width is its flow
+and its colour how full it is (volume over capacity). The busiest link carries 41,683 vehicles in the PM period (four
+hours), and 85 are over capacity. The other three show how much each link's time moved: from empty roads to the
+first pass, from the first pass to the second, and from the third to the fourth. Each map has its own colour scale,
+given under it, and a link that moved by less than a sixth of the scale keeps its grey: the biggest move is 8.1 minutes
+on one link in the first, 3.6 in the second and 0.19 in the last, with a mean of 0.001 minutes.
 
 ```{image} mtc_loop_output/network.svg
-:alt: Four maps of the roads the sample's drivers load. The first colours them by volume over capacity in the PM peak after pass 1. The next three colour the change in each link's PM time: from empty roads to pass 1, from pass 1 to pass 2 and from pass 2 to pass 3, each on its own scale, shrinking from nearly a minute to a few hundredths.
+:alt: Four maps of the Bay Area's roads. The first colours them by volume over capacity in the PM peak after pass 4, with the width of each link showing its flow, and shows the freeways and bridges carrying the most. The next three colour the change in each link's PM time: from empty roads to pass 1, from pass 1 to pass 2 and from pass 3 to pass 4, each on its own scale, shrinking from nearly half a minute to a hundredth of a minute.
 :width: 100%
 ```
 
@@ -196,24 +232,25 @@ Each pass chooses where people work and study and how many cars they own again, 
 skims of the pass before. Draws are keyed by model and person, not by pass, so a person's
 choice changes only when the roads move another option's utility, plus that person's own
 error term for it, past the one they chose.
-This is how many changed, comparing each pass with the one before:
+This is how many changed, comparing each pass with the one before (the final tables of
+runs stopped after one, two, three and four passes):
 
-| passes | workers who changed work zone | students who changed school | households who changed cars | free parking, vehicle types |
+| passes | workers who changed work zone | students who changed school | households who changed cars | vehicles of another type |
 | --- | --- | --- | --- | --- |
-| 1 to 2 | 2 of 4,361 (0.05%) | 0 of 1,633 | 3 of 5,000 (0.06%) | none, beyond those 3 households' vehicles |
-| 2 to 3 | 0 | 0 | 1 | none, beyond that household's vehicles |
+| 1 to 2 | 538 of 69,795 (0.77%) | 107 of 37,187 (0.29%) | 31 of 50,000 (0.06%) | 7 of 86,975 |
+| 2 to 3 | 165 (0.24%) | 26 (0.07%) | 8 (0.02%) | 4 |
+| 3 to 4 | 38 (0.05%) | 10 (0.03%) | 2 | 0 |
 
-This example is 25 zones of downtown San Francisco, where even the scaled-up traffic
-changes times by under a minute, so almost nobody has a reason to move. The point is
-that they can: on a region where congestion changes the zones' accessibilities, these
-choices follow it. Choosing them again costs about 1.5 seconds a pass here (15 seconds against
-13.5), with the same peak memory.
+Most people stay where they are, but some people's best option changes with the roads, and fewer do in every pass as the
+roads settle. Choosing them again costs about 5 seconds of a
+pass of about a minute (8%), with the same peak memory. A project that keeps them fixed puts their stages before the
+loop.
 
 [Demand and supply loops](models/loops.md) has the details.
 
 ## 7. Read the results
 
-What you open is in `runs/mtc_loop/outputs/`: a folder for each package (ActivitySim's
+What you open is in `WORK/run/outputs/`: a folder for each package (ActivitySim's
 final tables, trip matrices and summaries; AequilibraE's loaded links) and `loop.parquet`,
 the loop's record. `state/` beside it is what choicegraph reads back, such as the choice log.
 
@@ -247,7 +284,7 @@ The shares of the tours' modes come from the log:
 
 ## 8. Ask why
 
-Every choice is in the log. The project keeps the reasons of household 72220 (a run keeps
+Every choice is in the log. The project keeps the reasons of one household (a run keeps
 none by default, see `log: reasons:` in `project.yaml`), so `explain` lists each of its
 choices with its probability, and the terms of the utility that pulled hardest:
 
@@ -262,13 +299,9 @@ choices with its probability, and the terms of the utility that pulled hardest:
 ```python
 import choicegraph as cg
 
-project = cg.open(
-    "examples/mtc_loop",
-    data_dir="/tmp/asim/prototype_mtc/data",
-    links="examples/mtc_loop/inputs/network/links.parquet",
-)
+project = cg.open("WORK/project")
 project.simulate()
-project.save("runs/mtc_loop")
+project.save("WORK/run")
 
 project.log.loops  # one row per iteration
 shares = project.log.where(model="tour_mode_choice").shares()
@@ -277,6 +310,27 @@ modes = project.log.view("tour_mode_choice")  # key, tour_mode, prob
 
 The tests use a small synthetic city instead, `tests/data/city` (no downloads, a few
 seconds); the pages of the guide that show its YAML say so.
+
+## What it needs and what it leaves out
+
+- **Memory grows with the households.** This example has not been run above 50,000 households. The MTC models alone
+  have run on all 2.9 million in under 12 GB, in blocks
+  ([figures](performance.md#less-memory-say-how-much-you-have)); `--memory` keeps a run of this example inside a budget
+  the same way, pass by pass. Scenarios on one machine read the one skim store, so each adds only its own few GB.
+- **School and workplace location run without shadow pricing.** On a sample the method closes most zones for good, and
+  the last open ones fill: 30,000 households put 10 to 15 times their share of jobs in two zones near Gilroy.
+- **Trucks, commercial vehicles and trips from outside the region are left out**, and the roads use MTC's 2015
+  network with one `bpr` delay curve (MTC uses Akcelik's off the freeways).
+
+## The small version
+
+`examples/mtc_loop` is the same project on ActivitySim's prototype_mtc example: 25 zones of downtown San Francisco and
+5,000 households, with the traffic scaled up by 120 to load its roads. It needs no download beyond ActivitySim's own
+4.7 MB of data, takes under a minute on 4 cores and peaks under 1 GB, and settles in three passes. It shows that the
+parts fit and that times and trips answer each other; it says nothing about San Francisco. Its
+[README](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_loop) has the commands, and
+[Examples](examples.md#mtc_loop) its expected output. `examples/mtc_region` extends it, so a change to the loop
+example is a change to this one.
 
 ## Other ways to run
 

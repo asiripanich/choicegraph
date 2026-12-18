@@ -1,15 +1,15 @@
-$ choicegraph explain runs/mtc_loop tour_mode_choice --shares --analytic --by tour_type
-note: tour_mode_choice has its utilities computed on the tables as the run ended, and steps after it wrote what it reads: tours.destination (written by s:activitysim:31); tours.duration (written by s:activitysim:32); tours.end (written by s:activitysim:32); tours.start (written by s:activitysim:32); tours.tour_mode (written by s:activitysim:29, s:activitysim:33)
-shape: (118, 5)
-┌───────────┬────────────────┬────────────┬───────────┬───────────┐
-│ tour_type ┆ alternative    ┆ analytic   ┆ simulated ┆ z         │
-│ ---       ┆ ---            ┆ ---        ┆ ---       ┆ ---       │
-│ str       ┆ str            ┆ f64        ┆ f64       ┆ f64       │
-╞═══════════╪════════════════╪════════════╪═══════════╪═══════════╡
-│ eatout    ┆ BIKE           ┆ 0.010444   ┆ 0.011382  ┆ 0.230956  │
-│ eatout    ┆ DRIVEALONEFREE ┆ 0.03114    ┆ 0.026016  ┆ -0.798724 │
-│ eatout    ┆ DRIVE_COM      ┆ 1.1609e-8  ┆ 0.0       ┆ -0.002672 │
-│ eatout    ┆ DRIVE_HVY      ┆ 0.000005   ┆ 0.0       ┆ -0.055985 │
-│ eatout    ┆ DRIVE_LOC      ┆ 0.000105   ┆ 0.0       ┆ -0.254058 │
-│ eatout    ┆ DRIVE_LRF      ┆ 5.0029e-9  ┆ 0.0       ┆ -0.001754 │
+$ choicegraph explain WORK/run tour_mode_choice --shares --analytic --by tour_type
+note: tour_mode_choice has its utilities computed on the tables as the run ended, and steps after it wrote what it reads: tours.destination (written by s:activitysim:30); tours.duration (written by s:activitysim:31); tours.end (written by s:activitysim:31); tours.start (written by s:activitysim:31); tours.tour_mode (written by s:activitysim:28, s:activitysim:32)
+shape: (158, 5)
+┌───────────┬────────────────┬──────────┬───────────┬───────────┐
+│ tour_type ┆ alternative    ┆ analytic ┆ simulated ┆ z         │
+│ ---       ┆ ---            ┆ ---      ┆ ---       ┆ ---       │
+│ str       ┆ str            ┆ f64      ┆ f64       ┆ f64       │
+╞═══════════╪════════════════╪══════════╪═══════════╪═══════════╡
+│ eatout    ┆ BIKE           ┆ 0.012409 ┆ 0.01208   ┆ -0.272826 │
+│ eatout    ┆ DRIVEALONEFREE ┆ 0.310213 ┆ 0.312945  ┆ 0.59278   │
+│ eatout    ┆ DRIVEALONEPAY  ┆ 0.000215 ┆ 0.000254  ┆ 0.271775  │
+│ eatout    ┆ DRIVE_COM      ┆ 0.00026  ┆ 0.000509  ┆ 1.431825  │
+│ eatout    ┆ DRIVE_EXP      ┆ 0.001024 ┆ 0.001272  ┆ 0.909027  │
+│ eatout    ┆ DRIVE_HVY      ┆ 0.005428 ┆ 0.004196  ┆ -1.801329 │
 ...

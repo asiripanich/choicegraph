@@ -30,7 +30,8 @@ $ choicegraph --help
 :file: _generated/showcase/workflow.html
 ```
 
-The output on this page is from `examples/mtc_loop`, the MTC example. What needs no data
+The output on this page is from `examples/mtc_loop`, the MTC example, run on the whole region
+with 50,000 households (`examples/mtc_region`, which extends it). What needs no data
 (`lint`, `graph`, `coefficients`) the docs build runs itself; what needs a run is captured
 from one (`docs/capture_mtc_loop.py` makes it again).
 
