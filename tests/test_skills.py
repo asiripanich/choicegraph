@@ -4,6 +4,7 @@ import argparse
 import fnmatch
 import importlib.util
 import re
+import runpy
 import shlex
 from pathlib import Path
 
@@ -35,7 +36,12 @@ def _front_matter(skill: Path) -> dict:
 
 
 def test_there_are_skills():
-    assert [p.name for p in FOLDERS] == ["choicegraph-own-step", "choicegraph-projects", "choicegraph-specs"]
+    assert [p.name for p in FOLDERS] == [
+        "choicegraph-import-activitysim",
+        "choicegraph-own-step",
+        "choicegraph-projects",
+        "choicegraph-specs",
+    ]
 
 
 @pytest.mark.parametrize("skill", FOLDERS, ids=lambda p: p.name)
@@ -85,7 +91,8 @@ def test_a_docs_page_becomes_plain_markdown():
     assert "```csv\nname,note\nasc,*\n```" in out
     assert "> **Planned:** a thing." in out
     assert "link: [x](spec.md)" in out  # inside a fence, nothing is rewritten
-    for bad in ("```{toctree}\nx\n```\n", ":::{warning}\nx\n:::\n", "see {doc}`other`\n"):
+    assert "toctree" not in convert("a\n\n```{toctree}\n:hidden:\n\nx\n```\n\nb\n", "models/page.md", {})
+    for bad in ("```{figure} x.png\n```\n", ":::{warning}\nx\n:::\n", "see {doc}`other`\n"):
         with pytest.raises(SystemExit):
             convert(bad, "models/page.md", {})
 
@@ -210,3 +217,38 @@ def test_every_command_a_skill_names_exists(path):
         assert first.startswith("-") or first in _subparsers(build_parser()) or not first.islower(), (
             f"{written!r}: no such command {first!r}"
         )
+
+
+def test_the_import_skills_compare_script_runs(tmp_path, monkeypatch, capsys):
+    """The ```python compare block of the import skill reads two sides' final tables and flags a cell whose ranges do not overlap."""
+    import polars as pl
+
+    text = (SKILLS / "choicegraph-import-activitysim" / "SKILL.md").read_text(encoding="utf-8")
+    script = next(body for info, body in BLOCK.findall(text) if info.split() == ["python", "compare"])
+    path = tmp_path / "compare.py"
+    path.write_text(script, encoding="utf-8")
+
+    def side(name, tours_by_type, suffix):
+        folder = tmp_path / name
+        (folder / "outputs" / "activitysim").mkdir(parents=True)
+        tours = pl.DataFrame(
+            {
+                "tour_type": [t for t, n in tours_by_type.items() for _ in range(n)],
+                "tour_mode": ["WALK"] * sum(tours_by_type.values()),
+            }
+        )
+        trips = pl.DataFrame({"purpose": ["work", "shop"], "trip_mode": ["WALK", "BIKE"]})
+        persons = pl.DataFrame({"person_id": range(10)})
+        target = folder / "outputs" / "activitysim" if suffix == "parquet" else folder
+        for table, df in (("tours", tours), ("trips", trips), ("persons", persons)):
+            (df.write_parquet if suffix == "parquet" else df.write_csv)(target / f"final_{table}.{suffix}")
+        return str(folder)
+
+    cg = [side("cg1", {"work": 10, "shop": 5}, "parquet"), side("cg2", {"work": 11, "shop": 5}, "parquet")]
+    asim = [side("a1", {"work": 10, "shop": 9}, "csv"), side("a2", {"work": 12, "shop": 9}, "csv")]
+    monkeypatch.setattr("sys.argv", [str(path), ",".join(cg), ",".join(asim)])
+    runpy.run_path(str(path), run_name="__main__")
+    out = capsys.readouterr().out
+    assert "tours.tour_type work: 10-11 | 10-12\n" in out  # overlapping ranges are chance
+    assert "tours.tour_type shop: 5-5 | 9-9 <- ranges do not overlap" in out
+    assert "tours per person, choicegraph: 1.500-1.600" in out

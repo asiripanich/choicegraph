@@ -4,7 +4,7 @@ Each skill in ``choicegraph/skills/<name>/`` is a ``SKILL.md`` written by hand a
 folder that this script writes:
 
 - pages copied from ``docs/`` (the model reference), turned into plain Markdown: Sphinx's
-  ``csv-table`` and ``note`` blocks are rewritten, a link to a page that is copied too points at the
+  ``csv-table`` and ``note`` blocks are rewritten, a ``toctree`` is left out, a link to a page that is copied too points at the
   copy, and any other link points at the docs site (https://cg.amarin.dev). A ``literalinclude``
   is replaced by the code it quotes, a ``raw`` html block (a picture) is dropped, and a label
   line such as ``(adapters)=`` is dropped. A page that uses another Sphinx directive or role
@@ -45,6 +45,11 @@ PAGES: dict[str, dict[str, str]] = {
         "coefficients.md": "models/coefficients.md",
         "prepare.md": "models/prepare.md",
     },
+    "choicegraph-import-activitysim": {
+        "activitysim.md": "extensions/activitysim/index.md",
+        "coverage.md": "extensions/activitysim/coverage.md",
+        "final-tables.md": "extensions/activitysim/final-tables.md",
+    },
     "choicegraph-projects": {
         "quickstart.md": "quickstart.md",
         "inputs.md": "models/inputs.md",
@@ -60,7 +65,7 @@ PAGES: dict[str, dict[str, str]] = {
     },
 }
 # skills that hold commands.md, the help of every command
-COMMANDS = ("choicegraph-specs", "choicegraph-projects")
+COMMANDS = ("choicegraph-specs", "choicegraph-import-activitysim", "choicegraph-projects")
 LANGUAGES = {".py": "python", ".yaml": "yaml", ".yml": "yaml", ".toml": "toml", ".csv": "csv", ".txt": "text"}
 
 FENCE = re.compile(r"^(\s*)(```+|~~~+)(.*)$")
@@ -189,6 +194,11 @@ def convert(text: str, source: str, copies: dict[str, str]) -> str:
                     if option.strip():
                         options.append(option)
                 out += _literal_include(options, source)
+                continue
+            if info == "{toctree}":  # navigation of the docs site; a page's own table of links stays
+                for skipped in lines:
+                    if FENCE.match(skipped):
+                        break
                 continue
             if info.startswith("{"):
                 raise SystemExit(

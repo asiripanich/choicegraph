@@ -110,7 +110,7 @@ $ choicegraph new my_city --from mtc --extends
 Makes the folder `my_city` as a copy of the starter, yours to edit: `project.yaml`, its adapters and its
 packages, with every spec and coefficients file under `packages/<name>/models/`, resolved as a run's
 `config/` is. It also gets `inputs/` (its README.md says which files go there), `runs/`, `README.md` and a
-`.gitignore` for `inputs/`, `runs/`, `local.yaml`. The folder must not exist or be empty. `--from` is a
+`.gitignore` for `inputs/`, `runs/`, `local.yaml`. The folder must not exist or be empty. `new` also prints the line to run `choicegraph skills install` for the agents that write specs. `--from` is a
 starter (`mtc`, `mwcog`, `sandag`, or `extension/starter`) or a project folder.
 
 With `--extends` the folder gets no copy: its project.yaml holds only `name:` and `extends: activitysim/mtc`
@@ -513,6 +513,25 @@ The schemas come from `choicegraph/schema.py`, which `lint` checks with too, so 
 the command again after upgrading choicegraph. A schema checks the shape of a file:
 which keys a block takes and whether a value is a name, a list or a mapping. The
 loaders still check the rest, such as expressions and alternative names.
+
+## skills
+
+```console
+$ choicegraph skills install my_city            # into my_city/.claude/skills
+$ choicegraph skills install --user             # into ~/.claude/skills, for every project
+$ choicegraph skills list my_city
+```
+
+Copies the agent skills this version of choicegraph ships (the skill for writing specs, and any later ones)
+into a folder an agent reads them from. The folder is `.claude/skills` of the project given (default: the
+current folder), of your user (`--user`), or any folder (`--dir DIR`). Each copy is stamped in its SKILL.md
+with the version that wrote it, and replaces an older copy of the same name; other skills in the folder stay.
+
+`lint` and `run` read the stamp of a project's skills and print one warning line when it is another version's:
+the skills describe that version's commands and files. The run still goes; run `choicegraph skills install`
+again after an upgrade. `skills list` shows which skills the folder holds, and at which version.
+
+A link in the folder to the package's own skills (as this repository has) is not replaced: install refuses it.
 
 ## Planned commands
 
