@@ -496,6 +496,7 @@ def run(
     flow: str | None = None,
     heartbeat: float | None = None,
     scenario: str | None = None,
+    warm=None,
 ) -> Outcome:
     """Run the project in `blocks` blocks, `at_once` of them at a time, by `plan` (which must have a split).
     With out, the saved run goes there as a run in one process saves it."""
@@ -522,6 +523,7 @@ def run(
             "name": name or run_id,
             "heartbeat": heartbeat,  # seconds between the lines a long step says it is running; None: progress.HEARTBEAT
             "log_kept": out is not None,  # the blocks' steps-b<n>.log stay in `out`
+            "warm": warm,  # a scenario's loop starts from the base run's final road times (core.warm.WarmStart)
         },
     )
     say = (lambda *_: None) if quiet else (lambda m: print(m, flush=True))

@@ -185,3 +185,73 @@ def test_a_scenario_runs_in_blocks_as_in_one_piece(tmp_path):
     one, two, base = (f.drop("run").sort("model", "key") for f in (one, two, base))
     assert one.equals(two)  # the same choices in blocks: the scenario reached every process
     assert not one.equals(base)
+
+
+# ------------------------------------------------------------------ where a scenario's loop starts, and several at once
+@pytest.fixture()
+def loop(tmp_path):
+    """The loop city with a scenario that makes driving dearer and one that makes it cheaper."""
+    proj = copy_loop(tmp_path / "loop")
+    write(proj, "dear", {"coefficients": {"tour_mode": "dear.csv"}}, "name,index,value\nb_cost,,-0.7\n")
+    write(proj, "cheap", {"coefficients": {"tour_mode": "cheap.csv"}}, "name,index,value\nb_cost,,-0.2\n")
+    return proj
+
+
+def passes(folder: Path) -> int:
+    return choicegraph.load(folder).log.loops.height
+
+
+def test_a_scenario_loop_starts_from_the_base_run_final_road_times(loop, capsys):
+    runs = loop / "runs"
+    assert main(["run", str(loop), "--scenario", "dear", *OPT]) == 0
+    assert "starts from the project's skims: there is no base run at runs/base" in capsys.readouterr().out
+    assert main(["run", str(loop), *OPT]) == 0
+    assert main(["run", str(loop), "--scenario", "dear", "--cold", "--name", "cold", *OPT]) == 0
+    assert "starts from the project's skims (--cold)" in capsys.readouterr().out
+    assert main(["run", str(loop), "--scenario", "dear", *OPT]) == 0
+    assert "starts from the final road times of runs/base (its skim version 3)" in capsys.readouterr().out
+    meta = json.loads((runs / "dear" / "run.json").read_text())
+    assert meta["warm_start"] == {"base": "runs/base", "iteration": 3, "digest": meta["warm_start"]["digest"]}
+    assert json.loads((runs / "cold" / "run.json").read_text())["warm_start"] is None
+    assert passes(runs / "dear") < passes(runs / "cold") == passes(runs / "base")
+    shutil.rmtree(runs / "base" / "state" / "skims")  # the base's road times went: the run says so and stops
+    assert main(["run", str(loop), "--scenario", "dear", *OPT]) == 1
+    assert "run the base again, or this run with --cold" in capsys.readouterr().out
+
+
+def test_a_scenario_starts_cold_when_the_base_ran_otherwise(loop, capsys):
+    assert main(["run", str(loop), *OPT]) == 0
+    assert main(["run", str(loop), "--scenario", "dear", "--no-save", "--option", "households=20", "-q"]) == 0
+    assert "runs/base ran with households=30, this run with households=20" in capsys.readouterr().out
+    assert main(["run", str(loop), "--scenario", "dear", "--name", "base", *OPT]) == 0
+    assert "this run is saved over the base run, runs/base" in capsys.readouterr().out
+
+
+def test_several_scenarios_run_one_after_another(loop, capsys, monkeypatch):
+    import choicegraph.cli as cli
+
+    ran: list[list[str]] = []
+    monkeypatch.setattr(cli, "_run_child", lambda argv: ran.append(argv) or (3 if "dear" in argv else 0))
+    assert main(["run", str(loop), "--scenario", "dear,cheap", "-q", "--no-compile"]) == 1  # one of them failed
+    assert ran == [["run", str(loop), "-q", "--no-compile", "--scenario", n] for n in ("dear", "cheap")]
+    out = capsys.readouterr().out
+    assert "dear: failed (exit code 3)" in out and "cheap: finished" in out and str(loop / "runs" / "cheap") in out
+    ran.clear()
+    assert main(["run", str(loop), "--scenario=dear,nope"]) == 1  # a misspelt name stops them all
+    assert "has no scenarios/nope.yaml" in capsys.readouterr().out and ran == []
+    assert main(["run", str(loop), "--scenario", "dear,cheap", "--name", "x"]) == 1
+    assert "--name cannot go with several scenarios" in capsys.readouterr().out
+    assert main(["run", str(loop), "--scenario", "dear,dear"]) == 1 and ran == []
+
+
+@pytest.mark.slow
+def test_several_scenarios_and_a_warm_start_in_blocks(loop):
+    assert main(["run", str(loop), *OPT]) == 0
+    assert main(["run", str(loop), "--scenario", "dear,cheap", *OPT]) == 0  # each in a process of its own
+    assert main(["run", str(loop), "--scenario", "dear", "--workers", "2", "--name", "w", *OPT]) == 0
+    runs = loop / "runs"
+    assert json.loads((runs / "w" / "run.json").read_text())["warm_start"]["base"] == "runs/base"
+    one, two = (choicegraph.load(runs / n).log.frame.drop("run").sort("model", "key") for n in ("dear", "w"))
+    assert one.equals(two)  # warm in blocks as in one piece
+    assert passes(runs / "w") == passes(runs / "dear") < passes(runs / "base")
+    assert json.loads((runs / "cheap" / "run.json").read_text())["scenario"] == "cheap"

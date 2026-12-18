@@ -296,6 +296,8 @@ and load it.
 | `--memory GB` | the memory the run may use, of its own: `16`, `16GB` or a percent of the machine's, `80%` (the skims, which every process shares, are not counted). choicegraph picks how many blocks of households to run, and how many at once, to stay under it. Default: `memory:` in project.yaml, else the memory available at the start less 10% of the machine's. [Which option when](workers-memory-chunks.md) |
 | `--packages a,b` | run a subset of packages |
 | `--flow NAME` | run another flow of `run:` than the first; the run is then named after the flow unless `--name` is given |
+| `--scenario NAME` or `--scenario a,b` | run the project with [`scenarios/NAME.yaml`](scenarios.md) applied, saved to `runs/NAME`. Several names run one after another, each in a process of its own with the whole memory budget and every core; one that fails is reported and the next still runs. A loop starts from the base run's final road times when `runs/base` finished with the same seed, flow, packages, mode and options |
+| `--cold` | start a scenario's loop from the project's own skims, as the base run did |
 | `--mode micro` or `--mode fractional` | individuals, or weighted segments (a project whose steps use `as:` to make a column needs micro) |
 | `--option name=value` | a data option, repeatable; `--option log.reasons=1%` sets whose reasons are kept for this run (`all`, `none`, a percent, or `"{households: [1001]}"`; none by default) |
 | `--name NAME` | the run's name: it is saved to `PROJECT/runs/NAME` (default `base`; letters, digits, `-`, `_`, `.`). A rerun under the same name replaces that run, and says so on its first line; another name keeps both. Only a folder that holds a `run.json` is ever cleared, and a run still being written is refused |
@@ -541,6 +543,6 @@ A link in the folder to the package's own skills (as this repository has) is not
 
 - `choicegraph check`: everything `lint` checks, plus input files against
   `inputs:`, constants and scenarios; runs no model.
-- `choicegraph run . --scenario a,b` and `choicegraph compare NAME`: several [scenarios](scenarios.md) in turn,
-  and a scenario's results beside the base's ([issue 276](https://github.com/asiripanich/choicegraph/issues/276)).
+- `choicegraph compare NAME`: a [scenario](scenarios.md)'s results beside the base's
+  ([issue 276](https://github.com/asiripanich/choicegraph/issues/276)).
 :::

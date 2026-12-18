@@ -79,8 +79,10 @@ run: [activitysim]              # the run order
   (`model: rows.csv`, a CSV beside the file with only the changed rows: name, index, value), `inputs:`,
   `skims:`, `options:`. `choicegraph run . --scenario NAME` saves to `runs/NAME/` with the base's seed;
   `lint`, `config` and `status` take `--scenario` too. A scenario cannot change the seed, method, steps,
-  specs or household sample: that is a project that `extends:` the base. `--scenario a,b` and `compare`
-  are not built yet (issue 276).
+  specs or household sample: that is a project that `extends:` the base. `--scenario a,b` runs them one
+  after another, a process each. A scenario's loop starts from `runs/base`'s final road times when that run
+  finished with the same seed, flow, packages, mode and options (`--cold`: from the project's skims).
+  `compare` is not built yet (issue 276).
 
 ## A big run
 

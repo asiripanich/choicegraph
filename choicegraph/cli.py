@@ -527,6 +527,8 @@ def cmd_run(args) -> int:
     if problem:
         print(f"stopped: {problem}")
         return 1
+    if args.scenario and "," in args.scenario:
+        return _run_scenarios(args)
     if args.resume_after and not args.resume_from:
         print("stopped: --resume-after chooses a checkpoint of the run --from names")
         return 1
@@ -583,6 +585,7 @@ def cmd_run(args) -> int:
             if folder_out is None:
                 scratch.append(project.run_dir)  # a temporary folder: gone when this ends
             print(f"resuming {project.decl.name} from {checkpoint}", flush=True)
+            project.warm = _warm_start(args, project, project._mode, folder_out)
         else:
             if folder_out is None:  # skim versions and matrices go here
                 scratch.append(Path(tempfile.mkdtemp(prefix="choicegraph-run-")))
@@ -612,6 +615,7 @@ def cmd_run(args) -> int:
                 f"flow {project.decl.flow} of {', '.join(project.decl.flows)}: " if len(project.decl.flows) > 1 else ""
             )
             print(f"run order: {flows}{project.plan.order(project.declarations)}", flush=True)
+            project.warm = _warm_start(args, project, mode, folder_out)
         every = parse_checkpoint(args.checkpoint, "--checkpoint") if args.checkpoint else project.decl.checkpoint
         if args.checkpoint_keep:
             every = replace(every, keep=args.checkpoint_keep)
@@ -668,6 +672,85 @@ def cmd_run(args) -> int:
             shutil.rmtree(path, ignore_errors=True)
         saved.close()
     return 0
+
+
+def _run_scenarios(args) -> int:
+    """`run --scenario a,b`: each scenario in a process of its own, one after another, so that each has the whole
+    memory budget and every core and gives all of it back when it ends. A scenario that fails is reported and the
+    next one still runs; the exit code is 1 when any failed."""
+    from .core import runs
+    from .core.project import ProjectDecl
+
+    names = [n.strip() for n in args.scenario.split(",")]
+    if any(not n for n in names) or len(set(names)) < len(names):
+        print(f"stopped: --scenario {args.scenario}: name each scenario once, separated by commas (a,b)")
+        return 1
+    given = [flag for flag, value in [("--name", args.name), ("--out", args.out), ("--until", args.until)] if value]
+    if given:
+        print(
+            f"stopped: {', '.join(given)} cannot go with several scenarios: each is saved to runs/<its name>, "
+            f"so run them one by one to name them"
+        )
+        return 1
+    try:  # a misspelt name stops the lot before anything runs
+        folders = {
+            name: runs.run_folder(decl.root, runs.default_name(decl))
+            for name in names
+            for decl in [ProjectDecl.load(args.project, flow=args.flow, scenario=name)]
+        }
+    except SpecError as exc:
+        print(f"stopped: {exc}")
+        return 1
+    outcome: list[tuple[str, int, float]] = []
+    for k, name in enumerate(names, 1):
+        print(f"== scenario {k} of {len(names)}: {name}", flush=True)
+        t = time.perf_counter()
+        code = _run_child([*_without_scenario(args.argv), "--scenario", name])
+        outcome.append((name, code, time.perf_counter() - t))
+    print(f"== {len(names)} scenarios:")
+    for name, code, seconds in outcome:
+        where = "not saved" if args.no_save else str(folders[name])
+        print(f"  {name}: {'finished' if code == 0 else f'failed (exit code {code})'} in {seconds:.0f} s, {where}")
+    return 0 if all(code == 0 for _, code, _ in outcome) else 1
+
+
+def _without_scenario(argv: list[str]) -> list[str]:
+    """The command line without its --scenario."""
+    out, skip = [], False
+    for a in argv:
+        if skip:
+            skip = False
+        elif a == "--scenario":
+            skip = True
+        elif not a.startswith("--scenario="):
+            out.append(a)
+    return out
+
+
+def _run_child(argv: list[str]) -> int:
+    """`choicegraph ARGV` in a new process, its output this one's; its exit code."""
+    import subprocess
+
+    return subprocess.run([sys.executable, "-m", "choicegraph", *argv]).returncode
+
+
+def _warm_start(args, project, mode: str, into: Path | None):
+    """Where a scenario's loop starts (core.warm): the base run's final road times, or the project's skims with
+    --cold or when there is no base to start from. Says which on the run's first lines."""
+    from .core import warm
+
+    found, line = warm.find(
+        project.decl,
+        project.packages,
+        project.options,
+        mode,
+        loop=bool(project.plan.loops),
+        cold=bool(getattr(args, "cold", False)),
+        into=into,
+    )
+    if line:
+        print(line, flush=True)
+    return found
 
 
 def _workers(value) -> int | str | None:
@@ -885,6 +968,7 @@ def _run_in_blocks(
             background = None
         mode = args.mode or "micro"
         print(f"running {decl.name} ({mode}) in {args.blocks} blocks, {at_once} at once", flush=True)
+        warm = _warm_start(args, Project(decl, packages, build=False, **options), mode, saved.folder)
         if decl.checkpoint.on:
             print("project.yaml asks for checkpoints, which a run in blocks does not make")
         outcome = blocks.run(
@@ -902,6 +986,7 @@ def _run_in_blocks(
             flow=args.flow,
             scenario=args.scenario,
             heartbeat=_heartbeat(args, decl),
+            warm=warm,
         )
         print(f"done in {time.perf_counter() - t:.1f} s: {blocks.describe(outcome)}")
         for line in budget.report(picked, outcome.phase_peaks_gb, outcome.block_peaks_gb, outcome.block_households):
@@ -1280,6 +1365,12 @@ def build_parser() -> argparse.ArgumentParser:
         help="run the project with scenarios/NAME.yaml applied: the constants, coefficient rows, inputs, skims and "
         "options it changes. The run is saved to runs/NAME unless --name is given, and keeps the base's seed",
     )
+    r.add_argument(
+        "--cold",
+        action="store_true",
+        help="start a scenario's loop from the project's skims, as the base run did, instead of from the base run's "
+        "final road times",
+    )
     r.add_argument("--mode", choices=["micro", "fractional"], help="default micro")
     r.add_argument("--option", action="append", help="data option, name=value (repeatable)")
     r.add_argument(
@@ -1447,6 +1538,7 @@ def main(argv: list[str] | None = None) -> int:
 
     raise_open_file_limit()  # before any store is opened: each matrix holds a file handle
     args = build_parser().parse_args(argv)
+    args.argv = list(sys.argv[1:] if argv is None else argv)  # a run of several scenarios runs each with it
     for stream in (sys.stdout, sys.stderr):  # graph labels use arrows; Windows pipes default to cp1252
         if getattr(stream, "encoding", "utf-8").lower().replace("-", "") != "utf8" and hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
