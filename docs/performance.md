@@ -40,6 +40,24 @@ The first whole-region row is the only one with ActivitySim beside it, so read i
 :width: 100%
 ```
 
+### Memory over a whole-region run
+
+On 8 cores choicegraph's processes peak at **16.2 GB**, and the whole container (which adds file cache, mostly the 3.2 GB of skims and the output files being written) at 24.3 GB, inside the 32 GB limit.
+
+```{image} _static/performance/v010-memory-profile.svg
+:alt: Memory over time for the whole MTC region on 8 cores, shadow pricing on. choicegraph's processes rise to 16.2 GB at about 4 minutes, and the whole container reaches 24.3 GB, under the 32 GB limit. The run has shared steps, then 8 blocks at once, then combine.
+:width: 100%
+```
+
+Against 1 core, 8 cores is 4.8 times faster (7 min against 33) for 3.5 GB more peak (16.2 GB against 12.7 GB):
+
+```{image} _static/performance/v010-memory-1v8.svg
+:alt: Memory of choicegraph's processes over time, whole region, shadow pricing on. 1 core peaks at 12.7 GB and ends at 33 minutes. 8 cores peaks at 16.2 GB and ends at 7 minutes.
+:width: 100%
+```
+
+Only the two runs with shadow pricing on (1 core and 8 cores) were sampled every second. The later runs with shadow pricing off, used in the ActivitySim comparison, kept only each run's peak: processes 15.5 to 16.0 GB and the container 21.1 to 24.7 GB over ten runs. Combine writes the trip matrices and the combined tables after the blocks and takes about 40 s.
+
 <details>
 <summary>The whole region against ActivitySim</summary>
 
