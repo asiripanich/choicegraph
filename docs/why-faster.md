@@ -278,7 +278,7 @@ settle. Nothing is held for earlier states. This has not been measured on its ow
 
 ## Limits
 
-- **choicegraph is an alpha.** ActivitySim is the established, widely used model system, and
+- **choicegraph is an early release.** ActivitySim is the established, widely used model system, and
   [Status](status.md) lists what choicegraph does not do yet.
 - **Sharrow is a real answer to the same problem.** It also compiles models and reads coded
   skims, and it takes ActivitySim's specs unchanged, which is its strength. choicegraph
