@@ -495,6 +495,7 @@ def run(
     quiet: bool = False,
     flow: str | None = None,
     heartbeat: float | None = None,
+    scenario: str | None = None,
 ) -> Outcome:
     """Run the project in `blocks` blocks, `at_once` of them at a time, by `plan` (which must have a split).
     With out, the saved run goes there as a run in one process saves it."""
@@ -508,6 +509,7 @@ def run(
         run_id=run_id,
         mode=mode,
         flow=flow,
+        scenario=scenario,
         options={**(options or {}), SAVED_RUN: True},
         folder=str(folder),
         run_dir=str(folder / "shared" / "run"),
@@ -613,7 +615,7 @@ def _shared(rank: int, size: int, job: Job, team) -> dict:
         logger.setLevel(logging.INFO)
         logger.propagate = False
     project = Project(
-        ProjectDecl.load(job.project, flow=job.flow),
+        ProjectDecl.load(job.project, flow=job.flow, scenario=job.scenario),
         job.packages,
         run_id=job.run_id,
         run_dir=Path(job.run_dir or job.folder) if size == 1 else where / "run",

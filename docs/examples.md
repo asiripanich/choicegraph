@@ -24,8 +24,9 @@ trips move. The project `extends: activitysim/mtc` and holds only what the loop 
 
 **What to look at.** `project.yaml` (`run:` has a `loop:`), `packages/aequilibrae/package.yaml` (the assignment
 steps and their settings) and `packages/aequilibrae/models/classes.yaml` (the classes of traffic). The folder's
-`README.md` lists every difference from the starter. The traffic is scaled up by 120 to load the sample's roads,
-so the run shows that the parts fit and says nothing about San Francisco.
+`README.md` lists every difference from the starter. `scenarios/dearer_driving.yaml` is a
+[scenario](scenarios.md) of it: `--scenario dearer_driving` runs it with driving at 25 cents a mile. The traffic is
+scaled up by 120 to load the sample's roads, so the run shows that the parts fit and says nothing about San Francisco.
 
 **How to run it.**
 

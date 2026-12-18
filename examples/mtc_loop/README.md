@@ -32,6 +32,7 @@ one changes (docs/quickstart.md has the counts).
 | `packages/activitysim/package.yaml` | the starter's, without the shadow pricing of the two location models |
 | `project.yaml` | `run:`: the empty roads, then a `loop:` over every stage of activitysim but its outputs, then the assignment, then the outputs |
 | the two location models | no shadow pricing: it needs more choosers per zone than a sample has |
+| `scenarios/dearer_driving.yaml` | a [scenario](../../docs/scenarios.md): driving at 25 cents a mile instead of 18.29; run it with `--scenario dearer_driving` |
 
 ## The traffic is scaled by 120
 

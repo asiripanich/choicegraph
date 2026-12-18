@@ -87,7 +87,7 @@ def finish(
     from .progress import memory
     from .project import Project, ProjectDecl
 
-    decl = ProjectDecl.load(job.project, flow=job.flow)
+    decl = ProjectDecl.load(job.project, flow=job.flow, scenario=job.scenario)
     declarations = decl.declarations(job.packages)
     user = job.extra["options"]
     outputs = Project(decl, job.packages, build=False, **user).outputs  # as the user set them, not as the blocks ran

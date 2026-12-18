@@ -75,9 +75,12 @@ def _read_meta(folder: Path) -> dict:
         raise SpecError(f"{folder} is not a saved run (it has no run.json)") from None
 
 
-def status(run: str | Path, project: str | Path | None = None, flow: str | None = None) -> Status:
+def status(
+    run: str | Path, project: str | Path | None = None, flow: str | None = None, scenario: str | None = None
+) -> Status:
     """Compare a saved run with the project as it is now. flow: the flow of run: to compare with (None: the flow
-    the run ran, so an edit that moves a stage to another flow shows as a changed run order)."""
+    the run ran, so an edit that moves a stage to another flow shows as a changed run order). scenario: the
+    scenario to compare with (None: the one the run ran, if any)."""
     from .graph import describe
     from .project import ProjectDecl
 
@@ -92,9 +95,10 @@ def status(run: str | Path, project: str | Path | None = None, flow: str | None 
     root = Path(project) if project else runs.project_of(folder, meta)
     packages = list(meta["packages"])
     flow = flow or meta.get("flow")  # a run from before flows ran the first one
-    decl = ProjectDecl.load(root, None, flow)
+    scenario = scenario or meta.get("scenario")
+    decl = ProjectDecl.load(root, None, flow, scenario)
     light: Any = _Light(decl, packages)  # stands in for a Project: reads_of needs no more
-    g = describe(root, packages, flow=flow)
+    g = describe(root, packages, flow=flow, scenario=scenario)
 
     reads: dict[str, dict[str, str]] = saved["reads"]
     kept = saved.get("constants") or {}  # the constants each step read, by value (a run from before this has none)

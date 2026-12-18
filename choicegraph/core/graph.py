@@ -291,12 +291,14 @@ def describe(
     options: dict | None = None,
     config: str | Path | None = None,
     flow: str | None = None,
+    scenario: str | None = None,
 ) -> SystemGraph:
     """Read project.yaml, the packages and their models into a graph. Problems
     that need no data are collected in .problems rather than raised, so a broken
-    project still draws. flow: which of project.yaml's flows of run: to draw (None: the first)."""
+    project still draws. flow: which of project.yaml's flows of run: to draw (None: the first).
+    scenario: a file of scenarios/ to apply (core.scenarios); its coefficient changes are checked too."""
     with reuse_loaded_specs():
-        return _describe(root, packages, options, config, flow)
+        return _describe(root, packages, options, config, flow, scenario)
 
 
 def _spec_files(decl: Declarations, names, problems: list[str]) -> dict[str, InputDecl]:
@@ -323,10 +325,11 @@ def _describe(
     options: dict | None,
     config: str | Path | None = None,
     flow: str | None = None,
+    scenario: str | None = None,
 ) -> SystemGraph:
-    from .project import ProjectDecl  # here to avoid an import cycle
+    from .project import ProjectDecl, check_scenario  # here to avoid an import cycle
 
-    pdecl = ProjectDecl.load(root, config, flow)
+    pdecl = ProjectDecl.load(root, config, flow, scenario)
     names = packages or pdecl.packages
     title = pdecl.name if set(names) == set(pdecl.packages) else f"{pdecl.name}: {', '.join(names)}"
     g = SystemGraph(title, [], list(names))
@@ -338,6 +341,7 @@ def _describe(
         except (SpecError, OSError) as exc:
             g.problems.append(f"package {name}: {exc}")
     g.problems = _schema_problems(pdecl.folders, decl, names) + g.problems + decl.check(pdecl.constants)
+    g.problems += check_scenario(pdecl, decl, list(names))
     g.constants_read |= decl.constants_read
     try:
         plan = make_run_plan(decl, pdecl.run, names, packages=pdecl.packages)

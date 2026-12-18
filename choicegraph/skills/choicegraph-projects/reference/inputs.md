@@ -2,11 +2,9 @@
 
 # Inputs, constants and scenarios
 
-Inputs are the `inputs:` block of `project.yaml`. Constants and scenarios have their own
-YAML file at the top of the project.
-
-> **Planned:** `scenarios/` is designed, not built ([issue 276](https://github.com/asiripanich/choicegraph/issues/276)).
-> Options are passed with `choicegraph run --option name=value`; `constants.yaml` works.
+Inputs are the `inputs:` block of `project.yaml`. Constants have their own YAML file at the top of the
+project, and each scenario its own file under `scenarios/`. Options are passed with
+`choicegraph run --option name=value`.
 
 ## Input checks
 
@@ -183,3 +181,24 @@ a constant whose value changed; a constant a table's formula reads marks every s
 `m.with_constants({"costPerMile": 25})` gives the same call with another value, and works out
 again only what reads it.
 
+## Scenarios
+
+A scenario is `scenarios/<name>.yaml`: only what differs from the base.
+
+```yaml
+# scenarios/free_bus.yaml
+description: Bus fares removed
+constants:
+  fare_factor: {bus: 0.0}   # a table may give only the keys it changes
+# also: coefficients (a CSV of the changed rows), inputs (an entry replaced whole), skims, options
+```
+
+```console
+$ choicegraph run . --scenario free_bus
+```
+
+writes `runs/free_bus/` with the base's seed. Because random draws are keyed to each chooser, a
+chooser whose options didn't change makes the same choice in every scenario. A scenario key that
+names no constant, model or coefficient is an error, because it would change nothing, and so is a
+key that would change the seed, the steps or the household sample. [Scenarios](https://cg.amarin.dev/scenarios.html)
+has the whole page.

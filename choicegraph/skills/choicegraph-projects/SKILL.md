@@ -75,9 +75,12 @@ run: [activitysim]              # the run order
   changes; constants never change.
 - **Options** are `options:` of `project.yaml`, each changed for one run with `--option name=value`
   (repeat the flag). Options fill `{name}` in `inputs:` paths.
-- **Scenarios are not built yet** (`scenarios/` is designed, issue 276). To compare two cases today, run twice
-  under two names, `--name base` and `--name free_bus`, with a constant or an option changed (`--option`),
-  or a copy of the project. Say so to the user rather than writing a `scenarios/` file.
+- **A scenario** is `scenarios/<name>.yaml` holding only what changes: `constants:`, `coefficients:`
+  (`model: rows.csv`, a CSV beside the file with only the changed rows: name, index, value), `inputs:`,
+  `skims:`, `options:`. `choicegraph run . --scenario NAME` saves to `runs/NAME/` with the base's seed;
+  `lint`, `config` and `status` take `--scenario` too. A scenario cannot change the seed, method, steps,
+  specs or household sample: that is a project that `extends:` the base. `--scenario a,b` and `compare`
+  are not built yet (issue 276).
 
 ## A big run
 

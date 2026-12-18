@@ -36,7 +36,7 @@ import yaml
 from .._yaml import load_yaml
 from ..spec import SpecError
 from . import constants as constants_file
-from . import entity_files, extends
+from . import entity_files, extends, scenarios
 from .runplan import DEFAULT_FLOW
 
 DEFAULT_NAME = "base"
@@ -55,9 +55,14 @@ def check_name(name: str) -> str:
 
 def default_name(decl) -> str:
     """A run's name when --name is not given: the name of its flow of run:, unless it is the project's default
-    (the first flow written, or the only one), which is base."""
+    (the first flow written, or the only one), which is base. A scenario's run is named after the scenario
+    (and its flow, when that is not the default: `dearer_driving.loop`)."""
     first = next(iter(decl.flows), DEFAULT_FLOW)
-    return DEFAULT_NAME if decl.flow == first else decl.flow
+    flow = None if decl.flow == first else decl.flow
+    scenario = decl.scenario.name if getattr(decl, "scenario", None) else None
+    if scenario:
+        return f"{scenario}.{flow}" if flow else scenario
+    return flow or DEFAULT_NAME
 
 
 def run_folder(root: str | Path, name: str | None) -> Path:
@@ -324,6 +329,15 @@ def write_config(decl, folder: str | Path) -> Path:
                     target.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy2(src / rel, target)
         _unite_entities(decl, name, dest / "packages" / name)
+    scenario = getattr(decl, "scenario", None)
+    if scenario is not None:  # the scenario's file and its coefficient CSVs, read back with the run
+        folder_of = dest / scenarios.FOLDER
+        folder_of.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(scenario.file, folder_of / scenario.file.name)
+        for csv in scenario.coefficients.values():
+            rel = csv.relative_to(scenario.file.parent.resolve())  # scenarios.read keeps them under scenarios/
+            (folder_of / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(csv, folder_of / rel)
     return dest
 
 

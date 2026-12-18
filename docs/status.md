@@ -22,7 +22,7 @@ scenarios side by side on one machine.
 | Full region, models only | works | 2.9 million households, measured on a Mac (below) |
 | Full region with the loop | not yet | the road assignment loop has run on 50,000 households, not on the whole region |
 | SANDAG ABM3 | works | every resident model through parking location, ActivitySim's final tables and ABM3's trip matrices (it has no summarize step) |
-| Several scenarios at once | not yet | designed, in the backlog ([issue 276](https://github.com/asiripanich/choicegraph/issues/276)) |
+| Scenarios | in progress | [`run --scenario NAME`](scenarios.md) runs `scenarios/NAME.yaml` (constants, coefficient rows, inputs, skims, options) with the base's seed; several in turn and `compare` are next ([issue 276](https://github.com/asiripanich/choicegraph/issues/276)) |
 | `inputs:` in project.yaml | works | which file fills which table, with Python only as a per-table adapter ([inputs](models/inputs.md#inputs)) |
 | Named constants (`constants.yaml`, `c.name`) | works | numbers and tables of numbers, read in specs and formulas, never in a kernel ([constants](models/inputs.md#constants)); the importer keeps an ActivitySim model yaml's numbers named; the starters still write them in the spec |
 | Targets | not yet | designed |

@@ -68,7 +68,8 @@ options:
 ### choicegraph lint
 
 ```text
-usage: choicegraph lint [-h] [--packages PACKAGES] [--flow FLOW] [--option OPTION] [--blocks]
+usage: choicegraph lint [-h] [--packages PACKAGES] [--flow FLOW] [--scenario NAME]
+                        [--option OPTION] [--blocks]
                         [project]
 
 positional arguments:
@@ -78,6 +79,8 @@ options:
   -h, --help           show this help message and exit
   --packages PACKAGES
   --flow FLOW          the flow of run: to check, by name (default: the first one in project.yaml)
+  --scenario NAME      check the project with scenarios/NAME.yaml applied, and the coefficient
+                       rows it changes
   --option OPTION      data option, name=value, to find the skim stores (repeatable)
   --blocks             also show the phase each step would run in under `run --blocks`: where the
                        blocks start, which steps are put off, and what a run in blocks cannot do
@@ -86,7 +89,7 @@ options:
 ### choicegraph config
 
 ```text
-usage: choicegraph config [-h] [--option OPTION] [project]
+usage: choicegraph config [-h] [--option OPTION] [--scenario NAME] [project]
 
 positional arguments:
   project          project folder (default: the project this folder is in)
@@ -94,6 +97,7 @@ positional arguments:
 options:
   -h, --help       show this help message and exit
   --option OPTION  option, name=value, as a run would be given it (repeatable)
+  --scenario NAME  show the project with scenarios/NAME.yaml applied, as its run would see it
 ```
 
 ### choicegraph runs
@@ -170,16 +174,19 @@ options:
 ### choicegraph status
 
 ```text
-usage: choicegraph status [-h] [--flow FLOW] [--json] [run] [project]
+usage: choicegraph status [-h] [--flow FLOW] [--scenario NAME] [--json] [run] [project]
 
 positional arguments:
-  run          a saved run: its folder or its name (default base)
-  project      the project folder (default: the one the run was made from)
+  run              a saved run: its folder or its name (default base)
+  project          the project folder (default: the one the run was made from)
 
 options:
-  -h, --help   show this help message and exit
-  --flow FLOW  the flow of run: to compare the run with, by name (default: the flow the run ran)
-  --json       print the stale steps as JSON
+  -h, --help       show this help message and exit
+  --flow FLOW      the flow of run: to compare the run with, by name (default: the flow the run
+                   ran)
+  --scenario NAME  the scenario to compare the run with (default: the scenario the run ran, if
+                   any)
+  --json           print the stale steps as JSON
 ```
 
 ### choicegraph compile
@@ -212,11 +219,12 @@ options:
 ### choicegraph run
 
 ```text
-usage: choicegraph run [-h] [--packages PACKAGES] [--flow FLOW] [--mode {micro,fractional}]
-                       [--option OPTION] [--name NAME] [--out OUT] [--no-save] [--until STEP]
-                       [--checkpoint STEPS] [--checkpoint-keep {all,latest}] [--resume-after STEP]
-                       [--from FOLDER] [--workers N] [--blocks B] [--memory GB|PERCENT]
-                       [--cores N] [--heartbeat SECONDS] [-q] [--no-compile]
+usage: choicegraph run [-h] [--packages PACKAGES] [--flow FLOW] [--scenario NAME]
+                       [--mode {micro,fractional}] [--option OPTION] [--name NAME] [--out OUT]
+                       [--no-save] [--until STEP] [--checkpoint STEPS]
+                       [--checkpoint-keep {all,latest}] [--resume-after STEP] [--from FOLDER]
+                       [--workers N] [--blocks B] [--memory GB|PERCENT] [--cores N]
+                       [--heartbeat SECONDS] [-q] [--no-compile]
                        [project]
 
 positional arguments:
@@ -229,6 +237,9 @@ options:
   --flow FLOW           the flow of run: to run, by name (default: the first one in project.yaml;
                         the run is then named after the flow unless --name is given, when it is
                         not the default flow)
+  --scenario NAME       run the project with scenarios/NAME.yaml applied: the constants,
+                        coefficient rows, inputs, skims and options it changes. The run is saved
+                        to runs/NAME unless --name is given, and keeps the base's seed
   --mode {micro,fractional}
                         default micro
   --option OPTION       data option, name=value (repeatable)
