@@ -1,0 +1,23 @@
+name: mtc_region
+extends: examples/mtc_loop
+options:
+  data_dir: WORK/data
+  links: WORK/links.parquet
+  skim_store: WORK/skims
+  households: null
+log:
+  reasons:
+    households:
+    - 332073
+chunk_mb: 256
+run:
+- aequilibrae.free_flow
+- loop:
+    name: demand_supply
+    max_iterations: 10
+    until:
+      demand_change: 0.01
+    steps:
+    - activitysim
+    - aequilibrae.assign
+- activitysim.outputs

@@ -110,8 +110,8 @@ saved run. [Run an example](mtc-loop.md) shows each with its real output.
 ```
 
 Each iteration moves fewer trips than the one before, until the run stops. This is the
-[MTC example](mtc-loop.md), captured from a run (`demand_change` is the share of car
-trips that moved):
+[MTC example](mtc-loop.md) on the whole Bay Area with 50,000 households, captured from a run
+(`demand_change` is the share of car trips that moved):
 
 ```{literalinclude} mtc_loop_output/loops.txt
 :language: pycon
@@ -126,7 +126,6 @@ trips that moved):
 install
 quickstart
 mtc-loop
-region
 status
 ```
 

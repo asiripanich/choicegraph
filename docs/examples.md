@@ -6,8 +6,8 @@ then `uv sync`), because the example folders are not in the pip package.
 
 | example | what it is | goes deeper |
 |---|---|---|
-| [`mtc_loop`](#mtc_loop) | the MTC models with a road assignment loop, 5,000 households | [Run the MTC loop example](mtc-loop.md) |
-| [`mtc_region`](#mtc_region) | the same loop for the whole Bay Area | [The whole region](region.md) |
+| [`mtc_region`](#mtc_region) | the MTC models with a road assignment loop on the whole Bay Area, 50,000 households | [Run the MTC loop example](mtc-loop.md) |
+| [`mtc_loop`](#mtc_loop) | the same loop, small: 25 zones of San Francisco, 5,000 households | [The small version](mtc-loop.md#the-small-version) |
 | [`own_code`](#own_code) | the MTC models plus a Python step, a summary and an extension kind of the project's own | [Write your own step](models/write-your-own-step.md), [Writing an extension](develop/extensions.md) |
 
 To start a project of your own, not run an example, use a starter:
@@ -16,7 +16,8 @@ To start a project of your own, not run an example, use a starter:
 
 ## mtc_loop
 
-**What it shows.** Demand and supply repeating until they agree. ActivitySim's prototype_mtc example
+**What it shows.** The small version of [the region example](#mtc_region): the same loop on a few zones, quick to run
+and to change. Demand and supply repeating until they agree. ActivitySim's prototype_mtc example
 (25 zones of downtown San Francisco, 5,000 households) on choicegraph's models, with AequilibraE assigning
 the car trips to MTC's road network. The congested times go back to the models until under 1% of the car
 trips move. The project `extends: activitysim/mtc` and holds only what the loop changes.
@@ -37,16 +38,17 @@ $ uv run choicegraph run examples/mtc_loop --option data_dir=/tmp/asim/prototype
 
 **Expected output.** Three passes, 49 seconds on a 4-core cloud machine, `done in 48.9 s: 161,710 choice
 rows, 0.80 GB peak`. `demand_change` (the share of car trips that moved) is 1.05% after pass 2 and 0.29%
-after pass 3, which stops the loop. [The walkthrough](mtc-loop.md) shows every command's real output.
+after pass 3, which stops the loop. [The walkthrough](mtc-loop.md) shows every command's real output, from a run of the region version.
 
 ## mtc_region
 
-**What it shows.** The same models and loop at full size: all 1,454 zones, a sample of the region's households
-(50,000 by default) and no invented traffic, because the sample stands for the whole region.
+**What it shows.** The same models and loop at full size: all 1,454 zones of the Bay Area, a sample of the
+region's households (50,000 by default) and no invented traffic, because the sample stands for the whole
+region. It is the example [the walkthrough](mtc-loop.md) runs and captures.
 
 **What to look at.** `build.py`, which downloads and checks the data, draws the households and writes
 `WORK/project`, a project that extends `examples/mtc_loop`. The folder's `README.md` lists what differs
-(the data paths, the assignment's `scale:` and the loop's passes).
+(the data paths, the assignment's `scale:`, the household to explain and the loop's passes).
 
 **How to run it.**
 
@@ -56,10 +58,10 @@ $ uv run python examples/mtc_region/build.py WORK --households 50000   # downloa
 $ uv run choicegraph run WORK/project --out WORK/run
 ```
 
-**Expected output.** On a 4-core, 15 GB cloud machine with warm kernels and skim store, the loop settles in
-four passes (4.56%, 1.13% and 0.67% of car trips moved after passes 2, 3 and 4) in 513 seconds, with a 5.5 GB
-peak. The first run also converts the skims into a 3.0 GB store, which later runs share. Nothing larger than
-50,000 households has been run on a 16 GB machine. [The whole region](region.md) has the picture.
+**Expected output.** On a Mac laptop in Docker (8 cores, 30 GB) with warm kernels and skim store, the loop settles in
+four passes (4.48%, 1.11% and 0.67% of car trips moved after passes 2, 3 and 4) in 254 seconds, with a 3.5 GB
+peak by the run's own count. The first run also compiles the kernels and converts the skims into a 3.0 GB store, which
+later runs share: 316 seconds. Nothing larger than 50,000 households has been run with the loop.
 
 ## own_code
 

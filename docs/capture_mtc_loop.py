@@ -1,19 +1,20 @@
-"""Capture the output that docs/mtc-loop.md shows, from a real run of examples/mtc_loop.
+"""Capture the output that docs/mtc-loop.md shows, from a real run of the whole-region MTC loop.
 
-    python docs/capture_mtc_loop.py MTC_DATA LINKS CACHE_DIR OUT_DIR
+    python docs/capture_mtc_loop.py WORK OUT_DIR [KEEP_DIR]
 
-MTC_DATA is the data folder of `activitysim create -e prototype_mtc`, and LINKS the
-road network made by benchmarks/aequilibrae/network.py. The docs build can't do this
-itself, because it needs the data, the download and about two minutes, so the output is
-kept in docs/mtc_loop_output/ and made again with this script when the example changes.
+WORK is the folder `python examples/mtc_region/build.py WORK --households 50000` made: the project,
+the road network table and the cache that holds the network's nodes. The docs build can't do this
+itself, because it needs the data, the download and about ten minutes, so the output is kept in
+docs/mtc_loop_output/ and made again with this script when the example changes.
 
-It also draws network.svg: the roads' PM congestion in the first pass, and how much each
-link's time moved from one pass to the next. The assignment overwrites its
-assignment/links.parquet every pass, so the run is watched and each version copied as it
-appears. That needs the network's nodes (CACHE_DIR, where network.py downloaded them).
+It runs the project, lints it, explains its choices, and draws the charts and network.svg: the roads'
+PM flows in the last pass, and how much each link's time moved from one pass to the next. The assignment
+overwrites its outputs/aequilibrae/links.parquet every pass, so the run is watched and each version copied as it
+appears. It also writes run-facts.txt: the run's time, passes and peak memory as the run counted them.
 """
 
 from html import escape
+import re
 import shutil
 import subprocess
 import sys
@@ -25,15 +26,17 @@ from pathlib import Path
 import choicegraph as cg
 import numpy as np
 import polars as pl
+import yaml
 
-HOUSEHOLD = 72220  # the one whose reasons project.yaml keeps
 UNTIL = 0.01  # the loop's `until:` in package.yaml
 ROOT = Path(__file__).resolve().parents[1]
-LOOPS = 'cg.load("runs/mtc_loop").log.loops.select("iteration", "demand_change", "trips", "skim_change", "gap", "converged")'
+LOOPS = 'cg.load("WORK/run").log.loops.select("iteration", "demand_change", "trips", "skim_change", "gap", "converged")'
 
 
-def main(data: Path, links: Path, cache: Path, out: Path) -> None:
+def main(work: Path, out: Path, keep: Path | None = None) -> None:
     out.mkdir(parents=True, exist_ok=True)
+    project, links, cache = work / "project", work / "links.parquet", work / "cache"
+    household = yaml.safe_load((project / "project.yaml").read_text())["log"]["reasons"]["households"][0]
     with tempfile.TemporaryDirectory() as tmp:
 
         def shell(name: str, shown: str, argv: list[str], watch: bool = False) -> str:
@@ -54,50 +57,40 @@ def main(data: Path, links: Path, cache: Path, out: Path) -> None:
                 for line in done.stdout.splitlines()
                 if "Warning" not in line and not line.startswith(("  return ", "  val = "))
             )
-            (out / f"{name}.txt").write_text(
-                (shown + "\n" + text.replace(f"{ROOT}/", "").replace(f"{tmp}/", "")).rstrip() + "\n"
-            )
+            for real, nice in ((f"{ROOT}/", ""), (f"{work}/", "WORK/"), (f"{tmp}/run", "WORK/run"), (f"{tmp}/", "")):
+                text = text.replace(real, nice)
+            (out / f"{name}.txt").write_text((shown + "\n" + text).rstrip() + "\n")
             return done.stdout
 
-        def command(name: str, *args: str, shown: str | None = None, watch: bool = False) -> None:
-            real = [str(ROOT / a) if a.startswith("examples/") else a for a in args]
-            shell(
-                name,
-                "$ choicegraph " + " ".join(shown.split() if shown else args),
-                [sys.executable, "-m", "choicegraph", *real],
-                watch,
-            )
+        def command(name: str, *args: str, watch: bool = False) -> None:
+            real = [str(project) if a == "WORK/project" else "run" if a == "WORK/run" else a for a in args]
+            shell(name, "$ choicegraph " + " ".join(args), [sys.executable, "-m", "choicegraph", *real], watch)
 
-        project = "examples/mtc_loop"
-        command("lint", "lint", project)
-        command(
-            "run",
-            "run", project, "--option", f"data_dir={data}", "--option", f"links={links}", "--out", "runs/mtc_loop",
-            shown=f"run {project} --option data_dir=/tmp/asim/prototype_mtc/data --option links=examples/mtc_loop/inputs/network/links.parquet --out runs/mtc_loop",
-            watch=True,
-        )  # fmt: skip
-        lines = (out / "run.txt").read_text().splitlines()
+        command("lint", "lint", "WORK/project")
+        command("run", "run", "WORK/project", "--out", "run", watch=True)
+        shown = (out / "run.txt").read_text().splitlines()
+        shown[0] = "$ choicegraph run WORK/project --out WORK/run"
+        (out / "run.txt").write_text("\n".join(shown) + "\n")
+        lines = shown
         first = next(i for i, line in enumerate(lines) if line.startswith("  pass 1 done")) + 1
         last = max(i for i, line in enumerate(lines) if ", pass " in line)
         (out / "run-short.txt").write_text("\n".join([*lines[:first], "  ...", *lines[last:]]) + "\n")
         (out / "run.txt").unlink()
-        shell("loops", f">>> import choicegraph as cg\n>>> {LOOPS}", [sys.executable, "-c", f"import choicegraph as cg; print({LOOPS})"])  # fmt: skip
-        command("explain-shares", "explain", "runs/mtc_loop", "tour_mode_choice", "--shares")
-        command("explain-household", "explain", "runs/mtc_loop", "tour_mode_choice", "--where", f"household={HOUSEHOLD}", "--top", "3")  # fmt: skip
-        saved = cg.load(Path(tmp) / "runs" / "mtc_loop")
-        tour = min(saved.log.where(model="tour_mode_choice").where(household=HOUSEHOLD).frame["key"].to_list())
-        command("explain-tour", "explain", "runs/mtc_loop", "tour_mode_choice", "--where", f"key={tour}")
-        command(
-            "explain-option", "explain", "runs/mtc_loop", "tour_mode_choice", "--where", "option=WALK", "--top", "3"
-        )
-        command("explain-analytic", "explain", "runs/mtc_loop", "tour_mode_choice", "--shares", "--analytic", "--by", "tour_type")  # fmt: skip
+        shell("loops", f">>> import choicegraph as cg\n>>> {LOOPS}", [sys.executable, "-c", f"import choicegraph as cg; print({LOOPS.replace('WORK/run', 'run')})"])  # fmt: skip
+        command("explain-shares", "explain", "WORK/run", "tour_mode_choice", "--shares")
+        command("explain-household", "explain", "WORK/run", "tour_mode_choice", "--where", f"household={household}", "--top", "3")  # fmt: skip
+        saved = cg.load(Path(tmp) / "run")
+        tour = min(saved.log.where(model="tour_mode_choice").where(household=household).frame["key"].to_list())
+        command("explain-tour", "explain", "WORK/run", "tour_mode_choice", "--where", f"key={tour}")
+        command("explain-option", "explain", "WORK/run", "tour_mode_choice", "--where", "option=WALK", "--top", "3")
+        command("explain-analytic", "explain", "WORK/run", "tour_mode_choice", "--shares", "--analytic", "--by", "tour_type")  # fmt: skip
         rows = (out / "explain-analytic.txt").read_text().splitlines()
         (out / "explain-analytic.txt").write_text(
             "\n".join([*rows[:14], "...", ""])
         )  # one tour type's modes are enough
-        (out / "run-folder.txt").write_text(_tree(Path(tmp) / "runs" / "mtc_loop", "runs/mtc_loop"))
-        steps = (Path(tmp) / "runs" / "mtc_loop" / "steps.csv").read_text().splitlines()
-        (out / "steps.txt").write_text("\n".join(["$ head -5 runs/mtc_loop/steps.csv", *steps[:5]]) + "\n")
+        (out / "run-folder.txt").write_text(_tree(Path(tmp) / "run", "WORK/run"))
+        steps = (Path(tmp) / "run" / "steps.csv").read_text().splitlines()
+        (out / "steps.txt").write_text("\n".join(["$ head -5 WORK/run/steps.csv", *steps[:5]]) + "\n")
         table = saved.log.where(model="tour_mode_choice").shares().sort("share", descending=True)
         (out / "mode-shares.html").write_text(
             _figure(_bars(dict(zip(table["label"], table["share"])), "Tours by mode"))
@@ -106,19 +99,23 @@ def main(data: Path, links: Path, cache: Path, out: Path) -> None:
         changes = dict(zip(loops["iteration"], loops["demand_change"]))
         skims = dict(zip(loops["iteration"], loops["skim_change"]))
         (out / "convergence.html").write_text(_figure(_convergence(changes, skims, UNTIL)))
-        summary = (
-            Path(tmp) / "runs" / "mtc_loop" / "outputs" / "activitysim" / "summaries" / "trips_by_mode_count.csv"
-        ).read_text()
+        seconds = float(re.search(r"^done in ([\d.]+) s", "\n".join(lines), re.M).group(1))  # as the run printed it
+        (out / "time.html").write_text(_figure(_time_chart(pl.read_csv(Path(tmp) / "run" / "steps.csv"), seconds)))
+        summary = (Path(tmp) / "run" / "outputs" / "activitysim" / "summaries" / "trips_by_mode_count.csv").read_text()
         (out / "summary.txt").write_text(
-            "$ cat runs/mtc_loop/outputs/activitysim/summaries/trips_by_mode_count.csv\n" + summary
+            "$ cat WORK/run/outputs/activitysim/summaries/trips_by_mode_count.csv\n" + summary
         )
-        passes = sorted((Path(tmp) / "passes").glob("*.parquet"))
+        passes = sorted((Path(tmp) / "passes").glob("*.parquet"), key=lambda p: int(p.stem))
+        if keep:  # to draw the maps again without the run
+            keep.mkdir(parents=True, exist_ok=True)
+            for p in passes:
+                shutil.copy(p, keep / p.name)
         (out / "network.svg").write_text(draw_network(passes, links, cache))
 
 
 def _copy_passes(tmp: Path, stop: threading.Event) -> None:
     """Keep each version of the assignment's links table, for as long as the run goes on."""
-    source, seen = tmp / "runs" / "mtc_loop" / "assignment" / "links.parquet", 0.0
+    source, seen = tmp / "run" / "outputs" / "aequilibrae" / "links.parquet", 0.0
     while not stop.wait(0.3):
         try:
             changed = source.stat().st_mtime
@@ -139,9 +136,9 @@ INK, MUTED, GRID = "#191919", "#666666", "#d9d9d9"
 
 
 def draw_network(passes: list[Path], links: Path, cache: Path) -> str:
-    """Four maps of the roads that the sample's drivers load: the PM peak's volume over capacity in the
-    first pass, then the change in each link's PM time since the pass before (the first against empty roads)."""
-    passes = passes[:3]  # the maps of the first three passes show it settling
+    """Four maps of the roads: the last pass's PM peak (each link's width is its flow and its colour its volume
+    over capacity), then the change in each link's PM time: from empty roads to the first pass, from the first to
+    the second, and from the one before the last to the last."""
     sys.path.insert(0, str(ROOT / "benchmarks" / "aequilibrae"))
     import network
 
@@ -157,23 +154,26 @@ def draw_network(passes: list[Path], links: Path, cache: Path) -> str:
     ends = np.array([[*corner[a], *corner[b]] for a, b in roads.select("from_node", "to_node").iter_rows()])
     loaded = np.any([p["volume"].to_numpy() > 0.5 for p in pm], axis=0)
     xs, ys = np.r_[ends[loaded, 0], ends[loaded, 2]], np.r_[ends[loaded, 1], ends[loaded, 3]]
-    pad = 0.04 * max(np.ptp(xs), np.ptp(ys))
-    x0, x1 = np.percentile(xs, 1) - pad, np.percentile(xs, 99) + pad
-    y0, y1 = np.percentile(ys, 1) - pad, np.percentile(ys, 99) + pad
+    pad = 0.02 * max(np.ptp(xs), np.ptp(ys))
+    x0, x1 = np.percentile(xs, 0.5) - pad, np.percentile(xs, 99.5) + pad
+    y0, y1 = np.percentile(ys, 0.5) - pad, np.percentile(ys, 99.5) + pad
     inside = (
         (ends[:, [0, 2]].max(1) >= x0) & (ends[:, [0, 2]].min(1) <= x1)
         & (ends[:, [1, 3]].max(1) >= y0) & (ends[:, [1, 3]].min(1) <= y1)
     )  # fmt: skip
     times = [roads["free_flow_time"].to_numpy()] + [p["time"].to_numpy() for p in pm]
-    changes = [times[k] - times[k - 1] for k in range(1, len(times))]
-    tops = [max(float(np.percentile(np.abs(c)[inside & loaded], 99)), 0.001) for c in changes]  # each map's own scale
-    vc = pm[0]["volume_to_capacity"].to_numpy()
-    panels = [("Pass 1: PM peak, volume over capacity", None)] + [
-        (f"Pass {k}: change in PM time " + ("since empty roads" if k == 1 else f"since pass {k - 1}"), changes[k - 1])
-        for k in range(1, len(pm) + 1)
+    n = len(pm)
+    steps = sorted({1, 2, n} if n > 2 else range(1, n + 1))[:3]  # the change from times[k - 1] to times[k]
+    changes = {k: times[k] - times[k - 1] for k in steps}
+    tops = {k: max(float(np.percentile(np.abs(c)[inside & loaded], 99)), 0.001) for k, c in changes.items()}
+    vc, flow = pm[-1]["volume_to_capacity"].to_numpy(), pm[-1]["volume"].to_numpy()
+    flow_top = max(float(np.percentile(flow[inside & loaded], 99)), 1.0)
+    panels = [(f"Pass {n}: PM peak roads", None)] + [
+        (f"Pass {k}: change in PM time " + ("since empty roads" if k == 1 else f"since pass {k - 1}"), changes[k])
+        for k in steps
     ]
-    width, height, gap = 380.0, 330.0, 16.0
-    scale = min(width / (x1 - x0), height / (y1 - y0))
+    scale = 540.0 / max(x1 - x0, y1 - y0)  # the longer side is 540 pixels; the map keeps the region's shape
+    width, height, gap = round((x1 - x0) * scale), round((y1 - y0) * scale), 24.0
 
     def px(x: float, y: float) -> tuple[float, float]:
         return (x - x0) * scale, height - (y - y0) * scale
@@ -193,47 +193,70 @@ def draw_network(passes: list[Path], links: Path, cache: Path) -> str:
     def cell(i: int) -> tuple[float, float]:
         return (i % 2) * (width + gap), (i // 2) * pitch  # two maps a row
 
+    drawn = (
+        np.hypot(*(np.c_[ends[:, 0] - ends[:, 2], ends[:, 1] - ends[:, 3]] * scale).T) >= 0.5
+    )  # at least half a pixel
+    seen: set[tuple[int, int]] = set()
+    base: list[str] = []
+    joins = roads.select("from_node", "to_node").to_numpy()
+    for k in np.flatnonzero(inside):
+        a, b = int(joins[k, 0]), int(joins[k, 1])
+        if (min(a, b), max(a, b)) not in seen:  # a road's two directions are one line
+            seen.add((min(a, b), max(a, b)))
+            base.append(segment(k))
     out = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {total:.0f} {2 * pitch - 14:.0f}" font-family="system-ui, sans-serif">',
         '<rect width="100%" height="100%" fill="#ffffff"/>',
-    ]
+        f'<defs><path id="roads" d="{"".join(base)}" stroke="{GRID}" stroke-width="0.4" fill="none"/></defs>',
+    ]  # the roads are drawn once, grey, under each map; a map then draws over them only the links worth a colour
     for i, (title, change) in enumerate(panels):
         out.append(f'<g transform="translate({cell(i)[0]:.0f},{cell(i)[1] + 46:.0f})">')
-        out.append(f'<text y="-26" font-size="13" font-weight="600" fill="{INK}">{title}</text>')
+        out.append(f'<text y="-26" font-size="14" font-weight="600" fill="{INK}">{title}</text>')
         if change is None:
-            note = f"the {loaded.sum():,} links that carry cars, over the rest of the roads"
+            note = "width is flow, colour is volume over capacity"
         else:
             moved = change[inside & loaded]
             note = f"mean {np.abs(moved).mean():.3f} min, largest {np.abs(moved).max():.2f} min"
-        out.append(f'<text y="-10" font-size="11" fill="{MUTED}">{note}</text>')
+        out.append(f'<text y="-10" font-size="12" fill="{MUTED}">{note}</text>')
         out.append(f'<rect width="{width}" height="{height}" fill="#ffffff" stroke="{GRID}"/>')
         out.append(f'<clipPath id="c{i}"><rect width="{width}" height="{height}"/></clipPath>')
-        out.append(f'<g clip-path="url(#c{i})" stroke-linecap="round">')
-        strokes = {(GRID, 0.6): [segment(k) for k in np.flatnonzero(inside & ~loaded)]}  # the other roads, for context
-        for k in np.flatnonzero(inside & loaded):
-            if change is None:
-                strokes.setdefault((BLUES[min(int(vc[k] / 0.25), len(BLUES) - 1)], 1.6), []).append(segment(k))
-            else:
-                step = int(round(np.clip(change[k] / tops[i - 1], -1, 1) * 3)) + 3
-                strokes.setdefault((DIVERGING[step], 1.6 if step != 3 else 0.8), []).append(segment(k))
+        out.append(f'<g clip-path="url(#c{i})" stroke-linecap="round"><use href="#roads"/>')
+        strokes: dict[tuple[str, float], list[str]] = {}
+        if change is None:
+            order = np.flatnonzero(inside & loaded & drawn & (vc >= 0.25))
+            order = order[np.argsort(flow[order])]  # the busiest roads on top
+            for k in order:
+                colour = BLUES[min(int(vc[k] / 0.25), len(BLUES) - 1)]
+                thick = round(0.5 + 2.5 * min(flow[k] / flow_top, 1.0) ** 0.5, 1)
+                strokes.setdefault((colour, thick), []).append(segment(k))
+        else:
+            top = tops[steps[i - 1]]
+            level = np.round(np.clip(change / top, -1, 1) * 3).astype(int) + 3
+            for k in np.flatnonzero(inside & loaded & drawn & (level != 3)):  # a link that moved little keeps its grey
+                strokes.setdefault((DIVERGING[level[k]], 1.0), []).append(segment(k))
         out += paths(strokes)
         out.append("</g></g>")
+    legend = max(125, width - 212)
     for i in range(len(panels)):
         out.append(
-            f'<g transform="translate({cell(i)[0]:.0f},{cell(i)[1] + height + 46 + 18:.0f})" font-size="10" fill="{MUTED}">'
+            f'<g transform="translate({cell(i)[0]:.0f},{cell(i)[1] + height + 46 + 18:.0f})" font-size="11" fill="{MUTED}">'
         )
         if i == 0:
-            out.append('<text y="22" font-size="11">Volume over capacity</text>')
+            out.append('<text y="22" font-size="12">Volume over capacity</text>')
             for j, colour in enumerate(BLUES):
-                out.append(f'<rect x="{130 + j * 28}" width="26" height="12" fill="{colour}"/>')
-                out.append(f'<text x="{130 + j * 28}" y="26">{j * 0.25:g}{"+" if j == len(BLUES) - 1 else ""}</text>')
+                out.append(f'<rect x="{legend + j * 30}" width="28" height="12" fill="{colour}"/>')
+                out.append(
+                    f'<text x="{legend + j * 30}" y="26">{j * 0.25:g}{"+" if j == len(BLUES) - 1 else ""}</text>'
+                )
         else:
-            top = tops[i - 1]
-            out.append('<text y="22" font-size="11">Change in minutes</text>')
+            top = tops[steps[i - 1]]
+            out.append('<text y="22" font-size="12">Change in minutes</text>')
             for j, colour in enumerate(DIVERGING):
-                out.append(f'<rect x="{130 + j * 28}" width="26" height="12" fill="{colour}"/>')
+                out.append(f'<rect x="{legend + j * 30}" width="28" height="12" fill="{colour}"/>')
             for j in (0, 3, 6):
-                out.append(f'<text x="{143 + j * 28}" y="26" text-anchor="middle">{(j - 3) * top / 3:+.3g}</text>')
+                out.append(
+                    f'<text x="{legend + 14 + j * 30}" y="26" text-anchor="middle">{(j - 3) * top / 3:+.3g}</text>'
+                )
         out.append("</g>")
     out.append("</svg>")
     return "\n".join(out) + "\n"
@@ -363,5 +386,45 @@ def _convergence(changes: dict[int, float | None], skims: dict[int, float], unti
     return _svg(width, height, label, body)
 
 
+def _time_chart(steps: pl.DataFrame, total: float) -> str:
+    """Where the run's time went: one bar for each pass, models over the assignment, and the set-up and outputs."""
+    looped = steps.filter(pl.col("loop").is_not_null())
+    passes = sorted(looped["iteration"].unique().to_list())
+    rows: list[tuple[str, list[tuple[str, float]]]] = []
+    setup = total - steps["seconds"].sum()  # reading the data and the skims, compiling, the loop's own work
+    setup += steps.filter(pl.col("loop").is_null() & (pl.col("package") == "aequilibrae"))["seconds"].sum()
+    rows.append(("Set-up", [("set-up", setup)]))
+    for k in passes:
+        one = looped.filter(pl.col("iteration") == k)
+        models = one.filter(pl.col("package") == "activitysim")["seconds"].sum()
+        roads = one.filter(pl.col("package") == "aequilibrae")["seconds"].sum()
+        rows.append((f"Pass {k}", [("models", models), ("road assignment", roads)]))
+    tail = steps.filter(pl.col("loop").is_null() & (pl.col("package") == "activitysim"))["seconds"].sum()
+    rows.append(("Outputs", [("outputs", tail)]))
+    width, row, left, right, top = 640, 30, 90, 70, 58
+    span = width - left - right
+    longest = max(sum(v for _, v in parts) for _, parts in rows)
+    classes = {"set-up": "cg-f3", "models": "cg-f1", "road assignment": "cg-f2", "outputs": "cg-f3"}
+    body = [
+        f'<text class="cg-title" x="0" y="16">Where {total:.0f} seconds went</text>',
+        '<rect class="cg-f1" x="0" y="27" width="12" height="12"/><text class="cg-tick" x="18" y="37">models</text>',
+        '<rect class="cg-f2" x="86" y="27" width="12" height="12"/><text class="cg-tick" x="104" y="37">road assignment</text>',
+        '<rect class="cg-f3" x="222" y="27" width="12" height="12"/><text class="cg-tick" x="240" y="37">set-up and outputs</text>',
+    ]
+    for i, (name, parts) in enumerate(rows):
+        y, x = top + i * row, left
+        body.append(f'<text class="cg-label" x="{left - 10}" y="{y + 13}" text-anchor="end">{name}</text>')
+        for what, seconds in parts:
+            w = span * seconds / longest
+            body.append(
+                f'<rect class="{classes[what]}" x="{x:.1f}" y="{y}" width="{w:.1f}" height="18"><title>{what}: {seconds:.0f} s</title></rect>'
+            )
+            x += w
+        body.append(f'<text class="cg-value" x="{x + 8:.1f}" y="{y + 13}">{sum(v for _, v in parts):.0f} s</text>')
+    body.append(f'<line class="cg-axis" x1="{left}" y1="{top - 6}" x2="{left}" y2="{top + len(rows) * row - 6}"/>')
+    summary = "; ".join(f"{name} {sum(v for _, v in parts):.0f} s" for name, parts in rows)
+    return _svg(width, top + len(rows) * row, f"Where {total:.0f} seconds went: {summary}", body)
+
+
 if __name__ == "__main__":
-    main(*(Path(a).resolve() for a in sys.argv[1:5]))
+    main(*(Path(a).resolve() for a in sys.argv[1:4]))

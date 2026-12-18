@@ -19,25 +19,19 @@ the same machine, reads from disk without copying it into memory.
 
 ## What was measured
 
-2026-12-16, a 4-core, 15 GB Linux cloud machine, 50,000 households (131,787 people),
-`--passes 4`, the first run of a fresh checkout (so it includes converting the skims and
-compiling the kernels):
+2026-12-18, Docker on a Mac laptop (arm64 Linux, 8 cores and 30 GB), 50,000 households (131,787 people), the loop's
+limit of 10 passes, which it did not reach:
 
 | | |
 | --- | --- |
-| run time | 10 minutes (610 s): 174 s set-up, 4 passes of 54 s of models and 55 s of road assignment |
-| memory | peak 6.4 GB by the run's own count, 6.1 GB resident, of which the mapped skims are most; about 2 GB is private to the run |
-| every assignment | settled (gap under 1e-4, 54 to 60 AequilibraE iterations), the busiest link at 1.4 times its capacity in AM and PM |
-| car trips that moved | 10.1%, 5.7%, 4.1% after passes 2, 3 and 4: the limit, not settled |
+| run time | 254 s with warm kernels and skim store: 12 s of set-up, four passes of about 60 s (29 s of models, 30 s of road assignment) and 4 s of outputs. The first run on a machine, which also compiles the kernels and converts the skims, took 316 s |
+| memory | peak 3.5 GB by the run's own count (2.9 to 3.5 GB in three runs), of which the 3.0 GB skim store is mapped from disk; the container as a whole peaked at 8 to 9 GB with the file cache |
+| passes | four: 4.48%, 1.11% and 0.67% of the car trips moved after passes 2, 3 and 4, so the loop stopped on its own at the 1% rule |
+| every assignment | settled (gap under 1e-4, 45 to 54 AequilibraE iterations in the busiest period) |
 
-That run drew choices with one draw against the probabilities and kept the empty-roads pass
-in the loop's average. With explicit error terms (now the default) and the first pass left
-out of the average, a later run on the data pack's 50,000 households (warm kernels and
-skim store, `--passes 10`) settled by itself: 4.56%, 1.13%, 0.67% after passes 2, 3 and 4,
-stopping at pass 4 after 513 s with a 5.5 GB peak. Nothing bigger than 50,000 households was
-run: with `--households all` (2.8 million) the memory grows with the population, so
-that run belongs on a machine with much more than 16 GB. [docs/region.md](../../docs/region.md)
-has the picture.
+Nothing bigger than 50,000 households was run with the loop: with `--households all` (2.8 million) the memory grows
+with the population, so that run belongs on a machine with much more than 16 GB. [docs/mtc-loop.md](../../docs/mtc-loop.md)
+walks through this run with its output, and `docs/capture_mtc_loop.py WORK OUT_DIR` captures it again.
 
 ## What differs from mtc_loop
 
@@ -46,7 +40,7 @@ anything done to them there carry over; `choicegraph lint WORK/project` lists th
 
 | file | change |
 | --- | --- |
-| `project.yaml` | the `data_dir`, `links` and `skim_store` options point into `WORK` (the defaults are `inputs/`, `inputs/network/links.parquet` and `inputs/skims/base`); no `log:` (household 72220 is the 25-zone example's) |
+| `project.yaml` | the `data_dir`, `links` and `skim_store` options point into `WORK` (the defaults are `inputs/`, `inputs/network/links.parquet` and `inputs/skims/base`); `log:` keeps the reasons of one sampled household (`--explain` picks it; household 72220 is the 25-zone example's) |
 | `packages/aequilibrae/package.yaml` | the assignment's `scale:` is every household of the region over the sample (2.87 million over 50,000 is 57.5, no invented traffic) |
 | `project.yaml` | `run:` is the loop example's, with the loop's `max_iterations` set to `--passes` |
 

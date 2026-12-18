@@ -6,7 +6,7 @@ conf.py calls `build()`. It writes into docs/_generated/showcase/:
     coefficients.txt                         `choicegraph coefficients` on one of the MTC example's specs
     workflow.html, loop.html, run-flow.html, workers-blocks.html, why-faster.html  the diagrams in docs/_static/, as figures
 
-Output that needs a run of examples/mtc_loop (its data and a download, about 90 seconds) is
+Output that needs a run of examples/mtc_region (its data and a download, about ten minutes) is
 kept in docs/mtc_loop_output/ and made again with docs/capture_mtc_loop.py.
 
 A diagram takes its colours from CSS variables set in docs/_static/showcase.css, so it
