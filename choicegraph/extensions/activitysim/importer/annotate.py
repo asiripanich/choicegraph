@@ -415,10 +415,11 @@ class _Annot(imp._Translate):
             isinstance(v, ast.Name)
             and isinstance(key, ast.Constant)
             and isinstance(key.value, str)
-            and v.id in ("persons", "households", "land_use", "tours", "df")
+            and v.id in ("persons", "households", "land_use", "tours", "trips", "df")
         ):  # persons['age'] is persons.age
             return self.visit(ast.Attribute(v, key.value, ast.Load()))
-        if self.state.skim_ends and isinstance(v, ast.Name) and v.id in ("od_skims", "skims", "skim_od"):
+        ends = self._skim_ends(v)
+        if ends is not None:
             if isinstance(key, ast.Constant) and isinstance(key.value, str):
                 name, period = key.value, PERIOD
             elif (
@@ -427,9 +428,24 @@ class _Annot(imp._Translate):
                 name, period = (e.value for e in key.elts)
             else:
                 return super().visit_Subscript(node)
-            origin, destination = (ast.parse(e, mode="eval").body for e in self.state.skim_ends)
+            origin, destination = (ast.parse(e, mode="eval").body for e in ends)
             return imp._call("skim", ast.Constant(name), ast.Constant(period), origin, destination)
         return super().visit_Subscript(node)
+
+    def _skim_ends(self, v: ast.AST) -> tuple[str, str] | None:
+        """The zones a skim wrapper reads: od_skims the wiring's origin and destination, do_skims the same turned
+        around, and a wrapper the wiring names (obib_skims: a tour's main leg)."""
+        if not isinstance(v, ast.Name):
+            return None
+        if v.id in self.state.skim_pairs:
+            return self.state.skim_pairs[v.id]
+        if not self.state.skim_ends:
+            return None
+        if v.id in ("od_skims", "skims", "skim_od"):
+            return self.state.skim_ends
+        if v.id in ("do_skims", "skim_do"):
+            return self.state.skim_ends[1], self.state.skim_ends[0]
+        return None
 
     def _inline(self, tree: ast.AST) -> ast.AST:
         """tree with the columns this file made written out, for an expression that lives on another table."""
@@ -490,9 +506,17 @@ class _Annot(imp._Translate):
 
     def counted(self, node, name: str):
         """_PERSON_COUNT('16 <= age', persons, households) and _PERSON_TOUR_COUNT(query, persons, tours)."""
+        child_table = self.state.lambdas[name]
+        if child_table == "trips" and self.table == "tours":  # a tour's stops: its trips that match, less the one
+            # that is not a stop (ARC's _STOP_COUNT: a tour with no match has none)
+            cond = self._in("trips").visit(ast.parse(self.state.query_of(name, node), mode="eval").body)
+            return imp._call(
+                "max",
+                ast.BinOp(imp._call("count", ast.Name("trips", ast.Load()), cond), ast.Sub(), ast.Constant(1)),
+                ast.Constant(0),
+            )
         if self.table in ("tours", "trips"):  # a household column, read through the person
             return self.counted_for_owner(node)
-        child_table = self.state.lambdas[name]
         text = self.state.query_of(name, node)
         sub = self._in(child_table)
         cond = sub.visit(ast.parse(text, mode="eval").body)
@@ -638,6 +662,9 @@ class State:
     accessibility: set[str] = field(default_factory=set)  # the zone columns the accessibility model makes
     skip: set[str] = field(default_factory=set)  # targets a python hook makes (wiring.yaml windows:), not translated
     skim_ends: tuple[str, str] | None = None  # the zones od_skims[...] reads, as expressions: (origin, destination)
+    skim_pairs: dict[str, tuple[str, str]] = field(
+        default_factory=dict
+    )  # a skim wrapper other than od_skims -> the zones it reads (obib_skims: a tour's main leg)
     lambdas: dict[str, str] = field(default_factory=dict)  # lambda temp -> the child table it counts
     lambda_queries: dict[str, tuple[list[str], ast.BinOp]] = field(
         default_factory=dict
@@ -761,6 +788,10 @@ def translate_file(
                     state.lambda_queries[target] = (args, template)
                 if target.startswith("_PERSON_COUNT") or ("persons" in args and "households" in args):
                     state.lambdas[target] = "persons"
+                elif (
+                    "trips" in args and "tours" in args
+                ):  # lambda exp, trips, tours: trips.query(exp).groupby('tour_id')
+                    state.lambdas[target] = "trips"
                 elif "tours" in args:
                     state.lambdas[target] = "tours"
                 elif "persons" in args:  # lambda exp, persons: persons.query(exp).groupby('household_id').size()
