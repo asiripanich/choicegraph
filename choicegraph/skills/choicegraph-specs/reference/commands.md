@@ -8,13 +8,13 @@ Each command with its options, as `choicegraph COMMAND --help` prints them.
 
 ```text
 usage: choicegraph [-h] [--version]
-                   {graph,lint,config,runs,new,import,trace,status,compile,run,explain,coefficients,spec,tables,schema}
+                   {graph,lint,config,runs,new,import,trace,status,compile,run,explain,coefficients,spec,tables,schema,skills}
                    ...
 
 Declare, check, draw, run and explain choice models.
 
 positional arguments:
-  {graph,lint,config,runs,new,import,trace,status,compile,run,explain,coefficients,spec,tables,schema}
+  {graph,lint,config,runs,new,import,trace,status,compile,run,explain,coefficients,spec,tables,schema,skills}
     graph               draw the model system: entities, links, models, inputs and run order
     lint                check declarations, models, links and measures without loading data
     config              print what project.yaml resolves to, each value with the file it came from
@@ -36,6 +36,8 @@ positional arguments:
     tables              describe every table as Markdown: its columns, units, ranges, codes and
                         links
     schema              write JSON Schemas so editors check and complete the project's YAML
+    skills              install or list the agent skills this version ships, for the agents that
+                        write specs and projects
 
 options:
   -h, --help            show this help message and exit
@@ -360,4 +362,48 @@ options:
   -h, --help  show this help message and exit
   --out OUT   folder for the schemas (default: PROJECT/.choicegraph/schemas)
   --vscode    also set yaml.schemas in PROJECT/.vscode/settings.json
+```
+
+### choicegraph skills
+
+```text
+usage: choicegraph skills [-h] {install,list} ...
+
+positional arguments:
+  {install,list}
+    install       copy the skills into the project's .claude/skills (or --user, --dir), stamped
+                  with this version
+    list          list the skills this version ships, and whether the target holds them at this
+                  version
+
+options:
+  -h, --help      show this help message and exit
+```
+
+#### choicegraph skills install
+
+```text
+usage: choicegraph skills install [-h] [--user] [--dir DIR] [project]
+
+positional arguments:
+  project     the project folder to put the skills in (default: the one this folder is in)
+
+options:
+  -h, --help  show this help message and exit
+  --user      the user's ~/.claude/skills instead of a project
+  --dir DIR   any folder to put the skills in
+```
+
+#### choicegraph skills list
+
+```text
+usage: choicegraph skills list [-h] [--user] [--dir DIR] [project]
+
+positional arguments:
+  project     the project folder to put the skills in (default: the one this folder is in)
+
+options:
+  -h, --help  show this help message and exit
+  --user      the user's ~/.claude/skills instead of a project
+  --dir DIR   any folder to put the skills in
 ```
