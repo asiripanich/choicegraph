@@ -125,6 +125,7 @@ class _Translate(ast.NodeTransformer):
         self.flags = flags or {}
         self.locals = set(locals_)
         self.coef_values, self.segment = {}, None
+        self.reach: dict[str, str] = {}  # chooser columns a reindex made, read through a link: name -> 'link.column'
         self._codes = False  # a named constant read as its plain number (it is being compared)
 
     def _data(self, name: str) -> ast.AST:
@@ -246,6 +247,8 @@ class _Translate(ast.NodeTransformer):
         return ast.UnaryOp(node.op, operand)
 
     def visit_Compare(self, node):
+        if (nxt := self._next_tour_type(node)) is not None:
+            return self.visit(nxt)
         if (
             len(node.ops) == 1
             and isinstance(node.ops[0], ast.In)
@@ -295,6 +298,31 @@ class _Translate(ast.NodeTransformer):
             left = c
         return out[0] if len(out) == 1 else ast.BoolOp(ast.And(), out)
 
+    def _next_tour_type(self, node) -> ast.AST | None:
+        """df.tour_type.shift(-1) == 'work' on a person's mandatory tours (ActivitySim lists them in order: the
+        tour after one of a type that has more is of that type, the tour after the last of its type is the other
+        type): whether the person's next tour is of that type."""
+        left = node.left
+        if not (
+            len(node.ops) == 1
+            and isinstance(node.ops[0], ast.Eq)
+            and isinstance(node.comparators[0], ast.Constant)
+            and isinstance(left, ast.Call)
+            and isinstance(left.func, ast.Attribute)
+            and left.func.attr == "shift"
+            and ast.unparse(left.args[0]) == "-1"
+            and isinstance(left.func.value, ast.Attribute)
+            and left.func.value.attr == "tour_type"
+        ):
+            return None
+        want = str(node.comparators[0].value)
+        other = {"work": "school", "school": "work"}.get(want)
+        if other is None:
+            return None
+        same = f"tour_type == '{want}' and tour_type_num < tour_type_count"
+        after = f"tour_type == '{other}' and tour_num < tour_count and tour_type_num == tour_type_count"
+        return ast.parse(f"({same}) or ({after})", mode="eval").body
+
     def _reindexed(self, src, key):
         """reindex(land_use.X, key) as the namespace the caller names; reindex(land_use.X * 640, key) reads each
         column of the arithmetic the same way."""
@@ -309,10 +337,37 @@ class _Translate(ast.NodeTransformer):
         ns = self.flags.get(f"reindex:{table}:{keyname}")
         if ns is None:
             raise ImportError_(f"no namespace for reindex({table}, {keyname})")
+        if ns.startswith(
+            "link:"
+        ):  # the chooser's person or tour: a column of the chooser that reads it through the link
+            name = f"{ns[5:]}_{col}"
+            self.reach[name] = f"{ns[5:]}.{col}"
+            return ast.Attribute(ast.Name(self.default_ns, ast.Load()), name, ast.Load())
         return ast.Attribute(ast.Name(ns, ast.Load()), col, ast.Load())
+
+    def _has(self, name: str) -> bool:
+        """Does the chooser have a column of this name (df.get reads it only then)."""
+        return name in self.temps or name in self.locals or name in self.names or bool(self.flags.get(f"has:{name}"))
+
+    def _get(self, node):
+        """df.get('col', default=X): the column where the table has it, X where it does not (a column that only a
+        model this project does not import would add)."""
+        name = node.args[0].value
+        default = node.args[1] if len(node.args) > 1 else next(k.value for k in node.keywords if k.arg == "default")
+        return self._data(name) if self._has(name) else self.visit(default)
 
     def visit_Call(self, node):
         f = node.func
+        if (
+            isinstance(f, ast.Attribute)
+            and f.attr == "get"
+            and isinstance(f.value, ast.Name)
+            and f.value.id == "df"
+            and node.args
+            and isinstance(node.args[0], ast.Constant)
+            and (len(node.args) > 1 or any(k.arg == "default" for k in node.keywords))
+        ):
+            return self._get(node)
         if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id == "tt":
             return _timetable_call(node)  # tt.<method>(owner, start/end) -> tt.<feature>
         if isinstance(f, ast.Name) and f.id == "setting":
@@ -483,6 +538,49 @@ def _isin(obj, elts):
     return eqs[0] if len(eqs) == 1 else ast.BoolOp(ast.Or(), eqs)
 
 
+def _pandas_precedence(text: str) -> str:
+    """pandas.eval (a spec row without @) reads `a == 1 & b` as `(a == 1) & b`: & and | join whole comparisons,
+    where Python binds them tighter. Each piece between the top-level & and | is put in parentheses."""
+    pieces: list[str] = []
+    ops: list[str] = []
+    depth, start, quote = 0, 0, ""
+    for i, ch in enumerate(text):
+        if quote:
+            quote = "" if ch == quote else quote
+        elif ch in "'\"":
+            quote = ch
+        elif ch in "([{":
+            depth += 1
+        elif ch in ")]}":
+            depth -= 1
+        elif ch in "&|" and depth == 0:
+            pieces.append(text[start:i])
+            ops.append(ch)
+            start = i + 1
+    pieces.append(text[start:])
+    if not ops:
+        if text.startswith("(") and text.endswith(")") and _closes_at_end(text):
+            return "(" + _pandas_precedence(text[1:-1].strip()) + ")"
+        return text
+    out = []
+    for piece in pieces:
+        piece = piece.strip()
+        inner = _pandas_precedence(piece)
+        out.append(inner if (piece.startswith("(") and _closes_at_end(piece)) else f"({inner})")
+    return " ".join(x for pair in zip(out, [*ops, ""], strict=True) for x in pair if x)
+
+
+def _closes_at_end(text: str) -> bool:
+    """Does the parenthesis the text opens with close at its last character."""
+    depth = 0
+    for i, ch in enumerate(text):
+        depth += ch == "("
+        depth -= ch == ")"
+        if depth == 0:
+            return i == len(text) - 1
+    return False
+
+
 def translate(
     expr: str,
     constants: dict,
@@ -493,17 +591,23 @@ def translate(
     locals_=(),
     coef_values=None,
     segment=None,
+    reach: dict | None = None,
 ) -> ast.AST:
     text = expr.strip()
-    if text.startswith("@"):
+    python = text.startswith("@")  # an @ row is Python's; the others are pandas.eval's
+    if python:
         text = text[1:]
     text = " ".join(text.split())
+    if not python and ("&" in text or "|" in text):
+        text = _pandas_precedence(text)
     text = re.sub(
         r"\s*&\s*not\b", " and not", re.sub(r"\s*\|\s*not\b", " or not", text)
     )  # pandas' eval reads `a & not b`
     tree = ast.parse(text, mode="eval").body
     tr = _Translate(constants, names, temps, default_ns, flags, locals_)
     tr.coef_values, tr.segment = coef_values or {}, segment
+    if reach is not None:
+        tr.reach = reach
     return ast.fix_missing_locations(tr.visit(tree))
 
 
@@ -515,6 +619,10 @@ def import_preprocessor(
     flags: dict | None = None,
     default_ns="chooser",
     skip: set | frozenset = frozenset(),
+    reach: dict | None = None,
+    not_tour: dict | None = None,
+    coef_values: dict | None = None,
+    segment: str | None = None,
 ) -> tuple[dict, list]:
     """An ActivitySim annotate/preprocessor CSV (Description, Target, Expression) -> attributes: block.
 
@@ -528,14 +636,20 @@ def import_preprocessor(
     skipped = []
     for r in df.iter_rows(named=True):
         desc = (r.get("Description") or "").strip()
-        target = (r.get("Target") or "").strip()
+        target = "_".join((r.get("Target") or "").split())
         expr = (r.get("Expression") or "").strip()
         if desc.startswith("#") or not target or not expr or target in skip:
             continue
         if flags and target in flags:  # resolved at import time (e.g. _DF_IS_TOUR)
             continue
+        if not_tour is not None and (
+            m := re.fullmatch(rf"df\.{re.escape(target)} if _DF_IS_TOUR else (-?[\d.]+)", expr)
+        ):
+            not_tour[target] = float(m.group(1)) if "." in m.group(1) else int(m.group(1))  # a person's logsum: this
         try:
-            tree = translate(expr, constants, names or {}, {}, default_ns, flags, set(derived))
+            tree = translate(
+                expr, constants, names or {}, {}, default_ns, flags, set(derived), coef_values, segment, reach=reach
+            )
         except (ImportError_, SyntaxError, KeyError) as exc:
             skipped.append((target, expr, str(exc)))
             continue
@@ -547,6 +661,8 @@ def import_preprocessor(
                     return copy.deepcopy(old) if node.id == target else node
 
             tree = ast.fix_missing_locations(_Inline().visit(tree))
+        if isinstance(tree, ast.Attribute) and ast.unparse(tree) == f"{default_ns}.{target}":
+            continue  # df.ptype -> ptype: the chooser already has the column (a prepare: column of the same name)
         trees[target] = tree
         derived.pop(target, None)  # a redefinition moves to its new place
         derived[target] = ast.unparse(tree)
@@ -564,6 +680,14 @@ def _read_spec(path) -> pl.DataFrame:
 def read_coefficients(path) -> dict:
     df = pl.read_csv(path, infer_schema=False, comment_prefix="#")
     return {r["coefficient_name"].strip(): float(r["value"]) for r in df.iter_rows(named=True) if r["coefficient_name"]}
+
+
+def coefficient_values(coefs: dict, template: dict | None) -> dict:
+    """The coefficients an expression may read by name: a number, or a number per segment (a template's)."""
+    out: dict = dict(coefs)
+    for c, segs in (template or {}).items():
+        out[c] = {k: (coefs[t] if isinstance(t, str) else t) for k, t in segs.items()}
+    return out
 
 
 def import_spec(
@@ -614,11 +738,7 @@ def import_spec(
     converted: list[tuple] = []  # (row label, alternative, coefficient or number, segments or None for all)
     temps: dict[str, ast.AST] = {}
     locals_ = set(derived or {})
-    coef_values: dict = {}  # coefficient names used as numbers in expressions
-    for c, v in coefs.items():
-        coef_values[c] = v
-    for c, segs in (template or {}).items():
-        coef_values[c] = {k: (coefs[t] if isinstance(t, str) else t) for k, t in segs.items()}
+    coef_values = coefficient_values(coefs, template)  # coefficient names used as numbers in expressions
     skipped = []
     rows = 0
     for r in df.iter_rows(named=True):

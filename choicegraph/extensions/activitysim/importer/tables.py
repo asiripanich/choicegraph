@@ -30,6 +30,9 @@ class Tables:
     done: dict[str, set[str]] = field(default_factory=dict)  # table -> the columns the models imported so far write
     agg_derived: dict[str, dict[str, str]] = field(default_factory=dict)  # table -> counts a model's preprocessor adds
     alt_derived: dict[str, dict[str, str]] = field(default_factory=dict)  # alternatives table -> columns models need
+    not_tour: dict[str, float] = field(
+        default_factory=dict
+    )  # a mode choice column that a logsum's person has as a fixed number
     open: set[str] = field(default_factory=set)  # input tables with no keep_columns in settings: any column may be read
     aliases: dict[tuple[str, str], str] = field(default_factory=dict)  # (table, column) -> the column it copies
     dest_logsum: dict[str, str] = field(default_factory=dict)  # location model -> DEST_CHOICE_LOGSUM_COLUMN_NAME
@@ -53,6 +56,24 @@ def targets(csv: str | None) -> list[str]:
         desc = (row.get("Description") or "").strip()
         if target and not target.startswith("_") and not desc.startswith("#") and target not in out:
             out.append(target)
+    return out
+
+
+def identity_targets(csv: str | None) -> set[str]:
+    """Targets of an annotate CSV that copy the column of the same name (`home_zone_id = households.home_zone_id`,
+    `sex = persons['sex']`): they change nothing, and the input column keeps its name."""
+    if csv is None:
+        return set()
+    df = pl.read_csv(csv, infer_schema=False, comment_prefix=None, truncate_ragged_lines=True)
+    df = df.rename({c: c.strip() for c in df.columns})
+    if "Target" not in df.columns or "Expression" not in df.columns:
+        return set()
+    out = set()
+    for row in df.iter_rows(named=True):
+        target = (row.get("Target") or "").strip()
+        expr = row.get("Expression") or ""
+        if target and re.fullmatch(rf"\s*\w+(?:\.{re.escape(target)}|\[['\"]{re.escape(target)}['\"]\])\s*", expr):
+            out.add(target)
     return out
 
 
