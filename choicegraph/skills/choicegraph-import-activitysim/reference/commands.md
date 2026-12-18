@@ -8,19 +8,21 @@ Each command with its options, as `choicegraph COMMAND --help` prints them.
 
 ```text
 usage: choicegraph [-h] [--version]
-                   {graph,lint,config,runs,new,import,trace,status,compile,run,explain,coefficients,spec,tables,schema,skills}
+                   {graph,lint,config,runs,compare,new,import,trace,status,compile,run,explain,coefficients,spec,tables,schema,skills}
                    ...
 
 Declare, check, draw, run and explain choice models.
 
 positional arguments:
-  {graph,lint,config,runs,new,import,trace,status,compile,run,explain,coefficients,spec,tables,schema,skills}
+  {graph,lint,config,runs,compare,new,import,trace,status,compile,run,explain,coefficients,spec,tables,schema,skills}
     graph               draw the model system: entities, links, models, inputs and run order
     lint                check declarations, models, links and measures without loading data
     config              print what project.yaml resolves to, each value with the file it came from
                         (no run)
     runs                list the project's saved runs: name, status, time, memory, households,
                         disk
+    compare             a scenario's run beside its base run: summaries, trips, roads, time and
+                        memory
     new                 make a project folder from a starter: a copy of its files, or with
                         --extends only your changes
     import              turn another tool's configs into a project: import activitysim CONFIGS OUT
@@ -110,6 +112,20 @@ positional arguments:
 
 options:
   -h, --help  show this help message and exit
+```
+
+### choicegraph compare
+
+```text
+usage: choicegraph compare [-h] [--base RUN] run [project]
+
+positional arguments:
+  run         the scenario's run: its folder or its name, such as dearer_driving
+  project     the project folder (default: the one this folder is in)
+
+options:
+  -h, --help  show this help message and exit
+  --base RUN  the run to compare it with (default: the run of its flow without a scenario, base)
 ```
 
 ### choicegraph new

@@ -111,6 +111,35 @@ def _from_stale(run: str):
     return found
 
 
+def cmd_compare(args) -> int:
+    from .core import runs
+    from .core.compare import FOLDER, compare
+    from .core.project import ProjectDecl
+    from .core.warm import base_name
+
+    scenario = runs.resolve_run(args.run, args.project)
+    if args.base:
+        base = runs.resolve_run(args.base, args.project)
+    else:
+        meta = runs.read(scenario)
+        decl = ProjectDecl.load(runs.project_of(scenario, meta), flow=meta.get("flow"))
+        base = scenario.parent / base_name(decl)
+        if not (base / "run.json").exists():
+            raise SpecError(f"there is no base run at {base} to compare {scenario.name} with: run it, or give --base")
+    result = compare(scenario, base)
+    folder = result.write(scenario / FOLDER)
+    print(f"{scenario.name} beside {result.base.name} ({base}); the tables are in {folder}")
+    if any(result.left_out.values()):
+        counts = ", ".join(f"{n} by {name}" for name, n in result.left_out.items() if n)
+        print(
+            f"households left out of both runs: those a run skipped ({counts}); the summaries are worked out "
+            "without them, and the trip matrices and road volumes are as the runs wrote them"
+        )
+    for line in result.lines():
+        print(line)
+    return 0
+
+
 def cmd_runs(args) -> int:
     from .core import runs
 
@@ -1281,6 +1310,18 @@ def build_parser() -> argparse.ArgumentParser:
     rs = sub.add_parser("runs", help="list the project's saved runs: name, status, time, memory, households, disk")
     rs.add_argument("project", nargs="?", help="the project folder (default: the one this folder is in)")
     rs.set_defaults(fn=cmd_runs)
+
+    cm = sub.add_parser(
+        "compare", help="a scenario's run beside its base run: summaries, trips, roads, time and memory"
+    )
+    cm.add_argument("run", help="the scenario's run: its folder or its name, such as dearer_driving")
+    cm.add_argument("project", nargs="?", help="the project folder (default: the one this folder is in)")
+    cm.add_argument(
+        "--base",
+        metavar="RUN",
+        help="the run to compare it with (default: the run of its flow without a scenario, base)",
+    )
+    cm.set_defaults(fn=cmd_compare)
 
     nw = sub.add_parser(
         "new", help="make a project folder from a starter: a copy of its files, or with --extends only your changes"

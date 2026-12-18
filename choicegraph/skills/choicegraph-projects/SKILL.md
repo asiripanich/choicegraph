@@ -82,7 +82,10 @@ run: [activitysim]              # the run order
   specs or household sample: that is a project that `extends:` the base. `--scenario a,b` runs them one
   after another, a process each. A scenario's loop starts from `runs/base`'s final road times when that run
   finished with the same seed, flow, packages, mode and options (`--cold`: from the project's skims).
-  `compare` is not built yet (issue 276).
+  `choicegraph compare NAME` (`--base RUN`) writes `runs/NAME/compare/`: every summary as
+  `<value>_base`, `<value>_scenario`, `<value>_change`, trip matrix totals, VMT/VHT from links.parquet
+  (VMT needs `distance:` in the assignment's `links:`), time, peak memory and loop passes; households
+  either run skipped are left out of both.
 
 ## A big run
 

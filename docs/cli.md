@@ -18,6 +18,7 @@ $ choicegraph --help
 | [`import`](#import) | another tool's configs | turns an ActivitySim configs folder into a project |
 | [`runs`](#runs) | each run's run.json | lists the project's saved runs |
 | [`status`](#status) | a saved run and the YAML | says which steps of a saved run an edit made stale |
+| [`compare`](#compare) | two saved runs | puts a scenario's results beside its base run's |
 | [`trace`](#trace) | YAML only | says where a column comes from and which steps use it |
 | [`compile`](#compile) | YAML only | builds the kernels the project's models need, so that runs start warm |
 | [`explain`](#explain) | a saved run | says why choosers chose what they chose |
@@ -127,6 +128,19 @@ $ choicegraph import activitysim CONFIGS_DIR OUT_DIR [--configs-dir MORE ...] [-
 Makes a project folder from an ActivitySim configs folder, and writes `OUT_DIR/import_report.md` with
 what it could not convert and why. [Importing a configs folder](extensions/activitysim/index.md#importing-a-configs-folder)
 says what becomes what.
+
+## compare
+
+```console
+$ choicegraph compare dearer_driving            # runs/dearer_driving beside runs/base
+$ choicegraph compare dearer_driving --base b2  # beside runs/b2
+```
+
+Puts a [scenario](scenarios.md#compare-it-with-the-base)'s saved run beside its base run: every summary, the
+trip matrix totals, vehicle distance and hours on the roads, and each run's time, peak memory and loop passes.
+It writes them as CSV to `runs/NAME/compare/` and prints the run lines and the summaries that changed most.
+Households that either run skipped are left out of both. It loads no model; it exits with 2 when a run is
+missing or did not finish.
 
 ## runs
 
@@ -543,6 +557,4 @@ A link in the folder to the package's own skills (as this repository has) is not
 
 - `choicegraph check`: everything `lint` checks, plus input files against
   `inputs:`, constants and scenarios; runs no model.
-- `choicegraph compare NAME`: a [scenario](scenarios.md)'s results beside the base's
-  ([issue 276](https://github.com/asiripanich/choicegraph/issues/276)).
 :::

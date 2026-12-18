@@ -5,7 +5,7 @@ steps:
     use: aequilibrae.free_flow
     with: &roads
       periods: {EA: 3, AM: 4, MD: 5, PM: 4, EV: 8}   # hours each lasts
-      links: {time: free_flow_time, capacity: capacity}
+      links: {time: free_flow_time, capacity: capacity, distance: distance}
       bpr: {alpha: alpha, beta: 6}
       classes: models/classes.yaml#classes
       algorithm: bfw
