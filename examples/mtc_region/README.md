@@ -36,7 +36,7 @@ out of the average, a later run on the data pack's 50,000 households (warm kerne
 skim store, `--passes 10`) settled by itself: 4.56%, 1.13%, 0.67% after passes 2, 3 and 4,
 stopping at pass 4 after 513 s with a 5.5 GB peak. Nothing bigger than 50,000 households was
 run: with `--households all` (2.8 million) the memory grows with the population, so
-that run belongs on a machine with much more than 16 GB. [docs/mtc-loop.md](../../docs/mtc-loop.md)
+that run belongs on a machine with much more than 16 GB. [docs/region.md](../../docs/region.md)
 has the picture.
 
 ## What differs from mtc_loop

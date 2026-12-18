@@ -7,7 +7,7 @@ then `uv sync`), because the example folders are not in the pip package.
 | example | what it is | goes deeper |
 |---|---|---|
 | [`mtc_loop`](#mtc_loop) | the MTC models with a road assignment loop, 5,000 households | [Run the MTC loop example](mtc-loop.md) |
-| [`mtc_region`](#mtc_region) | the same loop for the whole Bay Area | [The whole region](mtc-loop.md#at-full-size-the-whole-region) |
+| [`mtc_region`](#mtc_region) | the same loop for the whole Bay Area | [The whole region](region.md) |
 | [`own_code`](#own_code) | the MTC models plus a Python step, a summary and an extension kind of the project's own | [Write your own step](models/write-your-own-step.md), [Writing an extension](develop/extensions.md) |
 
 To start a project of your own, not run an example, use a starter:
@@ -59,7 +59,7 @@ $ uv run choicegraph run WORK/project --out WORK/run
 **Expected output.** On a 4-core, 15 GB cloud machine with warm kernels and skim store, the loop settles in
 four passes (4.56%, 1.13% and 0.67% of car trips moved after passes 2, 3 and 4) in 513 seconds, with a 5.5 GB
 peak. The first run also converts the skims into a 3.0 GB store, which later runs share. Nothing larger than
-50,000 households has been run on a 16 GB machine. [The whole region](mtc-loop.md#at-full-size-the-whole-region) has the picture.
+50,000 households has been run on a 16 GB machine. [The whole region](region.md) has the picture.
 
 ## own_code
 

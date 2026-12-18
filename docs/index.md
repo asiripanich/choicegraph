@@ -10,21 +10,6 @@ choicegraph is an **alpha**. Names and file formats still change, with no backwa
 compatibility. [Status](status.md) says what works today.
 :::
 
-## Faster than ActivitySim, with the same choices
-
-In the v0.1.0 benchmark, against ActivitySim 1.6.0 with sharrow on the same machine:
-
-- **2.5 to 6 times faster** on 50,000 to 100,000 households, using a half to a sixth of the memory.
-- **About 19 times faster on the whole MTC region** (2.9 million households): 6.4 minutes on 8 cores against ActivitySim's 2 hours, which could not run the region in one go.
-- **The same choices.** Fed ActivitySim's own random draws, 20 of 24 steps give exactly its choices, and on the whole region every difference beyond chance has a known cause.
-
-```{image} _static/performance/v010-region-vs.svg
-:alt: Whole MTC region on 8 cores, shadow pricing off. choicegraph 6.4 minutes in one run. ActivitySim 2 hours, as ten runs of a tenth of the households.
-:width: 100%
-```
-
-[All the numbers, and how they were measured](performance.md#v0-1-0-benchmark) · [how it agrees with ActivitySim](performance.md#parity-with-activitysim) · [why it is faster](why-faster.md).
-
 ## How a run flows
 
 ```{raw} html
@@ -117,6 +102,7 @@ trips that moved):
 install
 quickstart
 mtc-loop
+region
 status
 ```
 
