@@ -27,6 +27,94 @@ mu,pt,0.6,,,,,,nest scale
 A row fills `value` or alternative columns, never both, and a column that is not an
 alternative is an error. Leave out the columns no parameter needs.
 
+## Ways to read a coefficient
+
+| in the spec | reads | CSV columns filled |
+|---|---|---|
+| `p.b_time` | one number | `value` |
+| `p.asc[alt]` | one number per alternative | the alternative columns |
+| `p.b_cost[purpose, income]` | one number per value of the data | `index` and `value` |
+| `p.asc_purpose[purpose, alt]` | one number per value of the data and alternative | `index` and the alternative columns |
+| `p.size_emp[purpose]` inside a function | as above, fixed when the model is bound to data | `index` and `value` |
+
+The first four come from one mode spec with car, bus and rail, and two
+[keys](spec.md#keys):
+
+```yaml
+keys:
+  purpose: {from: chooser.purpose, values: [work, school, shop]}
+  income: {from: hh.income_band, values: [low, mid, high]}
+alternatives: [car, bus, rail]
+utilities:
+  - p.b_time * time
+  - p.asc[alt]
+  - p.b_cost[purpose, income] * cost
+  - p.asc_purpose[purpose, alt]
+```
+
+**1. One number.** `index` is empty and `value` holds it.
+
+```text
+name,index,value
+b_time,,-0.03
+```
+
+**2. One per alternative.** Each alternative's column holds its number. Car's cell is
+blank, so car has no constant: it is the base.
+
+```text
+name,index,value,car,bus,rail
+asc,,,,-1.2,-0.8
+```
+
+**3. One per value of the data.** `index` gives the values of the keys in the order
+the spec writes them, joined with `/`. `*` is any value, and the most specific row wins:
+low-income work tours take -0.60, other work tours -0.35, every other tour -0.25.
+
+```text
+name,index,value
+b_cost,work/low,-0.60
+b_cost,work/*,-0.35
+b_cost,*/*,-0.25
+```
+
+**4. One per value and alternative.** `index` and the alternative columns together.
+`school|shop` is one row for both values.
+
+```text
+name,index,value,car,bus,rail
+asc_purpose,work,,,0.4,0.6
+asc_purpose,school|shop,,,0.9,-0.2
+```
+
+**5. Inside a function.** A destination model's size term reads coefficients inside
+`log(...)`. They become fixed numbers when the model is bound to data, and are indexed
+the same way:
+
+```yaml
+keys:
+  purpose: {from: chooser.purpose, values: [shop, othdiscr]}
+utilities:
+  - p.dist * od.DIST
+  - p.size * log(1 + p.size_emp[purpose] * dest.RETEMPN + p.size_hh[purpose] * dest.TOTHH)
+```
+
+```text
+name,index,value
+dist,,-0.3
+size,,1.0
+size_emp,shop,1.0
+size_emp,othdiscr,0.6
+size_hh,shop,0
+size_hh,othdiscr,0.4
+```
+
+With `values:` declared on the key, a value with no row is an error before any data is
+read, for example `no row in the coefficients file for size_hh[othdiscr]`.
+`choicegraph coefficients SPEC NAME` prints what each parameter comes to for every value.
+
+## Rules
+
 **A blank cell in an alternative's column means the term does not enter that
 alternative.** Above, `drive_alone` has no constant and only it has `b_one_car`. An
 explicit `0` keeps the term, with a coefficient of 0.
