@@ -229,8 +229,16 @@ def import_model(
     if yml.get("COEFFICIENT_TEMPLATE"):
         template = imp.read_template(cfgs.path(yml["COEFFICIENT_TEMPLATE"]))
     names = {**column_names(unit, tables), **(over.get("names") or {})}
+    if over.get("mode"):  # a mode choice is also computed for a person's or a trip's chooser, which has no `person`
+        # of its own: the columns of the merged tables are the chooser's (the callers' prepare: gives them)
+        names = {k: f"chooser.{k}" if re.match(r"(person|household|tour)\.", v) else v for k, v in names.items()}
     alts_pre = yml.get("ALTS_PREPROCESSOR") or {}  # columns of the alternatives (tdd_alts) that the spec reads
-    alts_pre = alts_pre.get(part) if part in alts_pre else (alts_pre if "SPEC" in alts_pre else {})
+    if part in alts_pre:
+        alts_pre = alts_pre[part]
+    elif "SPEC" in alts_pre:
+        pass
+    else:  # the tours' parts share one alternatives table: a part with no preprocessor reads what another part's makes
+        alts_pre = next((v for v in alts_pre.values() if isinstance(v, dict) and "SPEC" in v), {})
     if alts_pre and cfgs.path(alts_pre.get("SPEC")) is not None:
         alts_state = annotate.State(
             constants={**tables.constants, **(yml.get("CONSTANTS") or {})},
@@ -281,6 +289,7 @@ def import_model(
     mode = over.get("mode")
     flags: dict = {}
     mode_derived: dict = {}
+    reach: dict[str, str] = {}  # chooser columns a preprocessor row reads from the chooser's person or tour
     if mode:  # a mode choice: the preprocessor's rows are attributes that read the skims' zones
         flags = {
             "_DF_IS_TOUR": unit == "tours",
@@ -305,12 +314,14 @@ def import_model(
                 names={**chooser_names, **mode.get("names", {})},
                 flags=flags,
                 skip=set(mode.get("skip", [])),  # rows that the prepare: block below gives
+                reach=reach,
+                not_tour=tables.not_tour if unit == "tours" else None,
             )
             report.add_rows(asim, pre_csv.name, mode_skipped)
             skipped += mode_skipped
             step.rows += len(mode_derived) + len(mode_skipped)
             step.unconverted += len(mode_skipped)
-        prepare = dict(mode.get("prepare") or {})
+        prepare = {**reach, **(mode.get("prepare") or {})}
 
     def run_segments() -> imp.Imported:
         """A spec per value of a chooser column, merged into one with coefficients indexed by that column."""
@@ -803,11 +814,72 @@ def _write_project(
     elif isinstance(omx, str):
         project["skims"] = {"store": "{skim_store}", "omx": "{data_dir}/" + omx}
         tables.options["skim_store"] = "inputs/skims/base"
+    los = cfgs.yaml("network_los")
+    if int(los.get("zone_system") or 1) == 2:
+        _two_zone(project, tables, cfgs, los, out, report)
     project["options"] = tables.options
     project["run"] = ["activitysim"]
     (out / "project.yaml").write_text(
         f"# imported from ActivitySim configs {', '.join(str(d) for d in cfgs.dirs)}; import_report.md says what is left\n"
         + yaml.dump(project, sort_keys=False, width=110)
+    )
+
+
+TWO_ZONE_ADAPTER = '''"""The two zone system of network_los.yaml (zone_system: 2): the first run writes the skim stores, one between large
+zones (TAZs) and one for the pairs of small zones (MAZs) that the maz_to_maz tables list (docs/two-zone.md)."""
+
+from __future__ import annotations
+
+from choicegraph.twozone import write_two_zone_store
+
+
+def write_skims(world, table, *, project, data_dir, skim_store, zone_skims, ignore_skims, pair_skims):
+    """The land use as it is; and, the first run, the skim stores."""
+    data = (project / data_dir).resolve()
+    store = project / skim_store
+    if not (store / "small" / "manifest.json").exists():
+        write_two_zone_store(
+            store,
+            table["zone_id"].to_numpy(),
+            table["TAZ"].to_numpy(),
+            sorted(p for pattern in zone_skims for p in data.glob(pattern)),
+            {data / name: skims for name, skims in pair_skims.items()},
+            ignore=ignore_skims,
+        )
+    return table
+'''
+
+
+def _two_zone(project: dict, tables: Tables, cfgs: Configs, los: dict, out: Path, report: Report) -> None:
+    """A two zone system: the zones table writes both skim stores on the first run (adapters.py), and the skims
+    are read by ActivitySim's rule for two zones (the pair's own value, else the large zones')."""
+    taz = los.get("taz_skims")
+    omx = taz.get("omx") if isinstance(taz, dict) else taz
+    data = cfgs.dirs[0].parent / "data"
+    pairs: dict[str, list[str]] = {}
+    for name in (los.get("maz_to_maz") or {}).get("tables") or []:
+        header = (data / name).open().readline().strip().split(",") if (data / name).exists() else []
+        pairs[name] = [c for c in header if c not in ("OMAZ", "DMAZ")]
+        if not pairs[name]:
+            report.notes.append(
+                f"maz_to_maz table {name}: name its skim columns under options.pair_skims in project.yaml"
+            )
+    if (los.get("maz_to_maz") or {}).get("max_blend_distance"):
+        report.notes.append("maz_to_maz max_blend_distance is not applied: choicegraph reads a pair's own value")
+    zones = tables.inputs["zones"]
+    zones["python"] = "adapters.py:write_skims"
+    zones["args"] = {k: "{" + k + "}" for k in ("data_dir", "skim_store", "zone_skims", "ignore_skims", "pair_skims")}
+    project["skims"] = {"store": "{skim_store}/large", "small_zones": "{skim_store}/small"}
+    tables.options.update(
+        skim_store="inputs/skims/base",
+        zone_skims=[omx] if isinstance(omx, str) else list(omx or []),
+        ignore_skims=[],
+        pair_skims=pairs,
+    )
+    (out / "adapters.py").write_text(TWO_ZONE_ADAPTER)
+    report.notes.append(
+        "two zone system: the zones' TAZ column says each small zone's large zone; the first run writes both skim "
+        "stores from the skims files and the maz_to_maz tables (adapters.py)"
     )
 
 
@@ -892,6 +964,30 @@ def _discover_inputs(models: Path, tables: Tables) -> None:
             tables.discovered.setdefault(table, []).append(column)
 
 
+def _logsum_columns_of(spec: dict, specs: dict) -> dict[str, str]:
+    """The columns the specs of a model's logsums make for their own choosers (a prepare: column, or an attribute
+    that reads the zones the logsum's od: names), written for the model's chooser. ActivitySim's logsum calculation
+    leaves them on the chooser's table, where a spec after it reads them (destination_in_cbd)."""
+    made: dict[str, str] = {}
+    for logsum in (spec.get("logsums") or {}).values():
+        other = specs.get(str(logsum)) or {}
+        if other.get("unit") != spec.get("unit"):
+            continue
+        made.update(((other.get("prepare") or {}).get("derived")) or {})
+        od = other.get("od") or {}
+        zones = {"orig": od.get("orig"), "dest": od.get("dest")}
+        for name, expr in (other.get("attributes") or {}).items():
+            text = str(expr)
+            for ns, source in zones.items():
+                if source is None or not str(source).startswith("chooser."):
+                    continue
+                text = re.sub(rf"\b{ns}\.", f"{str(source)[len('chooser.') :]}.", text)
+            if re.search(r"\b(orig|dest|od|do)\.", text) or re.search(r"\b(alt|p|c)\.", text):
+                continue  # reads the pair of zones, an alternative or a coefficient: not a column of the chooser
+            made.setdefault(name, text.replace("chooser.", ""))
+    return made
+
+
 def _complete_chooser_columns(models: Path, tables: Tables) -> None:
     """A spec, and the specs of the logsums it computes, read `chooser.X` for columns that ActivitySim's merged
     tables have on the chooser (a tour's person's age, its household's size): the columns are prepare: columns
@@ -899,6 +995,14 @@ def _complete_chooser_columns(models: Path, tables: Tables) -> None:
     texts = {p.name: p.read_text() for p in models.glob("*.yaml")}
     specs = {name: yaml.safe_load(text) or {} for name, text in texts.items()}
     entities = _data("entities.yaml")["entities"]
+    members = {  # the specs a joint model reads its members' utilities from: they have no prepare:, so a column they
+        # need of the household is read through the link (household.hht)
+        str(f)
+        for spec in specs.values()
+        if spec.get("type") == "activitysim.joint"
+        for f in (spec.get("member_model"), spec.get("overflow_model"))
+        if f
+    }
     for name, spec in specs.items():
         unit = spec.get("unit")
         if not isinstance(unit, str) or unit not in CHOOSER_PARENTS or name.endswith("_sample.yaml"):
@@ -915,15 +1019,30 @@ def _complete_chooser_columns(models: Path, tables: Tables) -> None:
             | set(derived)
         )
         reads = set(re.findall(r"\bchooser\.(\w+)", texts[name]))
+        fixed: dict[str, dict[str, float]] = {}  # a person's logsum has what the preprocessor sets for non-tours
+        for key, logsum in (spec.get("logsums") or {}).items() if unit == "persons" else ():
+            for c in set(re.findall(r"\bchooser\.(\w+)", texts.get(str(logsum), ""))) & set(tables.not_tour):
+                fixed.setdefault(key, {})[c] = tables.not_tour[c]
+        if fixed:
+            logsum_inputs = {k: dict(v) for k, v in (spec.get("logsum_inputs") or {}).items()}
+            for key, values in fixed.items():
+                logsum_inputs.setdefault(key, {}).update(values)
+            spec = _insert_after(
+                {k: v for k, v in spec.items() if k != "logsum_inputs"}, "logsums", {"logsum_inputs": logsum_inputs}
+            )
         for logsum in (spec.get("logsums") or {}).values():  # what the logsum's own spec reads of this chooser
             given = {c for inputs in (spec.get("logsum_inputs") or {}).values() for c in inputs}
             reads |= {c for c in re.findall(r"\bchooser\.(\w+)", texts.get(str(logsum), ""))} - given
         add = {}
+        borrowed = _logsum_columns_of(spec, specs)
         for c in sorted(reads - own):
             if (
                 c == "tour_type" and "tour_purpose" in derived
             ):  # a location choice's logsum reads its purpose as tour_type
                 add[c] = derived["tour_purpose"]
+                continue
+            if c in borrowed:  # a column the logsum's preprocessor makes, which ActivitySim leaves on the chooser
+                add[c] = borrowed[c]
                 continue
             for parent, link in CHOOSER_PARENTS[unit]:
                 have = (
@@ -936,15 +1055,22 @@ def _complete_chooser_columns(models: Path, tables: Tables) -> None:
                 if c in have:
                     add[c] = f"{link}.{c}"
                     break
-        if not add:
+        if not add and not fixed:
+            continue
+        if name in members:
+            text = texts[name]
+            for column, through in add.items():
+                text = re.sub(rf"\bchooser\.{column}\b", through, text)
+            (models / name).write_text(text)
             continue
         head = "".join(line + "\n" for line in texts[name].splitlines() if line.startswith("#"))
-        prepare = dict(spec.get("prepare") or {})
-        prepare["derived"] = {**derived, **add}
-        if "prepare" in spec:
-            spec["prepare"] = prepare
-        else:
-            spec = _insert_after(spec, "od" if "od" in spec else "unit", {"prepare": prepare})
+        if add:
+            prepare = dict(spec.get("prepare") or {})
+            prepare["derived"] = {**derived, **add}
+            if "prepare" in spec:
+                spec["prepare"] = prepare
+            else:
+                spec = _insert_after(spec, "od" if "od" in spec else "unit", {"prepare": prepare})
         (models / name).write_text(head + imp.dump_yaml(spec))
 
 

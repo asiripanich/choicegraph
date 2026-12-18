@@ -183,7 +183,7 @@ models:
       # the columns below are the chooser's own, which each caller gives (a tour from its tour and person,
       # a location choice's logsum from its own prepare:), so the spec's rows for them are skipped
       skip: [_parent_tour_mode, is_mandatory, is_joint, is_atwork_subtour, is_escort, _free_parking_available]
-      flags: {"has:origin": true, "has:destination": true, "reindex:land_use:origin": orig, "reindex:land_use:destination": dest}
+      flags: {"has:origin": true, "has:destination": true, "reindex:land_use:origin": orig, "reindex:land_use:destination": dest, "reindex:persons:df.person_id": "link:person"}
       names:
         _parent_tour_mode: chooser.parent_tour_mode
         is_mandatory: chooser.is_mandatory
@@ -216,7 +216,7 @@ models:
     segment: chooser.primary_purpose
     mode:
       od: {orig: chooser.origin, dest: chooser.destination, period: chooser.trip_period, back_period: chooser.trip_period}
-      flags: {"reindex:land_use:df[ORIGIN]": orig, "reindex:land_use:df[DESTINATION]": dest, "has:origin": true, "has:destination": true, "reindex:land_use:origin": orig, "reindex:land_use:destination": dest}
+      flags: {"reindex:land_use:df[ORIGIN]": orig, "reindex:land_use:df[DESTINATION]": dest, "has:origin": true, "has:destination": true, "reindex:land_use:origin": orig, "reindex:land_use:destination": dest, "reindex:persons:df.person_id": "link:person", "reindex:tours:df.tour_id": "link:tour"}
       skip: [is_atwork_subtour, parent_tour_mode]
       prepare:
         is_atwork_subtour: tour.tour_category == 'atwork'

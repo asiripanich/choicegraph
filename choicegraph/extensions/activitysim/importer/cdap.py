@@ -12,9 +12,11 @@ four files of the extension's `activitysim.joint` kind.
 from __future__ import annotations
 
 import re
+from importlib import resources
 from pathlib import Path
 
 import polars as pl
+import yaml
 
 from . import spec as imp
 from .configs import Configs
@@ -65,6 +67,26 @@ def fixed_proportions(csv: Path, constants: dict, names: dict) -> dict:
     }
 
 
+def _flags() -> set[str]:
+    """The persons columns a model writes as a yes or no for its choosers only (work_from_home): null for the rest."""
+    text = resources.files("choicegraph.extensions.activitysim").joinpath("models.yaml").read_text()
+    models = (yaml.safe_load(text) or {}).get("models") or yaml.safe_load(text)
+    return {
+        str(col)
+        for entry in models.values()
+        if isinstance(entry, dict) and isinstance(entry.get("as"), dict) and entry.get("choosers") == "persons"
+        for col in entry["as"]
+    }
+
+
+def _flag_reads(text: str) -> str:
+    """chooser.work_from_home as `chooser.work_from_home == True`: ActivitySim has False for a person the model did
+    not choose for, and here the column is missing there (the way SANDAG's cdap specs read it)."""
+    for col in sorted(_flags()):
+        text = re.sub(rf"\bchooser\.{col}\b(?! ==)", f"(chooser.{col} == True)", text)
+    return text
+
+
 def import_cdap(
     yml: dict, cfgs: Configs, *, constants: dict, names: dict, folder: Path
 ) -> tuple[imp.Imported, int, list]:
@@ -112,7 +134,7 @@ def import_cdap(
         [indiv.coefficients, shared.filter(~pl.col("name").is_in(indiv.coefficients["name"].implode()))], how="diagonal"
     )
     table.write_csv(folder / "cdap.csv")
-    text = imp.dump_yaml(indiv.yaml)
+    text = _flag_reads(imp.dump_yaml(indiv.yaml))
     if text.startswith("'# ': "):  # the importer's header key, as a plain comment
         text = "# " + text[len("'# ': ") :]
     (folder / "cdap_indiv.yaml").write_text(text)
@@ -136,6 +158,8 @@ def import_cdap(
     (folder / "cdap.yaml").write_text(imp.dump_yaml(members))
     prop_csv = cfgs.path(yml.get("FIXED_RELATIVE_PROPORTIONS_SPEC"))
     if prop_csv is not None:
-        (folder / "cdap_extra.yaml").write_text(imp.dump_yaml(fixed_proportions(prop_csv, constants, names)))
+        (folder / "cdap_extra.yaml").write_text(
+            _flag_reads(imp.dump_yaml(fixed_proportions(prop_csv, constants, names)))
+        )
     step_with = {"workers": persons.get("WORKER") or [], "children": persons.get("CHILD") or []}
     return indiv, len(rows), [step_with]

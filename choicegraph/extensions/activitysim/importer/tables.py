@@ -30,6 +30,9 @@ class Tables:
     done: dict[str, set[str]] = field(default_factory=dict)  # table -> the columns the models imported so far write
     agg_derived: dict[str, dict[str, str]] = field(default_factory=dict)  # table -> counts a model's preprocessor adds
     alt_derived: dict[str, dict[str, str]] = field(default_factory=dict)  # alternatives table -> columns models need
+    not_tour: dict[str, float] = field(
+        default_factory=dict
+    )  # a mode choice column that a logsum's person has as a fixed number
     open: set[str] = field(default_factory=set)  # input tables with no keep_columns in settings: any column may be read
     aliases: dict[tuple[str, str], str] = field(default_factory=dict)  # (table, column) -> the column it copies
     dest_logsum: dict[str, str] = field(default_factory=dict)  # location model -> DEST_CHOICE_LOGSUM_COLUMN_NAME
