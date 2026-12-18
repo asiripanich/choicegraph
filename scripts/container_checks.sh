@@ -1,9 +1,10 @@
 #!/usr/bin/env bash
 # Run CI's checks (.github/workflows/tests.yml) in Linux Docker containers, or
 # directly on this machine where Docker can't be used (a cloud machine, say).
-# CI lints and tests on Python 3.11 (the floor in pyproject.toml, the only version tested); docs build on 3.11.
+# CI lints on Python 3.11 (the floor in pyproject.toml) and tests on 3.11 to 3.14; docs build on 3.11.
 #
 #     scripts/container_checks.sh              # lint and tests on 3.11
+#     scripts/container_checks.sh 3.13 3.14    # tests on other versions
 #     CHECKS_NATIVE=1 scripts/container_checks.sh    # skip Docker
 #
 # Each job runs on a copy of the checkout (tracked and new files, not ignored ones),
@@ -22,7 +23,8 @@ jobs=("$@")
 steps_for() {
   case "$1" in
     3.11) printf '%s\n' "ruff check ." "ruff format --check ." "mypy" "pytest -q -rs --runslow ${PYTEST_ARGS:-}" ;;
-    *) echo "choose Python 3.11, not $1" >&2; return 1 ;;
+    3.12 | 3.13 | 3.14) printf '%s\n' "pytest -q -rs --runslow ${PYTEST_ARGS:-}" ;;
+    *) echo "choose Python 3.11, 3.12, 3.13 or 3.14, not $1" >&2; return 1 ;;
   esac
 }
 

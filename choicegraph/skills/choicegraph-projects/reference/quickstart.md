@@ -6,7 +6,7 @@ Install choicegraph, make a project from the MTC starter, bring ActivitySim's ex
 and run it. About five minutes, and about a minute of that is the run.
 
 
-You need Python 3.11 or 3.12 (see [Install](https://cg.amarin.dev/install.html)).
+You need Python 3.11 or newer (see [Install](https://cg.amarin.dev/install.html)).
 
 ## 1. Install and make a project
 

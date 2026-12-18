@@ -11,6 +11,9 @@ folder that this script writes:
   stops the script, so the copy never holds syntax a skill's reader (an agent, with no Sphinx)
   can't read. A section that opens with a "**Planned" note (a feature not built yet) is left out.
 - ``commands.md``: the help of every ``choicegraph`` command, from the parser in ``choicegraph.cli``.
+  argparse lays out its help a little differently on each Python version, so this page is written
+  only on Python 3.11 (the floor, which CI's 3.11 job checks); on a newer Python the script keeps
+  the page it finds and checks the rest.
 
 Edit the docs page or the parser, then run this script; never edit a reference page by hand. Run
 from anywhere:
@@ -66,6 +69,8 @@ PAGES: dict[str, dict[str, str]] = {
 }
 # skills that hold commands.md, the help of every command
 COMMANDS = ("choicegraph-specs", "choicegraph-import-activitysim", "choicegraph-projects")
+# the Python version whose argparse writes commands.md (Python 3.13 and 3.14 changed how help lays out options and usage)
+HELP_PYTHON = (3, 11)
 LANGUAGES = {".py": "python", ".yaml": "yaml", ".yml": "yaml", ".toml": "toml", ".csv": "csv", ".txt": "text"}
 
 FENCE = re.compile(r"^(\s*)(```+|~~~+)(.*)$")
@@ -299,7 +304,11 @@ def expected() -> dict[Path, str]:
         copies = {docs_path: name for name, docs_path in copied.items()}
         for name, docs_path in copied.items():
             pages[SKILLS / skill / "reference" / name] = copied_page(name, docs_path, copies)
-    commands = commands_page()
+    if sys.version_info[:2] == HELP_PYTHON:
+        commands = commands_page()
+    else:  # keep the page written on HELP_PYTHON; the copies must still match it
+        first = SKILLS / COMMANDS[0] / "reference" / "commands.md"
+        commands = first.read_text(encoding="utf-8") if first.is_file() else commands_page()
     for skill in COMMANDS:
         pages[SKILLS / skill / "reference" / "commands.md"] = commands
     return pages
