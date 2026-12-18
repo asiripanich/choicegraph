@@ -1,17 +1,21 @@
-"""Capacity and price balancing for any choice among entities.
+"""Shadow prices for a choice among entities: the spec's `shadow_price:` block.
 
-Generalises shadow pricing. One constant per alternative is added to every
-chooser's utility of that alternative and adjusted until demand fits supply:
+One constant per alternative is added to every chooser's utility of that
+alternative and adjusted until demand fits supply. The spec says what to fit
+(`balance:`):
 
-    shadow : demand <= supply. Constants are <= 0 and only bite where an
-             alternative is over-subscribed (vacant floorspace, dwellings):
+    match   : demand == supply scaled to total demand (work and school places):
+                 c += damping * ln(T / D)
+    ceiling : demand <= supply. Constants are <= 0 and only bite where an
+              alternative is over-subscribed (vacant floorspace, dwellings):
                  c = min(0, c + damping * ln(S / D))
-    price  : the same constraint, reported as a price. With utility linear in
-             price, a constant c is the same as raising the price by c / b_price,
-             so the balanced prices are written back to the alternatives and
-             a later run starts from the market price.
-    target : demand == supply scaled to total demand (the existing shadow
-             pricing for work and school places): c += damping * ln(T / D).
+    price   : the same constraint, reported as a price. With utility linear in
+              price, a constant c is the same as raising the price by c / b_price,
+              so the balanced prices are written back to the alternatives and
+              a later run starts from the market price.
+
+The step says how to solve it (`with: {shadow_price: {...}}`, `Solve`): the
+method, its rounds, its tolerance and its damping.
 
 Demand is each chooser's size (employees, a household's 1) times its weight,
 times the probability. Fractional runs balance exact expected demand; micro
@@ -29,30 +33,81 @@ import polars as pl
 from ..data import DataError
 from ..spec import SpecError
 
-MODES = ("shadow", "price", "target")
+MODES = ("match", "ceiling", "price")
+RENAMED_MODES = {"target": "match", "shadow": "ceiling"}  # the balance names before shadow_price:
+METHODS = ("expected",)  # the methods the core solves with; extensions add their own
+MOVED_TO_STEP = {"damping": "damping", "tol": "tolerance", "max_iter": "max_iterations"}
+
+
+def check_balance(value, where: str, allowed: tuple[str, ...] = MODES) -> str:
+    """The spec's shadow_price.balance, with a pointer to the new name for an old one."""
+    if value in RENAMED_MODES:
+        raise SpecError(f"{where}.balance: {value} is now {RENAMED_MODES[value]}")
+    if value not in allowed:
+        raise SpecError(f"{where}.balance must be one of {allowed}, got {value!r}")
+    return str(value)
 
 
 @dataclass(frozen=True)
-class Capacity:
+class EntityShadowPrice:
+    """The `shadow_price:` block of a choice among entities: what demand must fit."""
+
     supply: str  # attribute of the alternatives
     demand: str | None = None  # attribute of the chooser (None: each chooser counts 1)
-    balance: str = "shadow"
+    balance: str = "match"
     price: str = "price"  # attribute adjusted when balance is price
-    damping: float = 1.0
-    tol: float = 0.005
-    max_iter: int = 200
 
     @classmethod
-    def parse(cls, raw: dict, where: str) -> "Capacity":
+    def parse(cls, raw: dict, where: str) -> "EntityShadowPrice":
+        where = f"{where}.shadow_price"
         if not isinstance(raw, dict) or "supply" not in raw:
-            raise SpecError(f"{where}.capacity: needs at least 'supply'")
-        unknown = set(raw) - {"supply", "demand", "balance", "price", "damping", "tol", "max_iter"}
+            raise SpecError(f"{where}: needs at least 'supply'")
+        moved = sorted(set(raw) & set(MOVED_TO_STEP))
+        if moved:
+            said = ", ".join(f"{MOVED_TO_STEP[k]}: {raw[k]}" for k in moved)
+            raise SpecError(
+                f"{where}: {', '.join(moved)} say how to solve it, so they go in the step: with: {{shadow_price: {{{said}}}}}"
+            )
+        unknown = set(raw) - {"supply", "demand", "balance", "price"}
         if unknown:
-            raise SpecError(f"{where}.capacity: unknown keys {sorted(unknown)}")
+            raise SpecError(f"{where}: unknown keys {sorted(unknown)}")
         out = cls(**{k: raw[k] for k in raw})
-        if out.balance not in MODES:
-            raise SpecError(f"{where}.capacity.balance must be one of {MODES}, got {out.balance!r}")
+        check_balance(out.balance, where)
         return out
+
+
+@dataclass(frozen=True)
+class Solve:
+    """How the core solves a spec's shadow_price: block, from the step's
+    `with: {shadow_price: {method: expected, max_iterations: 200, damping: 1, tolerance: 0.005}}`."""
+
+    method: str = "expected"
+    max_iterations: int = 200
+    damping: float = 1.0
+    tolerance: float = 0.005
+
+    @classmethod
+    def parse(cls, raw, where: str) -> "Solve":
+        where = f"{where}: with: shadow_price"
+        if raw is None:
+            return cls()
+        if not isinstance(raw, dict):
+            raise SpecError(f"{where} must be a mapping, e.g. {{method: expected, max_iterations: 200}}")
+        unknown = set(raw) - {"method", "max_iterations", "damping", "tolerance"}
+        if unknown:
+            raise SpecError(f"{where}: unknown keys {sorted(unknown)}")
+        out = cls(**raw)
+        if out.method not in METHODS:
+            raise SpecError(f"{where}.method: the core solves with {METHODS}, got {out.method!r}")
+        if not (isinstance(out.max_iterations, int) and out.max_iterations >= 0):
+            raise SpecError(f"{where}.max_iterations must be a whole number >= 0")
+        if not out.damping > 0 or not out.tolerance > 0:
+            raise SpecError(f"{where}: damping and tolerance must be > 0")
+        return cls(out.method, int(out.max_iterations), float(out.damping), float(out.tolerance))
+
+    @classmethod
+    def of_step(cls, options: dict, where: str) -> "Solve":
+        return cls.parse((options.get("with") or {}).get("shadow_price"), where)
 
 
 @dataclass
@@ -99,7 +154,7 @@ def balance(
     U0: np.ndarray,
     demand: np.ndarray,
     supply: np.ndarray,
-    mode: str = "shadow",
+    mode: str = "match",
     *,
     damping: float = 1.0,
     tol: float = 0.005,
@@ -116,10 +171,10 @@ def balance(
     S = np.asarray(supply, float)
     d = np.asarray(demand, float)
     if not np.isfinite(S).all() or (S < 0).any():
-        raise DataError("capacity supply must be finite and >= 0 for every alternative")
-    if mode == "target":
+        raise DataError("shadow price supply must be finite and >= 0 for every alternative")
+    if mode == "match":
         if S.sum() <= 0:
-            raise DataError("capacity target is zero for every alternative")
+            raise DataError("shadow price supply is zero for every alternative")
         S = S / S.sum() * d.sum()
     elif d.sum() > S.sum() * (1 + 1e-12):
         raise DataError(
@@ -130,7 +185,7 @@ def balance(
     history, converged, D = [], False, None
     for it in range(max_iter + 1):
         D = d @ _softmax(U0 + c[None, :])
-        if mode == "target":
+        if mode == "match":
             ok = S > 0
             err = float(np.max(np.abs(D[ok] - S[ok]) / S[ok])) if ok.any() else 0.0
         else:
@@ -145,7 +200,7 @@ def balance(
         step = np.zeros_like(c)
         pos = (S > 0) & (D > 0)
         step[pos] = damping * np.log(S[pos] / D[pos])
-        if mode == "target":
+        if mode == "match":
             c = np.where(S > 0, c + step, -np.inf)
         else:
             c = np.where(S > 0, np.minimum(0.0, c + np.where(D > 0, step, -c)), -np.inf)

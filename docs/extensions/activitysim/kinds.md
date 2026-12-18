@@ -234,7 +234,7 @@ trip_departure_choice:               # the extension's models.yaml
 ## location
 
 School and workplace location, with ActivitySim's shadow pricing
-(`shadow_pricing.yaml`) when the step sets `with: {shadow_pricing: {...}}`. The
+(`shadow_pricing.yaml`) when the step sets `with: {shadow_price: {...}}`. The
 options and their defaults are ActivitySim's names in lower case: `method`
 (ctramp, daysim or simulation; ctramp), `max_iterations` (5), `size_threshold` (10),
 `target_threshold` (20), `percent_tolerance` (5), `fail_threshold` (10), `damping`

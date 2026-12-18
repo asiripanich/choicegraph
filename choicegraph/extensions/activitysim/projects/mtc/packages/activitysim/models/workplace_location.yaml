@@ -8,7 +8,7 @@ logsums: {tour_mode_choice: tour_mode_choice.yaml}
 sample: {size: 30, spec: workplace_location_sample.yaml, cap_at_available: true}
 shadow_price:         # employment less 10% external workers
   segment: chooser.income_segment
-  target: dest.TOTEMP * 0.9
+  supply: dest.TOTEMP * 0.9
 
 prepare:
   derived:

@@ -68,10 +68,10 @@ blocks, two at a time. Households go to a block by a keyed draw, so the split is
 
 What runs where:
 
-- **Shared:** every step up to the last one where households meet: shadow prices, `capacity:`,
+- **Shared:** every step up to the last one where households meet: shadow prices,
   `with: pnr`. With `--workers N` it runs on N processes, each with a share of the households, which add up the zone
   counts of every shadow price round (the choices and prices are those of one process), when shadow prices are the only
-  place households meet; with `capacity:` or `with: pnr` it stays one process and the plan says so. The
+  place households meet; with `shadow_price:` on a choice among entities, or `with: pnr`, it stays one process and the plan says so. The
   blocks are then a multiple of N, so each block reads one process's save. A process costs about 0.7 GB more.
 - **Blocks:** each block loads its households, runs every step left, saves and leaves.
 - **Combine:** merges the blocks' files, adds up trip matrices, runs the steps that run once, such as the matrices

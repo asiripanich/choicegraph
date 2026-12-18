@@ -1917,9 +1917,9 @@ class BoundModel:
             return np.full(self.n, ALL, dtype=object)
         return self._resolve(sp.segment, template=False).astype(str).astype(object)
 
-    def shadow_target_rows(self, segments) -> np.ndarray:
-        """The spec's shadow_price.target per segment and zone, shape (segments, zones),
-        unscaled. The target is evaluated for one chooser of each segment, since it may
+    def shadow_supply_rows(self, segments) -> np.ndarray:
+        """The spec's shadow_price.supply per segment and zone, shape (segments, zones),
+        unscaled. The supply is evaluated for one chooser of each segment, since it may
         differ only by segment and zone; a segment with no chooser gets zeros."""
         sp = self.spec.shadow_price
         if sp is None:
@@ -1932,11 +1932,11 @@ class BoundModel:
         rows = [first[str(s)] for s in segments if str(s) in first]
         if rows:
             one = BoundModel(self.compiled, self.ctx, self.choosers[rows], build=False, unit=self.unit)
-            T = np.broadcast_to(np.asarray(one._eval(sp.target.tree, True), float), (len(rows), one.J))
+            T = np.broadcast_to(np.asarray(one._eval(sp.supply.tree, True), float), (len(rows), one.J))
             at = [i for i, s in enumerate(segments) if str(s) in first]
             out[at] = T
         if not np.isfinite(out).all() or (out < 0).any():
-            raise DataError(f"{self.spec.name}: shadow price target {sp.target.source!r} must be finite and >= 0")
+            raise DataError(f"{self.spec.name}: shadow price supply {sp.supply.source!r} must be finite and >= 0")
         return out
 
     def _shadow_term(self, prices: ShadowPrices) -> np.ndarray:

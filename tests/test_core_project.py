@@ -42,7 +42,7 @@ def test_entity_choice_grammar():
             "chooser": "firms[relocating]",
             "alternatives": "buildings[vacant > 0]",
             "utility": ["p.access * travel.logsum(zone, purpose=work)", "p.rent * price"],
-            "capacity": {"supply": "vacant", "demand": "space_need", "balance": "price"},
+            "shadow_price": {"supply": "vacant", "demand": "space_need", "balance": "price"},
             "coefficients": "firm_location.csv",
         }
     )
@@ -66,9 +66,16 @@ def test_entity_choice_grammar():
                 "chooser": "firms",
                 "alternatives": "buildings",
                 "utility": ["p.a * price"],
-                "capacity": {"supply": "s", "balance": "auction"},
+                "shadow_price": {"supply": "s", "balance": "auction"},
             }
         )
+    bare = {"model": "x", "chooser": "firms", "alternatives": "buildings", "utility": ["p.a * price"]}
+    with pytest.raises(SpecError, match="capacity: is now shadow_price:"):
+        parse_entity_choice({**bare, "capacity": {"supply": "s"}})
+    with pytest.raises(SpecError, match="shadow is now ceiling"):
+        parse_entity_choice({**bare, "shadow_price": {"supply": "s", "balance": "shadow"}})
+    with pytest.raises(SpecError, match=r"with: \{shadow_price: \{max_iterations: 50\}\}"):
+        parse_entity_choice({**bare, "shadow_price": {"supply": "s", "max_iter": 50}})
 
 
 @pytest.fixture(scope="module")

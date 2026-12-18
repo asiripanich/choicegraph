@@ -21,7 +21,7 @@ def _steps(project: Path) -> list[dict]:
 def _unstaged(step: dict) -> dict:
     step = {k: v for k, v in step.items() if k != "stage"}  # a loop's steps have no stages
     with_ = {
-        k: v for k, v in step.get("with", {}).items() if k != "shadow_pricing"
+        k: v for k, v in step.get("with", {}).items() if k != "shadow_price"
     }  # the example's samples are too small for it
     return {**{k: v for k, v in step.items() if k != "with"}, **({"with": with_} if with_ else {})}
 

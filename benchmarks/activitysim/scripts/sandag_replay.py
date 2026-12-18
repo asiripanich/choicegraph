@@ -473,7 +473,7 @@ def location(step_name: str, column: str, logsum: str, segment: str):
             _, ids, bound = run.bind(model, picks=picks, only=only)
             if not targets:
                 labels = sorted(set(bound.shadow_segments().astype(str).tolist()))
-                rows = dict(zip(labels, bound.shadow_target_rows(tuple(labels)), strict=True))
+                rows = dict(zip(labels, bound.shadow_supply_rows(tuple(labels)), strict=True))
                 targets.update({g: rows.get(g, next(iter(rows.values()))) for g in set(of.values())})
             u = np.array([rand(int(i), 1)[0] for i in ids])
             got = choose(bound.probabilities(), u)

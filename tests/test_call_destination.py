@@ -1,5 +1,5 @@
 """cg.model(name) on a destination model (every zone, in chunks), on a model that reads another
-model's logsum (changing that model's coefficients), and on a choice among entities with capacity."""
+model's logsum (changing that model's coefficients), and on a choice among entities with shadow prices."""
 
 import numpy as np
 import polars as pl
@@ -202,7 +202,7 @@ def test_a_choice_among_entities_gives_what_the_run_logged():
     assert np.allclose(got.group_by("key").agg(pl.col("prob").sum())["prob"], 1.0)
     firms = choicegraph.open(CITY, households=150, firms=60)
     firms.run_until("firm_location")
-    f = firms.model("firm_location")  # a price: capacity
+    f = firms.model("firm_location")  # shadow prices as a price
     P = f.probabilities()
     firms.run_until("household_move")
     logged = firms.log.choices("firm_location")
@@ -213,7 +213,7 @@ def test_a_choice_among_entities_gives_what_the_run_logged():
     assert np.allclose(ls["logsum"], ls["logsum_right"], rtol=0, atol=1e-9)
 
 
-def test_capacity_constants_are_found_as_a_run_finds_them():
+def test_shadow_prices_among_entities_are_found_as_a_run_finds_them():
     """With dwellings short in the popular zones the balance bites, and the call sees the same prices."""
     cg = choicegraph.open(CITY, households=400, firms=60)
     cg.run_until("residential_location")
@@ -223,7 +223,7 @@ def test_capacity_constants_are_found_as_a_run_finds_them():
     cg._extra["zones"] = tight  # the column the python step wrote, tighter
     m = cg.model("residential_location")
     demand = lambda c: c.shares(weight=None).join(tight, left_on="alternative", right_on="zone_id")  # noqa: E731
-    free = ModelCall(m.project, m.package, m.step, m.spec, m.compiled, replace(m.entity, capacity=None))
+    free = ModelCall(m.project, m.package, m.step, m.spec, m.compiled, replace(m.entity, shadow_price=None))
     assert (demand(free)["weight"] > demand(free)["vacant_dwellings"] * 1.01).any()  # without it, a zone is over
     held = demand(m)
     assert (held["weight"] <= held["vacant_dwellings"] * 1.01 + 1e-9).all()  # with it, none is

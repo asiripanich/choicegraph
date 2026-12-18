@@ -35,7 +35,7 @@ from ..data import DataError
 from ..engine import SAMPLE_KEY, BoundModel, CompiledModel
 from ..spec import ChoiceModel, SpecError
 from . import expr as cexpr
-from .capacity import balance
+from .capacity import Solve, balance
 from .choice import EntityChoice, _chunks, _with_measures, chunk_rows, opened
 from .decl import PackageDecl, StepDecl
 from .extensions import find_kind
@@ -238,7 +238,7 @@ class ModelCall:
         zones, a choice among entities)."""
         _, rows, alts = self._prepared
         bound = self._bind(rows)
-        cap = self.entity.capacity if self.entity is not None else None
+        cap = self.entity.shadow_price if self.entity is not None else None
         if cap is not None:  # the constants a run settles on, from these tables
             assert alts is not None
             U0 = bound.utilities()
@@ -246,7 +246,10 @@ class ModelCall:
             size = bound.choosers[cap.demand].to_numpy().astype(float) if cap.demand else 1.0
             supply = alts[cap.supply].to_numpy().astype(float)
             demand = np.broadcast_to(size * w, (bound.n,))
-            result = balance(U0, demand, supply, cap.balance, damping=cap.damping, tol=cap.tol, max_iter=cap.max_iter)
+            how = Solve.of_step(self.step.options, self.spec.name)
+            result = balance(
+                U0, demand, supply, cap.balance, damping=how.damping, tol=how.tolerance, max_iter=how.max_iterations
+            )
             bound._U0 = U0 + result.constants[None, :]
         return bound
 

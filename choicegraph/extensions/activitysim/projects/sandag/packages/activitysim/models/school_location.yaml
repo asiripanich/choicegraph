@@ -12,7 +12,7 @@ logsums: {tour_mode_choice: tour_mode_choice.yaml}
 sample: {size: 30, spec: school_location_sample.yaml, cap_at_available: true}
 shadow_price:
   segment: chooser.school_segment
-  target: >
+  supply: >
     where(chooser.school_segment == 4, dest.tot_collegeenroll,
     where(chooser.school_segment == 3, dest.enrollgrade9to12,
     where(chooser.school_segment == 2, dest.enrollgradekto8, dest.preschool_target)))

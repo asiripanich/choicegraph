@@ -256,21 +256,24 @@ class Nest:
 
 @dataclass(frozen=True)
 class ShadowPrice:
-    """A destination model constrained to match zone targets.
+    """A destination model whose zones can take only so much: the `shadow_price:` block.
 
-    The spec names what to match, not the values: the target, a formula over
-    the zone's columns (dest.<name>) that may read the segment and parameters
-    (p.size[chooser.segment]), and optionally a chooser attribute that gets
-    its own prices. The target may differ only by segment and zone. The engine
-    adds shadow_price[zone, segment] to each destination's utility as a
-    separate named term.
+    The spec names what to fit, not the values: the supply, a formula over the
+    zone's columns (dest.<name>) that may read the segment and parameters
+    (p.size[chooser.segment]); optionally a chooser attribute that gets its own
+    prices; and the balance (match: each zone gets its share of the segment's
+    choosers). The supply may differ only by segment and zone. The engine adds
+    shadow_price[zone, segment] to each destination's utility as a separate
+    named term. How the prices are found (the method, its rounds) is the step's:
+    with: {shadow_price: {...}}.
     """
 
-    target: Expr  # dest.jobs, or e.g. p.size_jobs[chooser.segment] * dest.jobs
+    supply: Expr  # dest.jobs, or e.g. p.size_jobs[chooser.segment] * dest.jobs
     segment: Ref | None = None  # chooser.<column>, hh.<column>, ...
+    balance: str = "match"
 
     def __str__(self) -> str:
-        return f"target={self.target.source}" + (f", segment={self.segment}" if self.segment else "")
+        return f"supply={self.supply.source}" + (f", segment={self.segment}" if self.segment else "")
 
 
 @dataclass(frozen=True)
@@ -454,7 +457,7 @@ class ChoiceModel:
             if a.available is not None:
                 names |= a.available.params
         if self.shadow_price:
-            names |= self.shadow_price.target.params
+            names |= self.shadow_price.supply.params
         if self.filter:
             names |= self.filter.params
         return names
@@ -476,7 +479,7 @@ class ChoiceModel:
             if isinstance(value, Ref):
                 refs.add(value)
         if self.shadow_price:
-            refs |= self.shadow_price.target.refs
+            refs |= self.shadow_price.supply.refs
             if self.shadow_price.segment:
                 refs.add(self.shadow_price.segment)
         return refs
@@ -807,25 +810,30 @@ def _parse_keys(raw, attributes: set[str], where: str) -> dict[str, Key]:
 def _parse_shadow_price(raw, where: str, locals_, used: set[str], keys: dict[str, Key]) -> ShadowPrice | None:
     if raw is None:
         return None
-    if not isinstance(raw, dict) or "target" not in raw:
-        raise SpecError(f"{where}.shadow_price: needs a mapping with 'target' (and optionally 'segment')")
-    unknown = set(raw) - {"target", "segment"}
+    if isinstance(raw, dict) and "target" in raw and "supply" not in raw:
+        raise SpecError(f"{where}.shadow_price: target: is now supply:")
+    if not isinstance(raw, dict) or "supply" not in raw:
+        raise SpecError(f"{where}.shadow_price: needs a mapping with 'supply' (and optionally 'segment' and 'balance')")
+    unknown = set(raw) - {"supply", "segment", "balance"}
     if unknown:
         raise SpecError(f"{where}.shadow_price: unknown keys {sorted(unknown)}")
-    tree = _parse_expr(raw["target"], f"{where}.shadow_price.target", locals_, None, used, keys=keys)
+    from .core.capacity import check_balance
+
+    balance = check_balance(raw.get("balance", "match"), f"{where}.shadow_price", ("match",))
+    tree = _parse_expr(raw["supply"], f"{where}.shadow_price.supply", locals_, None, used, keys=keys)
     if not any(r.ns == "dest" for r in _refs(tree)):
-        raise SpecError(f"{where}.shadow_price.target must read the zone's columns (dest.<name>), e.g. dest.jobs")
+        raise SpecError(f"{where}.shadow_price.supply must read the zone's columns (dest.<name>), e.g. dest.jobs")
     if any(r.ns in SKIM_NS or r.ns in ("orig", "logsum", "alt") for r in _refs(tree)):
         raise SpecError(
-            f"{where}.shadow_price.target may read only the zone (dest.) and the chooser's segment, not skims or logsums"
+            f"{where}.shadow_price.supply may read only the zone (dest.) and the chooser's segment, not skims or logsums"
         )
-    target = Expr(_unparse(tree), tree)
+    supply = Expr(_unparse(tree), tree)
     segment = None
     if raw.get("segment"):
         segment = _parse_ref(raw["segment"], f"{where}.shadow_price.segment")
         if segment.ns in ("dest", "orig", "od", "do", "logsum"):
             raise SpecError(f"{where}.shadow_price.segment must be a chooser attribute, got {segment}")
-    return ShadowPrice(target, segment)
+    return ShadowPrice(supply, segment, balance)
 
 
 def _parse_ref(text: str, where: str, strict: bool = True) -> Ref:

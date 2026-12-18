@@ -351,10 +351,12 @@ def _load_package(roots: list[Path], path: Path, find, entity_files: list[Path])
             if kind != "model":
                 raise SpecError(f"{where}: chunk_mb: is for model steps")
             s = {**s, "chunk_mb": chunk_mb(s["chunk_mb"], where)}
-        if "with" in s and kind == "model" and "kind" not in s:
-            raise SpecError(f"{where}: with: gives a kind's options; name the kind with kind:")
         if "with" in s and not isinstance(s["with"], dict):
             raise SpecError(f"{where}: with: must be a mapping of the step's options")
+        if "with" in s and kind == "model" and "kind" not in s and set(s["with"]) - {"shadow_price"}:
+            raise SpecError(
+                f"{where}: with: gives a kind's options (name the kind with kind:), or shadow_price: for the spec's shadow prices"
+            )
         if "skims" in s:
             if kind != "python":
                 raise SpecError(

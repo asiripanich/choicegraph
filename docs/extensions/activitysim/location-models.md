@@ -39,17 +39,17 @@ chooses among them, with ActivitySim's correction for sampling (see
 
 School and workplace location use the `location` kind, which adds ActivitySim's
 shadow pricing when the step asks for it (see [location](kinds.md#location) under Kinds).
-The spec says what each zone should attract, per segment:
+The spec says what each zone supplies, per segment:
 
 ```yaml
 shadow_price:
   segment: chooser.school_segment
-  target: >
+  supply: >
     where(chooser.school_segment == 3, dest.COLLFTE + dest.COLLPTE,
           where(chooser.school_segment == 2, dest.HSENROLL, dest.AGE0519))
 ```
 
-and the step turns it on: `with: {shadow_pricing: {method: simulation}}`. Without
+and the step turns it on: `with: {shadow_price: {method: simulation}}`. Without
 `with:` the step is a plain destination choice, as in both prototype examples.
 
 Park and ride lot choice is a location model too, with the lot as the zone the tour
