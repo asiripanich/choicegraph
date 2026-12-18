@@ -170,3 +170,11 @@ def test_svg_layout():
     assert "……" not in plain and "a......" not in plain
     assert describe(CITY, packages=["travel"]).name == "city: travel"
     assert describe(CITY).name == "city"
+
+
+def test_the_graph_page_gets_every_step_in_run_order():
+    g = describe(CITY)
+    steps = [n for n in json.loads(to_json(g))["nodes"] if n["order"]]
+    assert sorted(n["position"] for n in steps) == list(range(len(steps)))
+    at = {n["id"]: n["position"] for n in steps}
+    assert all(at[d.src] < at[d.dst] for d in g.depends if not d.feedback)

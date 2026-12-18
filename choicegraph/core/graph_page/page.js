@@ -8,8 +8,11 @@
 
   // ---------------------------------------------------------------- the model system
   const nodes = new Map(data.nodes.map((n) => [n.id, n]));
+  // run order: the position graph.py worked out from the plan, which interleaves packages inside a loop
   const place = (n) => data.packages.indexOf(n.package);
-  const steps = data.nodes.filter((n) => n.order).sort((a, b) => place(a) - place(b) || a.order - b.order);
+  const steps = data.nodes
+    .filter((n) => n.order)
+    .sort((a, b) => (a.position ?? 1e9) - (b.position ?? 1e9) || place(a) - place(b) || a.order - b.order);
   const stages = new Map(); // id -> {id, label, package, steps}, in run order
   const stageOf = new Map(); // step id -> stage id
   for (const s of steps) {
@@ -42,6 +45,7 @@
   /** The visible boxes, the arrows between them with their columns, and each box's level. */
   function build() {
     const ids = [...new Set(steps.map((s) => boxOf(s.id)))];
+    const drawn = new Set(ids);
     const merged = new Map();
     for (const d of data.depends) {
       const a = boxOf(d.src), b = boxOf(d.dst);
@@ -50,7 +54,7 @@
       if (!merged.has(key)) merged.set(key, { a, b, feedback: d.feedback, columns: new Set() });
       for (const c of d.columns) merged.get(key).columns.add(c);
     }
-    const links = [...merged.values()];
+    const links = [...merged.values()].filter((l) => drawn.has(l.a) && drawn.has(l.b)); // an arrow to a step nobody draws is dropped
     const next = new Map(ids.map((id) => [id, []]));
     for (const l of links) if (!l.feedback) next.get(l.a).push(l.b);
     const after = new Map(); // every box a box leads to; an arrow may point at a box that runs earlier
