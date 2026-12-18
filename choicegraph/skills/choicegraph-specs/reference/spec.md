@@ -395,9 +395,43 @@ test a list of values: `p.b_child * (person.ptype in [6, 7, 8])`.
 
 ## `for alt in`
 
-`for alt in pt:` writes one availability condition, or one block of attributes, for
-every alternative in the set `pt`. Inside it, `alt` is the alternative's name, so
-`od[alt].ivt` picks that alternative's skim.
+`for alt in <set>:` writes one availability condition, or one block of attributes, for
+every alternative in a set. Inside it, `alt` stands for each alternative's name, so
+`od[alt].TOTIVT` reads that alternative's own skim.
+
+A mode choice with two walk to transit modes, local bus and light rail, on MTC's skims:
+
+```yaml
+alternatives: [DRIVEALONE, WALK_LOC, WALK_LRF]
+sets:
+  walk_transit: [WALK_LOC, WALK_LRF]
+skim_sets:                       # which skims each one reads (see below)
+  WALK_LOC: WLK_LOC_WLK
+  WALK_LRF: WLK_LRF_WLK
+availability:
+  for alt in walk_transit: od[alt].TOTIVT > 0 and do[alt].TOTIVT > 0
+attributes:
+  DRIVEALONE: {ivt: od.SOV_TIME + do.SOV_TIME}
+  for alt in walk_transit:
+    ivt: od[alt].TOTIVT + do[alt].TOTIVT
+    wait: od[alt].IWAIT + do[alt].IWAIT
+utilities:
+  - p.asc[alt]
+  - p.b_ivt * ivt
+  - p.b_wait * wait
+```
+
+The two `for alt in` entries expand to one line for each alternative in the set:
+
+| alternative | available when | `ivt` | `wait` |
+|---|---|---|---|
+| `DRIVEALONE` | always | `od.SOV_TIME + do.SOV_TIME` | (none: the term is left out) |
+| `WALK_LOC` | `od.WLK_LOC_WLK_TOTIVT > 0 and do.WLK_LOC_WLK_TOTIVT > 0` | `od.WLK_LOC_WLK_TOTIVT + do.WLK_LOC_WLK_TOTIVT` | `od.WLK_LOC_WLK_IWAIT + do.WLK_LOC_WLK_IWAIT` |
+| `WALK_LRF` | `od.WLK_LRF_WLK_TOTIVT > 0 and do.WLK_LRF_WLK_TOTIVT > 0` | `od.WLK_LRF_WLK_TOTIVT + do.WLK_LRF_WLK_TOTIVT` | `od.WLK_LRF_WLK_IWAIT + do.WLK_LRF_WLK_IWAIT` |
+
+Adding drive to transit means adding `DRIVE_LOC` to the set and its skims to
+`skim_sets:`; the availability and attributes stay as they are. `choicegraph spec show
+SPEC` prints the attribute columns of this table for any spec.
 
 ## Skim sets
 
