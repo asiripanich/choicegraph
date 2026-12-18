@@ -71,7 +71,6 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
-          fetch-depth: 0   # scripts/ci_tests.py diffs against the commit of main's test record
 
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
         with:
@@ -81,12 +80,8 @@ jobs:
       - name: Install
         run: uv sync --locked
 
-      # A pull request runs the tests its change affects (pytest-testmon, against the record of
-      # main's last green run, kept in the runner's testmon volume); a push to main runs every
-      # test and saves that record. A change testmon cannot see runs every test. The rules and the
-      # reason for each are in scripts/ci_tests.py.
       - name: Run tests
-        run: uv run python scripts/ci_tests.py
+        run: uv run pytest -q --runslow
 
   # Coverage slows every run, so it is not part of the per-PR checks: start this job by
   # hand (Actions > tests > Run workflow) to measure it.

@@ -74,11 +74,11 @@ works, and disappears when its job ends.
   sits inside Docker Desktop's Linux VM.
 - It is **not isolated from the network**: a job can reach the internet, your home
   network and any service on the Mac that listens on `host.docker.internal`.
-- The four volumes (`choicegraph-ci-uv`, `choicegraph-ci-uv-python`,
-  `choicegraph-ci-kernels`, `choicegraph-ci-testmon`) are shared by every job and every runner. The second holds
+- The three volumes (`choicegraph-ci-uv`, `choicegraph-ci-uv-python`,
+  `choicegraph-ci-kernels`) are shared by every job and every runner. The second holds
   the Python interpreters that the next job runs and the third the machine code that
   Numba loads, so a job that wrote to them could affect later jobs; remove them with
-  `docker volume rm choicegraph-ci-uv choicegraph-ci-uv-python choicegraph-ci-kernels choicegraph-ci-testmon`
+  `docker volume rm choicegraph-ci-uv choicegraph-ci-uv-python choicegraph-ci-kernels`
   if you doubt them (the next jobs are slow once, to fill them again). If you started
   an earlier version of this runner, remove them anyway: they were created owned by root.
 
@@ -98,17 +98,6 @@ is made compiles everything and is as slow as before. `tests.yml` no longer uses
 comment in `tests.yml` says how).
 - The Dockerfile pins the runner version and checks its SHA-256; `tests.yml` pins the
   actions to commit SHAs and gives the job a read-only `GITHUB_TOKEN`.
-
-## The test record
-
-A pull request runs only the tests its change affects (pytest-testmon). What it compares with, main's
-*record*, is one SQLite file in the `choicegraph-ci-testmon` volume (`CHOICEGRAPH_TESTMON`, set in the image),
-written by the test job of a push to main when every test passes (that run is traced, about 400 s on the
-4 CPUs of the cloud instead of 220 s) and only read by pull requests. Until the first such run after the
-volume is made, every pull request runs every test. If the volume is removed, or `start.sh` is an older copy
-that does not mount it, pull requests fall back to every test: nothing fails. Which changes force a full run,
-and why, is in `scripts/ci_tests.py`; **restart `start.sh` after merging so the image gets the folder and
-`start.sh` mounts the volume.** A failing push to main leaves the old record in place.
 
 ## What to know
 
