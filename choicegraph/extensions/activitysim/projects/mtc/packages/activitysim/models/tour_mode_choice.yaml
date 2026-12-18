@@ -246,14 +246,14 @@ availability:
   WALK_HVY: not (walk_heavyrail_available == False)
   WALK_COM: not (walk_commuter_available == False)
   DRIVE_LOC: |-
-    not (drive_local_available == False) and not (chooser.auto_ownership == 0) and not (chooser.age < 16) and not (chooser.is_atwork_subtour)
-  DRIVE_LRF: not (drive_lrf_available == False) and not (chooser.auto_ownership == 0) and not (chooser.age < 16) and not (chooser.is_atwork_subtour)
+    not (drive_local_available == False) and not (chooser.auto_ownership == 0) and not (chooser.age < 16) and not (chooser.is_atwork_subtour or chooser.tour_purpose == 'atwork')
+  DRIVE_LRF: not (drive_lrf_available == False) and not (chooser.auto_ownership == 0) and not (chooser.age < 16) and not (chooser.is_atwork_subtour or chooser.tour_purpose == 'atwork')
   DRIVE_EXP: |-
-    not (drive_express_available == False) and not (chooser.auto_ownership == 0) and not (chooser.age < 16) and not (chooser.is_atwork_subtour)
+    not (drive_express_available == False) and not (chooser.auto_ownership == 0) and not (chooser.age < 16) and not (chooser.is_atwork_subtour or chooser.tour_purpose == 'atwork')
   DRIVE_HVY: |-
-    not (drive_heavyrail_available == False) and not (chooser.auto_ownership == 0) and not (chooser.age < 16) and not (chooser.is_atwork_subtour)
+    not (drive_heavyrail_available == False) and not (chooser.auto_ownership == 0) and not (chooser.age < 16) and not (chooser.is_atwork_subtour or chooser.tour_purpose == 'atwork')
   DRIVE_COM: |-
-    not (drive_commuter_available == False) and not (chooser.auto_ownership == 0) and not (chooser.age < 16) and not (chooser.is_atwork_subtour)
+    not (drive_commuter_available == False) and not (chooser.auto_ownership == 0) and not (chooser.age < 16) and not (chooser.is_atwork_subtour or chooser.tour_purpose == 'atwork')
 nests:
   root: [AUTO, NONMOTORIZED, TRANSIT, RIDEHAIL]
   DRIVEALONE: [DRIVEALONEFREE, DRIVEALONEPAY]
