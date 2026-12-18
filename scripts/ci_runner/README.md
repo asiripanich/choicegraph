@@ -1,5 +1,11 @@
 # Self-hosted CI runner in Docker
 
+> **Not used by CI now.** `tests.yml` and `docs-check.yml` run on `ubuntu-latest`, because a
+> pull request from a fork runs them and fork code must not run on this machine. These files
+> stay for a private repository whose owner wants to use their own hardware; to use them again,
+> set `runs-on: [self-hosted, linux, choicegraph]` in both workflows and read the settings
+> below first.
+
 Runs the jobs of `.github/workflows/tests.yml` on your own machine, so they use no
 GitHub Actions minutes. Each job gets a fresh Linux container (an *ephemeral* runner):
 it registers, takes one job, deregisters and is deleted. uv's download cache, its Python

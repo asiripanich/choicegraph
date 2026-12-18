@@ -29,9 +29,8 @@ tiers.
 <details>
 <summary>CI</summary>
 
-GitHub Actions runs on a self-hosted, throwaway Docker runner (`scripts/ci_runner/`), so
-jobs wait in the queue while that runner is off. `scripts/container_checks.sh` runs the
-same lint and test jobs on a machine without the runner.
+GitHub Actions runs on GitHub's own `ubuntu-latest` runners. `scripts/container_checks.sh` runs the
+same lint and test jobs on your own machine.
 
 </details>
 

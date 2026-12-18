@@ -12,7 +12,7 @@ How it works (pytest-testmon, which tracks which function bodies each test ran):
 - A pull request runs every test, as before, when it cannot trust the record: there is none, it comes
   from a commit this checkout lacks, or a file changed that testmon cannot see (`needs_full_run`).
 
-The record lives in `CHOICEGRAPH_TESTMON` (a Docker volume on the CI runner; default
+The record lives in `CHOICEGRAPH_TESTMON` (restored from the Actions cache in CI; default
 ~/.cache/choicegraph-testmon). Cloud and local runs do not use this script. See AGENTS.md.
 """
 

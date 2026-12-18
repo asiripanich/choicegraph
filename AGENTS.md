@@ -43,13 +43,13 @@ uv run sphinx-build -W --keep-going -b html docs docs/_build/html  # docs build;
 Linux Docker containers or, without Docker, directly on the machine; when GitHub Actions can't run, run it once the PR is ready to
 merge and record the results in the PR.
 
-`.github/workflows/tests.yml` runs on a self-hosted Docker runner (`scripts/ci_runner/`, see its README),
-so CI jobs wait in the queue while that runner is off.
+`.github/workflows/tests.yml` and `docs-check.yml` run on GitHub's own runners (`ubuntu-latest`), never on a
+self-hosted one, because a PR from a fork runs them. The kernel cache and main's test record come from `actions/cache`.
 A PR runs only the tests its change affects (pytest-testmon, `scripts/ci_tests.py`): a green push to main runs
 every test traced and saves the record the PRs compare with. A PR runs every test instead when the record is missing
 or when a file that testmon cannot see changed since it: anything except `.py` under `choicegraph/` or `tests/`
 (docs and text files aside), `tests/conftest.py`, or code that runs in spawned processes (`blocks.py`, `team.py`,
-`combine.py`, `passes.py`, `merge.py`, `compile_kernels.py`). Without that runner, run only the quick relevant tests.
+`combine.py`, `passes.py`, `merge.py`, `compile_kernels.py`). Locally, run only the quick relevant tests.
 
 uv manages the environment: change dependencies with `uv add`/`uv remove` (or edit
 `pyproject.toml` and run `uv lock`) and commit `uv.lock`. Run the checks listed above
