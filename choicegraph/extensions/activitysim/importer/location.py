@@ -272,11 +272,15 @@ def chooser_block(
         block["in_period"] = _where_segment(col, {k: f"'{period_label(cfgs, int(v))}'" for k, v in in_h.items()})
         durations = {k: str(int(in_h[k]) - int(out_h[k])) for k in out_h if k in in_h}
         block["duration"] = _where_segment(col, durations)  # logsum_inputs: holds constants only
+        if unit == "persons":  # ARC's mode choice reads df.start/df.end when it has them (a tour's)
+            block["start"] = _where_segment(col, {k: str(int(v)) for k, v in out_h.items()})
+            block["end"] = _where_segment(col, {k: str(int(v)) for k, v in in_h.items()})
     elif out_hour is not None and in_hour is not None:
         block["out_period"] = f"'{period_label(cfgs, out_hour)}'"
         block["in_period"] = f"'{period_label(cfgs, in_hour)}'"
         if unit == "persons":
             block["duration"] = in_hour - out_hour
+            block["start"], block["end"] = out_hour, in_hour
         else:
             inputs = {"duration": in_hour - out_hour}
     block.update(extra)

@@ -110,8 +110,8 @@ class _Annot(imp._Translate):
             return ASIM_TABLE.get(node.id, node.id)
         if isinstance(node, ast.Name) and node.id == "participants":  # joint_tour_participation's chooser table
             return "joint_tour_participants"
-        if isinstance(node, ast.Name) and node.id == "df":  # the chooser table of a model's preprocessor
-            return self.table
+        if isinstance(node, ast.Name) and (node.id == "df" or (node.id == "alt_tdd" and self.table == "tdd_alts")):
+            return self.table  # the chooser table of a model's preprocessor (ARC names the alternatives alt_tdd)
         if isinstance(node, ast.Name) and node.id in TOUR_ALIASES and self.table == "tours":
             return "tours"
         if isinstance(node, ast.Name) and node.id == "accessibility":
@@ -323,6 +323,11 @@ class _Annot(imp._Translate):
         link = {"household_id": "household", "person_id": "person", "tour_id": "tour"}.get(
             link, link
         )  # the link a key column names
+        if (
+            link == "origin" and self.table == "tours" and self.state.skim_ends
+        ):  # the wiring's origin: a column of its zone
+            col = self.state.rename(table, col)
+            return ast.fix_missing_locations(_through(ast.parse(self.state.skim_ends[0], mode="eval").body, col))
         if not self.state.discover(table, col) and not (
             isinstance(src.value, ast.Name) and src.value.id == "accessibility" and col in self.state.accessibility
         ):
@@ -676,7 +681,7 @@ class State:
         (lambda ptype, activity, ...: persons.query('ptype == %s and ...' % (ptype, activity))), or the
         first argument when the lambda takes the query itself."""
         if name not in self.lambda_queries:
-            return _query_text(call.args[0], self)
+            return imp._pandas_precedence(_query_text(call.args[0], self))  # a query is pandas.eval's
         params, template = self.lambda_queries[name]
         values = {}
         for param, arg in zip(params, call.args, strict=False):
@@ -692,7 +697,7 @@ class State:
         picked = [values.get(n) for n in names]
         if any(v is None for v in picked):
             raise imp.ImportError_(f"query of {name}({', '.join(ast.unparse(a) for a in call.args)})")
-        return str(left) % tuple(picked)
+        return imp._pandas_precedence(str(left) % tuple(picked))
 
     def aggregate(self, table: str, prefix: str, test: ast.AST | None, over: str = "members", fn: str = "count") -> str:
         """A column of `table` that counts its children (`over`: a household's members, a person's tours)
@@ -715,6 +720,15 @@ class State:
         return name
 
 
+def _through(expr: ast.AST, col: str) -> ast.AST:
+    """A column of the zone an expression gives: where(c, a, b) -> where(c, a.col, b.col)."""
+    if isinstance(expr, ast.Call) and isinstance(expr.func, ast.Name) and expr.func.id == "where":
+        return ast.Call(expr.func, [expr.args[0], _through(expr.args[1], col), _through(expr.args[2], col)], [])
+    if ast.unparse(expr) == "person.home_zone_id":  # the person's household's zone: that is the link
+        expr = ast.parse("person.household.home_zone_id", mode="eval").body
+    return ast.Attribute(expr, col, ast.Load())
+
+
 def _slug(text: str) -> str:
     return re.sub(r"_+", "_", re.sub(r"\W+", "_", text)).strip("_")[:40]
 
@@ -730,7 +744,7 @@ def translate_file(
     df = df.rename({c: c.strip() for c in df.columns})
     for r in df.iter_rows(named=True):
         desc = (r.get("Description") or "").strip()
-        target = (r.get("Target") or "").strip()
+        target = "_".join((r.get("Target") or "").split())  # a label may have spaces (ARC: "home is urban")
         expr = (r.get("Expression") or "").strip()
         if desc.startswith("#") or not target or not expr:
             continue
@@ -782,6 +796,8 @@ def translate_file(
         text = ast.unparse(tree)
         if isinstance(tree, ast.Name) and tree.id.endswith("_zone_id"):
             state.aliases[(table, target)] = tree.id
+        if isinstance(tree, ast.Name) and tree.id == target:
+            continue  # x = df.x: the table has the column (ARC: home_zone_id = households.home_zone_id)
         state.defs[target] = tree
         state.assigned.add((table, target))
         state.columns.setdefault(table, set()).add(target)

@@ -621,6 +621,8 @@ def import_preprocessor(
     skip: set | frozenset = frozenset(),
     reach: dict | None = None,
     not_tour: dict | None = None,
+    coef_values: dict | None = None,
+    segment: str | None = None,
 ) -> tuple[dict, list]:
     """An ActivitySim annotate/preprocessor CSV (Description, Target, Expression) -> attributes: block.
 
@@ -634,7 +636,7 @@ def import_preprocessor(
     skipped = []
     for r in df.iter_rows(named=True):
         desc = (r.get("Description") or "").strip()
-        target = (r.get("Target") or "").strip()
+        target = "_".join((r.get("Target") or "").split())
         expr = (r.get("Expression") or "").strip()
         if desc.startswith("#") or not target or not expr or target in skip:
             continue
@@ -645,7 +647,9 @@ def import_preprocessor(
         ):
             not_tour[target] = float(m.group(1)) if "." in m.group(1) else int(m.group(1))  # a person's logsum: this
         try:
-            tree = translate(expr, constants, names or {}, {}, default_ns, flags, set(derived), reach=reach)
+            tree = translate(
+                expr, constants, names or {}, {}, default_ns, flags, set(derived), coef_values, segment, reach=reach
+            )
         except (ImportError_, SyntaxError, KeyError) as exc:
             skipped.append((target, expr, str(exc)))
             continue
@@ -676,6 +680,14 @@ def _read_spec(path) -> pl.DataFrame:
 def read_coefficients(path) -> dict:
     df = pl.read_csv(path, infer_schema=False, comment_prefix="#")
     return {r["coefficient_name"].strip(): float(r["value"]) for r in df.iter_rows(named=True) if r["coefficient_name"]}
+
+
+def coefficient_values(coefs: dict, template: dict | None) -> dict:
+    """The coefficients an expression may read by name: a number, or a number per segment (a template's)."""
+    out: dict = dict(coefs)
+    for c, segs in (template or {}).items():
+        out[c] = {k: (coefs[t] if isinstance(t, str) else t) for k, t in segs.items()}
+    return out
 
 
 def import_spec(
@@ -726,11 +738,7 @@ def import_spec(
     converted: list[tuple] = []  # (row label, alternative, coefficient or number, segments or None for all)
     temps: dict[str, ast.AST] = {}
     locals_ = set(derived or {})
-    coef_values: dict = {}  # coefficient names used as numbers in expressions
-    for c, v in coefs.items():
-        coef_values[c] = v
-    for c, segs in (template or {}).items():
-        coef_values[c] = {k: (coefs[t] if isinstance(t, str) else t) for k, t in segs.items()}
+    coef_values = coefficient_values(coefs, template)  # coefficient names used as numbers in expressions
     skipped = []
     rows = 0
     for r in df.iter_rows(named=True):

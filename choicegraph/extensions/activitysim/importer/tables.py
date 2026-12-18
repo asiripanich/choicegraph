@@ -59,6 +59,24 @@ def targets(csv: str | None) -> list[str]:
     return out
 
 
+def identity_targets(csv: str | None) -> set[str]:
+    """Targets of an annotate CSV that copy the column of the same name (`home_zone_id = households.home_zone_id`,
+    `sex = persons['sex']`): they change nothing, and the input column keeps its name."""
+    if csv is None:
+        return set()
+    df = pl.read_csv(csv, infer_schema=False, comment_prefix=None, truncate_ragged_lines=True)
+    df = df.rename({c: c.strip() for c in df.columns})
+    if "Target" not in df.columns or "Expression" not in df.columns:
+        return set()
+    out = set()
+    for row in df.iter_rows(named=True):
+        target = (row.get("Target") or "").strip()
+        expr = row.get("Expression") or ""
+        if target and re.fullmatch(rf"\s*\w+(?:\.{re.escape(target)}|\[['\"]{re.escape(target)}['\"]\])\s*", expr):
+            out.add(target)
+    return out
+
+
 def self_reads(csv: str | None, table: str = "") -> list[str]:
     """Targets of an annotate CSV whose expression reads the column before the file assigns it (GC_Acres =
     where(LANDAREA == 0, 0, land_use.GC_Acres)): input columns, on a table whose settings list none. `table`

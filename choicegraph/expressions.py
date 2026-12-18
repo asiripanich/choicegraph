@@ -197,7 +197,7 @@ FUNCTIONS: dict[str, Op] = {
             "where",
             (3, 3),
             np.where,
-            lambda c, a, b: pl.when(c).then(a).otherwise(b),
+            lambda c, a, b: pl.when(c.cast(pl.Boolean)).then(a).otherwise(b),
             _t("({1} if {0} != 0.0 else {2})"),
         ),
         Op(
@@ -298,7 +298,12 @@ def apply_numpy(node: ast.AST, ev: Callable[[ast.AST], Any]) -> Any:
 def apply_polars(node: ast.AST, ev: Callable[[ast.AST], pl.Expr], literal: Callable[[ast.AST], Any]) -> pl.Expr:
     """apply_numpy for Polars expressions. `literal` reads the list after in and not in."""
     if isinstance(node, ast.BinOp):
-        return BINARY[type(node.op)].polars(ev(node.left), ev(node.right))
+
+        def number(n: ast.AST) -> pl.Expr:  # a comparison is a flag; Polars does not multiply or add two flags
+            e = ev(n)
+            return e.cast(pl.Float64) if isinstance(n, (ast.Compare, ast.BoolOp)) else e
+
+        return BINARY[type(node.op)].polars(number(node.left), number(node.right))
     if isinstance(node, ast.UnaryOp):
         return UNARY[type(node.op)].polars(ev(node.operand))
     if isinstance(node, ast.BoolOp):

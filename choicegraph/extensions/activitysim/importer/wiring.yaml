@@ -38,7 +38,7 @@ origin:
 # Per ActivitySim model: what its configs do not say
 models:
   auto_ownership:
-    alternatives_strip: cars   # the choice is the number of cars: cars0, cars1 ... are 0, 1 ...
+    alternatives_strip: cars?   # the choice is the number of cars: cars0, cars1 ... (ARC: car3plus) are 0, 1 ... 3
 
   # What ActivitySim's python decides for a model, which its configs do not say: who chooses, the
   # alternatives file, the order of the rounds. `spec:` keys go into the imported spec, `files:` are
@@ -195,6 +195,7 @@ models:
         value_of_time: chooser.value_of_time
       od: {orig: chooser.origin, dest: chooser.destination, period: chooser.out_period, back_period: chooser.in_period}
       prepare:   # what ActivitySim's python and persons_merged give a tour mode choice chooser
+        home_zone_id: person.household.home_zone_id
         tour_purpose: where(tour_category == 'atwork', 'atwork', where(tour_type == 'school' and person.is_university, 'univ', tour_type))
         origin: where(tour_category == 'atwork', person.workplace_zone_id, person.home_zone_id)
         out_period: where(start <= 5, 'EA', where(start <= 9, 'AM', where(start <= 14, 'MD', where(start <= 18, 'PM', 'EV'))))

@@ -16,13 +16,14 @@ import re
 from importlib import resources
 from pathlib import Path
 
+import polars as pl
 import yaml
 
 from . import accessibility, annotate, cdap, location, scheduling, segments
 from . import spec as imp
 from .configs import Configs
 from .report import ModelLine, Report
-from .tables import TABLES, Tables, read_tables, self_reads, targets
+from .tables import TABLES, Tables, identity_targets, read_tables, self_reads, targets
 
 PARENTS = {
     "persons": {"households": "household"},
@@ -211,10 +212,12 @@ def import_model(
     if spec_csv is None:
         why = "no single SPEC csv (segmented or kind-specific models are imported with their wiring)"
     elif missing := [
-        yml[k] for k in ("COEFFICIENTS", "COEFFICIENT_TEMPLATE") if yml.get(k) and cfgs.path(yml[k]) is None
+        yml[k]
+        for k in ("COEFFICIENTS", "COEFFICIENT_TEMPLATE", "LEGACY_COEFFICIENTS")
+        if yml.get(k) and cfgs.path(yml[k]) is None
     ] + [e["COEFFICIENTS"] for e in seg_list or [] if e.get("COEFFICIENTS") and cfgs.path(e["COEFFICIENTS"]) is None]:
         why = f"{', '.join(missing)} not found in the configs folders (a folder that this one inherits from? --configs-dir)"
-    elif yml.get("COEFFICIENT_TEMPLATE") and not over.get("segment"):
+    elif (yml.get("COEFFICIENT_TEMPLATE") or yml.get("LEGACY_COEFFICIENTS")) and not over.get("segment"):
         why = "a coefficient template needs the column that segments it (wiring.yaml segment:)"
     if why:
         _stub(folder / f"{label}.yaml", label, unit, why)
@@ -228,7 +231,12 @@ def import_model(
     template = None
     if yml.get("COEFFICIENT_TEMPLATE"):
         template = imp.read_template(cfgs.path(yml["COEFFICIENT_TEMPLATE"]))
+    elif yml.get("LEGACY_COEFFICIENTS") and cfgs.path(yml["LEGACY_COEFFICIENTS"]) is not None:
+        # ARC's coefficient file: one column of numbers per segment, read by name inside an `@` expression
+        template = imp.read_template(cfgs.path(yml["LEGACY_COEFFICIENTS"]))
     names = {**column_names(unit, tables), **(over.get("names") or {})}
+    if yml.get("ALT_DEST_COL_NAME"):  # a destination choice's spec reads the alternative zone by this column name
+        names.setdefault(str(yml["ALT_DEST_COL_NAME"]), "alt.zone_id")
     if over.get("mode"):  # a mode choice is also computed for a person's or a trip's chooser, which has no `person`
         # of its own: the columns of the merged tables are the chooser's (the callers' prepare: gives them)
         names = {k: f"chooser.{k}" if re.match(r"(person|household|tour)\.", v) else v for k, v in names.items()}
@@ -297,6 +305,8 @@ def import_model(
             "reindex:land_use:df[dest_col_name]": "dest",
             "reindex:land_use:df[orig_col_name]": "orig",
             "has:tour_category": unit == "tours",
+            "has:start": unit == "tours",
+            "has:end": unit == "tours",
             "has:land_use.access_dist_transit": "access_dist_transit" in tables.columns.get("zones", []),
             "lognormal_sd_zero": True,  # waits are their means, as the starter does
             **mode.get("flags", {}),
@@ -316,12 +326,20 @@ def import_model(
                 skip=set(mode.get("skip", [])),  # rows that the prepare: block below gives
                 reach=reach,
                 not_tour=tables.not_tour if unit == "tours" else None,
+                coef_values=imp.coefficient_values(coefs, template),  # ARC's preprocessor reads coefficients
+                segment=over.get("segment"),
             )
             report.add_rows(asim, pre_csv.name, mode_skipped)
             skipped += mode_skipped
             step.rows += len(mode_derived) + len(mode_skipped)
             step.unconverted += len(mode_skipped)
         prepare = {**reach, **(mode.get("prepare") or {})}
+        persons_have = tables.known.get("persons", set())
+        prepare = {  # a person column the wiring gives that these configs never make (ARC has no value_of_time)
+            k: v
+            for k, v in prepare.items()
+            if not (k == "value_of_time" and "value_of_time" not in persons_have and "person.value_of_time" in v)
+        }
 
     def run_segments() -> imp.Imported:
         """A spec per value of a chooser column, merged into one with coefficients indexed by that column."""
@@ -391,6 +409,10 @@ def import_model(
         if (over.get("destination") or {}).get("trips"):  # a stop's destination: the trip's purposes and two logsums
             report.notes += location.trip_destination(got, yml, cfgs, model=model, sample=False)
             top = location.trip_top_keys(yml, model)
+            if any(
+                "ov." in u for u in got.yaml.get("utilities", [])
+            ):  # ARC's op_skims: origin to the primary destination
+                top["od"]["via"] = top["od"]["primary"]
             got.yaml = _insert_after(got.yaml, "unit", top)
             got.yaml = _insert_after(
                 got.yaml, "logsums", {"logsum_inputs": {"trip_mode_back": {"origin": "alt.zone_id"}}}
@@ -437,6 +459,10 @@ def import_model(
                 sample.yaml["model"] = f"{model}_sample"
                 sample.yaml.pop("not_imported", None)
                 sample.yaml["coefficients"] = f"{model}.csv"
+                extra = sample.coefficients.filter(~pl.col("name").is_in(got.coefficients["name"].to_list()))
+                if not extra.is_empty():
+                    # a sample spec with rows of its own (ARC's, named by their labels): their numbers go in the file too
+                    got.coefficients = pl.concat([got.coefficients, extra], how="diagonal_relaxed")
                 (folder / f"{model}_sample.yaml").write_text(imp.dump_yaml(sample.yaml))
         if over.get("logsum") is not None and part:  # a mandatory tour's logsum, computed for each tdd
             tables.alt_derived.setdefault("tdd_alts", {}).update(scheduling.tdd_columns(cfgs, list(over["parts"])))
@@ -653,14 +679,16 @@ def _finish(got: imp.Imported, entry: dict, tables: Tables, wiring: dict, over: 
     strip = over.get("alternatives_strip")
     if strip:
         alts = got.yaml["alternatives"]
-        if all(re.fullmatch(rf"{strip}\d+", a) for a in alts):
-            rename = {a: int(a[len(strip) :]) for a in alts}
+        if all(re.fullmatch(rf"{strip}\d+(?:plus)?", a) for a in alts):  # car3plus is 3
+            rename = {a: int(re.search(r"\d+", a).group()) for a in alts}
             got.yaml["alternatives"] = list(rename.values())
             got.coefficients = got.coefficients.rename(
                 {a: str(i) for a, i in rename.items() if a in got.coefficients.columns}
             )
             if "availability" in got.yaml:
                 got.yaml["availability"] = {rename.get(k, k): v for k, v in got.yaml["availability"].items()}
+            if "nests" in got.yaml:  # NL: the members of a nest are alternatives too
+                got.yaml["nests"] = {k: [str(rename.get(m, m)) for m in v] for k, v in got.yaml["nests"].items()}
 
 
 def _wire(
@@ -1078,7 +1106,7 @@ def _annotated(tables: Tables, table: str) -> set[str]:
     """Columns the annotate files make (not read from the input file)."""
     made: set[str] = set()
     for _name, path in tables.annotate.get(table, []):
-        made |= set(targets(path))
+        made |= set(targets(path)) - identity_targets(path)
     return made
 
 
@@ -1114,7 +1142,9 @@ def annotate_tables(
                     tables.input_columns.setdefault(table, set()).add(column)
                     if column not in tables.columns.setdefault(table, []):
                         tables.columns[table].append(column)
-        made = {t for _name, path in csvs for t in targets(path)}
+        made = {t for _name, path in csvs for t in targets(path)} - {
+            t for _name, path in csvs for t in identity_targets(path)
+        }
         for column in sorted(made & tables.input_columns.get(table, set())):
             state.renames.setdefault(table, {})[column] = f"{column}_input"
             decl = tables.inputs[table]
