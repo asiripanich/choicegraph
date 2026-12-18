@@ -133,6 +133,32 @@ def cmd_new(args) -> int:
     print(
         f"next: put the input files in {folder / 'inputs'} (see its README.md), then cd {folder} and run choicegraph lint"
     )
+    print(
+        f"agent skills (for writing specs and projects): choicegraph skills install {folder} copies them to match this version"
+    )
+    return 0
+
+
+def cmd_skills(args) -> int:
+    from . import __version__
+    from .core import agent_skills as skills
+
+    folder = skills.target(args.project, args.user, args.dir)
+    if args.action == "install":
+        for name in skills.install(folder):
+            print(f"installed {name} into {folder} (choicegraph {__version__})")
+        print("run choicegraph skills install again after each upgrade, so the skills match the commands")
+        return 0
+    have = skills.installed(folder)
+    print(f"choicegraph {__version__} ships these skills; {folder}:")
+    for name in skills.bundled():
+        if name not in have:
+            state = "not installed"
+        elif have[name] == __version__:
+            state = f"installed, choicegraph {__version__}"
+        else:
+            state = f"installed from choicegraph {have[name] or 'an unknown version'}: run choicegraph skills install"
+        print(f"  {name:<28}{state}")
     return 0
 
 
@@ -188,6 +214,15 @@ def _say_local(root) -> None:
         print(f"local.yaml puts the runs in {here.runs}")
 
 
+def _say_skills(project) -> None:
+    """A warning line when the project's agent skills were installed by another choicegraph version."""
+    from .core import agent_skills
+
+    line = agent_skills.warn(project)
+    if line:
+        print(line, file=sys.stderr)
+
+
 def _say_extends(decl) -> None:
     """The first lines of a run or lint about extends: the chain, and every file the project replaces or adds."""
     from .core import extends
@@ -201,6 +236,7 @@ def cmd_lint(args) -> int:
     from .core.project import ProjectDecl
 
     _say_local(args.project)
+    _say_skills(args.project)
     g = describe(args.project, _packages(args.packages), _pairs(args.option, "--option"), flow=args.flow)
     decl = ProjectDecl.load(args.project, flow=args.flow)
     _say_extends(decl)
@@ -453,6 +489,8 @@ def cmd_run(args) -> int:
     if bool(args.project) == bool(args.resume_from):
         print("stopped: give the project to run, or --from a checkpoint (which knows its project), not both")
         return 1
+    if args.project:
+        _say_skills(args.project)
     if args.resume_from:
         given = [
             flag
@@ -1065,7 +1103,7 @@ def _find_what_was_left_out(args) -> None:
     """A project left out is the one this folder is in; a run given by name is that project's runs/NAME."""
     from .core import runs
 
-    if hasattr(args, "project") and args.project is None and args.command not in ("runs", "status"):
+    if hasattr(args, "project") and args.project is None and args.command not in ("runs", "status", "skills"):
         if not (args.command == "run" and args.resume_from):  # --from knows its project
             found = runs.find_project()
             if found is None:
@@ -1325,6 +1363,23 @@ def build_parser() -> argparse.ArgumentParser:
     sc.add_argument("--out", help="folder for the schemas (default: PROJECT/.choicegraph/schemas)")
     sc.add_argument("--vscode", action="store_true", help="also set yaml.schemas in PROJECT/.vscode/settings.json")
     sc.set_defaults(fn=cmd_schema)
+
+    sk = sub.add_parser(
+        "skills",
+        help="install or list the agent skills this version ships, for the agents that write specs and projects",
+    )
+    sk_sub = sk.add_subparsers(dest="action", required=True)
+    for action, text in [
+        ("install", "copy the skills into the project's .claude/skills (or --user, --dir), stamped with this version"),
+        ("list", "list the skills this version ships, and whether the target holds them at this version"),
+    ]:
+        one = sk_sub.add_parser(action, help=text)
+        one.add_argument(
+            "project", nargs="?", help="the project folder to put the skills in (default: the one this folder is in)"
+        )
+        one.add_argument("--user", action="store_true", help="the user's ~/.claude/skills instead of a project")
+        one.add_argument("--dir", help="any folder to put the skills in")
+        one.set_defaults(fn=cmd_skills)
     return ap
 
 
