@@ -89,3 +89,33 @@ def test_every_spec_row_of_arc_translates_except_what_is_listed():
         fixed += "__" in ast.unparse(tree) and any(w in ast.unparse(tree) for w in ("od.", "do.", "dp.", "ov.", "vd."))
     assert set(refused) <= NOT_YET, dict(refused)
     assert fixed > 250  # the fixed-period lookups: 283 rows in ARC
+
+
+def test_arc_trip_scheduling_choice_and_trip_departure_choice_are_imported(tmp_path):
+    from choicegraph.extensions.activitysim.importer.project import import_project
+
+    out = tmp_path / "arc"
+    import_project([_configs()], out)
+    models = out / "packages/activitysim/models"
+    for name in ("trip_scheduling_choice", "trip_departure_choice"):
+        assert "not_imported" not in yaml.safe_load((models / f"{name}.yaml").read_text())
+    scheduling = yaml.safe_load((models / "trip_scheduling_choice.yaml").read_text())
+    assert scheduling["alternatives_from"] == "schedule_alts"
+    assert "main_leg" in scheduling["attributes"]
+    alts = pl.read_csv(models / "trip_scheduling_choice_alternatives.csv")
+    assert alts.height == 48 * 49 // 2  # every pair of periods out and back that fits ARC's longest tour (47)
+    departure = yaml.safe_load((models / "trip_departure_choice.yaml").read_text())
+    assert departure["alternatives_from"] == {"grid": {"stop_time_duration": "0..47"}}
+    assert departure["keys"]["direction"]["values"] == ["out", "in"]
+    # the MTC starter's trip_departure_choice.csv is ARC's spec, written by hand: the same numbers
+    starter = Path(__file__).parents[1] / "choicegraph/extensions/activitysim/projects/mtc/packages/activitysim/models"
+    assert _by_coefficient(models / "trip_departure_choice.csv") == _by_coefficient(
+        starter / "trip_departure_choice.csv"
+    )
+
+
+def _by_coefficient(path: Path) -> list:
+    """(out, in) of each coefficient, whatever it is called; the -999 row, which the import made an availability, is left out."""
+    table = pl.read_csv(path).filter(pl.col("value") > -999)
+    wide = table.pivot(on="index", index="name", values="value")
+    return sorted((round(a, 9), round(b, 9)) for a, b in zip(wide["out"], wide["in"], strict=True))

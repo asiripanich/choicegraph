@@ -80,3 +80,31 @@ def logsum(got: imp.Imported, yml: dict, part: str, *, stem_file: str | None = N
         stem: {"out_period": "alt.out_period", "in_period": "alt.in_period", "duration": f"alt.ls_duration_{part}"}
     }
     return True
+
+
+def max_duration(cfgs: Configs) -> int:
+    """The longest tour the start-and-end alternatives allow: the hours (or half hours) a leg's stops can take."""
+    path = cfgs.path("tour_departure_and_duration_alternatives.csv")
+    if path is None:
+        raise imp.ImportError_("tour_departure_and_duration_alternatives.csv is not in the configs folders")
+    table = pl.read_csv(path, comment_prefix="#", infer_schema=False).select(pl.all().cast(pl.Int64))
+    return int((table["end"] - table["start"]).max())  # type: ignore[arg-type]
+
+
+def schedule_alternatives(cfgs: Configs) -> pl.DataFrame:
+    """trip_scheduling_choice's alternatives: every pair of hours a tour spends on its stops out and back that fit
+    in the longest tour. ActivitySim builds them for each tour in code (the main leg takes the rest)."""
+    longest = max_duration(cfgs)
+    pairs = [(out, back) for out in range(longest + 1) for back in range(longest + 1 - out)]
+    return pl.DataFrame(
+        {
+            "alt": range(len(pairs)),
+            "outbound_duration": [o for o, _ in pairs],
+            "inbound_duration": [i for _, i in pairs],
+        }
+    )
+
+
+GENERATED = {
+    "trip_scheduling_choice_alternatives.csv": schedule_alternatives
+}  # files wiring.yaml names that no config has
