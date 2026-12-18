@@ -54,8 +54,8 @@ nests:
 
 ## Utilities
 
-`utilities:` is one list of terms, the same for every alternative. An
-alternative's utility is the sum of the terms that enter it.
+`utilities:` is one list of terms, the same for every alternative. An alternative's
+utility is the sum of the terms that enter it.
 
 ```yaml
 utilities:
@@ -65,83 +65,110 @@ utilities:
   - p.b_income[hh.income_band, alt]
 ```
 
-`p.name[alt]` reads a different coefficient for each alternative, from that
-alternative's column of the [coefficients CSV](coefficients.md). **A blank cell
-leaves the term out of that alternative**, so a term for only some alternatives is
-a term with only their cells filled, and a base alternative is one whose cells are
-blank. Data that differs by alternative goes in [`attributes:`](#attributes),
-which also leave out a term that comes to 0.
+`p.name[alt]` reads each alternative's own coefficient from its column of the
+[coefficients CSV](coefficients.md). **A blank cell leaves the term out of that
+alternative.** With a coefficients file for car, bus and rail, the model joins like
+this (`choicegraph spec show SPEC` prints this grid for any spec):
 
-`alt` is only the last index of a parameter. A test on which alternative it is, or
-a skim named by it, is written as an attribute.
+| term | car | bus | rail |
+|---|---|---|---|
+| `p.asc[alt]` | | -1.2 | -0.8 |
+| `p.b_time * time` | -0.03 | -0.03 | -0.03 |
+| `p.b_workers[alt] * hh.workers` | 0.4 | | |
 
-- A term may hold a sum inside brackets or a function, as the fare term above does,
-  but not at its top: `p.asc + p.b * x` is two terms, so two items. A spec that puts
-  two in one item stops with the file and line of that item.
-- A long term stays one item. YAML's `>-` lets it run over several lines.
-- To subtract, put the minus on the term: `- -p.b_cost * od.toll`.
-- Write the list as a block list (`- term` lines): in YAML's `[...]` form, the
-  brackets of `p.asc[alt]` break the list.
-- `utility:` in a choice among entities takes the same kind of list.
-- A model with `alternatives_from:` has one utility for every row of its table, so
-  it takes no `[alt]`.
-- Shadow pricing is not a term in the list. A destination model with a
-  `shadow_price:` block gets each zone's price added to its utility when it runs.
+- Car is the base alternative: its `asc` cell is blank.
+- `b_workers` enters car only: the other cells are blank.
+- Data that differs by alternative goes in [`attributes:`](#attributes), which also
+  leave out a term that comes to 0.
+
+### Writing terms
+
+| Do | Not |
+|---|---|
+| `- p.asc` and `- p.b * x` as two items | `- p.asc + p.b * x` (stops with the file and line) |
+| a sum inside brackets or a function, in one item | a sum at the top of an item |
+| a long term as one item, over several lines with `>-` | a long term split into items |
+| `- -p.b_cost * od.toll` to subtract | |
+| a block list of `- term` lines | `[...]`, where the brackets of `p.asc[alt]` break the list |
+| `alt` as a parameter's last index | `alt` anywhere else: a test on which alternative it is, or a skim named by it, is an attribute |
+| `availability:` for an alternative that can't be chosen | a coefficient of -999 |
+
+- `utility:` in a choice among entities takes the same kind of list. A model with
+  `alternatives_from:` has one utility for every row of its table, so it takes no `[alt]`.
+- Shadow pricing is not a term. A destination model with a `shadow_price:` block gets
+  each zone's price added to its utility when it runs.
 - `availability:` conditions, `derived:` names and `prepare:` formulas are single
   expressions, not lists.
+- No alternative may be named `alt`, `name`, `index`, `value` or `note`, which are CSV columns.
 
-Mark an alternative that cannot be chosen with `availability:`, not with a coefficient of
--999. A -999 term still computes the alternative's utilities and reads its skims, and a chooser
-whose every alternative has one gets a choice silently, where availability stops the run and
-says why. `choicegraph lint` notes each used coefficient at or below -999 so you can look at it;
-a calibrated value that low (a target share, say) is fine.
+<details>
+<summary>Why availability and not -999</summary>
 
-When a chooser has no available alternative, the run stops and says why: each clause of
-the availability (the conditions joined by `and`) is worked out on its own for the
-choosers that fail, and the error lists the clauses that matter most, for example
-`tt.fits leaves 0 of 190; the other clauses together leave 6`, with up to five chooser
-ids and their households. Every stranded chooser and clause is written to
-`<run folder>/no_alternative/<model>.parquet`.
+A -999 term still computes the alternative's utilities and reads its skims, and a
+chooser whose every alternative has one gets a choice silently, where availability
+stops the run and says why. `choicegraph lint` notes each used coefficient at or below
+-999 so you can look at it; a calibrated value that low (a target share, say) is fine.
 
-A blank (NaN) utility stops the run the same way. A term that reads a column with no value
-for a chooser (a null, or the log of a negative number) would otherwise become probability 0
-and the first alternative would be picked, so the error names the model, up to five chooser
-ids and the first term that is blank for them, for example
+</details>
+
+### When a chooser can't choose
+
+| case | what happens | written to `<run folder>/` |
+|---|---|---|
+| no available alternative | the run stops and lists the clauses that left nothing | `no_alternative/<model>.parquet` |
+| a blank (NaN) utility on an available alternative | the run stops and names the first blank term | `blank_utilities/<model>.parquet` |
+| the spec says `allow_zero_probs: true` | choosers with no available alternative get no choice; the rest choose as before | |
+| `skip_failed_households:` is set | the household is left out from then on, up to the limit | `outputs/skipped_households.parquet` |
+
+<details>
+<summary>The errors and skipped households in full</summary>
+
+**No available alternative.** Each clause of the availability (the conditions joined by
+`and`) is worked out on its own for the choosers that fail, and the error lists the
+clauses that matter most, for example `tt.fits leaves 0 of 190; the other clauses
+together leave 6`, with up to five chooser ids and their households. The file holds
+every stranded chooser and clause.
+
+**Blank utilities.** A term that reads a column with no value for a chooser (a null, or
+the log of a negative number) would otherwise become probability 0 and the first
+alternative would be picked. So the error names the model, up to five chooser ids and
+the first term that is blank for them, for example
 `coef_access_to_workplaces * chooser.workplace_location_logsum reads persons.workplace_location_logsum, empty for 434`.
-Only an alternative the chooser can have counts: a blank term of an unavailable alternative
-is not an error. Every blank chooser and term is written to
-`<run folder>/blank_utilities/<model>.parquet`.
+A blank term of an unavailable alternative is not an error. The file holds every blank
+chooser and term.
 
-A model that should leave such a chooser without a choice, as ActivitySim's `allow_zero_probs` does
-(a trip with no parking zone within walking distance parks nowhere), says `allow_zero_probs: true` in its
-spec. Those choosers are left out of that model's choice: no link or column is set for them, and the
-rest choose as they would have. Blank utilities still stop the run.
+**`allow_zero_probs: true`** does what ActivitySim's does: a trip with no parking zone
+within walking distance parks nowhere. Those choosers are left out of that model's
+choice, and no link or column is set for them. Blank utilities still stop the run.
 
-To go on without them, set `skip_failed_households:` in `project.yaml`, or
-`--option skip_failed_households=0.01%` for one run. It is `none` (stop, the default), a
-number of households (`10`) or a share of the households by weight (`0.01%`; on a small
-test a share rounds to 0, so use a count). A household with a chooser that has no
-available alternative or blank utilities is then left out of that step, and out of every table from then on
-(its persons, tours, trips and the rest). Each is written to `<run folder>/outputs/skipped_households.parquet`:
-the household, the model and chooser, the clauses that left nothing, and a command that
-runs the household alone. A run that would skip more than the limit stops with the error
-above, checked after every chunk. Nothing is scaled up for the missing households: the
-run's last line and `run.json` say how many were skipped and their share, and a
-comparison of two scenarios should leave out the households either one skipped. The
-skipped households are not a random sample (they have tight schedules), so a share above
-a few hundredths of a percent says the spec needs fixing, not a bigger limit.
+**`skip_failed_households:`** goes in `project.yaml`, or `--option
+skip_failed_households=0.01%` for one run.
 
-Each term is worked out once where it is the same for every alternative, then
-multiplied by each alternative's coefficient. Explain output names a term at each
-alternative as `term @ alternative`: the choice log's reasons, which
-`choicegraph explain` lists, by coefficient (`b_workers[alt] @ two`), and
-`BoundModel.explain` by whole term (`b_workers[alt] * hh.workers @ two`). Each line
-traces to its CSV row. No alternative may be named `alt`, `name`, `index`, `value`
-or `note`, which are CSV columns.
+- Values: `none` (stop, the default), a number of households (`10`), or a share of the
+  households by weight (`0.01%`). On a small test a share rounds to 0, so use a count.
+- A household with a chooser that has no available alternative or blank utilities is
+  left out of that step and of every table from then on (its persons, tours, trips and
+  the rest).
+- The file holds the household, the model and chooser, the clauses that left nothing,
+  and a command that runs the household alone.
+- A run that would skip more than the limit stops with the error above, checked after
+  every chunk.
+- Nothing is scaled up for the missing households. The run's last line and `run.json`
+  say how many were skipped and their share. A comparison of two scenarios should leave
+  out the households either one skipped.
+- The skipped households are not a random sample (they have tight schedules), so a share
+  above a few hundredths of a percent says the spec needs fixing, not a bigger limit.
 
-`choicegraph spec show SPEC` prints the joined model: one row per term, one column
-per alternative, with the coefficient's value in each cell and a blank where the
-term does not enter.
+</details>
+
+### Explain
+
+Each term is worked out once where it is the same for every alternative, then multiplied
+by each alternative's coefficient. Explain output names a term at each alternative as
+`term @ alternative`, and each line traces to its CSV row:
+
+- the choice log's reasons, which `choicegraph explain` lists, by coefficient: `b_workers[alt] @ two`
+- `BoundModel.explain` by whole term: `b_workers[alt] * hh.workers @ two`
 
 ## Keys
 
