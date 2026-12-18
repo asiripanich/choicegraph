@@ -22,7 +22,7 @@ households) in 33 min on one core and 7 min on eight. On the whole region withou
 
 ## Try it in five minutes
 
-You need Python 3.11 or 3.12. This runs ActivitySim's prototype_mtc example (25 zones of
+You need Python 3.11 or newer. This runs ActivitySim's prototype_mtc example (25 zones of
 San Francisco, 1,000 of its 5,000 households) on choicegraph's models.
 
 ```

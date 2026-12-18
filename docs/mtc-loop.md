@@ -40,7 +40,7 @@ saved run, so you can ask as many questions as you like without running again.
 
 ## Before you start
 
-You need Python 3.11 or 3.12, a clone of the repository and AequilibraE (on a Mac, first `brew install libomp`, see
+You need Python 3.11 or newer, a clone of the repository and AequilibraE (on a Mac, first `brew install libomp`, see
 [install](install.md#road-assignment)). One script then downloads ActivitySim's data (1.0 GB, checked against
 ActivitySim's own fingerprints, and once only) and MTC's road network (11 MB; it is not in this repository because its
 source states no licence), draws the households and writes the project:

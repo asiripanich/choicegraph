@@ -66,7 +66,9 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]   # no longer picks the runner; it stays so the job names don't change
-        python-version: ["3.11"]   # the floor in pyproject.toml; the only version tested, to keep the dev flow quick
+        # Every released Python from the floor in pyproject.toml, listed by hand rather than "latest": Numba
+        # supports a new Python some months after its release, so add a version here once Numba has wheels for it.
+        python-version: ["3.11", "3.12", "3.13", "3.14"]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:

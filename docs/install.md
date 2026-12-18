@@ -1,6 +1,6 @@
 # Install
 
-choicegraph needs Python 3.11 or 3.12. It depends on Polars, NumPy, Numba, PyArrow,
+choicegraph needs Python 3.11 or newer (it is tested on 3.11 to 3.14). It depends on Polars, NumPy, Numba, PyArrow,
 PyYAML and h5py, and it doesn't use pandas.
 
 ```console
