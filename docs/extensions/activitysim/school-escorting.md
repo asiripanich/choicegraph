@@ -47,9 +47,10 @@ escort terms: pure escort tours skip non-mandatory destination choice and keep t
 fixed time in scheduling, escorted half tours get no stops, and drive alone (and shared
 ride 2) are not available with one (two) or more children in the car.
 
-As in ActivitySim, a pure escort pick-up tour's way out goes from home to the last school
-while its pick-ups start at the first school, so the chauffeur's trips do not join up
-there. Three things differ on purpose: an escorted tour's duration is worked out again
-from its new start and end, a child escorted only home starts that trip at school (not
-at the chauffeur's last stop), and a trip's `num_escortees` counts the children in the
+A pure escort pick-up tour of several children takes the first school as its destination, so
+the chauffeur's trips join up: home, first school, next school, home (ActivitySim uses the
+last school, so its way out ends at a school the pick-ups do not start from; about 28,000 tours
+in a full MTC run). Three more things differ on purpose: an escorted tour's duration is worked
+out again from its new start and end, a child escorted only home starts that trip at school
+(not at the chauffeur's last stop), a trip's `num_escortees` counts the children in the
 car (ActivitySim gives every trip 1, so drive alone is never available on its trips).
