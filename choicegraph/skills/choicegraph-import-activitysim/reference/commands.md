@@ -1,0 +1,363 @@
+<!-- Generated from the parser in choicegraph/cli.py by scripts/update_skills.py. Do not edit. -->
+
+# choicegraph commands
+
+Each command with its options, as `choicegraph COMMAND --help` prints them.
+
+## choicegraph
+
+```text
+usage: choicegraph [-h] [--version]
+                   {graph,lint,config,runs,new,import,trace,status,compile,run,explain,coefficients,spec,tables,schema}
+                   ...
+
+Declare, check, draw, run and explain choice models.
+
+positional arguments:
+  {graph,lint,config,runs,new,import,trace,status,compile,run,explain,coefficients,spec,tables,schema}
+    graph               draw the model system: entities, links, models, inputs and run order
+    lint                check declarations, models, links and measures without loading data
+    config              print what project.yaml resolves to, each value with the file it came from
+                        (no run)
+    runs                list the project's saved runs: name, status, time, memory, households,
+                        disk
+    new                 make a project folder from a starter: a copy of its files, or with
+                        --extends only your changes
+    import              turn another tool's configs into a project: import activitysim CONFIGS OUT
+    trace               where a column comes from and which steps use it: trace PROJECT tours.cars
+    status              which steps of a saved run an edit made stale; no data is loaded
+    compile             build the kernels the project's models need, so that runs start warm; no
+                        data is loaded
+    run                 run the project in its run order
+    explain             why choosers chose what they chose, from a saved run
+    coefficients        print a spec's coefficients: by key and alternative for p.name[..., alt]
+    spec                show how a model spec reads: spec show SPEC prints its terms and
+                        attributes
+    tables              describe every table as Markdown: its columns, units, ranges, codes and
+                        links
+    schema              write JSON Schemas so editors check and complete the project's YAML
+
+options:
+  -h, --help            show this help message and exit
+  --version             show program's version number and exit
+```
+
+### choicegraph graph
+
+```text
+usage: choicegraph graph [-h] [-o OUT] [--format {mermaid,dot,json,svg,html}]
+                         [--packages PACKAGES] [--flow FLOW] [--io]
+                         [project]
+
+positional arguments:
+  project               project folder (default: the project this folder is in)
+
+options:
+  -h, --help            show this help message and exit
+  -o OUT, --out OUT     file to write; the format follows the extension (.html .svg .dot .json
+                        .mmd .md). Without it, Mermaid goes to stdout
+  --format {mermaid,dot,json,svg,html}
+  --packages PACKAGES   comma-separated subset of packages
+  --flow FLOW           the flow of run: to draw, by name (default: the first one in project.yaml)
+  --io                  in .svg, also draw a line from each step to the entities it chooses,
+                        chooses from and writes
+```
+
+### choicegraph lint
+
+```text
+usage: choicegraph lint [-h] [--packages PACKAGES] [--flow FLOW] [--option OPTION] [--blocks]
+                        [project]
+
+positional arguments:
+  project              project folder (default: the project this folder is in)
+
+options:
+  -h, --help           show this help message and exit
+  --packages PACKAGES
+  --flow FLOW          the flow of run: to check, by name (default: the first one in project.yaml)
+  --option OPTION      data option, name=value, to find the skim stores (repeatable)
+  --blocks             also show the phase each step would run in under `run --blocks`: where the
+                       blocks start, which steps are put off, and what a run in blocks cannot do
+```
+
+### choicegraph config
+
+```text
+usage: choicegraph config [-h] [--option OPTION] [project]
+
+positional arguments:
+  project          project folder (default: the project this folder is in)
+
+options:
+  -h, --help       show this help message and exit
+  --option OPTION  option, name=value, as a run would be given it (repeatable)
+```
+
+### choicegraph runs
+
+```text
+usage: choicegraph runs [-h] [project]
+
+positional arguments:
+  project     the project folder (default: the one this folder is in)
+
+options:
+  -h, --help  show this help message and exit
+```
+
+### choicegraph new
+
+```text
+usage: choicegraph new [-h] [--from SOURCE] [--extends] name
+
+positional arguments:
+  name           the new project's folder
+
+options:
+  -h, --help     show this help message and exit
+  --from SOURCE  a starter (mtc, mwcog, sandag) or a project folder (default mtc)
+  --extends      extend the starter instead of copying its files: fixes to it reach you
+```
+
+### choicegraph import
+
+```text
+usage: choicegraph import [-h] {activitysim} ...
+
+positional arguments:
+  {activitysim}
+    activitysim  an ActivitySim configs folder into a project folder, and import_report.md of what
+                 is left
+
+options:
+  -h, --help     show this help message and exit
+```
+
+#### choicegraph import activitysim
+
+```text
+usage: choicegraph import activitysim [-h] [--configs-dir DIR] [--name NAME] configs out
+
+positional arguments:
+  configs            the configs folder (the first of activitysim run's -c flags)
+  out                the new project folder
+
+options:
+  -h, --help         show this help message and exit
+  --configs-dir DIR  more configs folders, as activitysim run's later -c flags: a file is taken
+                     from the first folder that has it
+  --name NAME        the project's name (default: the configs folder's example)
+```
+
+### choicegraph trace
+
+```text
+usage: choicegraph trace [-h] [--packages PACKAGES] [--json] project column
+
+positional arguments:
+  project
+  column               table.column, such as tours.tour_mode
+
+options:
+  -h, --help           show this help message and exit
+  --packages PACKAGES
+  --json               print the steps as JSON
+```
+
+### choicegraph status
+
+```text
+usage: choicegraph status [-h] [--flow FLOW] [--json] [run] [project]
+
+positional arguments:
+  run          a saved run: its folder or its name (default base)
+  project      the project folder (default: the one the run was made from)
+
+options:
+  -h, --help   show this help message and exit
+  --flow FLOW  the flow of run: to compare the run with, by name (default: the flow the run ran)
+  --json       print the stale steps as JSON
+```
+
+### choicegraph compile
+
+```text
+usage: choicegraph compile [-h] [--packages PACKAGES] [--flow FLOW] [--option OPTION]
+                           [--processes PROCESSES] [--list] [--cores N]
+                           [project]
+
+positional arguments:
+  project               project folder (default: the project this folder is in)
+
+options:
+  -h, --help            show this help message and exit
+  --packages PACKAGES
+  --flow FLOW           the flow of run: to compile for, by name (default: the first one in
+                        project.yaml)
+  --option OPTION       project option, name=value (repeatable)
+  --processes PROCESSES
+                        kernels to compile at once, in separate processes (default 4 or fewer)
+  --list                say which kernels there are and compile none
+  --cores N             the cores the run may use in all: every thread pool (Numba, BLAS, OpenMP,
+                        Polars) and every process (--workers, blocks at once, the shared phase,
+                        kernel compiling) is held to N; --cores 1 is one process on one thread, on
+                        macOS too. --workers above N is cut to N, and each of W workers gets N//W
+                        threads. The command starts itself again once with the pools sized, a
+                        second or two. Default: cores: in project.yaml, else every core
+```
+
+### choicegraph run
+
+```text
+usage: choicegraph run [-h] [--packages PACKAGES] [--flow FLOW] [--mode {micro,fractional}]
+                       [--option OPTION] [--name NAME] [--out OUT] [--no-save] [--until STEP]
+                       [--checkpoint STEPS] [--checkpoint-keep {all,latest}] [--resume-after STEP]
+                       [--from FOLDER] [--workers N] [--blocks B] [--memory GB|PERCENT]
+                       [--cores N] [--heartbeat SECONDS] [-q] [--no-compile]
+                       [project]
+
+positional arguments:
+  project               the project folder (default: the project this folder is in; left out with
+                        --from, which knows it)
+
+options:
+  -h, --help            show this help message and exit
+  --packages PACKAGES
+  --flow FLOW           the flow of run: to run, by name (default: the first one in project.yaml;
+                        the run is then named after the flow unless --name is given, when it is
+                        not the default flow)
+  --mode {micro,fractional}
+                        default micro
+  --option OPTION       data option, name=value (repeatable)
+  --name NAME           the run's name: it is saved to PROJECT/runs/NAME (default base). A rerun
+                        under the same name replaces that run; another name keeps both
+  --out OUT             save the run to exactly this folder, instead of PROJECT/runs/NAME
+  --no-save             keep nothing: the run's files go to a temporary folder that is removed
+                        when it ends
+  --until STEP          stop before this step and save a checkpoint to the run's folder, to carry
+                        on from with --from
+  --checkpoint STEPS    save a checkpoint to the run's checkpoints/ folder after these steps as
+                        the run goes: all, none or step names a,b (default: checkpoint: in
+                        project.yaml, else none)
+  --checkpoint-keep {all,latest}
+                        latest leaves only the newest checkpoint folder, for tight disks
+  --resume-after STEP   with --from a run's folder: carry on from the checkpoint made after this
+                        step; left out, from the latest
+  --from FOLDER         carry on from a checkpoint (made with --until, or in a run's --checkpoint
+                        folder), through the rest of the run; --name (or --out) then gets the
+                        finished run and the checkpoint is left as it was
+  --workers N           run N blocks of households at the same time, for speed (a number, or auto:
+                        what the memory budget picks). The shared phase (steps where households
+                        meet) runs on N processes too when shadow prices are the only place they
+                        meet, else on one. The choices are the same as in one piece. Default: the
+                        memory budget decides
+  --blocks B            the number of blocks of households, instead of the one --memory (or
+                        --workers) picks; the peak memory is set by the size of a block. Rarely
+                        needed
+  --memory GB|PERCENT   the memory the run may use, in GB (16 or 16GB) or as a percent of the
+                        machine's memory (80%), of its own (the skims, which every process shares,
+                        are not counted); the one option most runs need. choicegraph picks how
+                        many blocks of households to run, and how many at once, to stay under it.
+                        Default: project.yaml's memory:, else the memory available at start less
+                        10% of the machine's. --workers and --blocks override
+  --cores N             the cores the run may use in all: every thread pool (Numba, BLAS, OpenMP,
+                        Polars) and every process (--workers, blocks at once, the shared phase,
+                        kernel compiling) is held to N; --cores 1 is one process on one thread, on
+                        macOS too. --workers above N is cut to N, and each of W workers gets N//W
+                        threads. The command starts itself again once with the pools sized, a
+                        second or two. Default: cores: in project.yaml, else every core
+  --heartbeat SECONDS   in a run in blocks, the seconds between the lines a block says while a
+                        step runs long (0: none). Default: heartbeat: in project.yaml, else 120
+  -q, --quiet           print no row per step
+  --no-compile          do not compile the kernels the cache lacks before the run starts (they
+                        compile when a step first needs them; for tests and quick small runs).
+                        `choicegraph compile` does it without a run
+```
+
+### choicegraph explain
+
+```text
+usage: choicegraph explain [-h] [--where WHERE] [--top TOP] [--shares] [--analytic] [--by BY]
+                           run model
+
+positional arguments:
+  run            a saved run: its folder, or its name in this project's runs/
+  model
+
+options:
+  -h, --help     show this help message and exit
+  --where WHERE  filter, e.g. chosen_zone=412 or option=bus (repeatable)
+  --top TOP
+  --shares       print shares by option instead
+  --analytic     with --shares: the shares the model's probabilities give, against the logged
+                 choices and their z
+  --by BY        with --analytic: a chooser column to group by (repeatable)
+```
+
+### choicegraph coefficients
+
+```text
+usage: choicegraph coefficients [-h] spec [names ...]
+
+positional arguments:
+  spec        a model's spec file; its coefficients: CSV is read
+  names       parameters to show (default: all)
+
+options:
+  -h, --help  show this help message and exit
+```
+
+### choicegraph spec
+
+```text
+usage: choicegraph spec [-h] {show} ...
+
+positional arguments:
+  {show}
+    show      print the terms by alternative, then the attribute grid
+
+options:
+  -h, --help  show this help message and exit
+```
+
+#### choicegraph spec show
+
+```text
+usage: choicegraph spec show [-h] [--width WIDTH] spec
+
+positional arguments:
+  spec           a model's spec file
+
+options:
+  -h, --help     show this help message and exit
+  --width WIDTH  characters of an expression to print (default 40)
+```
+
+### choicegraph tables
+
+```text
+usage: choicegraph tables [-h] [--packages PACKAGES] [-o OUT] [project]
+
+positional arguments:
+  project              project folder (default: the project this folder is in)
+
+options:
+  -h, --help           show this help message and exit
+  --packages PACKAGES
+  -o OUT, --out OUT    file to write; without it, the text goes to stdout
+```
+
+### choicegraph schema
+
+```text
+usage: choicegraph schema [-h] [--out OUT] [--vscode] [project]
+
+positional arguments:
+  project     project folder (default: the project this folder is in)
+
+options:
+  -h, --help  show this help message and exit
+  --out OUT   folder for the schemas (default: PROJECT/.choicegraph/schemas)
+  --vscode    also set yaml.schemas in PROJECT/.vscode/settings.json
+```
