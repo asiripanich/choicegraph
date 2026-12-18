@@ -72,7 +72,6 @@ from .choice import (
     model_chunks,
     row_chunks,
     run_entity,
-    run_match,
     run_prepared,
 )
 from . import expr as cexpr
@@ -1100,18 +1099,6 @@ class Project:
                 return None
         elif isinstance(model, ExtensionModel):
             raise SpecError(f"{model.name}: {step.target} is run by a model kind; name one with kind: in the step")
-        elif isinstance(model, EntityChoice) and model.match is not None:
-            result = run_match(
-                model,
-                compiled,
-                snap,
-                ctx.table(model.chooser),
-                ctx.table(model.alternatives),
-                self.world,
-                streams=self.streams,
-                kind=ctx.mode,
-                table=ctx.table,
-            )
         elif isinstance(model, EntityChoice):
             result = run_entity(
                 model,

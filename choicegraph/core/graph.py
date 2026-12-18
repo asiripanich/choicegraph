@@ -670,8 +670,6 @@ def _add_step(
         if model.capacity:
             c = model.capacity
             detail.append(f"capacity: {c.supply}" + (f" for {c.demand}" if c.demand else "") + f", {c.balance}")
-        if model.match:
-            detail.append("match: stable pairs" + (f" by {', '.join(model.match.by)}" if model.match.by else ""))
         reads = model.reads()
         if alts not in decl.entities:
             g.problems.append(f"{where} {spec.name}: alternatives {alts!r} is not a declared entity")
@@ -679,13 +677,13 @@ def _add_step(
             _check_attrs(g, decl, t, where, spec.name, alts, reads["alternatives"], made, "alternatives")
         if chooser in decl.entities:
             _check_attrs(g, decl, t, where, spec.name, chooser, reads["chooser"], made, "chooser")
-        for m in model.measures + list(model.match.measures if model.match else ()):
-            if m.measure not in decl.measures:
-                g.problems.append(f"{where} {spec.name}: reads {m.measure}, which no loaded package publishes")
-            elif m.measure not in pkg.reads:
-                g.problems.append(f"{where} {spec.name}: reads {m.measure}; list it under reads: in package.yaml")
-        measures = [m.measure for m in model.measures]
-        t.read("measures", [m.measure for m in model.measures + list(model.match.measures if model.match else ())])
+        for ref in model.measures:
+            if ref.measure not in decl.measures:
+                g.problems.append(f"{where} {spec.name}: reads {ref.measure}, which no loaded package publishes")
+            elif ref.measure not in pkg.reads:
+                g.problems.append(f"{where} {spec.name}: reads {ref.measure}; list it under reads: in package.yaml")
+        measures = [ref.measure for ref in model.measures]
+        t.read("measures", measures)
         refs = spec.requires()
         t.read("skims", [r.skim for r in refs if r.ns in SKIM_NS])
     else:

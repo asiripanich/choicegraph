@@ -260,7 +260,7 @@ def link_path(decl, entity: str, target: str) -> list[str] | None:
 
 
 # The scope of the model step running now, set by the project around each step, so every
-# kind that logs reasons (run_named, run_entity, run_match) keeps the same choosers.
+# kind that logs reasons (run_named, run_entity) keeps the same choosers.
 SCOPE: ContextVar[Scope | None] = ContextVar("reasons_scope", default=None)
 
 

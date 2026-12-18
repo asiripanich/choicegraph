@@ -66,7 +66,6 @@ from ..spec import (
 from . import expr as cexpr
 from .extensions import find_spec_type
 from .capacity import Capacity, CapacityResult, balance
-from .match import Match, stable_match
 from .reasons import keep_mask
 from ..no_alternative import BlankUtilities
 from .skip import SKIPPER, skip_choosers
@@ -97,7 +96,6 @@ class EntityChoice:
     measures: list[MeasureRef] = field(default_factory=list)
     capacity: Capacity | None = None
     source: str = ""
-    match: Match | None = None
 
     @property
     def name(self) -> str:
@@ -125,19 +123,6 @@ class EntityChoice:
             if self.capacity.demand:
                 chooser.add(self.capacity.demand)
         measures = list(self.measures)
-        if self.match is not None:  # the reply reads the other way round
-            assert isinstance(self.match.spec, ChoiceModel)
-            for r in self.match.spec.requires():
-                if r.ns == "dest":
-                    if not r.name.startswith("_m"):
-                        chooser.add(r.name)
-                elif r.ns == "chooser":
-                    alt.add(r.name)
-                else:
-                    other.add(str(r))
-            chooser |= {m.at for m in self.match.measures} | set(self.match.by)  # by: splits both sides
-            alt |= set(self.match.by)
-            measures += self.match.measures
         alt |= {m.at for m in self.measures}
         return {"alternatives": alt, "chooser": chooser, "other": other, "measures": {m.measure for m in measures}}
 
@@ -258,7 +243,6 @@ def parse_entity_choice(raw: dict, source: str = "") -> EntityChoice:
         "utility",
         "available",
         "capacity",
-        "match",
         "coefficients",
         "description",
         "reasons",
@@ -274,29 +258,11 @@ def parse_entity_choice(raw: dict, source: str = "") -> EntityChoice:
         name, chooser, alts, raw["utility"], raw.get("available"), coefficients, f"{name}.utility"
     )
     cap = Capacity.parse(raw["capacity"], name) if raw.get("capacity") else None
-    match = None
-    if raw.get("match") is not None:
-        if cap is not None:
-            raise SpecError(
-                f"{name}: capacity: and match: don't go together; a match gives each alternative to one chooser at most"
-            )
-        match = Match.parse(raw["match"], name)
-        # the other side's view: the alternatives choose among the choosers, in the same words
-        reply, reply_measures = _entity_spec(
-            name,
-            alts,
-            chooser,
-            match.reply or raw["utility"],
-            raw.get("available"),
-            coefficients,
-            f"{name}.match.reply",
-        )
-        match = Match(match.reply, match.by, reply, tuple(reply_measures))
     if "reasons" in raw:
         from .reasons import parse_reasons
 
         spec = replace(spec, reasons=parse_reasons(raw["reasons"], name))
-    return EntityChoice(spec, chooser, cfilter, alts, afilter, measures, cap, source, match)
+    return EntityChoice(spec, chooser, cfilter, alts, afilter, measures, cap, source)
 
 
 class ExtensionModel:
@@ -372,8 +338,7 @@ def overlay_constants(model, constants) -> None:
     if isinstance(model, ExtensionModel):
         specs = model.specs()
     elif isinstance(model, EntityChoice):
-        match = model.match.spec if model.match is not None and isinstance(model.match.spec, ChoiceModel) else None
-        specs = [model.spec, *([match] if match is not None else [])]
+        specs = [model.spec]
     else:
         specs = [model]
     for spec in specs:
@@ -743,7 +708,7 @@ ALL_AT_ONCE: ContextVar[list[str] | None] = ContextVar("all_at_once", default=No
 @contextmanager
 def all_at_once(reason: str) -> Iterator[None]:
     """Bind the model to every row at once inside, whatever the step's chunk_mb, for a
-    computation that needs them all together (capacity balancing, a stable match). The
+    computation that needs them all together (capacity balancing). The
     reason goes on the step's progress row, so a run says which steps ran unbounded and why."""
     if (reasons := ALL_AT_ONCE.get()) is not None and reason not in reasons:
         reasons.append(reason)
@@ -1181,145 +1146,6 @@ def _entity_part(model: EntityChoice, compiled, bound, alternatives: pl.DataFram
         errors=lambda draws, rows: pick_with_errors(  # an error per chooser and entity, by their keys
             U if rows is None else U[rows], ids if rows is None else ids[rows], alt_keys(alt_ids), draws
         ),
-    )
-
-
-MAX_PAIRS = 25_000_000  # chooser x alternative pairs in one market; split bigger ones with match: {by: [...]}
-
-
-def run_match(
-    model: EntityChoice,
-    compiled: CompiledModel,
-    snap,
-    choosers: pl.DataFrame,
-    alternatives: pl.DataFrame,
-    world,
-    *,
-    streams: RandomStreams,
-    kind: str = "micro",
-    table=None,
-) -> ChoiceResult:
-    """A choice among entities with match:, solved as a stable matching (core/match.py).
-
-    Logs one row per matched pair, keyed by the chooser, with the chosen
-    alternative's key. prob is the chooser's logit probability of that
-    alternative before the match (its own utility, no errors), logsum the
-    chooser's logsum over the alternatives it could pair with."""
-    m = model.match
-    assert m is not None and isinstance(m.spec, ChoiceModel)
-    where = f"{model.name}.match"
-    if kind != "micro":
-        raise SpecError(f"{where}: a match pairs single rows, so it runs in micro mode only")
-    decl = world.decl
-    ckey, akey = decl.entities[model.chooser].key, decl.entities[model.alternatives].key
-    if model.chooser_filter:
-        choosers = choosers.filter(cexpr.to_polars(cexpr.parse(model.chooser_filter), schema=choosers.schema))
-    if model.alt_filter:
-        alternatives = alternatives.filter(cexpr.to_polars(cexpr.parse(model.alt_filter), schema=alternatives.schema))
-    for side, df in (("choosers", choosers), ("alternatives", alternatives)):
-        if df.height and (df["weight"] != 1).any():
-            raise DataError(f"{where}: the {side} have weights other than 1; a match pairs single rows")
-        if df.height and int(df[ckey if side == "choosers" else akey].max()) >= 2**32:
-            raise DataError(f"{where}: keys of 2**32 or more can't key the pair draws")
-        missing = [b for b in m.by if b not in df.columns]
-        if missing:
-            raise DataError(f"{where}: by: names {missing}, which the {side} lack")
-    if model.chooser == model.alternatives and choosers.height and alternatives.height:
-        both = np.intersect1d(choosers[ckey].to_numpy(), alternatives[akey].to_numpy())
-        if both.size:
-            raise DataError(
-                f"{where}: {both.size} {model.chooser} are both choosers and alternatives "
-                f"(e.g. {both[:3].tolist()}); a match needs two sides that don't overlap"
-            )
-    alternatives = _with_measures(model.name, model.measures, alternatives, model.alternatives, world)
-    choosers = _with_measures(model.name, m.measures, choosers, model.chooser, world)
-    reply = compile_model(m.spec, model.spec.coefficients)
-    for c in (compiled, reply):
-        c.allow_stranded = True  # a row may have nobody it would pair with
-    stream = streams.step(f"{model.name}.match")
-    if m.by:
-        groups = choosers.select(m.by).unique().join(alternatives.select(m.by).unique(), on=list(m.by)).rows()
-    else:
-        groups = [()]
-    parts = []
-    for g in groups:
-        ch, al = choosers, alternatives
-        for col, v in zip(m.by, g):
-            ch, al = ch.filter(pl.col(col) == v), al.filter(pl.col(col) == v)
-        if not (ch.height and al.height):
-            continue
-        if ch.height * al.height > MAX_PAIRS:
-            raise DataError(
-                f"{where}: {ch.height} choosers x {al.height} alternatives is more than "
-                f"{MAX_PAIRS:,} pairs; split the market with match: {{by: [...]}}"
-            )
-        ctx = snap.context(model.chooser, choosers=ch, alternatives=model.alternatives, alt_table=al, table=table)
-        with all_at_once("a stable match needs every pair in its market (match: by: splits markets)"):
-            bound = compiled.bind(ctx, ch)
-            back = reply.bind(
-                snap.context(model.alternatives, choosers=al, alternatives=model.chooser, alt_table=ch, table=table),
-                al,
-            )
-        UA, UB = bound.utilities(), back.utilities()
-        a_ids, b_ids = bound.ids.astype(np.int64), bound.alt_ids.astype(np.int64)
-        pair = (a_ids.astype(np.uint64)[:, None] << np.uint64(32)) | b_ids.astype(np.uint64)[None, :]
-        e = stream.gumbel(pair.ravel(), 2).reshape(len(a_ids), len(b_ids), 2)
-        partner = stable_match(UA + e[:, :, 0], UB + e[:, :, 1].T)
-        rows = np.flatnonzero(partner >= 0)
-        if not rows.size:
-            continue
-        cols = partner[rows]
-        top = np.max(np.where(np.isfinite(UA), UA, -np.inf), axis=1, keepdims=True)
-        with np.errstate(invalid="ignore"):
-            ex = np.exp(UA - top)
-            P = ex / ex.sum(axis=1, keepdims=True)
-            LS = (top + np.log(ex.sum(axis=1, keepdims=True)))[:, 0]
-        keep = keep_mask(model.chooser, a_ids[rows])  # whose reasons the log keeps (log: reasons:)
-        rr, cr = (rows, cols) if keep is None else (rows[keep], cols[keep])
-        r = _reasons(bound, bound.fixed, np.nan_to_num(P), rr, cr, _fixed_name(compiled))
-        reasons = r.with_columns(
-            key=pl.Series(a_ids[rr]).gather(r["row"]), option=pl.Series(b_ids[cr]).gather(r["row"])
-        ).drop("row")
-        w = bound.choosers["weight"].to_numpy().astype(float)
-        parts.append(
-            ChoiceResult(
-                model.name,
-                model.chooser,
-                a_ids[rows],
-                b_ids[cols],
-                P[rows, cols],
-                LS[rows],
-                w[rows],
-                kind,
-                alternatives=model.alternatives,
-                reasons=reasons,
-            )
-        )
-    if not parts:
-        return ChoiceResult(
-            model.name,
-            model.chooser,
-            np.empty(0, np.int64),
-            np.empty(0, np.int64),
-            np.empty(0),
-            np.empty(0),
-            np.empty(0),
-            kind,
-            alternatives=model.alternatives,
-        )
-    rparts = [p.reasons for p in parts if p.reasons is not None]
-    cat = lambda f: np.concatenate([getattr(p, f) for p in parts])
-    return ChoiceResult(
-        model.name,
-        model.chooser,
-        cat("keys"),
-        cat("options"),
-        cat("prob"),
-        cat("logsum"),
-        cat("weight"),
-        kind,
-        alternatives=model.alternatives,
-        reasons=pl.concat(rparts) if rparts else None,
     )
 
 
