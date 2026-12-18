@@ -3,6 +3,7 @@
 import os
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 import polars as pl
 import pytest
@@ -101,3 +102,33 @@ def test_mtc_households_with_children_get_escort_tours_and_trips(tmp_path):
         on=["bundle", "destination", "escort_participants"],
     )
     assert ride.height > 0 and (ride["trip_mode"] == ride["chauf_mode"]).all()
+
+
+def test_pure_escort_pick_up_chain_joins_up_from_the_tours_destination():
+    """The tour's way out ends at its destination, the first school; its inbound trips start there."""
+    from choicegraph.extensions.activitysim.escorting import _pure_escort_tours
+
+    ents = {"tours": SimpleNamespace(key="tour_id", attrs=[])}
+    ctx = SimpleNamespace(
+        project=SimpleNamespace(declarations=SimpleNamespace(entities=ents)),
+        world=SimpleNamespace(add=lambda *a: None, link=lambda *a: None),
+        new_keys=lambda name, chauffeur, num: chauffeur * 100 + num,
+    )
+    b = pl.DataFrame(
+        {
+            "bundle_id": [1, 2],
+            "household": [1, 1],
+            "chauffeur": [5, 5],
+            "direction": ["inbound", "outbound"],
+            "escort_type": ["pure_escort"] * 2,
+            "num_escortees": [2, 2],
+            "school_destinations": [[10, 20]] * 2,
+            "school_starts": [[8, 9]] * 2,
+            "school_ends": [[15, 16]] * 2,
+        }
+    )
+    pe = _pure_escort_tours(ctx, b).sort("bundle_id")
+    assert pe["destination"].to_list() == [10, 20]  # pick-up: first school; drop-off: last
+    inbound = [t for t in trips(direction="inbound", escort_type="pure_escort") if t[0] == 50 and not t[1]]
+    assert inbound[0][3] == pe["destination"][0]  # the first inbound trip starts where the way out ended
+    assert all(a[4] == b[3] for a, b in zip(inbound, inbound[1:]))

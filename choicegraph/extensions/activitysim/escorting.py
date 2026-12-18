@@ -28,9 +28,10 @@ tours makes the escort_bundles rows from the outbound_cond and inbound choices: 
 children a chauffeur takes together, in drop-off order (nearest school first, by the
 `order` column) or pick-up order (farthest first), with each child's first school tour.
 A ride share bundle rides on the chauffeur's first mandatory tour; a pure escort bundle
-gets a non-mandatory escort tour of its own from home to the last school, starting
-(outbound) or ending (inbound) at the school hours, its other end left to
-non-mandatory tour scheduling. The escorted tours are marked (tours.school_esc_outbound,
+gets a non-mandatory escort tour of its own, starting (outbound) or ending (inbound) at
+the school hours, its other end left to non-mandatory tour scheduling. A drop-off tour's
+destination is the last school (the way out visits each school in turn); a pick-up tour's
+is the first school, where its way out ends and the pick-ups start. The escorted tours are marked (tours.school_esc_outbound,
 school_esc_inbound: ride_share or pure_escort), the chauffeur tours get num_escortees,
 and the tours move to the bundle's hours: an outbound bundle's start to the first school
 start, an inbound one's end to the last school end. Every tour's hours go into its
@@ -54,6 +55,9 @@ trip modes.
 
 Where this differs from ActivitySim 1.6.0, on purpose:
 
+- a pure escort pick-up tour of several children has the first school as its destination,
+  so its trips join up (home, first school, next school, home); ActivitySim sets the last
+  school, and its way out then ends at a school its pick-ups do not start from;
 - an escorted tour's duration is end - start after its hours move (ActivitySim keeps the
   old duration);
 - a child escorted home only starts the first trip home at school (ActivitySim starts it
@@ -230,15 +234,18 @@ def _bundles(ctx, order: pl.DataFrame, tours_now: pl.DataFrame) -> pl.DataFrame:
 
 
 def _pure_escort_tours(ctx, b: pl.DataFrame) -> pl.DataFrame:
-    """Add a tour from home for each pure escort bundle: its chauffeur's, to the last school,
-    starting (outbound) or ending (inbound) at the school times; end equals start until
-    non-mandatory tour scheduling gives the other half its hours."""
+    """Add a tour from home for each pure escort bundle: its chauffeur's, to the last school
+    (drop-off) or the first school (pick-up, where the pick-ups start), starting (outbound)
+    or ending (inbound) at the school times; end equals start until non-mandatory tour
+    scheduling gives the other half its hours."""
     (tkey,) = _keys(ctx, "tours")
     out = pl.col("direction") == "outbound"
     pe = (
         b.filter(pl.col("escort_type") == "pure_escort")
         .with_columns(
-            destination=pl.col("school_destinations").list.last(),
+            destination=pl.when(out)
+            .then(pl.col("school_destinations").list.last())
+            .otherwise(pl.col("school_destinations").list.first()),
             start=pl.when(out).then(pl.col("school_starts").list.first()).otherwise(pl.col("school_ends").list.last()),
         )
         .sort(["household", "chauffeur", "start", "bundle_id"])

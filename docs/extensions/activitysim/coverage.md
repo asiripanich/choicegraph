@@ -59,8 +59,11 @@ project's README and `benchmarks/activitysim/results/mtc_full_parity.json`).
   shopping accessibility that is 0 here.
 - ARC's trip timing ignores escort trips.
 - School escorting differs on purpose: tour duration is recomputed, an escortee
-  dropped off only on the way back starts at school, and a trip's num_escortees is a
-  true count (ActivitySim gives 1 to every trip).
+  dropped off only on the way back starts at school, a trip's num_escortees is a
+  true count (ActivitySim gives 1 to every trip), a pick-up tour of several children
+  has the first school as its destination so its trips join up (ActivitySim uses the
+  last), and the trip mode copy goes from the chauffeur to the child (ActivitySim's
+  runs backwards, so a driver can take a child's mode).
 - Transit skim eligibility (TRANSIT_SKIMS_FOR_ELIGIBILITY) is a zone column the
   project gives.
 - The starter MTC project uses prototype_mtc's specs, so mode choice costs a mile
