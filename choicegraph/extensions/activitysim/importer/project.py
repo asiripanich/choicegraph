@@ -459,10 +459,10 @@ def import_model(
                 sample.yaml["model"] = f"{model}_sample"
                 sample.yaml.pop("not_imported", None)
                 sample.yaml["coefficients"] = f"{model}.csv"
-                extra = sample.coefficients.filter(~pl.col("name").is_in(got.coefficients["name"].to_list()))
-                if not extra.is_empty():
+                sample_only = sample.coefficients.filter(~pl.col("name").is_in(got.coefficients["name"].to_list()))
+                if not sample_only.is_empty():
                     # a sample spec with rows of its own (ARC's, named by their labels): their numbers go in the file too
-                    got.coefficients = pl.concat([got.coefficients, extra], how="diagonal_relaxed")
+                    got.coefficients = pl.concat([got.coefficients, sample_only], how="diagonal_relaxed")
                 (folder / f"{model}_sample.yaml").write_text(imp.dump_yaml(sample.yaml))
         if over.get("logsum") is not None and part:  # a mandatory tour's logsum, computed for each tdd
             tables.alt_derived.setdefault("tdd_alts", {}).update(scheduling.tdd_columns(cfgs, list(over["parts"])))
@@ -680,7 +680,7 @@ def _finish(got: imp.Imported, entry: dict, tables: Tables, wiring: dict, over: 
     if strip:
         alts = got.yaml["alternatives"]
         if all(re.fullmatch(rf"{strip}\d+(?:plus)?", a) for a in alts):  # car3plus is 3
-            rename = {a: int(re.search(r"\d+", a).group()) for a in alts}
+            rename = {a: int(re.findall(r"\d+", a)[0]) for a in alts}
             got.yaml["alternatives"] = list(rename.values())
             got.coefficients = got.coefficients.rename(
                 {a: str(i) for a, i in rename.items() if a in got.coefficients.columns}

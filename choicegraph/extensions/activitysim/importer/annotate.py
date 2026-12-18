@@ -720,7 +720,7 @@ class State:
         return name
 
 
-def _through(expr: ast.AST, col: str) -> ast.AST:
+def _through(expr: ast.expr, col: str) -> ast.expr:
     """A column of the zone an expression gives: where(c, a, b) -> where(c, a.col, b.col)."""
     if isinstance(expr, ast.Call) and isinstance(expr.func, ast.Name) and expr.func.id == "where":
         return ast.Call(expr.func, [expr.args[0], _through(expr.args[1], col), _through(expr.args[2], col)], [])
