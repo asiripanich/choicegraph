@@ -35,7 +35,7 @@ def _front_matter(skill: Path) -> dict:
 
 
 def test_there_are_skills():
-    assert [p.name for p in FOLDERS] == ["choicegraph-specs"]
+    assert [p.name for p in FOLDERS] == ["choicegraph-own-step", "choicegraph-projects", "choicegraph-specs"]
 
 
 @pytest.mark.parametrize("skill", FOLDERS, ids=lambda p: p.name)
@@ -88,6 +88,61 @@ def test_a_docs_page_becomes_plain_markdown():
     for bad in ("```{toctree}\nx\n```\n", ":::{warning}\nx\n:::\n", "see {doc}`other`\n"):
         with pytest.raises(SystemExit):
             convert(bad, "models/page.md", {})
+
+
+def test_a_literalinclude_becomes_the_code_it_quotes():
+    convert = _script().convert
+    page = (
+        "```{literalinclude} ../examples/own_code/packages/mysteps/steps.py\n:pyobject: cars_per_worker\n"
+        ":caption: steps.py\n```\n\n"
+        '```{literalinclude} ../examples/own_code/packages/mysteps/package.yaml\n:start-at: "  - stage: cars"\n```\n\n'
+        '```{literalinclude} ../examples/own_code/project.yaml\n:start-at: "packages:"\n:end-before: "run:"\n```\n\n'
+        "```{raw} html\n:file: picture.html\n```\n\n(label)=\nafter\n\n:::{important}\nCare.\n:::\n"
+    )
+    out = convert(page, "page.md", {})
+    assert "`steps.py`:\n\n```python\ndef cars_per_worker(households: pl.DataFrame)" in out
+    assert "```yaml\n  - stage: cars\n    python: steps.cars_per_worker" in out
+    assert "```yaml\npackages: [activitysim, mysteps]" in out and "run:" not in out.split("```yaml")[2].split("```")[0]
+    assert "picture.html" not in out and "(label)=" not in out and "> Care." in out
+    with pytest.raises(SystemExit):
+        convert(
+            "```{literalinclude} ../examples/own_code/project.yaml\n:start-at: nothing like this\n```\n", "page.md", {}
+        )
+
+
+def test_a_planned_section_is_left_out_of_a_copy():
+    page = "# T\n\n:::{note}\n**Planned:** x\n:::\n\n## Built\n\nyes\n\n## Later\n\n:::{note}\n**Planned**\n:::\n\n```sh\n# not a heading\n```\n\n## Next\n\nkept\n"
+    out = _script().drop_planned(page)
+    assert "# T" in out and "yes" in out and "kept" in out
+    assert "Later" not in out and "not a heading" not in out
+
+
+def test_the_own_step_skill_shows_the_tested_example_code():
+    """The snippets of choicegraph-own-step that are examples/own_code's own are copied from it, not retyped."""
+    skill = (SKILLS / "choicegraph-own-step" / "SKILL.md").read_text(encoding="utf-8")
+    code = (ROOT / "examples" / "own_code" / "packages" / "mysteps" / "steps.py").read_text(encoding="utf-8")
+    for name in ("cars_per_worker", "car_sufficiency"):
+        snippet = next(body for info, body in BLOCK.findall(skill) if f"def {name}(" in body)
+        assert snippet.split("\n\n\n", 1)[-1].strip() in code, name
+    summaries = (ROOT / "examples" / "own_code" / "packages" / "mysteps" / "models" / "summaries.yaml").read_text()
+    assert (
+        "  car_sufficiency: {python: steps.car_sufficiency, reads: [households.auto_ownership, households.cars_per_worker]}"
+        in summaries
+    )
+    assert (
+        "  car_sufficiency: {python: steps.car_sufficiency, reads: [households.auto_ownership, households.cars_per_worker]}"
+        in skill
+    )
+
+
+def test_the_projects_skill_commands_make_and_check_a_project(tmp_path, monkeypatch):
+    """`choicegraph new NAME --from FOLDER`, then `choicegraph lint`, as the skill's steps 1 and 3 say."""
+    from choicegraph.cli import main
+
+    monkeypatch.chdir(tmp_path)
+    assert main(["new", "mine", "--from", str(ROOT / "tests" / "data" / "city")]) == 0
+    assert (tmp_path / "mine" / "project.yaml").is_file()
+    assert main(["lint", "mine"]) == 0
 
 
 @pytest.mark.parametrize("skill", FOLDERS, ids=lambda p: p.name)
