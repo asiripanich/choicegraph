@@ -3,7 +3,7 @@
 All notable changes to choicegraph are listed here. This is an early release: interfaces
 can change between releases, and no compatibility shims are kept.
 
-## 0.1.0
+## 0.1.0 (2026-12-18)
 
 First release on PyPI. A run is one year: one state of every table, no history.
 

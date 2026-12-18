@@ -1,6 +1,6 @@
 # Skim reading for choicegraph: root cause, benchmark, recommendation
 
-*2026-12-12. Measured on synthetic STM-sized skims in a cloud container (4 cores, 15 GB RAM, local SSD at about 2.5 GB/s). Treat the absolute times as indicative: TfNSW's remote machines will differ, but the ratios should hold.*
+*2026-12-12. Measured on synthetic STM-sized skims in a cloud container (4 cores, 15 GB RAM, local SSD at about 2.5 GB/s). Treat the absolute times as indicative: other machines will differ, but the ratios should hold.*
 
 ## Recommendation in one paragraph
 
@@ -60,7 +60,7 @@ Mode shares are identical to 4 decimals.
 ## Trade-offs
 
 - **Disk space:** the store is 6.0 GB against 4.9 GB of OMX here (+22%). Real double-precision OMX compresses worse, so the gap may close. At 300 matrices that's about 30 GB per scenario on local disk.
-- **Network drive:** I couldn't measure a real SMB share. This container's shared folder is a remote mount with a local cache, so its reads came back at local speed and say nothing about TfNSW's drive. On a share, a memory map turns every cold lookup into a small network read, which is exactly what latency punishes. Hence: sync once to local disk per machine (one sequential copy, then every process uses the local copy), or run `store.prefetch()` to read the needed matrices sequentially first. At an assumed 1 Gbit/s, moving 6 GB takes about 50 s, against about 40 s plus 51 s to decompress for the 4.9 GB OMX. Copying the store to local disk is the decided route; time one real copy from the shared drive to confirm it.
+- **Network drive:** I couldn't measure a real SMB share. This container's shared folder is a remote mount with a local cache, so its reads came back at local speed and say nothing about a real network drive. On a share, a memory map turns every cold lookup into a small network read, which is exactly what latency punishes. Hence: sync once to local disk per machine (one sequential copy, then every process uses the local copy), or run `store.prefetch()` to read the needed matrices sequentially first. At an assumed 1 Gbit/s, moving 6 GB takes about 50 s, against about 40 s plus 51 s to decompress for the 4.9 GB OMX. Copying the store to local disk is the decided route; time one real copy from a network drive to confirm it.
 - **Read-ahead:** turning it off (`access="random"`) sounded right for scattered OD lookups but measured 10 times slower (59 s vs 6 s for 1M tours cold), so the store leaves it on.
 - **Tooling that still needs OMX:** `export_omx()` writes a standard chunked, gzip OMX from the store, with the original matrix names and zone mapping. Emme, Cube, TransCAD, ActivitySim and OMX viewers keep working off OMX. Each `.npy` also opens on its own in NumPy, R (`RcppCNPy`) and others.
 - **Why not Feather or Parquet:** a wide table (one column per matrix, 25M rows) works but adds nothing over `.npy`, and rewriting one matrix means rewriting the file. Parquet can't be memory-mapped. ActivitySim 1.6 can read Parquet skims, which helps exchange only.
