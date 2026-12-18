@@ -378,8 +378,10 @@ Four causes explain every gap that is bigger than chance. Three are ActivitySim'
 shared:
 
 1. **A school pick-up of two or more children goes to the wrong school first, in both tools.**
-   About 28,000 tours in a full run. ActivitySim never visits the first school; choicegraph's trip chain jumps from one
-   school to the other. This is a real bug in choicegraph's output and is not fixed yet.
+   28,253 tours in the full run. ActivitySim never visits the first school; choicegraph's trip chain jumped from one
+   school to the other. choicegraph's side is fixed in [PR 438](https://github.com/asiripanich/choicegraph/pull/438):
+   on the full region, broken trip chains went from 28,253 to 0, in 393 s instead of 388 s and with the same 15.5 GB
+   of own memory. The comparison above was made before the fix and has not been repeated.
 2. **ActivitySim copies escort trip modes the wrong way.** The driver takes the last child's mode
    and the children keep their own. Walk is 11.79% of trips in ActivitySim and 11.05% in
    choicegraph. Leave out escorted trips and no mode share differs by more than 0.024 points.
