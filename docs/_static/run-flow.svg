@@ -1,7 +1,6 @@
-<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 568" role="img" aria-label="How a run flows. Project files are checked and compiled; inside one model year the model steps read and write the world store and read the shared skim store; their choices go to the choice log; road assignment turns the trips into new skims and the year repeats until trips settle. Checkpoints save the world after a step, and calls and outputs read the run.">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 568" role="img" aria-label="How a run flows. Project files are checked and compiled; inside a run the model steps read and write the world store and read the shared skim store; their choices go to the choice log; road assignment turns the trips into new skims and the run repeats until trips settle. Checkpoints save the world after a step, and calls and outputs read the run.">
   <defs><marker id="cg-runhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
   <rect class="cg-zone" x="24" y="140" width="712" height="304" rx="14"/>
-  <text class="cg-name" x="152" y="164">One model year</text>
   <text class="cg-sub" x="620" y="430" text-anchor="middle">repeats until trips settle</text>
   <rect class="cg-box" x="40" y="20" width="200" height="88" rx="10"/>
   <text class="cg-name" x="54" y="45">Project files</text>

@@ -101,7 +101,7 @@ what models read, and the operating system can drop those pages under pressure.
 
 ## The skims catalog
 
-`skims:` in `project.yaml` names the store the run reads. A run is one year, so there is one:
+`skims:` in `project.yaml` names the store the run reads. A run reads one store, so there is one:
 
 ```yaml
 skims: {store: skims/base, omx: assign/base.omx}   # converted to the store on first use
