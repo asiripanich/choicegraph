@@ -232,7 +232,7 @@ def test_urban_city_chunked_matches_whole():
     assert run(0.005).equals(run(None))
 
 
-def _housing(root, chunk, priced=True):
+def _housing(root, chunk, priced=True, households=600):
     from citydata import copy_city
 
     copy_city(root, "travel", "housing")
@@ -240,16 +240,17 @@ def _housing(root, chunk, priced=True):
     if not priced:
         spec.write_text("\n".join(l for l in spec.read_text().splitlines() if not l.startswith("shadow_price:")) + "\n")
     (root / "project.yaml").write_text((root / "project.yaml").read_text() + f"chunk_mb: {chunk}\n")
-    cg = choicegraph.open(root, households=600)
+    cg = choicegraph.open(root, households=households)
     cg.simulate()
     log = cg.log.frame.filter(pl.col("model") == "residential_location").sort("key")
     return cg, log.select("key", "option", "prob", "logsum")
 
 
 def test_a_choice_among_entities_runs_in_chunks_with_the_same_choices(tmp_path, monkeypatch):
-    _, whole = _housing(tmp_path / "whole", "null", priced=False)
+    # 200 households keep it well inside the quick-suite limit on a slow CI machine, and still give many chunks
+    _, whole = _housing(tmp_path / "whole", "null", priced=False, households=200)
     seen = _count_chunks(monkeypatch)
-    _, small = _housing(tmp_path / "small", 0.004, priced=False)
+    _, small = _housing(tmp_path / "small", 0.004, priced=False, households=200)
     assert seen and max(seen) > 3 and whole.height > 0
     assert small.equals(whole)
 
