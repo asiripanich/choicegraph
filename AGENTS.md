@@ -15,7 +15,7 @@ uv run pytest -n 0                                                 # the same in
 uv run pytest --runslow                                            # also run tests marked slow (Numba compilation, large examples)
 uv run pytest --runbenchmark                                       # also run tests marked benchmark (need external data)
 uv run pytest -q --runslow                                         # every test, as CI runs them on main (a PR runs the affected ones, below)
-uv run python scripts/ci_tests.py                                  # what CI runs: only the tests a PR's change affects, or every test (below)
+uv run pytest -q --runslow                                         # what CI runs: only the tests a PR's change affects, or every test (below)
 uv run ruff check .                                                # lint (bug rules only); CI fails on any finding
 uv run ruff format --check .                                       # formatting; run `uv run ruff format .` to fix
 uv run mypy                                                        # mypy on choicegraph/ at its default level; CI fails on any error
@@ -35,6 +35,7 @@ uv run choicegraph coefficients SPEC NAMES                         # print a spe
 uv run choicegraph spec WHAT                                       # show how a model spec reads: spec show SPEC prints its terms and attributes
 uv run choicegraph tables PROJECT                                  # describe every table as Markdown: its columns, units, ranges, codes and links
 uv run choicegraph schema PROJECT                                  # write JSON Schemas so editors check and complete the project's YAML
+uv run choicegraph skills ACTION                                   # install or list the agent skills this version ships, for the agents that write specs and projects
 uv run sphinx-build -W --keep-going -b html docs docs/_build/html  # docs build; manual-only workflow
 ```
 <!-- END GENERATED: commands -->
@@ -44,12 +45,8 @@ Linux Docker containers or, without Docker, directly on the machine; when GitHub
 merge and record the results in the PR.
 
 `.github/workflows/tests.yml` and `docs-check.yml` run on GitHub's own runners (`ubuntu-latest`), never on a
-self-hosted one, because a PR from a fork runs them. The kernel cache and main's test record come from `actions/cache`.
-A PR runs only the tests its change affects (pytest-testmon, `scripts/ci_tests.py`): a green push to main runs
-every test traced and saves the record the PRs compare with. A PR runs every test instead when the record is missing
-or when a file that testmon cannot see changed since it: anything except `.py` under `choicegraph/` or `tests/`
-(docs and text files aside), `tests/conftest.py`, or code that runs in spawned processes (`blocks.py`, `team.py`,
-`combine.py`, `passes.py`, `merge.py`, `compile_kernels.py`). Locally, run only the quick relevant tests.
+self-hosted one, because a PR from a fork runs them. The kernel cache comes from `actions/cache`.
+Every run, PR or main, runs every test (`pytest -q --runslow`). Locally, run only the quick relevant tests.
 
 uv manages the environment: change dependencies with `uv add`/`uv remove` (or edit
 `pyproject.toml` and run `uv lock`) and commit `uv.lock`. Run the checks listed above
@@ -71,6 +68,10 @@ export UV_CACHE_DIR="$TMPDIR/uv-cache"    # keep it set for later uv commands
 AR="$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/bin/ar" uv sync --extra aequilibrae
 ```
 
+Agent skills (`choicegraph/skills/<name>/SKILL.md`, in the wheel) are for the agents of people who use choicegraph, not for working on this repo. `reference/` holds
+the docs pages they read, copied as plain Markdown, and the help of every command: never edit it, change `docs/` or the parser and run `python scripts/update_skills.py`
+(`tests/test_skills.py` fails while it is stale and checks that each spec example lints and each `choicegraph ...` a skill names exists). `.claude/skills/<name>` links to the
+package copy, so this repo's agents use the same skills.
 Importing ActivitySim configs: `choicegraph import activitysim CONFIGS_DIR OUT_DIR` (`extensions/activitysim/importer/`: `spec.py` converts one spec, `project.py` a whole folder, `annotate.py` annotate and preprocessor CSVs,
 `wiring.yaml` holds what ActivitySim's names and configs don't say). Porting one ActivitySim model: `benchmarks/activitysim/scripts/asim_spec.py` turns a spec
 CSV and its coefficients into a choicegraph spec and CSV (one term per row, one CSV
@@ -109,6 +110,7 @@ choicegraph/extensions/activitysim/projects/mtc/     # starter project on protot
 choicegraph/extensions/activitysim/projects/mwcog/   # starter project on prototype_mwcog data: work from home, transit passes, free parking, telecommute
 choicegraph/extensions/activitysim/projects/sandag/  # SANDAG ABM3 on its small sample: two zone systems, external travel (being ported)
 choicegraph/extensions/aequilibrae/                  # road assignment with AequilibraE, inside a demand and supply loop
+choicegraph/skills/                                  # agent skills that ship in the package (SKILL.md by hand, reference/ by scripts/update_skills.py)
 docs/                                                # Sphinx site: index (run picture), status.md, concepts/, models/, develop/ (developer guide), api/, extensions/
 examples/                                            # the example projects: mtc_region (the whole Bay Area, 50,000 households) is the one the docs' loop walkthrough runs; mtc_loop is its 25-zone base, which it extends
 examples/mtc_loop/                                   # prototype_mtc's 5,000 households with an AequilibraE road assignment loop: the small version, and the project mtc_region extends (needs data and a download)

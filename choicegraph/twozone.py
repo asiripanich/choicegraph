@@ -232,7 +232,9 @@ def write_two_zone_store(
     )
     with SmallZonesWriter(folder / "small", zones, large_zones, overwrite=overwrite) as w:
         for path, names in pairs.items():
-            df = pl.read_csv(path, columns=["OMAZ", "DMAZ", *names])
+            df = pl.read_csv(path, columns=["OMAZ", "DMAZ", *names]).with_columns(
+                pl.col("OMAZ", "DMAZ").cast(pl.Int64)  # a file that writes its zone numbers as 22635.0 (SEMCOG's)
+            )
             df = df.filter(pl.col("OMAZ").is_in(zones.tolist()) & pl.col("DMAZ").is_in(zones.tolist()))
             w.add_pairs(df["OMAZ"], df["DMAZ"], {n: df[n] for n in names})
     return folder

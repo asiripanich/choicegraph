@@ -322,3 +322,24 @@ def test_arc_imports_its_stop_frequency_whose_segments_have_different_alternativ
     report = import_project([_configs("prototype_arc")], tmp_path / "arc")
     stop = next(m for m in report.models if m.model == "stop_frequency")
     assert not stop.note.startswith("not imported")
+
+
+def test_the_import_skill_works_on_prototype_mtc(tmp_path):
+    """The commands of choicegraph-import-activitysim: import, a report with nothing left, the write_tables step, lint clean."""
+    import re
+    import textwrap
+
+    from choicegraph import cli
+    from choicegraph.core.graph import describe
+
+    skill = Path(__file__).parents[1] / "choicegraph/skills/choicegraph-import-activitysim/SKILL.md"
+    out = tmp_path / "prototype_mtc"
+    assert cli.main(["import", "activitysim", str(_configs()), str(out), "--name", "prototype_mtc"]) == 0
+    report = (out / "import_report.md").read_text()
+    assert "(0 not); 0 models not imported" in report
+    assert describe(out).problems == []
+
+    step = re.search(r"^ +(- use: activitysim\.write_tables\n(?: +(?!```)\S.*\n)+)", skill.read_text(), re.M)
+    package = out / "packages/activitysim/package.yaml"
+    package.write_text(package.read_text() + textwrap.dedent("   " + step.group(1)))
+    assert describe(out).problems == []

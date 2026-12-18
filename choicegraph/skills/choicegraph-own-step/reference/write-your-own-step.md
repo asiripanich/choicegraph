@@ -1,0 +1,221 @@
+<!-- Copied from docs/models/write-your-own-step.md by scripts/update_skills.py. Edit that page, not this copy. -->
+
+# Write your own step
+
+**Put a Python file in a package folder, list its function in `package.yaml`, and name the package in
+`project.yaml`.** That is a step of your own. Every step says which tables and columns it reads and
+writes, so `choicegraph lint` can check the run before it starts and a run in blocks knows where it may go.
+
+```
+myregion/
+  project.yaml                 packages: [activitysim, mysteps]
+                               run: [activitysim, mysteps]
+  packages/mysteps/
+    package.yaml               lists the step
+    steps.py                   your Python
+```
+
+The files below are the ones in [`examples/own_code`](https://cg.amarin.dev/examples.html#own_code), a project that runs
+the MTC models and adds its own code to them. The page quotes them from the example, so what you read is what
+is tested.
+
+## 1. A Python step
+
+`steps.py` is plain Polars. This function reads the households and gives each one a new column:
+
+`packages/mysteps/steps.py`:
+
+```python
+def cars_per_worker(households: pl.DataFrame) -> pl.DataFrame:
+    """Cars per worker, after auto ownership has run. A household with no workers divides by one."""
+    return households.select(
+        "household_id",
+        cars_per_worker=pl.col("auto_ownership") / pl.max_horizontal(pl.col("num_workers"), 1),
+    )
+```
+
+`package.yaml` names the function (`steps.cars_per_worker` is the file `steps.py`, the function
+`cars_per_worker`) and says what it reads and writes:
+
+`packages/mysteps/package.yaml`:
+
+```yaml
+  - stage: cars
+    python: steps.cars_per_worker
+    description: cars each household owns per worker, for the final households table
+    reads: [households.auto_ownership, households.num_workers]
+    writes: [households.cars_per_worker]
+```
+
+`project.yaml` then names the package, in two places:
+
+`project.yaml`:
+
+```yaml
+packages: [activitysim, mysteps]
+# mysteps.av runs before the long-term models (households meet in it, and in their location choices, so all three are
+# in the shared phase of a run in blocks), mysteps.cars after all of ActivitySim's models, and the final tables last
+run: [activitysim.accessibility, mysteps.av, activitysim.long_term, activitysim, mysteps, activitysim.outputs]
+```
+
+> When `project.yaml` has a `run:`, a package that is not named in it does not run, and nothing
+> says so except `choicegraph lint`, whose run order does not list it. Add a new package to `packages:` **and**
+> to `run:`.
+
+After that, any later step or summary can read `households.cars_per_worker`. The rules for the function (a
+table step, a step that takes `step`, `reads:` and `writes:`) are on [Python steps](steps.md).
+
+## 2. A summary
+
+A step that only counts something, or totals a column, is a [summary](summaries.md). It runs once on every
+household, at the end of the run, and writes a table to `outputs/<package>/summaries/`:
+
+`packages/mysteps/steps.py`:
+
+```python
+def car_sufficiency(households: pl.DataFrame) -> pl.DataFrame:
+    """How many households have no car, fewer cars than workers, or enough cars."""
+    group = (
+        pl.when(pl.col("auto_ownership") == 0)
+        .then(pl.lit("no car"))
+        .when(pl.col("cars_per_worker") < 1)
+        .then(pl.lit("fewer cars than workers"))
+        .otherwise(pl.lit("enough cars"))
+    )
+    return households.group_by(group.alias("group")).agg(households=pl.len()).sort("group")
+```
+
+`packages/mysteps/models/summaries.yaml`:
+
+```yaml
+# written to summaries/car_sufficiency.csv and summaries/av_ownership.csv by a run saved with --out (see docs/models/summaries.md)
+summaries:
+  car_sufficiency: {python: steps.car_sufficiency, reads: [households.auto_ownership, households.cars_per_worker]}
+  av_ownership: {python: steps.av_ownership, reads: [households.av_ownership]}
+```
+
+> **Name the columns a summary reads**, `reads: [households.auto_ownership, households.cars_per_worker]`,
+> not `reads: [households]`. A summary that names a whole table fails in the combine phase of a run in blocks
+> ([issue 422](https://github.com/asiripanich/choicegraph/issues/422)). Naming columns is also faster: only
+> those columns are loaded.
+
+## 3. Which way to write it
+
+| you want to | write | where |
+|---|---|---|
+| add or change columns, make rows, draw random numbers | a [Python step](steps.md) | `package.yaml`, with `python:` |
+| count or total what a run made | a summary | `models/summaries.yaml`, with `python:` |
+| a ready-made step with settings of its own, such as road assignment | an extension step (`STEPS`) | an installed pip package, named `use: ext.step` |
+| a choice that a spec alone cannot run (a target share, sampled destinations) | an extension kind (`KINDS`) | an installed pip package, named `kind: ext.kind` |
+
+Start with the first two. They need no install and no new package, and most of what ActivitySim's
+extension folder does is one of them. An extension is a small Python package that you `pip install`; it
+is worth it for code that several projects share, or a choice that needs the model bound to its choosers
+in chunks.
+
+## 4. A kind of your own: AV ownership
+
+SANDAG's ABM3 has a model that ActivitySim 1.6.0 does not: whether a household owns an autonomous vehicle (AV).
+It is a yes or no logit, and ABM3's extension then runs it again and again, moving one constant each time,
+until 10% of the households own one. choicegraph needs no code for the logit itself: it is
+`models/av_ownership.yaml` and a CSV of coefficients. Only the part that reaches the 10% is code, and it is
+the kind `av.target_share`: it computes the utilities once, solves for the constant that makes the *expected*
+share 10%, and then chooses once, with the run's own draws.
+
+| | ActivitySim ABM3 | choicegraph |
+|---|---|---|
+| the choice | a 207-line Python step | `models/av_ownership.yaml` and its CSV, no code |
+| reaching the share | a loop that redraws every household's choice on each try | the kind `target_share`: finds the constant from the probabilities, then chooses once |
+| settings | `AV_OWNERSHIP_TARGET_PERCENT` and three more | `with: {target: 0.10, constant: coef_av_target_share, tolerance: 0.001}` |
+| how it is found | imported in `extensions/__init__.py`, run with `--ext` | a pip entry point, then `kind: av.target_share` on the step |
+
+The step names the kind. The spec and its coefficients stay in the project:
+
+`packages/mysteps/package.yaml`:
+
+```yaml
+  - stage: av
+    model: models/av_ownership.yaml
+    kind: av.target_share              # the kind of the cg_av extension (examples/own_code/cg_av)
+    as: {av_ownership: owns_av}
+    with: {target: 0.10, constant: coef_av_target_share, tolerance: 0.001}
+```
+
+The extension is a pip package of its own, in `examples/own_code/cg_av`. Its `pyproject.toml` registers
+it under the entry point group `choicegraph.packages`, and its module lists the kind:
+
+`cg_av/pyproject.toml`:
+
+```toml
+[project.entry-points."choicegraph.packages"]
+av = "cg_av"
+
+```
+
+`cg_av/cg_av/__init__.py`:
+
+```python
+KINDS = {
+    "target_share": Kind(run=target_share, reads=reads_and_writes, writes=reads_and_writes, plain=True, meets=meets)
+}
+```
+
+`pip install -e examples/own_code/cg_av` (or `uv sync` in this repository) makes `av.target_share` known.
+[Extensions](extensions.md) lists every field of `Kind` and `ExtensionStep`.
+
+On the MTC starter with 500 households, the run prints the kind's line: the constant moved from 0 to 1.6820,
+so the probabilities add up to an expected share of 10.00%, and then 55 of the 500 households (11.0%) chose
+to own one. The share drawn is the share expected, give or take the noise of drawing: about 1.3 points at
+500 households. [The example](https://cg.amarin.dev/examples.html#own_code) shows the whole output.
+
+<details>
+<summary>Why the step sits before the long-term models</summary>
+
+The target is a share of all households, so households meet inside the step. The kind says so with
+`meets`, and a run in blocks (`--blocks`, `--workers`) runs such a step in the shared phase, on every household
+together, with everything before it in the run order. The location choices with shadow prices are in the shared
+phase already. Placed *after* auto ownership, the step would pull auto ownership into the shared phase too, and
+`--blocks` would refuse the project. So the example's `run:` puts it first:
+
+`project.yaml`:
+
+```yaml
+run: [activitysim.accessibility, mysteps.av, activitysim.long_term, activitysim, mysteps, activitysim.outputs]
+```
+
+`activitysim.long_term` and `mysteps.av` are stages: a package named in `run:` by itself (`activitysim`) stands
+for every stage that `run:` does not name, in the package's own order.
+
+</details>
+
+## 5. Blocks and chunks
+
+A run in blocks (`--blocks N`, `--memory`, `--workers`) cuts the households into parts and runs the parts one after the other
+or side by side. A step of your own meets that in three ways:
+
+| the step | in a run in blocks |
+|---|---|
+| a Python step that reads or writes columns of households, persons, tours or trips | runs in every block, on that block's rows. The columns it names under `reads:` and `writes:` are what it touches |
+| a step that reads a table the blocks divide and writes nothing, or writes a whole table | **refused**, with the step named. Write the count as a summary instead: it runs once on every household |
+| a step that reads only `log` and writes nothing | runs once, in the combine phase, on the whole log |
+
+A step that has to hold many rows at once splits its work itself with `step.row_chunks(frame, bytes_per_row)`, and a kind that binds a model
+uses `step.model_chunks(...)`, so it obeys the run's `chunk_mb`. [Extensions](extensions.md)
+describes both.
+
+## 6. Coming from ActivitySim
+
+| in ActivitySim | in choicegraph |
+|---|---|
+| `@workflow.step` function | a Python step: a function listed with `python:` in `package.yaml` |
+| `state.get_dataframe("households")` | the table named under `reads:` is the function's argument, or `step.table("households")` |
+| `state.add_table(...)`, or assigning a column to the frame | return the columns the step `writes:`, or `step.world.add` for new rows |
+| a step that totals a column for a report | a summary in `models/summaries.yaml` |
+| `extensions/` folder and `--ext` | a package folder with a `.py` file (a step), or a pip package with an entry point (a kind or step shared across projects) |
+| `settings.yaml` `models:` list | `steps:` of `package.yaml`, arranged by `run:` in `project.yaml` |
+| `chunk.adaptive_chunked_choosers(...)` | `step.row_chunks(frame, bytes_per_row)`; a model kind gets chunks from `step.model_chunks` |
+| a loop that reruns a model until a share is right | a kind that solves for it from the probabilities (`av.target_share`) |
+
+## Try it
+
+[Examples](https://cg.amarin.dev/examples.html#own_code) says how to run `examples/own_code` and what you should see.

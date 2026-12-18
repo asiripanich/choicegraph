@@ -1,0 +1,95 @@
+<!-- Copied from docs/develop/index.md by scripts/update_skills.py. Edit that page, not this copy. -->
+
+# Developer guide
+
+choicegraph is one Python package. Specs become plans, plans become generated Numba
+kernels, and a project runs them as steps over a world store with one state of every table. Most changes touch
+one box of the map below.
+
+
+## How one model step runs
+
+1. `core/project.py` takes the next step from the package's run order.
+2. It builds a snapshot of the tables the step reads from `core/store.py`: the stored
+   frames, plus the derived columns the step needs.
+3. A plain model goes to `core/choice.py`; a step that names a kind goes to that kind's
+   code in an extension, which calls the same machinery.
+4. `engine.py` binds the compiled model to the rows in chunks. A Numba kernel computes their
+   utilities when one fits (see [Kernels](https://cg.amarin.dev/develop/kernels.html)); NumPy computes the rest.
+5. Draws come from `rng.py`: each is a function of the seed, the step, the chooser and
+   the draw number, so a run repeats exactly.
+6. Choices go to the log (`core/log.py`) and the chosen values back to the store. The
+   step's time, memory and engine go to the run table (`core/progress.py`).
+
+## Rules that shape the code
+
+| Rule | Why |
+| --- | --- |
+| YAML is the only way to write a model | a reviewer, `lint` or an AI tool can read the whole system from its files |
+| Python runs only where a YAML file names it, with `reads:` and `writes:` | so every step's inputs and outputs are known before a run |
+| Alpha: no backward compatibility, no aliases | old names are deleted, not kept beside new ones |
+| Kernels take coefficients as an array | changing a coefficient never recompiles |
+| A speed change must not change a choice | PRs report "0 choices differ" on the MTC runs |
+| A change that keeps data measures memory | `benchmarks/memory/` and the ceilings in `tests/test_memory_held.py` |
+
+<details>
+<summary>Where every file lives</summary>
+
+`AGENTS.md` in the repository keeps a generated map of every folder and the commands
+that go with it. `python scripts/update_agents_md.py` rewrites it, and a test fails while
+it is stale.
+
+</details>
+
+<details>
+<summary>Kinds: adding a choice a spec cannot say alone</summary>
+
+A kind is library code in an extension, declared as a `Kind` object and named by a step
+(`kind: location`). The project still owns the spec, coefficients and run order. The
+ActivitySim extension's kinds are listed in
+[ActivitySim kinds](https://cg.amarin.dev/extensions/activitysim/kinds.html). A new kind should reuse
+`core/choice.py` for utilities and draws, so kernels, reasons and `explain` work for it.
+
+A kind computes utilities within the step's memory budget (`chunk_mb`). A kind that
+chooses with the step's model calls `step.run(model, compiled, rows=None, keep=...)`: core slices the
+rows (default: the step's table of the choosers) a chunk at a time, gives each chunk its `prepare:`
+columns, binds and chooses, so nothing the size of the whole table is prepared; `keep` names chooser
+columns (`prepare:` ones too) handed back in `result.kept`. A kind that binds the model itself
+iterates `step.model_chunks(compiled, model, rows=None, keep=..., variants=...)`, which yields the model
+bound to one prepared chunk at a time (`bound.choosers` is the chunk without the rows the spec's
+`filter:` leaves out, with integers as Int64 and labels as text; the tables of its data context, the ones the
+choosers reach through links, are in their stored narrow types, so read a value through
+`bound.ctx.related(...)`, which widens what it gathers, and not a whole column; `keep` names columns of the whole chunk, `prepare:` ones too, which come back as
+`bound.kept`; `variants` binds each chunk once for each mapping of column to value, so a chunk is
+prepared once for a kind that runs the model several ways on it, such as occupancy levels). A kind that
+calls the model more than once on the same
+rows (shadow prices, capacity rounds) makes `prepared = step.prepare(model, rows=None)` once, so the
+python prepare function and the related tables are made once, and calls `prepared.run(compiled, ...)`
+or `prepared.model_chunks(compiled, ...)` as often as it needs; `prepared.only(keys)` and
+`prepared.with_rows(rows)` run on some of the rows or on rows it changed,
+`prepared.columns(names)` gives a prepared column for rows the kind does not bind (a lookup's
+probabilities), and
+`prepared.row_chunks(bytes_per_row, replace=frame)` hands out (prepared choosers, data context) for a
+kind that binds in its own way (`replace` puts a column the kind just chose in place of a prepared one).
+With choosers it prepared itself, it binds through
+`step.chunks(compiled, data, choosers)`, which yields the model bound to one chunk of
+choosers at a time, or cuts its own rows with `step.row_chunks(frame, bytes_per_row)` when its
+memory is not one plain bind. `together=` keeps a group's rows (a household's persons) in one
+chunk. A computation that needs every row at once (capacity balancing, a stable match) runs
+inside `with step.all_at_once("why"):`, and the reason shows in the step's row of steps.csv.
+A kind that binds a model to its choosers any other way stops the run with an error naming
+the step, and `tests/test_core_bind_gate.py` lists the few places in the shipped extensions
+that bind inside a chunker. An extension's own tests can run
+`choicegraph.testing.assert_chunking(project)` on a small project: the same choices and tables
+in one chunk as in tiny ones.
+
+</details>
+
+<details>
+<summary>The extensions that ship with choicegraph</summary>
+
+- `extensions/activitysim/`: every ActivitySim model and its kinds, with starter
+  projects for MTC, MWCOG and SANDAG (being ported).
+- `extensions/aequilibrae/`: road assignment inside the demand and supply loop.
+
+</details>

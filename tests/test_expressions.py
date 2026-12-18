@@ -323,3 +323,23 @@ def test_numba_compiles_the_scalar_source_to_numpys_numbers(name):
         df = df.filter(pl.col("a") != -INF)
     got = [f(*[float(v) for v in r]) for r in df.iter_rows()]
     same(got, reference(op, df), name, rtol=1e-12)
+
+
+def test_two_comparisons_multiply_and_where_takes_a_number_as_its_condition():
+    """ARC's `(a > 0) * (b < c)` and `where((a > 0) * (b < c), x, y)` in a derived column (Polars forms)."""
+    import ast
+
+    import polars as pl
+
+    from choicegraph.expressions import apply_polars
+
+    def ev(node):
+        if isinstance(node, ast.Name):
+            return pl.col(node.id)
+        if isinstance(node, ast.Constant):
+            return pl.lit(node.value)
+        return apply_polars(node, ev, lambda n: [e.value for e in n.elts])
+
+    df = pl.DataFrame({"a": [1.0, -1.0, 2.0], "b": [1.0, 1.0, 5.0], "c": [2.0, 2.0, 3.0]})
+    flag = ev(ast.parse("where((a > 0) * (b < c), 10, 20)", mode="eval").body)
+    assert df.select(flag.alias("v"))["v"].to_list() == [10, 20, 20]

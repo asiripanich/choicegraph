@@ -202,3 +202,27 @@ def test_isna_and_notna_are_isnull():
 
     assert ast.unparse(imp.translate("df.parking_hourly.isna()", {}, {}, {})) == "isnull(chooser.parking_hourly)"
     assert ast.unparse(imp.translate("df.parking_hourly.notna()", {}, {}, {})) == "not isnull(chooser.parking_hourly)"
+
+
+def test_pandas_eval_precedence_joins_whole_comparisons():
+    """Without @ a row is pandas.eval's: `ptype == 1 & x` is `(ptype == 1) & x`, not `ptype == (1 and x)`."""
+    import ast
+
+    tree = imp.translate("ptype == 1 & work_from_home", {}, {}, {})
+    assert ast.unparse(tree) == "chooser.ptype == 1 and chooser.work_from_home"
+    tree = imp.translate("@df.ptype == 1 & df.work_from_home", {}, {}, {})  # an @ row keeps Python's precedence
+    assert ast.unparse(tree) != "chooser.ptype == 1 and chooser.work_from_home"
+
+
+def test_df_get_reads_the_column_or_gives_the_default():
+    import ast
+
+    tree = imp.translate("@df.get('umich_worker', default=0)", {}, {}, {}, flags={"has:umich_worker": True})
+    assert ast.unparse(tree) == "chooser.umich_worker"
+    assert ast.unparse(imp.translate("@df.get('umich_worker', default=0)", {}, {}, {})) == "0"
+
+
+def test_a_preprocessor_identity_row_is_not_a_column(tmp_path):
+    (tmp_path / "p.csv").write_text("Description,Target,Expression\nsame,ptype,df.ptype\nnew,old,df.age >= 65\n")
+    derived, skipped = imp.import_preprocessor(tmp_path / "p.csv", constants={})
+    assert "ptype" not in derived and "old" in derived and skipped == []

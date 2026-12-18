@@ -1,0 +1,116 @@
+---
+name: choicegraph-specs
+description: Write or change a choicegraph model spec (the YAML file and its coefficients CSV) - utilities, attributes, availability, nests, sampling, probabilities, constants. Use when adding a term, a new model or a new alternative to a choicegraph project, or when `choicegraph lint` rejects a spec.
+---
+
+# Write or change a choicegraph model spec
+
+A choice model is two files side by side: `NAME.yaml`, the spec (which terms compute each
+alternative's utility, which alternatives are available), and `NAME.csv`, its coefficients. The
+spec holds no numbers to estimate; the CSV holds no formulas.
+
+Read a reference page when you need its rules, not all of them first:
+
+- `reference/spec.md`: every key of a spec, the names an expression can read, nests, keys, sampling, probability tables.
+- `reference/coefficients.md`: the CSV, its `index` column, blank cells, which row wins.
+- `reference/prepare.md`: where a column that a model needs should be made.
+- `reference/commands.md`: every `choicegraph` command with its options.
+
+## Steps
+
+1. **Find the model.** A package lists its models under `steps:` in `packages/NAME/package.yaml`
+   (`- model: models/tour_mode.yaml`). `choicegraph lint PROJECT` prints the folders and files the
+   project is made of, and `choicegraph config PROJECT` prints each `project.yaml` value with the file it
+   came from. A project that `extends:` another finds a file in its own `packages/NAME/` first, then
+   in each parent, then in the installed extension. To change a spec the project does not hold,
+   copy the `.yaml` and its `.csv` into the project's `packages/NAME/models/` and edit the copy: it
+   replaces the parent's.
+2. **Find the columns a term can read.** `choicegraph tables PROJECT` lists every table with its
+   columns, units, codes and links. `choicegraph trace PROJECT tours.cars` says where a column comes
+   from and which steps use it. Never invent a column name: a name that no table has stops `lint`.
+3. **Edit the spec and the CSV together.** The rules below are the ones most often broken.
+4. **Check how it reads.** `choicegraph spec show SPEC` prints one row per term and one column per
+   alternative, with the coefficient's value in each cell and a blank where the term does not enter.
+   `choicegraph coefficients SPEC NAME` prints one parameter by key and alternative.
+5. **Lint until clean.** `choicegraph lint PROJECT` checks every spec and coefficient file without
+   loading data, and names the file and line of each problem.
+6. **Run it small.** `choicegraph run PROJECT --option households=1000` (the option and the data come
+   from the project; its README says how to get the data), then `choicegraph explain RUN MODEL` to see
+   why choosers chose what they chose. Check that the shares moved the way the change should move them.
+7. **A new model** also needs its step: add `- model: models/NAME.yaml` to `steps:` in `package.yaml`,
+   and make sure the package is in `run:` of `project.yaml`. Lint reports a spec that no step uses.
+
+## Rules that bite
+
+- **One term per list item.** `p.asc + p.b * x` is two items, so two lines. A sum inside brackets or a
+  function is fine; a sum at the top of the item is not. A long term uses YAML's `>-`.
+- **Write `utilities:` as a block list** (`- term` lines). In `[...]` form the brackets of `p.asc[alt]`
+  break the list.
+- **A blank cell leaves the term out of that alternative.** A base alternative has blank cells; an
+  explicit `0` keeps the term with a coefficient of 0.
+- **Availability goes in `availability:`, never in a -999 coefficient.** A chooser with no available
+  alternative stops the run and says why; a -999 term picks silently. `lint` notes each coefficient at or
+  below -999 (a calibrated value that low is fine).
+- **Data that differs by alternative goes in `attributes:`.** `alt` is only the last index of a
+  parameter (`p.asc[alt]`). A test on which alternative it is, or a skim named by it, is an attribute
+  (`for alt in transit:` writes one block for each alternative of a set).
+- **Fixed numbers are constants, not coefficients.** Write `c.cost_per_mile` and give the number in
+  `constants.yaml`. A coefficient is an estimated value (calibration changes it); a constant never changes.
+- **Values never go in the spec.** A `p.` name needs a `coefficients:` CSV with a row for it.
+- **A parameter indexed by data** (`p.asc[hh.income_group, alt]`) needs a row for each value in the
+  CSV's `index` column, joined with `/` for several keys; `*` matches any value. Name a key once under
+  `keys:` and write `p.b[purpose]`.
+- **A new alternative** is a name in `alternatives:`, a column in the CSV (not named `alt`, `name`,
+  `index`, `value` or `note`) with a cell in every row whose term it takes, a line in `availability:`
+  if it can be unavailable, and a place in `nests:` of a nested logit.
+- **Nest scales** are `mu` rows in the CSV, one per nest, each in (0, 1] and no larger than its parent's.
+- **Skims** are `od.X` (origin to destination, outbound period) and `do.X` (back), named as in the skim
+  store; `od[alt].X` reads the skim of an alternative. Never write a year.
+- **Other models' logsums** come from `logsums:` (`logsums: {tour_mode: tour_mode.yaml}`, read as
+  `logsum.tour_mode`); tables from files beside the spec from `files:`.
+- **Functions:** `log exp log1p isnull sin cos abs sqrt min max clip where boxcox`; conditions use
+  `and`, `or`, `not`; `x in [6, 7, 8]` tests a list.
+
+## A worked change
+
+Add a parking cost term to a mode choice. The column `dest.parking_cost` is a zone column (found with
+`choicegraph tables`), so it belongs in the attribute of the alternative that pays it, and it needs one
+coefficient row:
+
+```yaml spec
+model: tour_mode
+type: mnl
+unit: tours
+od: {orig: chooser.home_zone, dest: chooser.dest_zone, period: chooser.period}
+coefficients: tour_mode.csv
+
+alternatives: [drive_alone, walk]
+attributes:
+  drive_alone: {cost: od.car_cost, parking: dest.parking_cost}
+
+utilities:
+  - p.asc[alt]
+  - p.b_cost * cost
+  - p.b_parking * parking
+  - p.b_walk_dist[alt] * od.dist
+
+availability:
+  drive_alone: person.licensed_adult and hh.cars > 0
+  walk: od.dist <= 3
+```
+
+```csv coefficients
+name,index,value,drive_alone,walk,note
+asc,,,,-0.4,drive_alone is the base
+b_cost,,-0.35,,,per dollar
+b_parking,,-0.3,,,per dollar of parking
+b_walk_dist,,,,-1.6,per km
+```
+
+`parking` is an attribute of `drive_alone` only, so it is 0 for `walk` and the term needs no cell there.
+After the edit run `choicegraph spec show` on the file, then `choicegraph lint`.
+
+## Tell the user
+
+Say which files you changed, what `lint` said, and what the small run's shares showed. Say so when
+you could not run (no data): a spec that lints clean has not been run.

@@ -2532,7 +2532,12 @@ def lookup_probabilities(df: pl.DataFrame, lookup: Lookup, where: str, choosers:
         found = found.filter((pl.col(col) >= pl.col(lo)) & (pl.col(col) <= pl.col(hi)))
     counts = found.group_by("_row").len()
     if counts.height != df.height or (counts["len"] > 1).any():
-        bad = df.with_row_index("_row").join(counts, on="_row", how="left").filter(pl.col("len").fill_null(0) != 1)
+        bad = (
+            df.drop("_row", strict=False)
+            .with_row_index("_row")
+            .join(counts, on="_row", how="left")
+            .filter(pl.col("len").fill_null(0) != 1)
+        )
         first = bad.row(0, named=True)
         how = "no row" if not first["len"] else f"{first['len']} rows"
         raise LookupMismatch(

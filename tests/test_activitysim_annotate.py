@@ -328,3 +328,29 @@ def test_self_reads_are_the_columns_an_expression_reads_before_it_assigns_them(t
     )
     assert self_reads(str(csv), "land_use") == ["GC_Acres"]
     assert self_reads(str(csv), "persons") == []
+
+
+def test_a_row_that_copies_its_own_column_is_no_derived_column(tmp_path):
+    """ARC's `home_zone_id = households.home_zone_id`: the table has the column, and it is also a link's name."""
+    got = run(tmp_path, "households", [",home_zone_id,households.home_zone_id", ",big,households.hhsize > 2"])
+    assert "home_zone_id" not in got.derived and "big" in got.derived
+
+
+def test_a_target_label_with_spaces_is_one_name(tmp_path):
+    got = run(tmp_path, "households", [",home is urban,households.hhsize > 2"])
+    assert list(got.derived) == ["home_is_urban"]
+
+
+def test_a_query_reads_and_as_pandas_does(tmp_path):
+    """_PERSON_COUNT('agep>=6 & agep<=15'): pandas.eval joins the two comparisons, not `6 & agep`."""
+    columns = {**COLUMNS, "persons": {*COLUMNS["persons"], "agep"}}
+    got = run(
+        tmp_path,
+        "households",
+        [
+            ",_PERSON_COUNT,\"lambda query, persons, households: persons.query(query).groupby('household_id').size()\"",
+            ",kids,\"_PERSON_COUNT('agep>=6 & agep<=15', persons, households)\"",
+        ],
+        columns=columns,
+    )
+    assert got.derived["kids"] == "count(members, agep >= 6 and agep <= 15)"

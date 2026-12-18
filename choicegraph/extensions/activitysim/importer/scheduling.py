@@ -50,8 +50,8 @@ def tdd_columns(cfgs: Configs, parts: list[str]) -> dict[str, str]:
     for column, hour in (("out_period", "start"), ("in_period", "end")):
         out[column] = _chain(hour, [(hi, repr(label)) for hi, label in periods], "<=")
     path = cfgs.path(SEGMENTS_FILE)
-    if path is None:
-        raise imp.ImportError_(f"{SEGMENTS_FILE} is not in the configs folders: the logsum needs it")
+    if path is None:  # a spec that reads no mode choice logsum (ARC's) has no such file; one that does fails lint
+        return out
     rows = pl.read_csv(path, comment_prefix="#", infer_schema=False).filter(pl.col("tour_purpose").is_not_null())
     for part in parts:
         mine = {r["time_period"]: r for r in rows.iter_rows(named=True) if r["tour_purpose"].strip() == part}

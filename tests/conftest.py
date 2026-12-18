@@ -71,10 +71,8 @@ def pytest_collection_modifyitems(config, items):
 
 
 def _traced(config) -> bool:
-    """Whether coverage or testmon traces this run (CI's --cov run, the recording run on main)."""
-    option = config.option
-    testmon = getattr(option, "testmon", False) or getattr(option, "testmon_noselect", False)
-    return bool(getattr(option, "cov_source", None) or (testmon and not getattr(option, "testmon_nocollect", False)))
+    """Whether coverage traces this run (CI's --cov run)."""
+    return bool(getattr(config.option, "cov_source", None))
 
 
 def _quick_limit(config) -> float:

@@ -98,13 +98,20 @@ class _Annot(imp._Translate):
             raise imp.ImportError_(f"bare {node.id}")
         return self._data(node.id)
 
+    def _has(self, name: str) -> bool:
+        """A column made so far or one the table reaches (not an open table's file column nothing made)."""
+        s = self.state
+        return (
+            name in s.temps or name in s.constants or s.has(self.table, name) or self._parent_column(name) is not None
+        )
+
     def _table(self, node) -> str | None:
         if isinstance(node, ast.Name) and node.id in ("persons", "households", "land_use", "tours", "trips"):
             return ASIM_TABLE.get(node.id, node.id)
         if isinstance(node, ast.Name) and node.id == "participants":  # joint_tour_participation's chooser table
             return "joint_tour_participants"
-        if isinstance(node, ast.Name) and node.id == "df":  # the chooser table of a model's preprocessor
-            return self.table
+        if isinstance(node, ast.Name) and (node.id == "df" or (node.id == "alt_tdd" and self.table == "tdd_alts")):
+            return self.table  # the chooser table of a model's preprocessor (ARC names the alternatives alt_tdd)
         if isinstance(node, ast.Name) and node.id in TOUR_ALIASES and self.table == "tours":
             return "tours"
         if isinstance(node, ast.Name) and node.id == "accessibility":
@@ -188,30 +195,7 @@ class _Annot(imp._Translate):
         return super().visit_Compare(node)
 
     def _next_tour_type(self, node) -> ast.AST | None:
-        """df.tour_type.shift(-1) == 'work' on a person's mandatory tours (ActivitySim lists them in order: the
-        tour after one of a type that has more is of that type, the tour after the last of its type is the other
-        type): whether the person's next tour is of that type."""
-        left = node.left
-        if not (
-            self.table == "tours"
-            and len(node.ops) == 1
-            and isinstance(node.ops[0], ast.Eq)
-            and isinstance(node.comparators[0], ast.Constant)
-            and isinstance(left, ast.Call)
-            and isinstance(left.func, ast.Attribute)
-            and left.func.attr == "shift"
-            and ast.unparse(left.args[0]) == "-1"
-            and isinstance(left.func.value, ast.Attribute)
-            and left.func.value.attr == "tour_type"
-        ):
-            return None
-        want = str(node.comparators[0].value)
-        other = {"work": "school", "school": "work"}.get(want)
-        if other is None:
-            return None
-        same = f"tour_type == '{want}' and tour_type_num < tour_type_count"
-        after = f"tour_type == '{other}' and tour_num < tour_count and tour_type_num == tour_type_count"
-        return ast.parse(f"({same}) or ({after})", mode="eval").body
+        return super()._next_tour_type(node) if self.table == "tours" else None
 
     # ---- calls
     def visit_Call(self, node):
@@ -219,6 +203,8 @@ class _Annot(imp._Translate):
         text = ast.unparse(node)
         if isinstance(f, ast.Attribute) and f.attr in ("astype",):
             return self.visit(f.value)
+        if isinstance(f, ast.Attribute) and f.attr == "isin" and self._zones_where(node.args[0]) is not None:
+            return self.in_zones(f.value, self._zones_where(node.args[0]))
         if isinstance(f, ast.Name) and f.id == "other_than":
             return self.other_than(node)
         if isinstance(f, ast.Name) and f.id in ("reindex", "reindex_i"):
@@ -278,6 +264,33 @@ class _Annot(imp._Translate):
             raise imp.ImportError_(f"np.{f.attr}")
         return super().visit_Call(node)
 
+    @staticmethod
+    def _zones_where(arg) -> ast.AST | None:
+        """The condition of `land_use[cond].index.values`, the zones that hold it."""
+        if (
+            isinstance(arg, ast.Attribute)
+            and arg.attr == "values"
+            and isinstance(arg.value, ast.Attribute)
+            and arg.value.attr == "index"
+            and isinstance(arg.value.value, ast.Subscript)
+            and isinstance(arg.value.value.value, ast.Name)
+            and arg.value.value.value.id == "land_use"
+        ):
+            return arg.value.value.slice
+        return None
+
+    def in_zones(self, key, cond):
+        """zone_column.isin(land_use[cond].index.values): whether the zone the column links to holds cond, read as
+        a column of the zones the condition makes (made once)."""
+        test = ast.unparse(self._in("zones").visit(cond))
+        name = f"is_{_slug(test)}".lower()
+        self.state.aggregates.setdefault("zones", {})[name] = test
+        self.state.columns.setdefault("zones", set()).add(name)
+        link = self.visit(key)
+        if not isinstance(link, ast.Name):
+            raise imp.ImportError_(f"isin of zones read by {ast.unparse(key)}")
+        return ast.Attribute(link, name, ast.Load())
+
     def other_than(self, node):
         """other_than(persons.household_id, cond): is there another person in the household for whom cond holds."""
         key, cond = node.args
@@ -310,6 +323,11 @@ class _Annot(imp._Translate):
         link = {"household_id": "household", "person_id": "person", "tour_id": "tour"}.get(
             link, link
         )  # the link a key column names
+        if (
+            link == "origin" and self.table == "tours" and self.state.skim_ends
+        ):  # the wiring's origin: a column of its zone
+            col = self.state.rename(table, col)
+            return ast.fix_missing_locations(_through(ast.parse(self.state.skim_ends[0], mode="eval").body, col))
         if not self.state.discover(table, col) and not (
             isinstance(src.value, ast.Name) and src.value.id == "accessibility" and col in self.state.accessibility
         ):
@@ -663,7 +681,7 @@ class State:
         (lambda ptype, activity, ...: persons.query('ptype == %s and ...' % (ptype, activity))), or the
         first argument when the lambda takes the query itself."""
         if name not in self.lambda_queries:
-            return _query_text(call.args[0], self)
+            return imp._pandas_precedence(_query_text(call.args[0], self))  # a query is pandas.eval's
         params, template = self.lambda_queries[name]
         values = {}
         for param, arg in zip(params, call.args, strict=False):
@@ -679,7 +697,7 @@ class State:
         picked = [values.get(n) for n in names]
         if any(v is None for v in picked):
             raise imp.ImportError_(f"query of {name}({', '.join(ast.unparse(a) for a in call.args)})")
-        return str(left) % tuple(picked)
+        return imp._pandas_precedence(str(left) % tuple(picked))
 
     def aggregate(self, table: str, prefix: str, test: ast.AST | None, over: str = "members", fn: str = "count") -> str:
         """A column of `table` that counts its children (`over`: a household's members, a person's tours)
@@ -702,6 +720,15 @@ class State:
         return name
 
 
+def _through(expr: ast.expr, col: str) -> ast.expr:
+    """A column of the zone an expression gives: where(c, a, b) -> where(c, a.col, b.col)."""
+    if isinstance(expr, ast.Call) and isinstance(expr.func, ast.Name) and expr.func.id == "where":
+        return ast.Call(expr.func, [expr.args[0], _through(expr.args[1], col), _through(expr.args[2], col)], [])
+    if ast.unparse(expr) == "person.home_zone_id":  # the person's household's zone: that is the link
+        expr = ast.parse("person.household.home_zone_id", mode="eval").body
+    return ast.Attribute(expr, col, ast.Load())
+
+
 def _slug(text: str) -> str:
     return re.sub(r"_+", "_", re.sub(r"\W+", "_", text)).strip("_")[:40]
 
@@ -717,7 +744,7 @@ def translate_file(
     df = df.rename({c: c.strip() for c in df.columns})
     for r in df.iter_rows(named=True):
         desc = (r.get("Description") or "").strip()
-        target = (r.get("Target") or "").strip()
+        target = "_".join((r.get("Target") or "").split())  # a label may have spaces (ARC: "home is urban")
         expr = (r.get("Expression") or "").strip()
         if desc.startswith("#") or not target or not expr:
             continue
@@ -769,6 +796,8 @@ def translate_file(
         text = ast.unparse(tree)
         if isinstance(tree, ast.Name) and tree.id.endswith("_zone_id"):
             state.aliases[(table, target)] = tree.id
+        if isinstance(tree, ast.Name) and tree.id == target:
+            continue  # x = df.x: the table has the column (ARC: home_zone_id = households.home_zone_id)
         state.defs[target] = tree
         state.assigned.add((table, target))
         state.columns.setdefault(table, set()).add(target)
