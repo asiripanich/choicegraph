@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "choicegraph"
 version = "0.1.0"
-description = "Prototype discrete choice simulation framework for strategic transport models"
+description = "Fast, low-memory choice simulation for strategic transport models, with ActivitySim-style specs"
 readme = "README.md"
 license = "BSD-3-Clause"
 license-files = ["LICENSE", "NOTICE"]
@@ -71,6 +71,7 @@ include = ["choicegraph*"]
 
 [tool.setuptools.package-data]
 "choicegraph.core" = ["graph_page/*"]   # what `choicegraph graph -o page.html` is made of
+"choicegraph.skills" = ["*/SKILL.md", "*/reference/*.md"]   # the agent skills (scripts/update_skills.py writes reference/)
 # Starter projects ship (about 1.9 MB of YAML and CSV), but only their tracked parts: the project file, its
 # packages and the Python files of its inputs. Data a user downloads next to them (prototype_mtc/, skims/) stays out of the wheel.
 "choicegraph.extensions" = [

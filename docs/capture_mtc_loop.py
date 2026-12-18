@@ -360,9 +360,7 @@ def _convergence(changes: dict[int, float | None], skims: dict[int, float], unti
             ]
         for k, v in values.items():
             if v is None:
-                out.append(
-                    f'<text class="cg-tick" x="{x(k) + 8:.1f}" y="{y(0) - 8:.1f}">no earlier pass</text>'
-                )
+                out.append(f'<text class="cg-tick" x="{x(k) + 8:.1f}" y="{y(0) - 8:.1f}">no earlier pass</text>')
         points = [(x(k), y(v)) for k, v in known.items()]
         path = " ".join(f"{'M' if i == 0 else 'L'}{px:.1f},{py:.1f}" for i, (px, py) in enumerate(points))
         out.append(f'<path class="cg-line cg-s1" d="{path}"/>')

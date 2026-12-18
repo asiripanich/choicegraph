@@ -51,7 +51,5 @@ utilities:
 - The spec's [`attributes:`](spec.md#attributes) block is different: it names values the
   utilities read, which can differ by alternative, so it can read `dest.`, `od.` and `alt.`.
 
-:::{note}
-**Planned:** `choicegraph trace tours.cars`, which will say where a column comes
-from (input file, formula, step or choice) and which models use it.
-:::
+`choicegraph trace PROJECT tours.cars` says where a column comes from (input file, formula, step or
+choice) and which steps use it.

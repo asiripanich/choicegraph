@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to choicegraph are listed here. The project is in alpha: interfaces
+All notable changes to choicegraph are listed here. This is an early release: interfaces
 can change between releases, and no compatibility shims are kept.
 
 ## 0.1.0
@@ -9,6 +9,7 @@ First release on PyPI. A run is one year: one state of every table, no history.
 
 ### Added
 
+- Agent skills in the package, `choicegraph/skills/`: `choicegraph-specs` tells a coding agent how to write and check a model spec, with the docs' spec, coefficients and prepare pages and the help of every command beside it.
 - `--cores N` and `cores:` in project.yaml: the most cores a run may use, threads and processes together, on macOS too.
 - YAML model specs compiled to one immutable model IR, with CSV coefficients, named
   parameters, set templates, derived locals and Box-Cox transforms.
@@ -32,6 +33,6 @@ First release on PyPI. A run is one year: one state of every table, no history.
 
 ### Known limits
 
-- Alpha: a design prototype, not a production model.
+- Early release: not yet a production model.
 - Road assignment needs AequilibraE, which has no macOS wheels; install it with the
   `aequilibrae` extra on Linux or Windows.
