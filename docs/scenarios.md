@@ -71,11 +71,41 @@ In Python, `choicegraph.open(folder, scenario="dearer_driving")` opens the proje
 
 ## Compare it with the base
 
-:::{note}
-**Planned, not built.** `choicegraph compare dearer_driving` will put the scenario's summaries, trip totals,
-VMT, VHT, run time, peak memory and loop passes beside the base run's, as CSV and a printed table, leaving out
-households that either run skipped. Tracked in [issue 276](https://github.com/asiripanich/choicegraph/issues/276).
-:::
+```console
+$ choicegraph compare dearer_driving
+dearer_driving beside base (runs/base); the tables are in runs/dearer_driving/compare
+                                  base  dearer_driving             change
+seconds                           61.6            46.9     -14.7 (-23.9%)
+peak memory (GB)                 0.671           0.694     +0.023 (+3.4%)
+loop passes: demand_supply           3               2        -1 (-33.3%)
+vehicle distance             479,553.3       467,672.2  -11,881.1 (-2.5%)
+vehicle hours                 25,301.1        24,624.1     -676.9 (-2.7%)
+trips in the matrices         23,890.1        23,899.1     +8.998 (+0.0%)
+total_vmt sum                    940.5           929.1      -11.4 (-1.2%)
+trips_by_mode_count [WALK] sum  16,094          16,108        +14 (+0.1%)
+...
+5 of 24 summaries are the same in both runs
+```
+
+`compare` reads two saved runs and loads no model. The base is the run of the scenario's flow without a scenario
+(`runs/base`); `--base RUN` names another. It writes `runs/<scenario>/compare/`:
+
+| file | what it holds |
+| --- | --- |
+| `summaries/<name>.csv` | every [summary](models/summaries.md) both runs wrote: its group columns, then each value as `<value>_base`, `<value>_scenario` and `<value>_change` |
+| `trips.csv` | the total of each trip matrix the runs wrote (`.omx`): `file`, `matrix`, `base`, `scenario`, `change` |
+| `roads.csv` | vehicle distance (VMT) and vehicle hours (VHT) by period and over all of them, from the road assignment's `links.parquet` |
+| `runs.csv` | each run's time, peak memory, households skipped and loop passes |
+
+The printed table has those lines, then the summaries that changed most: each with the row that changed most,
+the summaries ordered by how much that change is of the summary's whole. A summary's rows are matched on its
+group columns (`by:`, `within:`, `share_of:`, or a histogram's `lo` and `hi`); a group only one run has counts 0
+in the other. Vehicle distance needs `distance:` among the [road assignment's](extensions/aequilibrae.md)
+`links:` settings; it is in the unit of that column (miles on MTC's roads).
+
+Households that either run [skipped](models/spec.md#utilities) (`skip_failed_households`) are left out of both: each run is loaded again without them and
+its summaries are worked out afresh, so a skipped household is not counted as a change. The trip matrices and
+the road volumes stay as the runs wrote them.
 
 ## Why a change is the scenario's
 

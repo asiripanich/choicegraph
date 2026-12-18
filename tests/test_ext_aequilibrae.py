@@ -118,7 +118,7 @@ def test_no_trips_and_no_way_through():
 WITH = """
             matrices: demand
             periods: {AM: 1, IP: 2}
-            links: {time: minutes, capacity: capacity}
+            links: {time: minutes, capacity: capacity, distance: 0.5}
             bpr: {alpha: 0.5, beta: 4}
             classes:
               car: {cost: "toll_{period}", skims: {time: car_time}}
@@ -143,6 +143,7 @@ def settings(**changes) -> dict:
         ({"gap": None}, r"needs \['gap'\]"),
         ({"speed": 1}, r"unknown keys \['speed'\]"),
         ({"bpr": {"alpha": 1}}, "bpr: is a mapping of"),
+        ({"links": {"time": "t", "capacity": "c", "length": "d"}}, r"may have \['distance'\]"),
         ({"periods": []}, "periods: is a mapping"),
         ({"classes": {"car": {}}}, "class car needs skims:"),
         ({"classes": {"car": {"toll": 1, "skims": {"time": "T"}}}}, r"unknown keys \['toll'\]"),
@@ -249,6 +250,7 @@ def test_a_loop_with_road_assignment_settles(tmp_path):
     assert loops["gap"].max() <= 1e-5 and loops["vehicle_hours"].min() > 0
     links = pl.read_parquet(tmp_path / "run" / "outputs" / "aequilibrae" / "links.parquet")
     assert 999_999 not in links["from_node"].to_list() + links["to_node"].to_list()
+    assert (links["distance"] == 0.5).all()  # links: distance:, for choicegraph compare's vehicle distance
     free = cg.view("links").select("link_id", "minutes")
     worst = links.join(free, on="link_id").select((pl.col("time") / pl.col("minutes")).max()).item()
     assert worst > 1.05  # the roads did fill up
