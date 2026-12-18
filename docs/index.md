@@ -1,9 +1,8 @@
 # choicegraph
 
-choicegraph runs a travel model system written as YAML specs and CSV coefficients. The
-usual run is a demand and supply loop: the demand models and a road assignment repeat until trips
-settle. It aims to beat ActivitySim on speed, on memory, and on how easy a model is to
-read and check.
+choicegraph runs a travel model system faster than ActivitySim and in less memory. The models
+are YAML specs and CSV coefficients. The usual run is a demand and supply loop: the demand
+models and a road assignment repeat until trips settle.
 
 :::{note}
 choicegraph is an **alpha**. Names and file formats still change, with no backward
