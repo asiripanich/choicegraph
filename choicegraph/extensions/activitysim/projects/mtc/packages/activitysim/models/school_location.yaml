@@ -19,7 +19,7 @@ prepare:
     origin: home_zone_id
     destination: home_zone_id        # replaced by each zone in turn
     out_period: "'AM'"
-    in_period: "'PM'"
+    in_period: "'MD'"
     duration: 6
     auto_ownership: household.auto_ownership_input
     hhsize: household.hhsize
