@@ -72,3 +72,20 @@ def test_the_loop_runs_the_demand_models_then_the_assignment():
     graph = describe(EXAMPLE)
     assert graph.order_text.startswith("aequilibrae.free_flow → loop demand_supply [activitysim: ")
     assert graph.order_text.endswith("aequilibrae.assign] → activitysim.outputs")
+
+
+def _backwards(project: Path) -> list[str]:
+    """The step-to-step links, apart from feedback, that the graph page would draw running backwards."""
+    d = describe(project)
+    at = {n.id: n.position for n in d.nodes.values() if n.order}
+    assert all(p is not None for p in at.values()) and len(set(at.values())) == len(at)
+    return [f"{x.src} > {x.dst}" for x in d.depends if not x.feedback and at[x.src] >= at[x.dst]]
+
+
+@pytest.mark.slow
+def test_the_graph_page_orders_steps_as_a_run_runs_them_not_package_by_package():
+    # the loop runs activitysim steps and then aequilibrae.assign, though aequilibrae is the first package
+    d = describe(EXAMPLE)
+    assert d.packages_in_order[0] == "aequilibrae"
+    assert d.nodes["s:aequilibrae:1"].position > d.nodes["s:activitysim:1"].position
+    assert _backwards(EXAMPLE) == []

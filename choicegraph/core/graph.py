@@ -66,6 +66,7 @@ class Node:
     detail: list[str] = field(default_factory=list)
     stage: str | None = None  # the stage a step belongs to (stage: in package.yaml)
     writes: list[str] = field(default_factory=list)  # what a step writes, column by column
+    position: int | None = None  # where the step runs in the whole run (the plan's order, then the rest)
 
 
 @dataclass
@@ -462,6 +463,10 @@ def _describe(
     in_order = [_sid(p, i) for p, i in plan.steps]  # the run's steps in the order they run, then the rest
     rest = [t.step for p in g.packages_in_order for t in touched.values() if t.package == p and t.step not in in_order]
     ran = [touched[sid] for sid in [*in_order, *rest] if sid in touched and sid in g.nodes]
+    unplanned = [n.id for p in g.packages_in_order for n in g.nodes.values() if n.package == p and n.order]
+    for k, sid in enumerate(dict.fromkeys([*in_order, *rest, *unplanned])):  # the page draws boxes in this order
+        if sid in g.nodes:
+            g.nodes[sid].position = k
     for one in (in_order, rest):  # the order the steps of one package run in
         for a, b in zip(one, one[1:]):
             if a.rpartition(":")[0] == b.rpartition(":")[0]:
