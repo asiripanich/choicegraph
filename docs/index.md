@@ -149,6 +149,7 @@ examples
 concepts/index
 models/index
 cli
+scenarios
 skims
 workers-memory-chunks
 performance

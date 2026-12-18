@@ -195,7 +195,7 @@ def cmd_trace(args) -> int:
 def cmd_status(args) -> int:
     from .core.status import format_text, status
 
-    s = status(args.run, args.project, flow=args.flow)
+    s = status(args.run, args.project, flow=args.flow, scenario=args.scenario)
     if args.json:
         print(json.dumps(s.to_json(), indent=1))
     else:
@@ -237,8 +237,10 @@ def cmd_lint(args) -> int:
 
     _say_local(args.project)
     _say_skills(args.project)
-    g = describe(args.project, _packages(args.packages), _pairs(args.option, "--option"), flow=args.flow)
-    decl = ProjectDecl.load(args.project, flow=args.flow)
+    g = describe(
+        args.project, _packages(args.packages), _pairs(args.option, "--option"), flow=args.flow, scenario=args.scenario
+    )
+    decl = ProjectDecl.load(args.project, flow=args.flow, scenario=args.scenario)
     _say_extends(decl)
     n_models = sum(n.kind == "model" for n in g.nodes.values())
     if len(decl.flows) > 1:
@@ -254,7 +256,9 @@ def cmd_lint(args) -> int:
         {}
         if args.flow
         else {
-            f: describe(args.project, _packages(args.packages), _pairs(args.option, "--option"), flow=f).problems
+            f: describe(
+                args.project, _packages(args.packages), _pairs(args.option, "--option"), flow=f, scenario=args.scenario
+            ).problems
             for f in decl.flows
             if f != decl.flow
         }
@@ -280,9 +284,9 @@ def cmd_config(args) -> int:
     from .core import extends
     from .core.project import ProjectDecl
 
-    decl = ProjectDecl.load(args.project)
+    decl = ProjectDecl.load(args.project, scenario=args.scenario)
     rows = extends.config_rows(decl, _pairs(args.option, "--option"))
-    print(f"{decl.name}: {decl.root}")
+    print(f"{decl.name}: {decl.root}" + (f" with {decl.scenario.label}" if decl.scenario else ""))
     for layer in decl.chain[1:]:
         print(f"extends {layer.label}: {layer.folder}")
     width = max([len(k) for k, _, _ in rows] + [4])
@@ -300,7 +304,10 @@ def _lint_blocks(args, g) -> int:
 
     packages, options = _packages(args.packages), _pairs(args.option, "--option")
     plan = blocks.make_plan(
-        Project(ProjectDecl.load(args.project, flow=args.flow), packages, build=False, **options), g
+        Project(
+            ProjectDecl.load(args.project, flow=args.flow, scenario=args.scenario), packages, build=False, **options
+        ),
+        g,
     )
     print("a run in blocks:")
     for line in plan.lines():
@@ -309,7 +316,7 @@ def _lint_blocks(args, g) -> int:
         print(f"    {blocks.PHASES[s.phase]:18s} {s}" + (f"  ({s.why})" if s.why else ""))
     for p in plan.problems:
         print(f"  - {p}")
-    decl = ProjectDecl.load(args.project, flow=args.flow)
+    decl = ProjectDecl.load(args.project, flow=args.flow, scenario=args.scenario)
     try:
         budget_gb = decl.memory_gb or budget.default_budget_gb()
         households = budget.count_households(decl, options)
@@ -500,13 +507,14 @@ def cmd_run(args) -> int:
                 ("--mode", args.mode),
                 ("--until", args.until),
                 ("--flow", args.flow),
+                ("--scenario", args.scenario),
             ]
             if value
         ]
         if given:
             print(
                 f"stopped: {', '.join(given)} cannot go with --from: "
-                "the checkpoint holds the packages, flow, options and mode it ran with"
+                "the checkpoint holds the packages, flow, scenario, options and mode it ran with"
             )
             return 1
         if not (args.name or args.out or args.no_save):
@@ -529,7 +537,8 @@ def cmd_run(args) -> int:
     if routed is not None:
         return routed
     checkpoint = None
-    flow = args.flow  # a checkpoint carries on with the flow its run ran
+    flow = args.flow  # a checkpoint carries on with the flow its run ran, and its scenario
+    scenario = args.scenario
     if args.resume_from:
         try:
             _refuse_same_run(args)
@@ -539,18 +548,19 @@ def cmd_run(args) -> int:
             checkpoint = checkpoint or find_checkpoint(args.resume_from, args.resume_after)
             folder = _checkpoint_project(checkpoint)
             flow = runs.read(checkpoint).get("flow")
+            scenario = runs.read(checkpoint).get("scenario")
         except (ValueError, SpecError) as exc:
             print(f"stopped: {exc}")
             return 1
-        problems = describe(folder, None, flow=flow).problems
+        problems = describe(folder, None, flow=flow, scenario=scenario).problems
         graph = None
     else:
-        graph = describe(args.project, _packages(args.packages), flow=flow)
+        graph = describe(args.project, _packages(args.packages), flow=flow, scenario=args.scenario)
         problems = graph.problems
     if problems:
         print("lint found problems, so nothing was run:", *problems, sep="\n  - ")
         return 1
-    decl = ProjectDecl.load(folder if args.resume_from else args.project, flow=flow)
+    decl = ProjectDecl.load(folder if args.resume_from else args.project, flow=flow, scenario=scenario)
     saved = _Saved(args, decl, (Path(args.resume_from),) if args.resume_from else ())
     try:
         saved.begin()
@@ -727,7 +737,7 @@ def _route(args) -> int | None:
         print("stopped: --blocks is at least 1")
         return 1
     try:
-        decl = ProjectDecl.load(args.project, flow=args.flow)
+        decl = ProjectDecl.load(args.project, flow=args.flow, scenario=args.scenario)
     except (SpecError, DataError, OSError, KeyError, ValueError) as exc:
         if not flags:
             return None  # the run reports it
@@ -766,7 +776,7 @@ def _say_memory(args, cli_memory: float | None) -> None:
     from .data import DataError
 
     try:
-        decl = ProjectDecl.load(args.project, flow=args.flow)
+        decl = ProjectDecl.load(args.project, flow=args.flow, scenario=args.scenario)
         asked = cli_memory if cli_memory is not None else decl.memory_gb
         gb = asked if asked is not None else budget.default_budget_gb()
         if gb is None:
@@ -791,13 +801,16 @@ def _run_in_blocks(
     from .data import DataError
 
     packages, options = _packages(args.packages), _pairs(args.option, "--option")
-    graph = describe(args.project, packages, options)
+    graph = describe(args.project, packages, options, flow=args.flow, scenario=args.scenario)
     if graph.problems:
         print("lint found problems, so nothing was run:", *graph.problems, sep="\n  - ")
         return 1
     try:
         plan = blocks.make_plan(
-            Project(ProjectDecl.load(args.project, flow=args.flow), packages, build=False, **options), graph
+            Project(
+                ProjectDecl.load(args.project, flow=args.flow, scenario=args.scenario), packages, build=False, **options
+            ),
+            graph,
         )
     except (SpecError, DataError, KeyError, ValueError) as exc:
         print(f"stopped: {exc}")
@@ -855,7 +868,7 @@ def _run_in_blocks(
     if picked is not None and not auto and workers is None:
         for line in picked.lines():
             print(line, flush=True)
-    decl = ProjectDecl.load(args.project, flow=args.flow)
+    decl = ProjectDecl.load(args.project, flow=args.flow, scenario=args.scenario)
     saved = _Saved(args, decl)
     try:
         saved.begin()
@@ -887,6 +900,7 @@ def _run_in_blocks(
             options=options,
             quiet=args.quiet,
             flow=args.flow,
+            scenario=args.scenario,
             heartbeat=_heartbeat(args, decl),
         )
         print(f"done in {time.perf_counter() - t:.1f} s: {blocks.describe(outcome)}")
@@ -1155,6 +1169,11 @@ def build_parser() -> argparse.ArgumentParser:
     lint.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
     lint.add_argument("--packages")
     lint.add_argument("--flow", help="the flow of run: to check, by name (default: the first one in project.yaml)")
+    lint.add_argument(
+        "--scenario",
+        metavar="NAME",
+        help="check the project with scenarios/NAME.yaml applied, and the coefficient rows it changes",
+    )
     lint.add_argument("--option", action="append", help="data option, name=value, to find the skim stores (repeatable)")
     lint.add_argument(
         "--blocks",
@@ -1169,6 +1188,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     cfg.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
     cfg.add_argument("--option", action="append", help="option, name=value, as a run would be given it (repeatable)")
+    cfg.add_argument(
+        "--scenario", metavar="NAME", help="show the project with scenarios/NAME.yaml applied, as its run would see it"
+    )
     cfg.set_defaults(fn=cmd_config)
 
     rs = sub.add_parser("runs", help="list the project's saved runs: name, status, time, memory, households, disk")
@@ -1218,6 +1240,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--flow",
         help="the flow of run: to compare the run with, by name (default: the flow the run ran)",
     )
+    st.add_argument(
+        "--scenario",
+        metavar="NAME",
+        help="the scenario to compare the run with (default: the scenario the run ran, if any)",
+    )
     st.add_argument("--json", action="store_true", help="print the stale steps as JSON")
     st.set_defaults(fn=cmd_status)
 
@@ -1246,6 +1273,12 @@ def build_parser() -> argparse.ArgumentParser:
         "--flow",
         help="the flow of run: to run, by name (default: the first one in project.yaml; the run is then named "
         "after the flow unless --name is given, when it is not the default flow)",
+    )
+    r.add_argument(
+        "--scenario",
+        metavar="NAME",
+        help="run the project with scenarios/NAME.yaml applied: the constants, coefficient rows, inputs, skims and "
+        "options it changes. The run is saved to runs/NAME unless --name is given, and keeps the base's seed",
     )
     r.add_argument("--mode", choices=["micro", "fractional"], help="default micro")
     r.add_argument("--option", action="append", help="data option, name=value (repeatable)")

@@ -98,8 +98,9 @@ from .decl import (
     step_model,
 )
 from . import constants as constants_file
-from . import extends
+from . import extends, scenarios
 from .constants import Constants
+from .scenarios import Scenario
 from .extends import Layer
 from .extensions import find_kind, find_step, joins_blocks, package_roots
 from ..twozone import TwoZoneSkims
@@ -170,6 +171,7 @@ class ProjectDecl:
     )
     cores: int | None = None  # cores: the cores the run may use, threads and processes (_cores), None: every core
     constants: Constants = field(default_factory=Constants)  # constants.yaml of the project and its parents: c.name
+    scenario: Scenario | None = None  # --scenario: scenarios/<name>.yaml, already applied to the fields above
 
     def __post_init__(self) -> None:
         if self.config is None:
@@ -193,10 +195,13 @@ class ProjectDecl:
         return next((f for f in self.folders if (f / file).exists()), self.config)
 
     @classmethod
-    def load(cls, root: str | Path, config: str | Path | None = None, flow: str | None = None) -> "ProjectDecl":
+    def load(
+        cls, root: str | Path, config: str | Path | None = None, flow: str | None = None, scenario: str | None = None
+    ) -> "ProjectDecl":
         """The project at `root`. config: read project.yaml, packages/ and the adapter from this folder
         instead (a saved run's config/); relative paths and the inputs still resolve from root.
-        flow: which of project.yaml's flows of run: to take (None: the first one written)."""
+        flow: which of project.yaml's flows of run: to take (None: the first one written).
+        scenario: the name of a file of scenarios/ to apply over project.yaml and local.yaml (core.scenarios)."""
         root = Path(root)
         config = Path(config) if config is not None else root
         path = config / "project.yaml"
@@ -222,6 +227,16 @@ class ProjectDecl:
             here = local.read(config, options)  # this machine's options win over project.yaml's
             options.update(here.options)
             sources.update(dict.fromkeys(here.options, "local.yaml"))
+            inputs, skims, constants = raw.get("inputs"), raw.get("skims"), constants_file.load(resolved.chain)
+            chosen = scenarios.read(resolved.chain, scenario) if scenario else None
+            if chosen is not None:  # over project.yaml and local.yaml; --option still wins
+                scenarios.check_options(chosen, inputs or {})
+                parse_inputs(chosen.inputs, chosen.label)  # an error names the scenario's file
+                options.update(chosen.options)
+                sources.update(dict.fromkeys(chosen.options, chosen.label))
+                inputs = {**(inputs or {}), **chosen.inputs} if chosen.inputs else inputs
+                skims = chosen.skims if chosen.skims is not None else skims
+                constants = scenarios.apply_constants(constants, chosen)
             for entries in flows.values():  # every flow names packages of the project, not only the chosen one
                 for entry in entries or ():
                     for ref in entry.steps if isinstance(entry, LoopEntry) else (entry,):
@@ -240,14 +255,14 @@ class ProjectDecl:
                 options,
                 run,
                 chunk_mb(raw.get("chunk_mb", DEFAULT_CHUNK_MB), "project.yaml"),
-                parse_catalog(raw.get("skims"), "project.yaml"),
+                parse_catalog(skims, chosen.label if chosen and chosen.skims is not None else "project.yaml"),
                 _parse_log(raw.get("log"), "project.yaml"),
                 _parse_method(raw.get("method"), "project.yaml"),
                 parse_outputs(raw.get("outputs"), "project.yaml"),
                 parse_checkpoint(raw.get("checkpoint"), "project.yaml"),
                 parse_skip_limit(raw.get(SKIP_OPTION), "project.yaml"),
                 sources,
-                parse_inputs(raw.get("inputs"), "project.yaml"),
+                parse_inputs(inputs, "project.yaml"),
                 config,
                 resolved.chain,
                 resolved.origins,
@@ -256,7 +271,8 @@ class ProjectDecl:
                 flows=flows,
                 cores=_cores.parse(raw.get("cores"), "project.yaml"),
                 heartbeat=parse_heartbeat(raw.get("heartbeat"), "project.yaml"),
-                constants=constants_file.load(resolved.chain),
+                constants=constants,
+                scenario=chosen,
             )
 
     def declarations(self, packages: list[str] | None = None) -> Declarations:
@@ -310,6 +326,58 @@ def _overlay_coefficients(model: ChoiceModel | EntityChoice | ExtensionModel, pk
         found = pkg.find(pkg.relative(spec_path).parent / Path(spec.coefficients).name)
         if found is not None:
             object.__setattr__(spec, "coefficients", str(found.resolve()))
+
+
+def scenario_coefficients(scenario: Scenario | None, step: StepDecl, compiled):
+    """The compiled model with the coefficient rows the scenario changes for this step (core.scenarios)."""
+    if scenario is None or step.label not in scenario.coefficients:
+        return compiled
+    from ..coef_edit import edit
+
+    where = f"{scenario.label}: coefficients.{step.label}"
+    if not isinstance(compiled, CompiledModel):
+        raise SpecError(
+            f"{where}: {step.label} is an extension's own kind of model, whose coefficients a scenario cannot change "
+            "yet; change its CSV in a project that extends: this one"
+        )
+    try:
+        return edit(compiled, scenario.coefficient_changes(step.label))[0]
+    except SpecError as exc:
+        raise SpecError(f"{where}: {exc}") from None
+
+
+def check_scenario(decl: ProjectDecl, declarations: Declarations, packages: list[str]) -> list[str]:
+    """The problems of the scenario's coefficient changes, for lint: a model it names that the run does not
+    have, and a row its model does not read."""
+    scenario = decl.scenario
+    if scenario is None or not scenario.coefficients:
+        return []
+    steps = {
+        s.label: (declarations.packages[p], s)
+        for p in packages
+        if p in declarations.packages
+        for s in declarations.packages[p].steps
+        if s.kind == "model"
+    }
+    problems = []
+    for model in scenario.coefficients:
+        if model not in steps:
+            near = difflib.get_close_matches(model, list(steps), n=3)
+            problems.append(
+                f"{scenario.label}: coefficients.{model}: the run has no model {model}"
+                + (f"; closest: {', '.join(near)}" if near else "")
+            )
+            continue
+        pkg, step = steps[model]
+        try:
+            with at_file(step.target):
+                m = load_model(step.target, *step_model(step.options))
+                _overlay_coefficients(m, pkg, step.target)
+                overlay_constants(m, decl.constants)
+                scenario_coefficients(scenario, step, compile_any(m, _logsum_models(m, pkg, decl.constants)))
+        except (SpecError, OSError, KeyError, ValueError) as exc:
+            problems.append(str(exc))
+    return problems
 
 
 def _logsum_models(model, pkg: PackageDecl, constants: Constants, seen: tuple[str, ...] = ()) -> dict:
@@ -610,7 +678,8 @@ class Project:
                 m = load_model(*key)
                 _overlay_coefficients(m, pkg, step.target)
                 overlay_constants(m, self.decl.constants)
-                self._models[key] = (m, compile_any(m, _logsum_models(m, pkg, self.decl.constants)))
+                compiled = compile_any(m, _logsum_models(m, pkg, self.decl.constants))
+                self._models[key] = (m, scenario_coefficients(self.decl.scenario, step, compiled))
         return self._models[key]
 
     def _specs(self):
@@ -651,7 +720,10 @@ class Project:
 
     def compile_variant(self, model: ChoiceModel, step: StepDecl):
         """The step's spec changed (a sample of another size), compiled with the step's coefficients."""
-        return compile_any(model, _logsum_models(model, self.declarations.packages[step.package], self.decl.constants))
+        compiled = compile_any(
+            model, _logsum_models(model, self.declarations.packages[step.package], self.decl.constants)
+        )
+        return scenario_coefficients(self.decl.scenario, step, compiled)
 
     def model(self, name: str, sample: int | str | None = None, shadow: Any = "run") -> "ModelCall":
         """Compute the utilities of one model on the tables as they stand, with nothing drawn, logged or changed
@@ -1554,6 +1626,7 @@ class Project:
                     "peak_gb": None if (peak := memory().peak) is None else round(peak / 1e9, 3),
                     "packages": self.packages,
                     "flow": self.decl.flow,  # the flow of run: the run ran (resume and status read it back)
+                    "scenario": self.decl.scenario.name if self.decl.scenario else None,  # --scenario
                     "extends": [layer.label for layer in self.decl.chain[1:]],  # the projects this one extends
                     "saved_run": self.outputs.saved_run,
                     "options": self.options,
@@ -1706,7 +1779,12 @@ class Project:
         kept = folder / runs.CONFIG  # a checkpoint is read against the live project, whose edits resume checks
         use = kept if kept.is_dir() and not Layout.of(folder).flat else None
         project = cls(
-            ProjectDecl.load(Path(inputs) if inputs else runs.project_of(folder, meta), use, flow=meta.get("flow")),
+            ProjectDecl.load(
+                Path(inputs) if inputs else runs.project_of(folder, meta),
+                use,
+                flow=meta.get("flow"),
+                scenario=meta.get("scenario"),
+            ),
             meta["packages"],
             meta["run_id"],
             build=False,
@@ -2445,9 +2523,12 @@ class DeclaredSkims:
         return self._s.lookup(name, orig, dest, period)
 
 
-def open(root: str | Path, packages: list[str] | None = None, **options) -> Project:  # noqa: A001
-    """Load a project folder: its packages, its data and an empty log."""
-    return Project(ProjectDecl.load(root), packages, **options)
+def open(  # noqa: A001
+    root: str | Path, packages: list[str] | None = None, scenario: str | None = None, **options
+) -> Project:
+    """Load a project folder: its packages, its data and an empty log. scenario: a file of scenarios/ to apply
+    (core.scenarios), as `run --scenario` does."""
+    return Project(ProjectDecl.load(root, scenario=scenario), packages, **options)
 
 
 class _LoopState:

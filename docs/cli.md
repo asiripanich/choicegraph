@@ -98,7 +98,8 @@ Prints each key of project.yaml as it resolves over the projects it
 [extends](concepts/packages.md#extending-another-project), each option and each `inputs:` entry on its own
 row, each [constant](models/inputs.md#constants) as `constants.<name>`, and the file the value came from: the project's own project.yaml, a parent (named as
 `extends:` names it), `local.yaml`, `--option` (give them as for `run`), or `(default)`. It loads no
-data and runs nothing. A `--scenario` goes here once scenario files exist.
+data and runs nothing. `--scenario NAME` shows the project with [a scenario](scenarios.md) applied, each value
+it changes named as `scenarios/NAME.yaml`.
 
 ## new
 
@@ -540,5 +541,6 @@ A link in the folder to the package's own skills (as this repository has) is not
 
 - `choicegraph check`: everything `lint` checks, plus input files against
   `inputs:`, constants and scenarios; runs no model.
-- `choicegraph run . --scenario free_bus`: run a scenario into `runs/free_bus/` ([issue 276](https://github.com/asiripanich/choicegraph/issues/276)).
+- `choicegraph run . --scenario a,b` and `choicegraph compare NAME`: several [scenarios](scenarios.md) in turn,
+  and a scenario's results beside the base's ([issue 276](https://github.com/asiripanich/choicegraph/issues/276)).
 :::

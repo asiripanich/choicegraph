@@ -169,6 +169,7 @@ class Job:
     save: bool = True  # each phase saves into its folder
     quiet: bool = False
     flow: str | None = None  # the flow of run: the project runs (None: the first one written)
+    scenario: str | None = None  # --scenario: the scenario the run applies (core.scenarios)
     extra: dict = field(default_factory=dict)
 
 
