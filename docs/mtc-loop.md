@@ -135,6 +135,13 @@ without loading any data:
 :language: console
 ```
 
+The "notes" are information, not problems: the last line says there are none. A note such as
+`its kernel is given from NumPy: logsum.tour_mode_choice` means that one term of the model's
+utilities, here the logsum of another model, or a timetable term such as `tt.fits` in
+scheduling, is computed in NumPy a block of choosers at a time and handed to the compiled
+kernel. Everything around that term stays in the kernel. The last note is about inputs: those
+columns are read before any step writes them, so your input tables must supply them.
+
 When something is wrong it lists each problem with its file and line, as the
 [command line page](cli.md#lint) shows.
 
