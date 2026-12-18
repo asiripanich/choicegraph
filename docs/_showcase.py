@@ -41,6 +41,7 @@ def build(docs: Path, root: Path) -> None:
         "workers-blocks",
         "quickstart-steps",
         "dev-workflow",
+        "ext-register",
         "kernel-pipeline",
         "skims-flow",
         "skim-versions",
