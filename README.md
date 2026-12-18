@@ -13,7 +13,7 @@ households) in 33 min on one core and 7 min on eight. On the whole region withou
 6.4 min on eight cores against ActivitySim's 2 hours
 ([details](https://cg.amarin.dev/performance.html#v0-1-0-benchmark)).
 
-> **Early release.** Names and file formats may still change.
+> **Early release.** Names and file formats may still change, with no backward compatibility.
 > [What works today](https://cg.amarin.dev/status.html).
 
 ## Try it in five minutes
