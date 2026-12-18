@@ -82,6 +82,8 @@ this (`choicegraph spec show SPEC` prints this grid for any spec):
 - `b_workers` enters car only: the other cells are blank.
 - Data that differs by alternative goes in [`attributes:`](#attributes), which also
   leave out a term that comes to 0.
+- [Ways to read a coefficient](coefficients.md#ways-to-read-a-coefficient) shows each
+  form (`p.b`, `p.b[alt]`, `p.b[purpose, income]` and more) with its CSV rows.
 
 ### Writing terms
 
