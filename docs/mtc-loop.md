@@ -221,15 +221,16 @@ single trip is 0.0004% of them.
 ```
 
 The roads show the same thing. The maps are the PM peak, on the region's whole network
-(33,815 links, 26,902 of which carry cars in some pass). The first shows the last pass: each link's width is its flow
-and its colour how full it is (volume over capacity). The busiest link carries 41,683 vehicles in the PM period (four
-hours), and 85 are over capacity. The other three show how much each link's time moved: from empty roads to the
-first pass, from the first pass to the second, and from the third to the fourth. Each map has its own colour scale,
-given under it, and a link that moved by less than a sixth of the scale keeps its grey: the biggest move is 8.1 minutes
-on one link in the first, 3.6 in the second and 0.19 in the last, with a mean of 0.001 minutes.
+(33,815 links, 26,902 of which carry cars in some pass). The first three show how much each link's time moved: from
+empty roads to the first pass, from the first pass to the second, and from the third to the fourth. Each map has its
+own colour scale, given under it, and a link that moved by less than a sixth of the scale keeps its grey: the biggest
+move is 8.1 minutes on one link in the first, 3.6 in the second and 0.19 in the last, with a mean of 0.001 minutes. The
+last map shows where the roads end up, in the last pass: each link's width is its flow and its colour how full it is
+(volume over capacity). The busiest link carries 41,683 vehicles in the PM period (four hours), and 85 are over
+capacity.
 
 ```{image} mtc_loop_output/network.svg
-:alt: Four maps of the Bay Area's roads. The first colours them by volume over capacity in the PM peak after pass 4, with the width of each link showing its flow, and shows the freeways and bridges carrying the most. The next three colour the change in each link's PM time: from empty roads to pass 1, from pass 1 to pass 2 and from pass 3 to pass 4, each on its own scale, shrinking from nearly half a minute to a hundredth of a minute.
+:alt: Four maps of the Bay Area's roads. The first three colour the change in each link's PM time: from empty roads to pass 1, from pass 1 to pass 2 and from pass 3 to pass 4, each on its own scale, shrinking from nearly half a minute to a hundredth of a minute. The last colours the roads by volume over capacity in the PM peak after pass 4, with the width of each link showing its flow, and shows the freeways and bridges carrying the most.
 :width: 100%
 ```
 
