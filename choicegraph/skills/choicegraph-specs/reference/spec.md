@@ -243,11 +243,12 @@ keeps need a row in the table.
 
 ## Sampling alternatives
 
-With many zones, working out a mode logsum for every zone and every chooser is the
-slow part of a destination model. `sample:` makes each chooser draw `size`
-alternatives, with replacement, from the probabilities of a simpler model (usually
-the same utility without the logsum), and choose among the ones drawn, as ActivitySim
-does:
+With many zones, computing a mode logsum for every zone and every chooser is the slow
+part of a destination model. `sample:` has each chooser draw a few zones from a simpler
+model (usually the same utility without the logsum) and choose among those, as
+ActivitySim does.
+
+![Each chooser draws a few zones from a cheap model, then chooses among those](https://cg.amarin.dev/_images/sampling.svg)
 
 ```yaml
 model: work_location
@@ -261,96 +262,85 @@ utilities:
   - p.mode_logsum * logsum.tour_mode
 ```
 
-The sample model chooses among the same alternatives for the same choosers, reads the
-columns this model's `prepare:` makes, and has no `prepare:` or `sample:` of its own.
-It can share this model's coefficients file. A chooser never draws more often than
-there are alternatives. With `cap_at_available: true`, they also draw no more often
-than the number of alternatives the sample model makes available to them, as
-ActivitySim does when it drops zones with no size before it sets the sample size: a
-student with two high schools to choose from then draws twice, whatever `size` says.
-So few draws can give a result that differs from a choice among every alternative, so
-use it to match ActivitySim. Each drawn alternative's utility gains `min(log(pick_count / prob), 60)`,
-the correction for sampling (`pick_count` is how often it was drawn, `prob` its
-probability in the sample model); alternatives not drawn are unavailable, and logsums
-are worked out for drawn pairs only. `correction: false` leaves the correction out. The
-sample model's own preferences then count twice, so the choices no longer match a choice among
-every alternative: use it only to match an ActivitySim model whose spec has no such row. The draws come from the model's own random
-stream, so they depend only on the chooser.
+| `sample:` key | what it does |
+|---|---|
+| `size` | Draws a chooser makes. Never more than there are alternatives. |
+| `spec` | The sample model. Same choosers and alternatives, reads the columns this model's `prepare:` makes, has no `prepare:` or `sample:` of its own, and can share this model's coefficients file. |
+| `cap_at_available: true` | No more draws than the alternatives the sample model makes available, as ActivitySim does: a student with two high schools draws twice, whatever `size` says. Few draws can then differ from a choice among every alternative, so use it to match ActivitySim. |
+| `correction: false` | Leaves out the correction for sampling. The sample model's preferences then count twice, so use it only to match an ActivitySim spec that has no such row. |
+| `method` | `replacement` or `poisson` (below). Left out, a micro model step in a project with `method: eet` takes `poisson`, and every other step `replacement`. |
 
-The sample model computes utilities for every zone, but once for the choosers that get the same utilities: those with
-the same value of every chooser column it reads, such as the home zone and the income
-segment. The model itself then holds only the zones each chooser drew, 30 numbers a
-chooser where every zone would be 1,454 on the full MTC region. A sample model that
-reads a column almost every chooser has their own value of (a distance to work, an
-income in dollars) computes utilities for almost every chooser, which is as slow as it was before.
-A run in chunks keeps the sample model's rows from one chunk to the next, up to 128 MB of
-them, so a group has its utilities computed once in the run.
+The draws come from the model's own random stream, so they depend only on the chooser.
+
+### Two ways to draw
+
+| | `replacement` | `poisson` |
+|---|---|---|
+| How a zone gets in | `size` draws with replacement | each zone on its own draw, with chance `q = 1 - (1 - prob) ** draws` |
+| Correction added to its utility | `min(log(pick_count / prob), 60)` | `-log(q)` |
+| A scenario changes other zones | the whole sample reshuffles | the zone stays in or out, so differences stay with what the scenario changed |
+| Sampled logsum | about `log(draws)` above the logsum over every zone, as ActivitySim's (MTC workplace: 3.2 too high) | estimates the logsum over every zone (MTC workplace: within 0.02) |
+| Sample model is the model itself | exact | a little off: up to 1.5 points on a zone's share (4 draws, 8 zones), under 0.1 point on aggregate shares (30 draws, 300 zones) |
+
+- `prob` is the zone's probability in the sample model, `pick_count` how often it was
+  drawn, and `draws` is `size` or fewer as `cap_at_available` says.
+- When the sample model differs from the model, as it usually does, neither method is
+  consistently closer to a choice among every zone.
+- A Poisson sample that comes up empty takes the zones the sample model likes best, as
+  many as the chooser would have drawn. With 30 draws that all but never happens.
+- **Switching method moves a sampled logsum.** A model downstream that reads it with a
+  coefficient fitted to one scale shifts too. Check those models before switching a
+  project to `method: eet`, or keep `method: replacement` on that spec.
+- The origin and destination kind (`activitysim.od`) always draws with replacement and
+  refuses `method: poisson`.
+
+<details>
+<summary>How sampling stays fast and small</summary>
+
+**Like choosers share one computation.** The sample model computes utilities once for
+choosers with the same value of every chooser column it reads, such as the home zone
+and the income segment. A sample model that reads a column almost every chooser has
+their own value of (a distance to work, an income in dollars) computes utilities for
+almost every chooser, which is as slow as before. A run in chunks keeps up to 128 MB of
+these rows from one chunk to the next, so a group is computed once in the run.
+
+**The logsums come from a compiled kernel.** choicegraph writes one function for the
+logsum model from its spec, and Numba compiles it. It reads each skim once per chooser
+and zone and computes utilities in the same order as the NumPy engine, so the logsums
+match.
+
+- Speed: about 0.7 microseconds a pair on one core on the full MTC region, where NumPy took about 6.
+- Compiled once on a machine (about 10 s for a 21-mode nested logit) and kept in
+  `~/.cache/choicegraph`, or the folder `CHOICEGRAPH_CACHE` names, for the user alone
+  (see [install](https://cg.amarin.dev/install.html)).
+- Computed with NumPy instead: a logsum model with `alternatives_from:`, a `sample:` or
+  `logsums:` of its own, legs through a third zone (`dp.`, `ov.` and the like),
+  [two zone levels](https://cg.amarin.dev/two-zone.html), or fewer than 4,096 pairs.
+- To check: each model step's row in `steps.csv` has `engine` (`kernel`, `numpy` or
+  `mixed`) and, when a kernel was refused, `kernel_note` with the reason.
+  `choicegraph lint` lists the models with no plan, and `--option kernels=require`
+  turns a refusal into an error.
+
+**The sample model is a kernel too**, when its utilities read no sub-model's logsum and
+no timetable (a run with those computes the sample model in the utility kernel
+instead). For each group of like choosers it computes the utilities over every zone,
+their softmax and each chooser's draws in one pass, and keeps only the zones drawn. So
+nothing of size choosers by zones is held, only a few arrays of one chooser's zones per
+core. Each draw is the engine's own, so the sample is the one NumPy would draw.
+
+- A size term or availability rule that reads only the chooser's segment and the zone
+  (`log(1 + p.size_X[purpose] * dest.X + ...)`) is computed once per segment and zone,
+  not per chooser.
+- A skim from each zone to the chooser's own (`dp.DIST`) is read along a row of a
+  transposed copy of the matrix, kept next to it as `transposed/<NAME>__<PERIOD>.npy`
+  and shared by every scenario on the store through the page cache.
+- A model with shadow prices, or one that samples by `method: poisson`, computes its
+  sample model the same way.
+
 Results by zone (`attractions()`, `branch()`, `probabilities_frame()`) are spread back
 over every zone.
 
-The logsums of the drawn pairs come from a compiled kernel: choicegraph writes one
-function for the logsum model from its spec, and Numba compiles it. For each chooser and
-zone it reads each skim once and works out the utilities in the order the NumPy engine
-does, so the logsums are the engine's, and on the full MTC region they take about 0.7
-microseconds a pair on one core, where NumPy took about 6. The kernel is compiled once
-on a machine (about 10 s for a 21-mode nested logit) and kept in `~/.cache/choicegraph`,
-or the folder `CHOICEGRAPH_CACHE` names, for the user alone (see [install](https://cg.amarin.dev/install.html)).
-A logsum model the kernel does not cover is
-computed with NumPy as before: one with `alternatives_from:`, a `sample:` or `logsums:`
-of its own, legs through a third zone (`dp.`, `ov.` and the like), or
-[two zone levels](https://cg.amarin.dev/two-zone.html). So is a model with fewer than 4,096 pairs to compute.
-A run says which it was: each model step's row in `steps.csv` has `engine` (`kernel`,
-`numpy` or `mixed`) and, when a kernel was refused, `kernel_note` with the reason;
-`choicegraph lint` lists the models that have no plan, and `--option kernels=require`
-turns a refusal into an error.
-
-The sample model itself is a kernel too, when its utilities read no sub-model's logsum
-and no timetable (those NumPy works out for a kernel, and a run with them computes the
-sample model in the utility kernel instead). For each group of like choosers it works out
-the utilities over every zone, their softmax and the draws of each chooser in the group in
-one pass, and keeps only the zones drawn, so nothing of size choosers by zones is held:
-the working memory is a few arrays of one chooser's zones per core. Each draw is the
-engine's own (the same probabilities, running total and search), so the sample is the one
-NumPy would draw. Three things keep it quick on a big zone system. A size term or an
-availability rule that reads only the chooser's segment and the zone (`log(1 + p.size_X[purpose] * dest.X + ...)`)
-is worked out once for each distinct segment and each zone, not for each chooser. A skim from each zone to
-the chooser's own (the distance from a drawn stop to the tour's end, `dp.DIST`) is read along a row of a
-transposed copy of the matrix, which the skim store keeps in a file next to the matrix
-(`transposed/<NAME>__<PERIOD>.npy`) and every scenario on the store shares through the page cache, so
-the walk down a column that would touch a cache line for each zone is gone. And a model with
-shadow prices, or one that samples by `method: poisson`, computes its sample model as above.
-
-`method: poisson` samples another way: each alternative is in a chooser's sample on its
-own draw, with the probability it had of being drawn at least once,
-`q = 1 - (1 - prob) ** draws`, and its utility gains `-log(q)`. `draws` is the number of
-draws the chooser would have made: `size`, or fewer as described above. The draw belongs
-to the chooser and the alternative, so a zone stays in or out of a chooser's sample when
-other zones change, where draws with replacement reshuffle the whole sample. That keeps a
-scenario's differences down to what the scenario changed, which is why a micro model step
-in a project with `method: eet` samples this way unless the spec says
-`method: replacement`. A chooser whose sample comes up empty takes the alternatives the
-sample model likes best, as many as they would have drawn; with 30 draws that all but
-never happens.
-
-How close each method comes to a choice among every zone depends on the sample model.
-When it is the model itself, drawing with replacement is exact and the Poisson sample is
-a little off: up to 1.5 percentage points on a zone's share with 4 draws among the 8
-zones of the test data, and under a tenth of a point on aggregate shares with 30 draws
-among 300 zones, though a chooser with one dominant zone can still be most of a point off
-for that zone. When the sample model differs from the model, as it usually does, neither
-method is consistently closer.
-
-The two methods put a sampled model's logsum on different scales. With replacement the
-logsum sits about `log(draws)` above the logsum over every alternative, as ActivitySim's
-does; a Poisson sample's logsum estimates the logsum over every alternative itself. On
-MTC's workplace location (30 draws among 25 zones) the first is 3.2 too high and the
-second within 0.02. A model that reads such a logsum with a coefficient fitted to one
-scale shifts when the method changes, so check the models downstream of a sampled
-logsum before switching a project to `method: eet`, or keep `method: replacement` on
-that spec.
-
-The origin and destination kind (`activitysim.od`) draws its pairs with replacement
-whatever the project's method, and refuses `method: poisson`.
+</details>
 
 ## Names in expressions
 

@@ -81,10 +81,12 @@ ADMONITIONS = ("note", "important")
 
 
 def _site_url(docs_path: str, anchor: str) -> str:
-    """The address of a docs page on the site: models/spec.md -> https://cg.amarin.dev/models/spec.html."""
+    """The address of a docs page or picture on the site: models/spec.md -> https://cg.amarin.dev/models/spec.html."""
     if not (DOCS / docs_path).is_file():
         raise SystemExit(f"a docs link points at {docs_path}, which is not a page under docs/")
-    if docs_path == "index.md":
+    if not docs_path.endswith(".md"):  # a picture: Sphinx copies it to _images/ under its own name
+        page = "_images/" + posixpath.basename(docs_path)
+    elif docs_path == "index.md":
         page = ""
     elif docs_path.endswith("/index.md"):
         page = docs_path.removesuffix("index.md")
