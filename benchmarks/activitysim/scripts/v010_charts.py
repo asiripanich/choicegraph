@@ -62,22 +62,45 @@ def region(path):
 
 
 def region_vs(path):
-    """Whole region against ActivitySim, shadow pricing off, 8 cores (minutes; ActivitySim is the sum of 10 runs)."""
-    h, left, plot = 150, 260, 300
-    rows = [("choicegraph, one run", 6.4, CG, "6.4 min"), ("ActivitySim, 10 runs of a tenth", 119.75, ASIM, "2 hours")]
+    """Whole region on 8 cores (minutes). Shadow pricing on: choicegraph measured, ActivitySim's published figure
+    (24-core server, pre-release 1.3, spring 2024, sharrow on, 8 cores: 160.6 min). Shadow pricing off: both measured here
+    (ActivitySim 1.6.0 is the sum of 10 runs of a tenth)."""
+    left, plot, top = 300, 280, 44
+    groups = [
+        ("Ours with shadow pricing on, and ActivitySim\'s published run", [
+            ("choicegraph 0.1", 7.0, CG, "7 min"),
+            ("ActivitySim, published figure*", 160.6, "#f9b48f", "2.7 hours"),
+        ]),
+        ("Both measured here, shadow pricing off", [
+            ("choicegraph 0.1", 6.4, CG, "6.4 min"),
+            ("ActivitySim 1.6, in ten slices", 119.75, ASIM, "2 hours"),
+        ]),
+    ]
+    mx = 160.6
+    h = top + len(groups) * (22 + 2 * 28 + 10) + 50
     out = [
         f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 {h}" width="720" height="{h}" '
         'font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" fill="#444">',
         f'<rect width="720" height="{h}" rx="6" fill="#fff"/>',
-        '<text x="16" y="24" font-weight="600">Whole MTC region, 8 cores, shadow pricing off (shorter is faster)</text>',
+        '<text x="16" y="24" font-weight="600">Whole MTC region, 2.9 million households, 8 cores (shorter is faster)</text>',
     ]
-    y = 44
-    for label, mins, col, text in rows:
-        out.append(f'<text x="{left - 8}" y="{y + 13}" text-anchor="end">{label}</text>')
-        out.append(f'<rect x="{left}" y="{y}" width="{plot * mins / 119.75:.1f}" height="18" rx="3" fill="{col}"/>')
-        out.append(f'<text x="{left + plot * mins / 119.75 + 6:.1f}" y="{y + 14}">{text}</text>')
-        y += 30
-    out.append(f'<text x="16" y="{h - 14}" font-size="12">ActivitySim could not hold the region in one run, so it ran a tenth at a time.</text>')
+    y = top
+    for title, rows in groups:
+        out.append(f'<text x="16" y="{y + 14}" font-weight="600" font-size="12">{title}</text>')
+        y += 22
+        for label, mins, col, text in rows:
+            bw = plot * mins / mx
+            out.append(f'<text x="{left - 8}" y="{y + 13}" text-anchor="end">{label}</text>')
+            out.append(f'<rect x="{left}" y="{y}" width="{bw:.1f}" height="18" rx="3" fill="{col}"/>')
+            out.append(f'<text x="{left + bw + 6:.1f}" y="{y + 14}">{text}</text>')
+            y += 28
+        y += 10
+    out.append(
+        f'<text x="16" y="{h - 30}" font-size="12">* ActivitySim\'s own published run: a pre-release of 1.3 with sharrow, spring 2024, on a 24-core,</text>'
+    )
+    out.append(
+        f'<text x="16" y="{h - 14}" font-size="12">500 GB Windows server. Different machine and version from ours, so read it as a rough guide.</text>'
+    )
     out.append("</svg>")
     path.write_text("\n".join(out) + "\n")
 

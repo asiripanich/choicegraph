@@ -19,8 +19,17 @@ compatibility. [Status](status.md) says what works today.
 
 In the v0.1.0 benchmark choicegraph ran 2.5 to 6 times faster than ActivitySim 1.6.0 with
 sharrow, with a half to a sixth of its peak memory. The whole MTC region (2.9 million
-households) ran in 33 minutes on one core and 7 minutes on eight. [The numbers, the memory
-charts and how they were measured](performance.md#v0-1-0-benchmark) are on the Performance page.
+households) ran in **7 minutes on 8 cores**, against 2 hours for ActivitySim 1.6.0 (which could
+not run it in one go) and the 2.7 hours ActivitySim publishes for its own full-region run.
+
+```{image} _static/performance/v010-region-vs.svg
+:alt: Whole MTC region on 8 cores. choicegraph 7 minutes with shadow pricing on, against ActivitySim's published 160.6 minutes (a pre-release of 1.3, a different machine). With shadow pricing off, choicegraph 6.4 minutes against ActivitySim 1.6 at 2 hours, run in ten slices.
+:width: 100%
+```
+
+ActivitySim's published figure is from a pre-release of version 1.3 on a 24-core server, so it
+is a rough guide, not a like-for-like run. [The numbers, the memory charts and how they were
+measured](performance.md#v0-1-0-benchmark) are on the Performance page.
 
 ## How a run flows
 
