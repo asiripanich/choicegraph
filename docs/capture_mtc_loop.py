@@ -136,9 +136,9 @@ INK, MUTED, GRID = "#191919", "#666666", "#d9d9d9"
 
 
 def draw_network(passes: list[Path], links: Path, cache: Path) -> str:
-    """Four maps of the roads: the last pass's PM peak (each link's width is its flow and its colour its volume
-    over capacity), then the change in each link's PM time: from empty roads to the first pass, from the first to
-    the second, and from the one before the last to the last."""
+    """Four maps of the roads: the change in each link's PM time (from empty roads to the first pass, from the
+    first to the second, and from the one before the last to the last), then the last pass's PM peak (each link's
+    width is its flow and its colour its volume over capacity)."""
     sys.path.insert(0, str(ROOT / "benchmarks" / "aequilibrae"))
     import network
 
@@ -168,10 +168,10 @@ def draw_network(passes: list[Path], links: Path, cache: Path) -> str:
     tops = {k: max(float(np.percentile(np.abs(c)[inside & loaded], 99)), 0.001) for k, c in changes.items()}
     vc, flow = pm[-1]["volume_to_capacity"].to_numpy(), pm[-1]["volume"].to_numpy()
     flow_top = max(float(np.percentile(flow[inside & loaded], 99)), 1.0)
-    panels = [(f"Pass {n}: PM peak roads", None)] + [
-        (f"Pass {k}: change in PM time " + ("since empty roads" if k == 1 else f"since pass {k - 1}"), changes[k])
+    panels = [
+        (f"Pass {k}: change in PM time " + ("since empty roads" if k == 1 else f"since pass {k - 1}"), changes[k], k)
         for k in steps
-    ]
+    ] + [(f"Pass {n}: PM peak roads", None, 0)]  # the changes settling, in order, then where the roads end up
     scale = 540.0 / max(x1 - x0, y1 - y0)  # the longer side is 540 pixels; the map keeps the region's shape
     width, height, gap = round((x1 - x0) * scale), round((y1 - y0) * scale), 24.0
 
@@ -209,7 +209,7 @@ def draw_network(passes: list[Path], links: Path, cache: Path) -> str:
         '<rect width="100%" height="100%" fill="#ffffff"/>',
         f'<defs><path id="roads" d="{"".join(base)}" stroke="{GRID}" stroke-width="0.4" fill="none"/></defs>',
     ]  # the roads are drawn once, grey, under each map; a map then draws over them only the links worth a colour
-    for i, (title, change) in enumerate(panels):
+    for i, (title, change, key) in enumerate(panels):
         out.append(f'<g transform="translate({cell(i)[0]:.0f},{cell(i)[1] + 46:.0f})">')
         out.append(f'<text y="-26" font-size="14" font-weight="600" fill="{INK}">{title}</text>')
         if change is None:
@@ -230,18 +230,18 @@ def draw_network(passes: list[Path], links: Path, cache: Path) -> str:
                 thick = round(0.5 + 2.5 * min(flow[k] / flow_top, 1.0) ** 0.5, 1)
                 strokes.setdefault((colour, thick), []).append(segment(k))
         else:
-            top = tops[steps[i - 1]]
+            top = tops[key]
             level = np.round(np.clip(change / top, -1, 1) * 3).astype(int) + 3
             for k in np.flatnonzero(inside & loaded & drawn & (level != 3)):  # a link that moved little keeps its grey
                 strokes.setdefault((DIVERGING[level[k]], 1.0), []).append(segment(k))
         out += paths(strokes)
         out.append("</g></g>")
     legend = max(125, width - 212)
-    for i in range(len(panels)):
+    for i, (_, _, key) in enumerate(panels):
         out.append(
             f'<g transform="translate({cell(i)[0]:.0f},{cell(i)[1] + height + 46 + 18:.0f})" font-size="11" fill="{MUTED}">'
         )
-        if i == 0:
+        if key == 0:
             out.append('<text y="22" font-size="12">Volume over capacity</text>')
             for j, colour in enumerate(BLUES):
                 out.append(f'<rect x="{legend + j * 30}" width="28" height="12" fill="{colour}"/>')
@@ -249,7 +249,7 @@ def draw_network(passes: list[Path], links: Path, cache: Path) -> str:
                     f'<text x="{legend + j * 30}" y="26">{j * 0.25:g}{"+" if j == len(BLUES) - 1 else ""}</text>'
                 )
         else:
-            top = tops[steps[i - 1]]
+            top = tops[key]
             out.append('<text y="22" font-size="12">Change in minutes</text>')
             for j, colour in enumerate(DIVERGING):
                 out.append(f'<rect x="{legend + j * 30}" width="28" height="12" fill="{colour}"/>')
