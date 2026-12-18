@@ -31,7 +31,7 @@ The first whole-region row is the only one with ActivitySim beside it, so read i
 ```
 
 ```{image} _static/performance/v010-region-vs.svg
-:alt: Whole MTC region on 8 cores. choicegraph 7 minutes with shadow pricing on, against ActivitySim's published 160.6 minutes (a pre-release of 1.3, a different machine). With shadow pricing off, choicegraph 6.4 minutes against ActivitySim 1.6 at 2 hours, run in ten slices.
+:alt: Whole MTC region on 8 cores. choicegraph 7 minutes with shadow pricing on, against ActivitySim's published 160.6 minutes (run in spring 2024 on a different machine). With shadow pricing off, choicegraph 6.4 minutes against ActivitySim 1.6 at 2 hours, run in ten slices.
 :width: 100%
 ```
 
@@ -59,7 +59,7 @@ choicegraph's peak with files is the higher of the two, and each ActivitySim fig
 - ActivitySim used 8 threads in one process, not its multiprocessing, so this is not its best possible time.
 - ActivitySim ran with the stop frequency fix (see below) and did not write trip matrices. choicegraph did.
 - The whole-region rows with shadow pricing on (33 and 7 min) are a different test and are not comparable with these.
-- The 160.6 minutes is ActivitySim's own published figure for the full MTC region (1,454 zones, 100% of households) on 8 cores with sharrow: a pre-release of ActivitySim 1.3, run in spring 2024 (the page is in the ActivitySim 1.6.0 documentation, and its figures have not been rerun for 1.6.0) on a Windows server with 24 cores and 500 GB of memory. Its table also gives 253.8 min on 4 cores, 141.4 on 12 and 144 on 20, and 318.9 on 8 cores with sharrow off. It is a different machine and an older version from our runs, so it is a rough guide only.
+- The 160.6 minutes is ActivitySim's own published figure for the full MTC region (1,454 zones, 100% of households) on 8 cores with sharrow: run in spring 2024 on a Windows server with 24 cores and 500 GB of memory. Its table also gives 253.8 min on 4 cores, 141.4 on 12 and 144 on 20, and 318.9 on 8 cores with sharrow off. It is a different machine and a different date from our runs, so it is a rough guide only.
 
 </details>
 

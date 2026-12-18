@@ -63,7 +63,7 @@ def region(path):
 
 def region_vs(path):
     """Whole region on 8 cores (minutes). Shadow pricing on: choicegraph measured, ActivitySim's published figure
-    (24-core server, pre-release 1.3, spring 2024, sharrow on, 8 cores: 160.6 min). Shadow pricing off: both measured here
+    (24-core server, spring 2024, sharrow on, 8 cores: 160.6 min). Shadow pricing off: both measured here
     (ActivitySim 1.6.0 is the sum of 10 runs of a tenth)."""
     left, plot, top = 300, 280, 44
     groups = [
@@ -96,10 +96,10 @@ def region_vs(path):
             y += 28
         y += 10
     out.append(
-        f'<text x="16" y="{h - 30}" font-size="12">* ActivitySim\'s own published run: a pre-release of 1.3 with sharrow, spring 2024, on a 24-core,</text>'
+        f'<text x="16" y="{h - 30}" font-size="12">* ActivitySim\'s own published run: run with sharrow in spring 2024 on a 24-core,</text>'
     )
     out.append(
-        f'<text x="16" y="{h - 14}" font-size="12">500 GB Windows server. Different machine and version from ours, so read it as a rough guide.</text>'
+        f'<text x="16" y="{h - 14}" font-size="12">500 GB Windows server. A different machine and date from ours, so read it as a rough guide.</text>'
     )
     out.append("</svg>")
     path.write_text("\n".join(out) + "\n")
