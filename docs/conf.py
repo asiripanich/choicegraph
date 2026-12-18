@@ -47,7 +47,9 @@ napoleon_numpy_docstring = True
 html_theme = "furo"
 html_title = f"choicegraph {release}"
 html_extra_path = ["_generated", "_extra"]  # the graph pages drawn below, served at /graphs/...; _extra holds CNAME
-html_baseurl = os.environ.get("DOCS_BASEURL", "https://cg.amarin.dev/stable/")  # the site's own address, for canonical links; each version sets its own
+html_baseurl = os.environ.get(
+    "DOCS_BASEURL", "https://cg.amarin.dev/stable/"
+)  # the site's own address, for canonical links; each version sets its own
 html_static_path = ["_static"]
 templates_path = ["_templates"]
 html_sidebars = {  # furo's own list, with the version under the logo
