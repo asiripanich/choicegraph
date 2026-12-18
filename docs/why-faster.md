@@ -264,12 +264,11 @@ an edit made stale. This has not been timed.
 </details>
 
 <details>
-<summary>One year, no history</summary>
+<summary>One state, no history</summary>
 
-A run is one model year: one state of the households, tours and trips, and no years of
-history carried beside it. The usual use is to repeat the demand models and the road
-assignment inside that year until trips settle. Nothing is held for years that are not being
-run. This has not been measured on its own.
+A run holds one state of the households, tours and trips, and no history carried beside
+it. The usual use is to repeat the demand models and the road assignment until trips
+settle. Nothing is held for earlier states. This has not been measured on its own.
 
 </details>
 

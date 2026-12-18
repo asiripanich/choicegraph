@@ -5,8 +5,7 @@ folder is not in the pip package. To run the MTC models alone, from `pip install
 [quickstart](quickstart.md).
 
 `examples/mtc_loop` is ActivitySim's prototype_mtc example (25 zones of downtown San
-Francisco, 5,000 households) on choicegraph's models, run the way most runs go: one year,
-with demand and supply repeated until they agree. The models make the day's trips,
+Francisco, 5,000 households) on choicegraph's models, run the way most runs go: with demand and supply repeated until they agree. The models make the day's trips,
 AequilibraE assigns the car trips to MTC's own 2015 road network, and the congested times
 go back to the models, until under 1% of the car trips move. Where people work and study
 and how many cars they own are chosen again in every pass, on the latest skims. It takes
@@ -292,7 +291,7 @@ test city, `tests/data/city`, has none:
 $ choicegraph run tests/data/city --packages travel --mode fractional --option segment_size=50
 ```
 
-Read how a [run holds one year](concepts/entities.md#one-year), and open
+Read how a [run holds one state](concepts/entities.md#one-state), and open
 <a href="graphs/mtc-loop.html">this example's graph</a>.
 
 Next: the [concepts](concepts/index.md) behind entities, links and the choice log.

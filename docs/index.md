@@ -1,7 +1,7 @@
 # choicegraph
 
 choicegraph runs a travel model system written as YAML specs and CSV coefficients. The
-usual run is one model year: the demand models and a road assignment repeat until trips
+usual run is a demand and supply loop: the demand models and a road assignment repeat until trips
 settle. It aims to beat ActivitySim on speed, on memory, and on how easy a model is to
 read and check.
 
