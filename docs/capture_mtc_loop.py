@@ -317,15 +317,24 @@ def _bars(shares: dict[str, float], title: str) -> str:
 
 def _convergence(changes: dict[int, float | None], skims: dict[int, float], until: float) -> str:
     """Two panels: the share of car trips that moved (the loop's until:) and the most a skim cell moved."""
-    width, height, top, bottom, gap = 640, 250, 52, 30, 56
+    width, height, top, bottom, gap = 640, 262, 64, 30, 56
     last = max(changes)
     panel = (width - gap) / 2
 
-    def panel_body(x0: float, title: str, values: dict[int, float | None], fmt, step: float, rule=None) -> list[str]:
-        left, right = x0 + 44, x0 + panel - 16
+    def nice_step(top_value: float) -> float:
+        """The smallest 1, 2 or 5 times a power of ten that puts at most five gridlines above zero."""
+        for power in range(-4, 4):
+            for base in (1, 2, 5):
+                if top_value / (base * 10.0**power) <= 5:
+                    return base * 10.0**power
+        return top_value
+
+    def panel_body(x0: float, title: str, values: dict[int, float | None], fmt, rule=None) -> list[str]:
+        left, right = x0 + 52, x0 + panel - 16
         known = {k: v for k, v in values.items() if v is not None}
         top_value = max([*known.values(), *([rule[0]] if rule else [])])
-        y_max = step * (int(top_value / step) + 1)
+        step = nice_step(top_value)
+        y_max = step * (int(top_value / step - 1e-9) + 1)
 
         def x(iteration: int) -> float:
             return left + (right - left) * (iteration - 1) / max(last - 1, 1)
@@ -347,12 +356,12 @@ def _convergence(changes: dict[int, float | None], skims: dict[int, float], unti
         if rule:
             out += [
                 f'<line class="cg-rule" x1="{left}" y1="{y(rule[0]):.1f}" x2="{right:.1f}" y2="{y(rule[0]):.1f}"/>',
-                f'<text class="cg-tick" x="{right:.1f}" y="{y(rule[0]) - 6:.1f}" text-anchor="end">{escape(rule[1])}</text>',
+                f'<text class="cg-tick" x="{left + 6:.1f}" y="{y(rule[0]) - 6:.1f}">{escape(rule[1])}</text>',
             ]
         for k, v in values.items():
             if v is None:
                 out.append(
-                    f'<text class="cg-tick" x="{x(k):.1f}" y="{y(0) - 8:.1f}" text-anchor="middle">no earlier pass</text>'
+                    f'<text class="cg-tick" x="{x(k) + 8:.1f}" y="{y(0) - 8:.1f}">no earlier pass</text>'
                 )
         points = [(x(k), y(v)) for k, v in known.items()]
         path = " ".join(f"{'M' if i == 0 else 'L'}{px:.1f},{py:.1f}" for i, (px, py) in enumerate(points))
@@ -371,10 +380,9 @@ def _convergence(changes: dict[int, float | None], skims: dict[int, float], unti
         "Share of car trips that moved",
         changes,
         lambda v: f"{v:.1%}" if v else "0%",
-        0.005,
         (until, f"until: {until:.0%}"),
     )
-    body += panel_body(panel + gap, "Most a skim cell moved (minutes)", skims, lambda v: f"{v:.2f}" if v else "0", 0.5)
+    body += panel_body(panel + gap, "Most a skim cell moved (minutes)", skims, lambda v: f"{v:.2f}" if v else "0")
     moved = {k: v for k, v in changes.items() if v is not None}
     label = (
         "Two charts by iteration. Car trips that moved: none for iteration 1, which has no earlier pass, then "
