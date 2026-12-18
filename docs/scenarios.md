@@ -94,14 +94,38 @@ That is why a scenario can't change what would change the draws or the household
 
 ## Memory and time
 
-A scenario run is an ordinary run: it takes the full `--memory` budget and every core, and it costs what the base
-run costs. Run scenarios one after another, not side by side, so each run has the machine's memory to itself.
+A scenario run is an ordinary run: it takes the full `--memory` budget and every core. Run scenarios one after
+another, not side by side, so each run has the machine's memory to itself:
 
-:::{note}
-**Planned, not built.** `--scenario a,b` will run several scenarios one after another, and a loop will start from
-the base run's final road times when that run exists (`--cold` starts from the project's own skims), which saves
-passes. Tracked in [issue 276](https://github.com/asiripanich/choicegraph/issues/276).
-:::
+```console
+$ choicegraph run . --scenario dearer_driving,free_transit   # runs/dearer_driving, then runs/free_transit
+```
+
+Each scenario runs in a process of its own, which gives all of its memory back when it ends. A scenario that fails
+is reported and the next one still runs. A misspelt name stops them all before any runs.
+
+A [loop](models/loops.md) between demand and supply costs the most, and a scenario's loop needs fewer passes when it
+starts from the base run's final road times instead of the project's own skims. On `examples/mtc_loop` (5,000
+households, 4 cores), with driving dearer:
+
+| run | the loop starts from | passes | time |
+| --- | --- | --- | --- |
+| `--scenario dearer_driving --cold` | the project's skims, as the base did | 3 | 59 s |
+| `--scenario dearer_driving` | the base run's final road times | 2 | 43 s |
+
+The two ended 0.5% apart in car trips (the loop stops when under 1% of them move), with the same trips by mode.
+
+When `runs/base` finished with the same seed, flow, packages, mode and options, the scenario's loop starts from its
+newest skim version, and the run says so on its first lines:
+
+```text
+loop: starts from the final road times of runs/base (its skim version 4); --cold starts from the project's skims
+```
+
+Only the loop starts there: the steps before the loop read the skims the base's read, so the warm start changes
+none of their choices. The version is copied into the scenario's own run folder, so the base can be run again later, and
+`run.json` names it under `warm_start`. Without a base to start from the run says why and starts cold. `--cold`
+starts cold anyway, as the base did.
 
 ## Scenario or `extends:`
 

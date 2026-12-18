@@ -101,6 +101,7 @@ from . import constants as constants_file
 from . import extends, scenarios
 from .constants import Constants
 from .scenarios import Scenario
+from .warm import WarmStart
 from .extends import Layer
 from .extensions import find_kind, find_step, joins_blocks, package_roots
 from ..twozone import TwoZoneSkims
@@ -435,6 +436,8 @@ class Project:
         # where the run writes files while it runs (skim versions); runs/<run_id> by default (run_id: the run's name)
         self.run_dir = Path(run_dir) if run_dir is not None else runs.run_folder(decl.root, run_id)
         self.keep_versions: int | None = 2  # skim versions kept: the final one and the one before
+        self.warm: WarmStart | None = None  # a scenario's loop starts from the base run's final road times (core.warm)
+        self._warmed = False  # the warm start was laid over the skims
         self.packages = packages or decl.packages
         self.declarations = decl.declarations(self.packages)
         self.streams = RandomStreams(decl.seed)
@@ -1017,6 +1020,11 @@ class Project:
         versions and the averaged matrices of that iteration come back."""
         keep, state = self.keep_versions, _LoopState(loop)
         self.keep_versions, self._loop = loop.keep_versions, state
+        if self.warm is not None and not self._warmed:  # the base run's final road times, over the skims read before
+            self._warmed = True  # the first loop starts there; a later loop from where the one before ended
+            cat = self.world.skim_catalog
+            here = Layout(self.run_dir).skims / f"iter_{cat.next_iteration():02d}"
+            cat.add_version(self.warm.copy_to(here), keep=self.keep_versions)
         out: list[ChoiceResult] = []
         start = self._checkpoint()
         held = None
@@ -1627,6 +1635,7 @@ class Project:
                     "packages": self.packages,
                     "flow": self.decl.flow,  # the flow of run: the run ran (resume and status read it back)
                     "scenario": self.decl.scenario.name if self.decl.scenario else None,  # --scenario
+                    "warm_start": None if self.warm is None else self.warm.record(),  # where the loop started
                     "extends": [layer.label for layer in self.decl.chain[1:]],  # the projects this one extends
                     "saved_run": self.outputs.saved_run,
                     "options": self.options,

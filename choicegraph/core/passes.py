@@ -288,6 +288,13 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
     _take(looped, [shared])
     job.extra.update(skip_total=first["skip_total"])
     looped.versions = first["versions"]
+    warm = job.extra.get("warm")
+    if warm is not None:  # a scenario's loop starts from the base run's final road times (core.warm)
+        from .layout import Layout
+
+        n = max((int(v["iteration"]) for v in looped.versions), default=0) + 1
+        here = warm.copy_to(Layout(folder).skims / f"iter_{n:02d}")
+        looped.versions = [*looped.versions, {"iteration": n, "folder": str(here), "digest": warm.digest}]
     looped.skipped_ids = set(first["skipped_ids"])
     shadow: Path | None = None
     msa: dict = {}
