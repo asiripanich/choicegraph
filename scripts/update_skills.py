@@ -5,9 +5,11 @@ folder that this script writes:
 
 - pages copied from ``docs/`` (the model reference), turned into plain Markdown: Sphinx's
   ``csv-table`` and ``note`` blocks are rewritten, a ``toctree`` is left out, a link to a page that is copied too points at the
-  copy, and any other link points at the docs site (https://cg.amarin.dev). A page that uses
-  another Sphinx directive or role stops the script, so the copy never holds syntax a skill's reader
-  (an agent, with no Sphinx) can't read.
+  copy, and any other link points at the docs site (https://cg.amarin.dev). A ``literalinclude``
+  is replaced by the code it quotes, a ``raw`` html block (a picture) is dropped, and a label
+  line such as ``(adapters)=`` is dropped. A page that uses another Sphinx directive or role
+  stops the script, so the copy never holds syntax a skill's reader (an agent, with no Sphinx)
+  can't read. A section that opens with a "**Planned" note (a feature not built yet) is left out.
 - ``commands.md``: the help of every ``choicegraph`` command, from the parser in ``choicegraph.cli``.
 
 Edit the docs page or the parser, then run this script; never edit a reference page by hand. Run
@@ -20,6 +22,7 @@ from anywhere:
 from __future__ import annotations
 
 import argparse
+import ast
 import contextlib
 import csv
 import io
@@ -47,13 +50,29 @@ PAGES: dict[str, dict[str, str]] = {
         "coverage.md": "extensions/activitysim/coverage.md",
         "final-tables.md": "extensions/activitysim/final-tables.md",
     },
+    "choicegraph-projects": {
+        "quickstart.md": "quickstart.md",
+        "inputs.md": "models/inputs.md",
+        "loops.md": "models/loops.md",
+        "workers-memory-chunks.md": "workers-memory-chunks.md",
+    },
+    "choicegraph-own-step": {
+        "write-your-own-step.md": "models/write-your-own-step.md",
+        "steps.md": "models/steps.md",
+        "summaries.md": "models/summaries.md",
+        "extensions.md": "develop/extensions.md",
+        "kinds.md": "develop/index.md",
+    },
 }
 # skills that hold commands.md, the help of every command
-COMMANDS = ("choicegraph-specs", "choicegraph-import-activitysim")
+COMMANDS = ("choicegraph-specs", "choicegraph-import-activitysim", "choicegraph-projects")
+LANGUAGES = {".py": "python", ".yaml": "yaml", ".yml": "yaml", ".toml": "toml", ".csv": "csv", ".txt": "text"}
 
 FENCE = re.compile(r"^(\s*)(```+|~~~+)(.*)$")
 LINK = re.compile(r"\]\(([^)\s#]+)(#[^)\s]*)?\)")
-ROLE = re.compile(r"(?<!`)\{[a-z:]+\}`")  # a Sphinx role such as {doc}`page` (not code that holds {option})
+ROLE = re.compile(r"(?<!`)\{[a-z:]+\}`")  # a Sphinx role such as {doc}`page`
+LABEL = re.compile(r"^\([\w-]+\)=\s*$")  # a Sphinx target such as (adapters)=
+ADMONITIONS = ("note", "important")
 
 
 def _site_url(docs_path: str, anchor: str) -> str:
@@ -82,6 +101,55 @@ def _links(line: str, source: str, copies: dict[str, str]) -> str:
         return f"]({_site_url(docs_path, anchor)})"
 
     return LINK.sub(fix, line)
+
+
+def _quoted(value: str) -> str:
+    value = value.strip()
+    return value[1:-1] if len(value) >= 2 and value[0] == value[-1] == '"' else value
+
+
+def _literal_include(options: list[str], source: str) -> list[str]:
+    """The lines of a fenced code block that quotes a file, as the ``literalinclude`` directive picks them."""
+    target = options[0].strip()
+    settings = {}
+    for option in options[1:]:
+        m = re.match(r"^:([\w-]+):\s*(.*)$", option.strip())
+        if not m:
+            raise SystemExit(f"{source}: cannot read the literalinclude option {option!r}")
+        settings[m.group(1)] = _quoted(m.group(2))
+    unknown = set(settings) - {"caption", "pyobject", "start-at", "end-before", "language", "class"}
+    if unknown:
+        raise SystemExit(f"{source}: literalinclude option {sorted(unknown)[0]} has no plain Markdown form")
+    path = (DOCS / posixpath.dirname(source) / target).resolve()
+    if not path.is_relative_to(ROOT) or not path.is_file():
+        raise SystemExit(f"{source}: literalinclude {target} is not a file of the repository")
+    text = path.read_text(encoding="utf-8")
+    lines = text.splitlines()
+    if "pyobject" in settings:
+        name = settings["pyobject"]
+        found = [
+            n
+            for n in ast.parse(text).body
+            if isinstance(n, ast.FunctionDef | ast.AsyncFunctionDef | ast.ClassDef) and n.name == name
+        ]
+        if not found:
+            raise SystemExit(f"{source}: {target} has no {name} to quote")
+        node = found[0]
+        first = min([node.lineno, *(d.lineno for d in node.decorator_list)])
+        lines = lines[first - 1 : node.end_lineno]
+    if "start-at" in settings:
+        at = next((i for i, line in enumerate(lines) if settings["start-at"] in line), None)
+        if at is None:
+            raise SystemExit(f"{source}: {target} has no line with {settings['start-at']!r}")
+        lines = lines[at:]
+    if "end-before" in settings:
+        end = next((i for i, line in enumerate(lines) if i > 0 and settings["end-before"] in line), None)
+        if end is None:
+            raise SystemExit(f"{source}: {target} has no line with {settings['end-before']!r} to stop at")
+        lines = lines[:end]
+    language = settings.get("language") or LANGUAGES.get(path.suffix, "text")
+    caption = [f"`{settings['caption']}`:", ""] if "caption" in settings else []
+    return [*caption, f"```{language}", *lines, "```"]
 
 
 def convert(text: str, source: str, copies: dict[str, str]) -> str:
@@ -113,6 +181,20 @@ def convert(text: str, source: str, copies: dict[str, str]) -> str:
                 csv.writer(body, lineterminator="\n").writerows(csv.reader(r.replace("``", "`") for r in rows))
                 out += ["```csv", body.getvalue().rstrip("\n").replace("`", ""), "```"]
                 continue
+            if info == "{raw} html":  # a picture that the docs site draws
+                for dropped in lines:
+                    if FENCE.match(dropped):
+                        break
+                continue
+            if info.startswith("{literalinclude}"):
+                options = [info.removeprefix("{literalinclude}")]
+                for option in lines:
+                    if FENCE.match(option):
+                        break
+                    if option.strip():
+                        options.append(option)
+                out += _literal_include(options, source)
+                continue
             if info == "{toctree}":  # navigation of the docs site; a page's own table of links stays
                 for skipped in lines:
                     if FENCE.match(skipped):
@@ -125,9 +207,11 @@ def convert(text: str, source: str, copies: dict[str, str]) -> str:
             in_fence = True
             out.append(line)
             continue
+        if LABEL.match(line):
+            continue
         note = re.match(r"^:::\{(\w+)\}\s*$", line)
         if note:
-            if note.group(1) != "note":
+            if note.group(1) not in ADMONITIONS:
                 raise SystemExit(f"{source}: the directive :::{{{note.group(1)}}} has no plain Markdown form")
             in_note = True
             continue
@@ -141,8 +225,31 @@ def convert(text: str, source: str, copies: dict[str, str]) -> str:
     return "\n".join(out) + "\n"
 
 
+def drop_planned(text: str) -> str:
+    """Leave out a section (below the title) that opens with a "**Planned" note: a command that does not exist yet must not reach an agent."""
+    lines = text.splitlines()
+    out: list[str] = []
+    i = 0
+    while i < len(lines):
+        heading = re.match(r"^(#{2,6}) ", lines[i])
+        if heading:
+            rest = [line for line in lines[i + 1 : i + 6] if line.strip()]
+            if len(rest) >= 2 and rest[0].startswith(":::{note}") and rest[1].startswith("**Planned"):
+                level = len(heading.group(1))
+                fenced = False
+                i += 1
+                while i < len(lines) and (fenced or not re.match(rf"^#{{1,{level}}} ", lines[i])):
+                    if FENCE.match(lines[i]):  # a `# comment` in a code block is not a heading
+                        fenced = not fenced
+                    i += 1
+                continue
+        out.append(lines[i])
+        i += 1
+    return "\n".join(out) + "\n"
+
+
 def copied_page(name: str, docs_path: str, copies: dict[str, str]) -> str:
-    body = convert((DOCS / docs_path).read_text(encoding="utf-8"), docs_path, copies)
+    body = convert(drop_planned((DOCS / docs_path).read_text(encoding="utf-8")), docs_path, copies)
     note = f"<!-- Copied from docs/{docs_path} by scripts/update_skills.py. Edit that page, not this copy. -->"
     return f"{note}\n\n{body}"
 

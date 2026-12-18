@@ -1,0 +1,117 @@
+---
+name: choicegraph-projects
+description: Set up and run a choicegraph project - make one with `choicegraph new`, point it at data with `inputs:`, set constants and options, arrange the run order, run it, read the results, and deal with a run that is slow, runs out of memory or fails. Use when starting a project, wiring in data, running or rerunning one, or finding why a run failed.
+---
+
+# Set up and run a choicegraph project
+
+A project is a folder: `project.yaml` at the top, `constants.yaml` for named numbers, `packages/NAME/`
+for the models, `inputs/` for the data, and `runs/NAME/` for what a run saved. A run is one year, one
+state: there is no year anywhere.
+
+Read a reference page when you need its rules, not all of them first:
+
+- `reference/quickstart.md`: install, make a project, bring data, run, read the results (the MTC example, end to end).
+- `reference/inputs.md`: `inputs:`, adapters, random draws, runs on a sample, constants, input checks.
+- `reference/loops.md`: the run order in `project.yaml`, and demand and supply loops.
+- `reference/workers-memory-chunks.md`: `--memory`, `--workers`, `--cores`, `--blocks`, `chunk_mb`: which one when.
+- `reference/commands.md`: every `choicegraph` command with its options.
+
+## Steps
+
+1. **Make the project.** `choicegraph new NAME --from mtc` (or `mwcog`, `sandag`, or the folder of another
+   project). A copy is yours to edit. `choicegraph new NAME --from mtc --extends` keeps only what you change
+   and takes later fixes to the starter. The starter's `README.md` says where to get its data; the
+   command's last line says the next step. To change one model of an extending project, copy that model's
+   `.yaml` and `.csv` into the project's own `packages/NAME/models/` (a file there replaces the parent's;
+   the `choicegraph-specs` skill, if installed, says how to edit a spec).
+2. **Bring the data.** Put the files in `inputs/` (the default `data_dir` option), or name their folder
+   with `--option data_dir=FOLDER`. `inputs:` in `project.yaml` says which file fills which table
+   and how its columns are renamed (`reference/inputs.md`). Never invent a table or column name:
+   `choicegraph tables PROJECT` lists what exists.
+3. **Check without running.** `choicegraph lint PROJECT` checks every spec, link and file header without
+   loading data, and lists each column a step reads that no input file holds, with the nearest name.
+   Fix every line it prints before a run. `choicegraph config PROJECT` prints each `project.yaml` value
+   with the file it came from, and `choicegraph graph PROJECT` draws the steps in their run order.
+4. **Run it small first.** `choicegraph run PROJECT --option households=1000`. The first run builds the skim
+   store and compiles kernels, so it is slower; `choicegraph compile PROJECT` does that without a run.
+   Each step prints its time and memory as it ends.
+5. **Run it all.** Leave the `households` option out (or give the real number). A big run needs one option:
+   `--memory GB`. See "A big run" below.
+6. **Read the results.** A run is saved to `runs/NAME/` (`--name NAME`, default `base`; a rerun under the same
+   name replaces it). `choicegraph runs PROJECT` lists the saved runs. The files to open are in
+   `runs/NAME/outputs/PACKAGE/` (Parquet and CSV; the starter README names them). `choicegraph explain RUN MODEL
+   --shares` says how a model's choices split, and why, from the run.
+7. **After an edit,** `choicegraph status RUN PROJECT` says which steps of a saved run are stale. It loads no data.
+
+## The files you edit most
+
+`project.yaml` (a small one; the starters hold more):
+
+```yaml
+name: myregion
+packages: [activitysim]         # which packages' steps exist
+seed: 0
+inputs:                         # which file fills which table
+  households:
+    file: "{data_dir}/households"
+    rename: {HHID: household_id, TAZ: home_zone_id}
+    sample: "{households}"      # the option below
+options:
+  data_dir: inputs
+  households: null              # null: all; 5000, 10% or a list of ids
+run: [activitysim]              # the run order
+```
+
+- **The run order is `run:` in `project.yaml`** (packages, `package.stage`, `loop:`), never in a
+  `package.yaml`. A package that is in `packages:` but not in `run:` does **not run**, and nothing says so but
+  `choicegraph lint`, whose printed run order does not list it. After adding a package, read that order.
+- **Several run orders:** `run:` may be a mapping of names to lists; the first is the default and
+  `--flow NAME` picks another (`reference/loops.md` and `choicegraph run --help`).
+- **A demand and supply loop** is an entry of `run:` (`- loop: {name, max_iterations, until, steps}`);
+  `reference/loops.md` has every key.
+- **Named numbers** (costs per mile, a walk speed) go in `constants.yaml`, read as `c.name` in a spec; a
+  project that extends another overrides one value by listing it alone. Coefficients are what calibration
+  changes; constants never change.
+- **Options** are `options:` of `project.yaml`, each changed for one run with `--option name=value`
+  (repeat the flag). Options fill `{name}` in `inputs:` paths.
+- **Scenarios are not built yet** (`scenarios/` is designed, issue 276). To compare two cases today, run twice
+  under two names, `--name base` and `--name free_bus`, with a constant or an option changed (`--option`),
+  or a copy of the project. Say so to the user rather than writing a `scenarios/` file.
+
+## A big run
+
+| you want | use |
+|---|---|
+| the run to stay inside some memory | `--memory 16` (GB or `80%`); choicegraph picks the blocks of households |
+| the run to use more cores | `--workers 4` (or `auto`): four blocks at once |
+| the run to use fewer cores (shared machine, a fair timing) | `--cores 2` |
+| a step to use less working memory | `chunk_mb:` (default 256) |
+
+With nothing set, the run uses the memory available at start less 10% of the machine's, and runs in one
+piece if that fits. `choicegraph lint PROJECT --blocks` prints the plan without running. The choices are
+the same in one piece, in blocks or on several workers, so you can change these without redoing a
+calibration. `--from`, `--until` and `--checkpoint` do not go with blocks.
+
+## When a run fails
+
+- **Read the error first.** It names the step, and the file and line of a spec problem. A run stops before
+  any model runs when an input is wrong (a missing column, a code that is not declared, a link to a row that
+  does not exist): fix the data or `inputs:` (`rename:`), not the model.
+- **A chooser with no available alternative, or a blank utility,** stops the run and names the model and the
+  chooser (blank terms are also written to `blank_utilities/MODEL.parquet` in the run folder). Fix the
+  `availability:` rule or the missing data. Do not add a large negative constant to make it go away.
+- **Out of memory.** Run with `--memory` below what the machine has; look at the peak printed per step, and
+  `reference/workers-memory-chunks.md`.
+- **A model that does not move when a coefficient changes** is usually read from a different file than
+  the one edited: `choicegraph config PROJECT` says which file each value came from.
+- **Last resort:** `skip_failed_households` in `project.yaml` (or `--option skip_failed_households=0.01%`; a
+  count such as `10` also works) lets a run go on without the households whose chooser has no alternative or
+  blank utilities, up to that limit. Use it only when the user agrees. The run says how many it left out, and
+  `outputs/skipped_households.parquet` lists each with the clause that left nothing: report the count, and
+  say that the skipped households are not a random sample.
+
+## Tell the user
+
+Say what you ran (the command, the sample size, the option values), where the results are, and what is
+not done: a run on 1,000 households is a check, not a result. Say when `lint` was clean but no run was made.
