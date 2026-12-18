@@ -1,26 +1,28 @@
 name: docs
 
-# Builds the documentation site, failing on any Sphinx warning; on main it also
-# publishes the site to GitHub Pages.
-#
-# Off for now: GitHub Pages isn't available for this private repository, so the
-# workflow runs only when started by hand (Actions > docs > Run workflow).
-# To turn it back on, add these triggers under `on:`
-#   push:
-#     branches: [main]
-#   pull_request:
+# Builds the documentation site, failing on any Sphinx warning, and keeps one
+# copy per version on the gh-pages branch:
+#   dev      every push to main
+#   X.Y.Z    every tag vX.Y.Z (also copied to stable)
+# Set Settings > Pages > Source to the gh-pages branch once the repository is
+# public. Until then run it by hand (Actions > docs > Run workflow) to check
+# the build; a manual run builds only and publishes nothing.
 on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+    paths: ["docs/**", "choicegraph/**", "examples/**", "pyproject.toml", "scripts/publish_docs.py", ".github/workflows/docs.yml"]
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: docs-publish
+  cancel-in-progress: false
 
 jobs:
-  build:
+  docs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -33,29 +35,35 @@ jobs:
       - name: Install
         run: uv sync --locked --group docs
 
+      - name: Name the version
+        id: v
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            echo "name=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
+            echo "stable=--stable" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=dev" >> "$GITHUB_OUTPUT"
+            echo "stable=" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Build
+        env:
+          DOCS_BASEURL: https://cg.amarin.dev/${{ steps.v.outputs.stable != '' && 'stable' || steps.v.outputs.name }}/
         run: uv run sphinx-build -W --keep-going -b html docs docs/_build/html
 
-      - name: Upload the site for Pages
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: docs/_build/html
-
-  deploy:
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    concurrency:
-      group: pages
-      cancel-in-progress: false
-    steps:
-      - uses: actions/configure-pages@v5
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Publish to gh-pages
+        if: github.event_name == 'push'
+        run: |
+          if git ls-remote --exit-code --heads origin gh-pages >/dev/null; then
+            git fetch origin gh-pages
+            git worktree add /tmp/pages -B gh-pages origin/gh-pages
+          else
+            git worktree add --orphan -b gh-pages /tmp/pages
+          fi
+          python scripts/publish_docs.py docs/_build/html /tmp/pages "${{ steps.v.outputs.name }}" ${{ steps.v.outputs.stable }}
+          cd /tmp/pages
+          git config user.name "github-actions"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A
+          git commit -m "Docs for ${{ steps.v.outputs.name }}" || exit 0
+          git push origin HEAD:gh-pages
