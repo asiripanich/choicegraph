@@ -36,7 +36,7 @@ uv run choicegraph spec WHAT                                       # show how a 
 uv run choicegraph tables PROJECT                                  # describe every table as Markdown: its columns, units, ranges, codes and links
 uv run choicegraph schema PROJECT                                  # write JSON Schemas so editors check and complete the project's YAML
 uv run choicegraph skills ACTION                                   # install or list the agent skills this version ships, for the agents that write specs and projects
-uv run sphinx-build -W --keep-going -b html docs docs/_build/html  # docs build; manual-only workflow
+uv run sphinx-build -W --keep-going -b html docs docs/_build/html  # docs build; also run by the docs workflow
 ```
 <!-- END GENERATED: commands -->
 
