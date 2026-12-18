@@ -43,13 +43,13 @@ uv run sphinx-build -W --keep-going -b html docs docs/_build/html  # docs build;
 Linux Docker containers or, without Docker, directly on the machine; when GitHub Actions can't run, run it once the PR is ready to
 merge and record the results in the PR.
 
-`.github/workflows/tests.yml` runs on a self-hosted Docker runner on Em's Mac (`scripts/ci_runner/`,
-see its README), so CI jobs wait in the queue while that runner is off; they use no Actions minutes.
+`.github/workflows/tests.yml` runs on a self-hosted Docker runner (`scripts/ci_runner/`, see its README),
+so CI jobs wait in the queue while that runner is off.
 A PR runs only the tests its change affects (pytest-testmon, `scripts/ci_tests.py`): a green push to main runs
 every test traced and saves the record the PRs compare with. A PR runs every test instead when the record is missing
 or when a file that testmon cannot see changed since it: anything except `.py` under `choicegraph/` or `tests/`
 (docs and text files aside), `tests/conftest.py`, or code that runs in spawned processes (`blocks.py`, `team.py`,
-`combine.py`, `passes.py`, `merge.py`, `compile_kernels.py`). Cloud threads don't use it: run the quick relevant tests.
+`combine.py`, `passes.py`, `merge.py`, `compile_kernels.py`). Without that runner, run only the quick relevant tests.
 
 uv manages the environment: change dependencies with `uv add`/`uv remove` (or edit
 `pyproject.toml` and run `uv lock`) and commit `uv.lock`. Run the checks listed above
@@ -82,7 +82,7 @@ rather than writing a harness; it makes the worktrees, runs cold and interleaved
 A change that stores, copies or keeps data runs `benchmarks/memory/` (README: what holds a run's memory) and
 `uv run pytest --runbenchmark tests/test_memory_held.py`, whose ceilings it lowers, and records the figures in its PR.
 Try the CLI on `examples/mtc_loop` (`lint` and `graph` need no data; `run` needs the data its README sets up).
-Cloud threads: get the MTC region's data (skim store, households, network, ActivitySim env lock) with `CHOICEGRAPH_DATA_PACK=<the pack folder> scripts/data_pack.sh use ~/data` (the pack folder is in the project notes), not by downloading; its header says how.
+To get the MTC region's data (skim store, households, network, ActivitySim env lock) from a prebuilt data pack, run `CHOICEGRAPH_DATA_PACK=<pack folder> scripts/data_pack.sh use ~/data`; its header says how and how to build a pack.
 What runs, and in which order, is `Project.plan` (`core/runplan.py`): one flat list of steps with the loops over them, made
 from `run:` (entries `package`, `package.stage`, `loop:`; a loop is declared only there, never in a package.yaml; `run:` may name several flows, and `--flow` takes one). Walk it;
 never read `run:` or a package's loops directly, and never name a saved step by its index (`package:label`).

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The shared MTC data pack: the whole region's skim store, households and persons, the road network and a lock
-# file for the ActivitySim benchmark environment, built once and kept in the project's shared folder, so a cloud
-# thread copies them in seconds instead of downloading and converting them (about 3 minutes with no proxy trouble, 6 to 10 with it).
+# file for the ActivitySim benchmark environment, built once and kept in a shared folder, so a machine copies
+# them in seconds instead of downloading and converting them (about 3 minutes with no proxy trouble, 6 to 10 with it).
 #
 #     scripts/data_pack.sh use DEST [PART ...]   # copy parts of the pack to local disk DEST
 #     scripts/data_pack.sh env VENV              # a Python 3.13 environment for ActivitySim, from the pack's lock file

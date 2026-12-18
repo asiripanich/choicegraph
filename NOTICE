@@ -7,14 +7,57 @@ Third-party material
 -------------------
 
 ActivitySim (https://github.com/ActivitySim/activitysim)
-  Copyright (c) ActivitySim developers. Licensed under the BSD 3-Clause License.
-  The starter projects in choicegraph/extensions/activitysim/projects/ (mtc, mwcog,
-  sandag) are ports of ActivitySim's example configurations: model specifications,
-  coefficient files, alternatives and annotation files. Each file is this project's
-  own copy, edited to run in choicegraph. Input data is not included; see each
-  project's README.md.
+  Copyright (c) Zephyr Foundation. Licensed under the BSD 3-Clause License; the
+  licence text is below.
+  Files derived from ActivitySim's example configurations and reference outputs, each edited
+  or reduced for choicegraph:
+    - the starter projects in choicegraph/extensions/activitysim/projects/ (mtc,
+      mwcog): model specifications, coefficient files, alternatives and annotation files
+    - benchmarks/activitysim/activitysim_configs/ and benchmarks/activitysim/choicegraph_spec/
+    - tests/data/asim_final_columns.json, tests/data/asim_mwcog_final_columns.json,
+      tests/data/asim_sandag_final_columns.json and tests/data/timetable_activitysim.npz
+  Input data is not included; see each project's README.md.
+
+ActivitySim SANDAG ABM3 example (https://github.com/ActivitySim/sandag-abm3-example)
+  Copyright (c) 2024, ActivitySim. Licensed under the BSD 3-Clause License, with the
+  same text as below. The starter project in choicegraph/extensions/activitysim/projects/sandag/
+  is ported from this repository's configurations.
 
 vis-network (https://github.com/visjs/vis-network)
   Copyright (c) 2011-2017 Almende B.V. Licensed under the MIT License. The graph
   page in choicegraph/core/graph_page/ bundles vis-network.min.js; its licence text
   is in choicegraph/core/graph_page/LICENSE-vis-network.
+
+ActivitySim licence text
+------------------------
+
+  BSD 3-Clause License
+
+  Copyright (c) Zephyr Foundation
+
+  All rights reserved.
+
+  Redistribution and use in source and binary forms, with or without
+  modification, are permitted provided that the following conditions are met:
+
+  1. Redistributions of source code must retain the above copyright notice, this
+     list of conditions and the following disclaimer.
+
+  2. Redistributions in binary form must reproduce the above copyright notice,
+     this list of conditions and the following disclaimer in the documentation
+     and/or other materials provided with the distribution.
+
+  3. Neither the name of the copyright holder nor the names of its
+     contributors may be used to endorse or promote products derived from
+     this software without specific prior written permission.
+
+  THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+  AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+  IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+  DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+  FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+  DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+  SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+  CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+  OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+  OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
