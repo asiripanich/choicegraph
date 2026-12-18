@@ -16,6 +16,10 @@ households) in 33 min on one core and 7 min on eight. On the whole region withou
 > **Early release.** Names and file formats may still change, with no backward compatibility.
 > [What works today](https://cg.amarin.dev/status.html).
 
+> **Written with AI.** Much of the code and documentation was written with Claude, an AI model, and
+> not all of it has been reviewed by a person. Tests and benchmarks were run, but check the results
+> against a model you trust before relying on them.
+
 ## Try it in five minutes
 
 You need Python 3.11 or 3.12. This runs ActivitySim's prototype_mtc example (25 zones of

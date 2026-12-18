@@ -62,3 +62,10 @@ The [coverage page](extensions/activitysim/coverage.md) lists every ActivitySim 
 each known difference.
 
 </details>
+
+## About this project
+
+Much of choicegraph's code and documentation was written with Claude, an AI model, directed by its
+maintainer. Not all of it has been reviewed by a person. The project has tests, and the results were
+compared with ActivitySim and benchmarked (see [Performance and parity](performance.md)), but that does
+not replace review. Before you rely on a result, check it against a model you trust.

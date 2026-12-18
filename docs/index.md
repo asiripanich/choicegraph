@@ -9,6 +9,12 @@ choicegraph v0.1.0 is an **early release**. Names and file formats may still cha
 backward compatibility. [Status](status.md) says what works today.
 :::
 
+:::{note}
+**Written with AI.** Much of the code and documentation was written with Claude, an AI model, and not
+all of it has been reviewed by a person. Tests and benchmarks were run, but check the results against a
+model you trust before relying on them. [More](status.md#about-this-project).
+:::
+
 ## Faster than ActivitySim, in less memory
 
 In the v0.1.0 benchmark choicegraph ran 2.5 to 6 times faster than ActivitySim 1.6.0 with
