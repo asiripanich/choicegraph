@@ -22,6 +22,14 @@ full-region run ([its benchmark page](https://activitysim.github.io/activitysim/
 :width: 100%
 ```
 
+The two runs we made, side by side (whole region, 2,875,192 households, 8 cores, shadow pricing off). Both ran on an Apple M3 Pro MacBook with 36 GB, inside Docker with 8 cores and 31 GB, one run at a time and each capped at 32 GB:
+
+| | choicegraph | ActivitySim 1.6 |
+| --- | --- | --- |
+| Time | **6.4 min**, all households in one run | **2 hours**, ten runs of a tenth each, one after another |
+| Memory of its own processes | 15.5 to 16.0 GB | 16.0 to 17.6 GB per run (a tenth of the households) |
+| Peak with skim files and file cache | 21.1 to 24.7 GB | 18.1 to 18.9 GB per run |
+
 [ActivitySim's published figure](https://activitysim.github.io/activitysim/v1.6.0/users-guide/example_performance.html) (still on the page in its 1.6.0 documentation) is from a
 pre-release of ActivitySim 1.3 (spring 2024) on a 24-core server with 500 GB of memory, so it is a rough guide, not a like-for-like run. [The numbers, the memory charts and how they were
 measured](performance.md#v0-1-0-benchmark) are on the Performance page.
