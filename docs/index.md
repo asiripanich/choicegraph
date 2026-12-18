@@ -11,11 +11,6 @@ compatibility. [Status](status.md) says what works today.
 
 ## Faster than ActivitySim, in less memory
 
-```{image} _static/performance/v010-time.svg
-:alt: Run time. MTC 100,000 households on 1 core: choicegraph 72 s, ActivitySim 437 s. On 4 cores: 42 s and 222 s. SANDAG 50,000 on 1 core: 151 s and 375 s.
-:width: 100%
-```
-
 In the v0.1.0 benchmark choicegraph ran 2.5 to 6 times faster than ActivitySim 1.6.0 with
 sharrow, with a half to a sixth of its peak memory. The whole MTC region (2.9 million
 households) ran in **7 minutes on 8 cores**, against 2 hours for ActivitySim 1.6.0 (which could
