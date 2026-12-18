@@ -27,7 +27,7 @@ full-region run ([its benchmark page](https://activitysim.github.io/activitysim/
 :width: 100%
 ```
 
-ActivitySim's published figure (still on the page in its 1.6.0 documentation) is from a
+[ActivitySim's published figure](https://activitysim.github.io/activitysim/v1.6.0/users-guide/example_performance.html) (still on the page in its 1.6.0 documentation) is from a
 pre-release of ActivitySim 1.3 (spring 2024) on a 24-core server with 500 GB of memory, so it is a rough guide, not a like-for-like run. [The numbers, the memory charts and how they were
 measured](performance.md#v0-1-0-benchmark) are on the Performance page.
 
