@@ -40,7 +40,7 @@ interleaved (old, new, old, new), one thread by default; and writes the report. 
 | `--run-args "ARGS"` | none | extra arguments for every `choicegraph run`, both sides, for example `--run-args "--workers 4 --memory 16"` (split on spaces) |
 | `--max-gb GB` | off | the memory watchdog: stop a run whose process tree's resident memory passes GB (SIGTERM, then SIGKILL) and record it as failed. macOS has no hard memory cap, so this stands in for one |
 | `--max-cpu-ratio R` | off | fail a run whose CPU time / wall time is above R; a run meant for one core passes at `1.05` |
-| `--data` | `$CHOICEGRAPH_DATA_PACK`, else `/mnt/project-files/data-pack` | the data pack (`scripts/data_pack.sh`) |
+| `--data` | `$CHOICEGRAPH_DATA_PACK` (no other default) | the data pack (`scripts/data_pack.sh`) |
 | `--work` | `~/choicegraph-bench` (`$CHOICEGRAPH_BENCH_WORK`) | worktrees, environments, kernel caches and the local data; reused by the next run, so a second run skips the setup. `git worktree remove` cleans up |
 | `--project` | the MTC starter | another project folder inside the worktree |
 | `--skims-old`, `--skims-new` | the pack's store | a skim store for one side, for a ref that reads another store layout |

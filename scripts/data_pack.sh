@@ -23,18 +23,19 @@
 # The project's shared folder takes no file over about 500 MB, so the pack keeps skims.bin in 128 MB pieces
 # (skims.bin.part000, ...); `use` puts them together again, in 8 streams at once.
 #
-# CHOICEGRAPH_DATA_PACK is where the pack is (default /mnt/project-files/data-pack). `build` writes into it
+# CHOICEGRAPH_DATA_PACK is where the pack is (required; there is no default). `build` writes into it
 # when it is done, leaving the old files in place until each part is replaced, and needs about 12 GB of disk
 # in WORK (default ~/.cache/choicegraph-data-pack), and little memory.
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
-PACK=${CHOICEGRAPH_DATA_PACK:-/mnt/project-files/data-pack}
+PACK=${CHOICEGRAPH_DATA_PACK:-}
 PARTS=(skims region-5k region-50k region-full network env)
 DEFAULT_PARTS=(skims region-5k region-50k network env)
 SOURCE_FILES=(land_use.csv households.csv persons.csv skims.omx)
 
 die() { echo "data_pack.sh: $*" >&2; exit 1; }
+[ -n "$PACK" ] || die "set CHOICEGRAPH_DATA_PACK to the pack folder"
 say() { printf '[%s] %s\n' "$(date +%H:%M:%S)" "$*"; }
 pack_field() { python3 -I -c 'import json,sys; print(json.load(open(sys.argv[1]))[sys.argv[2]])' "$PACK/PACK.json" "$1"; }
 
@@ -49,7 +50,7 @@ use() {
   mkdir -p "$dest"
   dest=$(realpath "$dest")
   case "$dest" in
-    /mnt/project-files*|/mnt/attach*|"$(realpath "$PACK")"*) die "$dest is on the network mount; the skims are memory-mapped and need local disk" ;;
+    "$(realpath "$PACK")"*) die "$dest is on the network mount; the skims are memory-mapped and need local disk" ;;
   esac
   local id
   id=$(pack_field id)
