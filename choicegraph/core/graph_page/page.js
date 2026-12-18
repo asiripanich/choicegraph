@@ -53,10 +53,19 @@
     const links = [...merged.values()];
     const next = new Map(ids.map((id) => [id, []]));
     for (const l of links) if (!l.feedback) next.get(l.a).push(l.b);
-    const after = new Map(); // every box a box leads to
-    for (const id of [...ids].reverse()) {
-      after.set(id, new Set(next.get(id).flatMap((b) => [b, ...after.get(b)])));
-    }
+    const after = new Map(); // every box a box leads to; an arrow may point at a box that runs earlier
+    const reach = (id) => {
+      if (!after.has(id)) {
+        const found = new Set();
+        after.set(id, found); // set first, so an arrow that loops back cannot recurse for ever
+        for (const b of next.get(id)) {
+          found.add(b);
+          for (const c of reach(b)) found.add(c);
+        }
+      }
+      return after.get(id);
+    };
+    for (const id of ids) reach(id);
     for (const l of links) l.implied = !l.feedback && next.get(l.a).some((b) => b !== l.b && after.get(b).has(l.b));
     const level = new Map(ids.map((id) => [id, 0])); // the longest path to a box
     for (const id of ids) for (const b of next.get(id)) level.set(b, Math.max(level.get(b), level.get(id) + 1));
