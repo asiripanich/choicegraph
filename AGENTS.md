@@ -71,6 +71,10 @@ export UV_CACHE_DIR="$TMPDIR/uv-cache"    # keep it set for later uv commands
 AR="$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/bin/ar" uv sync --extra aequilibrae
 ```
 
+Agent skills (`choicegraph/skills/<name>/SKILL.md`, in the wheel) are for the agents of people who use choicegraph, not for working on this repo. `reference/` holds
+the docs pages they read, copied as plain Markdown, and the help of every command: never edit it, change `docs/` or the parser and run `python scripts/update_skills.py`
+(`tests/test_skills.py` fails while it is stale and checks that each spec example lints and each `choicegraph ...` a skill names exists). `.claude/skills/<name>` links to the
+package copy, so this repo's agents use the same skills.
 Importing ActivitySim configs: `choicegraph import activitysim CONFIGS_DIR OUT_DIR` (`extensions/activitysim/importer/`: `spec.py` converts one spec, `project.py` a whole folder, `annotate.py` annotate and preprocessor CSVs,
 `wiring.yaml` holds what ActivitySim's names and configs don't say). Porting one ActivitySim model: `benchmarks/activitysim/scripts/asim_spec.py` turns a spec
 CSV and its coefficients into a choicegraph spec and CSV (one term per row, one CSV
@@ -109,6 +113,7 @@ choicegraph/extensions/activitysim/projects/mtc/     # starter project on protot
 choicegraph/extensions/activitysim/projects/mwcog/   # starter project on prototype_mwcog data: work from home, transit passes, free parking, telecommute
 choicegraph/extensions/activitysim/projects/sandag/  # SANDAG ABM3 on its small sample: two zone systems, external travel (being ported)
 choicegraph/extensions/aequilibrae/                  # road assignment with AequilibraE, inside a demand and supply loop
+choicegraph/skills/                                  # agent skills that ship in the package (SKILL.md by hand, reference/ by scripts/update_skills.py)
 docs/                                                # Sphinx site: index (run picture), status.md, concepts/, models/, develop/ (developer guide), api/, extensions/
 examples/                                            # the example projects: mtc_region (the whole Bay Area, 50,000 households) is the one the docs' loop walkthrough runs; mtc_loop is its 25-zone base, which it extends
 examples/mtc_loop/                                   # prototype_mtc's 5,000 households with an AequilibraE road assignment loop: the small version, and the project mtc_region extends (needs data and a download)
