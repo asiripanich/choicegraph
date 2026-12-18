@@ -4,7 +4,7 @@ Each skill in ``choicegraph/skills/<name>/`` is a ``SKILL.md`` written by hand a
 folder that this script writes:
 
 - pages copied from ``docs/`` (the model reference), turned into plain Markdown: Sphinx's
-  ``csv-table`` and ``note`` blocks are rewritten, a link to a page that is copied too points at the
+  ``csv-table`` and ``note`` blocks are rewritten, a ``toctree`` is left out, a link to a page that is copied too points at the
   copy, and any other link points at the docs site (https://cg.amarin.dev). A page that uses
   another Sphinx directive or role stops the script, so the copy never holds syntax a skill's reader
   (an agent, with no Sphinx) can't read.
@@ -42,13 +42,18 @@ PAGES: dict[str, dict[str, str]] = {
         "coefficients.md": "models/coefficients.md",
         "prepare.md": "models/prepare.md",
     },
+    "choicegraph-import-activitysim": {
+        "activitysim.md": "extensions/activitysim/index.md",
+        "coverage.md": "extensions/activitysim/coverage.md",
+        "final-tables.md": "extensions/activitysim/final-tables.md",
+    },
 }
 # skills that hold commands.md, the help of every command
-COMMANDS = ("choicegraph-specs",)
+COMMANDS = ("choicegraph-specs", "choicegraph-import-activitysim")
 
 FENCE = re.compile(r"^(\s*)(```+|~~~+)(.*)$")
 LINK = re.compile(r"\]\(([^)\s#]+)(#[^)\s]*)?\)")
-ROLE = re.compile(r"\{[a-z:]+\}`")  # a Sphinx role such as {doc}`page`
+ROLE = re.compile(r"(?<!`)\{[a-z:]+\}`")  # a Sphinx role such as {doc}`page` (not code that holds {option})
 
 
 def _site_url(docs_path: str, anchor: str) -> str:
@@ -107,6 +112,11 @@ def convert(text: str, source: str, copies: dict[str, str]) -> str:
                 body = io.StringIO()
                 csv.writer(body, lineterminator="\n").writerows(csv.reader(r.replace("``", "`") for r in rows))
                 out += ["```csv", body.getvalue().rstrip("\n").replace("`", ""), "```"]
+                continue
+            if info == "{toctree}":  # navigation of the docs site; a page's own table of links stays
+                for skipped in lines:
+                    if FENCE.match(skipped):
+                        break
                 continue
             if info.startswith("{"):
                 raise SystemExit(

@@ -24,7 +24,7 @@ def test_install_copies_every_bundled_skill_stamped_with_this_version(tmp_path):
     assert _meta(installed / "SKILL.md")["metadata"] == {"choicegraph-version": choicegraph.__version__}
     assert _meta(installed / "SKILL.md")["name"] == "choicegraph-specs"
     assert (installed / "reference" / "spec.md").read_bytes() == (SOURCE / "reference" / "spec.md").read_bytes()
-    assert skills.installed(folder) == {"choicegraph-specs": choicegraph.__version__}
+    assert skills.installed(folder) == {name: choicegraph.__version__ for name in skills.bundled()}
 
 
 def test_stamping_keeps_the_front_matter_and_the_body():
