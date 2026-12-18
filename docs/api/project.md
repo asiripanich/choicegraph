@@ -20,7 +20,7 @@ A Python step or a `then:` hook receives a `StepContext`. See
 
 ## A model call
 
-`cg.model("tour_mode")` returns a `ModelCall`. See [One model call](../models/call.md).
+`cg.model("tour_mode")` returns a `ModelCall`. See [Calling one model](../models/call.md).
 
 ```{eval-rst}
 .. autoclass:: choicegraph.core.call.ModelCall
