@@ -1,6 +1,6 @@
 """Call one model on its own: what it would compute utilities for on the tables as they stand now.
 
-    cg = choicegraph.open("examples/mtc_loop")
+    cg = choicegraph.open("examples/mtc_small")
     cg.run_until("tour_mode_choice")           # the steps before it, nothing after
     m = cg.model("tour_mode_choice")           # a ModelCall
     m.probabilities()                          # key, alternative, prob

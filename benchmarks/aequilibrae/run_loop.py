@@ -6,7 +6,7 @@ to the models until the trips settle.
     python benchmarks/aequilibrae/run_loop.py MTC_DATA WORK [--households 500] [--traffic 20]
 
 MTC_DATA is the data folder of ActivitySim's prototype_mtc example. The project is a copy
-of the MTC starter project in WORK, with the aequilibrae package of examples/mtc_loop added and its
+of the MTC starter project in WORK, with the aequilibrae package of examples/mtc_small added and its
 steps from the daily pattern to the trip modes put inside a loop. Accessibility, work and school
 places, cars and parking are chosen once before it. Results go to WORK/results.json.
 
@@ -41,7 +41,7 @@ def read_table(folder: Path, name: str) -> pl.DataFrame:
 
 
 STARTER = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "mtc"
-LOOP = HERE.parent.parent / "examples" / "mtc_loop"
+LOOP = HERE.parent.parent / "examples" / "mtc_small"
 
 
 def make_project(work: Path, links: Path, scale: float, iterations: int, *, sample: bool) -> Path:

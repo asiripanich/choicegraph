@@ -5,13 +5,13 @@ on choicegraph's models, with AequilibraE assigning the car trips to MTC's own 2
 network. The congested times go back to the models until the trips settle. It is the MTC
 starter project (`choicegraph/extensions/activitysim/projects/mtc`) with the loop added,
 so the models, specs and coefficients are the starter's: the project `extends: activitysim/mtc` and holds only the
-files below that differ (`choicegraph lint examples/mtc_loop` lists them, `choicegraph config examples/mtc_loop` says which file each setting comes from).
+files below that differ (`choicegraph lint examples/mtc_small` lists them, `choicegraph config examples/mtc_small` says which file each setting comes from).
 
 ```bash
 uv sync --extra aequilibrae                       # Linux or Windows; AequilibraE has no macOS wheels
 activitysim create -e prototype_mtc -d /tmp/asim  # the example's data (ActivitySim's own installer)
-uv run python benchmarks/aequilibrae/network.py /tmp/cache examples/mtc_loop/inputs/network/links.parquet   # 11 MB, once
-uv run choicegraph run examples/mtc_loop --option data_dir=/tmp/asim/prototype_mtc/data --name mtc_loop
+uv run python benchmarks/aequilibrae/network.py /tmp/cache examples/mtc_small/inputs/network/links.parquet   # 11 MB, once
+uv run choicegraph run examples/mtc_small --option data_dir=/tmp/asim/prototype_mtc/data --name mtc_small
 ```
 
 It takes under a minute on 4 cores once its kernels are compiled, and peaks under 1 GB. The

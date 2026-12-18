@@ -3,7 +3,7 @@
 Worked out from what each step reads and writes (core.depends), with no data loaded. A step that
 adds rows to a table, or reads the whole table, meets every column of it and is listed as such.
 
-    t = trace(describe("examples/mtc_loop"), "tours.tour_mode")
+    t = trace(describe("examples/mtc_small"), "tours.tour_mode")
     t.written   # the steps that write it, in run order
     t.read      # the steps that read it
 """

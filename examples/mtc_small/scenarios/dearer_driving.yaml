@@ -1,5 +1,5 @@
 # Driving costs 25 cents a mile instead of 18.29: run it with
-#   choicegraph run examples/mtc_loop --scenario dearer_driving
+#   choicegraph run examples/mtc_small --scenario dearer_driving
 # and compare runs/dearer_driving with runs/base. Everything this file does not name is the base's.
 description: driving costs 25 cents a mile instead of 18.29
 constants:

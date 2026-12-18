@@ -5,7 +5,7 @@
 A project folder holds `project.yaml` and one folder per package:
 
 ```yaml
-name: mtc_loop
+name: mtc_small
 packages: [aequilibrae, activitysim]
 seed: 0
 inputs:
@@ -91,7 +91,7 @@ A project that differs from another in a few files names it as its parent and ho
 those files:
 
 ```yaml
-name: mtc_loop
+name: mtc_small
 extends: activitysim/mtc        # <extension>/<starter>, or a path to a project folder, such as ../base
 packages: [aequilibrae, activitysim]
 options: {links: inputs/network/links.parquet}   # the starter's options stay; this one is added

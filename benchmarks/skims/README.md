@@ -144,7 +144,7 @@ slows on a float32 store, so part of its cost is the skim read through a functio
 not the decoding. Making that function inline (`inline="always"`) did not give a clear gain over the noise
 and was left out.
 
-Demand and supply loop (`examples/mtc_loop`, 5,000 households, 25 zones, three passes, float32 vs
+Demand and supply loop (`examples/mtc_small`, 5,000 households, 25 zones, three passes, float32 vs
 compact store): the same demand change (1.70%, 0.85%), 25 kernels compiled in pass 1 (102.5 s vs 154.5 s) and
 none after: the example's first step writes float32 versions of every car skim before any model reads one, so no leg
 changes type in the loop. Pass 2 and 3 took 21.5 s and 21.6 s on float32, 23.9 s and 23.6 s on the compact store (+11%).

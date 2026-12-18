@@ -12,7 +12,7 @@ The two runs use the same seed and the same households, so they differ only by w
 
 ## Write one
 
-`examples/mtc_loop/scenarios/dearer_driving.yaml` makes driving dearer:
+`examples/mtc_small/scenarios/dearer_driving.yaml` makes driving dearer:
 
 ```yaml
 # scenarios/dearer_driving.yaml
@@ -135,7 +135,7 @@ Each scenario runs in a process of its own, which gives all of its memory back w
 is reported and the next one still runs. A misspelt name stops them all before any runs.
 
 A [loop](models/loops.md) between demand and supply costs the most, and a scenario's loop needs fewer passes when it
-starts from the base run's final road times instead of the project's own skims. On `examples/mtc_loop` (5,000
+starts from the base run's final road times instead of the project's own skims. On `examples/mtc_small` (5,000
 households, 4 cores), with driving dearer:
 
 | run | the loop starts from | passes | time |
