@@ -9,6 +9,7 @@ First release on PyPI. A run is one year: one state of every table, no history.
 
 ### Added
 
+- Agent skills in the package, `choicegraph/skills/`: `choicegraph-specs` tells a coding agent how to write and check a model spec, with the docs' spec, coefficients and prepare pages and the help of every command beside it.
 - `--cores N` and `cores:` in project.yaml: the most cores a run may use, threads and processes together, on macOS too.
 - YAML model specs compiled to one immutable model IR, with CSV coefficients, named
   parameters, set templates, derived locals and Box-Cox transforms.
