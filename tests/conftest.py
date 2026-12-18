@@ -31,6 +31,11 @@ import pytest
 
 # compiled kernels of the tests go in a folder of their own, kept from one run to the next
 os.environ.setdefault("CHOICEGRAPH_CACHE", str(Path(tempfile.gettempdir()) / "choicegraph-test-cache"))
+# One BLAS thread per test process. OpenBLAS otherwise starts a thread per core in every pytest-xdist worker, and
+# after each matrix product those threads keep spinning for a while; that CPU counts against whichever test runs
+# next, which then fails the quick-suite limit on a machine with many cores. Set before numpy is imported, and
+# inherited by the workers.
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
 QUICK_LIMIT = 3.0  # CPU seconds, for the setup and call phases of an unmarked test
 
