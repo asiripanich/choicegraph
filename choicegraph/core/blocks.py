@@ -394,7 +394,7 @@ def _leading(run, order, touched, partitioned: frozenset[str]) -> int:
 
 
 def _meets(project: Project, step: StepDecl, partitioned: frozenset[str]) -> str:
-    """Why households meet inside this step ('' when they do not): the kind says so, or the model has capacity or match."""
+    """Why households meet inside this step ('' when they do not): the kind says so, or the model has capacity."""
     if step.kind != "model":
         return ""
     model = load_model(step.target, *step_model(step.options))
@@ -407,8 +407,6 @@ def _meets(project: Project, step: StepDecl, partitioned: frozenset[str]) -> str
     if isinstance(model, EntityChoice) and model.chooser in partitioned:
         if model.capacity is not None:
             return "capacity"
-        if model.match is not None:
-            return "match"
     return ""
 
 
