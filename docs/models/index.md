@@ -51,6 +51,7 @@ write a model.
 :maxdepth: 1
 
 spec
+shadow-pricing
 coefficients
 prepare
 inputs

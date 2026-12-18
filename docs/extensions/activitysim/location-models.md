@@ -51,6 +51,8 @@ shadow_pricing:
 
 and the step turns it on: `with: {shadow_pricing: {method: simulation}}`. Without
 `with:` the step is a plain destination choice, as in both prototype examples.
+[Shadow pricing](../../models/shadow-pricing.md) explains each method, and the core's
+expected method, which a step can opt in to.
 
 Park and ride lot choice is a location model too, with the lot as the zone the tour
 passes through. `via: alt` makes each zone the via zone, and the `ov.` `vd.` `dv.`
