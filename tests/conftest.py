@@ -18,13 +18,21 @@ that runs a whole simulation counts against the first test that uses it, so the 
 of such a fixture are marked slow once it takes that long. The limit sits above the
 "about a second" rule to leave room for slower CI machines.
 
+Python's full garbage collections are left out of that count. One starts whenever enough objects have
+piled up, in whichever test happens to be running, and takes as long as walking the worker's whole heap
+takes, which has nothing to do with that test (seconds, once slow tests have held millions of objects).
+For the same reason the specs and expressions choicegraph keeps parsed are forgotten when a test module
+ends, so a worker's heap does not grow with every module it runs.
+
 Tests run on every core (pytest-xdist, ``-n auto`` in pyproject.toml); ``-n 0`` runs
 them in one process.
 """
 
+import gc
 import os
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 import pytest
@@ -91,47 +99,33 @@ def quick_limit(request) -> float:
     return _quick_limit(request.config)
 
 
-def _cpu_seconds() -> float:
-    """CPU time used so far by this process (all threads) and the child processes it waited for."""
-    t = os.times()
-    return t.user + t.system + t.children_user + t.children_system
+_FULL_COLLECTIONS = {"cpu": 0.0, "start": 0.0}  # CPU seconds spent in full garbage collections so far
 
 
-# TEMPORARY diagnostics (CI CPU overruns): where each test's CPU time went
-import gc as _gc  # noqa: E402
-import time as _time  # noqa: E402
-
-_GC = {"seconds": 0.0, "start": 0.0}
-
-
-def _gc_watch(phase, info):
+def _time_full_collections(phase: str, info: dict) -> None:
+    # a collection runs in the thread that set it off and holds the GIL throughout, so its thread's CPU is its cost
+    if info["generation"] != 2:
+        return
     if phase == "start":
-        _GC["start"] = _time.perf_counter()
+        _FULL_COLLECTIONS["start"] = time.thread_time()
     else:
-        _GC["seconds"] += _time.perf_counter() - _GC["start"]
+        _FULL_COLLECTIONS["cpu"] += time.thread_time() - _FULL_COLLECTIONS["start"]
 
 
-_gc.callbacks.append(_gc_watch)
+gc.callbacks.append(_time_full_collections)
 
 
-def _parts() -> dict:
+def _cpu_seconds() -> float:
+    """CPU time used so far by this process (all threads) and the child processes it waited for, less the
+    full garbage collections (their cost is the worker's heap, not the test that happened to set one off)."""
     t = os.times()
-    return {
-        "process": t.user + t.system,
-        "children": t.children_user + t.children_system,
-        "thread": _time.thread_time(),
-        "wall": _time.perf_counter(),
-        "gc": _GC["seconds"],
-    }
+    return t.user + t.system + t.children_user + t.children_system - _FULL_COLLECTIONS["cpu"]
 
 
 def _measure_cpu(item, phase):
     start = _cpu_seconds()
-    before = _parts()
     yield
     setattr(item, f"stash_cpu_{phase}", _cpu_seconds() - start)
-    after = _parts()
-    setattr(item, f"stash_parts_{phase}", {k: after[k] - before[k] for k in after})
 
 
 @pytest.hookimpl(hookwrapper=True)
@@ -146,17 +140,31 @@ def pytest_runtest_call(item):
 
 
 @pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_teardown(item, nextitem):
+    yield
+    if nextitem is None or nextitem.module is not item.module:  # the module's fixtures are gone too
+        _forget_parsed()
+
+
+def _forget_parsed() -> None:
+    """Drop the specs, compiled models and expression trees choicegraph keeps for files it read. A run reads one
+    project, but a test worker reads hundreds from temporary folders, and the ActivitySim imports alone would
+    leave millions of objects for every full garbage collection after them to walk."""
+    from choicegraph import spec
+    from choicegraph.core import expr, store
+
+    spec._KEPT.clear()
+    store._inner_reads.cache_clear()
+    for name in ("parse", "reads", "_constants_read", "_aggregates", "_inside_aggregates", "_names", "_paths"):
+        getattr(expr, name).cache_clear()
+
+
+@pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_makereport(item, call):
     outcome = yield
     report = outcome.get_result()
     if call.when == "call" and report.passed and "slow" not in item.keywords and "benchmark" not in item.keywords:
         took = getattr(item, "stash_cpu_setup", 0.0) + getattr(item, "stash_cpu_call", 0.0)
-        parts = {
-            k: getattr(item, "stash_parts_setup", {}).get(k, 0.0) + getattr(item, "stash_parts_call", {}).get(k, 0.0)
-            for k in ("process", "children", "thread", "wall", "gc")
-        }
-        if took > 0.5:
-            report.user_properties.append(("cpu_diag", {k: round(v, 2) for k, v in parts.items()}))
         if took > _quick_limit(item.config):
             report.outcome = "failed"
             report.longrepr = (
@@ -172,27 +180,3 @@ def _numpy_logsums_in_quick_tests(request, monkeypatch):
         from choicegraph import engine
 
         monkeypatch.setattr(engine, "KERNEL_MIN_PAIRS", sys.maxsize)
-
-
-def pytest_terminal_summary(terminalreporter):  # TEMPORARY diagnostics
-    rows = []
-    for reports in terminalreporter.stats.values():
-        for r in reports:
-            for name, value in getattr(r, "user_properties", []) or []:
-                if name == "cpu_diag":
-                    rows.append((r.nodeid, value))
-    terminalreporter.write_sep("=", "cpu diag: quick tests over 0.5 s CPU (process, thread, children, wall, gc)")
-    rows.sort(key=lambda r: -(r[1]["process"] + r[1]["children"]))
-    for nodeid, v in rows[:40]:
-        terminalreporter.write_line(
-            f"{v['process']:6.2f} {v['thread']:6.2f} {v['children']:6.2f} {v['wall']:6.2f} {v['gc']:5.2f}  {nodeid}"
-        )
-    try:
-        terminalreporter.write_line("proc/stat cpu: " + Path("/proc/stat").read_text().splitlines()[0])
-        terminalreporter.write_line(f"cpu_count {os.cpu_count()} affinity {len(os.sched_getaffinity(0))}")
-        for f in ("/sys/fs/cgroup/cpu.max", "/sys/fs/cgroup/cpu.stat"):
-            if Path(f).exists():
-                terminalreporter.write_line(f"{f}: " + Path(f).read_text().replace(chr(10), " | "))
-        terminalreporter.write_line("uname " + " ".join(os.uname()))
-    except Exception as exc:
-        terminalreporter.write_line(f"diag env failed: {exc}")
