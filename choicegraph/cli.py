@@ -1146,13 +1146,29 @@ def cmd_explain(args) -> int:
     return 0
 
 
+def _load_spec_in_project(path):
+    """The spec at path, reading the constants (c.name) of the project it sits in: the nearest folder above it with a
+    project.yaml. A spec outside any project loads on its own."""
+    from pathlib import Path
+
+    from .core.choice import overlay_constants
+    from .core.project import ProjectDecl
+    from .spec import load_spec
+
+    spec = load_spec(path)
+    for folder in Path(path).resolve().parents:
+        if (folder / "project.yaml").exists():
+            overlay_constants(spec, ProjectDecl.load(folder).constants)
+            break
+    return spec
+
+
 def cmd_coefficients(args) -> int:
     import polars as pl
 
     from .engine import compile_model
-    from .spec import load_spec
 
-    compiled = compile_model(load_spec(args.spec))
+    compiled = compile_model(_load_spec_in_project(args.spec))
     names = args.names or sorted({n for n in compiled.coefficients["name"].to_list()})
     with pl.Config(tbl_rows=-1, tbl_cols=-1, tbl_hide_dataframe_shape=True, tbl_hide_column_data_types=True):
         for name in names:
@@ -1165,9 +1181,8 @@ def cmd_spec_show(args) -> int:
     import polars as pl
 
     from .engine import compile_model
-    from .spec import load_spec
 
-    spec = load_spec(args.spec)
+    spec = _load_spec_in_project(args.spec)
     compiled = compile_model(spec)
     alts = list(spec.alternative_names)
     config = pl.Config(

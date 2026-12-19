@@ -35,14 +35,21 @@ Read a reference page when you need its rules, not all of them first:
    with the file it came from, and `choicegraph graph PROJECT` draws the steps in their run order.
 4. **Run it small first.** `choicegraph run PROJECT --option households=1000`. The first run builds the skim
    store and compiles kernels, so it is slower; `choicegraph compile PROJECT` does that without a run.
-   Each step prints its time and memory as it ends.
+   Each step prints its time and memory as it ends. `choicegraph runs PROJECT` lists every saved run with its
+   time, peak memory, households and disk, so quote those from it.
 5. **Run it all.** Leave the `households` option out (or give the real number). A big run needs one option:
    `--memory GB`. See "A big run" below.
 6. **Read the results.** A run is saved to `runs/NAME/` (`--name NAME`, default `base`; a rerun under the same
    name replaces it). `choicegraph runs PROJECT` lists the saved runs. The files to open are in
    `runs/NAME/outputs/PACKAGE/` (Parquet and CSV; the starter README names them). `choicegraph explain RUN MODEL
    --shares` says how a model's choices split, and why, from the run.
-7. **After an edit,** `choicegraph status RUN PROJECT` says which steps of a saved run are stale. It loads no data.
+7. **After an edit,** `choicegraph status RUN PROJECT` says which steps of a saved run are stale. It loads no
+   data. To rerun only the stale steps, the run needs checkpoints from before them: save them in the first run
+   (`--checkpoint all`, or `checkpoint: all` in `project.yaml`; the default is none). Then
+   `choicegraph run --from runs/NAME --name NEW` starts at the latest checkpoint before the first stale step and
+   writes the finished run beside the old one (`--resume-after STEP` picks another; the project is left out).
+   A run saved without checkpoints fails with "a finished run, with nothing left to run": rerun it whole with
+   `--checkpoint all`, or use `--until STEP` to make one checkpoint.
 
 ## The files you edit most
 
@@ -80,7 +87,10 @@ run: [activitysim]              # the run order
   `skims:`, `options:`. `choicegraph run . --scenario NAME` saves to `runs/NAME/` with the base's seed;
   `lint`, `config` and `status` take `--scenario` too. A scenario cannot change the seed, method, steps,
   specs or household sample: that is a project that `extends:` the base. `--scenario a,b` runs them one
-  after another, a process each. A scenario's loop starts from `runs/base`'s final road times when that run
+  after another, a process each. For another seed or sample, make a project beside the base that extends it:
+  `choicegraph new ../seed7 --from . --extends`, then set `seed:` and `options:` in its `project.yaml` and run
+  it with `--name seed7`. A run of another project compares by path:
+  `choicegraph compare ../seed7/runs/seed7 ../seed7 --base runs/base`. A scenario's loop starts from `runs/base`'s final road times when that run
   finished with the same seed, flow, packages, mode and options, and its shadow prices from the base's, zone
   by zone where the target is unchanged (`--cold`: from the project's skims and fresh prices).
   `choicegraph compare NAME` (`--base RUN`) writes `runs/NAME/compare/`: every summary as
@@ -98,13 +108,17 @@ run: [activitysim]              # the run order
 | a step to use less working memory | `chunk_mb:` (default 256) |
 
 With nothing set, the run uses the memory available at start less 10% of the machine's, and runs in one
-piece if that fits. `choicegraph lint PROJECT --blocks` prints the plan without running. The choices are
+piece if that fits. `choicegraph lint PROJECT --blocks` prints the plan without running; read it before you
+promise a memory bound, because a project with a step where households meet (capacity, shadow prices) or no
+household count in `inputs:` runs in one piece whatever `--memory` or `--blocks` says, and the run prints why. The choices are
 the same in one piece, in blocks or on several workers, so you can change these without redoing a
 calibration. `--from`, `--until` and `--checkpoint` do not go with blocks.
 
 ## When a run fails
 
-- **Read the error first.** It names the step, and the file and line of a spec problem. A run stops before
+- **Run `choicegraph lint PROJECT` first**, then read the error. `lint` loads no data, so it cannot see a
+  misspelt skim name (`od.car_cst`), or a wrong threshold; those stop only the run.
+  The error names the step, and the file and line of a spec problem. A run stops before
   any model runs when an input is wrong (a missing column, a code that is not declared, a link to a row that
   does not exist): fix the data or `inputs:` (`rename:`), not the model.
 - **A chooser with no available alternative, or a blank utility,** stops the run and names the model and the
