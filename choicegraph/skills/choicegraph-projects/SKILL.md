@@ -81,7 +81,8 @@ run: [activitysim]              # the run order
   `lint`, `config` and `status` take `--scenario` too. A scenario cannot change the seed, method, steps,
   specs or household sample: that is a project that `extends:` the base. `--scenario a,b` runs them one
   after another, a process each. A scenario's loop starts from `runs/base`'s final road times when that run
-  finished with the same seed, flow, packages, mode and options (`--cold`: from the project's skims).
+  finished with the same seed, flow, packages, mode and options, and its shadow prices from the base's, zone
+  by zone where the target is unchanged (`--cold`: from the project's skims and fresh prices).
   `choicegraph compare NAME` (`--base RUN`) writes `runs/NAME/compare/`: every summary as
   `<value>_base`, `<value>_scenario`, `<value>_change`, trip matrix totals, VMT/VHT from links.parquet
   (VMT needs `distance:` in the assignment's `links:`), time, peak memory and loop passes; households

@@ -1064,9 +1064,11 @@ def run_entity(
     kind: str = "micro",
     table=None,
     solve: Solve | None = None,
+    start: tuple[np.ndarray, np.ndarray] | None = None,
 ) -> ChoiceResult:
     """A choice among entities, with shadow prices when the spec has a shadow_pricing: block
-    (solved as `solve` says: the step's with: {shadow_pricing: ...})."""
+    (solved as `solve` says: the step's with: {shadow_pricing: ...}). `start`: (alternative keys, prices) to start
+    from, a loop's iteration before; an alternative it does not hold starts at 0."""
     decl = world.decl
     akey = decl.entities[model.alternatives].key
     if model.chooser_filter:
@@ -1100,11 +1102,18 @@ def run_entity(
         ]
         return parts[0] if len(parts) == 1 else _concat_results(parts)
     with all_at_once("shadow pricing needs every chooser's utilities"):
-        return _entity_part(model, compiled, compiled.bind(ctx, choosers), alternatives, streams, kind, solve)
+        return _entity_part(model, compiled, compiled.bind(ctx, choosers), alternatives, streams, kind, solve, start)
 
 
 def _entity_part(
-    model: EntityChoice, compiled, bound, alternatives: pl.DataFrame, streams, kind: str, solve: Solve | None = None
+    model: EntityChoice,
+    compiled,
+    bound,
+    alternatives: pl.DataFrame,
+    streams,
+    kind: str,
+    solve: Solve | None = None,
+    start: tuple[np.ndarray, np.ndarray] | None = None,
 ) -> ChoiceResult:
     """The choices of the choosers bound (all of them when the model has shadow prices)."""
     U0 = bound.utilities()
@@ -1116,8 +1125,19 @@ def _entity_part(
         cap, how = model.shadow_pricing, solve or Solve()
         size = bound.choosers[cap.demand].to_numpy().astype(float) if cap.demand else np.ones(bound.n)
         supply = alternatives[cap.supply].to_numpy().astype(float)
+        begin = None
+        if start is not None:  # the prices of the loop's iteration before, by alternative key
+            was = dict(zip(np.asarray(start[0], np.int64).tolist(), np.asarray(start[1], float).tolist(), strict=True))
+            begin = np.array([was.get(int(a), 0.0) for a in alt_ids.tolist()])
         cap_result = balance(
-            U0, size * w, supply, cap.balance, damping=how.damping, tol=how.tolerance, max_iter=how.max_iterations
+            U0,
+            size * w,
+            supply,
+            cap.balance,
+            damping=how.damping,
+            tol=how.tolerance,
+            max_iter=how.max_iterations,
+            start=begin,
         )
         c = np.where(np.isfinite(cap_result.constants), cap_result.constants, 0.0)
         if cap.balance == "price":

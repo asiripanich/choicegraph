@@ -115,9 +115,12 @@ Every method gives the step's result a `shadow` table with one row per segment a
 call of the model adds the saved prices as its `shadow_price` term.
 
 The expected, ctramp and daysim methods start from prices already found: inside a
-[loop](loops.md) from the iteration before, and otherwise from an earlier run named with
-`choicegraph run . --option shadow_prices=runs/base`. The simulation method always
-starts afresh.
+[loop](loops.md) from the iteration before, else from an earlier run named with
+`choicegraph run . --option shadow_prices=runs/base`, else, in a
+[scenario's run](../scenarios.md), from its base run's prices, for each zone whose target
+the scenario leaves the same (`--cold` starts afresh). The simulation method always
+starts afresh. A choice among entities in a loop starts from the prices of the iteration
+before.
 
 ## Choices among other entities
 

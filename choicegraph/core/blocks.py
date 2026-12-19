@@ -499,6 +499,7 @@ def run(
     heartbeat: float | None = None,
     scenario: str | None = None,
     warm=None,
+    warm_prices: Path | None = None,
 ) -> Outcome:
     """Run the project in `blocks` blocks, `at_once` of them at a time, by `plan` (which must have a split).
     With out, the saved run goes there as a run in one process saves it."""
@@ -526,6 +527,7 @@ def run(
             "heartbeat": heartbeat,  # seconds between the lines a long step says it is running; None: progress.HEARTBEAT
             "log_kept": out is not None,  # the blocks' steps-b<n>.log stay in `out`
             "warm": warm,  # a scenario's loop starts from the base run's final road times (core.warm.WarmStart)
+            "warm_prices": warm_prices,  # and its shadow prices from the base run's (core.warm.base_prices)
         },
     )
     say = (lambda *_: None) if quiet else (lambda m: print(m, flush=True))
@@ -628,6 +630,7 @@ def _shared(rank: int, size: int, job: Job, team) -> dict:
     )
     if job.extra.get("graph") is not None:
         project.graph = job.extra["graph"]  # described once, by the command: a process need not do it again
+    project.warm_prices = job.extra.get("warm_prices")
     project.log.stream_to(where / "log")
     if size > 1 and project.skip._total is None:  # a project with no inputs: every process still adds its share up
         project.skip.share_total(team)

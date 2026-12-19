@@ -46,7 +46,7 @@ import numpy as np
 import polars as pl
 
 from ..data import DataError
-from ..shadow import ShadowPrices
+from ..shadow import ShadowPrices, same_targets
 from ..spec import SpecError
 from .capacity import Solve
 from .choice import ChoiceResult, _stream
@@ -98,10 +98,10 @@ def solve(ctx, model, compiled, how: Solve, prepared=None) -> ChoiceResult:
     order = np.argsort(keys)
     of = (keys[order], np.concatenate([p.labels for p in held])[order] if held else np.zeros(0, np.int32))
     prices = ShadowPrices(zone_ids, segments, np.where(S > 0, 0.0, -np.inf))
-    saved = _saved(ctx, name)
+    ceiling = model.shadow_pricing.balance == "ceiling"
+    saved = _saved(ctx, name, segments, zone_ids, S, scaled=not ceiling)
     if saved is not None:
         prices = _start_from(prices, saved)
-    ceiling = model.shadow_pricing.balance == "ceiling"
     converged, rounds = False, 0
     for rounds in range(1, how.max_iterations + 1):
         demand = team.sum("shadow: expected demand", _demand(held, prices.values))
@@ -235,15 +235,23 @@ def _modelled(final: ChoiceResult, of: tuple[np.ndarray, np.ndarray], prices: Sh
     return out
 
 
-def _saved(ctx, name: str) -> pl.DataFrame | None:
+def _saved(ctx, name: str, segments, zone_ids, supply: np.ndarray, *, scaled: bool) -> pl.DataFrame | None:
     """The prices to start from: the loop's iteration before, else the run folder that the shadow_prices option
-    names. Prices of another method are not a start for this one."""
+    names, else (a scenario's run) the base run's, where a zone's supply is the same in the scenario. Prices of
+    another method are not a start for this one."""
     before = ctx.iteration_before(name)
     if before is not None and before.shadow is not None:
         return _of_method(before.shadow, f"{name}: the loop's iteration before")
     folder = ctx.project.options.get("shadow_prices")
     if not folder:
-        return None
+        base = getattr(ctx.project, "warm_prices", None)
+        path = None if base is None else Path(base) / f"{name}.parquet"
+        if path is None or not path.exists():
+            return None
+        saved = pl.read_parquet(path)
+        if saved["method"].unique().to_list() != [METHOD]:  # the base solved it another way: start afresh
+            return None
+        return same_targets(saved, segments, zone_ids, supply, scaled=scaled)
     path = Layout.of(ctx.project.decl.root / Path(folder)).shadow / f"{name}.parquet"
     if not path.exists():
         raise DataError(f"{name}: the shadow_prices option names {folder}, which has no {path}")
