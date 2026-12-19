@@ -39,6 +39,12 @@ First release on PyPI. A run is one year: one state of every table, no history.
 
 - The top-level `choicegraph` exports only the project API (`open`, `load`, `resume`, `Project`, `World`, `ChoiceLog`, `SkimStore`, `convert_omx`, `export_omx`, `SpecError`, `DataError`). Engine pieces such as `compile_model`, `parse_spec` and `RandomStreams` are imported from `choicegraph.engine`, `choicegraph.spec` and the other modules, and are internal.
 
+- `lint`, `graph` and the start of `run` read big specs about 2.5 times faster: a spec that several steps use
+  under their own names and filters (mode choice) has its utilities parsed once, not once per step, and the
+  walks over expression trees are cheaper. Lint of a project made by `choicegraph import activitysim` from
+  prototype_mtc takes about 16 s instead of 39 s; the MTC starter 5.5 s instead of 8.5 s. Lint's messages are
+  unchanged.
+
 ### Known limits
 
 - Early release: not yet a production model.

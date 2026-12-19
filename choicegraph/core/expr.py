@@ -30,7 +30,7 @@ import polars as pl
 
 from ..expressions import apply_polars, function_names
 from ..narrow import wide_type
-from ..spec import CONSTANT, SpecError
+from ..spec import CONSTANT, SpecError, child_nodes
 
 _FUNCS = function_names() | {"skim"}  # skim reads a table, so it is not in the registry
 # aggregates over related rows: count(members, worker), sum(members, age >= 65), mean(participants, age)
@@ -237,12 +237,23 @@ def paths(tree: ast.AST) -> set[str]:
     return set(_paths(tree))
 
 
+def _walk(tree: ast.AST) -> list[ast.AST]:
+    """The nodes of ast.walk in its order, without the Load/Store contexts: lint asks this of every term of a big
+    spec, and the generators of ast.walk were most of that time."""
+    out = [tree]
+    i = 0
+    while i < len(out):
+        out += child_nodes(out[i])
+        i += 1
+    return out
+
+
 def compared(tree: ast.AST) -> list[tuple[ast.AST, object]]:
     """(column or link path, value) for every == or != in an expression that compares one
     with a written-out value, aggregates' insides excluded."""
     skip = _outside_aggregates(tree)
     out: list[tuple[ast.AST, object]] = []
-    for n in ast.walk(tree):
+    for n in _walk(tree):
         if not isinstance(n, ast.Compare) or id(n) in skip:
             continue
         sides = [n.left, *n.comparators]

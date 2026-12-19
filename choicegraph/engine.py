@@ -924,6 +924,14 @@ def _param_nodes_in(tree: ast.AST):
         stack.extend(ast.iter_child_nodes(node))
 
 
+def _param_text(node: ast.AST) -> str:
+    """ast.unparse of a p.name or p.name[...] node, kept on it: a big spec asks for it of the same nodes many times."""
+    text = getattr(node, "_text", None)
+    if text is None:
+        text = node._text = ast.unparse(node)  # type: ignore[attr-defined]
+    return text
+
+
 def _param_nodes(spec: ChoiceModel):
     """Every p.name and p.name[...] the spec reads: in its coefficients and inside data
     transforms (a Box-Cox lambda)."""
@@ -935,7 +943,7 @@ def _param_nodes(spec: ChoiceModel):
     seen = set()
     for tree in trees:
         for node in _param_nodes_in(tree):
-            key = ast.unparse(node)
+            key = _param_text(node)
             if key not in seen:
                 seen.add(key)
                 yield node
@@ -1838,10 +1846,7 @@ class BoundModel:
                 else:
                     assert isinstance(e, ast.Attribute) and isinstance(e.value, ast.Name)
                     idx.append(self._factor(Ref(e.value.id, e.attr)))
-        text = getattr(node, "_text", None)
-        if text is None:
-            text = node._text = ast.unparse(node)
-        cache_key = ("param", text)
+        cache_key = ("param", _param_text(node))
         if cache_key not in self._cache:
             if not idx:
                 values = np.broadcast_to(self.compiled.parameter(name, ()), (self.n,))

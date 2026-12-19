@@ -95,6 +95,8 @@ class SystemGraph:
     notes: list[str] = field(default_factory=list)  # lint prints these; they don't fail it
     constants: Constants = field(default_factory=Constants)  # constants.yaml of the project and its parents
     constants_read: set[str] = field(default_factory=set)  # names of the constants (c.name) something reads
+    # id of a logsum sub-model -> (the model, why it has no kernel plan or None): many steps read one logsum
+    logsum_plans: dict[int, tuple] = field(default_factory=dict, repr=False)
 
     def add(self, node: Node) -> Node:
         self.nodes.setdefault(node.id, node)
@@ -1101,10 +1103,16 @@ def _note_without_kernel(g, where, model: ChoiceModel, name: str, sub: ChoiceMod
     reason, and stops under --option kernels=require."""
     from ..logsum_plan import NotPlanned, plan_logsums
 
-    try:
-        plan_logsums(sub)
-    except NotPlanned as exc:
-        note = f"{where} {model.name}: logsum.{name} has no kernel plan, so NumPy computes its utilities: {exc}"
+    planned = g.logsum_plans.get(id(sub))
+    if planned is None or planned[0] is not sub:
+        why = None
+        try:
+            plan_logsums(sub)
+        except NotPlanned as exc:
+            why = str(exc)
+        planned = g.logsum_plans[id(sub)] = (sub, why)
+    if planned[1] is not None:
+        note = f"{where} {model.name}: logsum.{name} has no kernel plan, so NumPy computes its utilities: {planned[1]}"
         if note not in g.notes:
             g.notes.append(note)
 

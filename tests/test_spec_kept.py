@@ -5,7 +5,7 @@ import os
 import pytest
 
 from choicegraph.engine import compile_model
-from choicegraph.spec import load_spec
+from choicegraph.spec import SpecError, load_spec
 
 SPEC = """
 model: mode
@@ -62,3 +62,22 @@ def test_a_filter_or_name_makes_its_own_model(spec):
     plain, filtered = load_spec(spec), load_spec(spec, filter="chooser.age > 10", name="adults")
     assert plain.name == "mode" and plain.filter is None
     assert filtered.name == "adults" and filtered.filter is not None
+
+
+def test_a_filter_or_name_reads_the_utilities_once(spec):
+    """A mode choice spec serves several steps under their own names and filters: its utilities are parsed once,
+    and what differs (the name, the filter, the notes that name the model) is the step's own."""
+    plain = load_spec(spec)
+    named = load_spec(spec, filter="chooser.age > 10", name="adults")
+    assert named.alternatives is plain.alternatives
+    assert named.effective == plain.effective and named.effective is not plain.effective
+    assert [n.replace("adults", "mode") for n in named.notes] == list(plain.notes)
+    assert named.requires() == plain.requires()
+
+
+def test_an_error_in_the_utilities_names_the_model_that_reads_them(tmp_path):
+    (tmp_path / "c.csv").write_text("name,value\nb,1.0\n")
+    (tmp_path / "bad.yaml").write_text(SPEC.replace("chooser.age]", "nobody]"))
+    for name in ("first", "second"):
+        with pytest.raises(SpecError, match=f"{name}.utilities"):
+            load_spec(tmp_path / "bad.yaml", name=name)
