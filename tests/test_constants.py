@@ -18,7 +18,7 @@ from choicegraph.core import expr as cexpr
 from choicegraph.core import extends
 from choicegraph.core.constants import Constants
 from choicegraph.core.graph import describe
-from choicegraph.core.project import ProjectDecl
+from choicegraph.core.project_decl import ProjectDecl
 from choicegraph.core.status import status
 from choicegraph.engine import compile_model
 from choicegraph.schema import check

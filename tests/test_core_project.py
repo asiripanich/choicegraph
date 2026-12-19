@@ -9,7 +9,7 @@ import pytest
 import choicegraph
 from citydata import CITY
 from choicegraph.core.choice import parse_entity_choice
-from choicegraph.core.project import ProjectDecl
+from choicegraph.core.project_decl import ProjectDecl
 from choicegraph.spec import SpecError
 
 CITY = Path(__file__).resolve().parent / "data" / "city"

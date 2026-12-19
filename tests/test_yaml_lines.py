@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from choicegraph.core.graph import describe
-from choicegraph.core.project import ProjectDecl
+from choicegraph.core.project_decl import ProjectDecl
 from choicegraph.spec import SpecError, load_spec
 from choicegraph.yaml_lines import at_file, key_lines, locate
 

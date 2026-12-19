@@ -5,7 +5,7 @@ import pytest
 from citydata import copy_city
 from choicegraph.core import runs
 from choicegraph.core.graph import describe
-from choicegraph.core.project import ProjectDecl
+from choicegraph.core.project_decl import ProjectDecl
 from choicegraph.core.runplan import DEFAULT_FLOW, Ref, parse_flows
 from choicegraph.spec import SpecError
 

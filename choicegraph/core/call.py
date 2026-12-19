@@ -158,7 +158,7 @@ class ModelCall:
         """(data context, the chooser rows it computes utilities for, the alternatives table of an entity choice):
         the prepare: columns made, a finished run's rows limited to those that chose, the filter
         applied once. The rows are bound in whole or in chunks."""
-        from .project import StepContext  # here to avoid an import cycle
+        from .step_context import StepContext
 
         p, model = self.project, self.spec
         ctx = StepContext(p, self.package, self.step, "micro")

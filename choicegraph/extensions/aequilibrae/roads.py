@@ -43,7 +43,7 @@ import numpy as np
 import polars as pl
 
 from choicegraph.core.layout import Layout
-from choicegraph.core.project import StepContext
+from choicegraph.core.step_context import StepContext
 from choicegraph.data import DataError
 from choicegraph.spec import SpecError
 

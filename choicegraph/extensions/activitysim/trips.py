@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 import polars as pl
 
 from choicegraph.core.choice import ChoiceResult
-from choicegraph.core.project import StepContext
+from choicegraph.core.step_context import StepContext
 from choicegraph.core.rounds import combine
 from choicegraph.narrow import widen
 from choicegraph.extensions.activitysim.stops import choose as stops_choose

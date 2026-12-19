@@ -134,7 +134,8 @@ def finish(
     before, saves: the saves whose choices were made before the blocks began, and the blocks' own saves; a run
     in blocks has the shared phase's save and the blocks' saves. looped: what a loop that ran in passes left (core.passes)."""
     from .progress import memory
-    from .project import Project, ProjectDecl
+    from .project import Project
+    from .project_decl import ProjectDecl
 
     decl = ProjectDecl.load(job.project, flow=job.flow, scenario=job.scenario)
     declarations = decl.declarations(job.packages)

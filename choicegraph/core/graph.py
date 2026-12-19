@@ -327,7 +327,8 @@ def _describe(
     flow: str | None = None,
     scenario: str | None = None,
 ) -> SystemGraph:
-    from .project import ProjectDecl, check_scenario  # here to avoid an import cycle
+    from .project import check_scenario  # here to avoid an import cycle
+    from .project_decl import ProjectDecl
 
     pdecl = ProjectDecl.load(root, config, flow, scenario)
     names = packages or pdecl.packages

@@ -10,7 +10,7 @@ one box of the map below.
 
 ## How one model step runs
 
-1. `core/project.py` takes the next step from the package's run order.
+1. `core/project.py` takes the next step from the package's run order (`core/step_context.py` is what a step sees).
 2. It builds a snapshot of the tables the step reads from `core/store.py`: the stored
    frames, plus the derived columns the step needs.
 3. A plain model goes to `core/choice.py`; a step that names a kind goes to that kind's

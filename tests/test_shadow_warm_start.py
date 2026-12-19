@@ -103,7 +103,7 @@ def test_the_location_kind_starts_ctramp_from_the_base_and_simulation_afresh(tmp
 
 def test_a_choice_among_entities_in_a_loop_starts_from_the_iteration_before(tmp_path, monkeypatch):
     import choicegraph
-    from choicegraph.core.project import StepContext
+    from choicegraph.core.step_context import StepContext
 
     from citydata import PACKAGES, copy_city
 

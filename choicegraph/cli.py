@@ -114,7 +114,7 @@ def _from_stale(run: str):
 def cmd_compare(args) -> int:
     from .core import runs
     from .core.compare import FOLDER, compare
-    from .core.project import ProjectDecl
+    from .core.project_decl import ProjectDecl
     from .core.warm import base_name
 
     scenario = runs.resolve_run(args.run, args.project)
@@ -209,7 +209,7 @@ def cmd_import(args) -> int:
 
 def cmd_trace(args) -> int:
     from .core.graph import describe
-    from .core.project import ProjectDecl
+    from .core.project_decl import ProjectDecl
     from .core.trace import format_text, trace
 
     packages = _packages(args.packages)
@@ -262,7 +262,7 @@ def _say_extends(decl) -> None:
 
 def cmd_lint(args) -> int:
     from .core.graph import describe
-    from .core.project import ProjectDecl
+    from .core.project_decl import ProjectDecl
 
     _say_local(args.project)
     _say_skills(args.project)
@@ -311,7 +311,7 @@ def cmd_lint(args) -> int:
 def cmd_config(args) -> int:
     """Print what project.yaml resolves to, and which file each value came from. Nothing is run or loaded."""
     from .core import extends
-    from .core.project import ProjectDecl
+    from .core.project_decl import ProjectDecl
 
     decl = ProjectDecl.load(args.project, scenario=args.scenario)
     rows = extends.config_rows(decl, _pairs(args.option, "--option"))
@@ -329,7 +329,8 @@ def _lint_blocks(args, g) -> int:
     """`lint --blocks`: the phase each step runs in under blocks (core.blocks), what that run would refuse, and the blocks
     the memory budget would pick."""
     from .core import blocks, budget
-    from .core.project import Project, ProjectDecl
+    from .core.project import Project
+    from .core.project_decl import ProjectDecl
 
     packages, options = _packages(args.packages), _pairs(args.option, "--option")
     plan = blocks.make_plan(
@@ -359,7 +360,8 @@ def _lint_blocks(args, g) -> int:
 def cmd_compile(args) -> int:
     from .compile_kernels import Helper, Kernel, built_coding, compile_all, compiled_models, find, helpers, store_coding
     from .core.graph import describe
-    from .core.project import Project, ProjectDecl
+    from .core.project import Project
+    from .core.project_decl import ProjectDecl
     from .data import DataError
     from . import _cache
 
@@ -518,7 +520,8 @@ def cmd_run(args) -> int:
     from .core.checkpoints import find as find_checkpoint
     from .core.checkpoints import parse as parse_checkpoint
     from .core.progress import memory
-    from .core.project import Project, ProjectDecl
+    from .core.project import Project
+    from .core.project_decl import ProjectDecl
     from .data import DataError
     from .core.graph import describe
 
@@ -708,7 +711,7 @@ def _run_scenarios(args) -> int:
     memory budget and every core and gives all of it back when it ends. A scenario that fails is reported and the
     next one still runs; the exit code is 1 when any failed."""
     from .core import runs
-    from .core.project import ProjectDecl
+    from .core.project_decl import ProjectDecl
 
     names = [n.strip() for n in args.scenario.split(",")]
     if any(not n for n in names) or len(set(names)) < len(names):
@@ -817,7 +820,7 @@ def _route(args) -> int | None:
     `--blocks` overrides the number of blocks."""
     from . import _cores
     from .core import budget
-    from .core.project import ProjectDecl
+    from .core.project_decl import ProjectDecl
     from .data import DataError
 
     try:
@@ -896,7 +899,7 @@ def _route(args) -> int | None:
 def _say_memory(args, cli_memory: float | None) -> None:
     """The memory line for a run that goes in one piece whatever the budget (--until, --from, --checkpoint)."""
     from .core import budget
-    from .core.project import ProjectDecl
+    from .core.project_decl import ProjectDecl
     from .data import DataError
 
     try:
@@ -921,7 +924,8 @@ def _run_in_blocks(
     from .core import blocks, budget, runs
     from .core.graph import describe
     from .core.layout import Layout
-    from .core.project import Project, ProjectDecl
+    from .core.project import Project
+    from .core.project_decl import ProjectDecl
     from .data import DataError
 
     packages, options = _packages(args.packages), _pairs(args.option, "--option")
@@ -1070,7 +1074,8 @@ def _compile_ahead(args):
     (`--no-compile` skips it). None when the store cannot be built or looked at: then the kernels
     compile when a step first needs them."""
     from .compile_kernels import start
-    from .core.project import Project, ProjectDecl
+    from .core.project import Project
+    from .core.project_decl import ProjectDecl
 
     try:
         project = Project(
@@ -1152,7 +1157,7 @@ def _load_spec_in_project(path):
     from pathlib import Path
 
     from .core.choice import overlay_constants
-    from .core.project import ProjectDecl
+    from .core.project_decl import ProjectDecl
     from .spec import load_spec
 
     spec = load_spec(path)
@@ -1211,7 +1216,7 @@ def cmd_spec_show(args) -> int:
 def cmd_tables(args) -> int:
     from .core.columns import to_markdown
     from .core.graph import describe
-    from .core.project import ProjectDecl
+    from .core.project_decl import ProjectDecl
 
     packages = _packages(args.packages)
     g = describe(args.project, packages, {})  # what the steps read, for the columns an input must fill
@@ -1589,7 +1594,7 @@ def _heartbeat(args, decl) -> float | None:
 def _wanted_cores(args) -> int | None:
     """The cores a run or compile may use: `--cores`, else `cores:` in project.yaml (None: not asked for)."""
     from . import _cores
-    from .core.project import ProjectDecl
+    from .core.project_decl import ProjectDecl
     from .data import DataError
 
     if getattr(args, "cores", None) is not None:

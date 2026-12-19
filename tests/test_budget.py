@@ -4,7 +4,7 @@ import polars as pl
 import pytest
 
 from choicegraph.core import blocks, budget
-from choicegraph.core.project import ProjectDecl
+from choicegraph.core.project_decl import ProjectDecl
 from choicegraph.spec import SpecError
 from test_blocks import plan_of, shadow_with_tours
 from blockdata import city_project

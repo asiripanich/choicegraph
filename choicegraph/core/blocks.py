@@ -624,7 +624,8 @@ def _households(project) -> int:
 # --------------------------------------------------------------------------- the shared phase, in a child process
 def _shared(rank: int, size: int, job: Job, team) -> dict:
     from .progress import logger, memory
-    from .project import Project, ProjectDecl
+    from .project import Project
+    from .project_decl import ProjectDecl
 
     cut_threads(size)
     where = shared_folders(job.folder, size)[rank]

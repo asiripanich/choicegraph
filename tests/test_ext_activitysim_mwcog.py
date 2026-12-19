@@ -3,7 +3,7 @@
 from pathlib import Path
 
 import choicegraph
-from choicegraph.core.project import ProjectDecl
+from choicegraph.core.project_decl import ProjectDecl
 
 MWCOG = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "mwcog"
 MODELS = [

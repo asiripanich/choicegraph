@@ -4,7 +4,7 @@ A Python step or a `then:` hook receives a `StepContext`. See
 [Write your own step](../models/write-your-own-step.md).
 
 ```{eval-rst}
-.. autoclass:: choicegraph.core.project.StepContext
+.. autoclass:: choicegraph.core.step_context.StepContext
 ```
 
 ## The tables a step reads and writes

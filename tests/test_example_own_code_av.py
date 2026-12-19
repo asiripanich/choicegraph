@@ -15,7 +15,8 @@ from choicegraph.core import blocks
 from choicegraph.core.choice import load_model
 from choicegraph.core.extensions import find_kind
 from choicegraph.core.graph import describe
-from choicegraph.core.project import Project, ProjectDecl, load
+from choicegraph.core.project import Project, load
+from choicegraph.core.project_decl import ProjectDecl
 from choicegraph.spec import SpecError
 
 import cg_av

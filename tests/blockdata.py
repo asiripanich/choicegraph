@@ -1,7 +1,9 @@
 """Small projects for the tests of runs in blocks (tests/test_blocks.py, tests/test_budget.py): a workplace choice with
 shadow prices, and the test city with a step that writes a file."""
 
-from choicegraph.core.project import Project, ProjectDecl, load
+from choicegraph.core.project import Project, load
+
+from choicegraph.core.project_decl import ProjectDecl
 from citydata import copy_city
 
 # ------------------------------------------------------------------ a tiny project with shadow prices

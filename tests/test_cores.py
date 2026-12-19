@@ -6,7 +6,7 @@ import pytest
 
 from choicegraph import _cores
 from choicegraph.core import budget
-from choicegraph.core.project import ProjectDecl
+from choicegraph.core.project_decl import ProjectDecl
 from choicegraph.core.team import threads_for
 from choicegraph.spec import SpecError
 from blockdata import city_project

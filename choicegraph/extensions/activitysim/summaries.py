@@ -18,7 +18,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.core.project import StepContext
+from choicegraph.core.step_context import StepContext
 
 
 SAYS = "columns: (new trips column: {trip mode: skim, or [skim, what to multiply it by]})"  # trip_distances' with:
