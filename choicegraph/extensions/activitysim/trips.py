@@ -6,7 +6,7 @@ another go: it draws the leg's purposes again with the project's trip_purpose st
 its stops' zones with the trip_destination step, up to `max_iterations` times, each try
 with its own random numbers. The step's with: names the two steps:
 
-    - python: trips.trip_purpose_and_destination
+    - use: activitysim.trip_purpose_and_destination
       with: {purpose: trip_purpose, destination: trip_destination, max_iterations: 5}
 
 What still fails after the last try is dropped as in ActivitySim (cleanup_failed_trips):
@@ -30,22 +30,15 @@ from choicegraph.extensions.activitysim.stops import plan as stops_plan
 from choicegraph.spec import SpecError
 
 TRIPS = "trips"
-_KEYS = {"purpose", "destination", "max_iterations"}
+KEYS = ("purpose", "destination", "max_iterations")  # its with:
 
 
 def trip_purpose_and_destination(ctx) -> None:
-    where = f"{ctx.package.name}.trips.trip_purpose_and_destination"
-    opts = ctx.step.options.get("with") or {}
-    if not {"purpose", "destination"} <= set(opts) or set(opts) - _KEYS:
-        raise SpecError(
-            f"{where}: with: takes purpose and destination (the labels of the trip_purpose and "
-            "trip_destination steps) and max_iterations (5 if left out)"
-        )
+    where = f"{ctx.package.name}.{ctx.step.label}"
+    opts = ctx.step.options["with"]  # checked by the step's options (steps.py)
     if ctx.mode != "micro":
         raise SpecError(f"{where}: runs in micro mode only, like the stops it tries again")
-    tries = int(opts.get("max_iterations", 5))
-    if tries < 1:
-        raise SpecError(f"{where}: max_iterations must be 1 or more")
+    tries = int(opts["max_iterations"])
     project, decl = ctx.project, ctx.project.declarations
     steps = {s.label: s for p in project.packages for s in decl.packages[p].steps if s.kind == "model"}
     purpose, destination = (steps.get(str(opts[k])) for k in ("purpose", "destination"))
@@ -235,7 +228,7 @@ def _cleanup(ctx, key: str) -> None:
     decl = ctx.project.declarations
     origin, dest = decl.link(TRIPS, "origin"), decl.link(TRIPS, "destination")
     if origin is None or dest is None:
-        raise SpecError("trips.trip_purpose_and_destination: trips need origin and destination links")
+        raise SpecError("activitysim.trip_purpose_and_destination: trips need origin and destination links")
     # only the legs with a failed trip are read, with the columns the step needs
     trips = _bad_legs(_plain(ctx, {"tour", "outbound", "trip_num", "failed"}))
     failed = trips.filter(pl.col("failed").fill_null(False))

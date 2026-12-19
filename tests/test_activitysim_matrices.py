@@ -9,6 +9,7 @@ import pytest
 from choicegraph.core.matrices import Cells, OdMatrices
 from choicegraph.data import DataError
 from choicegraph.spec import SpecError
+from choicegraph.extensions.activitysim.matrices import options as checked
 from choicegraph.extensions.activitysim.matrices import write_trip_matrices
 
 h5py = pytest.importorskip("h5py")
@@ -21,9 +22,10 @@ def step(tmp_path: Path, files: dict | None = None, **more) -> SimpleNamespace:
         run_dir=tmp_path,
         declarations=SimpleNamespace(packages={"p": SimpleNamespace(steps=[od_step])}),
     )
-    options = {"with": {"matrices": "trips", **({"files": files} if files is not None else {}), **more}}
+    given = {"matrices": "trips", **({"files": files} if files is not None else {}), **more}
+    options = {"with": checked(given, lambda rel: None, "p.steps[1]")}  # as the package's use: step is read
     return SimpleNamespace(
-        step=SimpleNamespace(options=options),
+        step=SimpleNamespace(options=options, label="write_trip_matrices"),
         project=project,
         package=SimpleNamespace(name="p"),
         matrices=lambda name: od,

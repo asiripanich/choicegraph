@@ -146,7 +146,7 @@ utilities:
 - p.coef_subtour_return_time_greater_or_equal_to_2pm[primary_purpose, alt] * (chooser.end > 16)
 - p.coef_subtour_distance_in_miles_from_tour_destination_to_subtour_primary_destination_one_way_[primary_purpose, alt] * chooser.distance_in_miles
 availability:
-  # no stops on an escorted half tour: escorting.trips makes its trips
+  # no stops on an escorted half tour: activitysim.school_escort_trips makes its trips
   0out_1in: (chooser.primary_purpose == 'atwork' or (not (chooser.tour_mode_is_drive_transit))) and not chooser.is_inbound_school_escort
   0out_2in: (chooser.primary_purpose == 'atwork' or (not (chooser.tour_mode_is_drive_transit))) and not chooser.is_inbound_school_escort
   0out_3in: (chooser.primary_purpose == 'atwork' or (not (chooser.tour_mode_is_drive_transit))) and not chooser.is_inbound_school_escort

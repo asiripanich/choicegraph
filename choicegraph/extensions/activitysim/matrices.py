@@ -2,9 +2,7 @@
 files in the run folder's outputs/<package>/.
 
     - od_matrices: {name: trip_matrices, from: trips, ...}   # counts the trips
-    - python: matrices.write_trip_matrices
-      reads: [od_matrices.trip_matrices]
-      writes: []
+    - use: activitysim.write_trip_matrices
       with:
         matrices: trip_matrices
         files: {AM: trips_am.omx, PM: trips_pm.omx}   # one file a period
@@ -34,26 +32,65 @@ from choicegraph.skimstore import write_omx
 from choicegraph.spec import SpecError
 
 
-def write_trip_matrices(step: StepContext) -> None:
-    where = "activitysim.write_trip_matrices"
-    opts = step.step.options.get("with") or {}
-    unknown = sorted(set(opts) - {"matrices", "files", "tables", "periods", "mapping"})
-    by_period = isinstance(opts.get("files"), dict) and bool(opts["files"]) and "tables" not in opts
-    by_table = isinstance(opts.get("tables"), dict) and bool(opts["tables"]) and "files" not in opts
-    if unknown or by_period == by_table or (by_table and not isinstance(opts.get("periods"), list)):
+KEYS = ("matrices", "files", "tables", "periods", "mapping")  # its with:
+
+
+def options(given: dict, find, where: str) -> dict:
+    """write_trip_matrices' with:, checked: matrices: (default demand), mapping: (default zone_number), and files:
+    or tables: with periods:."""
+    where = f"{where}: activitysim.write_trip_matrices"
+    unknown = sorted(set(given) - set(KEYS))
+    by_period = isinstance(given.get("files"), dict) and bool(given["files"]) and "tables" not in given
+    by_table = isinstance(given.get("tables"), dict) and bool(given["tables"]) and "files" not in given
+    if unknown or by_period == by_table or (by_table and not isinstance(given.get("periods"), list)):
         raise SpecError(
             f"{where}: with: takes matrices:, mapping:, and either files: (period: file name) or "
             f"tables: (file name with {{period}}: {{table: class}}) with periods:; unknown: {unknown}"
         )
-    name = str(opts.get("matrices", "demand"))
-    od = step.matrices(name)
-    stepdef = next(  # for its classes, so that a class with no trips is written too
-        s
-        for package in step.project.declarations.packages.values()
-        for s in package.steps
-        if s.kind == "od_matrices" and s.target == name
+    for file, tables in (given.get("tables") or {}).items():
+        if "{period}" not in str(file) or not isinstance(tables, dict) or not tables:
+            raise SpecError(f"{where}: tables: {file!r} needs {{period}} in the file name and {{table: class}}")
+    return {
+        **given,
+        "matrices": str(given.get("matrices", "demand")),
+        "mapping": str(given.get("mapping", "zone_number")),
+    }
+
+
+def _classes(declarations, name: str) -> dict | None:
+    """The classes of the od_matrices step that sums `name`, or None when no step does."""
+    stepdef = next(
+        (
+            s
+            for package in declarations.packages.values()
+            for s in package.steps
+            if s.kind == "od_matrices" and s.target == name
+        ),
+        None,
     )
-    classes = stepdef.options["classes"]
+    return None if stepdef is None else stepdef.options["classes"]
+
+
+def check(opts: dict, decl, known, models) -> list[str]:
+    """What lint says about the settings: the od_matrices step they name and the classes their tables name."""
+    classes = _classes(decl, opts["matrices"])
+    if classes is None:
+        return [f"with: matrices: no od_matrices step sums {opts['matrices']!r}"]
+    return [
+        f"with: tables: {file!r} names classes the od_matrices step lacks: {missing}"
+        for file, tables in (opts.get("tables") or {}).items()
+        if (missing := sorted({str(c) for c in tables.values()} - set(classes)))
+    ]
+
+
+def write_trip_matrices(step: StepContext) -> None:
+    where = f"{step.package.name}.{step.step.label}"
+    opts = step.step.options["with"]  # checked by options()
+    name = opts["matrices"]
+    od = step.matrices(name)
+    classes = _classes(step.project.declarations, name)  # so that a class with no trips is written too
+    assert classes is not None  # lint and the run's check of reads: say so before
+    by_period = "files" in opts
     if by_period:  # one file a period, a matrix a class
         periods = [str(p) for p in opts["files"]]
         jobs = [(str(file), str(p), {c: c for c in classes}) for p, file in opts["files"].items()]
@@ -61,8 +98,6 @@ def write_trip_matrices(step: StepContext) -> None:
         periods = [str(p) for p in opts["periods"]]
         jobs = []
         for file, tables in opts["tables"].items():
-            if "{period}" not in str(file) or not isinstance(tables, dict) or not tables:
-                raise SpecError(f"{where}: tables: {file!r} needs {{period}} in the file name and {{table: class}}")
             unknown_classes = sorted({str(c) for c in tables.values()} - set(classes))
             if unknown_classes:
                 raise SpecError(
@@ -81,7 +116,7 @@ def write_trip_matrices(step: StepContext) -> None:
     n = len(zones)
     folder = Layout(step.project.run_dir).of_package(step.package.name)
     folder.mkdir(parents=True, exist_ok=True)
-    mapping = str(opts.get("mapping", "zone_number"))
+    mapping = opts["mapping"]
     for file, period, tables in jobs:
 
         def named(period=period, tables=tables):

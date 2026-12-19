@@ -1,15 +1,14 @@
 """ActivitySim's summarize: the distances its preprocessor works out for each trip, and
 the summaries summaries.yaml cannot say (ratios by zone and rank-based quantiles).
 
-    - python: summaries.trip_distances
-      reads: [trips]
-      writes: [trips.auto_distance]
-      skims: [SOV_DIST, DRV_LOC_WLK_DDIST]
+    - use: activitysim.trip_distances
       with:
         columns:
           auto_distance:                        # skim by trip mode; other modes get 0
             DRIVEALONEFREE: SOV_DIST
             DRIVE_LOC: [DRV_LOC_WLK_DDIST, 0.01]  # [skim, what to multiply it by]
+
+The step writes each column on the trips and reads the skims its columns name.
 """
 
 from __future__ import annotations
@@ -18,16 +17,28 @@ import numpy as np
 import polars as pl
 
 from choicegraph.core.project import StepContext
-from choicegraph.spec import SpecError
+
+
+SAYS = "columns: (new trips column: {trip mode: skim, or [skim, what to multiply it by]})"  # trip_distances' with:
+
+
+def skim_of(given: object) -> str | None:
+    """The skim a trip_distances mode names (`SOV_DIST` or `[SOV_DIST, 0.01]`), or None when it is neither."""
+    if isinstance(given, str) and given:
+        return given
+    if isinstance(given, list) and len(given) == 2 and isinstance(given[0], str) and isinstance(given[1], int | float):
+        return given[0]
+    return None
+
+
+def skims_of(options: dict) -> list[str]:
+    """The skims trip_distances reads, each once, in the order its columns name them."""
+    return list(dict.fromkeys(str(skim_of(s)) for by_mode in options["columns"].values() for s in by_mode.values()))
 
 
 def trip_distances(step: StepContext) -> None:
     """Each trip's distance by its mode, from the skim of its period, origin to destination."""
-    where = "activitysim.trip_distances"
-    opts = step.step.options.get("with") or {}
-    columns = opts.get("columns")
-    if set(opts) != {"columns"} or not isinstance(columns, dict) or not columns:
-        raise SpecError(f"{where}: with: takes columns: (new trips column: {{trip mode: skim}})")
+    columns = step.step.options["with"]["columns"]  # checked by the step's options (steps.py)
     trips = step.table("trips")
     modes = trips["trip_mode"].cast(pl.String).to_numpy()
     orig, dest = trips["origin"].to_numpy(), trips["destination"].to_numpy()

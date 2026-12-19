@@ -215,14 +215,14 @@ def test_lint_of_the_import_lists_only_the_models_left(imported, capsys):
 
 
 def test_the_retry_step_is_the_starters(imported):
-    """trip_purpose_and_destination is a step of python, with ActivitySim's MAX_ITERATIONS."""
+    """trip_purpose_and_destination is a step the extension ships, with ActivitySim's MAX_ITERATIONS."""
 
-    def python_steps(path):
+    def retries(path):
         steps = yaml.safe_load(path.read_text())["steps"]
-        return [s for s in steps if s.get("python") == "trips.trip_purpose_and_destination"]
+        return [s for s in steps if s.get("use") == "activitysim.trip_purpose_and_destination"]
 
-    got = python_steps(imported / "packages/activitysim/package.yaml")
-    assert got and got == python_steps(STARTER / "package.yaml")
+    got = retries(imported / "packages/activitysim/package.yaml")
+    assert got and got == retries(STARTER / "package.yaml")
 
 
 def test_accessibility_is_the_asim_csv_with_the_skim_periods_named(imported):

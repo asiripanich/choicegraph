@@ -13,9 +13,9 @@ entities:
             external_work, external_nonwork, external_MAZ,
             walk_dist_local_bus, walk_dist_premium_transit, micro_dist_local_bus, micro_dist_premium_transit,
             ML_DIST, AVGTTS, PCTDETOUR,
-            dist_to_external_zone]   # external.nearest_station
+            dist_to_external_zone]   # activitysim.nearest_external_station
     links:
-      closest_external_zone: {to: zones}       # external.nearest_station
+      closest_external_zone: {to: zones}       # activitysim.nearest_external_station
     derived:
       household_density: hh / clip(acres, 1, 1e30)
       population_density: pop / clip(acres, 1, 1e30)
@@ -71,7 +71,7 @@ entities:
     key: household_id
     attrs: [income, hhsize, HHT, auto_ownership_input, num_workers, bldgsz, unittype, poverty, ebike_draw,
             auto_ownership, av_ownership, transponder_ownership, has_joint_tour,           # models' choices
-            # disaggregate.accessibility: the logsums of a household with 0, 1 and 2 cars
+            # activitysim.disaggregate_accessibility: the logsums of a household with 0, 1 and 2 cars
             workplace_location_accessibility_0, workplace_location_accessibility_1, workplace_location_accessibility_2,
             shopping_accessibility_0, shopping_accessibility_1, shopping_accessibility_2,
             othdiscr_accessibility_0, othdiscr_accessibility_1, othdiscr_accessibility_2]
@@ -237,7 +237,7 @@ entities:
       work_and_school_and_student: mandatory_tour_frequency == 'work_and_school' and is_student
       num_mand: count(tours, tour_category == 'mandatory')
       num_work_tours: count(tours, tour_type == 'work')
-      # time_home_to_school orders the children in a car (escorting.tours)
+      # time_home_to_school orders the children in a car (activitysim.school_escort_tours)
       time_home_to_school: where(school_zone_id >= 0, skim('HOV2_M_TIME', 'AM', home_zone_id, school_zone_id), 0)
       school_tour_start: where(count(tours, tour_type == 'school' and tour_num == 1) > 0, sum(tours, where(tour_type == 'school' and tour_num == 1, start, 0)), None)
       school_tour_end: where(count(tours, tour_type == 'school' and tour_num == 1) > 0, sum(tours, where(tour_type == 'school' and tour_num == 1, end, 0)), None)

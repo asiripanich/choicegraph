@@ -8,6 +8,7 @@ import pytest
 
 import choicegraph
 from choicegraph.spec import SpecError
+from choicegraph.extensions.activitysim import disaggregate
 
 DIST = np.array([[1.0, 2.0, 4.0], [2.0, 1.0, 3.0], [4.0, 3.0, 1.0]])
 ZONES = [11, 12, 13]
@@ -96,10 +97,7 @@ TEMPLATES = {
 }
 
 STEP = """
-  - python: disaggregate.accessibility
-    skims: [DIST]
-    reads: [zones, households]
-    writes: [households.work_access, households.shop_access, households.other_access]
+  - use: activitysim.disaggregate_accessibility
     with:
       templates: {{households: models/hh.csv, persons: models/per.csv, tours: models/tours.csv}}
       origins: {{link: households.home_zone, size: {size}, weight: pop}}
@@ -149,7 +147,7 @@ def run_step(tmp_path, **kw):
     cg = choicegraph.open(make(tmp_path, **kw))
     pkg = cg.declarations.packages["activitysim"]
     step = pkg.steps[0]
-    pkg.function(step.target)(choicegraph.core.project.StepContext(cg, pkg, step, "micro"))
+    disaggregate.accessibility(choicegraph.core.project.StepContext(cg, pkg, step, "micro"))
     return cg, cg.view("households").sort("household_id")
 
 

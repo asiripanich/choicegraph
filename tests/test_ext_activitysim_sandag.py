@@ -53,7 +53,7 @@ def test_trip_matrices_name_ABM3s_files_and_tables():
     step = next(
         s
         for s in yaml.safe_load((packages / "activitysim" / "package.yaml").read_text())["steps"]
-        if s.get("python") == "matrices.write_trip_matrices"
+        if s.get("use") == "activitysim.write_trip_matrices"
     )
     tables = step["with"]["tables"]
     assert step["with"]["periods"] == ["EA", "AM", "MD", "PM", "EV"]

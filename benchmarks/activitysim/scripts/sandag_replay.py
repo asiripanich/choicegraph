@@ -271,7 +271,7 @@ class Replay:
 
     def _tours(self, df: pl.DataFrame, step: str) -> pl.DataFrame:
         """What a mile costs in each tour's vehicles: the mean of its type, as in ABM3. And which
-        way a pure escort tour takes children, as escorting.tours notes it."""
+        way a pure escort tour takes children, as activitysim.school_escort_tours notes it."""
         vehicles = self.ref.table("vehicles", step, before=True)
         df = df.with_columns(pl.col(pl.Categorical).cast(pl.String))
         escort = self.ref.table("school_escort_tours", step, before=True)  # what it knows of pure escort tours
@@ -699,7 +699,7 @@ def school_escorting(run: Replay, model: str) -> tuple[int, int]:
     run.before(step_name)
     cg, pkg = run.cg, run.packages["activitysim"]
     python = {s.target: s for s in pkg.steps if s.kind == "python"}
-    cg._run_step(pkg, python["escorting.participants"], "micro")
+    cg._run_step(pkg, python["activitysim.school_escort_participants"], "micro")
     theirs = run.ref.table("households", step_name)
     n, differ = 0, 0
     for k, stage in enumerate(("outbound", "inbound", "outbound_cond")):
@@ -718,7 +718,7 @@ def school_escorting(run: Replay, model: str) -> tuple[int, int]:
         chosen = got.filter(pl.col("ours").is_not_null())
         link = f"households.school_escorting_{stage}"
         cg.world.link(link, chosen["household_id"].to_numpy(), chosen[column].to_numpy())
-    cg._run_step(pkg, python["escorting.tours"], "micro")
+    cg._run_step(pkg, python["activitysim.school_escort_tours"], "micro")
 
     snap = cg.world.snapshot()
     bundles = [
@@ -967,7 +967,7 @@ def stops(run: Replay, model: str) -> tuple[int, int]:
     step = "stop_frequency"
     run.before(step)
     run.run(model, lambda name, ids, k: uniform("tours", step, ids)[:, None])
-    run.python("escorting.trips")
+    run.python("activitysim.school_escort_trips")
     ours = run.cg.view("tours").select("tour_id", ours=pl.col("stop_frequency").cast(pl.String))
     tours = run.ref.table("tours", step).select("tour_id", pl.col("stop_frequency").cast(pl.String))
     differ = tours.join(ours, on="tour_id", how="left").filter(pl.col("ours").ne_missing(pl.col("stop_frequency")))
@@ -1127,7 +1127,7 @@ def trip_mode(run: Replay, model: str) -> tuple[int, int]:
     off = (got["logsum"] - got["mode_choice_logsum"]).abs()
     print(f"  logsums differ by at most {off.max():.2g}, by over 0.001 for {(off > 1e-3).sum()}")
     # ABM3 then means to give escorted children their chauffeur's mode, but its merge does the
-    # reverse: some chauffeurs' trips take the child's. Here escorting.trip_modes does what was meant
+    # reverse: some chauffeurs' trips take the child's. Here activitysim.school_escort_trip_modes does what was meant
     ride = ["bundle", "origin", "destination", "escort_participants"]
     got = got.join(run.cg.view("trips").select("trip_id", "bundle"), on="trip_id")
     child = pl.col("escort_participants") == pl.col("person_id").cast(pl.String)
