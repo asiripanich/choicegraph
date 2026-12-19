@@ -74,7 +74,7 @@ and a package's step names one as ``<extension>.<step>`` with its settings under
 
 `options(with, find, where)` checks the settings and loads the files they name (`find` looks a
 file up in the package), `reads(options)` and `writes(options)` say what the step touches,
-as a python step's reads: and writes: do. The step then runs as a python step. A step that writes
+as a python step's reads: and writes: do, and `skims(options)` the skims it reads, as its skims: does. The step then runs as a python step. A step that writes
 a file for each block's households gives `join` too (see ExtensionStep).
 
 Extension models
@@ -194,7 +194,8 @@ class ExtensionStep:
     runs the step in every block, on that block's households, and the combine phase calls
     `join(options, saves, folder, partitioned, package)` with the blocks' save folders in block order, the run's
     folder, the tables that blocks divide and the name of the package the step is in, so the blocks' files become the run's. `check(options, decl, known,
-    models)` returns what lint reports about the names in the settings (known(table): the columns the table has)."""
+    models)` returns what lint reports about the names in the settings (known(table): the columns the table has).
+    `skims(options)` names the skims the step reads through `step.skims`, as a python step's skims: does."""
 
     run: Callable[[Any], None]
     options: Callable[[dict[str, Any], Callable[[str], Path | None], str], dict[str, Any]]
@@ -203,6 +204,7 @@ class ExtensionStep:
     description: str = ""
     join: Callable[..., None] | None = None
     check: Callable[..., list[str]] | None = None
+    skims: Callable[[dict[str, Any]], list[str]] | None = None
 
 
 def joins_blocks(step: Any) -> bool:

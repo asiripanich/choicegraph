@@ -100,7 +100,7 @@ from .decl import (
     step_model,
 )
 from . import constants as constants_file
-from . import extends, scenarios
+from . import extends, scenarios, step_changes
 from .constants import Constants
 from .scenarios import Scenario
 from .warm import WarmStart
@@ -175,6 +175,8 @@ class ProjectDecl:
     cores: int | None = None  # cores: the cores the run may use, threads and processes (_cores), None: every core
     constants: Constants = field(default_factory=Constants)  # constants.yaml of the project and its parents: c.name
     scenario: Scenario | None = None  # --scenario: scenarios/<name>.yaml, already applied to the fields above
+    # steps: of project.yaml, {package: {step label: change}}, merged into those steps of the packages (core.step_changes)
+    step_changes: dict[str, dict[str, dict]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if self.config is None:
@@ -276,12 +278,18 @@ class ProjectDecl:
                 heartbeat=parse_heartbeat(raw.get("heartbeat"), "project.yaml"),
                 constants=constants,
                 scenario=chosen,
+                step_changes=step_changes.parse(raw.get(step_changes.KEY), packages),
             )
+
+    def load_package(self, name: str) -> PackageDecl:
+        """One of the project's packages, its files looked up along the chain and its steps changed as
+        project.yaml's steps: says."""
+        return load_package(package_roots(self.folders, name), self.step_changes.get(name))
 
     def declarations(self, packages: list[str] | None = None) -> Declarations:
         decl = Declarations()
         for name in packages or self.packages:
-            decl.add(load_package(package_roots(self.folders, name)))
+            decl.add(self.load_package(name))
         return decl
 
 

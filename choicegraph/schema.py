@@ -148,7 +148,7 @@ PROJECT = obj(
         "extends": described(
             STR,
             "one parent project, which this one holds the changes to: <extension>/<starter> (activitysim/mtc) or a "
-            "path to a project folder; options: and inputs: merge by key, every other key replaces the parent's",
+            "path to a project folder; options:, inputs: and steps: merge by key, every other key replaces the parent's",
         ),
         "seed": INT,
         "data": described(STR, "a function that loads more of the run's data: file.py:function"),
@@ -156,6 +156,11 @@ PROJECT = obj(
             {"type": "object", "additionalProperties": _INPUT}, "which file fills which table, in the order they load"
         ),
         "options": described(ANY_MAP, "values a run reads, and {name} in other settings"),
+        "steps": described(
+            {"type": "object", "propertyNames": {"pattern": "^[^.]+\\..+$"}, "additionalProperties": ANY_MAP},
+            "changes to single steps of the packages, by <package>.<step label>: merged into the step key by key "
+            "(null deletes a key), so a project changes a step's settings without copying package.yaml",
+        ),
         "run": described(
             {
                 "anyOf": [

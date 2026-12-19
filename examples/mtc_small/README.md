@@ -29,9 +29,8 @@ one changes (docs/quickstart.md has the counts).
 | `adapters.py` | cuts the road network (one more entry under `inputs:`) to the zones a run has |
 | `packages/aequilibrae/package.yaml` | the road assignment, as the extension's two steps: `free_flow` (the skims of the empty roads), then the road trips (`od_matrices`, the drivers' trips summed inside the loop) and `assign`. Its settings (periods, delay function, algorithm, the scale) are here |
 | `packages/aequilibrae/models/classes.yaml` | the classes that drive: the modes each sums (for the road trips) and the costs, closed links and skims each is assigned with |
-| `packages/activitysim/package.yaml` | the starter's, without the shadow pricing of the two location models |
 | `project.yaml` | `run:`: the empty roads, then a `loop:` over every stage of activitysim but its outputs, then the assignment, then the outputs |
-| the two location models | no shadow pricing: it needs more choosers per zone than a sample has |
+| `project.yaml` | `steps:` takes the shadow pricing out of the two location models (it needs more choosers per zone than a sample has); every other step is the starter's, with no copy of its `package.yaml` |
 | `scenarios/dearer_driving.yaml` | a [scenario](../../docs/scenarios.md): driving at 25 cents a mile instead of 18.29; run it with `--scenario dearer_driving` |
 
 ## The traffic is scaled by 120

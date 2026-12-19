@@ -1,4 +1,4 @@
-"""trips.trip_purpose_and_destination: another try for the stops that found no zone
+"""activitysim.trip_purpose_and_destination: another try for the stops that found no zone
 (ActivitySim's trip_purpose_and_destination), and dropping what still fails."""
 
 import polars as pl
@@ -67,9 +67,7 @@ STEPS = """
     kind: activitysim.stops
     link: destination
     with: {{round: trip_num, leg: [tour, outbound], next: origin}}
-  - python: trips.trip_purpose_and_destination
-    reads: [trips, log]
-    writes: [trips, log]
+  - use: activitysim.trip_purpose_and_destination
     with: {{purpose: purpose, destination: dest, max_iterations: {tries}}}
 """
 
@@ -80,8 +78,6 @@ def make(tmp_path, tries=8, steps=STEPS, seed=1):
     (tmp_path / "project.yaml").write_text(f"packages: [travel]\nseed: {seed}\ndata: data.py:build\nrun: [travel]\n")
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
-    # the step is the extension's; a package of its own declares only these tables, so it names the module
-    (pkg / "trips.py").write_text("from choicegraph.extensions.activitysim.trips import trip_purpose_and_destination\n")
     (pkg / "models" / "purpose.yaml").write_text(PURPOSE)
     (pkg / "models" / "dest.yaml").write_text(DEST)
     (pkg / "package.yaml").write_text("package: travel\nsteps:" + steps.format(tries=tries))
@@ -124,7 +120,7 @@ def test_with_names_the_two_steps(tmp_path):
     with pytest.raises(SpecError, match="'nope' is not a model step"):
         run(proj)
     proj = make(tmp_path / "b", steps=STEPS.replace(", max_iterations: {tries}", ", retries: 2"))
-    with pytest.raises(SpecError, match="with: takes purpose and destination"):
+    with pytest.raises(SpecError, match="with: takes purpose: and destination:.*unknown: retries"):
         run(proj)
 
 

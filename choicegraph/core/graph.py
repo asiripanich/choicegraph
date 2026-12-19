@@ -43,7 +43,7 @@ from . import expr as cexpr
 from .constants import Constants
 from .choice import EntityChoice, ExtensionModel, compile_any, load_model, overlay_constants
 from .contract import LOG, Contract, contract
-from .decl import OD_MATRICES, Declarations, PackageDecl, StepDecl, load_package, step_model
+from .decl import OD_MATRICES, Declarations, PackageDecl, StepDecl, step_model
 from .store import relations_of
 from .runplan import DEFAULT_FLOW, RunPlan, make_run_plan
 from .depends import ALL, Dependency, Need, Touched, dependencies, label, needed_from_inputs, read_by
@@ -337,7 +337,7 @@ def _describe(
     decl = Declarations()
     for name in names:
         try:
-            decl.add(load_package(package_roots(pdecl.folders, name)))
+            decl.add(pdecl.load_package(name))
         except (SpecError, OSError) as exc:
             g.problems.append(f"package {name}: {exc}")
     g.problems = _schema_problems(pdecl.folders, decl, names) + g.problems + decl.check(pdecl.constants)

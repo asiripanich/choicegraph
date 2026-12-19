@@ -22,6 +22,8 @@ from pathlib import Path
 import polars as pl
 import yaml
 
+from choicegraph.core.extensions import find_step
+
 from . import accessibility, annotate, cdap, location, scheduling, segments
 from . import spec as imp
 from .configs import Configs
@@ -65,7 +67,7 @@ def import_project(config_dirs: list, out: str | Path, name: str | None = None) 
             report.models.append(ModelLine(asim, "", 0, 0, f"covered: {wiring['covered'][asim]}"))
             continue
         model = wiring["aliases"].get(asim, asim)
-        if asim in (wiring.get("python_steps") or {}):  # a step of python that the extension has, not a spec
+        if asim in (wiring.get("extension_steps") or {}):  # a step the extension ships whole, not a spec
             plan.append((asim, ""))
             continue
         if model not in ext:
@@ -106,12 +108,16 @@ def import_project(config_dirs: list, out: str | Path, name: str | None = None) 
     models_dir.mkdir(parents=True, exist_ok=True)
     steps = []
     for asim, model in plan:
-        if not model:  # python_steps: in wiring.yaml; max_iterations is the model's MAX_ITERATIONS setting
-            pstep = copy.deepcopy(wiring["python_steps"][asim])
+        if not model:  # extension_steps: in wiring.yaml; max_iterations is the model's MAX_ITERATIONS setting
+            pstep = copy.deepcopy(wiring["extension_steps"][asim])
             tries = (cfgs.yaml(asim) or {}).get("MAX_ITERATIONS")
             if tries is not None and "max_iterations" in (pstep.get("with") or {}):
                 pstep["with"]["max_iterations"] = int(tries)
-            report.models.append(ModelLine(asim, pstep["python"], 0, 0, "a step of python: " + pstep["description"]))
+            shipped = find_step(pstep["use"])
+            assert shipped is not None, pstep["use"]  # wiring.yaml names the extension's own steps
+            report.models.append(
+                ModelLine(asim, pstep["use"], 0, 0, "a step the extension ships: " + shipped.description)
+            )
             steps.append(pstep)
             continue
         same = ((wiring.get("models") or {}).get(model) or {}).get("same_as")

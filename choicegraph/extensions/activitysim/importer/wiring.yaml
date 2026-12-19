@@ -17,16 +17,13 @@ covered:
   write_data_dictionary: "nothing to run (choicegraph tables describes every table)"
   track_skim_usage: "nothing to run"
   write_tables: "use activitysim.write_tables in the run order, as the starters do"
-  write_trip_matrices: "the od_matrices step and matrices.write_trip_matrices of the starters"
+  write_trip_matrices: "the od_matrices step and use: activitysim.write_trip_matrices of the starters"
   summarize: "summaries.yaml of the starters"
 
-# Models that are a step of python in the extension, not a spec: the step as the package lists it
-python_steps:
+# Models that are a step the extension ships whole (steps.py), not a spec: the step as the package lists it
+extension_steps:
   trip_purpose_and_destination:
-    python: trips.trip_purpose_and_destination
-    description: another try for the legs whose stops found no zone; what still fails is dropped
-    reads: [trips, log]
-    writes: [trips, log]
+    use: activitysim.trip_purpose_and_destination
     with: {purpose: trip_purpose, destination: trip_destination, max_iterations: 5}
 
 # Where a chooser's own table does not hold the zone: the column that gives a model's origin zone.
