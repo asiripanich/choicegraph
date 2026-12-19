@@ -157,6 +157,16 @@ none of their choices. The version is copied into the scenario's own run folder,
 `run.json` names it under `warm_start`. Without a base to start from the run says why and starts cold. `--cold`
 starts cold anyway, as the base did.
 
+Shadow prices start from the base run's too, with or without a loop. Each model with
+[shadow prices](models/shadow-pricing.md) starts from the prices the base saved, zone by zone where the zone's target
+is the same in the scenario; a zone whose target changed, because the scenario moves jobs or school places, starts
+afresh. A model the scenario leaves alone fits in its first round and makes the base's choices. The run says so on its
+first lines, and `run.json` names the folder under `warm_prices`:
+
+```text
+shadow prices: start from those of runs/base; --cold starts afresh
+```
+
 ## Scenario or `extends:`
 
 | Use | When |

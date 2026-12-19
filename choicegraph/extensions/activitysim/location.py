@@ -39,7 +39,9 @@ on the prices and the utilities alone. They start from saved prices where there 
 
 - in a loop's later iterations, the prices of the iteration before;
 - else the prices of the run folder that the project's shadow_prices option names
-  (LOAD_SAVED_SHADOW_PRICES).
+  (LOAD_SAVED_SHADOW_PRICES);
+- else, in a scenario's run (run --scenario, not --cold), the prices of its base run, for each
+  zone whose target is the same in the scenario.
 
 A segment or zone with no saved price starts as in a cold start. From saved prices at most
 max_iterations_saved iterations run (max_iterations unless given).
@@ -78,7 +80,7 @@ from choicegraph.core.extensions import Kind
 from choicegraph.core.layout import Layout
 from choicegraph.data import DataError
 from choicegraph.engine import BoundModel
-from choicegraph.shadow import ShadowPrices
+from choicegraph.shadow import ShadowPrices, same_targets
 from choicegraph.spec import SpecError
 
 CLOSED = -999.0  # the simulation method's adjustment for a closed zone
@@ -246,7 +248,7 @@ class _ShadowPricing:
     # ---- saved prices ----------------------------------------------------
     def _saved(self) -> pl.DataFrame | None:
         """The prices to start from: the loop's iteration before, else the run folder that
-        the shadow_prices option names."""
+        the shadow_prices option names, else (a scenario's run) the base run's."""
         step, name = self.step, self.compiled.spec.name
         folder = step.project.options.get("shadow_prices")
         if self.method == "simulation":
@@ -257,7 +259,7 @@ class _ShadowPricing:
         if before is not None:
             return before.shadow
         if not folder:
-            return None
+            return self._base_prices()
         path = Layout.of(step.project.decl.root / Path(folder)).shadow / f"{name}.parquet"
         if not path.exists():
             raise DataError(f"{name}: the shadow_prices option names {folder}, which has no {path}")
@@ -266,6 +268,19 @@ class _ShadowPricing:
         if methods and methods != [self.method]:
             raise DataError(f"{name}: {path} holds prices of the method {methods[0]}, and this step uses {self.method}")
         return saved
+
+    def _base_prices(self) -> pl.DataFrame | None:
+        """A scenario's run: the base run's prices of this model and method (core.warm.base_prices), for the
+        zones whose target is the same in the scenario; the rest start afresh."""
+        base = getattr(self.step.project, "warm_prices", None)
+        path = None if base is None else Path(base) / f"{self.compiled.spec.name}.parquet"
+        if path is None or not path.exists():
+            return None
+        saved = pl.read_parquet(path)
+        if saved["method"].unique().to_list() != [self.method]:  # the base solved it another way: start afresh
+            return None
+        scaled = bool(self.sp["scale_targets"])
+        return same_targets(saved, self.segments, self.zone_ids, self.target, scaled=scaled)
 
     def _start_from(self, saved: pl.DataFrame) -> None:
         seg = {s: i for i, s in enumerate(self.segments)}

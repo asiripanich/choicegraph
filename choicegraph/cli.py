@@ -765,7 +765,8 @@ def _run_child(argv: list[str]) -> int:
 
 def _warm_start(args, project, mode: str, into: Path | None):
     """Where a scenario's loop starts (core.warm): the base run's final road times, or the project's skims with
-    --cold or when there is no base to start from. Says which on the run's first lines."""
+    --cold or when there is no base to start from; and where its shadow prices start (project.warm_prices). Says
+    which on the run's first lines."""
     from .core import warm
 
     found, line = warm.find(
@@ -779,6 +780,17 @@ def _warm_start(args, project, mode: str, into: Path | None):
     )
     if line:
         print(line, flush=True)
+    prices, said = warm.base_prices(
+        project.decl,
+        project.packages,
+        project.options,
+        mode,
+        cold=bool(getattr(args, "cold", False)),
+        into=into,
+    )
+    if said:
+        print(said, flush=True)
+    project.warm_prices = prices
     return found
 
 
@@ -997,7 +1009,8 @@ def _run_in_blocks(
             background = None
         mode = args.mode or "micro"
         print(f"running {decl.name} ({mode}) in {args.blocks} blocks, {at_once} at once", flush=True)
-        warm = _warm_start(args, Project(decl, packages, build=False, **options), mode, saved.folder)
+        probe = Project(decl, packages, build=False, **options)
+        warm = _warm_start(args, probe, mode, saved.folder)
         if decl.checkpoint.on:
             print("project.yaml asks for checkpoints, which a run in blocks does not make")
         outcome = blocks.run(
@@ -1016,6 +1029,7 @@ def _run_in_blocks(
             scenario=args.scenario,
             heartbeat=_heartbeat(args, decl),
             warm=warm,
+            warm_prices=probe.warm_prices,
         )
         print(f"done in {time.perf_counter() - t:.1f} s: {blocks.describe(outcome)}")
         for line in budget.report(picked, outcome.phase_peaks_gb, outcome.block_peaks_gb, outcome.block_households):
@@ -1409,8 +1423,8 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument(
         "--cold",
         action="store_true",
-        help="start a scenario's loop from the project's skims, as the base run did, instead of from the base run's "
-        "final road times",
+        help="start a scenario's loop from the project's skims and its shadow prices afresh, as the base run did, "
+        "instead of from the base run's final road times and prices",
     )
     r.add_argument("--mode", choices=["micro", "fractional"], help="default micro")
     r.add_argument("--option", action="append", help="data option, name=value (repeatable)")

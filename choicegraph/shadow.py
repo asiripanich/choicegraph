@@ -131,3 +131,30 @@ class ShadowPrices:
             ]
         )
         return cls(zone_ids, segments, values)
+
+
+def same_targets(saved: pl.DataFrame, segments, zone_ids, target: np.ndarray, *, scaled: bool = True) -> pl.DataFrame:
+    """The rows of a saved price table (a result's `shadow` table) whose zone has the same target now, so a run can
+    start from them; a zone whose target changed (a scenario that moves jobs) starts afresh. `target` is the
+    (segments, zones) target as this run's spec gives it. With `scaled`, the saved table holds the target scaled to
+    the choosers that run had, one factor per segment: the factor is taken as the median of saved / now, so a few
+    zones that changed do not move it."""
+    seg = {s: i for i, s in enumerate(segments)}
+    pos = {int(z): j for j, z in enumerate(np.asarray(zone_ids).tolist())}
+    now = np.asarray(target, float)
+    rows = saved.select("segment", "zone", "target").rows()
+    at = [(seg.get(s), pos.get(int(z)), t) for s, z, t in rows]
+    factor = np.ones(len(segments))
+    if scaled:
+        for i in range(len(segments)):
+            ratios = [t / now[i, j] for k, j, t in at if k == i and j is not None and t and now[i, j] > 0]
+            if ratios:
+                factor[i] = float(np.median(ratios))
+    keep = [
+        i is not None
+        and j is not None
+        and t is not None
+        and bool(np.isclose(t, factor[i] * now[i, j], rtol=1e-6, atol=1e-9))
+        for i, j, t in at
+    ]
+    return saved.filter(pl.Series(keep, dtype=pl.Boolean)) if keep else saved

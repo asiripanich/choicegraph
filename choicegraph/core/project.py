@@ -440,6 +440,9 @@ class Project:
         self.keep_versions: int | None = 2  # skim versions kept: the final one and the one before
         self.warm: WarmStart | None = None  # a scenario's loop starts from the base run's final road times (core.warm)
         self._warmed = False  # the warm start was laid over the skims
+        self.warm_prices: Path | None = (
+            None  # a scenario's shadow prices start from the base run's (core.warm.base_prices)
+        )
         self.packages = packages or decl.packages
         self.declarations = decl.declarations(self.packages)
         self.streams = RandomStreams(decl.seed)
@@ -1193,6 +1196,7 @@ class Project:
                 kind=ctx.mode,
                 table=ctx.table,
                 solve=Solve.of_step(step.options, model.name),
+                start=_entity_start(ctx.iteration_before(model.name)) if model.shadow_pricing is not None else None,
             )
         elif "shadow_pricing" in (step.options.get("with") or {}):
             if model.alternatives_from is None or model.sequence is not None:
@@ -1650,6 +1654,7 @@ class Project:
                     "flow": self.decl.flow,  # the flow of run: the run ran (resume and status read it back)
                     "scenario": self.decl.scenario.name if self.decl.scenario else None,  # --scenario
                     "warm_start": None if self.warm is None else self.warm.record(),  # where the loop started
+                    "warm_prices": None if self.warm_prices is None else str(self.warm_prices),  # where prices started
                     "extends": [layer.label for layer in self.decl.chain[1:]],  # the projects this one extends
                     "saved_run": self.outputs.saved_run,
                     "options": self.options,
@@ -2639,3 +2644,12 @@ def lookup_probabilities(df: pl.DataFrame, lookup: Lookup, where: str, choosers:
         )
     found = found.sort("_row")
     return df.with_columns(found.get_column(c) for c in lookup.columns)
+
+
+def _entity_start(before) -> tuple[np.ndarray, np.ndarray] | None:
+    """A choice among entities in a loop starts from the prices its iteration before found (alternative keys and
+    prices), so a later iteration needs few rounds; None in the first iteration and outside a loop."""
+    cap = None if before is None else before.capacity
+    if cap is None or before.alt_ids is None or len(before.alt_ids) != len(cap.constants):
+        return None
+    return np.asarray(before.alt_ids, np.int64), np.asarray(cap.constants, float)

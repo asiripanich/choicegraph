@@ -119,6 +119,9 @@ def _shared_pass(rank: int, size: int, job: Job, team) -> dict:
     project = Project.resume(inside["source"], where, shared=True, team=team, skims=inside["versions"])
     if job.extra.get("graph") is not None:
         project.graph = job.extra["graph"]
+    project.warm_prices = job.extra.get(
+        "warm_prices"
+    )  # the first pass's prices: the base run's (later: the pass before)
     project.skip._total = float(job.extra["skip_total"])
     stop = enter_pass(project, inside, block=False)
     project.run_range(project._upto[0] if project._upto else 0, stop, job.mode)

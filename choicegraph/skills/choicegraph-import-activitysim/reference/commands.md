@@ -256,8 +256,9 @@ options:
   --scenario NAME       run the project with scenarios/NAME.yaml applied: the constants,
                         coefficient rows, inputs, skims and options it changes. The run is saved
                         to runs/NAME unless --name is given, and keeps the base's seed
-  --cold                start a scenario's loop from the project's skims, as the base run did,
-                        instead of from the base run's final road times
+  --cold                start a scenario's loop from the project's skims and its shadow prices
+                        afresh, as the base run did, instead of from the base run's final road
+                        times and prices
   --mode {micro,fractional}
                         default micro
   --option OPTION       data option, name=value (repeatable)

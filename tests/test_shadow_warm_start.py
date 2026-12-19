@@ -1,0 +1,141 @@
+"""Shadow prices start warm: a scenario's run from the prices its base run saved, each zone only where its target
+is the same in the scenario (core.warm.base_prices, shadow.same_targets); a choice among entities in a loop from
+the prices of its iteration before."""
+
+import json
+
+import numpy as np
+import polars as pl
+
+from choicegraph.cli import main
+from choicegraph.core import expected
+from choicegraph.shadow import same_targets
+
+from test_core_shadow_expected import core
+from test_ext_activitysim_shadow import make
+
+QUIET = ["-q", "--no-compile"]
+
+
+def with_jobs_option(proj):
+    """The tiny project's zone 3 gets its segment 1 jobs from the option z3_jobs (200 as before)."""
+    data = proj / "data.py"
+    text = data.read_text().replace("def build(world, **_):", "def build(world, z3_jobs=200.0, **_):")
+    data.write_text(text.replace("[100.0, 150.0, 200.0, 50.0, 100.0]", "[100.0, 150.0, float(z3_jobs), 50.0, 100.0]"))
+    return proj
+
+
+def scenario(proj, name, body):
+    (proj / "scenarios").mkdir(exist_ok=True)
+    (proj / "scenarios" / f"{name}.yaml").write_text(body)
+
+
+def saved(proj, run):
+    return pl.read_parquet(proj / "runs" / run / "state" / "shadow_prices" / "workplace_location.parquet")
+
+
+def test_same_targets_keeps_the_zones_whose_target_is_the_same():
+    table = pl.DataFrame(
+        {"segment": ["a"] * 4, "zone": [1, 2, 3, 4], "target": [10.0, 20.0, 30.0, 0.0], "value": [0.1, 0.2, 0.3, 0]}
+    )
+    # the saved targets were scaled to that run's choosers (x10): the same shares keep every zone
+    assert same_targets(table, ("a",), [1, 2, 3, 4], np.array([[1.0, 2.0, 3.0, 0.0]])).height == 4
+    # zone 3 changed: it alone starts afresh, though every zone's share moved
+    moved = same_targets(table, ("a",), [1, 2, 3, 4], np.array([[1.0, 2.0, 4.0, 0.0]]))
+    assert moved["zone"].to_list() == [1, 2, 4]
+    # as given (a ceiling): the targets themselves are compared
+    given = same_targets(table, ("a",), [1, 2, 3, 4], np.array([[10.0, 20.0, 30.0, 5.0]]), scaled=False)
+    assert given["zone"].to_list() == [1, 2, 3]
+    assert same_targets(table, ("b",), [1, 2, 3, 4], np.ones((1, 4))).height == 0  # a segment the run has not
+
+
+def test_a_scenario_starts_from_the_base_runs_prices(tmp_path, capsys, monkeypatch):
+    proj = core(tmp_path / "p")
+    scenario(proj, "pull", "coefficients:\n  workplace_location: pull.csv\n")
+    (proj / "scenarios" / "pull.csv").write_text("name,index,value\npull,,1.6\n")
+    assert main(["run", str(proj), "--scenario", "pull", "--name", "early", *QUIET]) == 0  # no base yet: afresh
+    assert main(["run", str(proj), *QUIET]) == 0
+    started = []
+    real = expected._start_from
+    monkeypatch.setattr(expected, "_start_from", lambda p, s: started.append(s) or real(p, s))
+    capsys.readouterr()
+    assert main(["run", str(proj), "--scenario", "pull", *QUIET]) == 0
+    assert "shadow prices: start from those of runs/base; --cold starts afresh" in capsys.readouterr().out
+    assert len(started) == 1 and started[0].height == 10  # every zone of both segments
+    base, warm, cold = (saved(proj, run) for run in ("base", "pull", "early"))
+    assert warm["iterations"][0] < cold["iterations"][0]
+    assert json.loads((proj / "runs" / "pull" / "run.json").read_text())["warm_prices"].endswith("shadow_prices")
+    assert np.allclose(warm["value"].to_numpy(), cold["value"].to_numpy(), atol=0.05)  # the same prices, nearly
+    assert main(["run", str(proj), "--scenario", "pull", "--cold", "--name", "c", *QUIET]) == 0
+    assert "shadow prices: start afresh (--cold)" in capsys.readouterr().out
+    assert json.loads((proj / "runs" / "c" / "run.json").read_text())["warm_prices"] is None
+    assert base.height == 10
+
+
+def test_a_scenario_that_moves_jobs_starts_those_zones_afresh(tmp_path, monkeypatch):
+    proj = with_jobs_option(core(tmp_path / "p"))
+    scenario(proj, "more", "options:\n  z3_jobs: 400\n")
+    assert main(["run", str(proj), *QUIET]) == 0
+    started = []
+    real = expected._start_from
+    monkeypatch.setattr(expected, "_start_from", lambda p, s: started.append(s) or real(p, s))
+    assert main(["run", str(proj), "--scenario", "more", *QUIET]) == 0
+    kept = started[0].select("segment", "zone").rows()
+    assert ("1", 3) not in kept and ("2", 3) in kept and len(kept) == 9  # segment 1's zone 3 alone starts afresh
+
+
+def test_the_location_kind_starts_ctramp_from_the_base_and_simulation_afresh(tmp_path, capsys):
+    ctramp = make(tmp_path / "c", "{shadow_pricing: {method: ctramp, max_iterations: 20}}")
+    scenario(ctramp, "pull", "coefficients:\n  workplace_location: pull.csv\n")
+    (ctramp / "scenarios" / "pull.csv").write_text("name,index,value\npull,,1.6\n")
+    assert main(["run", str(ctramp), *QUIET]) == 0
+    assert main(["run", str(ctramp), "--scenario", "pull", *QUIET]) == 0
+    assert "shadow prices: start from those of runs/base" in capsys.readouterr().out
+    assert saved(ctramp, "pull")["iterations"][0] < saved(ctramp, "base")["iterations"][0]
+    sim = make(tmp_path / "s", "{shadow_pricing: {method: simulation, max_iterations: 10}}")
+    scenario(sim, "pull", "coefficients:\n  workplace_location: pull.csv\n")
+    (sim / "scenarios" / "pull.csv").write_text("name,index,value\npull,,1.6\n")
+    assert main(["run", str(sim), *QUIET]) == 0
+    assert main(["run", str(sim), "--scenario", "pull", "--name", "warm", *QUIET]) == 0
+    assert main(["run", str(sim), "--scenario", "pull", "--cold", "--name", "cold", *QUIET]) == 0
+    assert saved(sim, "warm").equals(saved(sim, "cold"))  # simulation always starts afresh
+
+
+def test_a_choice_among_entities_in_a_loop_starts_from_the_iteration_before(tmp_path, monkeypatch):
+    import choicegraph
+    from choicegraph.core.project import StepContext
+
+    from citydata import PACKAGES, copy_city
+
+    city = copy_city(tmp_path / "city", *PACKAGES)
+    spec = city / "packages" / "housing" / "models" / "residential_location.yaml"
+    spec.write_text(spec.read_text().replace("balance: ceiling", "balance: match"))  # a fit that takes rounds
+    first = choicegraph.open(city, households=200, firms=100)
+    first.simulate()
+    before = first.results["residential_location"]
+    cold = before.capacity.iterations
+    assert cold >= 1
+    monkeypatch.setattr(StepContext, "iteration_before", lambda self, model: first.results.get(model))
+    again = choicegraph.open(city, households=200, firms=100)
+    again.simulate()
+    warm = again.results["residential_location"].capacity
+    assert warm.converged and warm.iterations < cold, (warm.iterations, cold)
+    assert np.allclose(warm.constants, before.capacity.constants, atol=0.05)
+
+
+def test_a_scenario_that_leaves_the_model_alone_makes_the_base_runs_choices(tmp_path):
+    """The base's prices are the ones its final run chose with: a scenario that changes nothing the model reads fits
+    in the first round and chooses as the base did, so a warm start changes no choice a scenario did not move."""
+    import choicegraph
+
+    for proj in (core(tmp_path / "e"), make(tmp_path / "c", "{shadow_pricing: {method: ctramp, max_iterations: 20}}")):
+        scenario(proj, "same", "coefficients:\n  workplace_location: same.csv\n")
+        (proj / "scenarios" / "same.csv").write_text("name,index,value\npull,,1.5\n")  # the base's value
+        assert main(["run", str(proj), *QUIET]) == 0
+        assert main(["run", str(proj), "--scenario", "same", *QUIET]) == 0
+        base, same = (saved(proj, run) for run in ("base", "same"))
+        assert same["iterations"][0] == 1 and same["value"].equals(base["value"])
+        a, b = (
+            choicegraph.load(proj / "runs" / r).log.frame.drop("run").sort("model", "key") for r in ("base", "same")
+        )
+        assert a.equals(b)
