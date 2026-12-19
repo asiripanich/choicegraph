@@ -12,7 +12,9 @@ HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent), str(HERE)]
 
 import choicegraph  # noqa: E402
-from choicegraph import DataError, compile_model, parse_spec  # noqa: E402
+from choicegraph import DataError
+from choicegraph.engine import compile_model
+from choicegraph.spec import parse_spec
 from choicegraph.data import DataContext  # noqa: E402
 from choicegraph.no_alternative import BlankUtilities, NoAlternative  # noqa: E402
 from test_utility_kernel import _bind, plain  # noqa: E402, F401
@@ -136,7 +138,8 @@ def test_a_run_stops_by_default_and_writes_every_blank_row(tmp_path):
 @pytest.mark.parametrize("fused", [False, True])
 def test_a_sample_model_with_blank_utilities_stops_the_sample(fused, monkeypatch):
     """The model that draws a sample names the term whether NumPy or the compiled sample kernel computes it."""
-    from choicegraph import RandomStreams, engine
+    from choicegraph import engine
+    from choicegraph.rng import RandomStreams
     from choicegraph.engine import SAMPLE_KEY
     from test_zone_sampling import OD, _dest
     from toy_data import build_context

@@ -12,7 +12,11 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT)]
 
 
-from choicegraph import DataContext, RandomStreams, SpecError, compile_model, parse_spec
+from choicegraph import SpecError
+from choicegraph.data import DataContext
+from choicegraph.engine import compile_model
+from choicegraph.rng import RandomStreams
+from choicegraph.spec import parse_spec
 from choicegraph.extensions.activitysim.joint import compile_joint, parse_joint_spec
 
 

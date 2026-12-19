@@ -19,7 +19,11 @@ import polars as pl
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
-from choicegraph import DataContext, RandomStreams, SkimStore, Skims, compile_model, load_spec
+from choicegraph import SkimStore
+from choicegraph.data import DataContext, Skims
+from choicegraph.engine import compile_model
+from choicegraph.rng import RandomStreams
+from choicegraph.spec import load_spec
 
 SPECS = ROOT / "benchmarks" / "skims" / "specs"
 PERIODS = ["AM", "IP", "PM", "EV", "NT"]

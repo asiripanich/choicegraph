@@ -8,7 +8,8 @@ import time
 import numpy as np
 
 
-from choicegraph import compile_model, parse_spec
+from choicegraph.engine import compile_model
+from choicegraph.spec import parse_spec
 from test_return_leg import OD, ctx  # noqa: F401  (fixture)
 
 DEPTH = 24  # 2**24 nodes if each local were inlined as a copy

@@ -19,7 +19,10 @@ sys.path[:0] = [str(HERE.parent), str(HERE.parent / "examples"), str(HERE)]
 
 import choicegraph  # noqa: E402
 from choicegraph import utility_plan  # noqa: E402
-from choicegraph import RandomStreams, SpecError, compile_model, engine, parse_spec, utility_numba  # noqa: E402
+from choicegraph import SpecError, engine, utility_numba
+from choicegraph.engine import compile_model
+from choicegraph.rng import RandomStreams
+from choicegraph.spec import parse_spec
 from choicegraph.engine import SAMPLE_KEY, BoundModel  # noqa: E402
 from choicegraph.kernel_report import KernelRefused, collecting  # noqa: E402
 from choicegraph.logsum_plan import NotPlanned  # noqa: E402

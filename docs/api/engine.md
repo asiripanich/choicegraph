@@ -2,14 +2,16 @@
 
 For tools that compile and run a spec without a project. Projects do this for you.
 
+This page is internal: it changes without notice. Import these from their modules (`choicegraph.engine`, `choicegraph.spec`, `choicegraph.data`, `choicegraph.rng`, `choicegraph.shadow`), not from the top-level `choicegraph`.
+
 ```{eval-rst}
-.. autofunction:: choicegraph.load_spec
-.. autofunction:: choicegraph.parse_spec
-.. autoclass:: choicegraph.ChoiceModel
-.. autofunction:: choicegraph.load_coefficients
-.. autofunction:: choicegraph.compile_model
-.. autoclass:: choicegraph.CompiledModel
-.. autoclass:: choicegraph.BoundModel
-.. autoclass:: choicegraph.RandomStreams
-.. autoclass:: choicegraph.ShadowPrices
+.. autofunction:: choicegraph.spec.load_spec
+.. autofunction:: choicegraph.spec.parse_spec
+.. autoclass:: choicegraph.spec.ChoiceModel
+.. autofunction:: choicegraph.engine.load_coefficients
+.. autofunction:: choicegraph.engine.compile_model
+.. autoclass:: choicegraph.engine.CompiledModel
+.. autoclass:: choicegraph.engine.BoundModel
+.. autoclass:: choicegraph.rng.RandomStreams
+.. autoclass:: choicegraph.shadow.ShadowPrices
 ```

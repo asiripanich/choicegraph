@@ -12,16 +12,10 @@ import numba
 import numpy as np
 import pytest
 
-from choicegraph import (
-    SkimStore,
-    SkimStoreWriter,
-    _cache,
-    compile_model,
-    load_spec,
-    logsum_numba,
-    logsum_plan,
-    parse_spec,
-)
+from choicegraph import SkimStore, _cache, logsum_numba, logsum_plan
+from choicegraph.engine import compile_model
+from choicegraph.skimstore import SkimStoreWriter
+from choicegraph.spec import load_spec, parse_spec
 from choicegraph.cli import main as cli
 from choicegraph.compile_kernels import find
 from choicegraph.logsum_plan import plan_logsums
