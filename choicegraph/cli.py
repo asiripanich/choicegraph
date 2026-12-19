@@ -256,7 +256,7 @@ def _say_extends(decl) -> None:
     """The first lines of a run or lint about extends: the chain, and every file the project replaces or adds."""
     from .core import extends
 
-    for line in extends.report(decl.chain, decl.packages):
+    for line in extends.report(decl.chain, decl.packages, decl.step_changes):
         print(line)
 
 

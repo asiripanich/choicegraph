@@ -31,6 +31,7 @@ First release on PyPI. A run is one year: one state of every table, no history.
 - `use: activitysim.write_tables` reads the package's `models/write_tables.yaml` and writes Parquet; `with:` is
   only for what differs.
 - `choicegraph import activitysim CONFIGS_DIR OUT_DIR`: a project and `import_report.md` from an ActivitySim configs folder (in progress).
+- `steps:` in project.yaml changes one step of a package by `<package>.<step>` (merged key by key, `null` deletes), so a project that extends a starter no longer copies its `package.yaml` to change a step's settings.
 
 ### Changed
 

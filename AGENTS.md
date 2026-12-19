@@ -132,7 +132,8 @@ changing how packages, extensions or kinds are found.
 A package's files are found first match wins, except `entities.yaml`: every folder's file is used, nearest first, and each adds to the
 ones below (`core/entity_files.py`: keys agree, columns, derived columns, links and checks are united), so a project adds its region's columns in
 `packages/activitysim/entities.yaml` (the starters do) or a road network's in `packages/aequilibrae/entities.yaml` without copying the extension's file. Never make a
-package only to carry columns.
+package only to carry columns. A project changes one step's settings with `steps: {<package>.<label>: {...}}` in project.yaml
+(`core/step_changes.py`, merged into the step as JSON merge patch, null deletes), never by copying a `package.yaml`.
 Named numbers are `constants.yaml` at a project's root (`core/constants.py`), merged along `extends:` (nearest wins per name), read as `c.name` / `c.name[code or alt]` in specs and entity expressions.
 `c.x` is rewritten to a parameter leaf `p.c.x` so constants ride the parameter-slot path (changing one never recompiles a kernel); they are not coefficients (`CompiledModel.constants`, never calibrated). Call `with_constants`, not `with_coefficients`.
 
