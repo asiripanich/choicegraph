@@ -1,5 +1,7 @@
 """ActivitySim's summarize: the distances its preprocessor works out for each trip, and
-the summaries summaries.yaml cannot say (ratios by zone and rank-based quantiles).
+the summaries summaries.yaml cannot say (ratios by zone and rank-based quantiles). Those take the
+summaries they are worked out from (`summaries:` in summaries.yaml), which a run in blocks adds up block by
+block, rather than the trips and persons tables.
 
     - python: summaries.trip_distances
       reads: [trips]
@@ -44,16 +46,16 @@ def trip_distances(step: StepContext) -> None:
     step.attach("trips", trips.select("trip_id").with_columns([pl.Series(c, v) for c, v in out.items()]))
 
 
-def vmt_per_capita(trips: pl.DataFrame, persons: pl.DataFrame) -> pl.DataFrame:
-    return pl.DataFrame({"vmt_per_capita": [trips["auto_distance"].sum() / persons.height]})
+def vmt_per_capita(total_vmt: pl.DataFrame, persons_count: pl.DataFrame) -> pl.DataFrame:
+    return pl.DataFrame({"vmt_per_capita": [total_vmt["sum"][0] / persons_count["count"][0]]})
 
 
-def _per_capita_by(zone: str, trips: pl.DataFrame, persons: pl.DataFrame) -> pl.DataFrame:
+def _per_capita_by(zone: str, vmt: pl.DataFrame, persons: pl.DataFrame) -> pl.DataFrame:
     """Each zone's auto distance, of the trips of the people it is the `zone` of, per
-    such person. People with no such zone (-1 as their workplace) are one row."""
+    such person, from the summaries of both by zone. People with no such zone (-1 as their workplace) are one row."""
     clean = pl.when(pl.col(zone) > 0).then(pl.col(zone)).otherwise(-1).cast(pl.Int64).alias(zone)
-    people = persons.select(clean).group_by(zone).len("persons")
-    vmt = trips.select(clean, "auto_distance").group_by(zone).agg(pl.col("auto_distance").sum().alias("vmt"))
+    people = persons.select(clean, "count").group_by(zone).agg(pl.col("count").sum().alias("persons"))
+    vmt = vmt.select(clean, "sum").group_by(zone).agg(pl.col("sum").sum().alias("vmt"))
     return (
         people.join(vmt, on=zone, how="left")
         .select(zone, (pl.col("vmt").fill_null(0.0) / pl.col("persons")).alias("vmt_per_capita"))
@@ -61,12 +63,12 @@ def _per_capita_by(zone: str, trips: pl.DataFrame, persons: pl.DataFrame) -> pl.
     )
 
 
-def vmt_per_capita_by_home_taz(trips: pl.DataFrame, persons: pl.DataFrame) -> pl.DataFrame:
-    return _per_capita_by("home_zone_id", trips, persons)
+def vmt_per_capita_by_home_taz(vmt_by_home_zone: pl.DataFrame, persons_by_home_zone: pl.DataFrame) -> pl.DataFrame:
+    return _per_capita_by("home_zone_id", vmt_by_home_zone, persons_by_home_zone)
 
 
-def vmt_per_capita_by_work_taz(trips: pl.DataFrame, persons: pl.DataFrame) -> pl.DataFrame:
-    return _per_capita_by("workplace_zone_id", trips, persons)
+def vmt_per_capita_by_work_taz(vmt_by_work_zone: pl.DataFrame, persons_by_work_zone: pl.DataFrame) -> pl.DataFrame:
+    return _per_capita_by("workplace_zone_id", vmt_by_work_zone, persons_by_work_zone)
 
 
 def _quantile(df: pl.DataFrame, value: str, n: int) -> pl.DataFrame:
@@ -84,8 +86,11 @@ def _quantile(df: pl.DataFrame, value: str, n: int) -> pl.DataFrame:
     return df.with_columns(pl.Series("quantile", quantile, dtype=pl.Int64)).sort(zone)
 
 
-def vmt_per_capita_by_home_taz_quintiles(trips: pl.DataFrame, persons: pl.DataFrame) -> pl.DataFrame:
-    return _quantile(vmt_per_capita_by_home_taz(trips, persons), "vmt_per_capita", 5).drop("vmt_per_capita")
+def vmt_per_capita_by_home_taz_quintiles(
+    vmt_by_home_zone: pl.DataFrame, persons_by_home_zone: pl.DataFrame
+) -> pl.DataFrame:
+    by_zone = vmt_per_capita_by_home_taz(vmt_by_home_zone, persons_by_home_zone)
+    return _quantile(by_zone, "vmt_per_capita", 5).drop("vmt_per_capita")
 
 
 def taz_population_density_quintiles(zones: pl.DataFrame) -> pl.DataFrame:
@@ -93,23 +98,24 @@ def taz_population_density_quintiles(zones: pl.DataFrame) -> pl.DataFrame:
     return _quantile(density, "density", 5).drop("density")
 
 
-def low_income_share_by_taz_deciles(persons: pl.DataFrame) -> pl.DataFrame:
+def low_income_share_by_taz_deciles(
+    low_income_persons_by_home_zone: pl.DataFrame, persons_by_home_zone: pl.DataFrame
+) -> pl.DataFrame:
     """Home zones by the decile of their share of people in households under $50,000;
     a zone with none of them has no decile."""
-    share = persons.group_by("home_zone_id").agg(
-        (pl.col("household_income") < 50000).sum().alias("low"), pl.len().alias("persons")
-    )
+    low = low_income_persons_by_home_zone.select("home_zone_id", pl.col("count").alias("low"))
+    share = persons_by_home_zone.join(low, on="home_zone_id", how="left", nulls_equal=True)
     share = share.select(
-        "home_zone_id", pl.when(pl.col("low") > 0).then(pl.col("low") / pl.col("persons")).alias("share")
+        "home_zone_id", pl.when(pl.col("low") > 0).then(pl.col("low") / pl.col("count")).alias("share")
     )
     return _quantile(share, "share", 10).drop("share")
 
 
-def tours_per_household(households: pl.DataFrame, tours: pl.DataFrame) -> pl.DataFrame:
+def tours_per_household(person_tours: pl.DataFrame, households_count: pl.DataFrame) -> pl.DataFrame:
     """Person tours per household: a joint tour counts each participant."""
-    return pl.DataFrame({"tours_per_household": [tours["number_of_participants"].sum() / households.height]})
+    return pl.DataFrame({"tours_per_household": [person_tours["sum"][0] / households_count["count"][0]]})
 
 
-def trips_per_household(households: pl.DataFrame, trips: pl.DataFrame) -> pl.DataFrame:
+def trips_per_household(person_trips: pl.DataFrame, households_count: pl.DataFrame) -> pl.DataFrame:
     """Person trips per household: a joint trip counts each participant."""
-    return pl.DataFrame({"trips_per_household": [trips["number_of_participants"].sum() / households.height]})
+    return pl.DataFrame({"trips_per_household": [person_trips["sum"][0] / households_count["count"][0]]})

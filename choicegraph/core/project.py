@@ -129,7 +129,7 @@ from .reasons import (
 )
 from .store import HOUSEHOLDS, World
 from .team import ALONE, OD_SUM, Team
-from .summaries import Summary, compute
+from .summaries import Summary, compute_all
 
 if TYPE_CHECKING:
     from .call import ModelCall
@@ -1574,28 +1574,28 @@ class Project:
                 parts.setdefault(name, []).append(df)
         return {n: pl.concat(frames, how="diagonal_relaxed") for n, frames in parts.items()}
 
-    def summaries_by_package(self) -> dict[str, dict[str, pl.DataFrame]]:
+    def summaries_by_package(
+        self, merged: dict[str, dict[str, pl.DataFrame]] | None = None
+    ) -> dict[str, dict[str, pl.DataFrame]]:
         """The summaries of each package that ran, which have a package's outputs folder to go to:
-        package -> name -> table (a package with none is left out)."""
+        package -> name -> table (a package with none is left out).
+        merged: package -> name -> the summaries a run in blocks added up from its blocks' sums (core.combine)."""
         out: dict[str, dict[str, pl.DataFrame]] = {}
         for name in self._ran:
             pkg = self.declarations.packages[name]
-            for s in pkg.summaries.values():
-                out.setdefault(name, {})[s.name] = compute(s, pkg, self._summary_table(s), self.world.current_skims())
+            if pkg.summaries:
+                given = (merged or {}).get(name)
+                out[name] = compute_all(pkg, self.summary_table, self.world.current_skims(), given)
         return out
 
-    def _summary_table(self, s: Summary):
-        """The tables a summary is given: the columns it names, and of the derived ones only those. A python
+    def summary_table(self, s: Summary, name: str) -> pl.DataFrame:
+        """Table `name` as summary `s` is given it: the columns it names, and of the derived ones only those. A python
         summary that names a table alone gets every column."""
         entities = self.declarations.entities
-
-        def table(name: str) -> pl.DataFrame:
-            wanted = s.wanted(name) if s.kind == "python" else set(s.columns())
-            if wanted is None:
-                return self.view(name)
-            return self.view(name, derived=wanted & set(entities[name].derived), columns=frozenset(wanted))
-
-        return table
+        wanted = s.wanted(name) if s.kind == "python" else set(s.columns())
+        if wanted is None:
+            return self.view(name)
+        return self.view(name, derived=wanted & set(entities[name].derived), columns=frozenset(wanted))
 
     def run_once(self, pkg: PackageDecl, step: StepDecl, mode: str = "micro") -> None:
         """A python step that changes nothing in the world, run on its own: what a run in blocks puts off until
@@ -1691,13 +1691,14 @@ class Project:
         self.write_results(folder)
         return folder
 
-    def write_results(self, folder: Path) -> None:
+    def write_results(self, folder: Path, merged: dict[str, dict[str, pl.DataFrame]] | None = None) -> None:
         """The summaries (in outputs/<package>/summaries/) and graph.html (the run's step graph, at the top, to open beside what
-        `choicegraph status` says), from the run as it stands. The tables are a step's (core.outputs)."""
+        `choicegraph status` says), from the run as it stands. The tables are a step's (core.outputs).
+        merged: the summaries a run in blocks added up from its blocks (core.combine)."""
         from .graph import to_html  # here to avoid an import cycle
 
         (Path(folder) / "graph.html").write_text(to_html(self.graph), encoding="utf-8")
-        for package, tables in self.summaries_by_package().items():
+        for package, tables in self.summaries_by_package(merged).items():
             summaries = Layout(folder).summaries(package)
             summaries.mkdir(parents=True, exist_ok=True)
             for name, df in tables.items():

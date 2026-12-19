@@ -123,6 +123,9 @@ def car_sufficiency(households: pl.DataFrame) -> pl.DataFrame:
 **Name the columns a summary reads**, never `reads: [households]`: a summary that names a whole table
 fails in the combine phase of a run in blocks (issue 422). A count of rows, a share or a mean needs no code
 at all: `reference/summaries.md` has the four kinds (share, distribution, statistic by group, Python).
+A run in blocks adds those up block by block, but a Python summary that reads a household table loads its
+columns for the whole region. For a ratio or a rank, count and sum by group with a statistic and let the
+Python summary take those (`summaries: [trips_by_zone, persons_by_zone]`) instead of the tables.
 
 ## Blocks and chunks
 

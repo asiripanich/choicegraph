@@ -17,11 +17,18 @@ summaries:
   non_motorized_trip_distance_bins:
     {from: trips, where: major_trip_mode == 'Non-Motorized', value: nonmotorized_distance, bins: {start: 0, width: 0.25}}
   total_vmt: {from: trips, value: auto_distance, stat: sum}
-  vmt_per_capita:             {python: summaries.vmt_per_capita, reads: [trips.auto_distance, persons.person_id]}
-  vmt_per_capita_by_home_taz: {python: summaries.vmt_per_capita_by_home_taz, reads: [trips.home_zone_id, trips.auto_distance, persons.home_zone_id]}
-  vmt_per_capita_by_work_taz: {python: summaries.vmt_per_capita_by_work_taz, reads: [trips.workplace_zone_id, trips.auto_distance, persons.workplace_zone_id]}
-  vmt_per_capita_by_home_taz_quintiles: {python: summaries.vmt_per_capita_by_home_taz_quintiles, reads: [trips.home_zone_id, trips.auto_distance, persons.home_zone_id]}
-  tours_per_household_count: {python: summaries.tours_per_household, reads: [households.household_id, tours.number_of_participants]}
-  trips_per_household_count: {python: summaries.trips_per_household, reads: [households.household_id, trips.number_of_participants]}
+  # by zone, for the ratios below: each block adds up its own, so a run in blocks holds no region-wide table for them
+  vmt_by_home_zone:     {from: trips, value: auto_distance, stat: sum, by: home_zone_id}
+  vmt_by_work_zone:     {from: trips, value: auto_distance, stat: sum, by: workplace_zone_id}
+  persons_by_home_zone: {from: persons, stat: count, by: home_zone_id}
+  persons_by_work_zone: {from: persons, stat: count, by: workplace_zone_id}
+  low_income_persons_by_home_zone: {from: persons, where: household_income < 50000, stat: count, by: home_zone_id}
+  # ratios and ranks, from the summaries above (python: takes the summaries it names under summaries:)
+  vmt_per_capita:             {python: summaries.vmt_per_capita, summaries: [total_vmt, persons_count]}
+  vmt_per_capita_by_home_taz: {python: summaries.vmt_per_capita_by_home_taz, summaries: [vmt_by_home_zone, persons_by_home_zone]}
+  vmt_per_capita_by_work_taz: {python: summaries.vmt_per_capita_by_work_taz, summaries: [vmt_by_work_zone, persons_by_work_zone]}
+  vmt_per_capita_by_home_taz_quintiles: {python: summaries.vmt_per_capita_by_home_taz_quintiles, summaries: [vmt_by_home_zone, persons_by_home_zone]}
+  tours_per_household_count: {python: summaries.tours_per_household, summaries: [person_tours, households_count]}
+  trips_per_household_count: {python: summaries.trips_per_household, summaries: [person_trips, households_count]}
   taz_population_density_quintiles: {python: summaries.taz_population_density_quintiles, reads: [zones.TOTPOP, zones.TOTACRE]}
-  low_income_share_by_taz_deciles:  {python: summaries.low_income_share_by_taz_deciles, reads: [persons.home_zone_id, persons.household_income]}
+  low_income_share_by_taz_deciles:  {python: summaries.low_income_share_by_taz_deciles, summaries: [low_income_persons_by_home_zone, persons_by_home_zone]}
