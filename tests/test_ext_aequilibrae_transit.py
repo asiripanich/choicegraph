@@ -8,7 +8,15 @@ import numpy as np
 import polars as pl
 import pytest
 
-from choicegraph.extensions.aequilibrae.transit import check, graph_edges, optimal_strategies, walks
+from choicegraph.extensions.aequilibrae.transit import (
+    check,
+    check_skims,
+    graph_edges,
+    optimal_strategies,
+    skim_transit,
+    walks,
+    with_road_times,
+)
 from choicegraph.spec import SpecError
 
 needs_aequilibrae = pytest.mark.skipif(
@@ -62,14 +70,13 @@ def assign(demand: dict, headway_b: float = 30.0):
         for name, (m, lines) in demand.items()
     }
     done = optimal_strategies(edges, dest, ZONES, usable, cores=1)
-    by_segment = {
-        name: {
-            (kind, int(s)): float(v)
-            for kind, s, v in zip(edges["kind"], edges["segment_id"], riders, strict=True)
-            if kind != "access" and kind != "egress" and kind != "transfer"
-        }
-        for name, riders in done.riders.items()
-    }
+    by_segment: dict = {}
+    for name, riders in done.riders.items():
+        mine = by_segment.setdefault(name, {})
+        for kind, s, v in zip(edges["kind"], edges["segment_id"], riders, strict=True):
+            if kind not in ("access", "egress", "transfer"):
+                key = ("board" if kind == "board again" else kind, int(s))  # from a zone or after changing
+                mine[key] = mine.get(key, 0.0) + float(v)
     return by_segment, done.stranded
 
 
@@ -125,7 +132,8 @@ def test_trips_no_line_joins_are_counted_and_none_walks_the_whole_way():
         ({"wait": 0}, "wait: is a number above 0"),
         ({"classes": {}}, "classes: is a mapping"),
         ({"classes": {"bus": {"lines": "local"}}}, "lines: lists line types"),
-        ({"classes": {"bus": {"skims": {}}}}, r"unknown keys \['skims'\]"),
+        ({"classes": {"bus": {"stops": []}}}, r"unknown keys \['stops'\]"),
+        ({"buses": "free"}, "buses: is `assigned`"),
     ],
 )
 def test_bad_settings_are_refused(changes, error):
@@ -139,3 +147,91 @@ def test_bad_settings_are_refused(changes, error):
     check("p.transit_assign", good)
     with pytest.raises(SpecError, match=error):
         check("p.transit_assign", {k: v for k, v in {**good, **changes}.items() if v is not None})
+
+
+MEASURES = ["total", "in_vehicle", "in_vehicle on heavy_rail", "first_wait", "transfer_wait", "wait"]
+MEASURES += ["access", "egress", "transfer_walk", "boardings"]
+
+
+def skims(classes: dict, seg: pl.DataFrame | None = None, **more) -> dict:
+    near = walks(WALKS, ZONES, np.array([10, 20, 30]), speed=3, access=0.5, transfer=0.5)
+    settings = {"classes": {k: {"lines": v, "skims": dict.fromkeys(MEASURES, "X")} for k, v in classes.items()}}
+    settings.update(more)
+    found = skim_transit({"AM": segments() if seg is None else seg}, near, ZONES, settings, cores=2)
+    return {name: found[("AM", name)] for name in classes}
+
+
+@needs_aequilibrae
+@pytest.mark.slow
+def test_skims_add_up_the_walks_waits_and_rides_a_rider_expects():
+    got = skims({"all": ["local", "heavy_rail"], "bus": ["local"]})["all"]
+    one_two = {m: got[m][0, 1] for m in MEASURES}
+    # A every 10 and B every 30 minutes, waits of half: boarding the first to come is a 3.75-minute wait,
+    # and B (a quarter of riders) is heavy rail
+    assert one_two == pytest.approx(
+        {
+            "total": 28.75,
+            "in_vehicle": 15,
+            "in_vehicle on heavy_rail": 3.75,
+            "first_wait": 3.75,
+            "transfer_wait": 0,
+            "wait": 3.75,
+            "access": 5,
+            "egress": 5,
+            "transfer_walk": 0,
+            "boardings": 1,
+        }
+    )
+    one_three = {m: got[m][0, 2] for m in ("total", "in_vehicle", "first_wait", "transfer_wait", "boardings")}
+    assert one_three == pytest.approx(  # then C, every 20 minutes, from stop 20
+        {"total": 43.75, "in_vehicle": 20, "first_wait": 3.75, "transfer_wait": 10, "boardings": 2}
+    )
+    assert got["total"][0, 0] == 0 and got["total"][0, 3] == 0 and got["total"][3, 0] == 0  # within, and no stop
+
+
+@needs_aequilibrae
+@pytest.mark.slow
+def test_time_on_a_line_type_counts_where_enough_riders_take_it():
+    got = skims({"all": ["local", "heavy_rail"]}, ride_share=0.5)["all"]  # a quarter of riders take B
+    assert got["in_vehicle on heavy_rail"][0, 1] == 0 and got["in_vehicle"][0, 1] == pytest.approx(15)
+    got = skims({"all": ["local", "heavy_rail"]}, ride_share=0.25)["all"]
+    assert got["in_vehicle on heavy_rail"][0, 1] == pytest.approx(3.75)
+
+
+@needs_aequilibrae
+@pytest.mark.slow
+def test_a_class_skims_only_its_lines():
+    got = skims({"bus": ["local"]})["bus"]
+    assert got["first_wait"][0, 1] == pytest.approx(5)  # A alone: half of 10 minutes
+    assert got["in_vehicle on heavy_rail"][0, 1] == 0 and got["total"][0, 1] == pytest.approx(30)
+
+
+def test_buses_on_roads_take_the_roads_times_plus_their_delay():
+    seg = segments().with_columns(pl.Series("road_link", [7, None, 9], pl.Int64), pl.Series("delay", [1.0, 0.0, 0.5]))
+    timed = with_road_times(seg, np.array([9, 7]), np.array([4.0, 20.0]), "p")
+    assert timed["minutes"].to_list() == [21.0, 15.0, 4.5]
+    assert timed["segment_id"].to_list() == [1, 2, 3]
+    with pytest.raises(Exception, match="road_link names links the road network does not have"):
+        with_road_times(seg, np.array([9]), np.array([4.0]), "p")
+
+
+@pytest.mark.parametrize(
+    "changes, error",
+    [
+        ({"walk": None}, r"needs \['walk'\]"),
+        ({"per_minute": 0}, "per_minute: is a number above 0"),
+        ({"ride_share": 2}, "ride_share: is a number from 0 to 1"),
+        ({"classes": {"bus": {"lines": ["local"]}}}, "class bus needs skims:"),
+        ({"classes": {"bus": {"skims": {"fare": "F"}}}}, "has no measure 'fare'"),
+        ({"classes": {"bus": {"skims": {"total": "T", "wait": ["W", "T"]}}}}, r"two measures write the skims \['T'\]"),
+    ],
+)
+def test_bad_transit_skim_settings_are_refused(changes, error):
+    good = {
+        "classes": {"bus": {"lines": ["local"], "skims": {"total": "T", "in_vehicle on local, ferry": ["I", "J"]}}},
+        "walk": {"speed": 3, "access": 0.75, "transfer": 0.75},
+        "per_minute": 100,
+    }
+    check_skims("p.assign", good)
+    with pytest.raises(SpecError, match=error):
+        check_skims("p.assign", {k: v for k, v in {**good, **changes}.items() if v is not None})

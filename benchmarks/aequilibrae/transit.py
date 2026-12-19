@@ -6,7 +6,8 @@ Downloads the transit line files and the walk support links from the same fixed 
 github.com/BayAreaMetro/TM1_2015_Base_Network as network.py (whose road links it also reads), into
 CACHE_DIR unless they are there, and stops if a file isn't the one recorded here. The files are
 read only as data. That repository states no licence, so they are never copied into this one.
-Writes OUT_DIR/transit_segments.parquet (one row for each piece of a line between two nodes) and
+Writes OUT_DIR/transit_segments.parquet (one row for each piece of a line between two nodes; a bus's piece
+on a road names the road's link, so its time can follow the road assignment) and
 OUT_DIR/walk_links.parquet (where people walk: streets, and the paths into stations).
 
 The rules come from MTC's own scripts (BayAreaMetro/travel-model-one, model-files/scripts/skims):
@@ -161,15 +162,20 @@ def line_type(mode: int) -> str:
 def segments(texts: list[str], roads: pl.DataFrame, xy: dict[int, tuple[float, float]]) -> pl.DataFrame:
     """One row for each piece of each line between two nodes, in the line's order. A piece on a link
     the network has only the other way takes that link's time; one on no link (9 pieces of MTC's
-    lines) takes the straight line at STRAIGHT miles an hour."""
+    lines) takes the straight line at STRAIGHT miles an hour. A piece of a line with no RUNTIME on a
+    road that congests names that road's link (road_link, network.py's link_id) and the minutes a bus
+    adds to a car's time on it (delay), so that its time follows the road assignment."""
     coded = link_records(texts)
     road = {
-        (a, b): (t, d)
-        for a, b, t, d in zip(
+        (a, b): (t, d, (i, delay) if not fixed else None)
+        for i, a, b, t, d, delay, fixed in zip(
+            roads["link_id"].to_list(),
             roads["A"].to_list(),
             roads["B"].to_list(),
             roads["bus_time"].to_list(),
             roads["DISTANCE"].to_list(),
+            roads["bus_delay"].to_list(),
+            (roads["TSIN"] == 1).to_list(),
             strict=True,
         )
     }
@@ -193,21 +199,23 @@ def segments(texts: list[str], roads: pl.DataFrame, xy: dict[int, tuple[float, f
                         missing.add(pair)
                         miles = straight(xy, *pair)
                         found = (miles / STRAIGHT * 60, miles)
-                    minutes, miles = found
+                    minutes, miles = found[:2]
+                    on_road = found[2] if len(found) > 2 and found[2] is not None else (None, 0.0)
                     board = a > 0 and a_access != 2 if d == 0 else a > 0 and a_access != 1
                     alight = b > 0 and b_access != 1 if d == 0 else b > 0 and b_access != 2
-                    pieces.append([pair[0], pair[1], bool(board), bool(alight), minutes, miles])
+                    pieces.append([pair[0], pair[1], bool(board), bool(alight), minutes, miles, *on_road])
                 if "RUNTIME" in rec and float(rec["RUNTIME"]) > 0:  # the line's own time end to end wins
                     total = sum(p[4] for p in pieces if not np.isnan(p[4]))
                     for p in pieces:
                         p[4] *= float(rec["RUNTIME"]) / total if total else 1.0
+                        p[6], p[7] = None, 0.0  # its time is fixed, whatever the roads
                 for seq, p in enumerate(pieces):
                     rows.append([name, line_type(mode), mode, seq, *p, *headways])
     if missing:
         print(f"{len(missing)} pieces of lines are on no road or transit link, such as {sorted(missing)[:3]}")
     columns = ["line", "type", "mode", "seq", "from_node", "to_node", "board", "alight", "minutes", "distance"]
-    columns += [f"headway_{p}" for p in PERIODS]
-    df = pl.DataFrame(rows, schema=columns, orient="row")
+    columns += ["road_link", "delay", *(f"headway_{p}" for p in PERIODS)]
+    df = pl.DataFrame(rows, schema=columns, orient="row").with_columns(pl.col("road_link").cast(pl.Int64))
     return df.select(pl.int_range(1, pl.len() + 1).alias("segment_id"), pl.all())
 
 
@@ -268,7 +276,10 @@ def bus_times(raw: pl.DataFrame) -> pl.DataFrame:
     delay = pl.when(pl.col("FT").is_in(FREEWAYS)).then(0.0).otherwise(pl.col("AT").replace_strict(DELAY, default=0.0))
     per_mile = pl.when(pl.col("BRT") == 1).then(delay * 0.5).otherwise(delay)
     raw = raw.with_columns(pl.col("A", "B", "FT", "AT", "BRT").cast(pl.Int64))
-    return raw.with_columns((free + per_mile * pl.col("DISTANCE")).alias("bus_time"))
+    raw = raw.with_columns(pl.int_range(1, pl.len() + 1).alias("link_id"))  # as network.py numbers the links
+    return raw.with_columns((per_mile * pl.col("DISTANCE")).alias("bus_delay")).with_columns(
+        (free + pl.col("bus_delay")).alias("bus_time")
+    )
 
 
 def build(cache: Path, out: Path) -> dict[str, Path]:

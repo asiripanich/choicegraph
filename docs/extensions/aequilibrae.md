@@ -4,8 +4,9 @@
 [demand and supply loop](../models/loops.md): it assigns the loop's trip matrices to a
 road network with [AequilibraE](https://www.aequilibrae.com) and writes the congested
 times back as a new [skim version](../skims.md#skim-versions), which the models read in
-the next iteration. It also assigns transit trips to the lines ([below](#transit-assignment)), to count
-each line's riders.
+the next iteration. The same step can skim the transit lines on those roads
+([transit skims](#transit-skims)), and another assigns transit trips to the lines
+([transit assignment](#transit-assignment)), to count each line's riders.
 
 ```bash
 pip install "choicegraph[aequilibrae]"
@@ -114,12 +115,55 @@ Sum only the trips the step assigns in the loop's `od_matrices`, and sum the oth
 the loop. `until:` counts every trip the loop sums, so walking and transit trips in it
 can hide car trips that still move.
 
+## Transit skims
+
+With `transit:`, `aequilibrae.assign` (and `aequilibrae.free_flow`) also skims the transit lines in each period, on the
+roads as it just assigned them, and writes the transit skims into the same skim version as the road skims (the models
+read one version at a time, so the two always come from the same pass):
+
+```yaml
+  - use: aequilibrae.assign
+    with:
+      # ... the road settings
+      transit:
+        classes: models/classes.yaml#transit   # each class: the line types it rides, and its skims
+        walk: {speed: 3, access: 0.75, transfer: 0.75}
+        wait: 0.5          # the share of the headway a rider waits on average
+        per_minute: 100    # the skims' units a minute (MTC's are hundredths); boardings are counts
+        ride_share: 0.5    # an `in_vehicle on` time counts where this many boardings a rider are on those lines
+```
+
+```yaml
+# packages/aequilibrae/models/classes.yaml
+transit:
+  bus:
+    lines: [local]
+    skims: {in_vehicle: BUS_IVT, first_wait: BUS_IWAIT, boardings: BUS_BOARDS}
+  rail:
+    lines: [local, heavy_rail]
+    skims: {in_vehicle: RAIL_TOTIVT, in_vehicle on heavy_rail: RAIL_KEYIVT, total: [RAIL_TIME, ANY_TIME]}
+```
+
+A skim is what a rider can expect over the lines of the class's best strategy (optimal strategies, below): `total`
+(walks, waits and rides), `in_vehicle`, `in_vehicle on TYPE, TYPE` (on those line types alone), `wait`, `first_wait`,
+`transfer_wait`, `access`, `egress`, `transfer_walk` (minutes) and `boardings`. A measure may go to several skims. Within a
+zone, and between zones no line joins within the walks, every skim is 0, as in MTC's skims. A strategy may wait for any
+of several lines at a stop, so a line type most riders never take still adds a little time on average; `ride_share`
+writes `in_vehicle on` only where at least that many boardings a rider are on those types, as one best path would.
+The waits are split between the first and the later ones by the lines a rider could board at each stop.
+
+A piece of a line whose `road_link` names a link of the road network takes that link's time in the period plus its
+`delay` (the minutes a bus adds to a car's), so buses on streets slow down with the traffic; other pieces keep
+their `minutes`. Each class in each period is a run of optimal strategies to every zone, so the skims cost about
+1 s a class and period on 25 zones and about 45 core-seconds on MTC's 1,454 zones (MTC's 1,369 lines).
+
 ## Transit assignment
 
 `aequilibrae.transit_assign` puts a matrices step's transit trips on the lines, by optimal strategies (Spiess and
 Florian, AequilibraE's hyperpaths): at each stop a rider boards whichever of the useful lines comes first, so lines
 that run more often get more riders. Transit times don't change with the riders (there is no crowding), so the step
-writes no skims and needs to run only once, after the loop, on its last trips:
+writes no skims and needs to run only once, after the loop, on its last trips. With `buses: assigned`, buses on
+streets take the times of the package's last road assignment (its `links.parquet`), as the skims did:
 
 ```yaml
 # packages/aequilibrae/package.yaml, after the road steps
@@ -139,6 +183,7 @@ writes no skims and needs to run only once, after the loop, on its last trips:
       classes: models/classes.yaml#transit
       walk: {speed: 3, access: 0.75, transfer: 0.75}   # miles an hour; the farthest walks to a stop and between stops
       wait: 0.5                            # the share of the headway a rider waits on average
+      buses: assigned                      # buses on streets: the last road assignment's times
       cores: 4
 ```
 
@@ -154,7 +199,7 @@ tables that the extension declares and the project's `inputs:` fill:
 
 | table | a row is | columns |
 | --- | --- | --- |
-| `transit_segments` | a piece of a line between two nodes, in the line's order | `segment_id`, `line`, `type`, `seq` (from 0), `from_node`, `to_node`, `board` and `alight` (whether riders get on at `from_node` and off at `to_node`), `minutes`, and a `headway_<period>` (minutes between vehicles, 0 when it doesn't run) for each period, which the project declares |
+| `transit_segments` | a piece of a line between two nodes, in the line's order | `segment_id`, `line`, `type`, `seq` (from 0), `from_node`, `to_node`, `board` and `alight` (whether riders get on at `from_node` and off at `to_node`), `minutes`, and a `headway_<period>` (minutes between vehicles, 0 when it doesn't run) for each period, which the project declares; optionally `road_link` and `delay` (a bus on a street) |
 | `walk_links` | a direction of a street or path people walk on | `walk_id`, `from_node`, `to_node`, `distance` (miles) |
 
 A zone is the node of its number. A rider walks from the zone to a stop within `access` miles, boards, rides, and

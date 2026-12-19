@@ -31,6 +31,18 @@ a zone, a skim is half the one to the nearest other zone.
 
 The run folder's outputs/<package>/links.parquet holds each link's final time and volumes, and its distance when
 links: names one (`choicegraph compare` sums volume times distance and volume times time from it).
+
+With transit:, the step also skims the transit lines on the roads as it assigned them, into the same skim
+version (models read one version at a time, so road and transit skims come together):
+
+        transit:
+          classes: models/classes.yaml#transit   # each with lines: and skims: {measure: SKIM, ...}
+          walk: {speed: 3, access: 0.75, transfer: 0.75}
+          wait: 0.5                    # the share of the headway a rider waits on average
+          per_minute: 100              # the skims' units a minute (MTC's are hundredths); boardings are counts
+
+It reads transit_segments and walk_links (see transit.py). A piece of a line whose road_link names a link
+takes that link's time in the period plus the piece's delay; the others keep their minutes.
 """
 
 from __future__ import annotations
@@ -47,9 +59,11 @@ from choicegraph.core.step_context import StepContext
 from choicegraph.data import DataError
 from choicegraph.spec import SpecError
 
+from .transit import check_skims, lines_and_walks, skim_names, skim_transit, with_road_times
+
 MODES = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"  # AequilibraE's mode letters, one per class
 _SETTINGS = {"periods", "links", "bpr", "classes", "algorithm", "gap", "max_iterations", "cores"}
-_OPTIONAL = {"matrices", "scale"}
+_OPTIONAL = {"matrices", "scale", "transit"}
 
 
 @dataclass
@@ -227,6 +241,11 @@ def assign_roads(step: StepContext) -> None:
         raise DataError(f"{where}: the project has no skims to take the zones from")
     zones = np.asarray(skims.whole.zone_ids)
     distance = column(opts["links"]["distance"], "distance") if "distance" in opts["links"] else None
+    transit = opts.get("transit")
+    if transit is not None:
+        segments, near = lines_and_walks(step, where, list(opts["periods"]), transit["walk"], zones.astype(np.int64))
+        per_minute = float(transit.get("per_minute", 1))
+        timed: dict[str, pl.DataFrame] = {}
     with step.write_skims() as w:
         ends = np.concatenate([links["from_node"].to_numpy(), links["to_node"].to_numpy()])
         missing = sorted(set(zones.tolist()) - set(ends.tolist()))
@@ -281,6 +300,16 @@ def assign_roads(step: StepContext) -> None:
                 sums = {m: done.time if m == "time" else column(m, f"{c.name} skims") for m in names}
                 for measure, m in skim(roads, c, done.time, sums, opts["cores"]).items():
                     w.add(names[measure], period, m)
+            if transit is not None:  # the lines on the roads as assigned: a bus on a road takes its time
+                timed[period] = with_road_times(segments, links["link_id"].to_numpy(), done.time, where)
+        if transit is not None:
+            found = skim_transit(timed, near, zones.astype(np.int64), transit, int(opts["cores"]))
+            for period in timed:
+                for name, c in transit["classes"].items():
+                    for measure, names in c["skims"].items():
+                        m = found[(period, name)][measure] * (1.0 if measure == "boardings" else per_minute)
+                        for skim_name in skim_names(names):
+                            w.add(skim_name, period, m)
     if demand is None:
         return
     out = pl.concat(flows)
@@ -325,3 +354,22 @@ def _check(where: str, opts: dict) -> None:
         if twice:
             raise SpecError(f"{where}: two classes write the skims {twice}")
         written |= set(c["skims"].values())
+    if "transit" in opts:
+        check_skims(where, opts["transit"])
+        twice = sorted(written & set(transit_skim_names(opts)))
+        if twice:
+            raise SpecError(f"{where}: a road class and a transit class both write the skims {twice}")
+
+
+def transit_skim_names(opts: dict) -> list[str]:
+    """The skims transit: writes, in its classes' order."""
+    t = opts.get("transit")
+    if not isinstance(t, dict) or not isinstance(t.get("classes"), dict):
+        return []
+    return [
+        name
+        for c in t["classes"].values()
+        if isinstance(c, dict) and isinstance(c.get("skims"), dict)
+        for names in c["skims"].values()
+        for name in skim_names(names)
+    ]

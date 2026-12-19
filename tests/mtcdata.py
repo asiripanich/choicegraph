@@ -94,15 +94,27 @@ def toy_transit(zones: int = ZONES) -> tuple[pl.DataFrame, pl.DataFrame]:
         lines += [(f"bus down {r}", "local", 21, down), (f"bus up {r}", "local", 21, down[::-1])]
     column = [2000 + r * side + 1 for r in range(side) if r * side + 1 <= zones]
     lines += [("train", "heavy_rail", 120, column), ("train back", "heavy_rail", 120, column[::-1])]
+    roads = toy_roads(zones)
+    on = dict(
+        zip(
+            zip(roads["from_node"].to_list(), roads["to_node"].to_list(), strict=True),
+            roads["link_id"].to_list(),
+            strict=True,
+        )
+    )
     rows = []
     for name, kind, mode, nodes in lines:
         for seq, (a, b) in enumerate(zip(nodes, nodes[1:], strict=False)):
-            rows.append((name, kind, mode, seq, a, b, True, True, 2.0 if kind == "heavy_rail" else 5.0, 1.0))
+            road = on.get((a, b)) if kind == "local" else None  # a bus takes its road's time and a minute more
+            rows.append((name, kind, mode, seq, a, b, True, True, 2.0 if kind == "heavy_rail" else 5.0, 1.0, road, 1.0))
+    columns = ["line", "type", "mode", "seq", "from_node", "to_node", "board", "alight", "minutes", "distance"]
     segments = pl.DataFrame(
         rows,
-        schema=["line", "type", "mode", "seq", "from_node", "to_node", "board", "alight", "minutes", "distance"],
+        schema=[*columns, "road_link", "delay"],
         orient="row",
-    ).with_columns(*(pl.lit(10.0).alias(f"headway_{p}") for p in ("EA", "AM", "MD", "PM", "EV")))
-    roads = toy_roads(zones)
+    ).with_columns(
+        pl.col("road_link").cast(pl.Int64),
+        *(pl.lit(10.0).alias(f"headway_{p}") for p in ("EA", "AM", "MD", "PM", "EV")),
+    )
     walks = roads.select(pl.col("link_id").alias("walk_id"), "from_node", "to_node", "distance")
     return segments.select(pl.int_range(1, pl.len() + 1).alias("segment_id"), pl.all()), walks

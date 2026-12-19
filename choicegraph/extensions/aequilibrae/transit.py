@@ -14,6 +14,7 @@
           access: 0.75                     # the farthest walk, in miles, from a zone to a stop and back
           transfer: 0.75                   # the farthest walk between two stops
         wait: 0.5                          # the share of the headway a rider waits on average
+        buses: assigned                    # optional: buses on streets take the last road assignment's times
         cores: 4
         scale: 1                           # times the trips, for a run on a sample of households
 
@@ -28,7 +29,11 @@ The run folder's outputs/<package>/transit.parquet holds, for each piece of a li
 line runs in, its minutes (and distance, when transit_segments has one) and the riders who board at its
 first node, get off at its last, and ride it (load), in all and by class. `choicegraph compare` sums
 boardings, passenger hours and passenger distance from it.
-Transit times don't change with the riders (there is no crowding), so the step writes no skims.
+Transit times don't change with the riders (there is no crowding), so the step writes no skims: the road
+assignment writes them, on the roads it found (roads.py, `transit:`; skim_transit below).
+
+A piece of a line whose road_link names a road link takes that link's time plus the piece's delay (a bus on a
+street); the others keep their minutes.
 """
 
 from __future__ import annotations
@@ -36,6 +41,7 @@ from __future__ import annotations
 import os
 import warnings
 from dataclasses import dataclass
+from functools import partial
 
 import numpy as np
 import polars as pl
@@ -46,10 +52,11 @@ from choicegraph.data import DataError
 from choicegraph.spec import SpecError
 
 _SETTINGS = {"matrices", "periods", "classes", "walk", "cores"}
-_OPTIONAL = {"wait", "scale"}
+_OPTIONAL = {"wait", "scale", "buses"}
 _WALK = {"speed", "access", "transfer"}
 BATCH = 256  # walks worked out at a time: 256 x the walk network's nodes of distances
 SEGMENT_COLUMNS = ["line", "type", "seq", "from_node", "to_node", "board", "alight", "minutes"]
+BOARD = ["board", "board again"]  # the edges where riders board: from a zone, and after changing lines
 
 
 @dataclass
@@ -62,7 +69,14 @@ class Walks:
     transfer: tuple[np.ndarray, np.ndarray, np.ndarray]
 
 
-def walks(links: pl.DataFrame, zones: np.ndarray, stops: np.ndarray, speed: float, access: float, transfer: float):
+def walks(
+    links: pl.DataFrame,
+    zones: np.ndarray,
+    stops: np.ndarray,
+    speed: float,
+    access: float,
+    transfer: float,
+) -> Walks:
     """The shortest walks along `links` (from_node, to_node, distance) from each zone to the stops
     within `access` miles, back, and between stops within `transfer` miles (a stop to itself too)."""
     from scipy.sparse import csr_matrix
@@ -100,15 +114,19 @@ def graph_edges(
     """The edges of one period's hyperpath graph, from tail to head: zone (its number) -> walk -> stop
     where riders board -> board -> the line at that stop -> ride -> the line at the next stop -> get
     off -> stop where riders get off -> walk -> zone (another number) or the next stop where riders board.
-    Stops have two nodes, so that no trip walks from zone to zone without boarding. Also returns the
-    node of the first zone's end (the others follow in the zones' order)."""
+    Stops have three nodes (riders from a zone board at one, riders who changed lines at another, riders
+    get off at the third), so that no trip walks from zone to zone without boarding and the first wait
+    is told from the waits to change. Also returns the node of the first zone's end (the others follow
+    in the zones' order)."""
     live = segments.filter(pl.col(f"headway_{period}") > 0).sort("line", "seq")
     stops = np.unique(np.concatenate([walk.access[1], walk.egress[0], walk.transfer[0], walk.transfer[1]]))
     stops = np.union1d(stops, np.concatenate([live["from_node"].to_numpy(), live["to_node"].to_numpy()]))
     first = int(zones.max()) + 1
-    board_node = {int(s): first + i for i, s in enumerate(stops)}  # where riders wait to board
-    off_node = {int(s): first + len(stops) + i for i, s in enumerate(stops)}  # where riders get off
-    dest_node = first + 2 * len(stops)  # + the zone's position: where trips end
+    n = len(stops)
+    board_node = {int(s): first + i for i, s in enumerate(stops)}  # where riders from a zone wait to board
+    again_node = {int(s): first + n + i for i, s in enumerate(stops)}  # where riders who changed wait
+    off_node = {int(s): first + 2 * n + i for i, s in enumerate(stops)}  # where riders get off
+    dest_node = first + 3 * n  # + the zone's position: where trips end
     on_line = dest_node + len(zones)  # + the piece's position: the line at the piece's first node
     rows: list[tuple] = []  # tail, head, minutes, frequency, kind, segment_id
 
@@ -130,7 +148,7 @@ def graph_edges(
     nt = len(walk.transfer[0])
     add(
         [off_node[int(s)] for s in walk.transfer[0]],
-        [board_node[int(s)] for s in walk.transfer[1]],
+        [again_node[int(s)] for s in walk.transfer[1]],
         walk.transfer[2],
         [np.inf] * nt,
         "transfer",
@@ -150,6 +168,7 @@ def graph_edges(
         there = on_line + live.height + k if last else on_line + k + 1
         if board[k]:
             rows.append((board_node[int(starts[k])], here, 0.0, freq[k], "board", int(seg_ids[k])))
+            rows.append((again_node[int(starts[k])], here, 0.0, freq[k], "board again", int(seg_ids[k])))
         rows.append((here, there, minutes[k], np.inf, "ride", int(seg_ids[k])))
         if alight[k]:
             rows.append((there, off_node[int(ends[k])], 0.0, np.inf, "alight", int(seg_ids[k])))
@@ -177,64 +196,266 @@ class Loads:
     stranded: dict[str, float]
 
 
-def optimal_strategies(edges: pl.DataFrame, dest_node: int, zones: np.ndarray, demand: dict, cores: int) -> Loads:
-    """Assign each class's trips (zones x zones, in `zones`' order) on the edges its lines allow.
-    `demand` maps a class to (trips, a mask of the edges it may use)."""
+def _strategies(mine: pl.DataFrame, fields: dict, zones: np.ndarray, dest: np.ndarray, trips: np.ndarray, cores: int):
+    """AequilibraE's optimal strategies on the edges `mine` for trips between `zones` (whose ends are the nodes
+    `dest`): the riders on each edge (by link_id) and the skims of `fields` (edge columns)."""
     import pandas as pd
     from aequilibrae.matrix import AequilibraeMatrix
     from aequilibrae.routing.transit_graph import TransitGraph
     from aequilibrae.transit.transit_assignment import TransitAssignment
     from aequilibrae.transit.transit_class import TransitClass
 
+    network = pd.DataFrame(
+        {
+            "link_id": mine["link_id"].to_numpy(),
+            "a_node": mine["head"].to_numpy(),  # AequilibraE's transit graph: a_node is the head
+            "b_node": mine["tail"].to_numpy(),
+            "direction": np.ones(mine.height, np.int8),
+            "freq": mine["freq"].to_numpy(),
+            **fields,
+        }
+    )
+    z = zones.astype(np.int64)
+    mapping = pd.DataFrame({"taz_id": z, "o_node_id": z, "d_node_id": dest})
+    g = TransitGraph(
+        network,
+        centroids=z,
+        time_field="trav_time",
+        frequency_field="freq",
+        od_node_mapping=mapping,
+        skimming_fields=list(fields),
+    )
+    m = AequilibraeMatrix(index=z)
+    m["trips"] = trips.astype(np.float64)
+    cls = TransitClass(name="riders", matrix=m, graph=g)
+    a = TransitAssignment()
+    a.set_classes([cls])
+    a.set_algorithm("os")
+    a.set_cores(cores)
+    a.execute(log_specification=False)
+    skims = {k: np.asarray(cls.results.skims[k], np.float64) for k in fields}
+    return cls.results.get_load_results()["volume"], skims
+
+
+def run_all(jobs: dict, cores: int) -> dict:
+    """Run each job (a function of the cores it may use), one after another: AequilibraE spreads each over
+    the cores itself. (Jobs on threads of Python's own were faster for a few zones, but each thread kept
+    its own heap of freed memory: 2 to 3 GB more on the 25-zone example.) Its warnings about zones no line
+    reaches are hushed: callers count those trips themselves."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        return {key: job(cores) for key, job in jobs.items()}
+
+
+def optimal_strategies(edges: pl.DataFrame, dest_node: int, zones: np.ndarray, demand: dict, cores: int) -> Loads:
+    """Assign each class's trips (zones x zones, in `zones`' order) on the edges its lines allow.
+    `demand` maps a class to (trips, a mask of the edges it may use)."""
+    jobs = {name: _assign_job(edges, dest_node, zones, trips, usable) for name, (trips, usable) in demand.items()}
+    done = run_all({k: v for k, v in jobs.items() if v is not None}, cores)
     riders, stranded = {}, {}
-    for name, (trips, usable) in demand.items():
-        riders[name] = np.zeros(edges.height)
-        stranded[name] = 0.0
-        if trips.sum() <= 0:
-            continue
-        # only the zones the class's trips start or end in: a hyperpath is worked out for each destination
-        used = (trips.sum(axis=0) + trips.sum(axis=1)) > 0
-        trips = trips[np.ix_(used, used)]
-        mapping = pd.DataFrame(
-            {"taz_id": zones[used], "o_node_id": zones[used], "d_node_id": dest_node + np.flatnonzero(used)}
-        )
-        mine = edges.filter(pl.Series(usable))
-        network = pd.DataFrame(
-            {
-                "link_id": mine["link_id"].to_numpy(),
-                "a_node": mine["head"].to_numpy(),  # AequilibraE's transit graph: a_node is the head
-                "b_node": mine["tail"].to_numpy(),
-                "direction": np.ones(mine.height, np.int8),
-                "trav_time": mine["minutes"].to_numpy(),
-                "freq": mine["freq"].to_numpy(),
-                "boards": (mine["kind"] == "board").cast(pl.Float64).to_numpy(),
-            }
-        )
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")  # a zone with no stop in reach: its trips are counted below
-            g = TransitGraph(
-                network,
-                centroids=zones[used].astype(np.int64),
-                time_field="trav_time",
-                frequency_field="freq",
-                od_node_mapping=mapping,
-                skimming_fields=["boards"],
-            )
-            m = AequilibraeMatrix(index=zones[used].astype(np.int64))
-            m["trips"] = trips.astype(np.float64)
-            cls = TransitClass(name="riders", matrix=m, graph=g)
-            a = TransitAssignment()
-            a.set_classes([cls])
-            a.set_algorithm("os")
-            a.set_cores(cores)
-            a.execute(log_specification=False)
-        loads = cls.results.get_load_results()["volume"]
+    for name, (trips, _) in demand.items():
+        riders[name], stranded[name] = done.get(name, (np.zeros(edges.height), 0.0))
+    return Loads(edges, riders, stranded)
+
+
+def _assign_job(edges: pl.DataFrame, dest_node: int, zones: np.ndarray, trips: np.ndarray, usable: np.ndarray):
+    """A job for run_all that assigns one class's trips: (riders on each edge, trips that found no way)."""
+    if trips.sum() <= 0:
+        return None
+    # only the zones the class's trips start or end in: a hyperpath is worked out for each destination
+    used = (trips.sum(axis=0) + trips.sum(axis=1)) > 0
+    trips = trips[np.ix_(used, used)]
+    mine = edges.filter(pl.Series(usable))
+    fields = {"trav_time": mine["minutes"].to_numpy(), "boards": mine["kind"].is_in(BOARD).cast(pl.Float64).to_numpy()}
+
+    def job(cores: int):
+        loads, skims = _strategies(mine, fields, zones[used], dest_node + np.flatnonzero(used), trips, cores)
         got = np.zeros(edges.height)
         got[mine["link_id"].to_numpy() - 1] = loads.reindex(mine["link_id"].to_numpy()).fillna(0.0).to_numpy()
-        riders[name] = got
-        boarded = np.asarray(cls.results.skims["boards"])
-        stranded[name] = float(trips[~(np.isfinite(boarded) & (boarded > 0))].sum())  # no way: no boarding
-    return Loads(edges, riders, stranded)
+        boarded = skims["boards"]
+        return got, float(trips[~(np.isfinite(boarded) & (boarded > 0))].sum())  # no way: no boarding
+
+    return job
+
+
+# the measures a class's skims: may name; "in_vehicle on TYPE, TYPE" is the time on those line types alone
+MEASURES = {
+    "total": "minutes from zone to zone: walks, waits and rides",
+    "in_vehicle": "minutes on board",
+    "wait": "minutes waiting: the first wait and the waits to change",
+    "first_wait": "minutes waiting for the first line",
+    "transfer_wait": "minutes waiting to change lines",
+    "access": "minutes walking from the zone to the first stop",
+    "egress": "minutes walking from the last stop to the zone",
+    "transfer_walk": "minutes walking between stops to change lines",
+    "boardings": "lines boarded",
+}
+ON = "in_vehicle on "
+
+
+def on_types(measure: str) -> list[str] | None:
+    """The line types of an "in_vehicle on light_rail, ferry" measure; None for any other measure."""
+    if not measure.startswith(ON):
+        return None
+    return [t for t in measure[len(ON) :].replace(",", " ").split() if t]
+
+
+def with_road_times(segments: pl.DataFrame, link_id: np.ndarray, minutes: np.ndarray, where: str) -> pl.DataFrame:
+    """The pieces with the minutes of a road's times: a piece whose road_link names a road takes that road's
+    minutes plus its delay (the minutes a bus adds to a car's); the others keep their minutes."""
+    if "road_link" not in segments.columns:
+        return segments
+    roads = pl.DataFrame({"road_link": np.asarray(link_id, np.int64), "_road": np.asarray(minutes, np.float64)})
+    out = segments.join(roads, on="road_link", how="left", maintain_order="left")
+    lost = out.filter(pl.col("road_link").is_not_null() & pl.col("_road").is_null())
+    if lost.height:
+        raise DataError(
+            f"{where}: transit_segments: road_link names links the road network does not have, such as "
+            f"{lost['road_link'].head(3).to_list()}"
+        )
+    delay = pl.col("delay").fill_null(0.0) if "delay" in out.columns else pl.lit(0.0)
+    return out.with_columns(
+        pl.when(pl.col("road_link").is_not_null())
+        .then(pl.col("_road") + delay)
+        .otherwise(pl.col("minutes"))
+        .alias("minutes")
+    ).drop("_road")
+
+
+def typed(edges: pl.DataFrame, segments: pl.DataFrame) -> pl.DataFrame:
+    """The edges with the type of the line of each piece (null on walks)."""
+    return edges.join(segments.select("segment_id", "type"), on="segment_id", how="left", maintain_order="left")
+
+
+def usable_by(edges: pl.DataFrame, lines: list[str] | None) -> np.ndarray:
+    """Which edges of typed() edges a class that rides `lines` (every type when None or empty) may use."""
+    if not lines:
+        return np.ones(edges.height, bool)
+    return (
+        edges["kind"].is_in(["access", "egress", "transfer"]) | edges["type"].is_in(lines).fill_null(False)
+    ).to_numpy()
+
+
+def transit_skims(
+    edges: pl.DataFrame,
+    dest_node: int,
+    zones: np.ndarray,
+    usable: np.ndarray,
+    measures: list[str],
+    ride_share: float = 0.0,
+    cores: int = 1,
+) -> dict[str, np.ndarray]:
+    """Each measure (MEASURES, or "in_vehicle on TYPES") between every two zones (in `zones`' order) on
+    the strategies of the edges `usable` allows (edges with the type of each piece's line, typed()): the expected minutes or boardings over the lines a
+    rider takes. 0 within a zone and between zones no line joins within the walks, as MTC's skims have.
+    An "in_vehicle on" measure is 0 where fewer than `ride_share` boardings a rider are on those types: a
+    strategy may wait for any of several lines, so a line type most riders never take still adds a little
+    time on average, where one best path (MTC's skims) would add none."""
+    mine = edges.filter(pl.Series(usable))
+    kind, minutes = mine["kind"], mine["minutes"].to_numpy()
+    # the wait at a stop if every line the class may board there came: the shares of first and later waits
+    combined = (
+        mine.select(pl.when(pl.col("kind").is_in(BOARD)).then(pl.col("freq")).otherwise(0.0).sum().over("tail"))
+        .to_series()
+        .to_numpy()
+    )
+    wait = np.divide(1.0, combined, out=np.zeros_like(combined), where=combined > 0)
+    fields = {
+        "trav_time": minutes,
+        "boards": kind.is_in(BOARD).cast(pl.Float64).to_numpy(),
+        "ride": np.where(kind == "ride", minutes, 0.0),
+        "acc": np.where(kind == "access", minutes, 0.0),
+        "egr": np.where(kind == "egress", minutes, 0.0),
+        "xwalk": np.where(kind == "transfer", minutes, 0.0),
+        "w_first": np.where(kind == "board", wait, 0.0),
+        "w_again": np.where(kind == "board again", wait, 0.0),
+    }
+    on = {m: ts for m in measures if (ts := on_types(m)) is not None}
+    for i, ts in enumerate(on.values()):
+        typed_ = mine["type"].is_in(ts).fill_null(False)
+        fields[f"ride_{i}"] = np.where((kind == "ride") & typed_, minutes, 0.0)
+        fields[f"board_{i}"] = (kind.is_in(BOARD) & typed_).cast(pl.Float64).to_numpy()
+    present = np.isin(zones, mine["tail"].to_numpy())  # zones with a stop in reach (others have no skims)
+    out = {m: np.zeros((len(zones), len(zones))) for m in measures}
+    if not present.any():
+        return out
+    z = zones[present]
+    _, got = _strategies(mine, fields, z, dest_node + np.flatnonzero(present), np.zeros((len(z), len(z))), cores)
+    ok = np.isfinite(got["trav_time"]) & (got["boards"] > 0)
+    np.fill_diagonal(ok, False)
+    walked = got["acc"] + got["egr"] + got["xwalk"]
+    waited = np.clip(got["trav_time"] - got["ride"] - walked, 0.0, None)  # the time skim counts the waits too
+    each = got["w_first"] + got["w_again"]
+    # the first wait's share: exact when the lines a rider would take at each stop are all the class may board
+    first = np.divide(got["w_first"], each, out=np.ones_like(each), where=each > 0)
+    value = {
+        "total": got["trav_time"],
+        "in_vehicle": got["ride"],
+        "wait": waited,
+        "first_wait": waited * first,
+        "transfer_wait": waited * (1 - first),
+        "access": got["acc"],
+        "egress": got["egr"],
+        "transfer_walk": got["xwalk"],
+        "boardings": got["boards"],
+    }
+    for i, measure in enumerate(on):  # only where enough riders board those lines (ride_share)
+        value[measure] = np.where(got[f"board_{i}"] >= ride_share, got[f"ride_{i}"], 0.0)
+    idx = np.ix_(present, present)
+    for measure in measures:
+        block = np.zeros_like(got["trav_time"])
+        block[ok] = value[measure][ok]
+        out[measure][idx] = block
+    return out
+
+
+def lines_and_walks(
+    step: StepContext, where: str, periods, walk: dict, zones: np.ndarray
+) -> tuple[pl.DataFrame, Walks]:
+    """The transit_segments table, checked, and the walks between the zones and its stops."""
+    segments = step.table("transit_segments")
+    missing = sorted(set(SEGMENT_COLUMNS + [f"headway_{p}" for p in periods]) - set(segments.columns))
+    if missing:
+        raise DataError(f"{where}: transit_segments has no columns {missing}")
+    if not segments.height:
+        raise DataError(f"{where}: the transit_segments table is empty")
+    links = step.table("walk_links")
+    stops = np.unique(segments["from_node"].to_numpy().astype(np.int64))
+    stops = np.union1d(stops, segments["to_node"].to_numpy().astype(np.int64))
+    near = walks(links, zones, stops, float(walk["speed"]), float(walk["access"]), float(walk["transfer"]))
+    return segments, near
+
+
+def assigned_times(step: StepContext, where: str) -> dict[str, tuple[np.ndarray, np.ndarray]]:
+    """Each period's road times (link ids, minutes) from the links.parquet the package's road assignment
+    (aequilibrae.assign) wrote last in the run folder's outputs."""
+    path = Layout(step.project.run_dir).of_package(step.package.name) / "links.parquet"
+    if not path.exists():
+        raise DataError(
+            f"{where}: buses: assigned takes the road times of the package's road assignment, but {path} "
+            "is not there; run aequilibrae.assign before this step"
+        )
+    links = pl.read_parquet(path, columns=["link_id", "period", "time"])
+    return {
+        str(period): (part["link_id"].to_numpy(), part["time"].to_numpy())
+        for (period,), part in links.partition_by("period", as_dict=True).items()
+    }
+
+
+def skim_transit(
+    timed: dict[str, pl.DataFrame], near: Walks, zones: np.ndarray, settings: dict, cores: int
+) -> dict[tuple[str, str], dict[str, np.ndarray]]:
+    """Each class's skims (settings: classes with skims:, wait) in each period, by (period, class) and
+    measure, from `timed`: each period's pieces, with that period's minutes."""
+    jobs = {}
+    for period, segments in timed.items():
+        edges, dest_node = graph_edges(segments, period, near, zones, float(settings.get("wait", 0.5)))
+        edges = typed(edges, segments)
+        for name, c in settings["classes"].items():
+            usable = usable_by(edges, c.get("lines"))
+            share = float(settings.get("ride_share", 0.0))
+            jobs[(period, name)] = partial(transit_skims, edges, dest_node, zones, usable, list(c["skims"]), share)
+    return run_all(jobs, cores)
 
 
 def assign_transit(step: StepContext) -> None:
@@ -247,17 +468,11 @@ def assign_transit(step: StepContext) -> None:
         import aequilibrae  # noqa: F401 - only to say plainly that it is missing
     except ImportError as e:
         raise DataError(f"{where}: needs AequilibraE (install choicegraph[aequilibrae])") from e
-    segments = step.table("transit_segments")
-    missing = sorted(set(SEGMENT_COLUMNS + [f"headway_{p}" for p in opts["periods"]]) - set(segments.columns))
-    if missing:
-        raise DataError(f"{where}: transit_segments has no columns {missing}")
-    if not segments.height:
-        raise DataError(f"{where}: the transit_segments table is empty")
-    links = step.table("walk_links")
     skims = step.project.world.current_skims()
     if skims is None:
         raise DataError(f"{where}: the project has no skims to take the zones from")
     zones = np.asarray(skims.whole.zone_ids).astype(np.int64)
+    segments, near = lines_and_walks(step, where, opts["periods"], opts["walk"], zones)
     demand = step.matrices(opts["matrices"])
     strange = sorted({c for c, _ in demand.keys()} - set(opts["classes"]))
     if strange:
@@ -265,33 +480,36 @@ def assign_transit(step: StepContext) -> None:
     strange = sorted({p for _, p in demand.keys()} - set(opts["periods"]))
     if strange:
         raise DataError(f"{where}: the matrices hold trips in periods {strange}, which periods: does not list")
-    w = opts["walk"]
-    stops = np.unique(segments["from_node"].to_numpy().astype(np.int64))
-    stops = np.union1d(stops, segments["to_node"].to_numpy().astype(np.int64))
-    near = walks(links, zones, stops, float(w["speed"]), float(w["access"]), float(w["transfer"]))
+    road = assigned_times(step, where) if opts.get("buses") == "assigned" else {}
+
+    def timed(period: str) -> pl.DataFrame:
+        if not road:
+            return segments
+        if period not in road:
+            raise DataError(f"{where}: buses: assigned, but the road assignment has no period {period}")
+        return with_road_times(segments, *road[period], where)
+
     scale, wait = float(opts.get("scale", 1)), float(opts.get("wait", 0.5))
-    types = segments.select("segment_id", "type")
     out: list[pl.DataFrame] = []
     stranded: dict[str, float] = {}
     for period in opts["periods"]:
-        edges, dest_node = graph_edges(segments, period, near, zones, wait)
-        kinds = edges.join(types, on="segment_id", how="left")["type"]
+        edges, dest_node = graph_edges(timed(period), period, near, zones, wait)
+        edges = typed(edges, segments)
         trips = {}
         for name, c in opts["classes"].items():
-            usable = (
-                edges["kind"].is_in(["access", "egress", "transfer"]) | kinds.is_in(c.get("lines") or [])
-            ).to_numpy()
-            if not c.get("lines"):
-                usable[:] = True
+            usable = usable_by(edges, c.get("lines"))
             m = demand.get((name, period))
             trips[name] = (np.zeros((len(zones),) * 2) if m is None else m * scale, usable)
         done = optimal_strategies(edges, dest_node, zones, trips, int(opts["cores"]))
         for name, lost in done.stranded.items():
             stranded[name] = stranded.get(name, 0.0) + lost
-        out.append(_by_segment(edges, done.riders, period))
+        minutes = timed(period).select("segment_id", "minutes")
+        out.append(_by_segment(edges, done.riders, period).join(minutes, on="segment_id", how="left"))
     first = ["segment_id", "line", "type", "period", "from_node", "to_node", "minutes"]
     first += ["distance"] if "distance" in segments.columns else []
-    table = pl.concat(out).join(segments.select(c for c in first if c != "period"), on="segment_id", how="left")
+    table = pl.concat(out).join(
+        segments.select(c for c in first if c not in ("period", "minutes")), on="segment_id", how="left"
+    )
     table = table.select(*first, pl.exclude(first))
     folder = Layout(step.project.run_dir).of_package(step.package.name)
     folder.mkdir(parents=True, exist_ok=True)
@@ -314,6 +532,7 @@ def _by_segment(edges: pl.DataFrame, riders: dict[str, np.ndarray], period: str)
         pl.Series("all", total), *(pl.Series(f"c_{k}", v) for k, v in riders.items())
     )
     cols = ["all"] + [f"c_{k}" for k in riders]
+    frame = frame.with_columns(pl.col("kind").replace("board again", "board"))
     per = {
         kind: frame.filter(pl.col("kind") == kind).group_by("segment_id").agg(pl.col(c).sum() for c in cols)
         for kind in ("board", "alight", "ride")
@@ -330,30 +549,84 @@ def _by_segment(edges: pl.DataFrame, riders: dict[str, np.ndarray], period: str)
 
 
 def check(where: str, opts: dict) -> None:
+    """Check transit_assign's settings."""
     missing, unknown = sorted(_SETTINGS - set(opts)), sorted(set(opts) - _SETTINGS - _OPTIONAL)
     if missing or unknown:
         raise SpecError(f"{where}: with: needs {missing or 'nothing more'} and has unknown keys {unknown or 'none'}")
     periods = opts["periods"]
     if not isinstance(periods, list) or not periods or not all(isinstance(p, str) for p in periods):
         raise SpecError(f"{where}: periods: lists the periods of the matrices, such as [AM, MD]")
+    if "buses" in opts and opts["buses"] != "assigned":
+        raise SpecError(f"{where}: buses: is `assigned` (the road times the road assignment found), or left out")
+    if "scale" in opts and not (_number(opts["scale"]) and opts["scale"] > 0):
+        raise SpecError(f"{where}: scale: is a number above 0")
+    _check_common(where, opts, skims=False)
+
+
+_SKIM_SETTINGS = {"classes", "walk"}
+_SKIM_OPTIONAL = {"wait", "per_minute", "ride_share"}
+
+
+def check_skims(where: str, opts) -> None:
+    """Check the transit: settings of a road assignment, which skims the lines on the roads it assigned."""
+    if not isinstance(opts, dict):
+        raise SpecError(f"{where}: transit: is a mapping with classes:, walk: and wait:")
+    missing, unknown = sorted(_SKIM_SETTINGS - set(opts)), sorted(set(opts) - _SKIM_SETTINGS - _SKIM_OPTIONAL)
+    if missing or unknown:
+        raise SpecError(f"{where}: transit: needs {missing or 'nothing more'} and has unknown keys {unknown or 'none'}")
+    if "ride_share" in opts and not (_number(opts["ride_share"]) and 0 <= opts["ride_share"] <= 1):
+        raise SpecError(f"{where}: transit: ride_share: is a number from 0 to 1")
+    if "per_minute" in opts and not (_number(opts["per_minute"]) and opts["per_minute"] > 0):
+        raise SpecError(f"{where}: transit: per_minute: is a number above 0 (100 for MTC's hundredths of a minute)")
+    _check_common(f"{where} transit:", opts, skims=True)
+
+
+def _check_common(where: str, opts: dict, skims: bool) -> None:
     walk = opts["walk"]
     if not isinstance(walk, dict) or set(walk) != _WALK or not all(_number(v) and v > 0 for v in walk.values()):
         raise SpecError(f"{where}: walk: is {{speed: 3, access: 0.75, transfer: 0.75}}, each a number above 0")
-    for key in ("wait", "scale"):
-        if key in opts and not (_number(opts[key]) and opts[key] > 0):
-            raise SpecError(f"{where}: {key}: is a number above 0")
+    if "wait" in opts and not (_number(opts["wait"]) and opts["wait"] > 0):
+        raise SpecError(f"{where}: wait: is a number above 0")
     classes = opts["classes"]
     if not isinstance(classes, dict) or not classes:
         raise SpecError(f"{where}: classes: is a mapping with at least one entry")
+    written: set[str] = set()
     for name, c in classes.items():
         if not isinstance(c, dict):
             raise SpecError(f"{where}: class {name} must be a mapping, such as {{lines: [local]}}")
-        extra = sorted(set(c) - {"lines", "modes", "occupancy", "from", "where"})
+        extra = sorted(set(c) - {"lines", "modes", "occupancy", "from", "where", "skims"})
         if extra:
             raise SpecError(f"{where}: class {name} has unknown keys {extra}")
         lines = c.get("lines")
         if lines is not None and (not isinstance(lines, list) or not all(isinstance(x, str) for x in lines)):
             raise SpecError(f"{where}: class {name}: lines: lists line types, such as [local, heavy_rail]")
+        if not skims:
+            continue
+        given = c.get("skims")
+        if not isinstance(given, dict) or not given:
+            raise SpecError(f"{where}: class {name} needs skims:, such as {{in_vehicle: WLK_LOC_WLK_TOTIVT}}")
+        for measure, names in given.items():
+            if measure not in MEASURES and not on_types(str(measure)):
+                raise SpecError(
+                    f"{where}: class {name}: skims: has no measure {measure!r}; the measures are "
+                    f"{sorted(MEASURES)} and 'in_vehicle on TYPE, TYPE'"
+                )
+            names = skim_names(names)
+            if not names:
+                raise SpecError(f"{where}: class {name}: skims: {measure}: names a skim or a list of skims")
+            twice = sorted(written & set(names))
+            if twice:
+                raise SpecError(f"{where}: two measures write the skims {twice}")
+            written |= set(names)
+
+
+def skim_names(names) -> list[str]:
+    """The skims a measure goes to: one name or a list of names."""
+    if isinstance(names, str):
+        return [names]
+    if isinstance(names, list) and all(isinstance(n, str) for n in names):
+        return list(names)
+    return []
 
 
 def _number(v) -> bool:
