@@ -226,7 +226,7 @@ def _entity_spec(
     spec = ChoiceModel(
         name=name,
         choosers=chooser,
-        alternatives=(Alternative(ALT, tuple(terms), avail, Expr(ast.unparse(body), body)),),
+        alternatives=(Alternative(ALT, tuple(terms), avail, (body,)),),
         alternatives_from=alts,
         coefficients=coefficients,
         effective=effective,

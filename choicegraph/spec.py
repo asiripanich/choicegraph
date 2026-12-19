@@ -41,6 +41,7 @@ import functools
 import hashlib
 import operator
 import re
+from collections import OrderedDict
 from collections.abc import Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -214,9 +215,19 @@ class Alternative:
     name: str
     terms: tuple[Term, ...]
     available: Expr | None = None
-    utility: Expr | None = None  # the utility's terms for this alternative, summed
     # the term of each utilities: item here (None where it is 0), so prune() can redo them
     items: tuple = field(default=(), compare=False, repr=False)
+
+    @functools.cached_property
+    def utility(self) -> Expr:
+        """The utility's items for this alternative, summed. Made when first read: nothing in a run or a lint
+        reads it, and printing hundreds of items for every alternative of a big spec took seconds."""
+        trees = [t for t in self.items if t is not None]
+        tree: ast.AST = trees[0] if trees else ast.Constant(0.0)
+        for extra in trees[1:]:
+            tree = ast.BinOp(cast(ast.expr, tree), ast.Add(), cast(ast.expr, extra))
+        _fix_locations(tree)
+        return Expr(_unparse(tree), tree)
 
 
 @dataclass(frozen=True)
@@ -880,24 +891,23 @@ def _parse_spec(raw: dict) -> ChoiceModel:
     availability = _expand_block(raw.get("availability") or {}, alts, sets, f"{where}.availability")
 
     by_name = not raw.get("alternatives_from")  # listed alternatives can have columns of their own
-    effective: dict[str, Expr] = {}
-    alternatives = []
-    for alt in alts:
-        w = f"{where}.{alt}"
-        names = attributes.view(alt)
-        items: list[ast.AST | None] = []
-        for i, t in enumerate(written):
-            item_where = f"{where}.utilities[{i}]" + (f" @ {alt}" if by_name else "")
-            item = _parse_expr(t, item_where, names, (ALT, alt) if by_name else None, used, terms=True, keys=keys)
-            items.append(None if _is_zero(item) else item)  # 0: an attribute the alternative lacks
-        avail = None
-        if alt in availability:
-            a_src, a_var = availability[alt]
-            a_tree = _parse_expr(a_src, f"{w}.available", names, (a_var, alt) if a_var else None, used)
-            if any(not is_constant_name(n) for n in _param_names(a_tree)):
-                raise SpecError(f"{w}.available: availability conditions are data only (constants, c.name, are data)")
-            avail = Expr(_unparse(a_tree), a_tree)
-        alternatives.append(_alternative(alt, tuple(items), avail, effective, by_name))
+    # The utilities of one spec file are the same whatever model name and extra filter a step gives it (a mode
+    # choice spec serves several steps); they are most of the parse, so they are made once for each content.
+    same = repr([(k, raw[k]) for k in sorted(raw, key=str) if k not in ("model", "filter")])
+    made = _UTILITIES.get(same)
+    if made is not None:
+        _UTILITIES.move_to_end(same)
+        alternatives, made_effective, made_used, made_skims = made
+        effective = dict(made_effective)
+        used |= made_used
+        attributes.skims_read |= made_skims
+    else:
+        alternatives, effective, made_skims = _parse_utilities(
+            raw, where, alts, written, availability, attributes, keys, by_name, used
+        )
+        _UTILITIES[same] = (alternatives, dict(effective), set(used), made_skims)
+        while len(_UTILITIES) > _UTILITIES_KEPT:
+            _UTILITIES.popitem(last=False)
 
     nests = _parse_nests(raw.get("nests"), alts, sets, where, effective)
 
@@ -946,7 +956,7 @@ def _parse_spec(raw: dict) -> ChoiceModel:
     model = ChoiceModel(
         name=name,
         choosers=raw["unit"],
-        alternatives=tuple(alternatives),
+        alternatives=alternatives,
         nests=tuple(nests),
         filter=filt,
         od=od,
@@ -970,6 +980,35 @@ def _parse_spec(raw: dict) -> ChoiceModel:
     )
     _check_via(model, where)
     return model
+
+
+_UTILITIES: OrderedDict[str, tuple] = OrderedDict()  # a spec's content -> what _parse_utilities made of it
+_UTILITIES_KEPT = 8
+
+
+def _parse_utilities(raw, where, alts, written, availability, attributes, keys, by_name, used):
+    """Each alternative's utility and availability: (the alternatives, their effective coefficients, the
+    skim_sets they read). Adds the attributes they read to used."""
+    skims_before = set(attributes.skims_read)
+    effective: dict[str, Expr] = {}
+    alternatives = []
+    for alt in alts:
+        w = f"{where}.{alt}"
+        names = attributes.view(alt)
+        items: list[ast.AST | None] = []
+        for i, t in enumerate(written):
+            item_where = f"{where}.utilities[{i}]" + (f" @ {alt}" if by_name else "")
+            item = _parse_expr(t, item_where, names, (ALT, alt) if by_name else None, used, terms=True, keys=keys)
+            items.append(None if _is_zero(item) else item)  # 0: an attribute the alternative lacks
+        avail = None
+        if alt in availability:
+            a_src, a_var = availability[alt]
+            a_tree = _parse_expr(a_src, f"{w}.available", names, (a_var, alt) if a_var else None, used)
+            if any(not is_constant_name(n) for n in _param_names(a_tree)):
+                raise SpecError(f"{w}.available: availability conditions are data only (constants, c.name, are data)")
+            avail = Expr(_unparse(a_tree), a_tree)
+        alternatives.append(_alternative(alt, tuple(items), avail, effective, by_name))
+    return tuple(alternatives), effective, attributes.skims_read - skims_before
 
 
 @dataclass(frozen=True)
@@ -1156,14 +1195,10 @@ class _View:
 def _alternative(name: str, items: tuple, available: Expr | None, effective: dict, by_name: bool) -> "Alternative":
     """The alternative whose utility items are its terms, adding their coefficients to effective."""
     terms: list[Term] = []
-    trees = [t for t in items if t is not None]
-    for item in trees:
-        terms += _terms(item, effective, name if by_name else None)
-    tree: ast.AST = trees[0] if trees else ast.Constant(0.0)
-    for extra in trees[1:]:
-        tree = ast.BinOp(cast(ast.expr, tree), ast.Add(), cast(ast.expr, extra))
-    _fix_locations(tree)
-    return Alternative(name, tuple(terms), available, Expr(_unparse(tree), tree), items)
+    for item in items:
+        if item is not None:
+            terms += _terms(item, effective, name if by_name else None)
+    return Alternative(name, tuple(terms), available, items)
 
 
 def prune(model: "ChoiceModel", blank: set[tuple[str, str]]) -> "ChoiceModel":
@@ -1601,6 +1636,33 @@ class _Expand(ast.NodeTransformer):
         node.slice = ast.Tuple(keys, ast.Load()) if len(keys) > 1 else keys[0]
         return node
 
+    def generic_visit(self, node):
+        """ast.NodeTransformer.generic_visit over the fields that can hold nodes (child_nodes'), skipping the
+        Load/Store contexts and the text fields: it is run on every node of every term of every alternative."""
+        if type(node) not in _CHILD_FIELDS:
+            child_nodes(node)  # learns the node type's fields
+        for name in _CHILD_FIELDS[type(node)]:
+            old = getattr(node, name, None)
+            if isinstance(old, list):
+                new = []
+                for v in old:
+                    if isinstance(v, ast.AST):
+                        v = self.visit(v)
+                        if v is None:
+                            continue
+                        if not isinstance(v, ast.AST):
+                            new.extend(v)
+                            continue
+                    new.append(v)
+                old[:] = new
+            elif isinstance(old, ast.AST) and not isinstance(old, ast.expr_context):
+                new_node = self.visit(old)
+                if new_node is None:
+                    delattr(node, name)
+                else:
+                    setattr(node, name, new_node)
+        return node
+
     def _constant(self, value):
         """The alternative's name as a constant; alternatives [5, 6, 7] are numbers."""
         number = isinstance(value, str) and value.lstrip("-").isdigit()
@@ -1634,8 +1696,9 @@ def _parse_expr(source, where, locals_, loop, used, terms: bool = False, keys=No
         raise SpecError(f"{where}: {exc}") from None
     if getattr(locals_, "dropped", False):
         body = _drop_zeros(body)
-    _fix_locations(body)
-    _check_expr(body, where, text)
+    nodes = _walk_own(body)
+    _fix_locations(body, nodes)
+    _check_expr(body, where, text, nodes)
     return body
 
 
@@ -1667,12 +1730,14 @@ def _drop_zeros(node):
     return node
 
 
-def _fix_locations(body: ast.AST) -> ast.AST:
-    """ast.fix_missing_locations without descending into shared locals (they already have them)."""
-    for node in _walk_own(body):
-        for attr in ("lineno", "col_offset", "end_lineno", "end_col_offset"):
-            if not hasattr(node, attr) and attr in node._attributes:
-                setattr(node, attr, 1 if "lineno" in attr else 0)
+def _fix_locations(body: ast.AST, nodes: list[ast.AST] | None = None) -> ast.AST:
+    """ast.fix_missing_locations without descending into shared locals (they already have them).
+    nodes: _walk_own(body), when the caller has it."""
+    for node in _walk_own(body) if nodes is None else nodes:
+        if node._attributes and not hasattr(node, "col_offset"):  # only a node made here lacks it
+            for attr in ("lineno", "col_offset", "end_lineno", "end_col_offset"):
+                if not hasattr(node, attr):
+                    setattr(node, attr, 1 if "lineno" in attr else 0)
     return body
 
 
@@ -1703,21 +1768,62 @@ def _unparse(body: ast.AST) -> str:
         sys.setrecursionlimit(keep)
 
 
-def _walk_own(body: ast.AST):
-    """ast.walk that does not descend into shared local trees (checked when defined)."""
+def child_nodes(n: ast.AST) -> list[ast.AST]:
+    """ast.iter_child_nodes(n) as a list, in the same order, without the Load/Store contexts (they hold nothing).
+    Spec trees are walked millions of times on a big spec; the generators of ast were most of that time."""
+    fields = _CHILD_FIELDS.get(type(n))
+    if fields is None:  # a Constant's value is never a node
+        fields = () if isinstance(n, ast.Constant) else tuple(f for f in n._fields if f not in _NOT_CHILDREN)
+        _CHILD_FIELDS[type(n)] = fields
+    out = []
+    for name in fields:
+        v = getattr(n, name, None)
+        if isinstance(v, ast.AST):
+            if not isinstance(v, ast.expr_context):
+                out.append(v)
+        elif isinstance(v, list):
+            out += [x for x in v if isinstance(x, ast.AST)]
+    return out
+
+
+_CHILD_FIELDS: dict[type, tuple[str, ...]] = {}  # each node type's fields that can hold nodes
+_NOT_CHILDREN = {"ctx", "id", "attr", "kind", "arg"}  # a context or text, never a node
+
+
+def _walk_all(body: ast.AST) -> list[ast.AST]:
+    """Every node of ast.walk (into shared locals too), without the Load/Store contexts, in a depth-first order."""
+    out = []
     stack = [body]
     while stack:
         n = stack.pop()
-        yield n
+        out.append(n)
+        stack += child_nodes(n)
+    return out
+
+
+def _walk_own(body: ast.AST) -> list[ast.AST]:
+    """The nodes of ast.walk, in a depth-first order, without descending into shared local trees (checked when
+    defined) and without the Load/Store contexts, which hold nothing. Written out rather than with
+    ast.iter_child_nodes: big specs walk millions of nodes, and the generators were most of a lint's time."""
+    out = []
+    stack = [body]
+    while stack:
+        n = stack.pop()
+        out.append(n)
         if n is not body and getattr(n, "_local_key", None) is not None:
             continue
-        stack.extend(ast.iter_child_nodes(n))
+        stack += child_nodes(n)
+    return out
 
 
-def _check_expr(body: ast.AST, where: str, text: str) -> None:
+def _check_expr(body: ast.AST, where: str, text: str, nodes: list[ast.AST] | None = None) -> None:
+    """nodes: _walk_own(body), when the caller has it."""
     allowed_names = set()
     lists = set()  # [1, 2] after in or not in
-    for node in _walk_own(body):
+    names = []
+    for node in _walk_own(body) if nodes is None else nodes:
+        if isinstance(node, ast.Name):
+            names.append(node)
         if not isinstance(node, _ALLOWED_NODES):
             raise SpecError(f"{where}: '{type(node).__name__}' is not allowed in specs: {text!r}")
         if isinstance(node, ast.Compare):
@@ -1756,8 +1862,8 @@ def _check_expr(body: ast.AST, where: str, text: str) -> None:
                         f"{where}: a parameter index must be an alternative, a quoted "
                         f"value or a data reference: {ast.unparse(node)!r}"
                     )
-    for node in _walk_own(body):
-        if isinstance(node, ast.Name) and id(node) not in allowed_names:
+    for node in names:
+        if id(node) not in allowed_names:
             raise SpecError(
                 f"{where}: unknown name {node.id!r}; parameters need the p. prefix and data names go under attributes:"
             )
@@ -1805,7 +1911,7 @@ def _walk_cached(node, attr, leaf_fn):
         v = leaf_fn(n)
         if v is not None:
             out.add(v)
-        stack.extend(ast.iter_child_nodes(n))
+        stack += child_nodes(n)
     return out
 
 
@@ -1836,7 +1942,7 @@ def _has_data_outside_params(node) -> bool:
         return False
     if isinstance(node, ast.Attribute):
         return True
-    return any(_has_data_outside_params(c) for c in ast.iter_child_nodes(node))
+    return any(_has_data_outside_params(c) for c in child_nodes(node))
 
 
 def _is_one(node) -> bool:
@@ -1855,7 +1961,21 @@ def _neg(d):
     return ast.UnaryOp(ast.USub(), d)
 
 
-def _linearise(node) -> list[tuple]:
+def _reads_params(node, memo: dict) -> bool:
+    """bool(_param_names(node)), remembered for each node of the tree _linearise splits: it asks again at every
+    level, and walking the whole subtree each time made long utilities quadratic."""
+    found = memo.get(id(node))
+    if found is not None and found[0] is node:
+        return found[1]
+    if getattr(node, "_local_key", None) is not None:
+        reads = bool(_param_names(node))
+    else:
+        reads = _param_leaf_name(node) is not None or any(_reads_params(c, memo) for c in child_nodes(node))
+    memo[id(node)] = (node, reads)
+    return reads
+
+
+def _linearise(node, memo: dict | None = None) -> list[tuple]:
     """Split into (parameter expression | None, data expression) pairs that sum to node.
 
     Products of parameters become one effective coefficient; parameters inside
@@ -1864,38 +1984,41 @@ def _linearise(node) -> list[tuple]:
     """
     if getattr(node, "_local_key", None) is not None:  # an attribute is data (a constant in it is a number), not split
         return [(None, node)]
-    if not _param_names(node):
+    memo = {} if memo is None else memo
+    if not _reads_params(node, memo):
         return [(None, node)]
     if not _has_data_outside_params(node):
         return [(node, ast.Constant(1.0))]
     if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Sub)):
-        right = _linearise(node.right)
+        right = _linearise(node.right, memo)
         if isinstance(node.op, ast.Sub):
             right = [(p, _neg(d)) for p, d in right]
-        return _linearise(node.left) + right
+        return _linearise(node.left, memo) + right
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mult):
         return [
             (_mul(pa, pb), _mul(da, db) or ast.Constant(1.0))
-            for pa, da in _linearise(node.left)
-            for pb, db in _linearise(node.right)
+            for pa, da in _linearise(node.left, memo)
+            for pb, db in _linearise(node.right, memo)
         ]
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
-        if not _param_names(node.right):
-            return [(p, ast.BinOp(d, ast.Div(), node.right)) for p, d in _linearise(node.left)]
+        if not _reads_params(node.right, memo):
+            return [(p, ast.BinOp(d, ast.Div(), node.right)) for p, d in _linearise(node.left, memo)]
         if not _has_data_outside_params(node.right):
             return [
                 (ast.BinOp(p if p is not None else ast.Constant(1.0), ast.Div(), node.right), d)
-                for p, d in _linearise(node.left)
+                for p, d in _linearise(node.left, memo)
             ]
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
-        return [(p, _neg(d)) for p, d in _linearise(node.operand)]
+        return [(p, _neg(d)) for p, d in _linearise(node.operand, memo)]
     return [(None, node)]
 
 
 def _coef_key(node) -> str:
     """Key of an effective coefficient: b_cost*wtp_ivt[train], or for
     p.asc[chooser.purpose, alt] at walk, asc[chooser.purpose,alt] @ walk."""
-    alts = {i._alt for n in ast.walk(node) for i in _index_nodes(n) if hasattr(i, "_alt")}
+    alts = {
+        i._alt for n in _walk_all(node) if isinstance(n, ast.Subscript) for i in _index_nodes(n) if hasattr(i, "_alt")
+    }
     key = _param_key(node)
     return f"{key}{AT}{alts.pop()}" if alts else key
 
