@@ -102,20 +102,27 @@ def solve(ctx, model, compiled, how: Solve, prepared=None) -> ChoiceResult:
     saved = _saved(ctx, name, segments, zone_ids, S, scaled=not ceiling)
     if saved is not None:
         prices = _start_from(prices, saved)
-    converged, rounds = False, 0
+    converged, rounds, log = False, 0, []
     for rounds in range(1, how.max_iterations + 1):
         demand = team.sum("shadow: expected demand", _demand(held, prices.values))
-        if ceiling:
-            if _over(demand, S, prices.values) <= how.tolerance:
-                converged = True
-                break
-            prices = _lowered(prices, demand, S, how.damping)
-            continue
-        target = scaled(S, demand)
-        if _off(demand, target) <= how.tolerance:
-            converged = True
+        gaps = _over_gaps(demand, S, prices.values) if ceiling else _off_gaps(demand, scaled(S, demand))
+        worst = float(gaps.max(initial=0.0))
+        converged = worst <= how.tolerance
+        log.append(
+            {
+                "round": rounds,
+                "zones_off": int((gaps > how.tolerance).sum()),
+                "worst_gap": worst,
+                "converged": converged,
+            }
+        )
+        if converged:
             break
-        prices = prices.update(demand, target, how.damping)
+        if ceiling:
+            prices = _lowered(prices, demand, S, how.damping)
+        else:
+            prices = prices.update(demand, scaled(S, demand), how.damping)
+    ctx.record_shadow(name, METHOD, log)
     del held
     if not converged:
         warnings.warn(
@@ -137,14 +144,13 @@ def scaled(supply: np.ndarray, demand: np.ndarray) -> np.ndarray:
         return np.where(given > 0, supply * have / given, 0.0)
 
 
-def _over(demand: np.ndarray, supply: np.ndarray, values: np.ndarray) -> float:
-    """balance: ceiling. How far the worst zone is off: over its supply, or held below it by a price it no longer
-    needs (a negative price on a zone under its supply)."""
+def _over_gaps(demand: np.ndarray, supply: np.ndarray, values: np.ndarray) -> np.ndarray:
+    """balance: ceiling. How far each segment and zone is off: over its supply, or held below it by a price it no
+    longer needs (a negative price on a zone under its supply)."""
     with np.errstate(divide="ignore", invalid="ignore"):
         over = np.where(supply > 0, (demand - supply) / supply, 0.0)
     held = (values < 0) & np.isfinite(values) & (supply > 0)
-    gap = np.where(held, np.abs(over), np.maximum(over, 0.0))
-    return float(gap.max(initial=0.0))
+    return np.where(held, np.abs(over), np.maximum(over, 0.0))
 
 
 def _lowered(prices: ShadowPrices, demand: np.ndarray, supply: np.ndarray, damping: float) -> ShadowPrices:
@@ -158,12 +164,12 @@ def _lowered(prices: ShadowPrices, demand: np.ndarray, supply: np.ndarray, dampi
     return ShadowPrices(prices.zone_ids, prices.segments, new, prices.in_sample)
 
 
-def _off(demand: np.ndarray, target: np.ndarray) -> float:
-    """The largest relative gap between demand and target, over the zones some chooser can reach."""
+def _off_gaps(demand: np.ndarray, target: np.ndarray) -> np.ndarray:
+    """The relative gap between demand and target of each segment and zone; 0 where no chooser can reach it."""
     judged = (target > 0) & (demand > 0)
-    if not judged.any():
-        return 0.0
-    return float(np.max(np.abs(demand[judged] - target[judged]) / target[judged]))
+    gaps = np.zeros(np.shape(target))
+    gaps[judged] = np.abs(demand[judged] - target[judged]) / target[judged]
+    return gaps
 
 
 def _hold(ctx, compiled, prepared) -> tuple[list[_Held], np.ndarray, dict[str, np.ndarray]]:

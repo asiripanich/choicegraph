@@ -112,7 +112,9 @@ They take `balance: match` only, and they are the default for location models.
 Every method gives the step's result a `shadow` table with one row per segment and zone:
 `segment`, `zone`, `method`, `target`, `modelled`, `value` (the price), `iterations` and
 `converged`. A saved run keeps it in `state/shadow_prices/<model>.parquet`, and a later
-call of the model adds the saved prices as its `shadow_price` term.
+call of the model adds the saved prices as its `shadow_price` term. Each round's fit goes
+to the run log as `log.shadow_rounds` (`zones_off`, `worst_gap`, `converged` by round), so
+you can see whether the prices settled or ran out of rounds.
 
 The expected, ctramp and daysim methods start from prices already found: inside a
 [loop](loops.md) from the iteration before, else from an earlier run named with

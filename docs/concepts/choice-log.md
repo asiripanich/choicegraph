@@ -137,6 +137,13 @@ the numbers its steps reported, and `log.demand`, the final averaged
 origin-destination matrices the last assignment loaded. They are saved as
 `loop.parquet` (in the run's `outputs/`, where you read whether the loop settled) and `demand.parquet` (in `state/log/`, with the choices). A run with no loop writes neither. The choices kept are the last iteration's.
 
+A model with [shadow prices](../models/shadow-pricing.md) adds `log.shadow_rounds`, one
+row per round of each model's shadow pricing: `model`, `method`, the loop `iteration` it
+ran in (0 outside a loop), `round`, `zones_off` (segment and zone pairs further from their
+target than the tolerance), `worst_gap` (the largest gap, as the method measures it) and
+`converged`. It is saved as `shadow_rounds.parquet` in `state/log/`, so you can see whether
+the prices settled or ran out of rounds.
+
 ## On disk
 
 `choicegraph run` writes each model step's choices and reasons to Parquet as soon as
@@ -148,7 +155,7 @@ folder that is deleted when the run ends with `--no-save`:
 runs/base/state/log/choices/iteration=0/model=tour_mode/part.parquet
 runs/base/state/log/reasons/iteration=0/model=tour_mode/part.parquet
 runs/base/state/log/models.json, skims.parquet
-runs/base/state/log/demand.parquet
+runs/base/state/log/demand.parquet, shadow_rounds.parquet
 runs/base/outputs/loop.parquet
 ```
 
