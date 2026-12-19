@@ -32,6 +32,9 @@ class ShadowPrices:
     zone_ids: np.ndarray  # zone order of the columns of `values`
     segments: tuple[str, ...]  # row labels of `values`
     values: np.ndarray  # (segments, zones); -inf marks a zone with zero target
+    # whether the sample model (sample:) draws with the prices too, as ActivitySim's methods do; the expected
+    # method's prices were found on a sample drawn without them, so its final run draws that same sample
+    in_sample: bool = True
 
     # ---- construction --------------------------------------------------
     @classmethod
@@ -59,7 +62,7 @@ class ShadowPrices:
         step[ok] = damping * np.log(T[ok] / A[ok])
         new = np.where(T > 0, self.values + step, -np.inf)
         new = np.where(np.isfinite(self.values) | (T <= 0), new, step)  # a zone that gains a target
-        return ShadowPrices(self.zone_ids, self.segments, new)
+        return ShadowPrices(self.zone_ids, self.segments, new, self.in_sample)
 
     @staticmethod
     def max_relative_error(modelled: np.ndarray, targets: np.ndarray) -> float:
@@ -97,7 +100,7 @@ class ShadowPrices:
             return self
         rows = {s: i for i, s in enumerate(self.segments)}
         values = np.vstack([self.values[rows[s]] if s in rows else np.zeros(len(self.zone_ids)) for s in segments])
-        return ShadowPrices(self.zone_ids, segments, values)
+        return ShadowPrices(self.zone_ids, segments, values, self.in_sample)
 
     # ---- storage -------------------------------------------------------
     def to_frame(self) -> pl.DataFrame:

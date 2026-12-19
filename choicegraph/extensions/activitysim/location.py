@@ -71,6 +71,8 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
+from choicegraph.core import expected
+from choicegraph.core.capacity import Solve
 from choicegraph.core.choice import _WORKING_COPIES, ChoiceResult
 from choicegraph.core.extensions import Kind
 from choicegraph.core.layout import Layout
@@ -80,7 +82,7 @@ from choicegraph.shadow import ShadowPrices
 from choicegraph.spec import SpecError
 
 CLOSED = -999.0  # the simulation method's adjustment for a closed zone
-METHODS = ("ctramp", "daysim", "simulation")
+METHODS = ("ctramp", "daysim", "simulation")  # ActivitySim's; the core's expected method runs here too
 _SP = {
     "method": "ctramp",
     "max_iterations": 5,
@@ -127,56 +129,9 @@ def shadow_term(method: str, values: np.ndarray, target: np.ndarray) -> np.ndarr
     return np.log1p(values * target) - np.log1p(target) if method == "ctramp" else values
 
 
-def prices_from(saved: pl.DataFrame, bound: BoundModel) -> ShadowPrices:
-    """The prices a run saved (a result's `shadow` table), as the engine adds them to the
-    utilities of this model's zones."""
-    segments = tuple(dict.fromkeys(saved["segment"].to_list()))
-    methods = saved["method"].unique().to_list()
-    zones = np.asarray(bound.alt_ids)
-    values = np.zeros((len(segments), len(zones)))
-    seg = {s: i for i, s in enumerate(segments)}
-    pos = {int(z): j for j, z in enumerate(zones.tolist())}
-    for s, z, v in saved.select("segment", "zone", "value").iter_rows():
-        if z in pos:
-            values[seg[s], pos[z]] = v
-    return ShadowPrices(zones, segments, shadow_term(methods[0], values, bound.shadow_supply_rows(segments)))
-
-
 def call_inputs(call, shadow):
-    """What a call on this step binds besides the spec: the prices the run settled on (the
-    last choice of every chooser used them; with the simulation method only those who chose
-    last did)."""
-    spec = call.spec
-    if shadow is None:
-        return {}
-    if isinstance(shadow, ShadowPrices):
-        if spec.shadow_pricing is None:
-            raise SpecError(f"{spec.name}: shadow= gives prices to a spec with a shadow_pricing block")
-        return {"shadow": shadow}
-    if not isinstance(shadow, str) or shadow != "run":
-        raise SpecError(f"{spec.name}: shadow= is 'run', None or shadow prices, not {shadow!r}")
-    if spec.shadow_pricing is None or "shadow_pricing" not in (call.step.options.get("with") or {}):
-        return {}  # the step runs without prices
-    project, name = call.project, spec.name
-    result = project.results.get(name)
-    saved = getattr(result, "shadow", None)
-    folder = getattr(project, "_saved_from", None)  # the shadow_prices folder of the run it was loaded from
-    if saved is None and folder is not None:
-        path = Path(folder) / f"{name}.parquet"
-        saved = pl.read_parquet(path) if path.exists() else None
-    if saved is None or not saved.height:
-        call._note(
-            f"{name} asks for shadow prices and the run has none yet; "
-            f"it has its utilities computed without them (shadow=None says so)"
-        )
-        return {}
-    if "simulation" in saved["method"].unique().to_list():
-        call._note(
-            f"{name} used shadow_pricing: simulation, which moves some choosers again on streams of their own; "
-            f"the call computes utilities for every chooser on the first sample and the final prices, so it is not their last choice"
-        )
-    data, rows, _ = call._prepared
-    return {"shadow": prices_from(saved, BoundModel(call.compiled, data, rows, build=False))}
+    """What a call on this step binds besides the spec: the prices the run settled on."""
+    return expected.call_inputs(call, shadow, term=shadow_term)
 
 
 def writes(model, options) -> dict[str, list[str]]:
@@ -212,18 +167,25 @@ def _simulate(step, model, compiled, prepared, opts, where) -> ChoiceResult:
     zones = model.alternatives_from
     if "shadow_pricing" not in opts:
         return _choose(compiled, prepared, zones)
+    if compiled.spec.shadow_pricing is None:
+        raise SpecError(f"{where}: with: shadow_pricing: needs a shadow_pricing block (supply:, segment:) in the spec")
+    if (opts["shadow_pricing"] or {}).get("method") == expected.METHOD:  # the core's method, with the core's options
+        return expected.solve(step, model, compiled, Solve.parse(opts["shadow_pricing"], model.name), prepared)
+    if compiled.spec.shadow_pricing.balance != "match":
+        raise SpecError(
+            f"{where}: ActivitySim's methods match each zone's share (balance: match); "
+            f"balance: {compiled.spec.shadow_pricing.balance} needs method: expected"
+        )
     sp = {**_SP, **(opts["shadow_pricing"] or {})}
     unknown = sorted(set(sp) - set(_SP))
     if unknown:
         raise SpecError(f"{where}: shadow_pricing: takes {sorted(_SP)}; unknown: {unknown}")
     if sp["method"] not in METHODS:
-        raise SpecError(f"{where}: shadow_pricing.method is one of {METHODS}, not {sp['method']!r}")
+        raise SpecError(f"{where}: shadow_pricing.method is one of {(*METHODS, expected.METHOD)}, not {sp['method']!r}")
     if not 0 < float(sp["damping"]) <= 1:
         raise SpecError(f"{where}: shadow_pricing.damping must be above 0 and at most 1")
     if not isinstance(sp["scale_targets"], bool):
         raise SpecError(f"{where}: shadow_pricing.scale_targets is true or false, not {sp['scale_targets']!r}")
-    if compiled.spec.shadow_pricing is None:
-        raise SpecError(f"{where}: with: shadow_pricing: needs a shadow_pricing block (supply:, segment:) in the spec")
     if sp["method"] == "simulation" and step.mode != "micro":
         raise SpecError(f"{where}: the simulation method chooses again for some choosers, so it runs in micro mode")
     return _ShadowPricing(step, compiled, prepared, zones, sp).run()

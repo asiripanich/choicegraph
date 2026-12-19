@@ -262,7 +262,7 @@ class ShadowPrice:
     zone's columns (dest.<name>) that may read the segment and parameters
     (p.size[chooser.segment]); optionally a chooser attribute that gets its own
     prices; and the balance (match: each zone gets its share of the segment's
-    choosers). The supply may differ only by segment and zone. The engine adds
+    choosers; ceiling: no zone takes more than its supply). The supply may differ only by segment and zone. The engine adds
     shadow_price[zone, segment] to each destination's utility as a separate
     named term. How the prices are found (the method, its rounds) is the step's:
     with: {shadow_pricing: {...}}.
@@ -821,7 +821,7 @@ def _parse_shadow_price(raw, where: str, locals_, used: set[str], keys: dict[str
         raise SpecError(f"{where}.shadow_pricing: unknown keys {sorted(unknown)}")
     from .core.capacity import check_balance
 
-    balance = check_balance(raw.get("balance", "match"), f"{where}.shadow_pricing", ("match",))
+    balance = check_balance(raw.get("balance", "match"), f"{where}.shadow_pricing", ("match", "ceiling"))
     tree = _parse_expr(raw["supply"], f"{where}.shadow_pricing.supply", locals_, None, used, keys=keys)
     if not any(r.ns == "dest" for r in _refs(tree)):
         raise SpecError(f"{where}.shadow_pricing.supply must read the zone's columns (dest.<name>), e.g. dest.jobs")

@@ -27,7 +27,6 @@ ALLOWED = {
     ("activitysim/joint.py", "BoundJoint.__init__"): "member and option models, inside the joint model's bind",
     ("activitysim/joint.py", "BoundJoint._overflow_bound"): "overflow members, inside the joint model's bind",
     ("activitysim/od.py", "_choose"): "each chunk of tours from row_chunks",
-    ("activitysim/location.py", "call_inputs"): "build=False: the call's shadow segments, no utilities",
     ("activitysim/location.py", "_logsum_at"): "build=False, its sub-model bound per chunk from row_chunks",
     (
         "activitysim/location.py",
