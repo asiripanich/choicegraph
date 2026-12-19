@@ -58,7 +58,8 @@ def _pairs(items: list[str] | None, flag: str) -> dict:
 
 
 def cmd_graph(args) -> int:
-    from .core.graph import FORMATS, SUFFIX, describe, to_svg
+    from .core.graph import describe
+    from .core.render import FORMATS, SUFFIX, to_svg
 
     g = describe(args.project, _packages(args.packages), flow=args.flow)
     fmt = args.format or (SUFFIX.get(Path(args.out).suffix.lower()) if args.out else "mermaid")

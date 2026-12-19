@@ -1507,7 +1507,7 @@ class Project:
         """The summaries (in outputs/<package>/summaries/) and graph.html (the run's step graph, at the top, to open beside what
         `choicegraph status` says), from the run as it stands. The tables are a step's (core.outputs).
         merged: the summaries a run in blocks added up from its blocks (core.combine)."""
-        from .graph import to_html  # here to avoid an import cycle
+        from .render import to_html  # here to avoid an import cycle
 
         (Path(folder) / "graph.html").write_text(to_html(self.graph), encoding="utf-8")
         for package, tables in self.summaries_by_package(merged).items():
