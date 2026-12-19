@@ -31,7 +31,7 @@ $ choicegraph --help
 :file: _generated/showcase/workflow.html
 ```
 
-The output on this page is from `examples/mtc_loop`, the MTC example, run on the whole region
+The output on this page is from `examples/mtc_small`, the MTC example, run on the whole region
 with 50,000 households (`examples/mtc_region`, which extends it). What needs no data
 (`lint`, `graph`, `coefficients`) the docs build runs itself; what needs a run is captured
 from one (`docs/capture_mtc_loop.py` makes it again).
@@ -84,10 +84,10 @@ overrides.
 ## config
 
 ```console
-$ choicegraph config examples/mtc_loop
-mtc_loop: examples/mtc_loop
+$ choicegraph config examples/mtc_small
+mtc_small: examples/mtc_small
 extends activitysim/mtc: .../extensions/activitysim/projects/mtc
-  name              mtc_loop                       project.yaml
+  name              mtc_small                       project.yaml
   seed              0                              activitysim/mtc
   method            eet                            project.yaml
   options.data_dir  inputs                         activitysim/mtc
@@ -185,7 +185,7 @@ Input data and skims are not hashed, so a change to them is not seen. A finished
 ## trace
 
 ```console
-$ choicegraph trace examples/mtc_loop tours.tour_mode
+$ choicegraph trace examples/mtc_small tours.tour_mode
 ```
 
 Says where a column comes from and which steps use it: the steps that write it and the steps that
@@ -198,11 +198,11 @@ column's table.
 ## graph
 
 ```console
-$ choicegraph graph examples/mtc_loop                    # Mermaid text to stdout
-$ choicegraph graph examples/mtc_loop -o mtc_loop.html   # an interactive page to explore
-$ choicegraph graph examples/mtc_loop -o mtc_loop.svg    # also .dot, .json, .mmd, .md
-$ choicegraph graph examples/mtc_loop --packages activitysim -o activitysim.svg
-$ choicegraph graph examples/mtc_loop --io -o mtc_loop-io.svg
+$ choicegraph graph examples/mtc_small                    # Mermaid text to stdout
+$ choicegraph graph examples/mtc_small -o mtc_small.html   # an interactive page to explore
+$ choicegraph graph examples/mtc_small -o mtc_small.svg    # also .dot, .json, .mmd, .md
+$ choicegraph graph examples/mtc_small --packages activitysim -o activitysim.svg
+$ choicegraph graph examples/mtc_small --io -o mtc_small-io.svg
 ```
 
 The format follows the file's extension, or `--format`. No format needs Graphviz or a
@@ -212,7 +212,7 @@ network: the SVG layout is built in, and the HTML page carries the library that 
 ### The interactive page
 
 `-o page.html` writes one file, about 700 KB, that opens in any browser.
-<a href="graphs/mtc-loop.html">Open the one for <code>examples/mtc_loop</code></a>.
+<a href="graphs/mtc-loop.html">Open the one for <code>examples/mtc_small</code></a>.
 
 An arrow says the second step reads what the first writes; hover over it for the
 columns. Steps are grouped into [stages](models/steps.md#stages), and a project of more
@@ -501,7 +501,7 @@ in. `--width N` sets how many characters of each term or expression are printed.
 ## tables
 
 ```console
-$ choicegraph tables examples/mtc_loop --out tables.md
+$ choicegraph tables examples/mtc_small --out tables.md
 ```
 
 Writes a Markdown section for each table, from what
@@ -513,9 +513,9 @@ that reads each first. Without `--out` the text goes to the terminal.
 ## schema
 
 ```console
-$ choicegraph schema examples/mtc_loop --vscode
-wrote 7 schemas to examples/mtc_loop/.choicegraph/schemas
-set yaml.schemas in examples/mtc_loop/.vscode/settings.json
+$ choicegraph schema examples/mtc_small --vscode
+wrote 7 schemas to examples/mtc_small/.choicegraph/schemas
+set yaml.schemas in examples/mtc_small/.vscode/settings.json
 ```
 
 Writes a JSON Schema for each kind of YAML file into `.choicegraph/schemas/` (or

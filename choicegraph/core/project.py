@@ -1,13 +1,13 @@
 """A project: packages on one world, run for one year.
 
-    cg = choicegraph.open("examples/mtc_loop")
+    cg = choicegraph.open("examples/mtc_small")
     cg.simulate()                      # the packages of run:, in order
     cg.log.where(model="tour_mode_choice", option="WALK").explain()
 
 project.yaml names the packages, the files that fill the tables (core.inputs) and the run order,
 a plain list of packages:
 
-    name: mtc_loop
+    name: mtc_small
     packages: [aequilibrae, activitysim]
     seed: 0
     inputs:                        # which file fills which table

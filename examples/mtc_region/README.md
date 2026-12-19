@@ -1,6 +1,6 @@
 # MTC for the whole region
 
-The larger twin of [`examples/mtc_loop`](../mtc_loop/README.md): all 1,454 zones of the
+The larger twin of [`examples/mtc_small`](../mtc_small/README.md): all 1,454 zones of the
 Bay Area on ActivitySim's prototype_mtc_full data, the same models, and the same demand and
 supply loop with AequilibraE assigning the car trips to MTC's 2015 road network. You choose
 how many households to simulate. The default is a random 50,000 of the 2.8 million.
@@ -13,7 +13,7 @@ uv run choicegraph run WORK/project --out WORK/run
 
 `build.py` downloads and checks the data (a download that stops goes on from where it
 stopped), draws the sample, builds the road network table and writes `WORK/project`: a project
-that `extends:` `examples/mtc_loop` and holds only the changes below (its project.yaml and one package.yaml). The first run also turns the 733 MB skims
+that `extends:` `examples/mtc_small` and holds only the changes below (its project.yaml and one package.yaml). The first run also turns the 733 MB skims
 file into a 3.0 GB skim store in `WORK/skims`, which every later run, and every scenario on
 the same machine, reads from disk without copying it into memory.
 
@@ -33,9 +33,9 @@ Nothing bigger than 50,000 households was run with the loop: with `--households 
 with the population, so that run belongs on a machine with much more than 16 GB. [docs/mtc-loop.md](../../docs/mtc-loop.md)
 walks through this run with its output, and `docs/capture_mtc_loop.py WORK OUT_DIR` captures it again.
 
-## What differs from mtc_loop
+## What differs from mtc_small
 
-`build.py` writes a project that extends `examples/mtc_loop` and changes only these (so the models, the loop and
+`build.py` writes a project that extends `examples/mtc_small` and changes only these (so the models, the loop and
 anything done to them there carry over; `choicegraph lint WORK/project` lists the file it replaces):
 
 | file | change |
@@ -48,6 +48,6 @@ The 25-zone example scales its traffic by 120 to fill its roads. Here the sample
 the whole region, so nothing is invented. Trucks, commercial vehicles and trips from outside
 the region are still missing (`benchmarks/aequilibrae/README.md`).
 
-The location models run without shadow pricing, as in mtc_loop: on a sample, the simulation
+The location models run without shadow pricing, as in mtc_small: on a sample, the simulation
 method closes most zones and the last open ones fill (30,000 households put 10 to 15 times
 their share of jobs in two zones near Gilroy).

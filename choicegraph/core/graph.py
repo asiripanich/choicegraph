@@ -1,6 +1,6 @@
 """The model system as a graph, read from a project folder without its data.
 
-    g = describe("examples/mtc_loop")
+    g = describe("examples/mtc_small")
     g.problems                 # what `choicegraph lint` reports
     to_mermaid(g), to_dot(g), to_json(g), to_svg(g), to_html(g)
 

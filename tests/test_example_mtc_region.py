@@ -1,4 +1,4 @@
-"""examples/mtc_region: builds a copy of examples/mtc_loop for the whole region from data it is
+"""examples/mtc_region: builds a copy of examples/mtc_small for the whole region from data it is
 given. These tests make the data up; the real download is never part of a test."""
 
 import importlib.util
@@ -40,7 +40,7 @@ def test_project_reads_the_given_folders_and_scales_the_trips(tmp_path):
     project = _project(tmp_path)
     top = yaml.safe_load((project / "project.yaml").read_text())
     assert top["name"] == "mtc_region" and top["chunk_mb"] == 256 and top["log"] == {"reasons": "none"}
-    assert top["extends"] == str(ROOT / "examples" / "mtc_loop")
+    assert top["extends"] == str(ROOT / "examples" / "mtc_small")
     assert top["options"]["data_dir"] == str(tmp_path / "data")
     assert top["options"]["links"] == str(tmp_path / "links.parquet")
     assert top["options"]["skim_store"] == str(tmp_path / "skims")
@@ -72,7 +72,7 @@ def test_the_loop_stops_at_the_passes_asked_for(tmp_path):
     (loop,) = [e["loop"] for e in run if isinstance(e, dict)]
     assert loop["max_iterations"] == 6 and loop["name"] == "demand_supply"
     assert (
-        yaml.safe_load((ROOT / "examples" / "mtc_loop" / "project.yaml").read_text())["run"][1]["loop"][
+        yaml.safe_load((ROOT / "examples" / "mtc_small" / "project.yaml").read_text())["run"][1]["loop"][
             "max_iterations"
         ]
         == 10
@@ -84,7 +84,7 @@ def test_project_holds_only_what_it_changes_of_the_loop(tmp_path):
     files = sorted(str(p.relative_to(project)) for p in project.rglob("*") if p.is_file())
     assert files == [str(Path("packages", "aequilibrae", "package.yaml")), "project.yaml"]
     chain = extends.resolve(project).chain
-    assert [layer.folder.name for layer in chain] == ["project", "mtc_loop", "mtc"]
+    assert [layer.folder.name for layer in chain] == ["project", "mtc_small", "mtc"]
 
 
 @pytest.mark.slow  # reading 33 specs takes several seconds

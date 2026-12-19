@@ -1,6 +1,6 @@
 """Checkpoints written while a run goes, to carry on from later (Project.resume).
 
-    choicegraph run examples/mtc_loop --out runs/base --checkpoint all
+    choicegraph run examples/mtc_small --out runs/base --checkpoint all
     choicegraph run --from runs/base --resume-after tour_mode --out runs/what_if
 
 After each wanted step the run saves itself to `<run>/state/checkpoints/<n>_<package>_<step>/`,

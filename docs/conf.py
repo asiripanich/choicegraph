@@ -83,7 +83,7 @@ def _draw_graphs() -> None:
     docs always match the code that builds them."""
     out = DOCS / "_generated" / "graphs"
     out.mkdir(parents=True, exist_ok=True)
-    jobs = [("mtc_loop", [], "mtc-loop.html")]
+    jobs = [("mtc_small", [], "mtc-loop.html")]
     for project_name, extra, name in jobs:
         folder = str(ROOT / "examples" / project_name)
         cmd = [sys.executable, "-m", "choicegraph", "graph", folder, *extra, "-o", str(out / name)]

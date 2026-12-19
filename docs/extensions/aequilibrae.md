@@ -40,7 +40,7 @@ inputs:
 A run on some of a network's zones adds an adapter that calls `clip_links(table, zones=,
 centroids=)`: `zones` are the ones it has and `centroids` the first and last node number the
 network keeps for zones. Links to the other zones are then left out, so no path cuts
-through a zone (`examples/mtc_loop/adapters.py`).
+through a zone (`examples/mtc_small/adapters.py`).
 
 ## The assignment step
 

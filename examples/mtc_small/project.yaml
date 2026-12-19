@@ -1,6 +1,6 @@
 # The MTC starter project with a road assignment loop (see README.md).
 # options: and inputs: merge with the starter's, by key.
-name: mtc_loop
+name: mtc_small
 extends: activitysim/mtc
 packages: [aequilibrae, activitysim]
 method: eet                      # explicit error terms; the starter uses monte_carlo to compare with ActivitySim

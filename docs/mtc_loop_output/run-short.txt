@@ -1,7 +1,7 @@
 $ choicegraph run WORK/project --out WORK/run
 memory: 25.3 GB (28.5 GB available at start, less a 10% margin of 3.2 GB on 32.0 GB); 50,000 households fit in one piece (about 1.1 GB)
-extends examples/mtc_loop -> activitysim/mtc
-packages/aequilibrae: replaces 1 file of examples/mtc_loop: package.yaml
+extends examples/mtc_small -> activitysim/mtc
+packages/aequilibrae: replaces 1 file of examples/mtc_small: package.yaml
 running mtc_region (micro)
 run order: aequilibrae.free_flow → loop demand_supply [activitysim: accessibility .. trips, aequilibrae.assign] → activitysim.outputs
 aequilibrae, 3 steps
