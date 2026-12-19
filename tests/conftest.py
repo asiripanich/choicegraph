@@ -97,10 +97,41 @@ def _cpu_seconds() -> float:
     return t.user + t.system + t.children_user + t.children_system
 
 
+# TEMPORARY diagnostics (CI CPU overruns): where each test's CPU time went
+import gc as _gc  # noqa: E402
+import time as _time  # noqa: E402
+
+_GC = {"seconds": 0.0, "start": 0.0}
+
+
+def _gc_watch(phase, info):
+    if phase == "start":
+        _GC["start"] = _time.perf_counter()
+    else:
+        _GC["seconds"] += _time.perf_counter() - _GC["start"]
+
+
+_gc.callbacks.append(_gc_watch)
+
+
+def _parts() -> dict:
+    t = os.times()
+    return {
+        "process": t.user + t.system,
+        "children": t.children_user + t.children_system,
+        "thread": _time.thread_time(),
+        "wall": _time.perf_counter(),
+        "gc": _GC["seconds"],
+    }
+
+
 def _measure_cpu(item, phase):
     start = _cpu_seconds()
+    before = _parts()
     yield
     setattr(item, f"stash_cpu_{phase}", _cpu_seconds() - start)
+    after = _parts()
+    setattr(item, f"stash_parts_{phase}", {k: after[k] - before[k] for k in after})
 
 
 @pytest.hookimpl(hookwrapper=True)
@@ -120,6 +151,12 @@ def pytest_runtest_makereport(item, call):
     report = outcome.get_result()
     if call.when == "call" and report.passed and "slow" not in item.keywords and "benchmark" not in item.keywords:
         took = getattr(item, "stash_cpu_setup", 0.0) + getattr(item, "stash_cpu_call", 0.0)
+        parts = {
+            k: getattr(item, "stash_parts_setup", {}).get(k, 0.0) + getattr(item, "stash_parts_call", {}).get(k, 0.0)
+            for k in ("process", "children", "thread", "wall", "gc")
+        }
+        if took > 0.5:
+            report.user_properties.append(("cpu_diag", {k: round(v, 2) for k, v in parts.items()}))
         if took > _quick_limit(item.config):
             report.outcome = "failed"
             report.longrepr = (
@@ -135,3 +172,27 @@ def _numpy_logsums_in_quick_tests(request, monkeypatch):
         from choicegraph import engine
 
         monkeypatch.setattr(engine, "KERNEL_MIN_PAIRS", sys.maxsize)
+
+
+def pytest_terminal_summary(terminalreporter):  # TEMPORARY diagnostics
+    rows = []
+    for reports in terminalreporter.stats.values():
+        for r in reports:
+            for name, value in getattr(r, "user_properties", []) or []:
+                if name == "cpu_diag":
+                    rows.append((r.nodeid, value))
+    terminalreporter.write_sep("=", "cpu diag: quick tests over 0.5 s CPU (process, thread, children, wall, gc)")
+    rows.sort(key=lambda r: -(r[1]["process"] + r[1]["children"]))
+    for nodeid, v in rows[:40]:
+        terminalreporter.write_line(
+            f"{v['process']:6.2f} {v['thread']:6.2f} {v['children']:6.2f} {v['wall']:6.2f} {v['gc']:5.2f}  {nodeid}"
+        )
+    try:
+        terminalreporter.write_line("proc/stat cpu: " + Path("/proc/stat").read_text().splitlines()[0])
+        terminalreporter.write_line(f"cpu_count {os.cpu_count()} affinity {len(os.sched_getaffinity(0))}")
+        for f in ("/sys/fs/cgroup/cpu.max", "/sys/fs/cgroup/cpu.stat"):
+            if Path(f).exists():
+                terminalreporter.write_line(f"{f}: " + Path(f).read_text().replace(chr(10), " | "))
+        terminalreporter.write_line("uname " + " ".join(os.uname()))
+    except Exception as exc:
+        terminalreporter.write_line(f"diag env failed: {exc}")
