@@ -58,6 +58,7 @@ _COLLIDE = np.zeros((8, 8), dtype=bool)
 for _f, _w in _COLLISIONS:
     _COLLIDE[_f, _w] = True
 _COLLIDING = [f for f in range(8) if _COLLIDE[f].any()]  # the footprint states that collide with some window state
+_FITS_ROWS = 8192  # rows of `fits` worked out at once
 
 FEATURES = {
     "fits": "the alternative fits the owner's free time (availability)",
@@ -181,9 +182,14 @@ class Timetable:
     def _fits(self, W):
         # An alternative fits when no period of its footprint collides with the owner's window. The collisions of
         # every (row, alternative) are counted in one matrix product over (footprint state, period): whole numbers,
-        # at most one a period, so float32 holds them exactly.
-        hits = np.concatenate([_COLLIDE[f][W] for f in _COLLIDING], axis=1).astype(np.float32)
-        return (hits @ self._fp_states) == 0
+        # at most one a period, so float32 holds them exactly. A slice of the rows at a time, because a count is
+        # 4 bytes a cell and the answer 1.
+        out = np.empty((W.shape[0], len(self.alt_ids)), dtype=bool)
+        for first in range(0, W.shape[0], _FITS_ROWS):
+            w = W[first : first + _FITS_ROWS]
+            hits = np.concatenate([_COLLIDE[f][w] for f in _COLLIDING], axis=1).astype(np.float32)
+            np.equal(hits @ self._fp_states, 0, out=out[first : first + _FITS_ROWS])
+        return out
 
     def _free(self, W):
         free = W != I_MIDDLE

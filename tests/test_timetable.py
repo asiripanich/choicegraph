@@ -259,11 +259,13 @@ def test_logsum_inputs_must_name_alternative_columns():
         _sched_spec(logsum_inputs={"mode": {"period": "chooser.period"}})
 
 
-def test_fits_equals_the_collisions_checked_period_by_period():
+def test_fits_equals_the_collisions_checked_period_by_period(monkeypatch):
     """`fits` counts collisions with one matrix product; the reference checks each period's pair of states in
     turn. Windows hold every state, also the ones only a union of two windows makes (2 | 4 = 6)."""
+    from choicegraph import timetable
     from choicegraph.timetable import _COLLIDE
 
+    monkeypatch.setattr(timetable, "_FITS_ROWS", 64)  # several slices of the rows, the last one short
     alts = tdd_alts()
     rng = np.random.default_rng(4)
     owners = np.arange(500)
