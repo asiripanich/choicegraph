@@ -27,6 +27,7 @@ from __future__ import annotations
 import multiprocessing as mp
 import os
 import pickle
+import tempfile
 import traceback
 from dataclasses import dataclass, field
 from multiprocessing.connection import Connection, wait
@@ -171,6 +172,37 @@ class Job:
     flow: str | None = None  # the flow of run: the project runs (None: the first one written)
     scenario: str | None = None  # --scenario: the scenario the run applies (core.scenarios)
     extra: dict = field(default_factory=dict)
+
+
+# --------------------------------------------------------------------------- specs for the blocks
+SPECS = "specs"  # job.extra: the file of the specs the hub parsed and compiled
+
+
+def hand_over_specs(job: Job) -> Path | None:
+    """Write the specs and compiled models this process holds (lint read them all) to a file that every block
+    of the job takes over as it starts (`take_specs`): a spawned process starts with nothing, and parsing and
+    compiling a project's specs again costs each block seconds. The file's path, for the caller to remove when
+    the run ends; None when there was nothing to write.
+    The processes of the shared phase do not take it: they read few of the specs, so holding them all would
+    cost them more memory than the parsing costs time."""
+    from ..spec import save_kept
+
+    handle, name = tempfile.mkstemp(prefix="choicegraph-specs-", suffix=".pkl")
+    os.close(handle)
+    if not save_kept(name):
+        os.unlink(name)
+        return None
+    job.extra[SPECS] = name
+    return Path(name)
+
+
+def take_specs(job: Job) -> None:
+    """In a block's process: take over the specs the hub parsed and compiled, if it wrote any."""
+    name = job.extra.get(SPECS)
+    if name:
+        from ..spec import take_kept
+
+        take_kept(name)
 
 
 # --------------------------------------------------------------------------- starting processes
