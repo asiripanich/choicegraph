@@ -10,7 +10,8 @@ from polars.testing import assert_frame_equal
 
 from choicegraph.core import blocks
 from choicegraph.core.graph import describe
-from choicegraph.core.project import Project, ProjectDecl, load
+from choicegraph.core.project import Project, load
+from choicegraph.core.project_decl import ProjectDecl
 from citydata import copy_loop
 from blockdata import ENTITIES, city_project, shadow_project, whole_run
 

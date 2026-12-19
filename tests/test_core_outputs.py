@@ -15,7 +15,7 @@ from choicegraph.cli import main as cli
 from choicegraph.core import blocks
 from choicegraph.core.graph import describe
 from choicegraph.core.outputs import parse_outputs, parse_tables
-from choicegraph.core.project import ProjectDecl
+from choicegraph.core.project_decl import ProjectDecl
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 

@@ -490,7 +490,7 @@ def _tables_read(job: Job, once: list) -> dict[str, set[str] | None]:
     """The tables the steps that run once a pass read, every column of each: what the process that runs them loads
     of the save (a household table is never one of them: the plan refuses it)."""
     from .contract import contract
-    from .project import ProjectDecl
+    from .project_decl import ProjectDecl
 
     declarations = ProjectDecl.load(job.project).declarations(job.packages)
     only: dict[str, set[str] | None] = {}

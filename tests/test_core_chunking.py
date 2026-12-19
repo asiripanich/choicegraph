@@ -8,9 +8,9 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.core import choice, project
+from choicegraph.core import choice, project_decl, step_context
 from choicegraph.core.decl import DEFAULT_CHUNK_MB
-from choicegraph.core.project import ProjectDecl
+from choicegraph.core.project_decl import ProjectDecl
 from choicegraph.spec import SpecError
 
 CITY = Path(__file__).resolve().parent / "data" / "city"
@@ -107,7 +107,7 @@ def test_a_step_that_binds_all_at_once_says_why_in_its_progress_row(tmp_path, mo
             assert choice.CHUNK_MB.get() is None  # the budget is off inside
             return run(*args, **kw)
 
-    monkeypatch.setattr(project, "run_prepared", all_at_once)
+    monkeypatch.setattr(step_context, "run_prepared", all_at_once)
     cg = choicegraph.open(_project(tmp_path, chunk=0.004))
     cg.run("travel")
     steps = cg.progress.frame()
@@ -186,7 +186,7 @@ def test_a_steps_own_budget_wins_and_null_turns_chunking_off(tmp_path, monkeypat
 
 def test_steps_have_a_budget_unless_the_project_turns_it_off(tmp_path, monkeypatch):
     seen = _count_chunks(monkeypatch)
-    monkeypatch.setattr(project, "DEFAULT_CHUNK_MB", 0.004)
+    monkeypatch.setattr(project_decl, "DEFAULT_CHUNK_MB", 0.004)
     _choices(_project(tmp_path / "default"))
     assert len(seen) == 2 and min(seen) > 10
     seen.clear()

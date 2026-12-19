@@ -916,7 +916,7 @@ def _without(choosers: pl.DataFrame, id_column: str, ids) -> pl.DataFrame:
 
 
 # What a model step does to a chunk of its chooser rows before the model sees them: the rows with
-# their prepare: columns, and the data context that holds them (core.project.StepContext.run).
+# their prepare: columns, and the data context that holds them (core.step_context.StepContext.run).
 Prepare = Callable[[pl.DataFrame], tuple[pl.DataFrame, Any]]
 
 

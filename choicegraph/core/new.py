@@ -102,7 +102,7 @@ def make(name: str | Path, source: str = "mtc", extends_it: bool = False) -> Pat
             )
             about = f"A choicegraph project (extends {ref})."
         else:
-            from .project import ProjectDecl
+            from .project_decl import ProjectDecl
 
             with tempfile.TemporaryDirectory() as tmp:
                 write_config(ProjectDecl.load(start), tmp)

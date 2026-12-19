@@ -26,7 +26,7 @@ from __future__ import annotations
 import numpy as np
 
 from choicegraph.core.layout import Layout
-from choicegraph.core.project import StepContext
+from choicegraph.core.step_context import StepContext
 from choicegraph.data import DataError
 from choicegraph.skimstore import write_omx
 from choicegraph.spec import SpecError

@@ -22,7 +22,8 @@ import numpy as np
 import polars as pl
 
 import choicegraph
-from choicegraph.core.project import Project, ProjectDecl
+from choicegraph.core.project import Project
+from choicegraph.core.project_decl import ProjectDecl
 
 R, D, S = (str(Path(a).resolve()) for a in sys.argv[1:4])
 RUNS = sorted(p for p in Path(R).iterdir() if (p / "final_vehicles.csv").exists())

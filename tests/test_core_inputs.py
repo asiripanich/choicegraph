@@ -204,7 +204,7 @@ def test_a_run_stops_before_the_first_step_when_an_input_holds_nothing_a_step_re
 
 def test_tables_marks_what_an_input_must_fill(tmp_path):
     from choicegraph.core.columns import to_markdown
-    from choicegraph.core.project import ProjectDecl
+    from choicegraph.core.project_decl import ProjectDecl
 
     root = project(tmp_path)
     g = describe(root)

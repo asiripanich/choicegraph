@@ -36,7 +36,8 @@ ENTITIES = ("households", "persons", "tours", "trips", "vehicles", "joint_tour_p
 
 def run(seed: int, out: Path, data: str, skims: str, method: str | None = None) -> None:
     import choicegraph
-    from choicegraph.core.project import Project, ProjectDecl
+    from choicegraph.core.project import Project
+    from choicegraph.core.project_decl import ProjectDecl
 
     mtc = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "mtc"
     decl = replace(ProjectDecl.load(mtc), seed=seed)

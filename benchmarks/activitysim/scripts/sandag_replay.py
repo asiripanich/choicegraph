@@ -30,7 +30,7 @@ import numpy as np
 import polars as pl
 
 import choicegraph
-from choicegraph.core.project import StepContext
+from choicegraph.core.step_context import StepContext
 from choicegraph.engine import SAMPLE_KEY
 from choicegraph.extensions.activitysim.cdap import cdap_rank
 from choicegraph.extensions.activitysim.generation import make_rows

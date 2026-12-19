@@ -82,7 +82,7 @@ def status(
     the run ran, so an edit that moves a stage to another flow shows as a changed run order). scenario: the
     scenario to compare with (None: the one the run ran, if any)."""
     from .graph import describe
-    from .project import ProjectDecl
+    from .project_decl import ProjectDecl
 
     folder = Path(run)
     meta = _read_meta(folder)

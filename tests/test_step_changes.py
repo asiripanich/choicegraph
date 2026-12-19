@@ -7,7 +7,7 @@ import yaml
 
 from choicegraph.core import extends, step_changes
 from choicegraph.core.graph import describe
-from choicegraph.core.project import ProjectDecl
+from choicegraph.core.project_decl import ProjectDecl
 from choicegraph.spec import SpecError
 from citydata import copy_city
 

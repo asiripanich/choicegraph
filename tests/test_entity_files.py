@@ -4,7 +4,7 @@ import pytest
 import yaml
 
 from choicegraph.core import extends
-from choicegraph.core.project import ProjectDecl
+from choicegraph.core.project_decl import ProjectDecl
 from choicegraph.core.runs import write_config
 from choicegraph.spec import SpecError
 from citydata import copy_city

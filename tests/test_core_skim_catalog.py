@@ -131,7 +131,7 @@ def test_the_choice_log_records_the_skims_each_model_read(tmp_path):
 
 
 def test_activitysim_starters_name_their_store_through_options():
-    from choicegraph.core.project import ProjectDecl
+    from choicegraph.core.project_decl import ProjectDecl
 
     root = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "mtc"
     decl = ProjectDecl.load(root)

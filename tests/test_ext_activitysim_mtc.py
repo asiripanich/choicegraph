@@ -11,7 +11,7 @@ MTC = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projec
 
 
 def test_starter_project_runs_activitysim_models_in_order():
-    from choicegraph.core.project import ProjectDecl
+    from choicegraph.core.project_decl import ProjectDecl
 
     decl = ProjectDecl.load(MTC)
     assert decl.packages == ["activitysim"]
@@ -66,7 +66,7 @@ def test_starter_project_runs_activitysim_models_in_order():
 
 
 def test_use_step_takes_the_extensions_definition():
-    from choicegraph.core.project import ProjectDecl
+    from choicegraph.core.project_decl import ProjectDecl
 
     decl = ProjectDecl.load(MTC)
     steps = {s.label: s for s in decl.declarations(decl.packages).packages["activitysim"].steps}
@@ -79,7 +79,7 @@ def test_use_step_takes_the_extensions_definition():
 
 
 def test_vehicle_type_choice_chooses_one_vehicle_at_a_time():
-    from choicegraph.core.project import ProjectDecl
+    from choicegraph.core.project_decl import ProjectDecl
 
     decl = ProjectDecl.load(MTC)
     step = next(
@@ -90,7 +90,7 @@ def test_vehicle_type_choice_chooses_one_vehicle_at_a_time():
 
 def test_mandatory_tour_frequency_reads_the_projects_counts_table():
     from choicegraph.core.choice import load_model
-    from choicegraph.core.project import ProjectDecl
+    from choicegraph.core.project_decl import ProjectDecl
 
     decl = ProjectDecl.load(MTC)
     steps = decl.declarations(decl.packages).packages["activitysim"].steps
@@ -184,7 +184,7 @@ def test_disaggregate_accessibility_uncomments_and_fits_the_projects_tables(tmp_
 
     import polars as pl
 
-    from choicegraph.core.project import ProjectDecl
+    from choicegraph.core.project_decl import ProjectDecl
 
     shutil.copytree(MTC, tmp_path / "mtc", ignore=shutil.ignore_patterns("__pycache__"))
     steps = tmp_path / "mtc" / "packages" / "activitysim" / "package.yaml"

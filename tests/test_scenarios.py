@@ -13,7 +13,7 @@ from choicegraph.cli import main
 from choicegraph.core import scenarios
 from choicegraph.core.extends import Layer, config_rows
 from choicegraph.core.graph import describe
-from choicegraph.core.project import ProjectDecl
+from choicegraph.core.project_decl import ProjectDecl
 from choicegraph.core.status import status
 from choicegraph.spec import SpecError
 from citydata import copy_city, copy_loop

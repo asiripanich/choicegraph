@@ -15,7 +15,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 import choicegraph  # noqa: E402
 from choicegraph import engine, kernel_report, logsum_plan  # noqa: E402
 from choicegraph.core.graph import describe  # noqa: E402
-from choicegraph.core.project import _parse_kernels  # noqa: E402
+from choicegraph.core.project_decl import parse_kernels  # noqa: E402
 from choicegraph.spec import SpecError  # noqa: E402
 from test_core_logsums import project  # noqa: E402
 from test_logsum_kernel import A_Z, OD, _every_pair, _model, ctx, plain  # noqa: E402,F401  (fixtures)
@@ -84,10 +84,10 @@ def test_engine_is_numpy_when_no_kernel_ran():
 
 
 def test_the_kernels_option():
-    assert _parse_kernels(None) is False and _parse_kernels("auto") is False
-    assert _parse_kernels("require") is True
+    assert parse_kernels(None) is False and parse_kernels("auto") is False
+    assert parse_kernels("require") is True
     with pytest.raises(SpecError, match="require or auto"):
-        _parse_kernels("always")
+        parse_kernels("always")
 
 
 def test_a_run_shows_the_engine_of_each_step(tmp_path, plain, caplog, monkeypatch):

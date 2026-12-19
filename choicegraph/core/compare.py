@@ -159,7 +159,7 @@ def compare(scenario: Path, base: Path) -> Comparison:
 # --------------------------------------------------------------------------- summaries
 def _summaries(side: Side) -> dict:
     """The summaries the run declared, by name, as its own config/ has them (empty when it cannot be read)."""
-    from .project import ProjectDecl
+    from .project_decl import ProjectDecl
 
     try:
         config = side.folder / runs.CONFIG
@@ -194,7 +194,7 @@ def _recomputed(side: Side, households: set[int]) -> dict[str, pl.DataFrame]:
             f"{side.folder} was run with outputs: saved_run: false, so its summaries cannot be worked out again "
             f"without the {len(households)} households a run skipped; run it again saving the run"
         )
-    from .project import ProjectDecl
+    from .project_decl import ProjectDecl
 
     decl = ProjectDecl.load(
         runs.project_of(side.folder, side.meta),

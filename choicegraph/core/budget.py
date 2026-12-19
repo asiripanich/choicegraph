@@ -30,7 +30,7 @@ from ..spec import SpecError
 
 if TYPE_CHECKING:
     from .blocks import Plan
-    from .project import ProjectDecl
+    from .project_decl import ProjectDecl
 
 # ----------------------------------------------------------------------------------------- the figures
 # Own memory in GB is `fixed + households x kb / 1e6` (a Figure). Fit to the full MTC region on a Mac (2.9 million
