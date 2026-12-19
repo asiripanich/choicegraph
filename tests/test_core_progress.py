@@ -110,7 +110,7 @@ def test_mapped_files_are_not_own_memory(tmp_path):
     assert after.own - before.own < 0.2 * size
 
 
-def test_a_block_says_a_short_line_a_step_and_a_heartbeat(caplog, monkeypatch):
+def test_a_block_says_a_short_line_a_step_and_aheartbeat(caplog, monkeypatch):
     """A block's console: one line when a step ends (block label, step n of N, seconds, memory, time in the block), one
     every HEARTBEAT seconds while it runs; the table of the step stays with the logger of the run."""
     from choicegraph.core.blocks import block_label

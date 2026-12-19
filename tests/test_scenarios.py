@@ -10,7 +10,7 @@ import yaml
 
 import choicegraph
 from choicegraph.cli import main
-from choicegraph.core import scenarios
+from choicegraph.core import launch, scenarios
 from choicegraph.core.extends import Layer, config_rows
 from choicegraph.core.graph import describe
 from choicegraph.core.project_decl import ProjectDecl
@@ -228,10 +228,9 @@ def test_a_scenario_starts_cold_when_the_base_ran_otherwise(loop, capsys):
 
 
 def test_several_scenarios_run_one_after_another(loop, capsys, monkeypatch):
-    import choicegraph.cli as cli
 
     ran: list[list[str]] = []
-    monkeypatch.setattr(cli, "_run_child", lambda argv: ran.append(argv) or (3 if "dear" in argv else 0))
+    monkeypatch.setattr(launch, "_run_child", lambda argv: ran.append(argv) or (3 if "dear" in argv else 0))
     assert main(["run", str(loop), "--scenario", "dear,cheap", "-q", "--no-compile"]) == 1  # one of them failed
     assert ran == [["run", str(loop), "-q", "--no-compile", "--scenario", n] for n in ("dear", "cheap")]
     out = capsys.readouterr().out
