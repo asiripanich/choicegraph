@@ -47,6 +47,7 @@ def fetch(cache: Path, source: str, sha256: dict[str, str]) -> dict[str, Path]:
     out = {}
     for name, want in sha256.items():
         path = out[name] = cache / name
+        path.parent.mkdir(parents=True, exist_ok=True)
         for attempt in (1, 2):
             if not path.exists():
                 _download(f"{source}/{name}", path)

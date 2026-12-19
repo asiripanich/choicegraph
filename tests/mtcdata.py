@@ -78,3 +78,31 @@ def toy_roads(zones: int = ZONES) -> pl.DataFrame:
             columns[f"closed_{cls}_PAY_{period}"] = np.zeros(len(rows), bool)
             columns[f"closed_{cls}_FREE_{period}"] = np.zeros(len(rows), bool)
     return pl.DataFrame(columns)
+
+
+def toy_transit(zones: int = ZONES) -> tuple[pl.DataFrame, pl.DataFrame]:
+    """Transit for toy_roads' grid, in the columns of the MTC transit tables (see mtc_small's transit_segments):
+    a bus along each row and each column of junctions and a train down the first column, both ways, and walks on
+    every road.
+    Invented, as the roads are."""
+    side = int(np.ceil(np.sqrt(zones)))
+    lines = []  # name, type, mode, junctions
+    for r in range(side):
+        row = [2000 + r * side + c + 1 for c in range(side) if r * side + c + 1 <= zones]
+        down = [2000 + k * side + r + 1 for k in range(side) if k * side + r + 1 <= zones]
+        lines += [(f"bus {r}", "local", 21, row), (f"bus {r} back", "local", 21, row[::-1])]
+        lines += [(f"bus down {r}", "local", 21, down), (f"bus up {r}", "local", 21, down[::-1])]
+    column = [2000 + r * side + 1 for r in range(side) if r * side + 1 <= zones]
+    lines += [("train", "heavy_rail", 120, column), ("train back", "heavy_rail", 120, column[::-1])]
+    rows = []
+    for name, kind, mode, nodes in lines:
+        for seq, (a, b) in enumerate(zip(nodes, nodes[1:], strict=False)):
+            rows.append((name, kind, mode, seq, a, b, True, True, 2.0 if kind == "heavy_rail" else 5.0, 1.0))
+    segments = pl.DataFrame(
+        rows,
+        schema=["line", "type", "mode", "seq", "from_node", "to_node", "board", "alight", "minutes", "distance"],
+        orient="row",
+    ).with_columns(*(pl.lit(10.0).alias(f"headway_{p}") for p in ("EA", "AM", "MD", "PM", "EV")))
+    roads = toy_roads(zones)
+    walks = roads.select(pl.col("link_id").alias("walk_id"), "from_node", "to_node", "distance")
+    return segments.select(pl.int_range(1, pl.len() + 1).alias("segment_id"), pl.all()), walks

@@ -12,7 +12,7 @@ scenarios side by side on one machine.
 | ActivitySim models | works | every ActivitySim 1.6 step of prototype_mtc, [full parity](performance.md#parity-with-activitysim) on its 5,000 households |
 | Import ActivitySim configs | in progress | `choicegraph import activitysim` makes a project from a configs folder; its report lists what is not converted yet |
 | Compiled kernels | works | every MTC model step computes its utilities in a Numba kernel; `choicegraph compile` builds them ahead of a run |
-| Demand and supply loop | works | [AequilibraE road assignment](extensions/aequilibrae.md), shown on the [MTC example](mtc-loop.md), a 50,000-household sample of the whole Bay Area; roads only, no transit |
+| Demand and supply loop | works | [AequilibraE road assignment](extensions/aequilibrae.md), shown on the [MTC example](mtc-loop.md), a 50,000-household sample of the whole Bay Area; transit riders are assigned to the lines after the loop, and transit skims stay the input ones |
 | Call one model | works | [`cg.model(name)`](models/call.md) computes one model's utilities on a saved run, and again with new coefficients |
 | Checkpoints and resume | works | off by default; `--checkpoint`, `--from`, `--resume-after` |
 | Choosers with no alternative, or blank utilities | works | the run stops and names the clause or the term; opt-in `skip_failed_households` |

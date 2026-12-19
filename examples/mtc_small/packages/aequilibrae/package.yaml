@@ -28,3 +28,24 @@ steps:
       <<: *roads
       matrices: road_trips
       scale: 1169.83   # 9.7486 x 120 (see README.md)
+  # riders on the transit lines, once the loop has settled: transit times don't change with the riders,
+  # so nothing goes back to the models (walk to transit only; drive to transit is not assigned yet)
+  - stage: transit
+    od_matrices:
+      name: transit_trips
+      from: trips
+      mode_column: trip_mode
+      weight: number_of_participants
+      origin: origin
+      destination: destination
+      period: depart_period
+      classes: models/transit.yaml#classes
+  - use: aequilibrae.transit_assign
+    with:
+      matrices: transit_trips
+      periods: [EA, AM, MD, PM, EV]
+      classes: models/transit.yaml#classes
+      walk: {speed: 3, access: 0.75, transfer: 0.75}   # miles an hour, and miles (MTC's Travel Model One)
+      wait: 0.5
+      cores: 4
+      scale: 9.7486   # the example's households to every household of the 25 zones (see README.md)

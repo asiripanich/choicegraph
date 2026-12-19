@@ -8,7 +8,7 @@ import pytest
 import yaml
 
 from choicegraph.cli import main
-from choicegraph.core.compare import compare, road_totals, side_by_side
+from choicegraph.core.compare import compare, road_totals, side_by_side, transit_totals
 from choicegraph.skimstore import write_omx
 from choicegraph.spec import SpecError
 from citydata import copy_city
@@ -95,6 +95,35 @@ def test_trip_matrices_and_road_volumes_are_added_up(city):
     assert am["measure"].to_list() == ["vehicle_distance", "vehicle_hours"] and am["change"].to_list() == [15.0, 1.0]
     lines = result.lines()
     assert any(line.startswith("vehicle distance") and "+15 (+65.2%)" in line for line in lines)
+
+
+def test_transit_riders_are_added_up(city):
+    for name, scale in (("base", 1.0), ("short_walks", 3.0)):
+        out = city / "runs" / name / "outputs" / "transit"
+        out.mkdir()
+        pl.DataFrame(
+            {
+                "segment_id": [1, 2, 1],
+                "line": ["A", "A", "A"],
+                "type": ["local", "local", "local"],
+                "period": ["AM", "AM", "PM"],
+                "minutes": [6.0, 3.0, 6.0],
+                "distance": [1.0, 0.5, 1.0],
+                "boardings": [10.0 * scale, 0.0, 4.0],
+                "load": [10.0 * scale, 10.0 * scale, 4.0],
+            }  # fmt: skip
+        ).write_parquet(out / "transit.parquet")
+    riders = transit_totals(city / "runs" / "base")
+    assert riders.filter((pl.col("period") == "all") & (pl.col("type") == "all")).rows() == [
+        ("all", "all", "boardings", 14.0),
+        ("all", "all", "passenger_hours", 1.9),  # (10 x 6 + 10 x 3 + 4 x 6) / 60
+        ("all", "all", "passenger_distance", 19.0),
+    ]
+    result = compare(city / "runs" / "short_walks", city / "runs" / "base")
+    am = result.transit.filter((pl.col("period") == "AM") & (pl.col("type") == "local"))
+    assert am["measure"].to_list() == ["boardings", "passenger_hours", "passenger_distance"]
+    assert am["change"].to_list() == pytest.approx([20.0, 3.0, 30.0])
+    assert any(line.startswith("transit boardings") and "+20 (+142.9%)" in line for line in result.lines())
 
 
 def test_rows_only_one_run_has_count_zero_and_rows_without_keys_match_in_order():

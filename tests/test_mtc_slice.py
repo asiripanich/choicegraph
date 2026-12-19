@@ -8,7 +8,7 @@ from pathlib import Path
 
 import polars as pl
 import pytest
-from mtcdata import copy_slice, copy_starter, toy_roads
+from mtcdata import copy_slice, copy_starter, toy_roads, toy_transit
 
 from choicegraph.cli import main as cli
 from choicegraph.core.graph import describe
@@ -103,8 +103,23 @@ def test_the_loop_runs_a_pass_on_the_slice(data, tmp_path):
     (project / "project.yaml").write_text(text.replace("max_iterations: 10", "max_iterations: 1"))
     links = tmp_path / "links.parquet"
     toy_roads().write_parquet(links)
-    _run(project, data, "--option", f"links={links}")
+    segments, walks = toy_transit()
+    segments.write_parquet(tmp_path / "transit_segments.parquet")
+    walks.write_parquet(tmp_path / "walk_links.parquet")
+    _run(
+        project,
+        data,
+        "--option",
+        f"links={links}",
+        "--option",
+        f"transit_segments={tmp_path / 'transit_segments.parquet'}",
+        "--option",
+        f"walk_links={tmp_path / 'walk_links.parquet'}",
+    )
     steps = pl.read_csv(project / "runs/base/steps.csv")
-    assert "assign" in set(steps["name"]) and "free_flow" in set(steps["name"])
+    assert {"assign", "free_flow", "transit_assign"} <= set(steps["name"])
     assert steps["iteration"].drop_nulls().n_unique() == 1
     assert _final(project, "final_trips").height > 500
+    riders = pl.read_parquet(project / "runs/base/outputs/aequilibrae/transit.parquet")
+    walked = _final(project, "final_trips").filter(pl.col("trip_mode").str.starts_with("WALK_"))
+    assert walked.height and riders["boardings"].sum() >= walked["number_of_participants"].sum() * 9.7486 * 0.99

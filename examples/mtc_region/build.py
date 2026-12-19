@@ -5,9 +5,9 @@
 
 The data are ActivitySim's prototype_mtc_full example (1,454 zones, 2.8 million households,
 1.0 GB, downloaded once into the cache, which defaults to WORK/cache) and MTC's 2015 road
-network (11 MB). The households are a random sample of that example, or all of them with
+and transit networks (14 MB). The households are a random sample of that example, or all of them with
 --households all. The project extends examples/mtc_small (`extends:` in its project.yaml) with four changes
-(README.md): the data and road folders, the traffic scale that stands the sample for every household,
+(README.md): the data and network folders, the scale that stands the sample for every household,
 one sampled household to explain, and a limit on the loop's passes. Its run: is the loop's with the limit set
 (a project's run: replaces its parent's whole), and its one package file is the loop's aequilibrae package with the scale set,
 so that the models and the loop stay the ones mtc_small has.
@@ -45,7 +45,7 @@ def make_project(
 ) -> Path:
     """A project in `out` that extends the loop example: its project.yaml sets the data, links and skims
     folders, and its one package file is the loop's aequilibrae package.yaml with the trips scaled by `scale`; its run: is the loop's,
-    stopping at `passes`.
+    stopping at `passes`. The transit network's two tables are beside `links`.
 
     The loop stops at `passes` if under 1% of the car trips haven't moved by then. `explain` is a household
     whose reasons the run keeps for `choicegraph explain` (none by default)."""
@@ -55,7 +55,14 @@ def make_project(
     top = {
         "name": "mtc_region",
         "extends": str(loop.resolve()),  # the models, the loop and the road assignment stay the loop's
-        "options": {"data_dir": str(data), "links": str(links), "skim_store": str(skims), "households": None},
+        "options": {
+            "data_dir": str(data),
+            "links": str(links),
+            "transit_segments": str(links.parent / "transit_segments.parquet"),
+            "walk_links": str(links.parent / "walk_links.parquet"),
+            "skim_store": str(skims),
+            "households": None,
+        },
         # household 72220 is the 25-zone example's; the sample may not hold it
         "log": {"reasons": {"households": [explain]} if explain is not None else "none"},
         "chunk_mb": chunk_mb,  # 1,454 zones need smaller parts than 25
@@ -68,10 +75,11 @@ def make_project(
     top["run"] = run  # a project's run: replaces its parent's whole, so it says the loop again
     (out / "project.yaml").write_text(yaml.safe_dump(top, sort_keys=False))
     doc = yaml.safe_load((loop / "packages" / "aequilibrae" / "package.yaml").read_text())
-    assigned = [s for s in doc["steps"] if s.get("use") == "aequilibrae.assign"]
-    if len(assigned) != 1:
-        raise SystemExit(f"{loop}: expected one aequilibrae.assign step, found {len(assigned)}")
-    assigned[0]["with"]["scale"] = round(scale, 4)
+    for use in ("aequilibrae.assign", "aequilibrae.transit_assign"):  # the transit riders have no invented extra
+        assigned = [s for s in doc["steps"] if s.get("use") == use]
+        if len(assigned) != 1:
+            raise SystemExit(f"{loop}: expected one {use} step, found {len(assigned)}")
+        assigned[0]["with"]["scale"] = round(scale, 4)
     package.write_text(yaml.safe_dump(doc, sort_keys=False))
     return out
 
@@ -106,6 +114,7 @@ def main() -> None:
     sys.path.insert(0, str(BENCH))
     import network
     import region
+    import transit
 
     files = region.fetch(cache, region.SOURCE, region.SHA256)
     links = work / "links.parquet"
@@ -113,6 +122,8 @@ def main() -> None:
         raw = network.fetch(cache, network.SOURCE, network.SHA256)
         work.mkdir(parents=True, exist_ok=True)
         network.links_table(network.read_dbf(raw["freeflow_links.dbf"])).write_parquet(links)
+    if not (work / "transit_segments.parquet").exists() or not (work / "walk_links.parquet").exists():
+        transit.build(cache, work)
     everyone = region.count_households(files)
     wanted = everyone if args.households == "all" else int(args.households)
     data = work / "data"

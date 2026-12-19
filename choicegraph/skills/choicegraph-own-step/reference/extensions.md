@@ -119,6 +119,13 @@ STEPS = {
         _writes,
         "skims of the empty roads, so that every model reads skims of one network",
     ),
+    "transit_assign": ExtensionStep(
+        assign_transit,
+        _transit_settings,
+        _transit_reads,
+        lambda opts: [],
+        "assign the transit trips to the lines and write each line's boardings and riders",
+    ),
 }
 ```
 

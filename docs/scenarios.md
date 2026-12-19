@@ -94,6 +94,7 @@ trips_by_mode_count [WALK] sum  16,094          16,108        +14 (+0.1%)
 | `summaries/<name>.csv` | every [summary](models/summaries.md) both runs wrote: its group columns, then each value as `<value>_base`, `<value>_scenario` and `<value>_change` |
 | `trips.csv` | the total of each trip matrix the runs wrote (`.omx`): `file`, `matrix`, `base`, `scenario`, `change` |
 | `roads.csv` | vehicle distance (VMT) and vehicle hours (VHT) by period and over all of them, from the road assignment's `links.parquet` |
+| `transit.csv` | transit boardings, passenger hours and passenger distance by period and line type and over all of them, from the [transit assignment's](extensions/aequilibrae.md#transit-assignment) `transit.parquet` |
 | `runs.csv` | each run's time, peak memory, households skipped and loop passes |
 
 The printed table has those lines, then the summaries that changed most: each with the row that changed most,
@@ -103,8 +104,8 @@ in the other. Vehicle distance needs `distance:` among the [road assignment's](e
 `links:` settings; it is in the unit of that column (miles on MTC's roads).
 
 Households that either run [skipped](models/spec.md#utilities) (`skip_failed_households`) are left out of both: each run is loaded again without them and
-its summaries are worked out afresh, so a skipped household is not counted as a change. The trip matrices and
-the road volumes stay as the runs wrote them.
+its summaries are worked out afresh, so a skipped household is not counted as a change. The trip matrices, the
+road volumes and the transit riders stay as the runs wrote them.
 
 ## Why a change is the scenario's
 

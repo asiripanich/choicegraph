@@ -25,13 +25,15 @@ def test_extends_the_starter_and_holds_only_what_it_changes():
     assert files == [
         "packages/aequilibrae/entities.yaml",
         "packages/aequilibrae/models/classes.yaml",
+        "packages/aequilibrae/models/transit.yaml",
         "packages/aequilibrae/package.yaml",
     ]
     decl = ProjectDecl.load(EXAMPLE)
     assert [layer.folder for layer in decl.chain] == [EXAMPLE, STARTER]
     starter = ProjectDecl.load(STARTER)
-    assert {k: v for k, v in decl.inputs.items() if k != "links"} == starter.inputs
-    assert decl.options == {**starter.options, "links": "inputs/network/links.parquet"}
+    network = {"links", "transit_segments", "walk_links"}
+    assert {k: v for k, v in decl.inputs.items() if k not in network} == starter.inputs
+    assert decl.options == {**starter.options, **{k: f"inputs/network/{k}.parquet" for k in network}}
     assert decl.origins["inputs.zones"] == "activitysim/mtc" and decl.origins["inputs.links"] == "project.yaml"
 
 
@@ -54,17 +56,23 @@ def test_the_loop_runs_the_demand_models_then_the_assignment():
     run = yaml.safe_load((EXAMPLE / "project.yaml").read_text())["run"]
     (loop,) = [e["loop"] for e in run if isinstance(e, dict)]
     assert loop["steps"] == ["activitysim", "aequilibrae.assign"]  # every stage the run does not name, then roads
-    assert [e for e in run if isinstance(e, str)] == ["aequilibrae.free_flow", "activitysim.outputs"]
+    assert [e for e in run if isinstance(e, str)] == [
+        "aequilibrae.free_flow",
+        "aequilibrae.transit",
+        "activitysim.outputs",
+    ]
     package = yaml.safe_load((EXAMPLE / "packages" / "aequilibrae" / "package.yaml").read_text())["steps"]
     assert [s.get("use") or "od_matrices" for s in package] == [
         "aequilibrae.free_flow",
         "od_matrices",
         "aequilibrae.assign",
+        "od_matrices",
+        "aequilibrae.transit_assign",
     ]
-    assert [s.get("stage") for s in package] == ["free_flow", "assign", None]
+    assert [s.get("stage") for s in package] == ["free_flow", "assign", None, "transit", None]
     graph = describe(EXAMPLE)
     assert graph.order_text.startswith("aequilibrae.free_flow → loop demand_supply [activitysim: ")
-    assert graph.order_text.endswith("aequilibrae.assign] → activitysim.outputs")
+    assert graph.order_text.endswith("aequilibrae.assign] → aequilibrae.transit → activitysim.outputs")
 
 
 def _backwards(project: Path) -> list[str]:

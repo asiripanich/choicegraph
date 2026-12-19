@@ -5,6 +5,8 @@
                              <value>_base, <value>_scenario and <value>_change
       trips.csv              each trip matrix's total (file, matrix): base, scenario, change
       roads.csv              vehicle distance and vehicle hours by period, from each run's links.parquet
+      transit.csv            boardings, passenger hours and passenger distance by period and line type, from each
+                             run's transit.parquet
       runs.csv               time, peak memory, households skipped and loop passes of each run
       compare.json           which two runs, and the households left out
 
@@ -14,8 +16,8 @@ repeats (a zone's id). A row that only one run has counts 0 in the other (an emp
 summary, where it is left empty.
 
 Households that either run skipped (skip_failed_households) are left out of both: each run is loaded again
-without them and its summaries are worked out afresh. The trip matrices and the road volumes stay as the runs
-wrote them.
+without them and its summaries are worked out afresh. The trip matrices, the road volumes and the transit riders
+stay as the runs wrote them.
 """
 
 from __future__ import annotations
@@ -63,6 +65,7 @@ class Comparison:
     values: dict[str, str | None] = field(default_factory=dict)  # name -> the value the printed table shows
     trips: pl.DataFrame | None = None
     roads: pl.DataFrame | None = None
+    transit: pl.DataFrame | None = None
     costs: pl.DataFrame | None = None
     left_out: dict[str, int] = field(default_factory=dict)  # households each run skipped, left out of both
     only_one: list[str] = field(default_factory=list)  # summaries that only one run wrote
@@ -74,7 +77,12 @@ class Comparison:
         (folder / "summaries").mkdir(parents=True)
         for name, df in self.summaries.items():
             df.write_csv(folder / "summaries" / f"{name}.csv")
-        for name, table in (("trips", self.trips), ("roads", self.roads), ("runs", self.costs)):
+        for name, table in (
+            ("trips", self.trips),
+            ("roads", self.roads),
+            ("transit", self.transit),
+            ("runs", self.costs),
+        ):
             if table is not None and table.height:
                 table.write_csv(folder / f"{name}.csv")
         about = {
@@ -96,6 +104,11 @@ class Comparison:
         if self.roads is not None:
             for r in self.roads.filter(pl.col("period") == "all").iter_rows(named=True):
                 rows.append((r["measure"].replace("_", " "), *_cells(r["base"], r["scenario"], r["change"])))
+        if self.transit is not None:
+            for r in self.transit.filter((pl.col("period") == "all") & (pl.col("type") == "all")).iter_rows(named=True):
+                rows.append(
+                    (f"transit {r['measure'].replace('_', ' ')}", *_cells(r["base"], r["scenario"], r["change"]))
+                )
         if self.trips is not None and self.trips.height:
             t = self.trips.select(pl.col("base", "scenario", "change").sum())
             rows.append(("trips in the matrices", *_cells(*t.row(0))))
@@ -152,6 +165,7 @@ def compare(scenario: Path, base: Path) -> Comparison:
         out.values[name] = None if summary is None or kind == "python" else (summary.stat or "share")
     out.trips = _trips(a, b)
     out.roads = _roads(a, b)
+    out.transit = _transit(a, b)
     out.costs = _costs(a, b)
     return out
 
@@ -346,6 +360,49 @@ def _roads(a: Side, b: Side) -> pl.DataFrame | None:
     )
     joined = joined.rename({"value": "base", "value_right": "scenario"})
     return joined.select("measure", "period", "base", "scenario", change=pl.col("scenario") - pl.col("base"))
+
+
+def transit_totals(folder: Path) -> pl.DataFrame | None:
+    """Boardings, passenger hours (load times minutes over 60) and passenger distance (load times distance) by
+    period and line type, and over all of them ("all"), from the transit.parquet the transit assignment wrote."""
+    files = sorted((folder / "outputs").glob("*/transit.parquet"))
+    if not files:
+        return None
+    pieces = pl.concat([pl.read_parquet(p) for p in files], how="diagonal_relaxed")
+    measures = {"boardings": pl.col("boardings"), "passenger_hours": pl.col("load") * pl.col("minutes") / 60}
+    if "distance" in pieces.columns:
+        measures["passenger_distance"] = pl.col("load") * pl.col("distance")
+    sums = [v.sum().alias(k) for k, v in measures.items()]
+    by = pieces.group_by("period", "type", maintain_order=True).agg(sums)
+    wide = pl.concat(
+        [
+            by,
+            pieces.group_by("period", maintain_order=True)
+            .agg(sums)
+            .select("period", pl.lit("all").alias("type"), *measures),
+            pieces.group_by("type", maintain_order=True)
+            .agg(sums)
+            .select(pl.lit("all").alias("period"), "type", *measures),
+            pieces.select(pl.lit("all").alias("period"), pl.lit("all").alias("type"), *sums),
+        ]
+    )
+    return wide.unpivot(index=["period", "type"], variable_name="measure", value_name="value")
+
+
+def _transit(a: Side, b: Side) -> pl.DataFrame | None:
+    base, scen = transit_totals(a.folder), transit_totals(b.folder)
+    if base is None and scen is None:
+        return None
+    empty = pl.DataFrame(schema={"period": pl.String, "type": pl.String, "measure": pl.String, "value": pl.Float64})
+    joined = (base if base is not None else empty).join(
+        scen if scen is not None else empty,
+        on=["period", "type", "measure"],
+        how="full",
+        coalesce=True,
+        maintain_order="left",
+    )
+    joined = joined.rename({"value": "base", "value_right": "scenario"})
+    return joined.select("measure", "period", "type", "base", "scenario", change=pl.col("scenario") - pl.col("base"))
 
 
 def _passes(side: Side) -> dict[str, float]:
