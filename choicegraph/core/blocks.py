@@ -39,7 +39,7 @@ from .extensions import find_kind, joins_blocks
 from .progress import PeakWatch
 from .runs import DEFAULT_NAME
 from .. import _cores
-from .team import BlockTeam, Job, TeamError, threads_for
+from .team import BlockTeam, Job, TeamError, hand_over_specs, take_specs, threads_for
 
 if TYPE_CHECKING:
     from .graph import SystemGraph
@@ -548,6 +548,7 @@ def run(
     t0 = time.perf_counter()
     seconds: dict = {}
     peaks: dict = {}
+    specs = hand_over_specs(job)  # every block starts with what this process parsed and compiled
     try:
         if plan.loop is not None:  # the loop runs in passes
             from .passes import run_passes
@@ -604,6 +605,8 @@ def run(
             shared_procs=procs,
         )
     finally:
+        if specs is not None:
+            specs.unlink(missing_ok=True)
         if scratch:
             shutil.rmtree(scratch, ignore_errors=True)
 
@@ -641,10 +644,9 @@ def _shared(rank: int, size: int, job: Job, team) -> dict:
         run_id=job.run_id,
         run_dir=Path(job.run_dir or job.folder) if size == 1 else where / "run",
         team=team,
+        graph=job.extra.get("graph"),  # described once, by the command: a process need not do it again
         **job.options,
     )
-    if job.extra.get("graph") is not None:
-        project.graph = job.extra["graph"]  # described once, by the command: a process need not do it again
     project.warm_prices = job.extra.get("warm_prices")
     project.log.stream_to(where / "log")
     if size > 1 and project.skip._total is None:  # a project with no inputs: every process still adds its share up
@@ -811,6 +813,7 @@ def _block_main(rank: int, blocks: int, at_once: int, conn: Connection, skipped,
     import traceback
 
     try:
+        take_specs(job)
         result = _block(rank, blocks, at_once, skipped, job)
         conn.send(("done", "", result))
     except BaseException as exc:  # noqa: BLE001 - reported to the hub, which raises it

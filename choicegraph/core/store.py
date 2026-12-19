@@ -73,6 +73,10 @@ class KeyIndex:
 
     def values(self, column: pl.Series, keys: pl.Series) -> pl.Series:
         """The column's value at each key's row; null where the key is null or no row has it."""
+        return self.take(column, self.positions(keys))
+
+    def positions(self, keys: pl.Series) -> np.ndarray:
+        """The row of each key, -1 where the key is null or no row has it."""
         valid = keys.is_not_null().to_numpy()
         k = keys.fill_null(0).cast(pl.Int64).to_numpy()
         if self.dense is not None:
@@ -83,9 +87,12 @@ class KeyIndex:
             pos = np.where(valid & (self.sorted[at] == k), self.order[at], -1)
         else:
             pos = np.full(len(k), -1, np.int64)
+        return pos
+
+    def take(self, column: pl.Series, pos: np.ndarray) -> pl.Series:
         found = pos >= 0
         if not found.any():
-            return pl.Series(column.name, [None] * len(k), dtype=column.dtype)
+            return pl.Series(column.name, [None] * len(pos), dtype=column.dtype)
         got = column.gather(np.where(found, pos, 0))
         return (
             got
@@ -1071,6 +1078,19 @@ class Snapshot:
         many slices of rows (the chunks of a step), valid while the world does not change; left out, each hop
         joins the whole table. own: df holds all the rows of `name` as this snapshot does (a derived column's
         rows), so the keys a path's first links lead to are kept for the next path that starts the same."""
+        hops, last = self._resolved(name, path, table)
+        keys = self._walk(name, df, path, hops, indexes, own)
+        target = hops[-1].target if hops else name
+        t = self.columns(target, {last})
+        if last not in t.columns and table is not None:
+            t = table(target)
+        k = self.world._entity(target).key
+        if indexes is not None:
+            return self._index(indexes, target, t).values(t[last], keys).alias(last)
+        return pl.DataFrame({k: keys}).join(t.select(k, last), on=k, how="left", maintain_order="left")[last]
+
+    def _resolved(self, name: str, path: str, table) -> tuple[list, str]:
+        """A link path's links and the column it ends at (see path_values)."""
         decl = self.world.decl
         resolved = decl.resolve_path(name, path)
         if resolved is None and table is not None:  # the path may end at a column a step attached
@@ -1082,16 +1102,45 @@ class Snapshot:
                 resolved = decl.resolve_path(name, path, {current: set(table(current).columns)})
         if resolved is None:
             raise DataError(f"{name}: link path {path!r} does not resolve")
-        hops, last = resolved
-        keys = self._walk(name, df, path, hops, indexes, own)
-        target = hops[-1].target if hops else name
-        t = self.columns(target, {last})
-        if last not in t.columns and table is not None:
-            t = table(target)
-        k = self.world._entity(target).key
-        if indexes is not None:
-            return self._index(indexes, target, t).values(t[last], keys).alias(last)
-        return pl.DataFrame({k: keys}).join(t.select(k, last), on=k, how="left", maintain_order="left")[last]
+        return resolved
+
+    def paths_values(self, name: str, df: pl.DataFrame, paths: list[str], table, indexes: dict) -> list[pl.Series]:
+        """`path_values` of several link paths for the same rows (the paths a chunk of a step reads), each named by
+        its path. The rows of a table that a chain of links leads to are found once, however many paths go that
+        way: `person.age` and `person.household.income` search the persons once, and ten `person.*` columns too."""
+        keys_of: dict[tuple[str, ...], pl.Series] = {}  # a chain of links -> the keys it leads to, per row of df
+        rows_of: dict[tuple[str, ...], tuple[KeyIndex, np.ndarray]] = {}  # and their rows in the table they are in
+
+        def keys(hops: list) -> pl.Series:
+            chain = tuple(h.name for h in hops)
+            if chain not in keys_of:
+                if len(hops) <= 1:
+                    keys_of[chain] = df[hops[0].name] if hops else df[self.world._entity(name).key]
+                else:
+                    link = hops[-1]
+                    source = self.columns(link.source, set())
+                    index, at = rows(hops[:-1], link.source, source)
+                    keys_of[chain] = index.take(source[link.name], at)
+            return keys_of[chain]
+
+        def rows(hops: list, target: str, t: pl.DataFrame) -> tuple[KeyIndex, np.ndarray]:
+            chain = tuple(h.name for h in hops)
+            index = self._index(indexes, target, t)
+            held = rows_of.get(chain)
+            if held is None or held[0] is not index:
+                held = rows_of[chain] = (index, index.positions(keys(hops)))
+            return held
+
+        out = []
+        for path in paths:
+            hops, last = self._resolved(name, path, table)
+            target = hops[-1].target if hops else name
+            t = self.columns(target, {last})
+            if last not in t.columns and table is not None:
+                t = table(target)
+            index, at = rows(hops, target, t)
+            out.append(index.take(t[last], at).alias(path))
+        return out
 
     def _walk(self, name: str, df: pl.DataFrame, path: str, hops: list, indexes: dict | None, own: bool) -> pl.Series:
         """The keys of the rows that a path's links lead to, for each row of df (see path_values)."""

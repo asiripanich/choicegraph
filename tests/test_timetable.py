@@ -257,3 +257,28 @@ def test_logsum_inputs_evaluates_the_submodel_per_alternative_combination():
 def test_logsum_inputs_must_name_alternative_columns():
     with pytest.raises(SpecError):
         _sched_spec(logsum_inputs={"mode": {"period": "chooser.period"}})
+
+
+def test_fits_equals_the_collisions_checked_period_by_period(monkeypatch):
+    """`fits` counts collisions with one matrix product; the reference checks each period's pair of states in
+    turn. Windows hold every state, also the ones only a union of two windows makes (2 | 4 = 6)."""
+    from choicegraph import timetable
+    from choicegraph.timetable import _COLLIDE
+
+    monkeypatch.setattr(timetable, "_FITS_ROWS", 64)  # several slices of the rows, the last one short
+    alts = tdd_alts()
+    rng = np.random.default_rng(4)
+    owners = np.arange(500)
+    tt = Timetable.from_alternatives(alts, owners)
+    tt.windows[:] = rng.choice([0, 0, 0, 2, 4, 6, 7], size=tt.windows.shape).astype(np.int8)
+    tt.windows[0] = 0
+    tt.windows[1] = 7
+    asked = rng.permutation(owners)
+    W = tt.windows[tt.rows(asked)]
+    want = np.ones((len(asked), len(tt.alt_ids)), dtype=bool)
+    for c in range(W.shape[1]):
+        want &= ~_COLLIDE[tt.fp[None, :, c], W[:, None, c]]
+    got = tt.feature("fits", asked)
+    assert got.dtype == bool and np.array_equal(got, want)
+    assert 0 < want.mean() < 1 and want[asked == 0].all() and not want[asked == 1].any()
+    assert np.array_equal(tt.fork().feature("fits", asked), want)  # a fork shares the footprints
