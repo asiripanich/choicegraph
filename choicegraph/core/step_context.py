@@ -145,9 +145,7 @@ class _Prepare:
         for layer in self.layers:
             for group, paths in _in_groups(layer, budget):
                 if paths:
-                    found = [
-                        self.snap.path_values(model.choosers, df, q, self.table, self.indexes).alias(q) for q in paths
-                    ]
+                    found = self.snap.paths_values(model.choosers, df, list(paths), self.table, self.indexes)
                     df = df.with_columns(found)
                 df = df.with_columns([cexpr.to_polars(tree, skims, df.schema).alias(n) for n, tree in group])
                 if paths:

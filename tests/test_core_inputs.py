@@ -221,3 +221,22 @@ def test_a_column_a_location_step_keeps_is_not_asked_of_inputs():
     sandag = Path(choicegraph.__file__).parent / "extensions/activitysim/projects/sandag"
     names = {n.name for n in describe(sandag).needs}
     assert "persons.ptype" in names and "persons.workplace_modechoice_logsum" not in names
+
+
+def test_the_run_command_describes_the_project_once(tmp_path, monkeypatch, capsys):
+    """`choicegraph run` lints, then checks the inputs against what the steps read: one describe serves both."""
+    from choicegraph.cli import main
+    from choicegraph.core import graph
+
+    root = project(tmp_path)
+    calls = []
+    inner = graph._describe
+    monkeypatch.setattr(graph, "_describe", lambda *a, **k: (calls.append(a), inner(*a, **k))[1])
+    assert main(["run", str(root), "-q", "--no-compile"]) == 0
+    assert len(calls) == 1
+    pl.read_parquet(root / "inputs" / "households.parquet").with_columns(INC=pl.lit(None, pl.Float64)).write_parquet(
+        root / "inputs" / "households.parquet"
+    )
+    capsys.readouterr()
+    assert main(["run", str(root), "-q", "--no-compile", "--name", "blank"]) != 0  # the check still reads that graph
+    assert "households.income: no row has a value; use reads it" in capsys.readouterr().out

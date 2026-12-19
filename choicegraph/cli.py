@@ -555,12 +555,11 @@ def cmd_run(args) -> int:
                 package_list(args.packages),
                 run_id=args.name or runs.default_name(decl),
                 run_dir=folder_out if folder_out is not None else scratch[0],
+                graph=graph,  # the one lint made above: the run's cache keeps the columns it says later steps read
                 **option_pairs(args.option, "--option"),
             )
             project.name = saved.name
             project.config_kept = None if saved.folder is None or saved.checkpoint else saved.folder
-            if graph is not None:
-                project.graph = graph  # the run's cache keeps the columns this describes later steps read
             if folder_out is not None and project.outputs.saved_run:
                 saving = Layout(folder_out, flat=bool(args.until))  # --until saves a checkpoint
                 project.log.stream_to(saving.log, None if saving.flat else saving.record)

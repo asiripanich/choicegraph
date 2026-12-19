@@ -243,6 +243,7 @@ class Project:
         build: bool = True,
         run_dir: str | Path | None = None,
         team: Team = ALONE,
+        graph: "SystemGraph | None" = None,  # describe() of this project when the caller has it: not made again
         **data_options,
     ):
         self.decl = decl
@@ -287,7 +288,7 @@ class Project:
         self.results: dict[str, ChoiceSummary] = {}
         self._matrices: dict[str, OdMatrices] = {}  # name -> od_matrices steps read
         self._loop: _LoopState | None = None  # the loop running now
-        self._graph: SystemGraph | None = None  # describe() of this project, made when first needed
+        self._graph: SystemGraph | None = graph  # describe() of this project, made when first needed
         self._places: dict[str, int] | None = None  # step id -> its place in the run order ({}: no clean describe)
         self._later: list[frozenset[tuple[str, str]]] = []  # derived columns read from each step on
         self._whole: list[frozenset[tuple[str, str]]] = []  # derived columns of the tables each step reads whole
@@ -1634,6 +1635,7 @@ class Project:
             **({SKIP_OPTION: meta[SKIP_OPTION]} if meta.get(SKIP_OPTION, "none") != "none" else {}),
             **({} if team.alone and not shared else {SAVED_RUN_OPTION: True}),  # a block is merged from its files
             team=team,
+            graph=None,  # nothing is built here, so nothing asks for it; the caller hands one over when it has it
         )
         catalog, zones = project.world.skim_catalog, project.world.zones  # from project.yaml's skims:
         here = Layout.of(folder)

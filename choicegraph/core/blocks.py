@@ -641,10 +641,9 @@ def _shared(rank: int, size: int, job: Job, team) -> dict:
         run_id=job.run_id,
         run_dir=Path(job.run_dir or job.folder) if size == 1 else where / "run",
         team=team,
+        graph=job.extra.get("graph"),  # described once, by the command: a process need not do it again
         **job.options,
     )
-    if job.extra.get("graph") is not None:
-        project.graph = job.extra["graph"]  # described once, by the command: a process need not do it again
     project.warm_prices = job.extra.get("warm_prices")
     project.log.stream_to(where / "log")
     if size > 1 and project.skip._total is None:  # a project with no inputs: every process still adds its share up
