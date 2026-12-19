@@ -258,7 +258,7 @@ def test_a_choice_among_entities_runs_in_chunks_with_the_same_choices(tmp_path, 
 
 
 def test_shadow_pricing_among_entities_binds_every_chooser_and_says_why(tmp_path):
-    cg, _ = _housing(tmp_path / "city", 0.004)
+    cg, _ = _housing(tmp_path / "city", 0.004, households=200)  # 600 came within a second of the limit on CI
     steps = cg.progress.frame().filter(pl.col("name") == "residential_location")
     assert steps["all_at_once"].to_list() == ["shadow pricing needs every chooser's utilities"]
 

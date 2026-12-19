@@ -18,13 +18,21 @@ that runs a whole simulation counts against the first test that uses it, so the 
 of such a fixture are marked slow once it takes that long. The limit sits above the
 "about a second" rule to leave room for slower CI machines.
 
+Python's full garbage collections are left out of that count. One starts whenever enough objects have
+piled up, in whichever test happens to be running, and takes as long as walking the worker's whole heap
+takes, which has nothing to do with that test (seconds, once slow tests have held millions of objects).
+For the same reason the specs and expressions choicegraph keeps parsed are forgotten when a test module
+ends, so a worker's heap does not grow with every module it runs.
+
 Tests run on every core (pytest-xdist, ``-n auto`` in pyproject.toml); ``-n 0`` runs
 them in one process.
 """
 
+import gc
 import os
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 import pytest
@@ -91,10 +99,27 @@ def quick_limit(request) -> float:
     return _quick_limit(request.config)
 
 
+_FULL_COLLECTIONS = {"cpu": 0.0, "start": 0.0}  # CPU seconds spent in full garbage collections so far
+
+
+def _time_full_collections(phase: str, info: dict) -> None:
+    # a collection runs in the thread that set it off and holds the GIL throughout, so its thread's CPU is its cost
+    if info["generation"] != 2:
+        return
+    if phase == "start":
+        _FULL_COLLECTIONS["start"] = time.thread_time()
+    else:
+        _FULL_COLLECTIONS["cpu"] += time.thread_time() - _FULL_COLLECTIONS["start"]
+
+
+gc.callbacks.append(_time_full_collections)
+
+
 def _cpu_seconds() -> float:
-    """CPU time used so far by this process (all threads) and the child processes it waited for."""
+    """CPU time used so far by this process (all threads) and the child processes it waited for, less the
+    full garbage collections (their cost is the worker's heap, not the test that happened to set one off)."""
     t = os.times()
-    return t.user + t.system + t.children_user + t.children_system
+    return t.user + t.system + t.children_user + t.children_system - _FULL_COLLECTIONS["cpu"]
 
 
 def _measure_cpu(item, phase):
@@ -112,6 +137,26 @@ def pytest_runtest_setup(item):
 @pytest.hookimpl(hookwrapper=True)
 def pytest_runtest_call(item):
     yield from _measure_cpu(item, "call")
+
+
+@pytest.hookimpl(hookwrapper=True)
+def pytest_runtest_teardown(item, nextitem):
+    yield
+    if nextitem is None or nextitem.module is not item.module:  # the module's fixtures are gone too
+        _forget_parsed()
+
+
+def _forget_parsed() -> None:
+    """Drop the specs, compiled models and expression trees choicegraph keeps for files it read. A run reads one
+    project, but a test worker reads hundreds from temporary folders, and the ActivitySim imports alone would
+    leave millions of objects for every full garbage collection after them to walk."""
+    from choicegraph import spec
+    from choicegraph.core import expr, store
+
+    spec._KEPT.clear()
+    store._inner_reads.cache_clear()
+    for name in ("parse", "reads", "_constants_read", "_aggregates", "_inside_aggregates", "_names", "_paths"):
+        getattr(expr, name).cache_clear()
 
 
 @pytest.hookimpl(hookwrapper=True)
