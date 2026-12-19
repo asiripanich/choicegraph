@@ -251,10 +251,11 @@ step does it, and the picker keeps the run in one piece.
 
 The choices are the same as in one process whatever B and K (on 50,000 MTC households, with shadow pricing on and
 off, the saved tables hash the same for B = 1, 4 and 7 and K = 1 and 2). Blocks pay off when the households, not the
-zones, set the peak: at 100,000 households two blocks at once are no better than one piece. A python summary that
-reads a whole table keeps that table whole in the combine phase: name the columns it needs
-(`reads: [trips.auto_distance]`) so that the combine phase loads only those. Blocks do not go with `--from`, `--until` or
-`--checkpoint`.
+zones, set the peak: at 100,000 households two blocks at once are no better than one piece. Each block adds up its
+share of the summaries, and the combine phase puts the shares together. A python summary that reads a household table
+keeps the columns it reads whole in the combine phase: have it take other summaries instead (`summaries: [trips_by_zone]`,
+[Summaries](models/summaries.md)), or name the columns it needs (`reads: [trips.auto_distance]`) so that the combine
+phase loads only those. Blocks do not go with `--from`, `--until` or `--checkpoint`.
 
 The households are counted before the run from the file `inputs:` names for `households` and its `sample:`. A project
 whose households come from a python adapter or a `data:` function cannot be counted, so a budget picks nothing for

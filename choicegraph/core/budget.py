@@ -74,7 +74,8 @@ FIGURES = {
     "block": BLOCK_FIGURE,  # a block: its process, and its households (8.89 GB at 1.44 million, real 8.90)
     # the combine phase without summaries: it stacks the blocks' final tables (3.09 at the full region; real 2.92, 3.05 on a Mac)
     "combine": Figure(0.5, 0.9),
-    # the combine phase of a project with summaries: it also loads every column they read for all households and works
+    # the combine phase of a project with summaries that blocks cannot add up (a python summary that reads a household
+    # table, core.summaries.whole_region): it also loads every column they read for all households and works
     # the summaries out in the one process, 1.1 KB per household for the columns and about as much again for their
     # intermediate columns. Cloud runs of the MTC starter's 24 summaries: 0.66 GB at 100,000 households, 2.05 at
     # 500,000 and 9.64 at 2,875,192 (24 blocks): a line a little above all three (0.79, 2.15 and 10.2). It does not depend on the blocks.

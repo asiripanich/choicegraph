@@ -34,6 +34,7 @@ from typing import TYPE_CHECKING, Any
 
 from .choice import EntityChoice, load_model
 from .decl import OD_MATRICES, StepDecl, step_model
+from .summaries import whole_region
 from .extensions import find_kind, joins_blocks
 from .progress import PeakWatch
 from .runs import DEFAULT_NAME
@@ -84,7 +85,14 @@ class Plan:
     shared_alone: str = (
         ""  # why the shared phase runs in one process whatever --workers says ('' : it may run on several)
     )
-    summaries: int = 0  # how many summaries the run's packages declare: the combine phase loads the columns they read
+    # the summaries the combine phase works out from every household's rows, with why: it loads the columns they read
+    # (the others each block adds up for its households, core.combine)
+    whole_summaries: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def summaries(self) -> int:
+        """How many summaries the combine phase works out from every household's rows."""
+        return len(self.whole_summaries)
 
     def shared_processes(self, at_once: int, blocks: int | None = None) -> int:
         """How many processes run the shared phase: `at_once` (each with its keyed share of the households) when
@@ -142,6 +150,8 @@ class Plan:
                 out.append(f"shared runs in one process: {self.shared_alone}")
             for s in self.in_phase(COMBINE):
                 out.append(f"combine: {s}" + (f" ({s.why})" if s.why else ""))
+        for name, why in self.whole_summaries.items():
+            out.append(f"combine: {name} reads every household's rows ({why})")
         out += self.notes
         return out
 
@@ -184,8 +194,12 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
 
     plan = Plan(graph)
     decl = project.declarations
-    plan.summaries = sum(len(p.summaries) for p in decl.packages.values())
     partitioned = partitioned_entities(decl)
+    for name, pkg in decl.packages.items():
+        for s in pkg.summaries.values():
+            why = whole_region(s, decl, partitioned)
+            if why is not None:
+                plan.whole_summaries[f"{name}.summaries.{s.name}"] = why
     run = project.plan
     order = [(decl.packages[p], i) for p, i in run.steps]
     touched = {t.step: t for t in graph.touched}
@@ -861,6 +875,9 @@ def _block(rank: int, blocks: int, at_once: int, skipped, job: Job) -> dict:
         stop = enter_pass(project, inside, block=True)
         project.run_range(project._upto[0] if project._upto else 0, stop, job.mode)
         project._upto = (stop, False)
+    from .combine import write_sums
+
+    write_sums(project, where)  # the summaries the combine phase adds up, from this block's households
     project.save(where, final=False)
     for log, handler in handlers:
         log.removeHandler(handler)

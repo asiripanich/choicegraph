@@ -862,7 +862,7 @@ def _check_summaries(g: SystemGraph, decl: Declarations, pkg: PackageDecl, made:
     and its Python functions exist."""
     for s in pkg.summaries.values():
         where = f"{pkg.name}/models/summaries.yaml: summaries.{s.name}"
-        for table in s.tables() if s.reads else [s.table]:
+        for table in s.tables() if s.kind == "python" else [s.table]:
             if table not in decl.entities:
                 g.problems.append(f"{where}: {table!r} is not a declared table")
         for table in s.tables():  # a python summary that names columns (trips.auto_distance)
@@ -873,6 +873,13 @@ def _check_summaries(g: SystemGraph, decl: Declarations, pkg: PackageDecl, made:
                         g.problems.append(
                             f"{where}: reads {table}.{col}, which {table} does not declare and no step makes"
                         )
+        for other in s.summaries:
+            if other not in pkg.summaries:
+                g.problems.append(
+                    f"{where}: summaries: names {other!r}, which {pkg.name}'s summaries.yaml does not have"
+                )
+            elif s.name in _summaries_under(pkg, other):
+                g.problems.append(f"{where}: summaries: {other} takes {s.name}, so neither can be worked out first")
         if s.function is not None:
             if not _scan_function(pkg, s.function).found:
                 g.problems.append(f"{where}: python function {s.function!r} not found in the package folder")
@@ -883,6 +890,19 @@ def _check_summaries(g: SystemGraph, decl: Declarations, pkg: PackageDecl, made:
                     g.problems.append(
                         f"{where}: reads {s.table}.{col}, which {s.table} does not declare and no step makes"
                     )
+
+
+def _summaries_under(pkg: PackageDecl, name: str) -> set[str]:
+    """The summaries that summary `name` takes, and the ones those take, and so on."""
+    out: set[str] = set()
+    todo = [name]
+    while todo:
+        s = pkg.summaries.get(todo.pop())
+        for other in s.summaries if s is not None else ():
+            if other not in out:
+                out.add(other)
+                todo.append(other)
+    return out
 
 
 def _python_edges(

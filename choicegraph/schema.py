@@ -540,8 +540,11 @@ SUMMARY = obj(
         "bins": {"anyOf": [{"type": "array", "items": NUM, "minItems": 2}, obj({"start": NUM, "width": NUM}, ())]},
         "by": described(NAMES, "one row for each of their values"),
         "stat": {"enum": ["count", "sum", "mean", "min", "max"]},
-        "python": described(STR, "module.function, which takes the tables under reads:"),
+        "python": described(
+            STR, "module.function, which takes the tables under reads: and the summaries under summaries:"
+        ),
         "reads": NAMES,
+        "summaries": described(NAMES, "other summaries of this package that a python summary takes"),
     }
 )
 SUMMARIES = obj({"summaries": {"type": "object", "additionalProperties": SUMMARY}})

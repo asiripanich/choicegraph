@@ -53,11 +53,32 @@ def test_the_starter_runs_every_step_on_the_slice(whole):
     assert set(trips["tour_id"]) <= set(tours["tour_id"])
 
 
-def test_in_two_blocks_the_starter_makes_the_same_tables(whole, data, tmp_path):
+def test_in_two_blocks_the_starter_makes_the_same_tables(whole, data, tmp_path, monkeypatch):
     """Households are drawn by their own streams, so the blocks choose what the one piece did, but for the trips'
-    departure times (which a block's own tours shift): the same rows, the same tours."""
+    departure times (which a block's own tours shift): the same rows, the same tours. Each block adds up its share of
+    the summaries, so the combine phase loads no household table for them, and what they add up to is what the
+    summaries of the saved run's whole tables are."""
+    from choicegraph.core import combine
+    from choicegraph.core.project import Project
+
     project = copy_starter(tmp_path / "mtc")
+    with (project / "project.yaml").open("a") as f:
+        f.write("outputs: {saved_run: true}\n")  # keeps the tables, to work the summaries out again below
+    loaded = []
+    needed = combine.needed
+    monkeypatch.setattr(combine, "needed", lambda *a: loaded.append(needed(*a)) or loaded[-1])
     _run(project, data, "--blocks", "2")
+    assert loaded == [{"zones": {"TOTPOP", "TOTACRE"}}]  # taz_population_density_quintiles reads only zones
+    written = project / "runs/base/outputs/activitysim/summaries"
+    again = Project.load(project / "runs/base").summaries()
+    assert len(again) == len(list(written.glob("*.csv"))) == 29
+    for name, df in again.items():
+        blocks = pl.read_csv(written / f"{name}.csv", schema=df.schema)
+        for column in df.columns:
+            if df[column].dtype == pl.Float64:
+                assert blocks[column].to_list() == pytest.approx(df[column].to_list(), rel=1e-9, nan_ok=True), name
+            else:
+                assert blocks[column].to_list() == df[column].to_list(), (name, column)
     assert (project / "runs/base/steps-b1.log").exists() and (project / "runs/base/steps-b2.log").exists()
     for name in FINAL:
         a, b = _final(whole, name), _final(project, name)
