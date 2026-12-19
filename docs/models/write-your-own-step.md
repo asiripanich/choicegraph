@@ -64,7 +64,7 @@ household, at the end of the run, and writes a table to `outputs/<package>/summa
 :caption: packages/mysteps/models/summaries.yaml
 ```
 
-:::{tip}
+:::{important}
 **Name the columns a summary reads**, `reads: [households.auto_ownership, households.cars_per_worker]`, and only
 those columns are loaded. `reads: [households]` works too, in one piece and in blocks, but loads every column of
 households and the columns of other tables that its derived columns read.
