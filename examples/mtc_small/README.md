@@ -65,7 +65,7 @@ Each mode may ride its own line type and the ones below it (local bus; light rai
 commuter rail), as in Travel Model One, and walks at most 0.75 miles to a stop and between stops. Every pass, the
 road assignment skims each mode on the roads it found, by optimal strategies, into MTC's walk to transit skims
 (`WLK_LOC_WLK_TOTIVT` and the rest, in hundredths of a minute; `WLK_TRN_WLK` is any line). A mode's key time
-(`KEYIVT`, which says whether the mode is available) counts where at least half its riders take its key lines.
+(`KEYIVT`, which says whether the mode is available) counts where at least a quarter of its riders take its key lines.
 Riders pick their lines as MTC's skims do: a minute walking or waiting feels like two, each boarding after the
 first like 20 more minutes, and a minute on another mode's line up to 1.5 (`perceived:`); the skims hold the
 real minutes.
@@ -74,5 +74,5 @@ Fares, and drive to transit skims, are still the example's own.
 After the loop, `transit_assign` puts the walk to transit trips on the lines, with the last pass's bus times. It
 scales the trips by 9.7486 only (all the households of the 25 zones, no invented extra). The run's
 `outputs/aequilibrae/transit.parquet` has each piece of a line's boardings, alightings and riders by period and
-mode, and `choicegraph compare` adds up boardings and passenger hours. On the 5,000 households, about 60,000
-boardings a day (the busiest lines are Muni's 38R, F, 30 and N). Drive to transit trips are not assigned yet.
+mode, and `choicegraph compare` adds up boardings and passenger hours. On the 5,000 households, about 64,000
+boardings a day (the busiest lines are Muni's 38R, F and 9). Drive to transit trips are not assigned yet.

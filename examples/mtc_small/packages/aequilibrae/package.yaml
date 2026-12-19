@@ -18,7 +18,8 @@ steps:
         walk: {speed: 3, access: 0.75, transfer: 0.75}   # miles an hour, and miles (MTC's Travel Model One)
         wait: 0.5            # the share of the headway a rider waits on average
         per_minute: 100      # MTC's skims are in hundredths of a minute
-        ride_share: 0.5      # a mode's key time (KEYIVT) counts where half its riders take its key lines
+        ride_share: 0.25     # a mode's key time (KEYIVT) counts where a quarter of its riders take its key lines
+        # (0.25 came closest to MTC's skims and mode shares in the 25 zones; 0.5 left out real light rail trips)
         # riders pick routes as MTC's skims do: a minute walking or waiting feels like 2, each boarding
         # after the first like 20 more (TransitSkims.job); each class adds how its other lines feel
         perceived: {walk: 2, wait: 2, transfer: 20}
