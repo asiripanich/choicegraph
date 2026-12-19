@@ -308,14 +308,20 @@ def test_shared_processes_divide_the_blocks_the_budget_rounds_up_and_the_user_is
 
 
 def test_workers_is_a_number_or_auto(tmp_path, capsys):
-    from choicegraph.cli import _workers, main
+    from choicegraph.cli import main
+    from choicegraph.core.launch import parse_workers
     from choicegraph.spec import SpecError
 
-    assert _workers(None) is None and _workers("1") is None and _workers("3") == 3 and _workers("AUTO") == "auto"
+    assert (
+        parse_workers(None) is None
+        and parse_workers("1") is None
+        and parse_workers("3") == 3
+        and parse_workers("AUTO") == "auto"
+    )
     with pytest.raises(SpecError, match="a number or auto"):
-        _workers("many")
+        parse_workers("many")
     with pytest.raises(SpecError, match="at least 1"):
-        _workers("0")
+        parse_workers("0")
     project = city_project(tmp_path)
     assert main(["run", str(project), "--workers", "many"]) == 1
     assert "a number or auto" in capsys.readouterr().out
