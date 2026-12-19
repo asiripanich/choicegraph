@@ -119,29 +119,30 @@ def test_a_file_of_specs_that_cannot_be_written_or_read_only_costs_the_parsing(s
     assert compile_model(load_spec(spec)).parameter("b", ()) == 1.0
 
 
-def _kept_at_start(rank, size, job, team):
-    """In a process a job started: how many entries it holds before it reads anything, and what a spec gives."""
-    from choicegraph import engine
+def test_a_block_starts_with_the_specs_the_hub_parsed_and_compiled(spec, tmp_path, monkeypatch):
+    import multiprocessing
+
     from choicegraph import spec as specs
-
-    held = len(specs._KEPT)
-    specs._load_spec = engine._compile_model = _fail
-    return held, compile_model(load_spec(job.options["spec"])).parameter("b", ())
-
-
-def test_a_process_started_for_a_job_starts_with_its_starters_specs(spec, tmp_path, monkeypatch):
-    from choicegraph import spec as specs
-    from choicegraph.core.team import SPECS, Job, hand_over_specs, run_alone
+    from choicegraph.core import blocks
+    from choicegraph.core.team import SPECS, Job, hand_over_specs
 
     monkeypatch.setattr(specs, "_KEPT", {})
-    job = Job("p", None, "run", "micro", {"spec": str(spec)}, str(tmp_path), "")
+    job = Job("p", None, "run", "micro", {}, str(tmp_path), "")
     assert hand_over_specs(job) is None and SPECS not in job.extra  # nothing kept, nothing handed over
     compile_model(load_spec(spec))
     path = hand_over_specs(job)
     assert path is not None and path.exists() and job.extra[SPECS] == str(path)
+    held = []
+    monkeypatch.setattr(blocks, "_block", lambda *_: held.append(len(specs._KEPT)) or {})
     try:
-        assert run_alone(job, _kept_at_start) == (2, 1.0)
+        for there in (True, False):  # without the file a block starts with nothing, and parses
+            monkeypatch.setattr(specs, "_KEPT", {})  # a process that has just started
+            if not there:
+                path.unlink()
+            mine, theirs = multiprocessing.Pipe()
+            blocks._block_main(0, 1, 1, theirs, None, job)
+            assert mine.recv()[0] == "done"
+            mine.close()
     finally:
-        path.unlink()
-    with pytest.raises(AssertionError, match="parsed or compiled again"):  # without the file, it parses
-        run_alone(Job("p", None, "run", "micro", {"spec": str(spec)}, str(tmp_path), ""), _kept_at_start)
+        path.unlink(missing_ok=True)
+    assert held == [2, 0]

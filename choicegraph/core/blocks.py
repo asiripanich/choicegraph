@@ -548,7 +548,7 @@ def run(
     t0 = time.perf_counter()
     seconds: dict = {}
     peaks: dict = {}
-    specs = hand_over_specs(job)  # every process of the run starts with what this one parsed and compiled
+    specs = hand_over_specs(job)  # every block starts with what this process parsed and compiled
     try:
         if plan.loop is not None:  # the loop runs in passes
             from .passes import run_passes
