@@ -48,7 +48,7 @@ pl.read_csv(asim / "final_trips.csv", infer_schema_length=None).select(
     f"""
 import numpy as np
 import polars as pl
-from choicegraph import Skims
+from choicegraph.data import Skims
 
 W = {str(work)!r}
 

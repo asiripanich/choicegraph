@@ -20,7 +20,7 @@ entities:
 DATA = """
 import numpy as np
 import polars as pl
-from choicegraph import Skims
+from choicegraph.data import Skims
 
 def build(world, **_):
     zones = [1, 2, 3, 4, 5]
