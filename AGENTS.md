@@ -94,7 +94,9 @@ Tables a run writes for other tools are one such step, `use: activitysim.write_t
 A model kind binds models only through `step.chunks`/`step.row_chunks`, or `step.all_at_once(reason)`; a bind
 outside core's chunker inside a model step stops the run (`engine.BIND_GATE`, `tests/test_core_bind_gate.py`).
 Tests read the small test city in `tests/data/city` (`copy_city`, and `copy_loop` for a demand and supply loop, in
-`tests/citydata.py`), never `examples/` and never a download. The benchmark tier reads `CHOICEGRAPH_BENCH_DATA`.
+`tests/citydata.py`), never `examples/` and never a download. The MTC starter and `examples/mtc_small`'s loop are run whole on a checked-in slice
+of prototype_mtc (`tests/data/mtc`, helpers in `tests/mtcdata.py`, `tests/test_mtc_slice.py`), and the importer tests read ActivitySim's configs in
+`tests/data/asim_configs`. The benchmark tier reads `CHOICEGRAPH_BENCH_DATA`.
 
 ## Map
 
@@ -119,7 +121,9 @@ examples/mtc_small/                                  # prototype_mtc's 5,000 hou
 examples/own_code/                                   # the MTC starter with a project Python step (cars_per_worker), summaries and the pip extension cg_av (kind av.target_share, AV ownership); its README has the commands (needs data)
 scripts/                                             # repository tooling, such as update_agents_md.py
 tests/                                               # pytest suite; tiers and markers in tests/conftest.py; data/ and toy_data.py hold what tests read
+tests/data/asim_configs/                             # ActivitySim 1.6.0's prototype_mtc, prototype_mwcog and prototype_arc configs, for the importer's tests
 tests/data/city/                                     # the one-year test city: travel, land use and housing on synthetic data; tests copy it
+tests/data/mtc/                                      # a slice of prototype_mtc (25 zones, 200 households, skims) for whole runs of the MTC starter; README.md says where it comes from
 ```
 <!-- END GENERATED: map -->
 

@@ -26,7 +26,10 @@ NAMED = {
 def _repo_files():
     for f in sorted(ROOT.glob("**/*.yaml")):
         rel = f.relative_to(ROOT).as_posix()
-        if rel.startswith((".", "benchmarks/activitysim/activitysim_configs")) or "/." in rel:
+        if (
+            rel.startswith((".", "benchmarks/activitysim/activitysim_configs", "tests/data/asim_configs"))
+            or "/." in rel
+        ):
             continue
         kind = NAMED.get(f.name)
         if kind is None and f.name in NOT_MODELS:
