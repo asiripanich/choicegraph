@@ -1347,6 +1347,31 @@ class BoundModel:
             warm({r.skim for r in refs if r.pinned == period}, {period})
 
     # ---- data resolution -------------------------------------------------
+    def _skim_block(self, ref: Ref, period: PeriodGroups, outbound: bool) -> np.ndarray | None:
+        """A skim between every chooser's origin and every row of the alternatives table, shape (choosers,
+        alternatives), read as one block of the matrix (its rows, then its columns) instead of a cell at a time.
+        The cells are the ones `lookup` reads. None when the read is not that plain: a drawn sample, more than
+        one period among the choosers, origins that are not whole numbers, or skims with no whole matrix (two
+        zone levels) or that are not `Skims` (a wrapper with its own `lookup`)."""
+        skims = self._skims(ref)
+        if self.drawn is not None or self.alt_ids.ndim != 1:
+            return None
+        if not isinstance(skims, Skims) or skims.whole is not skims or not isinstance(period, PeriodGroups):
+            return None
+        orig = np.asarray(self._od("orig"))
+        if orig.ndim != 1 or orig.dtype.kind not in "iu":
+            return None
+        if ref.pinned is not None:
+            label = ref.pinned
+        else:
+            used = np.unique(period.codes)
+            if len(used) != 1:
+                return None
+            label = str(period.labels[used[0]])
+        o, d = skims.positions(orig), skims.positions(np.asarray(self.alt_ids))
+        block = skims.block(ref.skim, label, o, d) if outbound else skims.block(ref.skim, label, d, o).T
+        return np.asarray(block, dtype=float)
+
     def _skims(self, ref: Ref) -> Skims:
         if self.ctx.skims is None:
             raise DataError(f"{self.spec.name}: {ref} reads a skim, but the data context has no skims")
@@ -1395,12 +1420,14 @@ class BoundModel:
             orig, period = self._od("orig"), self._od("period")
             if template:
                 shape = (self.n, self.J)
-                out = self._skims(ref).lookup(
-                    ref.skim,
-                    np.broadcast_to(orig[:, None], shape),
-                    np.broadcast_to(self._per_row(self.alt_ids), shape),
-                    _pinned(ref, period.broadcast(shape), shape),
-                )
+                out = self._skim_block(ref, period, True)
+                if out is None:
+                    out = self._skims(ref).lookup(
+                        ref.skim,
+                        np.broadcast_to(orig[:, None], shape),
+                        np.broadcast_to(self._per_row(self.alt_ids), shape),
+                        _pinned(ref, period.broadcast(shape), shape),
+                    )
             else:
                 out = self._skims(ref).lookup(ref.skim, orig, self._od("dest"), _pinned(ref, period, (self.n,)))
         elif ref.ns == "alt":  # a column of the alternatives table
@@ -1414,13 +1441,15 @@ class BoundModel:
             per = self._od("back_period" if back else "period")
             outbound = ref.ns == "od_back"  # origin -> destination, else destination -> origin
             if template:  # each alternative is the destination
-                shape = (self.n, self.J)
-                o, d = (
-                    np.broadcast_to(self._od("orig")[:, None], shape),
-                    np.broadcast_to(self._per_row(self.alt_ids), shape),
-                )
-                o, d = (o, d) if outbound else (d, o)
-                out = self._skims(ref).lookup(ref.skim, o, d, _pinned(ref, per.broadcast(shape), shape))
+                out = self._skim_block(ref, per, outbound)
+                if out is None:
+                    shape = (self.n, self.J)
+                    o, d = (
+                        np.broadcast_to(self._od("orig")[:, None], shape),
+                        np.broadcast_to(self._per_row(self.alt_ids), shape),
+                    )
+                    o, d = (o, d) if outbound else (d, o)
+                    out = self._skims(ref).lookup(ref.skim, o, d, _pinned(ref, per.broadcast(shape), shape))
             else:
                 o, d = (self._od("orig"), self._od("dest")) if outbound else (self._od("dest"), self._od("orig"))
                 out = self._skims(ref).lookup(ref.skim, o, d, _pinned(ref, per, (self.n,)))
