@@ -671,9 +671,9 @@ def _add_step(
             f"{chooser}{f'[{model.chooser_filter}]' if model.chooser_filter else ''} choose "
             f"{alts}{f'[{model.alt_filter}]' if model.alt_filter else ''}"
         ]
-        if model.capacity:
-            c = model.capacity
-            detail.append(f"capacity: {c.supply}" + (f" for {c.demand}" if c.demand else "") + f", {c.balance}")
+        if model.shadow_pricing:
+            c = model.shadow_pricing
+            detail.append(f"shadow_pricing: {c.supply}" + (f" for {c.demand}" if c.demand else "") + f", {c.balance}")
         reads = model.reads()
         if alts not in decl.entities:
             g.problems.append(f"{where} {spec.name}: alternatives {alts!r} is not a declared entity")

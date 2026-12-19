@@ -53,6 +53,7 @@ from ..rng import RandomStreams
 from ..engine import SAMPLE_KEY, CompiledModel, compile_model
 from ..spec import ChoiceModel, Lookup, SpecError, load_sample_spec, load_spec
 from ..timetable import Timetable
+from .capacity import Solve
 from .rounds import Chain, combine, inside_timetable, owner_link, run_rounds, timetable_for
 from .choice import (
     METHODS,
@@ -1190,6 +1191,12 @@ class Project:
                 streams=self.streams,
                 kind=ctx.mode,
                 table=ctx.table,
+                solve=Solve.of_step(step.options, model.name),
+            )
+        elif "shadow_pricing" in (step.options.get("with") or {}):
+            raise SpecError(
+                f"{model.name}: the core solves with: shadow_pricing: for choices among entities; "
+                f"a zone model solves it with kind: activitysim.location"
             )
         elif model.sequence is not None and model.sequence.timetable is None:
             result = self._run_plain_rounds(model, compiled, ctx)

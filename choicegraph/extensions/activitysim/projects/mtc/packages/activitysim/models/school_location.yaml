@@ -7,9 +7,9 @@ od: {orig: chooser.home_zone_id, period: MD}
 coefficients: school_location.csv
 logsums: {tour_mode_choice: tour_mode_choice.yaml}
 sample: {size: 30, spec: school_location_sample.yaml, cap_at_available: true}
-shadow_price:
+shadow_pricing:
   segment: chooser.school_segment
-  target: >
+  supply: >
     where(chooser.school_segment == 3, dest.COLLFTE + dest.COLLPTE,
           where(chooser.school_segment == 2, dest.HSENROLL, dest.AGE0519))
 

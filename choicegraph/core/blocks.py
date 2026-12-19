@@ -405,7 +405,7 @@ def _meets(project: Project, step: StepDecl, partitioned: frozenset[str]) -> str
         if said:
             return said
     if isinstance(model, EntityChoice) and model.chooser in partitioned:
-        if model.capacity is not None:
+        if model.shadow_pricing is not None:
             return "capacity"
     return ""
 

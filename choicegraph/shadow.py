@@ -1,6 +1,6 @@
 """Shadow prices: zone constants that make modelled attractions match targets.
 
-The spec says a destination model is constrained (``shadow_price:`` with a
+The spec says a destination model is constrained (``shadow_pricing:`` with a
 target column and an optional segment). This module holds the prices
 themselves, as a table by segment and zone, and the update rule
 
@@ -24,7 +24,7 @@ import numpy as np
 import polars as pl
 
 
-ALL = "*"  # segment label when the spec has no shadow_price.segment
+ALL = "*"  # segment label when the spec has no shadow_pricing.segment
 
 
 @dataclass(frozen=True)

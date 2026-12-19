@@ -39,12 +39,12 @@ chooses among them, with ActivitySim's correction for sampling (see
 
 School and workplace location use the `location` kind, which adds ActivitySim's
 shadow pricing when the step asks for it (see [location](kinds.md#location) under Kinds).
-The spec says what each zone should attract, per segment:
+The spec says what each zone supplies, per segment:
 
 ```yaml
-shadow_price:
+shadow_pricing:
   segment: chooser.school_segment
-  target: >
+  supply: >
     where(chooser.school_segment == 3, dest.COLLFTE + dest.COLLPTE,
           where(chooser.school_segment == 2, dest.HSENROLL, dest.AGE0519))
 ```

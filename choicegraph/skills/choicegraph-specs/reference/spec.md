@@ -99,7 +99,7 @@ this (`choicegraph spec show SPEC` prints this grid for any spec):
 
 - `utility:` in a choice among entities takes the same kind of list. A model with
   `alternatives_from:` has one utility for every row of its table, so it takes no `[alt]`.
-- Shadow pricing is not a term. A destination model with a `shadow_price:` block gets
+- Shadow pricing is not a term. A destination model with a `shadow_pricing:` block gets
   each zone's price added to its utility when it runs.
 - `availability:` conditions, `derived:` names and `prepare:` formulas are single
   expressions, not lists.
@@ -190,7 +190,7 @@ utilities:
 
 - A key is a data reference of the chooser (`chooser.x`, or a linked entity's
   `hh.x`). Its name stands for it inside a parameter's `[...]`, in utilities, nest
-  scales and `shadow_price:`, and nowhere else.
+  scales and `shadow_pricing:`, and nowhere else.
 - With `values:`, the list of every value the data takes, `choicegraph lint` checks
   the coefficients file before any data is read: each value needs a matching row,
   with a cell for every alternative that has the term, and no row may name another
@@ -525,9 +525,9 @@ od: {orig: chooser.home_zone_id, period: MD}
 coefficients: workplace_location.csv
 logsums: {tour_mode_choice: tour_mode_choice.yaml}
 sample: {size: 30, spec: workplace_location_sample.yaml, cap_at_available: true}
-shadow_price:
+shadow_pricing:
   segment: chooser.income_segment
-  target: dest.TOTEMP * 0.9
+  supply: dest.TOTEMP * 0.9
 
 alternatives: [zone]
 utilities:
@@ -542,8 +542,10 @@ availability:
   home to it, and `logsum.tour_mode_choice` the mode choice logsum to it.
 - `sample:` has each worker choose among 30 zones drawn from a simpler model
   ([Sampling alternatives](#sampling-alternatives)).
-- `shadow_price:` balances the workers each zone gets against its jobs, by income
-  segment ([location models](https://cg.amarin.dev/extensions/activitysim/location-models.html)).
+- `shadow_pricing:` balances the workers each zone gets against its jobs, by income
+  segment ([location models](https://cg.amarin.dev/extensions/activitysim/location-models.html)). The
+  spec says what each zone supplies; the step says how to solve it, with
+  `with: {shadow_pricing: {method: simulation}}`.
 
 `coefficients:` names a CSV beside the spec, as for any other model. The model has one
 utility for every zone, so the CSV has one `value` column and no alternative columns:
@@ -559,7 +561,7 @@ Values are never written in the spec itself (there is no `parameters:` key); a
 utility that uses `p.` names without a `coefficients:` file is an error.
 
 <details>
-<summary>Choosers and alternatives from any entity, with capacity</summary>
+<summary>Choosers and alternatives from any entity, with shadow prices</summary>
 
 A model can also name its chooser and its alternatives as entities with filters, and
 balance demand against a column of the alternatives:
@@ -571,16 +573,20 @@ alternatives: zones[vacant_dwellings > 0]
 utility:
   - p.access * travel.logsum(zone, purpose=work)
   - p.size   * log(dwellings)
-capacity: {supply: vacant_dwellings, balance: shadow}
+shadow_pricing: {supply: vacant_dwellings, balance: ceiling}
 coefficients: residential_location.csv
 ```
 
-`capacity` balances demand against supply:
+`shadow_pricing` balances demand against supply:
 
-- `balance: target` matches demand to supply shares (shadow pricing),
-- `balance: shadow` treats supply as a ceiling,
-- `balance: price` does the same and turns each balancing constant into a price
+- `balance: match` matches demand to supply shares,
+- `balance: ceiling` treats supply as a ceiling,
+- `balance: price` does the same and turns each shadow price into a price
   change through the price coefficient, so a step can post the new prices.
+
+How it is solved goes on the step, not the spec:
+`with: {shadow_pricing: {max_iterations: 200, damping: 1.0, tolerance: 0.005}}`
+(these are the defaults).
 
 `available:` keeps only the alternatives a chooser can take, in the same words as
 the utility: `available: zone != chooser.home_zone`.
@@ -623,7 +629,7 @@ utilities:
   attributes, where a blank is such a gap.
 - An attribute may read skims, chooser and zone columns, numbers and other
   attributes, in any order; not parameters.
-- `utilities:` and `availability:` read any attribute. `filter:` and `shadow_price:`
+- `utilities:` and `availability:` read any attribute. `filter:` and `shadow_pricing:`
   are worked out once per chooser, so they read only names given for every
   alternative.
 - An attribute can't have the name of a `prepare:` column.

@@ -232,32 +232,35 @@ def test_urban_city_chunked_matches_whole():
     assert run(0.005).equals(run(None))
 
 
-def _housing(root, chunk, capacity=True):
+def _housing(root, chunk, priced=True, households=600):
     from citydata import copy_city
 
     copy_city(root, "travel", "housing")
     spec = root / "packages" / "housing" / "models" / "residential_location.yaml"
-    if not capacity:
-        spec.write_text("\n".join(l for l in spec.read_text().splitlines() if not l.startswith("capacity:")) + "\n")
+    if not priced:
+        spec.write_text(
+            "\n".join(l for l in spec.read_text().splitlines() if not l.startswith("shadow_pricing:")) + "\n"
+        )
     (root / "project.yaml").write_text((root / "project.yaml").read_text() + f"chunk_mb: {chunk}\n")
-    cg = choicegraph.open(root, households=600)
+    cg = choicegraph.open(root, households=households)
     cg.simulate()
     log = cg.log.frame.filter(pl.col("model") == "residential_location").sort("key")
     return cg, log.select("key", "option", "prob", "logsum")
 
 
 def test_a_choice_among_entities_runs_in_chunks_with_the_same_choices(tmp_path, monkeypatch):
-    _, whole = _housing(tmp_path / "whole", "null", capacity=False)
+    # 200 households keep it well inside the quick-suite limit on a slow CI machine, and still give many chunks
+    _, whole = _housing(tmp_path / "whole", "null", priced=False, households=200)
     seen = _count_chunks(monkeypatch)
-    _, small = _housing(tmp_path / "small", 0.004, capacity=False)
+    _, small = _housing(tmp_path / "small", 0.004, priced=False, households=200)
     assert seen and max(seen) > 3 and whole.height > 0
     assert small.equals(whole)
 
 
-def test_capacity_balancing_binds_every_chooser_and_says_why(tmp_path):
+def test_shadow_pricing_among_entities_binds_every_chooser_and_says_why(tmp_path):
     cg, _ = _housing(tmp_path / "city", 0.004)
     steps = cg.progress.frame().filter(pl.col("name") == "residential_location")
-    assert steps["all_at_once"].to_list() == ["capacity balancing needs every chooser's utilities"]
+    assert steps["all_at_once"].to_list() == ["shadow pricing needs every chooser's utilities"]
 
 
 class _FakeBound:

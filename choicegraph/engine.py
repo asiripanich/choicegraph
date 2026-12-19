@@ -810,7 +810,7 @@ def _blank_cells(spec: ChoiceModel, table: pl.DataFrame, needed: set[str]) -> se
         if by_alt.setdefault(name, column) != column:
             raise SpecError(f"{spec.name}: p.{name} is read both with [alt] and without; use two names")
     for name in needed - set(by_alt):
-        by_alt[name] = False  # read by shadow_price or a nest
+        by_alt[name] = False  # read by shadow_pricing or a nest
     alts = spec.alternative_names
     filled: dict[str, set[str]] = {}
     for name, index, _, column in table.iter_rows():
@@ -1910,20 +1910,20 @@ class BoundModel:
     # ---- shadow pricing --------------------------------------------------
     def shadow_segments(self) -> np.ndarray:
         """Shadow price segment label of every chooser ("*" when unsegmented)."""
-        sp = self.spec.shadow_price
+        sp = self.spec.shadow_pricing
         if sp is None:
-            raise SpecError(f"{self.spec.name}: the spec has no shadow_price block")
+            raise SpecError(f"{self.spec.name}: the spec has no shadow_pricing block")
         if sp.segment is None:
             return np.full(self.n, ALL, dtype=object)
         return self._resolve(sp.segment, template=False).astype(str).astype(object)
 
-    def shadow_target_rows(self, segments) -> np.ndarray:
-        """The spec's shadow_price.target per segment and zone, shape (segments, zones),
-        unscaled. The target is evaluated for one chooser of each segment, since it may
+    def shadow_supply_rows(self, segments) -> np.ndarray:
+        """The spec's shadow_pricing.supply per segment and zone, shape (segments, zones),
+        unscaled. The supply is evaluated for one chooser of each segment, since it may
         differ only by segment and zone; a segment with no chooser gets zeros."""
-        sp = self.spec.shadow_price
+        sp = self.spec.shadow_pricing
         if sp is None:
-            raise SpecError(f"{self.spec.name}: the spec has no shadow_price block")
+            raise SpecError(f"{self.spec.name}: the spec has no shadow_pricing block")
         labels = self.shadow_segments().astype(str)
         out = np.zeros((len(segments), len(self.every_alt_id)))
         first: dict[str, int] = {}
@@ -1932,11 +1932,11 @@ class BoundModel:
         rows = [first[str(s)] for s in segments if str(s) in first]
         if rows:
             one = BoundModel(self.compiled, self.ctx, self.choosers[rows], build=False, unit=self.unit)
-            T = np.broadcast_to(np.asarray(one._eval(sp.target.tree, True), float), (len(rows), one.J))
+            T = np.broadcast_to(np.asarray(one._eval(sp.supply.tree, True), float), (len(rows), one.J))
             at = [i for i, s in enumerate(segments) if str(s) in first]
             out[at] = T
         if not np.isfinite(out).all() or (out < 0).any():
-            raise DataError(f"{self.spec.name}: shadow price target {sp.target.source!r} must be finite and >= 0")
+            raise DataError(f"{self.spec.name}: shadow price supply {sp.supply.source!r} must be finite and >= 0")
         return out
 
     def _shadow_term(self, prices: ShadowPrices) -> np.ndarray:
@@ -1948,8 +1948,8 @@ class BoundModel:
         """The same bound model with other shadow prices. The terms and
         the utilities without shadow prices are shared, so each shadow price
         iteration is only a softmax and a sum."""
-        if prices is not None and self.spec.shadow_price is None:
-            raise SpecError(f"{self.spec.name}: shadow prices given but the spec has no shadow_price block")
+        if prices is not None and self.spec.shadow_pricing is None:
+            raise SpecError(f"{self.spec.name}: shadow prices given but the spec has no shadow_pricing block")
         if not hasattr(self, "avail"):
             raise SpecError("with_shadow needs a fully bound model")
         self.utilities()  # make sure the shared base is computed

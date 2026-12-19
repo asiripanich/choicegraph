@@ -74,7 +74,7 @@ def place(size=5, cap=False, sampler=None, shadow=False, **more):
     sampler = compile_model(sampler or spec("place_sample", [*SIZE, *DIST]), COEF)
     sample = {"size": size, "spec": "place_sample.yaml", "cap_at_available": cap}
     if shadow:
-        more["shadow_price"] = {"segment": "chooser.purpose", "target": "dest.jobs"}
+        more["shadow_pricing"] = {"segment": "chooser.purpose", "supply": "dest.jobs"}
     main = spec("place", [*SIZE, *DIST, "logsum.mode"], logsums={"mode": "mode.yaml"}, sample=sample, **more)
     return compile_model(main, COEF, {"mode": mode, SAMPLE_KEY: sampler})
 
@@ -186,4 +186,4 @@ def test_results_by_zone_are_spread_over_every_zone(skims):
     by_zone = spread(two, two.probabilities()).sum(axis=0)
     assert by_zone.shape == (24,) and by_zone.sum() == pytest.approx(80)
     priced = both(place(shadow=True), skims, shadow=ShadowPrices(SMALL, ("work", "shop"), np.zeros((2, 24))))[0]
-    assert priced.shadow_target_rows(("work", "shop")).shape == (2, 24)
+    assert priced.shadow_supply_rows(("work", "shop")).shape == (2, 24)

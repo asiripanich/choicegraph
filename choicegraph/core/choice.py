@@ -13,7 +13,7 @@ Two kinds of model run here:
       utility:
         - p.access * travel.logsum(zone, purpose=work)
         - p.rent   * price
-      capacity: {supply: vacant_floorspace, demand: space_need, balance: price}
+      shadow_pricing: {supply: vacant_floorspace, demand: space_need, balance: price}
 
   Bare names are attributes of the alternative (price is the building's
   price), chooser.x is the chooser's, and package.measure(attr, by=value)
@@ -65,7 +65,7 @@ from ..spec import (
 )
 from . import expr as cexpr
 from .extensions import find_spec_type
-from .capacity import Capacity, CapacityResult, balance
+from .capacity import CapacityResult, EntityShadowPrice, Solve, balance
 from .reasons import keep_mask
 from ..no_alternative import BlankUtilities
 from .skip import SKIPPER, skip_choosers
@@ -94,7 +94,7 @@ class EntityChoice:
     alternatives: str
     alt_filter: str | None
     measures: list[MeasureRef] = field(default_factory=list)
-    capacity: Capacity | None = None
+    shadow_pricing: EntityShadowPrice | None = None
     source: str = ""
 
     @property
@@ -118,10 +118,10 @@ class EntityChoice:
                 chooser |= cexpr.names(cexpr.parse(f))
         if self.alt_filter:
             alt |= cexpr.names(cexpr.parse(self.alt_filter))
-        if self.capacity:
-            alt.add(self.capacity.supply)
-            if self.capacity.demand:
-                chooser.add(self.capacity.demand)
+        if self.shadow_pricing:
+            alt.add(self.shadow_pricing.supply)
+            if self.shadow_pricing.demand:
+                chooser.add(self.shadow_pricing.demand)
         measures = list(self.measures)
         alt |= {m.at for m in self.measures}
         return {"alternatives": alt, "chooser": chooser, "other": other, "measures": {m.measure for m in measures}}
@@ -242,11 +242,13 @@ def parse_entity_choice(raw: dict, source: str = "") -> EntityChoice:
         "alternatives",
         "utility",
         "available",
-        "capacity",
+        "shadow_pricing",
         "coefficients",
         "description",
         "reasons",
     }
+    if "capacity" in unknown:
+        raise SpecError(f"{name}: capacity: is now shadow_pricing:, with the same supply, demand, balance and price")
     if unknown:
         raise SpecError(f"{name}: unknown keys {sorted(unknown)}")
     chooser, cfilter = _split_target(raw["chooser"], f"{name}.chooser")
@@ -257,7 +259,7 @@ def parse_entity_choice(raw: dict, source: str = "") -> EntityChoice:
     spec, measures = _entity_spec(
         name, chooser, alts, raw["utility"], raw.get("available"), coefficients, f"{name}.utility"
     )
-    cap = Capacity.parse(raw["capacity"], name) if raw.get("capacity") else None
+    cap = EntityShadowPrice.parse(raw["shadow_pricing"], name) if raw.get("shadow_pricing") else None
     if "reasons" in raw:
         from .reasons import parse_reasons
 
@@ -799,7 +801,7 @@ def run_named(
     rows next to each other.
 
     shadow: shadow prices (choicegraph.shadow.ShadowPrices) for a spec with a
-    shadow_price block, added to the utilities of the model and its sample model
+    shadow_pricing block, added to the utilities of the model and its sample model
     and explained as the term shadow_price. stream: the name the draws come from,
     when a kind runs the model more than once (each shadow price iteration).
 
@@ -1061,8 +1063,10 @@ def run_entity(
     streams: RandomStreams,
     kind: str = "micro",
     table=None,
+    solve: Solve | None = None,
 ) -> ChoiceResult:
-    """A choice among entities, with capacity balancing when the spec asks for it."""
+    """A choice among entities, with shadow prices when the spec has a shadow_pricing: block
+    (solved as `solve` says: the step's with: {shadow_pricing: ...})."""
     decl = world.decl
     akey = decl.entities[model.alternatives].key
     if model.chooser_filter:
@@ -1089,35 +1093,39 @@ def run_entity(
         model.chooser, choosers=choosers, alternatives=model.alternatives, alt_table=alternatives, table=table
     )
     # choosers given: they may be rows of the alternatives' entity
-    if model.capacity is None:  # in chunks of choosers that fit the step's chunk_mb
+    if model.shadow_pricing is None:  # in chunks of choosers that fit the step's chunk_mb
         parts = [
             _entity_part(model, compiled, bound, alternatives, streams, kind)
             for bound in bound_chunks(compiled, ctx, choosers)
         ]
         return parts[0] if len(parts) == 1 else _concat_results(parts)
-    with all_at_once("capacity balancing needs every chooser's utilities"):
-        return _entity_part(model, compiled, compiled.bind(ctx, choosers), alternatives, streams, kind)
+    with all_at_once("shadow pricing needs every chooser's utilities"):
+        return _entity_part(model, compiled, compiled.bind(ctx, choosers), alternatives, streams, kind, solve)
 
 
-def _entity_part(model: EntityChoice, compiled, bound, alternatives: pl.DataFrame, streams, kind: str) -> ChoiceResult:
-    """The choices of the choosers bound (all of them when the model balances capacity)."""
+def _entity_part(
+    model: EntityChoice, compiled, bound, alternatives: pl.DataFrame, streams, kind: str, solve: Solve | None = None
+) -> ChoiceResult:
+    """The choices of the choosers bound (all of them when the model has shadow prices)."""
     U0 = bound.utilities()
     alt_ids = bound.alt_ids.astype(np.int64)
     w = bound.choosers["weight"].to_numpy().astype(float)
     cap_result, extra = None, None
     names = _term_names(compiled)
-    if model.capacity is not None:
-        cap = model.capacity
+    if model.shadow_pricing is not None:
+        cap, how = model.shadow_pricing, solve or Solve()
         size = bound.choosers[cap.demand].to_numpy().astype(float) if cap.demand else np.ones(bound.n)
         supply = alternatives[cap.supply].to_numpy().astype(float)
-        cap_result = balance(U0, size * w, supply, cap.balance, damping=cap.damping, tol=cap.tol, max_iter=cap.max_iter)
+        cap_result = balance(
+            U0, size * w, supply, cap.balance, damping=how.damping, tol=how.tolerance, max_iter=how.max_iterations
+        )
         c = np.where(np.isfinite(cap_result.constants), cap_result.constants, 0.0)
         if cap.balance == "price":
             cap_result.price_coef = _price_coef(model, compiled, bound, cap.price)
             k = names.index(_strip(_price_key(model, cap.price)))
             extra = {names[k]: (c, True)}  # the premium counts as part of the price term
         else:
-            extra = {"capacity": (c, True)}
+            extra = {"shadow_price": (c, True)}
         U = U0 + cap_result.constants[None, :]
     else:
         U = U0
@@ -1166,7 +1174,7 @@ def _price_coef(model: EntityChoice, compiled: CompiledModel, bound, price: str)
     if b.size and not np.allclose(b, b[0]):
         raise SpecError(
             f"{model.name}: the price coefficient varies by chooser, so one market price per "
-            f"alternative cannot be found; use balance: shadow"
+            f"alternative cannot be found; use balance: ceiling"
         )
     b0 = float(b[0]) if b.size else -1.0
     if b0 >= 0:

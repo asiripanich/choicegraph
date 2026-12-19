@@ -42,9 +42,9 @@ unit: persons
 alternatives_from: zones
 coefficients: workplace_location.csv
 sample: {{size: 4, spec: workplace_location_sample.yaml}}
-shadow_price:
+shadow_pricing:
   segment: chooser.seg
-  target: {TARGET}
+  supply: {TARGET}
 alternatives: [zone]
 utilities:
   - log(1 + {TARGET})
@@ -54,7 +54,7 @@ availability:
 """
 SAMPLE = SPEC.split("sample:")[0] + "alternatives: [zone]" + SPEC.split("alternatives: [zone]")[1]
 SAMPLE = SAMPLE.replace("model: workplace_location\n", "model: workplace_location_sample\n").replace(
-    "shadow_price:\n  segment: chooser.seg\n  target: " + TARGET + "\n", ""
+    "shadow_pricing:\n  segment: chooser.seg\n  supply: " + TARGET + "\n", ""
 )
 
 

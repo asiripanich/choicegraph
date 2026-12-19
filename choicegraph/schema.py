@@ -305,7 +305,7 @@ _STEP_COMMON = {
     "as": AS,
     "link": STR,
     "then": STR,
-    "with": described(ANY_MAP, "the kind's options"),
+    "with": described(ANY_MAP, "the kind's options, or shadow_pricing: (how to solve the spec's shadow prices)"),
     "choosers": STR,
     "reads": NAMES,
     "writes": NAMES,
@@ -452,7 +452,7 @@ CHOICE_SPEC = obj(
             },
             ("size", "spec"),
         ),
-        "shadow_price": obj({"target": STR, "segment": STR}, ("target",)),
+        "shadow_pricing": obj({"supply": STR, "segment": STR, "balance": {"enum": ["match"]}}, ("supply",)),
         "prepare": obj({"derived": EXPRS, "python": NAMES, "adds": NAMES}),
         "probabilities": obj(
             {"table": STR, "match": NAMES, "between": {"type": "object", "additionalProperties": {"type": "array"}}},
@@ -470,8 +470,8 @@ ENTITY_SPEC = obj(
         "alternatives": STR,
         "utility": _UTILITY,
         "available": EXPR,
-        "capacity": obj(
-            {"supply": STR, "demand": STR, "balance": STR, "price": {}, "damping": NUM, "tol": NUM, "max_iter": INT},
+        "shadow_pricing": obj(
+            {"supply": STR, "demand": STR, "balance": {"enum": ["match", "ceiling", "price"]}, "price": {}},
             ("supply",),
         ),
         "coefficients": STR,

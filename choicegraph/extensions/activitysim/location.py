@@ -4,13 +4,14 @@ when the step asks for it (shadow_pricing.yaml, abm/tables/shadow_pricing.py).
 Without with: the kind is a plain destination choice, run as any model step runs.
 With `with: {shadow_pricing: {method: ...}}` the choosers choose, then, up to
 max_iterations - 1 times, the prices are updated from how many chose each zone and
-the choosers choose again, until the fit is good enough. The spec's shadow_price
-block says what each zone should attract (target:, per segment and zone) and which
-chooser column holds the segment (segment:):
+the choosers choose again, until the fit is good enough. The spec's shadow_pricing
+block says what each zone should attract (supply:, per segment and zone, ActivitySim's
+target) and which chooser column holds the segment (segment:). The three methods
+balance it as balance: match does:
 
-    shadow_price:
+    shadow_pricing:
       segment: chooser.school_segment
-      target: where(chooser.school_segment == 3, dest.TOTENR_univ, dest.AGE0519)
+      supply: where(chooser.school_segment == 3, dest.TOTENR_univ, dest.AGE0519)
 
 The three methods of ActivitySim:
 
@@ -138,7 +139,7 @@ def prices_from(saved: pl.DataFrame, bound: BoundModel) -> ShadowPrices:
     for s, z, v in saved.select("segment", "zone", "value").iter_rows():
         if z in pos:
             values[seg[s], pos[z]] = v
-    return ShadowPrices(zones, segments, shadow_term(methods[0], values, bound.shadow_target_rows(segments)))
+    return ShadowPrices(zones, segments, shadow_term(methods[0], values, bound.shadow_supply_rows(segments)))
 
 
 def call_inputs(call, shadow):
@@ -149,12 +150,12 @@ def call_inputs(call, shadow):
     if shadow is None:
         return {}
     if isinstance(shadow, ShadowPrices):
-        if spec.shadow_price is None:
-            raise SpecError(f"{spec.name}: shadow= gives prices to a spec with a shadow_price block")
+        if spec.shadow_pricing is None:
+            raise SpecError(f"{spec.name}: shadow= gives prices to a spec with a shadow_pricing block")
         return {"shadow": shadow}
     if not isinstance(shadow, str) or shadow != "run":
         raise SpecError(f"{spec.name}: shadow= is 'run', None or shadow prices, not {shadow!r}")
-    if spec.shadow_price is None or "shadow_pricing" not in (call.step.options.get("with") or {}):
+    if spec.shadow_pricing is None or "shadow_pricing" not in (call.step.options.get("with") or {}):
         return {}  # the step runs without prices
     project, name = call.project, spec.name
     result = project.results.get(name)
@@ -221,8 +222,8 @@ def _simulate(step, model, compiled, prepared, opts, where) -> ChoiceResult:
         raise SpecError(f"{where}: shadow_pricing.damping must be above 0 and at most 1")
     if not isinstance(sp["scale_targets"], bool):
         raise SpecError(f"{where}: shadow_pricing.scale_targets is true or false, not {sp['scale_targets']!r}")
-    if compiled.spec.shadow_price is None:
-        raise SpecError(f"{where}: shadow_pricing: needs a shadow_price block (target:, segment:) in the spec")
+    if compiled.spec.shadow_pricing is None:
+        raise SpecError(f"{where}: with: shadow_pricing: needs a shadow_pricing block (supply:, segment:) in the spec")
     if sp["method"] == "simulation" and step.mode != "micro":
         raise SpecError(f"{where}: the simulation method chooses again for some choosers, so it runs in micro mode")
     return _ShadowPricing(step, compiled, prepared, zones, sp).run()
@@ -274,7 +275,7 @@ class _ShadowPricing:
             labels.append(part)
             new = tuple(dict.fromkeys(part.tolist()) - targets.keys())
             if new:
-                for segment, row in zip(new, bound.shadow_target_rows(new), strict=True):
+                for segment, row in zip(new, bound.shadow_supply_rows(new), strict=True):
                     targets[segment] = row
         ids, text = np.concatenate(keys), np.concatenate(labels)
         order = np.argsort(ids)

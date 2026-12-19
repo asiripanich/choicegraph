@@ -43,9 +43,9 @@ unit: persons
 alternatives_from: zones
 coefficients: workplace_location.csv
 sample: {{size: 4, spec: workplace_location_sample.yaml}}
-shadow_price:
+shadow_pricing:
   segment: chooser.seg
-  target: {TARGET}
+  supply: {TARGET}
 alternatives: [zone]
 utilities:
   - log(1 + {TARGET})
@@ -202,12 +202,20 @@ def test_simulation_needs_micro(tmp_path):
         cg.simulate(mode="fractional")
 
 
-def test_needs_a_shadow_price_block(tmp_path):
+def test_needs_a_shadow_pricing_block(tmp_path):
     proj = make(tmp_path, "{shadow_pricing: {method: ctramp}}")
     spec = proj / "packages" / "work" / "models" / "workplace_location.yaml"
-    text = spec.read_text().replace("shadow_price:\n  segment: chooser.seg\n  target: " + TARGET + "\n", "")
+    text = spec.read_text().replace("shadow_pricing:\n  segment: chooser.seg\n  supply: " + TARGET + "\n", "")
     spec.write_text(text)
-    with pytest.raises(SpecError, match="shadow_price block"):
+    with pytest.raises(SpecError, match="shadow_pricing block"):
+        choicegraph.open(proj).simulate()
+
+
+def test_the_old_block_name_says_the_new_one(tmp_path):
+    proj = make(tmp_path)
+    spec = proj / "packages" / "work" / "models" / "workplace_location.yaml"
+    spec.write_text(spec.read_text().replace("shadow_pricing:\n", "shadow_price:\n"))
+    with pytest.raises(SpecError, match="shadow_price: is now shadow_pricing:"):
         choicegraph.open(proj).simulate()
 
 
@@ -220,7 +228,7 @@ def test_target_formula_reads_parameters_by_segment():
             "model": "w",
             "unit": "persons",
             "alternatives_from": "zones",
-            "shadow_price": {"segment": "chooser.seg", "target": "p.size[chooser.seg] * dest.jobs1"},
+            "shadow_pricing": {"segment": "chooser.seg", "supply": "p.size[chooser.seg] * dest.jobs1"},
             "alternatives": ["zone"],
             "utilities": ["log(1 + dest.jobs1)"],
         }
@@ -232,7 +240,7 @@ def test_target_formula_reads_parameters_by_segment():
         {"zones": zones, "persons": persons}, {"zones": "zone_id", "persons": "person_id"}, {}, None, "zones"
     )
     bound = compile_model(spec, coefs).bind(ctx)
-    np.testing.assert_allclose(bound.shadow_target_rows(("1", "2", "3")), [[10, 20, 30], [5, 10, 15], [0, 0, 0]])
+    np.testing.assert_allclose(bound.shadow_supply_rows(("1", "2", "3")), [[10, 20, 30], [5, 10, 15], [0, 0, 0]])
 
 
 # ---------------------------------------------------------------- saved prices, samples

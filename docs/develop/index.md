@@ -64,7 +64,7 @@ choosers reach through links, are in their stored narrow types, so read a value 
 `bound.kept`; `variants` binds each chunk once for each mapping of column to value, so a chunk is
 prepared once for a kind that runs the model several ways on it, such as occupancy levels). A kind that
 calls the model more than once on the same
-rows (shadow prices, capacity rounds) makes `prepared = step.prepare(model, rows=None)` once, so the
+rows (shadow price rounds) makes `prepared = step.prepare(model, rows=None)` once, so the
 python prepare function and the related tables are made once, and calls `prepared.run(compiled, ...)`
 or `prepared.model_chunks(compiled, ...)` as often as it needs; `prepared.only(keys)` and
 `prepared.with_rows(rows)` run on some of the rows or on rows it changed,
@@ -76,7 +76,7 @@ With choosers it prepared itself, it binds through
 `step.chunks(compiled, data, choosers)`, which yields the model bound to one chunk of
 choosers at a time, or cuts its own rows with `step.row_chunks(frame, bytes_per_row)` when its
 memory is not one plain bind. `together=` keeps a group's rows (a household's persons) in one
-chunk. A computation that needs every row at once (capacity balancing) runs
+chunk. A computation that needs every row at once (shadow prices on a choice among entities) runs
 inside `with step.all_at_once("why"):`, and the reason shows in the step's row of steps.csv.
 A kind that binds a model to its choosers any other way stops the run with an error naming
 the step, and `tests/test_core_bind_gate.py` lists the few places in the shipped extensions

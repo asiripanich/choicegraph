@@ -524,9 +524,9 @@ unit: persons
 alternatives_from: zones
 coefficients: work_location.csv
 sample: {size: 4, spec: work_location_sample.yaml}
-shadow_price:
+shadow_pricing:
   segment: chooser.has_licence
-  target: WORK_TARGET
+  supply: WORK_TARGET
 alternatives: [zone]
 utilities:
   - log(1 + WORK_TARGET)
@@ -537,7 +537,7 @@ availability:
 WORK_LOCATION_SAMPLE = (
     (WORK_LOCATION.split("sample:")[0] + "alternatives: [zone]" + WORK_LOCATION.split("alternatives: [zone]")[1])
     .replace("model: work_location\n", "model: work_location_sample\n")
-    .replace("shadow_price:\n  segment: chooser.has_licence\n  target: (20 + 100 * dest.is_cbd)\n", "")
+    .replace("shadow_pricing:\n  segment: chooser.has_licence\n  supply: (20 + 100 * dest.is_cbd)\n", "")
 )
 LOOP_WITH_PART_1 = """package: travel
 description: a work location with shadow prices, then the tours' modes, in a demand and supply loop
