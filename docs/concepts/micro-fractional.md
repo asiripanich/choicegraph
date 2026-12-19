@@ -2,6 +2,10 @@
 
 The same specs run two ways.
 
+```{raw} html
+:file: ../_generated/showcase/micro-fractional.html
+```
+
 ## Micro simulation
 
 Each chooser is one row, and each chooser draws one option. Random numbers come from keyed streams: a draw depends
@@ -35,3 +39,30 @@ kind of table as a micro run.
 
 Scheduling and group choices such as daily activity patterns change what the next
 choice sees, so they run as micro simulation.
+
+## How a micro choice is drawn
+
+```{raw} html
+:file: ../_generated/showcase/choice-draws.html
+```
+
+By default (`method: eet` in `project.yaml`) each chooser has its own random error for each
+alternative, kept the same in every run with the same seed, and takes the alternative whose utility
+plus error is highest. When a scenario makes the bus better, the only choosers who move are those
+who move to the bus. `method: monte_carlo` draws one number against the probabilities, as ActivitySim does: the shares are the
+same, but a change to one alternative also moves some choosers between alternatives that did
+not change, which shows up as noise between scenarios and slows a demand and supply loop.
+
+<details>
+<summary>Which choices use error terms</summary>
+
+Every micro choice a model step makes from utilities: mode, frequency and location models,
+sampled and shadow priced ones, models that run in rounds, trip destinations, choices among
+entities, joint models such as CDAP, and the ActivitySim kinds for vehicle allocation, joint
+tour participation, origin and destination pairs and the hours of a leg's stops. A choice drawn
+from a table of probabilities (trip scheduling, the extra tours of a tour frequency) and a
+python step that runs a model itself still take one draw against the probabilities. The
+[project settings](packages.md#projects) have the detail, and the choice log's `margin` column
+says how far ahead of the runner-up each choice came.
+
+</details>

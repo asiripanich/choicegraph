@@ -11,6 +11,10 @@ person) or which members join a joint tour. The spec type belongs to the activit
 extension, not the core, and runs through its [cdap kind](../extensions/activitysim/kinds.md):
 the step names `kind: activitysim.cdap`, which ranks the members and runs the choice.
 
+```{raw} html
+:file: ../_generated/showcase/cdap.html
+```
+
 ```yaml
 model: cdap
 type: activitysim.joint

@@ -4,6 +4,14 @@
 model system (MTC) as a choicegraph extension: car ownership, work from home, daily
 activity patterns, tour frequency, destination, scheduling, mode choice and the rest.
 
+```{raw} html
+:file: ../../_generated/showcase/asim-stages.html
+```
+
+The MTC starter runs them in stages, from long-term choices down to single trips: `accessibility`,
+`long_term`, `vehicles`, `daily_pattern`, `school_escorting`, `joint_tours`, `non_mandatory_tours`,
+`tour_mode`, `atwork_subtours`, `trips` and `outputs`.
+
 The extension works like ActivitySim's own list of models. It defines each model in
 `models.yaml`: who chooses, where the choice goes and which kind runs it, for the
 steps that plain choices can't express (location, scheduling, generation, group

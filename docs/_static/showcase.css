@@ -98,10 +98,26 @@ article details[open] > summary { margin-bottom: 0.5rem; }
 .cg-flow .cg-strong { font-weight: 600; fill: var(--color-foreground-primary); }
 .cg-flow .cg-bracket { stroke: var(--color-foreground-muted); stroke-width: 1.2; fill: none; }
 .cg-flow .cg-zoomline { stroke: var(--color-foreground-border); stroke-width: 1.2; stroke-dasharray: 3 3; fill: none; }
-.cg-flow .cg-code { font-family: var(--font-stack--monospace); font-size: 11.5px; fill: var(--color-foreground-primary); }
+.cg-flow .cg-code { font-family: var(--font-stack--monospace); font-size: 11.5px; fill: var(--color-foreground-primary); white-space: pre; }
 
 /* Long console output: a box of fixed height that scrolls, so the text after it stays close. */
 .cg-tall pre { max-height: 26em; overflow-y: auto; }
 .cg-version { margin: -0.4rem 0 0.6rem; text-align: center; font-size: 0.85rem; color: var(--color-foreground-secondary); }
 
 .cg-versions select { width: 100%; margin: 0 0 0.5rem; padding: 0.2rem; }
+
+/* Diagrams that tell alternatives apart by colour: a solid bar, its tinted half (an error term,
+   a share), and a marker line. Colours follow the chart series, so light and dark both work. */
+.cg-flow .cg-c1 { fill: var(--cg-series-1); } .cg-flow .cg-c2 { fill: var(--cg-series-2); } .cg-flow .cg-c3 { fill: var(--cg-series-3); }
+.cg-flow .cg-e1, .cg-flow .cg-e2, .cg-flow .cg-e3 { fill-opacity: 0.22; stroke-width: 1.2; stroke-dasharray: 3 2; }
+.cg-flow .cg-e1 { fill: var(--cg-series-1); stroke: var(--cg-series-1); }
+.cg-flow .cg-e2 { fill: var(--cg-series-2); stroke: var(--cg-series-2); }
+.cg-flow .cg-e3 { fill: var(--cg-series-3); stroke: var(--cg-series-3); }
+.cg-flow .cg-mark { stroke: var(--color-foreground-primary); stroke-width: 2; fill: none; }
+.cg-flow .cg-path1 { stroke: var(--cg-series-1); stroke-width: 2; fill: none; }
+.cg-flow .cg-path2 { stroke: var(--cg-series-2); stroke-width: 2; fill: none; }
+.cg-flow .cg-path3 { stroke: var(--cg-series-3); stroke-width: 2; fill: none; stroke-dasharray: 6 4; }
+.cg-flow .cg-on { fill: var(--color-background-hover); stroke: var(--cg-series-3); stroke-width: 1.5; }
+.cg-flow .cg-cell { fill: var(--color-background-primary); stroke: var(--color-foreground-border); stroke-width: 1; }
+.cg-flow .cg-dim { fill: var(--color-foreground-muted); }
+.cg-flow .cg-onbar { fill: #fff; font-size: 12px; font-weight: 600; }

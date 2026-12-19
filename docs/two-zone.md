@@ -5,6 +5,10 @@ their skims are between **large zones** (TAZs), each holding several small ones.
 bike skims are between small zones, but only for pairs near each other. This page says how
 choicegraph reads such skims, and why it does it this way.
 
+```{raw} html
+:file: _generated/showcase/two-zone.html
+```
+
 ## Using it
 
 ```yaml

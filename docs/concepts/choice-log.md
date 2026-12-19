@@ -3,6 +3,13 @@
 Every model writes every choice to one log. There is no separate output table per
 model: outputs are views of the log.
 
+```{raw} html
+:file: ../_generated/showcase/choice-log.html
+```
+
+The choices are always kept. The reasons, which `explain` reads, are kept only for the
+choosers you ask for ([below](#whose-reasons-are-kept)).
+
 ## What it holds
 
 One row per choice in a micro run, or one row per chooser and option in a
@@ -84,7 +91,7 @@ the world as it stands. The same works from the command line, here on the
 [MTC starter project](../extensions/activitysim/index.md):
 
 ```console
-$ choicegraph explain runs/mtc workplace_location --where chosen_zone_id=13
+$ choicegraph explain runs/base workplace_location --where chosen_zone_id=13
 58 persons chose zone_id 13; top reasons: log(1 + p.size_RETEMPN[chooser.income_segment] * dest.RET... +0.065, sample_correction -0.065
 ```
 
@@ -101,7 +108,7 @@ chose and its probability, and for one choice it says so in the first line:
 For a single tour the line reads, for example:
 
 ```console
-$ choicegraph explain WORK/run tour_mode_choice --where key=480412317
+$ choicegraph explain runs/base tour_mode_choice --where key=480412317
 tour_id 480412317 chose DRIVEALONEFREE (p 0.703, ahead by 1.73); top reasons: ...
 ```
 

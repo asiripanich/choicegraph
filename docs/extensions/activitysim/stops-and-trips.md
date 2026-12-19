@@ -1,5 +1,12 @@
 # Stops and trips
 
+```{raw} html
+:file: ../../_generated/showcase/tour-trips.html
+```
+
+Stop frequency makes a tour's trips, and trip purpose, trip destination, trip scheduling and
+trip mode fill them in, in that order. The sections below take them in turn.
+
 `activitysim.stop_frequency` picks how many stops each tour makes out and back (16
 alternatives, up to 3 each way) and makes the `trips` table: one trip per stop and one
 more in each direction, numbered within the direction (`trip_num`, `trip_count`), each
