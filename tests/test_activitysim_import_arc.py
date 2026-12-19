@@ -1,27 +1,21 @@
 """ARC's spec rows through the importer's expression translator (ActivitySim 1.6.0's prototype_arc).
 
-The configs come from the source distribution on PyPI (or the folder in $ACTIVITYSIM_PROTOTYPE_ARC_CONFIGS);
-a machine that cannot reach it skips these tests. ARC writes its fixed-period skim lookups as
+The configs are ActivitySim 1.6.0's, checked in under tests/data/asim_configs (or the folder in
+$ACTIVITYSIM_PROTOTYPE_ARC_CONFIGS). ARC writes its fixed-period skim lookups as
 od_skims[('SOV_FREE_DISTANCE', 'MD')], which the importer reads as od.SOV_FREE_DISTANCE__MD."""
 
-import io
-import json
-import os
-import tarfile
-import tempfile
-import urllib.request
 from collections import Counter
 from pathlib import Path
 
 import polars as pl
 import pytest
 import yaml
+from mtcdata import asim_configs
 
 from choicegraph.extensions.activitysim.importer import spec as imp
 
 pytestmark = pytest.mark.slow
 
-VERSION = "1.6.0"
 NOT_SPECS = (
     "annotate",
     "preprocessor",
@@ -32,27 +26,7 @@ NOT_YET = {"accessibility.csv", "trip_destination.csv", "trip_destination_sample
 
 
 def _configs() -> Path:
-    if os.environ.get("ACTIVITYSIM_PROTOTYPE_ARC_CONFIGS"):
-        return Path(os.environ["ACTIVITYSIM_PROTOTYPE_ARC_CONFIGS"])
-    folder = Path(tempfile.gettempdir()) / f"choicegraph-activitysim-{VERSION}"
-    configs = folder / "activitysim/examples/prototype_arc/configs"
-    if configs.exists():
-        return configs
-    try:
-        with urllib.request.urlopen(f"https://pypi.org/pypi/activitysim/{VERSION}/json", timeout=30) as r:
-            url = next(f["url"] for f in json.load(r)["urls"] if f["packagetype"] == "sdist")
-        with urllib.request.urlopen(url, timeout=120) as r:
-            data = r.read()
-    except Exception as exc:  # no network, or PyPI changed
-        pytest.skip(f"ActivitySim {VERSION} source not reachable: {exc}")
-    with tarfile.open(fileobj=io.BytesIO(data)) as tar:
-        prefix = f"activitysim-{VERSION}/activitysim/examples/prototype_arc/configs/"
-        members = [m for m in tar.getmembers() if m.name.startswith(prefix) and m.isfile()]
-        for m in members:
-            target = folder / "activitysim/examples/prototype_arc/configs" / m.name[len(prefix) :]
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(tar.extractfile(m).read())  # type: ignore[union-attr]
-    return configs
+    return asim_configs("prototype_arc")
 
 
 def _rows(configs: Path):

@@ -22,6 +22,8 @@ benchmarks/activitysim/runs/
 
 # Large model data
 *.omx
+# the MTC test slice, 3 MB (tests/data/mtc/README.md)
+!tests/data/mtc/skims.omx
 *.h5
 *.zarr/
 *.parquet
