@@ -75,11 +75,6 @@ class Outputs:
 def parse_outputs(raw: object, where: str) -> Outputs:
     if raw is None:
         return Outputs()
-    if isinstance(raw, dict) and {"tables", "format"} & set(raw):
-        raise SpecError(
-            f"{where}: outputs: no longer takes tables: or format:; a run writes tables with the step "
-            f"`use: activitysim.write_tables` in its run (with: {{format: csv}} for CSV files)"
-        )
     if not isinstance(raw, dict) or set(raw) - set(KEYS):
         raise SpecError(f"{where}: outputs: takes saved_run:")
     return Outputs(parse_saved_run(raw.get("saved_run", True), f"{where}: outputs.saved_run:"))

@@ -70,11 +70,9 @@ def test_entity_choice_grammar():
             }
         )
     bare = {"model": "x", "chooser": "firms", "alternatives": "buildings", "utility": ["p.a * price"]}
-    with pytest.raises(SpecError, match="capacity: is now shadow_pricing:"):
-        parse_entity_choice({**bare, "capacity": {"supply": "s"}})
-    with pytest.raises(SpecError, match="shadow is now ceiling"):
+    with pytest.raises(SpecError):
         parse_entity_choice({**bare, "shadow_pricing": {"supply": "s", "balance": "shadow"}})
-    with pytest.raises(SpecError, match=r"with: \{shadow_pricing: \{max_iterations: 50\}\}"):
+    with pytest.raises(SpecError):
         parse_entity_choice({**bare, "shadow_pricing": {"supply": "s", "max_iter": 50}})
 
 

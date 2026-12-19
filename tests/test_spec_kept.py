@@ -4,7 +4,8 @@ import os
 
 import pytest
 
-from choicegraph import compile_model, load_spec
+from choicegraph.engine import compile_model
+from choicegraph.spec import load_spec
 
 SPEC = """
 model: mode

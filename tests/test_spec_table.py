@@ -9,7 +9,9 @@ import polars as pl
 import pytest
 
 
-from choicegraph import SpecError, compile_model, load_coefficients, parse_spec
+from choicegraph import SpecError
+from choicegraph.engine import compile_model, load_coefficients
+from choicegraph.spec import parse_spec
 from choicegraph.cli import main as cli
 from choicegraph.engine import BoundModel
 from choicegraph.spec import Ref

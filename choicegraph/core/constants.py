@@ -33,7 +33,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from .._yaml import load_yaml
-from ..spec import ALT, CONSTANT, CONSTANT_PREFIX, FUNCTIONS, NAMESPACES, OLD_NAMESPACES, PARAM, SpecError
+from ..spec import ALT, CONSTANT, CONSTANT_PREFIX, FUNCTIONS, NAMESPACES, PARAM, SpecError
 
 if TYPE_CHECKING:
     from .extends import Layer
@@ -160,7 +160,7 @@ def _number(value: object, where: str) -> Number:
 
 def check_name(name: object, where: str) -> str:
     text = str(name)
-    taken = (PARAM, ALT, NAME, *NAMESPACES, *OLD_NAMESPACES, *FUNCTIONS)
+    taken = (PARAM, ALT, NAME, *NAMESPACES, *FUNCTIONS)
     if not text.isidentifier() or text in taken:
         raise SpecError(
             f"{where}: {text!r} is not a valid constant name (a plain name, not one the spec language uses)"

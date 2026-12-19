@@ -5,7 +5,9 @@ import polars as pl
 import pytest
 
 
-from choicegraph import SpecError, compile_model, load_spec, parse_spec
+from choicegraph import SpecError
+from choicegraph.engine import compile_model
+from choicegraph.spec import load_spec, parse_spec
 from choicegraph.expressions import FUNCTIONS
 from toy_data import MODE7, SPECS, build_context
 

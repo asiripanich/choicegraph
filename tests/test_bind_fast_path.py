@@ -12,7 +12,8 @@ import polars as pl
 import pytest
 
 
-from choicegraph import compile_model, load_spec
+from choicegraph.engine import compile_model
+from choicegraph.spec import load_spec
 from choicegraph.data import DataContext, PeriodGroups
 from choicegraph.engine import BoundModel
 from choicegraph.spec import Ref

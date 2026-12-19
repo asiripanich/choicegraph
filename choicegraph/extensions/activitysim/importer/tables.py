@@ -38,9 +38,6 @@ class Tables:
     dest_logsum: dict[str, str] = field(default_factory=dict)  # location model -> DEST_CHOICE_LOGSUM_COLUMN_NAME
     discovered: dict[str, list[str]] = field(default_factory=dict)  # table -> columns an expression read from those
 
-    def table_of(self, column: str) -> str | None:
-        return next((t for t, cols in self.columns.items() if column in cols), None)
-
 
 def targets(csv: str | None) -> list[str]:
     """The columns an annotate or preprocessor CSV makes (its Target column; `_name` are temporaries)."""

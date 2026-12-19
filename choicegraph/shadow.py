@@ -43,12 +43,6 @@ class ShadowPrices:
         segments = tuple(str(s) for s in segments)
         return cls(zone_ids, segments, np.zeros((len(segments), len(zone_ids))))
 
-    @classmethod
-    def from_targets(cls, zone_ids, segments, targets: np.ndarray) -> "ShadowPrices":
-        """Zero prices, with zones that have no target already unavailable."""
-        sp = cls.zeros(zone_ids, segments)
-        return cls(sp.zone_ids, sp.segments, np.where(np.asarray(targets) > 0, 0.0, -np.inf))
-
     # ---- the update ----------------------------------------------------
     def update(self, modelled: np.ndarray, targets: np.ndarray, damping: float = 1.0) -> "ShadowPrices":
         """sp += damping * ln(T / A). Zero-target zones stay unavailable; a zone
@@ -92,15 +86,6 @@ class ShadowPrices:
         if missing:
             raise ValueError(f"shadow prices have no zones {missing[:5]}")
         return self.values[:, [pos[z] for z in zone_ids.tolist()]]
-
-    def with_segments(self, segments) -> "ShadowPrices":
-        """Same prices, rows added (as zeros) or reordered to match `segments`."""
-        segments = tuple(str(s) for s in segments)
-        if segments == self.segments:
-            return self
-        rows = {s: i for i, s in enumerate(self.segments)}
-        values = np.vstack([self.values[rows[s]] if s in rows else np.zeros(len(self.zone_ids)) for s in segments])
-        return ShadowPrices(self.zone_ids, segments, values, self.in_sample)
 
     # ---- storage -------------------------------------------------------
     def to_frame(self) -> pl.DataFrame:

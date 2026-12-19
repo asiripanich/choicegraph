@@ -35,7 +35,7 @@ DATA = """
 import numpy as np
 import pytest
 import polars as pl
-from choicegraph import Skims
+from choicegraph.data import Skims
 
 def build(world, **_):
     world.add("zones", pl.DataFrame({"zone_id": [1, 2, 3], "areatype": [1, 1, 3],

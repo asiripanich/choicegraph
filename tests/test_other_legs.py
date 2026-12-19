@@ -6,7 +6,9 @@ period and on the return direction at the outbound period, so it needs all four 
 import numpy as np
 import pytest
 
-from choicegraph import SpecError, compile_model, parse_spec
+from choicegraph import SpecError
+from choicegraph.engine import compile_model
+from choicegraph.spec import parse_spec
 from test_return_leg import OD, _expected, ctx, leg_model  # noqa: F401  (fixture)
 
 

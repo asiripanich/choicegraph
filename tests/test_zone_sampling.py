@@ -6,7 +6,9 @@ import polars as pl
 import pytest
 
 
-from choicegraph import SpecError, compile_model, parse_spec
+from choicegraph import SpecError
+from choicegraph.engine import compile_model
+from choicegraph.spec import parse_spec
 from choicegraph.data import DataError
 from choicegraph.engine import SAMPLE_KEY
 from choicegraph.rng import RandomStreams
