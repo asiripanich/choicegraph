@@ -1290,16 +1290,6 @@ class BoundModel:
         """Values per alternative as (1, J), or the (n, J) of a model that holds only drawn ones."""
         return values if values.ndim == 2 else values[None, :]
 
-    def _over_all(self) -> tuple[tuple, np.ndarray]:
-        """(every alternative's name, the probabilities over every alternative): what a model
-        that holds only the zones each chooser drew spreads out for a result by zone."""
-        P = self.probabilities()
-        if self.drawn is None:
-            return self.alt_names, P
-        whole = np.zeros((self.n, len(self.every_alt_id)))
-        np.add.at(whole, (np.arange(self.n)[:, None], self.drawn), P)  # a spare place adds 0 to zone 0
-        return tuple(self.every_alt_id.tolist()), whole
-
     def _poisson_sample(
         self, draws: StepStream, Q: np.ndarray, k: np.ndarray, ids: np.ndarray
     ) -> tuple[np.ndarray, np.ndarray]:
