@@ -106,7 +106,7 @@ of prototype_mtc (`tests/data/mtc`, helpers in `tests/mtcdata.py`, `tests/test_m
 ```
 benchmarks/                                          # activitysim, aequilibrae and skims comparisons, and kernels (step timing, parity), with results
 choicegraph/                                         # package root: spec compiler, engines (NumPy reference, generated Numba logsum kernels), skim store, CLI
-choicegraph/core/                                    # general core: declarations, store, choice log, capacity, project, graph, rounds
+choicegraph/core/                                    # general core: declarations (project_decl), store, choice log, capacity, project (step_context: what a step sees), graph (lint), render (graph drawings), rounds
 choicegraph/core/graph_page/                         # the interactive page of `choicegraph graph -o page.html`; holds vis-network, not ours to edit
 choicegraph/extensions/                              # extensions that ship with choicegraph, one folder each
 choicegraph/extensions/activitysim/                  # the activitysim extension: models.yaml (every ActivitySim model) and its kinds

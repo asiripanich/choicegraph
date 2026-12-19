@@ -15,7 +15,8 @@ import choicegraph
 from choicegraph.cli import build_parser
 from choicegraph.cli import main as cli
 from choicegraph.core import graph
-from choicegraph.core.graph import FORMATS, describe, to_dot, to_html, to_json, to_mermaid, to_svg
+from choicegraph.core.graph import describe
+from choicegraph.core.render import FORMATS, to_dot, to_html, to_json, to_mermaid, to_svg
 
 EXTENSION = Path(__file__).resolve().parents[1] / "choicegraph" / "extensions" / "activitysim"
 
