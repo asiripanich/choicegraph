@@ -4,7 +4,9 @@ import numpy as np
 import polars as pl
 import pytest
 
-from choicegraph import SpecError, compile_model, parse_spec
+from choicegraph import SpecError
+from choicegraph.engine import compile_model
+from choicegraph.spec import parse_spec
 from choicegraph.cli import main
 from test_return_leg import OD, ctx  # noqa: F401  (fixture)
 

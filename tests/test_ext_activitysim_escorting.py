@@ -9,7 +9,8 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph import compile_model, load_spec, parse_spec
+from choicegraph.engine import compile_model
+from choicegraph.spec import load_spec, parse_spec
 from choicegraph.data import DataContext
 from choicegraph.extensions.activitysim import escorting
 from choicegraph.spec import SpecError

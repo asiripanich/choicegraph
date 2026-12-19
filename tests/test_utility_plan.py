@@ -17,7 +17,8 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 
-from choicegraph import compile_model, load_spec, parse_spec  # noqa: E402
+from choicegraph.engine import compile_model
+from choicegraph.spec import load_spec, parse_spec
 from choicegraph.data import DataContext, DataError, Skims  # noqa: E402
 from choicegraph.engine import BoundModel  # noqa: E402
 from choicegraph.expressions import OPERATIONS  # noqa: E402

@@ -6,7 +6,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
-from choicegraph import SpecError, parse_spec
+from choicegraph import SpecError
+from choicegraph.spec import parse_spec
 from choicegraph.cli import main
 from choicegraph.core.graph import describe
 from choicegraph.schema import problems

@@ -7,7 +7,10 @@ import polars as pl
 import pytest
 
 
-from choicegraph import DataError, RandomStreams, SpecError, compile_model, load_spec, parse_spec
+from choicegraph import DataError, SpecError
+from choicegraph.engine import compile_model
+from choicegraph.rng import RandomStreams
+from choicegraph.spec import load_spec, parse_spec
 from toy_data import SPECS, build_context
 
 
@@ -297,3 +300,24 @@ def test_conditions_added_together_count_each_one():
     ctx = DataContext(tables={"tours": df}, ids={"tours": "tour_id"})
     U = compile_model(spec, {"c": 1.0}).bind(ctx, df).utilities()
     assert U[:, 0].tolist() == [2.0, 1.0, 1.0]
+
+
+def test_top_level_exports_only_the_project_api():
+    import choicegraph
+
+    assert sorted(choicegraph.__all__) == sorted(
+        [
+            "DataError",
+            "SpecError",
+            "SkimStore",
+            "convert_omx",
+            "export_omx",
+            "World",
+            "ChoiceLog",
+            "Project",
+            "open",
+            "load",
+            "resume",
+        ]
+    )
+    assert not hasattr(choicegraph, "compile_model")

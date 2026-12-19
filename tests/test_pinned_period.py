@@ -13,7 +13,8 @@ import pytest
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE.parent), str(HERE.parent / "examples"), str(HERE)]
 
-from choicegraph import compile_model, parse_spec  # noqa: E402
+from choicegraph.engine import compile_model
+from choicegraph.spec import parse_spec
 from choicegraph.spec import split_period  # noqa: E402
 from choicegraph.utility_plan import plan_utilities, utility_data  # noqa: E402
 from test_utility_kernel import _both, _equal, plain  # noqa: E402, F401

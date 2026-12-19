@@ -5,7 +5,11 @@ import numpy as np
 import polars as pl
 import pytest
 
-from choicegraph import DataContext, SkimStore, SkimStoreWriter, compile_model, parse_spec
+from choicegraph import SkimStore
+from choicegraph.data import DataContext
+from choicegraph.engine import compile_model
+from choicegraph.skimstore import SkimStoreWriter
+from choicegraph.spec import parse_spec
 from choicegraph.core.choice import choosing, chunked, run_named
 from choicegraph.data import DataError
 from choicegraph.engine import SAMPLE_KEY

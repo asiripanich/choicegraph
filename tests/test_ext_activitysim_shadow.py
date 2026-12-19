@@ -213,7 +213,9 @@ def test_needs_a_shadow_pricing_block(tmp_path):
 
 def test_target_formula_reads_parameters_by_segment():
     """A target may read the segment's parameters, as an ActivitySim size term does."""
-    from choicegraph import DataContext, compile_model, parse_spec
+    from choicegraph.data import DataContext
+    from choicegraph.engine import compile_model
+    from choicegraph.spec import parse_spec
 
     spec = parse_spec(
         {

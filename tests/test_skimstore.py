@@ -6,17 +6,11 @@ import pytest
 
 from toy_data import SPECS, build_context
 
-from choicegraph import (
-    DataContext,
-    DataError,
-    SkimStore,
-    SkimStoreWriter,
-    Skims,
-    compile_model,
-    convert_omx,
-    export_omx,
-    load_spec,
-)
+from choicegraph import DataError, SkimStore, convert_omx, export_omx
+from choicegraph.data import DataContext, Skims
+from choicegraph.engine import compile_model
+from choicegraph.skimstore import SkimStoreWriter
+from choicegraph.spec import load_spec
 from choicegraph.skimstore import store_digest, sync_store
 
 h5py = pytest.importorskip("h5py")
