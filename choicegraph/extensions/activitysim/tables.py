@@ -74,14 +74,12 @@ def _join(options: dict[str, Any], saves: list[Path], folder: Path, partitioned:
     )
 
 
-STEPS = {
-    "write_tables": ExtensionStep(
-        _run,
-        _options,
-        lambda options: outputs.reads_of(options["tables"]),
-        lambda options: [],
-        "write ActivitySim's final tables (households, persons, tours, trips, ...) to the package's folder in the run's outputs",
-        join=_join,
-        check=lambda options, decl, known, models: outputs.problems_of(options["tables"], decl, known, models),
-    )
-}
+WRITE_TABLES = ExtensionStep(
+    _run,
+    _options,
+    lambda options: outputs.reads_of(options["tables"]),
+    lambda options: [],
+    "write ActivitySim's final tables (households, persons, tours, trips, ...) to the package's folder in the run's outputs",
+    join=_join,
+    check=lambda options, decl, known, models: outputs.problems_of(options["tables"], decl, known, models),
+)

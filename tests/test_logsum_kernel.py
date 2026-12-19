@@ -15,7 +15,9 @@ import polars as pl
 import pytest
 
 
-from choicegraph import RandomStreams, compile_model, load_spec, parse_spec
+from choicegraph.engine import compile_model
+from choicegraph.rng import RandomStreams
+from choicegraph.spec import load_spec, parse_spec
 from choicegraph import _cache, engine, kernel_report, logsum_numba, logsum_plan
 from choicegraph.data import DataContext, DataError, Skims
 from choicegraph.spec import Ref

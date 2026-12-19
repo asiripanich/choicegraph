@@ -11,9 +11,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 import choicegraph
 from citydata import CITY
-from choicegraph import RandomStreams, engine
+from choicegraph import engine
+from choicegraph.rng import RandomStreams
 from choicegraph.engine import BoundModel
-from choicegraph import compile_model, load_spec
+from choicegraph.engine import compile_model
+from choicegraph.spec import load_spec
 from toy_data import SPECS, build_context
 
 

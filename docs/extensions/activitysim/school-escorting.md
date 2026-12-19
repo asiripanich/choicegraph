@@ -4,8 +4,8 @@ ActivitySim's school escorting picks, for each household with children to take t
 school, who takes which child and how, three times: on the way there
 (`activitysim.school_escorting_outbound`), on the way back
 (`activitysim.school_escorting_inbound`), and on the way there again knowing the way
-back (`activitysim.school_escorting_outbound_cond`). A python step,
-`escorting.participants`, runs first and links each household to its children to escort
+back (`activitysim.school_escorting_outbound_cond`). A step the extension ships,
+`activitysim.school_escort_participants`, runs first and links each household to its children to escort
 (`child1` to `child3`: students under 16 with a mandatory day, youngest first) and to the
 adults who could take them (`chauf1`, `chauf2`), as ActivitySim's
 determine_escorting_participants ranks them. Each choice is an `escort_alts` row
@@ -23,22 +23,22 @@ prepare column matches ActivitySim's preprocessor and every probability matches
 ActivitySim's utilities to within 1e-7. In our own runs about 212 of 437 households
 choose to escort on seed 1, against ActivitySim's 201 of 429.
 
-Five python steps in `escorting` then build what ActivitySim builds from these choices
+Five more steps the extension ships then build what ActivitySim builds from these choices
 (its school_escort_tours_trips.py):
 
-- `escorting.tours` (after `school_escorting_outbound_cond`, `with: {order: ...}` names the
+- `activitysim.school_escort_tours` (after `school_escorting_outbound_cond`, `with: {order: ...}` names the
   persons column that orders the children in a bundle, `time_home_to_school` on MTC) makes
   an `escort_bundles` row per bundle, adds a pure escort tour for each pure escort bundle,
   tags the chauffeur's and children's tours (`school_esc_outbound`, `school_esc_inbound`,
   `num_escortees`), moves their start or end to the school times and marks the persons'
   time windows.
-- `escorting.number_tours` (after `non_mandatory_tour_frequency`) numbers every person's
+- `activitysim.renumber_tours` (after `non_mandatory_tour_frequency`) numbers every person's
   tours again in creation order, as ActivitySim's recompute_tour_count_statistics does.
-- `escorting.trips` (after `stop_frequency`) replaces the generated trips on each escorted
+- `activitysim.school_escort_trips` (after `stop_frequency`) replaces the generated trips on each escorted
   half tour with the bundle's drop-off or pick-up trips (`trips.school_escort`,
   `escort_participants`, `num_escortees`, linked to the bundle) and sets the tours'
   `stop_frequency` again.
-- `escorting.tour_modes` (after `tour_mode_choice`) and `escorting.trip_modes` (after
+- `activitysim.school_escort_tour_modes` (after `tour_mode_choice`) and `activitysim.school_escort_trip_modes` (after
   `trip_mode_choice`) give escorted children their chauffeur's tour and trip mode.
 
 `stop_frequency` sets `school_escort` false on the trips it makes, and trip purpose,

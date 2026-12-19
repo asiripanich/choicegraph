@@ -11,7 +11,7 @@ project's README and `benchmarks/activitysim/results/mtc_full_parity.json`).
 | input_checker | the project's `inputs:` and entity checks | not compared |
 | initialize_landuse, initialize_households | `inputs:` and derived columns in the project's entities | every column on MTC and MWCOG |
 | compute_accessibility | `accessibility` (accessibility kind) | all 10 columns on MTC |
-| initialize_proto_population, compute_disaggregate_accessibility | python step `disaggregate.accessibility` | MTC (prototype_mtc_extended) |
+| initialize_proto_population, compute_disaggregate_accessibility | step `activitysim.disaggregate_accessibility` | MTC (prototype_mtc_extended) |
 | school_location, workplace_location | `school_location`, `workplace_location` (location kind, shadow pricing) | full parity |
 | work_from_home, transit_pass_subsidy, transit_pass_ownership, telecommute_frequency | plain models | MWCOG, 5 seeds |
 | telecommute_status | plain model | MWCOG with SANDAG ABM3's spec, 3 seeds |
@@ -19,7 +19,7 @@ project's README and `benchmarks/activitysim/results/mtc_full_parity.json`).
 | vehicle_type_choice, vehicle_allocation | plain and allocation kind | full parity (allocation through tour mode) |
 | cdap_simulate | `cdap` (cdap kind) | full parity |
 | mandatory_tour_frequency, mandatory_tour_scheduling | generation kind, round runner | full parity |
-| school_escorting | three plain models and `escorting.*` python steps | full parity |
+| school_escorting | three plain models and the `activitysim.school_escort_*` and `activitysim.renumber_tours` steps | full parity |
 | joint_tour_frequency, joint_tour_composition, joint_tour_participation | generation, plain, participation kind | full parity |
 | joint_tour_frequency_composition | generation kind with `slots:` | utilities to 1e-12 and same tours on MTC with SANDAG ABM3's spec, 3 seeds |
 | joint_tour_destination, joint_tour_scheduling | plain models | full parity |
@@ -28,14 +28,14 @@ project's README and `benchmarks/activitysim/results/mtc_full_parity.json`).
 | park_and_ride_lot_choice | plain model through the lot; lot capacity in the mode kind | ActivitySim's unit test data only |
 | atwork_subtour_frequency, _destination, _scheduling, _mode_choice | generation kind, plain models | full parity |
 | stop_frequency | generation kind | full parity |
-| trip_purpose, trip_destination, trip_purpose_and_destination | plain, stops kind, python step `trips.trip_purpose_and_destination` | full parity (no trip fails on MTC, so the retries ran only in tests) |
+| trip_purpose, trip_destination, trip_purpose_and_destination | plain, stops kind, step `activitysim.trip_purpose_and_destination` | full parity (no trip fails on MTC, so the retries ran only in tests) |
 | trip_scheduling | departures kind | full parity |
 | trip_scheduling_choice, trip_departure_choice | plain, leg_departures kind | same utilities to 3e-14 on MTC with ARC's specs |
 | trip_mode_choice | plain model | full parity |
 | parking_location | plain model through the parking zone | probabilities on prototype_arc to 8.6e-8 |
 | tour_od_choice, tour_scheduling_probabilistic, initialize_tours | od and start_end kinds; the project makes the tours | small project only |
 | summarize | the core's `models/summaries.yaml`, and `summaries.*` python for distances, ratios and quantiles | ActivitySim's own expressions on the same MTC trips: all 24 outputs identical |
-| write_trip_matrices | the core's `od_matrices` step and python step `matrices.write_trip_matrices` | ActivitySim's own preprocessor expressions on the same MTC trips: all 115 matrices identical. SANDAG ABM3's: its 205 tables over 25 files, with `tables:` naming them as ABM3 does, equal ABM3's expressions on the same trips |
+| write_trip_matrices | the core's `od_matrices` step and step `activitysim.write_trip_matrices` | ActivitySim's own preprocessor expressions on the same MTC trips: all 115 matrices identical. SANDAG ABM3's: its 205 tables over 25 files, with `tables:` naming them as ABM3 does, equal ABM3's expressions on the same trips |
 
 ## Gaps
 

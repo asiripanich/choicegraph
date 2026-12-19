@@ -4,7 +4,10 @@ import numpy as np
 import polars as pl
 import pytest
 
-from choicegraph import DataContext, SpecError, compile_model, parse_spec
+from choicegraph import SpecError
+from choicegraph.data import DataContext
+from choicegraph.engine import compile_model
+from choicegraph.spec import parse_spec
 from choicegraph.data import Skims
 
 # ActivitySim's park and ride test (test_park_and_ride_models.py): zones 1-5, lots 1

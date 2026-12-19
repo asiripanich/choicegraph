@@ -5,7 +5,7 @@ logged or written. It gives the utilities, probabilities, logsums and shares a r
 would have used, without running the rest of the chain.
 
 ```python
-cg = choicegraph.open("tests/data/city")  # the small test city; on examples/mtc_loop the model is tour_mode_choice
+cg = choicegraph.open("tests/data/city")  # the small test city; on examples/mtc_small the model is tour_mode_choice
 cg.run_until("tour_mode")  # the steps before it, nothing after
 m = cg.model("tour_mode")  # a ModelCall
 
@@ -40,7 +40,7 @@ choice among entities (households choosing a zone to live in), and a model of on
 of those that reads another model's logsum. So does a step whose model kind is one plain
 choice underneath (see [model kinds](#model-kinds)). A model of another shape, such as CDAP,
 a kind that does not say it is one choice per chooser (it makes rows, or draws in rounds),
-or a match, raises an error naming the kind instead of a wrong answer.
+raises an error naming the kind instead of a wrong answer.
 
 `m.coefficients()` is the coefficient table the call reads (`name, index, value, alt`),
 with the extension's overlay. `m.coefficients(of="logsum.tour_mode")` and

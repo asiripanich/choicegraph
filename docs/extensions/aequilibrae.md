@@ -40,7 +40,7 @@ inputs:
 A run on some of a network's zones adds an adapter that calls `clip_links(table, zones=,
 centroids=)`: `zones` are the ones it has and `centroids` the first and last node number the
 network keeps for zones. Links to the other zones are then left out, so no path cuts
-through a zone (`examples/mtc_loop/adapters.py`).
+through a zone (`examples/mtc_small/adapters.py`).
 
 ## The assignment step
 
@@ -67,7 +67,7 @@ steps:
     with:
       matrices: demand
       periods: {AM: 2, PM: 3}              # the skims' periods, and how many hours each lasts
-      links: {time: free_flow_time, capacity: capacity}   # minutes, and vehicles an hour
+      links: {time: free_flow_time, capacity: capacity, distance: distance}   # minutes, vehicles an hour; distance optional
       bpr: {alpha: 0.15, beta: 4}          # numbers, or columns of links
       classes: models/classes.yaml#classes        # or the classes written out here
       algorithm: bfw
@@ -118,6 +118,8 @@ can hide car trips that still move.
 - `log.loops` gets the assignment's `gap`, `assignment_iterations` (the worst period's)
   and `vehicle_hours` for each iteration of the loop.
 - The run's `outputs/aequilibrae/links.parquet` holds the last assignment: each link's
-  time, volume and volume over capacity by period, and its volume by class.
+  time, volume and volume over capacity by period, its volume by class, and its distance when
+  `links:` names a `distance` column. [`choicegraph compare`](../scenarios.md) sums vehicle
+  distance and vehicle hours from it.
 
 `benchmarks/aequilibrae` runs ActivitySim's MTC example this way on MTC's 2015 roads.

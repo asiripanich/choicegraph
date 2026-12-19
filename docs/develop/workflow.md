@@ -29,8 +29,9 @@ tiers.
 <details>
 <summary>CI</summary>
 
-GitHub Actions runs on GitHub's own `ubuntu-latest` runners. `scripts/container_checks.sh` runs the
-same lint and test jobs on your own machine.
+GitHub Actions runs on GitHub's own `ubuntu-latest` runners: lint on Python 3.11 and the tests on Python
+3.11, 3.12, 3.13 and 3.14 for every pull request. `scripts/container_checks.sh` runs the same lint and test
+jobs on your own machine.
 
 </details>
 

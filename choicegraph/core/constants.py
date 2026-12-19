@@ -33,7 +33,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from .._yaml import load_yaml
-from ..spec import ALT, CONSTANT, CONSTANT_PREFIX, FUNCTIONS, NAMESPACES, OLD_NAMESPACES, PARAM, SpecError
+from ..spec import ALT, CONSTANT, CONSTANT_PREFIX, FUNCTIONS, NAMESPACES, PARAM, SpecError
 
 if TYPE_CHECKING:
     from .extends import Layer
@@ -91,9 +91,10 @@ class Constants:
             return f"; did you mean {PREFIX}{close[0]}?"
         return f"; the project has {', '.join(PREFIX + n for n in self.values)}" if self.values else ""
 
-    def with_changes(self, changes: dict, where: str = "constants") -> "Constants":
+    def with_changes(self, changes: dict, where: str = "constants", origin: str = "changed") -> "Constants":
         """These constants with `changes` ({name: value}) in place of the same names. A name the project does not
-        have is an error, and so is a value of another shape (a number for a table)."""
+        have is an error, and so is a value of another shape (a number for a table). origin: what
+        `choicegraph config` says gave the new values."""
         out = dict(self.values)
         for name, value in changes.items():
             if name not in self.values:
@@ -103,7 +104,7 @@ class Constants:
                 shape = "a table keyed by code" if isinstance(self.values[name], dict) else "one number"
                 raise SpecError(f"{where}: {PREFIX}{name} is {shape}")
             out[name] = new
-        return Constants(out, {**self.origins, **dict.fromkeys(changes, "changed")})
+        return Constants(out, {**self.origins, **dict.fromkeys(changes, origin)})
 
     def rows(self, wanted: dict[str, bool], where: str = "constants") -> list[tuple[str, str, float, str]]:
         """The rows (name, index, value, alt) of a model's coefficient table for the constants it reads.
@@ -159,7 +160,7 @@ def _number(value: object, where: str) -> Number:
 
 def check_name(name: object, where: str) -> str:
     text = str(name)
-    taken = (PARAM, ALT, NAME, *NAMESPACES, *OLD_NAMESPACES, *FUNCTIONS)
+    taken = (PARAM, ALT, NAME, *NAMESPACES, *FUNCTIONS)
     if not text.isidentifier() or text in taken:
         raise SpecError(
             f"{where}: {text!r} is not a valid constant name (a plain name, not one the spec language uses)"

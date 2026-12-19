@@ -2,11 +2,9 @@
 
 initialize_vehicles is ActivitySim's: one vehicles row per car each household owns.
 
-A project lists it as a python step after auto ownership, naming the households
-column that holds the number of cars:
+A project lists it after auto ownership, which writes the households column of the number of cars:
 
-    - python: vehicles.initialize_vehicles
-      description: one vehicle per car each household owns
+    - use: activitysim.initialize_vehicles
 
 Each household with n cars gets vehicles numbered 1..n (vehicle_num), keyed
 household_id * 10 + vehicle_num as in ActivitySim, linked to the household
@@ -18,10 +16,7 @@ scale_operating_cost is SANDAG ABM3's adjust_auto_operating_cost: after vehicle_
 multiplies every vehicle's operating cost by one number, so that their mean is the cost per mile
 the skims were built with:
 
-    - python: vehicles.scale_operating_cost
-      description: scale what a mile costs in each vehicle to the mean the skims assume
-      reads: [vehicles]
-      writes: [vehicles.auto_operating_cost]
+    - use: activitysim.scale_operating_cost
       with: {mean: 32.5}
 """
 
@@ -59,9 +54,7 @@ def initialize_vehicles(ctx) -> None:
 
 
 def scale_operating_cost(ctx) -> None:
-    mean = (ctx.step.options.get("with") or {}).get("mean")
-    if not isinstance(mean, int | float) or mean <= 0:
-        raise SpecError(f"{ctx.package.name}.vehicles.scale_operating_cost: with: needs mean:, above 0")
+    mean = ctx.step.options["with"]["mean"]  # checked by the step's options (steps.py)
     key = ctx.project.declarations.entities["vehicles"].key
     cost = ctx.table("vehicles").select(key, "auto_operating_cost")
     if cost.height:

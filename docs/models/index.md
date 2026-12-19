@@ -27,9 +27,8 @@ project.yaml and packages, `inputs/` and `runs/`. A package of your own, such as
 `packages/travel/` above, holds only the models you add or change.
 
 :::{note}
-**Planned:** targets (observed values with their source) and `scenarios/` (only what
-differs from the base) are designed, not built; scenarios are in the backlog as
-[issue 276](https://github.com/asiripanich/choicegraph/issues/276).
+**Planned:** targets (observed values with their source) are designed, not built. `scenarios/` holds
+[scenarios](../scenarios.md): only what differs from the base.
 :::
 
 ## Where Python is allowed
@@ -52,6 +51,7 @@ write a model.
 :maxdepth: 1
 
 spec
+shadow-pricing
 coefficients
 prepare
 inputs

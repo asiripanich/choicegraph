@@ -1,6 +1,6 @@
 """Call one model on its own: what it would compute utilities for on the tables as they stand now.
 
-    cg = choicegraph.open("examples/mtc_loop")
+    cg = choicegraph.open("examples/mtc_small")
     cg.run_until("tour_mode_choice")           # the steps before it, nothing after
     m = cg.model("tour_mode_choice")           # a ModelCall
     m.probabilities()                          # key, alternative, prob
@@ -34,8 +34,9 @@ from .. import coef_edit
 from ..data import DataError
 from ..engine import SAMPLE_KEY, BoundModel, CompiledModel
 from ..spec import ChoiceModel, SpecError
+from . import expected
 from . import expr as cexpr
-from .capacity import balance
+from .capacity import Solve, balance
 from .choice import EntityChoice, _chunks, _with_measures, chunk_rows, opened
 from .decl import PackageDecl, StepDecl
 from .extensions import find_kind
@@ -157,7 +158,7 @@ class ModelCall:
         """(data context, the chooser rows it computes utilities for, the alternatives table of an entity choice):
         the prepare: columns made, a finished run's rows limited to those that chose, the filter
         applied once. The rows are bound in whole or in chunks."""
-        from .project import StepContext  # here to avoid an import cycle
+        from .step_context import StepContext
 
         p, model = self.project, self.spec
         ctx = StepContext(p, self.package, self.step, "micro")
@@ -212,6 +213,8 @@ class ModelCall:
         """What the step's kind binds besides the spec (its call_inputs hook): shadow prices."""
         kind = self.step.options.get("kind")
         hook = find_kind(kind).call_inputs if kind else None
+        if not kind and "shadow_pricing" in (self.step.options.get("with") or {}) and self.entity is None:
+            hook = expected.call_inputs  # the core's own shadow prices on a zone model
         if hook is None:
             if not (self.shadow is None or (isinstance(self.shadow, str) and self.shadow == "run")):
                 raise SpecError(f"{self.spec.name}: shadow= is for a step whose kind has shadow prices")
@@ -238,7 +241,7 @@ class ModelCall:
         zones, a choice among entities)."""
         _, rows, alts = self._prepared
         bound = self._bind(rows)
-        cap = self.entity.capacity if self.entity is not None else None
+        cap = self.entity.shadow_pricing if self.entity is not None else None
         if cap is not None:  # the constants a run settles on, from these tables
             assert alts is not None
             U0 = bound.utilities()
@@ -246,7 +249,10 @@ class ModelCall:
             size = bound.choosers[cap.demand].to_numpy().astype(float) if cap.demand else 1.0
             supply = alts[cap.supply].to_numpy().astype(float)
             demand = np.broadcast_to(size * w, (bound.n,))
-            result = balance(U0, demand, supply, cap.balance, damping=cap.damping, tol=cap.tol, max_iter=cap.max_iter)
+            how = Solve.of_step(self.step.options, self.spec.name)
+            result = balance(
+                U0, demand, supply, cap.balance, damping=how.damping, tol=how.tolerance, max_iter=how.max_iterations
+            )
             bound._U0 = U0 + result.constants[None, :]
         return bound
 
@@ -609,8 +615,6 @@ def open_call(project: Project, name: str, sample: int | str | None, shadow: Any
     plain_kind = kind is None or find_kind(kind).plain
     entity = None
     if isinstance(model, EntityChoice):
-        if model.match is not None:
-            raise SpecError(f"{pkg.name}.{step.label}: a choice with match: has cannot be called on its own yet")
         entity, model = model, model.spec
     if not isinstance(model, ChoiceModel) or not plain_kind:
         what = kind or type(model).__name__

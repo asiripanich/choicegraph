@@ -8,6 +8,7 @@ times back into the skims.
         links:                         # columns of links
           time: free_flow_time         # minutes
           capacity: capacity           # vehicles an hour
+          distance: distance           # optional: written to links.parquet, for vehicle distance (VMT)
         bpr: {alpha: 0.15, beta: 4}    # numbers, or columns of links
         classes:                       # classes of the matrices
           car:
@@ -28,7 +29,8 @@ cost:, closed:, pce: and scale: may be left out. Each period is assigned on its 
 its classes together. A class's skims follow the cheapest path at the final times. Within
 a zone, a skim is half the one to the nearest other zone.
 
-The run folder's outputs/<package>/links.parquet holds each link's final time and volumes.
+The run folder's outputs/<package>/links.parquet holds each link's final time and volumes, and its distance when
+links: names one (`choicegraph compare` sums volume times distance and volume times time from it).
 """
 
 from __future__ import annotations
@@ -41,7 +43,7 @@ import numpy as np
 import polars as pl
 
 from choicegraph.core.layout import Layout
-from choicegraph.core.project import StepContext
+from choicegraph.core.step_context import StepContext
 from choicegraph.data import DataError
 from choicegraph.spec import SpecError
 
@@ -224,6 +226,7 @@ def assign_roads(step: StepContext) -> None:
     if skims is None:
         raise DataError(f"{where}: the project has no skims to take the zones from")
     zones = np.asarray(skims.whole.zone_ids)
+    distance = column(opts["links"]["distance"], "distance") if "distance" in opts["links"] else None
     with step.write_skims() as w:
         ends = np.concatenate([links["from_node"].to_numpy(), links["to_node"].to_numpy()])
         missing = sorted(set(zones.tolist()) - set(ends.tolist()))
@@ -269,6 +272,7 @@ def assign_roads(step: StepContext) -> None:
                     pl.Series("time", done.time),
                     pl.Series("volume", volume),
                     pl.Series("volume_to_capacity", volume / roads.capacity),
+                    *([pl.Series("distance", distance)] if distance is not None else []),
                     *(pl.Series(f"volume_{k}", v) for k, v in done.volumes.items()),
                 )
             )
@@ -300,10 +304,11 @@ def _check(where: str, opts: dict) -> None:
     missing, unknown = sorted(_SETTINGS - set(opts)), sorted(set(opts) - _SETTINGS - _OPTIONAL)
     if missing or unknown:
         raise SpecError(f"{where}: with: needs {missing or 'nothing more'} and has unknown keys {unknown or 'none'}")
-    shapes = {"links": {"time", "capacity"}, "bpr": {"alpha", "beta"}}
-    for key, want in shapes.items():
-        if not isinstance(opts[key], dict) or set(opts[key]) != want:
-            raise SpecError(f"{where}: {key}: is a mapping of {sorted(want)}")
+    shapes = {"links": ({"time", "capacity"}, {"distance"}), "bpr": ({"alpha", "beta"}, set())}
+    for key, (want, optional) in shapes.items():
+        if not isinstance(opts[key], dict) or not want <= set(opts[key]) <= want | optional:
+            more = f", and may have {sorted(optional)}" if optional else ""
+            raise SpecError(f"{where}: {key}: is a mapping of {sorted(want)}{more}")
     for key in ("periods", "classes"):
         if not isinstance(opts[key], dict) or not opts[key]:
             raise SpecError(f"{where}: {key}: is a mapping with at least one entry")

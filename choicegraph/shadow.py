@@ -1,6 +1,6 @@
 """Shadow prices: zone constants that make modelled attractions match targets.
 
-The spec says a destination model is constrained (``shadow_price:`` with a
+The spec says a destination model is constrained (``shadow_pricing:`` with a
 target column and an optional segment). This module holds the prices
 themselves, as a table by segment and zone, and the update rule
 
@@ -24,7 +24,7 @@ import numpy as np
 import polars as pl
 
 
-ALL = "*"  # segment label when the spec has no shadow_price.segment
+ALL = "*"  # segment label when the spec has no shadow_pricing.segment
 
 
 @dataclass(frozen=True)
@@ -32,6 +32,9 @@ class ShadowPrices:
     zone_ids: np.ndarray  # zone order of the columns of `values`
     segments: tuple[str, ...]  # row labels of `values`
     values: np.ndarray  # (segments, zones); -inf marks a zone with zero target
+    # whether the sample model (sample:) draws with the prices too, as ActivitySim's methods do; the expected
+    # method's prices were found on a sample drawn without them, so its final run draws that same sample
+    in_sample: bool = True
 
     # ---- construction --------------------------------------------------
     @classmethod
@@ -39,12 +42,6 @@ class ShadowPrices:
         zone_ids = np.asarray(zone_ids)
         segments = tuple(str(s) for s in segments)
         return cls(zone_ids, segments, np.zeros((len(segments), len(zone_ids))))
-
-    @classmethod
-    def from_targets(cls, zone_ids, segments, targets: np.ndarray) -> "ShadowPrices":
-        """Zero prices, with zones that have no target already unavailable."""
-        sp = cls.zeros(zone_ids, segments)
-        return cls(sp.zone_ids, sp.segments, np.where(np.asarray(targets) > 0, 0.0, -np.inf))
 
     # ---- the update ----------------------------------------------------
     def update(self, modelled: np.ndarray, targets: np.ndarray, damping: float = 1.0) -> "ShadowPrices":
@@ -59,7 +56,7 @@ class ShadowPrices:
         step[ok] = damping * np.log(T[ok] / A[ok])
         new = np.where(T > 0, self.values + step, -np.inf)
         new = np.where(np.isfinite(self.values) | (T <= 0), new, step)  # a zone that gains a target
-        return ShadowPrices(self.zone_ids, self.segments, new)
+        return ShadowPrices(self.zone_ids, self.segments, new, self.in_sample)
 
     @staticmethod
     def max_relative_error(modelled: np.ndarray, targets: np.ndarray) -> float:
@@ -90,15 +87,6 @@ class ShadowPrices:
             raise ValueError(f"shadow prices have no zones {missing[:5]}")
         return self.values[:, [pos[z] for z in zone_ids.tolist()]]
 
-    def with_segments(self, segments) -> "ShadowPrices":
-        """Same prices, rows added (as zeros) or reordered to match `segments`."""
-        segments = tuple(str(s) for s in segments)
-        if segments == self.segments:
-            return self
-        rows = {s: i for i, s in enumerate(self.segments)}
-        values = np.vstack([self.values[rows[s]] if s in rows else np.zeros(len(self.zone_ids)) for s in segments])
-        return ShadowPrices(self.zone_ids, segments, values)
-
     # ---- storage -------------------------------------------------------
     def to_frame(self) -> pl.DataFrame:
         S, Z = self.values.shape
@@ -128,3 +116,30 @@ class ShadowPrices:
             ]
         )
         return cls(zone_ids, segments, values)
+
+
+def same_targets(saved: pl.DataFrame, segments, zone_ids, target: np.ndarray, *, scaled: bool = True) -> pl.DataFrame:
+    """The rows of a saved price table (a result's `shadow` table) whose zone has the same target now, so a run can
+    start from them; a zone whose target changed (a scenario that moves jobs) starts afresh. `target` is the
+    (segments, zones) target as this run's spec gives it. With `scaled`, the saved table holds the target scaled to
+    the choosers that run had, one factor per segment: the factor is taken as the median of saved / now, so a few
+    zones that changed do not move it."""
+    seg = {s: i for i, s in enumerate(segments)}
+    pos = {int(z): j for j, z in enumerate(np.asarray(zone_ids).tolist())}
+    now = np.asarray(target, float)
+    rows = saved.select("segment", "zone", "target").rows()
+    at = [(seg.get(s), pos.get(int(z)), t) for s, z, t in rows]
+    factor = np.ones(len(segments))
+    if scaled:
+        for i in range(len(segments)):
+            ratios = [t / now[i, j] for k, j, t in at if k == i and j is not None and t and now[i, j] > 0]
+            if ratios:
+                factor[i] = float(np.median(ratios))
+    keep = [
+        i is not None
+        and j is not None
+        and t is not None
+        and bool(np.isclose(t, factor[i] * now[i, j], rtol=1e-6, atol=1e-9))
+        for i, j, t in at
+    ]
+    return saved.filter(pl.Series(keep, dtype=pl.Boolean)) if keep else saved

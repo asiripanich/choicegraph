@@ -60,10 +60,13 @@ def test_a_run_under_the_cap_passes(tmp_path):
 
 
 def test_cpu_wall_check_fails_a_busy_run_and_passes_a_waiting_one(tmp_path):
+    # The busy run gets only a share of a core when the machine is loaded (pytest-xdist puts a worker on
+    # every core), so its cpu/wall can drop well below 1. A 0.1 limit still fails it on a machine running
+    # several times more processes than cores, while the sleeping run below stays far under its limit.
     busy = "import time\nt = time.process_time()\nwhile time.process_time() - t < 0.4: pass\n"
-    rc, result = _run(tmp_path, busy, "--max-cpu-ratio", "0.5")
+    rc, result = _run(tmp_path, busy, "--max-cpu-ratio", "0.1")
     assert rc == 1
-    assert result["failed"].startswith("cpu/wall") and "above 0.5" in result["failed"]
+    assert result["failed"].startswith("cpu/wall") and "above 0.1" in result["failed"]
     rc, result = _run(tmp_path, "import time; time.sleep(0.5)", "--max-cpu-ratio", "1.05")
     assert rc == 0 and result["failed"] is None
 

@@ -20,7 +20,9 @@ from pathlib import Path
 import polars as pl
 from polars.testing import assert_frame_equal
 
-from .core.project import Project, ProjectDecl
+from .core.project import Project
+
+from .core.project_decl import ProjectDecl
 
 TINY_MB = 0.01  # a few choosers a chunk on a small project
 

@@ -31,7 +31,7 @@ from .layout import Layout
 from .log import TABLES
 from .store import _stack
 
-SMALL = ("skims.parquet", "loop.parquet", "demand.parquet")
+SMALL = ("skims.parquet", "loop.parquet", "demand.parquet", "shadow_rounds.parquet")
 
 
 def merge(

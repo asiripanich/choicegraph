@@ -1,0 +1,51 @@
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 880 290" role="img" aria-label="Where a package file comes from. choicegraph looks in your project's package folder, then in the parent project it extends, then in the installed extension, and uses the first file it finds. entities.yaml is the exception: every folder's file is used, and each adds columns to the ones below.">
+  <defs><marker id="cg-flhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+
+  <rect class="cg-box" x="10" y="14" width="575" height="64" rx="10"/>
+  <text class="cg-name" x="24" y="40">Your project</text>
+  <text class="cg-sub" x="24" y="59">packages/activitysim/</text>
+  <rect class="cg-cmd" x="230" y="32" width="105" height="28" rx="6"/>
+  <text class="cg-code" x="282" y="50" text-anchor="middle">package.yaml</text>
+  <rect class="cg-on" x="470" y="32" width="105" height="28" rx="6"/>
+  <text class="cg-code" x="522" y="50" text-anchor="middle">entities.yaml</text>
+
+  <rect class="cg-box" x="10" y="96" width="575" height="64" rx="10"/>
+  <text class="cg-name" x="24" y="122">Parent project</text>
+  <text class="cg-sub" x="24" y="141">extends: activitysim/mtc</text>
+  <rect class="cg-done" x="230" y="114" width="105" height="28" rx="6"/>
+  <text class="cg-code cg-dim" x="282" y="132" text-anchor="middle">package.yaml</text>
+  <rect class="cg-cmd" x="345" y="114" width="115" height="28" rx="6"/>
+  <text class="cg-code" x="402" y="132" text-anchor="middle">tour_mode.yaml</text>
+  <rect class="cg-on" x="470" y="114" width="105" height="28" rx="6"/>
+  <text class="cg-code" x="522" y="132" text-anchor="middle">entities.yaml</text>
+
+  <rect class="cg-box" x="10" y="178" width="575" height="64" rx="10"/>
+  <text class="cg-name" x="24" y="204">Installed extension</text>
+  <text class="cg-sub" x="24" y="223">activitysim, in the package</text>
+  <rect class="cg-done" x="230" y="196" width="105" height="28" rx="6"/>
+  <text class="cg-code cg-dim" x="282" y="214" text-anchor="middle">package.yaml</text>
+  <rect class="cg-cmd" x="345" y="196" width="115" height="28" rx="6"/>
+  <text class="cg-code" x="402" y="214" text-anchor="middle">models.yaml</text>
+  <rect class="cg-on" x="470" y="196" width="105" height="28" rx="6"/>
+  <text class="cg-code" x="522" y="214" text-anchor="middle">entities.yaml</text>
+
+  <path class="cg-arrow" d="M605,24 L605,236" marker-end="url(#cg-flhead)"/>
+  <text class="cg-sub" x="612" y="130" transform="rotate(90 612 130)" text-anchor="middle">looked up in this order</text>
+
+  <rect class="cg-box" x="635" y="14" width="235" height="105" rx="10"/>
+  <text class="cg-name" x="649" y="38">Any other file</text>
+  <text class="cg-sub" x="649" y="60">The first folder that has it wins.</text>
+  <text class="cg-sub" x="649" y="78">Your package.yaml hides the two</text>
+  <text class="cg-sub" x="649" y="96">below it; the models still come</text>
+  <text class="cg-sub" x="649" y="112">from the parent and the extension.</text>
+  <rect class="cg-box" x="635" y="137" width="235" height="105" rx="10"/>
+  <text class="cg-name" x="649" y="161">entities.yaml</text>
+  <text class="cg-sub" x="649" y="183">Every folder's file is used. Each</text>
+  <text class="cg-sub" x="649" y="201">adds its columns, links and checks</text>
+  <text class="cg-sub" x="649" y="219">to the ones below. constants.yaml</text>
+  <text class="cg-sub" x="649" y="235">merges too, the nearest value wins.</text>
+
+  <rect class="cg-cmd" x="10" y="262" width="22" height="14" rx="3"/><text class="cg-sub" x="40" y="274">used</text>
+  <rect class="cg-done" x="90" y="262" width="22" height="14" rx="3"/><text class="cg-sub" x="120" y="274">hidden by a file above</text>
+  <rect class="cg-on" x="270" y="262" width="22" height="14" rx="3"/><text class="cg-sub" x="300" y="274">used, and added together</text>
+</svg>

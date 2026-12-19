@@ -5,7 +5,11 @@ import numpy as np
 import polars as pl
 import pytest
 
-from choicegraph import DataContext, SkimStore, SkimStoreWriter, compile_model, parse_spec
+from choicegraph import SkimStore
+from choicegraph.data import DataContext
+from choicegraph.engine import compile_model
+from choicegraph.skimstore import SkimStoreWriter
+from choicegraph.spec import parse_spec
 from choicegraph.core.choice import choosing, chunked, run_named
 from choicegraph.data import DataError
 from choicegraph.engine import SAMPLE_KEY
@@ -74,7 +78,7 @@ def place(size=5, cap=False, sampler=None, shadow=False, **more):
     sampler = compile_model(sampler or spec("place_sample", [*SIZE, *DIST]), COEF)
     sample = {"size": size, "spec": "place_sample.yaml", "cap_at_available": cap}
     if shadow:
-        more["shadow_price"] = {"segment": "chooser.purpose", "target": "dest.jobs"}
+        more["shadow_pricing"] = {"segment": "chooser.purpose", "supply": "dest.jobs"}
     main = spec("place", [*SIZE, *DIST, "logsum.mode"], logsums={"mode": "mode.yaml"}, sample=sample, **more)
     return compile_model(main, COEF, {"mode": mode, SAMPLE_KEY: sampler})
 
@@ -186,4 +190,4 @@ def test_results_by_zone_are_spread_over_every_zone(skims):
     by_zone = spread(two, two.probabilities()).sum(axis=0)
     assert by_zone.shape == (24,) and by_zone.sum() == pytest.approx(80)
     priced = both(place(shadow=True), skims, shadow=ShadowPrices(SMALL, ("work", "shop"), np.zeros((2, 24))))[0]
-    assert priced.shadow_target_rows(("work", "shop")).shape == (2, 24)
+    assert priced.shadow_supply_rows(("work", "shop")).shape == (2, 24)

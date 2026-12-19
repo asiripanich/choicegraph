@@ -9,6 +9,9 @@ file and constant:
     - use: activitysim.mandatory_tour_frequency
       spec: models/mandatory_tour_frequency.yaml
       with: {counts: mtf_alts}   # an alternatives table (its spec names the file under files:)
+
+ActivitySim's code between its models (vehicles, school escorting, the trip matrices, ...) ships as whole
+steps that need no spec, `use: activitysim.initialize_vehicles` and the others in steps.py.
 """
 
 from .accessibility import KIND as accessibility
@@ -24,7 +27,7 @@ from .participation import KIND as participation
 from .pnr import KIND as mode
 from .start_end import KIND as start_end
 from .stops import KIND as stops
-from .tables import STEPS
+from .steps import STEPS
 
 __all__ = ["KINDS", "SPEC_TYPES", "STEPS"]
 

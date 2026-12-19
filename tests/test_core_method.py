@@ -40,7 +40,7 @@ def test_eet_draws_model_steps_with_error_terms_and_logs_the_margin(tmp_path):
 
 
 def test_error_terms_are_the_default():
-    from choicegraph.core.project import ProjectDecl
+    from choicegraph.core.project_decl import ProjectDecl
 
     assert ProjectDecl("p", Path("."), [], 0, None).method == "eet"
 

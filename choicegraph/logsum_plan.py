@@ -353,7 +353,7 @@ class _Planner(_Values):
     # ---- the model -------------------------------------------------------
     def build(self) -> LogsumPlan:
         spec, plan = self.spec, self.plan
-        if spec.alternatives_from or spec.sample or spec.logsums or spec.shadow_price or spec.sequence:
+        if spec.alternatives_from or spec.sample or spec.logsums or spec.shadow_pricing or spec.sequence:
             raise NotPlanned("a model with named alternatives and no sample or logsums of its own")
         if spec.kind == "probabilities":
             raise NotPlanned("a model with probabilities has no utilities")

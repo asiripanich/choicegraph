@@ -71,6 +71,16 @@ LOOP_SCHEMA = {  # one row per loop iteration; numbers a step reports (gap, vehi
     "converged": pl.Boolean,  # demand_change fell under until: on this iteration
 }
 LOOP_COLUMNS = frozenset(LOOP_SCHEMA)
+SHADOW_SCHEMA = {  # one row per round of a model's shadow pricing (shadow_rounds.parquet)
+    "run": pl.String,
+    "model": pl.String,
+    "method": pl.String,
+    "iteration": pl.Int32,  # the loop's iteration the model ran in (0: outside a loop)
+    "round": pl.Int32,
+    "zones_off": pl.Int64,  # segment and zone pairs further from their target than the tolerance
+    "worst_gap": pl.Float64,  # the largest gap, as the method measures it against its tolerance
+    "converged": pl.Boolean,  # the round met the method's test
+}
 REASON_SCHEMA = {
     "run": pl.String,
     "model": pl.String,
@@ -105,7 +115,8 @@ class ChoiceLog:
 
     The loops' iterations (loop.parquet) go to `record_to`, a run's outputs folder, where that is not set beside
     the choices; their final matrices (demand.parquet) always go beside the choices. Each is written only when
-    the run has a loop.
+    the run has a loop. The rounds of each model's shadow pricing (shadow_rounds.parquet) go beside the choices
+    when a model has shadow prices.
 
     iteration is the skim version the step read (0: the skims from the catalog;
     1, 2, ...: versions a demand-supply loop wrote). A model step logged again
@@ -125,6 +136,7 @@ class ChoiceLog:
         self._skims: dict[tuple[str, str], dict] = {}  # (run, model) -> skims read
         self._loops: dict[tuple[str, str], list[dict]] = {}  # (run, loop) -> a row per iteration
         self._demand: dict[tuple[str, str], pl.DataFrame] = {}  # (run, name) -> a loop's final matrices
+        self._shadow: dict[tuple[str, str, int], list[dict]] = {}  # (run, model, iteration) -> a row per round
         self.logged: set[str] = set()  # models recorded since a loop's iteration began
         self.folder: Path | None = None  # where choices are streamed to (None: in memory)
         self.record_to: Path | None = None  # where loop.parquet goes (None: beside the choices)
@@ -243,6 +255,15 @@ class ChoiceLog:
         if self.folder is not None:
             self._write_meta(models=False)
 
+    def record_shadow(self, *, run: str, model: str, method: str, iteration: int, rounds: list[dict]) -> None:
+        """A model's shadow pricing rounds (round, zones_off, worst_gap, converged), so a modeller sees whether it
+        settled or ran out of rounds. A model run again in the same loop iteration replaces its rows."""
+        self._shadow[(run, model, iteration)] = [
+            {"run": run, "model": model, "method": method, "iteration": iteration, **r} for r in rounds
+        ]
+        if self.folder is not None:
+            self._write_meta(models=False)
+
     def record_demand(self, run: str, matrices: "OdMatrices") -> None:
         """A loop's final averaged matrices: the demand its last assignment saw."""
         df = matrices.frame().with_columns(pl.lit(run).alias("run"), pl.lit(matrices.name).alias("name"))
@@ -278,7 +299,11 @@ class ChoiceLog:
         choices; the last two only when there is a loop."""
         self.skims.write_parquet(folder / "skims.parquet")
         record = record or self.record_to or folder
-        for frame, where, name in ((self.loops, record, "loop.parquet"), (self.demand, folder, "demand.parquet")):
+        for frame, where, name in (
+            (self.loops, record, "loop.parquet"),
+            (self.demand, folder, "demand.parquet"),
+            (self.shadow_rounds, folder, "shadow_rounds.parquet"),
+        ):
             if frame.height:
                 where.mkdir(parents=True, exist_ok=True)
                 frame.write_parquet(where / name)
@@ -300,6 +325,13 @@ class ChoiceLog:
         parts = [pl.DataFrame(rows).cast({k: v for k, v in LOOP_SCHEMA.items()}) for rows in self._loops.values()]
         frame = pl.concat([pl.DataFrame(schema=LOOP_SCHEMA), *parts], how="diagonal_relaxed")
         return frame
+
+    @property
+    def shadow_rounds(self) -> pl.DataFrame:
+        """Each round of each model's shadow pricing: run, model, method, the loop iteration, round, zones_off (segment
+        and zone pairs off their target by more than the tolerance), worst_gap and whether the round converged."""
+        rows = [r for part in self._shadow.values() for r in part]
+        return pl.DataFrame(rows, schema=SHADOW_SCHEMA) if rows else pl.DataFrame(schema=SHADOW_SCHEMA)
 
     @property
     def demand(self) -> pl.DataFrame:
@@ -448,7 +480,7 @@ class ChoiceLog:
 
     def save_record(self, folder: str | Path, record: str | Path | None = None) -> None:
         """Only the small tables: the skims read, the loops' iterations and their final
-        matrices. An earlier run's choices and reasons in folder are removed."""
+        matrices, and the shadow pricing rounds. An earlier run's choices and reasons in folder are removed."""
         folder = Path(folder)
         for kind in TABLES:
             if (folder / kind).exists():
@@ -482,6 +514,11 @@ class ChoiceLog:
                 "run", "loop", maintain_order=True
             ):
                 log._loops[(str(run), str(loop))] = rows.to_dicts()
+        if (folder / "shadow_rounds.parquet").exists():  # a run with no shadow prices has none
+            for (run, model, iteration), rows in pl.read_parquet(folder / "shadow_rounds.parquet").group_by(
+                "run", "model", "iteration", maintain_order=True
+            ):
+                log._shadow[(str(run), str(model), int(iteration))] = rows.to_dicts()
         if (folder / "demand.parquet").exists():
             for (run, name), rows in pl.read_parquet(folder / "demand.parquet").group_by(
                 "run", "name", maintain_order=True

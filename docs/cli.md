@@ -18,6 +18,7 @@ $ choicegraph --help
 | [`import`](#import) | another tool's configs | turns an ActivitySim configs folder into a project |
 | [`runs`](#runs) | each run's run.json | lists the project's saved runs |
 | [`status`](#status) | a saved run and the YAML | says which steps of a saved run an edit made stale |
+| [`compare`](#compare) | two saved runs | puts a scenario's results beside its base run's |
 | [`trace`](#trace) | YAML only | says where a column comes from and which steps use it |
 | [`compile`](#compile) | YAML only | builds the kernels the project's models need, so that runs start warm |
 | [`explain`](#explain) | a saved run | says why choosers chose what they chose |
@@ -30,7 +31,7 @@ $ choicegraph --help
 :file: _generated/showcase/workflow.html
 ```
 
-The output on this page is from `examples/mtc_loop`, the MTC example, run on the whole region
+The output on this page is from `examples/mtc_small`, the MTC example, run on the whole region
 with 50,000 households (`examples/mtc_region`, which extends it). What needs no data
 (`lint`, `graph`, `coefficients`) the docs build runs itself; what needs a run is captured
 from one (`docs/capture_mtc_loop.py` makes it again).
@@ -54,6 +55,7 @@ before a run that NumPy will compute its utilities, and for each coefficient the
 A project that `extends:` another starts with the chain and the files it replaces and adds
 (`packages/activitysim: replaces 1 file of activitysim/mtc: package.yaml; adds 2 files: ...`). An `entities.yaml` replaces nothing: it adds
 columns to the tables of the one below it, and lint lists them by table (`adds columns to activitysim extension's tables: zones +25 (...)`).
+The steps that `steps:` in project.yaml changes are listed too (`packages/activitysim: steps: changes school_location, workplace_location`).
 
 Each problem starts with the file and line it points at, so an editor or terminal
 can jump there:
@@ -83,10 +85,10 @@ overrides.
 ## config
 
 ```console
-$ choicegraph config examples/mtc_loop
-mtc_loop: examples/mtc_loop
+$ choicegraph config examples/mtc_small
+mtc_small: examples/mtc_small
 extends activitysim/mtc: .../extensions/activitysim/projects/mtc
-  name              mtc_loop                       project.yaml
+  name              mtc_small                       project.yaml
   seed              0                              activitysim/mtc
   method            eet                            project.yaml
   options.data_dir  inputs                         activitysim/mtc
@@ -98,7 +100,8 @@ Prints each key of project.yaml as it resolves over the projects it
 [extends](concepts/packages.md#extending-another-project), each option and each `inputs:` entry on its own
 row, each [constant](models/inputs.md#constants) as `constants.<name>`, and the file the value came from: the project's own project.yaml, a parent (named as
 `extends:` names it), `local.yaml`, `--option` (give them as for `run`), or `(default)`. It loads no
-data and runs nothing. A `--scenario` goes here once scenario files exist.
+data and runs nothing. `--scenario NAME` shows the project with [a scenario](scenarios.md) applied, each value
+it changes named as `scenarios/NAME.yaml`.
 
 ## new
 
@@ -126,6 +129,19 @@ $ choicegraph import activitysim CONFIGS_DIR OUT_DIR [--configs-dir MORE ...] [-
 Makes a project folder from an ActivitySim configs folder, and writes `OUT_DIR/import_report.md` with
 what it could not convert and why. [Importing a configs folder](extensions/activitysim/index.md#importing-a-configs-folder)
 says what becomes what.
+
+## compare
+
+```console
+$ choicegraph compare dearer_driving            # runs/dearer_driving beside runs/base
+$ choicegraph compare dearer_driving --base b2  # beside runs/b2
+```
+
+Puts a [scenario](scenarios.md#compare-it-with-the-base)'s saved run beside its base run: every summary, the
+trip matrix totals, vehicle distance and hours on the roads, and each run's time, peak memory and loop passes.
+It writes them as CSV to `runs/NAME/compare/` and prints the run lines and the summaries that changed most.
+Households that either run skipped are left out of both. It loads no model; it exits with 2 when a run is
+missing or did not finish.
 
 ## runs
 
@@ -170,7 +186,7 @@ Input data and skims are not hashed, so a change to them is not seen. A finished
 ## trace
 
 ```console
-$ choicegraph trace examples/mtc_loop tours.tour_mode
+$ choicegraph trace examples/mtc_small tours.tour_mode
 ```
 
 Says where a column comes from and which steps use it: the steps that write it and the steps that
@@ -183,11 +199,11 @@ column's table.
 ## graph
 
 ```console
-$ choicegraph graph examples/mtc_loop                    # Mermaid text to stdout
-$ choicegraph graph examples/mtc_loop -o mtc_loop.html   # an interactive page to explore
-$ choicegraph graph examples/mtc_loop -o mtc_loop.svg    # also .dot, .json, .mmd, .md
-$ choicegraph graph examples/mtc_loop --packages activitysim -o activitysim.svg
-$ choicegraph graph examples/mtc_loop --io -o mtc_loop-io.svg
+$ choicegraph graph examples/mtc_small                    # Mermaid text to stdout
+$ choicegraph graph examples/mtc_small -o mtc_small.html   # an interactive page to explore
+$ choicegraph graph examples/mtc_small -o mtc_small.svg    # also .dot, .json, .mmd, .md
+$ choicegraph graph examples/mtc_small --packages activitysim -o activitysim.svg
+$ choicegraph graph examples/mtc_small --io -o mtc_small-io.svg
 ```
 
 The format follows the file's extension, or `--format`. No format needs Graphviz or a
@@ -197,7 +213,7 @@ network: the SVG layout is built in, and the HTML page carries the library that 
 ### The interactive page
 
 `-o page.html` writes one file, about 700 KB, that opens in any browser.
-<a href="graphs/mtc-loop.html">Open the one for <code>examples/mtc_loop</code></a>.
+<a href="graphs/mtc-loop.html">Open the one for <code>examples/mtc_small</code></a>.
 
 An arrow says the second step reads what the first writes; hover over it for the
 columns. Steps are grouped into [stages](models/steps.md#stages), and a project of more
@@ -295,6 +311,8 @@ and load it.
 | `--memory GB` | the memory the run may use, of its own: `16`, `16GB` or a percent of the machine's, `80%` (the skims, which every process shares, are not counted). choicegraph picks how many blocks of households to run, and how many at once, to stay under it. Default: `memory:` in project.yaml, else the memory available at the start less 10% of the machine's. [Which option when](workers-memory-chunks.md) |
 | `--packages a,b` | run a subset of packages |
 | `--flow NAME` | run another flow of `run:` than the first; the run is then named after the flow unless `--name` is given |
+| `--scenario NAME` or `--scenario a,b` | run the project with [`scenarios/NAME.yaml`](scenarios.md) applied, saved to `runs/NAME`. Several names run one after another, each in a process of its own with the whole memory budget and every core; one that fails is reported and the next still runs. A loop starts from the base run's final road times when `runs/base` finished with the same seed, flow, packages, mode and options |
+| `--cold` | start a scenario's loop from the project's own skims, as the base run did |
 | `--mode micro` or `--mode fractional` | individuals, or weighted segments (a project whose steps use `as:` to make a column needs micro) |
 | `--option name=value` | a data option, repeatable; `--option log.reasons=1%` sets whose reasons are kept for this run (`all`, `none`, a percent, or `"{households: [1001]}"`; none by default) |
 | `--name NAME` | the run's name: it is saved to `PROJECT/runs/NAME` (default `base`; letters, digits, `-`, `_`, `.`). A rerun under the same name replaces that run, and says so on its first line; another name keeps both. Only a folder that holds a `run.json` is ever cleared, and a run still being written is refused |
@@ -307,7 +325,7 @@ and load it.
 | `--from folder` | carry on from a checkpoint, through the rest of the run; leave the project out, the checkpoint knows it. `--name` (or `--out`) is required and names the new run, which is written beside the old one: the checkpoint's own run is left as it was, and giving its name is refused (`run --from runs/base --name base2`). From a run's folder with no `--resume-after` it runs `status` first, starts at the latest checkpoint before the first stale step, and does nothing when no step is stale; it stops when no checkpoint is early enough (make them with `--checkpoint all`). Refused when a file a saved step read changed |
 | `--heartbeat SECONDS` | in a run in blocks, how often (default `heartbeat:` in project.yaml, else 120; 0: never) a block says it is still running while one step takes long. A block says one short line when each step ends, `10:32:41  b1  13/45  trip_mode_choice  214.0 s  3.61 GB  block 7m 46s`; its full table (rows, peak, engine) is in `steps-b1.log` in the run's folder |
 | `--cores N` | the cores the whole run may use, threads and processes (default: `cores:` in project.yaml, else every core). Every thread pool (Numba, BLAS, OpenMP, Polars) and every count of processes (`--workers`, blocks at once, the shared phase, kernel compiling) is held to N, so `--cores 1` is one process on one thread, on macOS too, which cannot pin cores. `--workers` above N is cut to N with a note, and each of W workers gets N//W threads. The command starts itself again once with the pools sized (about a second). [Which option when](workers-memory-chunks.md#cores-cores) |
-| `--workers N` | run N blocks of households at the same time, in blocks even when one piece would fit (a number, or `auto`: what the memory budget picks). The choices are the same as in one piece. The steps where households meet (the shared phase) run on N processes too when shadow prices are the only place they meet; with `capacity:`, `match:` or `with: pnr` they run on one. Not with `--from`, `--until` or `--checkpoint`. [Which option when](workers-memory-chunks.md) |
+| `--workers N` | run N blocks of households at the same time, in blocks even when one piece would fit (a number, or `auto`: what the memory budget picks). The choices are the same as in one piece. The steps where households meet (the shared phase) run on N processes too when shadow prices are the only place they meet; with `shadow_pricing:` on a choice among entities, or `with: pnr`, they run on one. Not with `--from`, `--until` or `--checkpoint`. [Which option when](workers-memory-chunks.md) |
 | `--blocks B` | the number of blocks of households, instead of the one `--workers` or `--memory` picks. Each block loads its share, runs to the end, saves its own files and leaves, after the steps where households meet (shadow pricing, lot capacity) and the steps that touch no household table have run once on everyone. The peak memory is set by the size of a block, not of the region; the choices are the same as in one piece. Without `--workers` one block runs at a time (or as many as `--memory` allows). A [demand and supply loop](models/loops.md) runs the shared and blocks phases again in every pass. [Which option when](workers-memory-chunks.md) |
 | `--option kernels=require` | a model that is asked for a compiled kernel and has none stops the run with an error naming the model and why, instead of falling back to NumPy; for tests and benchmarks |
 | `--option outputs.saved_run=false` | leave the world and the choice log out of the saved run, to save disk |
@@ -484,7 +502,7 @@ in. `--width N` sets how many characters of each term or expression are printed.
 ## tables
 
 ```console
-$ choicegraph tables examples/mtc_loop --out tables.md
+$ choicegraph tables examples/mtc_small --out tables.md
 ```
 
 Writes a Markdown section for each table, from what
@@ -496,9 +514,9 @@ that reads each first. Without `--out` the text goes to the terminal.
 ## schema
 
 ```console
-$ choicegraph schema examples/mtc_loop --vscode
-wrote 7 schemas to examples/mtc_loop/.choicegraph/schemas
-set yaml.schemas in examples/mtc_loop/.vscode/settings.json
+$ choicegraph schema examples/mtc_small --vscode
+wrote 7 schemas to examples/mtc_small/.choicegraph/schemas
+set yaml.schemas in examples/mtc_small/.vscode/settings.json
 ```
 
 Writes a JSON Schema for each kind of YAML file into `.choicegraph/schemas/` (or
@@ -540,5 +558,4 @@ A link in the folder to the package's own skills (as this repository has) is not
 
 - `choicegraph check`: everything `lint` checks, plus input files against
   `inputs:`, constants and scenarios; runs no model.
-- `choicegraph run . --scenario free_bus`: run a scenario into `runs/free_bus/` ([issue 276](https://github.com/asiripanich/choicegraph/issues/276)).
 :::

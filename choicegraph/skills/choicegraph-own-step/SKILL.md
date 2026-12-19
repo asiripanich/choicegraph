@@ -7,8 +7,8 @@ description: Add your own code to a choicegraph project - a Python step, a summa
 
 Code goes in a package folder and is named in YAML. Every step says which tables and columns it reads
 and writes, so `choicegraph lint` checks a run before it starts and a run in blocks knows where the step
-may go. The worked example is `examples/own_code` in the choicegraph repository, and the page below
-quotes its files, which are tested.
+may go. The worked example is `examples/own_code` in the choicegraph repository (an installed copy has no
+`examples/`; `reference/write-your-own-step.md` quotes its files, which are tested).
 
 Read a reference page when you need its rules, not all of them first:
 
@@ -33,9 +33,14 @@ Read a reference page when you need its rules, not all of them first:
    from `run:` silently does not run.
 5. **Lint until clean.** `choicegraph lint PROJECT`. It reads the function's code and flags a `step.table(...)`
    that the step did not list under `reads:`. `choicegraph graph PROJECT` draws what the step reads and writes.
+   A table step that reads one table and writes columns of another (`reads: [tours.home_zone, zones.zone_id]`,
+   `writes: [zones.tours_out]`) takes both tables as arguments and returns the written table's key and
+   columns, here `zone_id` and `tours_out`; give it every zone key it should fill (join, then fill nulls).
 6. **Run it small** (`choicegraph run PROJECT --option households=500`) and look at the column or table it made.
 7. **Try it in blocks** when the project will run large: `choicegraph lint PROJECT --blocks` shows the phase of each step, and
-   a short run with `--blocks 2` should give the same counts as one piece (see "Blocks" below).
+   a short run with `--blocks 2` should give the same counts as one piece (see "Blocks" below). `lint --blocks`
+   prints each refused step after its "no problems" line, and a run with `--blocks` stops on the same lines. A project that cannot be
+   blocked (a step that makes households meet) says so, and then every step "runs in one piece".
 
 ## A Python step
 
@@ -81,6 +86,10 @@ Rules that bite:
 - **`reads:` and `writes:` are complete.** A table (`households`) gives every column; name the columns
   (`households.auto_ownership`) and the step is given only those, which is faster and uses less memory.
   A column the step uses but did not name fails the run, and lint refuses a name nothing declares.
+- **A model's choice is not a column** unless its step says `as:` (`- model: models/tour_mode.yaml` then
+  `as: tour_mode`, which makes `tours.tour_mode` for the rest of the run; `as: {moving: move}` makes a true
+  or false column). A step that reads the choice needs that, or reads `log` (below). `choicegraph trace` may
+  name the model as the writer while `lint` still refuses the column: add `as:`.
 - **A step that reads `log`** (the choice log) lists `log` under `reads:`.
 - **New rows** (tours, trips) get keys from the step; read "Keys of new rows" in `reference/steps.md`.
 - **Draws:** use `world.draw(name, keys)` or the step's own draw, never `numpy.random`: draws that
@@ -114,6 +123,9 @@ def car_sufficiency(households: pl.DataFrame) -> pl.DataFrame:
 **Name the columns a summary reads**, never `reads: [households]`: a summary that names a whole table
 fails in the combine phase of a run in blocks (issue 422). A count of rows, a share or a mean needs no code
 at all: `reference/summaries.md` has the four kinds (share, distribution, statistic by group, Python).
+A run in blocks adds those up block by block, but a Python summary that reads a household table loads its
+columns for the whole region. For a ratio or a rank, count and sum by group with a statistic and let the
+Python summary take those (`summaries: [trips_by_zone, persons_by_zone]`) instead of the tables.
 
 ## Blocks and chunks
 
@@ -122,7 +134,8 @@ A run in blocks (`--blocks`, `--memory`, `--workers`) cuts the households into p
 | the step | in a run in blocks |
 |---|---|
 | reads or writes columns of households, persons, tours or trips | runs in every block, on that block's rows |
-| reads a table the blocks divide and writes nothing, or writes a whole table | **refused**, with the step named: write the total as a summary instead |
+| reads a table the blocks divide (tours, persons...) and writes a column of a table every block holds whole (zones) | **refused**, with the step named: each block would write its own households' answer. Write the total as a summary instead (a per-zone total is a Python summary, which runs once at the end) |
+| writes a whole table | **refused**, with the step named: write the total as a summary instead |
 | reads only `log` and writes nothing | runs once, in the combine phase, on the whole log |
 
 A step that must hold many rows at once splits its own work with `step.row_chunks(frame, bytes_per_row)`; a

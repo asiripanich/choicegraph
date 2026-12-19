@@ -7,7 +7,11 @@ import pytest
 
 
 import choicegraph
-from choicegraph import DataContext, SkimStore, SkimStoreWriter, compile_model, parse_spec
+from choicegraph import SkimStore
+from choicegraph.data import DataContext
+from choicegraph.engine import compile_model
+from choicegraph.skimstore import SkimStoreWriter
+from choicegraph.spec import parse_spec
 from choicegraph.core.catalog import build_catalog, parse_catalog
 from choicegraph.core.graph import describe
 from choicegraph.core.matrices import sum_trips

@@ -5,7 +5,9 @@ import polars as pl
 import pytest
 
 
-from choicegraph import SpecError, compile_model, parse_spec
+from choicegraph import SpecError
+from choicegraph.engine import compile_model
+from choicegraph.spec import parse_spec
 from choicegraph.data import DataContext, Skims
 from toy_data import build_context
 
@@ -143,55 +145,8 @@ def test_destination_choice_reads_every_leg_for_each_destination(ctx):
         assert np.array_equal(U, want), ns
 
 
-# ---------------------------------------------------------------- old names
-@pytest.mark.parametrize(
-    "utility, old, new",
-    [
-        ("p.b * skim.asym", "skim", "od"),
-        ("p.b * skim_back.asym", "skim_back", "do"),
-    ],
-)
-def test_old_names_are_errors_that_name_the_new_one(utility, old, new):
-    with pytest.raises(SpecError, match=rf"'{old}\.' was renamed; write '{new}\.'"):
-        parse_spec(
-            {
-                "model": "m",
-                "unit": "tours",
-                "od": OD,
-                "alternatives": ["a", "z"],
-                "utilities": [utility, "0 * p.b"],
-            }
-        )
-
-
-def test_old_names_are_errors_in_templates_and_refs():
-    with pytest.raises(SpecError, match=r"'skim_back\.' was renamed; write 'do\.'"):
-        parse_spec(
-            {
-                "model": "rt",
-                "unit": "tours",
-                "od": OD,
-                "alternatives": ["train", "bus"],
-                "sets": {"pt": ["train", "bus"]},
-                "attributes": {"for alt in pt": {"both": "od[alt].asym + skim_back[alt].asym"}},
-                "utilities": ["p.b * both"],
-            }
-        )
-    with pytest.raises(SpecError, match=r"'skim\.' was renamed"):
-        parse_spec(
-            {
-                "model": "rt",
-                "unit": "tours",
-                "od": {**OD, "dest": "skim.asym"},
-                "alternatives": ["a", "z"],
-                "utilities": ["is_a * p.b * od.asym", "is_z * 0 * p.b"],
-                "attributes": {"a": {"is_a": 1}, "z": {"is_z": 1}},
-            }
-        )
-
-
 def test_local_names_cannot_shadow_namespaces():
-    for name in ("od", "do", "skim"):
+    for name in ("od", "do"):
         with pytest.raises(SpecError, match="not a valid attribute name"):
             parse_spec(
                 {

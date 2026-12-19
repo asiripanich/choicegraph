@@ -34,6 +34,7 @@ from typing import TYPE_CHECKING, Any
 
 from .choice import EntityChoice, load_model
 from .decl import OD_MATRICES, StepDecl, step_model
+from .summaries import whole_region
 from .extensions import find_kind, joins_blocks
 from .progress import PeakWatch
 from .runs import DEFAULT_NAME
@@ -84,7 +85,14 @@ class Plan:
     shared_alone: str = (
         ""  # why the shared phase runs in one process whatever --workers says ('' : it may run on several)
     )
-    summaries: int = 0  # how many summaries the run's packages declare: the combine phase loads the columns they read
+    # the summaries the combine phase works out from every household's rows, with why: it loads the columns they read
+    # (the others each block adds up for its households, core.combine)
+    whole_summaries: dict[str, str] = field(default_factory=dict)
+
+    @property
+    def summaries(self) -> int:
+        """How many summaries the combine phase works out from every household's rows."""
+        return len(self.whole_summaries)
 
     def shared_processes(self, at_once: int, blocks: int | None = None) -> int:
         """How many processes run the shared phase: `at_once` (each with its keyed share of the households) when
@@ -142,6 +150,8 @@ class Plan:
                 out.append(f"shared runs in one process: {self.shared_alone}")
             for s in self.in_phase(COMBINE):
                 out.append(f"combine: {s}" + (f" ({s.why})" if s.why else ""))
+        for name, why in self.whole_summaries.items():
+            out.append(f"combine: {name} reads every household's rows ({why})")
         out += self.notes
         return out
 
@@ -184,8 +194,12 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
 
     plan = Plan(graph)
     decl = project.declarations
-    plan.summaries = sum(len(p.summaries) for p in decl.packages.values())
     partitioned = partitioned_entities(decl)
+    for name, pkg in decl.packages.items():
+        for s in pkg.summaries.values():
+            why = whole_region(s, decl, partitioned)
+            if why is not None:
+                plan.whole_summaries[f"{name}.summaries.{s.name}"] = why
     run = project.plan
     order = [(decl.packages[p], i) for p, i in run.steps]
     touched = {t.step: t for t in graph.touched}
@@ -286,7 +300,7 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
                 if reads_split:
                     plan.problems.append(
                         f"--blocks: {planned} changes nothing in the world and reads {', '.join(reads_split)}, "
-                        "which blocks divide between them, so it would see one block's households only" + SUMMARY_HINT
+                        "which blocks divide between them, so it would see one block's households only." + SUMMARY_HINT
                     )
                 elif loop is not None:
                     planned.phase, planned.why = ONCE, "runs once a pass, after the blocks"
@@ -296,7 +310,7 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
                 plan.problems.append(
                     f"--blocks: {planned} reads {', '.join(reads_split)} (which blocks divide between them) and "
                     f"writes {', '.join(whole)} (which every block holds whole), so each block would write its own "
-                    "households' answer" + SUMMARY_HINT
+                    "households' answer." + SUMMARY_HINT
                 )
     if plan.loop is not None:
         _check_loop_order(plan)
@@ -394,7 +408,7 @@ def _leading(run, order, touched, partitioned: frozenset[str]) -> int:
 
 
 def _meets(project: Project, step: StepDecl, partitioned: frozenset[str]) -> str:
-    """Why households meet inside this step ('' when they do not): the kind says so, or the model has capacity or match."""
+    """Why households meet inside this step ('' when they do not): the kind says so, or the model has capacity."""
     if step.kind != "model":
         return ""
     model = load_model(step.target, *step_model(step.options))
@@ -405,10 +419,10 @@ def _meets(project: Project, step: StepDecl, partitioned: frozenset[str]) -> str
         if said:
             return said
     if isinstance(model, EntityChoice) and model.chooser in partitioned:
-        if model.capacity is not None:
+        if model.shadow_pricing is not None:
             return "capacity"
-        if model.match is not None:
-            return "match"
+    elif not name and "shadow_pricing" in (step.options.get("with") or {}):
+        return "shadow pricing"  # the expected method adds up every chooser's demand (summed across a team)
     return ""
 
 
@@ -497,6 +511,9 @@ def run(
     quiet: bool = False,
     flow: str | None = None,
     heartbeat: float | None = None,
+    scenario: str | None = None,
+    warm=None,
+    warm_prices: Path | None = None,
 ) -> Outcome:
     """Run the project in `blocks` blocks, `at_once` of them at a time, by `plan` (which must have a split).
     With out, the saved run goes there as a run in one process saves it."""
@@ -510,6 +527,7 @@ def run(
         run_id=run_id,
         mode=mode,
         flow=flow,
+        scenario=scenario,
         options={**(options or {}), SAVED_RUN: True},
         folder=str(folder),
         run_dir=str(folder / "shared" / "run"),
@@ -522,6 +540,8 @@ def run(
             "name": name or run_id,
             "heartbeat": heartbeat,  # seconds between the lines a long step says it is running; None: progress.HEARTBEAT
             "log_kept": out is not None,  # the blocks' steps-b<n>.log stay in `out`
+            "warm": warm,  # a scenario's loop starts from the base run's final road times (core.warm.WarmStart)
+            "warm_prices": warm_prices,  # and its shadow prices from the base run's (core.warm.base_prices)
         },
     )
     say = (lambda *_: None) if quiet else (lambda m: print(m, flush=True))
@@ -604,7 +624,8 @@ def _households(project) -> int:
 # --------------------------------------------------------------------------- the shared phase, in a child process
 def _shared(rank: int, size: int, job: Job, team) -> dict:
     from .progress import logger, memory
-    from .project import Project, ProjectDecl
+    from .project import Project
+    from .project_decl import ProjectDecl
 
     cut_threads(size)
     where = shared_folders(job.folder, size)[rank]
@@ -615,7 +636,7 @@ def _shared(rank: int, size: int, job: Job, team) -> dict:
         logger.setLevel(logging.INFO)
         logger.propagate = False
     project = Project(
-        ProjectDecl.load(job.project, flow=job.flow),
+        ProjectDecl.load(job.project, flow=job.flow, scenario=job.scenario),
         job.packages,
         run_id=job.run_id,
         run_dir=Path(job.run_dir or job.folder) if size == 1 else where / "run",
@@ -624,6 +645,7 @@ def _shared(rank: int, size: int, job: Job, team) -> dict:
     )
     if job.extra.get("graph") is not None:
         project.graph = job.extra["graph"]  # described once, by the command: a process need not do it again
+    project.warm_prices = job.extra.get("warm_prices")
     project.log.stream_to(where / "log")
     if size > 1 and project.skip._total is None:  # a project with no inputs: every process still adds its share up
         project.skip.share_total(team)
@@ -854,6 +876,9 @@ def _block(rank: int, blocks: int, at_once: int, skipped, job: Job) -> dict:
         stop = enter_pass(project, inside, block=True)
         project.run_range(project._upto[0] if project._upto else 0, stop, job.mode)
         project._upto = (stop, False)
+    from .combine import write_sums
+
+    write_sums(project, where)  # the summaries the combine phase adds up, from this block's households
     project.save(where, final=False)
     for log, handler in handlers:
         log.removeHandler(handler)

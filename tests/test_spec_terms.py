@@ -1,8 +1,9 @@
-"""utilities:, utility: and reply: are lists with one term per item."""
+"""utilities: and utility: are lists with one term per item."""
 
 import pytest
 
-from choicegraph import SpecError, parse_spec
+from choicegraph import SpecError
+from choicegraph.spec import parse_spec
 from choicegraph.core.choice import parse_entity_choice
 from choicegraph.schema import problems
 from choicegraph.spec import load_spec, split_terms
@@ -65,8 +66,6 @@ def test_choice_among_entities_and_its_reply_take_lists():
         parse_entity_choice(raw)
     with pytest.raises(SpecError, match=r"m.utility\[0\]: write one term per item"):
         parse_entity_choice({**raw, "utility": ["p.rent * price + p.size * floorspace"]})
-    with pytest.raises(SpecError, match="m.match.reply: write the utility as a list"):
-        parse_entity_choice({**raw, "utility": ["p.rent * price"], "match": {"reply": "p.a * age"}})
 
 
 def test_schema_wants_a_list():

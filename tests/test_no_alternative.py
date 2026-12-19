@@ -5,7 +5,9 @@ from pathlib import Path
 import polars as pl
 import pytest
 
-from choicegraph import DataError, compile_model, parse_spec
+from choicegraph import DataError
+from choicegraph.engine import compile_model
+from choicegraph.spec import parse_spec
 from choicegraph.data import DataContext
 from choicegraph.no_alternative import NoAlternative, clauses
 from toy_data import build_context

@@ -4,10 +4,11 @@
     sums          what each block added up for its own households: the trip matrices, added in block order
     once          the python steps that change nothing in the world, put off until now
     tables        the files the steps that write tables left in each block, one block after another
-    results       the summaries, from the columns they read
+    results       the summaries: those each block added up for its households (`write_sums`) put together, the others
+                  from the columns they read
 
-No household table is held whole: the saved run is read with only the tables and columns that the
-summaries and the steps put off name (`needed`).
+No household table is held whole: the saved run is read with only the tables and columns that the steps put off and
+the summaries that the blocks could not add up name (`needed`), most often none.
 """
 
 from __future__ import annotations
@@ -15,6 +16,7 @@ from __future__ import annotations
 import json
 import shutil
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import polars as pl
 
@@ -27,12 +29,57 @@ from .matrices import OdMatrices
 from .merge import merge, merge_skipped, merge_steps
 from .reasons import partitioned_entities
 from .store import World
+from .summaries import Summary, merged, partial, whole_region
 from .team import Job
 
+if TYPE_CHECKING:
+    from .project import Project
 
-def needed(decl: Declarations, packages: list[str]) -> dict[str, set[str] | None]:
+
+def blockwise(s: Summary, decl: Declarations, partitioned: frozenset[str]) -> bool:
+    """Whether each block adds up its share of summary `s` (`write_sums`), for the combine phase to put together."""
+    return s.kind != "python" and s.table in partitioned and whole_region(s, decl, partitioned) is None
+
+
+def write_sums(project: Project, folder: Path) -> None:
+    """A block's share of every summary blocks add up, of the packages it ran: sums/summaries/<package>/<name>.parquet
+    in its save `folder`, from its own households' rows."""
+    decl = project.declarations
+    partitioned = partitioned_entities(decl)
+    skims = project.world.current_skims()
+    for name in project._ran:
+        pkg = decl.packages[name]
+        for s in pkg.summaries.values():
+            if blockwise(s, decl, partitioned) and s.table is not None:
+                out = _sums_file(folder, name, s.name)
+                out.parent.mkdir(parents=True, exist_ok=True)
+                rows = project.summary_table(s, s.table)
+                partial(s, rows, skims, f"{name}.summaries.{s.name}").write_parquet(out)
+
+
+def read_sums(decl: Declarations, packages: list[str], saves: list[Path]) -> dict[str, dict[str, pl.DataFrame]]:
+    """package -> name -> the summary, put together from what every block added up. A summary a block did not add up
+    (its package ran in no block) is left out, for the combine phase to work out from the columns it reads."""
+    partitioned = partitioned_entities(decl)
+    out: dict[str, dict[str, pl.DataFrame]] = {}
+    for name in packages:
+        for s in decl.packages[name].summaries.values():
+            files = [_sums_file(p, name, s.name) for p in saves]
+            if saves and blockwise(s, decl, partitioned) and all(f.exists() for f in files):
+                out.setdefault(name, {})[s.name] = merged(s, [pl.read_parquet(f) for f in files])
+    return out
+
+
+def _sums_file(save: Path, package: str, name: str) -> Path:
+    return Path(save) / "sums" / "summaries" / package / f"{name}.parquet"
+
+
+def needed(
+    decl: Declarations, packages: list[str], done: dict[str, dict[str, pl.DataFrame]] | None = None
+) -> dict[str, set[str] | None]:
     """The tables and columns the combine phase reads. A summary names the columns it reads (and, of a derived column, the
-    columns that is worked out from); a python summary reads its tables whole."""
+    columns that is worked out from); a python summary reads its tables whole. done: the summaries the blocks added up
+    (`read_sums`), which read nothing here."""
     world = World(decl)
     want: dict[str, set[str] | None] = {}
 
@@ -60,6 +107,8 @@ def needed(decl: Declarations, packages: list[str]) -> dict[str, set[str] | None
 
     for name in packages:
         for s in decl.packages[name].summaries.values():
+            if s.name in (done or {}).get(name, {}):
+                continue
             if s.kind == "python":
                 for t in s.tables():
                     add(t, s.wanted(t))
@@ -85,9 +134,10 @@ def finish(
     before, saves: the saves whose choices were made before the blocks began, and the blocks' own saves; a run
     in blocks has the shared phase's save and the blocks' saves. looped: what a loop that ran in passes left (core.passes)."""
     from .progress import memory
-    from .project import Project, ProjectDecl
+    from .project import Project
+    from .project_decl import ProjectDecl
 
-    decl = ProjectDecl.load(job.project, flow=job.flow)
+    decl = ProjectDecl.load(job.project, flow=job.flow, scenario=job.scenario)
     declarations = decl.declarations(job.packages)
     user = job.extra["options"]
     outputs = Project(decl, job.packages, build=False, **user).outputs  # as the user set them, not as the blocks ran
@@ -114,13 +164,16 @@ def finish(
         if not (folder / runs.CONFIG).exists():
             runs.write_config(decl, folder)
         meta["name"] = job.extra.get("name", job.run_id)
+        warm = job.extra.get("warm")
+        meta["warm_start"] = None if warm is None else warm.record()  # where a scenario's loop started (core.warm)
         meta["status"] = "checkpoint"  # the caller marks it finished once the run is whole
         meta["saved_run"] = True  # until the project is loaded to work out its summaries
         (folder / "run.json").write_text(json.dumps(meta, indent=1, default=str))
         base = folder
-        only = needed(declarations, job.packages or decl.packages)
+        sums = read_sums(declarations, job.packages or decl.packages, saves)
+        only = needed(declarations, job.packages or decl.packages, sums)
     else:
-        base, only = shared, {}
+        base, only, sums = shared, {}, {}
     project = Project.load(base, only=only, run_dir=run_dir)
     project.outputs = outputs
     if not saving:  # the shared phase's save was a checkpoint: it has run nothing of what is left
@@ -149,7 +202,7 @@ def finish(
             joiner = find_step(step.options["use"]).join if joins_blocks(step) else None  # type: ignore[union-attr]
             if joiner is not None:
                 joiner(step.options["with"], saves, folder, partitioned_entities(declarations), planned.package)
-        project.write_results(folder)
+        project.write_results(folder, sums)
         meta["saved_run"] = outputs.saved_run
         (folder / "run.json").write_text(json.dumps(meta, indent=1, default=str))
     peak = memory().peak

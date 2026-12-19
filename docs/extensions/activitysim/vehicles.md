@@ -1,6 +1,6 @@
 # Vehicles
 
-`vehicles.initialize_vehicles` is a python step that runs after auto ownership. It
+`activitysim.initialize_vehicles` is a step the extension ships, listed after auto ownership. It
 makes one `vehicles` row for each car a household owns, numbered 1..n by
 `vehicle_num` and linked by `vehicles.household`. `activitysim.vehicle_type_choice`
 then picks among the project's `vehicle_types` table, one vehicle number per round
@@ -11,7 +11,7 @@ runs of 5,000 MTC households, the body, fuel and age shares and the mean age and
 operating cost all match ActivitySim within 2 standard errors
 (`benchmarks/activitysim/scripts/mtc_vehicle_parity.py`).
 
-`vehicles.scale_operating_cost` can follow it, as in SANDAG's ABM3. It multiplies every
+`activitysim.scale_operating_cost` can follow it, as in SANDAG's ABM3. It multiplies every
 vehicle's `auto_operating_cost` by one number, so that their mean is the step's
 `with: {mean: 32.5}`.
 

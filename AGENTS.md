@@ -9,7 +9,7 @@ are stale) and edit the rest by hand.
 
 <!-- BEGIN GENERATED: commands -->
 ```
-uv sync                                                            # setup: environment from uv.lock, Python >=3.11,<3.13; add --extra (aequilibrae) or --group (docs)
+uv sync                                                            # setup: environment from uv.lock, Python >=3.11; add --extra (aequilibrae) or --group (docs)
 uv run pytest                                                      # quick suite on every core; run this while developing (tiers in tests/conftest.py)
 uv run pytest -n 0                                                 # the same in one process, for pdb or a single test
 uv run pytest --runslow                                            # also run tests marked slow (Numba compilation, large examples)
@@ -24,6 +24,7 @@ uv run choicegraph graph PROJECT                                   # draw the mo
 uv run choicegraph lint PROJECT                                    # check declarations, models, links and measures without loading data
 uv run choicegraph config PROJECT                                  # print what project.yaml resolves to, each value with the file it came from (no run)
 uv run choicegraph runs PROJECT                                    # list the project's saved runs: name, status, time, memory, households, disk
+uv run choicegraph compare RUN PROJECT                             # a scenario's run beside its base run: summaries, trips, roads, time and memory
 uv run choicegraph new NAME                                        # make a project folder from a starter: a copy of its files, or with --extends only your changes
 uv run choicegraph import TOOL                                     # turn another tool's configs into a project: import activitysim CONFIGS OUT
 uv run choicegraph trace PROJECT COLUMN                            # where a column comes from and which steps use it: trace PROJECT tours.cars
@@ -36,11 +37,11 @@ uv run choicegraph spec WHAT                                       # show how a 
 uv run choicegraph tables PROJECT                                  # describe every table as Markdown: its columns, units, ranges, codes and links
 uv run choicegraph schema PROJECT                                  # write JSON Schemas so editors check and complete the project's YAML
 uv run choicegraph skills ACTION                                   # install or list the agent skills this version ships, for the agents that write specs and projects
-uv run sphinx-build -W --keep-going -b html docs docs/_build/html  # docs build; manual-only workflow
+uv run sphinx-build -W --keep-going -b html docs docs/_build/html  # docs build; also run by the docs workflow
 ```
 <!-- END GENERATED: commands -->
 
-`scripts/container_checks.sh` runs CI's lint and test jobs on Python 3.11 (the only version CI tests), in
+`scripts/container_checks.sh` runs CI's lint and test jobs (lint and tests on Python 3.11 by default; name 3.12, 3.13 or 3.14 to test those), in
 Linux Docker containers or, without Docker, directly on the machine; when GitHub Actions can't run, run it once the PR is ready to
 merge and record the results in the PR.
 
@@ -82,18 +83,22 @@ To compare two refs on speed and memory, run `benchmarks/run_region.sh --old ori
 rather than writing a harness; it makes the worktrees, runs cold and interleaved warm runs on the data pack and writes the tables and charts.
 A change that stores, copies or keeps data runs `benchmarks/memory/` (README: what holds a run's memory) and
 `uv run pytest --runbenchmark tests/test_memory_held.py`, whose ceilings it lowers, and records the figures in its PR.
-Try the CLI on `examples/mtc_loop` (`lint` and `graph` need no data; `run` needs the data its README sets up).
+Try the CLI on `examples/mtc_small` (`lint` and `graph` need no data; `run` needs the data its README sets up).
 To get the MTC region's data (skim store, households, network, ActivitySim env lock) from a prebuilt data pack, run `CHOICEGRAPH_DATA_PACK=<pack folder> scripts/data_pack.sh use ~/data`; its header says how and how to build a pack.
 What runs, and in which order, is `Project.plan` (`core/runplan.py`): one flat list of steps with the loops over them, made
 from `run:` (entries `package`, `package.stage`, `loop:`; a loop is declared only there, never in a package.yaml; `run:` may name several flows, and `--flow` takes one). Walk it;
 never read `run:` or a package's loops directly, and never name a saved step by its index (`package:label`).
 An extension ships whole steps that need no spec in `STEPS` (`ExtensionStep`, `core/extensions.py`); a package lists one with
-`use: <extension>.<step>` and `with:` (road assignment: `use: aequilibrae.assign`). Its reads and writes come from its settings.
+`use: <extension>.<step>` and `with:` (road assignment: `use: aequilibrae.assign`). Its reads, writes and skims come from its settings, which lint checks.
+ActivitySim's code between its models (vehicles, school escorting, trip retries, trip matrices, ...) is such steps (`extensions/activitysim/steps.py`):
+a starter lists `use: activitysim.<step>`, never `python:` with hand-written reads:/writes: for the extension's own code.
 Tables a run writes for other tools are one such step, `use: activitysim.write_tables` (`core/outputs.py`; `outputs:` only says `saved_run`); what a package writes for people goes flat in `runs/NAME/outputs/<package>/` (`Layout.of_package`, `core/layout.py`; summaries in its `summaries/`), core's own files (`loop.parquet`, `skipped_households.parquet`) at `outputs/`, everything else in `state/`; a run writes them only when its `run:` has the step. A step that gives `ExtensionStep.join` runs in every block and the combine phase joins its files.
 A model kind binds models only through `step.chunks`/`step.row_chunks`, or `step.all_at_once(reason)`; a bind
 outside core's chunker inside a model step stops the run (`engine.BIND_GATE`, `tests/test_core_bind_gate.py`).
 Tests read the small test city in `tests/data/city` (`copy_city`, and `copy_loop` for a demand and supply loop, in
-`tests/citydata.py`), never `examples/` and never a download. The benchmark tier reads `CHOICEGRAPH_BENCH_DATA`.
+`tests/citydata.py`), never `examples/` and never a download. The MTC starter and `examples/mtc_small`'s loop are run whole on a checked-in slice
+of prototype_mtc (`tests/data/mtc`, helpers in `tests/mtcdata.py`, `tests/test_mtc_slice.py`), and the importer tests read ActivitySim's configs in
+`tests/data/asim_configs`. The benchmark tier reads `CHOICEGRAPH_BENCH_DATA`.
 
 ## Map
 
@@ -101,7 +106,7 @@ Tests read the small test city in `tests/data/city` (`copy_city`, and `copy_loop
 ```
 benchmarks/                                          # activitysim, aequilibrae and skims comparisons, and kernels (step timing, parity), with results
 choicegraph/                                         # package root: spec compiler, engines (NumPy reference, generated Numba logsum kernels), skim store, CLI
-choicegraph/core/                                    # general core: declarations, store, choice log, capacity, project, graph, rounds
+choicegraph/core/                                    # general core: declarations (project_decl), store, choice log, capacity, project (step_context: what a step sees), graph (lint), render (graph drawings), launch (how `run` is routed: one piece, blocks, workers, scenarios), rounds
 choicegraph/core/graph_page/                         # the interactive page of `choicegraph graph -o page.html`; holds vis-network, not ours to edit
 choicegraph/extensions/                              # extensions that ship with choicegraph, one folder each
 choicegraph/extensions/activitysim/                  # the activitysim extension: models.yaml (every ActivitySim model) and its kinds
@@ -112,13 +117,15 @@ choicegraph/extensions/activitysim/projects/sandag/  # SANDAG ABM3 on its small 
 choicegraph/extensions/aequilibrae/                  # road assignment with AequilibraE, inside a demand and supply loop
 choicegraph/skills/                                  # agent skills that ship in the package (SKILL.md by hand, reference/ by scripts/update_skills.py)
 docs/                                                # Sphinx site: index (run picture), status.md, concepts/, models/, develop/ (developer guide), api/, extensions/
-examples/                                            # the example projects: mtc_region (the whole Bay Area, 50,000 households) is the one the docs' loop walkthrough runs; mtc_loop is its 25-zone base, which it extends
-examples/mtc_loop/                                   # prototype_mtc's 5,000 households with an AequilibraE road assignment loop: the small version, and the project mtc_region extends (needs data and a download)
-examples/mtc_region/                                 # mtc_loop for all 1,454 zones, the docs' MTC loop example: build.py downloads the data and makes the project, with a household count and a loop pass limit (docs/mtc-loop.md)
+examples/                                            # the example projects: mtc_region (the whole Bay Area, 50,000 households) is the one the docs' loop walkthrough runs; mtc_small is its 25-zone base, which it extends
+examples/mtc_region/                                 # mtc_small for all 1,454 zones, the docs' MTC loop example: build.py downloads the data and makes the project, with a household count and a loop pass limit (docs/mtc-loop.md)
+examples/mtc_small/                                  # prototype_mtc's 5,000 households with an AequilibraE road assignment loop: the small version, and the project mtc_region extends (needs data and a download)
 examples/own_code/                                   # the MTC starter with a project Python step (cars_per_worker), summaries and the pip extension cg_av (kind av.target_share, AV ownership); its README has the commands (needs data)
 scripts/                                             # repository tooling, such as update_agents_md.py
 tests/                                               # pytest suite; tiers and markers in tests/conftest.py; data/ and toy_data.py hold what tests read
+tests/data/asim_configs/                             # ActivitySim 1.6.0's prototype_mtc, prototype_mwcog and prototype_arc configs, for the importer's tests
 tests/data/city/                                     # the one-year test city: travel, land use and housing on synthetic data; tests copy it
+tests/data/mtc/                                      # a slice of prototype_mtc (25 zones, 200 households, skims) for whole runs of the MTC starter; README.md says where it comes from
 ```
 <!-- END GENERATED: map -->
 
@@ -127,7 +134,8 @@ changing how packages, extensions or kinds are found.
 A package's files are found first match wins, except `entities.yaml`: every folder's file is used, nearest first, and each adds to the
 ones below (`core/entity_files.py`: keys agree, columns, derived columns, links and checks are united), so a project adds its region's columns in
 `packages/activitysim/entities.yaml` (the starters do) or a road network's in `packages/aequilibrae/entities.yaml` without copying the extension's file. Never make a
-package only to carry columns.
+package only to carry columns. A project changes one step's settings with `steps: {<package>.<label>: {...}}` in project.yaml
+(`core/step_changes.py`, merged into the step as JSON merge patch, null deletes), never by copying a `package.yaml`.
 Named numbers are `constants.yaml` at a project's root (`core/constants.py`), merged along `extends:` (nearest wins per name), read as `c.name` / `c.name[code or alt]` in specs and entity expressions.
 `c.x` is rewritten to a parameter leaf `p.c.x` so constants ride the parameter-slot path (changing one never recompiles a kernel); they are not coefficients (`CompiledModel.constants`, never calibrated). Call `with_constants`, not `with_coefficients`.
 
@@ -145,7 +153,8 @@ These were decided by the project owner. Don't change them without being asked.
   get their own PR first.
 - **Tests stay quick.** Tiny fixtures by default; anything over about a second gets
   `@pytest.mark.slow` (or `benchmark` if it needs outside data). The test run fails
-  any unmarked test that uses over 3 s of CPU time (`QUICK_LIMIT` in `tests/conftest.py`).
+  any unmarked test that uses over 3 s of CPU time (`QUICK_LIMIT` in `tests/conftest.py`), not counting
+  Python's full garbage collections, whose cost is the worker's heap and not the test's.
 - **Parity is risk based.** While porting a model, check it with tiny tests and a quick
   run on 1 or 2 seeds. The full 10-seed comparison with ActivitySim runs once, across
   all ported models together, before the coverage table.
@@ -190,7 +199,7 @@ These were decided by the project owner. Don't change them without being asked.
 `choicegraph run --workers N` / `--blocks B` (N blocks at once; `core/blocks.py`, `core/combine.py`, `core/share.py`, `core/merge.py`) is a run in
 three phases: **shared**, **blocks** and **combine** (a household goes to a block by a keyed draw, `World.in_slice`: an `inputs:` entry takes its share with `sample:`, an adapter by
 calling `world.sample("households", ...)`; a household and everything linked to it, `partitioned_entities`, is in one block and other tables are whole in every block): the shared phase runs every household together up to the last step where households meet inside the step
-(`Kind.meets`, or `capacity:`/`match:`) and the steps at the start that touch no household table, in a child process (with `--workers N`, on N processes, and each pass's shared phase of a loop (`core/passes.py`) the same way,
+(`Kind.meets`, or `shadow_pricing:` on a choice among entities) and the steps at the start that touch no household table, in a child process (with `--workers N`, on N processes, and each pass's shared phase of a loop (`core/passes.py`) the same way,
 `core/team.py` `run_team`: each holds a keyed share of the households and the hub adds up `team.sum`/`gather`/`once`, the shadow price rounds'
 zone counts; each saves to `shared/<rank>/` and a block loads the one that holds its households, so N divides the blocks:
 `Plan.shared_processes`, `Plan.shared_alone` says when the shared phase stays one process),
@@ -215,7 +224,7 @@ merged `steps.csv` and the skim versions. Tests: `tests/test_blocks.py` (the run
 process, and the refusals); `benchmarks/memory/blocks.py` measures memory over all live processes and the DIGEST.
 
 The user does not choose B and K: `memory: 16` in project.yaml or `--memory 16` (GB of own memory, skims not counted; default
-the memory available at start less 10% of the machine's) is the budget, and `core/budget.py` picks (`cli._route`): one piece when its estimate fits, else the
+the memory available at start less 10% of the machine's) is the budget, and `core/budget.py` picks (`core/launch.py` `route`): one piece when its estimate fits, else the
 fewest blocks that fit, then K up while K blocks fit, counting the shared phase and the combine phase too. Its estimates are the numbers in
 `budget.FIGURES`, the only place they live: re-fit them from `benchmarks/memory/blocks.py` runs when steps change; `run`
 prints each phase's real peak beside its estimate to show when they have drifted. `--workers N` runs N blocks at once, in blocks even when one piece fits (`budget.for_workers`: the fewest blocks, at least N, that fit; `--workers auto` is what `budget.pick` gives), and `--blocks` overrides the count. In

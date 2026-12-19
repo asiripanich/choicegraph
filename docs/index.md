@@ -148,12 +148,13 @@ examples
 
 concepts/index
 models/index
-skims
-two-zone
 cli
+scenarios
+skims
 workers-memory-chunks
 performance
 why-faster
+two-zone
 ```
 
 ```{toctree}

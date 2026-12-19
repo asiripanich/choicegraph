@@ -1,12 +1,10 @@
 """ActivitySim's disaggregate accessibility: initialize_proto_population,
 compute_disaggregate_accessibility and the merge of the results onto the households.
 
-A project lists it as a python step, after the zone accessibility, with its settings
-under with: (ActivitySim's disaggregate_accessibility.yaml):
+A project lists it after the zone accessibility, with its settings under with: (ActivitySim's
+disaggregate_accessibility.yaml):
 
-    - python: disaggregate.accessibility
-      description: destination choice logsums of a made-up population in every zone
-      skims: [DIST]
+    - use: activitysim.disaggregate_accessibility
       with:
         templates:                      # one row per made-up household, person and tour
           households: models/proto_households.csv
@@ -40,7 +38,7 @@ where: {auto_ownership: 0} makes a column for the households without a car). The
 made-up persons in its nearest origin zone (the zone with the smallest skim from home,
 itself when it is an origin) whose households match it on merge_on, as ActivitySim's
 merge does; with no match the column stays empty. The columns are written on the
-households, which must declare them.
+households, which must declare them. The step reads the zones, the households and the skim nearest: names.
 """
 
 from __future__ import annotations
@@ -52,6 +50,8 @@ import polars as pl
 
 from choicegraph.spec import SpecError
 
+KEYS = ("templates", "origins", "destinations", "columns", "merge_on", "nearest")  # its with:
+NEEDS = ("templates", "origins", "columns", "nearest")
 ORIGIN = "_origin"  # the origin zone of a made-up household
 HOUSEHOLD = "_household"  # the made-up household a made-up row belongs to
 
@@ -59,11 +59,8 @@ HOUSEHOLD = "_household"  # the made-up household a made-up row belongs to
 def accessibility(ctx) -> None:
     """Destination choice logsums of a made-up population in each origin zone, averaged
     onto the project's households (ActivitySim's disaggregate accessibility)."""
-    opts = ctx.step.options.get("with") or {}
-    where = f"{ctx.package.name}.disaggregate.accessibility"
-    for key in ("templates", "origins", "columns", "nearest"):
-        if key not in opts:
-            raise SpecError(f"{where}: with: needs {key}:")
+    opts = ctx.step.options["with"]  # checked by the step's options (steps.py)
+    where = f"{ctx.package.name}.{ctx.step.label}"
     decl = ctx.project.declarations
     link = decl.links.get(str(opts["origins"].get("link")))
     if link is None:

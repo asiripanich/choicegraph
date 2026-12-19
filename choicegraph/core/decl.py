@@ -49,6 +49,7 @@ from ..yaml_lines import at_file, key_lines, shown
 from . import expr as cexpr
 from .columns import CheckDecl, ColumnDecl, merge, parse_attrs, parse_checks
 from .entity_files import merge_files
+from . import step_changes
 from .runplan import STAGE_ID, check_labels
 from .summaries import Summary, parse_summaries
 
@@ -268,10 +269,11 @@ def _links(entity: str, body: dict, pkg: str) -> list[LinkDecl]:
     return out
 
 
-def load_package(roots: str | Path | list) -> PackageDecl:
+def load_package(roots: str | Path | list, changes: dict[str, dict] | None = None) -> PackageDecl:
     """A package from one folder, or from several where the first folder that
     has a file wins (a project's files over an installed extension). A spec error
-    names the file and line it points at."""
+    names the file and line it points at. changes: {step label: change} from project.yaml's
+    steps: (core.step_changes), merged into those steps before they are read."""
     roots = [Path(r) for r in (roots if isinstance(roots, (list, tuple)) else [roots])]
 
     def find(rel):
@@ -284,10 +286,12 @@ def load_package(roots: str | Path | list) -> PackageDecl:
     # (core/entity_files.py), so a project adds its region's columns without repeating the extension's file
     entity_files = [r / "entities.yaml" for r in roots if (r / "entities.yaml").exists()]
     with at_file(path, *entity_files):
-        return _load_package(roots, path, find, entity_files)
+        return _load_package(roots, path, find, entity_files, dict(changes or {}))
 
 
-def _load_package(roots: list[Path], path: Path, find, entity_files: list[Path]) -> PackageDecl:
+def _load_package(
+    roots: list[Path], path: Path, find, entity_files: list[Path], changes: dict[str, dict]
+) -> PackageDecl:
     text = path.read_text()
     raw = load_yaml(text) or {}
     lines = key_lines(text)
@@ -351,10 +355,12 @@ def _load_package(roots: list[Path], path: Path, find, entity_files: list[Path])
             if kind != "model":
                 raise SpecError(f"{where}: chunk_mb: is for model steps")
             s = {**s, "chunk_mb": chunk_mb(s["chunk_mb"], where)}
-        if "with" in s and kind == "model" and "kind" not in s:
-            raise SpecError(f"{where}: with: gives a kind's options; name the kind with kind:")
         if "with" in s and not isinstance(s["with"], dict):
             raise SpecError(f"{where}: with: must be a mapping of the step's options")
+        if "with" in s and kind == "model" and "kind" not in s and set(s["with"]) - {"shadow_pricing"}:
+            raise SpecError(
+                f"{where}: with: gives a kind's options (name the kind with kind:), or shadow_pricing: for the spec's shadow prices"
+            )
         if "skims" in s:
             if kind != "python":
                 raise SpecError(
@@ -404,8 +410,13 @@ def _load_package(roots: list[Path], path: Path, find, entity_files: list[Path])
         elif stage not in stages:
             start(stage, where)
         st = parse(s, where)
+        change = changes.pop(st.label, None)
+        if change is not None:  # project.yaml's steps: changes this step; read it as changed
+            st = parse(step_changes.apply(s, change), f"{where} (with project.yaml steps: {name}.{st.label})")
         st.file, st.line, st.stage = str(path), lines.get(("steps", i)), stage
         steps.append(st)
+    if changes:
+        raise step_changes.unknown(name, changes, [st.label for st in steps])
     check_labels(name, steps)
     publishes = {}
     for m, body in (raw.get("publishes") or {}).items():
@@ -553,7 +564,7 @@ def _extension_step(s: dict, where: str, find, ext_step) -> dict:
     if not isinstance(extra, dict):
         raise SpecError(f"{where}: with: must be a mapping of the step's settings")
     options = ext_step.options(extra, find, where)
-    return {
+    step = {
         "python": str(s["use"]),
         "use": str(s["use"]),
         "description": s.get("description") or ext_step.description,
@@ -561,6 +572,9 @@ def _extension_step(s: dict, where: str, find, ext_step) -> dict:
         "writes": ext_step.writes(options),
         "with": options,
     }
+    if ext_step.skims is not None:
+        step["skims"] = [str(x) for x in ext_step.skims(options)]
+    return step
 
 
 def _use_step(s: dict, where: str, find) -> dict:

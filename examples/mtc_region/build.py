@@ -6,11 +6,11 @@
 The data are ActivitySim's prototype_mtc_full example (1,454 zones, 2.8 million households,
 1.0 GB, downloaded once into the cache, which defaults to WORK/cache) and MTC's 2015 road
 network (11 MB). The households are a random sample of that example, or all of them with
---households all. The project extends examples/mtc_loop (`extends:` in its project.yaml) with four changes
+--households all. The project extends examples/mtc_small (`extends:` in its project.yaml) with four changes
 (README.md): the data and road folders, the traffic scale that stands the sample for every household,
 one sampled household to explain, and a limit on the loop's passes. Its run: is the loop's with the limit set
 (a project's run: replaces its parent's whole), and its one package file is the loop's aequilibrae package with the scale set,
-so that the models and the loop stay the ones mtc_loop has.
+so that the models and the loop stay the ones mtc_small has.
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ import yaml
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-LOOP = ROOT / "examples" / "mtc_loop"
+LOOP = ROOT / "examples" / "mtc_small"
 BENCH = ROOT / "benchmarks" / "aequilibrae"
 DEFAULT_HOUSEHOLDS = 50_000
 DEFAULT_PASSES = 10  # the loop example's own limit: it stops sooner when the car trips settle

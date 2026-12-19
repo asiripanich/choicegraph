@@ -1,6 +1,6 @@
 # The interactive graph page
 
-`to_html` in `../graph.py` fills `page.html` with the graph's JSON, `page.js` and
+`to_html` in `../render.py` fills `page.html` with the graph's JSON, `page.js` and
 vis-network, so a page is one file that needs no network.
 
 | file | is |

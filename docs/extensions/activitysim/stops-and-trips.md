@@ -1,5 +1,12 @@
 # Stops and trips
 
+```{raw} html
+:file: ../../_generated/showcase/tour-trips.html
+```
+
+Stop frequency makes a tour's trips, and trip purpose, trip destination, trip scheduling and
+trip mode fill them in, in that order. The sections below take them in turn.
+
 `activitysim.stop_frequency` picks how many stops each tour makes out and back (16
 alternatives, up to 3 each way) and makes the `trips` table: one trip per stop and one
 more in each direction, numbered within the direction (`trip_num`, `trip_count`), each
@@ -49,7 +56,7 @@ rounding, and given ActivitySim's drawn zones the spec predicts its choices with
 (chi-square 15.1 on 24 degrees of freedom, seed 1). The stops of our own runs land in the
 same zones as ActivitySim's (chi-square 7.7 on 12 degrees of freedom by zone, 49.8 on 58
 by purpose and zone). Neither run has a failed stop on MTC, so the next step,
-`trips.trip_purpose_and_destination`, has nothing to do there. Where a stop does fail, it
+`activitysim.trip_purpose_and_destination`, has nothing to do there. Where a stop does fail, it
 gives the stop's leg (the trips of the same tour and direction) another try, as
 ActivitySim's trip_purpose_and_destination does: the purposes again with the project's
 `trip_purpose` step, then the zones with its `trip_destination` step, up to
@@ -62,9 +69,7 @@ numbered again, and each trip but the first out starts where the trip before it 
 tour ended.
 
 ```yaml
-- python: trips.trip_purpose_and_destination
-  reads: [trips, log]
-  writes: [trips, log]
+- use: activitysim.trip_purpose_and_destination
   with: {purpose: trip_purpose, destination: trip_destination, max_iterations: 5}
 ```
 

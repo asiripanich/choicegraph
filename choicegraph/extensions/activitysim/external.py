@@ -4,12 +4,10 @@ People leave the region through external stations, zones on its edge. ABM3 looks
 each chooser's nearest station; nearest_station does it once per zone instead, so every
 model that asks reads a zone column:
 
-    - python: external.nearest_station
-      description: each zone's nearest station on the region's edge
-      skims: [DIST]
-      reads: [zones]
-      writes: [zones.closest_external_zone, zones.dist_to_external_zone]
+    - use: activitysim.nearest_external_station
       with: {stations: external_MAZ, nearest: {skim: DIST, period: MD}}
+
+It writes zones.closest_external_zone and zones.dist_to_external_zone, and reads the skim nearest: names.
 
 stations: names the zones column that is above 0 at the stations.
 """
@@ -23,10 +21,8 @@ from choicegraph.spec import SpecError
 
 
 def nearest_station(ctx) -> None:
-    opts = ctx.step.options.get("with") or {}
-    where = f"{ctx.package.name}.external.nearest_station"
-    if "stations" not in opts or "skim" not in (opts.get("nearest") or {}):
-        raise SpecError(f"{where}: with: needs stations: and nearest: {{skim: ..., period: ...}}")
+    opts = ctx.step.options["with"]  # checked by the step's options (steps.py)
+    where = f"{ctx.package.name}.{ctx.step.label}"
     key = ctx.project.declarations.entities["zones"].key
     zones = ctx.table("zones").sort(key)
     ids = zones[key].to_numpy()

@@ -17,16 +17,13 @@ covered:
   write_data_dictionary: "nothing to run (choicegraph tables describes every table)"
   track_skim_usage: "nothing to run"
   write_tables: "use activitysim.write_tables in the run order, as the starters do"
-  write_trip_matrices: "the od_matrices step and matrices.write_trip_matrices of the starters"
+  write_trip_matrices: "the od_matrices step and use: activitysim.write_trip_matrices of the starters"
   summarize: "summaries.yaml of the starters"
 
-# Models that are a step of python in the extension, not a spec: the step as the package lists it
-python_steps:
+# Models that are a step the extension ships whole (steps.py), not a spec: the step as the package lists it
+extension_steps:
   trip_purpose_and_destination:
-    python: trips.trip_purpose_and_destination
-    description: another try for the legs whose stops found no zone; what still fails is dropped
-    reads: [trips, log]
-    writes: [trips, log]
+    use: activitysim.trip_purpose_and_destination
     with: {purpose: trip_purpose, destination: trip_destination, max_iterations: 5}
 
 # Where a chooser's own table does not hold the zone: the column that gives a model's origin zone.
@@ -279,3 +276,43 @@ models:
       match: [primary_purpose, outbound, tour_hour, trip_num]
       prepare: {tour_hour: "where(outbound, tour.start, tour.end)"}   # ActivitySim: the tour's start going out, its end coming back
       with: {first_hour: DEPART_ALT_BASE, max_iterations: MAX_ITERATIONS}
+
+  # ARC's two-stage trip timing. trip_scheduling_choice picks, for each tour with stops, how many periods it
+  # spends on its stops out and back (an alternative is a pair of those, ActivitySim's python builds them: the
+  # main leg takes the rest); trip_departure_choice splits a leg's periods among its stops
+  trip_scheduling_choice:
+    skim_ends: {orig: "where(tour_category == 'atwork', parent_tour.destination, person.home_zone_id)", dest: destination}
+    skim_pairs: {obib_skims: [last_outbound_stop, first_inbound_stop]}   # the main leg: from the last stop out to the first back
+    names: {outbound_duration: alt.outbound_duration, inbound_duration: alt.inbound_duration}
+    alternatives_rename: {stage_one: alt}
+    rewrite:   # the spec reads the main leg's length, and the legs' free flow times its preprocessor makes
+      chooser.main_leg_duration: main_leg
+      od.SOV_FREE_TIME__MD: chooser.outbound_leg_fft
+      do.SOV_FREE_TIME__MD: chooser.inbound_leg_fft
+    aggregates:   # what ActivitySim's python adds to the tours before the spec reads them
+      tours:
+        num_outbound_stops: count(trips, outbound) - 1
+        num_inbound_stops: count(trips, not outbound) - 1
+        last_outbound_stop: sum(trips, where(outbound and trip_num == trip_count, origin, 0))
+        first_inbound_stop: sum(trips, where(not outbound and trip_num == 1, destination, 0))
+        outbound_duration: max(leg_schedule.outbound_duration, 0)   # trip_departure_choice reads the tour's legs
+        inbound_duration: max(leg_schedule.inbound_duration, 0)
+    spec:
+      filter: chooser.num_outbound_stops + chooser.num_inbound_stops > 0
+      alternatives_from: schedule_alts
+      files: {schedule_alts: trip_scheduling_choice_alternatives.csv}
+      attributes: {main_leg: chooser.duration - alt.outbound_duration - alt.inbound_duration}
+      availability: {alt: alt.outbound_duration + alt.inbound_duration <= chooser.duration}   # the main leg is not negative
+  trip_departure_choice:
+    skim_ends: {orig: origin, dest: destination}
+    names: {stop_time_duration: alt.stop_time_duration, outbound_duration: tour.outbound_duration}
+    column_segments: {by: direction, columns: {out: outbound, in: inbound}}   # the spec has a column for each direction
+    segment_columns: true
+    alternatives_rename: {alt: stop}
+    prepare:
+      leg_duration: where(outbound, tour.outbound_duration, tour.inbound_duration)
+      direction: where(outbound, 'out', 'in')
+    spec:
+      filter: chooser.trip_num > 1 and chooser.trip_num < chooser.trip_count   # the stops between a leg's ends
+      alternatives_from: {grid: {stop_time_duration: "0..{max_duration}"}}
+      availability: {stop: alt.stop_time_duration <= chooser.leg_duration}

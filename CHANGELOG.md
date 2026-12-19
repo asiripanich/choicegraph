@@ -3,12 +3,13 @@
 All notable changes to choicegraph are listed here. This is an early release: interfaces
 can change between releases, and no compatibility shims are kept.
 
-## 0.1.0
+## 0.1.0 (2026-12-18)
 
 First release on PyPI. A run is one year: one state of every table, no history.
 
 ### Added
 
+- Python 3.11 and newer, tested on 3.11, 3.12, 3.13 and 3.14.
 - Agent skills in the package, `choicegraph/skills/`: `choicegraph-specs` tells a coding agent how to write and check a model spec, with the docs' spec, coefficients and prepare pages and the help of every command beside it.
 - `--cores N` and `cores:` in project.yaml: the most cores a run may use, threads and processes together, on macOS too.
 - YAML model specs compiled to one immutable model IR, with CSV coefficients, named
@@ -30,6 +31,13 @@ First release on PyPI. A run is one year: one state of every table, no history.
 - `use: activitysim.write_tables` reads the package's `models/write_tables.yaml` and writes Parquet; `with:` is
   only for what differs.
 - `choicegraph import activitysim CONFIGS_DIR OUT_DIR`: a project and `import_report.md` from an ActivitySim configs folder (in progress).
+- `steps:` in project.yaml changes one step of a package by `<package>.<step>` (merged key by key, `null` deletes), so a project that extends a starter no longer copies its `package.yaml` to change a step's settings.
+
+### Changed
+
+- ActivitySim's code between its models ships as steps of the activitysim extension: `use: activitysim.initialize_vehicles`, `scale_operating_cost`, `school_escort_participants`, `school_escort_tours`, `renumber_tours`, `school_escort_trips`, `school_escort_tour_modes`, `school_escort_trip_modes`, `trip_purpose_and_destination`, `write_trip_matrices`, `trip_distances`, `disaggregate_accessibility` and `nearest_external_station`. Each says what it reads and writes and lint checks its `with:`, so the starters no longer hand-write `python:` steps with `reads:`/`writes:` lists (the `python: escorting.tours` form and the others are gone).
+
+- The top-level `choicegraph` exports only the project API (`open`, `load`, `resume`, `Project`, `World`, `ChoiceLog`, `SkimStore`, `convert_omx`, `export_omx`, `SpecError`, `DataError`). Engine pieces such as `compile_model`, `parse_spec` and `RandomStreams` are imported from `choicegraph.engine`, `choicegraph.spec` and the other modules, and are internal.
 
 ### Known limits
 

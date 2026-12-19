@@ -8,14 +8,6 @@ carry: road assignment, or a choice that must come out at a target share. A proj
 needs no extension: see [Write your own step](write-your-own-step.md), which starts with a
 `steps.py` in the project and has a worked extension to read.
 
-```text
-your pip package
-  pyproject.toml     entry point  av = "cg_av"   (group choicegraph.packages)
-  cg_av/__init__.py  KINDS = {...}   STEPS = {...}   SPEC_TYPES = {...}
-        │
-        ▼ found by name, wherever it is installed
-project step    kind: av.target_share       use: aequilibrae.assign
-```
 
 ## Register it
 

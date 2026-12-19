@@ -11,7 +11,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from choicegraph import DataContext, Skims
+from choicegraph.data import DataContext, Skims
 
 SPECS = Path(__file__).parent / "data" / "specs"  # tour_mode (4 modes), work_destination, car_ownership, user_draft
 # the seven-mode tour_mode of the city: willingness-to-pay space, constants by income group

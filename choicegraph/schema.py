@@ -148,7 +148,7 @@ PROJECT = obj(
         "extends": described(
             STR,
             "one parent project, which this one holds the changes to: <extension>/<starter> (activitysim/mtc) or a "
-            "path to a project folder; options: and inputs: merge by key, every other key replaces the parent's",
+            "path to a project folder; options:, inputs: and steps: merge by key, every other key replaces the parent's",
         ),
         "seed": INT,
         "data": described(STR, "a function that loads more of the run's data: file.py:function"),
@@ -156,6 +156,11 @@ PROJECT = obj(
             {"type": "object", "additionalProperties": _INPUT}, "which file fills which table, in the order they load"
         ),
         "options": described(ANY_MAP, "values a run reads, and {name} in other settings"),
+        "steps": described(
+            {"type": "object", "propertyNames": {"pattern": "^[^.]+\\..+$"}, "additionalProperties": ANY_MAP},
+            "changes to single steps of the packages, by <package>.<step label>: merged into the step key by key "
+            "(null deletes a key), so a project changes a step's settings without copying package.yaml",
+        ),
         "run": described(
             {
                 "anyOf": [
@@ -305,7 +310,7 @@ _STEP_COMMON = {
     "as": AS,
     "link": STR,
     "then": STR,
-    "with": described(ANY_MAP, "the kind's options"),
+    "with": described(ANY_MAP, "the kind's options, or shadow_pricing: (how to solve the spec's shadow prices)"),
     "choosers": STR,
     "reads": NAMES,
     "writes": NAMES,
@@ -452,7 +457,7 @@ CHOICE_SPEC = obj(
             },
             ("size", "spec"),
         ),
-        "shadow_price": obj({"target": STR, "segment": STR}, ("target",)),
+        "shadow_pricing": obj({"supply": STR, "segment": STR, "balance": {"enum": ["match", "ceiling"]}}, ("supply",)),
         "prepare": obj({"derived": EXPRS, "python": NAMES, "adds": NAMES}),
         "probabilities": obj(
             {"table": STR, "match": NAMES, "between": {"type": "object", "additionalProperties": {"type": "array"}}},
@@ -470,11 +475,10 @@ ENTITY_SPEC = obj(
         "alternatives": STR,
         "utility": _UTILITY,
         "available": EXPR,
-        "capacity": obj(
-            {"supply": STR, "demand": STR, "balance": STR, "price": {}, "damping": NUM, "tol": NUM, "max_iter": INT},
+        "shadow_pricing": obj(
+            {"supply": STR, "demand": STR, "balance": {"enum": ["match", "ceiling", "price"]}, "price": {}},
             ("supply",),
         ),
-        "match": obj({"reply": _UTILITY, "by": NAMES}),
         "coefficients": STR,
         "description": STR,
         "reasons": REASONS,
@@ -536,8 +540,11 @@ SUMMARY = obj(
         "bins": {"anyOf": [{"type": "array", "items": NUM, "minItems": 2}, obj({"start": NUM, "width": NUM}, ())]},
         "by": described(NAMES, "one row for each of their values"),
         "stat": {"enum": ["count", "sum", "mean", "min", "max"]},
-        "python": described(STR, "module.function, which takes the tables under reads:"),
+        "python": described(
+            STR, "module.function, which takes the tables under reads: and the summaries under summaries:"
+        ),
         "reads": NAMES,
+        "summaries": described(NAMES, "other summaries of this package that a python summary takes"),
     }
 )
 SUMMARIES = obj({"summaries": {"type": "object", "additionalProperties": SUMMARY}})

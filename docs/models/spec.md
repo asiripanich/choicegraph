@@ -4,6 +4,15 @@ A choice model is one YAML file with its coefficients in a CSV beside it. This p
 uses the tour mode model of the small test city, `tests/data/city`, which is shorter than the
 MTC example's models (they are written the same way).
 
+```{raw} html
+:file: ../_generated/showcase/spec-to-choice.html
+```
+
+For each chooser, `attributes:` gives each alternative its values, `availability:` drops the
+alternatives the chooser cannot take, `utilities:` (with the coefficients CSV) adds up the terms
+for the rest, `type:` and `nests:` turn utilities into probabilities, and the project's `method:`
+draws the choice. The sections below take them in turn.
+
 ```yaml
 model: tour_mode
 type: nested_logit
@@ -54,8 +63,8 @@ nests:
 
 ## Utilities
 
-`utilities:` is one list of terms, the same for every alternative. An
-alternative's utility is the sum of the terms that enter it.
+`utilities:` is one list of terms, the same for every alternative. An alternative's
+utility is the sum of the terms that enter it.
 
 ```yaml
 utilities:
@@ -65,84 +74,112 @@ utilities:
   - p.b_income[hh.income_band, alt]
 ```
 
-`p.name[alt]` reads a different coefficient for each alternative, from that
-alternative's column of the [coefficients CSV](coefficients.md). **A blank cell
-leaves the term out of that alternative**, so a term for only some alternatives is
-a term with only their cells filled, and a base alternative is one whose cells are
-blank. Data that differs by alternative goes in [`attributes:`](#attributes),
-which also leave out a term that comes to 0.
+`p.name[alt]` reads each alternative's own coefficient from its column of the
+[coefficients CSV](coefficients.md). **A blank cell leaves the term out of that
+alternative.** With a coefficients file for car, bus and rail, the model joins like
+this (`choicegraph spec show SPEC` prints this grid for any spec):
 
-`alt` is only the last index of a parameter. A test on which alternative it is, or
-a skim named by it, is written as an attribute.
+| term | car | bus | rail |
+|---|---|---|---|
+| `p.asc[alt]` | | -1.2 | -0.8 |
+| `p.b_time * time` | -0.03 | -0.03 | -0.03 |
+| `p.b_workers[alt] * hh.workers` | 0.4 | | |
 
-- A term may hold a sum inside brackets or a function, as the fare term above does,
-  but not at its top: `p.asc + p.b * x` is two terms, so two items. A spec that puts
-  two in one item stops with the file and line of that item.
-- A long term stays one item. YAML's `>-` lets it run over several lines.
-- To subtract, put the minus on the term: `- -p.b_cost * od.toll`.
-- Write the list as a block list (`- term` lines): in YAML's `[...]` form, the
-  brackets of `p.asc[alt]` break the list.
-- `utility:` in a choice among entities, and `match: reply:`, take the same kind of
-  list.
-- A model with `alternatives_from:` has one utility for every row of its table, so
-  it takes no `[alt]`.
-- Shadow pricing is not a term in the list. A destination model with a
-  `shadow_price:` block gets each zone's price added to its utility when it runs.
+- Car is the base alternative: its `asc` cell is blank.
+- `b_workers` enters car only: the other cells are blank.
+- Data that differs by alternative goes in [`attributes:`](#attributes), which also
+  leave out a term that comes to 0.
+- [Ways to read a coefficient](coefficients.md#ways-to-read-a-coefficient) shows each
+  form (`p.b`, `p.b[alt]`, `p.b[purpose, income]` and more) with its CSV rows.
+
+### Writing terms
+
+| Do | Not |
+|---|---|
+| `- p.asc` and `- p.b * x` as two items | `- p.asc + p.b * x` (stops with the file and line) |
+| a sum inside brackets or a function, in one item | a sum at the top of an item |
+| a long term as one item, over several lines with `>-` | a long term split into items |
+| `- -p.b_cost * od.toll` to subtract | |
+| a block list of `- term` lines | `[...]`, where the brackets of `p.asc[alt]` break the list |
+| `alt` as a parameter's last index | `alt` anywhere else: a test on which alternative it is, or a skim named by it, is an attribute |
+| `availability:` for an alternative that can't be chosen | a coefficient of -999 |
+
+- `utility:` in a choice among entities takes the same kind of list. A model with
+  `alternatives_from:` has one utility for every row of its table, so it takes no `[alt]`.
+- Shadow pricing is not a term. A destination model with a `shadow_pricing:` block gets
+  each zone's price added to its utility when it runs.
 - `availability:` conditions, `derived:` names and `prepare:` formulas are single
   expressions, not lists.
+- No alternative may be named `alt`, `name`, `index`, `value` or `note`, which are CSV columns.
 
-Mark an alternative that cannot be chosen with `availability:`, not with a coefficient of
--999. A -999 term still computes the alternative's utilities and reads its skims, and a chooser
-whose every alternative has one gets a choice silently, where availability stops the run and
-says why. `choicegraph lint` notes each used coefficient at or below -999 so you can look at it;
-a calibrated value that low (a target share, say) is fine.
+<details>
+<summary>Why availability and not -999</summary>
 
-When a chooser has no available alternative, the run stops and says why: each clause of
-the availability (the conditions joined by `and`) is worked out on its own for the
-choosers that fail, and the error lists the clauses that matter most, for example
-`tt.fits leaves 0 of 190; the other clauses together leave 6`, with up to five chooser
-ids and their households. Every stranded chooser and clause is written to
-`<run folder>/no_alternative/<model>.parquet`.
+A -999 term still computes the alternative's utilities and reads its skims, and a
+chooser whose every alternative has one gets a choice silently, where availability
+stops the run and says why. `choicegraph lint` notes each used coefficient at or below
+-999 so you can look at it; a calibrated value that low (a target share, say) is fine.
 
-A blank (NaN) utility stops the run the same way. A term that reads a column with no value
-for a chooser (a null, or the log of a negative number) would otherwise become probability 0
-and the first alternative would be picked, so the error names the model, up to five chooser
-ids and the first term that is blank for them, for example
+</details>
+
+### When a chooser can't choose
+
+| case | what happens | written to `<run folder>/` |
+|---|---|---|
+| no available alternative | the run stops and lists the clauses that left nothing | `no_alternative/<model>.parquet` |
+| a blank (NaN) utility on an available alternative | the run stops and names the first blank term | `blank_utilities/<model>.parquet` |
+| the spec says `allow_zero_probs: true` | choosers with no available alternative get no choice; the rest choose as before | |
+| `skip_failed_households:` is set | the household is left out from then on, up to the limit | `outputs/skipped_households.parquet` |
+
+<details>
+<summary>The errors and skipped households in full</summary>
+
+**No available alternative.** Each clause of the availability (the conditions joined by
+`and`) is worked out on its own for the choosers that fail, and the error lists the
+clauses that matter most, for example `tt.fits leaves 0 of 190; the other clauses
+together leave 6`, with up to five chooser ids and their households. The file holds
+every stranded chooser and clause.
+
+**Blank utilities.** A term that reads a column with no value for a chooser (a null, or
+the log of a negative number) would otherwise become probability 0 and the first
+alternative would be picked. So the error names the model, up to five chooser ids and
+the first term that is blank for them, for example
 `coef_access_to_workplaces * chooser.workplace_location_logsum reads persons.workplace_location_logsum, empty for 434`.
-Only an alternative the chooser can have counts: a blank term of an unavailable alternative
-is not an error. Every blank chooser and term is written to
-`<run folder>/blank_utilities/<model>.parquet`.
+A blank term of an unavailable alternative is not an error. The file holds every blank
+chooser and term.
 
-A model that should leave such a chooser without a choice, as ActivitySim's `allow_zero_probs` does
-(a trip with no parking zone within walking distance parks nowhere), says `allow_zero_probs: true` in its
-spec. Those choosers are left out of that model's choice: no link or column is set for them, and the
-rest choose as they would have. Blank utilities still stop the run.
+**`allow_zero_probs: true`** does what ActivitySim's does: a trip with no parking zone
+within walking distance parks nowhere. Those choosers are left out of that model's
+choice, and no link or column is set for them. Blank utilities still stop the run.
 
-To go on without them, set `skip_failed_households:` in `project.yaml`, or
-`--option skip_failed_households=0.01%` for one run. It is `none` (stop, the default), a
-number of households (`10`) or a share of the households by weight (`0.01%`; on a small
-test a share rounds to 0, so use a count). A household with a chooser that has no
-available alternative or blank utilities is then left out of that step, and out of every table from then on
-(its persons, tours, trips and the rest). Each is written to `<run folder>/outputs/skipped_households.parquet`:
-the household, the model and chooser, the clauses that left nothing, and a command that
-runs the household alone. A run that would skip more than the limit stops with the error
-above, checked after every chunk. Nothing is scaled up for the missing households: the
-run's last line and `run.json` say how many were skipped and their share, and a
-comparison of two scenarios should leave out the households either one skipped. The
-skipped households are not a random sample (they have tight schedules), so a share above
-a few hundredths of a percent says the spec needs fixing, not a bigger limit.
+**`skip_failed_households:`** goes in `project.yaml`, or `--option
+skip_failed_households=0.01%` for one run.
 
-Each term is worked out once where it is the same for every alternative, then
-multiplied by each alternative's coefficient. Explain output names a term at each
-alternative as `term @ alternative`: the choice log's reasons, which
-`choicegraph explain` lists, by coefficient (`b_workers[alt] @ two`), and
-`BoundModel.explain` by whole term (`b_workers[alt] * hh.workers @ two`). Each line
-traces to its CSV row. No alternative may be named `alt`, `name`, `index`, `value`
-or `note`, which are CSV columns.
+- Values: `none` (stop, the default), a number of households (`10`), or a share of the
+  households by weight (`0.01%`). On a small test a share rounds to 0, so use a count.
+- A household with a chooser that has no available alternative or blank utilities is
+  left out of that step and of every table from then on (its persons, tours, trips and
+  the rest).
+- The file holds the household, the model and chooser, the clauses that left nothing,
+  and a command that runs the household alone.
+- A run that would skip more than the limit stops with the error above, checked after
+  every chunk.
+- Nothing is scaled up for the missing households. The run's last line and `run.json`
+  say how many were skipped and their share. A comparison of two scenarios should leave
+  out the households either one skipped.
+- The skipped households are not a random sample (they have tight schedules), so a share
+  above a few hundredths of a percent says the spec needs fixing, not a bigger limit.
 
-`choicegraph spec show SPEC` prints the joined model: one row per term, one column
-per alternative, with the coefficient's value in each cell and a blank where the
-term does not enter.
+</details>
+
+### Explain
+
+Each term is worked out once where it is the same for every alternative, then multiplied
+by each alternative's coefficient. Explain output names a term at each alternative as
+`term @ alternative`, and each line traces to its CSV row:
+
+- the choice log's reasons, which `choicegraph explain` lists, by coefficient: `b_workers[alt] @ two`
+- `BoundModel.explain` by whole term: `b_workers[alt] * hh.workers @ two`
 
 ## Keys
 
@@ -160,7 +197,7 @@ utilities:
 
 - A key is a data reference of the chooser (`chooser.x`, or a linked entity's
   `hh.x`). Its name stands for it inside a parameter's `[...]`, in utilities, nest
-  scales and `shadow_price:`, and nowhere else.
+  scales and `shadow_pricing:`, and nowhere else.
 - With `values:`, the list of every value the data takes, `choicegraph lint` checks
   the coefficients file before any data is read: each value needs a matching row,
   with a cell for every alternative that has the term, and no row may name another
@@ -242,11 +279,12 @@ keeps need a row in the table.
 
 ## Sampling alternatives
 
-With many zones, working out a mode logsum for every zone and every chooser is the
-slow part of a destination model. `sample:` makes each chooser draw `size`
-alternatives, with replacement, from the probabilities of a simpler model (usually
-the same utility without the logsum), and choose among the ones drawn, as ActivitySim
-does:
+With many zones, computing a mode logsum for every zone and every chooser is the slow
+part of a destination model. `sample:` has each chooser draw a few zones from a simpler
+model (usually the same utility without the logsum) and choose among those, as
+ActivitySim does.
+
+![Each chooser draws a few zones from a cheap model, then chooses among those](sampling.svg)
 
 ```yaml
 model: work_location
@@ -260,96 +298,85 @@ utilities:
   - p.mode_logsum * logsum.tour_mode
 ```
 
-The sample model chooses among the same alternatives for the same choosers, reads the
-columns this model's `prepare:` makes, and has no `prepare:` or `sample:` of its own.
-It can share this model's coefficients file. A chooser never draws more often than
-there are alternatives. With `cap_at_available: true`, they also draw no more often
-than the number of alternatives the sample model makes available to them, as
-ActivitySim does when it drops zones with no size before it sets the sample size: a
-student with two high schools to choose from then draws twice, whatever `size` says.
-So few draws can give a result that differs from a choice among every alternative, so
-use it to match ActivitySim. Each drawn alternative's utility gains `min(log(pick_count / prob), 60)`,
-the correction for sampling (`pick_count` is how often it was drawn, `prob` its
-probability in the sample model); alternatives not drawn are unavailable, and logsums
-are worked out for drawn pairs only. `correction: false` leaves the correction out. The
-sample model's own preferences then count twice, so the choices no longer match a choice among
-every alternative: use it only to match an ActivitySim model whose spec has no such row. The draws come from the model's own random
-stream, so they depend only on the chooser.
+| `sample:` key | what it does |
+|---|---|
+| `size` | Draws a chooser makes. Never more than there are alternatives. |
+| `spec` | The sample model. Same choosers and alternatives, reads the columns this model's `prepare:` makes, has no `prepare:` or `sample:` of its own, and can share this model's coefficients file. |
+| `cap_at_available: true` | No more draws than the alternatives the sample model makes available, as ActivitySim does: a student with two high schools draws twice, whatever `size` says. Few draws can then differ from a choice among every alternative, so use it to match ActivitySim. |
+| `correction: false` | Leaves out the correction for sampling. The sample model's preferences then count twice, so use it only to match an ActivitySim spec that has no such row. |
+| `method` | `replacement` or `poisson` (below). Left out, a micro model step in a project with `method: eet` takes `poisson`, and every other step `replacement`. |
 
-The sample model computes utilities for every zone, but once for the choosers that get the same utilities: those with
-the same value of every chooser column it reads, such as the home zone and the income
-segment. The model itself then holds only the zones each chooser drew, 30 numbers a
-chooser where every zone would be 1,454 on the full MTC region. A sample model that
-reads a column almost every chooser has their own value of (a distance to work, an
-income in dollars) computes utilities for almost every chooser, which is as slow as it was before.
-A run in chunks keeps the sample model's rows from one chunk to the next, up to 128 MB of
-them, so a group has its utilities computed once in the run.
+The draws come from the model's own random stream, so they depend only on the chooser.
+
+### Two ways to draw
+
+| | `replacement` | `poisson` |
+|---|---|---|
+| How a zone gets in | `size` draws with replacement | each zone on its own draw, with chance `q = 1 - (1 - prob) ** draws` |
+| Correction added to its utility | `min(log(pick_count / prob), 60)` | `-log(q)` |
+| A scenario changes other zones | the whole sample reshuffles | the zone stays in or out, so differences stay with what the scenario changed |
+| Sampled logsum | about `log(draws)` above the logsum over every zone, as ActivitySim's (MTC workplace: 3.2 too high) | estimates the logsum over every zone (MTC workplace: within 0.02) |
+| Sample model is the model itself | exact | a little off: up to 1.5 points on a zone's share (4 draws, 8 zones), under 0.1 point on aggregate shares (30 draws, 300 zones) |
+
+- `prob` is the zone's probability in the sample model, `pick_count` how often it was
+  drawn, and `draws` is `size` or fewer as `cap_at_available` says.
+- When the sample model differs from the model, as it usually does, neither method is
+  consistently closer to a choice among every zone.
+- A Poisson sample that comes up empty takes the zones the sample model likes best, as
+  many as the chooser would have drawn. With 30 draws that all but never happens.
+- **Switching method moves a sampled logsum.** A model downstream that reads it with a
+  coefficient fitted to one scale shifts too. Check those models before switching a
+  project to `method: eet`, or keep `method: replacement` on that spec.
+- The origin and destination kind (`activitysim.od`) always draws with replacement and
+  refuses `method: poisson`.
+
+<details>
+<summary>How sampling stays fast and small</summary>
+
+**Like choosers share one computation.** The sample model computes utilities once for
+choosers with the same value of every chooser column it reads, such as the home zone
+and the income segment. A sample model that reads a column almost every chooser has
+their own value of (a distance to work, an income in dollars) computes utilities for
+almost every chooser, which is as slow as before. A run in chunks keeps up to 128 MB of
+these rows from one chunk to the next, so a group is computed once in the run.
+
+**The logsums come from a compiled kernel.** choicegraph writes one function for the
+logsum model from its spec, and Numba compiles it. It reads each skim once per chooser
+and zone and computes utilities in the same order as the NumPy engine, so the logsums
+match.
+
+- Speed: about 0.7 microseconds a pair on one core on the full MTC region, where NumPy took about 6.
+- Compiled once on a machine (about 10 s for a 21-mode nested logit) and kept in
+  `~/.cache/choicegraph`, or the folder `CHOICEGRAPH_CACHE` names, for the user alone
+  (see [install](../install.md)).
+- Computed with NumPy instead: a logsum model with `alternatives_from:`, a `sample:` or
+  `logsums:` of its own, legs through a third zone (`dp.`, `ov.` and the like),
+  [two zone levels](../two-zone.md), or fewer than 4,096 pairs.
+- To check: each model step's row in `steps.csv` has `engine` (`kernel`, `numpy` or
+  `mixed`) and, when a kernel was refused, `kernel_note` with the reason.
+  `choicegraph lint` lists the models with no plan, and `--option kernels=require`
+  turns a refusal into an error.
+
+**The sample model is a kernel too**, when its utilities read no sub-model's logsum and
+no timetable (a run with those computes the sample model in the utility kernel
+instead). For each group of like choosers it computes the utilities over every zone,
+their softmax and each chooser's draws in one pass, and keeps only the zones drawn. So
+nothing of size choosers by zones is held, only a few arrays of one chooser's zones per
+core. Each draw is the engine's own, so the sample is the one NumPy would draw.
+
+- A size term or availability rule that reads only the chooser's segment and the zone
+  (`log(1 + p.size_X[purpose] * dest.X + ...)`) is computed once per segment and zone,
+  not per chooser.
+- A skim from each zone to the chooser's own (`dp.DIST`) is read along a row of a
+  transposed copy of the matrix, kept next to it as `transposed/<NAME>__<PERIOD>.npy`
+  and shared by every scenario on the store through the page cache.
+- A model with shadow prices, or one that samples by `method: poisson`, computes its
+  sample model the same way.
+
 Results by zone (`attractions()`, `branch()`, `probabilities_frame()`) are spread back
 over every zone.
 
-The logsums of the drawn pairs come from a compiled kernel: choicegraph writes one
-function for the logsum model from its spec, and Numba compiles it. For each chooser and
-zone it reads each skim once and works out the utilities in the order the NumPy engine
-does, so the logsums are the engine's, and on the full MTC region they take about 0.7
-microseconds a pair on one core, where NumPy took about 6. The kernel is compiled once
-on a machine (about 10 s for a 21-mode nested logit) and kept in `~/.cache/choicegraph`,
-or the folder `CHOICEGRAPH_CACHE` names, for the user alone (see [install](../install.md)).
-A logsum model the kernel does not cover is
-computed with NumPy as before: one with `alternatives_from:`, a `sample:` or `logsums:`
-of its own, legs through a third zone (`dp.`, `ov.` and the like), or
-[two zone levels](../two-zone.md). So is a model with fewer than 4,096 pairs to compute.
-A run says which it was: each model step's row in `steps.csv` has `engine` (`kernel`,
-`numpy` or `mixed`) and, when a kernel was refused, `kernel_note` with the reason;
-`choicegraph lint` lists the models that have no plan, and `--option kernels=require`
-turns a refusal into an error.
-
-The sample model itself is a kernel too, when its utilities read no sub-model's logsum
-and no timetable (those NumPy works out for a kernel, and a run with them computes the
-sample model in the utility kernel instead). For each group of like choosers it works out
-the utilities over every zone, their softmax and the draws of each chooser in the group in
-one pass, and keeps only the zones drawn, so nothing of size choosers by zones is held:
-the working memory is a few arrays of one chooser's zones per core. Each draw is the
-engine's own (the same probabilities, running total and search), so the sample is the one
-NumPy would draw. Three things keep it quick on a big zone system. A size term or an
-availability rule that reads only the chooser's segment and the zone (`log(1 + p.size_X[purpose] * dest.X + ...)`)
-is worked out once for each distinct segment and each zone, not for each chooser. A skim from each zone to
-the chooser's own (the distance from a drawn stop to the tour's end, `dp.DIST`) is read along a row of a
-transposed copy of the matrix, which the skim store keeps in a file next to the matrix
-(`transposed/<NAME>__<PERIOD>.npy`) and every scenario on the store shares through the page cache, so
-the walk down a column that would touch a cache line for each zone is gone. And a model with
-shadow prices, or one that samples by `method: poisson`, computes its sample model as above.
-
-`method: poisson` samples another way: each alternative is in a chooser's sample on its
-own draw, with the probability it had of being drawn at least once,
-`q = 1 - (1 - prob) ** draws`, and its utility gains `-log(q)`. `draws` is the number of
-draws the chooser would have made: `size`, or fewer as described above. The draw belongs
-to the chooser and the alternative, so a zone stays in or out of a chooser's sample when
-other zones change, where draws with replacement reshuffle the whole sample. That keeps a
-scenario's differences down to what the scenario changed, which is why a micro model step
-in a project with `method: eet` samples this way unless the spec says
-`method: replacement`. A chooser whose sample comes up empty takes the alternatives the
-sample model likes best, as many as they would have drawn; with 30 draws that all but
-never happens.
-
-How close each method comes to a choice among every zone depends on the sample model.
-When it is the model itself, drawing with replacement is exact and the Poisson sample is
-a little off: up to 1.5 percentage points on a zone's share with 4 draws among the 8
-zones of the test data, and under a tenth of a point on aggregate shares with 30 draws
-among 300 zones, though a chooser with one dominant zone can still be most of a point off
-for that zone. When the sample model differs from the model, as it usually does, neither
-method is consistently closer.
-
-The two methods put a sampled model's logsum on different scales. With replacement the
-logsum sits about `log(draws)` above the logsum over every alternative, as ActivitySim's
-does; a Poisson sample's logsum estimates the logsum over every alternative itself. On
-MTC's workplace location (30 draws among 25 zones) the first is 3.2 too high and the
-second within 0.02. A model that reads such a logsum with a coefficient fitted to one
-scale shifts when the method changes, so check the models downstream of a sampled
-logsum before switching a project to `method: eet`, or keep `method: replacement` on
-that spec.
-
-The origin and destination kind (`activitysim.od`) draws its pairs with replacement
-whatever the project's method, and refuses `method: poisson`.
+</details>
 
 ## Names in expressions
 
@@ -377,9 +404,43 @@ test a list of values: `p.b_child * (person.ptype in [6, 7, 8])`.
 
 ## `for alt in`
 
-`for alt in pt:` writes one availability condition, or one block of attributes, for
-every alternative in the set `pt`. Inside it, `alt` is the alternative's name, so
-`od[alt].ivt` picks that alternative's skim.
+`for alt in <set>:` writes one availability condition, or one block of attributes, for
+every alternative in a set. Inside it, `alt` stands for each alternative's name, so
+`od[alt].TOTIVT` reads that alternative's own skim.
+
+A mode choice with two walk to transit modes, local bus and light rail, on MTC's skims:
+
+```yaml
+alternatives: [DRIVEALONE, WALK_LOC, WALK_LRF]
+sets:
+  walk_transit: [WALK_LOC, WALK_LRF]
+skim_sets:                       # which skims each one reads (see below)
+  WALK_LOC: WLK_LOC_WLK
+  WALK_LRF: WLK_LRF_WLK
+availability:
+  for alt in walk_transit: od[alt].TOTIVT > 0 and do[alt].TOTIVT > 0
+attributes:
+  DRIVEALONE: {ivt: od.SOV_TIME + do.SOV_TIME}
+  for alt in walk_transit:
+    ivt: od[alt].TOTIVT + do[alt].TOTIVT
+    wait: od[alt].IWAIT + do[alt].IWAIT
+utilities:
+  - p.asc[alt]
+  - p.b_ivt * ivt
+  - p.b_wait * wait
+```
+
+The two `for alt in` entries expand to one line for each alternative in the set:
+
+| alternative | available when | `ivt` | `wait` |
+|---|---|---|---|
+| `DRIVEALONE` | always | `od.SOV_TIME + do.SOV_TIME` | (none: the term is left out) |
+| `WALK_LOC` | `od.WLK_LOC_WLK_TOTIVT > 0 and do.WLK_LOC_WLK_TOTIVT > 0` | `od.WLK_LOC_WLK_TOTIVT + do.WLK_LOC_WLK_TOTIVT` | `od.WLK_LOC_WLK_IWAIT + do.WLK_LOC_WLK_IWAIT` |
+| `WALK_LRF` | `od.WLK_LRF_WLK_TOTIVT > 0 and do.WLK_LRF_WLK_TOTIVT > 0` | `od.WLK_LRF_WLK_TOTIVT + do.WLK_LRF_WLK_TOTIVT` | `od.WLK_LRF_WLK_IWAIT + do.WLK_LRF_WLK_IWAIT` |
+
+Adding drive to transit means adding `DRIVE_LOC` to the set and its skims to
+`skim_sets:`; the availability and attributes stay as they are. `choicegraph spec show
+SPEC` prints the attribute columns of this table for any spec.
 
 ## Skim sets
 
@@ -471,9 +532,9 @@ od: {orig: chooser.home_zone_id, period: MD}
 coefficients: workplace_location.csv
 logsums: {tour_mode_choice: tour_mode_choice.yaml}
 sample: {size: 30, spec: workplace_location_sample.yaml, cap_at_available: true}
-shadow_price:
+shadow_pricing:
   segment: chooser.income_segment
-  target: dest.TOTEMP * 0.9
+  supply: dest.TOTEMP * 0.9
 
 alternatives: [zone]
 utilities:
@@ -488,8 +549,13 @@ availability:
   home to it, and `logsum.tour_mode_choice` the mode choice logsum to it.
 - `sample:` has each worker choose among 30 zones drawn from a simpler model
   ([Sampling alternatives](#sampling-alternatives)).
-- `shadow_price:` balances the workers each zone gets against its jobs, by income
-  segment ([location models](../extensions/activitysim/location-models.md)).
+- `shadow_pricing:` balances the workers each zone gets against its jobs, by income
+  segment ([shadow pricing](shadow-pricing.md)). The spec says what each zone
+  supplies and how to balance it (`balance: match`, the default, gives each zone its
+  share of the workers; `balance: ceiling` treats the supply as a cap). The step says
+  how to find the prices: in the `activitysim.location` kind, one of ActivitySim's
+  methods (`with: {shadow_pricing: {method: simulation}}` on MTC). The core's expected
+  method is opt-in, with `with: {shadow_pricing: {method: expected}}`.
 
 `coefficients:` names a CSV beside the spec, as for any other model. The model has one
 utility for every zone, so the CSV has one `value` column and no alternative columns:
@@ -507,10 +573,9 @@ Values are never written in the spec itself (there is no `parameters:` key); a
 utility that uses `p.` names without a `coefficients:` file is an error.
 
 <details>
-<summary>Choosers and alternatives from any entity, with capacity</summary>
+<summary>Choosers and alternatives from any entity</summary>
 
-A model can also name its chooser and its alternatives as entities with filters, and
-balance demand against a column of the alternatives:
+A model can also name its chooser and its alternatives as entities with filters:
 
 ```yaml
 model: residential_location
@@ -519,56 +584,16 @@ alternatives: zones[vacant_dwellings > 0]
 utility:
   - p.access * travel.logsum(zone, purpose=work)
   - p.size   * log(dwellings)
-capacity: {supply: vacant_dwellings, balance: shadow}
 coefficients: residential_location.csv
 ```
 
-`capacity` balances demand against supply:
-
-- `balance: target` matches demand to supply shares (shadow pricing),
-- `balance: shadow` treats supply as a ceiling,
-- `balance: price` does the same and turns each balancing constant into a price
-  change through the price coefficient, so a step can post the new prices.
+Such a model takes a `shadow_pricing:` block too, and also `balance: price`
+([shadow pricing](shadow-pricing.md#choices-among-other-entities)).
 
 `available:` keeps only the alternatives a chooser can take, in the same words as
 the utility: `available: zone != chooser.home_zone`.
 
 </details>
-
-### Matching
-
-`match:` pairs choosers with alternatives that choose them back: partners,
-flatmates, a worker and a vacancy. Each alternative goes to one chooser at most,
-and only if both sides accept the pair:
-
-```yaml
-model: partner_match
-chooser: persons[seeking and female]
-alternatives: persons[seeking and not female]
-utility:
-  - p.age_gap * abs(chooser.age - age)
-available: household != chooser.household
-match: {reply: [p.reply_age_gap * abs(chooser.age - age)], by: [region]}
-coefficients: partner_match.csv
-```
-
-- `utility:` is the choosers' view of each alternative. `reply:` is the
-  alternatives' view of each chooser, written the same way round: `chooser.x` is
-  the one replying and bare names are the one it looks at. Without `reply:` both
-  sides use `utility:`.
-- `available:` must hold both ways for a pair to be possible.
-- Each side adds a Gumbel error drawn for the pair, keyed by both keys, and the
-  pairs are a stable matching: no chooser and alternative would both rather have
-  each other than the partners they got. The choosers propose, so each gets the
-  best partner a stable matching can give them; anyone left without an
-  acceptable partner stays unmatched.
-- `by:` splits the market into groups with the same values on both sides, so the
-  pairs are worked out a group at a time.
-
-The log holds one row per pair, keyed by the chooser, with the alternative's key
-as the option, so `link: partner` on the step links each chooser to its match.
-`prob` is the chooser's logit probability of that partner before the match. A
-match runs in micro mode, on rows of weight 1.
 
 A model that chooses from a table of alternatives, such as time-of-day options,
 names it with `alternatives_from:` and reads its columns as `alt.x`.
@@ -606,7 +631,7 @@ utilities:
   attributes, where a blank is such a gap.
 - An attribute may read skims, chooser and zone columns, numbers and other
   attributes, in any order; not parameters.
-- `utilities:` and `availability:` read any attribute. `filter:` and `shadow_price:`
+- `utilities:` and `availability:` read any attribute. `filter:` and `shadow_pricing:`
   are worked out once per chooser, so they read only names given for every
   alternative.
 - An attribute can't have the name of a `prepare:` column.

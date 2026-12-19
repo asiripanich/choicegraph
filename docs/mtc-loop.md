@@ -40,7 +40,7 @@ saved run, so you can ask as many questions as you like without running again.
 
 ## Before you start
 
-You need Python 3.11 or 3.12, a clone of the repository and AequilibraE (on a Mac, first `brew install libomp`, see
+You need Python 3.11 or newer, a clone of the repository and AequilibraE (on a Mac, first `brew install libomp`, see
 [install](install.md#road-assignment)). One script then downloads ActivitySim's data (1.0 GB, checked against
 ActivitySim's own fingerprints, and once only) and MTC's road network (11 MB; it is not in this repository because its
 source states no licence), draws the households and writes the project:
@@ -66,7 +66,7 @@ build can't run it, because it needs the data, the download and about ten minute
 
 ## 1. The setting files
 
-`build.py` writes `WORK/project`, a project that `extends:` `examples/mtc_loop` and holds only what the region
+`build.py` writes `WORK/project`, a project that `extends:` `examples/mtc_small` and holds only what the region
 changes: its `project.yaml` and one `package.yaml`. The models, the loop and the road assignment are the loop
 example's, which in turn is the [MTC starter project](extensions/activitysim/index.md) (33 models, with their specs and
 coefficients) plus a few files. Everything that makes it a loop is in plain YAML, with one small Python file for the
@@ -81,12 +81,12 @@ the loop its limit of passes. Its `run:` is the loop example's:
 :caption: WORK/project/project.yaml
 ```
 
-**`examples/mtc_loop/project.yaml`** is what it extends: the packages (`aequilibrae` is the road assignment's
+**`examples/mtc_small/project.yaml`** is what it extends: the packages (`aequilibrae` is the road assignment's
 extension), which file fills which table under `inputs:`, the road network among them, and the order of the run:
 
-```{literalinclude} ../examples/mtc_loop/project.yaml
+```{literalinclude} ../examples/mtc_small/project.yaml
 :language: yaml
-:caption: examples/mtc_loop/project.yaml
+:caption: examples/mtc_small/project.yaml
 ```
 
 **`packages/aequilibrae/entities.yaml`** adds to the extension's `links` table (a row
@@ -95,9 +95,9 @@ for each direction of a road) the columns of the road network: its free-flow tim
 The `links` entry under `inputs:` fills it from the network file. The one Python function it
 names cuts the network to the zones the run has (all 1,454 here, so it keeps all 33,815 links):
 
-```{literalinclude} ../examples/mtc_loop/adapters.py
+```{literalinclude} ../examples/mtc_small/adapters.py
 :language: python
-:caption: examples/mtc_loop/adapters.py
+:caption: examples/mtc_small/adapters.py
 :start-at: "def region_links"
 ```
 
@@ -117,9 +117,9 @@ writes one skim for each name a class gives. Between the two, in the `assign` st
 `od_matrices` step sums the drivers' trips. The region's copy of this file differs in one
 number, the assignment's `scale:`:
 
-```{literalinclude} ../examples/mtc_loop/packages/aequilibrae/package.yaml
+```{literalinclude} ../examples/mtc_small/packages/aequilibrae/package.yaml
 :language: yaml
-:caption: examples/mtc_loop/packages/aequilibrae/package.yaml
+:caption: examples/mtc_small/packages/aequilibrae/package.yaml
 ```
 
 `classes.yaml` is the one file of classes. Each class names the modes it sums (the six that
@@ -148,7 +148,7 @@ When something is wrong it lists each problem with its file and line, as the
 ## 3. Draw it
 
 ```console
-$ choicegraph graph examples/mtc_loop -o mtc_loop.html
+$ choicegraph graph examples/mtc_small -o mtc_small.html
 ```
 
 Open the page in a browser. An arrow says the second step reads what the first
@@ -332,12 +332,12 @@ seconds); the pages of the guide that show its YAML say so.
 
 ## The small version
 
-`examples/mtc_loop` is the same project on ActivitySim's prototype_mtc example: 25 zones of downtown San Francisco and
+`examples/mtc_small` is the same project on ActivitySim's prototype_mtc example: 25 zones of downtown San Francisco and
 5,000 households, with the traffic scaled up by 120 to load its roads. It needs no download beyond ActivitySim's own
 4.7 MB of data, takes under a minute on 4 cores and peaks under 1 GB, and settles in three passes. It shows that the
 parts fit and that times and trips answer each other; it says nothing about San Francisco. Its
-[README](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_loop) has the commands, and
-[Examples](examples.md#mtc_loop) its expected output. `examples/mtc_region` extends it, so a change to the loop
+[README](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_small) has the commands, and
+[Examples](examples.md#mtc_small) its expected output. `examples/mtc_region` extends it, so a change to the loop
 example is a change to this one.
 
 ## Other ways to run

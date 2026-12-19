@@ -1,6 +1,6 @@
 # Coefficients are by the tour's primary purpose, 0 where a purpose's file leaves a term out.
 # Kept as ABM3 runs it: only work, university and escort tours lose their stops on a half tour with school
-# children in the car. A child's own school tour still draws stops, which escorting.trips then replaces.
+# children in the car. A child's own school tour still draws stops, which activitysim.school_escort_trips then replaces.
 # Left out, because they never apply: the terms for driving alone, shared rides and transit, which look for mode
 # names ABM3 does not have (SOV, HOV2, WALK_TRANSIT), and the terms for 2016.
 model: stop_frequency

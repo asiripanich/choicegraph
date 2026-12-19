@@ -15,7 +15,7 @@ from choicegraph.cli import main as cli
 from choicegraph.core import blocks
 from choicegraph.core.graph import describe
 from choicegraph.core.outputs import parse_outputs, parse_tables
-from choicegraph.core.project import ProjectDecl
+from choicegraph.core.project_decl import ProjectDecl
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
@@ -262,11 +262,6 @@ def test_the_step_reads_its_own_file_and_writes_parquet_with_no_with(tmp_path):
     out = tmp_path / "out"
     run(proj, out)
     assert (out / "outputs" / "travel" / "final_households.parquet").is_file()
-
-
-def test_outputs_no_longer_takes_tables(tmp_path):
-    with pytest.raises(SpecError, match="no longer takes tables"):
-        parse_outputs({"tables": {"tours": "all"}}, "project.yaml")
 
 
 @pytest.mark.parametrize(

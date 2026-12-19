@@ -607,7 +607,6 @@ class BoundJoint:
         g = self.modelled[sp.group].to_numpy()
         starts = np.flatnonzero(np.r_[True, g[1:] != g[:-1]])
         sizes = np.diff(np.r_[starts, len(g)])
-        self.group_ids_all = g[starts]
         self.classes: dict[int, dict] = {}
         for s in sorted(set(sizes.tolist())):
             sel = sizes == s
@@ -775,12 +774,6 @@ class BoundJoint:
                 )
             )
         return pl.concat(frames).sort(sp.group, sp.member)
-
-    def pattern_probabilities(self, s: int) -> pl.DataFrame:
-        """Wide table of joint alternative probabilities for groups of size class s."""
-        P = self.probabilities(s)
-        labels = self.alternative_labels(s)
-        return pl.DataFrame({self.spec.group: self.classes[s]["groups"], **{l: P[:, j] for j, l in enumerate(labels)}})
 
     def _overflow_bound(self):
         ov = self.compiled.overflow

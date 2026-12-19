@@ -191,7 +191,7 @@ is a multiple of N (the run rounds it up when the memory budget picks it; with `
 uses the most processes up to N that divide your blocks). In a [demand and supply loop](models/loops.md) the shared
 phase of every pass runs on the N processes the same way, and each pass reads the shadow prices that the pass before
 saved (every process saved the same ones). The shared phase runs in one process, and the plan says why, when it has a
-step where households meet that processes cannot add up yet (`capacity:`, `match:`, `with: pnr`), or a python step that
+step where households meet that processes cannot add up yet (`shadow_pricing:` on a choice among entities, `with: pnr`), or a python step that
 writes skims or reads household tables and writes whole ones.
 A project whose every step has households meet cannot be split, so `--workers` runs it in one piece and says so. A step that changes nothing in the
 world, such as the trip matrices file, runs once in the combine phase. In a [demand and supply loop](models/loops.md) each pass
@@ -246,16 +246,16 @@ little high, and a project whose steps are bigger or smaller than MTC's will see
 
 `--workers N` sets how many blocks run at once and `--blocks B` sets how many there are, whatever the budget picks:
 `choicegraph run --blocks 4 --workers 2` runs in four blocks, two at a time. `choicegraph run --blocks 4` prints the plan first: which steps run together,
-which in blocks and which once. A step where households meet (`with: shadow_pricing`, `with: pnr`, `capacity:`,
-`match:`) ends the shared phase; if the shared phase makes tour or trip rows, the plan says that blocks will not bound the peak and which
+which in blocks and which once. A step where households meet (`with: shadow_pricing`, `with: pnr`) ends the shared phase; if the shared phase makes tour or trip rows, the plan says that blocks will not bound the peak and which
 step does it, and the picker keeps the run in one piece.
 
 The choices are the same as in one process whatever B and K (on 50,000 MTC households, with shadow pricing on and
 off, the saved tables hash the same for B = 1, 4 and 7 and K = 1 and 2). Blocks pay off when the households, not the
-zones, set the peak: at 100,000 households two blocks at once are no better than one piece. A python summary that
-reads a whole table keeps that table whole in the combine phase: name the columns it needs
-(`reads: [trips.auto_distance]`) so that the combine phase loads only those. Blocks do not go with `--from`, `--until` or
-`--checkpoint`.
+zones, set the peak: at 100,000 households two blocks at once are no better than one piece. Each block adds up its
+share of the summaries, and the combine phase puts the shares together. A python summary that reads a household table
+keeps the columns it reads whole in the combine phase: have it take other summaries instead (`summaries: [trips_by_zone]`,
+[Summaries](models/summaries.md)), or name the columns it needs (`reads: [trips.auto_distance]`) so that the combine
+phase loads only those. Blocks do not go with `--from`, `--until` or `--checkpoint`.
 
 The households are counted before the run from the file `inputs:` names for `households` and its `sample:`. A project
 whose households come from a python adapter or a `data:` function cannot be counted, so a budget picks nothing for

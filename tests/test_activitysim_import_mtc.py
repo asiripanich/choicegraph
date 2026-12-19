@@ -1,27 +1,21 @@
 """The import of ActivitySim's prototype_mtc configs, held against the hand-built MTC starter.
 
-The configs come from ActivitySim 1.6.0's source distribution on PyPI (or the folder in
-$ACTIVITYSIM_PROTOTYPE_MTC_CONFIGS); a machine that cannot reach it skips these tests. For each
+The configs are ActivitySim 1.6.0's, checked in under tests/data/asim_configs (or the folder in
+$ACTIVITYSIM_PROTOTYPE_MTC_CONFIGS). For each
 model the importer wires, the imported spec has the same choosers, filter, files, sequence and
 alternatives as the starter's, and the run-order step the same keys.
 """
 
-import io
-import json
-import os
-import tarfile
-import tempfile
-import urllib.request
 from pathlib import Path
 
 import pytest
 import yaml
+from mtcdata import asim_configs, copy_slice
 
 from choicegraph.extensions.activitysim.importer.project import import_project
 
 pytestmark = pytest.mark.slow
 
-VERSION = "1.6.0"
 STARTER = Path(__file__).parents[1] / "choicegraph/extensions/activitysim/projects/mtc/packages/activitysim"
 KEYS = (
     "unit",
@@ -75,32 +69,7 @@ SAMPLES = ["workplace_location", "school_location", "non_mandatory_tour_destinat
 
 
 def _configs(example: str = "prototype_mtc") -> Path:
-    if example == "prototype_mtc" and os.environ.get("ACTIVITYSIM_PROTOTYPE_MTC_CONFIGS"):
-        return Path(os.environ["ACTIVITYSIM_PROTOTYPE_MTC_CONFIGS"])
-    return _example_folder(example, "configs")
-
-
-def _example_folder(example: str, sub: str) -> Path:
-    """`sub` (configs or data) of an example in the ActivitySim sdist, downloaded once into the temp folder."""
-    folder = Path(tempfile.gettempdir()) / f"choicegraph-activitysim-{VERSION}"
-    configs = folder / f"activitysim/examples/{example}/{sub}"
-    if configs.exists():
-        return configs
-    try:
-        with urllib.request.urlopen(f"https://pypi.org/pypi/activitysim/{VERSION}/json", timeout=30) as r:
-            url = next(f["url"] for f in json.load(r)["urls"] if f["packagetype"] == "sdist")
-        with urllib.request.urlopen(url, timeout=120) as r:
-            data = r.read()
-    except Exception as exc:  # no network, or PyPI changed
-        pytest.skip(f"ActivitySim {VERSION} source not reachable: {exc}")
-    with tarfile.open(fileobj=io.BytesIO(data)) as tar:
-        prefix = f"activitysim-{VERSION}/activitysim/examples/{example}/{sub}/"
-        members = [m for m in tar.getmembers() if m.name.startswith(prefix) and m.isfile()]
-        for m in members:
-            target = configs / m.name[len(prefix) :]
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(tar.extractfile(m).read())  # type: ignore[union-attr]
-    return configs
+    return asim_configs(example)
 
 
 @pytest.fixture(scope="module")
@@ -246,14 +215,14 @@ def test_lint_of_the_import_lists_only_the_models_left(imported, capsys):
 
 
 def test_the_retry_step_is_the_starters(imported):
-    """trip_purpose_and_destination is a step of python, with ActivitySim's MAX_ITERATIONS."""
+    """trip_purpose_and_destination is a step the extension ships, with ActivitySim's MAX_ITERATIONS."""
 
-    def python_steps(path):
+    def retries(path):
         steps = yaml.safe_load(path.read_text())["steps"]
-        return [s for s in steps if s.get("python") == "trips.trip_purpose_and_destination"]
+        return [s for s in steps if s.get("use") == "activitysim.trip_purpose_and_destination"]
 
-    got = python_steps(imported / "packages/activitysim/package.yaml")
-    assert got and got == python_steps(STARTER / "package.yaml")
+    got = retries(imported / "packages/activitysim/package.yaml")
+    assert got and got == retries(STARTER / "package.yaml")
 
 
 def test_accessibility_is_the_asim_csv_with_the_skim_periods_named(imported):
@@ -292,28 +261,23 @@ def test_mwcog_imports_whole_and_lints_clean(tmp_path, capsys):
     assert "no problems" in capsys.readouterr().out
 
 
-@pytest.mark.slow
-def test_mwcog_runs_every_step_on_the_examples_data(tmp_path):
-    """The imported MWCOG project runs end to end on the example's 53-zone data (a sample of households): its
-    tables are open, so the columns the specs read are the file's; a destination choice's own logsum is stored
-    for the models after it; the skim periods are the configs' own."""
-    import shutil
+def test_the_imported_mtc_project_runs_every_step_on_the_slice(tmp_path):
+    """The project imported from prototype_mtc's configs runs end to end on the checked-in slice (200 households
+    of its 25 zones): every step runs, and the tables it fills have rows."""
+    import polars as pl
 
     from choicegraph.cli import main as cli
 
-    project = tmp_path / "mwcog"
-    data = _example_folder("prototype_mwcog", "data")  # beside the configs: the import globs the skims file there
-    import_project([_configs("prototype_mwcog")], project)
-    (project / "inputs").mkdir()
-    for f in [*data.glob("*.csv"), data / "skims.omx"]:
-        shutil.copy(f, project / "inputs" / f.name)
-    text = (project / "project.yaml").read_text()
-    (project / "project.yaml").write_text(text.replace("      hh_id: household_id\n", ""))  # the file has the new name
-    assert cli(["run", str(project), "--option", "households=150", "--no-compile"]) in (0, None)
-    steps = (project / "runs/base/steps.csv").read_text().splitlines()
-    assert len(steps) - 1 == 37
-    package = (project / "packages/activitysim/package.yaml").read_text()
-    assert "logsum_as: workplace_location_logsum" in package
+    project = tmp_path / "imported"
+    import_project([_configs()], project)
+    data = copy_slice(tmp_path / "data")
+    assert cli(["run", str(project), "--option", f"data_dir={data}", "--option", "households=100", "--no-compile"]) in (
+        0,
+        None,
+    )
+    steps = pl.read_csv(project / "runs/base/steps.csv")
+    assert steps.height == 28
+    assert steps["rows"].drop_nulls().min() > 0
 
 
 def test_arc_imports_its_stop_frequency_whose_segments_have_different_alternatives(tmp_path):

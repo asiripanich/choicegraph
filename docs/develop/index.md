@@ -10,7 +10,7 @@ one box of the map below.
 
 ## How one model step runs
 
-1. `core/project.py` takes the next step from the package's run order.
+1. `core/project.py` takes the next step from the package's run order (`core/step_context.py` is what a step sees).
 2. It builds a snapshot of the tables the step reads from `core/store.py`: the stored
    frames, plus the derived columns the step needs.
 3. A plain model goes to `core/choice.py`; a step that names a kind goes to that kind's
@@ -64,7 +64,7 @@ choosers reach through links, are in their stored narrow types, so read a value 
 `bound.kept`; `variants` binds each chunk once for each mapping of column to value, so a chunk is
 prepared once for a kind that runs the model several ways on it, such as occupancy levels). A kind that
 calls the model more than once on the same
-rows (shadow prices, capacity rounds) makes `prepared = step.prepare(model, rows=None)` once, so the
+rows (shadow price rounds) makes `prepared = step.prepare(model, rows=None)` once, so the
 python prepare function and the related tables are made once, and calls `prepared.run(compiled, ...)`
 or `prepared.model_chunks(compiled, ...)` as often as it needs; `prepared.only(keys)` and
 `prepared.with_rows(rows)` run on some of the rows or on rows it changed,
@@ -76,7 +76,7 @@ With choosers it prepared itself, it binds through
 `step.chunks(compiled, data, choosers)`, which yields the model bound to one chunk of
 choosers at a time, or cuts its own rows with `step.row_chunks(frame, bytes_per_row)` when its
 memory is not one plain bind. `together=` keeps a group's rows (a household's persons) in one
-chunk. A computation that needs every row at once (capacity balancing, a stable match) runs
+chunk. A computation that needs every row at once (shadow prices on a choice among entities) runs
 inside `with step.all_at_once("why"):`, and the reason shows in the step's row of steps.csv.
 A kind that binds a model to its choosers any other way stops the run with an error naming
 the step, and `tests/test_core_bind_gate.py` lists the few places in the shipped extensions
@@ -90,7 +90,7 @@ in one chunk as in tiny ones.
 <summary>The extensions that ship with choicegraph</summary>
 
 - `extensions/activitysim/`: every ActivitySim model and its kinds, with starter
-  projects for MTC, MWCOG and SANDAG (being ported).
+  projects for MTC, MWCOG and SANDAG ABM3.
 - `extensions/aequilibrae/`: road assignment inside the demand and supply loop.
 
 </details>

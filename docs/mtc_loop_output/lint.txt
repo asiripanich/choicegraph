@@ -1,6 +1,6 @@
 $ choicegraph lint WORK/project
-extends examples/mtc_loop -> activitysim/mtc
-packages/aequilibrae: replaces 1 file of examples/mtc_loop: package.yaml
+extends examples/mtc_small -> activitysim/mtc
+packages/aequilibrae: replaces 1 file of examples/mtc_small: package.yaml
 mtc_region: runs aequilibrae.free_flow → loop demand_supply [activitysim: accessibility .. trips, aequilibrae.assign] → activitysim.outputs
 mtc_region: 12 notes
   - activitysim.steps[2] school_location: its kernel is given from NumPy: logsum.tour_mode_choice

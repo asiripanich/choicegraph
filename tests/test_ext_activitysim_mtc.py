@@ -11,7 +11,7 @@ MTC = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projec
 
 
 def test_starter_project_runs_activitysim_models_in_order():
-    from choicegraph.core.project import ProjectDecl
+    from choicegraph.core.project_decl import ProjectDecl
 
     decl = ProjectDecl.load(MTC)
     assert decl.packages == ["activitysim"]
@@ -29,35 +29,35 @@ def test_starter_project_runs_activitysim_models_in_order():
         "mandatory_tour_frequency",
         "mandatory_tour_scheduling_work",
         "mandatory_tour_scheduling_school",
-        "participants",
+        "school_escort_participants",
         "school_escorting_outbound",
         "school_escorting_inbound",
         "school_escorting_outbound_cond",
-        "tours",
+        "school_escort_tours",
         "joint_tour_frequency",
         "joint_tour_composition",
         "joint_tour_participation",
         "joint_tour_destination",
         "joint_tour_scheduling",
         "non_mandatory_tour_frequency",
-        "number_tours",
+        "renumber_tours",
         "non_mandatory_tour_destination",
         "non_mandatory_tour_scheduling",
         "vehicle_allocation",
         "tour_mode_choice",
-        "tour_modes",
+        "school_escort_tour_modes",
         "atwork_subtour_frequency",
         "atwork_subtour_destination",
         "atwork_subtour_scheduling",
         "atwork_subtour_mode_choice",
         "stop_frequency",
-        "trips",
+        "school_escort_trips",
         "trip_purpose",
         "trip_destination",
         "trip_purpose_and_destination",
         "trip_scheduling",
         "trip_mode_choice",
-        "trip_modes",
+        "school_escort_trip_modes",
         "od_matrices.trip_matrices",
         "write_trip_matrices",
         "trip_distances",
@@ -66,7 +66,7 @@ def test_starter_project_runs_activitysim_models_in_order():
 
 
 def test_use_step_takes_the_extensions_definition():
-    from choicegraph.core.project import ProjectDecl
+    from choicegraph.core.project_decl import ProjectDecl
 
     decl = ProjectDecl.load(MTC)
     steps = {s.label: s for s in decl.declarations(decl.packages).packages["activitysim"].steps}
@@ -79,7 +79,7 @@ def test_use_step_takes_the_extensions_definition():
 
 
 def test_vehicle_type_choice_chooses_one_vehicle_at_a_time():
-    from choicegraph.core.project import ProjectDecl
+    from choicegraph.core.project_decl import ProjectDecl
 
     decl = ProjectDecl.load(MTC)
     step = next(
@@ -90,7 +90,7 @@ def test_vehicle_type_choice_chooses_one_vehicle_at_a_time():
 
 def test_mandatory_tour_frequency_reads_the_projects_counts_table():
     from choicegraph.core.choice import load_model
-    from choicegraph.core.project import ProjectDecl
+    from choicegraph.core.project_decl import ProjectDecl
 
     decl = ProjectDecl.load(MTC)
     steps = decl.declarations(decl.packages).packages["activitysim"].steps
@@ -132,7 +132,8 @@ def test_initialize_vehicles_makes_one_row_per_car():
 
 
 def test_joint_tour_frequency_composition_spec_compiles():
-    from choicegraph import compile_model, load_spec
+    from choicegraph.engine import compile_model
+    from choicegraph.spec import load_spec
 
     model = load_spec(MTC / "packages/activitysim/models/joint_tour_frequency_composition.yaml")
     assert model.alternatives_from == "jtfc_alts"
@@ -183,17 +184,17 @@ def test_disaggregate_accessibility_uncomments_and_fits_the_projects_tables(tmp_
 
     import polars as pl
 
-    from choicegraph.core.project import ProjectDecl
+    from choicegraph.core.project_decl import ProjectDecl
 
     shutil.copytree(MTC, tmp_path / "mtc", ignore=shutil.ignore_patterns("__pycache__"))
     steps = tmp_path / "mtc" / "packages" / "activitysim" / "package.yaml"
     text = steps.read_text()
-    block = re.search(r"^  # - python: disaggregate\.accessibility\n(?:  #   .*\n)+", text, re.M)
+    block = re.search(r"^  # - use: activitysim\.disaggregate_accessibility\n(?:  #   .*\n)+", text, re.M)
     assert block is not None
     steps.write_text(text.replace(block[0], re.sub(r"^  # ", "  ", block[0], flags=re.M)))
     decl = ProjectDecl.load(tmp_path / "mtc")
     d = decl.declarations(decl.packages)
-    step = next(s for s in d.packages["activitysim"].steps if s.target == "disaggregate.accessibility")
+    step = next(s for s in d.packages["activitysim"].steps if s.target == "activitysim.disaggregate_accessibility")
     opts = step.options["with"]
     labels = {s.label for s in d.packages["activitysim"].steps}
     assert {c["step"] for c in opts["columns"].values()} <= labels

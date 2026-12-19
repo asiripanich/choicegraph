@@ -7,14 +7,14 @@ then `uv sync`), because the example folders are not in the pip package.
 | example | what it is | goes deeper |
 |---|---|---|
 | [`mtc_region`](#mtc_region) | the MTC models with a road assignment loop on the whole Bay Area, 50,000 households | [Run the MTC loop example](mtc-loop.md) |
-| [`mtc_loop`](#mtc_loop) | the same loop, small: 25 zones of San Francisco, 5,000 households | [The small version](mtc-loop.md#the-small-version) |
+| [`mtc_small`](#mtc_small) | the same loop, small: 25 zones of San Francisco, 5,000 households | [The small version](mtc-loop.md#the-small-version) |
 | [`own_code`](#own_code) | the MTC models plus a Python step, a summary and an extension kind of the project's own | [Write your own step](models/write-your-own-step.md), [Writing an extension](develop/extensions.md) |
 
 To start a project of your own, not run an example, use a starter:
 `choicegraph new NAME --from mtc` (or `sandag`, `mwcog`) copies a starter's `project.yaml` and packages
 ([`new`](cli.md#new)). A starter is a starting point; an example is a finished project that shows one idea.
 
-## mtc_loop
+## mtc_small
 
 **What it shows.** The small version of [the region example](#mtc_region): the same loop on a few zones, quick to run
 and to change. Demand and supply repeating until they agree. ActivitySim's prototype_mtc example
@@ -24,16 +24,17 @@ trips move. The project `extends: activitysim/mtc` and holds only what the loop 
 
 **What to look at.** `project.yaml` (`run:` has a `loop:`), `packages/aequilibrae/package.yaml` (the assignment
 steps and their settings) and `packages/aequilibrae/models/classes.yaml` (the classes of traffic). The folder's
-`README.md` lists every difference from the starter. The traffic is scaled up by 120 to load the sample's roads,
-so the run shows that the parts fit and says nothing about San Francisco.
+`README.md` lists every difference from the starter. `scenarios/dearer_driving.yaml` is a
+[scenario](scenarios.md) of it: `--scenario dearer_driving` runs it with driving at 25 cents a mile. The traffic is
+scaled up by 120 to load the sample's roads, so the run shows that the parts fit and says nothing about San Francisco.
 
 **How to run it.**
 
 ```console
 $ uv sync --extra aequilibrae                       # on a Mac, first: brew install libomp
 $ activitysim create -e prototype_mtc -d /tmp/asim  # the example's data
-$ uv run python benchmarks/aequilibrae/network.py /tmp/cache examples/mtc_loop/inputs/network/links.parquet
-$ uv run choicegraph run examples/mtc_loop --option data_dir=/tmp/asim/prototype_mtc/data --out runs/mtc_loop
+$ uv run python benchmarks/aequilibrae/network.py /tmp/cache examples/mtc_small/inputs/network/links.parquet
+$ uv run choicegraph run examples/mtc_small --option data_dir=/tmp/asim/prototype_mtc/data --out runs/mtc_small
 ```
 
 **Expected output.** Three passes, 49 seconds on a 4-core cloud machine, `done in 48.9 s: 161,710 choice
@@ -47,7 +48,7 @@ region's households (50,000 by default) and no invented traffic, because the sam
 region. It is the example [the walkthrough](mtc-loop.md) runs and captures.
 
 **What to look at.** `build.py`, which downloads and checks the data, draws the households and writes
-`WORK/project`, a project that extends `examples/mtc_loop`. The folder's `README.md` lists what differs
+`WORK/project`, a project that extends `examples/mtc_small`. The folder's `README.md` lists what differs
 (the data paths, the assignment's `scale:`, the household to explain and the loop's passes).
 
 **How to run it.**

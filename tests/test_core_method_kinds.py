@@ -21,7 +21,7 @@ import test_ext_activitysim_joint as joint
 
 import choicegraph
 from citydata import copy_city
-from choicegraph import RandomStreams
+from choicegraph.rng import RandomStreams
 from choicegraph.extensions.activitysim.joint import compile_joint
 
 CITY = Path(__file__).resolve().parent / "data" / "city"

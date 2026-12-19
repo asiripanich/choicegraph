@@ -39,18 +39,20 @@ chooses among them, with ActivitySim's correction for sampling (see
 
 School and workplace location use the `location` kind, which adds ActivitySim's
 shadow pricing when the step asks for it (see [location](kinds.md#location) under Kinds).
-The spec says what each zone should attract, per segment:
+The spec says what each zone supplies, per segment:
 
 ```yaml
-shadow_price:
+shadow_pricing:
   segment: chooser.school_segment
-  target: >
+  supply: >
     where(chooser.school_segment == 3, dest.COLLFTE + dest.COLLPTE,
           where(chooser.school_segment == 2, dest.HSENROLL, dest.AGE0519))
 ```
 
 and the step turns it on: `with: {shadow_pricing: {method: simulation}}`. Without
 `with:` the step is a plain destination choice, as in both prototype examples.
+[Shadow pricing](../../models/shadow-pricing.md) explains each method, and the core's
+expected method, which a step can opt in to.
 
 Park and ride lot choice is a location model too, with the lot as the zone the tour
 passes through. `via: alt` makes each zone the via zone, and the `ov.` `vd.` `dv.`
@@ -135,17 +137,14 @@ ActivitySim would give it -1.
 ## Disaggregate accessibility
 
 ActivitySim's disaggregate accessibility (initialize_proto_population,
-compute_disaggregate_accessibility and the merge onto the population) is the python step
-`disaggregate.accessibility`. It copies a made-up population into each origin zone, runs
+compute_disaggregate_accessibility and the merge onto the population) is the step
+`activitysim.disaggregate_accessibility`. It copies a made-up population into each origin zone, runs
 the project's own location steps on it for their logsums, with nothing chosen, and
 averages them onto the households. Its settings, ActivitySim's
 `disaggregate_accessibility.yaml`, go under `with:`:
 
 ```yaml
-  - python: disaggregate.accessibility
-    skims: [DIST]
-    reads: [zones, households]
-    writes: [households.workplace_location_accessibility, households.school_location_accessibility]
+  - use: activitysim.disaggregate_accessibility
     with:
       templates:                       # FROM_TEMPLATES: one row per made-up household, person and tour
         households: models/proto_households.csv

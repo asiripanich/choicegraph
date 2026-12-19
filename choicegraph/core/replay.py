@@ -44,7 +44,7 @@ def _seq(model: ChoiceModel) -> SequenceSpec:
 
 def replay(call: ModelCall, make: Callable[[Any], Any]) -> list:
     """make(bound) for each round's (or chunk's) bound model, in the order the rounds run."""
-    from .project import StepContext  # here to avoid an import cycle
+    from .step_context import StepContext
 
     p, model, step = call.project, call.spec, call.step
     ctx = StepContext(p, call.package, step, "micro")

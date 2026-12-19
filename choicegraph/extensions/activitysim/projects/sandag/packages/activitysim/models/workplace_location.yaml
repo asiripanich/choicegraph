@@ -9,8 +9,8 @@ od: {orig: chooser.home_zone_id, period: MD}
 coefficients: workplace_location.csv
 logsums: {tour_mode_choice: tour_mode_choice.yaml}
 sample: {size: 30, spec: workplace_location_sample.yaml, cap_at_available: true}
-shadow_price:         # one target for all occupations
-  target: dest.total_emp_revised
+shadow_pricing:         # one target for all occupations
+  supply: dest.total_emp_revised
 
 prepare:
   python: waits.ride_hail_draws

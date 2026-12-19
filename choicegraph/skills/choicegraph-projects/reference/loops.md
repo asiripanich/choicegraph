@@ -17,15 +17,15 @@ A loop runs its steps in order, again and again. Each iteration:
    after `max_iterations`.
 
 
-`examples/mtc_loop`, the MTC example, is built around one (here run on the whole region with 50,000
+`examples/mtc_small`, the MTC example, is built around one (here run on the whole region with 50,000
 households, as [Run an example](https://cg.amarin.dev/mtc-loop.html) does). It stops when under 1% of its car trips moved,
 after four passes:
 
 ```console
 $ choicegraph run WORK/project --out WORK/run
 memory: 25.3 GB (28.5 GB available at start, less a 10% margin of 3.2 GB on 32.0 GB); 50,000 households fit in one piece (about 1.1 GB)
-extends examples/mtc_loop -> activitysim/mtc
-packages/aequilibrae: replaces 1 file of examples/mtc_loop: package.yaml
+extends examples/mtc_small -> activitysim/mtc
+packages/aequilibrae: replaces 1 file of examples/mtc_small: package.yaml
 running mtc_region (micro)
 run order: aequilibrae.free_flow → loop demand_supply [activitysim: accessibility .. trips, aequilibrae.assign] → activitysim.outputs
 aequilibrae, 3 steps
@@ -226,7 +226,7 @@ warns of a loop whose steps write nothing that an earlier step of it reads (noth
 change from one pass to the next).
 
 Long-term choices such as car ownership or work location sit before the loop
-unless the project puts their stages inside, so that they react to the skims too: `examples/mtc_loop`
+unless the project puts their stages inside, so that they react to the skims too: `examples/mtc_small`
 puts accessibility, school and work location, car ownership and vehicles inside, as MTC's
 Travel Model One does in each feedback pass. Put them before the loop when a project
 should keep them fixed, or to save the time of choosing them again (about 9% of a pass in

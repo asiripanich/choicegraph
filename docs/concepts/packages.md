@@ -5,7 +5,7 @@
 A project folder holds `project.yaml` and one folder per package:
 
 ```yaml
-name: mtc_loop
+name: mtc_small
 packages: [aequilibrae, activitysim]
 seed: 0
 inputs:
@@ -37,7 +37,7 @@ so that `--from` and `status` carry on with the same one.
 `seed` sets the keyed random streams, so the same project and seed give the same
 choices.
 
-`method:` says how micro choices are drawn. The default, `eet`, draws them with explicit
+`method:` says how micro choices are drawn ([a picture of the two ways](micro-fractional.md#how-a-micro-choice-is-drawn)). The default, `eet`, draws them with explicit
 error terms: each chooser takes the alternative with the highest utility plus a random
 error, and the error belongs to the chooser and the alternative. A scenario that improves
 one alternative then moves choosers only to that alternative, and a demand and supply loop
@@ -59,8 +59,7 @@ once in a run keeps one stream, so only what changed moves a chooser: shadow pri
 iterations, and a tour that chooses a lot and a mode again when its park and ride lot is
 full, which then takes the best lot left. A joint tour's candidates who must choose again
 until the party fits do draw new errors each time, since the same ones would give the
-same party. These still draw one draw against the probabilities, and log no margin: a match (it has its own
-error per pair), a choice drawn from a table of probabilities (trip scheduling, the
+same party. These still draw one draw against the probabilities, and log no margin: a choice drawn from a table of probabilities (trip scheduling, the
 extra tours of a tour frequency) and a python step that runs a model
 itself.
 
@@ -72,8 +71,7 @@ the same for any chunk size. The budget covers a step's working arrays, not the 
 the skims or the results, and choosers that must be drawn together, such as a joint
 tour's party, stay in one chunk even when they go over it. The memory of the whole run is `memory:` in
 project.yaml (see [performance](../performance.md)). Choices among entities run in
-chunks too, except with `capacity:`, which balances every chooser at once; a match pairs
-each market at once. A step that binds every row at once says why in the `all_at_once`
+chunks too, except with `shadow_pricing:` on a choice among entities, which balances every chooser at once. A step that binds every row at once says why in the `all_at_once`
 column of steps.csv.
 
 `log: reasons:` chooses whose reasons the choice log keeps for `explain`: `all`, a
@@ -93,7 +91,7 @@ A project that differs from another in a few files names it as its parent and ho
 those files:
 
 ```yaml
-name: mtc_loop
+name: mtc_small
 extends: activitysim/mtc        # <extension>/<starter>, or a path to a project folder, such as ../base
 packages: [aequilibrae, activitysim]
 options: {links: inputs/network/links.parquet}   # the starter's options stay; this one is added
@@ -102,9 +100,15 @@ options: {links: inputs/network/links.parquet}   # the starter's options stay; t
 A parent may extend another, a cycle is an error, and there is one parent, not a stack of
 folders named on the command line. Three things come from the parents:
 
+```{raw} html
+:file: ../_generated/showcase/file-lookup.html
+```
+
+
 - **project.yaml.** A key the child writes replaces the parent's whole, except `options:`
   and `inputs:`, which merge by key (the child's entry wins, and a new entry loads after the
-  parent's). There is no other deep merge, and a key no loader reads is still an error.
+  parent's), and `steps:` (below), where the child's change of a step applies after the parent's.
+  There is no other deep merge, and a key no loader reads is still an error.
 - **Package files.** A file is looked up in the project's `packages/<name>/`, then in each
   parent's, then in the installed extension, and the first match is used. A child that writes
   `packages/activitysim/package.yaml` replaces that one file and keeps the parent's models.
@@ -117,8 +121,30 @@ folders named on the command line. Three things come from the parents:
   replaces the parent's value for that name (the nearest project wins, name by name). A child
   changes `c.costPerMile` by writing that one line, and a scenario is a child that does so.
 
+#### Changing one step
+
+To change the settings of one step, a project doesn't copy the package's `package.yaml`. It names
+the step under `steps:` in `project.yaml`, as `<package>.<step>` (the step's label, as `choicegraph graph`
+and a saved run name it: a model's spec file without `.yaml`, an extension step's name), with what changes:
+
+```yaml
+extends: activitysim/mtc
+steps:
+  activitysim.school_location:
+    with: {shadow_pricing: null}      # null takes a setting out
+  activitysim.trip_scheduling:
+    with: {max_iterations: 50}        # the step's other settings stay
+```
+
+The change is merged into the step as `package.yaml` writes it: a mapping merges key by key, a list or a
+value replaces, and `null` deletes the key (JSON merge patch). The step is then checked as if
+`package.yaml` had said so, and a name that is no step of the package is an error that `lint` reports with
+the closest names. A change can't say which step it is (`use:`, `python:`, `model:`) or move it to another
+stage; a different step list is the project's own `packages/<name>/package.yaml`. `examples/mtc_small`
+takes shadow pricing out of the starter's two location models this way.
+
 Nothing is replaced silently. `lint` and the first lines of a run list the chain, each file
-the project replaces and the files it adds, and say when a file is the same as the one it
+the project replaces and the files it adds and the steps it changes, and say when a file is the same as the one it
 replaces ("delete it"). `choicegraph config PROJECT` prints every resolved value with the
 project.yaml (or local.yaml, or `--option`) it came from, without running anything. A saved
 run's `config/` holds the resolved project.yaml (no `extends:`), the resolved constants.yaml and each package file as it

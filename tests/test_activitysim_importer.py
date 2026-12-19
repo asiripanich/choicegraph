@@ -4,7 +4,8 @@ a coefficient CSV with a column per alternative."""
 import polars as pl
 import pytest
 
-from choicegraph import compile_model, parse_spec
+from choicegraph.engine import compile_model
+from choicegraph.spec import parse_spec
 from choicegraph.extensions.activitysim.importer import segments as asim_segments
 from choicegraph.extensions.activitysim.importer import spec as imp
 

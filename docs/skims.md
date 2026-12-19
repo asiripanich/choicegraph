@@ -125,7 +125,7 @@ A store that already exists is just a path: `skims: skims/base`.
 project.log.skims  # run, model, store, digest, version, version_digest, iteration
 ```
 
-Scenarios will be able to swap `skims:` entries once scenario files are built.
+A [scenario](scenarios.md) can give its own `skims:` block, which replaces the base's whole.
 
 ## Skim versions
 

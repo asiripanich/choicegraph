@@ -119,6 +119,9 @@ def _shared_pass(rank: int, size: int, job: Job, team) -> dict:
     project = Project.resume(inside["source"], where, shared=True, team=team, skims=inside["versions"])
     if job.extra.get("graph") is not None:
         project.graph = job.extra["graph"]
+    project.warm_prices = job.extra.get(
+        "warm_prices"
+    )  # the first pass's prices: the base run's (later: the pass before)
     project.skip._total = float(job.extra["skip_total"])
     stop = enter_pass(project, inside, block=False)
     project.run_range(project._upto[0] if project._upto else 0, stop, job.mode)
@@ -288,6 +291,13 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
     _take(looped, [shared])
     job.extra.update(skip_total=first["skip_total"])
     looped.versions = first["versions"]
+    warm = job.extra.get("warm")
+    if warm is not None:  # a scenario's loop starts from the base run's final road times (core.warm)
+        from .layout import Layout
+
+        n = max((int(v["iteration"]) for v in looped.versions), default=0) + 1
+        here = warm.copy_to(Layout(folder).skims / f"iter_{n:02d}")
+        looped.versions = [*looped.versions, {"iteration": n, "folder": str(here), "digest": warm.digest}]
     looped.skipped_ids = set(first["skipped_ids"])
     shadow: Path | None = None
     msa: dict = {}
@@ -480,7 +490,7 @@ def _tables_read(job: Job, once: list) -> dict[str, set[str] | None]:
     """The tables the steps that run once a pass read, every column of each: what the process that runs them loads
     of the save (a household table is never one of them: the plan refuses it)."""
     from .contract import contract
-    from .project import ProjectDecl
+    from .project_decl import ProjectDecl
 
     declarations = ProjectDecl.load(job.project).declarations(job.packages)
     only: dict[str, set[str] | None] = {}

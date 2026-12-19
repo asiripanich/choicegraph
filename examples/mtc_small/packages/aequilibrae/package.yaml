@@ -1,0 +1,30 @@
+package: aequilibrae
+description: AequilibraE assigns the car trips to MTC's 2015 road network. The demand package knows nothing of it; the project's run order puts these stages around it.
+steps:
+  - stage: free_flow
+    use: aequilibrae.free_flow
+    with: &roads
+      periods: {EA: 3, AM: 4, MD: 5, PM: 4, EV: 8}   # hours each lasts
+      links: {time: free_flow_time, capacity: capacity, distance: distance}
+      bpr: {alpha: alpha, beta: 6}
+      classes: models/classes.yaml#classes
+      algorithm: bfw
+      gap: 1.0e-4
+      max_iterations: 500
+      cores: 4
+  # drivers' trips only: most of this sample walks, which would hide whether car trips settled
+  - stage: assign
+    od_matrices:
+      name: road_trips
+      from: trips
+      mode_column: trip_mode
+      weight: number_of_participants
+      origin: origin
+      destination: destination
+      period: depart_period
+      classes: models/classes.yaml#classes
+  - use: aequilibrae.assign
+    with:
+      <<: *roads
+      matrices: road_trips
+      scale: 1169.83   # 9.7486 x 120 (see README.md)

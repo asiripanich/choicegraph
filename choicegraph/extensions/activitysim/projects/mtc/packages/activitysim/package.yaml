@@ -8,15 +8,7 @@ steps:
     spec: models/accessibility_offpeak.yaml
   # disaggregate accessibility is off: no model in this list reads it, and its time grows with the square of the
   # number of zones. Uncomment it for a model that does:
-  # - python: disaggregate.accessibility
-  #   description: destination choice logsums of made-up households in each zone, averaged onto the households
-  #   skims: [DIST]
-  #   reads: [zones, households]
-  #   writes:
-  #     - households.workplace_location_accessibility
-  #     - households.school_location_accessibility
-  #     - households.shopping_accessibility
-  #     - households.othdiscr_accessibility
+  # - use: activitysim.disaggregate_accessibility
   #   with:
   #     templates:
   #       households: models/proto_households.csv
@@ -39,10 +31,7 @@ steps:
   - use: activitysim.auto_ownership
   - use: activitysim.free_parking
   - stage: vehicles
-    python: vehicles.initialize_vehicles
-    description: one vehicle per car each household owns, for the run
-    reads: [households.auto_ownership]
-    writes: [vehicles]
+    use: activitysim.initialize_vehicles
   - use: activitysim.vehicle_type_choice
   - stage: daily_pattern
     use: activitysim.cdap
@@ -54,28 +43,11 @@ steps:
   - use: activitysim.mandatory_tour_scheduling
     spec: models/mandatory_tour_scheduling_school.yaml
   - stage: school_escorting
-    python: escorting.participants
-    description: the children to escort to school and the adults who could take them, for the run
-    reads: [persons.is_student, persons.age, persons.cdap_activity, persons.ptype, persons.sex]
-    writes: [households.child1, households.child2, households.child3, households.chauf1, households.chauf2]
+    use: activitysim.school_escort_participants
   - use: activitysim.school_escorting_outbound
   - use: activitysim.school_escorting_inbound
   - use: activitysim.school_escorting_outbound_cond
-  - python: escorting.tours
-    description: the escort bundles, the pure escort tours, and the escorted tours moved to the school hours
-    reads:
-      - persons.time_home_to_school
-      - households.school_escorting_outbound_cond
-      - households.school_escorting_inbound
-      - tours.tour_type
-      - tours.tour_num
-      - tours.tour_category
-      - tours.start
-      - tours.end
-      - tours.num_escortees
-      - escort_alts
-      - tdd_alts
-    writes: [escort_bundles, tours]
+  - use: activitysim.school_escort_tours
     with: {order: time_home_to_school}   # drop-off order: nearest school first
   # to choose joint tours and their parties at once, put this step in place of joint_tour_frequency
   # and joint_tour_composition
@@ -94,20 +66,14 @@ steps:
       extend:
         probs: models/non_mandatory_tour_frequency_extension_probs.csv
         by: [ptype, has_mandatory_tour, has_joint_tour]
-  - python: escorting.number_tours
-    description: each person's tours numbered again, the pure escort tours among them
-    reads: [tours.tour_type]
-    writes: [tours.tour_num, tours.tour_count, tours.tour_type_num, tours.tour_type_count]
+  - use: activitysim.renumber_tours
   - use: activitysim.non_mandatory_tour_destination
   - use: activitysim.non_mandatory_tour_scheduling
   - stage: tour_mode
     use: activitysim.vehicle_allocation
     with: {levels: [1, 2, 3.5]}
   - use: activitysim.tour_mode_choice
-  - python: escorting.tour_modes
-    description: escorted children's school tours take their chauffeur's tour mode
-    reads: [escort_bundles, tours.tour_mode]
-    writes: [tours.tour_mode]
+  - use: activitysim.school_escort_tour_modes
   - stage: atwork_subtours
     use: activitysim.atwork_subtour_frequency
     with: {counts: subtour_alts}
@@ -118,24 +84,10 @@ steps:
   - stage: trips
     use: activitysim.stop_frequency
     with: {counts: stop_alts}
-  - python: escorting.trips
-    description: the school escort trips in place of the escorted half tours' trips
-    reads:
-      - escort_bundles
-      - households.home_zone_id
-      - tours.tour_type
-      - tours.school_escort_direction
-      - tours.school_esc_outbound
-      - tours.school_esc_inbound
-      - trips.outbound
-      - trips.school_escort
-    writes: [trips, tours.stop_frequency]
+  - use: activitysim.school_escort_trips
   - use: activitysim.trip_purpose
   - use: activitysim.trip_destination
-  - python: trips.trip_purpose_and_destination
-    description: another try for the legs whose stops found no zone; what still fails is dropped
-    reads: [trips, log]
-    writes: [trips, log]
+  - use: activitysim.trip_purpose_and_destination
     with: {purpose: trip_purpose, destination: trip_destination, max_iterations: 5}
   # for ARC's trip timing, put these two steps in place of trip_scheduling
   #   - use: activitysim.trip_scheduling_choice
@@ -145,10 +97,7 @@ steps:
   - use: activitysim.trip_scheduling
     with: {first_hour: 5, max_iterations: 100}
   - use: activitysim.trip_mode_choice
-  - python: escorting.trip_modes
-    description: escorted children's school escort trips take their chauffeur's trip mode
-    reads: [escort_bundles, trips.school_escort, trips.escort_participants, trips.trip_mode]
-    writes: [trips.trip_mode]
+  - use: activitysim.school_escort_trip_modes
   - stage: outputs
     od_matrices:
       name: trip_matrices
@@ -159,18 +108,11 @@ steps:
       destination: destination
       period: depart_period
       classes: models/trip_matrices.yaml#classes
-  - python: matrices.write_trip_matrices
-    description: the trip matrices as OMX files in the run folder's matrices/
-    reads: [od_matrices.trip_matrices]
-    writes: []
+  - use: activitysim.write_trip_matrices
     with:
       matrices: trip_matrices
       files: {EA: trips_ea.omx, AM: trips_am.omx, MD: trips_md.omx, PM: trips_pm.omx, EV: trips_ev.omx}
-  - python: summaries.trip_distances
-    description: each trip's distance by car and on foot or by bike, from the skims
-    reads: [trips.trip_mode, trips.depart_period]
-    writes: [trips.auto_distance, trips.nonmotorized_distance]
-    skims: [SOV_DIST, HOV2_DIST, HOV3_DIST, SOVTOLL_DIST, HOV2TOLL_DIST, HOV3TOLL_DIST, DRV_COM_WLK_DDIST, DRV_EXP_WLK_DDIST, DRV_HVY_WLK_DDIST, DRV_LOC_WLK_DDIST, DRV_LRF_WLK_DDIST, DISTWALK, DISTBIKE]
+  - use: activitysim.trip_distances
     with:
       columns:
         auto_distance:                 # a shared taxi or TNC is a shared ride

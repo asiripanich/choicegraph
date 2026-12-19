@@ -1,7 +1,9 @@
 """Small projects for the tests of runs in blocks (tests/test_blocks.py, tests/test_budget.py): a workplace choice with
 shadow prices, and the test city with a step that writes a file."""
 
-from choicegraph.core.project import Project, ProjectDecl, load
+from choicegraph.core.project import Project, load
+
+from choicegraph.core.project_decl import ProjectDecl
 from citydata import copy_city
 
 # ------------------------------------------------------------------ a tiny project with shadow prices
@@ -42,9 +44,9 @@ unit: persons
 alternatives_from: zones
 coefficients: workplace_location.csv
 sample: {{size: 4, spec: workplace_location_sample.yaml}}
-shadow_price:
+shadow_pricing:
   segment: chooser.seg
-  target: {TARGET}
+  supply: {TARGET}
 alternatives: [zone]
 utilities:
   - log(1 + {TARGET})
@@ -54,7 +56,7 @@ availability:
 """
 SAMPLE = SPEC.split("sample:")[0] + "alternatives: [zone]" + SPEC.split("alternatives: [zone]")[1]
 SAMPLE = SAMPLE.replace("model: workplace_location\n", "model: workplace_location_sample\n").replace(
-    "shadow_price:\n  segment: chooser.seg\n  target: " + TARGET + "\n", ""
+    "shadow_pricing:\n  segment: chooser.seg\n  supply: " + TARGET + "\n", ""
 )
 
 
@@ -67,8 +69,12 @@ def shadow_project(tmp_path, method):
     (pkg / "models" / "workplace_location.yaml").write_text(SPEC)
     (pkg / "models" / "workplace_location_sample.yaml").write_text(SAMPLE)
     (pkg / "models" / "workplace_location.csv").write_text("name,index,value\npull,,1.5\n")
-    step = "  - use: activitysim.workplace_location\n    spec: models/workplace_location.yaml\n"
-    step += f"    with: {{shadow_pricing: {{method: {method}, max_iterations: 8, target_threshold: 0}}}}\n"
+    if method == "expected":  # the core's method, on a step of the core's
+        step = "  - model: models/workplace_location.yaml\n    link: workplace_zone_id\n"
+        step += "    with: {shadow_pricing: {method: expected}}\n"
+    else:
+        step = "  - use: activitysim.workplace_location\n    spec: models/workplace_location.yaml\n"
+        step += f"    with: {{shadow_pricing: {{method: {method}, max_iterations: 8, target_threshold: 0}}}}\n"
     (pkg / "package.yaml").write_text(f"package: work\nsteps:\n{step}")
     return tmp_path
 

@@ -5,7 +5,7 @@ import json
 import pytest
 
 from choicegraph.cli import main
-from choicegraph.core.project import ProjectDecl
+from choicegraph.core.project_decl import ProjectDecl
 from choicegraph.spec import SpecError
 from citydata import copy_city
 

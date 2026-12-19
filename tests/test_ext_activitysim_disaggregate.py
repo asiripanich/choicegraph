@@ -8,6 +8,7 @@ import pytest
 
 import choicegraph
 from choicegraph.spec import SpecError
+from choicegraph.extensions.activitysim import disaggregate
 
 DIST = np.array([[1.0, 2.0, 4.0], [2.0, 1.0, 3.0], [4.0, 3.0, 1.0]])
 ZONES = [11, 12, 13]
@@ -96,10 +97,7 @@ TEMPLATES = {
 }
 
 STEP = """
-  - python: disaggregate.accessibility
-    skims: [DIST]
-    reads: [zones, households]
-    writes: [households.work_access, households.shop_access, households.other_access]
+  - use: activitysim.disaggregate_accessibility
     with:
       templates: {{households: models/hh.csv, persons: models/per.csv, tours: models/tours.csv}}
       origins: {{link: households.home_zone, size: {size}, weight: pop}}
@@ -149,7 +147,7 @@ def run_step(tmp_path, **kw):
     cg = choicegraph.open(make(tmp_path, **kw))
     pkg = cg.declarations.packages["activitysim"]
     step = pkg.steps[0]
-    pkg.function(step.target)(choicegraph.core.project.StepContext(cg, pkg, step, "micro"))
+    disaggregate.accessibility(choicegraph.core.step_context.StepContext(cg, pkg, step, "micro"))
     return cg, cg.view("households").sort("household_id")
 
 
@@ -177,7 +175,7 @@ def test_origins_skip_zones_without_weight_and_the_rest_take_the_nearest(tmp_pat
 def test_origin_sample_draws_size_zones_by_weight(tmp_path):
     cg, _ = run_step(tmp_path, size=2, pop=(0, 3, 5))  # two zones with weight: both, whatever the draw
     pkg = cg.declarations.packages["activitysim"]
-    ctx = choicegraph.core.project.StepContext(cg, pkg, pkg.steps[0], "micro")
+    ctx = choicegraph.core.step_context.StepContext(cg, pkg, pkg.steps[0], "micro")
     dis = pkg.module("disaggregate")
     zones = cg.view("zones")
     assert dis._origins(ctx, zones, "zone_id", {"size": 2, "weight": "pop"}, "x").tolist() == [12, 13]

@@ -6,7 +6,7 @@ import pytest
 
 from choicegraph import _cores
 from choicegraph.core import budget
-from choicegraph.core.project import ProjectDecl
+from choicegraph.core.project_decl import ProjectDecl
 from choicegraph.core.team import threads_for
 from choicegraph.spec import SpecError
 from blockdata import city_project
@@ -120,18 +120,18 @@ def test_cores_in_project_yaml(tmp_path):
 def test_heartbeat_in_project_yaml_and_the_command_line_wins(tmp_path):
     import argparse
 
-    from choicegraph.cli import _heartbeat
+    from choicegraph.core.launch import heartbeat
 
     project = city_project(tmp_path)
     decl = ProjectDecl.load(project)
-    assert decl.heartbeat is None and _heartbeat(argparse.Namespace(heartbeat=None), decl) is None
+    assert decl.heartbeat is None and heartbeat(argparse.Namespace(heartbeat=None), decl) is None
     (project / "project.yaml").write_text((project / "project.yaml").read_text() + "heartbeat: 30\n")
     decl = ProjectDecl.load(project)
     assert decl.heartbeat == 30.0
-    assert _heartbeat(argparse.Namespace(heartbeat=None), decl) == 30.0
-    assert _heartbeat(argparse.Namespace(heartbeat="0"), decl) == 0.0
+    assert heartbeat(argparse.Namespace(heartbeat=None), decl) == 30.0
+    assert heartbeat(argparse.Namespace(heartbeat="0"), decl) == 0.0
     with pytest.raises(SpecError, match="--heartbeat"):
-        _heartbeat(argparse.Namespace(heartbeat="-5"), decl)
+        heartbeat(argparse.Namespace(heartbeat="-5"), decl)
     (project / "project.yaml").write_text((project / "project.yaml").read_text() + "heartbeat: -1\n")
     with pytest.raises(SpecError, match="heartbeat"):
         ProjectDecl.load(project)

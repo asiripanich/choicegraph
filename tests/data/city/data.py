@@ -14,7 +14,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph import Skims
+from choicegraph.data import Skims
 
 ZONES = np.arange(401, 426)
 CBD = 412
