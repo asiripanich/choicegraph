@@ -1,19 +1,19 @@
 """ActivitySim's school escorting: who might be escorted to school and by whom, then the
 escort tours and trips its three choices (school_escorting_outbound, inbound,
-outbound_cond) make, and the way later models keep them. A project lists these python
-steps around the models, in prototype_mtc_extended's order (each with the reads: and
-writes: of the starter project's package.yaml):
+outbound_cond) make, and the way later models keep them. A project lists these steps the
+extension ships around the models, in prototype_mtc_extended's order (each says what it reads
+and writes, steps.py):
 
-    - python: escorting.participants          # after mandatory tour scheduling
+    - use: activitysim.school_escort_participants   # after mandatory tour scheduling
     - (the three school_escorting choices)
-    - python: escorting.tours                 # after school_escorting_outbound_cond
-      with: {order: time_home_to_school}      # persons column: the car time from home to school
-    - python: escorting.number_tours          # after non_mandatory_tour_frequency
-    - python: escorting.trips                 # after stop_frequency
-    - python: escorting.tour_modes            # after tour_mode_choice
-    - python: escorting.trip_modes            # after trip_mode_choice
+    - use: activitysim.school_escort_tours          # after school_escorting_outbound_cond
+      with: {order: time_home_to_school}            # persons column: the car time from home to school
+    - use: activitysim.renumber_tours               # after non_mandatory_tour_frequency
+    - use: activitysim.school_escort_trips          # after stop_frequency
+    - use: activitysim.school_escort_tour_modes     # after tour_mode_choice
+    - use: activitysim.school_escort_trip_modes     # after trip_mode_choice
 
-participants, as ActivitySim's determine_escorting_participants, for each household:
+school_escort_participants (participants below), as ActivitySim's determine_escorting_participants, for each household:
 
 - children to escort: students under 16 with a mandatory day (cdap_activity M), up to 3,
   youngest first (then by person id), linked as households.child1, child2, child3;
@@ -24,7 +24,7 @@ participants, as ActivitySim's determine_escorting_participants, for each househ
 Only households with a child to escort get links. The links last for the run. The person columns read are the
 project's: is_student, age, cdap_activity, ptype and sex.
 
-tours makes the escort_bundles rows from the outbound_cond and inbound choices: the
+school_escort_tours (tours) makes the escort_bundles rows from the outbound_cond and inbound choices: the
 children a chauffeur takes together, in drop-off order (nearest school first, by the
 `order` column) or pick-up order (farthest first), with each child's first school tour.
 A ride share bundle rides on the chauffeur's first mandatory tour; a pure escort bundle
@@ -37,11 +37,11 @@ and the tours move to the bundle's hours: an outbound bundle's start to the firs
 start, an inbound one's end to the last school end. Every tour's hours go into its
 person's time windows again, so joint and non-mandatory scheduling see them.
 
-number_tours numbers each person's tours again over all of them (tour_num, tour_count,
+renumber_tours (number_tours) numbers each person's tours again over all of them (tour_num, tour_count,
 tour_type_num, tour_type_count), in the order they were made, as ActivitySim does once
 non-mandatory tours exist alongside the pure escort tours.
 
-trips puts the bundles' trips (trips.school_escort, linked to their bundle) in place of
+school_escort_trips (trips) puts the bundles' trips (trips.school_escort, linked to their bundle) in place of
 the trips stop frequency made on each escorted half tour. The chauffeur drops each child
 at school in turn and, on a ride share, goes on to the mandatory tour; on the way back
 the chauffeur leaves the mandatory tour (or home), picks each child up and drives home.
@@ -50,7 +50,7 @@ Every trip of a bundle leaves at the first school start (outbound) or the last s
 end (inbound); escort_participants names the children in the car and num_escortees counts
 them. Trip purpose, destination and scheduling leave these trips as they are.
 
-tour_modes and trip_modes give the escorted children their chauffeur's tour mode and
+school_escort_tour_modes and school_escort_trip_modes (tour_modes, trip_modes) give the escorted children their chauffeur's tour mode and
 trip modes.
 
 Where this differs from ActivitySim 1.6.0, on purpose:
@@ -77,14 +77,43 @@ from choicegraph.spec import SpecError
 ESCORTEE_AGE = 16  # escorted children are younger
 CHAUFFEUR_AGE = 18  # chauffeurs are older
 CHILDREN, CHAUFFEURS = 3, 2
-READS = ("is_student", "age", "cdap_activity", "ptype", "sex")
+READS = ("is_student", "age", "cdap_activity", "ptype", "sex")  # the persons columns participants reads
+PARTICIPANT_LINKS = [f"households.child{k + 1}" for k in range(CHILDREN)] + [
+    f"households.chauf{k + 1}" for k in range(CHAUFFEURS)
+]  # what participants writes
+TOUR_COUNTS = ("tour_num", "tour_count", "tour_type_num", "tour_type_count")  # what number_tours writes
+TRIPS_READS = (  # what trips reads
+    "escort_bundles",
+    "households.home_zone_id",
+    "tours.tour_type",
+    "tours.school_escort_direction",
+    "tours.school_esc_outbound",
+    "tours.school_esc_inbound",
+    "trips.outbound",
+    "trips.school_escort",
+)
+
+
+def tours_reads(options: dict) -> list[str]:
+    """What tours reads: the persons column its with: order: names, the two choices, the tours' columns and the two
+    alternatives tables."""
+    return [
+        f"persons.{options['order']}",
+        "households.school_escorting_outbound_cond",
+        "households.school_escorting_inbound",
+        *(f"tours.{c}" for c in ("tour_type", "tour_num", "tour_category", "start", "end", "num_escortees")),
+        "escort_alts",
+        "tdd_alts",
+    ]
 
 
 def participants(ctx) -> None:
     p = ctx.table("persons")
     missing = [c for c in READS if c not in p.columns]
     if missing:
-        raise SpecError(f"escorting.participants reads persons columns {missing}; declare them in the project")
+        raise SpecError(
+            f"activitysim.school_escort_participants reads persons columns {missing}; declare them in the project"
+        )
     hh = "household"
     p = p.select("person_id", hh, *READS).filter(pl.col(hh).is_not_null())
     children = p.filter(pl.col("is_student") & (pl.col("age") < ESCORTEE_AGE) & (pl.col("cdap_activity") == "M"))
@@ -107,7 +136,7 @@ def participants(ctx) -> None:
                 ctx.world.link(name, got[hh].to_numpy(), got["person_id"].to_numpy())
 
 
-# ---- escort bundles, pure escort tours and the school tours' times (escorting.tours) ----
+# ---- escort bundles, pure escort tours and the school tours' times (school_escort_tours) ----
 
 STAGES = (("outbound", "school_escorting_outbound_cond"), ("inbound", "school_escorting_inbound"))
 ESCORT_TYPES = ("ride_share", "pure_escort")  # odd chauf codes ride share, even pure escort
@@ -129,18 +158,15 @@ def _keys(ctx, *names: str) -> list[str]:
 def tours(ctx) -> None:
     """ActivitySim's school_escorting after its three choices: the bundles, the pure escort
     tours, and the school and chauffeur tours' times moved to the bundles' (module doc)."""
-    opts = ctx.step.options.get("with") or {}
-    if set(opts) != {"order"}:
-        raise SpecError(
-            "escorting.tours: with: takes order, the persons column that orders the children of a bundle "
-            "(ActivitySim: the car time from home to school)"
-        )
+    order = ctx.step.options["with"]["order"]  # checked by the step's options (steps.py)
     pkey, tkey = _keys(ctx, "persons", "tours")
     persons = ctx.table("persons")
-    if opts["order"] not in persons.columns:
-        raise SpecError(f"escorting.tours: with: order names persons.{opts['order']}, which is not a column")
+    if order not in persons.columns:
+        raise SpecError(
+            f"{ctx.package.name}.{ctx.step.label}: with: order names persons.{order}, which is not a column"
+        )
     tours_now = ctx.table("tours")
-    b = _bundles(ctx, persons.select(pl.col(pkey).alias("child"), pl.col(opts["order"]).alias("_time")), tours_now)
+    b = _bundles(ctx, persons.select(pl.col(pkey).alias("child"), pl.col(order).alias("_time")), tours_now)
     if not b.height:
         return
     pe = _pure_escort_tours(ctx, b)
@@ -221,14 +247,16 @@ def _bundles(ctx, order: pl.DataFrame, tours_now: pl.DataFrame) -> pl.DataFrame:
     )
     if b["chauffeur"].null_count() or (b["chauf_type"] < 1).any():
         raise SpecError(
-            "escorting.tours: a bundle has children but no chauffeur; check escort_alts and households.chauf1, chauf2"
+            "activitysim.school_escort_tours: a bundle has children but no chauffeur; check escort_alts and households.chauf1, chauf2"
         )
     mand = tours_now.filter((pl.col("tour_category") == "mandatory") & (pl.col("tour_num") == 1)).select(
         pl.col("person").alias("chauffeur"), pl.col(tkey).alias("first_mand_tour")
     )
     b = b.join(mand, on="chauffeur", how="left")
     if b.filter((pl.col("escort_type") == "ride_share") & pl.col("first_mand_tour").is_null()).height:
-        raise SpecError("escorting.tours: a ride share bundle's chauffeur has no mandatory tour to share")
+        raise SpecError(
+            "activitysim.school_escort_tours: a ride share bundle's chauffeur has no mandatory tour to share"
+        )
     b = b.sort(["household", pl.col("direction") != "inbound", "bundle_num"])  # inbound before outbound
     return b.with_columns(bundle_id=pl.col("household") * 10 + pl.int_range(1, pl.len() + 1).over("household"))
 
@@ -330,7 +358,7 @@ def _move_tours(ctx, b: pl.DataFrame, tkey: str) -> None:
     alts = ctx.table(TDD).select("start", "end")
     bad = upd.join(alts, on=["start", "end"], how="anti")
     if bad.height:
-        raise SpecError(f"escorting.tours: {bad.height} escorted tours get hours that are not in {TDD}")
+        raise SpecError(f"activitysim.school_escort_tours: {bad.height} escorted tours get hours that are not in {TDD}")
     ctx.world.update("tours", upd)
 
 
@@ -349,7 +377,7 @@ def _fill_windows(ctx, tkey: str) -> None:
         tt.assign(g["person"].to_numpy(), tt.alt_positions(g[dkey].to_numpy()))
 
 
-# ---- tour numbers again, once non-mandatory tours exist (escorting.number_tours) ----
+# ---- tour numbers again, once non-mandatory tours exist (renumber_tours) ----
 
 
 def number_tours(ctx) -> None:
@@ -370,7 +398,7 @@ def number_tours(ctx) -> None:
     ctx.world.update("tours", upd)
 
 
-# ---- the school escort trips (escorting.trips) ----
+# ---- the school escort trips (school_escort_trips) ----
 
 
 def trips(ctx) -> None:
@@ -515,7 +543,7 @@ def _stop_frequency(ctx, tkey: str, tours_changed: pl.Series) -> None:
     ctx.world.update("tours", upd)
 
 
-# ---- escorted children travel by their chauffeur's mode (escorting.tour_modes, trip_modes) ----
+# ---- escorted children travel by their chauffeur's mode (school_escort_tour_modes, school_escort_trip_modes) ----
 
 
 def tour_modes(ctx) -> None:

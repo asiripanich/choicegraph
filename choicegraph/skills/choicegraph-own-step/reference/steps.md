@@ -165,11 +165,19 @@ A step's settings go under `with:` in package.yaml, and the function reads them 
 not in the Python:
 
 ```yaml
-  - python: disaggregate.accessibility
+  - python: steps.station_distance
+    reads: [zones]
+    writes: [zones.station_distance]
     skims: [DIST]
     with:
       nearest: {skim: DIST, period: MD}
 ```
+
+A step that many projects share belongs in an extension, as one of its `STEPS` (`ExtensionStep`,
+`core/extensions.py`): its settings are checked when the project is linted, it says what it reads and
+writes from them, and a package lists it as `use: <extension>.<step>` with only its `with:`. The
+activitysim extension's steps between its models (`use: activitysim.initialize_vehicles`, the school
+escorting steps, `activitysim.write_trip_matrices` and the others) are such steps.
 
 Two more calls on the project serve steps that compute utilities for made-up rows:
 

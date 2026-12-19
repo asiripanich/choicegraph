@@ -9,7 +9,7 @@ entities:
     links:
       home_zone_id: {to: zones}
       # school escorting: the children to escort and the adults who could take them
-      # (escorting.participants), then each stage's choice of escort_alts
+      # (activitysim.school_escort_participants), then each stage's choice of escort_alts
       child1: {to: persons}
       child2: {to: persons}
       child3: {to: persons}
@@ -56,7 +56,7 @@ entities:
   stop_alts:    {key: row, attrs: [alt, out, in]}                                     # stop frequency
   tours:
     key: tour_id
-    # the last five are school escorting's (escorting.tours): how each half tour escorts
+    # the last five are school escorting's (activitysim.school_escort_tours): how each half tour escorts
     # children (ride_share or pure_escort, null for none), how many ride in the chauffeur's
     # car, and a pure escort tour's direction (outbound or inbound) and the start of the
     # chauffeur's next pure escort tour (0 for none)
@@ -78,7 +78,7 @@ entities:
   trips:                                      # each leg of a tour, one per stop and one more (stop_frequency)
     key: trip_id
     # outbound: true on the way out, false on the way back; failed: trip_destination found no zone; depart: hour;
-    # school_escort: made by escorting.trips, which gives its purpose, zones and hour;
+    # school_escort: made by activitysim.school_escort_trips, which gives its purpose, zones and hour;
     # escort_participants: the children in the car on it, by person id joined with _
     # ('' for none); num_escortees: how many; earliest, latest: the window a trip may leave
     # in, which activitysim.departures gives its choosers in relative mode (empty in the table)
@@ -90,7 +90,7 @@ entities:
       destination: {to: zones}
       bundle:      {to: escort_bundles}         # a school escort trip's bundle
       parking_zone: {to: zones}                # parking_location_choice: where a drive trip parks
-  # school escorting's bundles (escorting.tours, ActivitySim's escort_bundles): children
+  # school escorting's bundles (activitysim.school_escort_tours, ActivitySim's escort_bundles): children
   # a chauffeur takes to school (outbound) or home (inbound) together, for the run. The
   # lists are in drop-off or pick-up order, joined with _: escortees (person ids),
   # school_destinations (zones), school_starts and school_ends (hours, as chosen by

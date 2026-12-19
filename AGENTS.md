@@ -89,7 +89,9 @@ What runs, and in which order, is `Project.plan` (`core/runplan.py`): one flat l
 from `run:` (entries `package`, `package.stage`, `loop:`; a loop is declared only there, never in a package.yaml; `run:` may name several flows, and `--flow` takes one). Walk it;
 never read `run:` or a package's loops directly, and never name a saved step by its index (`package:label`).
 An extension ships whole steps that need no spec in `STEPS` (`ExtensionStep`, `core/extensions.py`); a package lists one with
-`use: <extension>.<step>` and `with:` (road assignment: `use: aequilibrae.assign`). Its reads and writes come from its settings.
+`use: <extension>.<step>` and `with:` (road assignment: `use: aequilibrae.assign`). Its reads, writes and skims come from its settings, which lint checks.
+ActivitySim's code between its models (vehicles, school escorting, trip retries, trip matrices, ...) is such steps (`extensions/activitysim/steps.py`):
+a starter lists `use: activitysim.<step>`, never `python:` with hand-written reads:/writes: for the extension's own code.
 Tables a run writes for other tools are one such step, `use: activitysim.write_tables` (`core/outputs.py`; `outputs:` only says `saved_run`); what a package writes for people goes flat in `runs/NAME/outputs/<package>/` (`Layout.of_package`, `core/layout.py`; summaries in its `summaries/`), core's own files (`loop.parquet`, `skipped_households.parquet`) at `outputs/`, everything else in `state/`; a run writes them only when its `run:` has the step. A step that gives `ExtensionStep.join` runs in every block and the combine phase joins its files.
 A model kind binds models only through `step.chunks`/`step.row_chunks`, or `step.all_at_once(reason)`; a bind
 outside core's chunker inside a model step stops the run (`engine.BIND_GATE`, `tests/test_core_bind_gate.py`).

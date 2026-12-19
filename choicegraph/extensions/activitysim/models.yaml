@@ -40,7 +40,7 @@ models:
       Each vehicle's body type, age and fuel type (ActivitySim's vehicle_type_choice, from
       prototype_mtc_extended), chosen one vehicle number at a time so that each choice sees
       the household's vehicles chosen before it. Needs the vehicles rows that the python
-      step vehicles.initialize_vehicles makes, and a vehicle_types table to choose from;
+      step activitysim.initialize_vehicles makes, and a vehicle_types table to choose from;
       the spec's sequence: block keeps the chosen columns on the vehicles.
     choosers: vehicles
   cdap:
@@ -83,7 +83,7 @@ models:
       them: on the way to their own work or school (ride share) or as a trip of its own
       (pure escort). ActivitySim's school_escorting, outbound stage, from
       prototype_mtc_extended. Households with a child to escort (households.child1, set by
-      the escorting.participants step) choose one of escort_alts and the choice is linked
+      the activitysim.school_escort_participants step) choose one of escort_alts and the choice is linked
       as households.school_escorting_outbound.
     choosers: households
     filter: chooser.child1 > 0
@@ -148,7 +148,7 @@ models:
       Which joint tours leave the region (external_joint_tour_identification, from the SANDAG
       ABM3 example's extensions). Sets tours.is_external_tour, which a destination step can
       filter on. Its spec can read how far the nearest station on the region's edge is, from
-      the python step external.nearest_station.
+      the step activitysim.nearest_external_station.
     choosers: tours
     filter: chooser.tour_category == 'joint'
     as: {is_external_tour: external}
@@ -355,14 +355,14 @@ models:
         origin: {out: origin, in: destination}
         destination: {out: destination, in: origin}
       last: {purpose: {out: primary_purpose, in: return_purpose}}
-      set: {school_escort: false, num_escortees: 0}   # escorting.trips makes the school escort trips
+      set: {school_escort: false, num_escortees: 0}   # activitysim.school_escort_trips makes the school escort trips
   trip_purpose:
     description: >
       The purpose of each stop (ActivitySim's trip_purpose): the activity at the end of each
       trip but the last of its direction, which stop_frequency gave. ActivitySim draws it from
       a table of observed shares, so the project's spec is a probabilities: table, matched
       on the tour's primary purpose, the direction, the person type and the tour's start.
-      School escort trips (escorting.trips) keep the purpose escorting gave them.
+      School escort trips (activitysim.school_escort_trips) keep the purpose escorting gave them.
     choosers: trips
     filter: chooser.trip_num < chooser.trip_count and not chooser.school_escort
     as: purpose
@@ -374,7 +374,7 @@ models:
       trip_num order, so each starts where the one before it ended: the trip's destination
       link is set, and the next trip's origin. A stop with no zone available keeps its
       destination and is marked failed (trips.failed); the next trip starts where it started.
-      School escort trips (escorting.trips) keep the zones escorting gave them.
+      School escort trips (activitysim.school_escort_trips) keep the zones escorting gave them.
     choosers: trips
     filter: chooser.trip_num < chooser.trip_count and not chooser.school_escort
     kind: stops
@@ -388,7 +388,7 @@ models:
       spec with one column per hour), out in trip order and back in reverse, each within
       the hours the trips before it and the tour's at-work subtours leave free. A trip
       whose window has no share fails, and its direction draws again (with: max_iterations).
-      School escort trips (escorting.trips) keep the hour escorting gave them, and the
+      School escort trips (activitysim.school_escort_trips) keep the hour escorting gave them, and the
       tour's other direction is scheduled without them. With relative: true (SANDAG's ABM3)
       each trip instead draws how long after the trip before it leaves, from a row that
       may depend on its window (the earliest and latest columns the kind gives it).

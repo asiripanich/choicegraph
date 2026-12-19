@@ -1,0 +1,248 @@
+"""The steps the activitysim extension ships whole: ActivitySim's code between its models, as `use:` steps.
+
+A package lists one by name, with its settings under `with:`, and gives no reads:, writes: or skims:: the step
+says them, from its settings (core.extensions, "Extension steps"). Lint checks the settings before a run:
+
+    - use: activitysim.initialize_vehicles               # after auto_ownership
+    - use: activitysim.school_escort_tours
+      with: {order: time_home_to_school}
+
+| step | ActivitySim's | module |
+| --- | --- | --- |
+| initialize_vehicles, scale_operating_cost | initialize_vehicles, adjust_auto_operating_cost (ABM3) | vehicles |
+| school_escort_participants, school_escort_tours, renumber_tours, school_escort_trips, school_escort_tour_modes, school_escort_trip_modes | school_escorting and what it does to later models | escorting |
+| trip_purpose_and_destination | trip_purpose_and_destination | trips |
+| write_trip_matrices | write_trip_matrices | matrices |
+| trip_distances | summarize's trip distances | summaries |
+| disaggregate_accessibility | disaggregate accessibility | disaggregate |
+| nearest_external_station | ABM3's external station lookup | external |
+| write_tables | the final tables a run writes | tables |
+
+Each module's doc says what its step does and the settings it takes.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+from choicegraph.core.extensions import ExtensionStep
+from choicegraph.spec import SpecError
+
+from . import disaggregate, escorting, external, matrices, summaries, trips, vehicles
+from .tables import WRITE_TABLES
+
+Find = Callable[[str], Path | None]
+
+
+def _settings(name: str, allowed: tuple[str, ...] = (), needs: tuple[str, ...] = (), says: str = "") -> Callable:
+    """A check of a step's with: that allows `allowed` keys and needs `needs`; `says` says what they are."""
+
+    def options(given: dict, find: Find, where: str) -> dict[str, Any]:
+        extra = sorted(set(given) - set(allowed))
+        missing = [k for k in needs if k not in given]
+        if extra or missing:
+            takes = f"with: takes {says}" if allowed else "takes no with:"
+            raise SpecError(
+                f"{where}: activitysim.{name} {takes}"
+                + (f"; unknown: {', '.join(extra)}" if extra else "")
+                + (f"; missing: {', '.join(missing)}" if missing else "")
+            )
+        return dict(given)
+
+    return options
+
+
+def _scale_options(given: dict, find: Find, where: str) -> dict[str, Any]:
+    opts = _settings("scale_operating_cost", ("mean",), ("mean",), "mean:, the cost per mile the skims assume")(
+        given, find, where
+    )
+    mean = opts["mean"]
+    if isinstance(mean, bool) or not isinstance(mean, int | float) or mean <= 0:
+        raise SpecError(f"{where}: activitysim.scale_operating_cost: mean: is a number above 0, not {mean!r}")
+    return opts
+
+
+def _tries_options(given: dict, find: Find, where: str) -> dict[str, Any]:
+    opts = _settings(
+        "trip_purpose_and_destination",
+        tuple(trips.KEYS),
+        ("purpose", "destination"),
+        "purpose: and destination: (the labels of the trip_purpose and trip_destination steps) and "
+        "max_iterations: (5 if left out)",
+    )(given, find, where)
+    tries = opts.setdefault("max_iterations", 5)
+    if isinstance(tries, bool) or not isinstance(tries, int) or tries < 1:
+        raise SpecError(
+            f"{where}: activitysim.trip_purpose_and_destination: max_iterations: is 1 or more, not {tries!r}"
+        )
+    return opts
+
+
+def _tries_check(options: dict, decl, known, models) -> list[str]:
+    labels = {s.label for p in decl.packages.values() for s in p.steps if s.kind == "model"}
+    return [
+        f"with: {k}: {options[k]!r} is not a model step of the project"
+        for k in ("purpose", "destination")
+        if str(options[k]) not in labels
+    ]
+
+
+def _distance_options(given: dict, find: Find, where: str) -> dict[str, Any]:
+    opts = _settings("trip_distances", ("columns",), ("columns",), summaries.SAYS)(given, find, where)
+    columns = opts["columns"]
+    ok = isinstance(columns, dict) and columns and all(isinstance(m, dict) and m for m in columns.values())
+    if not ok or not all(summaries.skim_of(s) for m in columns.values() for s in m.values()):
+        raise SpecError(f"{where}: activitysim.trip_distances: {summaries.SAYS}")
+    return opts
+
+
+def _skims_of_nearest(options: dict) -> list[str]:
+    return [str(options["nearest"]["skim"])]
+
+
+def _nearest_options(name: str, allowed: tuple[str, ...], needs: tuple[str, ...], says: str) -> Callable:
+    check = _settings(name, allowed, needs, says)
+
+    def options(given: dict, find: Find, where: str) -> dict[str, Any]:
+        opts = check(given, find, where)
+        if not isinstance(opts["nearest"], dict) or "skim" not in opts["nearest"]:
+            raise SpecError(
+                f"{where}: activitysim.{name}: nearest: names the skim and its period, {{skim: ..., period: ...}}"
+            )
+        return opts
+
+    return options
+
+
+def _accessibility_options(given: dict, find: Find, where: str) -> dict[str, Any]:
+    opts = _nearest_options(
+        "disaggregate_accessibility",
+        disaggregate.KEYS,
+        disaggregate.NEEDS,
+        f"{', '.join(k + ':' for k in disaggregate.KEYS)} (see its doc)",
+    )(given, find, where)
+    link = opts["origins"].get("link") if isinstance(opts["origins"], dict) else None
+    if not isinstance(link, str) or "." not in link:
+        raise SpecError(
+            f"{where}: activitysim.disaggregate_accessibility: origins: link: names a link such as households.home_zone_id"
+        )
+    if not isinstance(opts["columns"], dict) or not opts["columns"]:
+        raise SpecError(
+            f"{where}: activitysim.disaggregate_accessibility: columns: maps each households column to {{step: ...}}"
+        )
+    return opts
+
+
+def _accessibility_writes(options: dict) -> list[str]:
+    table = options["origins"]["link"].partition(".")[0]
+    return [f"{table}.{column}" for column in options["columns"]]
+
+
+STEPS = {
+    "initialize_vehicles": ExtensionStep(
+        vehicles.initialize_vehicles,
+        _settings("initialize_vehicles"),
+        lambda options: [f"households.{vehicles.CARS}"],
+        lambda options: ["vehicles"],
+        "one vehicle per car each household owns, for the run",
+    ),
+    "scale_operating_cost": ExtensionStep(
+        vehicles.scale_operating_cost,
+        _scale_options,
+        lambda options: ["vehicles"],
+        lambda options: ["vehicles.auto_operating_cost"],
+        "scale what a mile costs in each vehicle to the mean the skims assume",
+    ),
+    "school_escort_participants": ExtensionStep(
+        escorting.participants,
+        _settings("school_escort_participants"),
+        lambda options: [f"persons.{c}" for c in escorting.READS],
+        lambda options: escorting.PARTICIPANT_LINKS,
+        "the children to escort to school and the adults who could take them, for the run",
+    ),
+    "school_escort_tours": ExtensionStep(
+        escorting.tours,
+        _settings(
+            "school_escort_tours", ("order",), ("order",), "order:, the persons column that orders a bundle's children"
+        ),
+        escorting.tours_reads,
+        lambda options: ["escort_bundles", "tours"],
+        "the escort bundles, the pure escort tours, and the escorted tours moved to the school hours",
+    ),
+    "renumber_tours": ExtensionStep(
+        escorting.number_tours,
+        _settings("renumber_tours"),
+        lambda options: ["tours.tour_type"],
+        lambda options: [f"tours.{c}" for c in escorting.TOUR_COUNTS],
+        "each person's tours numbered again, the pure escort tours among them",
+    ),
+    "school_escort_trips": ExtensionStep(
+        escorting.trips,
+        _settings("school_escort_trips"),
+        lambda options: list(escorting.TRIPS_READS),
+        lambda options: ["trips", "tours.stop_frequency"],
+        "the school escort trips in place of the escorted half tours' trips",
+    ),
+    "school_escort_tour_modes": ExtensionStep(
+        escorting.tour_modes,
+        _settings("school_escort_tour_modes"),
+        lambda options: ["escort_bundles", "tours.tour_mode"],
+        lambda options: ["tours.tour_mode"],
+        "escorted children's school tours take their chauffeur's tour mode",
+    ),
+    "school_escort_trip_modes": ExtensionStep(
+        escorting.trip_modes,
+        _settings("school_escort_trip_modes"),
+        lambda options: ["escort_bundles", "trips.school_escort", "trips.escort_participants", "trips.trip_mode"],
+        lambda options: ["trips.trip_mode"],
+        "escorted children's school escort trips take their chauffeur's trip mode",
+    ),
+    "trip_purpose_and_destination": ExtensionStep(
+        trips.trip_purpose_and_destination,
+        _tries_options,
+        lambda options: ["trips", "log"],
+        lambda options: ["trips", "log"],
+        "another try for the legs whose stops found no zone; what still fails is dropped",
+        check=_tries_check,
+    ),
+    "write_trip_matrices": ExtensionStep(
+        matrices.write_trip_matrices,
+        matrices.options,
+        lambda options: [f"od_matrices.{options['matrices']}"],
+        lambda options: [],
+        "the trip matrices as OMX files in the package's folder of the run's outputs",
+        check=matrices.check,
+    ),
+    "trip_distances": ExtensionStep(
+        summaries.trip_distances,
+        _distance_options,
+        lambda options: ["trips.trip_mode", "trips.depart_period"],
+        lambda options: [f"trips.{c}" for c in options["columns"]],
+        "each trip's distance by its mode, from the skims",
+        skims=summaries.skims_of,
+    ),
+    "disaggregate_accessibility": ExtensionStep(
+        disaggregate.accessibility,
+        _accessibility_options,
+        lambda options: ["zones", "households"],
+        _accessibility_writes,
+        "destination choice logsums of made-up households in each zone, averaged onto the households",
+        skims=_skims_of_nearest,
+    ),
+    "nearest_external_station": ExtensionStep(
+        external.nearest_station,
+        _nearest_options(
+            "nearest_external_station",
+            ("stations", "nearest"),
+            ("stations", "nearest"),
+            "stations: (the zones column above 0 at a station) and nearest: {skim: ..., period: ...}",
+        ),
+        lambda options: ["zones"],
+        lambda options: ["zones.closest_external_zone", "zones.dist_to_external_zone"],
+        "each zone's nearest station on the region's edge",
+        skims=_skims_of_nearest,
+    ),
+    "write_tables": WRITE_TABLES,
+}

@@ -137,17 +137,14 @@ ActivitySim would give it -1.
 ## Disaggregate accessibility
 
 ActivitySim's disaggregate accessibility (initialize_proto_population,
-compute_disaggregate_accessibility and the merge onto the population) is the python step
-`disaggregate.accessibility`. It copies a made-up population into each origin zone, runs
+compute_disaggregate_accessibility and the merge onto the population) is the step
+`activitysim.disaggregate_accessibility`. It copies a made-up population into each origin zone, runs
 the project's own location steps on it for their logsums, with nothing chosen, and
 averages them onto the households. Its settings, ActivitySim's
 `disaggregate_accessibility.yaml`, go under `with:`:
 
 ```yaml
-  - python: disaggregate.accessibility
-    skims: [DIST]
-    reads: [zones, households]
-    writes: [households.workplace_location_accessibility, households.school_location_accessibility]
+  - use: activitysim.disaggregate_accessibility
     with:
       templates:                       # FROM_TEMPLATES: one row per made-up household, person and tour
         households: models/proto_households.csv

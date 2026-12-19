@@ -1,6 +1,6 @@
 model: non_mandatory_tour_destination
 unit: tours
-filter: chooser.tour_category == 'non_mandatory' and not chooser.is_pure_escort   # escorting.tours gave pure escort tours theirs
+filter: chooser.tour_category == 'non_mandatory' and not chooser.is_pure_escort   # activitysim.school_escort_tours gave pure escort tours theirs
 alternatives_from: zones
 od: {orig: chooser.origin, period: MD}
 coefficients: non_mandatory_tour_destination.csv

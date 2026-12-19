@@ -6,7 +6,7 @@ spec, a probabilities: table (one column per hour, from `first_hour` on), in the
 window the trips before it leave: out, in trip_num order, from the hour the trip before
 left; back, in reverse order, up to the hour the trip after leaves. A tour's work trips
 leave the at-work subtours' time free, and the trips back leave no earlier than the
-last trip out. School escort trips (trips.school_escort, made by escorting.trips) keep
+last trip out. School escort trips (trips.school_escort, made by activitysim.school_escort_trips) keep
 the hour escorting gave them and are left out, as ActivitySim leaves them out.
 
 As in ActivitySim (departure mode, logic version 1), the window cuts the table's row
@@ -173,7 +173,7 @@ def legs(step) -> pl.DataFrame:
     tkey = decl.entities["tours"].key
     tours = step.table("tours", small=True)  # as stored: the columns below are the ones the trips are given
     trips = step.table("trips", small=True)
-    if "school_escort" in trips.columns:  # escorting.trips gave these their hour
+    if "school_escort" in trips.columns:  # activitysim.school_escort_trips gave these their hour
         trips = trips.filter(~pl.col("school_escort").fill_null(False))
     trips = trips.select(
         pl.col(decl.entities["trips"].key).cast(pl.Int64).alias("trip_id"),

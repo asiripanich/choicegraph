@@ -564,7 +564,7 @@ def _extension_step(s: dict, where: str, find, ext_step) -> dict:
     if not isinstance(extra, dict):
         raise SpecError(f"{where}: with: must be a mapping of the step's settings")
     options = ext_step.options(extra, find, where)
-    return {
+    step = {
         "python": str(s["use"]),
         "use": str(s["use"]),
         "description": s.get("description") or ext_step.description,
@@ -572,6 +572,9 @@ def _extension_step(s: dict, where: str, find, ext_step) -> dict:
         "writes": ext_step.writes(options),
         "with": options,
     }
+    if ext_step.skims is not None:
+        step["skims"] = [str(x) for x in ext_step.skims(options)]
+    return step
 
 
 def _use_step(s: dict, where: str, find) -> dict:
