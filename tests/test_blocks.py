@@ -8,7 +8,7 @@ import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
-from choicegraph.core import blocks
+from choicegraph.core import blocks, combine
 from choicegraph.core.graph import describe
 from choicegraph.core.project import Project, load
 from choicegraph.core.project_decl import ProjectDecl
@@ -249,6 +249,41 @@ def test_blocks_with_shadow_prices_are_the_run_of_one_process(tmp_path, method, 
     for f in sorted((tmp_path / "one" / "outputs" / "travel" / "summaries").glob("*.csv")):
         assert f.read_text() == (tmp_path / "many" / "outputs" / "travel" / "summaries" / f.name).read_text(), f.name
     assert not (tmp_path / "many" / "blocks").exists() and not (tmp_path / "many" / "shared").exists()
+
+
+WORKERS = '''
+
+def households_by_workers(households):
+    """How many households have each number of workers: reads the whole households table."""
+    return households.group_by("n_workers").agg(households=pl.len()).sort("n_workers")
+'''
+
+
+@pytest.mark.slow
+def test_a_python_summary_that_names_a_whole_table_works_in_blocks_as_in_one_piece(tmp_path):
+    """`reads: [households]` takes every derived column of households, among them one that counts persons, so the
+    combine phase loads the persons columns that column reads (the issue: cdap_activity was not found)."""
+    project = city_project(tmp_path)
+    travel = project / "packages" / "travel"
+    entities = travel / "entities.yaml"
+    text = entities.read_text()
+    text = text.replace("household: {to: households}", "household: {to: households, back: members}")
+    text = text.replace("      income_k: clip", "      n_workers: count(members, worker)\n      income_k: clip")
+    entities.write_text(text)
+    with (travel / "steps.py").open("a") as f:
+        f.write(WORKERS)
+    with (travel / "models" / "summaries.yaml").open("a") as f:
+        f.write("  workers_per_household: {python: steps.households_by_workers, reads: [households]}\n")
+    want = combine.needed(ProjectDecl.load(project).declarations(None), ["travel"])
+    assert want["households"] is None and "worker" in want["persons"]
+    one = whole_run(project, tmp_path / "one")
+    blocks.run(project, None, plan_of(project), 3, 2, out=tmp_path / "many", quiet=True)
+    name = "workers_per_household.csv"
+    first = (tmp_path / "one" / "outputs" / "travel" / "summaries" / name).read_text()
+    assert (
+        first.count("\n") > 2 and first == (tmp_path / "many" / "outputs" / "travel" / "summaries" / name).read_text()
+    )
+    assert one.view("households")["n_workers"].sum() > 0
 
 
 # ------------------------------------------------------------------ the test city: sums and a step run once
