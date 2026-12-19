@@ -314,6 +314,19 @@ class _ShadowPricing:
                 break
         else:
             self._converged(self._modelled(final), self.iterations)
+        self.step.record_shadow(
+            name,
+            self.method,
+            [
+                {
+                    "round": h["iteration"],
+                    "zones_off": h["zones_failing"],
+                    "worst_gap": h["worst_gap"],
+                    "converged": h["converged"],
+                }
+                for h in self.history
+            ],
+        )
         return dataclasses.replace(final, shadow=self._frame(self._modelled(final)))
 
     def _prices(self) -> ShadowPrices:
@@ -352,6 +365,7 @@ class _ShadowPricing:
             with np.errstate(divide="ignore", invalid="ignore"):
                 rel = np.abs(D - M) / M
             rel = np.where(D >= float(self.sp["size_threshold"]), rel, 0.0)
+            gap = float(np.nan_to_num(rel, nan=0.0, posinf=np.inf).max(initial=0.0))
             rel = np.where(rel > tol, rel, 0.0)  # nan (0 / 0) passes, as in ActivitySim
             fails = int((rel > 0).sum())
             max_fail = float(self.sp["fail_threshold"]) / 100.0 * S * Z
@@ -367,8 +381,10 @@ class _ShadowPricing:
             # the worst segment of each zone; with no choosers there are no segments
             worst = np.nan_to_num(rel).max(axis=0, initial=0.0)
             fails = int((worst > 0).sum())
+            off = np.nan_to_num(rel) > 0
+            gap = float(np.abs(1 - rel[off]).max(initial=0.0))  # how far the worst share is from its target's
             ok = fails <= np.ceil(float(self.sp["fail_threshold"]) / 100.0 * Z)
-        self.history.append({"iteration": iteration, "zones_failing": fails, "converged": bool(ok)})
+        self.history.append({"iteration": iteration, "zones_failing": fails, "worst_gap": gap, "converged": bool(ok)})
         return bool(ok)
 
     def _together(self, M: np.ndarray, s: int) -> np.ndarray:

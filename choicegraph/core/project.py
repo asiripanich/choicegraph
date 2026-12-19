@@ -2314,6 +2314,18 @@ class StepContext:
             return None
         return self.project.results.get(model)
 
+    def record_shadow(self, model: str, method: str, rounds: list[dict]) -> None:
+        """A model's shadow pricing rounds for the run log (log.shadow_rounds, shadow_rounds.parquet): one dict per
+        round with round, zones_off, worst_gap and converged."""
+        state = self.project._loop
+        self.project.log.record_shadow(
+            run=self.project.run_id,
+            model=model,
+            method=method,
+            iteration=0 if state is None else int(state.iteration),
+            rounds=rounds,
+        )
+
     def report(self, **numbers: float) -> None:
         """Numbers for this loop iteration's summary row in log.loops, such as the
         assignment's final gap and vehicle hours: step.report(gap=3e-5, vehicle_hours=1.2e5)."""
