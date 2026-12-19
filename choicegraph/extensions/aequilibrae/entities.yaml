@@ -4,3 +4,13 @@ entities:
   links:
     key: link_id
     attrs: [from_node, to_node]
+  # The transit lines, one row for each piece of a line between two nodes in the line's order (seq from 0):
+  # board and alight say whether riders get on at from_node and off at to_node; minutes is the ride. A
+  # project declares the headway_<period> columns (minutes between vehicles, 0 for none) its periods name.
+  transit_segments:
+    key: segment_id
+    attrs: [line, type, seq, from_node, to_node, board, alight, minutes]
+  # Where people walk to and from stops and between them: one row per direction, distance in miles.
+  walk_links:
+    key: walk_id
+    attrs: [from_node, to_node, distance]

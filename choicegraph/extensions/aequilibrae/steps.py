@@ -1,5 +1,5 @@
-"""The steps the extension ships, for a package's `use: aequilibrae.assign` and
-`use: aequilibrae.free_flow` (see core.extensions, "Extension steps")."""
+"""The steps the extension ships, for a package's `use: aequilibrae.assign`,
+`use: aequilibrae.free_flow` and `use: aequilibrae.transit_assign` (see core.extensions, "Extension steps")."""
 
 from __future__ import annotations
 
@@ -12,6 +12,8 @@ from choicegraph.core.extensions import ExtensionStep
 from choicegraph.spec import SpecError
 
 from .roads import _check, assign_roads
+from .transit import assign_transit
+from .transit import check as _check_transit
 
 
 def _classes(opts: dict, find: Callable[[str], Path | None], where: str) -> dict:
@@ -47,6 +49,12 @@ def _settings(assigns: bool) -> Callable[[dict, Callable[[str], Path | None], st
     return options
 
 
+def _transit_settings(given: dict, find: Callable[[str], Path | None], where: str) -> dict:
+    opts = _classes(dict(given), find, where)
+    _check_transit(f"{where} (transit_assign)", opts)
+    return opts
+
+
 def _reads(opts: dict[str, Any]) -> list[str]:
     return ["links"] + ([f"od_matrices.{opts['matrices']}"] if "matrices" in opts else [])
 
@@ -54,6 +62,10 @@ def _reads(opts: dict[str, Any]) -> list[str]:
 def _writes(opts: dict[str, Any]) -> list[str]:
     """One skim for each name a class gives under skims:, in the classes' order."""
     return [f"skims.{skim}" for c in opts["classes"].values() for skim in c["skims"].values()]
+
+
+def _transit_reads(opts: dict[str, Any]) -> list[str]:
+    return ["transit_segments", "walk_links", f"od_matrices.{opts['matrices']}"]
 
 
 STEPS = {
@@ -70,5 +82,12 @@ STEPS = {
         _reads,
         _writes,
         "skims of the empty roads, so that every model reads skims of one network",
+    ),
+    "transit_assign": ExtensionStep(
+        assign_transit,
+        _transit_settings,
+        _transit_reads,
+        lambda opts: [],
+        "assign the transit trips to the lines and write each line's boardings and riders",
     ),
 }

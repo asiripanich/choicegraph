@@ -113,7 +113,7 @@ files = ["choicegraph"]
 warn_unused_ignores = true
 
 [[tool.mypy.overrides]]
-module = ["numba.*", "h5py.*", "pyarrow.*", "openmatrix.*", "aequilibrae.*", "pandas.*"]
+module = ["numba.*", "h5py.*", "pyarrow.*", "openmatrix.*", "aequilibrae.*", "pandas.*", "scipy.*"]
 ignore_missing_imports = true
 
 [tool.coverage.run]

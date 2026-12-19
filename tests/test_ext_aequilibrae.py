@@ -322,7 +322,9 @@ def test_free_flow_assigns_no_trips_and_assign_needs_them(tmp_path):
 
 
 def test_a_name_the_extension_does_not_have_lists_its_steps(tmp_path):
-    with pytest.raises(SpecError, match=r"has no model or step 'route' .*steps: \['assign', 'free_flow'\]"):
+    with pytest.raises(
+        SpecError, match=r"has no model or step 'route' .*steps: \['assign', 'free_flow', 'transit_assign'\]"
+    ):
         aequilibrae_package(tmp_path, "  - use: aequilibrae.route\n")
     with pytest.raises(SpecError, match="takes with: and description:"):
         aequilibrae_package(tmp_path / "again", "  - use: aequilibrae.assign\n    spec: models/assign.yaml\n")

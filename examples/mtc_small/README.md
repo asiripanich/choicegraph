@@ -2,7 +2,8 @@
 
 ActivitySim's prototype_mtc example (25 zones of downtown San Francisco, 5,000 households)
 on choicegraph's models, with AequilibraE assigning the car trips to MTC's own 2015 road
-network. The congested times go back to the models until the trips settle. It is the MTC
+network. The congested times go back to the models until the trips settle. Then the walk to
+transit trips are assigned to MTC's 2015 transit lines, to count each line's riders. It is the MTC
 starter project (`choicegraph/extensions/activitysim/projects/mtc`) with the loop added,
 so the models, specs and coefficients are the starter's: the project `extends: activitysim/mtc` and holds only the
 files below that differ (`choicegraph lint examples/mtc_small` lists them, `choicegraph config examples/mtc_small` says which file each setting comes from).
@@ -11,10 +12,12 @@ files below that differ (`choicegraph lint examples/mtc_small` lists them, `choi
 uv sync --extra aequilibrae                       # Linux or Windows; AequilibraE has no macOS wheels
 activitysim create -e prototype_mtc -d /tmp/asim  # the example's data (ActivitySim's own installer)
 uv run python benchmarks/aequilibrae/network.py /tmp/cache examples/mtc_small/inputs/network/links.parquet   # 11 MB, once
+uv run python benchmarks/aequilibrae/transit.py /tmp/cache examples/mtc_small/inputs/network                  # 3 MB more, once
 uv run choicegraph run examples/mtc_small --option data_dir=/tmp/asim/prototype_mtc/data --name mtc_small
 ```
 
-It takes under a minute on 4 cores once its kernels are compiled, and peaks under 1 GB. The
+It takes about a minute on 4 cores once its kernels are compiled (10 s of it the transit assignment), and peaks
+under 1 GB. The
 loop stops after three passes, when under 1% of the car trips moved. Every pass chooses the long-term choices
 again (accessibility, school and work location, car ownership, vehicles) on the latest
 skims, as MTC's Travel Model One does in each feedback pass; on this small sample almost no
@@ -28,8 +31,10 @@ one changes (docs/quickstart.md has the counts).
 | `packages/aequilibrae/entities.yaml` | adds the road network's columns to the extension's `links` table |
 | `adapters.py` | cuts the road network (one more entry under `inputs:`) to the zones a run has |
 | `packages/aequilibrae/package.yaml` | the road assignment, as the extension's two steps: `free_flow` (the skims of the empty roads), then the road trips (`od_matrices`, the drivers' trips summed inside the loop) and `assign`. Its settings (periods, delay function, algorithm, the scale) are here |
-| `packages/aequilibrae/models/classes.yaml` | the classes that drive: the modes each sums (for the road trips) and the costs, closed links and skims each is assigned with |
-| `project.yaml` | `run:`: the empty roads, then a `loop:` over every stage of activitysim but its outputs, then the assignment, then the outputs |
+| `packages/aequilibrae/models/classes.yaml` | the classes that drive: the modes each sums (for the road trips) and the costs, closed links and skims each is assigned with; under `transit:`, the classes that ride: one for each walk to transit mode, and the line types each may ride |
+| `packages/aequilibrae/package.yaml` | the transit assignment, stage `transit`: the transit trips (`od_matrices`, summed once the loop is over) and `transit_assign`, with the walks' limits and the scale |
+| `packages/aequilibrae/entities.yaml` | adds the transit lines' minutes between vehicles in each period (`headway_EA` to `headway_EV`) to the extension's `transit_segments` table |
+| `project.yaml` | `run:`: the empty roads, then a `loop:` over every stage of activitysim but its outputs, then the assignment; after the loop the transit assignment, then the outputs. `inputs:` and `options:` add the two transit tables |
 | `project.yaml` | `steps:` takes the shadow pricing out of the two location models (it needs more choosers per zone than a sample has); every other step is the starter's, with no copy of its `package.yaml` |
 | `scenarios/dearer_driving.yaml` | a [scenario](../../docs/scenarios.md): driving at 25 cents a mile instead of 18.29; run it with `--scenario dearer_driving` |
 
@@ -45,3 +50,23 @@ about San Francisco. For no extra traffic set `scale: 9.7486`.
 
 `benchmarks/aequilibrae/README.md` has the checks of the network against the example's
 own skims, and the whole region run.
+
+## Transit riders
+
+`benchmarks/aequilibrae/transit.py` turns MTC's 2015 transit network (Travel Model One's line files, from the
+same commit as the roads, never copied into this repository) into two tables: `transit_segments.parquet`, a row
+for each piece of each of its 1,369 lines between two nodes with its minutes and the minutes between vehicles in
+each period, and `walk_links.parquet`, the streets and station paths people walk on. It follows MTC's own
+scripts: line types by mode number, a bus's minutes on a street (the car's time and a delay a mile by area
+type), and a line's own end to end time where it gives one.
+
+After the loop, `transit_assign` puts the walk to transit trips on the lines by optimal strategies: each mode
+may ride its own line type and the ones below it (local bus; light rail and ferry; express bus; BART; commuter
+rail), as in Travel Model One, and walks at most 0.75 miles to a stop and between stops. It scales the trips by
+9.7486 only (all the households of the 25 zones, no invented extra). The run's
+`outputs/aequilibrae/transit.parquet` has each piece of a line's boardings, alightings and riders by period and
+mode, and `choicegraph compare` adds up boardings and passenger hours.
+
+On the 5,000 households, about 100,000 boardings a day (the busiest lines are Muni's 30, 38, 45 and 9). The
+choices are the same as without the transit assignment: it runs after the loop and sends nothing back. Drive to
+transit trips are not assigned yet, and the models still read the example's own transit skims.

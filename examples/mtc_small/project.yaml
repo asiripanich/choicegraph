@@ -6,8 +6,12 @@ packages: [aequilibrae, activitysim]
 method: eet                      # explicit error terms; the starter uses monte_carlo to compare with ActivitySim
 inputs:
   links:      {file: "{links}", python: adapters.py:region_links}
+  transit_segments: {file: "{transit_segments}"}
+  walk_links: {file: "{walk_links}"}
 options:
   links: inputs/network/links.parquet
+  transit_segments: inputs/network/transit_segments.parquet
+  walk_links: inputs/network/walk_links.parquet
 log:
   reasons: {households: [72220]}   # for the docs' `choicegraph explain` example
 chunk_mb: 256
@@ -23,4 +27,5 @@ run:
       max_iterations: 10
       until: {demand_change: 0.01}   # share of car trips moved since the last pass
       steps: [activitysim, aequilibrae.assign]   # activitysim: every stage the run does not name
+  - aequilibrae.transit            # riders on the transit lines, from the last pass's trips
   - activitysim.outputs

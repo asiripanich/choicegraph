@@ -44,9 +44,11 @@ def test_project_reads_the_given_folders_and_scales_the_trips(tmp_path):
     assert top["options"]["data_dir"] == str(tmp_path / "data")
     assert top["options"]["links"] == str(tmp_path / "links.parquet")
     assert top["options"]["skim_store"] == str(tmp_path / "skims")
+    assert top["options"]["transit_segments"] == str(tmp_path / "transit_segments.parquet")
+    assert top["options"]["walk_links"] == str(tmp_path / "walk_links.parquet")
     steps = yaml.safe_load((project / "packages" / "aequilibrae" / "package.yaml").read_text())["steps"]
-    assigned = [s for s in steps if s.get("use") == "aequilibrae.assign"]
-    assert [s["with"]["scale"] for s in assigned] == [57.5]
+    assigned = [s for s in steps if s.get("use") in ("aequilibrae.assign", "aequilibrae.transit_assign")]
+    assert [s["with"]["scale"] for s in assigned] == [57.5, 57.5]
 
 
 def test_the_run_keeps_the_reasons_of_the_household_to_explain(tmp_path):

@@ -12,7 +12,7 @@ uv run choicegraph run WORK/project --out WORK/run
 ```
 
 `build.py` downloads and checks the data (a download that stops goes on from where it
-stopped), draws the sample, builds the road network table and writes `WORK/project`: a project
+stopped), draws the sample, builds the road and transit network tables and writes `WORK/project`: a project
 that `extends:` `examples/mtc_small` and holds only the changes below (its project.yaml and one package.yaml). The first run also turns the 733 MB skims
 file into a 3.0 GB skim store in `WORK/skims`, which every later run, and every scenario on
 the same machine, reads from disk without copying it into memory.
@@ -40,8 +40,8 @@ anything done to them there carry over; `choicegraph lint WORK/project` lists th
 
 | file | change |
 | --- | --- |
-| `project.yaml` | the `data_dir`, `links` and `skim_store` options point into `WORK` (the defaults are `inputs/`, `inputs/network/links.parquet` and `inputs/skims/base`); `log:` keeps the reasons of one sampled household (`--explain` picks it; household 72220 is the 25-zone example's) |
-| `packages/aequilibrae/package.yaml` | the assignment's `scale:` is every household of the region over the sample (2.87 million over 50,000 is 57.5, no invented traffic) |
+| `project.yaml` | the `data_dir`, `links`, `transit_segments`, `walk_links` and `skim_store` options point into `WORK` (the defaults are `inputs/`, `inputs/network/` and `inputs/skims/base`); `log:` keeps the reasons of one sampled household (`--explain` picks it; household 72220 is the 25-zone example's) |
+| `packages/aequilibrae/package.yaml` | the road and transit assignments' `scale:` is every household of the region over the sample (2.87 million over 50,000 is 57.5, no invented traffic) |
 | `project.yaml` | `run:` is the loop example's, with the loop's `max_iterations` set to `--passes` |
 
 The 25-zone example scales its traffic by 120 to fill its roads. Here the sample stands for

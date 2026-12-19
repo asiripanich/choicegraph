@@ -1,10 +1,11 @@
-# Road assignment with AequilibraE
+# Road and transit assignment with AequilibraE
 
 `choicegraph.extensions.aequilibrae` is the supply half of a
 [demand and supply loop](../models/loops.md): it assigns the loop's trip matrices to a
 road network with [AequilibraE](https://www.aequilibrae.com) and writes the congested
 times back as a new [skim version](../skims.md#skim-versions), which the models read in
-the next iteration. It assigns roads only, not transit.
+the next iteration. It also assigns transit trips to the lines ([below](#transit-assignment)), to count
+each line's riders.
 
 ```bash
 pip install "choicegraph[aequilibrae]"
@@ -113,6 +114,56 @@ Sum only the trips the step assigns in the loop's `od_matrices`, and sum the oth
 the loop. `until:` counts every trip the loop sums, so walking and transit trips in it
 can hide car trips that still move.
 
+## Transit assignment
+
+`aequilibrae.transit_assign` puts a matrices step's transit trips on the lines, by optimal strategies (Spiess and
+Florian, AequilibraE's hyperpaths): at each stop a rider boards whichever of the useful lines comes first, so lines
+that run more often get more riders. Transit times don't change with the riders (there is no crowding), so the step
+writes no skims and needs to run only once, after the loop, on its last trips:
+
+```yaml
+# packages/aequilibrae/package.yaml, after the road steps
+  - stage: transit
+    od_matrices:                         # the trips of the classes that ride, summed after the loop
+      name: transit_trips
+      from: trips
+      mode_column: trip_mode
+      origin: origin
+      destination: destination
+      period: depart_period
+      classes: models/classes.yaml#transit
+  - use: aequilibrae.transit_assign
+    with:
+      matrices: transit_trips
+      periods: [AM, MD, PM]                # a line runs in a period when its headway_<period> is above 0
+      classes: models/classes.yaml#transit
+      walk: {speed: 3, access: 0.75, transfer: 0.75}   # miles an hour; the farthest walks to a stop and between stops
+      wait: 0.5                            # the share of the headway a rider waits on average
+      cores: 4
+```
+
+```yaml
+# packages/aequilibrae/models/classes.yaml, beside the road classes
+transit:
+  bus: {modes: [WALK_BUS], lines: [local]}         # the line types the class may ride
+  rail: {modes: [WALK_RAIL]}                       # every line type
+```
+
+and `run:` names the stage after the loop (`run: [..., loop: {...}, aequilibrae.transit, ...]`). The step reads two
+tables that the extension declares and the project's `inputs:` fill:
+
+| table | a row is | columns |
+| --- | --- | --- |
+| `transit_segments` | a piece of a line between two nodes, in the line's order | `segment_id`, `line`, `type`, `seq` (from 0), `from_node`, `to_node`, `board` and `alight` (whether riders get on at `from_node` and off at `to_node`), `minutes`, and a `headway_<period>` (minutes between vehicles, 0 when it doesn't run) for each period, which the project declares |
+| `walk_links` | a direction of a street or path people walk on | `walk_id`, `from_node`, `to_node`, `distance` (miles) |
+
+A zone is the node of its number. A rider walks from the zone to a stop within `access` miles, boards, rides, and
+gets off, then walks to another stop within `transfer` miles (the same stop too) or to the zone within `access`
+miles. Every trip boards at least once, and a trip between zones that no line joins within these walks rides
+nowhere: the step counts those trips in a warning. Only the zones a class's trips start or end in are worked out,
+so a sample's trips cost less than a full matrix. `benchmarks/aequilibrae/transit.py` makes the two tables from MTC's
+2015 transit network (Travel Model One's line files), with the rules of MTC's own scripts.
+
 ## What a run keeps
 
 - `log.loops` gets the assignment's `gap`, `assignment_iterations` (the worst period's)
@@ -121,5 +172,10 @@ can hide car trips that still move.
   time, volume and volume over capacity by period, its volume by class, and its distance when
   `links:` names a `distance` column. [`choicegraph compare`](../scenarios.md) sums vehicle
   distance and vehicle hours from it.
+- `outputs/aequilibrae/transit.parquet` holds the transit assignment: for each piece of a line and period it runs
+  in, its minutes (and `distance` when `transit_segments` has one), the riders who board at its first node
+  (`boardings`), get off at its last (`alightings`) and ride it (`load`), in all and by class (`load_<class>`).
+  `choicegraph compare` sums boardings, passenger hours and passenger distance from it.
 
-`benchmarks/aequilibrae` runs ActivitySim's MTC example this way on MTC's 2015 roads.
+`benchmarks/aequilibrae` runs ActivitySim's MTC example this way on MTC's 2015 roads, and
+`examples/mtc_small` adds MTC's 2015 transit lines.
