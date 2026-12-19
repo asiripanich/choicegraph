@@ -543,9 +543,12 @@ availability:
 - `sample:` has each worker choose among 30 zones drawn from a simpler model
   ([Sampling alternatives](#sampling-alternatives)).
 - `shadow_pricing:` balances the workers each zone gets against its jobs, by income
-  segment ([location models](https://cg.amarin.dev/extensions/activitysim/location-models.html)). The
-  spec says what each zone supplies; the step says how to solve it, with
-  `with: {shadow_pricing: {method: simulation}}`.
+  segment ([shadow pricing](https://cg.amarin.dev/models/shadow-pricing.html)). The spec says what each zone
+  supplies and how to balance it (`balance: match`, the default, gives each zone its
+  share of the workers; `balance: ceiling` treats the supply as a cap). The step says
+  how to find the prices: in the `activitysim.location` kind, one of ActivitySim's
+  methods (`with: {shadow_pricing: {method: simulation}}` on MTC). The core's expected
+  method is opt-in, with `with: {shadow_pricing: {method: expected}}`.
 
 `coefficients:` names a CSV beside the spec, as for any other model. The model has one
 utility for every zone, so the CSV has one `value` column and no alternative columns:
@@ -561,10 +564,9 @@ Values are never written in the spec itself (there is no `parameters:` key); a
 utility that uses `p.` names without a `coefficients:` file is an error.
 
 <details>
-<summary>Choosers and alternatives from any entity, with shadow prices</summary>
+<summary>Choosers and alternatives from any entity</summary>
 
-A model can also name its chooser and its alternatives as entities with filters, and
-balance demand against a column of the alternatives:
+A model can also name its chooser and its alternatives as entities with filters:
 
 ```yaml
 model: residential_location
@@ -573,20 +575,11 @@ alternatives: zones[vacant_dwellings > 0]
 utility:
   - p.access * travel.logsum(zone, purpose=work)
   - p.size   * log(dwellings)
-shadow_pricing: {supply: vacant_dwellings, balance: ceiling}
 coefficients: residential_location.csv
 ```
 
-`shadow_pricing` balances demand against supply:
-
-- `balance: match` matches demand to supply shares,
-- `balance: ceiling` treats supply as a ceiling,
-- `balance: price` does the same and turns each shadow price into a price
-  change through the price coefficient, so a step can post the new prices.
-
-How it is solved goes on the step, not the spec:
-`with: {shadow_pricing: {max_iterations: 200, damping: 1.0, tolerance: 0.005}}`
-(these are the defaults).
+Such a model takes a `shadow_pricing:` block too, and also `balance: price`
+([shadow pricing](https://cg.amarin.dev/models/shadow-pricing.html#choices-among-other-entities)).
 
 `available:` keeps only the alternatives a chooser can take, in the same words as
 the utility: `available: zone != chooser.home_zone`.

@@ -1,0 +1,128 @@
+# Shadow pricing
+
+A destination model can send more choosers to a zone than the zone can take: more
+workers than jobs, more pupils than school places. Shadow pricing fixes that with one
+number per zone and segment, the shadow price, added to each zone's utility as the
+term `shadow_price`. A negative price makes a full zone less attractive; the method
+finds the prices that bring each zone's choosers in line with its supply.
+
+Both the spec and the step use the key `shadow_pricing:`, because the block sets up the
+process; the shadow prices are what it produces. The spec says **what** to balance and the
+step says **how** to find the prices:
+
+```yaml
+# models/workplace_location.yaml (the spec)
+shadow_pricing:
+  segment: chooser.income_segment   # optional: each segment gets its own prices
+  supply: dest.TOTEMP * 0.9         # what each zone can take, per segment
+  balance: match                    # match (default) or ceiling
+```
+
+```yaml
+# package.yaml (the step): ActivitySim's simulation method, as the MTC example runs it
+- use: activitysim.workplace_location
+  spec: models/workplace_location.yaml
+  with: {shadow_pricing: {method: simulation}}
+```
+
+ActivitySim's methods are the default for location models. The core's `expected` method
+is opt-in, for now: a step uses it only when it says so, and it will not become a default
+until it gives the same zone shares as ActivitySim's methods on MTC.
+
+```yaml
+# package.yaml (the step): opting in to the expected method, with its defaults
+- model: models/workplace_location.yaml
+  link: workplace_zone_id
+  with: {shadow_pricing: {method: expected}}
+```
+
+## The methods
+
+![Two ways to find shadow prices](shadow-pricing.svg)
+
+| Method | Where | What it changes | How it counts demand | Use it when |
+|---|---|---|---|---|
+| `ctramp` | `activitysim.location` | multiplies each zone's size term by a factor | counts the choices made | the kind's default; reproducing an ActivitySim run |
+| `daysim` | `activitysim.location` | adds an adjustment, held within two tolerances | counts the choices made | reproducing an ActivitySim run |
+| `simulation` | `activitysim.location` | closes full zones; their choosers choose again | counts the choices made | reproducing an ActivitySim run (MTC, SANDAG) |
+| `expected` | core, any destination model | adds a price to each zone's utility | adds up each chooser's probabilities | only when a step opts in: `method: expected` |
+
+### expected (opt-in)
+
+The expected method computes the utilities once and then works on numbers alone:
+
+1. It computes the utilities of every chooser for each zone the chooser can choose
+   (the zones in its sample, when the spec has `sample:`) and keeps them in memory as
+   float32.
+2. With every price at 0, it turns each chooser's utilities into probabilities and adds
+   them up by zone. That sum is the zone's **expected demand**: the number of choosers
+   the zone would get on average, with no random draws.
+3. It compares the demand with the target and moves each price by
+   `damping × ln(target / demand)`. With `balance: match` the target is the zone's
+   share of the segment's choosers (the supply scaled to the number choosing); with
+   `balance: ceiling` the target is the supply as written, and only a zone over it
+   gets a price.
+4. It repeats 2 and 3 on the held utilities until every zone is within `tolerance` of
+   its target, then runs the model once with the prices and makes the choices.
+
+Because the rounds use probabilities, not draws, the prices don't move with the random
+seed (without a sample), and a round costs some arithmetic, not a model run. On the MTC
+example with 5,000 households, workplace location took 3 rounds and school location 8,
+and each zone's share ended about as close to its target as with the simulation
+method.
+
+The final run draws the same sample of zones as the rounds: the prices go into the
+main model's utilities, not the sample model's. Putting them in the sample model too
+would make the sampling correction give back part of each price, and full zones would
+stay over their share.
+
+It is not any of ActivitySim's methods, so its choices differ from an ActivitySim run's
+on the same seed. Its update is closest to daysim's (a log step on each price), but
+daysim counts simulated choices and ActivitySim reruns the model each round.
+
+Its options go on the step, `with: {shadow_pricing: {...}}`:
+
+| Option | Default | Meaning |
+|---|---|---|
+| `method` | `expected` | the only core method |
+| `max_iterations` | 200 | the most rounds; the step warns if it stops short of the tolerance |
+| `damping` | 1.0 | how far each round moves the prices (above 0, at most 1) |
+| `tolerance` | 0.005 | the largest gap allowed between a zone's demand and its target, as a share of the target |
+
+Holding the utilities takes memory: a model with no `sample:` whose choosers times zones
+needs more than 4 GB per worker stops with an error that suggests a `sample:`.
+
+### ctramp, daysim and simulation
+
+These are ActivitySim's methods, in the `activitysim.location` kind, with ActivitySim's
+options and defaults (see [location](../extensions/activitysim/kinds.md#location)). Each
+round runs the whole model, draws the choices, counts them by zone and adjusts:
+
+- **ctramp** multiplies each zone's size term by a factor, so the spec's size term must
+  be `log(1 + target)` with coefficient 1.
+- **daysim** adds an adjustment that moves by `log(goal / modelled)`, the goal being the
+  target held within two tolerances.
+- **simulation** closes zones that are over their share and has their choosers choose
+  again. It needs micro mode, and it is what the MTC and SANDAG examples use.
+
+They take `balance: match` only, and they are the default for location models.
+
+## Results and saved prices
+
+Every method gives the step's result a `shadow` table with one row per segment and zone:
+`segment`, `zone`, `method`, `target`, `modelled`, `value` (the price), `iterations` and
+`converged`. A saved run keeps it in `state/shadow_prices/<model>.parquet`, and a later
+call of the model adds the saved prices as its `shadow_price` term.
+
+The expected, ctramp and daysim methods start from prices already found: inside a
+[loop](loops.md) from the iteration before, and otherwise from an earlier run named with
+`choicegraph run . --option shadow_prices=runs/base`. The simulation method always
+starts afresh.
+
+## Choices among other entities
+
+A model that chooses among the rows of another entity (`alternatives: zones[...]`,
+households choosing dwellings, firms choosing sites) takes the same `shadow_pricing:`
+block and the expected method. It also takes `balance: price`, which turns each shadow
+price into a change in price through the price coefficient, so a later step can post
+the new prices.

@@ -239,6 +239,9 @@ options and their defaults are ActivitySim's names in lower case: `method`
 (ctramp, daysim or simulation; ctramp), `max_iterations` (5), `size_threshold` (10),
 `target_threshold` (20), `percent_tolerance` (5), `fail_threshold` (10), `damping`
 (1), `daysim_absolute_tolerance` (50) and `daysim_percent_tolerance` (10).
+`method: expected` runs the core's method instead, with the core's options
+([shadow pricing](../../models/shadow-pricing.md)). ActivitySim's methods take
+`balance: match` only.
 
 `with: {keep: {workplace_modechoice_logsum: tour_mode_choice}}` also stores, on each
 chooser, that logsum of the spec's `logsums:` at the zone chosen
