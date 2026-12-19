@@ -211,14 +211,6 @@ def test_needs_a_shadow_pricing_block(tmp_path):
         choicegraph.open(proj).simulate()
 
 
-def test_the_old_block_name_says_the_new_one(tmp_path):
-    proj = make(tmp_path)
-    spec = proj / "packages" / "work" / "models" / "workplace_location.yaml"
-    spec.write_text(spec.read_text().replace("shadow_pricing:\n", "shadow_price:\n"))
-    with pytest.raises(SpecError, match="shadow_price: is now shadow_pricing:"):
-        choicegraph.open(proj).simulate()
-
-
 def test_target_formula_reads_parameters_by_segment():
     """A target may read the segment's parameters, as an ActivitySim size term does."""
     from choicegraph import DataContext, compile_model, parse_spec

@@ -105,10 +105,6 @@ _RESERVED_ALTERNATIVES = ("name", "index", "value", "note", ALT)  # coefficients
 AT = " @ "  # explain lines, and an [alt] coefficient's key, end in " @ <alternative>"
 # Earlier names for od and do: rejected with an error that names the new one. The one stated
 # exception to "no shims" (AGENTS.md): it accepts nothing, it only says what replaced the name.
-OLD_NAMESPACES = {
-    "skim": ("od", "origin to destination, outbound period"),
-    "skim_back": ("do", "destination to origin, return period"),
-}
 FUNCTIONS = function_names()  # one table for every evaluator: expressions.py
 
 _ALLOWED_NODES = (
@@ -151,22 +147,6 @@ _TEMPLATE = re.compile(r"for\s+([A-Za-z_]\w*)\s+in\s+([A-Za-z_]\w*)")
 
 class SpecError(ValueError):
     """Raised when a spec breaks the grammar or is internally inconsistent."""
-
-
-def _old_name_error(where: str, old: str) -> SpecError:
-    new, meaning = OLD_NAMESPACES[old]
-    return SpecError(f"{where}: '{old}.' was renamed; write '{new}.' ({meaning})")
-
-
-def _reject_old_names(tree: ast.AST, where: str) -> None:
-    """skim./skim_back. (and skim[alt]) are gone: say what replaced them."""
-    for node in ast.walk(tree):
-        if (
-            isinstance(node, (ast.Attribute, ast.Subscript))
-            and isinstance(node.value, ast.Name)
-            and node.value.id in OLD_NAMESPACES
-        ):
-            raise _old_name_error(where, node.value.id)
 
 
 @dataclass(frozen=True)
@@ -487,6 +467,7 @@ class ChoiceModel:
 
 # ---------------------------------------------------------------- entry points
 _loaded: ContextVar[dict | None] = ContextVar("choicegraph_loaded_specs", default=None)
+_digests: ContextVar[dict | None] = ContextVar("choicegraph_file_digests", default=None)
 
 
 @contextmanager
@@ -494,14 +475,17 @@ def reuse_loaded_specs() -> Iterator[None]:
     """Inside the block, a spec file loaded again with the same filter and name gives
     the model it gave the first time, rather than reading and parsing it again. A
     project's lint reads the same spec for several steps, logsums and samples; this
-    halves its time. Only for code that reads models and changes none of them."""
+    halves its time. Only for code that reads models and changes none of them.
+    The same block hashes each file once: its digests are kept with the models."""
     if _loaded.get() is not None:
         yield
         return
     token = _loaded.set({})
+    digest_token = _digests.set({})
     try:
         yield
     finally:
+        _digests.reset(digest_token)
         _loaded.reset(token)
 
 
@@ -548,12 +532,20 @@ _KEPT: dict[tuple, tuple] = {}  # key -> (the files it was built from with their
 def file_digest(path: str | Path) -> str | None:
     """A hash of the file's bytes, or None when it cannot be read. File times and sizes
     are not enough: a coefficient edited to a value of the same length within the
-    filesystem's time granularity keeps both."""
+    filesystem's time granularity keeps both. Inside reuse_loaded_specs a file is
+    hashed once."""
+    memo = _digests.get()
+    key = str(path)
+    if memo is not None and key in memo:
+        return memo[key]
     try:
         with open(path, "rb") as f:
-            return hashlib.file_digest(f, "blake2b").hexdigest()
+            digest = hashlib.file_digest(f, "blake2b").hexdigest()
     except OSError:
-        return None
+        digest = None
+    if memo is not None:
+        memo[key] = digest
+    return digest
 
 
 def kept(key: tuple, make, files):
@@ -810,8 +802,6 @@ def _parse_keys(raw, attributes: set[str], where: str) -> dict[str, Key]:
 def _parse_shadow_price(raw, where: str, locals_, used: set[str], keys: dict[str, Key]) -> ShadowPrice | None:
     if raw is None:
         return None
-    if isinstance(raw, dict) and "target" in raw and "supply" not in raw:
-        raise SpecError(f"{where}.shadow_pricing: target: is now supply:")
     if not isinstance(raw, dict) or "supply" not in raw:
         raise SpecError(
             f"{where}.shadow_pricing: needs a mapping with 'supply' (and optionally 'segment' and 'balance')"
@@ -840,8 +830,6 @@ def _parse_shadow_price(raw, where: str, locals_, used: set[str], keys: dict[str
 
 def _parse_ref(text: str, where: str, strict: bool = True) -> Ref:
     ns, _, name = str(text).partition(".")
-    if ns in OLD_NAMESPACES:
-        raise _old_name_error(where, ns)
     if ns == CONSTANT and name.isidentifier():
         raise SpecError(f"{where}: {text!r} is a constant, which a formula reads; keys, od: and the like name data")
     if not ns.isidentifier() or not name.isidentifier() or ns == PARAM or (strict and ns not in NAMESPACES):
@@ -852,8 +840,6 @@ def _parse_ref(text: str, where: str, strict: bool = True) -> Ref:
 def _parse_spec(raw: dict) -> ChoiceModel:
     name = raw["model"]
     where = name
-    if "shadow_price" in raw:
-        raise SpecError(f"{where}: shadow_price: is now shadow_pricing:, with supply: in place of target:")
     if not raw.get("unit"):
         raise SpecError(f"{where}: needs unit: (the table of choosers, e.g. tours)")
     alts = raw.get("alternatives")
@@ -1064,13 +1050,7 @@ class _Attributes:
         self.active: list[tuple] = []
 
     def _check_name(self, name: str, sets: dict) -> None:
-        if (
-            not name.isidentifier()
-            or name in FUNCTIONS
-            or name in (PARAM, ALT, CONSTANT)
-            or name in NAMESPACES
-            or name in OLD_NAMESPACES
-        ):
+        if not name.isidentifier() or name in FUNCTIONS or name in (PARAM, ALT, CONSTANT) or name in NAMESPACES:
             raise SpecError(f"{self.where}: {name!r} is not a valid attribute name")
 
     def view(self, alt: str | None) -> "_View":
@@ -1646,7 +1626,6 @@ def _parse_expr(source, where, locals_, loop, used, terms: bool = False, keys=No
         tree = ast.parse(text, mode="eval")
     except SyntaxError as exc:
         raise SpecError(f"{where}: cannot parse {text!r}: {exc.msg}") from None
-    _reject_old_names(tree, where)
     if isinstance(locals_, _View):
         locals_.dropped = False
     try:
@@ -1791,10 +1770,6 @@ def _is_literal(node: ast.AST) -> bool:
 
 
 # ---------------------------------------------------------------- parameters
-def _param_leaf(name: str) -> ast.AST:
-    return ast.Attribute(ast.Name(PARAM, ast.Load()), name, ast.Load())
-
-
 def _is_param_leaf(node) -> bool:
     if isinstance(node, ast.Subscript):
         node = node.value

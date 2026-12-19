@@ -34,15 +34,11 @@ from ..data import DataError
 from ..spec import SpecError
 
 MODES = ("match", "ceiling", "price")
-RENAMED_MODES = {"target": "match", "shadow": "ceiling"}  # the balance names before shadow_pricing:
 METHODS = ("expected",)  # the methods the core solves with; extensions add their own
-MOVED_TO_STEP = {"damping": "damping", "tol": "tolerance", "max_iter": "max_iterations"}
 
 
 def check_balance(value, where: str, allowed: tuple[str, ...] = MODES) -> str:
     """The spec's shadow_pricing.balance, with a pointer to the new name for an old one."""
-    if value in RENAMED_MODES:
-        raise SpecError(f"{where}.balance: {value} is now {RENAMED_MODES[value]}")
     if value not in allowed:
         raise SpecError(f"{where}.balance must be one of {allowed}, got {value!r}")
     return str(value)
@@ -62,12 +58,6 @@ class EntityShadowPrice:
         where = f"{where}.shadow_pricing"
         if not isinstance(raw, dict) or "supply" not in raw:
             raise SpecError(f"{where}: needs at least 'supply'")
-        moved = sorted(set(raw) & set(MOVED_TO_STEP))
-        if moved:
-            said = ", ".join(f"{MOVED_TO_STEP[k]}: {raw[k]}" for k in moved)
-            raise SpecError(
-                f"{where}: {', '.join(moved)} say how to solve it, so they go in the step: with: {{shadow_pricing: {{{said}}}}}"
-            )
         unknown = set(raw) - {"supply", "demand", "balance", "price"}
         if unknown:
             raise SpecError(f"{where}: unknown keys {sorted(unknown)}")

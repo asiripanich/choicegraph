@@ -106,11 +106,6 @@ class Contract:
             raise SpecError(f"{self.where}: records choices in the log; add log under writes: in package.yaml")
 
 
-def has_contract(step: StepDecl) -> bool:
-    """Python steps have one, and model steps with a `then:` hook (it is the hook's)."""
-    return step.kind == "python" or "then" in step.options
-
-
 def contract(decl: Declarations, step: StepDecl, where: str) -> tuple[Contract, list[str]]:
     """The step's contract and the problems with its names (empty when they all fit)."""
     problems: list[str] = []

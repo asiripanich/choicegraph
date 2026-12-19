@@ -264,11 +264,6 @@ def test_the_step_reads_its_own_file_and_writes_parquet_with_no_with(tmp_path):
     assert (out / "outputs" / "travel" / "final_households.parquet").is_file()
 
 
-def test_outputs_no_longer_takes_tables(tmp_path):
-    with pytest.raises(SpecError, match="no longer takes tables"):
-        parse_outputs({"tables": {"tours": "all"}}, "project.yaml")
-
-
 @pytest.mark.parametrize(
     "raw, says",
     [

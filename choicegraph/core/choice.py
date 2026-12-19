@@ -1,4 +1,4 @@
-"""Running choice models on a dated snapshot, and the entity choice grammar.
+"""Running choice models on one state of the entities, and the entity choice grammar.
 
 Two kinds of model run here:
 
@@ -247,8 +247,6 @@ def parse_entity_choice(raw: dict, source: str = "") -> EntityChoice:
         "description",
         "reasons",
     }
-    if "capacity" in unknown:
-        raise SpecError(f"{name}: capacity: is now shadow_pricing:, with the same supply, demand, balance and price")
     if unknown:
         raise SpecError(f"{name}: unknown keys {sorted(unknown)}")
     chooser, cfilter = _split_target(raw["chooser"], f"{name}.chooser")
