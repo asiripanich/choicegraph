@@ -25,7 +25,6 @@ def test_extends_the_starter_and_holds_only_what_it_changes():
     assert files == [
         "packages/aequilibrae/entities.yaml",
         "packages/aequilibrae/models/classes.yaml",
-        "packages/aequilibrae/models/transit.yaml",
         "packages/aequilibrae/package.yaml",
     ]
     decl = ProjectDecl.load(EXAMPLE)

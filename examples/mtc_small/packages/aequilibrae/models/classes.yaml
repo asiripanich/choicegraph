@@ -6,3 +6,14 @@ classes:
   SHARED2PAY: {modes: [SHARED2PAY], occupancy: {SHARED2PAY: 2}, cost: "cost_S2_{period}", closed: "closed_S2_PAY_{period}", skims: {time: HOV2TOLL_TIME, distance: HOV2TOLL_DIST}}
   SHARED3FREE: {modes: [SHARED3FREE], occupancy: {SHARED3FREE: 3.33}, cost: "cost_S3_{period}", closed: "closed_S3_FREE_{period}", skims: {time: HOV3_TIME, distance: HOV3_DIST}}
   SHARED3PAY: {modes: [SHARED3PAY], occupancy: {SHARED3PAY: 3.33}, cost: "cost_S3_{period}", closed: "closed_S3_PAY_{period}", skims: {time: HOV3TOLL_TIME, distance: HOV3TOLL_DIST}}
+
+# The walk to transit trips, one class a mode: od_matrices sums `modes` into each class's trips, and the
+# transit assignment lets each class ride `lines:` (every line type when left out). As in MTC's Travel
+# Model One, each mode may also ride the types below it: local, light rail and ferry, express bus, heavy
+# rail (BART), commuter rail.
+transit:
+  WALK_LOC: {modes: [WALK_LOC], lines: [local]}
+  WALK_LRF: {modes: [WALK_LRF], lines: [local, light_rail, ferry]}
+  WALK_EXP: {modes: [WALK_EXP], lines: [local, light_rail, ferry, express]}
+  WALK_HVY: {modes: [WALK_HVY], lines: [local, light_rail, ferry, express, heavy_rail]}
+  WALK_COM: {modes: [WALK_COM]}

@@ -23,8 +23,8 @@ the car trips to MTC's road network. The congested times go back to the models u
 trips move. The project `extends: activitysim/mtc` and holds only what the loop changes.
 
 **What to look at.** `project.yaml` (`run:` has a `loop:`), `packages/aequilibrae/package.yaml` (the assignment
-steps and their settings), `packages/aequilibrae/models/classes.yaml` (the classes of traffic) and
-`packages/aequilibrae/models/transit.yaml` (the transit riders, assigned to MTC's 2015 lines after the loop). The folder's
+steps and their settings), `packages/aequilibrae/models/classes.yaml` (the classes of traffic, and under `transit:` the transit riders, assigned
+to MTC's 2015 lines after the loop). The folder's
 `README.md` lists every difference from the starter. `scenarios/dearer_driving.yaml` is a
 [scenario](scenarios.md) of it: `--scenario dearer_driving` runs it with driving at 25 cents a mile. The traffic is
 scaled up by 120 to load the sample's roads, so the run shows that the parts fit and says nothing about San Francisco.

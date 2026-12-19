@@ -39,12 +39,12 @@ steps:
       origin: origin
       destination: destination
       period: depart_period
-      classes: models/transit.yaml#classes
+      classes: models/classes.yaml#transit
   - use: aequilibrae.transit_assign
     with:
       matrices: transit_trips
       periods: [EA, AM, MD, PM, EV]
-      classes: models/transit.yaml#classes
+      classes: models/classes.yaml#transit
       walk: {speed: 3, access: 0.75, transfer: 0.75}   # miles an hour, and miles (MTC's Travel Model One)
       wait: 0.5
       cores: 4

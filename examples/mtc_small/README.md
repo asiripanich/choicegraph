@@ -31,9 +31,8 @@ one changes (docs/quickstart.md has the counts).
 | `packages/aequilibrae/entities.yaml` | adds the road network's columns to the extension's `links` table |
 | `adapters.py` | cuts the road network (one more entry under `inputs:`) to the zones a run has |
 | `packages/aequilibrae/package.yaml` | the road assignment, as the extension's two steps: `free_flow` (the skims of the empty roads), then the road trips (`od_matrices`, the drivers' trips summed inside the loop) and `assign`. Its settings (periods, delay function, algorithm, the scale) are here |
-| `packages/aequilibrae/models/classes.yaml` | the classes that drive: the modes each sums (for the road trips) and the costs, closed links and skims each is assigned with |
+| `packages/aequilibrae/models/classes.yaml` | the classes that drive: the modes each sums (for the road trips) and the costs, closed links and skims each is assigned with; under `transit:`, the classes that ride: one for each walk to transit mode, and the line types each may ride |
 | `packages/aequilibrae/package.yaml` | the transit assignment, stage `transit`: the transit trips (`od_matrices`, summed once the loop is over) and `transit_assign`, with the walks' limits and the scale |
-| `packages/aequilibrae/models/transit.yaml` | the classes that ride: one for each walk to transit mode, and the line types each may ride |
 | `packages/aequilibrae/entities.yaml` | adds the transit lines' minutes between vehicles in each period (`headway_EA` to `headway_EV`) to the extension's `transit_segments` table |
 | `project.yaml` | `run:`: the empty roads, then a `loop:` over every stage of activitysim but its outputs, then the assignment; after the loop the transit assignment, then the outputs. `inputs:` and `options:` add the two transit tables |
 | `project.yaml` | `steps:` takes the shadow pricing out of the two location models (it needs more choosers per zone than a sample has); every other step is the starter's, with no copy of its `package.yaml` |

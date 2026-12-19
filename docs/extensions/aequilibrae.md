@@ -131,20 +131,20 @@ writes no skims and needs to run only once, after the loop, on its last trips:
       origin: origin
       destination: destination
       period: depart_period
-      classes: models/transit.yaml#classes
+      classes: models/classes.yaml#transit
   - use: aequilibrae.transit_assign
     with:
       matrices: transit_trips
       periods: [AM, MD, PM]                # a line runs in a period when its headway_<period> is above 0
-      classes: models/transit.yaml#classes
+      classes: models/classes.yaml#transit
       walk: {speed: 3, access: 0.75, transfer: 0.75}   # miles an hour; the farthest walks to a stop and between stops
       wait: 0.5                            # the share of the headway a rider waits on average
       cores: 4
 ```
 
 ```yaml
-# packages/aequilibrae/models/transit.yaml
-classes:
+# packages/aequilibrae/models/classes.yaml, beside the road classes
+transit:
   bus: {modes: [WALK_BUS], lines: [local]}         # the line types the class may ride
   rail: {modes: [WALK_RAIL]}                       # every line type
 ```
