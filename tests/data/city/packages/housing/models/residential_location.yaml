@@ -5,5 +5,5 @@ alternatives: zones[vacant_dwellings > 0]
 utility:
   - p.access * travel.logsum(zone, purpose=work)
   - p.size * log(dwellings)
-shadow_price: {supply: vacant_dwellings, balance: ceiling}
+shadow_pricing: {supply: vacant_dwellings, balance: ceiling}
 coefficients: residential_location.csv

@@ -42,14 +42,14 @@ shadow pricing when the step asks for it (see [location](kinds.md#location) unde
 The spec says what each zone supplies, per segment:
 
 ```yaml
-shadow_price:
+shadow_pricing:
   segment: chooser.school_segment
   supply: >
     where(chooser.school_segment == 3, dest.COLLFTE + dest.COLLPTE,
           where(chooser.school_segment == 2, dest.HSENROLL, dest.AGE0519))
 ```
 
-and the step turns it on: `with: {shadow_price: {method: simulation}}`. Without
+and the step turns it on: `with: {shadow_pricing: {method: simulation}}`. Without
 `with:` the step is a plain destination choice, as in both prototype examples.
 
 Park and ride lot choice is a location model too, with the lot as the zone the tour

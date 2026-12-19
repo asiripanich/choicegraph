@@ -156,7 +156,7 @@ def test_the_mtc_starter_runs_to_its_workplace_location_together_and_puts_off_it
     package = text / "packages" / "activitysim" / "package.yaml"
     package.write_text(
         package.read_text().replace(
-            "    with: {shadow_price: {method: simulation, max_iterations: 10, fail_threshold: 1}}\n", ""
+            "    with: {shadow_pricing: {method: simulation, max_iterations: 10, fail_threshold: 1}}\n", ""
         )
     )
     plan = plan_of(text)
@@ -524,7 +524,7 @@ unit: persons
 alternatives_from: zones
 coefficients: work_location.csv
 sample: {size: 4, spec: work_location_sample.yaml}
-shadow_price:
+shadow_pricing:
   segment: chooser.has_licence
   supply: WORK_TARGET
 alternatives: [zone]
@@ -537,7 +537,7 @@ availability:
 WORK_LOCATION_SAMPLE = (
     (WORK_LOCATION.split("sample:")[0] + "alternatives: [zone]" + WORK_LOCATION.split("alternatives: [zone]")[1])
     .replace("model: work_location\n", "model: work_location_sample\n")
-    .replace("shadow_price:\n  segment: chooser.has_licence\n  supply: (20 + 100 * dest.is_cbd)\n", "")
+    .replace("shadow_pricing:\n  segment: chooser.has_licence\n  supply: (20 + 100 * dest.is_cbd)\n", "")
 )
 LOOP_WITH_PART_1 = """package: travel
 description: a work location with shadow prices, then the tours' modes, in a demand and supply loop
@@ -545,7 +545,7 @@ steps:
   - stage: demand_supply
     use: activitysim.workplace_location
     spec: models/work_location.yaml
-    with: {shadow_price: {method: %(method)s, max_iterations: 8, target_threshold: 0}}
+    with: {shadow_pricing: {method: %(method)s, max_iterations: 8, target_threshold: 0}}
   - python: steps.make_tours
     description: one work tour per worker
     reads: [persons]

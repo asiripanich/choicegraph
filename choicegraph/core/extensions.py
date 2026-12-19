@@ -38,7 +38,7 @@ and a project's step names one as ``<extension>.<kind>``::
 
     - model: models/workplace_location.yaml
       kind: activitysim.location
-      with: {shadow_price: {method: simulation}}   # the kind's own options
+      with: {shadow_pricing: {method: simulation}}   # the kind's own options
 
 A kind's ``run(step, model, compiled)`` gets the step context, the parsed spec and
 the compiled model, and returns the ChoiceResult that the project logs (and applies

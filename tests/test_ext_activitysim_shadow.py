@@ -43,7 +43,7 @@ unit: persons
 alternatives_from: zones
 coefficients: workplace_location.csv
 sample: {{size: 4, spec: workplace_location_sample.yaml}}
-shadow_price:
+shadow_pricing:
   segment: chooser.seg
   supply: {TARGET}
 alternatives: [zone]
@@ -107,7 +107,7 @@ def test_without_shadow_pricing_zone_5_draws_too_many(tmp_path):
 
 @pytest.mark.parametrize("method", ["ctramp", "daysim"])
 def test_ctramp_and_daysim_bring_counts_to_the_targets(tmp_path, method):
-    proj = make(tmp_path, f"{{shadow_price: {{method: {method}, max_iterations: 15}}}}")
+    proj = make(tmp_path, f"{{shadow_pricing: {{method: {method}, max_iterations: 15}}}}")
     got, cg = counts(proj)
     # the pull toward zone 5 is priced away: within sampling noise of each target
     assert np.all(np.abs(got - TARGETS) <= 4 * np.sqrt(TARGETS) + 5), got
@@ -116,7 +116,7 @@ def test_ctramp_and_daysim_bring_counts_to_the_targets(tmp_path, method):
 
 
 def test_simulation_moves_choosers_out_of_zones_over_their_share(tmp_path):
-    proj = make(tmp_path, "{shadow_price: {method: simulation, max_iterations: 10, target_threshold: 0}}")
+    proj = make(tmp_path, "{shadow_pricing: {method: simulation, max_iterations: 10, target_threshold: 0}}")
     got, _ = counts(proj)
     share, want = got / got.sum(axis=1, keepdims=True), TARGETS / TARGETS.sum(axis=1, keepdims=True)
     # zone 5 closes once over its share; the rest fill toward theirs
@@ -128,7 +128,7 @@ def test_simulation_moves_choosers_out_of_zones_over_their_share(tmp_path):
 @pytest.mark.parametrize("method", ["ctramp", "daysim", "simulation"])
 def test_no_choosers_is_not_an_error(tmp_path, method):
     """A small sample can have no one to choose (no workers), so no segments either."""
-    proj = make(tmp_path, f"{{shadow_price: {{method: {method}}}}}")
+    proj = make(tmp_path, f"{{shadow_pricing: {{method: {method}}}}}")
     spec = proj / "packages" / "work" / "models" / "workplace_location.yaml"
     spec.write_text(spec.read_text().replace("unit: persons\n", "unit: persons\nfilter: chooser.seg > 2\n"))
     cg = choicegraph.open(proj)
@@ -151,12 +151,12 @@ def test_ctramp_term_is_the_size_factor():
 @pytest.mark.parametrize(
     "with_, msg",
     [
-        ("{shadow_price: {method: fancy}}", "one of"),
-        ("{shadow_price: {tolerance: 1}}", "unknown"),
+        ("{shadow_pricing: {method: fancy}}", "one of"),
+        ("{shadow_pricing: {tolerance: 1}}", "unknown"),
         ("{other: 1}", "keep: and logsum_as: only"),
         ("{keep: {reach: mode}}", "not one of the spec's logsums"),
-        ("{shadow_price: {damping: 2}}", "damping"),
-        ("{shadow_price: {scale_targets: 2}}", "scale_targets"),
+        ("{shadow_pricing: {damping: 2}}", "damping"),
+        ("{shadow_pricing: {scale_targets: 2}}", "scale_targets"),
     ],
 )
 def test_option_errors(tmp_path, with_, msg):
@@ -180,7 +180,7 @@ attributes:
 
 def test_keep_stores_a_logsum_at_the_zone_each_chose(tmp_path):
     """The mode logsum is log(1 + exp(1.5 x pull x seg)), so it differs by zone and by person."""
-    proj = make(tmp_path, "{shadow_price: {method: simulation}, keep: {reach: mode}}")
+    proj = make(tmp_path, "{shadow_pricing: {method: simulation}, keep: {reach: mode}}")
     models = proj / "packages" / "work" / "models"
     (models / "mode.yaml").write_text(MODE)
     extra = "logsums: {mode: mode.yaml}\nprepare: {derived: {home: 1, destination: 1}}\nalternatives: [zone]"
@@ -197,17 +197,25 @@ def test_keep_stores_a_logsum_at_the_zone_each_chose(tmp_path):
 
 
 def test_simulation_needs_micro(tmp_path):
-    cg = choicegraph.open(make(tmp_path, "{shadow_price: {method: simulation}}"))
+    cg = choicegraph.open(make(tmp_path, "{shadow_pricing: {method: simulation}}"))
     with pytest.raises(SpecError, match="micro"):
         cg.simulate(mode="fractional")
 
 
-def test_needs_a_shadow_price_block(tmp_path):
-    proj = make(tmp_path, "{shadow_price: {method: ctramp}}")
+def test_needs_a_shadow_pricing_block(tmp_path):
+    proj = make(tmp_path, "{shadow_pricing: {method: ctramp}}")
     spec = proj / "packages" / "work" / "models" / "workplace_location.yaml"
-    text = spec.read_text().replace("shadow_price:\n  segment: chooser.seg\n  supply: " + TARGET + "\n", "")
+    text = spec.read_text().replace("shadow_pricing:\n  segment: chooser.seg\n  supply: " + TARGET + "\n", "")
     spec.write_text(text)
-    with pytest.raises(SpecError, match="shadow_price block"):
+    with pytest.raises(SpecError, match="shadow_pricing block"):
+        choicegraph.open(proj).simulate()
+
+
+def test_the_old_block_name_says_the_new_one(tmp_path):
+    proj = make(tmp_path)
+    spec = proj / "packages" / "work" / "models" / "workplace_location.yaml"
+    spec.write_text(spec.read_text().replace("shadow_pricing:\n", "shadow_price:\n"))
+    with pytest.raises(SpecError, match="shadow_price: is now shadow_pricing:"):
         choicegraph.open(proj).simulate()
 
 
@@ -220,7 +228,7 @@ def test_target_formula_reads_parameters_by_segment():
             "model": "w",
             "unit": "persons",
             "alternatives_from": "zones",
-            "shadow_price": {"segment": "chooser.seg", "supply": "p.size[chooser.seg] * dest.jobs1"},
+            "shadow_pricing": {"segment": "chooser.seg", "supply": "p.size[chooser.seg] * dest.jobs1"},
             "alternatives": ["zone"],
             "utilities": ["log(1 + dest.jobs1)"],
         }
@@ -263,7 +271,7 @@ def more_jobs(proj, times):
 
 
 # daysim's own tolerance is 10% by default, looser than the fit's 5%, so it can stop short of it
-WITH = "{{shadow_price: {{method: {}, max_iterations: 15, daysim_percent_tolerance: 1{}}}}}"
+WITH = "{{shadow_pricing: {{method: {}, max_iterations: 15, daysim_percent_tolerance: 1{}}}}}"
 
 
 @pytest.mark.parametrize("method", ["ctramp", "daysim"])
@@ -277,7 +285,7 @@ def test_a_loop_starts_from_the_iteration_before(tmp_path, method):
 
 
 def test_the_simulation_method_gives_the_same_choices_in_every_loop_iteration(tmp_path):
-    with_ = "{shadow_price: {method: simulation, max_iterations: 10, target_threshold: 0}}"
+    with_ = "{shadow_pricing: {method: simulation, max_iterations: 10, target_threshold: 0}}"
     once, _ = counts(make(tmp_path / "once", with_))
     again, _ = counts(in_a_loop(make(tmp_path / "loop", with_), 2))
     assert (again == once).all()
@@ -349,7 +357,7 @@ def _with_eet(proj):
 @pytest.mark.slow
 @pytest.mark.parametrize("method", ["ctramp", "simulation"])
 def test_error_terms_with_shadow_prices_log_each_final_choices_margin(tmp_path, method):
-    with_ = f"{{shadow_price: {{method: {method}, max_iterations: 3, target_threshold: 0}}}}"
+    with_ = f"{{shadow_pricing: {{method: {method}, max_iterations: 3, target_threshold: 0}}}}"
     _, cg = counts(_with_eet(make(tmp_path, with_)))
     log = cg.log.frame.filter(pl.col("model") == "workplace_location").sort("key")
     assert log.height == 1000 and log["margin"].null_count() == 0 and (log["margin"] > 0).all()

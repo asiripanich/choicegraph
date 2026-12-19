@@ -18,8 +18,8 @@ models:
     description: >
       Each student's school zone (ActivitySim's school_location), using the tour mode
       choice logsum of each zone. Sets the school_zone_id link. The step's
-      with: {shadow_price: {method: ctramp | daysim | simulation, ...}} runs ActivitySim's
-      shadow pricing against the spec's shadow_price block (see location.py).
+      with: {shadow_pricing: {method: ctramp | daysim | simulation, ...}} runs ActivitySim's
+      shadow pricing against the spec's shadow_pricing block (see location.py).
     choosers: persons
     kind: location
     link: school_zone_id

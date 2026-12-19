@@ -8,5 +8,5 @@ utility:
   - p.access * travel.logsum(zone, purpose=work)
   - p.rent   * price
   - p.office * (use == 'office')
-shadow_price: {supply: vacant_floorspace, demand: space_need, balance: price}
+shadow_pricing: {supply: vacant_floorspace, demand: space_need, balance: price}
 coefficients: firm_location.csv

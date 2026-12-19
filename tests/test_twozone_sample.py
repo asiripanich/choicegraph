@@ -74,7 +74,7 @@ def place(size=5, cap=False, sampler=None, shadow=False, **more):
     sampler = compile_model(sampler or spec("place_sample", [*SIZE, *DIST]), COEF)
     sample = {"size": size, "spec": "place_sample.yaml", "cap_at_available": cap}
     if shadow:
-        more["shadow_price"] = {"segment": "chooser.purpose", "supply": "dest.jobs"}
+        more["shadow_pricing"] = {"segment": "chooser.purpose", "supply": "dest.jobs"}
     main = spec("place", [*SIZE, *DIST, "logsum.mode"], logsums={"mode": "mode.yaml"}, sample=sample, **more)
     return compile_model(main, COEF, {"mode": mode, SAMPLE_KEY: sampler})
 

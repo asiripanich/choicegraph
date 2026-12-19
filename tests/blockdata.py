@@ -42,7 +42,7 @@ unit: persons
 alternatives_from: zones
 coefficients: workplace_location.csv
 sample: {{size: 4, spec: workplace_location_sample.yaml}}
-shadow_price:
+shadow_pricing:
   segment: chooser.seg
   supply: {TARGET}
 alternatives: [zone]
@@ -54,7 +54,7 @@ availability:
 """
 SAMPLE = SPEC.split("sample:")[0] + "alternatives: [zone]" + SPEC.split("alternatives: [zone]")[1]
 SAMPLE = SAMPLE.replace("model: workplace_location\n", "model: workplace_location_sample\n").replace(
-    "shadow_price:\n  segment: chooser.seg\n  supply: " + TARGET + "\n", ""
+    "shadow_pricing:\n  segment: chooser.seg\n  supply: " + TARGET + "\n", ""
 )
 
 
@@ -68,7 +68,7 @@ def shadow_project(tmp_path, method):
     (pkg / "models" / "workplace_location_sample.yaml").write_text(SAMPLE)
     (pkg / "models" / "workplace_location.csv").write_text("name,index,value\npull,,1.5\n")
     step = "  - use: activitysim.workplace_location\n    spec: models/workplace_location.yaml\n"
-    step += f"    with: {{shadow_price: {{method: {method}, max_iterations: 8, target_threshold: 0}}}}\n"
+    step += f"    with: {{shadow_pricing: {{method: {method}, max_iterations: 8, target_threshold: 0}}}}\n"
     (pkg / "package.yaml").write_text(f"package: work\nsteps:\n{step}")
     return tmp_path
 

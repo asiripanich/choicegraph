@@ -33,9 +33,9 @@ steps:
   #     nearest: {skim: DIST, period: MD}                  # NEAREST_METHOD skims
   - stage: long_term
     use: activitysim.school_location
-    with: {shadow_price: {method: simulation, max_iterations: 10, fail_threshold: 1}}
+    with: {shadow_pricing: {method: simulation, max_iterations: 10, fail_threshold: 1}}
   - use: activitysim.workplace_location
-    with: {shadow_price: {method: simulation, max_iterations: 10, fail_threshold: 1}}
+    with: {shadow_pricing: {method: simulation, max_iterations: 10, fail_threshold: 1}}
   - use: activitysim.auto_ownership
   - use: activitysim.free_parking
   - stage: vehicles

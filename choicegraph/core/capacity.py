@@ -1,4 +1,4 @@
-"""Shadow prices for a choice among entities: the spec's `shadow_price:` block.
+"""Shadow prices for a choice among entities: the spec's `shadow_pricing:` block.
 
 One constant per alternative is added to every chooser's utility of that
 alternative and adjusted until demand fits supply. The spec says what to fit
@@ -14,7 +14,7 @@ alternative and adjusted until demand fits supply. The spec says what to fit
               so the balanced prices are written back to the alternatives and
               a later run starts from the market price.
 
-The step says how to solve it (`with: {shadow_price: {...}}`, `Solve`): the
+The step says how to solve it (`with: {shadow_pricing: {...}}`, `Solve`): the
 method, its rounds, its tolerance and its damping.
 
 Demand is each chooser's size (employees, a household's 1) times its weight,
@@ -34,13 +34,13 @@ from ..data import DataError
 from ..spec import SpecError
 
 MODES = ("match", "ceiling", "price")
-RENAMED_MODES = {"target": "match", "shadow": "ceiling"}  # the balance names before shadow_price:
+RENAMED_MODES = {"target": "match", "shadow": "ceiling"}  # the balance names before shadow_pricing:
 METHODS = ("expected",)  # the methods the core solves with; extensions add their own
 MOVED_TO_STEP = {"damping": "damping", "tol": "tolerance", "max_iter": "max_iterations"}
 
 
 def check_balance(value, where: str, allowed: tuple[str, ...] = MODES) -> str:
-    """The spec's shadow_price.balance, with a pointer to the new name for an old one."""
+    """The spec's shadow_pricing.balance, with a pointer to the new name for an old one."""
     if value in RENAMED_MODES:
         raise SpecError(f"{where}.balance: {value} is now {RENAMED_MODES[value]}")
     if value not in allowed:
@@ -50,7 +50,7 @@ def check_balance(value, where: str, allowed: tuple[str, ...] = MODES) -> str:
 
 @dataclass(frozen=True)
 class EntityShadowPrice:
-    """The `shadow_price:` block of a choice among entities: what demand must fit."""
+    """The `shadow_pricing:` block of a choice among entities: what demand must fit."""
 
     supply: str  # attribute of the alternatives
     demand: str | None = None  # attribute of the chooser (None: each chooser counts 1)
@@ -59,14 +59,14 @@ class EntityShadowPrice:
 
     @classmethod
     def parse(cls, raw: dict, where: str) -> "EntityShadowPrice":
-        where = f"{where}.shadow_price"
+        where = f"{where}.shadow_pricing"
         if not isinstance(raw, dict) or "supply" not in raw:
             raise SpecError(f"{where}: needs at least 'supply'")
         moved = sorted(set(raw) & set(MOVED_TO_STEP))
         if moved:
             said = ", ".join(f"{MOVED_TO_STEP[k]}: {raw[k]}" for k in moved)
             raise SpecError(
-                f"{where}: {', '.join(moved)} say how to solve it, so they go in the step: with: {{shadow_price: {{{said}}}}}"
+                f"{where}: {', '.join(moved)} say how to solve it, so they go in the step: with: {{shadow_pricing: {{{said}}}}}"
             )
         unknown = set(raw) - {"supply", "demand", "balance", "price"}
         if unknown:
@@ -78,8 +78,8 @@ class EntityShadowPrice:
 
 @dataclass(frozen=True)
 class Solve:
-    """How the core solves a spec's shadow_price: block, from the step's
-    `with: {shadow_price: {method: expected, max_iterations: 200, damping: 1, tolerance: 0.005}}`."""
+    """How the core solves a spec's shadow_pricing: block, from the step's
+    `with: {shadow_pricing: {method: expected, max_iterations: 200, damping: 1, tolerance: 0.005}}`."""
 
     method: str = "expected"
     max_iterations: int = 200
@@ -88,7 +88,7 @@ class Solve:
 
     @classmethod
     def parse(cls, raw, where: str) -> "Solve":
-        where = f"{where}: with: shadow_price"
+        where = f"{where}: with: shadow_pricing"
         if raw is None:
             return cls()
         if not isinstance(raw, dict):
@@ -107,7 +107,7 @@ class Solve:
 
     @classmethod
     def of_step(cls, options: dict, where: str) -> "Solve":
-        return cls.parse((options.get("with") or {}).get("shadow_price"), where)
+        return cls.parse((options.get("with") or {}).get("shadow_pricing"), where)
 
 
 @dataclass

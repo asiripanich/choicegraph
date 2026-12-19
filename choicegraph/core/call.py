@@ -238,7 +238,7 @@ class ModelCall:
         zones, a choice among entities)."""
         _, rows, alts = self._prepared
         bound = self._bind(rows)
-        cap = self.entity.shadow_price if self.entity is not None else None
+        cap = self.entity.shadow_pricing if self.entity is not None else None
         if cap is not None:  # the constants a run settles on, from these tables
             assert alts is not None
             U0 = bound.utilities()

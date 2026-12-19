@@ -256,7 +256,7 @@ class Nest:
 
 @dataclass(frozen=True)
 class ShadowPrice:
-    """A destination model whose zones can take only so much: the `shadow_price:` block.
+    """A destination model whose zones can take only so much: the `shadow_pricing:` block.
 
     The spec names what to fit, not the values: the supply, a formula over the
     zone's columns (dest.<name>) that may read the segment and parameters
@@ -265,7 +265,7 @@ class ShadowPrice:
     choosers). The supply may differ only by segment and zone. The engine adds
     shadow_price[zone, segment] to each destination's utility as a separate
     named term. How the prices are found (the method, its rounds) is the step's:
-    with: {shadow_price: {...}}.
+    with: {shadow_pricing: {...}}.
     """
 
     supply: Expr  # dest.jobs, or e.g. p.size_jobs[chooser.segment] * dest.jobs
@@ -405,7 +405,7 @@ class ChoiceModel:
     coefficients: str | None = None  # path, resolved relative to the spec file
     effective: dict = field(default_factory=dict)  # key -> Expr over parameters
     notes: tuple[str, ...] = ()  # parse-time warnings
-    shadow_price: ShadowPrice | None = None  # destination models only
+    shadow_pricing: ShadowPrice | None = None  # destination models only
     # sub-model logsums evaluated per alternative (alternatives_from models):
     # sub-model name -> {sub-model chooser column: Ref to an alternatives-table column (alt.x)}
     logsum_inputs: dict = field(default_factory=dict)
@@ -456,8 +456,8 @@ class ChoiceModel:
                 names |= t.expr.params
             if a.available is not None:
                 names |= a.available.params
-        if self.shadow_price:
-            names |= self.shadow_price.supply.params
+        if self.shadow_pricing:
+            names |= self.shadow_pricing.supply.params
         if self.filter:
             names |= self.filter.params
         return names
@@ -478,10 +478,10 @@ class ChoiceModel:
             value = self.od.get(key)
             if isinstance(value, Ref):
                 refs.add(value)
-        if self.shadow_price:
-            refs |= self.shadow_price.supply.refs
-            if self.shadow_price.segment:
-                refs.add(self.shadow_price.segment)
+        if self.shadow_pricing:
+            refs |= self.shadow_pricing.supply.refs
+            if self.shadow_pricing.segment:
+                refs.add(self.shadow_pricing.segment)
         return refs
 
 
@@ -647,7 +647,7 @@ _NOT_WITH_PROBABILITIES = (
     "sequence",
     "logsums",
     "logsum_inputs",
-    "shadow_price",
+    "shadow_pricing",
     "alternatives_from",
     "od",
 )
@@ -811,28 +811,30 @@ def _parse_shadow_price(raw, where: str, locals_, used: set[str], keys: dict[str
     if raw is None:
         return None
     if isinstance(raw, dict) and "target" in raw and "supply" not in raw:
-        raise SpecError(f"{where}.shadow_price: target: is now supply:")
+        raise SpecError(f"{where}.shadow_pricing: target: is now supply:")
     if not isinstance(raw, dict) or "supply" not in raw:
-        raise SpecError(f"{where}.shadow_price: needs a mapping with 'supply' (and optionally 'segment' and 'balance')")
+        raise SpecError(
+            f"{where}.shadow_pricing: needs a mapping with 'supply' (and optionally 'segment' and 'balance')"
+        )
     unknown = set(raw) - {"supply", "segment", "balance"}
     if unknown:
-        raise SpecError(f"{where}.shadow_price: unknown keys {sorted(unknown)}")
+        raise SpecError(f"{where}.shadow_pricing: unknown keys {sorted(unknown)}")
     from .core.capacity import check_balance
 
-    balance = check_balance(raw.get("balance", "match"), f"{where}.shadow_price", ("match",))
-    tree = _parse_expr(raw["supply"], f"{where}.shadow_price.supply", locals_, None, used, keys=keys)
+    balance = check_balance(raw.get("balance", "match"), f"{where}.shadow_pricing", ("match",))
+    tree = _parse_expr(raw["supply"], f"{where}.shadow_pricing.supply", locals_, None, used, keys=keys)
     if not any(r.ns == "dest" for r in _refs(tree)):
-        raise SpecError(f"{where}.shadow_price.supply must read the zone's columns (dest.<name>), e.g. dest.jobs")
+        raise SpecError(f"{where}.shadow_pricing.supply must read the zone's columns (dest.<name>), e.g. dest.jobs")
     if any(r.ns in SKIM_NS or r.ns in ("orig", "logsum", "alt") for r in _refs(tree)):
         raise SpecError(
-            f"{where}.shadow_price.supply may read only the zone (dest.) and the chooser's segment, not skims or logsums"
+            f"{where}.shadow_pricing.supply may read only the zone (dest.) and the chooser's segment, not skims or logsums"
         )
     supply = Expr(_unparse(tree), tree)
     segment = None
     if raw.get("segment"):
-        segment = _parse_ref(raw["segment"], f"{where}.shadow_price.segment")
+        segment = _parse_ref(raw["segment"], f"{where}.shadow_pricing.segment")
         if segment.ns in ("dest", "orig", "od", "do", "logsum"):
-            raise SpecError(f"{where}.shadow_price.segment must be a chooser attribute, got {segment}")
+            raise SpecError(f"{where}.shadow_pricing.segment must be a chooser attribute, got {segment}")
     return ShadowPrice(supply, segment, balance)
 
 
@@ -850,6 +852,8 @@ def _parse_ref(text: str, where: str, strict: bool = True) -> Ref:
 def _parse_spec(raw: dict) -> ChoiceModel:
     name = raw["model"]
     where = name
+    if "shadow_price" in raw:
+        raise SpecError(f"{where}: shadow_price: is now shadow_pricing:, with supply: in place of target:")
     if not raw.get("unit"):
         raise SpecError(f"{where}: needs unit: (the table of choosers, e.g. tours)")
     alts = raw.get("alternatives")
@@ -884,7 +888,7 @@ def _parse_spec(raw: dict) -> ChoiceModel:
     attributes = _Attributes(raw, alts, sets, where)
     attributes.check_all()
     used: set[str] = set()  # attributes the utilities, availability and filter read
-    shared_names = attributes.view(None)  # filter and shadow_price: the same for every alternative
+    shared_names = attributes.view(None)  # filter and shadow_pricing: the same for every alternative
     keys = _parse_keys(raw.get("keys"), attributes.names, where)
 
     availability = _expand_block(raw.get("availability") or {}, alts, sets, f"{where}.availability")
@@ -947,7 +951,7 @@ def _parse_spec(raw: dict) -> ChoiceModel:
     if isinstance(alt_from, dict):  # the spec builds its own alternatives table
         alt_from = alts[0]
         alt_table = build_grid(raw["alternatives_from"], alt_from, f"{where}.alternatives_from")
-    shadow_price = _parse_shadow_price(raw.get("shadow_price"), name, shared_names, used, keys)
+    shadow_price = _parse_shadow_price(raw.get("shadow_pricing"), name, shared_names, used, keys)
     prepare = _parse_prepare(raw.get("prepare"), f"{where}.prepare")
     if prepare:
         clash = sorted(attributes.names & (set(prepare.derived) | set(prepare.adds)))
@@ -965,7 +969,7 @@ def _parse_spec(raw: dict) -> ChoiceModel:
         notes=attributes.notes(used),
         attributes=attributes.grid(),
         alternatives_from=alt_from,  # destination and other table-based models
-        shadow_price=shadow_price,
+        shadow_pricing=shadow_price,
         logsum_inputs=logsum_inputs,
         alternatives_table=alt_table,
         sequence=_parse_sequence(raw.get("sequence"), alt_from, alt_table, f"{where}.sequence"),
@@ -1966,8 +1970,8 @@ def _check_structure(model: ChoiceModel) -> None:
         )
     if model.alternatives_from and len(model.alternatives) != 1:
         raise SpecError(f"{model.name}: alternatives_from needs exactly one template alternative")
-    if model.shadow_price and not model.alternatives_from:
-        raise SpecError(f"{model.name}: shadow_price needs a destination model (alternatives_from)")
+    if model.shadow_pricing and not model.alternatives_from:
+        raise SpecError(f"{model.name}: shadow_pricing: needs a destination model (alternatives_from)")
     if model.sample and not model.alternatives_from:
         raise SpecError(f"{model.name}: sample needs a destination model (alternatives_from)")
     seen: set[str] = set()

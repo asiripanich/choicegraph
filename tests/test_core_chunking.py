@@ -238,7 +238,9 @@ def _housing(root, chunk, priced=True, households=600):
     copy_city(root, "travel", "housing")
     spec = root / "packages" / "housing" / "models" / "residential_location.yaml"
     if not priced:
-        spec.write_text("\n".join(l for l in spec.read_text().splitlines() if not l.startswith("shadow_price:")) + "\n")
+        spec.write_text(
+            "\n".join(l for l in spec.read_text().splitlines() if not l.startswith("shadow_pricing:")) + "\n"
+        )
     (root / "project.yaml").write_text((root / "project.yaml").read_text() + f"chunk_mb: {chunk}\n")
     cg = choicegraph.open(root, households=households)
     cg.simulate()

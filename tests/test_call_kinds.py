@@ -16,7 +16,7 @@ from test_ext_activitysim_od import make as make_od
 from test_ext_activitysim_shadow import make as make_location
 
 CITY = Path(__file__).resolve().parent / "data" / "city"
-WITH = "{shadow_price: {method: %s, max_iterations: 8}}"
+WITH = "{shadow_pricing: {method: %s, max_iterations: 8}}"
 
 
 def worst(call, cg, model):
@@ -53,7 +53,7 @@ def test_the_prices_can_be_left_out_or_given(tmp_path):
 
 
 def test_a_step_without_prices_computes_without_them(tmp_path):
-    cg = choicegraph.open(make_location(tmp_path))  # no shadow_price: in with:
+    cg = choicegraph.open(make_location(tmp_path))  # no shadow_pricing: in with:
     cg.simulate()
     call = cg.model("workplace_location", sample="run")
     assert worst(call, cg, "workplace_location") < 1e-12 and not call.warnings

@@ -1193,9 +1193,9 @@ class Project:
                 table=ctx.table,
                 solve=Solve.of_step(step.options, model.name),
             )
-        elif "shadow_price" in (step.options.get("with") or {}):
+        elif "shadow_pricing" in (step.options.get("with") or {}):
             raise SpecError(
-                f"{model.name}: the core solves with: shadow_price: for choices among entities; "
+                f"{model.name}: the core solves with: shadow_pricing: for choices among entities; "
                 f"a zone model solves it with kind: activitysim.location"
             )
         elif model.sequence is not None and model.sequence.timetable is None:
