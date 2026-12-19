@@ -90,7 +90,7 @@ in one chunk as in tiny ones.
 <summary>The extensions that ship with choicegraph</summary>
 
 - `extensions/activitysim/`: every ActivitySim model and its kinds, with starter
-  projects for MTC, MWCOG and SANDAG (being ported).
+  projects for MTC, MWCOG and SANDAG ABM3.
 - `extensions/aequilibrae/`: road assignment inside the demand and supply loop.
 
 </details>

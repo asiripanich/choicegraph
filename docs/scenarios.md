@@ -3,9 +3,8 @@
 A scenario is the project run with a few things changed. You write only the changes, in one small file
 under `scenarios/`, and run it beside the base run:
 
-```text
- project.yaml, constants.yaml, specs ──► choicegraph run .                          ──► runs/base/
-              + scenarios/dearer_driving.yaml ──► choicegraph run . --scenario dearer_driving ──► runs/dearer_driving/
+```{raw} html
+:file: _generated/showcase/scenario-runs.html
 ```
 
 The two runs use the same seed and the same households, so they differ only by what the scenario changes.

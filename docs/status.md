@@ -1,8 +1,8 @@
 # Status
 
-On main on 17 December 2026, every ActivitySim 1.6 model of prototype_mtc runs, matches
-ActivitySim statistically, and takes under a third of its time. The models alone have run
-on the whole MTC region (2.9 million households) inside 12 GB. What is left before the
+In v0.1.0 every ActivitySim 1.6 model of prototype_mtc runs, matches ActivitySim
+statistically, and runs 2.5 to 6 times faster. The models alone have run on the whole MTC
+region (2.9 million households) in 7 minutes on 8 cores, and inside 12 GB when run in blocks. What is left before the
 platform meets its goal is the whole region with the road assignment loop, and several
 scenarios side by side on one machine.
 
@@ -24,7 +24,7 @@ scenarios side by side on one machine.
 | SANDAG ABM3 | works | every resident model through parking location, ActivitySim's final tables and ABM3's trip matrices (it has no summarize step) |
 | Scenarios | works | [`run --scenario NAME`](scenarios.md) runs `scenarios/NAME.yaml` (constants, coefficient rows, inputs, skims, options) with the base's seed, several in turn, a loop started from the base run's road times; `compare NAME` puts its summaries, trips, VMT, VHT, time and memory beside the base's. Replicates and coefficient draws come later ([issue 276](https://github.com/asiripanich/choicegraph/issues/276)) |
 | `inputs:` in project.yaml | works | which file fills which table, with Python only as a per-table adapter ([inputs](models/inputs.md#inputs)) |
-| Named constants (`constants.yaml`, `c.name`) | works | numbers and tables of numbers, read in specs and formulas, never in a kernel ([constants](models/inputs.md#constants)); the importer keeps an ActivitySim model yaml's numbers named; the starters still write them in the spec |
+| Named constants (`constants.yaml`, `c.name`) | works | numbers and tables of numbers, read in specs and formulas, never in a kernel ([constants](models/inputs.md#constants)); the importer keeps an ActivitySim model yaml's numbers named, and the starters read theirs as `c.name` |
 | Targets | not yet | designed |
 
 <details>

@@ -1,7 +1,8 @@
 # Quickstart
 
 Install choicegraph, make a project from the MTC starter, bring ActivitySim's example data
-and run it. About five minutes, and about a minute of that is the run.
+and run it. About five minutes, and about a minute and a half of that is the first run, most of it
+compiling the models' kernels.
 
 ```{raw} html
 :file: _generated/showcase/quickstart-steps.html

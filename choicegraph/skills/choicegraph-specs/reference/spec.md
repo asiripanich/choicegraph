@@ -6,6 +6,12 @@ A choice model is one YAML file with its coefficients in a CSV beside it. This p
 uses the tour mode model of the small test city, `tests/data/city`, which is shorter than the
 MTC example's models (they are written the same way).
 
+
+For each chooser, `attributes:` gives each alternative its values, `availability:` drops the
+alternatives the chooser cannot take, `utilities:` (with the coefficients CSV) adds up the terms
+for the rest, `type:` and `nests:` turn utilities into probabilities, and the project's `method:`
+draws the choice. The sections below take them in turn.
+
 ```yaml
 model: tour_mode
 type: nested_logit

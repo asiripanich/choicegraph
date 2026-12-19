@@ -37,7 +37,7 @@ so that `--from` and `status` carry on with the same one.
 `seed` sets the keyed random streams, so the same project and seed give the same
 choices.
 
-`method:` says how micro choices are drawn. The default, `eet`, draws them with explicit
+`method:` says how micro choices are drawn ([a picture of the two ways](micro-fractional.md#how-a-micro-choice-is-drawn)). The default, `eet`, draws them with explicit
 error terms: each chooser takes the alternative with the highest utility plus a random
 error, and the error belongs to the chooser and the alternative. A scenario that improves
 one alternative then moves choosers only to that alternative, and a demand and supply loop
@@ -99,6 +99,11 @@ options: {links: inputs/network/links.parquet}   # the starter's options stay; t
 
 A parent may extend another, a cycle is an error, and there is one parent, not a stack of
 folders named on the command line. Three things come from the parents:
+
+```{raw} html
+:file: ../_generated/showcase/file-lookup.html
+```
+
 
 - **project.yaml.** A key the child writes replaces the parent's whole, except `options:`
   and `inputs:`, which merge by key (the child's entry wins, and a new entry loads after the
