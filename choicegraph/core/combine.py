@@ -78,32 +78,39 @@ def needed(
     decl: Declarations, packages: list[str], done: dict[str, dict[str, pl.DataFrame]] | None = None
 ) -> dict[str, set[str] | None]:
     """The tables and columns the combine phase reads. A summary names the columns it reads (and, of a derived column, the
-    columns that is worked out from); a python summary reads its tables whole. done: the summaries the blocks added up
+    columns that is worked out from); a python summary that names a table alone reads it whole, with the columns every
+    derived column of it is worked out from. done: the summaries the blocks added up
     (`read_sums`), which read nothing here."""
     world = World(decl)
     want: dict[str, set[str] | None] = {}
 
+    def reads(entity: str, c: str) -> None:
+        """What derived column `c` of `entity` is worked out from."""
+        for r in world.derived_reads(entity, c):
+            if r.startswith("rows:"):
+                add(r[5:], set())
+            elif r.startswith("link:"):
+                add(r[5:].partition(".")[0], set())  # the table that holds the link: its links come with it
+            else:
+                ent, _, col = r.partition(".")
+                add(ent, {col})
+
     def add(entity: str, columns: set[str] | None) -> None:
-        if entity not in want:
-            want[entity] = set() if columns is not None else None
-        if want[entity] is None:
-            return
         if columns is None:
+            if entity in want and want[entity] is None:
+                return
             want[entity] = None
+            for c in decl.entities[entity].derived:  # a whole table: every derived column too, and what it reads
+                reads(entity, c)
+            return
+        have = want.setdefault(entity, set())
+        if have is None:
             return
         for c in columns:
-            e = decl.entities[entity]
-            if c in e.derived:
-                for r in world.derived_reads(entity, c):
-                    if r.startswith("rows:"):
-                        add(r[5:], set())
-                    elif r.startswith("link:"):
-                        add(r[5:].partition(".")[0], set())  # the table that holds the link: its links come with it
-                    else:
-                        ent, _, col = r.partition(".")
-                        add(ent, {col})
+            if c in decl.entities[entity].derived:
+                reads(entity, c)
             else:
-                want[entity].add(c)  # type: ignore[union-attr]
+                have.add(c)
 
     for name in packages:
         for s in decl.packages[name].summaries.values():

@@ -65,10 +65,9 @@ household, at the end of the run, and writes a table to `outputs/<package>/summa
 ```
 
 :::{important}
-**Name the columns a summary reads**, `reads: [households.auto_ownership, households.cars_per_worker]`,
-not `reads: [households]`. A summary that names a whole table fails in the combine phase of a run in blocks
-([issue 422](https://github.com/asiripanich/choicegraph/issues/422)). Naming columns is also faster: only
-those columns are loaded.
+**Name the columns a summary reads**, `reads: [households.auto_ownership, households.cars_per_worker]`, and only
+those columns are loaded. `reads: [households]` works too, in one piece and in blocks, but loads every column of
+households and the columns of other tables that its derived columns read.
 :::
 
 ## 3. Which way to write it
