@@ -39,6 +39,7 @@ street); the others keep their minutes.
 from __future__ import annotations
 
 import os
+from collections.abc import Iterator
 import warnings
 from dataclasses import dataclass
 from functools import partial
@@ -52,7 +53,7 @@ from choicegraph.data import DataError
 from choicegraph.spec import SpecError
 
 _SETTINGS = {"matrices", "periods", "classes", "walk", "cores"}
-_OPTIONAL = {"wait", "scale", "buses"}
+_OPTIONAL = {"wait", "scale", "buses", "perceived"}
 _WALK = {"speed", "access", "transfer"}
 BATCH = 256  # walks worked out at a time: 256 x the walk network's nodes of distances
 SEGMENT_COLUMNS = ["line", "type", "seq", "from_node", "to_node", "board", "alight", "minutes"]
@@ -196,6 +197,28 @@ class Loads:
     stranded: dict[str, float]
 
 
+def with_perceived(edges: pl.DataFrame, perceived: dict | None) -> pl.DataFrame:
+    """The edges with the minutes a rider perceives on each (cost) and the frequencies that make waits feel
+    as long as `perceived` says (pfreq). perceived: walk, wait (factors), ride ({line type: factor}) and
+    transfer (minutes added to each boarding after the first); every factor 1 and no penalty when left out.
+    Riders take the strategy that is shortest as perceived; skims measure the real minutes."""
+    p = perceived or {}
+    ride = pl.lit(1.0)
+    for kind, factor in (p.get("ride") or {}).items():
+        ride = pl.when(pl.col("type") == kind).then(float(factor)).otherwise(ride)
+    factor = (
+        pl.when(pl.col("kind").is_in(["access", "egress", "transfer"]))
+        .then(float(p.get("walk", 1)))
+        .when(pl.col("kind") == "ride")
+        .then(ride)
+        .otherwise(1.0)
+    )
+    penalty = pl.when(pl.col("kind") == "board again").then(float(p.get("transfer", 0))).otherwise(0.0)
+    return edges.with_columns(
+        (pl.col("minutes") * factor + penalty).alias("cost"), (pl.col("freq") / float(p.get("wait", 1))).alias("pfreq")
+    )
+
+
 def _strategies(mine: pl.DataFrame, fields: dict, zones: np.ndarray, dest: np.ndarray, trips: np.ndarray, cores: int):
     """AequilibraE's optimal strategies on the edges `mine` for trips between `zones` (whose ends are the nodes
     `dest`): the riders on each edge (by link_id) and the skims of `fields` (edge columns)."""
@@ -211,7 +234,7 @@ def _strategies(mine: pl.DataFrame, fields: dict, zones: np.ndarray, dest: np.nd
             "a_node": mine["head"].to_numpy(),  # AequilibraE's transit graph: a_node is the head
             "b_node": mine["tail"].to_numpy(),
             "direction": np.ones(mine.height, np.int8),
-            "freq": mine["freq"].to_numpy(),
+            "freq": mine["pfreq"].to_numpy(),
             **fields,
         }
     )
@@ -237,36 +260,53 @@ def _strategies(mine: pl.DataFrame, fields: dict, zones: np.ndarray, dest: np.nd
     return cls.results.get_load_results()["volume"], skims
 
 
+def run_each(jobs: dict, cores: int) -> Iterator[tuple]:
+    """Run each job (a function of the cores it may use), one after another, giving (key, result) as each
+    is done: AequilibraE spreads each over the cores itself. (Jobs on threads of Python's own were faster
+    for a few zones, but each thread kept its own heap of freed memory: 2 to 3 GB more on the 25-zone
+    example.) Its warnings about zones no line reaches are hushed: callers count those trips themselves."""
+    for key, job in jobs.items():
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            done = job(cores)
+        yield key, done
+
+
 def run_all(jobs: dict, cores: int) -> dict:
-    """Run each job (a function of the cores it may use), one after another: AequilibraE spreads each over
-    the cores itself. (Jobs on threads of Python's own were faster for a few zones, but each thread kept
-    its own heap of freed memory: 2 to 3 GB more on the 25-zone example.) Its warnings about zones no line
-    reaches are hushed: callers count those trips themselves."""
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore")
-        return {key: job(cores) for key, job in jobs.items()}
+    """run_each's results, by key."""
+    return dict(run_each(jobs, cores))
 
 
 def optimal_strategies(edges: pl.DataFrame, dest_node: int, zones: np.ndarray, demand: dict, cores: int) -> Loads:
     """Assign each class's trips (zones x zones, in `zones`' order) on the edges its lines allow.
-    `demand` maps a class to (trips, a mask of the edges it may use)."""
-    jobs = {name: _assign_job(edges, dest_node, zones, trips, usable) for name, (trips, usable) in demand.items()}
+    `demand` maps a class to (trips, a mask of the edges it may use[, how it perceives times: with_perceived])."""
+    jobs = {
+        name: _assign_job(edges, dest_node, zones, how[0], how[1], how[2] if len(how) > 2 else None)
+        for name, how in demand.items()
+    }
     done = run_all({k: v for k, v in jobs.items() if v is not None}, cores)
     riders, stranded = {}, {}
-    for name, (trips, _) in demand.items():
+    for name in demand:
         riders[name], stranded[name] = done.get(name, (np.zeros(edges.height), 0.0))
     return Loads(edges, riders, stranded)
 
 
-def _assign_job(edges: pl.DataFrame, dest_node: int, zones: np.ndarray, trips: np.ndarray, usable: np.ndarray):
+def _assign_job(
+    edges: pl.DataFrame,
+    dest_node: int,
+    zones: np.ndarray,
+    trips: np.ndarray,
+    usable: np.ndarray,
+    perceived: dict | None = None,
+):
     """A job for run_all that assigns one class's trips: (riders on each edge, trips that found no way)."""
     if trips.sum() <= 0:
         return None
     # only the zones the class's trips start or end in: a hyperpath is worked out for each destination
     used = (trips.sum(axis=0) + trips.sum(axis=1)) > 0
     trips = trips[np.ix_(used, used)]
-    mine = edges.filter(pl.Series(usable))
-    fields = {"trav_time": mine["minutes"].to_numpy(), "boards": mine["kind"].is_in(BOARD).cast(pl.Float64).to_numpy()}
+    mine = with_perceived(edges.filter(pl.Series(usable)), perceived)
+    fields = {"trav_time": mine["cost"].to_numpy(), "boards": mine["kind"].is_in(BOARD).cast(pl.Float64).to_numpy()}
 
     def job(cores: int):
         loads, skims = _strategies(mine, fields, zones[used], dest_node + np.flatnonzero(used), trips, cores)
@@ -343,6 +383,7 @@ def transit_skims(
     usable: np.ndarray,
     measures: list[str],
     ride_share: float = 0.0,
+    perceived: dict | None = None,
     cores: int = 1,
 ) -> dict[str, np.ndarray]:
     """Each measure (MEASURES, or "in_vehicle on TYPES") between every two zones (in `zones`' order) on
@@ -351,7 +392,7 @@ def transit_skims(
     An "in_vehicle on" measure is 0 where fewer than `ride_share` boardings a rider are on those types: a
     strategy may wait for any of several lines, so a line type most riders never take still adds a little
     time on average, where one best path (MTC's skims) would add none."""
-    mine = edges.filter(pl.Series(usable))
+    mine = with_perceived(edges.filter(pl.Series(usable)), perceived)
     kind, minutes = mine["kind"], mine["minutes"].to_numpy()
     # the wait at a stop if every line the class may board there came: the shares of first and later waits
     combined = (
@@ -361,7 +402,8 @@ def transit_skims(
     )
     wait = np.divide(1.0, combined, out=np.zeros_like(combined), where=combined > 0)
     fields = {
-        "trav_time": minutes,
+        "trav_time": mine["cost"].to_numpy(),  # its skim also counts the waits, as perceived
+        "felt": mine["cost"].to_numpy(),  # the same, but with no waits
         "boards": kind.is_in(BOARD).cast(pl.Float64).to_numpy(),
         "ride": np.where(kind == "ride", minutes, 0.0),
         "acc": np.where(kind == "access", minutes, 0.0),
@@ -384,12 +426,13 @@ def transit_skims(
     ok = np.isfinite(got["trav_time"]) & (got["boards"] > 0)
     np.fill_diagonal(ok, False)
     walked = got["acc"] + got["egr"] + got["xwalk"]
-    waited = np.clip(got["trav_time"] - got["ride"] - walked, 0.0, None)  # the time skim counts the waits too
+    weight = float((perceived or {}).get("wait", 1))
+    waited = np.clip(got["trav_time"] - got["felt"], 0.0, None) / weight  # the time skim counts the waits too
     each = got["w_first"] + got["w_again"]
     # the first wait's share: exact when the lines a rider would take at each stop are all the class may board
     first = np.divide(got["w_first"], each, out=np.ones_like(each), where=each > 0)
     value = {
-        "total": got["trav_time"],
+        "total": got["ride"] + walked + waited,
         "in_vehicle": got["ride"],
         "wait": waited,
         "first_wait": waited * first,
@@ -442,11 +485,18 @@ def assigned_times(step: StepContext, where: str) -> dict[str, tuple[np.ndarray,
     }
 
 
+def perceived_by(settings: dict, c: dict) -> dict:
+    """A class's perceived: the step's, with the class's own laid over it (ride factors merged by line type)."""
+    base, own = settings.get("perceived") or {}, c.get("perceived") or {}
+    return {**base, **own, "ride": {**(base.get("ride") or {}), **(own.get("ride") or {})}}
+
+
 def skim_transit(
     timed: dict[str, pl.DataFrame], near: Walks, zones: np.ndarray, settings: dict, cores: int
-) -> dict[tuple[str, str], dict[str, np.ndarray]]:
-    """Each class's skims (settings: classes with skims:, wait) in each period, by (period, class) and
-    measure, from `timed`: each period's pieces, with that period's minutes."""
+) -> Iterator[tuple[tuple[str, str], dict[str, np.ndarray]]]:
+    """Each class's skims (settings: classes with skims:, wait) in each period, as ((period, class),
+    {measure: matrix}), one at a time so that each can be written before the next is found, from `timed`:
+    each period's pieces, with that period's minutes."""
     jobs = {}
     for period, segments in timed.items():
         edges, dest_node = graph_edges(segments, period, near, zones, float(settings.get("wait", 0.5)))
@@ -454,8 +504,9 @@ def skim_transit(
         for name, c in settings["classes"].items():
             usable = usable_by(edges, c.get("lines"))
             share = float(settings.get("ride_share", 0.0))
-            jobs[(period, name)] = partial(transit_skims, edges, dest_node, zones, usable, list(c["skims"]), share)
-    return run_all(jobs, cores)
+            how = perceived_by(settings, c)
+            jobs[(period, name)] = partial(transit_skims, edges, dest_node, zones, usable, list(c["skims"]), share, how)
+    return run_each(jobs, cores)
 
 
 def assign_transit(step: StepContext) -> None:
@@ -499,7 +550,7 @@ def assign_transit(step: StepContext) -> None:
         for name, c in opts["classes"].items():
             usable = usable_by(edges, c.get("lines"))
             m = demand.get((name, period))
-            trips[name] = (np.zeros((len(zones),) * 2) if m is None else m * scale, usable)
+            trips[name] = (np.zeros((len(zones),) * 2) if m is None else m * scale, usable, perceived_by(opts, c))
         done = optimal_strategies(edges, dest_node, zones, trips, int(opts["cores"]))
         for name, lost in done.stranded.items():
             stranded[name] = stranded.get(name, 0.0) + lost
@@ -564,7 +615,7 @@ def check(where: str, opts: dict) -> None:
 
 
 _SKIM_SETTINGS = {"classes", "walk"}
-_SKIM_OPTIONAL = {"wait", "per_minute", "ride_share"}
+_SKIM_OPTIONAL = {"wait", "per_minute", "ride_share", "perceived"}
 
 
 def check_skims(where: str, opts) -> None:
@@ -590,11 +641,15 @@ def _check_common(where: str, opts: dict, skims: bool) -> None:
     classes = opts["classes"]
     if not isinstance(classes, dict) or not classes:
         raise SpecError(f"{where}: classes: is a mapping with at least one entry")
+    _check_perceived(where, opts.get("perceived"))
+    for name, c in classes.items():
+        if isinstance(c, dict):
+            _check_perceived(f"{where} class {name}", c.get("perceived"))
     written: set[str] = set()
     for name, c in classes.items():
         if not isinstance(c, dict):
             raise SpecError(f"{where}: class {name} must be a mapping, such as {{lines: [local]}}")
-        extra = sorted(set(c) - {"lines", "modes", "occupancy", "from", "where", "skims"})
+        extra = sorted(set(c) - {"lines", "modes", "occupancy", "from", "where", "skims", "perceived"})
         if extra:
             raise SpecError(f"{where}: class {name} has unknown keys {extra}")
         lines = c.get("lines")
@@ -618,6 +673,22 @@ def _check_common(where: str, opts: dict, skims: bool) -> None:
             if twice:
                 raise SpecError(f"{where}: two measures write the skims {twice}")
             written |= set(names)
+
+
+def _check_perceived(where: str, p) -> None:
+    if p is None:
+        return
+    shape = "{walk: 2, wait: 2, transfer: 20, ride: {local: 1.5}}"
+    if not isinstance(p, dict) or set(p) - {"walk", "wait", "transfer", "ride"}:
+        raise SpecError(f"{where}: perceived: is a mapping such as {shape}")
+    for key in ("walk", "wait"):
+        if key in p and not (_number(p[key]) and p[key] > 0):
+            raise SpecError(f"{where}: perceived: {key}: is a number above 0")
+    if "transfer" in p and not (_number(p["transfer"]) and p["transfer"] >= 0):
+        raise SpecError(f"{where}: perceived: transfer: is minutes, 0 or more")
+    ride = p.get("ride", {})
+    if not isinstance(ride, dict) or not all(_number(v) and v > 0 for v in ride.values()):
+        raise SpecError(f"{where}: perceived: ride: maps line types to factors above 0, such as {{local: 1.5}}")
 
 
 def skim_names(names) -> list[str]:

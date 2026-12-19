@@ -15,6 +15,7 @@ from choicegraph.extensions.aequilibrae.transit import (
     optimal_strategies,
     skim_transit,
     walks,
+    with_perceived,
     with_road_times,
 )
 from choicegraph.spec import SpecError
@@ -157,7 +158,7 @@ def skims(classes: dict, seg: pl.DataFrame | None = None, **more) -> dict:
     near = walks(WALKS, ZONES, np.array([10, 20, 30]), speed=3, access=0.5, transfer=0.5)
     settings = {"classes": {k: {"lines": v, "skims": dict.fromkeys(MEASURES, "X")} for k, v in classes.items()}}
     settings.update(more)
-    found = skim_transit({"AM": segments() if seg is None else seg}, near, ZONES, settings, cores=2)
+    found = dict(skim_transit({"AM": segments() if seg is None else seg}, near, ZONES, settings, cores=2))
     return {name: found[("AM", name)] for name in classes}
 
 
@@ -206,6 +207,33 @@ def test_a_class_skims_only_its_lines():
     assert got["in_vehicle on heavy_rail"][0, 1] == 0 and got["total"][0, 1] == pytest.approx(30)
 
 
+@needs_aequilibrae
+@pytest.mark.slow
+def test_riders_pick_routes_by_perceived_minutes_and_skims_keep_the_real_ones():
+    # a minute on a local bus feels like 3: B alone (15 wait + 15 ride) beats taking the first to come
+    got = skims({"all": ["local", "heavy_rail"]}, perceived={"ride": {"local": 3}})["all"]
+    assert got["first_wait"][0, 1] == pytest.approx(15) and got["in_vehicle on heavy_rail"][0, 1] == pytest.approx(15)
+    assert got["total"][0, 1] == pytest.approx(40)  # real minutes: 5 walk + 15 wait + 15 ride + 5 walk
+    # one way to zone 3: the factors and the transfer penalty change how it feels, not its minutes
+    got = skims({"bus": ["local"]}, perceived={"walk": 2, "wait": 2, "transfer": 20})["bus"]
+    assert got["total"][0, 2] == pytest.approx(45) and got["transfer_wait"][0, 2] == pytest.approx(10)
+
+
+def test_perceived_minutes_weigh_walks_waits_rides_and_later_boardings():
+    edges = pl.DataFrame(
+        {
+            "kind": ["access", "board", "board again", "ride", "ride", "transfer"],
+            "type": [None, "local", "local", "local", "heavy_rail", None],
+            "minutes": [5.0, 0.0, 0.0, 10.0, 10.0, 2.0],
+            "freq": [0.0, 0.1, 0.1, 0.0, 0.0, 0.0],
+        }
+    )
+    got = with_perceived(edges, {"walk": 2, "wait": 2, "transfer": 20, "ride": {"local": 1.5}})
+    assert got["cost"].to_list() == [10.0, 0.0, 20.0, 15.0, 10.0, 4.0]
+    assert got["pfreq"].to_list() == pytest.approx([0.0, 0.05, 0.05, 0.0, 0.0, 0.0])  # waits feel twice as long
+    assert with_perceived(edges, None)["cost"].to_list() == edges["minutes"].to_list()
+
+
 def test_buses_on_roads_take_the_roads_times_plus_their_delay():
     seg = segments().with_columns(pl.Series("road_link", [7, None, 9], pl.Int64), pl.Series("delay", [1.0, 0.0, 0.5]))
     timed = with_road_times(seg, np.array([9, 7]), np.array([4.0, 20.0]), "p")
@@ -224,6 +252,12 @@ def test_buses_on_roads_take_the_roads_times_plus_their_delay():
         ({"classes": {"bus": {"lines": ["local"]}}}, "class bus needs skims:"),
         ({"classes": {"bus": {"skims": {"fare": "F"}}}}, "has no measure 'fare'"),
         ({"classes": {"bus": {"skims": {"total": "T", "wait": ["W", "T"]}}}}, r"two measures write the skims \['T'\]"),
+        ({"perceived": {"walk": 0}}, "perceived: walk: is a number above 0"),
+        ({"perceived": {"stairs": 2}}, "perceived: is a mapping such as"),
+        (
+            {"classes": {"bus": {"skims": {"total": "T"}, "perceived": {"ride": {"local": -1}}}}},
+            "perceived: ride: maps",
+        ),
     ],
 )
 def test_bad_transit_skim_settings_are_refused(changes, error):

@@ -17,9 +17,9 @@ uv run python benchmarks/aequilibrae/transit.py /tmp/cache examples/mtc_small/in
 uv run choicegraph run examples/mtc_small --option data_dir=/tmp/asim/prototype_mtc/data --name mtc_small
 ```
 
-It takes about three minutes on 4 cores once its kernels are compiled (about 17 s a pass go to the transit skims and
+It takes about two minutes on 4 cores once its kernels are compiled (about 17 s a pass go to the transit skims and
 11 s to the transit assignment), and peaks under 1.1 GB. The
-loop stops after six passes, when under 1% of the car trips moved. Every pass chooses the long-term choices
+loop stops after three passes, when under 1% of the car trips moved. Every pass chooses the long-term choices
 again (accessibility, school and work location, car ownership, vehicles) on the latest
 skims, as MTC's Travel Model One does in each feedback pass; on this small sample almost no
 one changes (docs/quickstart.md has the counts).
@@ -59,17 +59,20 @@ same commit as the roads, never copied into this repository) into two tables: `t
 for each piece of each of its 1,369 lines between two nodes with its minutes and the minutes between vehicles in
 each period, and `walk_links.parquet`, the streets and station paths people walk on. It follows MTC's own
 scripts: line types by mode number, a bus's minutes on a street (the car's time and a delay a mile by area
-type), and a line's own end to end time where it gives one.
+type). Like MTC's skims, it leaves out a line's own end to end time.
 
 Each mode may ride its own line type and the ones below it (local bus; light rail and ferry; express bus; BART;
 commuter rail), as in Travel Model One, and walks at most 0.75 miles to a stop and between stops. Every pass, the
 road assignment skims each mode on the roads it found, by optimal strategies, into MTC's walk to transit skims
 (`WLK_LOC_WLK_TOTIVT` and the rest, in hundredths of a minute; `WLK_TRN_WLK` is any line). A mode's key time
 (`KEYIVT`, which says whether the mode is available) counts where at least half its riders take its key lines.
+Riders pick their lines as MTC's skims do: a minute walking or waiting feels like two, each boarding after the
+first like 20 more minutes, and a minute on another mode's line up to 1.5 (`perceived:`); the skims hold the
+real minutes.
 Fares, and drive to transit skims, are still the example's own.
 
 After the loop, `transit_assign` puts the walk to transit trips on the lines, with the last pass's bus times. It
 scales the trips by 9.7486 only (all the households of the 25 zones, no invented extra). The run's
 `outputs/aequilibrae/transit.parquet` has each piece of a line's boardings, alightings and riders by period and
-mode, and `choicegraph compare` adds up boardings and passenger hours. On the 5,000 households, about 82,000
-boardings a day (the busiest lines are Muni's 38 and 30, then the 45). Drive to transit trips are not assigned yet.
+mode, and `choicegraph compare` adds up boardings and passenger hours. On the 5,000 households, about 60,000
+boardings a day (the busiest lines are Muni's 38R, F, 30 and N). Drive to transit trips are not assigned yet.

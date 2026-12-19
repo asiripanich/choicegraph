@@ -162,9 +162,10 @@ def line_type(mode: int) -> str:
 def segments(texts: list[str], roads: pl.DataFrame, xy: dict[int, tuple[float, float]]) -> pl.DataFrame:
     """One row for each piece of each line between two nodes, in the line's order. A piece on a link
     the network has only the other way takes that link's time; one on no link (9 pieces of MTC's
-    lines) takes the straight line at STRAIGHT miles an hour. A piece of a line with no RUNTIME on a
-    road that congests names that road's link (road_link, network.py's link_id) and the minutes a bus
-    adds to a car's time on it (delay), so that its time follows the road assignment."""
+    lines) takes the straight line at STRAIGHT miles an hour. A line's RUNTIME is left out, as MTC's skims
+    leave it out (TransitSkims.job: useruntime = n). A piece on a road that congests names that road's link
+    (road_link, network.py's link_id) and the minutes a bus adds to a car's time on it (delay), so that its
+    time follows the road assignment."""
     coded = link_records(texts)
     road = {
         (a, b): (t, d, (i, delay) if not fixed else None)
@@ -204,11 +205,6 @@ def segments(texts: list[str], roads: pl.DataFrame, xy: dict[int, tuple[float, f
                     board = a > 0 and a_access != 2 if d == 0 else a > 0 and a_access != 1
                     alight = b > 0 and b_access != 1 if d == 0 else b > 0 and b_access != 2
                     pieces.append([pair[0], pair[1], bool(board), bool(alight), minutes, miles, *on_road])
-                if "RUNTIME" in rec and float(rec["RUNTIME"]) > 0:  # the line's own time end to end wins
-                    total = sum(p[4] for p in pieces if not np.isnan(p[4]))
-                    for p in pieces:
-                        p[4] *= float(rec["RUNTIME"]) / total if total else 1.0
-                        p[6], p[7] = None, 0.0  # its time is fixed, whatever the roads
                 for seq, p in enumerate(pieces):
                     rows.append([name, line_type(mode), mode, seq, *p, *headways])
     if missing:

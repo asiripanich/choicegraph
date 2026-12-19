@@ -245,7 +245,6 @@ def assign_roads(step: StepContext) -> None:
     if transit is not None:
         segments, near = lines_and_walks(step, where, list(opts["periods"]), transit["walk"], zones.astype(np.int64))
         per_minute = float(transit.get("per_minute", 1))
-        timed: dict[str, pl.DataFrame] = {}
     with step.write_skims() as w:
         ends = np.concatenate([links["from_node"].to_numpy(), links["to_node"].to_numpy()])
         missing = sorted(set(zones.tolist()) - set(ends.tolist()))
@@ -301,13 +300,10 @@ def assign_roads(step: StepContext) -> None:
                 for measure, m in skim(roads, c, done.time, sums, opts["cores"]).items():
                     w.add(names[measure], period, m)
             if transit is not None:  # the lines on the roads as assigned: a bus on a road takes its time
-                timed[period] = with_road_times(segments, links["link_id"].to_numpy(), done.time, where)
-        if transit is not None:
-            found = skim_transit(timed, near, zones.astype(np.int64), transit, int(opts["cores"]))
-            for period in timed:
-                for name, c in transit["classes"].items():
-                    for measure, names in c["skims"].items():
-                        m = found[(period, name)][measure] * (1.0 if measure == "boardings" else per_minute)
+                timed = {period: with_road_times(segments, links["link_id"].to_numpy(), done.time, where)}
+                for (_, name), found in skim_transit(timed, near, zones.astype(np.int64), transit, int(opts["cores"])):
+                    for measure, names in transit["classes"][name]["skims"].items():  # written as each is found
+                        m = found[measure] * (1.0 if measure == "boardings" else per_minute)
                         for skim_name in skim_names(names):
                             w.add(skim_name, period, m)
     if demand is None:

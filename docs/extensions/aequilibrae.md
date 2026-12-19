@@ -131,6 +131,7 @@ read one version at a time, so the two always come from the same pass):
         wait: 0.5          # the share of the headway a rider waits on average
         per_minute: 100    # the skims' units a minute (MTC's are hundredths); boardings are counts
         ride_share: 0.5    # an `in_vehicle on` time counts where this many boardings a rider are on those lines
+        perceived: {walk: 2, wait: 2, transfer: 20}   # how minutes feel when riders pick a strategy
 ```
 
 ```yaml
@@ -142,6 +143,7 @@ transit:
   rail:
     lines: [local, heavy_rail]
     skims: {in_vehicle: RAIL_TOTIVT, in_vehicle on heavy_rail: RAIL_KEYIVT, total: [RAIL_TIME, ANY_TIME]}
+    perceived: {ride: {local: 1.5}}   # for rail riders, a minute on a bus feels like 1.5
 ```
 
 A skim is what a rider can expect over the lines of the class's best strategy (optimal strategies, below): `total`
@@ -151,6 +153,12 @@ zone, and between zones no line joins within the walks, every skim is 0, as in M
 of several lines at a stop, so a line type most riders never take still adds a little time on average; `ride_share`
 writes `in_vehicle on` only where at least that many boardings a rider are on those types, as one best path would.
 The waits are split between the first and the later ones by the lines a rider could board at each stop.
+
+`perceived` sets how the minutes feel when riders pick their strategy: `walk` and `wait` multiply walking and waiting
+minutes, `ride` multiplies the minutes on each line type, and `transfer` adds minutes to every boarding after the first.
+A class's own `perceived` is laid over the step's (its `ride` factors merged by line type). Riders pick by the felt
+minutes, but the skims are the real minutes of the strategy they picked. Left out, every factor is 1 and there is no
+penalty. `aequilibrae.transit_assign` takes the same `perceived`, so riders are assigned to the lines they would pick.
 
 A piece of a line whose `road_link` names a link of the road network takes that link's time in the period plus its
 `delay` (the minutes a bus adds to a car's), so buses on streets slow down with the traffic; other pieces keep
