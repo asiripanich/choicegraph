@@ -13,7 +13,7 @@ from choicegraph.spec import SpecError
 from test_ext_activitysim_shadow import TARGETS, counts, make
 
 
-def core(tmp_path, with_="{shadow_pricing: {}}", sample=True):
+def core(tmp_path, with_="{shadow_pricing: {method: expected}}", sample=True):
     """The project with a core step (no kind) that links each worker to the zone chosen."""
     proj = make(tmp_path)
     pkg = proj / "packages" / "work"
@@ -83,7 +83,10 @@ def test_words_that_say_what_to_do(tmp_path):
     with pytest.raises(SpecError, match="name kind: activitysim.location"):
         counts(core(tmp_path / "a", with_="{shadow_pricing: {method: ctramp}}"))
     with pytest.raises(SpecError, match="unknown keys"):
-        counts(core(tmp_path / "b", with_="{shadow_pricing: {percent_tolerance: 5}}"))
+        counts(core(tmp_path / "b", with_="{shadow_pricing: {method: expected, percent_tolerance: 5}}"))
+    # the expected method is opt-in: a model step says so
+    with pytest.raises(SpecError, match="opt-in: say method: expected"):
+        counts(core(tmp_path / "c", with_="{shadow_pricing: {}}"))
 
 
 def test_a_model_with_no_sample_too_big_to_hold_is_told_to_sample(tmp_path, monkeypatch):

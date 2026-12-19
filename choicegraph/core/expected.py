@@ -5,7 +5,9 @@ The spec says what each zone supplies, by segment; the step says how to solve it
     - model: models/workplace_location.yaml
       with: {shadow_pricing: {method: expected, max_iterations: 200, damping: 1.0, tolerance: 0.005}}
 
-Every key is optional, and `with: {shadow_pricing: {}}` uses these defaults.
+The method is opt-in: a model step must say `method: expected` (ActivitySim's methods, in the
+activitysim.location kind, stay the default for location models until this one gives the same zone shares on
+MTC). The other keys are optional, with the defaults shown.
 
 How it works, in three parts:
 

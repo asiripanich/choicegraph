@@ -1199,6 +1199,11 @@ class Project:
                 raise SpecError(
                     f"{model.name}: with: shadow_pricing: is for a destination model (alternatives_from: zones)"
                 )
+            if ((step.options.get("with") or {}).get("shadow_pricing") or {}).get("method") is None:
+                raise SpecError(
+                    f"{model.name}: with: shadow_pricing: on a model step runs the core's expected method, which is "
+                    f"opt-in: say method: expected. ActivitySim's methods run with kind: activitysim.location"
+                )
             result = expected.solve(ctx, model, compiled, Solve.of_step(step.options, model.name))
         elif model.sequence is not None and model.sequence.timetable is None:
             result = self._run_plain_rounds(model, compiled, ctx)
