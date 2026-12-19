@@ -163,7 +163,9 @@ penalty. `aequilibrae.transit_assign` takes the same `perceived`, so riders are 
 A piece of a line whose `road_link` names a link of the road network takes that link's time in the period plus its
 `delay` (the minutes a bus adds to a car's), so buses on streets slow down with the traffic; other pieces keep
 their `minutes`. Each class in each period is a run of optimal strategies to every zone, so the skims cost about
-1 s a class and period on 25 zones and about 45 core-seconds on MTC's 1,454 zones (MTC's 1,369 lines).
+1 s a class and period on 25 zones and about 9 s on 4 cores on MTC's 1,454 zones (MTC's 1,369 lines): five classes
+in five periods add close to 4 minutes to each pass of the region. Each class and period is written as soon as it is
+found, so the skims never sit in memory together (the region run peaks at 2.1 GB with 50,000 households).
 
 ## Transit assignment
 

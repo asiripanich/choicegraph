@@ -29,6 +29,11 @@ limit of 10 passes, which it did not reach:
 | passes | four: 4.48%, 1.11% and 0.67% of the car trips moved after passes 2, 3 and 4, so the loop stopped on its own at the 1% rule |
 | every assignment | settled (gap under 1e-4, 45 to 54 AequilibraE iterations in the busiest period) |
 
+That run did not skim transit. Since the road assignment also skims the five walk to transit modes in each period,
+each pass takes close to 4 minutes more: on a 4-core cloud machine (2026-12-19, 50,000 households, two passes),
+`free_flow` took 247 s and each pass's `assign` 262 to 286 s, the run peaked at 2.14 GB, and the transit assignment
+after the loop took 62 s for about 2.75 million boardings a day.
+
 Nothing bigger than 50,000 households was run with the loop: with `--households all` (2.8 million) the memory grows
 with the population, so that run belongs on a machine with much more than 16 GB. [docs/mtc-loop.md](../../docs/mtc-loop.md)
 walks through this run with its output, and `docs/capture_mtc_loop.py WORK OUT_DIR` captures it again.
