@@ -31,7 +31,9 @@ To edit a spec or a coefficients file, use the `choicegraph-specs` skill.
    The import takes seconds and copies no data. It writes over any file of the same name in `OUT`,
    including one you edited, and leaves `inputs/` and `runs/` alone: import into a new folder, put it
    under git before you edit, and import into a scratch folder to see the report again.
-2. **Read `OUT/import_report.md`.** Start with its first line (rows converted, models not imported), then:
+2. **Read `OUT/import_report.md`.** It can be tens of KB, mostly the -999 table at its end: read its first line
+   (rows converted, models not imported) and the Models, Rows not converted and Notes sections, and skim the rest.
+   The step count it prints ("28 steps") counts Python steps too, so it can exceed the "27 models" that `lint` counts.
    - *Models*: a note `no choicegraph step` or `not imported` means the model is still to do.
    - *Rows not converted*: each row with the reason. A step with rows here has `not_imported:` in its
      spec, so `choicegraph lint` fails until you write them as terms and delete the key.
@@ -48,18 +50,24 @@ To edit a spec or a coefficients file, use the `choicegraph-specs` skill.
    - A `rename_columns` entry whose column the input file lacks: ActivitySim skips it, choicegraph
      stops the run. Delete that line under `inputs.TABLE.rename`.
    - The importer does not add `write_tables` (the final tables): see step 6.
-   - `choicegraph lint` notes "kernel is given from NumPy" and "read by nothing" are not errors.
+   - `choicegraph lint` notes "kernel is given from NumPy" and "read by nothing" (a constant the import
+     kept that no spec reads) are not errors; delete the constant if you like.
+   - A lint note "coefficient X is at or below -999 in N rows" is a coefficient that still acts as "unavailable".
+     It is not an error: leave it unless the user wants availability written as a rule (then add an
+     `availability:` line for those alternatives and delete the row), and mention it.
 4. **Point the inputs at the data.** `inputs:` in project.yaml names a file for each table; the
    options `data_dir` (default `inputs/`) and `skim_store` say where. Put `households`, `persons`,
    `land_use` (any of `.csv` or `.parquet`) and `skims.omx` in `OUT/inputs/`, or change `data_dir`.
-   `choicegraph lint OUT` lists required columns that the files lack. The page on `inputs:` is
+   `choicegraph lint OUT` lists the columns the steps read that the input files lack (without data files
+   it prints only the general note that N columns must come from the inputs). The page on `inputs:` is
    https://cg.amarin.dev/models/inputs.html (renames, links, draws).
 5. **Run it small.** `choicegraph run OUT --option households=5000` (`--no-compile` skips
    compiling the kernels first, for a few hundred households; a first run otherwise spends about a minute on it). If it fails, read
    the message: it names the file and line. A column that no table has means an annotate or
    preprocessor row was not converted or an input is missing a column.
-6. **Write the final tables.** Add a step as the last one of `packages/activitysim/package.yaml`
-   (the importer's package; the extension's starters list it the same way). The project has no
+6. **Write the final tables.** Add a step as the last item of the `steps:` list of
+   `packages/activitysim/package.yaml` (same indentation as the other `- model:` / `- use:` items; the
+   extension's starters list it the same way). The project has no
    `models/write_tables.yaml`, so name the tables inline; every column is written by default:
 
    ```yaml

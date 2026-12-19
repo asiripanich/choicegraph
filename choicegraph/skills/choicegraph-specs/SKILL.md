@@ -19,7 +19,8 @@ Read a reference page when you need its rules, not all of them first:
 ## Steps
 
 1. **Find the model.** A package lists its models under `steps:` in `packages/NAME/package.yaml`
-   (`- model: models/tour_mode.yaml`). `choicegraph lint PROJECT` prints the folders and files the
+   (`- model: models/tour_mode.yaml`); a starter's steps read `- use: activitysim.tour_mode_choice`, and
+   its spec is `packages/activitysim/models/tour_mode_choice.yaml`, the same name. `choicegraph lint PROJECT` prints the folders and files the
    project is made of, and `choicegraph config PROJECT` prints each `project.yaml` value with the file it
    came from. A project that `extends:` another finds a file in its own `packages/NAME/` first, then
    in each parent, then in the installed extension. To change a spec the project does not hold,
@@ -27,17 +28,31 @@ Read a reference page when you need its rules, not all of them first:
    replaces the parent's.
 2. **Find the columns a term can read.** `choicegraph tables PROJECT` lists every table with its
    columns, units, codes and links. `choicegraph trace PROJECT tours.cars` says where a column comes
-   from and which steps use it. Never invent a column name: a name that no table has stops `lint`.
-3. **Edit the spec and the CSV together.** The rules below are the ones most often broken.
-4. **Check how it reads.** `choicegraph spec show SPEC` prints one row per term and one column per
+   from and which steps use it. Never invent a column name: a name that no table has stops `lint`. A
+   skim name (`od.X`) is not checked by `lint`: a misspelt one stops only the run, with "no skim named".
+   `tables` lists a column's unit; a skim's unit is the data's (the project README names it), so check it
+   before you write a number against it, and say in your answer which unit you assumed.
+3. **Look before you add.** Read the spec for a term or clause that already does what was asked
+   (`grep -i parking packages/*/models/NAME.*`). A starter's model often has one, and a second term
+   double-counts; a limit such as a walk distance may already sit in `availability:`, so change that
+   clause instead of adding another. A spec file can serve several models and purposes (the one
+   `trip_mode_choice` spec serves every purpose; `tour_mode_choice` also serves the at-work subtour
+   model): say which models your edit reaches. When the ask names a model loosely ("trip mode"), take
+   the model of that name, and say that you did.
+4. **Edit the spec and the CSV together.** The rules below are the ones most often broken. Read the CSV's
+   header first: some files have no `note` column, so a row needs exactly as many fields as the header
+   has, and a note that holds a comma goes in double quotes.
+5. **Check how it reads.** `choicegraph spec show SPEC` prints one row per term and one column per
    alternative, with the coefficient's value in each cell and a blank where the term does not enter.
-   `choicegraph coefficients SPEC NAME` prints one parameter by key and alternative.
-5. **Lint until clean.** `choicegraph lint PROJECT` checks every spec and coefficient file without
+   `choicegraph coefficients SPEC NAME` prints one parameter by key and alternative. SPEC is the path of
+   the `.yaml` file (`packages/NAME/models/tour_mode.yaml`), not a model name; both commands read the
+   `constants.yaml` of the project the file sits in.
+6. **Lint until clean.** `choicegraph lint PROJECT` checks every spec and coefficient file without
    loading data, and names the file and line of each problem.
-6. **Run it small.** `choicegraph run PROJECT --option households=1000` (the option and the data come
+7. **Run it small.** `choicegraph run PROJECT --option households=1000` (the option and the data come
    from the project; its README says how to get the data), then `choicegraph explain RUN MODEL` to see
    why choosers chose what they chose. Check that the shares moved the way the change should move them.
-7. **A new model** also needs its step: add `- model: models/NAME.yaml` to `steps:` in `package.yaml`,
+8. **A new model** also needs its step: add `- model: models/NAME.yaml` to `steps:` in `package.yaml`,
    and make sure the package is in `run:` of `project.yaml`. Lint reports a spec that no step uses.
 
 ## Rules that bite
@@ -57,6 +72,9 @@ Read a reference page when you need its rules, not all of them first:
 - **Fixed numbers are constants, not coefficients.** Write `c.cost_per_mile` and give the number in
   `constants.yaml`. A coefficient is an estimated value (calibration changes it); a constant never changes.
 - **Values never go in the spec.** A `p.` name needs a `coefficients:` CSV with a row for it.
+- **Never invent an estimated value.** A new coefficient has no right value until the model is estimated
+  or calibrated. Ask the user for it, or write `0` (the model is then unchanged), and tell the user that it
+  is a placeholder. A value that was in the file before and went missing may be in `runs/` or git.
 - **A parameter indexed by data** (`p.asc[hh.income_group, alt]`) needs a row for each value in the
   CSV's `index` column, joined with `/` for several keys; `*` matches any value. Name a key once under
   `keys:` and write `p.b[purpose]`.
@@ -113,4 +131,6 @@ After the edit run `choicegraph spec show` on the file, then `choicegraph lint`.
 ## Tell the user
 
 Say which files you changed, what `lint` said, and what the small run's shares showed. Say so when
-you could not run (no data): a spec that lints clean has not been run.
+you could not run (no data): a spec that lints clean has not been run, and `lint` cannot tell whether a
+threshold or a coefficient is right. Say which models the edit reaches, which unit you assumed, and which
+coefficient values are placeholders.

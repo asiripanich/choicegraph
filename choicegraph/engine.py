@@ -127,7 +127,14 @@ def load_coefficients(path: str | Path) -> pl.DataFrame:
     index, and "walk|bike" matches either value. The most specific row (fewest "*")
     wins, separately for each alternative.
     """
-    df = pl.read_csv(path, comment_prefix="#", infer_schema_length=0)
+    try:
+        df = pl.read_csv(path, comment_prefix="#", infer_schema_length=0)
+    except pl.exceptions.ComputeError as exc:
+        first = str(exc).splitlines()[0]
+        raise SpecError(
+            f"{path}: cannot read the coefficients CSV ({first}); a row has more fields than the header, "
+            f"often a comma in a note: put the note in double quotes"
+        ) from exc
     return _normalise_coefs(df, str(path))
 
 

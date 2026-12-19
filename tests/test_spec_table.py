@@ -218,6 +218,25 @@ def test_spec_show_joins_the_terms_and_their_coefficients(tmp_path, capsys):
     assert [c.strip() for c in rows[2].strip("│").split("┆")] == ["p.b * hh.cars", "-1.25", "-1.25", "-1.25"]
 
 
+def test_spec_show_and_coefficients_read_the_constants_of_the_project_the_spec_sits_in(tmp_path, capsys):
+    (tmp_path / "project.yaml").write_text("name: p\npackages: []\nseed: 1\nrun: []\n")
+    (tmp_path / "constants.yaml").write_text("cost_per_mile: 0.2\n")
+    (tmp_path / "m.csv").write_text("name,index,value,bus\nasc,,,0.4\n")
+    (tmp_path / "m.yaml").write_text(
+        "model: m\nunit: tours\ncoefficients: m.csv\nalternatives: [car, bus]\n"
+        "utilities:\n  - p.asc[alt]\n  - c.cost_per_mile * hh.cars\n"
+    )
+    assert cli(["spec", "show", str(tmp_path / "m.yaml")]) == 0
+    assert "c.cost_per_mile" in capsys.readouterr().out
+    assert cli(["coefficients", str(tmp_path / "m.yaml"), "asc"]) == 0
+
+
+def test_a_coefficients_row_with_too_many_fields_names_the_file(tmp_path):
+    (tmp_path / "m.csv").write_text("name,index,value\nb,,-1.25,a note, with a comma\n")
+    with pytest.raises(SpecError, match=r"m\.csv.*double quotes"):
+        load_coefficients(tmp_path / "m.csv")
+
+
 def test_coefficient_table_by_key_and_alternative(tmp_path, capsys):
     (tmp_path / "m.csv").write_text("name,index,value,bus,walk\nasc,low,,0.4,0.4\nasc,*,,-0.3,0.6\nb,,1,,\n")
     (tmp_path / "m.yaml").write_text(

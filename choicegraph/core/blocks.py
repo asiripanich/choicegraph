@@ -286,7 +286,7 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
                 if reads_split:
                     plan.problems.append(
                         f"--blocks: {planned} changes nothing in the world and reads {', '.join(reads_split)}, "
-                        "which blocks divide between them, so it would see one block's households only" + SUMMARY_HINT
+                        "which blocks divide between them, so it would see one block's households only." + SUMMARY_HINT
                     )
                 elif loop is not None:
                     planned.phase, planned.why = ONCE, "runs once a pass, after the blocks"
@@ -296,7 +296,7 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
                 plan.problems.append(
                     f"--blocks: {planned} reads {', '.join(reads_split)} (which blocks divide between them) and "
                     f"writes {', '.join(whole)} (which every block holds whole), so each block would write its own "
-                    "households' answer" + SUMMARY_HINT
+                    "households' answer." + SUMMARY_HINT
                 )
     if plan.loop is not None:
         _check_loop_order(plan)
