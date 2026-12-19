@@ -14,18 +14,6 @@ STARTER = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "pr
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "mtc_small"
 
 
-def _steps(project: Path) -> list[dict]:
-    return yaml.safe_load((project / "packages" / "activitysim" / "package.yaml").read_text())["steps"]
-
-
-def _unstaged(step: dict) -> dict:
-    step = {k: v for k, v in step.items() if k != "stage"}  # a loop's steps have no stages
-    with_ = {
-        k: v for k, v in step.get("with", {}).items() if k != "shadow_pricing"
-    }  # the example's samples are too small for it
-    return {**{k: v for k, v in step.items() if k != "with"}, **({"with": with_} if with_ else {})}
-
-
 @pytest.mark.slow  # reading 33 specs takes several seconds
 def test_lints_clean():
     d = describe(EXAMPLE)
@@ -35,7 +23,6 @@ def test_lints_clean():
 def test_extends_the_starter_and_holds_only_what_it_changes():
     files = sorted(str(p.relative_to(EXAMPLE)) for p in (EXAMPLE / "packages").rglob("*") if p.is_file())
     assert files == [
-        "packages/activitysim/package.yaml",
         "packages/aequilibrae/entities.yaml",
         "packages/aequilibrae/models/classes.yaml",
         "packages/aequilibrae/package.yaml",
@@ -49,11 +36,17 @@ def test_extends_the_starter_and_holds_only_what_it_changes():
 
 
 def test_the_demand_package_is_the_starters_but_for_shadow_pricing():
-    """The assignment is in the aequilibrae package, so activitysim holds none of it: the starter's models,
-    stage for stage, without the shadow pricing that the example's samples are too small for."""
-    steps, starter = _steps(EXAMPLE), _steps(STARTER)
-    assert [_unstaged(s) for s in steps] == [_unstaged(s) for s in starter]
-    assert [s["stage"] for s in steps if "stage" in s] == [s["stage"] for s in starter if "stage" in s]
+    """The assignment is in the aequilibrae package, so activitysim holds none of it: the starter's steps, with
+    steps: in project.yaml taking out the shadow pricing that the example's samples are too small for."""
+    steps = ProjectDecl.load(EXAMPLE).declarations(["activitysim"]).packages["activitysim"].steps
+    starter = ProjectDecl.load(STARTER).declarations().packages["activitysim"].steps
+    assert [(s.label, s.stage) for s in steps] == [(s.label, s.stage) for s in starter]
+    changed = {"school_location", "workplace_location"}
+    assert {s.label for s in starter if "shadow_pricing" in (s.options.get("with") or {})} == changed
+    for mine, theirs in zip(steps, starter, strict=True):
+        if mine.label in changed:
+            theirs.options["with"] = {k: v for k, v in theirs.options["with"].items() if k != "shadow_pricing"}
+        assert mine.options == theirs.options, mine.label
 
 
 @pytest.mark.slow  # reading 33 specs takes several seconds

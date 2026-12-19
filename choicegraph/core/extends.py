@@ -8,7 +8,8 @@ cycle is an error. Two things are looked up through the chain, nothing else:
 
 - project.yaml. A key the child sets replaces the parent's whole, except `options:` and
   `inputs:`, which merge by key (the child's entry wins; a new key comes after the parent's
-  keys, which is the order tables load in). There is no other deep merge.
+  keys, which is the order tables load in), and `steps:`, the changes to single steps of the packages
+  (core.step_changes), where the child's change of a step applies after the parent's.
 - Package files. `package_roots` (core.extensions) looks a file up in the project's
   `packages/<name>/`, then each parent's, then the installed extension, first match wins. The
   exception is `entities.yaml`: every folder's file is used and each adds to the ones below it
@@ -29,7 +30,7 @@ from pathlib import Path
 
 from .._yaml import load_yaml
 from ..spec import SpecError
-from . import entity_files, extensions
+from . import entity_files, extensions, step_changes
 
 KEY = "extends"
 MERGED = ("options", "inputs")  # the project.yaml keys that merge by key; every other key replaces whole
@@ -120,14 +121,17 @@ def resolve(folder: str | Path) -> Resolved:
         for key, value in raw.items():
             if key == KEY:
                 continue
-            if key in MERGED and isinstance(value, dict) and isinstance(merged.get(key), dict):
+            if key == step_changes.KEY and isinstance(value, dict) and isinstance(merged.get(key), dict):
+                merged[key] = step_changes.combine(merged[key], value)
+                origins.update({f"{key}.{k}": layer.label for k in value})
+            elif key in MERGED and isinstance(value, dict) and isinstance(merged.get(key), dict):
                 merged[key] = {**merged[key], **value}
                 origins.update({f"{key}.{k}": layer.label for k in value})
             else:
                 merged[key] = value
                 for stale in [o for o in origins if o.startswith(f"{key}.")]:
                     del origins[stale]  # a replaced block takes its entries' origins with it
-                if key in MERGED and isinstance(value, dict):
+                if (key in MERGED or key == step_changes.KEY) and isinstance(value, dict):
                     origins.update({f"{key}.{k}": layer.label for k in value})
                 else:
                     origins[key] = layer.label
@@ -153,19 +157,22 @@ def package_files(root: Path) -> list[Path]:
 
 
 # --------------------------------------------------------------------------- saying what is replaced
-def report(chain: list[Layer], packages: list[str]) -> list[str]:
+def report(chain: list[Layer], packages: list[str], changes: dict[str, dict] | None = None) -> list[str]:
     """What the project at the head of the chain does to the files below it: its parents' and
     the installed extension's. One line for the chain, one per package that has replaced or added
-    files, and a note for a file identical to the one it replaces. Empty for a project that
-    extends nothing and replaces nothing."""
+    files or whose steps project.yaml's steps: changes (`changes`, {package: {label: change}}), and a note
+    for a file identical to the one it replaces. Empty for a project that extends nothing and replaces nothing."""
     lines: list[str] = []
     notes: list[str] = []
     if len(chain) > 1:
         lines.append("extends " + " -> ".join(layer.label for layer in chain[1:]))
     installed = extensions.installed()
     for name in packages:
+        changed = list((changes or {}).get(name) or {})
         own = chain[0].folder / "packages" / name
         if not own.is_dir():
+            if changed:
+                lines.append(f"packages/{name}: steps: changes {_shown(changed)}")
             continue
         below: list[tuple[str, Path]] = [
             (layer.label, layer.folder / "packages" / name)
@@ -194,6 +201,8 @@ def report(chain: list[Layer], packages: list[str]) -> list[str]:
         ] + united
         if added and len(chain) > 1:
             parts.append(f"adds {len(added)} file{'s' if len(added) != 1 else ''}: {_shown(added)}")
+        if changed:
+            parts.append(f"steps: changes {_shown(changed)}")
         if parts:
             lines.append(f"packages/{name}: " + "; ".join(parts))
     return lines + [f"note: {n}" for n in notes]
@@ -224,7 +233,7 @@ def _value(value: object, width: int = 60) -> str:
 
 def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str]]:
     """(key, value, where it came from) for everything the project's project.yaml resolves to: each top-level key,
-    each option and each inputs: entry on its own row, and each constant of constants.yaml (constants.<name>). An option's source is project.yaml, a project it extends,
+    each option, each inputs: entry and each step change (steps:) on its own row, and each constant of constants.yaml (constants.<name>). An option's source is project.yaml, a project it extends,
     local.yaml, or --option (`overrides`)."""
     resolved = resolve(decl.config)
     rows: list[tuple[str, str, str]] = []
@@ -238,9 +247,9 @@ def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str
                         _origin(decl, overrides, name),
                     )
                 )
-        elif key == "inputs" and isinstance(value, dict):
+        elif key in ("inputs", step_changes.KEY) and isinstance(value, dict):
             rows += [
-                (f"inputs.{name}", _value(entry), resolved.origins.get(f"inputs.{name}", OWN))
+                (f"{key}.{name}", _value(entry), resolved.origins.get(f"{key}.{name}", OWN))
                 for name, entry in value.items()
             ]
         else:

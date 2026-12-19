@@ -107,7 +107,8 @@ folders named on the command line. Three things come from the parents:
 
 - **project.yaml.** A key the child writes replaces the parent's whole, except `options:`
   and `inputs:`, which merge by key (the child's entry wins, and a new entry loads after the
-  parent's). There is no other deep merge, and a key no loader reads is still an error.
+  parent's), and `steps:` (below), where the child's change of a step applies after the parent's.
+  There is no other deep merge, and a key no loader reads is still an error.
 - **Package files.** A file is looked up in the project's `packages/<name>/`, then in each
   parent's, then in the installed extension, and the first match is used. A child that writes
   `packages/activitysim/package.yaml` replaces that one file and keeps the parent's models.
@@ -120,8 +121,30 @@ folders named on the command line. Three things come from the parents:
   replaces the parent's value for that name (the nearest project wins, name by name). A child
   changes `c.costPerMile` by writing that one line, and a scenario is a child that does so.
 
+#### Changing one step
+
+To change the settings of one step, a project doesn't copy the package's `package.yaml`. It names
+the step under `steps:` in `project.yaml`, as `<package>.<step>` (the step's label, as `choicegraph graph`
+and a saved run name it: a model's spec file without `.yaml`, an extension step's name), with what changes:
+
+```yaml
+extends: activitysim/mtc
+steps:
+  activitysim.school_location:
+    with: {shadow_pricing: null}      # null takes a setting out
+  activitysim.trip_scheduling:
+    with: {max_iterations: 50}        # the step's other settings stay
+```
+
+The change is merged into the step as `package.yaml` writes it: a mapping merges key by key, a list or a
+value replaces, and `null` deletes the key (JSON merge patch). The step is then checked as if
+`package.yaml` had said so, and a name that is no step of the package is an error that `lint` reports with
+the closest names. A change can't say which step it is (`use:`, `python:`, `model:`) or move it to another
+stage; a different step list is the project's own `packages/<name>/package.yaml`. `examples/mtc_small`
+takes shadow pricing out of the starter's two location models this way.
+
 Nothing is replaced silently. `lint` and the first lines of a run list the chain, each file
-the project replaces and the files it adds, and say when a file is the same as the one it
+the project replaces and the files it adds and the steps it changes, and say when a file is the same as the one it
 replaces ("delete it"). `choicegraph config PROJECT` prints every resolved value with the
 project.yaml (or local.yaml, or `--option`) it came from, without running anything. A saved
 run's `config/` holds the resolved project.yaml (no `extends:`), the resolved constants.yaml and each package file as it
