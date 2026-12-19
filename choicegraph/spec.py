@@ -38,6 +38,7 @@ import ast
 import sys
 import copy
 import functools
+import pickle
 import hashlib
 import operator
 import re
@@ -569,6 +570,38 @@ def kept(key: tuple, make, files):
     value = make()
     _KEPT[key] = (tuple((f, file_digest(f)) for f in files(value)), value)
     return value
+
+
+def save_kept(path: str | Path) -> bool:
+    """Write everything `kept` holds in this process (parsed specs, compiled models) to one file, for the
+    processes this one starts: each takes it over with `take_kept` rather than parse and compile every spec
+    again. False, and no file, when nothing is kept or something kept cannot be pickled (the processes then
+    parse for themselves, as before)."""
+    if not _KEPT:
+        return False
+    try:
+        data = pickle.dumps(_KEPT, protocol=pickle.HIGHEST_PROTOCOL)
+    except Exception:  # noqa: BLE001 - whatever an extension's own spec may hold; nothing depends on the file
+        return False
+    Path(path).write_bytes(data)
+    return True
+
+
+def take_kept(path: str | Path) -> int:
+    """Take over what `save_kept` wrote in the process that started this one; the number of entries taken.
+    An entry is still checked against its files' content when it is asked for (`kept`), so a file edited since
+    is read again. A file that is not there, or cannot be read, gives nothing: this process parses its specs."""
+    try:
+        with open(path, "rb") as f:
+            found = pickle.load(f)
+    except Exception:  # noqa: BLE001 - a missing or unreadable file only costs the parsing it would have saved
+        return 0
+    taken = 0
+    for key, value in found.items():
+        if key not in _KEPT:
+            _KEPT[key] = value
+            taken += 1
+    return taken
 
 
 def _load_spec(path: Path, filter: str | None, name: str | None) -> ChoiceModel:

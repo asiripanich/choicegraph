@@ -81,3 +81,67 @@ def test_an_error_in_the_utilities_names_the_model_that_reads_them(tmp_path):
     for name in ("first", "second"):
         with pytest.raises(SpecError, match=f"{name}.utilities"):
             load_spec(tmp_path / "bad.yaml", name=name)
+
+
+# ---------------------------------------------------------------- handed to the processes a run starts
+def _fail(*_, **__):
+    raise AssertionError("parsed or compiled again")
+
+
+def test_what_one_process_parsed_and_compiled_another_takes_over(spec, tmp_path, monkeypatch):
+    from choicegraph import engine
+    from choicegraph import spec as specs
+
+    monkeypatch.setattr(specs, "_KEPT", {})
+    saved = tmp_path / "specs.pkl"
+    assert not specs.save_kept(saved) and not saved.exists()  # nothing kept: no file
+    compile_model(load_spec(spec))
+    assert specs.save_kept(saved)
+    monkeypatch.setattr(specs, "_KEPT", {})  # a process that has just started
+    assert specs.take_kept(saved) == 2 and specs.take_kept(saved) == 0  # the spec and its compiled model, once
+    with monkeypatch.context() as m:
+        m.setattr(specs, "_load_spec", _fail)
+        m.setattr(engine, "_compile_model", _fail)
+        model = compile_model(load_spec(spec))
+        assert model.parameter("b", ()) == 1.0 and [a.name for a in model.spec.alternatives] == ["walk", "car"]
+    (spec.parent / "c.csv").write_text("name,value\nb,2.50\n")  # an entry taken over still follows its files
+    assert compile_model(load_spec(spec)).parameter("b", ()) == 2.5
+
+
+def test_a_file_of_specs_that_cannot_be_written_or_read_only_costs_the_parsing(spec, tmp_path, monkeypatch):
+    from choicegraph import spec as specs
+
+    monkeypatch.setattr(specs, "_KEPT", {("mine",): ((), lambda: 1)})  # an extension's spec that cannot be pickled
+    assert not specs.save_kept(tmp_path / "specs.pkl") and not (tmp_path / "specs.pkl").exists()
+    monkeypatch.setattr(specs, "_KEPT", {})
+    (tmp_path / "torn.pkl").write_bytes(b"not a pickle")
+    assert specs.take_kept(tmp_path / "torn.pkl") == 0 and specs.take_kept(tmp_path / "none.pkl") == 0
+    assert compile_model(load_spec(spec)).parameter("b", ()) == 1.0
+
+
+def _kept_at_start(rank, size, job, team):
+    """In a process a job started: how many entries it holds before it reads anything, and what a spec gives."""
+    from choicegraph import engine
+    from choicegraph import spec as specs
+
+    held = len(specs._KEPT)
+    specs._load_spec = engine._compile_model = _fail
+    return held, compile_model(load_spec(job.options["spec"])).parameter("b", ())
+
+
+def test_a_process_started_for_a_job_starts_with_its_starters_specs(spec, tmp_path, monkeypatch):
+    from choicegraph import spec as specs
+    from choicegraph.core.team import SPECS, Job, hand_over_specs, run_alone
+
+    monkeypatch.setattr(specs, "_KEPT", {})
+    job = Job("p", None, "run", "micro", {"spec": str(spec)}, str(tmp_path), "")
+    assert hand_over_specs(job) is None and SPECS not in job.extra  # nothing kept, nothing handed over
+    compile_model(load_spec(spec))
+    path = hand_over_specs(job)
+    assert path is not None and path.exists() and job.extra[SPECS] == str(path)
+    try:
+        assert run_alone(job, _kept_at_start) == (2, 1.0)
+    finally:
+        path.unlink()
+    with pytest.raises(AssertionError, match="parsed or compiled again"):  # without the file, it parses
+        run_alone(Job("p", None, "run", "micro", {"spec": str(spec)}, str(tmp_path), ""), _kept_at_start)

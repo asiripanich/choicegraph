@@ -27,6 +27,7 @@ from __future__ import annotations
 import multiprocessing as mp
 import os
 import pickle
+import tempfile
 import traceback
 from dataclasses import dataclass, field
 from multiprocessing.connection import Connection, wait
@@ -173,6 +174,35 @@ class Job:
     extra: dict = field(default_factory=dict)
 
 
+# --------------------------------------------------------------------------- specs for the processes
+SPECS = "specs"  # job.extra: the file of the specs the hub parsed and compiled
+
+
+def hand_over_specs(job: Job) -> Path | None:
+    """Write the specs and compiled models this process holds (lint read them all) to a file that every process
+    started for the job takes over (`take_specs`): a spawned process starts with nothing, and parsing and
+    compiling a project's specs again costs each one seconds. The file's path, for the caller to remove when
+    the run ends; None when there was nothing to write."""
+    from ..spec import save_kept
+
+    handle, name = tempfile.mkstemp(prefix="choicegraph-specs-", suffix=".pkl")
+    os.close(handle)
+    if not save_kept(name):
+        os.unlink(name)
+        return None
+    job.extra[SPECS] = name
+    return Path(name)
+
+
+def take_specs(job: Job) -> None:
+    """In a process started for the job: take over the specs its starter parsed and compiled, if it wrote any."""
+    name = job.extra.get(SPECS)
+    if name:
+        from ..spec import take_kept
+
+        take_kept(name)
+
+
 # --------------------------------------------------------------------------- starting processes
 THREAD_VARIABLES = ("POLARS_MAX_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
 
@@ -221,6 +251,7 @@ def run_alone(job: Job, work: Callable[[int, int, Job, Team], Any], env: dict[st
 
 def _main(conn: Connection, job: Job, work) -> None:
     try:
+        take_specs(job)
         conn.send(("done", "", work(0, 1, job, ALONE)))
     except BaseException as exc:  # noqa: BLE001 - reported to the parent, which raises it
         try:
@@ -274,6 +305,7 @@ def run_team(
 def _member_main(rank: int, size: int, conn: Connection, skipped, job: Job, work) -> None:
     team = _Member(rank, size, conn, skipped)
     try:
+        take_specs(job)
         conn.send(("done", "", work(rank, size, job, team)))
     except BaseException as exc:  # noqa: BLE001 - reported to the hub, which raises it
         try:
