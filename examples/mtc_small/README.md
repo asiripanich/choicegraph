@@ -17,9 +17,9 @@ uv run python benchmarks/aequilibrae/transit.py /tmp/cache examples/mtc_small/in
 uv run choicegraph run examples/mtc_small --option data_dir=/tmp/asim/prototype_mtc/data --name mtc_small
 ```
 
-It takes about two and a half minutes on 4 cores once its kernels are compiled (about 17 s a pass go to the transit skims and
-13 s to the transit assignment), and peaks under 1.1 GB. The
-loop stops after four passes, when under 1% of the car trips moved. Every pass chooses the long-term choices
+It takes about two minutes on 4 cores once its kernels are compiled (about 17 s a pass go to the transit skims and
+8 s to the transit assignment), and peaks under 1.1 GB. The
+loop stops after three passes, when under 1% of the car trips moved. Every pass chooses the long-term choices
 again (accessibility, school and work location, car ownership, vehicles) on the latest
 skims, as MTC's Travel Model One does in each feedback pass; on this small sample almost no
 one changes (docs/quickstart.md has the counts).
@@ -59,7 +59,8 @@ same commit as the roads, never copied into this repository) into two tables: `t
 for each piece of each of its 1,369 lines between two nodes with its minutes and the minutes between vehicles in
 each period, and `walk_links.parquet`, the streets and station paths people walk on. It follows MTC's own
 scripts: line types by mode number, a bus's minutes on a street (the car's time and a delay a mile by area
-type). Like MTC's skims, it leaves out a line's own end to end time.
+type), and the stops where a line only picks riders up or only lets them off (so Golden Gate Transit carries no
+trips within San Francisco). Like MTC's skims, it leaves out a line's own end to end time.
 
 Each mode may ride its own line type and the ones below it (local bus; light rail and ferry; express bus; BART;
 commuter rail), as in Travel Model One, and walks at most 0.75 miles to a stop and between stops. Every pass, the
@@ -75,5 +76,5 @@ Fares, and drive to transit skims, are still the example's own.
 After the loop, `transit_assign` puts the walk to transit trips on the lines, with the last pass's bus times. It
 scales the trips by 9.7486 only (all the households of the 25 zones, no invented extra). The run's
 `outputs/aequilibrae/transit.parquet` has each piece of a line's boardings, alightings and riders by period and
-mode, and `choicegraph compare` adds up boardings and passenger hours. On the 5,000 households, about 73,000
+mode, and `choicegraph compare` adds up boardings and passenger hours. On the 5,000 households, about 71,000
 boardings a day (the busiest lines are Muni's 38R, F, 30 and 45). Drive to transit trips are not assigned yet.

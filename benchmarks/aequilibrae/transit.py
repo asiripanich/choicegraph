@@ -100,17 +100,22 @@ STRAIGHT = 15.0  # miles an hour of a bus between two nodes that no link joins
 
 def records(text: str) -> list[dict]:
     """The LINE and LINK records of a Cube line file: each a dict of KEY -> value, with N, the
-    nodes, as a list of (node, access) where access is 1 boarding only, 2 alighting only, 0 both."""
+    nodes, as a list of (node, access) where access is 1 boarding only, 2 alighting only, 0 both.
+    ACCESS sets the node before it; ACCESS_C sets that node and every later one until the next
+    ACCESS_C (Golden Gate Transit, for one, only picks riders up in San Francisco going north and
+    only lets them off going south, so it carries no trips within the city)."""
     text = "\n".join(line.split(";", 1)[0] for line in text.splitlines())
     text = re.sub(r'"[^"]*"', lambda m: m.group(0).replace(",", "\x01").replace(" ", "\x02"), text)
     text = re.sub(r"\s*=\s*", "=", text)
     out: list[dict] = []
+    going = 0
     for token in re.split(r"[,\s]+", text):
         if not token:
             continue
         upper = token.upper()
         if upper in ("LINE", "LINK"):
             out.append({"kind": upper, "N": []})
+            going = 0  # the ACCESS_C in force
             continue
         if not out:
             continue
@@ -119,16 +124,18 @@ def records(text: str) -> list[dict]:
             key, _, value = token.partition("=")
             key = key.upper()
             if key == "N":
-                rec["N"].append([int(value), 0])
+                rec["N"].append([int(value), going])
             elif key == "NODES":  # a-b, or a, b
                 rec["NODES"] = [int(x) for x in value.split("-") if x]
             elif key in ("ACCESS", "ACCESS_C"):
                 if rec["N"]:
                     rec["N"][-1][1] = int(value)
+                if key == "ACCESS_C":
+                    going = int(value)
             else:
                 rec[key] = value.strip('"').replace("\x01", ",").replace("\x02", " ")
         elif re.fullmatch(r"-?\d+", token) and rec["kind"] == "LINE" and rec["N"]:
-            rec["N"].append([int(token), 0])
+            rec["N"].append([int(token), going])
         elif re.fullmatch(r"\d+", token) and rec["kind"] == "LINK" and len(rec.get("NODES", ())) == 1:
             rec["NODES"].append(int(token))
     return out
