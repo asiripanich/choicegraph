@@ -19,21 +19,25 @@ transit:
     skims: {in_vehicle: WLK_LOC_WLK_TOTIVT, first_wait: WLK_LOC_WLK_IWAIT, transfer_wait: WLK_LOC_WLK_XWAIT, wait: WLK_LOC_WLK_WAIT, transfer_walk: WLK_LOC_WLK_WAUX, boardings: WLK_LOC_WLK_BOARDS}
   WALK_LRF:
     modes: [WALK_LRF]
+    key: [light_rail, ferry]  # the class's own lines: taken alone where they feel close to the best (key_within)
     perceived: {ride: {local: 1.5}}  # a minute on lines other than the class's own feels longer (TM1)
     lines: [local, light_rail, ferry]
     skims: {in_vehicle: WLK_LRF_WLK_TOTIVT, "in_vehicle on light_rail, ferry": WLK_LRF_WLK_KEYIVT, in_vehicle on ferry: WLK_LRF_WLK_FERRYIVT, first_wait: WLK_LRF_WLK_IWAIT, transfer_wait: WLK_LRF_WLK_XWAIT, wait: WLK_LRF_WLK_WAIT, transfer_walk: WLK_LRF_WLK_WAUX, boardings: WLK_LRF_WLK_BOARDS}
   WALK_EXP:
     modes: [WALK_EXP]
+    key: [express]
     perceived: {ride: {local: 1.5, ferry: 1.5, light_rail: 1.5}}
     lines: [local, light_rail, ferry, express]
     skims: {in_vehicle: WLK_EXP_WLK_TOTIVT, in_vehicle on express: WLK_EXP_WLK_KEYIVT, first_wait: WLK_EXP_WLK_IWAIT, transfer_wait: WLK_EXP_WLK_XWAIT, wait: WLK_EXP_WLK_WAIT, transfer_walk: WLK_EXP_WLK_WAUX, boardings: WLK_EXP_WLK_BOARDS}
   WALK_HVY:
     modes: [WALK_HVY]
+    key: [heavy_rail]
     perceived: {ride: {local: 1.5, express: 1.2, ferry: 1.1, light_rail: 1.1}}
     lines: [local, light_rail, ferry, express, heavy_rail]
     skims: {in_vehicle: WLK_HVY_WLK_TOTIVT, in_vehicle on heavy_rail: WLK_HVY_WLK_KEYIVT, first_wait: WLK_HVY_WLK_IWAIT, transfer_wait: WLK_HVY_WLK_XWAIT, wait: WLK_HVY_WLK_WAIT, transfer_walk: WLK_HVY_WLK_WAUX, boardings: WLK_HVY_WLK_BOARDS}
   WALK_COM:
     modes: [WALK_COM]
+    key: [commuter_rail]
     perceived: {ride: {local: 1.5, express: 1.2, ferry: 1.1, light_rail: 1.1, heavy_rail: 1.1}}
     skims:
       in_vehicle: [WLK_COM_WLK_TOTIVT, WLK_TRN_WLK_IVT]

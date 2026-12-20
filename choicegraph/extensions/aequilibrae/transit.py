@@ -43,6 +43,7 @@ from collections.abc import Iterator
 import warnings
 from dataclasses import dataclass
 from functools import partial
+from typing import Any
 
 import numpy as np
 import polars as pl
@@ -53,7 +54,7 @@ from choicegraph.data import DataError
 from choicegraph.spec import SpecError
 
 _SETTINGS = {"matrices", "periods", "classes", "walk", "cores"}
-_OPTIONAL = {"wait", "scale", "buses", "perceived"}
+_OPTIONAL = {"wait", "scale", "buses", "perceived", "ride_share", "key_within"}
 _WALK = {"speed", "access", "transfer"}
 BATCH = 256  # walks worked out at a time: 256 x the walk network's nodes of distances
 SEGMENT_COLUMNS = ["line", "type", "seq", "from_node", "to_node", "board", "alight", "minutes"]
@@ -75,11 +76,12 @@ def walks(
     zones: np.ndarray,
     stops: np.ndarray,
     speed: float,
-    access: float,
+    access: float | np.ndarray,
     transfer: float,
 ) -> Walks:
     """The shortest walks along `links` (from_node, to_node, distance) from each zone to the stops
-    within `access` miles, back, and between stops within `transfer` miles (a stop to itself too)."""
+    within `access` miles (one distance, or one for each stop), back, and between stops within
+    `transfer` miles (a stop to itself too)."""
     from scipy.sparse import csr_matrix
     from scipy.sparse.csgraph import dijkstra
 
@@ -90,13 +92,14 @@ def walks(
     graph = csr_matrix((links["distance"].to_numpy().astype(np.float64) + 1e-9, (a, b)), shape=(len(nodes),) * 2)
     stop_at = np.searchsorted(nodes, stops)
 
-    def near(sources: np.ndarray, limit: float, reverse: bool) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    def near(sources: np.ndarray, limit, reverse: bool) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         g = graph.T.tocsr() if reverse else graph
+        each = np.broadcast_to(np.asarray(limit, np.float64), stops.shape)  # the farthest walk to each stop
         found = []
         for k in range(0, len(sources), BATCH):  # a batch's distances to every node at a time, not all sources'
             batch = sources[k : k + BATCH]
-            d = dijkstra(g, indices=np.array([at[int(s)] for s in batch]), limit=limit)[:, stop_at]
-            i, j = np.nonzero(np.isfinite(d))
+            d = dijkstra(g, indices=np.array([at[int(s)] for s in batch]), limit=float(each.max()))[:, stop_at]
+            i, j = np.nonzero(d <= each)
             found.append((batch[i], stops[j], d[i, j] / speed * 60))
         if not found:
             return np.array([]), np.array([]), np.array([])
@@ -385,13 +388,61 @@ def transit_skims(
     ride_share: float = 0.0,
     perceived: dict | None = None,
     cores: int = 1,
+    key: list[str] | None = None,
+    key_within: float = 0.0,
 ) -> dict[str, np.ndarray]:
     """Each measure (MEASURES, or "in_vehicle on TYPES") between every two zones (in `zones`' order) on
-    the strategies of the edges `usable` allows (edges with the type of each piece's line, typed()): the expected minutes or boardings over the lines a
-    rider takes. 0 within a zone and between zones no line joins within the walks, as MTC's skims have.
-    An "in_vehicle on" measure is 0 where fewer than `ride_share` boardings a rider are on those types: a
-    strategy may wait for any of several lines, so a line type most riders never take still adds a little
-    time on average, where one best path (MTC's skims) would add none."""
+    the strategies of the edges `usable` allows (edges with the type of each piece's line, typed()): the
+    expected minutes or boardings over the lines a rider takes. 0 within a zone and between zones no line
+    joins within the walks, as MTC's skims have. An "in_vehicle on" measure is 0 where fewer than
+    `ride_share` boardings a rider are on those types: a strategy may wait for any of several lines, so a
+    line type most riders never take still adds a little time on average, where one best path (MTC's
+    skims) would add none.
+
+    With `key` (the class's own line types), where too few riders board them, the skims are of the
+    best strategy on the key lines alone if it feels at most `key_within` minutes longer: MTC's skims
+    take a mode's own lines where they come close, as its riders do."""
+    best = _one_strategy(edges, dest_node, zones, usable, measures, ride_share, perceived, cores, key)
+    if not key:
+        return best["value"]
+    alone = _one_strategy(
+        edges, dest_node, zones, usable & on_key_lines(edges, key), measures, ride_share, perceived, cores, key
+    )
+    near = alone["ok"] & (alone["felt"] <= best["felt"] + key_within)
+    use = near & (best["key_boards"] < max(ride_share, 1e-9))  # the key lines alone, where the best misses them
+    return {m: np.where(use, alone["value"][m], best["value"][m]) for m in measures}
+
+
+def on_key_lines(edges: pl.DataFrame, key: list[str]) -> np.ndarray:
+    """The walks and the pieces of the `key` line types among typed() edges."""
+    return (
+        edges["kind"].is_in(["access", "egress", "transfer"]) | edges["type"].is_in(key).fill_null(False)
+    ).to_numpy()
+
+
+def key_pairs(
+    edges: pl.DataFrame,
+    dest_node: int,
+    zones: np.ndarray,
+    usable: np.ndarray,
+    key: list[str],
+    ride_share: float,
+    key_within: float,
+    perceived: dict | None,
+    cores: int,
+) -> np.ndarray:
+    """Where (zones x zones) a class's riders take its key lines alone, as transit_skims skims them."""
+    best = _one_strategy(edges, dest_node, zones, usable, [], ride_share, perceived, cores, key)
+    alone = _one_strategy(
+        edges, dest_node, zones, usable & on_key_lines(edges, key), [], ride_share, perceived, cores, key
+    )
+    return alone["ok"] & (alone["felt"] <= best["felt"] + key_within) & (best["key_boards"] < max(ride_share, 1e-9))
+
+
+def _one_strategy(edges, dest_node, zones, usable, measures, ride_share, perceived, cores, key) -> dict:
+    """transit_skims on one set of edges: the measures, where a strategy joins two zones (ok), how long
+    it feels (felt: the perceived minutes, waits included) and the boardings a rider makes on `key`'s
+    line types (key_boards)."""
     mine = with_perceived(edges.filter(pl.Series(usable)), perceived)
     kind, minutes = mine["kind"], mine["minutes"].to_numpy()
     # the wait at a stop if every line the class may board there came: the shares of first and later waits
@@ -412,13 +463,21 @@ def transit_skims(
         "w_first": np.where(kind == "board", wait, 0.0),
         "w_again": np.where(kind == "board again", wait, 0.0),
     }
+    if key:
+        fields["board_key"] = (kind.is_in(BOARD) & mine["type"].is_in(key).fill_null(False)).cast(pl.Float64).to_numpy()
     on = {m: ts for m in measures if (ts := on_types(m)) is not None}
     for i, ts in enumerate(on.values()):
         typed_ = mine["type"].is_in(ts).fill_null(False)
         fields[f"ride_{i}"] = np.where((kind == "ride") & typed_, minutes, 0.0)
         fields[f"board_{i}"] = (kind.is_in(BOARD) & typed_).cast(pl.Float64).to_numpy()
+    n = len(zones)
+    out: dict[str, Any] = {
+        "value": {m: np.zeros((n, n)) for m in measures},
+        "ok": np.zeros((n, n), bool),
+        "felt": np.full((n, n), np.inf),
+        "key_boards": np.zeros((n, n)),
+    }
     present = np.isin(zones, mine["tail"].to_numpy())  # zones with a stop in reach (others have no skims)
-    out = {m: np.zeros((len(zones), len(zones))) for m in measures}
     if not present.any():
         return out
     z = zones[present]
@@ -448,7 +507,11 @@ def transit_skims(
     for measure in measures:
         block = np.zeros_like(got["trav_time"])
         block[ok] = value[measure][ok]
-        out[measure][idx] = block
+        out["value"][measure][idx] = block
+    out["ok"][idx] = ok
+    out["felt"][idx] = np.where(ok, got["trav_time"], np.inf)
+    if key:
+        out["key_boards"][idx] = np.where(ok, got["board_key"], 0.0)
     return out
 
 
@@ -465,8 +528,33 @@ def lines_and_walks(
     links = step.table("walk_links")
     stops = np.unique(segments["from_node"].to_numpy().astype(np.int64))
     stops = np.union1d(stops, segments["to_node"].to_numpy().astype(np.int64))
-    near = walks(links, zones, stops, float(walk["speed"]), float(walk["access"]), float(walk["transfer"]))
+    access = access_by_stop(segments, stops, float(walk["access"]), walk.get("access_by_type") or {})
+    near = walks(links, zones, stops, float(walk["speed"]), access, float(walk["transfer"]))
     return segments, near
+
+
+def access_by_stop(segments: pl.DataFrame, stops: np.ndarray, access: float, by_type: dict) -> np.ndarray:
+    """The farthest walk to each of `stops` (sorted): `access` miles, or the most of `by_type`'s
+    {line type: miles} for the types that stop there (as MTC walks up to 1.1 miles to a train)."""
+    out = np.full(len(stops), access)
+    if not by_type:
+        return out
+    ends = pl.concat(
+        [
+            segments.select(pl.col("from_node").alias("stop"), "type"),
+            segments.select(pl.col("to_node").alias("stop"), "type"),
+        ]
+    )
+    farther = (
+        ends.with_columns(
+            pl.col("type").replace_strict(by_type, default=access, return_dtype=pl.Float64).alias("miles")
+        )
+        .group_by("stop")
+        .agg(pl.col("miles").max())
+    )
+    at = np.searchsorted(stops, farther["stop"].to_numpy().astype(np.int64))
+    out[at] = np.maximum(out[at], farther["miles"].to_numpy())
+    return out
 
 
 def assigned_times(step: StepContext, where: str) -> dict[str, tuple[np.ndarray, np.ndarray]]:
@@ -505,7 +593,10 @@ def skim_transit(
             usable = usable_by(edges, c.get("lines"))
             share = float(settings.get("ride_share", 0.0))
             how = perceived_by(settings, c)
-            jobs[(period, name)] = partial(transit_skims, edges, dest_node, zones, usable, list(c["skims"]), share, how)
+            key, within = c.get("key"), float(settings.get("key_within", 0.0))
+            jobs[(period, name)] = partial(
+                transit_skims, edges, dest_node, zones, usable, list(c["skims"]), share, how, key=key, key_within=within
+            )
     return run_each(jobs, cores)
 
 
@@ -546,16 +637,29 @@ def assign_transit(step: StepContext) -> None:
     for period in opts["periods"]:
         edges, dest_node = graph_edges(timed(period), period, near, zones, wait)
         edges = typed(edges, segments)
-        trips = {}
+        trips, alone = {}, {}
         for name, c in opts["classes"].items():
-            usable = usable_by(edges, c.get("lines"))
+            usable, how = usable_by(edges, c.get("lines")), perceived_by(opts, c)
             m = demand.get((name, period))
-            trips[name] = (np.zeros((len(zones),) * 2) if m is None else m * scale, usable, perceived_by(opts, c))
+            m = np.zeros((len(zones),) * 2) if m is None else m * scale
+            if c.get("key") and m.sum() > 0:  # riders take the key lines alone where the skims say they do
+                share, within = float(opts.get("ride_share", 0.0)), float(opts.get("key_within", 0.0))
+                cores = int(opts["cores"])
+                use = key_pairs(edges, dest_node, zones, usable, c["key"], share, within, how, cores)
+                alone[name] = (m * use, usable & on_key_lines(edges, c["key"]), how)
+                m = m * ~use
+            trips[name] = (m, usable, how)
         done = optimal_strategies(edges, dest_node, zones, trips, int(opts["cores"]))
-        for name, lost in done.stranded.items():
+        riders, lost_by = dict(done.riders), dict(done.stranded)
+        if alone:
+            more = optimal_strategies(edges, dest_node, zones, alone, int(opts["cores"]))
+            for name in alone:
+                riders[name] = riders[name] + more.riders[name]
+                lost_by[name] = lost_by[name] + more.stranded[name]
+        for name, lost in lost_by.items():
             stranded[name] = stranded.get(name, 0.0) + lost
         minutes = timed(period).select("segment_id", "minutes")
-        out.append(_by_segment(edges, done.riders, period).join(minutes, on="segment_id", how="left"))
+        out.append(_by_segment(edges, riders, period).join(minutes, on="segment_id", how="left"))
     first = ["segment_id", "line", "type", "period", "from_node", "to_node", "minutes"]
     first += ["distance"] if "distance" in segments.columns else []
     table = pl.concat(out).join(
@@ -615,7 +719,7 @@ def check(where: str, opts: dict) -> None:
 
 
 _SKIM_SETTINGS = {"classes", "walk"}
-_SKIM_OPTIONAL = {"wait", "per_minute", "ride_share", "perceived"}
+_SKIM_OPTIONAL = {"wait", "per_minute", "ride_share", "key_within", "perceived"}
 
 
 def check_skims(where: str, opts) -> None:
@@ -625,8 +729,6 @@ def check_skims(where: str, opts) -> None:
     missing, unknown = sorted(_SKIM_SETTINGS - set(opts)), sorted(set(opts) - _SKIM_SETTINGS - _SKIM_OPTIONAL)
     if missing or unknown:
         raise SpecError(f"{where}: transit: needs {missing or 'nothing more'} and has unknown keys {unknown or 'none'}")
-    if "ride_share" in opts and not (_number(opts["ride_share"]) and 0 <= opts["ride_share"] <= 1):
-        raise SpecError(f"{where}: transit: ride_share: is a number from 0 to 1")
     if "per_minute" in opts and not (_number(opts["per_minute"]) and opts["per_minute"] > 0):
         raise SpecError(f"{where}: transit: per_minute: is a number above 0 (100 for MTC's hundredths of a minute)")
     _check_common(f"{where} transit:", opts, skims=True)
@@ -634,10 +736,20 @@ def check_skims(where: str, opts) -> None:
 
 def _check_common(where: str, opts: dict, skims: bool) -> None:
     walk = opts["walk"]
-    if not isinstance(walk, dict) or set(walk) != _WALK or not all(_number(v) and v > 0 for v in walk.values()):
-        raise SpecError(f"{where}: walk: is {{speed: 3, access: 0.75, transfer: 0.75}}, each a number above 0")
+    shape = "{speed: 3, access: 0.75, transfer: 0.75}, each a number above 0"
+    if not isinstance(walk, dict) or not _WALK <= set(walk) or set(walk) - _WALK - {"access_by_type"}:
+        raise SpecError(f"{where}: walk: is {shape}, and may have access_by_type")
+    if not all(_number(walk[k]) and walk[k] > 0 for k in _WALK):
+        raise SpecError(f"{where}: walk: is {shape}")
+    farther = walk.get("access_by_type", {})
+    if not isinstance(farther, dict) or not all(_number(v) and v > 0 for v in farther.values()):
+        raise SpecError(f"{where}: walk: access_by_type: maps line types to miles, such as {{heavy_rail: 1.1}}")
     if "wait" in opts and not (_number(opts["wait"]) and opts["wait"] > 0):
         raise SpecError(f"{where}: wait: is a number above 0")
+    if "ride_share" in opts and not (_number(opts["ride_share"]) and 0 <= opts["ride_share"] <= 1):
+        raise SpecError(f"{where}: ride_share: is a number from 0 to 1")
+    if "key_within" in opts and not (_number(opts["key_within"]) and opts["key_within"] >= 0):
+        raise SpecError(f"{where}: key_within: is minutes, 0 or more")
     classes = opts["classes"]
     if not isinstance(classes, dict) or not classes:
         raise SpecError(f"{where}: classes: is a mapping with at least one entry")
@@ -649,12 +761,13 @@ def _check_common(where: str, opts: dict, skims: bool) -> None:
     for name, c in classes.items():
         if not isinstance(c, dict):
             raise SpecError(f"{where}: class {name} must be a mapping, such as {{lines: [local]}}")
-        extra = sorted(set(c) - {"lines", "modes", "occupancy", "from", "where", "skims", "perceived"})
+        extra = sorted(set(c) - {"lines", "modes", "occupancy", "from", "where", "skims", "perceived", "key"})
         if extra:
             raise SpecError(f"{where}: class {name} has unknown keys {extra}")
-        lines = c.get("lines")
-        if lines is not None and (not isinstance(lines, list) or not all(isinstance(x, str) for x in lines)):
-            raise SpecError(f"{where}: class {name}: lines: lists line types, such as [local, heavy_rail]")
+        for setting in ("lines", "key"):
+            types = c.get(setting)
+            if types is not None and (not isinstance(types, list) or not all(isinstance(x, str) for x in types)):
+                raise SpecError(f"{where}: class {name}: {setting}: lists line types, such as [local, heavy_rail]")
         if not skims:
             continue
         given = c.get("skims")

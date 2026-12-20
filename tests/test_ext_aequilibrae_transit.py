@@ -12,8 +12,11 @@ from choicegraph.extensions.aequilibrae.transit import (
     check,
     check_skims,
     graph_edges,
+    key_pairs,
     optimal_strategies,
     skim_transit,
+    typed,
+    usable_by,
     walks,
     with_perceived,
     with_road_times,
@@ -234,6 +237,34 @@ def test_perceived_minutes_weigh_walks_waits_rides_and_later_boardings():
     assert with_perceived(edges, None)["cost"].to_list() == edges["minutes"].to_list()
 
 
+@needs_aequilibrae
+@pytest.mark.slow
+def test_a_class_takes_its_key_lines_alone_where_they_come_close():
+    # a quarter of riders take B (heavy rail): under ride_share 0.5 the best strategy has no rail time; B
+    # alone (a 15-minute wait for it) feels 11.25 minutes longer than taking the first to come
+    def rail(within: float) -> dict:
+        near = walks(WALKS, ZONES, np.array([10, 20, 30]), speed=3, access=0.5, transfer=0.5)
+        c = {"lines": ["local", "heavy_rail"], "key": ["heavy_rail"], "skims": dict.fromkeys(MEASURES, "X")}
+        settings = {"classes": {"rail": c}, "ride_share": 0.5, "key_within": within}
+        return dict(skim_transit({"AM": segments()}, near, ZONES, settings, cores=2))[("AM", "rail")]
+
+    close = rail(12.0)
+    assert close["in_vehicle on heavy_rail"][0, 1] == pytest.approx(15) and close["first_wait"][0, 1] == pytest.approx(
+        15
+    )
+    assert close["total"][0, 1] == pytest.approx(40)
+    assert close["total"][0, 2] == pytest.approx(43.75)  # no rail to zone 3: the best strategy's skims
+    far = rail(10.0)
+    assert far["in_vehicle on heavy_rail"][0, 1] == 0 and far["total"][0, 1] == pytest.approx(28.75)
+    seg = segments()
+    near = walks(WALKS, ZONES, np.array([10, 20, 30]), speed=3, access=0.5, transfer=0.5)
+    edges, dest = graph_edges(seg, "AM", near, ZONES, wait=0.5)
+    edges = typed(edges, seg)
+    usable = usable_by(edges, ["local", "heavy_rail"])
+    use = key_pairs(edges, dest, ZONES, usable, ["heavy_rail"], 0.5, 12.0, None, cores=1)
+    assert use[0, 1] and use.sum() == 1  # only 1 -> 2 (the lines run one way): the riders transit_assign puts on B
+
+
 def test_buses_on_roads_take_the_roads_times_plus_their_delay():
     seg = segments().with_columns(pl.Series("road_link", [7, None, 9], pl.Int64), pl.Series("delay", [1.0, 0.0, 0.5]))
     timed = with_road_times(seg, np.array([9, 7]), np.array([4.0, 20.0]), "p")
@@ -253,6 +284,8 @@ def test_buses_on_roads_take_the_roads_times_plus_their_delay():
         ({"classes": {"bus": {"skims": {"fare": "F"}}}}, "has no measure 'fare'"),
         ({"classes": {"bus": {"skims": {"total": "T", "wait": ["W", "T"]}}}}, r"two measures write the skims \['T'\]"),
         ({"perceived": {"walk": 0}}, "perceived: walk: is a number above 0"),
+        ({"key_within": -1}, "key_within: is minutes, 0 or more"),
+        ({"classes": {"bus": {"skims": {"total": "T"}, "key": "heavy_rail"}}}, "key: lists line types"),
         ({"perceived": {"stairs": 2}}, "perceived: is a mapping such as"),
         (
             {"classes": {"bus": {"skims": {"total": "T"}, "perceived": {"ride": {"local": -1}}}}},
