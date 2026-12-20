@@ -73,8 +73,14 @@ def reads_of(project: Project, step: StepDecl) -> list[Path]:
         for sub in getattr(compiled, "submodels", {}).values():
             add(sub.spec.coefficients)
         scenario = getattr(project.decl, "scenario", None)
-        if scenario is not None and step.label in scenario.coefficients:  # the rows the scenario changes
-            add(scenario.coefficients[step.label])
+        if scenario is not None and scenario.coefficients:  # the rows the scenario changes in a file the step reads
+            from .project import coefficient_files, rows_of
+
+            rows = rows_of(project)
+            for path in coefficient_files(compiled):
+                if path in rows:
+                    for name in rows[path][0].split(", "):
+                        add(scenario.coefficients[name])
     elif step.kind == "python":
         module(step.target)
     module(step.options.get("then"))

@@ -36,7 +36,7 @@ import yaml
 from .._yaml import load_yaml
 from ..spec import SpecError
 from . import constants as constants_file
-from . import entity_files, extends, scenarios
+from . import entity_files, extends, scenarios, summaries
 from .runplan import DEFAULT_FLOW
 
 DEFAULT_NAME = "base"
@@ -329,6 +329,7 @@ def write_config(decl, folder: str | Path) -> Path:
                     target.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy2(src / rel, target)
         _unite_entities(decl, name, dest / "packages" / name)
+        _unite_summaries(decl, name, dest / "packages" / name)
     scenario = getattr(decl, "scenario", None)
     if scenario is not None:  # the scenario's file and its coefficient CSVs, read back with the run
         folder_of = dest / scenarios.FOLDER
@@ -355,6 +356,22 @@ def _unite_entities(decl, name: str, folder: Path) -> None:
     text = yaml.safe_dump({"entities": united}, sort_keys=False, width=120)
     (folder / "entities.yaml").write_text(
         f"# the entities.yaml files of the project and the projects it extends, united\n{text}"
+    )
+
+
+def _unite_summaries(decl, name: str, folder: Path) -> None:
+    """The same for models/summaries.yaml, whose summaries and targets merge by name along the chain."""
+    files = [
+        layer.folder / "packages" / name / "models" / "summaries.yaml"
+        for layer in decl.chain
+        if (layer.folder / "packages" / name / "models" / "summaries.yaml").is_file()
+    ]
+    if len(files) < 2:
+        return
+    united = summaries.merge_files([(f, load_yaml(f.read_text()) or {}) for f in files])
+    text = yaml.safe_dump({k: v for k, v in united.items() if v}, sort_keys=False, width=120)
+    (folder / "models" / "summaries.yaml").write_text(
+        f"# the summaries.yaml files of the project and the projects it extends, united\n{text}"
     )
 
 

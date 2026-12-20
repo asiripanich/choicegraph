@@ -51,7 +51,8 @@ from .columns import CheckDecl, ColumnDecl, merge, parse_attrs, parse_checks
 from .entity_files import merge_files
 from . import step_changes
 from .runplan import STAGE_ID, check_labels
-from .summaries import Summary, parse_summaries
+from .summaries import Summary, merge_files as merge_summaries, parse_summaries
+from .targets import Target, parse_targets
 
 WEIGHT = "weight"
 
@@ -137,6 +138,7 @@ class PackageDecl:
     publishes: dict[str, MeasureDecl] = field(default_factory=dict)
     description: str = ""
     summaries: dict[str, Summary] = field(default_factory=dict)  # models/summaries.yaml, by name
+    targets: dict[str, Target] = field(default_factory=dict)  # its targets:, by the summary's name (core.targets)
 
     @property
     def stage_ids(self) -> dict[str, list[int]]:
@@ -425,10 +427,13 @@ def _load_package(
     stray = find("summaries.yaml")
     if stray is not None:  # it would be read by nothing
         raise SpecError(f"{stray}: summaries.yaml belongs in the package's models/: move it to models/summaries.yaml")
-    path = find("models/summaries.yaml")
-    if path is not None:
-        with at_file(path):
-            summaries = parse_summaries(load_yaml(path.read_text()) or {}, f"{name}/models/summaries.yaml")
+    targets: dict = {}
+    files = [r / "models" / "summaries.yaml" for r in roots if (r / "models" / "summaries.yaml").exists()]
+    if files:  # every folder's file, merged by name: a project adds a summary or a target to the extension's
+        with at_file(*files):
+            merged = merge_summaries([(f, load_yaml(f.read_text()) or {}) for f in files])
+            summaries = parse_summaries(merged, f"{name}/models/summaries.yaml")
+            targets = parse_targets(merged["targets"], summaries, find, f"{name}/models/summaries.yaml")
     return PackageDecl(
         name,
         roots,
@@ -439,6 +444,7 @@ def _load_package(
         publishes,
         raw.get("description", ""),
         summaries,
+        targets,
     )
 
 

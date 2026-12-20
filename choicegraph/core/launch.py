@@ -378,6 +378,10 @@ def _run_in_blocks(
             )
         if saved.folder:
             print(f"saved the run to {saved.folder}")
+            from .targets import lines_of
+
+            for text in lines_of(saved.folder):
+                print(f"targets: {text}")
             peaks = [v for v in outcome.phase_peaks_gb.values() if v is not None]
             saved.end("finished", peak=max(peaks) * 1e9 if peaks else None)
     except (SpecError, DataError, KeyError, ValueError) as exc:

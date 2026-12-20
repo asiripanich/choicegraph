@@ -568,6 +568,9 @@ class ModelCall:
         """This call with `new` in place of its compiled model, and what it computed kept where it does not
         read a parameter in `changed`."""
         out = ModelCall(self.project, self.package, self.step, self.spec, new, self.entity, self.shadow)
+        for kept in ("_logged", "_prepared", "_extra"):  # the rows, tables and prices this call read, not read again
+            if kept in self.__dict__:
+                out.__dict__[kept] = self.__dict__[kept]
         if self._streamed or self._replayed:  # bound in chunks or rounds: computed afresh, with nothing kept
             return out
         old, now = self._bound, None

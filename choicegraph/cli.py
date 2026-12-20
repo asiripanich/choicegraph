@@ -31,6 +31,7 @@ import time
 from dataclasses import replace
 from pathlib import Path
 
+from .core import targets
 from .core.launch import (
     Saved,
     checkpoint_project,
@@ -271,6 +272,8 @@ def cmd_lint(args) -> int:
             if f != decl.flow
         }
     )
+    if not g.problems and not any(others.values()) and args.calibration:
+        g.problems += _lint_calibration(args)
     if not g.problems and not any(others.values()):
         print(
             f"{g.name}: no problems in {len(g.packages)} packages and {n_models} models "
@@ -285,6 +288,113 @@ def cmd_lint(args) -> int:
     for p in g.problems:
         print(f"  - {p}")
     return 1
+
+
+def _lint_calibration(args) -> list[str]:
+    """`lint --calibration NAME`: what the calibration would do, said, and the problems that would stop it."""
+    from .core import calibrate, calibration
+    from .core.project import Project
+    from .core.project_decl import ProjectDecl
+
+    try:
+        cal = calibration.read(ProjectDecl.load(args.project).chain, args.calibration)
+        decl = ProjectDecl.load(args.project, flow=cal.flow or args.flow)
+        light = Project(decl, package_list(args.packages), build=False, **option_pairs(args.option, "--option"))
+    except SpecError as exc:
+        return [str(exc)]
+    found, problems = calibrate.problems(light, cal)
+    if found is None:
+        return problems
+    for line in calibrate.describe(light, found):
+        print(f"{cal.label}: {line}")
+    return []
+
+
+def cmd_calibrate(args) -> int:
+    """`choicegraph calibrate NAME`: move the coefficient rows a calibration file names until the summaries it
+    matches meet their targets, and keep the result as the scenario of its name (core.calibrate)."""
+    from .core import calibrate, calibration, runs
+    from .core.graph import describe
+    from .core.progress import memory
+    from .core.project_decl import ProjectDecl
+    from .data import DataError
+
+    say_local(args.project)
+    try:
+        cal = calibration.read(ProjectDecl.load(args.project).chain, args.calibration)
+        decl = ProjectDecl.load(args.project, flow=cal.flow)
+    except SpecError as exc:
+        print(f"stopped: {exc}")
+        return 1
+    name = args.name or cal.name
+    if args.accept:
+        try:
+            for line in calibrate.accept(decl, cal, runs.run_folder(decl.root, name)):
+                print(line)
+        except SpecError as exc:
+            print(f"stopped: {exc}")
+            return 1
+        return 0
+    try:
+        calibration.clear_scenario(decl.root, cal.name)  # the one an earlier calibration left: this one starts over
+    except SpecError as exc:
+        print(f"stopped: {exc}")
+        return 1
+    options = option_pairs(args.option, "--option")
+    problems = describe(args.project, None, options, flow=cal.flow).problems
+    if problems:
+        print("lint found problems, so nothing was run:", *problems, sep="\n  - ")
+        return 1
+    saved = Saved(argparse.Namespace(name=name, out=None, no_save=False, until=None), decl)
+    try:
+        saved.begin()
+    except SpecError as exc:
+        print(f"stopped: {exc}")
+        return 1
+    assert saved.folder is not None
+    work = saved.folder / calibrate.FOLDER / "work"
+    t = time.perf_counter()
+    try:
+        result = calibrate.run(decl, cal, work, passes=args.passes, run_id=name, **options)
+        project = result.project
+        project.name, project.config_kept = saved.name, None
+        project.save(saved.folder)
+        out = calibrate.write(result, saved.folder)
+        if not project.plan.loops:  # a loop's road times are files of the pass that made them: kept with it
+            shutil.rmtree(work, ignore_errors=True)
+        inside = int((abs(result.after - result.target) <= result.tolerance).sum())
+        print(
+            f"done in {time.perf_counter() - t:.1f} s after {len(result.passes)} passes: {inside} of "
+            f"{result.target.size} target rows inside ({calibrate._why(result.reason)})"
+        )
+        for shift, value in zip(result.plan.shifts, result.x):
+            at_limit = " (at its limit)" if value <= shift.lo + 1e-9 or value >= shift.hi - 1e-9 else ""
+            print(f"  {shift.name}: {value:+.4f}{at_limit}")
+        print(f"saved the calibrated run to {saved.folder}; what the calibration did is in {out / 'report.html'}")
+        for text in targets.lines_of(saved.folder):
+            print(f"targets: {text}")
+        if result.scenario is not None:
+            where = result.scenario.relative_to(decl.root)
+            print(
+                f"the shifts are the scenario {cal.name} ({where}): `choicegraph run --scenario {cal.name}` runs "
+                f"them, `choicegraph calibrate {cal.name} --accept` writes them into the coefficient files"
+            )
+        else:
+            print("no coefficient moved, so no scenario was written")
+        saved.end("finished", peak=memory().peak)
+    except (SpecError, DataError, KeyError, ValueError) as exc:
+        print(f"stopped: {exc}")
+        saved.end("failed", str(exc.args[0] if exc.args else exc))
+        return 1
+    except KeyboardInterrupt:
+        saved.end("stopped", "interrupted")
+        raise
+    except Exception as exc:
+        saved.end("failed", f"{type(exc).__name__}: {exc}")
+        raise
+    finally:
+        saved.close()
+    return 0
 
 
 def cmd_config(args) -> int:
@@ -614,6 +724,8 @@ def cmd_run(args) -> int:
                 written = len(list(Layout(folder_out).tables()))
                 kept += [f"{written} tables"] if written else []
                 print(f"saved {' and '.join(kept) or 'the summaries'}, with steps.csv, to {folder_out}")
+                for text in targets.lines_of(folder_out):
+                    print(f"targets: {text}")
             saved.end("checkpoint" if args.until else "finished", peak=peak)
     except (SpecError, DataError, KeyError, ValueError) as exc:
         print(f"stopped: {exc}")
@@ -856,6 +968,12 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="NAME",
         help="check the project with scenarios/NAME.yaml applied, and the coefficient rows it changes",
     )
+    lint.add_argument(
+        "--calibration",
+        metavar="NAME",
+        help="also check calibrations/NAME.yaml and say what it would do: its shifts, the steps a pass reruns "
+        "and the models each matched summary is worked out from",
+    )
     lint.add_argument("--option", action="append", help="data option, name=value, to find the skim stores (repeatable)")
     lint.add_argument(
         "--blocks",
@@ -890,6 +1008,24 @@ def build_parser() -> argparse.ArgumentParser:
         help="the run to compare it with (default: the run of its flow without a scenario, base)",
     )
     cm.set_defaults(fn=cmd_compare)
+
+    cb = sub.add_parser(
+        "calibrate",
+        help="move coefficients until summaries meet their targets: calibrate NAME reads calibrations/NAME.yaml",
+    )
+    cb.add_argument("calibration", metavar="NAME", help="a file of calibrations/, without .yaml")
+    cb.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
+    cb.add_argument("--option", action="append", help="data option, name=value, such as households=50000 (repeatable)")
+    cb.add_argument("--passes", type=int, metavar="N", help="runs from the checkpoint at most (default: the file's)")
+    cb.add_argument("--name", help="the run's name: saved to runs/NAME (default: the calibration's name)")
+    cb.add_argument(
+        "--accept",
+        action="store_true",
+        help="run nothing: write the shifts the calibration found into the coefficient files, cell by cell, and "
+        "take its scenario away",
+    )
+    cb.add_argument("--cores", metavar="N", help=CORES_HELP)
+    cb.set_defaults(fn=cmd_calibrate, flow=None)
 
     nw = sub.add_parser(
         "new", help="make a project folder from a starter: a copy of its files, or with --extends only your changes"
@@ -1124,7 +1260,7 @@ def _wanted_cores(args) -> int | None:
 
     if getattr(args, "cores", None) is not None:
         return _cores.parse(args.cores, "--cores")
-    if args.command in ("run", "compile") and args.project:
+    if args.command in ("run", "compile", "calibrate") and args.project:
         try:
             return ProjectDecl.load(args.project, flow=args.flow).cores
         except (SpecError, DataError, OSError, KeyError, ValueError):
@@ -1144,7 +1280,7 @@ def main(argv: list[str] | None = None) -> int:
             stream.reconfigure(encoding="utf-8")
     try:
         _find_what_was_left_out(args)
-        if args.command in ("run", "compile"):
+        if args.command in ("run", "compile", "calibrate"):
             code, note = _cores.apply(_wanted_cores(args), sys.argv[1:] if argv is None else None)
             if code is not None:  # the command ran again, with every thread pool sized to --cores
                 return code

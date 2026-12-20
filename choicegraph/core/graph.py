@@ -272,9 +272,9 @@ def _schema_problems(folders: list[Path], decl: Declarations, names: list[str]) 
             ("entities.yaml", "entities"),
             ("models/summaries.yaml", "summaries"),
         ):
-            # entities.yaml of every folder (each adds to the one below); any other file, the first
+            # entities.yaml and summaries.yaml of every folder (each adds to the one below); package.yaml, the first
             found = [r / fname for r in roots if (r / fname).exists()]
-            files += [(f, kind) for f in (found if kind == "entities" else found[:1])]
+            files += [(f, kind) for f in (found[:1] if kind == "package" else found)]
     for pkg in decl.packages.values():
         files += [(Path(st.target), "model") for st in pkg.steps if st.kind == "model"]
     seen: set[Path] = set()
@@ -451,6 +451,7 @@ def _describe(
         pkg = decl.packages.get(name)
         if pkg is not None:
             _check_summaries(g, decl, pkg, made)
+            _check_targets(g, pkg)
     if set(names) == set(pdecl.packages):  # some of the packages may not have every table
         g.problems += _step_problems(decl, names, made)
     for m in decl.measures.values():
@@ -892,6 +893,17 @@ def _check_summaries(g: SystemGraph, decl: Declarations, pkg: PackageDecl, made:
                     g.problems.append(
                         f"{where}: reads {s.table}.{col}, which {s.table} does not declare and no step makes"
                     )
+
+
+def _check_targets(g: SystemGraph, pkg: PackageDecl) -> None:
+    """targets: of models/summaries.yaml: each CSV has its summary's group columns, a target on every row and
+    shares that fit in their group."""
+    for name, target in pkg.targets.items():
+        try:
+            target.column(pkg.summaries[name])
+            target.rows(pkg.summaries[name])
+        except SpecError as exc:
+            g.problems.append(str(exc))
 
 
 def _summaries_under(pkg: PackageDecl, name: str) -> set[str]:

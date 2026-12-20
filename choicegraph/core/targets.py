@@ -1,0 +1,255 @@
+"""Targets: what a summary should be, beside the summary that says what the run made.
+
+    # models/summaries.yaml
+    summaries:
+      work_modes: {from: tours, where: tour_type == 'work', share_of: tour_mode}
+    targets:
+      work_modes: {file: targets/work_modes.csv, tolerance: 0.01, source: 2023 household travel survey}
+
+A target belongs to a summary of the same name. Its CSV, beside summaries.yaml, has the summary's group columns
+(a share's `within:` columns and its `share_of:` column; `by:`; `lo` and `hi` of a histogram's bins), then `target`,
+and optionally `tolerance` (that row's own), `n` (the observations behind the value) and `note`. A group with no
+row has no target.
+
+`tolerance:` is how far the model may be from the target and still be inside: a number in the value's own unit
+(0.01 of a share is one percentage point), or `5%` of the target. `value:` names the summary's column the target is
+for when it is not the usual one: `share` of a share or a histogram, the statistic otherwise.
+
+Every run that has targets writes `outputs/<package>/targets/<name>.csv`: the group columns, then `model`, `target`,
+`gap` (model less target), `tolerance`, `inside`, and `noise`, the standard deviation a drawn share has at this
+run's number of rows (so a gap of a few times the noise is not worth chasing). `choicegraph calibrate` moves
+coefficients until the rows are inside (core.calibrate).
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+
+import polars as pl
+
+from ..spec import SpecError
+from .summaries import Summary
+
+FOLDER = "targets"  # outputs/<package>/targets/<name>.csv
+KEYS = {"file", "tolerance", "source", "value", "description"}
+EXTRA = ("tolerance", "n", "note")  # a target CSV's optional columns
+_PERCENT = re.compile(r"^\s*([0-9]*\.?[0-9]+)\s*%\s*$")
+
+
+@dataclass(frozen=True)
+class Target:
+    """One entry of targets:, read and checked but for its file's rows."""
+
+    name: str  # the summary it is for
+    file: Path
+    tolerance: float
+    relative: bool  # tolerance is a share of the target (5%), not a number in the value's unit
+    source: str | None = None
+    value: str | None = None  # the summary's column (None: the usual one)
+    where: str = ""  # how messages name the entry
+
+    def column(self, summary: Summary) -> str:
+        """The summary's column the target is for."""
+        if self.value is not None:
+            return self.value
+        if summary.kind in ("share_of", "bins"):
+            return "share"
+        if summary.kind == "stat":
+            return str(summary.stat)
+        raise SpecError(f"{self.where}: a Python summary's target needs value:, the column of its table it is for")
+
+    def groups(self, summary: Summary, columns: list[str]) -> list[str]:
+        """The columns a target row is matched to the summary's rows on. columns: the target CSV's."""
+        if summary.kind == "share_of":
+            return [*summary.by, str(summary.share_of)]
+        if summary.kind == "bins":
+            return [*summary.by, "lo", "hi"]
+        if summary.kind == "stat":
+            return list(summary.by)
+        return [c for c in columns if c not in ("target", *EXTRA)]
+
+    def rows(self, summary: Summary) -> pl.DataFrame:
+        """The target CSV: its group columns, `target`, and `tolerance` as a number in the value's unit on every row."""
+        try:
+            df = pl.read_csv(self.file, comment_prefix="#", infer_schema_length=None)
+        except (pl.exceptions.PolarsError, OSError) as exc:
+            raise SpecError(f"{self.where}: cannot read {self.file.name}: {exc}") from None
+        groups = self.groups(summary, df.columns)
+        missing = [c for c in (*groups, "target") if c not in df.columns]
+        unknown = [c for c in df.columns if c not in (*groups, "target", *EXTRA)]
+        if missing or unknown:
+            raise SpecError(
+                f"{self.where}: {self.file.name} has the columns {', '.join([*groups, 'target'])} "
+                f"(and optionally {', '.join(EXTRA)}); got {', '.join(df.columns)}"
+            )
+        if df.is_empty():
+            raise SpecError(f"{self.where}: {self.file.name} has no rows")
+        try:
+            df = df.with_columns(pl.col("target").cast(pl.Float64, strict=True))
+        except pl.exceptions.PolarsError:
+            raise SpecError(f"{self.where}: {self.file.name}: target is a number on every row") from None
+        if df["target"].is_null().any() or (groups and df.select(groups).is_duplicated().any()):
+            raise SpecError(f"{self.where}: {self.file.name}: every row has a target, and each group has one row")
+        default = pl.col("target").abs() * self.tolerance if self.relative else pl.lit(self.tolerance)
+        if "tolerance" in df.columns:  # a row's own: a number, or 5%
+            own = [_tolerance(v, f"{self.where}: {self.file.name}: tolerance") for v in df["tolerance"].to_list()]
+            df = df.with_columns(
+                __tol=pl.Series([None if t is None else t[0] for t in own], dtype=pl.Float64),
+                __rel=pl.Series([None if t is None else t[1] for t in own], dtype=pl.Boolean),
+            )
+            df = df.with_columns(
+                tolerance=pl.when(pl.col("__tol").is_null())
+                .then(default)
+                .when(pl.col("__rel"))
+                .then(pl.col("target").abs() * pl.col("__tol"))
+                .otherwise(pl.col("__tol"))
+            ).drop("__tol", "__rel")
+        else:
+            df = df.with_columns(tolerance=default)
+        if summary.kind in ("share_of", "bins") and self.column(summary) == "share":
+            by = list(summary.by)
+            total = df.group_by(by).agg(pl.col("target").sum()) if by else df.select(pl.col("target").sum())
+            if (total["target"] > 1 + 1e-6).any() or (df["target"] < 0).any():
+                raise SpecError(
+                    f"{self.where}: {self.file.name}: target shares are between 0 and 1 and add up to at most 1 "
+                    f"within {', '.join(by) if by else 'the table'}"
+                )
+        return df
+
+
+def _tolerance(raw, where: str) -> tuple[float, bool] | None:
+    """(the number, whether it is a share of the target) of a tolerance as written: 0.01 or '5%'. None for a blank."""
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
+        return None
+    if isinstance(raw, bool):
+        raise SpecError(f"{where}: is a number such as 0.01, or a share of the target such as 5%; got {raw!r}")
+    if isinstance(raw, (int, float)):
+        value, relative = float(raw), False
+    else:
+        m = _PERCENT.match(str(raw))
+        try:
+            value, relative = (float(m[1]) / 100, True) if m else (float(str(raw)), False)
+        except ValueError:
+            raise SpecError(
+                f"{where}: is a number such as 0.01, or a share of the target such as 5%; got {raw!r}"
+            ) from None
+    if not value > 0:
+        raise SpecError(f"{where}: is above 0; got {raw!r}")
+    return value, relative
+
+
+def parse_targets(
+    raw: dict, summaries: dict[str, Summary], find: Callable[[str], Path | None], where: str
+) -> dict[str, Target]:
+    """targets: of a package's summaries.yaml. find: a file of the package by its path from the package folder, from
+    the nearest folder that has it (a project's own, then the ones it extends), as every package file is found."""
+    if not isinstance(raw, dict):
+        raise SpecError(f"{where}: targets: maps a summary's name to its target, such as {{file: targets/x.csv}}")
+    out = {}
+    for name, body in raw.items():
+        at = f"{where}: targets.{name}"
+        if name not in summaries:
+            raise SpecError(f"{at}: there is no summary {name}; a target is for a summary of the same name")
+        if not isinstance(body, dict) or not isinstance(body.get("file"), str):
+            raise SpecError(f"{at}: needs file:, a CSV beside summaries.yaml, such as file: targets/{name}.csv")
+        unknown = sorted(set(body) - KEYS)
+        if unknown:
+            raise SpecError(f"{at}: unknown keys {unknown}; a target takes {sorted(KEYS)}")
+        if "tolerance" not in body:
+            raise SpecError(
+                f"{at}: needs tolerance:, how far the model may be from the target: a number in the value's unit "
+                f"(0.01 of a share is one percentage point) or a share of the target (5%)"
+            )
+        found = _tolerance(body["tolerance"], f"{at}.tolerance")
+        if found is None:
+            raise SpecError(f"{at}.tolerance: is a number such as 0.01, or a share of the target such as 5%")
+        file = find(f"models/{body['file']}")
+        if file is None or not file.is_file():
+            raise SpecError(f"{at}: no file models/{body['file']} in the package: file: is a CSV beside summaries.yaml")
+        out[str(name)] = Target(
+            str(name),
+            file.resolve(),
+            found[0],
+            found[1],
+            None if body.get("source") is None else str(body["source"]),
+            None if body.get("value") is None else str(body["value"]),
+            at,
+        )
+    return out
+
+
+def against(summary: Summary, target: Target, table: pl.DataFrame, rows: pl.DataFrame | None = None) -> pl.DataFrame:
+    """The summary's table beside its target: one row per target row, with the group columns, model, target, gap,
+    tolerance, inside and noise, and the CSV's n and note. rows: target.rows(summary), when the caller has them."""
+    rows = target.rows(summary) if rows is None else rows
+    value = target.column(summary)
+    if value not in table.columns:
+        raise SpecError(
+            f"{target.where}: the summary's table has no column {value!r}; value: is one of "
+            f"{', '.join(c for c in table.columns if table[c].dtype.is_numeric())}"
+        )
+    groups = target.groups(summary, rows.columns)
+    missing = [c for c in groups if c not in table.columns]
+    if missing:
+        raise SpecError(f"{target.where}: {target.file.name} has {missing}, which the summary's table has not")
+    shares = summary.kind in ("share_of", "bins") and {"count", "share"} <= set(table.columns)
+    model = table.select(
+        *groups,
+        pl.col(value).cast(pl.Float64).alias("model"),
+        *([pl.col("count").cast(pl.Float64).alias("__n"), pl.col("share").alias("__p")] if shares else []),
+    )
+    if shares:  # the rows behind each share: its group's count
+        by = list(summary.by)
+        model = model.with_columns(__n=pl.col("__n").sum().over(by) if by else pl.col("__n").sum())
+    try:
+        rows = rows.with_columns(pl.col(c).cast(table[c].dtype, strict=True) for c in groups)
+    except pl.exceptions.PolarsError as exc:
+        raise SpecError(
+            f"{target.where}: {target.file.name}: a group value is not one the summary has: {str(exc).splitlines()[0]}"
+        ) from None
+    if groups:
+        out = rows.join(model, on=groups, how="left", nulls_equal=True, maintain_order="left")
+    else:
+        out = pl.concat([rows, model.head(1)], how="horizontal")
+    if summary.kind in ("share_of", "bins") or summary.stat in ("count", "sum"):
+        out = out.with_columns(pl.col("model").fill_null(0.0))  # a group the run has no rows of
+    noise = pl.lit(None, dtype=pl.Float64)
+    if shares:
+        p, n = pl.col("__p").fill_null(0.0), pl.col("__n")
+        spread = (p * (1 - p) / n).sqrt()
+        noise = pl.when(n > 0).then(spread if value == "share" else spread * n if value == "count" else None)
+    out = out.with_columns(gap=pl.col("model") - pl.col("target"), noise=noise)
+    out = out.with_columns(inside=(pl.col("gap").abs() <= pl.col("tolerance")).fill_null(False))
+    kept = [c for c in ("n", "note") if c in out.columns]
+    return out.select(*groups, "model", "target", "gap", "tolerance", "inside", "noise", *kept)
+
+
+def line(name: str, table: pl.DataFrame, groups: list[str]) -> str:
+    """One line on a summary against its target: how many rows are inside, and the worst row."""
+    inside = int(table["inside"].sum())
+    text = f"{name}: {inside} of {table.height} target rows inside"
+    off = table.filter(~pl.col("inside") & pl.col("gap").is_not_null())
+    if off.height:
+        worst = (
+            off.with_columns(__by=(pl.col("gap").abs() / pl.col("tolerance")))
+            .sort("__by", descending=True)
+            .row(0, named=True)
+        )
+        who = ", ".join(str(worst[c]) for c in groups) or name
+        text += (
+            f"; furthest: {who} is {worst['model']:.4g} against {worst['target']:.4g} "
+            f"(tolerance {worst['tolerance']:.3g})"
+        )
+    return text
+
+
+def lines_of(folder: str | Path) -> list[str]:
+    """`line` of every summary a saved run wrote beside its target, for the run command to print."""
+    out = []
+    for path in sorted(Path(folder).glob(f"outputs/*/{FOLDER}/*.csv")):
+        table = pl.read_csv(path, infer_schema_length=None)
+        out.append(line(path.stem, table, table.columns[: table.columns.index("model")]))
+    return out

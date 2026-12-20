@@ -140,9 +140,32 @@ def whole_region(s: Summary, decl, partitioned: frozenset[str]) -> str | None:
     return None
 
 
+def merge_files(files: list) -> dict:
+    """A package's models/summaries.yaml files as one: {"summaries": ..., "targets": ...}. files: (path, what it
+    holds) of every folder of the package that has one, nearest first. Entries merge by name, the nearest file's
+    winning, and `name: null` takes away an entry of a file below (and a summary's target with it), so a project
+    adds a summary or a target without copying the file it extends."""
+    merged: dict = {"summaries": {}, "targets": {}}
+    for path, raw in reversed(files):
+        if not isinstance(raw, dict) or set(raw) - set(merged):
+            raise SpecError(f"{path}: holds summaries: and, for the summaries that have one, targets:")
+        for key in merged:
+            body = raw.get(key) or {}
+            if not isinstance(body, dict):
+                raise SpecError(f"{path}: {key}: maps each name to its settings")
+            for name, entry in body.items():
+                if entry is None:
+                    merged[key].pop(str(name), None)
+                    if key == "summaries":
+                        merged["targets"].pop(str(name), None)
+                else:
+                    merged[key][str(name)] = entry
+    return merged
+
+
 def parse_summaries(raw, where: str) -> dict[str, Summary]:
-    if not isinstance(raw, dict) or set(raw) - {"summaries"}:
-        raise SpecError(f"{where}: holds one key, summaries:")
+    if not isinstance(raw, dict) or set(raw) - {"summaries", "targets"}:
+        raise SpecError(f"{where}: holds summaries: and, for the summaries that have one, targets:")
     body = raw.get("summaries") or {}
     if not isinstance(body, dict):
         raise SpecError(f"{where}: summaries: maps each summary's name to its settings")
@@ -349,11 +372,8 @@ def _edges(s: Summary, top: float | None) -> np.ndarray:
     return start + width * np.arange(n + 1)
 
 
-def _binned(s: Summary, df: pl.DataFrame, by: list[str], where: str) -> pl.DataFrame:
-    """Weighted counts by group and bin (`__bin`), and the largest value of each (`__max`). Bins hold values in
-    (lo, hi]; the first also holds its lower edge. Equal bins are numbered from the edges these rows reach, and not cut
-    at the last of them, so that the bins of several blocks' rows line up (merged cuts them at the edges of all the rows)."""
-    v = df["__v"].to_numpy()
+def bin_index(s: Summary, v: np.ndarray, where: str) -> np.ndarray:
+    """The bin each value is in, numbered from the first edge (see _binned)."""
     edges = _edges(s, float(v.max()) if len(v) else None)
     outside = (v < edges[0]) | (v > edges[-1] + 1e-9)
     if outside.any():
@@ -362,7 +382,14 @@ def _binned(s: Summary, df: pl.DataFrame, by: list[str], where: str) -> pl.DataF
             f"{v[outside][0]:g}; widen bins: (an edge may be .inf)"
         )
     index = np.searchsorted(edges, v, side="left") - 1
-    index = np.clip(index, 0, None if s.width else len(edges) - 2)
+    return np.clip(index, 0, None if s.width else len(edges) - 2)
+
+
+def _binned(s: Summary, df: pl.DataFrame, by: list[str], where: str) -> pl.DataFrame:
+    """Weighted counts by group and bin (`__bin`), and the largest value of each (`__max`). Bins hold values in
+    (lo, hi]; the first also holds its lower edge. Equal bins are numbered from the edges these rows reach, and not cut
+    at the last of them, so that the bins of several blocks' rows line up (merged cuts them at the edges of all the rows)."""
+    index = bin_index(s, df["__v"].to_numpy(), where)
     return (
         df.with_columns(pl.Series("__bin", index, dtype=pl.Int64))
         .group_by([*by, "__bin"])

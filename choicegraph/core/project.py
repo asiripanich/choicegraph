@@ -113,6 +113,7 @@ from .reasons import (
 from .store import HOUSEHOLDS, World
 from .team import ALONE, OD_SUM, Team
 from .summaries import Summary, compute_all
+from .targets import against
 from .project_decl import KERNELS_OPTION, ProjectDecl, parse_kernels
 from .step_context import StepContext, _Prepare, handed, weighted
 
@@ -143,61 +144,166 @@ def _overlay_coefficients(model: ChoiceModel | EntityChoice | ExtensionModel, pk
             object.__setattr__(spec, "coefficients", str(found.resolve()))
 
 
-def scenario_coefficients(scenario: Scenario | None, step: StepDecl, compiled):
-    """The compiled model with the coefficient rows the scenario changes for this step (core.scenarios)."""
-    if scenario is None or step.label not in scenario.coefficients:
+def scenario_rows(scenario: Scenario | None, declarations: Declarations) -> dict[Path, tuple[str, pl.DataFrame]]:
+    """The coefficient rows a scenario (or a calibration) changes, by the coefficients file they belong to:
+    {the CSV: (the models that named it, the rows)}. `coefficients: {tour_mode_choice: rows.csv}` names a model; its
+    rows change that model's coefficients file, and so reach every step, logsum and sample that reads the file
+    (`with_rows`). Two models that share a file may each give rows; a cell given twice is an error."""
+    if scenario is None or not scenario.coefficients:
+        return {}
+    steps = {s.label: (pkg, s) for pkg in declarations.packages.values() for s in pkg.steps if s.kind == "model"}
+    found: dict[Path, tuple[list[str], list[pl.DataFrame]]] = {}
+    for model in scenario.coefficients:
+        where = f"{scenario.label}: coefficients.{model}"
+        if model not in steps:
+            near = difflib.get_close_matches(model, list(steps), n=3)
+            raise SpecError(
+                f"{where}: the run has no model {model}" + (f"; closest: {', '.join(near)}" if near else "")
+            )
+        pkg, step = steps[model]
+        with at_file(step.target):
+            m = load_model(step.target, *step_model(step.options))
+            _overlay_coefficients(m, pkg, step.target)
+        if isinstance(m, ExtensionModel):
+            raise SpecError(
+                f"{where}: {model} is an extension's own kind of model, whose coefficients a scenario cannot change "
+                "yet; change its CSV in a project that extends: this one"
+            )
+        spec = m.spec if isinstance(m, EntityChoice) else m
+        if not spec.coefficients:
+            raise SpecError(f"{where}: {model} has no coefficients file to change")
+        names, tables = found.setdefault(Path(spec.coefficients).resolve(), ([], []))
+        names.append(model)
+        tables.append(scenario.coefficient_changes(model))
+    return {path: (", ".join(names), pl.concat(tables)) for path, (names, tables) in found.items()}
+
+
+def with_rows(compiled, rows: dict[Path, tuple[str, pl.DataFrame]], label: str = ""):
+    """The compiled model with the rows a scenario changes in its coefficients file, if it changes any."""
+    if not rows or not isinstance(compiled, CompiledModel) or not compiled.spec.coefficients:
+        return compiled
+    hit = rows.get(Path(compiled.spec.coefficients).resolve())
+    if hit is None:
         return compiled
     from ..coef_edit import edit
 
-    where = f"{scenario.label}: coefficients.{step.label}"
-    if not isinstance(compiled, CompiledModel):
-        raise SpecError(
-            f"{where}: {step.label} is an extension's own kind of model, whose coefficients a scenario cannot change "
-            "yet; change its CSV in a project that extends: this one"
-        )
     try:
-        return edit(compiled, scenario.coefficient_changes(step.label))[0]
+        return edit(compiled, hit[1])[0]
     except SpecError as exc:
-        raise SpecError(f"{where}: {exc}") from None
+        raise SpecError(f"{label}: coefficients.{hit[0]}: {exc}") from None
+
+
+def with_rows_all(compiled, rows: dict[Path, tuple[str, pl.DataFrame]]):
+    """with_rows for a model already compiled, and for the models it reads the logsum of or draws its sample with:
+    what a calibration computes a model call with at other values of its shifts (core.calibrate)."""
+    if not rows or not isinstance(compiled, CompiledModel):
+        return compiled
+    from ..coef_edit import override
+
+    subs = {name: with_rows_all(sub, rows) for name, sub in compiled.submodels.items()}
+    moved = any(subs[name] is not sub for name, sub in compiled.submodels.items())
+    hit = rows.get(Path(compiled.spec.coefficients).resolve()) if compiled.spec.coefficients else None
+    if hit is None and not moved:
+        return compiled
+    table = compiled.coefficients if hit is None else override(compiled, hit[1])
+    return compiled.with_coefficients(table, subs if moved else None)
+
+
+def rows_of(project) -> dict[Path, tuple[str, pl.DataFrame]]:
+    """scenario_rows of a project (or of core.status's stand-in for one), read once."""
+    rows = project.__dict__.get("_scenario_rows")
+    if rows is None:
+        rows = project.__dict__["_scenario_rows"] = scenario_rows(project.decl.scenario, project.declarations)
+    return rows
+
+
+def coefficient_files(compiled) -> list[Path]:
+    """The coefficients files a compiled model reads: its own and those of the models it reads the logsum of or
+    draws its sample with, and theirs."""
+    out: dict[Path, None] = {}
+    todo = [compiled]
+    while todo:
+        c = todo.pop()
+        if isinstance(c, CompiledModel):
+            if c.spec.coefficients:
+                out[Path(c.spec.coefficients).resolve()] = None
+            todo += list(c.submodels.values())
+    return list(out)
 
 
 def check_scenario(decl: ProjectDecl, declarations: Declarations, packages: list[str]) -> list[str]:
     """The problems of the scenario's coefficient changes, for lint: a model it names that the run does not
-    have, and a row its model does not read."""
+    have, a row its model does not read, and a step that reads a changed file but is an extension's own kind of
+    model, which the rows do not reach."""
     scenario = decl.scenario
     if scenario is None or not scenario.coefficients:
         return []
-    steps = {
-        s.label: (declarations.packages[p], s)
-        for p in packages
-        if p in declarations.packages
-        for s in declarations.packages[p].steps
-        if s.kind == "model"
-    }
+    try:
+        rows = scenario_rows(scenario, declarations)
+    except (SpecError, OSError, KeyError, ValueError) as exc:
+        return [str(exc)]
     problems = []
-    for model in scenario.coefficients:
-        if model not in steps:
-            near = difflib.get_close_matches(model, list(steps), n=3)
-            problems.append(
-                f"{scenario.label}: coefficients.{model}: the run has no model {model}"
-                + (f"; closest: {', '.join(near)}" if near else "")
-            )
+    for p in packages:
+        if p not in declarations.packages:
             continue
-        pkg, step = steps[model]
-        try:
-            with at_file(step.target):
-                m = load_model(step.target, *step_model(step.options))
-                _overlay_coefficients(m, pkg, step.target)
-                overlay_constants(m, decl.constants)
-                scenario_coefficients(scenario, step, compile_any(m, _logsum_models(m, pkg, decl.constants)))
-        except (SpecError, OSError, KeyError, ValueError) as exc:
-            problems.append(str(exc))
+        pkg = declarations.packages[p]
+        for step in pkg.steps:
+            if step.kind != "model":
+                continue
+            try:
+                with at_file(step.target):
+                    m = load_model(step.target, *step_model(step.options))
+                    _overlay_coefficients(m, pkg, step.target)
+                    if isinstance(m, ExtensionModel):
+                        for spec in m.specs():
+                            hit = rows.get(Path(spec.coefficients).resolve()) if spec.coefficients else None
+                            if hit is not None:
+                                problems.append(
+                                    f"{scenario.label}: coefficients.{hit[0]}: {pkg.name}.{step.label} reads "
+                                    f"{Path(spec.coefficients).name} too, but is an extension's own kind of model, "
+                                    "which the rows do not reach yet"
+                                )
+                        continue
+                    overlay_constants(m, decl.constants)
+                    with_rows(
+                        compile_any(m, _logsum_models(m, pkg, decl.constants, rows=rows, label=scenario.label)),
+                        rows,
+                        scenario.label,
+                    )
+            except (SpecError, OSError, KeyError, ValueError) as exc:
+                if str(exc) not in problems:
+                    problems.append(str(exc))
     return problems
 
 
-def _logsum_models(model, pkg: PackageDecl, constants: Constants, seen: tuple[str, ...] = ()) -> dict:
+def scenario_readers(decl: ProjectDecl, declarations: Declarations, packages: list[str]) -> dict[str, list[str]]:
+    """{a model the scenario gives rows for: the steps its rows reach, as package.label}: the steps that read its
+    coefficients file as their own or through a logsum or a sample."""
+    rows = scenario_rows(decl.scenario, declarations)
+    out: dict[str, list[str]] = {names: [] for names, _ in rows.values()}
+    for p in packages:
+        pkg = declarations.packages[p]
+        for step in pkg.steps:
+            if step.kind != "model":
+                continue
+            with at_file(step.target):
+                m = load_model(step.target, *step_model(step.options))
+                _overlay_coefficients(m, pkg, step.target)
+                if isinstance(m, ExtensionModel):
+                    continue
+                overlay_constants(m, decl.constants)
+                compiled = compile_any(m, _logsum_models(m, pkg, decl.constants))
+            for path in coefficient_files(compiled):
+                if path in rows:
+                    out[rows[path][0]].append(f"{pkg.name}.{step.label}")
+    return out
+
+
+def _logsum_models(
+    model, pkg: PackageDecl, constants: Constants, seen: tuple[str, ...] = (), rows: dict | None = None, label: str = ""
+) -> dict:
     """The compiled models whose logsums a spec reads (logsums: name: file.yaml), each
-    with its own logsum models and the project's coefficients overlay."""
+    with its own logsum models, the project's coefficients overlay and the rows a scenario changes (rows)."""
     if isinstance(model, (EntityChoice, ExtensionModel)):
         return {}
     wanted = sorted({r.name for r in model.requires() if r.ns == "logsum"})
@@ -214,12 +320,16 @@ def _logsum_models(model, pkg: PackageDecl, constants: Constants, seen: tuple[st
         sub = load_spec(path, name=name)  # one spec may serve two logsums (to and from a stop)
         _overlay_coefficients(sub, pkg, path)
         overlay_constants(sub, constants)
-        out[name] = compile_any(sub, _logsum_models(sub, pkg, constants, (*seen, model.name)))
+        out[name] = with_rows(
+            compile_any(sub, _logsum_models(sub, pkg, constants, (*seen, model.name), rows, label)), rows or {}, label
+        )
     if model.sample:
         sub = load_sample_spec(model)
         _overlay_coefficients(sub, pkg, model.sample.spec)
         overlay_constants(sub, constants)
-        out[SAMPLE_KEY] = compile_any(sub, _logsum_models(sub, pkg, constants, (*seen, model.name)))
+        out[SAMPLE_KEY] = with_rows(
+            compile_any(sub, _logsum_models(sub, pkg, constants, (*seen, model.name), rows, label)), rows or {}, label
+        )
     return out
 
 
@@ -499,8 +609,10 @@ class Project:
                 m = load_model(*key)
                 _overlay_coefficients(m, pkg, step.target)
                 overlay_constants(m, self.decl.constants)
-                compiled = compile_any(m, _logsum_models(m, pkg, self.decl.constants))
-                self._models[key] = (m, scenario_coefficients(self.decl.scenario, step, compiled))
+                rows = rows_of(self)  # the coefficient rows a scenario or a calibration changes, by file
+                label = self.decl.scenario.label if rows and self.decl.scenario else ""
+                compiled = compile_any(m, _logsum_models(m, pkg, self.decl.constants, rows=rows, label=label))
+                self._models[key] = (m, with_rows(compiled, rows, label))
         return self._models[key]
 
     def _specs(self):
@@ -541,10 +653,15 @@ class Project:
 
     def compile_variant(self, model: ChoiceModel, step: StepDecl):
         """The step's spec changed (a sample of another size), compiled with the step's coefficients."""
+        rows = rows_of(self)
+        label = self.decl.scenario.label if rows and self.decl.scenario else ""
         compiled = compile_any(
-            model, _logsum_models(model, self.declarations.packages[step.package], self.decl.constants)
+            model,
+            _logsum_models(
+                model, self.declarations.packages[step.package], self.decl.constants, rows=rows, label=label
+            ),
         )
-        return scenario_coefficients(self.decl.scenario, step, compiled)
+        return with_rows(compiled, rows, label)
 
     def model(self, name: str, sample: int | str | None = None, shadow: Any = "run") -> "ModelCall":
         """Compute the utilities of one model on the tables as they stand, with nothing drawn, logged or changed
@@ -1516,6 +1633,21 @@ class Project:
             summaries.mkdir(parents=True, exist_ok=True)
             for name, df in tables.items():
                 df.write_csv(summaries / f"{name}.csv")
+            pkg = self.declarations.packages[package]
+            for name, target in pkg.targets.items():  # each summary that has a target, beside it (core.targets)
+                beside = against(pkg.summaries[name], target, tables[name])
+                Layout(folder).targets(package).mkdir(parents=True, exist_ok=True)
+                beside.write_csv(Layout(folder).targets(package) / f"{name}.csv")
+
+    def targets(self) -> dict[str, pl.DataFrame]:
+        """Each summary that has a target beside it, over the packages that ran: name -> its group columns, model,
+        target, gap, tolerance, inside and noise (core.targets)."""
+        out = {}
+        for package, tables in self.summaries_by_package().items():
+            pkg = self.declarations.packages[package]
+            for name, target in pkg.targets.items():
+                out[name] = against(pkg.summaries[name], target, tables[name])
+        return out
 
     @classmethod
     def load(
@@ -1551,6 +1683,7 @@ class Project:
         shared: bool = False,
         keep_log: bool = False,
         skims: list[dict] | None = None,
+        scenario: str | None = None,
     ) -> "Project":
         """A project that carries on from a checkpoint (run_until(name, save=folder)): finish()
         runs the rest of it, and the result equals a run that never stopped.
@@ -1568,7 +1701,9 @@ class Project:
         shared: the same for a project that holds every household (the shared phase of a pass, core.passes): its log starts empty.
         keep_log: a block whose log carries on from the checkpoint's (hard links to its files), for a step that reads
         the choices of a step the block ran before the checkpoint (the steps after a loop in blocks).
-        skims: the skim versions to lay over the skims instead of the checkpoint's own."""
+        skims: the skim versions to lay over the skims instead of the checkpoint's own.
+        scenario: carry on under this scenario of the project and not the checkpoint's own (none): a pass of a
+        calibration, whose rows change only files that steps after the checkpoint read (core.calibration)."""
         folder = Path(folder)
         temporary = into is None
         into = Path(tempfile.mkdtemp(prefix="choicegraph-resume-")) if into is None else Path(into)
@@ -1576,7 +1711,14 @@ class Project:
             raise SpecError(f"resume: {folder} is the checkpoint; give another folder to write the rest of the run to")
         try:
             project, meta = cls._open(
-                folder, into, Layout(into).log, team=team, shared=shared, keep_log=keep_log, skims=skims
+                folder,
+                into,
+                Layout(into).log,
+                team=team,
+                shared=shared,
+                keep_log=keep_log,
+                skims=skims,
+                scenario=scenario,
             )
             if project._upto is None:
                 raise SpecError(
@@ -1611,6 +1753,7 @@ class Project:
         shared: bool = False,
         keep_log: bool = False,
         skims: list[dict] | None = None,
+        scenario: str | None = None,
     ) -> "tuple[Project, dict]":
         meta = json.loads((folder / "run.json").read_text())
         if not meta["saved_run"]:
@@ -1625,7 +1768,7 @@ class Project:
                 Path(inputs) if inputs else runs.project_of(folder, meta),
                 use,
                 flow=meta.get("flow"),
-                scenario=meta.get("scenario"),
+                scenario=scenario or meta.get("scenario"),
             ),
             meta["packages"],
             meta["run_id"],
