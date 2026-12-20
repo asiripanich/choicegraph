@@ -15,6 +15,20 @@ the rows each took and why a kernel was refused (kernel_report.py).
 A step still going after WAIT seconds says so once. Every row is also kept, printed or not:
 Progress.frame(), which Project.save writes as steps.csv.
 
+steps.csv is written when the run ends. While it runs, a saved run's folder has progress.jsonl, for a program to
+follow (the `choicegraph ui` app does): one JSON object a line, appended by every process of the run (a block, the
+shared phase) as it goes. Each has "event", "at" (local time), "where" (null in the run's own process, else b1, b2,
+..., shared or once), "pid", "package", "step" (its number in the package), "name", "loop" and "iteration":
+
+    start    a step began
+    beat     a step still running, every BEAT seconds: "memory_gb"
+    end      a step ended: "seconds", "rows", "engine", "memory_gb", "peak_gb"
+    stopped  a step raised: "seconds"
+
+run.json says when the whole run has finished, failed or stopped. The run sets the environment variable PROGRESS_ENV
+to the file's path, so the processes it starts write to the same file; a line is one write of under a page, which an
+append keeps whole.
+
 memory is the run's own: without the parts of files that are in memory, mostly memory-mapped
 skims that other runs on the machine share. peak is the most of that own memory the process has
 held (a sampler thread on Linux, the system's lifetime maximum on macOS). On macOS, memory can be far too
@@ -27,6 +41,7 @@ benchmarks/memory/ reports what is held. docs/performance.md says how to have it
 from __future__ import annotations
 
 import ctypes
+import json
 import logging
 import os
 import sys
@@ -45,6 +60,9 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger("choicegraph.run")
 WAIT = 10.0  # seconds before a step that has not ended says it is running
+FILE = "progress.jsonl"  # in a saved run's folder: a line a step event, for programs that follow a run
+PROGRESS_ENV = "CHOICEGRAPH_PROGRESS"  # the path of the run's progress.jsonl; unset: no file is written
+BEAT = 5.0  # seconds between the beat lines of a step that is running
 
 SCHEMA: dict[str, pl.DataType | type[pl.DataType]] = {
     "package": pl.String,
@@ -302,6 +320,21 @@ class Progress:
         self.rows: list[dict] = []
         self._at: tuple[str | None, int | None] = (None, None)  # the loop running now and its iteration
         self.compact: Compact | None = None  # set in a block: its steps go to the console as short lines
+        # which process of a run this is, for progress.jsonl: b1, shared, once; None: the run's own
+        self.where: str | None = None
+
+    def note(self, event: str, **fields) -> None:
+        """Append one line to the run's progress.jsonl, when the run is saved (PROGRESS_ENV is set)."""
+        path = os.environ.get(PROGRESS_ENV)
+        if not path:
+            return
+        head = {"event": event, "at": datetime.now().isoformat(timespec="milliseconds"), "where": self.where}
+        line = json.dumps({**head, "pid": os.getpid(), **fields}, default=str) + "\n"
+        try:
+            with open(path, "a") as f:
+                f.write(line)
+        except OSError:  # the folder was cleared or moved under the run: progress is not worth stopping it
+            pass
 
     def package(self, pkg: "PackageDecl") -> None:
         """Head the rows of a package's steps."""
@@ -340,6 +373,14 @@ class Progress:
         row: dict = {"rows": None}
         waiting: threading.Timer | _Heartbeat | None = None
         start = time.perf_counter()
+        loop, k = self._at
+        which = {"package": pkg.name, "step": i + 1, "name": name, "loop": loop, "iteration": k}
+        self.note("start", **which)
+        beat = (
+            _Heartbeat(BEAT, lambda: self.note("beat", **which, memory_gb=_gb(memory().own)))
+            if os.environ.get(PROGRESS_ENV)
+            else None
+        )
         if self.compact is not None:
             if self.compact.heartbeat > 0 and console.isEnabledFor(logging.INFO):
                 waiting = _Heartbeat(
@@ -354,20 +395,28 @@ class Progress:
             yield row
         except BaseException:
             logger.info("    %s  %s  stopped after %.1f s", _clock(), where, time.perf_counter() - start)
+            self.note("stopped", **which, seconds=round(time.perf_counter() - start, 3))
             if self.compact is not None:
                 console.info(self.compact.stopped(pkg, i, time.perf_counter() - start))
             raise
         finally:
             if waiting is not None:
                 waiting.cancel()
-        seconds, held, (loop, k) = time.perf_counter() - start, memory(), self._at
+            if beat is not None:
+                beat.cancel()
+        seconds, held = time.perf_counter() - start, memory()
         row = {
-            **{"package": pkg.name, "step": i + 1, "name": name, "loop": loop, "iteration": k},
+            **which,
             **{"ended": datetime.now(), "seconds": round(seconds, 3), "rows": row["rows"]},
             **{k: row.get(k) for k in ("engine", "kernel_pairs", "numpy_pairs", "kernel_note", "all_at_once")},
             **{"memory_gb": _gb(held.own), "memory_with_files_gb": _gb(held.total), "peak_gb": _gb(held.peak)},
         }
         self.rows.append(row)
+        self.note(
+            "end",
+            **which,
+            **{k: row[k] for k in ("seconds", "rows", "engine", "memory_gb", "peak_gb")},
+        )
         rows = "" if row["rows"] is None else f"{row['rows']:,}"
         sizes = f"{_size(row['memory_gb'])}  {_size(row['peak_gb'])}"
         logger.info("    %s  %s  %7.1f  %9s  %s  %-6s", _clock(), where, seconds, rows, sizes, row["engine"] or "")

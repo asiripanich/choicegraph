@@ -39,6 +39,29 @@ def test_a_run_is_saved_to_runs_base_and_says_what_it_is(city):
     assert choicegraph.load(folder).log.count() > 0
 
 
+def progress_lines(folder):
+    return [json.loads(line) for line in (folder / "progress.jsonl").read_text().splitlines()]
+
+
+def test_progress_jsonl_has_a_start_and_an_end_line_for_every_step_as_steps_csv(city):
+    import polars as pl
+
+    from choicegraph.core.progress import PROGRESS_ENV
+
+    assert main(["run", str(city), *OPT]) == 0
+    folder = city / "runs" / "base"
+    lines = progress_lines(folder)
+    ends = [line for line in lines if line["event"] == "end"]
+    steps = pl.read_csv(folder / "steps.csv")
+    assert [(e["package"], e["step"], e["name"]) for e in ends] == list(
+        steps.select("package", "step", "name").iter_rows()
+    )
+    assert [line["event"] for line in lines if line["event"] != "beat"] == ["start", "end"] * len(ends)
+    first = ends[0]
+    assert first["where"] is None and first["pid"] == os.getpid() and first["seconds"] >= 0 and "memory_gb" in first
+    assert PROGRESS_ENV not in os.environ  # the run puts it back, so a later run in this process writes nothing stale
+
+
 def test_a_name_keeps_runs_side_by_side_and_a_rerun_replaces_its_own(city, capsys):
     assert main(["run", str(city), *OPT]) == 0
     assert main(["run", str(city), "--name", "second", *OPT]) == 0
@@ -137,6 +160,8 @@ def test_a_run_on_workers_is_named_and_records_its_skims_relative_to_its_folder(
     assert m["status"] == "finished" and m["name"] == "w" and m["project"] == "../.."
     records = m["state"]["skim_versions"]
     assert records and all(r["folder"].startswith("state/skims/") for r in records)
+    where = {line["where"] for line in progress_lines(folder) if line["event"] == "end"}
+    assert {"b1", "b2"} <= where and where & {"shared", "shared-1"}  # every process of the run writes its steps
     assert not (folder / "workers").exists()
     monkeypatch.chdir(tmp_path)
     with warnings.catch_warnings():

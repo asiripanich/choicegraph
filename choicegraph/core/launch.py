@@ -3,6 +3,7 @@ before and around Project.run)."""
 
 from __future__ import annotations
 
+import os
 import sys
 import time
 from pathlib import Path
@@ -460,7 +461,7 @@ class Saved:
     def begin(self) -> None:
         """Clear the run this one replaces, say so, and write run.json as running. console.txt keeps what
         is printed from here."""
-        from . import runs
+        from . import progress, runs
 
         if self.folder is None:
             return
@@ -474,6 +475,8 @@ class Saved:
             runs.write_config(self.decl, self.folder)
         self.tee = runs.Tee(self.folder / "console.txt")
         sys.stdout = self.tee
+        (self.folder / progress.FILE).write_text("")  # each process of the run appends its steps' lines
+        os.environ[progress.PROGRESS_ENV] = str(self.folder / progress.FILE)
 
     def end(self, status: str, message: str | None = None, peak: float | None = None) -> None:
         if self.record is not None:
@@ -481,6 +484,9 @@ class Saved:
             self.record = None
 
     def close(self) -> None:
+        from .progress import PROGRESS_ENV
+
+        os.environ.pop(PROGRESS_ENV, None)
         if self.tee is not None:
             sys.stdout = self._stdout
             self.tee.close()

@@ -46,6 +46,7 @@ from .blocks import (
     cut_threads,
     run_blocks,
     shared_folders,
+    shared_label,
 )
 from .decl import OD_MATRICES
 from .matrices import OdMatrices
@@ -117,6 +118,7 @@ def _shared_pass(rank: int, size: int, job: Job, team) -> dict:
         logger.propagate = False
     # each process of the shared phase holds a keyed share of the households (the team gives it its slice)
     project = Project.resume(inside["source"], where, shared=True, team=team, skims=inside["versions"])
+    project.progress.where = shared_label(rank, size)
     if job.extra.get("graph") is not None:
         project.graph = job.extra["graph"]
     project.warm_prices = job.extra.get(
@@ -168,6 +170,7 @@ def _once(rank: int, size: int, job: Job, team) -> dict:
     project.keep_versions = lp.keep_versions
     project.world.skim_catalog.set_versions(inside["versions"], lp.keep_versions)
     project.progress._at = (lp.name, inside["k"])
+    project.progress.where = "once"
     project._mode = job.mode
     packages = project.declarations.packages
     for name, i in (plan.steps[k] for k in range(lp.first, lp.last + 1)):
