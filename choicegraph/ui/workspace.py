@@ -1,0 +1,271 @@
+"""What the app's screens show, read from the project's files: the run order, one step, its model, and whether
+it fits. Every answer is plain JSON (dicts and lists).
+
+A step is named `package:label`, as a saved run names it (core.runplan.step_id). The run order is
+`describe()`'s plan, the one lint and `run` use; whether a step fits is what lint says about it. The files are
+read again whenever one of the project's own files (or a parent's, through `extends:`) has changed, so an edit
+made by hand or by an agent shows on the next request.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import os
+import threading
+from dataclasses import dataclass
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from ..spec import SpecError
+
+if TYPE_CHECKING:
+    from ..core.decl import Declarations, StepDecl
+    from ..core.graph import SystemGraph
+    from ..core.project_decl import ProjectDecl
+
+SKIP = frozenset({"runs", "inputs", ".git", "__pycache__", ".choicegraph", ".venv", "node_modules"})
+WATCHED = frozenset({".yaml", ".yml", ".csv", ".py"})
+
+
+@dataclass
+class _Loaded:
+    decl: "ProjectDecl"
+    declarations: "Declarations"
+    graph: "SystemGraph"  # lint's answer: the plan, the steps' nodes, what reads what, the problems
+    ids: dict[str, tuple[str, int]]  # package:label -> (package, index)
+
+
+@dataclass
+class _State:
+    signature: str
+    error: str | None = None  # project.yaml or a package could not be read at all
+    loaded: _Loaded | None = None  # None when error is set
+
+
+class Workspace:
+    """One project, read for the app."""
+
+    def __init__(self, root: str | Path, flow: str | None = None) -> None:
+        self.root = Path(root).resolve()
+        if not (self.root / "project.yaml").exists():
+            raise SpecError(f"{root}: no project.yaml")
+        self.flow = flow
+        self._state: _State | None = None
+        self._folders: list[Path] = [self.root]
+        self._lock = threading.Lock()
+
+    # ------------------------------------------------------------------ reading
+    def signature(self) -> str:
+        """Changes when any config file of the project, or of a project it extends, changes."""
+        h = hashlib.sha1()
+        for folder in self._folders:
+            for dirpath, dirnames, filenames in os.walk(folder):
+                dirnames[:] = sorted(d for d in dirnames if d not in SKIP and not d.startswith("."))
+                for name in sorted(filenames):
+                    if Path(name).suffix in WATCHED:
+                        p = Path(dirpath) / name
+                        try:
+                            st = p.stat()
+                        except OSError:
+                            continue
+                        h.update(f"{p}\0{st.st_mtime_ns}\0{st.st_size}\n".encode())
+        return h.hexdigest()
+
+    def state(self) -> _State:
+        with self._lock:
+            sig = self.signature()
+            if self._state is None or self._state.signature != sig:
+                self._state = self._read(sig)
+                loaded = self._state.loaded
+                folders = [layer.folder.resolve() for layer in loaded.decl.chain] if loaded else []
+                if folders and folders != self._folders:
+                    self._folders = folders
+                    self._state.signature = self.signature()
+            return self._state
+
+    def _read(self, sig: str) -> _State:
+        from ..core.graph import describe
+        from ..core.project_decl import ProjectDecl
+        from ..core.runplan import step_id
+
+        try:
+            decl = ProjectDecl.load(self.root, flow=self.flow)
+            graph = describe(self.root, flow=self.flow)
+            declarations = decl.declarations()
+        except (SpecError, OSError, KeyError, ValueError, TypeError) as exc:
+            return _State(sig, error=str(exc))
+        ids = {step_id(declarations.packages[p].steps[i]): (p, i) for p, i in graph.plan.steps}
+        return _State(sig, loaded=_Loaded(decl, declarations, graph, ids))
+
+    def _shown(self, path: str | Path) -> str:
+        """A path relative to the project when it is inside it, else whole."""
+        p = Path(path).resolve()
+        try:
+            return str(p.relative_to(self.root))
+        except ValueError:
+            return str(p)
+
+    def owned(self, path: str | Path) -> bool:
+        return Path(path).resolve().is_relative_to(self.root)
+
+    # ------------------------------------------------------------------ answers
+    def project(self) -> dict:
+        s = self.state()
+        out: dict = {"root": str(self.root), "name": self.root.name, "error": s.error, "signature": s.signature}
+        if s.loaded is not None:
+            decl, graph = s.loaded.decl, s.loaded.graph
+            out.update(
+                name=decl.name,
+                extends=[layer.label for layer in decl.chain[1:]],
+                flow=graph.flow,
+                flows=list(decl.flows),
+                order=graph.order_text,
+                problems=list(graph.problems),
+            )
+        return out
+
+    def steps(self) -> dict:
+        """The run order: every step in the order it runs, with its stage and loop."""
+        loaded = self.state().loaded
+        if loaded is None:
+            return {"error": self.state().error, "steps": [], "loops": []}
+        plan = loaded.graph.plan
+        steps = []
+        for k, (package, index) in enumerate(plan.steps):
+            step = loaded.declarations.packages[package].steps[index]
+            loop = plan.loop_of(k)
+            steps.append(
+                {
+                    "id": f"{package}:{step.label}",
+                    "position": k,
+                    "number": k + 1,
+                    "package": package,
+                    "label": step.label,
+                    "kind": self._kind(step),
+                    "stage": plan.stages[k],
+                    "loop": None if loop is None else loop.name,
+                    "problems": len(_problems(loaded.graph, step)),
+                }
+            )
+        loops = [
+            {"name": lp.name, "first": lp.first, "last": lp.last, "max_iterations": lp.max_iterations}
+            for lp in plan.loops
+        ]
+        return {"error": None, "steps": steps, "loops": loops}
+
+    @staticmethod
+    def _kind(step: "StepDecl") -> str:
+        """What the page calls the step: a choice model, a step of an extension's code, or the project's own code."""
+        if step.kind == "model":
+            return "model"
+        if step.kind == "python":
+            return "code" if "use" in step.options else "own code"
+        return "matrices"
+
+    def step(self, step_id: str, file: str | None = None) -> dict:
+        """One step: where it runs, what it reads and writes, whether it fits, its settings, and its model (the
+        spec `file`, a path relative to the step's own spec, else the step's own spec)."""
+        from .model import read_model
+
+        loaded = self.state().loaded
+        if loaded is None:
+            return {"error": self.state().error}
+        if step_id not in loaded.ids:
+            return {"error": f"the run has no step {step_id}"}
+        graph = loaded.graph
+        package, index = loaded.ids[step_id]
+        pkg = loaded.declarations.packages[package]
+        step = pkg.steps[index]
+        node = graph.nodes.get(f"s:{package}:{index}")
+        position = graph.plan.position(package, index)
+        loop = None if position is None else graph.plan.loop_of(position)
+        names = {f"s:{p}:{i}": sid for sid, (p, i) in loaded.ids.items()}
+        feeds = _feeds(graph, f"s:{package}:{index}", names)
+        out: dict = {
+            "error": None,
+            "id": step_id,
+            "package": package,
+            "label": step.label,
+            "kind": self._kind(step),
+            "stage": step.stage,
+            "loop": None if loop is None else loop.name,
+            "declared": {"file": self._shown(step.file) if step.file else None, "line": step.line},
+            "summary": list(node.detail[:1]) if node else [],
+            "detail": list(node.detail[1:]) if node else [],
+            "writes": list(node.writes) if node else [],
+            "reads_from": feeds["from"],
+            "read_by": feeds["to"],
+            "problems": _problems(graph, step),
+            "settings": {k: v for k, v in step.options.items() if k in ("with", "use", "python", "reads", "writes")},
+            "model": None,
+            "files": [],
+        }
+        if step.kind != "model":
+            return out
+        spec = Path(step.target)
+        files = [spec]
+        wanted = spec
+        if file:
+            wanted = (spec.parent / file).resolve()
+        view = read_model(wanted, lambda name: _coefficients(pkg, wanted, name), self._shown(wanted))
+        own = read_model(spec, lambda name: _coefficients(pkg, spec, name), self._shown(spec))
+        files += [(spec.parent / r).resolve() for r in own.related]
+        if wanted not in files:
+            return {**out, "error": f"{step_id} reads no spec {file}"}
+        out["files"] = [
+            {
+                "file": str(Path(f).relative_to(spec.parent)) if Path(f).is_relative_to(spec.parent) else str(f),
+                "shown": self._shown(f),
+                "owned": self.owned(f),
+                "open": f == wanted,
+            }
+            for f in files
+        ]
+        model = view.to_json()
+        model["owned"] = self.owned(wanted)
+        model["coefficients_owned"] = view.coefficients_path is not None and self.owned(view.coefficients_path)
+        if view.coefficients_path is not None:
+            model["coefficients_shown"] = self._shown(view.coefficients_path)
+        out["model"] = model
+        return out
+
+
+def _problems(graph: "SystemGraph", step: "StepDecl") -> list[str]:
+    """Lint's problems that name this step: its label, or its spec's file name."""
+    names = {step.label}
+    if step.kind == "model":
+        names.add(Path(step.target).name)
+    return [p for p in graph.problems if any(_names(p, n) for n in names)]
+
+
+def _names(message: str, name: str) -> bool:
+    """Whether a lint message names `name` as a whole word (a file or a step label)."""
+    import re
+
+    return re.search(rf"(?<![\w.]){re.escape(name)}(?![\w])", message) is not None
+
+
+def _coefficients(pkg, spec: Path, name: str) -> Path | None:
+    """The coefficients CSV a run reads for the spec: the nearest folder of the package with the same relative
+    path (core.project._overlay_coefficients), else the one beside the spec."""
+    try:
+        found = pkg.find(pkg.relative(spec).parent / Path(name).name)
+    except SpecError:
+        found = None
+    if found is not None:
+        return Path(found)
+    beside = spec.parent / name
+    return beside if beside.exists() else None
+
+
+def _feeds(graph, node_id: str, names: dict[str, str]) -> dict:
+    """The steps this one reads from and those that read it, with the columns, from lint's dependencies. names:
+    node id -> step id."""
+
+    def one(other: str, d) -> dict:
+        return {"step": names.get(other), "columns": list(d.columns), "next_pass": bool(d.feedback)}
+
+    return {
+        "from": [one(d.src, d) for d in graph.depends if d.dst == node_id],
+        "to": [one(d.dst, d) for d in graph.depends if d.src == node_id],
+    }

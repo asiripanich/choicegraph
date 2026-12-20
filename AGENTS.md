@@ -21,6 +21,7 @@ uv run ruff format --check .                                       # formatting;
 uv run mypy                                                        # mypy on choicegraph/ at its default level; CI fails on any error
 uv run pytest -q --runslow --cov                                   # tests with coverage; a manual CI job fails below the floor in pyproject.toml
 uv run choicegraph graph PROJECT                                   # draw the model system: entities, links, models, inputs and run order
+uv run choicegraph ui PROJECT                                      # open the project in a local browser app: the run order, each model's utilities and coefficients
 uv run choicegraph lint PROJECT                                    # check declarations, models, links and measures without loading data
 uv run choicegraph config PROJECT                                  # print what project.yaml resolves to, each value with the file it came from (no run)
 uv run choicegraph runs PROJECT                                    # list the project's saved runs: name, status, time, memory, households, disk
@@ -116,6 +117,7 @@ choicegraph/extensions/activitysim/projects/mwcog/   # starter project on protot
 choicegraph/extensions/activitysim/projects/sandag/  # SANDAG ABM3 on its small sample: two zone systems, external travel (being ported)
 choicegraph/extensions/aequilibrae/                  # road assignment with AequilibraE, inside a demand and supply loop
 choicegraph/skills/                                  # agent skills that ship in the package (SKILL.md by hand, reference/ by scripts/update_skills.py)
+choicegraph/ui/                                      # `choicegraph ui`: a local browser app over a project's files (stdlib server, workspace, model reader, static/ page with vendored Preact + htm)
 docs/                                                # Sphinx site: index (run picture), status.md, concepts/, models/, develop/ (developer guide), api/, extensions/
 examples/                                            # the example projects: mtc_region (the whole Bay Area, 50,000 households) is the one the docs' loop walkthrough runs; mtc_small is its 25-zone base, which it extends
 examples/mtc_region/                                 # mtc_small for all 1,454 zones, the docs' MTC loop example: build.py downloads the data and makes the project, with a household count and a loop pass limit (docs/mtc-loop.md)

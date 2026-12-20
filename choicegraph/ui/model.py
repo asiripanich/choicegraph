@@ -1,0 +1,207 @@
+"""A model spec read for the editor: its terms, where each sits in the file, its coefficient rows, and which terms
+use which rows.
+
+A term is one item of `utilities:` (or `utility:` in a choice among entities). It runs from its `- ` line to the
+line before the next item (or the next key), so a long term written over several lines with `>-` is one term.
+Its text is split into tokens the page colours: coefficients (`p.name`), constants (`c.name`), data (`chooser.x`,
+`od.DIST`), functions, numbers, text and the rest. A coefficient row is one line of the CSV the spec names under
+`coefficients:`, found in the package's folders nearest first, as a run finds it.
+"""
+
+from __future__ import annotations
+
+import csv
+import io
+import re
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+
+import yaml
+
+from ..spec import CONSTANT, FUNCTIONS, PARAM
+from ..yaml_lines import key_lines
+
+TERM_KEYS = ("utilities", "utility")
+KEYWORDS = frozenset({"and", "or", "not", "in", "if", "else", "True", "False", "None", "alt"})
+FIXED = ("name", "index", "value")  # the CSV's first columns; note is free text at the end
+NOTE = "note"
+
+_TOKEN = re.compile(
+    r"""
+    (?P<space>\s+)
+  | (?P<text>'[^']*'|"[^"]*")
+  | (?P<number>(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)
+  | (?P<ref>[A-Za-z_]\w*(?:\.[A-Za-z_]\w*)+)
+  | (?P<name>[A-Za-z_]\w*)
+  | (?P<op>.)
+    """,
+    re.VERBOSE,
+)
+
+
+@dataclass
+class Token:
+    kind: str  # coefficient, constant, data, function, keyword, name, number, text, op, space
+    text: str
+    name: str | None = None  # a coefficient's or constant's name, without p. or c.
+
+
+@dataclass
+class Term:
+    index: int  # its place in the list, from 0
+    text: str
+    lines: tuple[int, int]  # first and last line in the file, from 1
+    tokens: list[Token]
+    coefficients: list[str]  # the coefficient rows it reads, in the order it names them
+    missing: list[str] = field(default_factory=list)  # coefficients it names that have no row
+
+
+@dataclass
+class Row:
+    key: str  # name, or name/index when the row has an index
+    name: str
+    index: str
+    line: int  # its line in the CSV, from 1
+    values: dict[str, str]  # value and each alternative's column, as written ("" for a blank cell)
+    note: str
+    used_by: list[int]  # the terms that read it
+
+
+@dataclass
+class ModelView:
+    file: str  # the spec, relative to the project when it is the project's own
+    path: str  # its whole path
+    key: str | None  # utilities or utility; None for a spec with no terms (a probability table)
+    terms: list[Term]
+    coefficients_file: str | None
+    coefficients_path: str | None
+    columns: list[str]  # the CSV's value columns: value, then the alternatives
+    rows: list[Row]
+    related: list[str]  # other specs this one reads: its sample spec and logsum specs, beside it
+    problem: str | None = None  # why the spec could not be read
+
+    def to_json(self) -> dict:
+        return asdict(self)
+
+
+def tokens(text: str) -> list[Token]:
+    """The term split into the tokens the page colours."""
+    out: list[Token] = []
+    for m in _TOKEN.finditer(text):
+        kind, value = m.lastgroup or "op", m.group()
+        if kind == "ref":
+            head, _, rest = value.partition(".")
+            if head == PARAM:
+                out.append(Token("coefficient", value, rest.split(".")[0]))
+            elif head == CONSTANT:
+                out.append(Token("constant", value, rest))
+            else:
+                out.append(Token("data", value))
+            continue
+        if kind == "name":
+            after = text[m.end() :].lstrip()
+            if after.startswith("(") and value in FUNCTIONS:
+                kind = "function"
+            elif value in KEYWORDS:
+                kind = "keyword"
+        out.append(Token(kind, value))
+    return out
+
+
+def _term_spans(text: str, key: str, count: int) -> list[tuple[int, int]]:
+    """(first, last) line of each item of `key`'s list: from its line to the line before the next item or the
+    next key, less trailing blank and comment lines."""
+    lines = key_lines(text)
+    file_lines = text.splitlines()
+    tops = sorted(v for k, v in lines.items() if len(k) == 1)
+    starts = [lines[(key, i)] for i in range(count)]
+    spans = []
+    for i, first in enumerate(starts):
+        if i + 1 < count:
+            last = starts[i + 1] - 1
+        else:
+            later = [t for t in tops if t > first]
+            last = (later[0] - 1) if later else len(file_lines)
+        while last > first and (not file_lines[last - 1].strip() or file_lines[last - 1].lstrip().startswith("#")):
+            last -= 1
+        spans.append((first, last))
+    return spans
+
+
+def read_rows(path: Path) -> tuple[list[str], list[Row]]:
+    """The CSV's value columns (value, then alternatives) and its rows as written."""
+    text = path.read_text(encoding="utf-8")
+    reader = csv.reader(io.StringIO(text))
+    header = next(reader, [])
+    columns = [c for c in header if c not in ("name", "index", NOTE)]
+    rows = []
+    for n, cells in enumerate(reader, start=2):
+        if not cells or not any(c.strip() for c in cells) or cells[0].lstrip().startswith("#"):
+            continue  # a blank line or a comment
+        got = dict(zip(header, cells))
+        name, index = got.get("name", ""), got.get("index", "")
+        rows.append(
+            Row(
+                key=f"{name}/{index}" if index else name,
+                name=name,
+                index=index,
+                line=n,
+                values={c: got.get(c, "") for c in columns},
+                note=got.get(NOTE, ""),
+                used_by=[],
+            )
+        )
+    return columns, rows
+
+
+def read_model(spec: Path, find_coefficients, shown: str) -> ModelView:
+    """The spec at `spec` for the editor. find_coefficients(file name) gives the CSV a run reads for it (the
+    nearest folder of the package that has it), or None."""
+    try:
+        text = spec.read_text(encoding="utf-8")
+        raw = yaml.safe_load(text) or {}
+    except (OSError, yaml.YAMLError) as exc:
+        return ModelView(shown, str(spec), None, [], None, None, [], [], [], problem=str(exc))
+    if not isinstance(raw, dict):
+        return ModelView(shown, str(spec), None, [], None, None, [], [], [], problem="the spec is not a mapping")
+    key = next((k for k in TERM_KEYS if isinstance(raw.get(k), list)), None)
+    terms: list[Term] = []
+    if key is not None:
+        items = raw[key]
+        for i, (item, span) in enumerate(zip(items, _term_spans(text, key, len(items)))):
+            words = " ".join(str(item).split())
+            toks = tokens(words)
+            coefs = list(dict.fromkeys(t.name for t in toks if t.kind == "coefficient" and t.name))
+            terms.append(Term(i, words, span, toks, coefs))
+    related = []
+    sample = raw.get("sample")
+    if isinstance(sample, dict) and isinstance(sample.get("spec"), str):
+        related.append(sample["spec"])
+    if isinstance(raw.get("logsums"), dict):
+        related += [v for v in raw["logsums"].values() if isinstance(v, str)]
+    columns: list[str] = []
+    rows: list[Row] = []
+    csv_name = raw.get("coefficients") if isinstance(raw.get("coefficients"), str) else None
+    csv_path = find_coefficients(csv_name) if csv_name else None
+    if csv_path is not None:
+        columns, rows = read_rows(csv_path)
+    by_name: dict[str, list[Row]] = {}
+    for row in rows:
+        by_name.setdefault(row.name, []).append(row)
+    for term in terms:
+        for name in term.coefficients:
+            if name not in by_name:
+                term.missing.append(name)
+            for row in by_name.get(name, ()):
+                row.used_by.append(term.index)
+    return ModelView(
+        file=shown,
+        path=str(spec),
+        key=key,
+        terms=terms,
+        coefficients_file=csv_name,
+        coefficients_path=None if csv_path is None else str(csv_path),
+        columns=columns,
+        rows=rows,
+        related=list(dict.fromkeys(related)),
+    )

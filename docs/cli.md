@@ -13,6 +13,7 @@ $ choicegraph --help
 | [`lint`](#lint) | YAML only | checks declarations, models, links and measures; loads no data |
 | [`config`](#config) | YAML only | prints what project.yaml resolves to and which file each value came from |
 | [`graph`](#graph) | YAML only | draws the model system |
+| [`ui`](ui.md) | YAML only | opens the project in a local browser app: the run order, each model's utilities and coefficients |
 | [`run`](#run) | everything | lints, then runs the project in its run order |
 | [`new`](#new) | a starter | makes a project folder that extends a starter (or copies it) |
 | [`import`](#import) | another tool's configs | turns an ActivitySim configs folder into a project |

@@ -1,0 +1,143 @@
+"""The app's HTTP server: Python's standard library, on 127.0.0.1 only.
+
+    GET /?token=T            the page (static/index.html)
+    GET /static/...          its scripts and styles
+    GET /api/project         the project: name, parents, flows, lint's problems
+    GET /api/steps           the run order
+    GET /api/step?id=&file=  one step and its model (file: another spec the step reads)
+    GET /api/signature       changes when a file of the project changes; the page asks every two seconds
+
+Every /api request carries the token the command printed (the X-Token header), and its Host header must be this
+server's own address, so another page in the browser can neither read the project nor reach the server through a
+name that points here. No CORS headers are sent. The server reads nothing outside the project and its static folder.
+"""
+
+from __future__ import annotations
+
+import json
+import mimetypes
+import secrets
+import sys
+import threading
+import webbrowser
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+from .workspace import Workspace
+
+STATIC = Path(__file__).parent / "static"
+HOST = "127.0.0.1"
+
+
+class App(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def __init__(self, workspace: Workspace, port: int = 0, token: str | None = None) -> None:
+        super().__init__((HOST, port), Handler)
+        self.workspace = workspace
+        self.token = token or secrets.token_urlsafe(24)
+
+    @property
+    def port(self) -> int:
+        return int(self.server_address[1])
+
+    @property
+    def url(self) -> str:
+        return f"http://{HOST}:{self.port}/?token={self.token}"
+
+    def hosts(self) -> set[str]:
+        return {f"{HOST}:{self.port}", f"localhost:{self.port}"}
+
+
+class Handler(BaseHTTPRequestHandler):
+    server: App
+    server_version = "choicegraph-ui"
+
+    def log_message(self, format: str, *args) -> None:  # noqa: A002 - the base class names it so
+        pass  # the console is for the command's own lines
+
+    def _send(self, status: int, body: bytes, content_type: str) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _json(self, value: object, status: int = HTTPStatus.OK) -> None:
+        self._send(status, json.dumps(value, default=str).encode(), "application/json")
+
+    def _refuse(self, status: int, why: str) -> None:
+        self._json({"error": why}, status)
+
+    def do_GET(self) -> None:  # noqa: N802 - the base class names it so
+        if self.headers.get("Host", "") not in self.server.hosts():
+            return self._refuse(HTTPStatus.FORBIDDEN, "unknown host")
+        url = urlparse(self.path)
+        query = {k: v[-1] for k, v in parse_qs(url.query).items()}
+        if url.path == "/":
+            if not secrets.compare_digest(query.get("token", ""), self.server.token):
+                return self._send(
+                    HTTPStatus.FORBIDDEN,
+                    b"Open the address choicegraph ui printed: it holds the token.",
+                    "text/plain; charset=utf-8",
+                )
+            return self._file(STATIC / "index.html")
+        if url.path.startswith("/static/"):
+            return self._file(STATIC / url.path[len("/static/") :])
+        if url.path.startswith("/api/"):
+            if not secrets.compare_digest(self.headers.get("X-Token", ""), self.server.token):
+                return self._refuse(HTTPStatus.FORBIDDEN, "no token")
+            return self._api(url.path[len("/api/") :], query)
+        return self._refuse(HTTPStatus.NOT_FOUND, "not found")
+
+    def _file(self, path: Path) -> None:
+        path = path.resolve()
+        if not path.is_relative_to(STATIC.resolve()) or not path.is_file():
+            return self._refuse(HTTPStatus.NOT_FOUND, "not found")
+        kind = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        if path.suffix == ".js":
+            kind = "text/javascript"
+        if kind.startswith("text/"):
+            kind += "; charset=utf-8"
+        self._send(HTTPStatus.OK, path.read_bytes(), kind)
+
+    def _api(self, route: str, query: dict[str, str]) -> None:
+        ws = self.server.workspace
+        try:
+            if route == "project":
+                return self._json(ws.project())
+            if route == "steps":
+                return self._json(ws.steps())
+            if route == "step":
+                return self._json(ws.step(query.get("id", ""), query.get("file") or None))
+            if route == "signature":
+                return self._json({"signature": ws.signature()})
+        except Exception as exc:  # noqa: BLE001 - the page shows it; the server keeps going
+            return self._refuse(HTTPStatus.INTERNAL_SERVER_ERROR, f"{type(exc).__name__}: {exc}")
+        return self._refuse(HTTPStatus.NOT_FOUND, f"no route {route}")
+
+
+def serve(project: str | Path, port: int = 0, open_browser: bool = True, flow: str | None = None) -> int:
+    """Run the app until Ctrl-C. Prints the address with its token."""
+    workspace = Workspace(project, flow=flow)
+    app = App(workspace, port)
+    print(f"choicegraph ui: {workspace.root}", flush=True)
+    print(f"open {app.url}", flush=True)
+    print("Ctrl-C stops it. The files stay the truth: edit them by hand and the page follows.", flush=True)
+    threading.Thread(
+        target=workspace.state, name="choicegraph-ui-warm", daemon=True
+    ).start()  # read while the browser opens
+    if open_browser:
+        webbrowser.open(app.url)
+    try:
+        app.serve_forever()
+    except KeyboardInterrupt:
+        print("stopped", file=sys.stderr)
+    finally:
+        app.server_close()
+    return 0

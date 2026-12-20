@@ -71,6 +71,12 @@ def cmd_graph(args) -> int:
     return 0
 
 
+def cmd_ui(args) -> int:
+    from .ui.server import serve
+
+    return serve(args.project, port=args.port, open_browser=not args.no_open, flow=args.flow)
+
+
 def _picks_stale(args) -> bool:
     """--from a run's folder (not one checkpoint) with no --resume-after: start at the first stale step."""
     from .core.layout import Layout
@@ -846,6 +852,15 @@ def build_parser() -> argparse.ArgumentParser:
         help="in .svg, also draw a line from each step to the entities it chooses, chooses from and writes",
     )
     g.set_defaults(fn=cmd_graph)
+
+    ui = sub.add_parser(
+        "ui", help="open the project in a local browser app: the run order, each model's utilities and coefficients"
+    )
+    ui.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
+    ui.add_argument("--port", type=int, default=0, help="the port on 127.0.0.1 (default: a free one)")
+    ui.add_argument("--no-open", action="store_true", help="print the address but do not open a browser")
+    ui.add_argument("--flow", help="the flow of run: to show, by name (default: the first one in project.yaml)")
+    ui.set_defaults(fn=cmd_ui)
 
     lint = sub.add_parser("lint", help="check declarations, models, links and measures without loading data")
     lint.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
