@@ -19,10 +19,10 @@ steps:
         walk: {speed: 3, access: 0.75, transfer: 0.75, access_by_type: &farther {express: 1.1, ferry: 1.1, light_rail: 1.1, heavy_rail: 1.1, commuter_rail: 1.1}}
         wait: 0.5            # the share of the headway a rider waits on average
         per_minute: 100      # MTC's skims are in hundredths of a minute
-        ride_share: 0.25     # a mode's key time (KEYIVT) counts where a quarter of its riders take its key lines
-        # (0.25 came closest to MTC's skims and mode shares in the 25 zones; 0.5 left out real light rail trips)
-        key_within: 3        # and a mode's own lines alone count where they feel at most 3 minutes longer than the
-                             # best strategy, as MTC's paths take BART or light rail where it comes close
+        ride_share: 0.4      # a mode's key time (KEYIVT) counts where 40% of its riders take its key lines,
+        key_within: 3        # or where its own lines alone feel at most 3 minutes longer than the best strategy,
+                             # as MTC's paths take BART or light rail where it comes close; these came closest
+                             # to MTC's skims and light rail share in the 25 zones
         # riders pick routes as MTC's skims do: a minute walking or waiting feels like 2, each boarding
         # after the first like 5 more (TransitSkims.job's comment; its walk-walk token says 20, but 5 gives
         # MTC's own boardings, 1.20 vs 1.19 a local bus trip); each class adds how its other lines feel
@@ -62,7 +62,7 @@ steps:
       classes: models/classes.yaml#transit
       walk: {speed: 3, access: 0.75, transfer: 0.75, access_by_type: *farther}
       wait: 0.5
-      ride_share: 0.25     # riders of a mode take its own lines where its skims do
+      ride_share: 0.4      # riders of a mode take its own lines where its skims do
       key_within: 3
       perceived: {walk: 2, wait: 2, transfer: 5}
       buses: assigned  # buses on streets take the times of the last road assignment

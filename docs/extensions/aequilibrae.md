@@ -134,7 +134,7 @@ read one version at a time, so the two always come from the same pass):
           access_by_type: {heavy_rail: 1.1}   # farther to a stop of these line types
         wait: 0.5          # the share of the headway a rider waits on average
         per_minute: 100    # the skims' units a minute (MTC's are hundredths); boardings are counts
-        ride_share: 0.25   # an `in_vehicle on` time counts where this many boardings a rider are on those lines
+        ride_share: 0.4    # an `in_vehicle on` time counts where this many boardings a rider are on those lines
         key_within: 3      # or where riding a class's key lines alone feels at most 3 minutes slower
         perceived: {walk: 2, wait: 2, transfer: 5}   # how minutes feel when riders pick a strategy
 ```
