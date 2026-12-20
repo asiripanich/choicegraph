@@ -419,6 +419,84 @@ adjust:
 """
 
 
+def test_spsa_lowers_the_same_loss_within_the_limits_and_is_repeatable():
+    from choicegraph.core.calibration_solve import SpsaState, spsa
+
+    truth = np.array([0.6, -0.4, 0.2])
+
+    def shares(x):  # a logit of four alternatives, the last three shifted
+        u = np.array([0.0, 0.3 + x[0], -0.5 + x[1], -1.0 + x[2]])
+        return np.exp(u) / np.exp(u).sum()
+
+    lo, hi = np.full(3, -2.0), np.full(3, 2.0)
+    args = (shares, np.zeros(3), lo, hi, shares(truth), np.full(4, 0.005))
+    found = spsa(*args, iterations=300)
+    assert np.abs(found.values - shares(truth)).max() < 0.005 and found.calls <= 1 + 2 * 5 + 2 * 300 + 1
+    assert found.table is None and (found.x >= lo).all() and (found.x <= hi).all()
+    again = spsa(*args, iterations=300)
+    assert np.array_equal(found.x, again.x)  # the same seed, the same nudges
+    assert not np.array_equal(found.x, spsa(*args, iterations=300, seed=1).x)
+    # the gains shrink over the iterations of every solve that shares the state
+    state = SpsaState.start()
+    spsa(*args, iterations=10, state=state)
+    assert state.k == 10 and state.gain is not None
+    # a limit holds a shift that the target would take past it
+    held = spsa(shares, np.zeros(3), lo, np.array([0.2, 2.0, 2.0]), shares(truth), np.full(4, 0.005), iterations=50)
+    assert held.x[0] <= 0.2 + 1e-12 and held.reason == "calls"
+    # newton finds the same shares in far fewer calls: the comparison the method is kept for
+    assert solve(*args).calls < found.calls / 5
+
+
+def test_spsa_with_a_scale_for_each_shift_copes_with_shifts_of_unlike_effect():
+    from choicegraph.core.calibration_solve import spsa
+
+    truth = np.array([0.5, 0.5])
+
+    def values(x):  # the second shift does a twentieth of what the first does
+        return np.array([x[0], 0.05 * x[1]])
+
+    args = (values, np.zeros(2), np.full(2, -2.0), np.full(2, 2.0), values(truth), np.full(2, 0.01))
+    one = spsa(*args, iterations=100)
+    each = spsa(*args, iterations=100, per_parameter=True)
+    gap = lambda found: np.abs(found.x - truth).max()  # noqa: E731
+    assert gap(each) < gap(one) / 3
+    assert each.reason == "inside" and each.calls <= 1 + 2 + 2 * 5 + 2 * 100 + 1  # one call more for each shift
+
+
+def test_method_names_the_solve_and_its_options(city, capsys):
+    path = city / "calibrations" / "modes.yaml"
+
+    def read(method):
+        return calibration.parse({**yaml.safe_load(CALIBRATION), "method": method}, "modes", path)
+
+    assert read(None).method.use == "newton" and dict(read(None).method.options) == {"max_calls": 60}
+    chosen = read({"use": "spsa", "spsa": {"iterations": 40, "per_parameter": True}, "newton": {"max_calls": 9}})
+    assert chosen.method.use == "spsa" and dict(chosen.method.options)["iterations"] == 40
+    assert (
+        dict(chosen.method.options)["alpha"] == 0.602
+        and chosen.method.shown == "spsa (iterations: 40, per_parameter: True)"
+    )
+    assert read("spsa").method.use == "spsa"
+    for method, problem in [
+        ({"use": "spsaa"}, "did you mean 'spsa'"),
+        ({"use": "spsa", "spsa": {"iteration": 5}}, "did you mean 'iterations'"),
+        ({"use": "spsa", "spsa": {"c": -1}}, "is above 0"),
+        ({"use": "spsa", "spsa": {"per_parameter": 1}}, "true or false"),
+        ({"uses": "spsa"}, "did you mean 'use'"),
+        ({"use": "newton", "spsa": {"alpha": "big"}}, "is a number"),
+    ]:
+        with pytest.raises(SpecError, match=problem):
+            read(method)
+    # the whole command with SPSA between the passes: the same targets, more model calls
+    path.write_text(CALIBRATION + "method: {use: spsa, spsa: {iterations: 25}}\n")
+    assert main(["calibrate", "modes", str(city), "--passes", "2", *OPT]) == 0
+    out = capsys.readouterr().out
+    assert "method: spsa (iterations: 25)" in out
+    targets = pl.read_csv(city / "runs" / "modes" / "calibration" / "targets.csv")
+    assert targets["gap_after"].abs().max() < targets["gap_before"].abs().max() / 2
+    assert not (city / "runs" / "modes" / "calibration" / "sensitivity.csv").exists()  # SPSA learns no table
+
+
 @pytest.mark.slow
 def test_tour_mode_and_workplace_are_calibrated_together_on_the_mtc_slice(tmp_path, capsys):
     from mtcdata import copy_slice, copy_starter

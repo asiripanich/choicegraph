@@ -107,7 +107,8 @@ def page(
         f"<h1>Calibration {html.escape(cal.name)}</h1>",
         f'<p class="lead">{html.escape(cal.description or "")}</p>',
         f'<p><b class="{"ok" if inside == total else "off"}">{inside} of {total} target rows inside their tolerance</b> '
-        f"(before: {was}). Stopped after {len(result.passes)} passes: {html.escape(_why(result.reason))}. {kept}</p>",
+        f"(before: {was}). Stopped after {len(result.passes)} passes: {html.escape(_why(result.reason))}. "
+        f"Method: <code>{html.escape(cal.method.shown)}</code>. {kept}</p>",
         "<h2>Gaps to target, before and after</h2>",
         '<p class="note">Hollow: before. Filled: after (green inside the tolerance, orange outside). The values are '
         "what the models' probabilities give, so they carry no drawing noise; the run's drawn values are in "

@@ -11,6 +11,11 @@ are near to linear in a small move and not in a large one, so the solve is a dam
 
 A gap counts by `weight / tolerance`, so a value with a tight tolerance pulls harder. Shifts that only move together
 (one constant too many in a set of shares) are held near where they started by the damping. Plain numpy, no scipy.
+
+`spsa` is a second method, for comparison (method: {use: spsa}): simultaneous perturbation stochastic approximation
+(Spall 1998). It learns no table. Each iteration nudges every shift at once, up or down at random, calls f at the
+two nudged points, and steps each shift against the difference of the two losses. Two calls an iteration however
+many shifts there are, but many iterations.
 """
 
 from __future__ import annotations
@@ -24,13 +29,14 @@ STEP = 0.1  # the nudge that measures how a value answers a shift
 WELL_INSIDE = 0.25  # stop when every gap is within this share of its tolerance
 DAMP = 1e-3  # the damping a solve starts from, as a share of the table's own size
 SMALL = 1e-4  # a move no shift takes further than this is no move
+GAIN_SPREAD = 0.1  # spsa with a scale for each shift: no shift moves more than 1 / this times the one that does most
 
 
 @dataclass
 class Solved:
     x: np.ndarray  # the shift values
     values: np.ndarray  # f(x)
-    table: np.ndarray  # how each value answers each shift near x (values x shifts)
+    table: np.ndarray | None  # how each value answers each shift near x (values x shifts); None: not learned
     calls: int  # of f
     reason: str  # why it stopped
     trace: list[tuple[int, float]] = field(default_factory=list)  # (calls so far, the furthest gap in tolerances)
@@ -134,3 +140,118 @@ def solve(
     if reason == "settled" and ((x <= lo + 1e-12) | (x >= hi - 1e-12)).any():
         reason = "limits"
     return Solved(x, values, table, calls, reason, trace)
+
+
+@dataclass
+class SpsaState:
+    """What SPSA carries from one solve of a calibration to its next: the iterations done (the gains shrink with
+    them), the step gain the warm-up tuned, the scale of each shift, and the random nudges."""
+
+    rng: np.random.Generator
+    k: int = 0
+    gain: float | None = None
+    scale: np.ndarray | None = None  # what a nudge and a step of each shift are multiplied by
+
+    @classmethod
+    def start(cls, seed: int = 0) -> SpsaState:
+        return cls(np.random.default_rng(int(seed)))
+
+
+def spsa(
+    f: Callable[[np.ndarray], np.ndarray],
+    x0,
+    lo,
+    hi,
+    target,
+    tolerance,
+    weight=None,
+    at: np.ndarray | None = None,
+    state: SpsaState | None = None,
+    iterations: int = 100,
+    a: float | None = None,
+    c: float = 0.1,
+    A: float | None = None,  # noqa: N803 - Spall's name for it
+    alpha: float = 0.602,
+    gamma: float = 0.101,
+    warm_up: int = 5,
+    first_step: float = 0.1,
+    per_parameter: bool = False,
+    seed: int = 0,
+) -> Solved:
+    """The shift values, from x0 within [lo, hi], at which f is nearest its target, by SPSA. The loss is the one
+    `solve` lowers: the sum of the squared gaps, each counted by weight / tolerance. Iteration k steps by
+    a / (k + 1 + A) ** alpha against a gradient estimated from two calls c / (k + 1) ** gamma apart. With no a, the
+    warm-up estimates the gradient at x0 a few times and sets a so that the first steps move a shift by about
+    first_step. With per_parameter each shift is first nudged alone (one call a shift), and a shift that does less
+    to the values is nudged and moved by more, up to 1 / GAIN_SPREAD times. Returns the best point it called f at."""
+    x = np.asarray(x0, float).copy()
+    lo, hi = np.asarray(lo, float), np.asarray(hi, float)
+    target, tolerance = np.asarray(target, float), np.asarray(tolerance, float)
+    scale = np.sqrt(np.ones(target.size) if weight is None else np.asarray(weight, float)) / tolerance
+    state = SpsaState.start(seed) if state is None else state
+    iterations = int(iterations)
+    steady = 0.1 * iterations if A is None else float(A)
+    calls = 0
+    far = lambda v: float(np.abs((v - target) / tolerance).max())  # noqa: E731
+    loss = lambda v: float((((v - target) * scale) ** 2).sum())  # noqa: E731
+    best: list = [np.inf, x, None]
+    trace: list[tuple[int, float]] = []
+
+    def values_at(point: np.ndarray) -> np.ndarray:
+        nonlocal calls
+        calls += 1
+        values = np.asarray(f(point), float)
+        if loss(values) < best[0]:
+            best[:] = [loss(values), point.copy(), values]
+            trace.append((calls, far(values)))
+        return values
+
+    def call(point: np.ndarray) -> float:
+        return loss(values_at(point))
+
+    if at is None:
+        call(x)
+    else:
+        best[:] = [loss(np.asarray(at, float)), x.copy(), np.asarray(at, float)]
+        trace.append((0, far(best[2])))
+    inside = lambda: far(best[2]) <= WELL_INSIDE  # noqa: E731
+
+    if not inside() and state.scale is None:
+        state.scale = np.ones(x.size)
+        if per_parameter:  # each shift nudged alone: a shift that does less to the values is nudged and moved more
+            start = np.asarray(best[2], float)
+            does = np.zeros(x.size)
+            for i in range(x.size):
+                there = x.copy()
+                there[i] = x[i] + c if x[i] + c <= hi[i] else x[i] - c
+                if lo[i] <= there[i] <= hi[i]:
+                    does[i] = float(np.linalg.norm((values_at(there) - start) * scale)) / c
+            most = float(np.max(does, initial=0.0))
+            if most > 0:
+                state.scale = most / np.maximum(does, GAIN_SPREAD * most)
+    spread = state.scale if state.scale is not None else np.ones(x.size)
+
+    def gradient(point: np.ndarray, nudge: float) -> np.ndarray:
+        """An estimate of the loss's slope along each shift, in the shift's own scale."""
+        sign = state.rng.choice(np.array([-1.0, 1.0]), size=point.size)
+        up, down = np.clip(point + nudge * spread * sign, lo, hi), np.clip(point - nudge * spread * sign, lo, hi)
+        apart = (up - down) / spread  # less than two nudges for a shift at a limit, 0 for one whose limits meet
+        change = call(up) - call(down)
+        return np.divide(change, apart, out=np.zeros(point.size), where=apart != 0)
+
+    if not inside() and state.gain is None:
+        if a is not None:
+            state.gain = float(a)
+        else:  # the first steps move a shift by about first_step: a from the size of the gradient at the start
+            size = float(np.mean([np.abs(gradient(x, c)).mean() for _ in range(max(int(warm_up), 1))]))
+            state.gain = first_step * (steady + 1) ** alpha / size if size > 0 else 0.0
+    for _ in range(iterations):
+        if inside():
+            break
+        assert state.gain is not None
+        step = state.gain / (state.k + 1 + steady) ** alpha
+        x = np.clip(x - step * spread * gradient(x, c / (state.k + 1) ** gamma), lo, hi)
+        state.k += 1
+    if not inside():
+        call(x)  # where the steps ended, which no call has been at yet
+    return Solved(best[1], best[2], None, calls, "inside" if inside() else "calls", trace)

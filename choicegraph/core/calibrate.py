@@ -41,7 +41,7 @@ from ..spec import ChoiceModel, SpecError
 from . import calibration, depends, summaries
 from . import expr as cexpr
 from .calibration import Calibration, Shift
-from .calibration_solve import SMALL, Solved, solve
+from .calibration_solve import SMALL, Solved, SpsaState, solve, spsa
 from .log import choice_column
 from .summaries import Summary
 from .targets import Target, against
@@ -468,6 +468,8 @@ def describe(project: Any, at: Plan) -> list[str]:
     for m in at.matched:
         models = ", ".join(d.name for d in at.drivers[m.name])
         lines.append(f"match {m.name}: {m.rows.height} target rows, worked out from the probabilities of {models}")
+    if at.cal.method.use != "newton":
+        lines.append(f"method: {at.cal.method.shown}")
     return lines + [f"note: {n}" for n in at.notes]
 
 
@@ -683,6 +685,8 @@ def run(
     table: np.ndarray | None = None
     learned = np.zeros((target.size, k))  # what reruns showed of the shifts' effect upstream of the calls
     since_best = 0
+    options = dict(cal.method.options)
+    spsa_state = SpsaState.start(int(options.pop("seed"))) if cal.method.use == "spsa" else None
     rows = [Row(1, float(far(values).max()), int((far(values) <= 1).sum()), target.size, current.seconds)]
     say(_said(rows[-1]))
     reason = "passes"
@@ -701,7 +705,12 @@ def run(
             # this pass's calls, and what earlier reruns showed the shifts do upstream of them
             return pass_now.values(point) + learned @ (point - here)
 
-        solved: Solved = solve(expected, x, lo, hi, target, tolerance, weight, table=table, at=values)
+        if spsa_state is not None:
+            solved: Solved = spsa(
+                expected, x, lo, hi, target, tolerance, weight, at=values, state=spsa_state, **options
+            )
+        else:
+            solved = solve(expected, x, lo, hi, target, tolerance, weight, table=table, at=values, **options)
         rows[-1].solve_calls = current.evaluations - calls_before
         rows[-1].solve_seconds = time.perf_counter() - t
         move = solved.x - x
@@ -724,7 +733,8 @@ def run(
         # what the shifts did upstream of the calls, which pass before could not see: learn it for the next solve
         surprise = measured - solved.values
         seen = np.outer(surprise, move) / float(move @ move)
-        learned, table = learned + seen, solved.table + seen
+        learned = learned + seen
+        table = None if solved.table is None else solved.table + seen
         x, values = solved.x, measured
         rows.append(
             Row(len(rows) + 1, float(far(values).max()), int((far(values) <= 1).sum()), target.size, current.seconds)

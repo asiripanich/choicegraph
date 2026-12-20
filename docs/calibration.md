@@ -127,7 +127,7 @@ A gap is counted in tolerances: 1.00 is the edge, and under 1 is inside.
 | `cells.csv` | each cell: model, file, name, index, alternative, value before and after |
 | `targets.csv` | each target row: target, tolerance, value and gap before and after, inside or not |
 | `passes.csv` | each pass: rows inside, the furthest gap, seconds, and the model calls of its solve |
-| `sensitivity.csv` | what one unit of each shift does to each target row, as the solve last had it |
+| `sensitivity.csv` | what one unit of each shift does to each target row, as the solve last had it (`newton` only) |
 | `watch/<summary>.csv` | each watched summary before and after, as the runs drew it |
 
 ![The report of a calibration of work tour modes and distance to work: a dot for each target row shows its gap to the target before (hollow) and after (filled), in tolerances; after, all 26 are inside the band](_static/calibration/report.png)
@@ -358,6 +358,7 @@ cannot both be met and one matters more.
 | `watch:` | summaries reported before and after and never matched (`calibration/watch/`) |
 | `passes:` | reruns at most, 6 unless given (`--passes N` on the command line wins) |
 | `flow:` | the flow of `run:` the passes run, when it is not the first |
+| `method:` | how a solve moves the shifts: `newton` unless given, or `spsa` ([methods](#methods)) |
 | `description:` | one line, kept in the scenario and the report |
 
 An `adjust:` entry:
@@ -389,6 +390,67 @@ never moved. A cell belongs to one shift only, and lint names a cell two entries
 
 The steps that read a coefficients file share it, so name its rows under one of them (`tour_mode_choice`, not
 also `atwork_subtour_mode_choice`).
+
+### Methods
+
+`method:` names how a solve moves the shifts between two passes. Both methods lower the same thing, the sum of
+the squared gaps counted in tolerances and weights, on the same model calls, inside the same limits. They
+differ in how they find the way down.
+
+| method | a solve | use it |
+| --- | --- | --- |
+| `newton` | measures what each shift does to each target row, one model call for each shift, then moves all shifts together (a damped Gauss-Newton least squares) | always, unless comparing. It is the method when `method:` is left out |
+| `spsa` | nudges all shifts at once in a random direction, up and down, and steps against the difference of the two losses (simultaneous perturbation, Spall 1998) | to compare with `newton` |
+
+```yaml
+method: newton                # the same as leaving it out
+
+method:                       # or a method with its options, in a block of the method's own name
+  use: spsa
+  spsa:
+    iterations: 200
+    per_parameter: true
+```
+
+A file can keep a block for each method and switch `use:`. An option of a block not in use is still checked.
+
+| `newton:` option | unless given | what it says |
+| --- | --- | --- |
+| `max_calls` | 60 | model calls a solve may make |
+
+| `spsa:` option | unless given | what it says |
+| --- | --- | --- |
+| `iterations` | 100 | steps of a solve, two evaluations each |
+| `a` | tuned | the step gain. Left out, the warm-up sets it so the first steps move a shift by about `first_step` |
+| `c` | 0.1 | the size of the nudge, in the units of a shift |
+| `A` | a tenth of `iterations` | the stability constant: holds the first steps back |
+| `alpha`, `gamma` | 0.602, 0.101 | how fast the step and the nudge shrink: step `a / (k + 1 + A) ** alpha`, nudge `c / (k + 1) ** gamma` at iteration `k` (Spall's standard values) |
+| `warm_up` | 5 | gradient estimates the tuning of `a` averages |
+| `first_step` | 0.1 | what the tuned first steps move a shift by |
+| `per_parameter` | false | scale each shift by what it does: each is first nudged alone (one model call a shift), and a shift that does less to the targets is then nudged and moved by more, up to 10 times |
+| `seed` | 0 | of the random directions. The same seed gives the same result |
+
+The iteration count carries on from one pass's solve to the next, so the steps keep shrinking over a
+calibration. SPSA keeps no table of what a shift does to a target row, so its report has no `sensitivity.csv`.
+
+Measured side by side on 5,000 households, on the two calibrations of [time and memory](#time-and-memory),
+with 100 iterations a solve and a model call counted for each matched model:
+
+| calibration | method | passes | model calls | time | ended with |
+| --- | --- | --- | --- | --- | --- |
+| work modes (5 shifts, 20 rows) | `newton` | 2 | 20 | 42 s | 20 of 20 rows inside |
+| | `spsa` | 6 | 2,026 | 406 s | 20 of 20 rows inside |
+| | `spsa`, `per_parameter` | 2 | 428 | 97 s | 20 of 20 rows inside |
+| modes and distance (8 shifts, 26 rows) | `newton` | 2 | 42 | 47 s | 26 of 26 rows inside |
+| | `spsa` | 2 | 1,236 | 290 s | 17 of 26, the furthest gap at 4.5 tolerances |
+| | `spsa`, `per_parameter` | 2 | 1,254 | 296 s | 12 of 26, the furthest gap at 5.4 tolerances |
+| | `spsa`, `per_parameter`, `first_step: 0.02`, `c: 0.02` | 6 | 3,063 | 705 s | 25 of 26, the furthest gap at 1.3 tolerances |
+
+SPSA as it comes meets the mode shares and not the joint case: a first step of 0.1 suits a mode constant and
+is several times what a distance coefficient needs (these moved by 0.02 to 0.07), and the two joint runs
+stopped after their second solve found nothing nearer. With the step and the nudge set by hand to the size
+of the distance shifts it comes to within 1.3 tolerances in six passes. `newton` needs no such setting,
+because it measures what each shift does before it moves.
 
 ## The command
 
@@ -430,7 +492,7 @@ plain run's (1.0 GB at 50,000 households), because a pass keeps its choice log a
    drawing noise, and a new set of coefficients changes it in a fraction of a second, with no rerun.
 4. **The solve.** All shifts move together to bring all target rows as near as they get, counted in tolerances
    (a damped Gauss-Newton least squares, inside the limits). One model call for each shift measures what the
-   shift does to every row; a few more refine it.
+   shift does to every row; a few more refine it. This is `newton`; [methods](#methods) has the other.
 5. **The next pass** reruns with the solved shifts. What the rerun shows that the calls could not see (choices
    upstream of the matched models that moved too) is learned and allowed for in the next solve.
 

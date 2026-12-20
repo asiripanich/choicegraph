@@ -40,6 +40,7 @@ First release on PyPI. A run is one year: one state of every table, no history.
   matches meet their targets, several models together, and keeps the result as the scenario `NAME`.
   `--accept` writes it into the coefficient files, and `choicegraph lint --calibration NAME` says what it will do
   (docs/calibration.md).
+  `method:` in the file names the solve: `newton` (the default) or `spsa`, kept for comparison.
 
 ### Changed
 

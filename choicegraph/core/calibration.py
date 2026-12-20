@@ -10,6 +10,7 @@ targets.
         limit: [-2, 2]                              # how far a shift may go
     watch: [tour_modes]                      # reported before and after, never matched
     passes: 6                                # reruns at most
+    method: {use: newton}                    # or spsa, with its options under spsa: (core.calibration_solve)
 
 `choicegraph calibrate work_modes` finds one number for each shift, adds it to every cell the shift holds, and
 keeps the result as a scenario, `scenarios/work_modes.yaml`, so the calibrated project is run, compared and looked
@@ -44,12 +45,28 @@ if TYPE_CHECKING:
     from .extends import Layer
 
 FOLDER = "calibrations"
-KEYS = ("description", "match", "adjust", "watch", "passes", "flow")
+KEYS = ("description", "match", "adjust", "watch", "passes", "flow", "method")
 ADJUST_KEYS = ("rows", "per", "limit", "name")
 PER = ("name", "index", "alt")
 LIMIT = (-5.0, 5.0)  # of a shift, unless the entry says another
 PASSES = 6
 DECIMALS = 6  # of a shift, as it is written
+# each method of method: with its options and what they are unless the file says (None: worked out in the solve)
+METHODS: dict[str, dict[str, object]] = {
+    "newton": {"max_calls": 60},
+    "spsa": {
+        "iterations": 100,  # of a solve, two model evaluations each
+        "a": None,  # the step gain (None: tuned in the warm-up so the first steps move a shift by first_step)
+        "c": 0.1,  # the size of the two-sided nudge
+        "A": None,  # the stability constant (None: a tenth of iterations)
+        "alpha": 0.602,
+        "gamma": 0.101,
+        "warm_up": 5,  # gradient estimates the tuning of a averages
+        "first_step": 0.1,
+        "per_parameter": False,  # nudge and move a shift that does less to the targets by more
+        "seed": 0,
+    },
+}
 UNAVAILABLE = 999.0  # a cell at or beyond -999 or 999 switches an alternative off: it is never moved
 MARK = "# written by choicegraph calibrate"  # the first line of a scenario a calibration keeps its result in
 _NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*$")
@@ -75,6 +92,19 @@ class Adjust:
 
 
 @dataclass(frozen=True)
+class Method:
+    """method: of a calibration file: which solve finds the shifts between passes, and its options."""
+
+    use: str = "newton"
+    options: tuple[tuple[str, object], ...] = tuple(METHODS["newton"].items())
+
+    @property
+    def shown(self) -> str:
+        given = ", ".join(f"{k}: {v}" for k, v in self.options if v != METHODS[self.use][k])
+        return self.use + (f" ({given})" if given else "")
+
+
+@dataclass(frozen=True)
 class Calibration:
     """One calibration file, read and checked but for the project it is for."""
 
@@ -86,6 +116,7 @@ class Calibration:
     watch: tuple[str, ...] = ()
     passes: int = PASSES
     flow: str | None = None
+    method: Method = Method()
 
     @property
     def label(self) -> str:
@@ -197,7 +228,63 @@ def parse(raw, name: str, path: Path) -> Calibration:
     flow = raw.get("flow")
     if flow is not None and not isinstance(flow, str):
         raise SpecError(f"{where}: flow: is the name of a flow of project.yaml's run:")
-    return Calibration(name, path, description, tuple(match), tuple(adjust), tuple(watch), passes, flow)
+    method = _method(raw.get("method"), f"{where}: method")
+    return Calibration(name, path, description, tuple(match), tuple(adjust), tuple(watch), passes, flow, method)
+
+
+def _method(raw, where: str) -> Method:
+    """method: newton, or {use: spsa, spsa: {iterations: 200}}: the method and the options of that method."""
+    if raw is None:
+        return Method()
+    if isinstance(raw, str):
+        raw = {"use": raw}
+    if not isinstance(raw, dict):
+        raise SpecError(f"{where}: is a method's name ({', '.join(METHODS)}) or {{use: NAME, NAME: {{its options}}}}")
+    unknown = [k for k in raw if k != "use" and k not in METHODS]
+    if unknown:
+        near = difflib.get_close_matches(str(unknown[0]), ["use", *METHODS], n=1)
+        raise SpecError(
+            f"{where}: unknown key {unknown[0]!r}"
+            + (f"; did you mean {near[0]!r}?" if near else "")
+            + f". Its keys are use and a block of options for each method: {', '.join(METHODS)}"
+        )
+    use = raw.get("use", "newton")
+    if use not in METHODS:
+        near = difflib.get_close_matches(str(use), list(METHODS), n=1)
+        raise SpecError(
+            f"{where}: use: {use!r} is not a method"
+            + (f"; did you mean {near[0]!r}?" if near else "")
+            + f". The methods are {', '.join(METHODS)}"
+        )
+    options = dict(METHODS[use])
+    for method, given in raw.items():  # every block is checked, the one in use is kept
+        if method == "use":
+            continue
+        if given is None:
+            given = {}
+        if not isinstance(given, dict):
+            raise SpecError(f"{where}: {method}: is a mapping of that method's options")
+        for key, value in given.items():
+            if key not in METHODS[method]:
+                near = difflib.get_close_matches(str(key), list(METHODS[method]), n=1)
+                raise SpecError(
+                    f"{where}: {method}: unknown option {key!r}"
+                    + (f"; did you mean {near[0]!r}?" if near else "")
+                    + f". Its options are {', '.join(METHODS[method])}"
+                )
+            default = METHODS[method][key]
+            flag = isinstance(default, bool)
+            if flag != isinstance(value, bool) or (
+                not flag and not isinstance(value, int | float) and value is not None
+            ):
+                raise SpecError(
+                    f"{where}: {method}: {key}: is {'true or false' if flag else 'a number'}; got {value!r}"
+                )
+            if not flag and value is not None and key != "seed" and value <= 0:
+                raise SpecError(f"{where}: {method}: {key}: is above 0; got {value!r}")
+            if method == use:
+                options[key] = value
+    return Method(str(use), tuple(options.items()))
 
 
 def _listed(value) -> list:
