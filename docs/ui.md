@@ -80,7 +80,16 @@ rows and peak memory, with the memory the run holds now. All of it comes from th
 them. **Stop it** stops the run as Ctrl-C would, and its run.json says stopped. A run goes on if you stop the
 app. On the right are the project's saved runs, as `choicegraph runs` lists them.
 
-Results and comparing two runs come next.
+## Results
+
+![a scenario beside its base run: what moved most, time and memory, and each summary side by side](ui-results.png)
+
+The **Results** tab opens a saved run: its summaries as tables, its time per step, and which steps an edit made
+since would recompute (what [`choicegraph status`](cli.md) says), each a link to the step. Pick a second run
+**Beside** it to see the two the way `choicegraph compare SCENARIO --base BASE` does: what moved most first, the
+time and memory of each run, trips, roads and transit when the runs have them, and every summary side by side.
+Nothing is written unless you press **Save these tables**, which writes `runs/SCENARIO/compare/` as the command
+does.
 
 ## The files stay the truth
 

@@ -251,3 +251,19 @@ tr.run-stopped td { color: var(--bad); }
 .step-row.run-stopped .mark { color: var(--bad); }
 .step-row.run-waiting .name { color: var(--muted); }
 .step-row .secs { margin-left: auto; font-size: 11px; color: var(--muted); }
+
+/* the Results screen */
+.pick { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); margin: 0 16px 10px; }
+.pick select { font-size: 14px; padding: 6px 8px; border: 1px solid var(--line-strong); border-radius: 8px; background: #fff; }
+.saved li.picked .mono { font-weight: 700; }
+.results-cols .order .saved { margin: 14px 16px; overflow: auto; }
+.results-main .card { margin-bottom: 14px; }
+.table-wrap { overflow: auto; max-height: 420px; }
+table.data { border-collapse: collapse; font-size: 13px; width: 100%; }
+table.data th, table.data td { padding: 4px 8px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+table.data th { position: sticky; top: 0; background: var(--card); font-weight: 600; }
+table.data .r, table.data th.r { text-align: right; }
+.up { color: #0b5c8a; }
+.down { color: var(--bad); }
+details.summary { border-top: 1px solid var(--line); padding: 8px 0; }
+details.summary summary { cursor: pointer; }

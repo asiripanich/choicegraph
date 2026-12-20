@@ -138,6 +138,10 @@ function App() {
   if (error) return html`<div class="card" style="margin:24px"><h2>Could not read the project</h2><p class="error">${error}</p></div>`;
   if (!project || !order) return html`<p class="loading">Reading the project…</p>`;
   const open = (id, file) => { location.hash = encodeURIComponent(file ? `${id}|${file}` : id); };
+  if (screen === "results") return html`<div class="app">
+    <${Top} project=${project} screen=${screen} setScreen=${setScreen} />
+    <${ResultsScreen} open=${(id) => { setScreen("models"); open(id); }} />
+  </div>`;
   if (screen === "run") return html`<div class="app">
     <${Top} project=${project} screen=${screen} setScreen=${setScreen} />
     <${RunScreen} project=${project} order=${order} open=${(id) => { setScreen("models"); open(id); }} />
@@ -175,7 +179,7 @@ function Top({ project, screen, setScreen }) {
     <nav class="tabs" aria-label="Screens">
       <button class="tab" aria-current=${screen === "models" ? "page" : "false"} onClick=${() => setScreen("models")}>Models</button>
       <button class="tab" aria-current=${screen === "run" ? "page" : "false"} onClick=${() => setScreen("run")}>Run</button>
-      <button class="tab" disabled title="Coming in a later version">Results</button>
+      <button class="tab" aria-current=${screen === "results" ? "page" : "false"} onClick=${() => setScreen("results")}>Results</button>
     </nav>
     <span class="spacer"></span>
     ${project.error ? html`<span class="chip bad">project.yaml has an error</span>` :
@@ -643,7 +647,7 @@ function RunScreen({ project, order, open }) {
           r.peak_gb != null && `${r.peak_gb} GB peak`, `${r.mb} MB`].filter(Boolean).join(" · ")}</div>
         ${r.message ? html`<div class="muted small">${r.message}</div>` : null}
       </li>`)}</ul>` : html`<p class="muted">No saved runs yet.</p>`}
-      <p class="muted">These are the folders under <span class="mono">runs/</span>, as <span class="mono">choicegraph runs</span> lists them. Results and comparing two runs come next.</p>
+      <p class="muted">These are the folders under <span class="mono">runs/</span>, as <span class="mono">choicegraph runs</span> lists them. Open one on the Results screen, or compare two.</p>
     </aside>
   </div>`;
 }
@@ -698,6 +702,148 @@ function RunNow({ run }) {
     <h3>What the run prints</h3>
     <pre class="console" ref=${box}>${run.console.join("\n")}</pre>
   </section>`;
+}
+
+// ---------------------------------------------------------------------- the Results screen
+// One saved run (its steps, its summaries, what an edit made stale), or two side by side as `choicegraph compare`.
+function num(x) {
+  if (x === null || x === undefined || x === "") return "";
+  if (typeof x !== "number") return String(x);
+  if (Number.isInteger(x)) return x.toLocaleString();
+  const a = Math.abs(x);
+  return a >= 100 ? x.toLocaleString(undefined, { maximumFractionDigits: 1 }) : a >= 1 ? x.toFixed(2) : x.toPrecision(3);
+}
+
+function signed(x) {
+  if (typeof x !== "number" || x === 0) return num(x);
+  return (x > 0 ? "+" : "") + num(x);
+}
+
+function Table({ t, changes }) {
+  // changes: columns ending in _change are signed and coloured
+  return html`<div class="table-wrap"><table class="data">
+    <thead><tr>${t.columns.map((c) => html`<th class=${c.endsWith("_change") ? "r chg" : ""}>${c.replace(/_/g, " ")}</th>`)}</tr></thead>
+    <tbody>${t.rows.map((r) => html`<tr>${r.map((v, i) => {
+      const chg = changes && t.columns[i].endsWith("_change") || t.columns[i] === "change";
+      const cls = typeof v === "number" ? `r mono${chg && v > 0 ? " up" : chg && v < 0 ? " down" : ""}` : "";
+      return html`<td class=${cls}>${chg ? signed(v) : num(v)}</td>`;
+    })}</tr>`)}</tbody></table>
+    ${t.height > t.rows.length ? html`<p class="muted small">the first ${t.rows.length} of ${t.height.toLocaleString()} rows</p>` : null}</div>`;
+}
+
+function ResultsScreen({ open }) {
+  const [list, setList] = useState(null);
+  const [pick, setPick] = useState({ run: "", other: "" });
+  const [view, setView] = useState(null);
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    api("runs").then((d) => {
+      setList(d.runs);
+      const done = d.runs.filter((r) => r.status === "finished");
+      if (done.length) setPick((p) => p.run ? p : { run: (done.find((r) => r.name === "base") || done[0]).name, other: "" });
+    }, (e) => setError(String(e.message || e)));
+  }, []);
+  useEffect(() => {
+    if (!pick.run) return;
+    setBusy(true);
+    setError(null);
+    const q = pick.other ? `compare?base=${encodeURIComponent(pick.run)}&scenario=${encodeURIComponent(pick.other)}` : `run?name=${encodeURIComponent(pick.run)}`;
+    api(q).then((v) => { setView({ kind: pick.other ? "compare" : "run", ...v }); setBusy(false); },
+      (e) => { setError(String(e.message || e)); setView(null); setBusy(false); });
+  }, [pick.run, pick.other]);
+  const save = async () => {
+    try { const v = await api("compare", { base: pick.run, scenario: pick.other }); setView({ kind: "compare", ...v }); } catch (e) { setError(String(e.message || e)); }
+  };
+  const done = (list || []).filter((r) => r.status === "finished");
+  return html`<div class="cols results-cols">
+    <aside class="order" aria-label="Saved runs">
+      <h2>Saved runs</h2>
+      <p class="hint">Open a run. Pick a second one to see the two side by side.</p>
+      ${!list ? html`<p class="muted">Reading…</p>` : !done.length ? html`<p class="muted">No finished runs yet: start one on the Run screen.</p>` : html`
+        <label class="pick">Run <select value=${pick.run} onChange=${(e) => setPick({ run: e.target.value, other: pick.other === e.target.value ? "" : pick.other })}>
+          ${done.map((r) => html`<option value=${r.name}>${r.name}</option>`)}</select></label>
+        <label class="pick">Beside <select value=${pick.other} onChange=${(e) => setPick({ ...pick, other: e.target.value })}>
+          <option value="">nothing: this run alone</option>
+          ${done.filter((r) => r.name !== pick.run).map((r) => html`<option value=${r.name}>${r.name}</option>`)}</select></label>
+        <ul class="saved">${list.map((r) => html`<li class=${r.name === pick.run || r.name === pick.other ? "picked" : ""}>
+          <span class="mono">${r.name}</span> <span class=${`chip small ${r.status === "finished" ? "good" : r.status === "running" ? "" : "bad"}`}>${r.status}</span>
+          <div class="muted small">${[r.started && r.started.replace("T", " ").slice(0, 16), r.seconds != null && fmtSeconds(r.seconds)].filter(Boolean).join(" · ")}</div></li>`)}</ul>`}
+    </aside>
+    <main class="main results-main">
+      ${error ? html`<div class="notice" role="alert"><span>${error}</span><button class="ghost" onClick=${() => setError(null)}>Close</button></div>` : null}
+      ${busy ? html`<p class="loading">Reading the runs…</p>` : !view ? null : view.kind === "run" ? html`<${OneRun} v=${view} open=${open} />` : html`<${TwoRuns} v=${view} save=${save} />`}
+    </main>
+  </div>`;
+}
+
+function OneRun({ v, open }) {
+  const m = v.meta;
+  return html`<div>
+    <h1 class="step-name">runs/${v.name}</h1>
+    <div class="facts">
+      <span class=${`chip ${m.status === "finished" ? "good" : "bad"}`}>${m.status}</span>
+      ${m.started ? html`<span class="chip">started ${m.started.replace("T", " ").slice(0, 16)}</span>` : null}
+      ${m.seconds != null ? html`<span class="chip">${fmtSeconds(m.seconds)}</span>` : null}
+      ${m.peak_gb != null ? html`<span class="chip">${m.peak_gb} GB peak</span>` : null}
+      ${v.scenario ? html`<span class="chip">scenario ${v.scenario}</span>` : null}
+      ${m.flow && m.flow !== "default" ? html`<span class="chip">flow ${m.flow}</span>` : null}
+    </div>
+    ${m.message ? html`<div class="fit bad">${m.message}</div>` : null}
+    <section class="card">
+      <h2>Since this run</h2>
+      ${v.error ? html`<p class="error">${v.error}</p>` : v.stale.length || v.gone.length ? html`
+        <p>Edits since this run make ${v.stale.length} step${v.stale.length === 1 ? "" : "s"} stale. A rerun recomputes ${v.stale.length === 1 ? "it" : "them"}.</p>
+        <ul class="links">${v.stale.map((s) => html`<li><button onClick=${() => open(`${s.package}:${s.step}`)}>${s.step}</button>
+          <span class=${s.own ? "" : "muted"}> ${s.reason}</span></li>`)}
+          ${v.gone.map((g) => html`<li class="muted">${g}: no longer in the project</li>`)}</ul>` :
+        html`<div class="fit good">Nothing changed since: the files every step read are as they were.</div>`}
+      <p class="muted small">From <span class="mono">choicegraph status</span>: the specs, coefficients, code and constants each step read. The inputs and skims are not checked.</p>
+    </section>
+    <section class="card">
+      <h2>Summaries</h2>
+      ${v.summaries.length ? v.summaries.map((t) => html`<details class="summary" open=${v.summaries.length <= 4}>
+        <summary><span class="mono">${t.name}</span> <span class="muted small">${t.package}, ${t.height} row${t.height === 1 ? "" : "s"}</span></summary>
+        <${Table} t=${t} /></details>`) : html`<p class="muted">The run wrote no summaries. A package lists them in its summaries.yaml.</p>`}
+    </section>
+    <section class="card">
+      <h2>Time per step</h2>
+      ${v.steps.length ? html`<table class="run-table"><thead><tr><th>step</th><th class="r">seconds</th><th class="r">rows</th><th class="r">peak</th></tr></thead>
+        <tbody>${v.steps.map((s) => html`<tr><td class="mono">${s.name}${s.iteration ? html` <span class="muted">pass ${s.iteration}</span>` : null}${s.parts > 1 ? html` <span class="muted">(${s.parts} parts)</span>` : null}</td>
+          <td class="r mono">${s.seconds.toFixed(1)}</td><td class="r mono">${s.rows ? s.rows.toLocaleString() : ""}</td><td class="r mono">${s.peak_gb != null ? `${s.peak_gb} GB` : ""}</td></tr>`)}</tbody></table>` :
+        html`<p class="muted">No steps.csv in this run.</p>`}
+    </section>
+  </div>`;
+}
+
+const TABLE_NAMES = { runs: "Time and memory", roads: "Roads", transit: "Transit", trips: "Trips in the matrices" };
+
+function TwoRuns({ v, save }) {
+  const moved = v.summaries.filter((s) => s.moved);
+  const same = v.summaries.length - moved.length;
+  return html`<div>
+    <h1 class="step-name">${v.scenario} <span class="muted">beside</span> ${v.base}</h1>
+    <p class="muted">What <span class="mono">choicegraph compare ${v.scenario} --base ${v.base}</span> works out: each summary side by side,
+      the biggest moves first. ${v.saved ? html`Saved to <span class="mono">${v.saved}</span>.` :
+      html`<button class="ghost" onClick=${save}>Save these tables to runs/${v.scenario}/compare</button>`}</p>
+    ${Object.values(v.left_out || {}).some((n) => n) ? html`<div class="fit bad">Households a run skipped are left out of both: ${Object.entries(v.left_out).filter(([, n]) => n).map(([k, n]) => `${n} by ${k}`).join(", ")}.</div>` : null}
+    <section class="card">
+      <h2>What moved most</h2>
+      ${moved.length ? html`<table class="run-table"><thead><tr><th>summary and row</th><th class="r">${v.base}</th><th class="r">${v.scenario}</th><th class="r">change</th></tr></thead>
+        <tbody>${moved.slice(0, 12).map((s) => html`<tr><td class="mono">${s.moved.label}</td><td class="r mono">${num(s.moved.base)}</td><td class="r mono">${num(s.moved.scenario)}</td>
+          <td class=${`r mono ${s.moved.change > 0 ? "up" : "down"}`}>${signed(s.moved.change)}${s.moved.base ? ` (${(100 * s.moved.change / s.moved.base).toFixed(1)}%)` : ""}</td></tr>`)}</tbody></table>` :
+        html`<div class="fit good">Every summary is the same in both runs.</div>`}
+      ${same && moved.length ? html`<p class="muted small">${same} of ${v.summaries.length} summaries are the same in both runs.</p>` : null}
+      ${v.only_one.length ? html`<p class="muted small">Only one run wrote ${v.only_one.join(", ")}.</p>` : null}
+    </section>
+    ${Object.entries(v.tables).map(([k, t]) => html`<section class="card"><h2>${TABLE_NAMES[k] || k}</h2><${Table} t=${t} changes=${true} /></section>`)}
+    <section class="card">
+      <h2>Summaries side by side</h2>
+      ${v.summaries.map((t) => html`<details class="summary" open=${!!t.moved && moved.indexOf(t) < 3}>
+        <summary><span class="mono">${t.name}</span> <span class="muted small">${t.moved ? "changed" : "the same"}, ${t.height} row${t.height === 1 ? "" : "s"}</span></summary>
+        <${Table} t=${t} changes=${true} /></details>`)}
+    </section>
+  </div>`;
 }
 
 render(html`<${App} />`, document.getElementById("app"));

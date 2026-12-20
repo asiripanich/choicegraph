@@ -494,6 +494,16 @@ class Workspace:
             "active": self.runner.status(),
         }
 
+    def run(self, name: str) -> dict:
+        from .results import run_view
+
+        return run_view(self.root, name)
+
+    def compare(self, base: str, scenario: str, save: bool = False) -> dict:
+        from .results import compare_view
+
+        return compare_view(self.root, base, scenario, save)
+
     def undo(self, everything: bool = False) -> dict:
         with self._lock:
             done = self.session.undo_all() if everything else self.session.undo_last()

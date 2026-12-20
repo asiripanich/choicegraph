@@ -8,6 +8,8 @@
     GET /api/signature       changes when a file of the project changes; the page asks every two seconds
     GET /api/changes         every file the app has written since it started, as -/+ lines
     GET /api/runs            the saved runs, the scenarios, and the run the app started (runner.py)
+    GET /api/run?name=       one saved run: its steps, its summaries, what an edit made stale (results.py)
+    GET /api/compare?base=&scenario=   two saved runs side by side, as `choicegraph compare` (POST: also save them)
     POST /api/edit           one edit of a model's files: {step, file, op, ...} (edits.py); answers the step again
     POST /api/undo           put back the files of the last edit ({"all": true}: of every edit)
     POST /api/run            start `choicegraph run` ({name, flow, scenario, memory, workers}); POST /api/stop stops it
@@ -128,6 +130,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"changes": ws.changes()})
             if route == "runs":
                 return self._json(ws.runs())
+            if route == "run":
+                return self._json(ws.run(query.get("name", "")))
+            if route == "compare":
+                return self._json(ws.compare(query.get("base", ""), query.get("scenario", "")))
+        except SpecError as exc:  # a run that cannot be read: the page says why
+            return self._refuse(HTTPStatus.CONFLICT, str(exc))
         except Exception as exc:  # noqa: BLE001 - the page shows it; the server keeps going
             return self._refuse(HTTPStatus.INTERNAL_SERVER_ERROR, f"{type(exc).__name__}: {exc}")
         return self._refuse(HTTPStatus.NOT_FOUND, f"no route {route}")
@@ -162,6 +170,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(ws.runner.start(body))
             if route == "/api/stop":
                 return self._json(ws.runner.stop())
+            if route == "/api/compare":  # the same tables, written to runs/<scenario>/compare/ as the command does
+                return self._json(ws.compare(str(body.get("base", "")), str(body.get("scenario", "")), save=True))
         except SpecError as exc:  # an edit that cannot be made: nothing was written
             return self._refuse(HTTPStatus.CONFLICT, str(exc))
         except Exception as exc:  # noqa: BLE001 - the page shows it; the server keeps going
