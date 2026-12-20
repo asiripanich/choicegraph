@@ -176,7 +176,16 @@ def tree(folder, depth=1):
 def test_a_run_keeps_what_you_open_in_outputs_and_what_choicegraph_reads_in_state(loop):
     assert main(["run", str(loop), "--checkpoint", "make_tours", *OPT]) == 0
     folder = loop / "runs" / "base"
-    assert tree(folder) == ["config", "console.txt", "graph.html", "outputs", "run.json", "state", "steps.csv"]
+    assert tree(folder) == [
+        "config",
+        "console.txt",
+        "graph.html",
+        "outputs",
+        "progress.jsonl",
+        "run.json",
+        "state",
+        "steps.csv",
+    ]
     outputs, state = (sorted(p.name for p in (folder / d).iterdir()) for d in ("outputs", "state"))
     assert "loop.parquet" in outputs and "demand.parquet" not in outputs  # the loop's final matrices are state
     assert (folder / "outputs" / "travel" / "summaries").is_dir()
