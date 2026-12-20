@@ -647,6 +647,7 @@ def _shared(rank: int, size: int, job: Job, team) -> dict:
         graph=job.extra.get("graph"),  # described once, by the command: a process need not do it again
         **job.options,
     )
+    project.progress.where = shared_label(rank, size)
     project.warm_prices = job.extra.get("warm_prices")
     project.log.stream_to(where / "log")
     if size > 1 and project.skip._total is None:  # a project with no inputs: every process still adds its share up
@@ -780,6 +781,11 @@ def block_label(rank: int, blocks: int) -> str:
     return f"b{rank + 1}".ljust(len(str(blocks)) + 1)
 
 
+def shared_label(rank: int, size: int) -> str:
+    """Which process of the shared phase wrote a line of progress.jsonl: shared, or shared-1, shared-2, ... on several."""
+    return "shared" if size == 1 else f"shared-{rank + 1}"
+
+
 def block_folder(base: str | Path, rank: int) -> Path:
     return Path(base) / "blocks" / str(rank)
 
@@ -867,6 +873,7 @@ def _block(rank: int, blocks: int, at_once: int, skipped, job: Job) -> dict:
     if job.extra.get("graph") is not None:
         project.graph = job.extra["graph"]
     project.skip._total = float(job.extra["skip_total"])
+    project.progress.where = block_label(rank, blocks).strip()
     if not job.quiet:
         project.progress.compact = Compact(
             block_label(rank, blocks), job.extra.get("block_seconds"), job.extra.get("heartbeat")

@@ -17,5 +17,6 @@ WORK/run/
     timetables.npz
   console.txt
   graph.html
+  progress.jsonl
   run.json
   steps.csv

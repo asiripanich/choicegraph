@@ -333,7 +333,7 @@ and load it.
 | `-q` | no row per step, only the start and the result |
 | `--no-compile` | do not compile the kernels the cache lacks before the steps start; they compile when a step first needs them. For tests and quick runs on small data. Not with `--from`, which never compiles ahead |
 
-The run's folder (`runs/NAME`, or `--out`) holds `run.json`, `console.txt` (what the run printed), the world, the choice log and each package's
+The run's folder (`runs/NAME`, or `--out`) holds `run.json`, `console.txt` (what the run printed), `progress.jsonl` (a JSON line as each step starts and ends, written while the run goes, for programs that follow it: `core/progress.py` lists the fields), the world, the choice log and each package's
 [summaries](models/summaries.md), in two folders by who reads them (a few folders are shown collapsed):
 
 ```{literalinclude} mtc_loop_output/run-folder.txt
