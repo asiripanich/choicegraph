@@ -8,5 +8,6 @@ is a face on it, and nothing can be done only in the app.
     workspace.py  what the screens show: the run order, a step, its model, whether it fits
     model.py      a model spec read for the editor: its terms with their lines and tokens, its coefficient rows
     edits.py      the edits to a spec's terms and a CSV's rows, the copy of a starter's file, undo
+    step_edits.py a step's settings (steps: in project.yaml, or with: in place) and its place in its stage
     static/       the page: plain ES modules and vendored Preact + htm, no build step
 """

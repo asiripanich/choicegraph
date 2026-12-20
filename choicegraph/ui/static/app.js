@@ -96,6 +96,33 @@ function App() {
       return false;
     }
   }, [where.id, where.file]);
+  // a change of a step's settings or place (any step, not only the open one). Moving or taking out a step of a
+  // starter's package first copies the starter's package.yaml into the project: the page asks before that.
+  const [ask, setAsk] = useState(null);
+  const stepEdit = useCallback(async (id, op, args, list) => {
+    if ((op === "move_step" || op === "take_out_step") && list && !list.owned && !args.copy) {
+      setAsk({ id, op, args, list });
+      return false;
+    }
+    try {
+      const out = await api("edit", { step: id, op, ...args });
+      setChanges(out.changes);
+      setNotice(null);
+      setAsk(null);
+      if (out.step && id === where.id) setStep(out.step);
+      if (!out.step && id === where.id) {  // taken out: open the step that now has its place
+        const o = await api("steps");
+        const next = o.steps.find((s) => s.package === (step && step.package) && s.index >= args.index) || o.steps[0];
+        if (next) location.replace(`#${encodeURIComponent(next.id)}`);
+      }
+      loadAll();
+      return true;
+    } catch (e) {
+      setNotice(String(e.message || e));
+      setAsk(null);
+      return false;
+    }
+  }, [where.id, step]);
   const undo = useCallback(async (all) => {
     try {
       const out = await api("undo", { all });
@@ -113,12 +140,21 @@ function App() {
   return html`<div class="app">
     <${Top} project=${project} />
     <div class="cols">
-      <${RunOrder} order=${order} current=${where.id} open=${open} />
+      <${RunOrder} order=${order} current=${where.id} open=${open} stepEdit=${stepEdit} />
       <main class="main">
         ${notice ? html`<div class="notice" role="alert"><span>${notice}</span>
           <button class="ghost" onClick=${() => setNotice(null)}>Close</button></div>` : null}
+        ${ask ? html`<div class="ask" role="alertdialog" aria-label="Copy the step list">
+          <p><strong>${ask.op === "move_step" ? "Moving" : "Taking out"} a step needs a step list of this project's own.</strong>${" "}
+          This copies <span class="mono">${ask.list.file}</span> (${ask.list.lines} lines) into the project, at the same
+          place, and makes the change there. From then on the starter's changes to that step list no longer reach this
+          project. Settings still go where they went.</p>
+          <div class="ask-tools"><button class="mini primary" onClick=${() => stepEdit(ask.id, ask.op, { ...ask.args, copy: true }, ask.list)}>
+            Copy it and ${ask.op === "move_step" ? "move the step" : "take the step out"}</button>
+            <button class="ghost" onClick=${() => setAsk(null)}>Cancel</button></div>
+        </div>` : null}
         ${project.error ? html`<div class="card"><h2>project.yaml could not be read</h2><p class="error">${project.error}</p></div>` :
-          step ? html`<${StepView} step=${step} open=${open} edit=${edit} />` : html`<p class="loading">Reading the step…</p>`}
+          step ? html`<${StepView} step=${step} open=${open} edit=${edit} stepEdit=${stepEdit} />` : html`<p class="loading">Reading the step…</p>`}
       </main>
       <${Side} step=${step} project=${project} open=${open} changes=${changes} undo=${undo} />
     </div>
@@ -143,7 +179,10 @@ function Top({ project }) {
   </header>`;
 }
 
-function RunOrder({ order, current, open }) {
+function RunOrder({ order, current, open, stepEdit }) {
+  const [drag, setDrag] = useState(null);  // the step being dragged
+  const [over, setOver] = useState(null);
+  const group = (s) => `${s.package}|${s.stage}`;
   const items = [];
   let stage = null;
   let loop = null;
@@ -160,8 +199,16 @@ function RunOrder({ order, current, open }) {
     const head = `${s.package} / ${s.stage || "steps"}`;
     if (head !== stage) { out.push(html`<div class="stage-head">${head}</div>`); stage = head; }
     const dot = s.kind === "model" ? "model" : s.kind === "own code" ? "own" : s.kind === "code" ? "code" : "matrices";
-    out.push(html`<button class="step-row" aria-current=${s.id === current ? "true" : "false"} onClick=${() => open(s.id)}
-        title=${`${s.label}: ${s.kind}`}>
+    const fits = drag && drag !== s && group(drag) === group(s);
+    out.push(html`<button class=${`step-row${over === s.id && fits ? " drop" : ""}${drag === s ? " dragging" : ""}`}
+        aria-current=${s.id === current ? "true" : "false"} onClick=${() => open(s.id)}
+        title=${`${s.label}: ${s.kind}. Drag it to another place in its stage.`} draggable="true"
+        onDragStart=${(e) => { setDrag(s); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", s.id); }}
+        onDragEnd=${() => { setDrag(null); setOver(null); }}
+        onDragOver=${(e) => { if (fits) { e.preventDefault(); setOver(s.id); } }}
+        onDragLeave=${() => setOver(null)}
+        onDrop=${(e) => { e.preventDefault(); const d = drag; setDrag(null); setOver(null);
+          if (d && fits) stepEdit(d.id, "move_step", { index: d.index, to: s.index }, d.list); }}>
       <span class="num mono">${s.number}</span><span class=${`dot k-${dot}`} aria-hidden="true"></span>
       <span class="name mono">${s.label}</span>
       ${s.problems ? html`<span class="bang" title="lint found a problem">!</span>` : null}
@@ -170,12 +217,62 @@ function RunOrder({ order, current, open }) {
   flush();
   return html`<aside class="order" aria-label="Run order">
     <h2>Run order</h2>
-    <p class="hint">Every step, in the order it runs. Click one to open it.</p>
+    <p class="hint">Every step, in the order it runs. Click one to open it; drag it to move it in its stage.</p>
     <div class="order-list">${order.error ? html`<p class="error">${order.error}</p>` : items}</div>
   </aside>`;
 }
 
-function StepView({ step, open, edit }) {
+function Place({ step, stepEdit }) {
+  const l = step.list;
+  if (!l) return null;
+  const move = (to) => stepEdit(step.id, "move_step", { index: l.index, to }, l);
+  return html`<div class="place" aria-label="Its place in the run">
+    <button class="ghost" disabled=${l.index <= l.first} onClick=${() => move(l.index - 1)}>Move up</button>
+    <button class="ghost" disabled=${l.index >= l.last} onClick=${() => move(l.index + 1)}>Move down</button>
+    <button class="ghost" disabled=${l.first === l.last} title=${l.first === l.last ? "It is the only step of its stage" : ""}
+      onClick=${() => stepEdit(step.id, "take_out_step", { index: l.index }, l)}>Take out of the run</button>
+    <span class="muted">listed in <span class="mono">${l.file}</span>${l.owned ? "" : ", the starter's list"}</span>
+  </div>`;
+}
+
+function Settings({ step, stepEdit }) {
+  const st = step.settings;
+  const [adding, setAdding] = useState(false);
+  const [key, setKey] = useState("");
+  const [value, setValue] = useState("");
+  if (!st || !st.goes_to) return null;
+  const set = (k, v) => stepEdit(step.id, "set_setting", { key: k, value: v });
+  const add = async () => { if (await set(key.trim(), value)) { setAdding(false); setKey(""); setValue(""); } };
+  return html`<section class="card settings-card" aria-label="Settings">
+    <div class="settings-head"><h2>Settings</h2><span class="muted">the step's <span class="mono">with:</span>; a change goes to${" "}
+      <span class="mono">${st.goes_to === "project.yaml" ? "steps: in project.yaml" : st.goes_to}</span></span></div>
+    ${st.rows.length ? html`<div class="set-rows">${st.rows.map((r) => html`<div class=${`set-row${r.filled ? " filled" : ""}`}>
+      <span class="set-key mono">${r.key}</span>
+      ${r.filled ? html`<span class="set-val mono muted" title=${r.value}>${r.value}</span>
+          <span class="muted">${r.fixed ? "set by the extension" : "the extension's default"}</span>
+          ${r.fixed ? null : html`<button class="ghost" onClick=${() => set(r.key, r.value)}>Set it here</button>`}` :
+        r.value === null ? html`<span class="set-val muted">taken out</span><span></span>
+          <button class="ghost" onClick=${() => stepEdit(step.id, "restore_setting", { key: r.key })}>Put back the starter's</button>` :
+        html`<input class="set-val mono" aria-label=${`${r.key}, value`} value=${r.value} spellcheck="false"
+            onKeyDown=${(e) => { if (e.key === "Enter") e.target.blur(); if (e.key === "Escape") { e.target.value = r.value; e.target.blur(); } }}
+            onBlur=${(e) => { if (e.target.value.trim() !== r.value) set(r.key, e.target.value); }} />
+          <span class="muted">${r.changed ? html`changed${r.starter !== null ? html`; the starter's: <span class="mono">${r.starter}</span>` : " here"}` : ""}</span>
+          <span class="set-tools">
+            ${r.restorable && r.starter !== null ? html`<button class="ghost" onClick=${() => stepEdit(step.id, "restore_setting", { key: r.key })}>Put back the starter's</button>` : null}
+            <button class="del" aria-label=${`Take out ${r.key}`} onClick=${() => stepEdit(step.id, "unset_setting", { key: r.key })}>Take out</button>
+          </span>`}
+    </div>`)}</div>` : html`<p class="muted">No settings. ${step.kind === "model" ? "A model's own settings are in its spec." : ""}</p>`}
+    ${adding ? html`<div class="add-row set-add">
+      <label>Name <input class="mono" value=${key} placeholder="max_iterations" onInput=${(e) => setKey(e.target.value)} /></label>
+      <label>Value <input class="mono" value=${value} placeholder="10, [1, 2] or {a: 1}" onInput=${(e) => setValue(e.target.value)}
+        onKeyDown=${(e) => { if (e.key === "Enter") add(); }} /></label>
+      <button class="ghost" disabled=${!key.trim() || !value.trim()} onClick=${add}>Add</button>
+      <button class="ghost" onClick=${() => setAdding(false)}>Cancel</button></div>` :
+      html`<button class="ghost add" onClick=${() => setAdding(true)}>Add a setting</button>`}
+  </section>`;
+}
+
+function StepView({ step, open, edit, stepEdit }) {
   const [lit, setLit] = useState(null);
   const [filter, setFilter] = useState("");
   useEffect(() => { setLit(null); }, [step.id, step.model && step.model.file]);
@@ -188,6 +285,8 @@ function StepView({ step, open, edit }) {
       <span class="chip">${step.kind === "model" ? "choice model" : step.kind === "own code" ? "your code" : step.kind === "code" ? "extension code" : step.kind}</span>
       ${step.summary.map((t) => html`<span class="chip">${t}</span>`)}
     </div>
+    <${Place} step=${step} stepEdit=${stepEdit} />
+    <${Settings} key=${step.id} step=${step} stepEdit=${stepEdit} />
     ${step.model ? html`
       ${step.files.length > 1 ? html`<div class="files" role="tablist" aria-label="Specs this step reads">
         ${step.files.map((f, i) => html`<button class="file-tab mono" role="tab" aria-current=${f.open ? "true" : "false"}
@@ -428,12 +527,10 @@ function groups(rows) {
 }
 
 function CodeStep({ step }) {
-  const settings = step.settings && Object.keys(step.settings).length ? JSON.stringify(step.settings, null, 2) : null;
   return html`<div class="card">
     <h2>${step.kind === "own code" ? "Your code" : step.kind === "code" ? "A step of the extension's code" : "Trip matrices"}</h2>
     <p class="muted">This step has no utilities. ${step.declared.file ? html`It is listed in <span class="mono">${step.declared.file}:${step.declared.line}</span>.` : null}</p>
     ${step.detail.length ? html`<ul class="links">${step.detail.map((d) => html`<li class="muted">${d}</li>`)}</ul>` : null}
-    ${settings ? html`<h3>Settings</h3><pre class="settings">${settings}</pre>` : null}
   </div>`;
 }
 
