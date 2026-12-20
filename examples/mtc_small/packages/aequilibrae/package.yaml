@@ -21,8 +21,9 @@ steps:
         ride_share: 0.25     # a mode's key time (KEYIVT) counts where a quarter of its riders take its key lines
         # (0.25 came closest to MTC's skims and mode shares in the 25 zones; 0.5 left out real light rail trips)
         # riders pick routes as MTC's skims do: a minute walking or waiting feels like 2, each boarding
-        # after the first like 20 more (TransitSkims.job); each class adds how its other lines feel
-        perceived: {walk: 2, wait: 2, transfer: 20}
+        # after the first like 5 more (TransitSkims.job's comment; its walk-walk token says 20, but 5 gives
+        # MTC's own boardings, 1.20 vs 1.19 a local bus trip); each class adds how its other lines feel
+        perceived: {walk: 2, wait: 2, transfer: 5}
   # drivers' trips only: most of this sample walks, which would hide whether car trips settled
   - stage: assign
     od_matrices:
@@ -58,7 +59,7 @@ steps:
       classes: models/classes.yaml#transit
       walk: {speed: 3, access: 0.75, transfer: 0.75}
       wait: 0.5
-      perceived: {walk: 2, wait: 2, transfer: 20}
+      perceived: {walk: 2, wait: 2, transfer: 5}
       buses: assigned  # buses on streets take the times of the last road assignment
       cores: 4
       scale: 9.7486   # the example's households to every household of the 25 zones (see README.md)

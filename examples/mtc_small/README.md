@@ -17,9 +17,9 @@ uv run python benchmarks/aequilibrae/transit.py /tmp/cache examples/mtc_small/in
 uv run choicegraph run examples/mtc_small --option data_dir=/tmp/asim/prototype_mtc/data --name mtc_small
 ```
 
-It takes about two minutes on 4 cores once its kernels are compiled (about 17 s a pass go to the transit skims and
-11 s to the transit assignment), and peaks under 1.1 GB. The
-loop stops after three passes, when under 1% of the car trips moved. Every pass chooses the long-term choices
+It takes about two and a half minutes on 4 cores once its kernels are compiled (about 17 s a pass go to the transit skims and
+13 s to the transit assignment), and peaks under 1.1 GB. The
+loop stops after four passes, when under 1% of the car trips moved. Every pass chooses the long-term choices
 again (accessibility, school and work location, car ownership, vehicles) on the latest
 skims, as MTC's Travel Model One does in each feedback pass; on this small sample almost no
 one changes (docs/quickstart.md has the counts).
@@ -67,12 +67,13 @@ road assignment skims each mode on the roads it found, by optimal strategies, in
 (`WLK_LOC_WLK_TOTIVT` and the rest, in hundredths of a minute; `WLK_TRN_WLK` is any line). A mode's key time
 (`KEYIVT`, which says whether the mode is available) counts where at least a quarter of its riders take its key lines.
 Riders pick their lines as MTC's skims do: a minute walking or waiting feels like two, each boarding after the
-first like 20 more minutes, and a minute on another mode's line up to 1.5 (`perceived:`); the skims hold the
-real minutes.
+first like 5 more minutes, and a minute on another mode's line up to 1.5 (`perceived:`); the skims hold the
+real minutes. (MTC's script says 20 minutes for the second boarding in one place and 5 in its comment; 5 gives
+MTC's own boardings, 1.20 against 1.19 a local bus trip, where 20 gives 1.00 and keeps riders off light rail.)
 Fares, and drive to transit skims, are still the example's own.
 
 After the loop, `transit_assign` puts the walk to transit trips on the lines, with the last pass's bus times. It
 scales the trips by 9.7486 only (all the households of the 25 zones, no invented extra). The run's
 `outputs/aequilibrae/transit.parquet` has each piece of a line's boardings, alightings and riders by period and
-mode, and `choicegraph compare` adds up boardings and passenger hours. On the 5,000 households, about 64,000
-boardings a day (the busiest lines are Muni's 38R, F and 9). Drive to transit trips are not assigned yet.
+mode, and `choicegraph compare` adds up boardings and passenger hours. On the 5,000 households, about 73,000
+boardings a day (the busiest lines are Muni's 38R, F, 30 and 45). Drive to transit trips are not assigned yet.

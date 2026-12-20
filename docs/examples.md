@@ -39,9 +39,9 @@ $ uv run python benchmarks/aequilibrae/transit.py /tmp/cache examples/mtc_small/
 $ uv run choicegraph run examples/mtc_small --option data_dir=/tmp/asim/prototype_mtc/data --out runs/mtc_small
 ```
 
-**Expected output.** Three passes, about 2 minutes on a 4-core cloud machine, `done in 115.1 s: 162,089 choice
-rows, 0.96 GB peak`. `demand_change` (the share of car trips that moved) is 2.43% after pass 2, then 0.28% after
-pass 3, which stops the loop. [The walkthrough](mtc-loop.md) shows every command's real output, from a run of the region version.
+**Expected output.** Four passes, about 2.5 minutes on a 4-core cloud machine, `done in 154.5 s: 161,906 choice
+rows, 0.99 GB peak`. `demand_change` (the share of car trips that moved) is 2.35% after pass 2, then 1.15%, and
+0.57% after pass 4, which stops the loop. [The walkthrough](mtc-loop.md) shows every command's real output, from a run of the region version.
 
 ## mtc_region
 
