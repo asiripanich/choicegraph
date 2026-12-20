@@ -48,7 +48,32 @@ def test_project_reads_the_given_folders_and_scales_the_trips(tmp_path):
     assert top["options"]["walk_links"] == str(tmp_path / "walk_links.parquet")
     steps = yaml.safe_load((project / "packages" / "aequilibrae" / "package.yaml").read_text())["steps"]
     assigned = [s for s in steps if s.get("use") in ("aequilibrae.assign", "aequilibrae.transit_assign")]
+    assert [s["with"]["scale"] for s in assigned] == [57.5]
+
+
+def test_transit_is_left_out_unless_asked_for(tmp_path):
+    def made(transit: bool):
+        project = build.make_project(
+            tmp_path / str(transit),
+            tmp_path / "data",
+            tmp_path / "links.parquet",
+            tmp_path / "skims",
+            57.5,
+            transit=transit,
+        )
+        steps = yaml.safe_load((project / "packages" / "aequilibrae" / "package.yaml").read_text())["steps"]
+        return yaml.safe_load((project / "project.yaml").read_text())["run"], steps
+
+    run, steps = made(False)
+    assert "aequilibrae.transit" not in run and "activitysim.outputs" in run
+    assert [s.get("stage") for s in steps if "stage" in s] == ["free_flow", "assign"]
+    assert not any("transit" in s.get("with", {}) for s in steps)  # the roads skim no lines
+    assert not any(s.get("use") == "aequilibrae.transit_assign" for s in steps)
+    run, steps = made(True)
+    assert "aequilibrae.transit" in run
+    assigned = [s for s in steps if s.get("use") in ("aequilibrae.assign", "aequilibrae.transit_assign")]
     assert [s["with"]["scale"] for s in assigned] == [57.5, 57.5]
+    assert all("transit" in s["with"] for s in steps if s.get("use") in ("aequilibrae.assign", "aequilibrae.free_flow"))
 
 
 def test_the_run_keeps_the_reasons_of_the_household_to_explain(tmp_path):
@@ -90,8 +115,18 @@ def test_project_holds_only_what_it_changes_of_the_loop(tmp_path):
 
 
 @pytest.mark.slow  # reading 33 specs takes several seconds
-def test_project_lints_clean(tmp_path):
-    d = describe(_project(tmp_path))
+@pytest.mark.parametrize("transit", [False, True])
+def test_project_lints_clean(tmp_path, transit):
+    d = describe(
+        build.make_project(
+            tmp_path / "project",
+            tmp_path / "data",
+            tmp_path / "links.parquet",
+            tmp_path / "skims",
+            57.5,
+            transit=transit,
+        )
+    )
     assert not d.problems, d.problems
 
 

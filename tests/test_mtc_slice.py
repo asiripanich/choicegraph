@@ -6,12 +6,14 @@ loop of examples/mtc_small with no download. The loop runs on a small invented r
 import shutil
 from pathlib import Path
 
+import numpy as np
 import polars as pl
 import pytest
 from mtcdata import copy_slice, copy_starter, toy_roads, toy_transit
 
 from choicegraph.cli import main as cli
 from choicegraph.core.graph import describe
+from choicegraph.skimstore import SkimStore
 
 pytestmark = pytest.mark.slow
 
@@ -123,3 +125,9 @@ def test_the_loop_runs_a_pass_on_the_slice(data, tmp_path):
     riders = pl.read_parquet(project / "runs/base/outputs/aequilibrae/transit.parquet")
     walked = _final(project, "final_trips").filter(pl.col("trip_mode").str.starts_with("WALK_"))
     assert walked.height and riders["boardings"].sum() >= walked["number_of_participants"].sum() * 9.7486 * 0.99
+    # the road assignment skimmed the lines on the roads it found, beside the road skims: the newest skim version
+    newest = sorted((project / "runs/base/state/skims").glob("iter_*"))[-1]
+    skims = SkimStore(newest)
+    assert {"SOV_TIME", "WLK_LOC_WLK_TOTIVT", "WLK_TRN_WLK_IVT", "WLK_HVY_WLK_KEYIVT"} <= skims.names()
+    local = np.asarray(skims.matrix("WLK_LOC_WLK_TOTIVT", "AM"))
+    assert (local > 0).mean() > 0.5 and np.all(np.diag(local) == 0)  # hundredths of a minute, as MTC's

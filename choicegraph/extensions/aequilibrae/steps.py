@@ -11,7 +11,7 @@ from choicegraph._yaml import load_yaml
 from choicegraph.core.extensions import ExtensionStep
 from choicegraph.spec import SpecError
 
-from .roads import _check, assign_roads
+from .roads import _check, assign_roads, transit_skim_names
 from .transit import assign_transit
 from .transit import check as _check_transit
 
@@ -37,6 +37,8 @@ def _settings(assigns: bool) -> Callable[[dict, Callable[[str], Path | None], st
 
     def options(given: dict, find: Callable[[str], Path | None], where: str) -> dict:
         opts = _classes(dict(given), find, where)
+        if isinstance(opts.get("transit"), dict):
+            opts["transit"] = _classes(dict(opts["transit"]), find, f"{where} transit:")
         if assigns and "matrices" not in opts:
             raise SpecError(f"{where}: aequilibrae.assign needs matrices:, the od_matrices step it loads")
         if not assigns:
@@ -56,12 +58,14 @@ def _transit_settings(given: dict, find: Callable[[str], Path | None], where: st
 
 
 def _reads(opts: dict[str, Any]) -> list[str]:
-    return ["links"] + ([f"od_matrices.{opts['matrices']}"] if "matrices" in opts else [])
+    transit = ["transit_segments", "walk_links"] if "transit" in opts else []
+    return ["links", *transit] + ([f"od_matrices.{opts['matrices']}"] if "matrices" in opts else [])
 
 
 def _writes(opts: dict[str, Any]) -> list[str]:
-    """One skim for each name a class gives under skims:, in the classes' order."""
-    return [f"skims.{skim}" for c in opts["classes"].values() for skim in c["skims"].values()]
+    """One skim for each name a class gives under skims:, in the classes' order, road classes first."""
+    roads = [skim for c in opts["classes"].values() for skim in c["skims"].values()]
+    return [f"skims.{skim}" for skim in roads + transit_skim_names(opts)]
 
 
 def _transit_reads(opts: dict[str, Any]) -> list[str]:
@@ -74,7 +78,8 @@ STEPS = {
         _settings(True),
         _reads,
         _writes,
-        "assign the road trips the loop summed to the roads and write the congested times as skims",
+        "assign the road trips the loop summed to the roads and write the congested times as skims "
+        "(and, with transit:, the transit skims on those roads)",
     ),
     "free_flow": ExtensionStep(
         assign_roads,
