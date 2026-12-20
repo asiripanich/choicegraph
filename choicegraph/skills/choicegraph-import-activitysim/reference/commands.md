@@ -8,14 +8,16 @@ Each command with its options, as `choicegraph COMMAND --help` prints them.
 
 ```text
 usage: choicegraph [-h] [--version]
-                   {graph,lint,config,runs,compare,new,import,trace,status,compile,run,explain,coefficients,spec,tables,schema,skills}
+                   {graph,ui,lint,config,runs,compare,new,import,trace,status,compile,run,explain,coefficients,spec,tables,schema,skills}
                    ...
 
 Declare, check, draw, run and explain choice models.
 
 positional arguments:
-  {graph,lint,config,runs,compare,new,import,trace,status,compile,run,explain,coefficients,spec,tables,schema,skills}
+  {graph,ui,lint,config,runs,compare,new,import,trace,status,compile,run,explain,coefficients,spec,tables,schema,skills}
     graph               draw the model system: entities, links, models, inputs and run order
+    ui                  open the project in a local browser app: the run order, each model's
+                        utilities and coefficients
     lint                check declarations, models, links and measures without loading data
     config              print what project.yaml resolves to, each value with the file it came from
                         (no run)
@@ -65,6 +67,21 @@ options:
   --flow FLOW           the flow of run: to draw, by name (default: the first one in project.yaml)
   --io                  in .svg, also draw a line from each step to the entities it chooses,
                         chooses from and writes
+```
+
+### choicegraph ui
+
+```text
+usage: choicegraph ui [-h] [--port PORT] [--no-open] [--flow FLOW] [project]
+
+positional arguments:
+  project      project folder (default: the project this folder is in)
+
+options:
+  -h, --help   show this help message and exit
+  --port PORT  the port on 127.0.0.1 (default: a free one)
+  --no-open    print the address but do not open a browser
+  --flow FLOW  the flow of run: to show, by name (default: the first one in project.yaml)
 ```
 
 ### choicegraph lint
