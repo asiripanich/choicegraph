@@ -194,13 +194,16 @@ def with_rows(compiled, rows: dict[Path, tuple[str, pl.DataFrame]], label: str =
 
 
 def with_rows_all(compiled, rows: dict[Path, tuple[str, pl.DataFrame]]):
-    """with_rows for a model already compiled, and for the models it reads the logsum of or draws its sample with:
-    what a calibration computes a model call with at other values of its shifts (core.calibrate)."""
+    """with_rows for a model already compiled, and for the models it reads the logsum of: what a calibration
+    computes a model call with at other values of its shifts (core.calibrate). The model a destination model draws
+    its sample with keeps its coefficients: the call's sample of zones stays the one it has, with the correction for
+    how it was drawn, so that the same zones are compared at every value."""
     if not rows or not isinstance(compiled, CompiledModel):
         return compiled
     from ..coef_edit import override
+    from ..engine import SAMPLE_KEY
 
-    subs = {name: with_rows_all(sub, rows) for name, sub in compiled.submodels.items()}
+    subs = {name: sub if name == SAMPLE_KEY else with_rows_all(sub, rows) for name, sub in compiled.submodels.items()}
     moved = any(subs[name] is not sub for name, sub in compiled.submodels.items())
     hit = rows.get(Path(compiled.spec.coefficients).resolve()) if compiled.spec.coefficients else None
     if hit is None and not moved:

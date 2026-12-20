@@ -68,6 +68,7 @@ class Driver:
     link: bool
     label: str | None  # as: {column: label}: the column is whether this alternative was chosen
     destination: bool
+    prices: bool = True  # compute with the shadow prices the run settled on (not for prices found by simulation)
 
 
 def _model_steps(project: Any) -> list[tuple[int, Any, Any]]:
@@ -142,6 +143,9 @@ def drivers(project: Any, wanted: dict[str, Summary]) -> tuple[dict[str, list[Dr
                     "link" in options and "as" not in options,
                     label,
                     bool(model.alternatives_from),
+                    # prices found by simulation shut the zones that filled up, after most choosers had chosen
+                    # with them open: the first choice, with no prices, is the nearer stand-in for the run
+                    ((options.get("with") or {}).get("shadow_pricing") or {}).get("method") != "simulation",
                 )
             )
     return out, list(dict.fromkeys(notes))
@@ -317,7 +321,12 @@ def matched(project: Any, cal: Calibration) -> list[Matched]:
             )
         rows = target.rows(s)
         groups = target.groups(s, rows.columns)
-        labels = [", ".join(str(r[c]) for c in groups) or entry.summary for r in rows.iter_rows(named=True)]
+        named = [c for c in groups if c not in ("lo", "hi")] if s.kind == "bins" else groups
+        labels = [
+            ", ".join([*(str(r[c]) for c in named), *([f"{r['lo']:g} to {r['hi']:g}"] if s.kind == "bins" else [])])
+            or entry.summary
+            for r in rows.iter_rows(named=True)
+        ]
         out.append(Matched(entry.summary, pkg.name, s, target, rows, entry.weight, first, labels))
         first += rows.height
     return out
@@ -342,6 +351,13 @@ class Plan:
         """Every model a matched summary is worked out from, once, in run order."""
         seen = {d.name: d for found in self.drivers.values() for d in found}
         return sorted(seen.values(), key=lambda d: d.position)
+
+    @property
+    def follows(self) -> set[str]:
+        """The matched summaries that follow the run: a model they are worked out from finds its shadow prices by
+        simulation, which sends choosers to choose again, so the run's values are not the ones its probabilities
+        give. Their drawn values are matched, and the probabilities say only how they answer a shift."""
+        return {name for name, found in self.drivers.items() if any(not d.prices for d in found)}
 
     def rows_by_file(self, values, every: bool = False) -> dict[Path, tuple[str, pl.DataFrame]]:
         """The rows the shifts change at these values, by coefficients file (project.with_rows). every: also the
@@ -417,7 +433,15 @@ def plan(project: Any, cal: Calibration) -> Plan:
         ]  # a loop between is run whole each pass; say so, as it is slow
         if between:
             notes.append(f"each pass runs the loop {between[0].settings.name} whole before {d.name}")
-    return Plan(cal, found, files, wanted, found_drivers, start, [r for _, r in readers], notes)
+    at = Plan(cal, found, files, wanted, found_drivers, start, [r for _, r in readers], notes)
+    for name in sorted(at.follows):
+        by = ", ".join(d.name for d in found_drivers[name] if not d.prices)
+        notes.append(
+            f"{name} follows the run: {by} finds its shadow prices by simulation, which sends choosers to choose "
+            f"again, so the values the run drew are matched and the probabilities say only how they answer a "
+            f"shift. Expect more passes"
+        )
+    return at
 
 
 def describe(project: Any, at: Plan) -> list[str]:
@@ -470,6 +494,24 @@ class Pass:
         }
         self._kept: dict[str, dict[tuple, np.ndarray]] = {name: {} for name in self.calls}
         self.evaluations = 0
+        self.offset = np.zeros(sum(m.rows.height for m in at.matched))  # see follow
+
+    def follow(self, names: set[str]) -> None:
+        """Have these summaries follow the run: their values are the ones the run drew, moved by what the
+        probabilities say a change of the shifts does. For a summary whose model the run does more to than draw
+        from its probabilities once (shadow prices that send choosers to choose again)."""
+        self.offset[:] = 0.0
+        if not names:
+            return
+        gap = self.drawn_values() - self.values(self.x)
+        for m in self.plan.matched:
+            if m.name in names:
+                self.offset[m.places] = gap[m.places]
+
+    def drawn_values(self) -> np.ndarray:
+        """The matched values as the run drew them."""
+        tables = self.drawn()
+        return np.concatenate([m.values(tables[m.name]) for m in self.plan.matched])
 
     def probabilities(self, x: np.ndarray) -> dict[str, np.ndarray]:
         out = {}
@@ -500,7 +542,7 @@ class Pass:
     def values(self, x: np.ndarray) -> np.ndarray:
         """The matched values at shift values x: every target row of every matched summary, in order."""
         tables = self.tables(x)
-        out = np.concatenate([m.values(tables[m.name]) for m in self.plan.matched])
+        out = np.concatenate([m.values(tables[m.name]) for m in self.plan.matched]) + self.offset
         if np.isnan(out).any():
             m = next(m for m in self.plan.matched if np.isnan(out[m.places]).any())
             row = m.labels[int(np.flatnonzero(np.isnan(out[m.places]))[0])]
@@ -527,7 +569,7 @@ def _walk(project: "Project", listed: list[Driver]) -> dict[str, "ModelCall"]:
     for d in listed:
         pkg = project.declarations.packages[d.package]
         project.run_until_at(pkg, d.index)
-        call = project.model(d.name, sample="run" if d.destination else None)
+        call = project.model(d.name, sample="run" if d.destination else None, shadow="run" if d.prices else None)
         call._prepared  # noqa: B018  the rows and tables, read now
         if d.position + 1 < len(run_plan):
             name, i = run_plan.steps[d.position + 1]
@@ -620,10 +662,14 @@ def run(
     limit = passes or cal.passes
     x = np.zeros(k)
     current = Pass(project, at, x)
+    follows = at.follows
+    current.follow(follows)
     values = current.values(x)
     before, drawn_before = values, current.drawn()
     best, best_values, best_number = current, values, 1
     table: np.ndarray | None = None
+    learned = np.zeros((target.size, k))  # what reruns showed of the shifts' effect upstream of the calls
+    since_best = 0
     rows = [Row(1, float(far(values).max()), int((far(values) <= 1).sum()), target.size, current.seconds)]
     say(_said(rows[-1]))
     reason = "passes"
@@ -636,7 +682,13 @@ def run(
             break
         t = time.perf_counter()
         calls_before = current.evaluations
-        solved: Solved = solve(current.values, x, lo, hi, target, tolerance, weight, table=table, at=values)
+        here, pass_now = x, current
+
+        def expected(point: np.ndarray, here=here, pass_now=pass_now, learned=learned) -> np.ndarray:
+            # this pass's calls, and what earlier reruns showed the shifts do upstream of them
+            return pass_now.values(point) + learned @ (point - here)
+
+        solved: Solved = solve(expected, x, lo, hi, target, tolerance, weight, table=table, at=values)
         rows[-1].solve_calls = current.evaluations - calls_before
         rows[-1].solve_seconds = time.perf_counter() - t
         move = solved.x - x
@@ -653,20 +705,32 @@ def run(
         if best is not current:
             del current  # the pass before, unless it is the best so far
         current = Pass(project, at, solved.x)
+        current.follow(follows)
         measured = current.values(solved.x)
         # what the shifts did upstream of the calls, which pass before could not see: learn it for the next solve
         surprise = measured - solved.values
-        table = solved.table + np.outer(surprise, move) / float(move @ move)
+        seen = np.outer(surprise, move) / float(move @ move)
+        learned, table = learned + seen, solved.table + seen
         x, values = solved.x, measured
         rows.append(
             Row(len(rows) + 1, float(far(values).max()), int((far(values) <= 1).sum()), target.size, current.seconds)
         )
         say(_said(rows[-1]))
+        off = np.abs(surprise / tolerance)
+        if off.max() > 1:  # the rerun moved a value the calls of the pass before could not see moving
+            m = next(m for m in at.matched if m.places.start <= int(off.argmax()) < m.places.stop)
+            row = m.labels[int(off.argmax()) - m.first]
+            say(
+                f"  the rerun differs from what the solve expected by up to {off.max():.2f} tolerances "
+                f"({m.name}: {row}): the shifts moved choices upstream, which the next solve allows for"
+            )
         if cost(values) < cost(best_values):
-            best, best_values, best_number = current, values, len(rows)
-        elif len(rows) >= 3 and cost(values) > 4 * cost(best_values):
-            reason = "worse"
-            break
+            best, best_values, best_number, since_best = current, values, len(rows), 0
+        else:
+            since_best += 1
+            if since_best >= 2:
+                reason = "worse"
+                break
     if best is not current:  # an earlier pass was nearer: its shifts are the ones kept
         rows[-1].note = f"pass {best_number} is kept"
     kept = calibration.write_scenario(root, cal, calibration.rows(at.shifts, best.x), _why(reason))
@@ -687,7 +751,7 @@ def _why(reason: str) -> str:
         "limits": "a shift is at its limit and the others can do no more",
         "settled": "no move of the shifts brings the values nearer",
         "calls": "the solve used the model calls it is allowed",
-        "worse": "passes stopped getting nearer; the best one is kept",
+        "worse": "two passes in a row got no nearer; the best one is kept",
     }.get(reason, reason)
 
 

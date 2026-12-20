@@ -371,8 +371,11 @@ def cmd_calibrate(args) -> int:
             at_limit = " (at its limit)" if value <= shift.lo + 1e-9 or value >= shift.hi - 1e-9 else ""
             print(f"  {shift.name}: {value:+.4f}{at_limit}")
         print(f"saved the calibrated run to {saved.folder}; what the calibration did is in {out / 'report.html'}")
-        for text in targets.lines_of(saved.folder):
-            print(f"targets: {text}")
+        drawn = targets.lines_of(saved.folder)
+        if drawn:
+            print("as the saved run drew them (a drawn value differs from its expected one by drawing noise):")
+        for text in drawn:
+            print(f"  targets: {text}")
         if result.scenario is not None:
             where = result.scenario.relative_to(decl.root)
             print(

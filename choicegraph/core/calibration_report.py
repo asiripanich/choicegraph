@@ -63,9 +63,12 @@ def _gaps(targets: pl.DataFrame) -> str:
         f'<rect x="{x(-1):.1f}" y="22" width="{x(1) - x(-1):.1f}" height="{line * rows.height}" fill="#e3f3ea"/>'
     )
     out.append(f'<line x1="{x(0):.1f}" x2="{x(0):.1f}" y1="22" y2="{height - 10}" stroke="#1a7f4b"/>')
-    for tick in (-reach, -1, 0, 1, reach):
-        label = "target" if tick == 0 else f"{tick:+.3g} tol."
-        out.append(f'<text x="{x(tick):.1f}" y="14" text-anchor="middle">{label}</text>')
+    for tick, label, anchor in (
+        (-reach, f"{reach:.3g} tolerances under", "start"),
+        (0, "target", "middle"),
+        (reach, f"{reach:.3g} tolerances over", "end"),
+    ):
+        out.append(f'<text x="{x(tick):.1f}" y="14" text-anchor="{anchor}">{label}</text>')
     last = None
     for i, r in enumerate(rows.iter_rows(named=True)):
         y = 22 + line * i + line / 2
