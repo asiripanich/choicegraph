@@ -8,13 +8,13 @@ Each command with its options, as `choicegraph COMMAND --help` prints them.
 
 ```text
 usage: choicegraph [-h] [--version]
-                   {graph,lint,config,runs,compare,new,import,trace,status,compile,run,explain,coefficients,spec,tables,schema,skills}
+                   {graph,lint,config,runs,compare,calibrate,new,import,trace,status,compile,run,explain,coefficients,spec,tables,schema,skills}
                    ...
 
 Declare, check, draw, run and explain choice models.
 
 positional arguments:
-  {graph,lint,config,runs,compare,new,import,trace,status,compile,run,explain,coefficients,spec,tables,schema,skills}
+  {graph,lint,config,runs,compare,calibrate,new,import,trace,status,compile,run,explain,coefficients,spec,tables,schema,skills}
     graph               draw the model system: entities, links, models, inputs and run order
     lint                check declarations, models, links and measures without loading data
     config              print what project.yaml resolves to, each value with the file it came from
@@ -23,6 +23,8 @@ positional arguments:
                         disk
     compare             a scenario's run beside its base run: summaries, trips, roads, time and
                         memory
+    calibrate           move coefficients until summaries meet their targets: calibrate NAME reads
+                        calibrations/NAME.yaml
     new                 make a project folder from a starter: a copy of its files, or with
                         --extends only your changes
     import              turn another tool's configs into a project: import activitysim CONFIGS OUT
@@ -71,7 +73,7 @@ options:
 
 ```text
 usage: choicegraph lint [-h] [--packages PACKAGES] [--flow FLOW] [--scenario NAME]
-                        [--option OPTION] [--blocks]
+                        [--calibration NAME] [--option OPTION] [--blocks]
                         [project]
 
 positional arguments:
@@ -83,6 +85,8 @@ options:
   --flow FLOW          the flow of run: to check, by name (default: the first one in project.yaml)
   --scenario NAME      check the project with scenarios/NAME.yaml applied, and the coefficient
                        rows it changes
+  --calibration NAME   also check calibrations/NAME.yaml and say what it would do: its shifts, the
+                       steps a pass reruns and the models each matched summary is worked out from
   --option OPTION      data option, name=value, to find the skim stores (repeatable)
   --blocks             also show the phase each step would run in under `run --blocks`: where the
                        blocks start, which steps are put off, and what a run in blocks cannot do
@@ -126,6 +130,32 @@ positional arguments:
 options:
   -h, --help  show this help message and exit
   --base RUN  the run to compare it with (default: the run of its flow without a scenario, base)
+```
+
+### choicegraph calibrate
+
+```text
+usage: choicegraph calibrate [-h] [--option OPTION] [--passes N] [--name NAME] [--accept]
+                             [--cores N]
+                             NAME [project]
+
+positional arguments:
+  NAME             a file of calibrations/, without .yaml
+  project          project folder (default: the project this folder is in)
+
+options:
+  -h, --help       show this help message and exit
+  --option OPTION  data option, name=value, such as households=50000 (repeatable)
+  --passes N       runs from the checkpoint at most (default: the file's)
+  --name NAME      the run's name: saved to runs/NAME (default: the calibration's name)
+  --accept         run nothing: write the shifts the calibration found into the coefficient files,
+                   cell by cell, and take its scenario away
+  --cores N        the cores the run may use in all: every thread pool (Numba, BLAS, OpenMP,
+                   Polars) and every process (--workers, blocks at once, the shared phase, kernel
+                   compiling) is held to N; --cores 1 is one process on one thread, on macOS too.
+                   --workers above N is cut to N, and each of W workers gets N//W threads. The
+                   command starts itself again once with the pools sized, a second or two.
+                   Default: cores: in project.yaml, else every core
 ```
 
 ### choicegraph new
