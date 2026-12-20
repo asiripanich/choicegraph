@@ -7,8 +7,10 @@
     GET /api/step?id=&file=  one step and its model (file: another spec the step reads)
     GET /api/signature       changes when a file of the project changes; the page asks every two seconds
     GET /api/changes         every file the app has written since it started, as -/+ lines
+    GET /api/runs            the saved runs, the scenarios, and the run the app started (runner.py)
     POST /api/edit           one edit of a model's files: {step, file, op, ...} (edits.py); answers the step again
     POST /api/undo           put back the files of the last edit ({"all": true}: of every edit)
+    POST /api/run            start `choicegraph run` ({name, flow, scenario, memory, workers}); POST /api/stop stops it
 
 Every /api request carries the token the command printed (the X-Token header), and its Host header must be this
 server's own address, so another page in the browser can neither read the project nor reach the server through a
@@ -124,6 +126,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"signature": ws.signature()})
             if route == "changes":
                 return self._json({"changes": ws.changes()})
+            if route == "runs":
+                return self._json(ws.runs())
         except Exception as exc:  # noqa: BLE001 - the page shows it; the server keeps going
             return self._refuse(HTTPStatus.INTERNAL_SERVER_ERROR, f"{type(exc).__name__}: {exc}")
         return self._refuse(HTTPStatus.NOT_FOUND, f"no route {route}")
@@ -154,6 +158,10 @@ class Handler(BaseHTTPRequestHandler):
                 )
             if route == "/api/undo":
                 return self._json(ws.undo(everything=bool(body.get("all"))))
+            if route == "/api/run":
+                return self._json(ws.runner.start(body))
+            if route == "/api/stop":
+                return self._json(ws.runner.stop())
         except SpecError as exc:  # an edit that cannot be made: nothing was written
             return self._refuse(HTTPStatus.CONFLICT, str(exc))
         except Exception as exc:  # noqa: BLE001 - the page shows it; the server keeps going

@@ -56,6 +56,9 @@ class Workspace:
         self._folders: list[Path] = [self.root]
         self._lock = threading.Lock()
         self.session = Session()  # what the app has written, to show as lines and to undo
+        from .runner import Runner
+
+        self.runner = Runner(self.root)  # the run the app started, if any
 
     # ------------------------------------------------------------------ reading
     def signature(self) -> str:
@@ -456,6 +459,40 @@ class Workspace:
             self.session.write(changes)
             self._state = None
         return {"step": None if op == "take_out_step" else self.step(step_id), "changes": self.changes()}
+
+    # ------------------------------------------------------------------ runs
+    def runs(self) -> dict:
+        """The project's saved runs (as `choicegraph runs` lists them), the scenarios it can run, and the run the
+        app started."""
+        from ..core import runs as saved
+
+        loaded = self.state().loaded
+        folders = [layer.folder for layer in loaded.decl.chain] if loaded else [self.root]
+        scenarios = sorted({p.stem for f in folders for p in Path(f).glob("scenarios/*.yaml")})
+        rows = []
+        for r in saved.list_runs(self.root):
+            meta = r["meta"]
+            rows.append(
+                {
+                    "name": r["name"],
+                    "status": meta.get("status"),
+                    "started": meta.get("started"),
+                    "seconds": meta.get("seconds"),
+                    "peak_gb": meta.get("peak_gb"),
+                    "message": meta.get("message"),
+                    "scenario": (meta.get("scenario") or {}).get("name")
+                    if isinstance(meta.get("scenario"), dict)
+                    else meta.get("scenario"),
+                    "mb": round(r["bytes"] / 1e6, 1),
+                    "study": r["study"],
+                }
+            )
+        return {
+            "runs": rows,
+            "scenarios": scenarios,
+            "flows": list(loaded.decl.flows) if loaded else [],
+            "active": self.runner.status(),
+        }
 
     def undo(self, everything: bool = False) -> dict:
         with self._lock:

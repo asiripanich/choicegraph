@@ -9,5 +9,6 @@ is a face on it, and nothing can be done only in the app.
     model.py      a model spec read for the editor: its terms with their lines and tokens, its coefficient rows
     edits.py      the edits to a spec's terms and a CSV's rows, the copy of a starter's file, undo
     step_edits.py a step's settings (steps: in project.yaml, or with: in place) and its place in its stage
+    runner.py     starting, watching and stopping `choicegraph run` from the app (progress.jsonl, run.json)
     static/       the page: plain ES modules and vendored Preact + htm, no build step
 """

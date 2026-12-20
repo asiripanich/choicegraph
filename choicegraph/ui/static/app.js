@@ -41,6 +41,7 @@ function App() {
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState(null);
   const [signature, setSignature] = useState(null);
+  const [screen, setScreen] = useState("models");
 
   const loadAll = useCallback(async () => {
     try {
@@ -137,8 +138,12 @@ function App() {
   if (error) return html`<div class="card" style="margin:24px"><h2>Could not read the project</h2><p class="error">${error}</p></div>`;
   if (!project || !order) return html`<p class="loading">Reading the project…</p>`;
   const open = (id, file) => { location.hash = encodeURIComponent(file ? `${id}|${file}` : id); };
+  if (screen === "run") return html`<div class="app">
+    <${Top} project=${project} screen=${screen} setScreen=${setScreen} />
+    <${RunScreen} project=${project} order=${order} open=${(id) => { setScreen("models"); open(id); }} />
+  </div>`;
   return html`<div class="app">
-    <${Top} project=${project} />
+    <${Top} project=${project} screen=${screen} setScreen=${setScreen} />
     <div class="cols">
       <${RunOrder} order=${order} current=${where.id} open=${open} stepEdit=${stepEdit} />
       <main class="main">
@@ -161,15 +166,15 @@ function App() {
   </div>`;
 }
 
-function Top({ project }) {
+function Top({ project, screen, setScreen }) {
   const n = (project.problems || []).length;
   return html`<header class="top">
     <span class="brand">choicegraph</span>
     <span class="proj"><strong>${project.name}</strong>${project.extends && project.extends.length ?
       html`<span>extends ${project.extends.join(" → ")}</span>` : null}</span>
     <nav class="tabs" aria-label="Screens">
-      <button class="tab" aria-current="page">Models</button>
-      <button class="tab" disabled title="Coming in a later version">Run</button>
+      <button class="tab" aria-current=${screen === "models" ? "page" : "false"} onClick=${() => setScreen("models")}>Models</button>
+      <button class="tab" aria-current=${screen === "run" ? "page" : "false"} onClick=${() => setScreen("run")}>Run</button>
       <button class="tab" disabled title="Coming in a later version">Results</button>
     </nav>
     <span class="spacer"></span>
@@ -572,6 +577,127 @@ function Side({ step, project, open, changes, undo }) {
     <${Writes} changes=${changes} undo=${undo} />
     <p class="muted">The files stay the truth. Edit them by hand and this page follows.</p>
   </aside>`;
+}
+
+
+// ---------------------------------------------------------------------- the Run screen
+// It starts `choicegraph run` (the command is shown) and follows the run's progress.jsonl: one row per step.
+function RunScreen({ project, order, open }) {
+  const [data, setData] = useState(null);
+  const [form, setForm] = useState({ name: "base", flow: "", scenario: "", memory: "", workers: "" });
+  const [error, setError] = useState(null);
+  const active = data && data.active;
+  const going = active && active.running;
+  useEffect(() => {
+    let stop = false;
+    const tick = async () => {
+      try { const d = await api("runs"); if (!stop) setData(d); } catch (e) { if (!stop) setError(String(e.message || e)); }
+    };
+    tick();
+    const timer = setInterval(tick, going ? 1000 : 4000);
+    return () => { stop = true; clearInterval(timer); };
+  }, [going]);
+  const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
+  const start = async () => {
+    try { setError(null); await api("run", form); setData(await api("runs")); } catch (e) { setError(String(e.message || e)); }
+  };
+  const stopRun = async () => { try { await api("stop", {}); } catch (e) { setError(String(e.message || e)); } };
+  const problems = project.problems || [];
+  const name = form.name.trim() || "base";
+  const replaces = data && data.runs.find((r) => r.name === name);
+  const cmd = ["choicegraph run .", `--name ${name}`, form.flow && `--flow ${form.flow}`, form.scenario && `--scenario ${form.scenario}`,
+    form.memory.trim() && `--memory ${form.memory.trim()}`, form.workers.trim() && `--workers ${form.workers.trim()}`].filter(Boolean).join(" ");
+  return html`<div class="cols run-cols">
+    <aside class="order" aria-label="Run order">
+      <h2>Run order</h2>
+      <p class="hint">Where the run is. Click a step to open it.</p>
+      <${RunSteps} order=${order} progress=${active && active.progress} open=${open} />
+    </aside>
+    <main class="main">
+      <section class="card">
+        <h2>Start a run</h2>
+        <div class="run-form">
+          <label>Name <input class="mono" value=${form.name} onInput=${set("name")} /></label>
+          ${data && data.flows.length > 1 ? html`<label>Flow <select value=${form.flow} onChange=${set("flow")}>
+            <option value="">${data.flows[0]} (the first)</option>${data.flows.slice(1).map((f) => html`<option value=${f}>${f}</option>`)}</select></label>` : null}
+          ${data && data.scenarios.length ? html`<label>Scenario <select value=${form.scenario} onChange=${set("scenario")}>
+            <option value="">none: the project as it is</option>${data.scenarios.map((f) => html`<option value=${f}>${f}</option>`)}</select></label>` : null}
+          <label>Memory <input class="mono" value=${form.memory} placeholder="default" onInput=${set("memory")} title="GB (16) or a percent of the machine's (80%)" /></label>
+          <label>Workers <input class="mono" value=${form.workers} placeholder="default" onInput=${set("workers")} title="a number, or auto" /></label>
+        </div>
+        <p class="muted">Runs <span class="mono">${cmd}</span>, the same as from a shell. It saves to <span class="mono">runs/${name}</span>${replaces && !(going && active.name === name) ? html`, <strong>replacing the run saved there</strong>` : ""}.</p>
+        ${problems.length ? html`<div class="fit bad">Lint found ${problems.length} problem${problems.length === 1 ? "" : "s"}, so a run would stop before it starts. Fix ${problems.length === 1 ? "it" : "them"} on the Models screen first.</div>` : null}
+        ${error ? html`<div class="notice" role="alert"><span>${error}</span><button class="ghost" onClick=${() => setError(null)}>Close</button></div>` : null}
+        <div class="run-tools">
+          <button class="mini primary big" disabled=${going || problems.length > 0} onClick=${start}>Start the run</button>
+          ${going ? html`<button class="ghost" onClick=${stopRun}>Stop it</button>` : null}
+        </div>
+      </section>
+      ${active && active.started ? html`<${RunNow} run=${active} />` : null}
+    </main>
+    <aside class="side" aria-label="Saved runs">
+      <h3>Saved runs</h3>
+      ${!data ? html`<p class="muted">Reading…</p>` : data.runs.length ? html`<ul class="saved">${data.runs.map((r) => html`<li>
+        <div><span class="mono">${r.name}</span> <span class=${`chip small ${r.status === "finished" ? "good" : r.status === "running" ? "" : "bad"}`}>${r.status}</span></div>
+        <div class="muted small">${[r.started && r.started.replace("T", " ").slice(0, 16), r.seconds != null && `${fmtSeconds(r.seconds)}`,
+          r.peak_gb != null && `${r.peak_gb} GB peak`, `${r.mb} MB`].filter(Boolean).join(" · ")}</div>
+        ${r.message ? html`<div class="muted small">${r.message}</div>` : null}
+      </li>`)}</ul>` : html`<p class="muted">No saved runs yet.</p>`}
+      <p class="muted">These are the folders under <span class="mono">runs/</span>, as <span class="mono">choicegraph runs</span> lists them. Results and comparing two runs come next.</p>
+    </aside>
+  </div>`;
+}
+
+function fmtSeconds(t) {
+  if (t < 60) return `${t.toFixed(t < 10 ? 1 : 0)} s`;
+  const m = Math.floor(t / 60);
+  return m < 60 ? `${m} min ${Math.round(t % 60)} s` : `${Math.floor(m / 60)} h ${m % 60} min`;
+}
+
+function latest(progress) {
+  // the newest row for each step (package, step number): a step in a loop runs once a pass
+  const out = new Map();
+  for (const s of (progress && progress.steps) || []) out.set(`${s.package}|${s.name}`, s);
+  return out;
+}
+
+function RunSteps({ order, progress, open }) {
+  const now = latest(progress);
+  let head = null;
+  const items = [];
+  for (const s of order.steps) {
+    const h = `${s.package} / ${s.stage || "steps"}`;
+    if (h !== head) { items.push(html`<div class="stage-head">${h}</div>`); head = h; }
+    const p = now.get(`${s.package}|${s.label}`);
+    const mark = !p ? "waiting" : p.status;
+    items.push(html`<button class=${`step-row run-${mark}`} onClick=${() => open(s.id)} title=${`${s.label}: ${mark}`}>
+      <span class="num mono">${s.number}</span><span class="mark" aria-hidden="true">${mark === "done" ? "✓" : mark === "running" ? "●" : mark === "stopped" ? "✗" : "·"}</span>
+      <span class="name mono">${s.label}</span>
+      ${p && p.status === "done" ? html`<span class="secs mono">${fmtSeconds(p.seconds)}</span>` : null}
+    </button>`);
+  }
+  return html`<div class="order-list">${items}</div>`;
+}
+
+function RunNow({ run }) {
+  const box = useRef(null);
+  useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight; }, [run.console.length, run.console[run.console.length - 1]]);
+  const steps = (run.progress && run.progress.steps) || [];
+  const now = steps.filter((s) => s.status === "running");
+  const state = run.running ? "running" : run.status || (run.returncode === 0 ? "finished" : "stopped");
+  return html`<section class="card">
+    <div class="run-head"><h2>runs/${run.name}</h2>
+      <span class=${`chip ${state === "finished" ? "good" : state === "running" ? "" : "bad"}`}>${state}</span>
+      <span class="muted">${fmtSeconds(run.seconds)}${run.running && run.progress.memory_gb != null ? ` · ${run.progress.memory_gb} GB in use now` : ""}${run.running && run.progress.processes > 1 ? ` · ${run.progress.processes} processes` : ""}</span></div>
+    ${now.length ? html`<p>Now: ${now.map((s) => html`<span class="chip">${s.name}${s.iteration ? `, pass ${s.iteration}` : ""}${s.where.filter(Boolean).length ? ` in ${s.where.filter(Boolean).join(", ")}` : ""}</span> `)}</p>` : null}
+    ${steps.length ? html`<table class="run-table"><thead><tr><th>step</th><th>status</th><th class="r">seconds</th><th class="r">rows</th><th class="r">peak</th></tr></thead>
+      <tbody>${steps.map((s) => html`<tr class=${`run-${s.status}`}><td class="mono">${s.name}${s.iteration ? html` <span class="muted">pass ${s.iteration}</span>` : null}</td>
+        <td>${s.status}${s.ended > 1 ? html` <span class="muted">(${s.ended} parts)</span>` : null}</td><td class="r mono">${s.status === "running" ? "" : s.seconds.toFixed(1)}</td>
+        <td class="r mono">${s.rows ? s.rows.toLocaleString() : ""}</td><td class="r mono">${s.peak_gb != null ? `${s.peak_gb} GB` : ""}</td></tr>`)}</tbody></table>` :
+      html`<p class="muted">${run.running ? "Reading the project and the inputs…" : "No step ran."}</p>`}
+    <h3>What the run prints</h3>
+    <pre class="console" ref=${box}>${run.console.join("\n")}</pre>
+  </section>`;
 }
 
 render(html`<${App} />`, document.getElementById("app"));

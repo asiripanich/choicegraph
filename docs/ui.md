@@ -65,7 +65,22 @@ Where it writes:
   starter's `package.yaml` into the project, after asking. From then on the starter's changes to that step list
   no longer reach the project. Moves stay inside a stage; a stage's name moves with its first step.
 
-Starting runs and comparing results come next.
+## Running
+
+![the Run screen while accessibility runs: steps done and running, and what the run prints](ui-run.png)
+
+The **Run** tab starts `choicegraph run` with a name, and a flow, scenario, memory budget and number of workers
+when you give them. It shows the command it runs, the same as you would type, and says when the name already
+has a saved run that the new one replaces. A run saves to `runs/NAME` like any other, and lint's check before it
+starts is the same, so the button waits until every step fits.
+
+While it runs, the run order marks each step done, running or stopped, and a table gives each step's seconds,
+rows and peak memory, with the memory the run holds now. All of it comes from the run folder's
+`progress.jsonl`, which every process of the run writes to, so steps that run in blocks show which blocks are in
+them. **Stop it** stops the run as Ctrl-C would, and its run.json says stopped. A run goes on if you stop the
+app. On the right are the project's saved runs, as `choicegraph runs` lists them.
+
+Results and comparing two runs come next.
 
 ## The files stay the truth
 
