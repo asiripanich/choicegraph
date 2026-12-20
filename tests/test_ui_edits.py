@@ -1,0 +1,189 @@
+"""`choicegraph ui` edits: each changes a few lines and leaves the rest byte for byte; a starter's file is copied first."""
+
+import json
+import threading
+import urllib.error
+import urllib.request
+
+import pytest
+
+from choicegraph.ui.edits import EditError, edit_rows, edit_terms
+from choicegraph.ui.server import App
+from choicegraph.ui.workspace import Workspace
+from citydata import copy_city
+
+SPEC = """\
+model: m
+coefficients: m.csv
+utilities:
+  # the constants
+  - p.asc[alt]
+
+  - >-
+    p.b_cost *
+    (cost + p.wtp_time * time)
+  - p.b_x * chooser.x  # per x
+sample: none
+"""
+
+CSV = "name,index,value,a,b,note\n# a comment\nasc,,,,1.0,\nb_cost,,-0.5,,,per dollar\n"
+
+
+def unchanged_except(before: str, after: str, gone: set[int], new: list[str]) -> None:
+    """after is before with lines `gone` (from 1) taken out and `new` put where they were."""
+    lines = before.splitlines()
+    at = min(gone) - 1
+    assert after.splitlines() == lines[:at] + new + [x for n, x in enumerate(lines[at:], at + 1) if n not in gone]
+
+
+def test_set_term_replaces_only_that_terms_lines_and_keeps_comments():
+    out = edit_terms(SPEC, "set_term", 1, "p.b_cost * cost", expect="p.b_cost * (cost + p.wtp_time * time)")
+    unchanged_except(SPEC, out, {7, 8, 9}, ["  - p.b_cost * cost"])
+    assert "# the constants" in out and "# per x" in out
+
+
+def test_a_term_that_would_not_read_back_plainly_is_written_as_a_block():
+    out = edit_terms(SPEC, "set_term", 0, "p.asc[alt] * where(x, 'a: b', 1)", expect=None)
+    assert "  - >-\n    p.asc[alt] * where(x, 'a: b', 1)\n" in out
+
+
+def test_add_and_delete_term():
+    added = edit_terms(SPEC, "add_term", 0, "p.b_y * chooser.y", expect=None)
+    unchanged_except(SPEC, added, {6}, ["  - p.b_y * chooser.y", ""])  # after term 1, before the blank line
+    gone = edit_terms(SPEC, "delete_term", 2, None, expect="p.b_x * chooser.x")
+    assert gone == SPEC.replace("  - p.b_x * chooser.x  # per x\n", "")
+
+
+@pytest.mark.parametrize(
+    ("text", "match"),
+    [
+        ("p.a * (x + 1", "bracket"),
+        ("p.a * x + p.b * y", "one term"),
+    ],
+)
+def test_a_term_that_is_not_one_term_is_refused(text, match):
+    with pytest.raises(EditError, match=match):
+        edit_terms(SPEC, "set_term", 0, text, expect=None)
+
+
+def test_an_edit_to_a_term_that_changed_since_the_page_read_it_is_refused():
+    with pytest.raises(EditError, match="changed since"):
+        edit_terms(SPEC, "set_term", 0, "p.asc[alt]", expect="something else")
+    with pytest.raises(EditError, match="at least one term"):
+        edit_terms("utilities:\n  - p.a\n", "delete_term", 0, None, expect=None)
+
+
+def test_row_edits_change_one_line():
+    out = edit_rows(CSV, "set_cell", 4, "b_cost", {"value": "-0.75"})
+    assert out == CSV.replace("b_cost,,-0.5,", "b_cost,,-0.75,")
+    out = edit_rows(CSV, "add_row", None, None, {"name": "b_time", "value": "-0.02"})
+    assert out == CSV + "b_time,,-0.02,,,\n"
+    out = edit_rows(CSV, "delete_row", 3, "asc", {})
+    assert out == CSV.replace("asc,,,,1.0,\n", "")
+
+
+def test_a_value_for_a_column_the_csv_lacks_adds_it_before_note_and_keeps_comment_rows():
+    out = edit_rows(CSV, "set_cell", 3, "asc", {"c": "2"})
+    assert out.splitlines() == [
+        "name,index,value,a,b,c,note", "# a comment", "asc,,,,1.0,2,", "b_cost,,-0.5,,,,per dollar",
+    ]  # fmt: skip
+
+
+@pytest.mark.parametrize(
+    ("op", "line", "expect", "values", "match"),
+    [
+        ("set_cell", 4, "b_cost", {"value": "cheap"}, "not a number"),
+        ("set_cell", 4, "b_cost", {"value": "inf"}, "finite"),
+        ("set_cell", 4, "asc", {"value": "1"}, "changed since"),
+        ("set_cell", 4, "b_cost", {"name": "b_price"}, "rename"),
+        ("add_row", None, None, {"name": "asc"}, "already has a row asc"),
+        ("add_row", None, None, {"name": "2x"}, "not a coefficient name"),
+        ("delete_row", 9, None, {}, "no row on line 9"),
+    ],
+)
+def test_row_edits_that_cannot_be_made_are_refused(op, line, expect, values, match):
+    with pytest.raises(EditError, match=match):
+        edit_rows(CSV, op, line, expect, values)
+
+
+@pytest.fixture
+def child(tmp_path):
+    """A project that extends a copy of the city and owns none of its files."""
+    copy_city(tmp_path / "city")
+    (tmp_path / "child").mkdir()
+    (tmp_path / "child" / "project.yaml").write_text("name: child\nextends: ../city\n")
+    return tmp_path
+
+
+def test_a_starters_file_is_copied_on_its_first_edit_and_undo_all_takes_the_copies_away(child):
+    ws = Workspace(child / "child")
+    starter = child / "city" / "packages" / "travel" / "models"
+    own = child / "child" / "packages" / "travel" / "models"
+    before = {p.name: p.read_text() for p in starter.iterdir()}
+    model = ws.step("travel:tour_mode")["model"]
+    assert not model["owned"]
+    row = next(r for r in model["rows"] if r["name"] == "b_cost")
+
+    got = ws.edit(
+        "travel:tour_mode", None, "set_cell", {"line": row["line"], "expect": "b_cost", "values": {"value": "-9"}}
+    )
+    assert sorted(p.name for p in own.iterdir()) == ["tour_mode.csv"]  # only the CSV
+    assert got["step"]["model"]["coefficients_owned"] and not got["step"]["model"]["owned"]
+    (change,) = got["changes"]
+    assert change["file"].endswith("tour_mode.csv") and change["copied_from"].endswith("tour_mode.csv")
+    assert [(d["sign"], "-9" in d["text"]) for d in change["lines"]] == [("-", False), ("+", True)]
+
+    term = got["step"]["model"]["terms"][0]["text"]
+    got = ws.edit("travel:tour_mode", None, "set_term", {"index": 0, "expect": term, "text": term + " * 2"})
+    assert sorted(p.name for p in own.iterdir()) == ["tour_mode.csv", "tour_mode.yaml"]
+    assert got["step"]["model"]["owned"] and got["step"]["problems"] == []
+    assert {p.name: p.read_text() for p in starter.iterdir()} == before  # the starter is never written
+
+    ws.undo()  # the term edit: the spec copy goes, the CSV copy stays
+    assert sorted(p.name for p in own.iterdir()) == ["tour_mode.csv"]
+    ws.undo(everything=True)
+    assert not (child / "child" / "packages").exists() and ws.changes() == []
+
+
+def test_an_edit_in_a_project_that_owns_the_file_writes_it_in_place(tmp_path):
+    root = copy_city(tmp_path / "city")
+    ws = Workspace(root)
+    spec = root / "packages" / "travel" / "models" / "tour_mode.yaml"
+    before = spec.read_text()
+    ws.edit("travel:tour_mode", None, "delete_term", {"index": 5})
+    assert spec.read_text() != before and len(ws.step("travel:tour_mode")["model"]["terms"]) == 5
+    ws.undo()
+    assert spec.read_text() == before
+
+
+@pytest.fixture
+def app(tmp_path):
+    server = App(Workspace(copy_city(tmp_path / "city")), 0, token="t0ken")
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    yield server
+    server.shutdown()
+    server.server_close()
+
+
+def post(app, path, body, token="t0ken", kind="application/json"):
+    data = json.dumps(body).encode()
+    req = urllib.request.Request(f"http://127.0.0.1:{app.port}{path}", data=data, method="POST")
+    req.add_header("Content-Type", kind)
+    req.add_header("X-Token", token)
+    try:
+        with urllib.request.urlopen(req) as res:
+            return res.status, json.loads(res.read())
+    except urllib.error.HTTPError as err:
+        return err.code, err.read().decode()
+
+
+def test_edits_over_http_need_the_token_and_json_and_a_bad_edit_is_a_conflict(app):
+    edit = {"step": "travel:tour_mode", "op": "delete_term", "index": 5}
+    assert post(app, "/api/edit", edit, token="nope")[0] == 403
+    assert post(app, "/api/edit", edit, kind="text/plain")[0] == 415  # a form from another page cannot send this
+    status, body = post(app, "/api/edit", {**edit, "index": 99})
+    assert status == 409 and "no term 100" in body
+    status, body = post(app, "/api/edit", edit)
+    assert status == 200 and len(body["step"]["model"]["terms"]) == 5 and body["changes"]
+    status, body = post(app, "/api/undo", {})
+    assert status == 200 and body["changes"] == []

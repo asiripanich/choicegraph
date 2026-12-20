@@ -6,6 +6,9 @@
     GET /api/steps           the run order
     GET /api/step?id=&file=  one step and its model (file: another spec the step reads)
     GET /api/signature       changes when a file of the project changes; the page asks every two seconds
+    GET /api/changes         every file the app has written since it started, as -/+ lines
+    POST /api/edit           one edit of a model's files: {step, file, op, ...} (edits.py); answers the step again
+    POST /api/undo           put back the files of the last edit ({"all": true}: of every edit)
 
 Every /api request carries the token the command printed (the X-Token header), and its Host header must be this
 server's own address, so another page in the browser can neither read the project nor reach the server through a
@@ -25,10 +28,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from ..spec import SpecError
 from .workspace import Workspace
 
 STATIC = Path(__file__).parent / "static"
 HOST = "127.0.0.1"
+MAX_BODY = 1_000_000  # bytes of a request: an edit is a few lines
 
 
 class App(ThreadingHTTPServer):
@@ -117,6 +122,40 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(ws.step(query.get("id", ""), query.get("file") or None))
             if route == "signature":
                 return self._json({"signature": ws.signature()})
+            if route == "changes":
+                return self._json({"changes": ws.changes()})
+        except Exception as exc:  # noqa: BLE001 - the page shows it; the server keeps going
+            return self._refuse(HTTPStatus.INTERNAL_SERVER_ERROR, f"{type(exc).__name__}: {exc}")
+        return self._refuse(HTTPStatus.NOT_FOUND, f"no route {route}")
+
+    def do_POST(self) -> None:  # noqa: N802 - the base class names it so
+        if self.headers.get("Host", "") not in self.server.hosts():
+            return self._refuse(HTTPStatus.FORBIDDEN, "unknown host")
+        if not secrets.compare_digest(self.headers.get("X-Token", ""), self.server.token):
+            return self._refuse(HTTPStatus.FORBIDDEN, "no token")
+        if self.headers.get("Content-Type", "").split(";")[0].strip() != "application/json":
+            return self._refuse(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "send JSON")
+        try:
+            size = int(self.headers.get("Content-Length", "0"))
+            if size > MAX_BODY:
+                return self._refuse(HTTPStatus.REQUEST_ENTITY_TOO_LARGE, "too large")
+            body = json.loads(self.rfile.read(size) or b"{}")
+            if not isinstance(body, dict):
+                raise ValueError("send a JSON object")
+        except ValueError as exc:
+            return self._refuse(HTTPStatus.BAD_REQUEST, str(exc))
+        ws = self.server.workspace
+        route = urlparse(self.path).path
+        try:
+            if route == "/api/edit":
+                args = {k: v for k, v in body.items() if k not in ("step", "file", "op")}
+                return self._json(
+                    ws.edit(str(body.get("step", "")), body.get("file") or None, str(body.get("op")), args)
+                )
+            if route == "/api/undo":
+                return self._json(ws.undo(everything=bool(body.get("all"))))
+        except SpecError as exc:  # an edit that cannot be made: nothing was written
+            return self._refuse(HTTPStatus.CONFLICT, str(exc))
         except Exception as exc:  # noqa: BLE001 - the page shows it; the server keeps going
             return self._refuse(HTTPStatus.INTERNAL_SERVER_ERROR, f"{type(exc).__name__}: {exc}")
         return self._refuse(HTTPStatus.NOT_FOUND, f"no route {route}")

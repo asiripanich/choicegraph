@@ -17,6 +17,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..spec import SpecError
+from .edits import EditError, Session
 
 if TYPE_CHECKING:
     from ..core.decl import Declarations, StepDecl
@@ -53,6 +54,7 @@ class Workspace:
         self._state: _State | None = None
         self._folders: list[Path] = [self.root]
         self._lock = threading.Lock()
+        self.session = Session()  # what the app has written, to show as lines and to undo
 
     # ------------------------------------------------------------------ reading
     def signature(self) -> str:
@@ -98,12 +100,16 @@ class Workspace:
         return _State(sig, loaded=_Loaded(decl, declarations, graph, ids))
 
     def _shown(self, path: str | Path) -> str:
-        """A path relative to the project when it is inside it, else whole."""
+        """A path relative to the project when it is inside it, else relative to the project it extends that holds
+        it, named as `extends:` names it ("activitysim/mtc: packages/..."), else whole."""
         p = Path(path).resolve()
-        try:
+        if p.is_relative_to(self.root):
             return str(p.relative_to(self.root))
-        except ValueError:
-            return str(p)
+        loaded = self._state.loaded if self._state is not None else None
+        for layer in loaded.decl.chain[1:] if loaded else []:
+            if p.is_relative_to(layer.folder.resolve()):
+                return f"{layer.label}: {p.relative_to(layer.folder.resolve())}"
+        return str(p)
 
     def owned(self, path: str | Path) -> bool:
         return Path(path).resolve().is_relative_to(self.root)
@@ -120,7 +126,7 @@ class Workspace:
                 flow=graph.flow,
                 flows=list(decl.flows),
                 order=graph.order_text,
-                problems=list(graph.problems),
+                problems=[shorter(p, self.root) for p in graph.problems],
             )
         return out
 
@@ -195,7 +201,7 @@ class Workspace:
             "writes": list(node.writes) if node else [],
             "reads_from": feeds["from"],
             "read_by": feeds["to"],
-            "problems": _problems(graph, step),
+            "problems": [shorter(p, self.root) for p in _problems(graph, step)],
             "settings": {k: v for k, v in step.options.items() if k in ("with", "use", "python", "reads", "writes")},
             "model": None,
             "files": [],
@@ -223,11 +229,74 @@ class Workspace:
         ]
         model = view.to_json()
         model["owned"] = self.owned(wanted)
+        model["overrides"] = self._overrides(pkg, wanted)
         model["coefficients_owned"] = view.coefficients_path is not None and self.owned(view.coefficients_path)
+        model["coefficients_overrides"] = None
         if view.coefficients_path is not None:
             model["coefficients_shown"] = self._shown(view.coefficients_path)
+            model["coefficients_overrides"] = self._overrides(pkg, Path(view.coefficients_path))
         out["model"] = model
         return out
+
+    def _overrides(self, pkg, path: Path) -> str | None:
+        """The starter's file that the project's own copy at `path` stands in for, or None."""
+        if not self.owned(path):
+            return None
+        try:
+            rel = pkg.relative(path)
+        except SpecError:
+            return None
+        below = [r / rel for r in pkg.roots if not Path(r).resolve().is_relative_to(self.root) and (r / rel).exists()]
+        return self._shown(below[0]) if below else None
+
+    # ------------------------------------------------------------------ edits
+    def _spec_of(self, step_id: str, file: str | None) -> tuple:
+        """(package, spec, coefficients CSV) of a model step's spec `file` (None: its own spec)."""
+        loaded = self.state().loaded
+        if loaded is None:
+            raise EditError(self.state().error or "the project could not be read")
+        if step_id not in loaded.ids:
+            raise EditError(f"the run has no step {step_id}")
+        package, index = loaded.ids[step_id]
+        pkg = loaded.declarations.packages[package]
+        step = pkg.steps[index]
+        if step.kind != "model":
+            raise EditError(f"{step_id} has no model spec to edit")
+        own = Path(step.target)
+        spec = (own.parent / file).resolve() if file else own
+        if spec != own:
+            from .model import read_model
+
+            related = read_model(own, lambda name: None, "").related
+            if spec not in {(own.parent / r).resolve() for r in related}:
+                raise EditError(f"{step_id} reads no spec {file}")
+        import yaml
+
+        raw = yaml.safe_load(spec.read_text(encoding="utf-8")) or {}
+        name = raw.get("coefficients") if isinstance(raw, dict) else None
+        return pkg, spec, (_coefficients(pkg, spec, name) if isinstance(name, str) else None)
+
+    def edit(self, step_id: str, file: str | None, op: str, args: dict) -> dict:
+        """Make one edit (edits.py), write it, and answer with the step as it now reads and every change so far."""
+        from .edits import plan_edit
+
+        pkg, spec, csv_path = self._spec_of(step_id, file)
+        with self._lock:
+            changes = plan_edit(op, spec, csv_path, pkg, self.root, args)
+            self.session.write(changes)
+            self._state = None  # read again: a copy changes which file the run finds
+        return {"step": self.step(step_id, file), "changes": self.changes()}
+
+    def undo(self, everything: bool = False) -> dict:
+        with self._lock:
+            done = self.session.undo_all() if everything else self.session.undo_last()
+            self._state = None
+        return {"undone": [self._shown(p) for p in done], "changes": self.changes()}
+
+    def changes(self) -> list[dict]:
+        """Every file the app has written since it started, as the lines that changed."""
+        self.state()  # the chain, to name a starter's files
+        return self.session.changes(self._shown)
 
 
 def _problems(graph: "SystemGraph", step: "StepDecl") -> list[str]:
@@ -236,6 +305,11 @@ def _problems(graph: "SystemGraph", step: "StepDecl") -> list[str]:
     if step.kind == "model":
         names.add(Path(step.target).name)
     return [p for p in graph.problems if any(_names(p, n) for n in names)]
+
+
+def shorter(message: str, root: Path) -> str:
+    """A lint message with the project's own paths relative to it."""
+    return message.replace(f"{root}/", "")
 
 
 def _names(message: str, name: str) -> bool:
