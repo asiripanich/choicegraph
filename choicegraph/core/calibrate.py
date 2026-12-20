@@ -51,6 +51,7 @@ if TYPE_CHECKING:
     from .project import Project
 
 FOLDER = "calibration"  # runs/<name>/calibration/: what the calibration did
+GAIN = 0.01  # a rerun is worth it when the solve expects this share less of the squared gaps
 KEPT = 6  # sets of probabilities a call keeps for the shift values tried last
 
 
@@ -412,6 +413,18 @@ def plan(project: Any, cal: Calibration) -> Plan:
     notes += more
     for m in wanted:
         if not found_drivers[m.name]:
+            why = [n for n in more if n.startswith(f"{m.name} reads ")]
+            if why:  # a model writes what the summary reads, but a call cannot stand in for it
+                looped = any("is inside a loop" in n for n in why)
+                raise SpecError(
+                    f"{cal.label}: match: {'; '.join(why)}. A matched summary needs a model whose probabilities it "
+                    f"can be worked out from"
+                    + (
+                        ": give the calibration a `flow:` of project.yaml's run: that runs the models without the loop"
+                        if looped
+                        else ""
+                    )
+                )
             raise SpecError(
                 f"{cal.label}: match: {m.name}: no model that a call can stand in for writes a column of "
                 f"{m.summary.table} that the summary reads, so it cannot be worked out from probabilities. Match a "
@@ -692,8 +705,9 @@ def run(
         rows[-1].solve_calls = current.evaluations - calls_before
         rows[-1].solve_seconds = time.perf_counter() - t
         move = solved.x - x
-        if np.abs(move).max(initial=0.0) < SMALL:
-            reason = solved.reason if solved.reason != "inside" else "settled"
+        gain = cost(values) - cost(solved.values)  # what the solve expects a rerun at its shifts to win
+        if np.abs(move).max(initial=0.0) < SMALL or gain < GAIN * cost(values):
+            reason = solved.reason if solved.reason not in ("inside", "calls") else "settled"
             break
         say(
             f"  solved in {rows[-1].solve_seconds:.1f} s ({rows[-1].solve_calls} model calls): expects the furthest "
@@ -767,7 +781,7 @@ def write(result: Result, folder: Path) -> Path:
     shifts = pl.DataFrame(
         {
             "shift": [s.name for s in at.shifts],
-            "value": result.x,
+            "value": np.round(result.x, calibration.DECIMALS),
             "lowest": [s.lo for s in at.shifts],
             "highest": [s.hi for s in at.shifts],
             "at_limit": [bool(v <= s.lo + 1e-9 or v >= s.hi - 1e-9) for s, v in zip(at.shifts, result.x)],
@@ -777,7 +791,16 @@ def write(result: Result, folder: Path) -> Path:
     shifts.write_csv(out / "shifts.csv")
     cells = pl.DataFrame(
         [
-            (s.name, c.model, _shown(at.files[c.model], result.project), c.name, c.index, c.alt, c.value, c.value + v)
+            (
+                s.name,
+                c.model,
+                _shown(at.files[c.model], result.project),
+                c.name,
+                c.index,
+                c.alt,
+                c.value,
+                calibration.moved(c, v),
+            )
             for s, v in zip(at.shifts, result.x)
             for c in s.cells
         ],

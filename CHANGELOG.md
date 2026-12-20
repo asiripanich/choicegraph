@@ -33,7 +33,20 @@ First release on PyPI. A run is one year: one state of every table, no history.
 - `choicegraph import activitysim CONFIGS_DIR OUT_DIR`: a project and `import_report.md` from an ActivitySim configs folder (in progress).
 - `steps:` in project.yaml changes one step of a package by `<package>.<step>` (merged key by key, `null` deletes), so a project that extends a starter no longer copies its `package.yaml` to change a step's settings.
 
+- Targets: `targets:` in a package's `models/summaries.yaml` gives a summary the values it should have (a CSV with
+  the summary's group columns and `target`, and a tolerance). Every run prints how many target rows are inside and
+  writes `outputs/<package>/targets/<name>.csv`.
+- `choicegraph calibrate NAME`: moves the coefficient rows `calibrations/NAME.yaml` names until the summaries it
+  matches meet their targets, several models together, and keeps the result as the scenario `NAME`.
+  `--accept` writes it into the coefficient files, and `choicegraph lint --calibration NAME` says what it will do
+  (docs/calibration.md).
+
 ### Changed
+
+- A scenario's `coefficients:` rows change the model's coefficients file for every step that reads it (the model,
+  the logsums other models take from it, its other steps), not only the step named.
+- `models/summaries.yaml` of a project and of the package or project it extends merge by name (a summary of the
+  same name replaces the parent's, `name: null` removes it); a project's file no longer replaces the parent's whole.
 
 - ActivitySim's code between its models ships as steps of the activitysim extension: `use: activitysim.initialize_vehicles`, `scale_operating_cost`, `school_escort_participants`, `school_escort_tours`, `renumber_tours`, `school_escort_trips`, `school_escort_tour_modes`, `school_escort_trip_modes`, `trip_purpose_and_destination`, `write_trip_matrices`, `trip_distances`, `disaggregate_accessibility` and `nearest_external_station`. Each says what it reads and writes and lint checks its `with:`, so the starters no longer hand-write `python:` steps with `reads:`/`writes:` lists (the `python: escorting.tours` form and the others are gone).
 

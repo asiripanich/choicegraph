@@ -357,6 +357,42 @@ def test_calibrate_says_what_it_cannot_do(city):
     assert (city / "scenarios" / "modes.yaml").read_text().startswith("description: mine")
 
 
+FLOWS = """run:
+  looped:
+    - travel.tours
+    - loop: {name: demand_supply, max_iterations: 12, until: {demand_change: 0.05}, steps: [travel.demand_supply]}
+  once: [travel]
+"""
+
+
+def test_a_model_inside_a_loop_is_calibrated_on_a_flow_without_the_loop(tmp_path, capsys):
+    from citydata import LOOP_RUN, copy_loop
+
+    proj = copy_loop(tmp_path / "loop")
+    models = proj / "packages" / "travel" / "models"
+    (models / "targets").mkdir()
+    (models / "targets" / "mode_share.csv").write_text("tour_mode,target\ntrain,0.2\nbike,0.1\n")
+    with (models / "summaries.yaml").open("a") as f:
+        f.write("targets:\n  mode_share: {file: targets/mode_share.csv, tolerance: 0.005}\n")
+    (proj / "calibrations").mkdir()
+    body = 'match: [mode_share]\nadjust:\n  - {rows: {tour_mode: "asc[*/train|bike]"}, per: alt}\n'
+    (proj / "calibrations" / "modes.yaml").write_text(body)
+    assert main(["lint", str(proj), "--calibration", "modes"]) == 1
+    out = capsys.readouterr().out
+    assert "tour_mode is inside a loop" in out and "`flow:`" in out
+    # the same steps once, with no loop: a flow the calibration names
+    project = proj / "project.yaml"
+    project.write_text(project.read_text().replace(LOOP_RUN.rstrip("\n"), FLOWS))
+    (proj / "calibrations" / "modes.yaml").write_text(body + "flow: once\n")
+    assert main(["lint", str(proj), "--calibration", "modes"]) == 0
+    assert main(["calibrate", "modes", str(proj), *OPT]) == 0
+    out = capsys.readouterr().out
+    assert "2 of 2 target rows inside" in out
+    # the loop, run with what the calibration found
+    assert main(["run", str(proj), "--scenario", "modes", *OPT]) == 0
+    assert "targets: mode_share:" in capsys.readouterr().out
+
+
 def test_a_shift_stops_at_its_limit_and_the_report_says_so(city, capsys):
     file = city / "calibrations" / "modes.yaml"
     file.write_text(file.read_text().replace("limit: [-2, 2]", "limit: [-0.2, 0.2]"))

@@ -238,7 +238,11 @@ def line(name: str, table: pl.DataFrame, groups: list[str]) -> str:
             .sort("__by", descending=True)
             .row(0, named=True)
         )
-        who = ", ".join(str(worst[c]) for c in groups) or name
+        named = groups[:-2] if groups[-2:] == ["lo", "hi"] else groups  # a bin reads as "2 to 5"
+        parts = [str(worst[c]) for c in named]
+        if len(named) < len(groups):
+            parts.append(f"{worst['lo']:g} to {worst['hi']:g}")
+        who = ", ".join(parts) or name
         text += (
             f"; furthest: {who} is {worst['model']:.4g} against {worst['target']:.4g} "
             f"(tolerance {worst['tolerance']:.3g})"

@@ -25,7 +25,7 @@ A scenario file holds any of these keys, and only what it changes:
 | Key | What it changes | How |
 | --- | --- | --- |
 | `constants:` | a constant of `constants.yaml` (`c.costPerMile`) | the new value; a table may give only the keys it changes, as `fare_factor: {bus: 0.0}` |
-| `coefficients:` | coefficient rows of a model | `model: file.csv`: a CSV beside the scenario file with only the changed rows |
+| `coefficients:` | rows of a model's coefficients file | `model: file.csv`: a CSV beside the scenario file with only the changed rows |
 | `inputs:` | an input file | an `inputs:` entry, which replaces the base's entry for that table whole |
 | `skims:` | the skims | a `skims:` block, which replaces the base's whole |
 | `options:` | a data option | the new value |
@@ -49,6 +49,11 @@ coefficients:
   tour_mode_choice: dearer_driving.csv
 ```
 
+The rows change the model's coefficients file, for every step that reads it. `tour_mode_choice.csv` is read by
+tour mode choice, by the at-work subtour mode choice and by the mode choice logsums of the location models, and
+a row under `tour_mode_choice:` changes it for all of them, as an edit of the CSV would. Name a file's rows under
+one model.
+
 Settings are read in this order, each over the one before: `project.yaml`, `local.yaml`, the scenario file,
 `--option`. A project that `extends:` another can run its parent's scenarios.
 
@@ -63,8 +68,8 @@ $ choicegraph status dearer_driving                 # which steps an edit to the
 
 The run is saved to `runs/<scenario>/` unless `--name` gives another name. Its `run.json` names the scenario,
 `choicegraph runs` lists it in the scenario column, and its `config/` keeps a copy of the scenario file and its
-CSVs, so the run reads back with the changes that made it. A step is stale when a scenario's coefficient rows for
-it change, as when its own CSV changes.
+CSVs, so the run reads back with the changes that made it. A step is stale when a scenario's rows for a coefficients
+file it reads change, as when the CSV itself changes.
 
 In Python, `choicegraph.open(folder, scenario="dearer_driving")` opens the project with the scenario applied.
 
@@ -172,6 +177,10 @@ shadow prices: start from those of runs/base; --cold starts afresh
 | Use | When |
 | --- | --- |
 | a scenario | the same model with other numbers or other data: a cost, a fare, a coefficient, a land use file, a skim set |
-| a project that `extends:` the base | another model: other steps, specs, packages or seed, or a calibration that becomes the new base |
+| a project that `extends:` the base | another model: other steps, specs, packages or seed |
+
+[`choicegraph calibrate`](calibration.md) keeps what it finds as a scenario of the calibration's name, with a first
+line that says so. Run and compare it like any other; `choicegraph calibrate NAME --accept` writes its rows into the
+coefficient files and takes the scenario away.
 
 A scenario of a scenario is a project that `extends:` the base and holds its own `scenarios/`.

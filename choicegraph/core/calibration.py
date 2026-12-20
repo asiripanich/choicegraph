@@ -49,6 +49,7 @@ ADJUST_KEYS = ("rows", "per", "limit", "name")
 PER = ("name", "index", "alt")
 LIMIT = (-5.0, 5.0)  # of a shift, unless the entry says another
 PASSES = 6
+DECIMALS = 6  # of a shift, as it is written
 UNAVAILABLE = 999.0  # a cell at or beyond -999 or 999 switches an alternative off: it is never moved
 MARK = "# written by choicegraph calibrate"  # the first line of a scenario a calibration keeps its result in
 _NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*$")
@@ -322,18 +323,26 @@ def shifts(cal: Calibration, tables: dict[str, pl.DataFrame]) -> tuple[list[Shif
     return out, notes
 
 
+def moved(cell: Cell, value: float) -> float:
+    """A cell's value with a shift added: the shift to DECIMALS places, and the sum without the float's tail
+    (-0.15239190000000002). A shift of 0 leaves the cell as its file has it."""
+    value = round(float(value), DECIMALS)
+    return cell.value if value == 0 else round(cell.value + value, DECIMALS + 4)
+
+
 def rows(found: list[Shift], values, every: bool = False) -> dict[str, pl.DataFrame]:
     """The coefficient rows the shifts change at these values, for each model: name, index and value, as a scenario's
     coefficient CSV has them (the alternative is the index's last key). A shift at 0 changes nothing and is left
     out, unless every: is set."""
     out: dict[str, list[tuple[str, str, float]]] = {}
     for shift, value in zip(found, np.asarray(values, float)):
-        if value == 0 and not every:
+        if round(float(value), DECIMALS) == 0 and not every:
             continue
         for cell in shift.cells:
+            after = moved(cell, value)
             for keys in index_patterns(cell.index):
                 index = KEY_SEP.join([*keys, *([cell.alt] if cell.alt else [])])
-                out.setdefault(cell.model, []).append((cell.name, index, cell.value + float(value)))
+                out.setdefault(cell.model, []).append((cell.name, index, after))
     schema = {"name": pl.String, "index": pl.String, "value": pl.Float64}
     return {model: pl.DataFrame(lines, schema=schema, orient="row") for model, lines in out.items()}
 

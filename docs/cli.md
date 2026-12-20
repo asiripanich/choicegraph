@@ -46,7 +46,9 @@ Checks each YAML file against its [schema](#schema) (a key that no loader reads,
 such as a misspelt `nestz:`, is a problem), then entity and link declarations, model specs, chooser and alternative
 attributes, links named by `link:`, measures read and published, and Python steps
 (read from their source, not run). It exits with 1 and lists each problem when it
-finds any. `--packages activitysim` checks a subset, and `--flow NAME` one flow of `run:`. It also prints a note for each
+finds any. `--packages activitysim` checks a subset, and `--flow NAME` one flow of `run:`. `--calibration NAME`
+also checks `calibrations/NAME.yaml` against the project and prints what it will do
+([calibration](calibration.md#3-check-it)). It also prints a note for each
 model whose logsum another model reads and that has no
 [compiled kernel](models/spec.md) plan, with the reason, so you see
 before a run that NumPy will compute its utilities, and for each coefficient the specs use that is
@@ -550,6 +552,29 @@ the skills describe that version's commands and files. The run still goes; run `
 again after an upgrade. `skills list` shows which skills the folder holds, and at which version.
 
 A link in the folder to the package's own skills (as this repository has) is not replaced: install refuses it.
+
+## calibrate
+
+```console
+$ choicegraph calibrate work_modes                 # calibrations/work_modes.yaml of the project here
+$ choicegraph calibrate work_modes --accept        # write what it found into the coefficient files
+$ choicegraph lint . --calibration work_modes      # what it will do, with no data loaded
+```
+
+Moves the coefficient rows a file of `calibrations/` names until the summaries it matches meet their
+[targets](models/summaries.md#targets), and keeps the result as the [scenario](scenarios.md) of the
+calibration's name. [Calibration](calibration.md) is the guide.
+
+| Option | What it does |
+| --- | --- |
+| `--option key=value` | a data option for the passes and the saved run, as for `run` |
+| `--passes N` | reruns at most (the file's `passes:`, or 6) |
+| `--name RUN` | the saved run's name, when it is not the calibration's (`runs/<name>`) |
+| `--cores N` | the most cores to use |
+| `--accept` | run nothing: write the cells `runs/<name>/calibration/cells.csv` lists into the coefficient CSVs and delete the scenario. Refused when a cell no longer holds the value the calibration started from |
+
+The saved run is the run of the best pass, with `calibration/` beside its outputs: `report.html`, `shifts.csv`,
+`cells.csv`, `targets.csv`, `passes.csv`, `sensitivity.csv` and `watch/`.
 
 ## Planned commands
 

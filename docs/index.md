@@ -150,6 +150,7 @@ concepts/index
 models/index
 cli
 scenarios
+calibration
 skims
 workers-memory-chunks
 performance

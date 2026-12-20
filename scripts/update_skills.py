@@ -58,6 +58,7 @@ PAGES: dict[str, dict[str, str]] = {
         "inputs.md": "models/inputs.md",
         "loops.md": "models/loops.md",
         "workers-memory-chunks.md": "workers-memory-chunks.md",
+        "calibration.md": "calibration.md",
     },
     "choicegraph-own-step": {
         "write-your-own-step.md": "models/write-your-own-step.md",
