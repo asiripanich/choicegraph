@@ -15,7 +15,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from choicegraph._yaml import load_yaml
+from choicegraph._yaml import load_spec_yaml
 from choicegraph.core import outputs
 from choicegraph.core.extensions import ExtensionStep
 from choicegraph.core.layout import Layout
@@ -38,7 +38,7 @@ def _options(given: dict, find: Callable[[str], Path | None], where: str) -> dic
         path = find(raw)
         if path is None:
             raise SpecError(f"{where}: tables: {raw!r} is not a file of the package")
-        raw = load_yaml(path.read_text())
+        raw = load_spec_yaml(path.read_text())
     form = given.get("format", outputs.FORMATS[0])
     if form not in outputs.FORMATS:
         raise SpecError(f"{where}: format: is {' or '.join(outputs.FORMATS)}, not {form!r}")

@@ -1,0 +1,21 @@
+step:
+  with:
+    columns:
+      auto_distance:                 # a shared taxi or TNC is a shared ride
+        DRIVEALONEFREE: SOV_DIST
+        DRIVEALONEPAY: SOVTOLL_DIST
+        SHARED2FREE: HOV2_DIST
+        SHARED2PAY: HOV2TOLL_DIST
+        SHARED3FREE: HOV3_DIST
+        SHARED3PAY: HOV3TOLL_DIST
+        TAXI: HOV2_DIST
+        TNC_SINGLE: HOV2_DIST
+        TNC_SHARED: HOV3_DIST
+        DRIVE_COM: [DRV_COM_WLK_DDIST, 0.01]   # the skims hold miles x 100
+        DRIVE_EXP: [DRV_EXP_WLK_DDIST, 0.01]
+        DRIVE_HVY: [DRV_HVY_WLK_DDIST, 0.01]
+        DRIVE_LOC: [DRV_LOC_WLK_DDIST, 0.01]
+        DRIVE_LRF: [DRV_LRF_WLK_DDIST, 0.01]
+      nonmotorized_distance:
+        WALK: DISTWALK
+        BIKE: DISTBIKE

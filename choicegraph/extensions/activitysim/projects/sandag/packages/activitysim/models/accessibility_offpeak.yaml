@@ -1,3 +1,5 @@
+step: {use: activitysim.accessibility}
+
 # Each option is a zone column: log(1 + the sum over destination zones of its expression).
 # ABM3's off-peak transit time back is the peak one (it adds _trPkTime_do, not _trOpTime_do), and its walk distance
 # is the road distance. The models were estimated and checked with both, so they stay: do. is the way back in the

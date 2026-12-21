@@ -605,9 +605,9 @@ def take_kept(path: str | Path) -> int:
 
 
 def _load_spec(path: Path, filter: str | None, name: str | None) -> ChoiceModel:
-    from ._yaml import load_yaml
+    from ._yaml import load_spec_yaml
 
-    raw = load_yaml(path.read_text())
+    raw = load_spec_yaml(path.read_text())
     if filter is not None:
         own = raw.get("filter")
         raw = {**raw, "filter": f"({own}) and ({filter})" if own is not None else filter}

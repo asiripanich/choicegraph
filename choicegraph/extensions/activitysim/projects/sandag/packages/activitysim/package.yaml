@@ -1,193 +1,27 @@
 package: activitysim
+uses: activitysim
 description: >
   SANDAG ABM3's resident models, in ABM3's order. The extension defines each model; this
   project gives its spec and coefficients.
 steps:
-  - stage: accessibility
-    use: activitysim.accessibility
-    spec: models/accessibility_peak.yaml
-  - use: activitysim.accessibility
-    spec: models/accessibility_offpeak.yaml
-  - use: activitysim.nearest_external_station
-    with: {stations: external_MAZ, nearest: {skim: DIST, period: MD}}
-  - use: activitysim.disaggregate_accessibility
-    with:
-      templates:
-        households: models/proto_households.csv
-        persons: models/proto_persons.csv
-        tours: models/proto_tours.csv
-      origins: {link: households.home_zone_id, size: 5000, weight: pop}
-      destinations: 100
-      columns:                       # one for each number of cars
-        workplace_location_accessibility_0: {step: workplace_location, where: {auto_ownership: 0}}
-        workplace_location_accessibility_1: {step: workplace_location, where: {auto_ownership: 1}}
-        workplace_location_accessibility_2: {step: workplace_location, where: {auto_ownership: 2}}
-        shopping_accessibility_0: {step: non_mandatory_tour_destination, where: {tour_type: shopping, auto_ownership: 0}}
-        shopping_accessibility_1: {step: non_mandatory_tour_destination, where: {tour_type: shopping, auto_ownership: 1}}
-        shopping_accessibility_2: {step: non_mandatory_tour_destination, where: {tour_type: shopping, auto_ownership: 2}}
-        othdiscr_accessibility_0: {step: non_mandatory_tour_destination, where: {tour_type: othdiscr, auto_ownership: 0}}
-        othdiscr_accessibility_1: {step: non_mandatory_tour_destination, where: {tour_type: othdiscr, auto_ownership: 1}}
-        othdiscr_accessibility_2: {step: non_mandatory_tour_destination, where: {tour_type: othdiscr, auto_ownership: 2}}
-      merge_on: [income_segment]
-      nearest: {skim: DIST, period: MD}
-  - stage: long_term
-    model: models/av_ownership.yaml
-    as: {av_ownership: owns_av}
-  - use: activitysim.auto_ownership
-  - use: activitysim.work_from_home
-  - model: models/external_worker_identification.yaml
-    as: {is_external_worker: work_external}
-  - model: models/external_workplace_location.yaml
-    kind: activitysim.location
-    link: workplace_zone_id
-    with: {keep: {workplace_modechoice_logsum: tour_mode_choice}}   # cdap reads it
-  - use: activitysim.school_location
-    with: {shadow_pricing: {method: simulation, max_iterations: 10, fail_threshold: 1}}
-  - use: activitysim.workplace_location
-    with:
-      shadow_pricing: {method: simulation, max_iterations: 10, fail_threshold: 1}
-      keep: {workplace_modechoice_logsum: tour_mode_choice}   # cdap reads it
-  - use: activitysim.transit_pass_subsidy
-  - use: activitysim.transit_pass_ownership
-  - use: activitysim.initialize_vehicles
-  - use: activitysim.vehicle_type_choice
-  - use: activitysim.scale_operating_cost
-    with: {mean: 32.5}
-  - model: models/transponder_ownership.yaml
-    as: {transponder_ownership: Pass}
-  - use: activitysim.free_parking
-  - use: activitysim.telecommute_frequency
-  - use: activitysim.telecommute_status
-  - stage: daily_pattern
-    use: activitysim.cdap
-    with: {workers: [1, 2], children: [6, 7, 8]}   # ptype codes
-  - use: activitysim.mandatory_tour_frequency
-    with: {counts: mtf_alts}
-  # work first: a person with a work and a school tour schedules the work tour first
-  - use: activitysim.mandatory_tour_scheduling
-    spec: models/mandatory_tour_scheduling_work.yaml
-  - use: activitysim.mandatory_tour_scheduling
-    spec: models/mandatory_tour_scheduling_school.yaml
-  - use: activitysim.mandatory_tour_scheduling
-    spec: models/mandatory_tour_scheduling_univ.yaml
-  - stage: school_escorting
-    use: activitysim.school_escort_participants
-  - use: activitysim.school_escorting_outbound
-  - use: activitysim.school_escorting_inbound
-  - use: activitysim.school_escorting_outbound_cond
-  - use: activitysim.school_escort_tours
-    with: {order: time_home_to_school}   # drop-off order: nearest school first
-  - stage: joint_tours
-    use: activitysim.joint_tour_frequency_composition
-  - use: activitysim.external_joint_tour_identification
-    spec: models/external_tour_identification.yaml
-  - use: activitysim.joint_tour_participation
-    with: {force: true}
-  - use: activitysim.joint_tour_destination
-    spec: models/non_mandatory_tour_destination.yaml
-  - use: activitysim.external_joint_tour_destination
-    spec: models/external_tour_destination.yaml
-  - use: activitysim.joint_tour_scheduling
-  - stage: non_mandatory_tours
-    use: activitysim.non_mandatory_tour_frequency
-    with:
-      order: [escort, shopping, othmaint, eatout, social, othdiscr]
-      extend:
-        probs: models/non_mandatory_tour_frequency_extension_probs.csv
-        by: [ptype, has_mandatory_tour, has_joint_tour]
-  - use: activitysim.renumber_tours
-  - use: activitysim.external_non_mandatory_identification
-    spec: models/external_tour_identification.yaml
-  - use: activitysim.non_mandatory_tour_destination
-  - use: activitysim.external_non_mandatory_destination
-    spec: models/external_tour_destination.yaml
-  - use: activitysim.non_mandatory_tour_scheduling
-  - stage: tour_mode
-    use: activitysim.vehicle_allocation
-    with: {levels: [1, 2, 3.5], keep: [auto_operating_cost]}   # what a mile costs, for mode choice
-  - use: activitysim.tour_mode_choice
-  - use: activitysim.school_escort_tour_modes
-  - stage: atwork_subtours
-    use: activitysim.atwork_subtour_frequency
-    with: {counts: subtour_alts}
-  - use: activitysim.atwork_subtour_destination
-  - use: activitysim.atwork_subtour_scheduling
-  - use: activitysim.atwork_subtour_mode_choice
-    spec: models/tour_mode_choice.yaml
-  - stage: trips
-    use: activitysim.stop_frequency
-    with: {counts: stop_alts}
-  - use: activitysim.school_escort_trips
-  - use: activitysim.trip_purpose
-  - use: activitysim.trip_destination
-  - use: activitysim.trip_purpose_and_destination
-    with: {purpose: trip_purpose, destination: trip_destination, max_iterations: 2}
-  - use: activitysim.trip_scheduling
-    with: {first_hour: 0, relative: true}
-  - use: activitysim.trip_mode_choice
-  - use: activitysim.school_escort_trip_modes
-  - use: activitysim.parking_location_choice
-  # trips between large zones (TAZs); the classes, files and tables are named as ABM3's
-  - stage: outputs
-    od_matrices:
-      name: trip_matrices
-      from: trips
-      mode_column: trip_mode         # escorting changes some modes after the choice
-      weight: num_participants       # a joint trip is one row
-      origin: origin
-      destination: destination
-      period: depart_period
-      classes: models/trip_matrices.yaml#classes
-  - use: activitysim.write_trip_matrices
-    with:
-      matrices: trip_matrices
-      periods: [EA, AM, MD, PM, EV]
-      tables:
-        "autotrips_{period}_low.omx":
-          SOVNOTRPDR: SOVNOTRPDR_low
-          SOVTRPDR: SOVTRPDR_low
-          SR2NOTRPDR: SR2NOTRPDR_low
-          SR2TRPDR: SR2TRPDR_low
-          SR3NOTRPDR: SR3NOTRPDR_low
-          SR3TRPDR: SR3TRPDR_low
-        "autotrips_{period}_med.omx":
-          SOVNOTRPDR: SOVNOTRPDR_med
-          SOVTRPDR: SOVTRPDR_med
-          SR2NOTRPDR: SR2NOTRPDR_med
-          SR2TRPDR: SR2TRPDR_med
-          SR3NOTRPDR: SR3NOTRPDR_med
-          SR3TRPDR: SR3TRPDR_med
-        "autotrips_{period}_high.omx":
-          SOVNOTRPDR: SOVNOTRPDR_high
-          SOVTRPDR: SOVTRPDR_high
-          SR2NOTRPDR: SR2NOTRPDR_high
-          SR2TRPDR: SR2TRPDR_high
-          SR3NOTRPDR: SR3NOTRPDR_high
-          SR3TRPDR: SR3TRPDR_high
-        "trantrips_{period}.omx":
-          WALK_SET_set1: WALK_SET_set1
-          KNROUT_SET_set1: KNROUT_SET_set1
-          PNROUT_SET_set1: PNROUT_SET_set1
-          TNCOUT_SET_set1: TNCOUT_SET_set1
-          KNRIN_SET_set1: KNRIN_SET_set1
-          PNRIN_SET_set1: PNRIN_SET_set1
-          TNCIN_SET_set1: TNCIN_SET_set1
-          WALK_SET_set2: WALK_SET_set2
-          KNROUT_SET_set2: KNROUT_SET_set2
-          PNROUT_SET_set2: PNROUT_SET_set2
-          TNCOUT_SET_set2: TNCOUT_SET_set2
-          KNRIN_SET_set2: KNRIN_SET_set2
-          PNRIN_SET_set2: PNRIN_SET_set2
-          TNCIN_SET_set2: TNCIN_SET_set2
-          WALK_SET_set3: WALK_SET_set3
-          KNROUT_SET_set3: KNROUT_SET_set3
-          PNROUT_SET_set3: PNROUT_SET_set3
-          TNCOUT_SET_set3: TNCOUT_SET_set3
-          KNRIN_SET_set3: KNRIN_SET_set3
-          PNRIN_SET_set3: PNRIN_SET_set3
-          TNCIN_SET_set3: TNCIN_SET_set3
-        "nmottrips_{period}.omx":
-          WALK: WALK
-          BIKE: BIKE
-  - use: activitysim.write_tables
-    description: ActivitySim's final tables for the SANDAG example's output_tables
+  accessibility: [accessibility_peak, accessibility_offpeak, nearest_external_station,
+                  disaggregate_accessibility]
+  long_term: [av_ownership, auto_ownership, work_from_home, external_worker_identification,
+              external_workplace_location, school_location, workplace_location, transit_pass_subsidy,
+              transit_pass_ownership, initialize_vehicles, vehicle_type_choice, scale_operating_cost,
+              transponder_ownership, free_parking, telecommute_frequency, telecommute_status]
+  daily_pattern: [cdap, mandatory_tour_frequency, mandatory_tour_scheduling_work,
+                  mandatory_tour_scheduling_school, mandatory_tour_scheduling_univ]
+  school_escorting: [school_escort_participants, school_escorting_outbound, school_escorting_inbound,
+                     school_escorting_outbound_cond, school_escort_tours]
+  joint_tours: [joint_tour_frequency_composition, external_joint_tour_identification, joint_tour_participation,
+                joint_tour_destination, external_joint_tour_destination, joint_tour_scheduling]
+  non_mandatory_tours: [non_mandatory_tour_frequency, renumber_tours, external_non_mandatory_identification,
+                        non_mandatory_tour_destination, external_non_mandatory_destination,
+                        non_mandatory_tour_scheduling]
+  tour_mode: [vehicle_allocation, tour_mode_choice, school_escort_tour_modes]
+  atwork_subtours: [atwork_subtour_frequency, atwork_subtour_destination, atwork_subtour_scheduling,
+                    atwork_subtour_mode_choice]
+  trips: [stop_frequency, school_escort_trips, trip_purpose, trip_destination, trip_purpose_and_destination,
+          trip_scheduling, trip_mode_choice, school_escort_trip_modes, parking_location_choice]
+  outputs: [trip_matrices, write_trip_matrices, write_tables]

@@ -18,14 +18,14 @@ STARTERS = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "p
 @pytest.mark.parametrize("starter", ["mtc", "sandag"])
 def test_a_starter_lists_the_extensions_steps_and_no_python_of_its_own(starter):
     package = STARTERS / starter / "packages" / "activitysim"
-    raw = yaml.safe_load((package / "package.yaml").read_text())["steps"]
-    assert not [s for s in raw if isinstance(s, dict) and "python" in s]
-    used = {
-        s["use"].partition(".")[2] for s in raw if isinstance(s, dict) and s.get("use", "").startswith("activitysim.")
-    }
-    assert used & set(STEPS)
+    raw = yaml.safe_load((package / "package.yaml").read_text())
+    listed = [name for names in raw["steps"].values() for name in names]
+    assert raw["uses"] == "activitysim" and all(isinstance(name, str) for name in listed)  # names, by stage
+    assert set(listed) & set(STEPS)
     steps = load_package(package_roots([STARTERS / starter], "activitysim")).steps
+    assert [s.label.removeprefix("od_matrices.") for s in steps] == listed
     for step in steps:
+        assert step.kind != "python" or "use" in step.options  # no python of the project's own
         if step.kind == "python":  # an extension step: what it touches comes from the step, not package.yaml
             assert step.options["use"].partition(".")[2] in STEPS and step.options["writes"] is not None
 

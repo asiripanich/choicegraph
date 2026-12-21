@@ -1,0 +1,1 @@
+step: {spec: models/tour_mode_choice.yaml}   # the tour mode spec, for the tours the extension's model filters

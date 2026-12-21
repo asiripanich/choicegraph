@@ -277,6 +277,8 @@ def _schema_problems(folders: list[Path], decl: Declarations, names: list[str]) 
             files += [(f, kind) for f in (found[:1] if kind == "package" else found)]
     for pkg in decl.packages.values():
         files += [(Path(st.target), "model") for st in pkg.steps if st.kind == "model"]
+        # a step listed by name keeps its settings in its own file, which may hold something else than a spec
+        files += [(Path(st.file), "step") for st in pkg.steps if st.file and Path(st.file).name != "package.yaml"]
     seen: set[Path] = set()
     out: list[str] = []
     for f, kind in files:

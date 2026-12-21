@@ -1,3 +1,5 @@
+step: {use: activitysim.mandatory_tour_scheduling}
+
 model: mandatory_tour_scheduling_school
 type: mnl
 unit: tours

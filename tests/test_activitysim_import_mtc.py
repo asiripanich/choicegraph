@@ -118,14 +118,15 @@ def test_sample_spec_matches_the_starter(imported, model):
 
 
 def test_wired_steps_match_the_starter(imported):
-    def steps(path):
-        return {  # a model's step, or one step per spec file where a model has several
-            Path(s["spec"]).stem if "spec" in s else s["use"].split(".")[1]: {
-                k: v for k, v in s.items() if k not in ("stage", "use", "spec")
-            }
-            for s in yaml.safe_load(path.read_text())["steps"]
-            if "use" in s
-        }
+    def steps(path):  # each step by its name, with the settings its models/<name>.yaml gives it under step:
+        listed = yaml.safe_load(path.read_text())["steps"]
+        names = [n for names in listed.values() for n in names] if isinstance(listed, dict) else listed
+        out = {}
+        for name in names:
+            file = path.parent / "models" / f"{name}.yaml"
+            block = (yaml.safe_load(file.read_text()) or {}).get("step") if file.exists() else None
+            out[name] = {k: v for k, v in (block or {}).items() if k not in ("use", "spec")}
+        return out
 
     got = steps(imported / "packages/activitysim/package.yaml")
     want = steps(STARTER / "package.yaml")
@@ -218,8 +219,7 @@ def test_the_retry_step_is_the_starters(imported):
     """trip_purpose_and_destination is a step the extension ships, with ActivitySim's MAX_ITERATIONS."""
 
     def retries(path):
-        steps = yaml.safe_load(path.read_text())["steps"]
-        return [s for s in steps if s.get("use") == "activitysim.trip_purpose_and_destination"]
+        return yaml.safe_load((path.parent / "models/trip_purpose_and_destination.yaml").read_text())["step"]
 
     got = retries(imported / "packages/activitysim/package.yaml")
     assert got and got == retries(STARTER / "package.yaml")

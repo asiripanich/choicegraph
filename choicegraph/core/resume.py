@@ -84,6 +84,8 @@ def reads_of(project: Project, step: StepDecl) -> list[Path]:
     elif step.kind == "python":
         module(step.target)
     module(step.options.get("then"))
+    if step.file and Path(step.file).name != "package.yaml":  # listed by name: the file that holds its settings
+        add(step.file)
     return list(files)
 
 

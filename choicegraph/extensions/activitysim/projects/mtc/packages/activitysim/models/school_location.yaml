@@ -1,3 +1,5 @@
+step: {with: {shadow_pricing: {method: simulation, max_iterations: 10, fail_threshold: 1}}}
+
 # School segments: 1 grade school, 2 high school, 3 university.
 model: school_location
 unit: persons

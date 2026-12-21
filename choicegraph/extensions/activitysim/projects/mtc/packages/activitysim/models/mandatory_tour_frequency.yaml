@@ -1,3 +1,5 @@
+step: {with: {counts: mtf_alts}}
+
 model: mandatory_tour_frequency
 type: mnl
 unit: persons

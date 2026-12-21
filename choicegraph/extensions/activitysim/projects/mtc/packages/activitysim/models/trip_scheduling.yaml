@@ -1,3 +1,5 @@
+step: {with: {first_hour: 5, max_iterations: 100}}
+
 # The columns are the hours from 5 on.
 model: trip_scheduling
 unit: trips

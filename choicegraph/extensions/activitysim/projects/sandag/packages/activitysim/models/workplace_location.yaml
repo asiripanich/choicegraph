@@ -1,3 +1,8 @@
+step:
+  with:
+    shadow_pricing: {method: simulation, max_iterations: 10, fail_threshold: 1}
+    keep: {workplace_modechoice_logsum: tour_mode_choice}   # cdap reads it
+
 # Kept as ABM3 runs it: income is in dollars, but the distance terms compare it with income groups 2 and 4. So
 # dist_sqrd_income, meant for high incomes, counts for everyone with $4 or more, and the low income terms, for $2
 # or less, are left out: they reach nobody.

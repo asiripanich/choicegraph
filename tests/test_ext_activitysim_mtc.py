@@ -149,14 +149,9 @@ def test_joint_tour_frequency_composition_swaps_in_cleanly(tmp_path):
     shutil.copytree(MTC, root, ignore=shutil.ignore_patterns("__pycache__"))
     pkg = root / "packages/activitysim/package.yaml"
     text = pkg.read_text()
-    old = (
-        "    use: activitysim.joint_tour_frequency\n"
-        "    with: {counts: jtf_alts}\n"
-        "  - use: activitysim.joint_tour_composition\n"
-    )
-    assert old in text
-    new = "    use: activitysim.joint_tour_frequency_composition\n    spec: models/joint_tour_frequency_composition.yaml\n"
-    pkg.write_text(text.replace(old, new))
+    old = "joint_tour_frequency, joint_tour_composition,"
+    assert old in text  # the file in models/ has no step: block: the step is the extension's model of its name
+    pkg.write_text(text.replace(old, "joint_tour_frequency_composition,"))
     d = describe(root)
     assert not d.problems, d.problems
 
@@ -178,8 +173,7 @@ def test_cdap_joint_tour_option_swaps_in_cleanly(tmp_path):
     assert not d.problems, d.problems
 
 
-def test_disaggregate_accessibility_uncomments_and_fits_the_projects_tables(tmp_path):
-    import re
+def test_disaggregate_accessibility_is_listed_by_name_and_fits_the_projects_tables(tmp_path):
     import shutil
 
     import polars as pl
@@ -188,10 +182,10 @@ def test_disaggregate_accessibility_uncomments_and_fits_the_projects_tables(tmp_
 
     shutil.copytree(MTC, tmp_path / "mtc", ignore=shutil.ignore_patterns("__pycache__"))
     steps = tmp_path / "mtc" / "packages" / "activitysim" / "package.yaml"
-    text = steps.read_text()
-    block = re.search(r"^  # - use: activitysim\.disaggregate_accessibility\n(?:  #   .*\n)+", text, re.M)
-    assert block is not None
-    steps.write_text(text.replace(block[0], re.sub(r"^  # ", "  ", block[0], flags=re.M)))
+    text = steps.read_text()  # the step is left out of the list; its settings are in models/ all the same
+    listed = "accessibility: [accessibility_peak, accessibility_offpeak"
+    assert listed in text and "disaggregate_accessibility]" not in text
+    steps.write_text(text.replace(listed, listed + ", disaggregate_accessibility"))
     decl = ProjectDecl.load(tmp_path / "mtc")
     d = decl.declarations(decl.packages)
     step = next(s for s in d.packages["activitysim"].steps if s.target == "activitysim.disaggregate_accessibility")
@@ -214,15 +208,10 @@ def test_arcs_trip_timing_lints_clean_in_place_of_trip_scheduling(tmp_path):
     shutil.copytree(MTC, tmp_path / "mtc", ignore=shutil.ignore_patterns("__pycache__"))
     steps = tmp_path / "mtc" / "packages" / "activitysim" / "package.yaml"
     text = steps.read_text()
-    old = "  - use: activitysim.trip_scheduling\n    with:"
+    old = " trip_purpose_and_destination,\n          trip_scheduling,"
     assert old in text
-    old = old + text.split(old)[1].split("\n")[0] + "\n"
     steps.write_text(
-        text.replace(
-            old,
-            "  - use: activitysim.trip_scheduling_choice\n    spec: models/trip_scheduling_choice.yaml\n"
-            "  - use: activitysim.trip_departure_choice\n    spec: models/trip_departure_choice.yaml\n",
-        )
+        text.replace(old, " trip_purpose_and_destination,\n          trip_scheduling_choice, trip_departure_choice,")
     )
     d = describe(tmp_path / "mtc")
     assert not d.problems, d.problems

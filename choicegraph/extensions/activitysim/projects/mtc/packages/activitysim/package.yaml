@@ -1,137 +1,27 @@
 package: activitysim
+uses: activitysim
 description: ActivitySim's models in prototype_mtc's order. The extension defines each model; this project gives its spec and coefficients.
+# The order, by stage. A step's settings are the step: block of models/<step>.yaml, beside its spec.
+# Left out of the list, each with its file in models/ ready:
+#   disaggregate_accessibility, after the accessibility steps (no model here reads it)
+#   joint_tour_frequency_composition, in place of joint_tour_frequency and joint_tour_composition
+#     (joint tours and their parties chosen at once)
+#   trip_scheduling_choice and trip_departure_choice, in place of trip_scheduling (ARC's trip timing)
 steps:
-  - stage: accessibility
-    use: activitysim.accessibility
-    spec: models/accessibility_peak.yaml
-  - use: activitysim.accessibility
-    spec: models/accessibility_offpeak.yaml
-  # disaggregate accessibility is off: no model in this list reads it, and its time grows with the square of the
-  # number of zones. Uncomment it for a model that does:
-  # - use: activitysim.disaggregate_accessibility
-  #   with:
-  #     templates:
-  #       households: models/proto_households.csv
-  #       persons: models/proto_persons.csv
-  #       tours: models/proto_tours.csv
-  #     origins: {link: households.home_zone_id, size: 5000, weight: TOTPOP}   # ORIGIN_SAMPLE_SIZE, ORIGIN_WEIGHTING_COLUMN
-  #     destinations: 0.5                                                  # DESTINATION_SAMPLE_SIZE
-  #     columns:
-  #       workplace_location_accessibility: {step: workplace_location}
-  #       school_location_accessibility: {step: school_location}
-  #       shopping_accessibility: {step: non_mandatory_tour_destination, where: {tour_type: shopping}}
-  #       othdiscr_accessibility: {step: non_mandatory_tour_destination, where: {tour_type: othdiscr}}
-  #     merge_on: [auto_ownership_input, income_segment]   # MERGE_ON by; auto ownership is the input's until the model runs
-  #     nearest: {skim: DIST, period: MD}                  # NEAREST_METHOD skims
-  - stage: long_term
-    use: activitysim.school_location
-    with: {shadow_pricing: {method: simulation, max_iterations: 10, fail_threshold: 1}}
-  - use: activitysim.workplace_location
-    with: {shadow_pricing: {method: simulation, max_iterations: 10, fail_threshold: 1}}
-  - use: activitysim.auto_ownership
-  - use: activitysim.free_parking
-  - stage: vehicles
-    use: activitysim.initialize_vehicles
-  - use: activitysim.vehicle_type_choice
-  - stage: daily_pattern
-    use: activitysim.cdap
-    with: {workers: [1, 2], children: [6, 7, 8]}   # ptype codes
-  - use: activitysim.mandatory_tour_frequency
-    with: {counts: mtf_alts}
-  - use: activitysim.mandatory_tour_scheduling
-    spec: models/mandatory_tour_scheduling_work.yaml
-  - use: activitysim.mandatory_tour_scheduling
-    spec: models/mandatory_tour_scheduling_school.yaml
-  - stage: school_escorting
-    use: activitysim.school_escort_participants
-  - use: activitysim.school_escorting_outbound
-  - use: activitysim.school_escorting_inbound
-  - use: activitysim.school_escorting_outbound_cond
-  - use: activitysim.school_escort_tours
-    with: {order: time_home_to_school}   # drop-off order: nearest school first
-  # to choose joint tours and their parties at once, put this step in place of joint_tour_frequency
-  # and joint_tour_composition
-  #   - use: activitysim.joint_tour_frequency_composition
-  #     spec: models/joint_tour_frequency_composition.yaml
-  - stage: joint_tours
-    use: activitysim.joint_tour_frequency
-    with: {counts: jtf_alts}
-  - use: activitysim.joint_tour_composition
-  - use: activitysim.joint_tour_participation
-  - use: activitysim.joint_tour_destination
-  - use: activitysim.joint_tour_scheduling
-  - stage: non_mandatory_tours
-    use: activitysim.non_mandatory_tour_frequency
-    with:
-      extend:
-        probs: models/non_mandatory_tour_frequency_extension_probs.csv
-        by: [ptype, has_mandatory_tour, has_joint_tour]
-  - use: activitysim.renumber_tours
-  - use: activitysim.non_mandatory_tour_destination
-  - use: activitysim.non_mandatory_tour_scheduling
-  - stage: tour_mode
-    use: activitysim.vehicle_allocation
-    with: {levels: [1, 2, 3.5]}
-  - use: activitysim.tour_mode_choice
-  - use: activitysim.school_escort_tour_modes
-  - stage: atwork_subtours
-    use: activitysim.atwork_subtour_frequency
-    with: {counts: subtour_alts}
-  - use: activitysim.atwork_subtour_destination
-  - use: activitysim.atwork_subtour_scheduling
-  - use: activitysim.atwork_subtour_mode_choice
-    spec: models/tour_mode_choice.yaml
-  - stage: trips
-    use: activitysim.stop_frequency
-    with: {counts: stop_alts}
-  - use: activitysim.school_escort_trips
-  - use: activitysim.trip_purpose
-  - use: activitysim.trip_destination
-  - use: activitysim.trip_purpose_and_destination
-    with: {purpose: trip_purpose, destination: trip_destination, max_iterations: 5}
-  # for ARC's trip timing, put these two steps in place of trip_scheduling
-  #   - use: activitysim.trip_scheduling_choice
-  #     spec: models/trip_scheduling_choice.yaml
-  #   - use: activitysim.trip_departure_choice
-  #     spec: models/trip_departure_choice.yaml
-  - use: activitysim.trip_scheduling
-    with: {first_hour: 5, max_iterations: 100}
-  - use: activitysim.trip_mode_choice
-  - use: activitysim.school_escort_trip_modes
-  - stage: outputs
-    od_matrices:
-      name: trip_matrices
-      from: trips
-      mode_column: trip_mode         # escorting changes some modes after the choice
-      weight: number_of_participants   # a joint trip is one row
-      origin: origin
-      destination: destination
-      period: depart_period
-      classes: models/trip_matrices.yaml#classes
-  - use: activitysim.write_trip_matrices
-    with:
-      matrices: trip_matrices
-      files: {EA: trips_ea.omx, AM: trips_am.omx, MD: trips_md.omx, PM: trips_pm.omx, EV: trips_ev.omx}
-  - use: activitysim.trip_distances
-    with:
-      columns:
-        auto_distance:                 # a shared taxi or TNC is a shared ride
-          DRIVEALONEFREE: SOV_DIST
-          DRIVEALONEPAY: SOVTOLL_DIST
-          SHARED2FREE: HOV2_DIST
-          SHARED2PAY: HOV2TOLL_DIST
-          SHARED3FREE: HOV3_DIST
-          SHARED3PAY: HOV3TOLL_DIST
-          TAXI: HOV2_DIST
-          TNC_SINGLE: HOV2_DIST
-          TNC_SHARED: HOV3_DIST
-          DRIVE_COM: [DRV_COM_WLK_DDIST, 0.01]   # the skims hold miles x 100
-          DRIVE_EXP: [DRV_EXP_WLK_DDIST, 0.01]
-          DRIVE_HVY: [DRV_HVY_WLK_DDIST, 0.01]
-          DRIVE_LOC: [DRV_LOC_WLK_DDIST, 0.01]
-          DRIVE_LRF: [DRV_LRF_WLK_DDIST, 0.01]
-        nonmotorized_distance:
-          WALK: DISTWALK
-          BIKE: DISTBIKE
-  - use: activitysim.write_tables
-    description: ActivitySim's final tables, in its column names and order
+  accessibility: [accessibility_peak, accessibility_offpeak]
+  long_term: [school_location, workplace_location, auto_ownership, free_parking]
+  vehicles: [initialize_vehicles, vehicle_type_choice]
+  daily_pattern: [cdap, mandatory_tour_frequency, mandatory_tour_scheduling_work,
+                  mandatory_tour_scheduling_school]
+  school_escorting: [school_escort_participants, school_escorting_outbound, school_escorting_inbound,
+                     school_escorting_outbound_cond, school_escort_tours]
+  joint_tours: [joint_tour_frequency, joint_tour_composition, joint_tour_participation, joint_tour_destination,
+                joint_tour_scheduling]
+  non_mandatory_tours: [non_mandatory_tour_frequency, renumber_tours, non_mandatory_tour_destination,
+                        non_mandatory_tour_scheduling]
+  tour_mode: [vehicle_allocation, tour_mode_choice, school_escort_tour_modes]
+  atwork_subtours: [atwork_subtour_frequency, atwork_subtour_destination, atwork_subtour_scheduling,
+                    atwork_subtour_mode_choice]
+  trips: [stop_frequency, school_escort_trips, trip_purpose, trip_destination, trip_purpose_and_destination,
+          trip_scheduling, trip_mode_choice, school_escort_trip_modes]
+  outputs: [trip_matrices, write_trip_matrices, trip_distances, write_tables]

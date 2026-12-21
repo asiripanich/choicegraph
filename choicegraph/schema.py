@@ -357,7 +357,25 @@ OD_STEP = obj(
     },
     ("od_matrices",),
 )
+STEP_NAME = described(
+    {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"},
+    "a step by its name: its settings are the step: block of models/<name>.yaml",
+)
 STEP = {"anyOf": [MODEL_STEP, PYTHON_STEP, USE_STEP, USE_NAME, OD_STEP]}
+STEP_ITEM = {"anyOf": [STEP_NAME, *STEP["anyOf"]]}
+# step: at the top of models/<name>.yaml: the settings of the step listed by that name, as package.yaml writes a step
+STEP_SETTINGS = described(
+    obj(
+        {
+            k: v
+            for form in (MODEL_STEP, PYTHON_STEP, USE_STEP, OD_STEP)
+            for k, v in form["properties"].items()
+            if k != "stage"
+        }
+    ),
+    "the settings of the step package.yaml lists by this file's name: use:, spec:, with:, description:, or a "
+    "python: or od_matrices: step in full. Left out, the step is the model this file holds",
+)
 PACKAGE = obj(
     {
         "package": STR,
@@ -365,7 +383,16 @@ PACKAGE = obj(
         "reads": described(NAMES, "measures this package reads from others"),
         "publishes": {"type": "object", "additionalProperties": obj({"key": STR, "by": NAMES}, ("key",))},
         "entities": ENTITIES,
-        "steps": {"type": "array", "items": STEP},
+        "uses": described(STR, "the extension a step listed by name alone is a model or step of"),
+        "steps": {
+            "anyOf": [
+                described({"type": "array", "items": STEP_ITEM}, "the steps in order; stage: starts a stage"),
+                described(
+                    {"type": "object", "additionalProperties": {"type": "array", "items": STEP_ITEM, "minItems": 1}},
+                    "each stage with the list of its steps, in order",
+                ),
+            ]
+        },
     }
 )
 ENTITIES_FILE = obj({"entities": ENTITIES})
@@ -498,13 +525,23 @@ def _model_body(extensions: bool | str = True) -> dict:
     (extensions: every installed one, False for none, or the one type that is named)."""
     from .core.extensions import spec_types
 
-    body = _PLAIN_MODEL
+    body = _with_step(_PLAIN_MODEL)
     if extensions:
         for name, cls in sorted(spec_types().items(), reverse=True):
             if extensions is True or name == extensions:
                 is_type = {"type": "object", "properties": {"type": {"const": name}}, "required": ["type"]}
-                body = {"if": is_type, "then": cls.SCHEMA, "else": body}
+                body = {"if": is_type, "then": _with_step(cls.SCHEMA), "else": body}
     return body
+
+
+def _with_step(body: dict) -> dict:
+    """A spec's schema that also takes step:, the settings of the step the file is named after."""
+    if "properties" in body:
+        return {**body, "properties": {**body["properties"], "step": STEP_SETTINGS}}
+    return {k: _with_step(v) if k in ("then", "else") else v for k, v in body.items()}
+
+
+STEP_FILE = obj({"step": STEP_SETTINGS}, ("step",), "a step's settings alone, for a step with no spec of its own")
 
 
 # ---------------------------------------------------------------- an extension's models.yaml
@@ -601,8 +638,9 @@ TITLES = {
 
 def schema(kind: str) -> dict:
     """The JSON Schema for one kind of file."""
-    body = _model_body() if kind == "model" else _BODIES[kind]
-    return {"$schema": DRAFT, "title": TITLES[kind], **body}
+    if kind == "model":  # a model's file: a spec (with or without step:), or step: alone
+        return {"$schema": DRAFT, "title": TITLES[kind], "anyOf": [STEP_FILE, _model_body()]}
+    return {"$schema": DRAFT, "title": TITLES[kind], **_BODIES[kind]}
 
 
 # ---------------------------------------------------------------- checking
@@ -710,6 +748,8 @@ def problems(data, kind: str) -> list[str]:
     data = {} if data is None else data
     body = _BODIES[kind]
     if kind == "model":  # only the extension the spec's type names is loaded
+        if isinstance(data, dict) and set(data) == {"step"}:  # a step's settings alone
+            return [f"{_path(p)}: {msg}" if p else msg for p, msg in _problems(data, STEP_FILE, ())]
         own = data.get("type") if isinstance(data, dict) else None
         body = _model_body(own if isinstance(own, str) and "." in own else False)
     return [f"{_path(p)}: {msg}" if p else msg for p, msg in _problems(data, body, ())]
@@ -726,6 +766,9 @@ def check(path: str | Path, kind: str) -> list[str]:
         mark = getattr(exc, "problem_mark", None)
         where = f"{path}:{mark.line + 1}" if mark is not None else str(path)
         return [f"{where}: not valid YAML: {getattr(exc, 'problem', exc)}"]
+    if kind == "step":  # only the step: block of a file that holds a step's settings beside something else
+        data = {"step": data["step"]} if isinstance(data, dict) and "step" in data else {"step": {}}
+        kind = "model"
     return [str(located(SpecError(p), [path])) for p in problems(data, kind)]
 
 

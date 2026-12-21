@@ -1,3 +1,5 @@
+step: {with: {shadow_pricing: {method: simulation, max_iterations: 10, fail_threshold: 1}}}
+
 # School segments: 1 preschool, 2 up to grade 8, 3 high school, 4 university.
 # Kept as ABM3 runs it: the mode choice logsum takes the trip to school for a work tour, so it uses the student's
 # time factor for work and leaves the school bus out. Left out: the second set of calibration constants, the same

@@ -1,3 +1,13 @@
+step:
+  od_matrices:
+    from: trips
+    mode_column: trip_mode         # escorting changes some modes after the choice
+    weight: number_of_participants   # a joint trip is one row
+    origin: origin
+    destination: destination
+    period: depart_period
+    classes: models/trip_matrices.yaml#classes
+
 # One class a matrix, counting people, or vehicles where occupancy is given.
 # A drive to transit trip counts as <mode>_WALK on the way out and WALK_<mode> on the way back.
 classes:

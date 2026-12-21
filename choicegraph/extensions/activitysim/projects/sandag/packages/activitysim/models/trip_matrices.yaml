@@ -1,3 +1,14 @@
+# trips between large zones (TAZs); the classes, files and tables are named as ABM3's
+step:
+  od_matrices:
+    from: trips
+    mode_column: trip_mode         # escorting changes some modes after the choice
+    weight: num_participants       # a joint trip is one row
+    origin: origin
+    destination: destination
+    period: depart_period
+    classes: models/trip_matrices.yaml#classes
+
 # Counts people (the tour's participants), or vehicles for a shared ride (OCC_SHARED2 2.0, OCC_SHARED3 3.33).
 # Auto trips go by value-of-time bin (da_<bin>_<transponder>); taxi and ride-hail trips are left out, as in ABM3.
 # A drive to transit trip counts as <mode>OUT on the way out and <mode>IN on the way back.

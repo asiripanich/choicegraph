@@ -1,0 +1,17 @@
+# Not in package.yaml's list: no model of the list reads it, and its time grows with the square of the number of
+# zones. For a model that does, list disaggregate_accessibility after the accessibility steps.
+step:
+  with:
+    templates:
+      households: models/proto_households.csv
+      persons: models/proto_persons.csv
+      tours: models/proto_tours.csv
+    origins: {link: households.home_zone_id, size: 5000, weight: TOTPOP}   # ORIGIN_SAMPLE_SIZE, ORIGIN_WEIGHTING_COLUMN
+    destinations: 0.5                                                  # DESTINATION_SAMPLE_SIZE
+    columns:
+      workplace_location_accessibility: {step: workplace_location}
+      school_location_accessibility: {step: school_location}
+      shopping_accessibility: {step: non_mandatory_tour_destination, where: {tour_type: shopping}}
+      othdiscr_accessibility: {step: non_mandatory_tour_destination, where: {tour_type: othdiscr}}
+    merge_on: [auto_ownership_input, income_segment]   # MERGE_ON by; auto ownership is the input's until the model runs
+    nearest: {skim: DIST, period: MD}                  # NEAREST_METHOD skims

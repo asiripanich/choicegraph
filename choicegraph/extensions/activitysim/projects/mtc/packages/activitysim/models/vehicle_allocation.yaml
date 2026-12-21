@@ -1,3 +1,5 @@
+step: {with: {levels: [1, 2, 3.5]}}
+
 # Run once per occupancy level (chooser.occup). Vehicle codes: Car 1, Motorcycle 2, Pickup 3, SUV 4, Van 5;
 # BEV 1, Diesel 2, Gas 3, Hybrid 4, PEV 5. As in ActivitySim, the terms labelled "vehicles < drivers" for vans
 # and the rest read vehicles > drivers.

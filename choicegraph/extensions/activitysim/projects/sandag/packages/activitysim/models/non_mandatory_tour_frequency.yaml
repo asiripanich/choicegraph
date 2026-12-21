@@ -1,3 +1,10 @@
+step:
+  with:
+    order: [escort, shopping, othmaint, eatout, social, othdiscr]
+    extend:
+      probs: models/non_mandatory_tour_frequency_extension_probs.csv
+      by: [ptype, has_mandatory_tour, has_joint_tour]
+
 # ABM3's coefficient files per person type are one here: a row per person type, 0 where ABM3 leaves the term out.
 # Its extra constants for 2016 apply with its PRE_COVID switch on. It is off, so they are left out.
 model: non_mandatory_tour_frequency

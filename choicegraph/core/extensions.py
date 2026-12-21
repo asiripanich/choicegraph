@@ -322,6 +322,17 @@ def spec_types() -> dict[str, type[ExtensionModel]]:
     return out
 
 
+def offers(ext: str, name: str) -> bool:
+    """Whether an installed extension has a model or a step of this name."""
+    folder = installed().get(ext)
+    if folder is None:
+        raise SpecError(f"uses: {ext!r}: no installed extension of that name (installed: {sorted(installed())})")
+    if find_step(f"{ext}.{name}") is not None:
+        return True
+    path = folder / "models.yaml"
+    return name in ((load_yaml(path.read_text()) or {}).get("models") or {} if path.exists() else {})
+
+
 _MODEL_KEYS = {"description", "choosers", "filter", "as", "link", "kind", "with"}
 
 

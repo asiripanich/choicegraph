@@ -25,11 +25,7 @@ if __name__ == "__main__":
     shutil.copytree(STARTER, out, ignore=shutil.ignore_patterns("__pycache__", "skims", "prototype_mtc"))
     top = yaml.safe_load((out / "project.yaml").read_text())
     top["chunk_mb"] = 256
+    if not keep:  # a change to the two steps' settings, which are in their models' files
+        top["steps"] = {f"activitysim.{m}": {"with": None} for m in ("school_location", "workplace_location")}
     (out / "project.yaml").write_text(yaml.safe_dump(top, sort_keys=False))
-    package = out / "packages" / "activitysim" / "package.yaml"
-    doc = yaml.safe_load(package.read_text())
-    for step in doc["steps"]:
-        if step.get("use") in ("activitysim.school_location", "activitysim.workplace_location") and not keep:
-            step.pop("with", None)
-    package.write_text(yaml.safe_dump(doc, sort_keys=False))
     print(out)

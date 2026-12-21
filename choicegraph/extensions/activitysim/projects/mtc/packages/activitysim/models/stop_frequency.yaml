@@ -1,3 +1,5 @@
+step: {with: {counts: stop_alts}}
+
 # ActivitySim's coefficient files per primary purpose are one here, indexed by chooser.primary_purpose (0 where a
 # purpose leaves a term out); a coefficient two purposes use with different expressions is numbered per expression.
 model: stop_frequency

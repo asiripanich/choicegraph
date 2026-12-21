@@ -1,3 +1,5 @@
+step: {description: ActivitySim's final tables for prototype_mwcog's output_tables}
+
 # ActivitySim's output_tables. Id columns come first (own key, parent keys nearest to farthest, then other ids),
 # then every stored and derived column (`only: true`: the listed ones alone). A link is written as <link>_id.
 households:

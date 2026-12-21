@@ -154,12 +154,11 @@ def test_the_mtc_starter_runs_to_its_workplace_location_together_and_puts_off_it
     import shutil
 
     shutil.copytree(mtc, text, ignore=shutil.ignore_patterns("__pycache__", "skims", "prototype_mtc"))
-    package = text / "packages" / "activitysim" / "package.yaml"
-    package.write_text(
-        package.read_text().replace(
-            "    with: {shadow_pricing: {method: simulation, max_iterations: 10, fail_threshold: 1}}\n", ""
-        )
-    )
+    for name in ("school_location", "workplace_location"):  # each step's settings head its own file
+        spec = text / "packages" / "activitysim" / "models" / f"{name}.yaml"
+        settings = "step: {with: {shadow_pricing: {method: simulation, max_iterations: 10, fail_threshold: 1}}}\n"
+        assert settings in spec.read_text()
+        spec.write_text(spec.read_text().replace(settings, ""))
     plan = plan_of(text)
     assert [str(s) for s in plan.in_phase(blocks.SHARED)] == [
         "activitysim.accessibility_peak",

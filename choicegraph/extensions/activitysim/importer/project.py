@@ -799,6 +799,25 @@ def _stub(path: Path, model: str, unit: str, why: str) -> None:
     path.write_text(yaml.dump({"model": model, "unit": unit, "not_imported": [why]}, sort_keys=False, width=110))
 
 
+def _by_name(models_dir: Path, step: dict) -> str:
+    """The name package.yaml lists a step by, after moving what the step says beyond that name into the step:
+    block of models/<name>.yaml (the model's spec, or a file of the step's own)."""
+    use = str(step["use"])
+    model = use.partition(".")[2]
+    name = model
+    if find_step(use) is None and "filter" not in _data("models.yaml")["models"][model] and "spec" in step:
+        name = Path(step["spec"]).stem  # a model step goes by its spec file's name
+    settings = {
+        k: v for k, v in step.items() if (k, v) not in (("use", f"activitysim.{name}"), ("spec", f"models/{name}.yaml"))
+    }
+    if settings:
+        file = models_dir / f"{name}.yaml"
+        spec = file.read_text() if file.exists() else ""
+        block = yaml.dump({"step": settings}, sort_keys=False, width=110)
+        file.write_text(block + ("\n" + spec if spec else ""))
+    return name
+
+
 def _write_project(
     out: Path,
     name: str,
@@ -851,10 +870,14 @@ def _write_project(
     )
     pkg = {
         "package": "activitysim",
+        "uses": "activitysim",
         "description": "ActivitySim's models in the imported project's order",
-        "steps": steps,
+        "steps": [_by_name(data / "models", step) for step in steps],
     }
-    (out / "packages" / "activitysim" / "package.yaml").write_text(yaml.dump(pkg, sort_keys=False, width=110))
+    (out / "packages" / "activitysim" / "package.yaml").write_text(
+        "# the order. A step's settings are the step: block of models/<step>.yaml, beside its spec\n"
+        + yaml.dump(pkg, sort_keys=False, width=110)
+    )
     project: dict = {
         "name": name,
         "packages": ["activitysim"],
