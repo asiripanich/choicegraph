@@ -18,7 +18,10 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..spec import SpecError
+from ..yaml_lines import key_lines
 from .edits import Change, EditError, Session
+
+_GONE = object()  # Workspace._order: the project's own steps: has no entry for the step
 
 if TYPE_CHECKING:
     from ..core.decl import Declarations, StepDecl
@@ -138,19 +141,12 @@ class Workspace:
         """The run order: every step in the order it runs, with its stage and loop."""
         loaded = self.state().loaded
         if loaded is None:
-            return {"error": self.state().error, "steps": [], "loops": []}
+            return {"error": self.state().error, "steps": [], "loops": [], "taken_out": []}
         plan = loaded.graph.plan
         steps = []
-        lists: dict[str, dict] = {}  # package.yaml -> what a move needs to know of it
+        scopes = {name: "stage" if self._in_place(loaded, name) else "package" for name in loaded.declarations.packages}
         for k, (package, index) in enumerate(plan.steps):
             step = loaded.declarations.packages[package].steps[index]
-            if step.file and step.file not in lists:
-                text = Path(step.file).read_text(encoding="utf-8")
-                lists[step.file] = {
-                    "file": self._shown(step.file),
-                    "owned": self.owned(step.file),
-                    "lines": len(text.splitlines()),
-                }
             loop = plan.loop_of(k)
             steps.append(
                 {
@@ -164,14 +160,20 @@ class Workspace:
                     "stage": plan.stages[k],
                     "loop": None if loop is None else loop.name,
                     "problems": len(_problems(loaded.graph, step)),
-                    "list": lists.get(step.file or ""),
+                    "scope": scopes[package],
+                    "list": {"owned": scopes[package] == "stage"} if step.file else None,
                 }
             )
+        taken_out = [
+            {"id": name.replace(".", ":", 1), "package": name.partition(".")[0], "label": name.partition(".")[2]}
+            for name, change in self._own_changes().items()
+            if change is None and "." in str(name)
+        ]
         loops = [
             {"name": lp.name, "first": lp.first, "last": lp.last, "max_iterations": lp.max_iterations}
             for lp in plan.loops
         ]
-        return {"error": None, "steps": steps, "loops": loops}
+        return {"error": None, "steps": steps, "loops": loops, "taken_out": taken_out}
 
     @staticmethod
     def _kind(step: "StepDecl") -> str:
@@ -217,7 +219,7 @@ class Workspace:
             "read_by": feeds["to"],
             "problems": [shorter(p, self.root) for p in _problems(graph, step)],
             "settings": self._settings_json(loaded, package, index, step),
-            "list": self._list_json(index, step),
+            "list": self._list_json(loaded, package, index, step) if step.file else None,
             "model": None,
             "files": [],
         }
@@ -340,8 +342,8 @@ class Workspace:
         from .._yaml import load_yaml
         from ..core import step_changes
 
-        assert step.file is not None
-        item = (load_yaml(Path(step.file).read_text(encoding="utf-8")) or {}).get("steps", [])[index]
+        at = self._item_index(step)
+        item = {} if at is None else (load_yaml(Path(str(step.file)).read_text(encoding="utf-8")) or {})["steps"][at]
         item = {"use": item} if isinstance(item, str) else dict(item or {})
         mine = loaded.decl.step_changes.get(package, {}).get(step.label) or {}
         theirs = self._parent_changes(loaded, package).get(step.label) or {}
@@ -375,37 +377,107 @@ class Workspace:
         listed = Path(step.file)
         return {"rows": rows, "goes_to": self._shown(listed) if self.owned(listed) else "project.yaml"}
 
-    def _list_json(self, index: int, step: "StepDecl") -> dict | None:
-        from .step_edits import stage_range
-
-        if not step.file:
+    @staticmethod
+    def _item_index(step: "StepDecl") -> int | None:
+        """The step's place in the steps: of the package.yaml that lists it (None: project.yaml's steps: adds it)."""
+        if not step.file or Path(step.file).name != "package.yaml":
             return None
-        listed = Path(step.file)
-        text = listed.read_text(encoding="utf-8")
-        try:
-            lo, hi = stage_range(text, index)
-        except (EditError, KeyError, IndexError):
+        lines = key_lines(Path(step.file).read_text(encoding="utf-8"))
+        return next((k[1] for k, v in lines.items() if len(k) == 2 and k[0] == "steps" and v == step.line), None)
+
+    def _in_place(self, loaded: _Loaded, package: str) -> bool:
+        """Whether a move in the package edits its package.yaml in place: the project owns that file and no
+        steps: entry takes out, moves or adds one of its steps. Otherwise a move is a line of steps:."""
+        from ..core import step_changes
+
+        steps = loaded.declarations.packages[package].steps
+        if not steps or not all(s.file and Path(s.file).name == "package.yaml" for s in steps):
+            return False
+        if not self.owned(str(steps[0].file)):
+            return False
+        changes = loaded.decl.step_changes.get(package, {})
+        return all(step_changes.kind_of(c) == "changes" for c in changes.values())
+
+    def _list_json(self, loaded: _Loaded, package: str, index: int, step: "StepDecl") -> dict:
+        steps = loaded.declarations.packages[package].steps
+        if self._in_place(loaded, package):
             lo = hi = index
-        return {
-            "file": self._shown(listed),
-            "owned": self.owned(listed),
-            "lines": len(text.splitlines()),
-            "index": index,
-            "first": lo,
-            "last": hi,
-        }
+            while lo > 0 and steps[lo - 1].stage == step.stage:
+                lo -= 1
+            while hi + 1 < len(steps) and steps[hi + 1].stage == step.stage:
+                hi += 1
+            listed = Path(str(step.file))
+            return {"file": self._shown(listed), "owned": True, "scope": "stage", "index": index,
+                    "first": lo, "last": hi}  # fmt: skip
+        return {"file": "project.yaml", "owned": False, "scope": "package", "index": index, "first": 0,
+                "last": len(steps) - 1}  # fmt: skip
+
+    def _order(self, loaded: _Loaded, package: str, name: str, change: object) -> list[tuple[str, str]] | None:
+        """The package's steps, (label, stage) in order, were the project's own steps: entry `name` set to change
+        (_GONE: no entry); None when that does not read."""
+        from ..core import step_changes
+        from ..core.decl import load_package
+        from ..core.extensions import package_roots
+
+        own = dict(self._own_changes())
+        if change is _GONE:
+            own.pop(name, None)
+        else:
+            own[name] = change
+        try:
+            mine = step_changes.parse(own, loaded.decl.packages).get(package, {})
+            changes = step_changes.combine(self._parent_changes(loaded, package), mine)
+            pkg = load_package(package_roots(loaded.decl.folders, package), changes)
+        except SpecError:
+            return None
+        return [(s.label, s.stage) for s in pkg.steps]
+
+    def _place_change(self, loaded: _Loaded, package: str, index: int, step: "StepDecl", op: str, args: dict) -> object:
+        """What the project's own steps: entry of the step becomes for a move or a take out: TAKE_OUT, a mapping, or
+        None (no entry: the order the project wants is the one the files give without it)."""
+        from ..core import step_changes
+        from .step_edits import TAKE_OUT
+
+        steps = loaded.declarations.packages[package].steps
+        name = f"{package}.{step.label}"
+        own = self._own_changes().get(name) or {}
+        rest = {k: v for k, v in own.items() if k not in step_changes.PLACES}
+        want = [(s.label, s.stage) for s in steps]
+        del want[index]
+        if op == "take_out_step":
+            candidates: list[object] = [_GONE, TAKE_OUT]  # no entry when the project's own entry added the step
+        else:
+            to = int(args.get("to", index))
+            if not 0 <= to < len(steps):
+                raise EditError(f"the package has no place {to + 1}")
+            stage = steps[to].stage
+            want.insert(to, (step.label, stage))
+            if to > 0 and want[to - 1][1] == stage:
+                place = {"after": f"{package}.{want[to - 1][0]}"}
+            else:
+                place = {"first_in": f"{package}.{stage}"}
+            candidates = [rest or _GONE, {**rest, **place}]
+        for change in candidates:
+            got = self._order(loaded, package, name, None if change is TAKE_OUT else change)
+            if got == want:
+                return None if change is _GONE else change
+        raise EditError("this move can't be written as one line of steps: in project.yaml; edit project.yaml")
 
     def step_edit(self, step_id: str, op: str, args: dict) -> dict:
         """A change of a step's settings or of its place in its package (step_edits.py), written, and the step as
         it now reads (None when it was taken out)."""
-        from .edits import own_copy
-        from .step_edits import SETTING_OPS, merge_patch, parse_value, reorder, set_step_change, set_step_with
+        from .step_edits import merge_patch, parse_value, reorder, set_step_change, set_step_with
 
+        if op == "put_back_step":
+            return self._put_back(step_id)
         loaded, package, index, pkg, step = self._find(step_id)
         if not step.file:
-            raise EditError(f"{step_id} is not listed in a package.yaml")
+            raise EditError(f"{step_id} is not listed in a package.yaml or in project.yaml")
         listed = Path(step.file)
-        if op in SETTING_OPS:
+        at = self._item_index(step)
+        project = self.root / "project.yaml"
+        name = f"{package}.{step.label}"
+        if op in ("set_setting", "unset_setting", "restore_setting"):
             key = str(args.get("key") or "").strip()
             if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", key):
                 raise EditError(f"{key!r} is not a setting's name: letters, digits and _")
@@ -419,46 +491,56 @@ class Workspace:
             else:
                 desired[key] = base[key]
             changed_here = key in (own.get("with") or {})
-            if self.owned(listed) and not changed_here and op != "restore_setting":
+            if at is not None and self.owned(listed) and not changed_here and op != "restore_setting":
                 text = listed.read_text(encoding="utf-8")
                 new_with = dict(item_with)
                 if op == "set_setting":
                     new_with[key] = value
                 else:
                     new_with.pop(key, None)
-                changes = [Change(listed, text, set_step_with(text, index, new_with or None))]
+                changes = [Change(listed, text, set_step_with(text, at, new_with or None))]
             else:
-                path = self.root / "project.yaml"
-                text = path.read_text(encoding="utf-8")
+                text = project.read_text(encoding="utf-8")
                 patch = merge_patch(base, desired)
                 change = {k: v for k, v in own.items() if k != "with"}
                 if patch:
                     change["with"] = patch
-                changes = [Change(path, text, set_step_change(text, f"{package}.{step.label}", change or None))]
+                changes = [Change(project, text, set_step_change(text, name, change or None))]
         elif op in ("move_step", "take_out_step"):
-            if op == "take_out_step" and step.label in loaded.decl.step_changes.get(package, {}):
-                raise EditError(f"steps: in project.yaml changes {step.label}; take that change out first")
-            text = listed.read_text(encoding="utf-8")
-            to = None if op == "take_out_step" else int(args.get("to", index))
-            new = reorder(text, index, to)
-            if self.owned(listed):
-                changes = [Change(listed, text, new)]
-            elif not args.get("copy"):
-                raise EditError(
-                    f"moving or taking out a step needs a step list of this project's own: say so to copy "
-                    f"{self._shown(listed)} into the project first"
-                )
+            if op == "take_out_step" and len(pkg.steps) == 1:
+                raise EditError(f"it is the only step of package {package}; take the package out of run: instead")
+            if self._in_place(loaded, package):
+                assert at is not None
+                text = listed.read_text(encoding="utf-8")
+                to = None if op == "take_out_step" else int(args.get("to", index))
+                changes = [Change(listed, text, reorder(text, at, to))]
             else:
-                copy = own_copy(listed, pkg, self.root)
-                if copy.exists():
-                    raise EditError(f"{copy} exists but the run does not read it; check the package's folders")
-                changes = [Change(copy, None, new, copied_from=listed)]
+                text = project.read_text(encoding="utf-8")
+                place = self._place_change(loaded, package, index, step, op, args)
+                changes = [Change(project, text, set_step_change(text, name, place))]
         else:
             raise EditError(f"no step edit {op}")
         with self._lock:
             self.session.write(changes)
             self._state = None
         return {"step": None if op == "take_out_step" else self.step(step_id), "changes": self.changes()}
+
+    def _put_back(self, step_id: str) -> dict:
+        """Drop the project's own `null` of a step in steps:, so the step runs again where its files put it."""
+        from .step_edits import set_step_change
+
+        package, _, label = step_id.partition(":")
+        name = f"{package}.{label}"
+        own = self._own_changes()
+        if name not in own or own[name] is not None:
+            raise EditError(f"this project's steps: does not take {name} out")
+        path = self.root / "project.yaml"
+        text = path.read_text(encoding="utf-8")
+        with self._lock:
+            self.session.write([Change(path, text, set_step_change(text, name, None))])
+            self._state = None
+        loaded = self.state().loaded
+        return {"step": self.step(step_id) if loaded and step_id in loaded.ids else None, "changes": self.changes()}
 
     # ------------------------------------------------------------------ runs
     def runs(self) -> dict:

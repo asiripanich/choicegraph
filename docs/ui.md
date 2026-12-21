@@ -46,14 +46,14 @@ the file back by hand.
 
 ## Settings and run order
 
-![school_location in a project that extends activitysim/mtc: a changed setting written to steps: in project.yaml, and the question before the starter's step list is copied](ui-steps.png)
+![school_location in a project that extends activitysim/mtc, moved after workplace_location and its shadow pricing changed: one entry of steps: in project.yaml, a step taken out listed below the run order](ui-steps.png)
 
 - **Settings** are the step's `with:`. Change a value (written as YAML: `10`, `[1, 2]`, `{method: simulation}`),
   **Take out** a setting, **Add a setting**, or **Put back the starter's** value. Settings the extension fills
   in are shown greyed, with **Set it here**.
-- **Move up**, **Move down**, or drag a step in the run order to another place in its stage. **Take out of the
-  run** takes it out of its package's list. Lint answers at once: a step that now reads a column before it is
-  written does not fit.
+- **Move up**, **Move down**, or drag a step in the run order to another place in its package. **Take out of the
+  run** takes it out; the steps the project took out are listed under the run order, each with **Put back**.
+  Lint answers at once: a step that now reads a column before it is written does not fit.
 
 Where it writes:
 
@@ -61,9 +61,12 @@ Where it writes:
   you asked for (the starter's file is not copied).
 - In a package.yaml the project owns, a setting is written on the step's own `with:` line, and a comment at its
   end stays.
-- `steps:` cannot move or take out a step, so the first move or take out in a starter's package copies the
-  starter's `package.yaml` into the project, after asking. From then on the starter's changes to that step list
-  no longer reach the project. Moves stay inside a stage; a stage's name moves with its first step.
+- A move or a take out in a starter's package is one line of `steps:` in project.yaml
+  ([changing one step](concepts/packages.md#extending-another-project)): `after:` the step before it, `first_in:` its stage when it is
+  first, or `null` to take it out. The starter's `package.yaml` is not copied, so its later changes still reach
+  the project. A step moved back to where the starter has it loses its line.
+- In a package.yaml the project owns (and whose steps project.yaml does not move), a move or take out edits
+  that file in place. Such moves stay inside a stage; a stage's name moves with its first step.
 
 ## Running
 

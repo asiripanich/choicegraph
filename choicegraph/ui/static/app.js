@@ -97,30 +97,24 @@ function App() {
       return false;
     }
   }, [where.id, where.file]);
-  // a change of a step's settings or place (any step, not only the open one). Moving or taking out a step of a
-  // starter's package first copies the starter's package.yaml into the project: the page asks before that.
-  const [ask, setAsk] = useState(null);
-  const stepEdit = useCallback(async (id, op, args, list) => {
-    if ((op === "move_step" || op === "take_out_step") && list && !list.owned && !args.copy) {
-      setAsk({ id, op, args, list });
-      return false;
-    }
+  // a change of a step's settings or place (any step, not only the open one). In a starter's package a move or a
+  // take out is one line of steps: in project.yaml; in a package.yaml the project owns, that file is edited.
+  const stepEdit = useCallback(async (id, op, args) => {
     try {
       const out = await api("edit", { step: id, op, ...args });
       setChanges(out.changes);
       setNotice(null);
-      setAsk(null);
       if (out.step && id === where.id) setStep(out.step);
       if (!out.step && id === where.id) {  // taken out: open the step that now has its place
+        setStep(null);  // never act on the step that went
         const o = await api("steps");
-        const next = o.steps.find((s) => s.package === (step && step.package) && s.index >= args.index) || o.steps[0];
+        const next = o.steps.find((s) => s.package === (step && step.package) && s.index >= (args.index || 0)) || o.steps[0];
         if (next) location.replace(`#${encodeURIComponent(next.id)}`);
       }
       loadAll();
       return true;
     } catch (e) {
       setNotice(String(e.message || e));
-      setAsk(null);
       return false;
     }
   }, [where.id, step]);
@@ -153,15 +147,6 @@ function App() {
       <main class="main">
         ${notice ? html`<div class="notice" role="alert"><span>${notice}</span>
           <button class="ghost" onClick=${() => setNotice(null)}>Close</button></div>` : null}
-        ${ask ? html`<div class="ask" role="alertdialog" aria-label="Copy the step list">
-          <p><strong>${ask.op === "move_step" ? "Moving" : "Taking out"} a step needs a step list of this project's own.</strong>${" "}
-          This copies <span class="mono">${ask.list.file}</span> (${ask.list.lines} lines) into the project, at the same
-          place, and makes the change there. From then on the starter's changes to that step list no longer reach this
-          project. Settings still go where they went.</p>
-          <div class="ask-tools"><button class="mini primary" onClick=${() => stepEdit(ask.id, ask.op, { ...ask.args, copy: true }, ask.list)}>
-            Copy it and ${ask.op === "move_step" ? "move the step" : "take the step out"}</button>
-            <button class="ghost" onClick=${() => setAsk(null)}>Cancel</button></div>
-        </div>` : null}
         ${project.error ? html`<div class="card"><h2>project.yaml could not be read</h2><p class="error">${project.error}</p></div>` :
           step ? html`<${StepView} step=${step} open=${open} edit=${edit} stepEdit=${stepEdit} />` : html`<p class="loading">Reading the step…</p>`}
       </main>
@@ -191,7 +176,9 @@ function Top({ project, screen, setScreen }) {
 function RunOrder({ order, current, open, stepEdit }) {
   const [drag, setDrag] = useState(null);  // the step being dragged
   const [over, setOver] = useState(null);
-  const group = (s) => `${s.package}|${s.stage}`;
+  // where a step can be dropped: anywhere in its package (a line of steps: in project.yaml), or in its stage
+  // (a package.yaml the project owns, edited in place)
+  const group = (s) => s.scope === "package" ? s.package : `${s.package}|${s.stage}`;
   const items = [];
   let stage = null;
   let loop = null;
@@ -211,36 +198,46 @@ function RunOrder({ order, current, open, stepEdit }) {
     const fits = drag && drag !== s && group(drag) === group(s);
     out.push(html`<button class=${`step-row${over === s.id && fits ? " drop" : ""}${drag === s ? " dragging" : ""}`}
         aria-current=${s.id === current ? "true" : "false"} onClick=${() => open(s.id)}
-        title=${`${s.label}: ${s.kind}. Drag it to another place in its stage.`} draggable="true"
+        title=${`${s.label}: ${s.kind}. Drag it to another place in its ${s.scope}.`} draggable="true"
         onDragStart=${(e) => { setDrag(s); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", s.id); }}
         onDragEnd=${() => { setDrag(null); setOver(null); }}
         onDragOver=${(e) => { if (fits) { e.preventDefault(); setOver(s.id); } }}
         onDragLeave=${() => setOver(null)}
         onDrop=${(e) => { e.preventDefault(); const d = drag; setDrag(null); setOver(null);
-          if (d && fits) stepEdit(d.id, "move_step", { index: d.index, to: s.index }, d.list); }}>
+          if (d && fits) stepEdit(d.id, "move_step", { index: d.index, to: s.index }); }}>
       <span class="num mono">${s.number}</span><span class=${`dot k-${dot}`} aria-hidden="true"></span>
       <span class="name mono">${s.label}</span>
       ${s.problems ? html`<span class="bang" title="lint found a problem">!</span>` : null}
     </button>`);
   }
   flush();
+  const out = order.taken_out || [];
   return html`<aside class="order" aria-label="Run order">
     <h2>Run order</h2>
-    <p class="hint">Every step, in the order it runs. Click one to open it; drag it to move it in its stage.</p>
+    <p class="hint">Every step, in the order it runs. Click one to open it; drag it to move it in its package.</p>
     <div class="order-list">${order.error ? html`<p class="error">${order.error}</p>` : items}</div>
+    ${out.length ? html`<div class="taken-out" aria-label="Taken out of the run">
+      <div class="stage-head">taken out by project.yaml</div>
+      ${out.map((t) => html`<div class="taken-row"><span class="name mono">${t.package}.${t.label}</span>
+        <button class="ghost" title="Drop its null line from steps: in project.yaml"
+          onClick=${() => stepEdit(t.id, "put_back_step", {})}>Put back</button></div>`)}
+    </div>` : null}
   </aside>`;
 }
 
 function Place({ step, stepEdit }) {
   const l = step.list;
   if (!l) return null;
-  const move = (to) => stepEdit(step.id, "move_step", { index: l.index, to }, l);
+  const move = (to) => stepEdit(step.id, "move_step", { index: l.index, to });
+  const only = l.first === l.last;
   return html`<div class="place" aria-label="Its place in the run">
     <button class="ghost" disabled=${l.index <= l.first} onClick=${() => move(l.index - 1)}>Move up</button>
     <button class="ghost" disabled=${l.index >= l.last} onClick=${() => move(l.index + 1)}>Move down</button>
-    <button class="ghost" disabled=${l.first === l.last} title=${l.first === l.last ? "It is the only step of its stage" : ""}
-      onClick=${() => stepEdit(step.id, "take_out_step", { index: l.index }, l)}>Take out of the run</button>
-    <span class="muted">listed in <span class="mono">${l.file}</span>${l.owned ? "" : ", the starter's list"}</span>
+    <button class="ghost" disabled=${only} title=${only ? `It is the only step of its ${l.scope}` : ""}
+      onClick=${() => stepEdit(step.id, "take_out_step", { index: l.index })}>Take out of the run</button>
+    <span class="muted">${l.owned
+      ? html`moves edit <span class="mono">${l.file}</span>`
+      : html`a move writes one line to <span class="mono">steps:</span> in project.yaml`}</span>
   </div>`;
 }
 

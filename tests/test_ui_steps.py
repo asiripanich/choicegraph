@@ -84,10 +84,9 @@ def child(tmp_path):
     return tmp_path
 
 
-def test_in_a_project_that_extends_a_setting_goes_to_project_yaml_and_a_move_copies_the_list_when_asked(child):
+def test_in_a_project_that_extends_a_setting_goes_to_project_yaml(child):
     ws = Workspace(child / "child")
     project = child / "child" / "project.yaml"
-    starter = (child / "city" / "packages" / "travel" / "package.yaml").read_text()
     step = ws.step("travel:accessibility")
     assert step["settings"]["goes_to"] == "project.yaml" and step["list"]["owned"] is False
 
@@ -98,15 +97,71 @@ def test_in_a_project_that_extends_a_setting_goes_to_project_yaml_and_a_move_cop
     ws.edit("travel:accessibility", None, "restore_setting", {"key": "purposes"})
     assert project.read_text() == "name: child\nextends: ../city\n"
 
-    with pytest.raises(EditError, match="step list of this project's own"):
-        ws.edit("travel:accessibility", None, "move_step", {"to": 1})
-    ws.edit("travel:accessibility", None, "move_step", {"to": 1, "copy": True})
-    copy = child / "child" / "packages" / "travel" / "package.yaml"
-    assert [s["label"] for s in ws.steps()["steps"]] == ["make_tours", "accessibility", "tour_mode"]
-    assert copy.exists() and (child / "city" / "packages" / "travel" / "package.yaml").read_text() == starter
-    assert ws.step("travel:accessibility")["list"]["owned"]
-    ws.undo(everything=True)
+
+def labels(ws) -> list[str]:
+    return [s["label"] for s in ws.steps()["steps"]]
+
+
+def test_in_a_project_that_extends_a_move_is_one_line_of_steps_and_the_starter_is_not_copied(child):
+    ws = Workspace(child / "child")
+    project = child / "child" / "project.yaml"
+    starter = (child / "city" / "packages" / "travel" / "package.yaml").read_text()
+    top = "name: child\nextends: ../city\n"
+
+    ws.edit("travel:accessibility", None, "move_step", {"to": 1})
+    assert project.read_text() == top + "steps:\n  travel.accessibility: {after: travel.make_tours}\n"
+    assert labels(ws) == ["make_tours", "accessibility", "tour_mode"]
     assert not (child / "child" / "packages").exists()
+    assert (child / "city" / "packages" / "travel" / "package.yaml").read_text() == starter
+
+    ws.edit("travel:accessibility", None, "move_step", {"to": 0})  # first: first_in its stage
+    assert project.read_text() == top + "steps:\n  travel.accessibility: {first_in: travel.travel}\n"
+    assert labels(ws) == ["accessibility", "make_tours", "tour_mode"]
+
+    ws.edit("travel:accessibility", None, "move_step", {"to": 2})  # back where the starter has it: no line
+    assert project.read_text() == top and labels(ws) == ["make_tours", "tour_mode", "accessibility"]
+
+    ws.edit("travel:make_tours", None, "set_setting", {"key": "x", "value": "1"})
+    ws.edit("travel:make_tours", None, "move_step", {"to": 1})  # a move keeps the step's settings
+    assert project.read_text() == top + (
+        "steps:\n  travel.make_tours:\n    with: {x: 1}\n    after: travel.tour_mode\n"
+    )
+    ws.undo(everything=True)
+    assert project.read_text() == top
+
+
+def test_in_a_project_that_extends_take_out_writes_null_and_put_back_drops_it(child):
+    ws = Workspace(child / "child")
+    project = child / "child" / "project.yaml"
+    top = "name: child\nextends: ../city\n"
+    out = ws.edit("travel:accessibility", None, "take_out_step", {})
+    assert out["step"] is None
+    assert project.read_text() == top + "steps:\n  travel.accessibility: null\n"
+    order = ws.steps()
+    assert [s["label"] for s in order["steps"]] == ["make_tours", "tour_mode"]
+    assert order["taken_out"] == [{"id": "travel:accessibility", "package": "travel", "label": "accessibility"}]
+    with pytest.raises(EditError, match="does not take travel.tour_mode out"):
+        ws.edit("travel:tour_mode", None, "put_back_step", {})
+    ws.edit("travel:accessibility", None, "put_back_step", {})
+    assert project.read_text() == top and labels(ws) == ["make_tours", "tour_mode", "accessibility"]
+
+
+def test_a_step_the_project_adds_is_taken_out_by_dropping_its_entry(child):
+    project = child / "child" / "project.yaml"
+    project.write_text(
+        "name: child\nextends: ../city\nsteps:\n  travel.tour_mode_again:\n"
+        "    model: models/tour_mode_again.yaml\n    after: travel.tour_mode\n"
+    )
+    models = child / "city" / "packages" / "travel" / "models"
+    (models / "tour_mode_again.yaml").write_text((models / "tour_mode.yaml").read_text())
+    ws = Workspace(child / "child")
+    assert labels(ws) == ["make_tours", "tour_mode", "tour_mode_again", "accessibility"]
+    step = ws.step("travel:tour_mode_again")
+    assert step["declared"]["file"] == "project.yaml" and step["list"]["owned"] is False
+    ws.edit("travel:tour_mode_again", None, "move_step", {"to": 0})
+    assert "    first_in: travel.travel\n" in project.read_text() and "after:" not in project.read_text()
+    ws.edit("travel:tour_mode_again", None, "take_out_step", {})
+    assert project.read_text() == "name: child\nextends: ../city\n"
 
 
 def test_in_a_project_that_owns_its_package_a_setting_is_written_there(tmp_path):
@@ -121,5 +176,6 @@ def test_in_a_project_that_owns_its_package_a_setting_is_written_there(tmp_path)
     assert (root / "project.yaml").read_text().count("steps:") == 0
     ws.edit("travel:accessibility", None, "take_out_step", {"index": 2})
     assert [s["label"] for s in ws.steps()["steps"]] == ["make_tours", "tour_mode"]
+    assert (root / "project.yaml").read_text().count("steps:") == 0  # its own list is edited in place
     ws.undo(everything=True)
     assert package.read_text() == before

@@ -3,8 +3,9 @@
     set_setting      give one setting a value, written as YAML (`10`, `{method: simulation}`)
     unset_setting    take a setting out (in project.yaml's steps:, a null)
     restore_setting  drop the project's change of a setting, so the starter's value is read again
-    move_step        move a step to another place in its stage
-    take_out_step    take a step out of its package's list
+    move_step        move a step to another place in its package
+    take_out_step    take a step out of the run
+    put_back_step    put back a step this project took out
 
 Where a change goes:
 
@@ -13,14 +14,16 @@ Where a change goes:
 - A setting of a step in a starter's package.yaml: `steps:` in project.yaml (core/step_changes.py), the smallest
   change the grammar has, written as the merge patch from the starter's settings to the ones asked for. The
   starter's file is never copied for a setting.
-- A move or a take out changes the step list itself, which `steps:` cannot say (decision 5 of the UI plan, one
-  line in steps: for it, is not approved). In a starter's package the project first gets its own copy of the
-  starter's package.yaml, and only when the page has asked the person (copy: true); from then on the starter's
-  later changes to its step list no longer reach the project.
+- A move or a take out of a step in a starter's package: one line in `steps:` of project.yaml, `null` to take it
+  out, `after:` or `before:` another step or `first_in:` a stage to move it (core/step_changes.py). The starter's
+  package.yaml is never copied, so its later changes to the step list still reach the project. A move that puts
+  the step back where the starter has it drops the line instead.
+- A move or a take out in a package.yaml the project owns, whose steps project.yaml does not rearrange: that
+  file, in place (`reorder`). Such moves stay inside a stage: a stage is named on its first step
+  (`- stage: long_term`), so when the first step moves or goes, its `stage:` line moves to the step that is first
+  now. Comments between items stay where they are.
 
-Moves stay inside a stage: a stage is named on its first step (`- stage: long_term`), so when the first step
-moves or goes, its `stage:` line moves to the step that is first now. Comments between items stay where they
-are. Like edits.py, every edit is read back: the file must load as exactly what the edit meant.
+Like edits.py, every edit is read back: the file must load as exactly what the edit meant.
 """
 
 from __future__ import annotations
@@ -30,12 +33,14 @@ import re
 import yaml
 
 from .._yaml import load_yaml
+from ..core import step_changes
 from ..yaml_lines import key_lines
 from .edits import EditError
 from .model import _term_spans
 
 SETTING_OPS = ("set_setting", "unset_setting", "restore_setting")
-LIST_OPS = ("move_step", "take_out_step")
+LIST_OPS = ("move_step", "take_out_step", "put_back_step")
+TAKE_OUT = object()  # set_step_change's change that takes the step out: `name: null`
 
 
 def flow(value: object) -> str:
@@ -115,24 +120,35 @@ def _children(text: str, path: tuple) -> dict[str, tuple[int, int]]:
     return out
 
 
-def set_step_change(text: str, name: str, change: dict | None) -> str:
-    """project.yaml's text with `steps: name:` set to change (None: taken out; steps: goes when it is empty)."""
+def set_step_change(text: str, name: str, change: object) -> str:
+    """project.yaml's text with `steps: name:` set to change: a mapping, TAKE_OUT (`name: null`, the step taken out
+    of the run) or None (the entry taken out; steps: goes when it is empty)."""
     raw = load_yaml(text) or {}
     if not isinstance(raw, dict):
         raise EditError("project.yaml is not a mapping")
     steps = raw.get("steps")
     if steps is not None and not isinstance(steps, dict):
         raise EditError("project.yaml: steps: is not a mapping")
-    want = {k: v for k, v in (steps or {}).items() if k != name}
-    if change:
+    want = dict(steps or {})
+    if change is TAKE_OUT:
+        want[name] = None
+    elif change:
         want[name] = change
+    else:
+        want.pop(name, None)
     lines = _lines(text)
     kl = key_lines(text)
     kids = _children(text, ("steps",)) if steps else {}
     if steps and len(kids) != len(steps):
         raise EditError("write steps: in project.yaml as a block, one step to a key, to change it here")
     indent = _indent(lines[kids[next(iter(kids))][0] - 1]) if kids else "  "
-    block = [f"{indent}{name}:\n"] + [f"{indent}  {k}: {flow(v)}\n" for k, v in (change or {}).items()]
+    if change is TAKE_OUT:
+        block = [f"{indent}{name}: null\n"]
+    elif isinstance(change, dict) and change and set(change) <= set(step_changes.PLACES):  # a move: one line
+        block = [f"{indent}{name}: {flow(change)}\n"]
+    else:
+        assert change is None or isinstance(change, dict)
+        block = [f"{indent}{name}:\n"] + [f"{indent}  {k}: {flow(v)}\n" for k, v in (change or {}).items()]
     if name in kids:
         first, last = kids[name]
         lines[first - 1 : last] = block if change else []
