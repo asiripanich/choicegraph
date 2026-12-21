@@ -15,16 +15,17 @@ def vacant_floorspace(firms: pl.DataFrame, buildings: pl.DataFrame) -> pl.DataFr
 
 
 def post_rents(step, result):
-    """The asking rent after the choice: the market rent where firms bid it up, 3% less
-    where a building had room and nobody chose it."""
+    """The asking rent after the choice: 5% more where a building was full (its shadow price held
+    firms back), 3% less where a building had room and nobody chose it."""
     if result.capacity is None or not len(result.alt_ids):
         return
-    change = result.capacity.price_change
     b = step.table("buildings").filter(pl.col("bldg_id").is_in(pl.Series(result.alt_ids).implode()))
-    rises = pl.DataFrame({"bldg_id": result.alt_ids, "rise": change, "demand": result.capacity.demand})
-    b = b.join(rises, on="bldg_id").with_columns(
-        pl.when(pl.col("rise") > 0.5)
-        .then(pl.col("price") + pl.col("rise"))
+    held = pl.DataFrame(
+        {"bldg_id": result.alt_ids, "full": result.capacity.constants < -1e-6, "demand": result.capacity.demand}
+    )
+    b = b.join(held, on="bldg_id").with_columns(
+        pl.when(pl.col("full"))
+        .then(pl.col("price") * 1.05)
         .when(pl.col("demand") < 1e-6)
         .then(pl.col("price") * 0.97)
         .otherwise(pl.col("price"))

@@ -1,5 +1,5 @@
 # Firms choosing a site, each site holding only so much floorspace. It is the
-# same engine as destination choice, with shadow prices reported as a price,
+# same engine as destination choice, with shadow prices that hold demand to the floorspace,
 # and the logsum from travel goes straight into the utility.
 model: firm_location
 chooser: firms[relocating]
@@ -8,5 +8,5 @@ utility:
   - p.access * travel.logsum(zone, purpose=work)
   - p.rent   * price
   - p.office * (use == 'office')
-shadow_pricing: {supply: vacant_floorspace, demand: space_need, balance: price}
+shadow_pricing: {supply: vacant_floorspace, demand: space_need, balance: ceiling}
 coefficients: firm_location.csv

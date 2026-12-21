@@ -128,6 +128,4 @@ before.
 
 A model that chooses among the rows of another entity (`alternatives: zones[...]`,
 households choosing dwellings, firms choosing sites) takes the same `shadow_pricing:`
-block and the expected method. It also takes `balance: price`, which turns each shadow
-price into a change in price through the price coefficient, so a later step can post
-the new prices.
+block and the expected method, with `balance: match` or `balance: ceiling`.

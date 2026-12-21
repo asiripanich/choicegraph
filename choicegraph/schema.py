@@ -157,9 +157,15 @@ PROJECT = obj(
         ),
         "options": described(ANY_MAP, "values a run reads, and {name} in other settings"),
         "steps": described(
-            {"type": "object", "propertyNames": {"pattern": "^[^.]+\\..+$"}, "additionalProperties": ANY_MAP},
+            {
+                "type": "object",
+                "propertyNames": {"pattern": "^[^.]+\\..+$"},
+                "additionalProperties": {"anyOf": [ANY_MAP, {"type": "null"}]},
+            },
             "changes to single steps of the packages, by <package>.<step label>: merged into the step key by key "
-            "(null deletes a key), so a project changes a step's settings without copying package.yaml",
+            "(null deletes a key), null takes the step out, after:, before: or first_in: moves it, and a name that "
+            "is no step adds one (use:, python: or model:, and a place), so a project changes its steps without "
+            "copying package.yaml",
         ),
         "run": described(
             {
@@ -476,7 +482,7 @@ ENTITY_SPEC = obj(
         "utility": _UTILITY,
         "available": EXPR,
         "shadow_pricing": obj(
-            {"supply": STR, "demand": STR, "balance": {"enum": ["match", "ceiling", "price"]}, "price": {}},
+            {"supply": STR, "demand": STR, "balance": {"enum": ["match", "ceiling"]}},
             ("supply",),
         ),
         "coefficients": STR,

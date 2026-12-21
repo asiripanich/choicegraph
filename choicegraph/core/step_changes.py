@@ -1,4 +1,4 @@
-"""`steps:` in project.yaml: change one step of a package without copying its package.yaml.
+"""`steps:` in project.yaml: change, take out, move or add a step of a package without copying its package.yaml.
 
     extends: activitysim/mtc
     steps:
@@ -6,29 +6,45 @@
         with: {shadow_pricing: null}               # null takes a setting out
       activitysim.trip_scheduling:
         with: {max_iterations: 50}                 # the other settings stay
+      activitysim.free_parking: null               # take the step out of the run
+      activitysim.cdap: {after: activitysim.free_parking_choice}   # move it; also before:, first_in: <package>.<stage>
+      activitysim.work_from_home:                  # names no step of the package: the step is added
+        use: activitysim.work_from_home
+        after: activitysim.workplace_location
 
 A step is named by its package and its label, the name a saved run and `choicegraph graph` give it
-(a model's spec file without .yaml, a python step's function, an extension step's name). The change
-is merged into the step as package.yaml writes it, key by key and mapping by mapping: a value
-replaces the step's, a mapping merges into the step's mapping, a list replaces the whole list, and
-null deletes the key (JSON merge patch, RFC 7396). The step is then read as if package.yaml had said
-so, with the same checks. A change can't say which step it is (`use:`, `python:`, `model:`) or move
-it to another stage: that is a new step list, so a project writes its own package.yaml for it.
+(a model's spec file without .yaml, a python step's function, an extension step's name). A change is
+merged into the step as package.yaml writes it, key by key and mapping by mapping: a value replaces the
+step's, a mapping merges into the step's mapping, a list replaces the whole list, and null deletes the key
+(JSON merge patch, RFC 7396). The step is then read as if package.yaml had said so, with the same checks.
 
-Along `extends:` each project's changes apply after its parent's (`combine`). A change that names
-no step of the package is an error, which lint reports. A saved run's config/ keeps project.yaml
-with its `steps:` and the package files unchanged, so the run reads the same steps when it opens.
+Where a step runs: `null` takes it out; `after:` or `before:` another step of the same package puts it
+there, in that step's stage, and `first_in:` puts it first in a stage of the package. A step moves only
+within its package (the order of packages and stages is run: in project.yaml). A name that is no step of
+the package adds one: it says which step it is (`use:`, `python:` or `model:`, as package.yaml would) and
+where it goes. Moves and adds apply in the order steps: writes them, after package.yaml's own order.
+`stage:` and `loop:` stay package.yaml's and run:'s: a change can't set them, and a change can't say
+which step an existing one is.
+
+Along `extends:` each project's changes apply after its parent's (`combine`): a child's place replaces
+the parent's, and a child's change of a step a parent took out brings it back. A change that names no
+step of the package and adds none is an error, which lint reports. A saved run's config/ keeps
+project.yaml with its `steps:` and the package files unchanged, so the run reads the same steps when it
+opens.
 """
 
 from __future__ import annotations
 
 import difflib
 from collections.abc import Iterable
+from dataclasses import dataclass
 
 from ..spec import SpecError
 
 KEY = "steps"  # the project.yaml key
-FIXED = ("use", "python", "model", "stage", "loop")  # what a change can't change: which step it is, and where
+FIXED = ("stage", "loop")  # what a change can't set: a stage and a loop are package.yaml's and run:'s
+PLACES = ("after", "before", "first_in")  # where a moved or added step goes
+KINDS = ("use", "python", "model", "od_matrices")  # which step it is: what a change adds a step with
 
 
 def merge(target: object, change: object) -> object:
@@ -50,7 +66,10 @@ def combine(below: dict, above: dict) -> dict:
     step, so that applying it is applying the parent's and then the project's."""
     out = dict(below)
     for name, change in above.items():
-        out[name] = _compose(out[name], change) if name in out else change
+        first = out.get(name)
+        if isinstance(first, dict) and isinstance(change, dict) and set(change) & set(PLACES):
+            first = {k: v for k, v in first.items() if k not in PLACES}  # the child's place replaces the parent's
+        out[name] = _compose(first, change) if name in out else change
     return out
 
 
@@ -66,8 +85,8 @@ def _compose(first: object, then: object) -> object:
     return out
 
 
-def parse(raw: object, packages: Iterable[str], where: str = "project.yaml") -> dict[str, dict[str, dict]]:
-    """`steps:` of project.yaml, checked: {package: {label: change}}."""
+def parse(raw: object, packages: Iterable[str], where: str = "project.yaml") -> dict[str, dict[str, dict | None]]:
+    """`steps:` of project.yaml, checked: {package: {label: change}}, a change None taking the step out."""
     if raw is None:
         return {}
     packages = list(packages)
@@ -76,7 +95,7 @@ def parse(raw: object, packages: Iterable[str], where: str = "project.yaml") -> 
             f"{where}: steps: maps <package>.<step> to what changes in that step, such as "
             f"activitysim.school_location: {{with: {{shadow_pricing: null}}}}"
         )
-    out: dict[str, dict[str, dict]] = {}
+    out: dict[str, dict[str, dict | None]] = {}
     for name, change in raw.items():
         package, _, label = str(name).partition(".")
         here = f"{where}: steps: {name}"
@@ -88,16 +107,130 @@ def parse(raw: object, packages: Iterable[str], where: str = "project.yaml") -> 
                 f"{here}: {package!r} is not under packages:"
                 + (f"; closest: {', '.join(near)}" if near else f"; packages: {', '.join(packages)}")
             )
-        if not isinstance(change, dict) or not change:
-            raise SpecError(f"{here}: give what changes as a mapping, such as {{with: {{max_iterations: 50}}}}")
-        fixed = sorted(set(change) & set(FIXED))
-        if fixed:
-            raise SpecError(
-                f"{here}: a change can't set {', '.join(fixed)}: it changes a step's settings, not which step it is "
-                f"or its stage; for another step list, write the project's own packages/{package}/package.yaml"
-            )
+        if change is not None:
+            _check(change, package, here)
         out.setdefault(package, {})[label] = change
     return out
+
+
+def _check(change: object, package: str, here: str) -> None:
+    if not isinstance(change, dict) or not change:
+        raise SpecError(
+            f"{here}: give what changes as a mapping, such as {{with: {{max_iterations: 50}}}}, "
+            f"or null to take the step out"
+        )
+    fixed = sorted(set(change) & set(FIXED))
+    if fixed:
+        raise SpecError(
+            f"{here}: a change can't set {', '.join(fixed)}; to run the step somewhere else, give after:, before: "
+            f"or first_in: (a step moves within its package; run: in project.yaml orders packages and stages)"
+        )
+    places = [k for k in PLACES if k in change]
+    if len(places) > 1:
+        raise SpecError(f"{here}: give one place, not {' and '.join(places)}")
+    for key in places:
+        ref = change[key]
+        other, _, rest = str(ref).partition(".")
+        what = "stage" if key == "first_in" else "step"
+        if not isinstance(ref, str) or not rest:
+            raise SpecError(f"{here}: {key}: names a {what} as <package>.<{what}>, such as {package}.<{what}>")
+        if other != package:
+            raise SpecError(
+                f"{here}: {key}: {ref} is in package {other}; a step moves only within its package ({package}); "
+                f"run: in project.yaml orders the packages"
+            )
+    if set(change) & set(KINDS) and not places:
+        raise SpecError(
+            f"{here}: a step this adds needs a place: after: or before: another step, or first_in: a stage, "
+            f"such as after: {package}.<step>"
+        )
+
+
+@dataclass
+class Item:
+    """A step of a package's list: its label, its stage, the step as written, and where it was written
+    (its index in package.yaml's steps:, None for a step steps: adds)."""
+
+    label: str
+    stage: str
+    raw: object
+    index: int | None
+
+
+def arrange(package: str, items: list[Item], changes: dict[str, dict | None]) -> tuple[list[Item], dict[str, dict]]:
+    """package.yaml's steps (`items`, in order) with steps: taking out, moving and adding steps, in the order
+    steps: writes them. Returns the new list (an added step has index None and the step as written, which the
+    caller reads and checks goes by its label) and the settings still to merge into steps package.yaml wrote.
+    Changes that name no step and add none raise `unknown`."""
+    items = list(items)
+    settings: dict[str, dict] = {}
+    left: list[str] = []
+    for label, change in changes.items():
+        here = f"project.yaml: steps: {package}.{label}"
+        at = next((i for i, it in enumerate(items) if it.label == label), None)
+        if change is None:
+            if at is None:
+                left.append(label)
+            else:
+                del items[at]
+            continue
+        adds = set(change) & set(KINDS)
+        if at is None and not adds:
+            left.append(label)
+            continue
+        if at is not None and adds:
+            raise SpecError(
+                f"{here}: package {package} has a step {label!r} already, and a change can't say which step it is "
+                f"({', '.join(sorted(adds))}); take it out with null and add yours under another label"
+            )
+        rest = {k: v for k, v in change.items() if k not in PLACES}
+        place = next(((k, change[k]) for k in PLACES if k in change), None)
+        if at is None:  # added: the step as written, without its place
+            item = Item(label, "", merge({}, rest), None)
+        else:
+            item = items.pop(at) if place else items[at]
+            if rest:
+                settings[label] = rest
+        if place is not None:
+            key, ref = place
+            target = str(ref).partition(".")[2]
+            if key == "first_in":
+                to = next((i for i, it in enumerate(items) if it.stage == target), None)
+                if to is None:
+                    stages = list(dict.fromkeys(it.stage for it in items))
+                    near = difflib.get_close_matches(target, stages, n=3)
+                    raise SpecError(
+                        f"{here}: first_in: package {package} has no stage {target!r}"
+                        + (f"; closest: {', '.join(near)}" if near else f"; its stages: {', '.join(stages)}")
+                    )
+                item.stage = target
+            else:
+                anchor = next((i for i, it in enumerate(items) if it.label == target), None)
+                if anchor is None:
+                    names = [it.label for it in items]
+                    near = difflib.get_close_matches(target, names, n=3)
+                    raise SpecError(
+                        f"{here}: {key}: package {package} has no step {target!r} here"
+                        + (f"; closest: {', '.join(near)}" if near else "")
+                        + " (steps: moves and adds steps in the order it writes them)"
+                    )
+                item.stage = items[anchor].stage
+                to = anchor + 1 if key == "after" else anchor
+            items.insert(to, item)
+    if left:
+        raise unknown(package, left, [it.label for it in items])
+    return items, settings
+
+
+def kind_of(change: dict | None) -> str:
+    """What a change does to its step, for lint and config: takes out, adds, moves or changes."""
+    if change is None:
+        return "takes out"
+    if set(change) & set(KINDS):
+        return "adds"
+    if set(change) & set(PLACES):
+        return "moves"
+    return "changes"
 
 
 def apply(step: object, change: dict) -> object:
