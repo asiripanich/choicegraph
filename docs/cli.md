@@ -55,7 +55,7 @@ before a run that NumPy will compute its utilities, and for each coefficient the
 A project that `extends:` another starts with the chain and the files it replaces and adds
 (`packages/activitysim: replaces 1 file of activitysim/mtc: package.yaml; adds 2 files: ...`). An `entities.yaml` replaces nothing: it adds
 columns to the tables of the one below it, and lint lists them by table (`adds columns to activitysim extension's tables: zones +25 (...)`).
-The steps that `steps:` in project.yaml changes are listed too (`packages/activitysim: steps: changes school_location, workplace_location`).
+The steps that `steps:` in project.yaml adds, moves, takes out or changes are listed too (`packages/activitysim: steps: moves cdap; takes out free_parking; changes school_location, workplace_location`).
 
 Each problem starts with the file and line it points at, so an editor or terminal
 can jump there:

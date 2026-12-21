@@ -160,7 +160,8 @@ def package_files(root: Path) -> list[Path]:
 def report(chain: list[Layer], packages: list[str], changes: dict[str, dict] | None = None) -> list[str]:
     """What the project at the head of the chain does to the files below it: its parents' and
     the installed extension's. One line for the chain, one per package that has replaced or added
-    files or whose steps project.yaml's steps: changes (`changes`, {package: {label: change}}), and a note
+    files or whose steps project.yaml's steps: adds, moves, takes out or changes (`changes`,
+    {package: {label: change}}), and a note
     for a file identical to the one it replaces. Empty for a project that extends nothing and replaces nothing."""
     lines: list[str] = []
     notes: list[str] = []
@@ -168,11 +169,25 @@ def report(chain: list[Layer], packages: list[str], changes: dict[str, dict] | N
         lines.append("extends " + " -> ".join(layer.label for layer in chain[1:]))
     installed = extensions.installed()
     for name in packages:
-        changed = list((changes or {}).get(name) or {})
+        by_kind: dict[str, list[str]] = {}
+        for label, change in ((changes or {}).get(name) or {}).items():
+            by_kind.setdefault(step_changes.kind_of(change), []).append(label)
+        changed = (
+            [
+                "steps: "
+                + "; ".join(
+                    f"{kind} {_shown(by_kind[kind])}"
+                    for kind in ("adds", "moves", "takes out", "changes")
+                    if kind in by_kind
+                )
+            ]
+            if by_kind
+            else []
+        )
         own = chain[0].folder / "packages" / name
         if not own.is_dir():
             if changed:
-                lines.append(f"packages/{name}: steps: changes {_shown(changed)}")
+                lines.append(f"packages/{name}: " + "; ".join(changed))
             continue
         below: list[tuple[str, Path]] = [
             (layer.label, layer.folder / "packages" / name)
@@ -201,8 +216,7 @@ def report(chain: list[Layer], packages: list[str], changes: dict[str, dict] | N
         ] + united
         if added and len(chain) > 1:
             parts.append(f"adds {len(added)} file{'s' if len(added) != 1 else ''}: {_shown(added)}")
-        if changed:
-            parts.append(f"steps: changes {_shown(changed)}")
+        parts += changed
         if parts:
             lines.append(f"packages/{name}: " + "; ".join(parts))
     return lines + [f"note: {n}" for n in notes]

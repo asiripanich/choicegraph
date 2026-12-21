@@ -32,7 +32,7 @@ from .constants import Constants
 from .scenarios import Scenario
 from .extends import Layer
 from .extensions import package_roots
-from ..yaml_lines import at_file
+from ..yaml_lines import at_file, key_lines
 from .inputs import InputDecl, parse_inputs
 from .outputs import Outputs, parse_outputs
 from .runplan import DEFAULT_FLOW, LoopEntry, RunEntry, parse_flows
@@ -83,8 +83,8 @@ class ProjectDecl:
     cores: int | None = None  # cores: the cores the run may use, threads and processes (_cores), None: every core
     constants: Constants = field(default_factory=Constants)  # constants.yaml of the project and its parents: c.name
     scenario: Scenario | None = None  # --scenario: scenarios/<name>.yaml, already applied to the fields above
-    # steps: of project.yaml, {package: {step label: change}}, merged into those steps of the packages (core.step_changes)
-    step_changes: dict[str, dict[str, dict]] = field(default_factory=dict)
+    # steps: of project.yaml, {package: {step label: change}} (None takes the step out), applied to the packages (core.step_changes)
+    step_changes: dict[str, dict[str, dict | None]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if self.config is None:
@@ -192,7 +192,22 @@ class ProjectDecl:
     def load_package(self, name: str) -> PackageDecl:
         """One of the project's packages, its files looked up along the chain and its steps changed as
         project.yaml's steps: says."""
-        return load_package(package_roots(self.folders, name), self.step_changes.get(name))
+        changes = self.step_changes.get(name)
+        return load_package(package_roots(self.folders, name), changes, self._added(name, changes or {}))
+
+    def _added(self, package: str, changes: dict) -> dict[str, tuple[str, int | None]]:
+        """{label: (file, line)} of each step that project.yaml's steps: adds to `package`, for the graph and lint."""
+        files = {layer.label: layer.folder / "project.yaml" for layer in self.chain}
+        out: dict[str, tuple[str, int | None]] = {}
+        for label, change in changes.items():
+            if not isinstance(change, dict) or not set(change) & set(step_changes.KINDS):
+                continue
+            file = files.get(
+                self.origins.get(f"{step_changes.KEY}.{package}.{label}", ""), self.chain[0].folder / "project.yaml"
+            )
+            line = key_lines(file.read_text()).get((step_changes.KEY, f"{package}.{label}")) if file.exists() else None
+            out[label] = (str(file), line)
+        return out
 
     def declarations(self, packages: list[str] | None = None) -> Declarations:
         decl = Declarations()
