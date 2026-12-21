@@ -20,6 +20,11 @@ over the gap's size as it stands (reweighted least squares), never by more than 
 (Spall 1998). It learns no table. Each iteration nudges every shift at once, up or down at random, calls f at the
 two nudged points, and steps each shift against the difference of the two losses. Two calls an iteration however
 many shifts there are, but many iterations.
+
+`log_ratio` is a third (method: {use: log_ratio}), the adjustment ActivitySim's and most hand calibrations make:
+each shift follows the target rows it is linked to and moves by `damping * ln(target / model)` of their sums, again
+and again, one call an iteration. It needs no table and solves nothing together: a shift never learns what the
+other shifts do to its rows, and a value no shift is linked to is not fitted.
 """
 
 from __future__ import annotations
@@ -284,3 +289,74 @@ def spsa(
     if not inside():
         call(x)  # where the steps ended, which no call has been at yet
     return Solved(best[1], best[2], None, calls, "inside" if inside() else "calls", trace)
+
+
+def log_ratio(
+    f: Callable[[np.ndarray], np.ndarray],
+    x0,
+    lo,
+    hi,
+    target,
+    tolerance,
+    links,
+    down=None,
+    weight=None,
+    at: np.ndarray | None = None,
+    damping=1.0,
+    iterations: int = 20,
+    absolute: np.ndarray | None = None,
+) -> Solved:
+    """The shift values, from x0 within [lo, hi], by the log-ratio adjustment. links (shifts x values, true or
+    false): the values each shift follows; down: the shifts that lower their values when they rise; damping: one
+    number, or one for each shift. An iteration moves every shift by damping * ln(target / model), target and model
+    each summed over the shift's linked values, and calls f once. A shift
+    whose linked target or model sum is not above 0 has no ratio and stays. It stops when every value is well
+    inside its tolerance, when no shift moves any more, when the loss has not fallen for three iterations, or at
+    `iterations`. Returns the point with the lowest loss (`loss`, the one the other methods lower)."""
+    x = np.asarray(x0, float).copy()
+    lo, hi = np.asarray(lo, float), np.asarray(hi, float)
+    target, tolerance = np.asarray(target, float), np.asarray(tolerance, float)
+    weight = np.ones(target.size) if weight is None else np.asarray(weight, float)
+    absolute = None if absolute is None else np.asarray(absolute, bool)
+    links = np.asarray(links, float)
+    damping = np.broadcast_to(np.asarray(damping, float), x.shape)
+    sign = np.where(np.zeros(x.size, bool) if down is None else np.asarray(down, bool), -1.0, 1.0)
+    far = lambda v: float(np.abs((v - target) / tolerance).max())  # noqa: E731
+    cost = lambda v: loss(v - target, tolerance, weight, absolute)  # noqa: E731
+    calls = 0
+    if at is None:
+        calls += 1
+        values = np.asarray(f(x), float)
+    else:
+        values = np.asarray(at, float)
+    best = (cost(values), x.copy(), values)
+    trace = [(calls, far(values))]
+    wanted = links @ target
+    reason, stalled = "calls", 0
+    for _ in range(int(iterations)):
+        if far(best[2]) <= WELL_INSIDE:
+            reason = "inside"
+            break
+        model = links @ values
+        has = (wanted > 0) & (model > 0)
+        ratio = np.log(np.divide(wanted, model, out=np.ones(x.size), where=has))
+        there = np.clip(x + damping * sign * ratio, lo, hi)
+        if np.abs(there - x).max(initial=0.0) < SMALL:
+            held = np.abs(ratio) * damping >= SMALL  # a shift that would move, were it not at its limit
+            reason = "limits" if held.any() else "settled"
+            break
+        x = there
+        calls += 1
+        values = np.asarray(f(x), float)
+        if cost(values) < best[0]:
+            stalled = 0 if cost(values) < best[0] * (1 - 1e-3) else stalled + 1
+            best = (cost(values), x.copy(), values)
+            trace.append((calls, far(values)))
+        else:
+            stalled += 1
+        if stalled >= 3:
+            reason = "settled"
+            break
+    if far(best[2]) <= WELL_INSIDE:
+        reason = "inside"
+    return Solved(best[1], best[2], None, calls, reason, trace)

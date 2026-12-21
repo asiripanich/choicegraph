@@ -308,9 +308,12 @@ def _lint_calibration(args) -> list[str]:
     for line in calibrate.describe(light, found):
         print(f"{cal.label}: {line}")
     table = calibration.table(
-        found.shifts, {model: calibrate._shown(path, light) for model, path in found.files.items()}, found.linked
+        found.shifts,
+        {model: calibrate._shown(path, light) for model, path in found.files.items()},
+        found.linked,
+        found.link_shown,
     )
-    for line in calibration.table_lines(found.shifts, found.linked):
+    for line in calibration.table_lines(found.shifts, found.linked, found.link_shown):
         print(f"  {line}")
     out = decl.root / calibration.FOLDER / cal.name / "parameters.csv"
     out.parent.mkdir(parents=True, exist_ok=True)

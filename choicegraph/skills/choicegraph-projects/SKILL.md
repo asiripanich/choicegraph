@@ -105,7 +105,8 @@ run: [activitysim]              # the run order
   summary's group columns and `target`) and `tolerance:`, or the name of a summary that has a target in
   `models/summaries.yaml` (every run then prints `targets: NAME: N of M target rows inside`).
   `parameters:` names the coefficient cells to move (`rows: {model: "name[index/alt]"}` patterns with
-  `*` and `a|b`, or `{re: "..."}`), with `group:`, `move:`, `bounds:` and `keep_sign:`. `run: {through: MODEL}`
+  `*` and `a|b`, or `{re: "..."}`), with `group:`, `move:`, `bounds:` and `keep_sign:` (and `link:`, the target
+  rows a parameter follows, for `method: log_ratio`; `newton` is the default and needs none). `run: {through: MODEL}`
   says where a pass stops; left out, it stops after the last model a target needs. Check it with
   `choicegraph lint . --calibration NAME` (it writes `calibrations/NAME/parameters.csv`, every parameter
   with its file, value, limits and linked targets), run `choicegraph calibrate NAME`, read

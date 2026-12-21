@@ -32,6 +32,9 @@ run and a report.
   and only `--accept` writes the coefficient files.
 - **Checked before it runs.** `choicegraph lint --calibration NAME` says what will move, where a pass
   starts and stops, and lists every cell that may move with its file, value, bounds and targets.
+- **Three methods.** `newton` solves all shifts together and is the default. `log_ratio` is the adjustment
+  ActivitySim calibrations make, a constant moved by the logarithm of target over model. `spsa` is there to
+  compare.
 
 ## How to
 
@@ -147,7 +150,7 @@ A gap is counted in tolerances: 1.00 is the edge, and under 1 is inside.
 | `report.html` | the picture below, then the shifts, the cells, the passes and the watched summaries |
 | `shifts.csv` | each shift: its value, its limits, whether it ended at a limit, how many cells it moves |
 | `cells.csv` | each cell: model, file, name, index, alternative, value before and after |
-| `parameters.csv` | the parameter table lint writes: each cell with its bounds, group and linked targets |
+| `parameters.csv` | the parameter table lint writes: each cell with its bounds, group, linked targets and `link:` rows |
 | `targets.csv` | each target row: target, tolerance, value and gap before and after, inside or not, fitted or only reported |
 | `passes.csv` | each pass: rows inside, the furthest gap, seconds, and the model calls of its solve |
 | `sensitivity.csv` | what one unit of each shift does to each target row, as the solve last had it (`newton` only) |
@@ -402,7 +405,7 @@ their target in `summaries.yaml`.
 | `run:` | `{through: MODEL}`: the step a pass stops after. `{flow: NAME}`: the flow of `run:` the passes run, when it is not the first ([where a pass stops](#where-a-pass-stops)) |
 | `watch:` | summaries reported before and after, with no target (`calibration/watch/`) |
 | `passes:` | reruns at most, 6 unless given (`--passes N` on the command line wins) |
-| `method:` | how a solve moves the shifts: `newton` unless given, or `spsa` ([methods](#methods)) |
+| `method:` | how a solve moves the shifts: `newton` unless given, or `log_ratio` or `spsa` ([methods](#methods)) |
 | `description:` | one line, kept in the scenario and the report |
 
 ### Targets
@@ -448,9 +451,41 @@ a row far from its target pulls much harder than a near one, which is right when
 | `bounds:` | `[lowest, highest]` the value of a cell itself must stay inside. `null` leaves an end open |
 | `keep_sign:` | `true`: no cell crosses 0 |
 | `name:` | what the shift is called in the output |
+| `link:` | the target rows the entry's shifts follow, for `method: log_ratio` ([links](#links)) |
 
 A shift moves all its cells by the same number, so its range is the tightest of what `move:`, `bounds:` and
 `keep_sign:` leave for any of its cells. A cell that is outside `bounds:` in its file is an error.
+
+#### Links
+
+`newton` and `spsa` work out by themselves which target rows a shift moves. `log_ratio` does not: it moves a
+shift by the target rows the entry links it to, so under it every entry needs `link:`.
+
+```yaml
+parameters:
+  - rows: {tour_mode_choice: "ASC_*[work/WALK|BIKE]"}
+    group: alt
+    link: work_tour_modes            # each shift follows the row of its own alternative
+  - rows: {tour_mode_choice: "ASC_*[work/WALK_*]"}
+    link: work_tour_modes            # one shift for five alternatives follows their five rows, summed
+  - rows: {workplace_location: dist_15_up}
+    link: {target: work_distance, where: {lo: [15, 25]}, damping: 0.1}
+```
+
+| `link:` | what it says |
+| --- | --- |
+| `TARGET` | a fitted target of this file. The shift follows its rows that hold an alternative of the shift's cells |
+| `target:` | the same, in the long form |
+| `where:` | `{column: value}` or `{column: [values]}`: only the rows with these values in the target's group columns |
+| `direction:` | `up` unless given: a higher parameter raises the linked rows. `down`: it lowers them |
+| `damping:` | for this entry's shifts, in place of the method's |
+
+A row is linked to a shift when it passes `where:` and holds, in one of the target's group columns, an
+alternative of the shift's cells. For an entry with `group: index` or `group: name` the row must hold that
+key or name too. A shift linked to no row is an error, and so is a shift that would follow every row of a
+set of shares, which sum to one whatever it does. Lint prints each shift's rows (`link: work_tour_modes:
+WALK_COM; WALK_EXP; WALK_HVY and 2 more`) and `parameters.csv` has them in its `link` column. A link is
+checked under every method and read only by `log_ratio`, so one file can switch methods.
 
 ### Row patterns
 
@@ -487,13 +522,15 @@ with `objective: false`.
 
 ### Methods
 
-`method:` names how a solve moves the shifts between two passes. Both methods lower the same thing, the sum of
-the targets' losses (gaps counted in tolerances and weights, squared unless a target says `absolute`), on the
-same model calls, inside the same limits. They differ in how they find the way down.
+`method:` names how a solve moves the shifts between two passes. All three work on the same model calls,
+inside the same limits, and are judged by the same thing: the sum of the targets' losses (gaps counted in
+tolerances and weights, squared unless a target says `absolute`). `newton` and `spsa` lower that sum.
+`log_ratio` does not look at it: each shift follows its own linked rows.
 
 | method | a solve | use it |
 | --- | --- | --- |
-| `newton` | measures what each shift does to each target row, one model call for each shift, then moves all shifts together (a damped Gauss-Newton least squares) | always, unless comparing. It is the method when `method:` is left out |
+| `newton` | measures what each shift does to each target row, one model call for each shift, then moves all shifts together (a damped Gauss-Newton least squares) | always, unless there is a reason not to. It is the method when `method:` is left out |
+| `log_ratio` | moves each shift by `damping * ln(target / model)` of the rows it is [linked](#links) to, again and again, one model call an iteration | for constants against shares, the adjustment ActivitySim calibrations make by hand, when the steps must be easy to explain |
 | `spsa` | nudges all shifts at once in a random direction, up and down, and steps against the difference of the two losses (simultaneous perturbation, Spall 1998) | to compare with `newton` |
 
 ```yaml
@@ -511,6 +548,11 @@ A file can keep a block for each method and switch `use:`. An option of a block 
 | `newton:` option | unless given | what it says |
 | --- | --- | --- |
 | `max_calls` | 60 | model calls a solve may make |
+
+| `log_ratio:` option | unless given | what it says |
+| --- | --- | --- |
+| `damping` | 1 | the share of `ln(target / model)` a shift moves by, above 0 and at most 1. A `damping:` under an entry's `link:` replaces it for that entry |
+| `iterations` | 20 | steps of a solve at most, one evaluation each |
 
 | `spsa:` option | unless given | what it says |
 | --- | --- | --- |
@@ -547,6 +589,44 @@ is several times what a distance coefficient needs (these moved by 0.02 to 0.07)
 stopped after their second solve found nothing nearer. With the step and the nudge set by hand to the size
 of the distance shifts it comes to within 1.3 tolerances in six passes. `newton` needs no such setting,
 because it measures what each shift does before it moves.
+
+#### The log-ratio adjustment
+
+```yaml
+method: log_ratio             # or {use: log_ratio, log_ratio: {damping: 0.5, iterations: 30}}
+```
+
+An iteration takes, for each shift, the sum of its linked target rows and the sum of the model's values on
+those rows, and adds `damping * ln(target / model)` to the shift (subtracts it with `direction: down`). A mode
+whose share is 10% too low gets its constant raised by `ln(1.1)`, about 0.1. Then the model is called once and
+the next iteration starts from what it gives. A solve stops when every row is well inside its tolerance, when
+no shift moves any more, when the loss has not fallen for three iterations, or at `iterations`, and keeps the
+point with the lowest loss it saw. A shift whose linked target or model sum is 0 has no ratio and stays.
+
+What it does not do is the reason `newton` is the default:
+
+- **A shift sees only its own rows.** It never learns what the other shifts do to them, or what it does to
+  rows it is not linked to. A row no shift is linked to is reported and not fitted; lint says how many.
+- **It suits a constant against a share**, where the logarithm of the ratio is about the move the constant
+  needs. A coefficient that multiplies a distance or a time moves its rows by far more for the same step:
+  give its link a small `damping:`, or use `newton`.
+- **Each shift needs its link written.** `newton` needs none.
+
+Measured back to back on 5,000 households, the two calibrations above with a `link:` on each entry and no
+`watch:`. The distance coefficients are one entry each, linked to the bins from their own distance up with
+`damping: 0.1`. The machine ran slower that hour than for [time and memory](#time-and-memory), so compare
+the two methods with each other, not with that table:
+
+| calibration | method | passes | model calls | time | ended with |
+| --- | --- | --- | --- | --- | --- |
+| work modes (5 shifts, 20 rows) | `newton` | 2 | 20 | 42 s | 20 of 20 rows inside |
+| | `log_ratio` | 2 | 28 | 45 s | 20 of 20 rows inside |
+| modes and distance (8 shifts, 26 rows) | `newton` | 2 | 42 | 56 s | 26 of 26 rows inside |
+| | `log_ratio` | 3 | 39 | 71 s | 23 of 26, the furthest gap at 1.4 tolerances |
+
+For the mode constants the two end in the same place: every row inside, and shifts within 0.2 of each
+other. On the joint case the log-ratio adjustment brings the modes in and leaves three distance rows
+outside: the three distance coefficients share the same bins, and each moves as if it were alone.
 
 ## The command
 
@@ -597,7 +677,7 @@ tours' modes, took 116 s before and 122 s now. A calibration that needs more pas
    has no drawing noise, and a new set of coefficients changes it in a fraction of a second, with no rerun.
 4. **The solve.** All shifts move together to bring all target rows as near as they get, counted in tolerances
    (a damped Gauss-Newton least squares, inside the limits). One model call for each shift measures what the
-   shift does to every row; a few more refine it. This is `newton`; [methods](#methods) has the other.
+   shift does to every row; a few more refine it. This is `newton`; [methods](#methods) has the other two.
 5. **The next pass** reruns with the solved shifts. What the rerun shows that the calls could not see (choices
    upstream of the models that moved too) is learned and allowed for in the next solve.
 6. **The end of the run.** The pass that is kept runs on from where it stopped to the end of the run, and is
@@ -626,8 +706,8 @@ tours' modes, took 116 s before and 122 s now. A calibration that needs more pas
 - **Python summaries, and `min` and `max`,** cannot be fitted (they can be watched, or reported with
   `objective: false`).
 - **Only the methods here.** A target that no model's probabilities give (any formula of the final tables)
-  cannot be fitted by `newton` or by this `spsa`, which both work on model calls. A method that reruns the
-  models for such targets, and ActivitySim's log-ratio adjustment, are not built.
+  cannot be fitted by `newton`, `log_ratio` or this `spsa`, which all work on model calls. A method that
+  reruns the models for such targets is not built.
 - **Coefficients only.** [Constants](inputs.md) (`c.name`) are not calibrated; make a number a
   coefficient to calibrate it. Entity choices and rows read by extension kinds from their own files are not
   reached.

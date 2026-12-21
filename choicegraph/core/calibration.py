@@ -20,7 +20,15 @@ may move, the targets to meet and the method that finds the moves. Its target CS
       work_distance:                         # or the name of a summary with a target in models/summaries.yaml
     watch: [tour_modes]                      # reported before and after, with no target
     passes: 6                                # reruns at most
-    method: {use: newton}                    # or spsa, with its options under spsa: (core.calibration_solve)
+    method: {use: newton}                    # or spsa or log_ratio, each with its options under its own name
+
+`method: log_ratio` moves each shift by the logarithm of target over model on the target rows the shift is linked
+to, so under it an entry of parameters: says which rows with `link:`:
+
+      - rows: {tour_mode_choice: "ASC_*[work/*]"}
+        group: alt
+        link: work_tour_modes                # the rows of that target that hold the shift's alternatives
+        # link: {target: work_tour_modes, where: {car_group: none}, direction: down, damping: 0.5}
 
 `choicegraph calibrate work_modes` finds one number for each shift, adds it to every cell the shift holds, and
 keeps the result as a scenario, `scenarios/work_modes.yaml`, so the calibrated project is run, compared and looked
@@ -59,7 +67,9 @@ FOLDER = "calibrations"
 FILE = "calibration.yaml"  # calibrations/<name>/calibration.yaml
 KEYS = ("description", "run", "parameters", "targets", "watch", "passes", "method")
 RUN_KEYS = ("flow", "through")
-PARAMETER_KEYS = ("rows", "group", "move", "bounds", "keep_sign", "name")
+PARAMETER_KEYS = ("rows", "group", "move", "bounds", "keep_sign", "name", "link")
+LINK_KEYS = ("target", "where", "direction", "damping")
+DIRECTIONS = ("up", "down")  # of a link: up when a higher parameter raises the linked value
 TARGET_KEYS = ("summary", "file", "tolerance", "value", "source", "loss", "objective", "weight")
 GROUP = ("name", "index", "alt")  # group: one shift for each value of these; `one` for none, `each` for all three
 LOSSES = ("squared", "absolute")
@@ -80,6 +90,10 @@ METHODS: dict[str, dict[str, object]] = {
         "first_step": 0.1,
         "per_parameter": False,  # nudge and move a shift that does less to the targets by more
         "seed": 0,
+    },
+    "log_ratio": {
+        "damping": 1.0,  # the share of ln(target / model) a shift moves by
+        "iterations": 20,  # of a solve at most, one model evaluation each
     },
 }
 UNAVAILABLE = 999.0  # a cell at or beyond -999 or 999 switches an alternative off: it is never moved
@@ -118,6 +132,18 @@ class Pattern:
 
 
 @dataclass(frozen=True)
+class Link:
+    """link: of a parameters: entry: the target rows its shifts follow under method: log_ratio. A shift is linked to
+    the rows of `target` that pass `where` and hold, in one of the target's group columns, the alternative of one of
+    the shift's cells and, for an entry grouped by index or name, that key or name (Shift.key)."""
+
+    target: str
+    where: tuple[tuple[str, tuple[str, ...]], ...] = ()  # column -> the values a row may have
+    down: bool = False  # direction: down, a higher parameter lowers the linked value
+    damping: float | None = None  # in place of the method's, for the shifts of this entry
+
+
+@dataclass(frozen=True)
 class Parameter:
     """One entry of parameters:."""
 
@@ -129,6 +155,7 @@ class Parameter:
     keep_sign: bool
     name: str | None
     where: str
+    link: Link | None = None
 
     @property
     def grouped(self) -> str:
@@ -204,6 +231,23 @@ class Shift:
     hi: float
     cells: tuple[Cell, ...]
     entry: Parameter | None = None
+
+    @property
+    def key(self) -> list[set[str]]:
+        """What the shift is for, as the sets of values a target row linked to it must hold one of each of: the
+        alternatives of its cells (when they have one), and for an entry grouped by index or name, each key of the
+        index and the name. A key the CSV writes as a list (`work|school`) is any of its values."""
+        out: list[set[str]] = []
+        alts = {c.alt for c in self.cells if c.alt}
+        if alts:
+            out.append(alts)
+        cell = self.cells[0]  # the cells of a shift share what its entry groups by
+        for part in () if self.entry is None else self.entry.group:
+            if part == "index":
+                out += [{v.strip() for v in k.split("|")} for k in cell.index.split(KEY_SEP) if k and k != "*"]
+            elif part == "name":
+                out.append({cell.name})
+        return out
 
 
 def names(chain: list[Layer]) -> list[str]:
@@ -413,6 +457,8 @@ def _method(raw, where: str) -> Method:
                 )
             if not flag and value is not None and key != "seed" and value <= 0:
                 raise SpecError(f"{where}: {method}: {key}: is above 0; got {value!r}")
+            if key == "damping" and value > 1:
+                raise SpecError(f"{where}: {method}: damping: is above 0 and at most 1, the whole step; got {value!r}")
             if method == use:
                 options[key] = value
     return Method(str(use), tuple(options.items()))
@@ -493,7 +539,51 @@ def _parameter(entry, where: str) -> Parameter:
     name = entry.get("name")
     if name is not None and (not isinstance(name, str) or not name.strip()):
         raise SpecError(f"{where}: name: is text, how the outputs call the shift")
-    return Parameter(rows, group, lo, hi, bounds, keep_sign, name, where)
+    return Parameter(rows, group, lo, hi, bounds, keep_sign, name, where, _link(entry.get("link"), f"{where}: link"))
+
+
+def _link(raw, where: str) -> Link | None:
+    """link: TARGET, or {target: TARGET, where: {column: value or values}, direction: up or down, damping: 0.5}."""
+    if raw is None:
+        return None
+    if isinstance(raw, str):
+        raw = {"target": raw}
+    if not isinstance(raw, dict) or not isinstance(raw.get("target"), str) or not raw["target"].strip():
+        raise SpecError(
+            f"{where}: is the name of a target, or {{target: NAME, where: {{column: value}}, direction: up or down, "
+            f"damping: 0.5}}"
+        )
+    unknown = [k for k in raw if k not in LINK_KEYS]
+    if unknown:
+        close = difflib.get_close_matches(str(unknown[0]), LINK_KEYS, n=1)
+        raise SpecError(
+            f"{where}: unknown key {unknown[0]!r}"
+            + (f"; did you mean {close[0]!r}?" if close else "")
+            + f". A link takes {', '.join(LINK_KEYS)}"
+        )
+    rows = raw.get("where") or {}
+    if not isinstance(rows, dict) or not all(isinstance(c, str) for c in rows):
+        raise SpecError(f"{where}: where: maps a column of the target to the value its rows have, or a list of values")
+    picked = []
+    for column, values in rows.items():
+        values = _listed(values)
+        if not values or any(isinstance(v, (dict, list, tuple)) or v is None for v in values):
+            raise SpecError(f"{where}: where: {column}: is a value or a list of values")
+        picked.append((column, tuple(str(v) for v in values)))
+    direction = raw.get("direction", DIRECTIONS[0])
+    if direction not in DIRECTIONS:
+        raise SpecError(
+            f"{where}: direction: is up (a higher parameter raises the linked value) or down; got {direction!r}"
+        )
+    damping = raw.get("damping")
+    if damping is not None and (
+        isinstance(damping, bool) or not isinstance(damping, (int, float)) or not 0 < damping <= 1
+    ):
+        raise SpecError(
+            f"{where}: damping: is above 0 and at most 1, the share of ln(target / model) these shifts move by in "
+            f"place of the method's; got {damping!r}"
+        )
+    return Link(raw["target"].strip(), tuple(picked), direction == "down", None if damping is None else float(damping))
 
 
 # ---------------------------------------------------------------------------- cells and shifts
@@ -622,10 +712,16 @@ def shifts(cal: Calibration, tables: dict[str, pl.DataFrame]) -> tuple[list[Shif
     return out, notes
 
 
-def table(found: list[Shift], files: dict[str, str], linked: dict[str, list[str]] | None = None) -> pl.DataFrame:
+def table(
+    found: list[Shift],
+    files: dict[str, str],
+    linked: dict[str, list[str]] | None = None,
+    links: dict[str, str] | None = None,
+) -> pl.DataFrame:
     """The parameter table: one row for each cell a shift may move, with the shift it belongs to, its file, its
     value, how far it may move, the bounds on the value and the targets its shift is linked to.
-    files: model -> its coefficients file as the table names it; linked: shift -> the targets that answer it."""
+    files: model -> its coefficients file as the table names it; linked: shift -> the targets that answer it;
+    links: shift -> the target rows its link: names, the ones method: log_ratio moves it by."""
     lines = []
     for shift in found:
         entry = shift.entry
@@ -647,6 +743,7 @@ def table(found: list[Shift], files: dict[str, str], linked: dict[str, list[str]
                     high,
                     False if entry is None else entry.keep_sign,
                     ", ".join((linked or {}).get(shift.name, [])),
+                    (links or {}).get(shift.name, ""),
                 )
             )
     schema = {
@@ -664,13 +761,17 @@ def table(found: list[Shift], files: dict[str, str], linked: dict[str, list[str]
         "bound_highest": pl.Float64,
         "keep_sign": pl.Boolean,
         "targets": pl.String,
+        "link": pl.String,
     }
     return pl.DataFrame(lines, schema=schema, orient="row")
 
 
-def table_lines(found: list[Shift], linked: dict[str, list[str]] | None = None) -> list[str]:
+def table_lines(
+    found: list[Shift], linked: dict[str, list[str]] | None = None, links: dict[str, str] | None = None
+) -> list[str]:
     """The parameter table by shift, a line each, for the console: its cells and their values, how far it may move
-    (the entry's move:, cut to what bounds: and keep_sign: leave) and the targets linked to it."""
+    (the entry's move:, cut to what bounds: and keep_sign: leave), the targets that answer it and, with link:, the
+    target rows it is linked to."""
     lines = []
     for shift in found:
         values = [c.value for c in shift.cells]
@@ -684,9 +785,13 @@ def table_lines(found: list[Shift], linked: dict[str, list[str]] | None = None) 
         if entry is not None and entry.keep_sign:
             extra.append("keeps its sign")
         targets = ", ".join((linked or {}).get(shift.name, [])) or "none"
+        link = (links or {}).get(shift.name)
         lines.append(
             f"{shift.name}: {len(shift.cells)} cells of {', '.join(files)}, now {span}; may move "
-            f"{shift.lo:g} to {shift.hi:+g}" + "".join(f", {e}" for e in extra) + f"; targets: {targets}"
+            f"{shift.lo:g} to {shift.hi:+g}"
+            + "".join(f", {e}" for e in extra)
+            + f"; targets: {targets}"
+            + (f"; link: {link}" if link else "")
         )
     return lines
 

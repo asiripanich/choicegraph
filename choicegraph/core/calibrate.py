@@ -46,7 +46,7 @@ from ..spec import ChoiceModel, SpecError
 from . import calibration, depends, summaries
 from . import expr as cexpr
 from .calibration import Calibration, Shift
-from .calibration_solve import SMALL, Solved, SpsaState, loss, solve, spsa
+from .calibration_solve import SMALL, Solved, SpsaState, log_ratio, loss, solve, spsa
 from .log import choice_column
 from .summaries import Summary
 from .targets import Target, against, one_target
@@ -445,6 +445,13 @@ class Plan:
     # shift -> the fitted targets that can answer it: those worked out from a model at or after the first step
     # that reads a file the shift changes (sensitivity.csv of a run says by how much)
     linked: dict[str, list[str]] = field(default_factory=dict)
+    # link: of the parameters: entries, which method: log_ratio moves a shift by: for each shift the fitted target
+    # rows it follows (shifts x rows; None: no entry has a link), the shifts whose link says direction: down, and
+    # each shift's rows as text
+    links: np.ndarray | None = None
+    down: np.ndarray | None = None
+    link_shown: dict[str, str] = field(default_factory=dict)
+    damping: np.ndarray | None = None  # each shift's own damping: under its link: (nan: the method's)
 
     @property
     def listed(self) -> list[Driver]:
@@ -555,6 +562,7 @@ def plan(project: Any, cal: Calibration) -> Plan:
     for shift in found:
         reached = min(first_read[files[c.model]] for c in shift.cells)
         linked[shift.name] = [m.name for m in wanted if any(d.position >= reached for d in found_drivers[m.name])]
+    links, down, link_shown, damping = _links(cal, found, wanted, reported, notes)
     at = Plan(
         cal,
         found,
@@ -569,6 +577,10 @@ def plan(project: Any, cal: Calibration) -> Plan:
         stop,
         stop >= len(project.plan),
         linked,
+        links,
+        down,
+        link_shown,
+        damping,
     )
     for name in sorted(at.follows):
         by = ", ".join(d.name for d in found_drivers[name] if not d.prices)
@@ -578,6 +590,96 @@ def plan(project: Any, cal: Calibration) -> Plan:
             f"shift. Expect more passes"
         )
     return at
+
+
+def _links(
+    cal: Calibration, found: list[Shift], wanted: list[Matched], reported: list[Reported], notes: list[str]
+) -> tuple[np.ndarray | None, np.ndarray | None, dict[str, str], np.ndarray | None]:
+    """(for each shift the fitted target rows its entry's link: names, the shifts linked with direction: down, each
+    shift's rows as text, each shift's own damping or nan). A shift is linked to the rows of the link's target that pass its where: and hold, in one
+    of their group columns, an alternative of the shift's cells and each index key or name it is grouped by
+    (Shift.key). method: log_ratio needs a link for every shift."""
+    needed = cal.method.use == "log_ratio"
+    if not needed and all(s.entry is None or s.entry.link is None for s in found):
+        return None, None, {}, None
+    by_name = {m.name: m for m in wanted}
+    links = np.zeros((len(found), sum(m.rows.height for m in wanted)), bool)
+    down = np.zeros(len(found), bool)
+    damping = np.full(len(found), np.nan)
+    shown: dict[str, str] = {}
+    for i, shift in enumerate(found):
+        entry = shift.entry
+        assert entry is not None
+        link = entry.link
+        if link is None:
+            if needed:
+                raise SpecError(
+                    f"{entry.where}: method: log_ratio moves a shift by the target rows it is linked to, and this "
+                    f"entry has no link:; add one, such as link: {wanted[0].name}"
+                )
+            continue
+        where = f"{entry.where}: link"
+        if link.target not in by_name:
+            if any(r.name == link.target for r in reported):
+                raise SpecError(f"{where}: {link.target} says objective: false; a link is to a target that is fitted")
+            near = difflib.get_close_matches(link.target, list(by_name), n=1)
+            raise SpecError(
+                f"{where}: the calibration has no target {link.target}"
+                + (f"; did you mean {near[0]!r}?" if near else f"; its targets are {', '.join(by_name)}")
+            )
+        m = by_name[link.target]
+        columns = m.target.groups(m.summary, m.rows.columns)
+        for column, _ in link.where:
+            if column not in columns:
+                raise SpecError(
+                    f"{where}: where: {column} is no column of {m.name}'s target rows; they have "
+                    f"{', '.join(columns) or 'no columns, one row'}"
+                )
+        held = []
+        for r, row in enumerate(m.rows.iter_rows(named=True)):
+            said = {c: _said_value(row[c]) for c in columns}
+            if all(said[c] in values for c, values in link.where) and all(
+                any(v in part for v in said.values()) for part in shift.key
+            ):
+                links[i, m.first + r] = True
+                held.append(m.labels[r])
+        if not held:
+            parts = ", ".join("|".join(sorted(part)) for part in shift.key)
+            raise SpecError(
+                f"{where}: the shift {shift.name!r} is linked to no row of {m.name}"
+                + (f": no row holds {parts}" if parts else "")
+                + (f" where {', '.join(f'{c} is {chr(124).join(v)}' for c, v in link.where)}" if link.where else "")
+                + f". Its rows have {', '.join(columns) or 'no columns'}; say which rows with where: {{column: value}}"
+            )
+        if not shift.key and not link.where and len(held) > 1 and m.target.column(m.summary) == "share":
+            raise SpecError(
+                f"{where}: the shift {shift.name!r} would follow all {len(held)} rows of {m.name} together, shares "
+                f"that sum to one whatever it does; say which rows with where: {{column: value}}"
+            )
+        down[i] = link.down
+        damping[i] = np.nan if link.damping is None else link.damping
+        shown[shift.name] = (
+            f"{m.name}: {'; '.join(held[:3])}"
+            + (f" and {len(held) - 3} more" if len(held) > 3 else "")
+            + (", down" if link.down else "")
+            + ("" if link.damping is None else f", damping {link.damping:g}")
+        )
+    if needed:
+        for m in wanted:
+            free = int((~links[:, m.places].any(axis=0)).sum())
+            if free:
+                notes.append(
+                    f"{free} of {m.rows.height} rows of {m.name} are linked to no shift: log_ratio reports them and "
+                    f"does not fit them"
+                )
+    return links, down, shown, damping
+
+
+def _said_value(value: Any) -> str:
+    """A target row's group value as a link's where: writes it: 2.0 as 2."""
+    if isinstance(value, float) and np.isfinite(value) and value == int(value):
+        return str(int(value))
+    return str(value)
 
 
 def _stop(project: Any, cal: Calibration, found: dict[str, list[Driver]], start: int, notes: list[str]) -> int:
@@ -913,8 +1015,14 @@ def run(
             # this pass's calls, and what earlier reruns showed the shifts do upstream of them
             return pass_now.values(point) + learned @ (point - here)
 
-        if spsa_state is not None:
-            solved: Solved = spsa(
+        if cal.method.use == "log_ratio":
+            assert at.links is not None and at.damping is not None
+            given = {**options, "damping": np.where(np.isnan(at.damping), options["damping"], at.damping)}
+            solved: Solved = log_ratio(
+                expected, x, lo, hi, target, tolerance, at.links, at.down, weight, at=values, absolute=absolute, **given
+            )
+        elif spsa_state is not None:
+            solved = spsa(
                 expected,
                 x,
                 lo,
@@ -1059,7 +1167,7 @@ def write(result: Result, folder: Path) -> Path:
     )
     cells.write_csv(out / "cells.csv")
     calibration.table(
-        at.shifts, {model: _shown(path, result.project) for model, path in at.files.items()}, at.linked
+        at.shifts, {model: _shown(path, result.project) for model, path in at.files.items()}, at.linked, at.link_shown
     ).write_csv(out / "parameters.csv")
     # the fitted rows from probabilities, then the rows only reported, as the full runs drew them
     reported = [

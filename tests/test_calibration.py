@@ -671,6 +671,106 @@ def test_method_names_the_solve_and_its_options(city, capsys):
     assert not (city / "runs" / "modes" / "calibration" / "sensitivity.csv").exists()  # SPSA learns no table
 
 
+def test_log_ratio_moves_each_shift_by_the_rows_it_is_linked_to():
+    from choicegraph.core.calibration_solve import log_ratio
+
+    truth = np.array([0.6, -0.4, 0.2])
+
+    def shares(x):  # a logit of four alternatives, the last three shifted
+        u = np.array([0.0, 0.3 + x[0], -0.5 + x[1], -1.0 + x[2]])
+        return np.exp(u) / np.exp(u).sum()
+
+    lo, hi, tolerance = np.full(3, -2.0), np.full(3, 2.0), np.full(4, 0.005)
+    links = np.zeros((3, 4), bool)
+    links[[0, 1, 2], [1, 2, 3]] = True  # each shift follows its own alternative's share
+    found = log_ratio(shares, np.zeros(3), lo, hi, shares(truth), tolerance, links)
+    assert found.reason == "inside" and found.calls <= 20 and found.table is None
+    assert np.abs(found.values - shares(truth)).max() < 0.005 and np.abs(found.x - truth).max() < 0.05
+    # a smaller step for one shift, or for all, takes more calls to the same place
+    slow = log_ratio(shares, np.zeros(3), lo, hi, shares(truth), tolerance, links, damping=np.array([1, 1, 0.3]))
+    half = log_ratio(shares, np.zeros(3), lo, hi, shares(truth), tolerance, links, damping=0.5, iterations=60)
+    assert found.calls < slow.calls and found.calls < half.calls and half.reason == "inside"
+
+    def paired(x):  # one shift for two alternatives: it follows the sum of their rows
+        return shares(np.array([x[0], x[0], x[1]]))
+
+    both = np.array([[False, True, True, False], [False, False, False, True]])
+    target = paired(np.array([0.5, 0.2]))
+    pair = log_ratio(paired, np.zeros(2), lo[:2], hi[:2], target, tolerance, both)
+    assert np.abs(pair.x - [0.5, 0.2]).max() < 0.02
+    # a limit holds a shift, and the others go on
+    held = log_ratio(shares, np.zeros(3), lo, np.array([0.2, 2.0, 2.0]), shares(truth), tolerance, links)
+    assert held.x[0] == pytest.approx(0.2) and held.reason != "inside" and abs(held.x[1]) > 0.1
+    # direction: down, for a value that falls as its shift rises; without it the shift moves away and nothing is kept
+    falls = lambda x: np.array([np.exp(-x[0])])  # noqa: E731
+    one = (np.zeros(1), [-2.0], [2.0], [0.5], [0.005], np.array([[True]]))
+    assert log_ratio(falls, *one, down=[True]).x[0] == pytest.approx(np.log(2), abs=1e-3)
+    assert log_ratio(falls, *one).x[0] == 0
+    # a target of 0 has no ratio: its shift stays, the others move
+    none = shares(truth) * np.array([1, 1, 0, 1])
+    stays = log_ratio(shares, np.zeros(3), lo, hi, none, tolerance, links, iterations=3)
+    assert stays.x[1] == 0 and stays.x[0] != 0
+
+
+def test_a_link_names_the_target_rows_a_shift_follows_under_log_ratio(city, capsys):
+    decl = ProjectDecl.load(city)
+    path = city / "calibrations" / "modes" / "calibration.yaml"
+    good = yaml.safe_load(CALIBRATION)
+    rows = {"rows": {"tour_mode": "asc[*/train|bike|walk]"}, "name": "asc"}
+
+    def plan(parameters, method="log_ratio"):
+        cal = calibration.parse({**good, "parameters": parameters, "method": method}, "modes", path)
+        return calibrate.problems(Project(decl, None, build=False), cal)
+
+    at, problems = plan([{**rows, "group": "alt", "link": "mode_shares"}])
+    assert problems == [] and at.links.sum(axis=1).tolist() == [1, 1, 1]  # the row of the shift's alternative
+    assert at.link_shown["asc {train}"] == "mode_shares: train" and np.isnan(at.damping).all()
+    assert any("rows of mode_shares are linked to no shift" in n for n in at.notes)
+    at, _ = plan([{**rows, "link": "mode_shares"}])  # one shift for three alternatives: their three rows together
+    assert at.links.sum() == 3
+    narrowed = {"target": "mode_shares", "where": {"tour_mode": ["train", "bike"]}, "direction": "down", "damping": 0.5}
+    at, _ = plan([{**rows, "link": narrowed}])
+    assert at.links.sum() == 2 and at.down.tolist() == [True] and at.damping.tolist() == [0.5]
+    assert at.link_shown["asc"].endswith(", down, damping 0.5")
+    table = calibration.table(at.shifts, {}, at.linked, at.link_shown)
+    assert table.columns[-1] == "link" and set(table["link"]) == {at.link_shown["asc"]}
+    for parameters, problem in [
+        ([{**rows, "group": "alt"}], "method: log_ratio moves a shift by the target rows it is linked to"),
+        ([{**rows, "link": "mode_share"}], "has no target mode_share; did you mean 'mode_shares'"),
+        ([{**rows, "link": {"target": "mode_shares", "where": {"mode": "train"}}}], "mode is no column of mode_shares"),
+        ([{**rows, "link": {"target": "mode_shares", "where": {"tour_mode": "tram"}}}], "is linked to no row"),
+        ([{"rows": {"tour_mode": "b_cost"}, "link": "mode_shares"}], "would follow all"),
+    ]:
+        assert problem in plan(parameters)[1][0]
+    # another method reads no link, but a link that is written is checked
+    assert plan([{**rows, "group": "alt"}], "newton")[0].links is None
+    assert "has no target mode_share" in plan([{**rows, "link": "mode_share"}], "newton")[1][0]
+    for link, problem in [
+        (5, "is the name of a target, or"),
+        ({"target": "mode_shares", "rows": ["train"]}, "unknown key 'rows'"),
+        ({"target": "mode_shares", "direction": "sideways"}, "direction: is up .* or down"),
+        ({"target": "mode_shares", "damping": 2}, "damping: is above 0 and at most 1"),
+        ({"target": "mode_shares", "where": {"tour_mode": {"a": 1}}}, "is a value or a list of values"),
+    ]:
+        with pytest.raises(SpecError, match=problem):
+            calibration.parse({**good, "parameters": [{**rows, "link": link}]}, "modes", path)
+    with pytest.raises(SpecError, match="log_ratio: damping: is above 0 and at most 1"):
+        calibration.parse({**good, "method": {"use": "log_ratio", "log_ratio": {"damping": 1.5}}}, "modes", path)
+    # the whole command with the log-ratio adjustment between the passes
+    path.write_text(
+        CALIBRATION.replace("    name: asc\n", "    name: asc\n    link: mode_shares\n") + "method: log_ratio\n"
+    )
+    assert main(["lint", str(city), "--calibration", "modes", *OPT]) == 0
+    assert "link: mode_shares: train" in capsys.readouterr().out
+    assert main(["calibrate", "modes", str(city), "--passes", "3", *OPT]) == 0
+    out = capsys.readouterr().out
+    assert "method: log_ratio" in out
+    folder = city / "runs" / "modes" / "calibration"
+    targets = pl.read_csv(folder / "targets.csv")
+    assert targets["gap_after"].abs().max() < targets["gap_before"].abs().max() / 2
+    assert "link" in pl.read_csv(folder / "parameters.csv").columns and not (folder / "sensitivity.csv").exists()
+
+
 @pytest.mark.slow
 def test_tour_mode_and_workplace_are_calibrated_together_on_the_mtc_slice(tmp_path, capsys):
     from mtcdata import copy_slice, copy_starter
