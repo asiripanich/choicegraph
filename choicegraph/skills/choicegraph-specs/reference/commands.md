@@ -24,7 +24,7 @@ positional arguments:
     compare             a scenario's run beside its base run: summaries, trips, roads, time and
                         memory
     calibrate           move coefficients until summaries meet their targets: calibrate NAME reads
-                        calibrations/NAME.yaml
+                        calibrations/NAME/calibration.yaml
     new                 make a project folder from a starter: a copy of its files, or with
                         --extends only your changes
     import              turn another tool's configs into a project: import activitysim CONFIGS OUT
@@ -85,8 +85,10 @@ options:
   --flow FLOW          the flow of run: to check, by name (default: the first one in project.yaml)
   --scenario NAME      check the project with scenarios/NAME.yaml applied, and the coefficient
                        rows it changes
-  --calibration NAME   also check calibrations/NAME.yaml and say what it would do: its shifts, the
-                       steps a pass reruns and the models each matched summary is worked out from
+  --calibration NAME   also check calibrations/NAME/calibration.yaml and say what it would do: its
+                       shifts, where a pass starts and stops, and the models each target is worked
+                       out from. Writes calibrations/NAME/parameters.csv, every cell that may move
+                       with its file, value, bounds, group and the targets it is linked to
   --option OPTION      data option, name=value, to find the skim stores (repeatable)
   --blocks             also show the phase each step would run in under `run --blocks`: where the
                        blocks start, which steps are put off, and what a run in blocks cannot do
@@ -140,7 +142,7 @@ usage: choicegraph calibrate [-h] [--option OPTION] [--passes N] [--name NAME] [
                              NAME [project]
 
 positional arguments:
-  NAME             a file of calibrations/, without .yaml
+  NAME             a folder of calibrations/, which holds calibration.yaml
   project          project folder (default: the project this folder is in)
 
 options:

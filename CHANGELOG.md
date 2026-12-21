@@ -36,11 +36,18 @@ First release on PyPI. A run is one year: one state of every table, no history.
 - Targets: `targets:` in a package's `models/summaries.yaml` gives a summary the values it should have (a CSV with
   the summary's group columns and `target`, and a tolerance). Every run prints how many target rows are inside and
   writes `outputs/<package>/targets/<name>.csv`.
-- `choicegraph calibrate NAME`: moves the coefficient rows `calibrations/NAME.yaml` names until the summaries it
-  matches meet their targets, several models together, and keeps the result as the scenario `NAME`.
-  `--accept` writes it into the coefficient files, and `choicegraph lint --calibration NAME` says what it will do
-  (docs/calibration.md).
-  `method:` in the file names the solve: `newton` (the default) or `spsa`, kept for comparison.
+- `choicegraph calibrate NAME`: moves the coefficient rows `calibrations/NAME/calibration.yaml` names until its
+  targets are met, several models together, and keeps the result as the scenario `NAME`. The one file says what
+  to run (`run: {through: MODEL}`: a pass stops after that model, and the pass kept runs on to the end), what may
+  move (`parameters:`, by row pattern or regular expression, with `move:`, `bounds:` and `keep_sign:`), the
+  targets (a summary written there with its CSV beside the file, or one of `summaries.yaml`; `loss:` squared or
+  absolute; `objective: false` reports without fitting) and the method (`newton`, the default, or `spsa`, kept
+  for comparison). `--accept` writes the result into the coefficient files, and `choicegraph lint --calibration
+  NAME` says what it will do and writes the table of every cell that may move (docs/calibration.md).
+- `package.yaml` lists its steps by name and stage (`uses: activitysim`, `steps: {long_term: [school_location,
+  workplace_location]}`), and a step's settings are the `step:` block at the top of `models/<step>.yaml`, beside
+  its spec. A step written out in full in `package.yaml` stays valid. The starters and `choicegraph import
+  activitysim` write the new form.
 
 ### Changed
 

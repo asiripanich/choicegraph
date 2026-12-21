@@ -15,7 +15,7 @@ Read a reference page when you need its rules, not all of them first:
 - `reference/inputs.md`: `inputs:`, adapters, random draws, runs on a sample, constants, input checks.
 - `reference/loops.md`: the run order in `project.yaml`, and demand and supply loops.
 - `reference/workers-memory-chunks.md`: `--memory`, `--workers`, `--cores`, `--blocks`, `chunk_mb`: which one when.
-- `reference/calibration.md`: targets, `calibrations/NAME.yaml`, `choicegraph calibrate`, examples and limits.
+- `reference/calibration.md`: targets, `calibrations/NAME/calibration.yaml`, `choicegraph calibrate`, examples and limits.
 - `reference/commands.md`: every `choicegraph` command with its options.
 
 ## Steps
@@ -100,14 +100,19 @@ run: [activitysim]              # the run order
   `<value>_base`, `<value>_scenario`, `<value>_change`, trip matrix totals, VMT/VHT from links.parquet
   (VMT needs `distance:` in the assignment's `links:`), time, peak memory and loop passes; households
   either run skipped are left out of both.
-- **A calibration** needs a target and a file. `targets:` in `models/summaries.yaml` gives a summary its
-  values (a CSV under `models/` with the summary's group columns and `target`, and `tolerance:`); every run
-  then prints `targets: NAME: N of M target rows inside`. `calibrations/NAME.yaml` has `match:` (summaries
-  with a target) and `adjust:` (`rows: {model: "name[key/alt]"}` patterns with `*` and `a|b`, `per:`,
-  `limit:`). Check it with `choicegraph lint . --calibration NAME`, run `choicegraph calibrate NAME`, read
+- **A calibration** is one folder, `calibrations/NAME/`, with `calibration.yaml` and its target CSVs.
+  `targets:` holds each target: a `summary:` written there with `file:` (a CSV beside it with the
+  summary's group columns and `target`) and `tolerance:`, or the name of a summary that has a target in
+  `models/summaries.yaml` (every run then prints `targets: NAME: N of M target rows inside`).
+  `parameters:` names the coefficient cells to move (`rows: {model: "name[index/alt]"}` patterns with
+  `*` and `a|b`, or `{re: "..."}`), with `group:`, `move:`, `bounds:` and `keep_sign:`. `run: {through: MODEL}`
+  says where a pass stops; left out, it stops after the last model a target needs. Check it with
+  `choicegraph lint . --calibration NAME` (it writes `calibrations/NAME/parameters.csv`, every parameter
+  with its file, value, limits and linked targets), run `choicegraph calibrate NAME`, read
   `runs/NAME/calibration/report.html`. The result is the scenario `NAME`; nothing in the project changes
-  until `choicegraph calibrate NAME --accept`. A matched summary must be of the model's own chooser table,
-  and a model inside a loop needs `flow:` naming a flow without the loop (`reference/calibration.md`).
+  until `choicegraph calibrate NAME --accept`. A fitted summary must be of the model's own chooser table,
+  and a model inside a loop needs `run: {flow: NAME}` naming a flow without the loop
+  (`reference/calibration.md`).
 
 ## A big run
 

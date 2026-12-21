@@ -93,8 +93,8 @@ lot is full they get no lot. The lot reruns are logged as
 `park_and_ride_lot_choice_1`, `_2` and so on.
 
 ```yaml
-- use: activitysim.tour_mode_choice
-  spec: models/tour_mode_choice.yaml
+# models/tour_mode_choice.yaml
+step:
   with:
     pnr: {modes: [DRIVE_TRN_PNR], spaces: pnr_spaces, full: pnr_lot_full,
           resample: latest, max_iterations: 5, tolerance: 0.95}
@@ -141,10 +141,11 @@ compute_disaggregate_accessibility and the merge onto the population) is the ste
 `activitysim.disaggregate_accessibility`. It copies a made-up population into each origin zone, runs
 the project's own location steps on it for their logsums, with nothing chosen, and
 averages them onto the households. Its settings, ActivitySim's
-`disaggregate_accessibility.yaml`, go under `with:`:
+`disaggregate_accessibility.yaml`, go under `with:` in the step's file:
 
 ```yaml
-  - use: activitysim.disaggregate_accessibility
+# models/disaggregate_accessibility.yaml
+step:
     with:
       templates:                       # FROM_TEMPLATES: one row per made-up household, person and tour
         households: models/proto_households.csv
@@ -174,10 +175,10 @@ averages them onto the households. Its settings, ActivitySim's
   The households must declare the columns.
 
 The MTC project holds the step after zone accessibility, with prototype_mtc_extended's
-templates (24 households, every origin zone), but leaves it commented out: no model in its
+templates (24 households, every origin zone), but leaves it out of the list: no model in its
 list reads the columns, and the time the step takes grows with the square of the number of
-zones when `destinations:` is a share. Uncomment it in package.yaml for a model that reads
-them, as SANDAG ABM3's specs do. Its made-up households take the middle draw of the
+zones when `destinations:` is a share. Add `disaggregate_accessibility` to the `accessibility`
+stage of package.yaml for a model that reads them, as SANDAG ABM3's specs do. Its made-up households take the middle draw of the
 value of time (`vot_draw` 0), where ActivitySim draws one each. With ActivitySim's
 draws put in, and every destination's utilities computed, the logsums of all 600 made-up households
 matched ActivitySim 1.6.0's to 1e-7 for work, shopping and other discretionary tours,

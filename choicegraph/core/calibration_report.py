@@ -94,6 +94,10 @@ def page(
     from .calibrate import _why
 
     cal = result.plan.cal
+    only = targets.filter(~pl.col("objective")).drop("objective", "loss")
+    targets = targets.filter(pl.col("objective")).drop("objective")
+    if (targets["loss"] == "squared").all():
+        targets = targets.drop("loss")
     inside, total = int(targets["inside"].sum()), targets.height
     was = int((targets["gap_before"].abs() <= targets["tolerance"]).sum())
     kept = (
@@ -117,6 +121,16 @@ def page(
         "<details><summary>the numbers</summary>",
         _table(targets, ("summary", "row")),
         "</details>",
+        *(
+            [
+                "<h2>Reported, not fitted</h2>",
+                '<p class="note">Targets with <code>objective: false</code>, as the full runs drew them: before, the '
+                "project as it was; after, the run saved.</p>",
+                _table(only, ("summary", "row")),
+            ]
+            if only.height
+            else []
+        ),
         "<h2>Shifts</h2>",
         _table(shifts, ("shift",)),
         f"<details><summary>the {cells.height} cells they move</summary>",

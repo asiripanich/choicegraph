@@ -47,8 +47,9 @@ such as a misspelt `nestz:`, is a problem), then entity and link declarations, m
 attributes, links named by `link:`, measures read and published, and Python steps
 (read from their source, not run). It exits with 1 and lists each problem when it
 finds any. `--packages activitysim` checks a subset, and `--flow NAME` one flow of `run:`. `--calibration NAME`
-also checks `calibrations/NAME.yaml` against the project and prints what it will do
-([calibration](calibration.md#3-check-it)). It also prints a note for each
+also checks `calibrations/NAME/calibration.yaml` against the project, prints what it will do and writes
+`calibrations/NAME/parameters.csv`, every cell that may move with its file, value, bounds, group and targets
+([calibration](calibration.md#2-check-it)). It also prints a note for each
 model whose logsum another model reads and that has no
 [compiled kernel](models/spec.md) plan, with the reason, so you see
 before a run that NumPy will compute its utilities, and for each coefficient the specs use that is
@@ -556,14 +557,13 @@ A link in the folder to the package's own skills (as this repository has) is not
 ## calibrate
 
 ```console
-$ choicegraph calibrate work_modes                 # calibrations/work_modes.yaml of the project here
+$ choicegraph calibrate work_modes                 # calibrations/work_modes/calibration.yaml of the project here
 $ choicegraph calibrate work_modes --accept        # write what it found into the coefficient files
 $ choicegraph lint . --calibration work_modes      # what it will do, with no data loaded
 ```
 
-Moves the coefficient rows a file of `calibrations/` names until the summaries it matches meet their
-[targets](models/summaries.md#targets), and keeps the result as the [scenario](scenarios.md) of the
-calibration's name. [Calibration](calibration.md) is the guide.
+Moves the coefficient rows a calibration file names until its [targets](calibration.md#targets) are met, and
+keeps the result as the [scenario](scenarios.md) of the calibration's name. [Calibration](calibration.md) is the guide.
 
 | Option | What it does |
 | --- | --- |
@@ -573,8 +573,9 @@ calibration's name. [Calibration](calibration.md) is the guide.
 | `--cores N` | the most cores to use |
 | `--accept` | run nothing: write the cells `runs/<name>/calibration/cells.csv` lists into the coefficient CSVs and delete the scenario. Refused when a cell no longer holds the value the calibration started from |
 
-The saved run is the run of the best pass, with `calibration/` beside its outputs: `report.html`, `shifts.csv`,
-`cells.csv`, `targets.csv`, `passes.csv`, `sensitivity.csv` and `watch/`.
+The saved run is a full run with the shifts of the best pass, with `calibration/` beside its outputs:
+`report.html`, `shifts.csv`, `cells.csv`, `parameters.csv`, `targets.csv`, `passes.csv`, `sensitivity.csv` and
+`watch/`.
 
 ## Planned commands
 

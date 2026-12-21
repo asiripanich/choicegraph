@@ -58,9 +58,8 @@ utilities:
 ```
 
 ```yaml
-- use: activitysim.tour_od_choice          # the project's step list
-  spec: models/tour_od_choice.yaml
-  with: {origins: is_port_of_entry, home: home_zone_id}
+# models/tour_od_choice.yaml
+step: {with: {origins: is_port_of_entry, home: home_zone_id}}
 ```
 
 Neither has run against ActivitySim's own cross-border example, which needs SANDAG's
@@ -101,8 +100,8 @@ Over 4 seeds the shares were within noise (454 and 421 joint tours; largest gap 
 each household chooses its joint tours and their parties in one choice among the 150
 alternatives of `jtfc_alts`. Each alternative lists up to two tours, one slot each: a
 purpose code (`purpose1`, `purpose2`) and a party code (`party1`, `party2`). The MTC
-project carries SANDAG's spec, coefficients and alternatives; to run it, put its step in
-place of the two above (package.yaml shows how). There is no alternative without a tour,
+project carries SANDAG's spec, coefficients and alternatives; to run it, list
+`joint_tour_frequency_composition` in package.yaml in place of the two above. There is no alternative without a tour,
 since SANDAG's households choose only when CDAP gave them a joint tour
 (`has_joint_tour`, from CDAP's joint tour option, see cdap below); the MTC step, which
 runs CDAP without that option, uses `participates_in_jtf_model` instead.
@@ -124,8 +123,9 @@ a mixed tour at least one adult and one child. The other tours draw again, from 
 probabilities, up to `max_iterations` times:
 
 ```yaml
-- use: activitysim.joint_tour_participation
-  spec: models/joint_tour_participation.yaml
+# package.yaml
+steps:
+  joint_tours: [joint_tour_frequency, joint_tour_composition, joint_tour_participation]
 ```
 
 Afterwards the rows are the participants (`participant_num` 1.. within each tour), the

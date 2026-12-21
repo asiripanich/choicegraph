@@ -12,6 +12,10 @@ are near to linear in a small move and not in a large one, so the solve is a dam
 A gap counts by `weight / tolerance`, so a value with a tight tolerance pulls harder. Shifts that only move together
 (one constant too many in a set of shares) are held near where they started by the damping. Plain numpy, no scipy.
 
+A value's loss is its squared gap, or with `absolute` its gap's size (`loss` below): a value far from its target
+then pulls no harder than a near one. The least squares takes an absolute value by weighing its squared gap by one
+over the gap's size as it stands (reweighted least squares), never by more than a gap of FLOOR tolerances would.
+
 `spsa` is a second method, for comparison (method: {use: spsa}): simultaneous perturbation stochastic approximation
 (Spall 1998). It learns no table. Each iteration nudges every shift at once, up or down at random, calls f at the
 two nudged points, and steps each shift against the difference of the two losses. Two calls an iteration however
@@ -29,6 +33,7 @@ STEP = 0.1  # the nudge that measures how a value answers a shift
 WELL_INSIDE = 0.25  # stop when every gap is within this share of its tolerance
 DAMP = 1e-3  # the damping a solve starts from, as a share of the table's own size
 SMALL = 1e-4  # a move no shift takes further than this is no move
+FLOOR = 0.25  # an absolute loss is weighed as a squared one by 1 / its gap, and no gap counts as smaller than this
 GAIN_SPREAD = 0.1  # spsa with a scale for each shift: no shift moves more than 1 / this times the one that does most
 
 
@@ -42,11 +47,28 @@ class Solved:
     trace: list[tuple[int, float]] = field(default_factory=list)  # (calls so far, the furthest gap in tolerances)
 
 
+def loss(gaps: np.ndarray, tolerance: np.ndarray, weight: np.ndarray, absolute: np.ndarray | None = None) -> float:
+    """What a solve lowers: each value's gap in tolerances, squared (or its size, for an absolute value), by weight."""
+    far = np.abs(gaps / tolerance)
+    each = far**2 if absolute is None else np.where(absolute, far, far**2)
+    return float((weight * each).sum())
+
+
+def _scale(gaps: np.ndarray, tolerance: np.ndarray, weight: np.ndarray, absolute: np.ndarray | None) -> np.ndarray:
+    """What the least squares multiplies each gap by, so that its squared sum is `loss` near these gaps."""
+    scale = np.sqrt(weight) / tolerance
+    if absolute is not None and absolute.any():
+        far = np.maximum(np.abs(gaps / tolerance), FLOOR)
+        scale = np.where(absolute, scale / np.sqrt(far), scale)
+    return scale
+
+
 def measure(f: Callable[[np.ndarray], np.ndarray], x: np.ndarray, at: np.ndarray, hi: np.ndarray) -> np.ndarray:
     """The sensitivity table at x, where f is `at`: one call for each shift, nudged up (down at its upper limit)."""
     table = np.zeros((at.size, x.size))
     for k in range(x.size):
-        h = STEP if x[k] + STEP <= hi[k] else -STEP
+        room = hi[k] - x[k]
+        h = STEP if room >= STEP else room if room >= STEP / 2 else -STEP  # up, as far as the limit lets it
         nudged = x.copy()
         nudged[k] += h
         table[:, k] = (f(nudged) - at) / h
@@ -54,23 +76,24 @@ def measure(f: Callable[[np.ndarray], np.ndarray], x: np.ndarray, at: np.ndarray
 
 
 def _move(table: np.ndarray, gaps: np.ndarray, scale: np.ndarray, damp: float, x, lo, hi) -> np.ndarray:
-    """The damped least-squares move from x within the limits: a shift at a limit that the move would push further
-    out is held there and the others are solved again."""
+    """The damped least-squares move from x within the limits: a shift the move would take past a limit is held at
+    the limit, and the others are solved again for what is left of the gaps."""
     A = table * scale[:, None]
     b = -gaps * scale
     free = np.ones(x.size, bool)
     move = np.zeros(x.size)
     for _ in range(x.size + 1):
-        move[:] = 0.0
         if not free.any():
             break
         a = A[:, free]
+        left = b - A[:, ~free] @ move[~free]  # the gaps less what the held shifts close
         normal = a.T @ a
         size = max(float(np.trace(normal)) / max(int(free.sum()), 1), 1e-12)
-        move[free] = np.linalg.solve(normal + damp * size * np.eye(int(free.sum())), a.T @ b)
-        out = free & (((x <= lo + 1e-12) & (move < 0)) | ((x >= hi - 1e-12) & (move > 0)))
+        move[free] = np.linalg.solve(normal + damp * size * np.eye(int(free.sum())), a.T @ left)
+        out = free & ((x + move < lo - 1e-12) | (x + move > hi + 1e-12))
         if not out.any():
             break
+        move[out] = np.clip(x + move, lo, hi)[out] - x[out]
         free &= ~out
     return np.clip(x + move, lo, hi) - x
 
@@ -86,14 +109,16 @@ def solve(
     table: np.ndarray | None = None,
     max_calls: int = 60,
     at: np.ndarray | None = None,
+    absolute: np.ndarray | None = None,
 ) -> Solved:
     """The shift values, from x0 within [lo, hi], at which f is nearest its target. tolerance and weight are per
     value; table: a sensitivity table to start from (none: measured, one call for each shift); at: f(x0) when the
-    caller has it."""
+    caller has it; absolute: the values whose loss is the gap's size and not its square."""
     x = np.asarray(x0, float).copy()
     lo, hi = np.asarray(lo, float), np.asarray(hi, float)
     target, tolerance = np.asarray(target, float), np.asarray(tolerance, float)
-    scale = np.sqrt(np.ones(target.size) if weight is None else np.asarray(weight, float)) / tolerance
+    weight = np.ones(target.size) if weight is None else np.asarray(weight, float)
+    absolute = None if absolute is None else np.asarray(absolute, bool)
     calls = 0
 
     def call(point: np.ndarray) -> np.ndarray:
@@ -103,7 +128,7 @@ def solve(
 
     values = call(x) if at is None else np.asarray(at, float)
     far = lambda v: float(np.abs((v - target) / tolerance).max())  # noqa: E731
-    cost = lambda v: float((((v - target) * scale) ** 2).sum())  # noqa: E731
+    cost = lambda v: loss(v - target, tolerance, weight, absolute)  # noqa: E731
     trace = [(calls, far(values))]
     if far(values) <= WELL_INSIDE:
         return Solved(x, values, np.zeros((target.size, x.size)) if table is None else table, calls, "inside", trace)
@@ -114,6 +139,7 @@ def solve(
         table = table.copy()
     damp, reason, stalled = DAMP, "calls", 0
     while calls < max_calls:
+        scale = _scale(values - target, tolerance, weight, absolute)
         move = _move(table, values - target, scale, damp, x, lo, hi)
         if np.abs(move).max(initial=0.0) < SMALL:
             reason = "limits" if ((x <= lo + 1e-12) | (x >= hi - 1e-12)).any() else "settled"
@@ -177,9 +203,10 @@ def spsa(
     first_step: float = 0.1,
     per_parameter: bool = False,
     seed: int = 0,
+    absolute: np.ndarray | None = None,
 ) -> Solved:
     """The shift values, from x0 within [lo, hi], at which f is nearest its target, by SPSA. The loss is the one
-    `solve` lowers: the sum of the squared gaps, each counted by weight / tolerance. Iteration k steps by
+    `solve` lowers (`loss`): the sum of the squared gaps, or of the sizes of the absolute ones, in tolerances by weight. Iteration k steps by
     a / (k + 1 + A) ** alpha against a gradient estimated from two calls c / (k + 1) ** gamma apart. With no a, the
     warm-up estimates the gradient at x0 a few times and sets a so that the first steps move a shift by about
     first_step. With per_parameter each shift is first nudged alone (one call a shift), and a shift that does less
@@ -187,13 +214,15 @@ def spsa(
     x = np.asarray(x0, float).copy()
     lo, hi = np.asarray(lo, float), np.asarray(hi, float)
     target, tolerance = np.asarray(target, float), np.asarray(tolerance, float)
-    scale = np.sqrt(np.ones(target.size) if weight is None else np.asarray(weight, float)) / tolerance
+    weight = np.ones(target.size) if weight is None else np.asarray(weight, float)
+    absolute = None if absolute is None else np.asarray(absolute, bool)
+    scale = np.sqrt(weight) / tolerance
     state = SpsaState.start(seed) if state is None else state
     iterations = int(iterations)
     steady = 0.1 * iterations if A is None else float(A)
     calls = 0
     far = lambda v: float(np.abs((v - target) / tolerance).max())  # noqa: E731
-    loss = lambda v: float((((v - target) * scale) ** 2).sum())  # noqa: E731
+    loss_at = lambda v: loss(v - target, tolerance, weight, absolute)  # noqa: E731
     best: list = [np.inf, x, None]
     trace: list[tuple[int, float]] = []
 
@@ -201,18 +230,18 @@ def spsa(
         nonlocal calls
         calls += 1
         values = np.asarray(f(point), float)
-        if loss(values) < best[0]:
-            best[:] = [loss(values), point.copy(), values]
+        if loss_at(values) < best[0]:
+            best[:] = [loss_at(values), point.copy(), values]
             trace.append((calls, far(values)))
         return values
 
     def call(point: np.ndarray) -> float:
-        return loss(values_at(point))
+        return loss_at(values_at(point))
 
     if at is None:
         call(x)
     else:
-        best[:] = [loss(np.asarray(at, float)), x.copy(), np.asarray(at, float)]
+        best[:] = [loss_at(np.asarray(at, float)), x.copy(), np.asarray(at, float)]
         trace.append((0, far(best[2])))
     inside = lambda: far(best[2]) <= WELL_INSIDE  # noqa: E731
 

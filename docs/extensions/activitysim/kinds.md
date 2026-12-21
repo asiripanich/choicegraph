@@ -23,8 +23,8 @@ utilities:
 ```
 
 ```yaml
-- use: activitysim.accessibility
-  spec: models/accessibility_peak.yaml
+# models/accessibility_peak.yaml, a step listed as accessibility_peak in package.yaml
+step: {use: activitysim.accessibility}   # the file is not named after the extension's model
 ```
 
 The columns go on the zones. Nothing is chosen, so the step logs nothing.
@@ -41,9 +41,8 @@ the tours column `<prefix>_<level>` (prefix `vehicle_occup` by default; 3.5 beco
 `non_hh_veh`. A declared tours column is stored; any other lasts for the run.
 
 ```yaml
-- use: activitysim.vehicle_allocation
-  spec: models/vehicle_allocation.yaml
-  with: {levels: [1, 2, 3.5]}
+# models/vehicle_allocation.yaml
+step: {with: {levels: [1, 2, 3.5]}}
 ```
 
 `keep: [auto_operating_cost]` also writes those columns of the chosen vehicle, such as
@@ -61,9 +60,8 @@ children (by person type), a random `max_members` of the household, then the res
 the youngest first within each group. The step names the person types:
 
 ```yaml
-- use: activitysim.cdap
-  spec: models/cdap.yaml
-  with: {workers: [1, 2], children: [6, 7, 8]}   # ActivitySim's PERSON_TYPE_MAP
+# models/cdap.yaml
+step: {with: {workers: [1, 2], children: [6, 7, 8]}}   # ActivitySim's PERSON_TYPE_MAP
 ```
 
 The choice goes to `persons.cdap_activity`, which the MTC project declares, so its
@@ -102,9 +100,8 @@ trip_scheduling:                     # the extension's models.yaml
 ```
 
 ```yaml
-- use: activitysim.trip_scheduling   # the project's step list
-  spec: models/trip_scheduling.yaml
-  with: {first_hour: 5, max_iterations: 100}
+# models/trip_scheduling.yaml, above the spec: the step's settings
+step: {with: {first_hour: 5, max_iterations: 100}}
 ```
 
 ## generation
@@ -155,9 +152,8 @@ options but `counts:`, so the MTC project's step names only its spec and the
 alternatives table:
 
 ```yaml
-- use: activitysim.mandatory_tour_frequency
-  spec: models/mandatory_tour_frequency.yaml       # filter: chooser.cdap_activity == 'M'
-  with: {counts: mtf_alts}
+# models/mandatory_tour_frequency.yaml (its spec has filter: chooser.cdap_activity == 'M')
+step: {with: {counts: mtf_alts}}
 ```
 
 `slots:` takes the place of `types:` when each alternative lists its rows one at a
@@ -185,12 +181,12 @@ probabilities file in the package (its path from `package.yaml`'s folder; it hol
 probabilities, like a coefficients file, not alternatives) with the `by:` chooser columns,
 `nonmandatory_tour_type` (the type's place in `types:`, from 1) and the cumulative
 `0_tours`, `1_tours` and `2_tours`. A model whose `types:` the extension sets takes another
-order of them from `order:` in the package step, for a project whose file counts the types
+order of them from `order:` in the step's settings, for a project whose file counts the types
 in another order. It runs in micro mode only:
 
 ```yaml
-- use: activitysim.non_mandatory_tour_frequency
-  spec: models/non_mandatory_tour_frequency.yaml   # alternatives_from: nmtf_alts
+# models/non_mandatory_tour_frequency.yaml (its spec has alternatives_from: nmtf_alts)
+step:
   with:
     extend:
       probs: models/non_mandatory_tour_frequency_extension_probs.csv
@@ -227,8 +223,8 @@ trip_departure_choice:               # the extension's models.yaml
 ```
 
 ```yaml
-- use: activitysim.trip_departure_choice   # the project's step list
-  spec: models/trip_departure_choice.yaml  # alternatives_from: {grid: {stop_time_duration: 0..23}}
+# package.yaml lists trip_departure_choice; models/trip_departure_choice.yaml is its spec
+# (alternatives_from: {grid: {stop_time_duration: 0..23}}) and needs no step: block
 ```
 
 ## location
@@ -317,9 +313,8 @@ ActivitySim samples its od pairs. The choice sets the tours links `origin` and
 no nests.
 
 ```yaml
-- use: activitysim.tour_od_choice
-  spec: models/tour_od_choice.yaml
-  with: {origins: is_port_of_entry, origin: origin, destination: destination, home: home_zone_id}
+# models/tour_od_choice.yaml
+step: {with: {origins: is_port_of_entry, origin: origin, destination: destination, home: home_zone_id}}
 ```
 
 ## participation

@@ -817,6 +817,23 @@ class Project:
             self.save(save)
         return self
 
+    def run_to(self, stop: int, mode: str | None = None) -> "Project":
+        """Run on to the place `stop` of the run plan and stop before the step there: the loops before it whole, and
+        a loop that starts there not begun (run_until_at would run it, to put the tables back as its last iteration
+        found them). finish() carries on from there. For a calibration pass that stops after a model."""
+        plan = self.plan
+        state = self._upto
+        if (state is not None and state[1]) or (state is None and self._ran):
+            raise SpecError("run_to: the project is inside a loop or has run to its end; open it again")
+        start = 0 if state is None else state[0]
+        loop = plan.loop_of(stop) if stop < len(plan) else None
+        if stop < start or (loop is not None and loop.first != stop):
+            raise SpecError(f"run_to: place {stop} of the run is behind the run or inside a loop")
+        self._mode = mode or self._mode
+        self._walk(plan, start, stop, self._mode)
+        self._upto = (stop, False)
+        return self
+
     def run_range(self, first: int, stop: int, mode: str | None = None) -> None:
         """The steps of the plan at positions first..stop-1, each once, loops not wrapped: a run in blocks runs the
         loop pass by pass (core.passes) and calls this for the steps of one pass."""

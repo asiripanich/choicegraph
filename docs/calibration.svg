@@ -13,10 +13,10 @@
 
   <text x="10" y="112" font-weight="bold">Each pass</text>
   <rect x="10" y="122" width="200" height="44" rx="6" fill="#e8eef7" stroke="#4a6fa5"/>
-  <text x="110" y="141" text-anchor="middle">run the rest of the run</text>
-  <text x="110" y="158" text-anchor="middle">with the shifts so far</text>
+  <text x="110" y="141" text-anchor="middle">run on to the last model</text>
+  <text x="110" y="158" text-anchor="middle">a target needs, with the shifts</text>
   <rect x="250" y="122" width="200" height="44" rx="6" fill="#e8eef7" stroke="#4a6fa5"/>
-  <text x="350" y="141" text-anchor="middle">keep each matched model's</text>
+  <text x="350" y="141" text-anchor="middle">keep each of those models'</text>
   <text x="350" y="158" text-anchor="middle">choosers and term values</text>
   <rect x="490" y="122" width="220" height="44" rx="6" fill="#e8eef7" stroke="#4a6fa5"/>
   <text x="600" y="141" text-anchor="middle">every target row inside</text>
@@ -36,5 +36,5 @@
   <text x="118" y="240" fill="#c0762b">new shifts</text>
 
   <rect x="10" y="296" width="700" height="28" rx="6" fill="#eaf5ea" stroke="#4d8b4d"/>
-  <text x="360" y="315" text-anchor="middle">the result: scenarios/NAME.yaml, the run of the best pass in runs/NAME, and a report; --accept writes the CSVs</text>
+  <text x="360" y="315" text-anchor="middle">the result: scenarios/NAME.yaml, the best pass run to the end in runs/NAME, and a report; --accept writes the CSVs</text>
 </svg>

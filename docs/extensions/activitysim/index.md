@@ -16,22 +16,29 @@ The extension works like ActivitySim's own list of models. It defines each model
 `models.yaml`: who chooses, where the choice goes and which kind runs it, for the
 steps that plain choices can't express (location, scheduling, generation, group
 choices). A project owns only its specs, coefficients, preprocessors (each spec's
-`prepare:` block, or columns in its own tables) and the list of steps in order:
+`prepare:` block, or columns in its own tables) and the list of steps in order, as ActivitySim's
+`settings.yaml` lists its models:
 
 ```yaml
 # packages/activitysim/package.yaml in a project
+package: activitysim
+uses: activitysim
 steps:
-  - use: activitysim.auto_ownership
-    spec: models/auto_ownership.yaml       # the project's spec; coefficients beside it
+  long_term: [school_location, workplace_location, auto_ownership, free_parking]
+  vehicles: [initialize_vehicles, vehicle_type_choice]
 ```
 
+Each name is a model of the extension, with the project's spec in `models/<name>.yaml` and its coefficients
+beside it. A model's settings are the `step:` block at the top of its spec file
+([how a step is read](../../concepts/packages.md#extensions)).
+
 ActivitySim's code between its models ships whole too, as steps that need no spec. A package lists one by
-name with only its settings; the step says what it reads and writes, and `lint` checks its settings:
+name; its settings, when it has any, are a `step:` block in a file of its name. The step says what it reads
+and writes, and `lint` checks its settings:
 
 ```yaml
-  - use: activitysim.initialize_vehicles               # after auto_ownership
-  - use: activitysim.school_escort_tours
-    with: {order: time_home_to_school}
+# models/school_escort_tours.yaml
+step: {with: {order: time_home_to_school}}
 ```
 
 | step | what it does |

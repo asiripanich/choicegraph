@@ -162,7 +162,7 @@ outputs:
   saved_run: false       # default: true
 ```
 
-The tables are the step `use: activitysim.write_tables`, which an ActivitySim starter lists in
+The tables are the step `activitysim.write_tables`, which an ActivitySim starter lists in
 its `outputs` stage. It reads the package's `models/write_tables.yaml`, in ActivitySim's names, with the id columns first
 (see [Final tables](../extensions/activitysim/final-tables.md)); a project that drops the step
 writes none, and one that replaces the file writes its own.
@@ -231,10 +231,46 @@ for the ActivitySim example model system. They are written against the same core
 and spec format as your own packages, so the code a reviewer reads stays small.
 
 An extension defines its models in `models.yaml`: what each one is, who chooses,
-where the choice goes and which of the extension's kinds runs it. A project's step
-uses one by name. Its spec is `models/<model>.yaml` of the package, which the project owns
-with its coefficients; `spec:` names a file of another name, and the bare form
-`- activitysim.auto_ownership` is the same step with the default spec:
+where the choice goes and which of the extension's kinds runs it. A project's package
+names the extension once with `uses:`, and then lists its steps by name, in stages:
+
+```yaml
+# packages/activitysim/package.yaml
+package: activitysim
+uses: activitysim
+steps:                       # stage: [steps, in order]
+  long_term: [school_location, workplace_location, auto_ownership, free_parking]
+  tour_mode: [vehicle_allocation, tour_mode_choice, school_escort_tour_modes]
+```
+
+A step listed by name is the extension's model or step of that name. Its spec is
+`models/<name>.yaml` of the package, which the project owns with its coefficients, and its
+settings are the `step:` block at the top of that same file:
+
+```yaml
+# models/workplace_location.yaml
+step: {with: {shadow_pricing: {method: simulation, max_iterations: 10}}}
+
+# ... the spec follows, as before
+```
+
+So `package.yaml` holds the order and nothing else, and what a model needs is in the
+model's own file. The `step:` block is written as a step in `package.yaml` would be:
+
+| in `step:` | what it says |
+| --- | --- |
+| nothing (no block at all) | the step is the extension's model or step of the file's name, with this file as its spec |
+| `with: {...}` | its settings |
+| `spec: models/other.yaml` | the spec is another file of the package (at-work subtour mode choice reads tour mode choice's) |
+| `use: activitysim.accessibility` | the file is not named after the extension's model (`accessibility_peak.yaml`) |
+| `as:`, `link:`, `kind:` | a model of the project's own that the extension does not define |
+| `description:`, `chunk_mb:` | as on any step |
+
+A step with no spec of its own gets a file that holds only its `step:` block. Paths in the
+block are from the package's folder, as in `package.yaml`.
+
+A step can still be written out in full in `package.yaml`, which suits a small package
+(`steps:` is then a list, and `stage:` on a step starts a stage):
 
 ```yaml
 steps:
@@ -243,7 +279,7 @@ steps:
     spec: models/accessibility_peak.yaml  # the file is not named after the model
 ```
 
-The step runs as a model step with the extension's `as:`, `link:`, `kind:` and
+Either way the step runs as a model step with the extension's `as:`, `link:`, `kind:` and
 `with:`. The project may add `with:` options that the extension leaves open, such
 as a file of its own, but can't change the extension's. `choicegraph graph` and
 `lint` show each step's `use:` beside the spec, and lint checks that the spec's

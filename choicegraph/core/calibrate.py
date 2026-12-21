@@ -12,8 +12,12 @@ How a calibration runs:
              (other workplaces, other car ownership) now shows; the difference from what pass 1 expected is learned
              as a correction, and the solve is done again from this pass's calls.
     stop     when a pass finds every matched value inside its tolerance, when the solve can move no further, or
-             after `passes:` runs. The best pass is saved as runs/<name>, and its shifts stay as the project's
-             scenario of the calibration's name.
+             after `passes:` runs.
+    the end  a pass stops after `run: through:` (left out: after the last model a fitted target is worked out
+             from), so the steps after it are not run again and again. The pass that is kept then runs on to the
+             end of the run (an earlier pass that is kept: once more from the checkpoint, with its shifts). That
+             full run is saved as runs/<name>, and the shifts stay as the project's scenario of the calibration's
+             name.
 
 A summary is worked out from a model's probabilities by putting each alternative in turn in the column the model
 writes (`as:` or `link:`) for its choosers, and reading the rows the summary then counts: an alternative's rows
@@ -24,6 +28,7 @@ follows it here too.
 from __future__ import annotations
 
 import csv
+import difflib
 import io
 import shutil
 import time
@@ -41,10 +46,10 @@ from ..spec import ChoiceModel, SpecError
 from . import calibration, depends, summaries
 from . import expr as cexpr
 from .calibration import Calibration, Shift
-from .calibration_solve import SMALL, Solved, SpsaState, solve, spsa
+from .calibration_solve import SMALL, Solved, SpsaState, loss, solve, spsa
 from .log import choice_column
 from .summaries import Summary
-from .targets import Target, against
+from .targets import Target, against, one_target
 
 if TYPE_CHECKING:
     from .call import ModelCall
@@ -270,7 +275,7 @@ def _write(project: "Project", driver: Driver, call: "ModelCall", at: np.ndarray
 # ---------------------------------------------------------------------------- what is matched
 @dataclass
 class Matched:
-    """One matched summary: its target rows, and where they sit in the vector the solve works on."""
+    """One fitted target: its summary, its target rows, and where they sit in the vector the solve works on."""
 
     name: str
     package: str
@@ -280,6 +285,7 @@ class Matched:
     weight: float
     first: int  # its first place in the vector
     labels: list[str]  # each target row, as text
+    loss: str = "squared"
 
     @property
     def places(self) -> slice:
@@ -290,47 +296,133 @@ class Matched:
         return against(self.summary, self.target, table, self.rows)["model"].to_numpy().astype(float)
 
 
-def matched(project: Any, cal: Calibration) -> list[Matched]:
-    """The calibration's match: entries, each with its summary and target, in the order written."""
-    found = {
-        name: (pkg, s)
-        for pkg in project.declarations.packages.values()
-        if pkg.name in project.packages
-        for name, s in pkg.summaries.items()
-    }
+@dataclass
+class Reported:
+    """A target that is reported and never fitted (objective: false): its summary as a full run draws it."""
+
+    name: str
+    package: str
+    summary: Summary
+    target: Target
+    rows: pl.DataFrame
+    labels: list[str]
+
+    def values(self, table: pl.DataFrame | None) -> np.ndarray:
+        if table is None:
+            return np.full(self.rows.height, np.nan)
+        return against(self.summary, self.target, table, self.rows)["model"].to_numpy().astype(float)
+
+
+def declare(project: Any, cal: Calibration, homes: dict[str, str] | None = None) -> dict[str, str]:
+    """Give the project the summaries and targets the calibration file writes itself, so that its runs work them
+    out and report them as they do those of models/summaries.yaml. Returns {target: the package it is in}.
+    homes: where an earlier call put them (a pass resumed from the checkpoint is the project read afresh)."""
+    decl = project.declarations
+    found = {name: pkg for pkg in decl.packages.values() if pkg.name in project.packages for name in pkg.summaries}
+    out: dict[str, str] = {}
+    for goal in cal.targets:
+        if goal.file is None:  # a summary of summaries.yaml, with the target it has there
+            if goal.name not in found:
+                raise SpecError(
+                    f"{goal.where}: the run's packages have no summary of that name (models/summaries.yaml); write "
+                    f"it here, with summary:, file: and tolerance:"
+                )
+            pkg = found[goal.name]
+            if goal.name not in pkg.targets:
+                raise SpecError(
+                    f"{goal.where}: the summary has no target in {pkg.name}/models/summaries.yaml; give it one here, "
+                    f"such as {{file: {goal.name}.csv, tolerance: 0.01}} with the CSV beside {calibration.FILE}"
+                )
+            out[goal.name] = pkg.name
+            continue
+        file = cal.file.parent / goal.file
+        if not file.is_file():
+            raise SpecError(
+                f"{goal.where}: no file {goal.file} beside {calibration.FILE} "
+                f"({calibration.FOLDER}/{cal.name}/): file: is the target's CSV"
+            )
+        body = {"tolerance": goal.tolerance, "value": goal.value, "source": goal.source}
+        target = one_target(goal.name, body, file, goal.where)
+        if goal.summary is None:  # a summary of summaries.yaml, with its target here
+            if goal.name not in found:
+                raise SpecError(
+                    f"{goal.where}: the run's packages have no summary of that name; write the summary here too, "
+                    f"under summary:, such as summary: {{from: tours, share_of: tour_mode}}"
+                )
+            pkg = found[goal.name]
+            if pkg.targets.get(goal.name, target) != target:
+                raise SpecError(
+                    f"{goal.where}: {goal.name} has a target in {pkg.name}/models/summaries.yaml already; leave "
+                    f"file: out to fit that one"
+                )
+        else:
+            s = summaries._parse(goal.name, goal.summary, f"{goal.where}.summary")
+            if s.kind == "python":
+                raise SpecError(
+                    f"{goal.where}.summary: a Python summary goes in models/summaries.yaml, beside its code; "
+                    f"name it here"
+                )
+            if s.table not in decl.entities:
+                raise SpecError(f"{goal.where}.summary: from: {s.table!r} is not a table of the project")
+            if goal.name in found:
+                pkg = found[goal.name]
+                if pkg.summaries[goal.name] != s or pkg.targets.get(goal.name) != target:
+                    raise SpecError(
+                        f"{goal.where}: {pkg.name}/models/summaries.yaml has a summary {goal.name} already; leave "
+                        f"summary: out to use it, or give this target another name"
+                    )
+                out[goal.name] = pkg.name
+                continue
+            home = (homes or {}).get(goal.name)
+            if home is None:  # where the model it follows is, else the run's last package
+                by = drivers(project, {goal.name: s})[0][goal.name]
+                home = by[0].package if by else project.plan.steps[-1][0]
+            pkg = decl.packages[home]
+            pkg.summaries[goal.name] = s
+            found[goal.name] = pkg
+        pkg.targets[goal.name] = target
+        out[goal.name] = pkg.name
+    return out
+
+
+def matched(
+    project: Any, cal: Calibration, homes: dict[str, str] | None = None
+) -> tuple[list[Matched], list[Reported], dict[str, str]]:
+    """(the calibration's fitted targets in the order written, the ones only reported, {target: its package}),
+    each with its summary and target. The targets the file writes itself are given to the project (declare)."""
+    homes = declare(project, cal, homes)
     out: list[Matched] = []
+    reported: list[Reported] = []
     first = 0
-    for entry in cal.match:
-        where = f"{cal.label}: match: {entry.summary}"
-        if entry.summary not in found:
-            raise SpecError(f"{where}: the run's packages have no summary of that name (models/summaries.yaml)")
-        pkg, s = found[entry.summary]
-        target = pkg.targets.get(entry.summary)
-        if target is None:
-            raise SpecError(
-                f"{where}: the summary has no target; give it one under targets: in {pkg.name}/models/summaries.yaml, "
-                f"such as {entry.summary}: {{file: targets/{entry.summary}.csv, tolerance: 0.01}}"
-            )
-        if s.kind == "python" or s.stat in ("min", "max"):
-            what = "a Python summary" if s.kind == "python" else f"a summary's {s.stat}"
-            raise SpecError(
-                f"{where}: {what} cannot be worked out from probabilities; match shares, bins, counts, sums or means"
-            )
-        if target.column(s) not in ("share", "count", "sum", "mean"):
-            raise SpecError(
-                f"{where}: its target is for the column {target.column(s)!r}; match share, count, sum or mean"
-            )
+    for goal in cal.targets:
+        where = goal.where
+        pkg = project.declarations.packages[homes[goal.name]]
+        s, target = pkg.summaries[goal.name], pkg.targets[goal.name]
         rows = target.rows(s)
         groups = target.groups(s, rows.columns)
         named = [c for c in groups if c not in ("lo", "hi")] if s.kind == "bins" else groups
         labels = [
             ", ".join([*(str(r[c]) for c in named), *([f"{r['lo']:g} to {r['hi']:g}"] if s.kind == "bins" else [])])
-            or entry.summary
+            or goal.name
             for r in rows.iter_rows(named=True)
         ]
-        out.append(Matched(entry.summary, pkg.name, s, target, rows, entry.weight, first, labels))
+        if not goal.objective:
+            target.column(s)
+            reported.append(Reported(goal.name, pkg.name, s, target, rows, labels))
+            continue
+        if s.kind == "python" or s.stat in ("min", "max"):
+            what = "a Python summary" if s.kind == "python" else f"a summary's {s.stat}"
+            raise SpecError(
+                f"{where}: {what} cannot be worked out from probabilities; fit shares, bins, counts, sums or means "
+                f"(objective: false reports it against its target without fitting it)"
+            )
+        if target.column(s) not in ("share", "count", "sum", "mean"):
+            raise SpecError(
+                f"{where}: its target is for the column {target.column(s)!r}; fit share, count, sum or mean"
+            )
+        out.append(Matched(goal.name, pkg.name, s, target, rows, goal.weight, first, labels, goal.loss))
         first += rows.height
-    return out
+    return out, reported, homes
 
 
 # ---------------------------------------------------------------------------- the plan of a calibration
@@ -346,6 +438,13 @@ class Plan:
     start: int  # the place in the run of the first step that reads a file the shifts change
     readers: list[str]  # the steps that read one, as package.label
     notes: list[str] = field(default_factory=list)
+    reported: list[Reported] = field(default_factory=list)  # the targets with objective: false
+    homes: dict[str, str] = field(default_factory=dict)  # target -> the package its summary is in
+    stop: int = 0  # the place in the run a pass stops before (the run's length: a pass runs to the end)
+    whole: bool = True  # a pass runs to the run's end, so the best pass is itself the run saved
+    # shift -> the fitted targets that can answer it: those worked out from a model at or after the first step
+    # that reads a file the shift changes (sensitivity.csv of a run says by how much)
+    linked: dict[str, list[str]] = field(default_factory=dict)
 
     @property
     def listed(self) -> list[Driver]:
@@ -398,17 +497,21 @@ def plan(project: Any, cal: Calibration) -> Plan:
                 )
     changed = set(files.values())
     readers = []
+    first_read: dict[Path, int] = {}  # each changed file -> the place in the run of the first step that reads it
     for position, pkg, step in _model_steps(project):
         compiled = project.compiled(step)[1]
-        if changed & set(coefficient_files(compiled)):
+        read = changed & set(coefficient_files(compiled))
+        if read:
             readers.append((position, f"{pkg.name}.{step.label}"))
+        for path in read:
+            first_read.setdefault(path, position)
     if not readers:
         raise SpecError(f"{cal.label}: no step of the run reads a coefficients file the shifts change")
     start = readers[0][0]
     loop = project.plan.loop_of(start)
     if loop is not None:  # a checkpoint cannot be taken inside a loop: the passes start before it
         start = loop.first
-    wanted = matched(project, cal)
+    wanted, reported, homes = matched(project, cal)
     found_drivers, more = drivers(project, {m.name: m.summary for m in wanted})
     notes += more
     for m in wanted:
@@ -417,23 +520,24 @@ def plan(project: Any, cal: Calibration) -> Plan:
             if why:  # a model writes what the summary reads, but a call cannot stand in for it
                 looped = any("is inside a loop" in n for n in why)
                 raise SpecError(
-                    f"{cal.label}: match: {'; '.join(why)}. A matched summary needs a model whose probabilities it "
+                    f"{cal.label}: targets: {'; '.join(why)}. A fitted target needs a model whose probabilities it "
                     f"can be worked out from"
                     + (
-                        ": give the calibration a `flow:` of project.yaml's run: that runs the models without the loop"
+                        ": give the calibration run: {flow: NAME}, a flow of project.yaml's run: without the loop"
                         if looped
                         else ""
                     )
                 )
             raise SpecError(
-                f"{cal.label}: match: {m.name}: no model that a call can stand in for writes a column of "
-                f"{m.summary.table} that the summary reads, so it cannot be worked out from probabilities. Match a "
-                f"summary of the table a model chooses on (the model's choosers), by the column the model writes"
+                f"{cal.label}: targets.{m.name}: no model that a call can stand in for writes a column of "
+                f"{m.summary.table} that the summary reads, so it cannot be worked out from probabilities. Fit a "
+                f"summary of the table a model chooses on (the model's choosers), by the column the model writes; "
+                f"objective: false reports any other against its target"
             )
         early = [d.name for d in found_drivers[m.name] if d.position < start]
         if early and len(early) == len(found_drivers[m.name]):
             raise SpecError(
-                f"{cal.label}: match: {m.name}: follows {', '.join(early)}, which no shift reaches: the first step "
+                f"{cal.label}: targets.{m.name}: follows {', '.join(early)}, which no shift reaches: the first step "
                 f"that reads a changed file is {readers[0][1]}, later in the run"
             )
     known = {name for pkg in project.declarations.packages.values() for name in pkg.summaries}
@@ -446,15 +550,68 @@ def plan(project: Any, cal: Calibration) -> Plan:
         ]  # a loop between is run whole each pass; say so, as it is slow
         if between:
             notes.append(f"each pass runs the loop {between[0].settings.name} whole before {d.name}")
-    at = Plan(cal, found, files, wanted, found_drivers, start, [r for _, r in readers], notes)
+    stop = _stop(project, cal, found_drivers, start, notes)
+    linked = {}
+    for shift in found:
+        reached = min(first_read[files[c.model]] for c in shift.cells)
+        linked[shift.name] = [m.name for m in wanted if any(d.position >= reached for d in found_drivers[m.name])]
+    at = Plan(
+        cal,
+        found,
+        files,
+        wanted,
+        found_drivers,
+        start,
+        [r for _, r in readers],
+        notes,
+        reported,
+        homes,
+        stop,
+        stop >= len(project.plan),
+        linked,
+    )
     for name in sorted(at.follows):
         by = ", ".join(d.name for d in found_drivers[name] if not d.prices)
         notes.append(
             f"{name} follows the run: {by} finds its shadow prices by simulation, which sends choosers to choose "
-            f"again, so the values the run drew are matched and the probabilities say only how they answer a "
+            f"again, so the values the run drew are fitted and the probabilities say only how they answer a "
             f"shift. Expect more passes"
         )
     return at
+
+
+def _stop(project: Any, cal: Calibration, found: dict[str, list[Driver]], start: int, notes: list[str]) -> int:
+    """The place in the run a pass stops before: after run: through:, or after the last model a fitted target is
+    worked out from. A loop is run whole, so a stop inside one is after it."""
+    run_plan = project.plan
+    last = max(d.position for by in found.values() for d in by)
+    after = last
+    if cal.through is not None:
+        where = f"{cal.label}: run: through: {cal.through}"
+        try:
+            pkg, step = project.step(cal.through, models_only=False)
+        except KeyError:
+            labels = [project._label_at(k) for k in range(len(run_plan))]
+            near = difflib.get_close_matches(cal.through, labels, n=3)
+            raise SpecError(
+                f"{where}: the run has no step of that name" + (f"; closest: {', '.join(near)}" if near else "")
+            ) from None
+        at = run_plan.position(pkg.name, pkg.steps.index(step))
+        if at is None:
+            raise SpecError(f"{where}: the step is not in the run")
+        if at < last:
+            late = next(d for by in found.values() for d in by if d.position == last)
+            needs = next(name for name, by in found.items() if late in by)
+            raise SpecError(
+                f"{where}: a pass would stop before {late.name}, which the target {needs} is worked out from; "
+                f"name {late.name} or a later step, or leave through: out"
+            )
+        after = at
+    loop = run_plan.loop_of(after)
+    if loop is not None:
+        after = loop.last
+        notes.append(f"a pass stops after the loop {loop.settings.name}, which holds {project._label_at(after)}")
+    return max(after + 1, start + 1)
 
 
 def describe(project: Any, at: Plan) -> list[str]:
@@ -463,11 +620,20 @@ def describe(project: Any, at: Plan) -> list[str]:
     shown = ", ".join(at.readers[:4]) + (f" and {len(at.readers) - 4} more" if len(at.readers) > 4 else "")
     lines = [
         f"{len(at.shifts)} shifts on {sum(len(s.cells) for s in at.shifts)} cells of {files}",
-        f"a pass reruns from {project._label_at(at.start)}; {len(at.readers)} steps read a changed file: {shown}",
+        f"a pass reruns from {project._label_at(at.start)}"
+        + (
+            " to the end of the run"
+            if at.whole
+            else f" and stops after {project._label_at(at.stop - 1)}; the pass kept runs on to the end and is saved"
+        )
+        + f"; {len(at.readers)} steps read a changed file: {shown}",
     ]
     for m in at.matched:
         models = ", ".join(d.name for d in at.drivers[m.name])
-        lines.append(f"match {m.name}: {m.rows.height} target rows, worked out from the probabilities of {models}")
+        loss = "" if m.loss == "squared" else f", {m.loss} loss"
+        lines.append(f"target {m.name}: {m.rows.height} rows{loss}, worked out from the probabilities of {models}")
+    for r in at.reported:
+        lines.append(f"target {r.name}: {r.rows.height} rows, reported and not fitted (objective: false)")
     if at.cal.method.use != "newton":
         lines.append(f"method: {at.cal.method.shown}")
     return lines + [f"note: {n}" for n in at.notes]
@@ -491,7 +657,7 @@ class Pass:
 
         self.project, self.plan, self.x = project, at, np.asarray(values, float).copy()
         t = time.perf_counter()
-        self.calls = _walk(project, at.listed)
+        self.calls = _walk(project, at.listed, at.stop)
         self.views = {
             m.name: View(project, m.package, m.summary, [(d, self.calls[d.name]) for d in at.drivers[m.name]])
             for m in at.matched
@@ -510,6 +676,21 @@ class Pass:
         self._kept: dict[str, dict[tuple, np.ndarray]] = {name: {} for name in self.calls}
         self.evaluations = 0
         self.offset = np.zeros(sum(m.rows.height for m in at.matched))  # see follow
+        self._drawn: np.ndarray | None = None
+
+    @property
+    def whole(self) -> bool:
+        """Whether the pass's project has run to the end of the run."""
+        return self.project._upto is None
+
+    def finish(self) -> float:
+        """Run the pass's project on to the end of the run; the seconds it took. What the pass kept is as it was."""
+        if self.whole:
+            return 0.0
+        self.drawn_values()  # as the pass left them, before the steps after it run
+        t = time.perf_counter()
+        self.project.finish()
+        return time.perf_counter() - t
 
     def follow(self, names: set[str]) -> None:
         """Have these summaries follow the run: their values are the ones the run drew, moved by what the
@@ -524,9 +705,18 @@ class Pass:
                 self.offset[m.places] = gap[m.places]
 
     def drawn_values(self) -> np.ndarray:
-        """The matched values as the run drew them."""
-        tables = self.drawn()
-        return np.concatenate([m.values(tables[m.name]) for m in self.plan.matched])
+        """The fitted values as the pass drew them, where it stopped."""
+        if self._drawn is None:
+            project = self.project
+            skims = project.world.current_skims()
+            packages = project.declarations.packages
+            self._drawn = np.concatenate(
+                [
+                    m.values(summaries.compute(m.summary, packages[m.package], project.summary_table, skims))
+                    for m in self.plan.matched
+                ]
+            )
+        return self._drawn
 
     def probabilities(self, x: np.ndarray) -> dict[str, np.ndarray]:
         out = {}
@@ -561,12 +751,16 @@ class Pass:
         if np.isnan(out).any():
             m = next(m for m in self.plan.matched if np.isnan(out[m.places]).any())
             row = m.labels[int(np.flatnonzero(np.isnan(out[m.places]))[0])]
-            raise DataError(f"{self.plan.cal.label}: match: {m.name}: the run has no rows for the target row {row}")
+            raise DataError(f"{self.plan.cal.label}: targets.{m.name}: the run has no rows for the target row {row}")
         return out
 
     def drawn(self) -> dict[str, pl.DataFrame]:
-        """Every summary of the run as the run drew it: name -> table."""
-        return {name: t for tables in self.project.summaries_by_package().values() for name, t in tables.items()}
+        """Every summary of the run as the run drew it: name -> table. For a pass that ran to the run's end."""
+        return _drawn(self.project)
+
+
+def _drawn(project: "Project") -> dict[str, pl.DataFrame]:
+    return {name: t for tables in project.summaries_by_package().values() for name, t in tables.items()}
 
 
 def _with_rows(compiled, rows):
@@ -575,9 +769,10 @@ def _with_rows(compiled, rows):
     return with_rows_all(compiled, rows)
 
 
-def _walk(project: "Project", listed: list[Driver]) -> dict[str, "ModelCall"]:
-    """Run the project on to its end, keeping the call of each listed model: its choosers and tables as the step
-    found them, bound once the step has run (its shadow prices are then the ones the run settled on)."""
+def _walk(project: "Project", listed: list[Driver], stop: int) -> dict[str, "ModelCall"]:
+    """Run the project on to the place `stop` of the run (its end: to the end), keeping the call of each listed
+    model: its choosers and tables as the step found them, bound once the step has run (its shadow prices are then
+    the ones the run settled on)."""
     calls: dict[str, ModelCall] = {}
     run_plan = project.plan
     finished = False
@@ -587,15 +782,17 @@ def _walk(project: "Project", listed: list[Driver]) -> dict[str, "ModelCall"]:
         call = project.model(d.name, sample="run" if d.destination else None, shadow="run" if d.prices else None)
         call._prepared  # noqa: B018  the rows and tables, read now
         if d.position + 1 < len(run_plan):
-            name, i = run_plan.steps[d.position + 1]
-            project.run_until_at(project.declarations.packages[name], i)
+            project.run_to(d.position + 1)  # the model's own step, and no loop that starts after it
         else:
             project.finish()
             finished = True
         call._bound  # noqa: B018
         calls[d.name] = call
     if not finished:
-        project.finish()
+        if stop >= len(run_plan):
+            project.finish()
+        else:
+            project.run_to(stop)
     return calls
 
 
@@ -618,15 +815,16 @@ class Row:
 class Result:
     plan: Plan
     x: np.ndarray  # the shift values kept
-    before: np.ndarray  # the matched values of pass 1, from probabilities
+    before: np.ndarray  # the fitted values of pass 1, from probabilities
     after: np.ndarray  # and of the pass kept
-    table: np.ndarray | None  # how each matched value answers each shift (None: nothing was solved)
+    table: np.ndarray | None  # how each fitted value answers each shift (None: nothing was solved)
     passes: list[Row]
     reason: str
-    drawn_before: dict[str, pl.DataFrame]
-    drawn_after: dict[str, pl.DataFrame]
-    project: "Project"  # the pass kept, run to its end
+    drawn_before: dict[str, pl.DataFrame]  # every summary as pass 1 drew it (empty: pass 1 stopped early)
+    drawn_after: dict[str, pl.DataFrame]  # and as the run saved drew it
+    project: "Project"  # the run saved: the kept pass's shifts, run to the end
     scenario: Path | None
+    kept: int = 1  # the pass whose shifts are kept
 
     @property
     def target(self) -> np.ndarray:
@@ -645,10 +843,12 @@ def run(
     say=print,
     passes: int | None = None,
     run_id: str | None = None,
+    into: Path | None = None,
     **options,
 ) -> Result:
     """Calibrate: see the module's note. decl: the project (ProjectDecl, no scenario); work: a folder for the
-    checkpoint and each pass's files, cleared at the end; options: the run's options (households=...)."""
+    checkpoint and each pass's files, cleared at the end; into: the folder the full run at the end writes to, the
+    one it is then saved in (left out: a folder of work); options: the run's options (households=...)."""
     from .project import SAVED_RUN_OPTION, Project
 
     root = decl.root
@@ -663,9 +863,10 @@ def run(
     target = np.concatenate([m.rows["target"].to_numpy() for m in at.matched])
     tolerance = np.concatenate([m.rows["tolerance"].to_numpy() for m in at.matched])
     weight = np.concatenate([np.full(m.rows.height, m.weight) for m in at.matched])
+    absolute = np.concatenate([np.full(m.rows.height, m.loss == "absolute") for m in at.matched])
     lo, hi = np.array([s.lo for s in at.shifts]), np.array([s.hi for s in at.shifts])
     far = lambda v: np.abs((v - target) / tolerance)  # noqa: E731
-    cost = lambda v: float((weight * far(v) ** 2).sum())  # noqa: E731
+    cost = lambda v: loss(v - target, tolerance, weight, absolute)  # noqa: E731
     say(f"calibrating {cal.name}")
     for line in describe(project, at):
         say(f"  {line}")
@@ -680,7 +881,7 @@ def run(
     follows = at.follows
     current.follow(follows)
     values = current.values(x)
-    before, drawn_before = values, current.drawn()
+    before, drawn_before = values, {}
     best, best_values, best_number = current, values, 1
     table: np.ndarray | None = None
     learned = np.zeros((target.size, k))  # what reruns showed of the shifts' effect upstream of the calls
@@ -689,6 +890,13 @@ def run(
     spsa_state = SpsaState.start(int(options.pop("seed"))) if cal.method.use == "spsa" else None
     rows = [Row(1, float(far(values).max()), int((far(values) <= 1).sum()), target.size, current.seconds)]
     say(_said(rows[-1]))
+    if not at.whole and (cal.watch or at.reported):
+        # what is watched, and a target that is only reported, are read from a full run: before, this one
+        seconds = current.finish()
+        rows[-1].note = f"run on to the end for the values before: {seconds:.1f} s"
+        say(f"  pass 1 ran on to the end of the run, for what is watched or reported before ({seconds:.1f} s)")
+    if current.whole:
+        drawn_before = current.drawn()
     reason = "passes"
     scenario: Path | None = None
     while True:
@@ -707,10 +915,22 @@ def run(
 
         if spsa_state is not None:
             solved: Solved = spsa(
-                expected, x, lo, hi, target, tolerance, weight, at=values, state=spsa_state, **options
+                expected,
+                x,
+                lo,
+                hi,
+                target,
+                tolerance,
+                weight,
+                at=values,
+                state=spsa_state,
+                absolute=absolute,
+                **options,
             )
         else:
-            solved = solve(expected, x, lo, hi, target, tolerance, weight, table=table, at=values, **options)
+            solved = solve(
+                expected, x, lo, hi, target, tolerance, weight, table=table, at=values, absolute=absolute, **options
+            )
         rows[-1].solve_calls = current.evaluations - calls_before
         rows[-1].solve_seconds = time.perf_counter() - t
         move = solved.x - x
@@ -725,6 +945,7 @@ def run(
         scenario = calibration.write_scenario(root, cal, calibration.rows(at.shifts, solved.x), f"pass {len(rows) + 1}")
         into = work / f"pass{len(rows) + 1}"
         project = Project.resume(checkpoint, into, scenario=cal.name if scenario is not None else None)
+        declare(project, cal, at.homes)
         if best is not current:
             del current  # the pass before, unless it is the best so far
         current = Pass(project, at, solved.x)
@@ -758,7 +979,26 @@ def run(
     if best is not current:  # an earlier pass was nearer: its shifts are the ones kept
         rows[-1].note = f"pass {best_number} is kept"
     kept = calibration.write_scenario(root, cal, calibration.rows(at.shifts, best.x), _why(reason))
-    return Result(at, best.x, before, best_values, table, rows, reason, drawn_before, best.drawn(), best.project, kept)
+    project = best.project
+    if not best.whole:  # the passes stopped early: one full run with the kept shifts is the run saved
+        t = time.perf_counter()
+        if best is current:  # the last pass ran under these very shifts: it runs on from where it stopped
+            best.finish()
+        else:  # an earlier pass is kept: from the checkpoint again, with its shifts
+            project = Project.resume(
+                checkpoint,
+                work / "full" if into is None else Path(into),
+                scenario=cal.name if kept is not None else None,
+            )
+            declare(project, cal, at.homes)
+            project.finish()
+        seconds = time.perf_counter() - t
+        note = f"run on to the end, the run saved: {seconds:.1f} s"
+        rows[best_number - 1].note = "; ".join(n for n in (rows[best_number - 1].note, note) if n)
+        say(f"pass {best_number} is kept and run to the end, the run that is saved ({seconds:.1f} s)")
+    return Result(
+        at, best.x, before, best_values, table, rows, reason, drawn_before, _drawn(project), project, kept, best_number
+    )
 
 
 def _said(row: Row) -> str:
@@ -770,7 +1010,7 @@ def _said(row: Row) -> str:
 
 def _why(reason: str) -> str:
     return {
-        "inside": "every matched value is inside its tolerance",
+        "inside": "every fitted target row is inside its tolerance",
         "passes": "stopped at the passes allowed",
         "limits": "a shift is at its limit and the others can do no more",
         "settled": "no move of the shifts brings the values nearer",
@@ -818,18 +1058,31 @@ def write(result: Result, folder: Path) -> Path:
         orient="row",
     )
     cells.write_csv(out / "cells.csv")
-    target, tolerance = result.target, result.tolerance
+    calibration.table(
+        at.shifts, {model: _shown(path, result.project) for model, path in at.files.items()}, at.linked
+    ).write_csv(out / "parameters.csv")
+    # the fitted rows from probabilities, then the rows only reported, as the full runs drew them
+    reported = [
+        (r, r.values(result.drawn_before.get(r.name)), r.values(result.drawn_after.get(r.name))) for r in at.reported
+    ]
+    target = np.concatenate([result.target, *(r.rows["target"].to_numpy() for r, _, _ in reported)])
+    tolerance = np.concatenate([result.tolerance, *(r.rows["tolerance"].to_numpy() for r, _, _ in reported)])
+    before = np.concatenate([result.before, *(b for _, b, _ in reported)])
+    after = np.concatenate([result.after, *(a for _, _, a in reported)])
+    every: list[Matched | Reported] = [*at.matched, *at.reported]
     targets = pl.DataFrame(
         {
-            "summary": [m.name for m in at.matched for _ in m.labels],
-            "row": [label for m in at.matched for label in m.labels],
+            "summary": [m.name for m in every for _ in m.labels],
+            "row": [label for m in every for label in m.labels],
+            "objective": [isinstance(m, Matched) for m in every for _ in m.labels],
+            "loss": [m.loss if isinstance(m, Matched) else "" for m in every for _ in m.labels],
             "target": target,
             "tolerance": tolerance,
-            "before": result.before,
-            "after": result.after,
-            "gap_before": result.before - target,
-            "gap_after": result.after - target,
-            "inside": np.abs(result.after - target) <= tolerance,
+            "before": before,
+            "after": after,
+            "gap_before": before - target,
+            "gap_after": after - target,
+            "inside": np.abs(after - target) <= tolerance,
         }
     )
     targets.write_csv(out / "targets.csv")
@@ -847,8 +1100,10 @@ def write(result: Result, folder: Path) -> Path:
     )
     passes.write_csv(out / "passes.csv")
     if result.table is not None:
-        sensitivity = targets.select("summary", "row").with_columns(
-            pl.Series(s.name, result.table[:, j]) for j, s in enumerate(at.shifts)
+        sensitivity = (
+            targets.filter(pl.col("objective"))
+            .select("summary", "row")
+            .with_columns(pl.Series(s.name, result.table[:, j]) for j, s in enumerate(at.shifts))
         )
         sensitivity.write_csv(out / "sensitivity.csv")
     watched = {}

@@ -68,8 +68,20 @@ settings (the extension's page says how), so the step names none; it takes `with
 
 ## Stages
 
-A long run order reads better in named parts. `stage:` on a step of any kind starts
-one, and it runs until the next `stage:`:
+A long run order reads better in named parts. Write `steps:` as a mapping of each stage
+to its steps, in order:
+
+```yaml
+uses: activitysim
+steps:
+  long_term: [school_location, workplace_location]   # each: models/<name>.yaml, with its settings under step:
+  vehicles: [auto_ownership]
+```
+
+A name in the list is a step whose settings are in its own file
+([packages](https://cg.amarin.dev/concepts/packages.html#extensions)); a step written out in full can sit in the
+same list. In a `steps:` that is a list, `stage:` on a step of any kind starts a stage, and
+it runs until the next `stage:`:
 
 ```yaml
 steps:
@@ -160,7 +172,7 @@ that compute utilities for made-up rows, not for reading or writing this world.
 
 ## Options
 
-A step's settings go under `with:` in package.yaml, and the function reads them from
+A step's settings go under `with:` (in package.yaml, or in the `step:` block of the step's own file), and the function reads them from
 `step.step.options["with"]`. Names of skims, columns and other steps belong there,
 not in the Python:
 

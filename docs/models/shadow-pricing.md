@@ -19,10 +19,8 @@ shadow_pricing:
 ```
 
 ```yaml
-# package.yaml (the step): ActivitySim's simulation method, as the MTC example runs it
-- use: activitysim.workplace_location
-  spec: models/workplace_location.yaml
-  with: {shadow_pricing: {method: simulation}}
+# models/workplace_location.yaml (the step's settings): ActivitySim's simulation method, as the MTC example runs it
+step: {with: {shadow_pricing: {method: simulation}}}
 ```
 
 ActivitySim's methods are the default for location models. The core's `expected` method

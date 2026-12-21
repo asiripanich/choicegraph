@@ -66,8 +66,8 @@ To edit a spec or a coefficients file, use the `choicegraph-specs` skill.
    the message: it names the file and line. A column that no table has means an annotate or
    preprocessor row was not converted or an input is missing a column.
 6. **Write the final tables.** Add a step as the last item of the `steps:` list of
-   `packages/activitysim/package.yaml` (same indentation as the other `- model:` / `- use:` items; the
-   extension's starters list it the same way). The project has no
+   `packages/activitysim/package.yaml` (same indentation as the step names above it; a step written out
+   in full is valid beside names). The project has no
    `models/write_tables.yaml`, so name the tables inline; every column is written by default:
 
    ```yaml
@@ -81,7 +81,8 @@ To edit a spec or a coefficients file, use the `choicegraph-specs` skill.
    ```
 
    The run then writes `runs/NAME/outputs/activitysim/final_*.parquet`. To get ActivitySim's own column
-   names and order, copy a starter's `models/write_tables.yaml` instead (`reference/final-tables.md`).
+   names and order, copy a starter's `models/write_tables.yaml` and list the step by its name,
+   `- write_tables`, instead (`reference/final-tables.md`).
 
 ## Check the accuracy
 

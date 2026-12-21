@@ -1,14 +1,24 @@
-"""Calibration files: `calibrations/<name>.yaml`, which coefficients may move so that which summaries meet their
-targets.
+"""Calibration files: `calibrations/<name>/calibration.yaml`, one file that says what to run, which coefficients
+may move, the targets to meet and the method that finds the moves. Its target CSVs sit beside it.
 
-    # calibrations/work_modes.yaml
+    # calibrations/work_modes/calibration.yaml
     description: work tour mode shares to the 2023 survey
-    match: [work_tour_modes]                 # summaries that have a target (targets: in models/summaries.yaml)
-    adjust:
-      - rows: {tour_mode_choice: "ASC_*[work/*]"}   # cells of that model's coefficients file
-        per: alt                                    # one shift for each alternative
-        limit: [-2, 2]                              # how far a shift may go
-    watch: [tour_modes]                      # reported before and after, never matched
+    run: {through: tour_mode_choice}         # a pass stops after this model; one full run at the end is saved
+    parameters:
+      - rows: {tour_mode_choice: "ASC_*[work/*]"}   # cells of that model's coefficients file; or {re: "^ASC_"}
+        group: alt                                  # one shift for each alternative
+        move: [-2, 2]                               # how far a shift may go from the value now
+        bounds: [-20, 20]                           # where the value itself must stay
+        keep_sign: true                             # no cell crosses 0
+    targets:
+      work_tour_modes:                       # a summary written here, with its target CSV beside this file
+        summary: {from: tours, where: tour_type == 'work', share_of: tour_mode}
+        file: work_tour_modes.csv
+        tolerance: 0.01
+        loss: squared                        # or absolute
+        objective: true                      # false: reported against its target, never fitted
+      work_distance:                         # or the name of a summary with a target in models/summaries.yaml
+    watch: [tour_modes]                      # reported before and after, with no target
     passes: 6                                # reruns at most
     method: {use: newton}                    # or spsa, with its options under spsa: (core.calibration_solve)
 
@@ -19,8 +29,9 @@ does the finding; docs/calibration.md is the guide).
 
 A row pattern is a coefficient the way the spec reads it, `name[key/key]`, the last key the alternative for a
 coefficient read by alternative. `*` stands for any text in a name or a key, `a|b` for either, and a name alone
-takes every cell of that name. A pattern picks cells of the CSV as written: the row `asc,*` is one cell for each
-alternative it has a value for, and a shift moves that row for every chooser it serves.
+takes every cell of that name. `{re: TEXT}` is a regular expression instead, searched for in the cell written that
+way. A pattern picks cells of the CSV as written: the row `asc,*` is one cell for each alternative it has a value
+for, and a shift moves that row for every chooser it serves.
 """
 
 from __future__ import annotations
@@ -45,10 +56,14 @@ if TYPE_CHECKING:
     from .extends import Layer
 
 FOLDER = "calibrations"
-KEYS = ("description", "match", "adjust", "watch", "passes", "flow", "method")
-ADJUST_KEYS = ("rows", "per", "limit", "name")
-PER = ("name", "index", "alt")
-LIMIT = (-5.0, 5.0)  # of a shift, unless the entry says another
+FILE = "calibration.yaml"  # calibrations/<name>/calibration.yaml
+KEYS = ("description", "run", "parameters", "targets", "watch", "passes", "method")
+RUN_KEYS = ("flow", "through")
+PARAMETER_KEYS = ("rows", "group", "move", "bounds", "keep_sign", "name")
+TARGET_KEYS = ("summary", "file", "tolerance", "value", "source", "loss", "objective", "weight")
+GROUP = ("name", "index", "alt")  # group: one shift for each value of these; `one` for none, `each` for all three
+LOSSES = ("squared", "absolute")
+MOVE = (-5.0, 5.0)  # of a shift, unless the entry says another
 PASSES = 6
 DECIMALS = 6  # of a shift, as it is written
 # each method of method: with its options and what they are unless the file says (None: worked out in the solve)
@@ -74,21 +89,51 @@ _PATTERN = re.compile(r"^\s*([^\[\]\s]+)\s*(?:\[(.*)\])?\s*$")
 
 
 @dataclass(frozen=True)
-class Match:
-    summary: str
+class Goal:
+    """One entry of targets:. With `summary`, the summary is written here; with `file`, the target is the CSV beside
+    calibration.yaml; with neither, the name is a summary that has its target in models/summaries.yaml."""
+
+    name: str
+    summary: dict | None = None  # the summary as summaries.yaml would write it
+    file: str | None = None  # the target CSV, beside calibration.yaml
+    tolerance: object = None  # as written: 0.01 or 5%
+    value: str | None = None
+    source: str | None = None
+    loss: str = "squared"
+    objective: bool = True
     weight: float = 1.0
+    where: str = ""
 
 
 @dataclass(frozen=True)
-class Adjust:
-    """One entry of adjust:."""
+class Pattern:
+    """One row pattern: `name[key/key]` with `*` and `a|b`, or a regular expression."""
 
-    rows: dict[str, tuple[str, ...]]  # model -> its row patterns
-    per: tuple[str, ...]  # one shift for each value of these (none: one shift for all the cells)
-    lo: float
+    text: str
+    regex: bool = False
+
+    @property
+    def shown(self) -> str:
+        return f"re: {self.text}" if self.regex else self.text
+
+
+@dataclass(frozen=True)
+class Parameter:
+    """One entry of parameters:."""
+
+    rows: dict[str, tuple[Pattern, ...]]  # model -> its row patterns
+    group: tuple[str, ...]  # one shift for each value of these (none: one shift for all the cells)
+    lo: float  # move:, how far a shift may go
     hi: float
+    bounds: tuple[float | None, float | None] | None  # of a cell's value itself
+    keep_sign: bool
     name: str | None
     where: str
+
+    @property
+    def grouped(self) -> str:
+        """group: as the parameter table says it."""
+        return "one" if not self.group else "each" if len(self.group) == len(GROUP) else ", ".join(self.group)
 
 
 @dataclass(frozen=True)
@@ -111,21 +156,22 @@ class Calibration:
     name: str
     file: Path
     description: str | None
-    match: tuple[Match, ...]
-    adjust: tuple[Adjust, ...]
+    targets: tuple[Goal, ...]
+    parameters: tuple[Parameter, ...]
     watch: tuple[str, ...] = ()
     passes: int = PASSES
     flow: str | None = None
+    through: str | None = None  # run: {through: MODEL}: a pass stops after this step
     method: Method = Method()
 
     @property
     def label(self) -> str:
-        return f"{FOLDER}/{self.file.name}"
+        return f"{FOLDER}/{self.name}/{FILE}"
 
     @property
     def models(self) -> list[str]:
         """The models whose coefficients file it has rows of, in the order written."""
-        return list(dict.fromkeys(m for a in self.adjust for m in a.rows))
+        return list(dict.fromkeys(m for a in self.parameters for m in a.rows))
 
 
 @dataclass(frozen=True)
@@ -139,9 +185,14 @@ class Cell:
     value: float
 
     @property
-    def shown(self) -> str:
+    def written(self) -> str:
+        """The cell as a spec reads it and a pattern picks it: name[key/alternative]."""
         keys = [k for k in (self.index, self.alt) if k]
-        return f"{self.model}: {self.name}" + (f"[{KEY_SEP.join(keys)}]" if keys else "")
+        return self.name + (f"[{KEY_SEP.join(keys)}]" if keys else "")
+
+    @property
+    def shown(self) -> str:
+        return f"{self.model}: {self.written}"
 
 
 @dataclass(frozen=True)
@@ -149,20 +200,21 @@ class Shift:
     """One number the solve finds, added to each of its cells."""
 
     name: str
-    lo: float
+    lo: float  # how far it may go: the entry's move:, cut to what bounds: and keep_sign: leave
     hi: float
     cells: tuple[Cell, ...]
+    entry: Parameter | None = None
 
 
 def names(chain: list[Layer]) -> list[str]:
-    return sorted({p.stem for layer in chain for p in (layer.folder / FOLDER).glob("*.yaml")})
+    return sorted({p.parent.name for layer in chain for p in (layer.folder / FOLDER).glob(f"*/{FILE}")})
 
 
 def read(chain: list[Layer], name: str) -> Calibration:
-    """The calibration called `name`, from the first project of the chain that has calibrations/<name>.yaml."""
+    """The calibration called `name`, from the first project of the chain that has calibrations/<name>/calibration.yaml."""
     if not _NAME.fullmatch(name) or name.endswith((".yaml", ".yml")):
-        raise SpecError(f"calibrate {name!r}: name a file of {FOLDER}/ without .yaml (letters, digits, '-', '_', '.')")
-    rel = Path(FOLDER) / f"{name}.yaml"
+        raise SpecError(f"calibrate {name!r}: name a folder of {FOLDER}/ (letters, digits, '-', '_', '.')")
+    rel = Path(FOLDER) / name / FILE
     path = extends.find(chain, rel)
     if path is None:
         have = names(chain)
@@ -174,16 +226,16 @@ def read(chain: list[Layer], name: str) -> Calibration:
                 if near
                 else f"; it has {', '.join(have)}"
                 if have
-                else "; write the file: match: the summaries to meet, adjust: the coefficient rows that may move"
+                else "; write the file: targets: the summaries to meet, parameters: the coefficient rows that may move"
             )
         )
     return parse(load_yaml(path.read_text()), name, path)
 
 
 def parse(raw, name: str, path: Path) -> Calibration:
-    where = f"{FOLDER}/{name}.yaml"
+    where = f"{FOLDER}/{name}/{FILE}"
     if not isinstance(raw, dict) or not raw:
-        raise SpecError(f"{where}: a calibration holds match: and adjust: (and {', '.join(KEYS[3:])})")
+        raise SpecError(f"{where}: a calibration holds targets: and parameters: (and {', '.join(KEYS[:2] + KEYS[4:])})")
     for key in raw:
         if key not in KEYS:
             close = difflib.get_close_matches(str(key), KEYS, n=1)
@@ -194,42 +246,121 @@ def parse(raw, name: str, path: Path) -> Calibration:
     description = raw.get("description")
     if description is not None and not isinstance(description, str):
         raise SpecError(f"{where}: description: is text")
-    match = []
-    for i, entry in enumerate(_listed(raw.get("match"))):
-        at = f"{where}: match[{i}]"
-        if isinstance(entry, str):
-            match.append(Match(entry))
-        elif isinstance(entry, dict) and isinstance(entry.get("summary"), str) and set(entry) <= {"summary", "weight"}:
-            weight = entry.get("weight", 1.0)
-            if isinstance(weight, bool) or not isinstance(weight, (int, float)) or not weight > 0:
-                raise SpecError(f"{at}: weight: is a number above 0; got {weight!r}")
-            match.append(Match(entry["summary"], float(weight)))
-        else:
-            raise SpecError(f"{at}: is a summary's name, or {{summary: name, weight: 2}}")
-    if not match:
-        raise SpecError(f"{where}: needs match:, the summaries to meet; each has a target (targets: in summaries.yaml)")
-    if len({m.summary for m in match}) < len(match):
-        raise SpecError(f"{where}: match: names a summary twice")
-    adjust = [_adjust(entry, f"{where}: adjust[{i}]") for i, entry in enumerate(_listed(raw.get("adjust")))]
-    if not adjust:
+    flow, through = _run(raw.get("run"), f"{where}: run")
+    targets = _targets(raw.get("targets"), where)
+    if not any(g.objective for g in targets):
         raise SpecError(
-            f"{where}: needs adjust:, the coefficient rows that may move, such as "
+            f"{where}: needs targets:, the summaries to meet, such as work_modes: {{summary: {{from: tours, "
+            f"share_of: tour_mode}}, file: work_modes.csv, tolerance: 0.01}}"
+            + ("; every one it has says objective: false, so there is nothing to fit" if targets else "")
+        )
+    parameters = [
+        _parameter(entry, f"{where}: parameters[{i}]") for i, entry in enumerate(_listed(raw.get("parameters")))
+    ]
+    if not parameters:
+        raise SpecError(
+            f"{where}: needs parameters:, the coefficient rows that may move, such as "
             f'- rows: {{tour_mode_choice: "ASC[work/*]"}}'
         )
     watch = _listed(raw.get("watch"))
     if not all(isinstance(w, str) for w in watch):
         raise SpecError(f"{where}: watch: lists summaries by name")
-    both = sorted({m.summary for m in match} & set(watch))
+    both = sorted({g.name for g in targets} & set(watch))
     if both:
-        raise SpecError(f"{where}: {', '.join(both)} is under match: and watch:; a summary is matched or only watched")
+        raise SpecError(f"{where}: {', '.join(both)} is under targets: and watch:; a summary is one or the other")
     passes = raw.get("passes", PASSES)
     if isinstance(passes, bool) or not isinstance(passes, int) or passes < 1:
         raise SpecError(f"{where}: passes: is a whole number of reruns, 1 or more; got {passes!r}")
-    flow = raw.get("flow")
-    if flow is not None and not isinstance(flow, str):
-        raise SpecError(f"{where}: flow: is the name of a flow of project.yaml's run:")
     method = _method(raw.get("method"), f"{where}: method")
-    return Calibration(name, path, description, tuple(match), tuple(adjust), tuple(watch), passes, flow, method)
+    return Calibration(
+        name, path, description, tuple(targets), tuple(parameters), tuple(watch), passes, flow, through, method
+    )
+
+
+def _run(raw, where: str) -> tuple[str | None, str | None]:
+    """run: {flow: NAME, through: MODEL}: the flow of project.yaml's run: a pass runs, and the step it stops after."""
+    if raw is None:
+        return None, None
+    if not isinstance(raw, dict) or set(raw) - set(RUN_KEYS):
+        raise SpecError(
+            f"{where}: takes through:, the model a pass stops after, and flow:, a flow of project.yaml's run:"
+        )
+    for key in RUN_KEYS:
+        if raw.get(key) is not None and (not isinstance(raw[key], str) or not raw[key].strip()):
+            what = "the name of a step of the run" if key == "through" else "the name of a flow of project.yaml's run:"
+            raise SpecError(f"{where}: {key}: is {what}")
+    return raw.get("flow"), raw.get("through")
+
+
+def _targets(raw, where: str) -> list[Goal]:
+    """targets: a mapping of each target's name to its settings, or a list of names of summaries.yaml."""
+    if raw is None:
+        return []
+    if isinstance(raw, (list, tuple)) and all(isinstance(n, str) for n in raw):
+        raw = dict.fromkeys(raw)
+    if not isinstance(raw, dict):
+        raise SpecError(
+            f"{where}: targets: maps a name to its target, such as work_modes: {{summary: {{from: tours, share_of: "
+            f"tour_mode}}, file: work_modes.csv, tolerance: 0.01}}, or lists summaries that have a target in "
+            f"summaries.yaml"
+        )
+    out = []
+    for name, body in raw.items():
+        at = f"{where}: targets.{name}"
+        if not isinstance(name, str) or not _NAME.fullmatch(name):
+            raise SpecError(f"{at}: a target's name is made of letters, digits, '-', '_' and '.'")
+        body = {} if body is None else body
+        if not isinstance(body, dict):
+            raise SpecError(f"{at}: is a mapping of {', '.join(TARGET_KEYS)}, or empty for a summary of summaries.yaml")
+        unknown = [k for k in body if k not in TARGET_KEYS]
+        if unknown:
+            close = difflib.get_close_matches(str(unknown[0]), TARGET_KEYS, n=1)
+            raise SpecError(
+                f"{at}: unknown key {unknown[0]!r}"
+                + (f"; did you mean {close[0]!r}?" if close else "")
+                + f". A target takes {', '.join(TARGET_KEYS)}"
+            )
+        summary, file = body.get("summary"), body.get("file")
+        if summary is not None and (not isinstance(summary, dict) or not summary):
+            raise SpecError(f"{at}: summary: is a summary as summaries.yaml writes one, such as {{from: tours, ...}}")
+        if file is not None and (not isinstance(file, str) or not file.strip()):
+            raise SpecError(f"{at}: file: is a CSV beside {FILE}, such as file: {name}.csv")
+        if summary is not None and file is None:
+            raise SpecError(f"{at}: a summary written here needs file:, its target CSV beside {FILE}")
+        if file is not None and "tolerance" not in body:
+            raise SpecError(
+                f"{at}: needs tolerance:, how far the model may be from the target: a number in the value's unit "
+                f"(0.01 of a share is one percentage point) or a share of the target (5%)"
+            )
+        if file is None and any(k in body for k in ("tolerance", "value", "source")):
+            given = next(k for k in ("tolerance", "value", "source") if k in body)
+            raise SpecError(
+                f"{at}: {given}: goes with file:. With no file:, the target is the one summaries.yaml gives {name}"
+            )
+        loss = body.get("loss", LOSSES[0])
+        if loss not in LOSSES:
+            raise SpecError(f"{at}: loss: is {' or '.join(LOSSES)}; got {loss!r}")
+        objective = body.get("objective", True)
+        if not isinstance(objective, bool):
+            raise SpecError(f"{at}: objective: is true (fitted) or false (reported only); got {objective!r}")
+        weight = body.get("weight", 1.0)
+        if isinstance(weight, bool) or not isinstance(weight, (int, float)) or not weight > 0:
+            raise SpecError(f"{at}: weight: is a number above 0; got {weight!r}")
+        out.append(
+            Goal(
+                name,
+                summary,
+                file,
+                body.get("tolerance"),
+                None if body.get("value") is None else str(body["value"]),
+                None if body.get("source") is None else str(body["source"]),
+                str(loss),
+                objective,
+                float(weight),
+                at,
+            )
+        )
+    return out
 
 
 def _method(raw, where: str) -> Method:
@@ -291,40 +422,78 @@ def _listed(value) -> list:
     return [] if value is None else list(value) if isinstance(value, (list, tuple)) else [value]
 
 
-def _adjust(entry, where: str) -> Adjust:
+def _pair(value, where: str, what: str, open_ends: bool = False) -> tuple:
+    ok = isinstance(value, (list, tuple)) and len(value) == 2
+    for v in value if ok else ():
+        ok = ok and ((v is None and open_ends) or (isinstance(v, (int, float)) and not isinstance(v, bool)))
+    if not ok:
+        raise SpecError(f"{where}: is [lowest, highest], {what}")
+    return tuple(None if v is None else float(v) for v in value)
+
+
+def _parameter(entry, where: str) -> Parameter:
     if not isinstance(entry, dict) or not isinstance(entry.get("rows"), dict) or not entry["rows"]:
         raise SpecError(
             f'{where}: needs rows:, a model and its row patterns, such as rows: {{tour_mode: "asc[*/bus]"}}'
         )
-    unknown = sorted(set(entry) - set(ADJUST_KEYS))
+    unknown = [k for k in entry if k not in PARAMETER_KEYS]
     if unknown:
-        raise SpecError(f"{where}: unknown keys {unknown}; an entry takes {', '.join(ADJUST_KEYS)}")
+        close = difflib.get_close_matches(str(unknown[0]), PARAMETER_KEYS, n=1)
+        raise SpecError(
+            f"{where}: unknown key {unknown[0]!r}"
+            + (f"; did you mean {close[0]!r}?" if close else "")
+            + f". An entry takes {', '.join(PARAMETER_KEYS)}"
+        )
     rows = {}
     for model, patterns in entry["rows"].items():
-        found = tuple(_listed(patterns))
-        for p in found:
-            if not isinstance(p, str) or _PATTERN.match(p) is None:
-                raise SpecError(f"{where}: rows.{model}: {p!r} is not a row pattern, name or name[key/key]")
+        found = []
+        for p in _listed(patterns):
+            if isinstance(p, dict) and set(p) == {"re"} and isinstance(p["re"], str) and p["re"]:
+                try:
+                    re.compile(p["re"])
+                except re.error as exc:
+                    raise SpecError(
+                        f"{where}: rows.{model}: re: {p['re']!r} is not a regular expression: {exc}"
+                    ) from None
+                found.append(Pattern(p["re"], True))
+            elif isinstance(p, str) and _PATTERN.match(p) is not None:
+                found.append(Pattern(p))
+            else:
+                raise SpecError(
+                    f"{where}: rows.{model}: {p!r} is not a row pattern: name, name[key/key], or {{re: expression}}"
+                )
         if not found:
             raise SpecError(f"{where}: rows.{model}: has no row pattern")
-        rows[str(model)] = found
-    per = tuple(_listed(entry.get("per")))
-    if any(p not in PER for p in per) or len(set(per)) < len(per):
-        raise SpecError(f"{where}: per: is one or more of {', '.join(PER)} (one shift for each value); got {per}")
-    limit = entry.get("limit", list(LIMIT))
-    ok = (
-        isinstance(limit, (list, tuple))
-        and len(limit) == 2
-        and all(isinstance(v, (int, float)) and not isinstance(v, bool) for v in limit)
-    )
-    if not ok or not limit[0] <= 0 <= limit[1] or limit[0] == limit[1]:
+        rows[str(model)] = tuple(found)
+    given = entry.get("group", "one")
+    group = () if given == "one" else GROUP if given == "each" else tuple(_listed(given))
+    if any(g not in GROUP for g in group) or len(set(group)) < len(group):
         raise SpecError(
-            f"{where}: limit: is [lowest, highest], how far the shift may go from the value now, such as [-2, 2]"
+            f"{where}: group: is one (a single shift), each (a shift for every cell), or one or more of "
+            f"{', '.join(GROUP)} (a shift for each value); got {given!r}"
         )
+    lo, hi = _pair(
+        entry.get("move", list(MOVE)), f"{where}: move:", "how far the shift may go from the value now, such as [-2, 2]"
+    )
+    if not lo <= 0 <= hi or lo == hi:
+        raise SpecError(f"{where}: move: is [lowest, highest] around 0, such as [-2, 2]; got [{lo:g}, {hi:g}]")
+    bounds = None
+    if entry.get("bounds") is not None:
+        bounds = _pair(
+            entry["bounds"],
+            f"{where}: bounds:",
+            "where a cell's value itself must stay, such as [-10, 0]; leave an end open with null",
+            open_ends=True,
+        )
+        if bounds[0] is not None and bounds[1] is not None and not bounds[0] < bounds[1]:
+            raise SpecError(f"{where}: bounds: the lowest is below the highest; got [{bounds[0]:g}, {bounds[1]:g}]")
+    keep_sign = entry.get("keep_sign", False)
+    if not isinstance(keep_sign, bool):
+        raise SpecError(f"{where}: keep_sign: is true or false; got {keep_sign!r}")
     name = entry.get("name")
     if name is not None and (not isinstance(name, str) or not name.strip()):
         raise SpecError(f"{where}: name: is text, how the outputs call the shift")
-    return Adjust(rows, per, float(limit[0]), float(limit[1]), name, where)
+    return Parameter(rows, group, lo, hi, bounds, keep_sign, name, where)
 
 
 # ---------------------------------------------------------------------------- cells and shifts
@@ -335,25 +504,59 @@ def _fits(pattern: str, value: str) -> bool:
     return any(fnmatch.fnmatchcase(v, p.strip()) for p in pattern.split("|") for v in values)
 
 
-def _matches(pattern: str, name: str, index: str, alt: str) -> bool:
-    m = _PATTERN.match(pattern)
+def _matches(pattern: Pattern, cell: Cell) -> bool:
+    if pattern.regex:
+        return re.search(pattern.text, cell.written) is not None
+    m = _PATTERN.match(pattern.text)
     assert m is not None
-    if not _fits(m[1], name):
+    if not _fits(m[1], cell.name):
         return False
     if m[2] is None:
         return True
-    keys = [k for k in index.split(KEY_SEP) if k] + ([alt] if alt else [])
+    keys = [k for k in cell.index.split(KEY_SEP) if k] + ([cell.alt] if cell.alt else [])
     parts = [p.strip() for p in m[2].split(KEY_SEP)] if m[2].strip() else []
     return len(parts) == len(keys) and all(_fits(p, k) for p, k in zip(parts, keys))
 
 
+def _bounds(low: float | None, high: float | None) -> str:
+    """bounds: as text, an open end as -inf or inf."""
+    return f"[{'-inf' if low is None else format(low, 'g')}, {'inf' if high is None else format(high, 'g')}]"
+
+
+def _range(entry: Parameter, cells: list[Cell]) -> tuple[float, float]:
+    """How far a shift of these cells may go: the entry's move:, cut so that every cell stays inside bounds: and,
+    with keep_sign:, on its side of 0. A cell outside bounds: as the file has it is an error."""
+    lo, hi = entry.lo, entry.hi
+    if entry.bounds is not None:
+        low, high = entry.bounds
+        for cell in cells:
+            if (low is not None and cell.value < low) or (high is not None and cell.value > high):
+                shown = _bounds(low, high)
+                raise SpecError(
+                    f"{entry.where}: {cell.shown} is {cell.value:g} in its file, outside bounds: {shown}; "
+                    f"widen the bounds or leave the row out"
+                )
+        if low is not None:
+            lo = max(lo, low - min(c.value for c in cells))
+        if high is not None:
+            hi = min(hi, high - max(c.value for c in cells))
+    if entry.keep_sign:
+        above = [c.value for c in cells if c.value > 0]
+        below = [c.value for c in cells if c.value < 0]
+        if above:
+            lo = max(lo, -min(above))
+        if below:
+            hi = min(hi, -max(below))
+    return min(lo, 0.0), max(hi, 0.0)
+
+
 def shifts(cal: Calibration, tables: dict[str, pl.DataFrame]) -> tuple[list[Shift], list[str]]:
-    """(the shifts the calibration's adjust: entries make, notes on cells left out). tables: for each model it
+    """(the shifts the calibration's parameters: entries make, notes on cells left out). tables: for each model it
     names, the model's coefficient table (name, index, value, alt: CompiledModel.coefficients)."""
     out: list[Shift] = []
     notes: list[str] = []
     taken: dict[tuple, str] = {}
-    for entry in cal.adjust:
+    for entry in cal.parameters:
         groups: dict[tuple, list[Cell]] = {}
         for model, patterns in entry.rows.items():
             if model not in tables:
@@ -363,39 +566,43 @@ def shifts(cal: Calibration, tables: dict[str, pl.DataFrame]) -> tuple[list[Shif
                     + (f"; closest: {', '.join(near)}" if near else "")
                 )
             table = tables[model]
+            every = [
+                Cell(model, r["name"], r["index"] or "", r[ALT_COLUMN] or "", float(r["value"]))
+                for r in table.iter_rows(named=True)
+            ]
             for pattern in patterns:
-                hit = [
-                    Cell(model, r["name"], r["index"] or "", r[ALT_COLUMN] or "", float(r["value"]))
-                    for r in table.iter_rows(named=True)
-                    if _matches(pattern, r["name"], r["index"] or "", r[ALT_COLUMN] or "")
-                ]
+                hit = [cell for cell in every if _matches(pattern, cell)]
                 if not hit:
                     have = sorted(set(table["name"].to_list()))
-                    wanted = _PATTERN.match(pattern)
-                    assert wanted is not None
-                    near = difflib.get_close_matches(wanted[1], have, n=3)
+                    wanted = None if pattern.regex else _PATTERN.match(pattern.text)
+                    near = difflib.get_close_matches(wanted[1], have, n=3) if wanted is not None else []
                     raise SpecError(
-                        f"{entry.where}: rows.{model}: {pattern!r} is no cell of its coefficients file"
+                        f"{entry.where}: rows.{model}: {pattern.shown!r} is no cell of its coefficients file"
                         + (f"; coefficients like it: {', '.join(near)}" if near else "")
-                        + ". Write a coefficient as the spec reads it: name[key/alternative]"
+                        + (
+                            f". An expression is searched for in a cell written name[key/alternative], such as "
+                            f"{every[0].written}"
+                            if pattern.regex and every
+                            else ". Write a coefficient as the spec reads it: name[key/alternative]"
+                        )
                     )
                 off = [c for c in hit if abs(c.value) >= UNAVAILABLE]
                 if off:
                     notes.append(
-                        f"{entry.where}: {pattern!r} leaves out {len(off)} cells at {off[0].value:g}, which switch an "
-                        f"alternative off (such as {off[0].shown})"
+                        f"{entry.where}: {pattern.shown!r} leaves out {len(off)} cells at {off[0].value:g}, which "
+                        f"switch an alternative off (such as {off[0].shown})"
                     )
                 for cell in hit:
                     if abs(cell.value) >= UNAVAILABLE:
                         continue
-                    key = tuple(getattr(cell, p) for p in entry.per)
+                    key = tuple(getattr(cell, p) for p in entry.group)
                     if cell not in groups.setdefault(key, []):
                         groups[key].append(cell)
         if not groups:
             raise SpecError(f"{entry.where}: every cell its rows pick switches an alternative off; nothing can move")
-        base = entry.name or "; ".join(f"{m}: {' '.join(p)}" for m, p in entry.rows.items())
+        base = entry.name or "; ".join(f"{m}: {' '.join(p.shown for p in ps)}" for m, ps in entry.rows.items())
         for key, cells in groups.items():
-            name = base if not entry.per else f"{base} {{{', '.join(k or '-' for k in key)}}}"
+            name = base if not entry.group else f"{base} {{{', '.join(k or '-' for k in key)}}}"
             for cell in cells:
                 at = (cell.model, cell.name, cell.index, cell.alt)
                 if at in taken:
@@ -404,10 +611,84 @@ def shifts(cal: Calibration, tables: dict[str, pl.DataFrame]) -> tuple[list[Shif
                         f"a cell belongs to one"
                     )
                 taken[at] = name
-            out.append(Shift(name, entry.lo, entry.hi, tuple(cells)))
+            lo, hi = _range(entry, cells)
+            if hi - lo < 10.0**-DECIMALS:
+                notes.append(
+                    f"{entry.where}: the shift {name!r} cannot move: bounds: and keep_sign: leave its cells no room"
+                )
+            out.append(Shift(name, lo, hi, tuple(cells), entry))
     if len({s.name for s in out}) < len(out):
-        raise SpecError(f"{cal.label}: two adjust: entries make shifts of the same name; give each a name:")
+        raise SpecError(f"{cal.label}: two parameters: entries make shifts of the same name; give each a name:")
     return out, notes
+
+
+def table(found: list[Shift], files: dict[str, str], linked: dict[str, list[str]] | None = None) -> pl.DataFrame:
+    """The parameter table: one row for each cell a shift may move, with the shift it belongs to, its file, its
+    value, how far it may move, the bounds on the value and the targets its shift is linked to.
+    files: model -> its coefficients file as the table names it; linked: shift -> the targets that answer it."""
+    lines = []
+    for shift in found:
+        entry = shift.entry
+        low, high = (None, None) if entry is None or entry.bounds is None else entry.bounds
+        for cell in shift.cells:
+            lines.append(
+                (
+                    shift.name,
+                    "" if entry is None else entry.grouped,
+                    cell.model,
+                    files.get(cell.model, ""),
+                    cell.name,
+                    cell.index,
+                    cell.alt,
+                    cell.value,
+                    shift.lo,
+                    shift.hi,
+                    low,
+                    high,
+                    False if entry is None else entry.keep_sign,
+                    ", ".join((linked or {}).get(shift.name, [])),
+                )
+            )
+    schema = {
+        "shift": pl.String,
+        "group": pl.String,
+        "model": pl.String,
+        "file": pl.String,
+        "name": pl.String,
+        "index": pl.String,
+        "alt": pl.String,
+        "value": pl.Float64,
+        "move_lowest": pl.Float64,
+        "move_highest": pl.Float64,
+        "bound_lowest": pl.Float64,
+        "bound_highest": pl.Float64,
+        "keep_sign": pl.Boolean,
+        "targets": pl.String,
+    }
+    return pl.DataFrame(lines, schema=schema, orient="row")
+
+
+def table_lines(found: list[Shift], linked: dict[str, list[str]] | None = None) -> list[str]:
+    """The parameter table by shift, a line each, for the console: its cells and their values, how far it may move
+    (the entry's move:, cut to what bounds: and keep_sign: leave) and the targets linked to it."""
+    lines = []
+    for shift in found:
+        values = [c.value for c in shift.cells]
+        files = sorted({c.model for c in shift.cells})
+        span = f"{min(values):g}" if min(values) == max(values) else f"{min(values):g} to {max(values):g}"
+        entry = shift.entry
+        extra = []
+        if entry is not None and entry.bounds is not None:
+            low, high = entry.bounds
+            extra.append(f"bounds {_bounds(low, high)}")
+        if entry is not None and entry.keep_sign:
+            extra.append("keeps its sign")
+        targets = ", ".join((linked or {}).get(shift.name, [])) or "none"
+        lines.append(
+            f"{shift.name}: {len(shift.cells)} cells of {', '.join(files)}, now {span}; may move "
+            f"{shift.lo:g} to {shift.hi:+g}" + "".join(f", {e}" for e in extra) + f"; targets: {targets}"
+        )
+    return lines
 
 
 def moved(cell: Cell, value: float) -> float:
@@ -478,7 +759,7 @@ def write_scenario(root: Path, cal: Calibration, changed: dict[str, pl.DataFrame
     }
     text = yaml.safe_dump(body, sort_keys=False, width=120, allow_unicode=True)
     lines = [f"{MARK} {cal.name}{': ' + note if note else ''}"]
-    lines.append(f"# the rows {FOLDER}/{cal.name}.yaml moved; `choicegraph calibrate {cal.name} --accept` writes them")
+    lines.append(f"# the rows {cal.label} moved; `choicegraph calibrate {cal.name} --accept` writes them")
     lines.append("# into the coefficient files and takes this scenario away")
     path.write_text("\n".join(lines) + "\n" + text)
     return path

@@ -141,6 +141,27 @@ def _tolerance(raw, where: str) -> tuple[float, bool] | None:
     return value, relative
 
 
+def one_target(name: str, body: dict, file: Path, at: str) -> Target:
+    """One target from its settings (tolerance:, and optionally value: and source:) and its CSV, found already."""
+    if "tolerance" not in body or body["tolerance"] is None:
+        raise SpecError(
+            f"{at}: needs tolerance:, how far the model may be from the target: a number in the value's unit "
+            f"(0.01 of a share is one percentage point) or a share of the target (5%)"
+        )
+    found = _tolerance(body["tolerance"], f"{at}.tolerance")
+    if found is None:
+        raise SpecError(f"{at}.tolerance: is a number such as 0.01, or a share of the target such as 5%")
+    return Target(
+        name,
+        file.resolve(),
+        found[0],
+        found[1],
+        None if body.get("source") is None else str(body["source"]),
+        None if body.get("value") is None else str(body["value"]),
+        at,
+    )
+
+
 def parse_targets(
     raw: dict, summaries: dict[str, Summary], find: Callable[[str], Path | None], where: str
 ) -> dict[str, Target]:
@@ -158,26 +179,10 @@ def parse_targets(
         unknown = sorted(set(body) - KEYS)
         if unknown:
             raise SpecError(f"{at}: unknown keys {unknown}; a target takes {sorted(KEYS)}")
-        if "tolerance" not in body:
-            raise SpecError(
-                f"{at}: needs tolerance:, how far the model may be from the target: a number in the value's unit "
-                f"(0.01 of a share is one percentage point) or a share of the target (5%)"
-            )
-        found = _tolerance(body["tolerance"], f"{at}.tolerance")
-        if found is None:
-            raise SpecError(f"{at}.tolerance: is a number such as 0.01, or a share of the target such as 5%")
         file = find(f"models/{body['file']}")
         if file is None or not file.is_file():
             raise SpecError(f"{at}: no file models/{body['file']} in the package: file: is a CSV beside summaries.yaml")
-        out[str(name)] = Target(
-            str(name),
-            file.resolve(),
-            found[0],
-            found[1],
-            None if body.get("source") is None else str(body["source"]),
-            None if body.get("value") is None else str(body["value"]),
-            at,
-        )
+        out[str(name)] = one_target(str(name), body, file, at)
     return out
 
 

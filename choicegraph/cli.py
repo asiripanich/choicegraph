@@ -307,14 +307,24 @@ def _lint_calibration(args) -> list[str]:
         return problems
     for line in calibrate.describe(light, found):
         print(f"{cal.label}: {line}")
+    table = calibration.table(
+        found.shifts, {model: calibrate._shown(path, light) for model, path in found.files.items()}, found.linked
+    )
+    for line in calibration.table_lines(found.shifts, found.linked):
+        print(f"  {line}")
+    out = decl.root / calibration.FOLDER / cal.name / "parameters.csv"
+    out.parent.mkdir(parents=True, exist_ok=True)
+    table.write_csv(out)
+    print(f"{cal.label}: the {table.height} cells that may move are listed in {out.relative_to(decl.root)}")
     return []
 
 
 def cmd_calibrate(args) -> int:
-    """`choicegraph calibrate NAME`: move the coefficient rows a calibration file names until the summaries it
-    matches meet their targets, and keep the result as the scenario of its name (core.calibrate)."""
+    """`choicegraph calibrate NAME`: move the coefficient rows a calibration file names until its targets are
+    met, and keep the result as the scenario of its name (core.calibrate)."""
     from .core import calibrate, calibration, runs
     from .core.graph import describe
+    from .core.layout import Layout
     from .core.progress import memory
     from .core.project_decl import ProjectDecl
     from .data import DataError
@@ -355,9 +365,12 @@ def cmd_calibrate(args) -> int:
     work = saved.folder / calibrate.FOLDER / "work"
     t = time.perf_counter()
     try:
-        result = calibrate.run(decl, cal, work, passes=args.passes, run_id=name, **options)
+        result = calibrate.run(decl, cal, work, passes=args.passes, run_id=name, into=saved.folder, **options)
         project = result.project
         project.name, project.config_kept = saved.name, None
+        made = Layout(project.run_dir).outputs  # the files its steps wrote, when a pass that ran whole is the one kept
+        if project.run_dir.resolve() != saved.folder.resolve() and made.is_dir():
+            shutil.copytree(made, Layout(saved.folder).outputs, dirs_exist_ok=True)
         project.save(saved.folder)
         out = calibrate.write(result, saved.folder)
         if not project.plan.loops:  # a loop's road times are files of the pass that made them: kept with it
@@ -974,8 +987,9 @@ def build_parser() -> argparse.ArgumentParser:
     lint.add_argument(
         "--calibration",
         metavar="NAME",
-        help="also check calibrations/NAME.yaml and say what it would do: its shifts, the steps a pass reruns "
-        "and the models each matched summary is worked out from",
+        help="also check calibrations/NAME/calibration.yaml and say what it would do: its shifts, where a pass starts "
+        "and stops, and the models each target is worked out from. Writes calibrations/NAME/parameters.csv, every "
+        "cell that may move with its file, value, bounds, group and the targets it is linked to",
     )
     lint.add_argument("--option", action="append", help="data option, name=value, to find the skim stores (repeatable)")
     lint.add_argument(
@@ -1014,9 +1028,10 @@ def build_parser() -> argparse.ArgumentParser:
 
     cb = sub.add_parser(
         "calibrate",
-        help="move coefficients until summaries meet their targets: calibrate NAME reads calibrations/NAME.yaml",
+        help="move coefficients until summaries meet their targets: calibrate NAME reads "
+        "calibrations/NAME/calibration.yaml",
     )
-    cb.add_argument("calibration", metavar="NAME", help="a file of calibrations/, without .yaml")
+    cb.add_argument("calibration", metavar="NAME", help="a folder of calibrations/, which holds calibration.yaml")
     cb.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
     cb.add_argument("--option", action="append", help="data option, name=value, such as households=50000 (repeatable)")
     cb.add_argument("--passes", type=int, metavar="N", help="runs from the checkpoint at most (default: the file's)")
