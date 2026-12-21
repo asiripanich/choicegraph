@@ -584,7 +584,7 @@ utility:
 coefficients: residential_location.csv
 ```
 
-Such a model takes a `shadow_pricing:` block too, and also `balance: price`
+Such a model takes a `shadow_pricing:` block too
 ([shadow pricing](https://cg.amarin.dev/models/shadow-pricing.html#choices-among-other-entities)).
 
 `available:` keeps only the alternatives a chooser can take, in the same words as

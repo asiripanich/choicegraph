@@ -42,7 +42,7 @@ def test_entity_choice_grammar():
             "chooser": "firms[relocating]",
             "alternatives": "buildings[vacant > 0]",
             "utility": ["p.access * travel.logsum(zone, purpose=work)", "p.rent * price"],
-            "shadow_pricing": {"supply": "vacant", "demand": "space_need", "balance": "price"},
+            "shadow_pricing": {"supply": "vacant", "demand": "space_need", "balance": "ceiling"},
             "coefficients": "firm_location.csv",
         }
     )
@@ -72,6 +72,10 @@ def test_entity_choice_grammar():
     bare = {"model": "x", "chooser": "firms", "alternatives": "buildings", "utility": ["p.a * price"]}
     with pytest.raises(SpecError):
         parse_entity_choice({**bare, "shadow_pricing": {"supply": "s", "balance": "shadow"}})
+    with pytest.raises(SpecError, match="balance must be one of"):
+        parse_entity_choice({**bare, "shadow_pricing": {"supply": "s", "balance": "price"}})
+    with pytest.raises(SpecError, match="unknown keys"):
+        parse_entity_choice({**bare, "shadow_pricing": {"supply": "s", "price": "price"}})
     with pytest.raises(SpecError):
         parse_entity_choice({**bare, "shadow_pricing": {"supply": "s", "max_iter": 50}})
 
