@@ -67,7 +67,7 @@ from . import expr as cexpr
 from .extensions import find_spec_type
 from .capacity import CapacityResult, EntityShadowPrice, Solve, balance
 from .reasons import keep_mask
-from ..no_alternative import BlankUtilities
+from ..no_alternative import BlankUtilities, closed_by_prices
 from .skip import SKIPPER, skip_choosers
 
 _TARGET = re.compile(r"^\s*([A-Za-z_]\w*)\s*(?:\[(.*)\])?\s*$")
@@ -1145,7 +1145,10 @@ def _entity_part(
         U = U0 + cap_result.constants[None, :]
     else:
         U = U0
-    m = U.max(axis=1, keepdims=True)
+    m = U.max(axis=1, keepdims=True, initial=-np.inf)
+    if np.isneginf(m).any():  # the bind stopped for utilities of -inf, so prices closed what was left
+        assert cap_result is not None
+        raise closed_by_prices(bound, np.isneginf(m[:, 0]), cap_result.constants)
     e = np.exp(U - m)
     s = e.sum(axis=1, keepdims=True)
     P, LS = e / s, (m + np.log(s))[:, 0]

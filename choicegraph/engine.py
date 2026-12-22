@@ -32,7 +32,7 @@ import numpy as np
 import polars as pl
 
 from .data import PeriodGroups, DataContext, DataError, Skims
-from .no_alternative import BlankUtilities, NoAlternative, diagnose, diagnose_blank
+from .no_alternative import BlankUtilities, NoAlternative, closed_by_prices, diagnose, diagnose_blank
 from .rng import (
     PARALLEL_PICK_MIN,
     NestKeys,
@@ -681,15 +681,15 @@ class CompiledModel:
             raise DataError(
                 f"{self.spec.name}: {stranded} choosers have no available alternative, e.g. ids {ids[:5].tolist()}"
             )
-        if BLANK_STOPS and np.isnan(out.sum()):  # (+inf and -inf also sum to NaN)
-            blank = np.flatnonzero(np.isnan(out))
+        if BLANK_STOPS and not out.sum() < np.inf:  # NaN or +inf (+inf and -inf also sum to NaN)
+            blank = np.flatnonzero(~(out < np.inf))
             if blank.size:
                 raise self._blank_pairs(ctx, choosers, row, zone_ids, zone, unit, varies, blank)
         computed(self.spec.name, len(row), kernel=True)
         return out
 
     def _blank_pairs(self, ctx, choosers, row, zone_ids, zone, unit, varies, blank: np.ndarray) -> DataError:
-        """The stop for the pairs of a logsum kernel that came out NaN: NumPy computes utilities for the first
+        """The stop for the pairs of a logsum kernel that came out NaN or +inf: NumPy computes utilities for the first
         of them, which names the term; the choosers are all those of the pairs."""
         ids = choosers[ctx.id_column(unit or self.spec.choosers)].to_numpy()[row[blank]]
         key = self.spec.od.get(varies)
@@ -699,9 +699,9 @@ class CompiledModel:
             try:
                 self.bind(ctx, frame, apply_filter=False, unit=unit)
             except BlankUtilities as exc:
-                return BlankUtilities(exc.model, exc.unit, np.unique(ids), exc.rows)
+                return type(exc)(exc.model, exc.unit, np.unique(ids), exc.rows)
         return DataError(
-            f"{self.spec.name}: {blank.size} (chooser, zone) pairs have blank utilities (NaN), "
+            f"{self.spec.name}: {blank.size} (chooser, zone) pairs have blank (NaN) or infinite utilities, "
             f"e.g. choosers {np.unique(ids)[:5].tolist()}"
         )
 
@@ -1020,23 +1020,30 @@ class BoundModel:
         """Sum the terms into utilities (fixed, avail, and the linear part utilities() adds)."""
         self.fixed, self.avail = self._accumulate()
         check_nest_scales(self.spec, {n.scale: self._coef(n.scale) for n in self.spec.nests})
-        stranded = ~self.avail.any(axis=1)
-        # compiled.allow_stranded keeps such rows (logsum -inf, probabilities 0)
-        if stranded.any() and not getattr(self.compiled, "allow_stranded", False):
-            error = diagnose(self, stranded)
-            if not self._skip_stranded:
-                raise error
-            self.stranded_error = error
-        # sum the terms now: a blank (NaN) utility of an available alternative stops the run here, as
-        # one pass over the sum; NaN would otherwise become probability 0 and the first alternative
         self._U0 = np.where(self.avail, self._linear + self.fixed, -np.inf)
-        if BLANK_STOPS and self.stranded_error is None and np.isnan(self._U0.sum()):  # (+inf and -inf also sum to NaN)
-            blank = np.isnan(self._U0)
-            if blank.any():
-                error = diagnose_blank(self, blank)
-                if not self._skip_stranded:
-                    raise error
-                self.stranded_error = error
+        # each chooser's largest utility says whether they can choose, in one pass over the sum. Without the stop
+        # their probabilities would all be 0, and the first alternative would be picked: NaN is a blank utility,
+        # +inf has no probability, and -inf is a chooser with nothing available, or nothing with a utility above
+        # -inf (log(0) for every zone)
+        top = self._U0.max(axis=1, initial=-np.inf)
+        if np.isfinite(top).all():
+            return
+        if BLANK_STOPS and (np.isnan(top) | (top == np.inf)).any():
+            self._stop(diagnose_blank(self, np.isnan(self._U0), self._U0 == np.inf))
+        self._stop_stranded(top, lambda stranded: diagnose(self, stranded))
+
+    def _stop(self, error: NoAlternative) -> None:
+        """Raise the error, or keep the first one when the bind goes on past it (skip_stranded)."""
+        if not self._skip_stranded:
+            raise error
+        self.stranded_error = self.stranded_error or error
+
+    def _stop_stranded(self, top: np.ndarray, why: Callable[[np.ndarray], NoAlternative]) -> None:
+        """Stop when a chooser's largest utility is -inf; compiled.allow_stranded keeps such choosers
+        (logsum -inf, probabilities 0)."""
+        stranded = np.isneginf(top)
+        if stranded.any() and not getattr(self.compiled, "allow_stranded", False):
+            self._stop(why(stranded))
 
     def recomputed(self, compiled: CompiledModel, changed: set[str]) -> "BoundModel":
         """This bind with other coefficients: the same choosers and data, and every value
@@ -1119,7 +1126,7 @@ class BoundModel:
             if isinstance(parts, zonesample.Split):
                 drawn = zonesample.draw(parts, sampler, self, draws.uniform, shadow)
                 self._hold_drawn(drawn.at)
-                self.picks, self.pick_prob = drawn.counts, drawn.prob
+                self.picks, self.pick_prob = np.where(drawn.prob > 0, drawn.counts, 0), drawn.prob
                 return
             warnings.warn(
                 f"{self.spec.name}: its sample model {sampler.spec.name} computes utilities for all {self.J} zones for every "
@@ -1153,7 +1160,16 @@ class BoundModel:
                 new = np.arange(len(one))
             Q, k = np.empty((len(one), self.J)), np.empty(len(one), dtype=np.int64)
             if len(new):
-                sb = sampler.bind(self.ctx, self.choosers[one[new]], apply_filter=False, unit=unit, terms=False)
+                sb = sampler.bind(
+                    self.ctx,
+                    self.choosers[one[new]],
+                    apply_filter=False,
+                    unit=unit,
+                    terms=False,
+                    skip_stranded=self._skip_stranded,  # they get an empty sample, and this model's bind says so
+                )
+                if isinstance(sb.stranded_error, BlankUtilities):
+                    raise sb.stranded_error
                 if len(sb.alt_ids) != self.J or (sb.alt_ids != self.alt_ids).any():
                     raise DataError(f"{self.spec.name}: the sample model's alternatives differ from the model's")
                 if prices is not None and seg is not None:  # the model's prices, by its own segments
@@ -1192,7 +1208,8 @@ class BoundModel:
         for rows, a, c, q in blocks:
             at[rows, : a.shape[1]], picks[rows, : a.shape[1]], prob[rows, : a.shape[1]] = a, c, q
         self._hold_drawn(at)
-        self.picks, self.pick_prob = picks, prob
+        # a chooser with nothing to draw from draws the first column, with probability 0: that is no draw
+        self.picks, self.pick_prob = np.where(prob > 0, picks, 0), prob
 
     def _fused_sample(
         self,
@@ -1237,16 +1254,18 @@ class BoundModel:
                 cap,
                 self.spec.sample.size,
             )
-            stranded = navail == 0
-            if stranded.any() and not getattr(sampler, "allow_stranded", False):
+            blank = navail < 0  # the kernel counts -1 for a chooser with a blank or infinite utility
+            if BLANK_STOPS and blank.any():  # NumPy computes the first of them, and names the term
+                sampler.bind(self.ctx, self.choosers[reps[blank][:BLANK_PAIRS_SHOWN]], apply_filter=False, unit=unit)
+                raise DataError(f"{sampler.spec.name}: {int(blank.sum())} choosers have blank utilities (NaN)")
+            stranded = navail == 0  # nothing available, or nothing with a utility above -inf
+            if stranded.any() and not (self._skip_stranded or getattr(sampler, "allow_stranded", False)):
+                why = self.choosers[reps[stranded]]
+                sampler.bind(self.ctx, why, apply_filter=False, unit=unit, terms=False)  # stops, and says why
                 raise DataError(
                     f"{sampler.spec.name}: {int(stranded.sum())} choosers have no available "
                     f"alternative, e.g. ids {sb.ids[stranded][:5].tolist()}"
                 )
-            blank = navail < 0  # the kernel counts -1 for a chooser with a blank utility
-            if BLANK_STOPS and blank.any():  # NumPy computes the first of them, and names the term
-                sampler.bind(self.ctx, self.choosers[reps[blank][:BLANK_PAIRS_SHOWN]], apply_filter=False, unit=unit)
-                raise DataError(f"{sampler.spec.name}: {int(blank.sum())} choosers have blank utilities (NaN)")
             blocks.append((rows, at, counts, prob))
         computed(sampler.spec.name, len(first) * self.J, kernel=True)
         return blocks
@@ -1287,11 +1306,16 @@ class BoundModel:
         """A view of choosers first..last of this bind, for evaluating references to their data:
         it shares everything else and has a cache of its own (its values are those of these
         choosers only). Its utilities are not computed."""
+        return self._take(slice(first, last))
+
+    def _take(self, at: slice | np.ndarray) -> "BoundModel":
+        """`_rows` for any choosers (their positions)."""
         view = copy.copy(self)
-        view.choosers, view.ids, view.n = self.choosers[first:last], self.ids[first:last], last - first
+        view.choosers, view.ids = self.choosers[at], self.ids[at]
+        view.n = len(view.ids)
         view._cache = {}
         if self.drawn is not None:
-            view.drawn, view.alt_ids = self.drawn[first:last], self.alt_ids[first:last]
+            view.drawn, view.alt_ids = self.drawn[at], self.alt_ids[at]
         return view
 
     def _per_row(self, values: np.ndarray) -> np.ndarray:
@@ -1990,6 +2014,12 @@ class BoundModel:
             out._sp_term = None
         else:
             out._sp_term = self._shadow_term(prices)
+            if self.stranded_error is None and np.isneginf(prices.values).any():  # a price can close every zone left
+                term = out._sp_term
+                out._stop_stranded(
+                    out.utilities().max(axis=1, initial=-np.inf),
+                    lambda stranded: closed_by_prices(out, stranded, term),
+                )
         return out
 
     def _tree(self):
