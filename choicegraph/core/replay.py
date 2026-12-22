@@ -32,6 +32,7 @@ from ..spec import ChoiceModel, SpecError
 from ..spec import Sequence as SequenceSpec
 from .choice import Tap, chunked, choosing, tapping
 from .rounds import Chain, owner_link, run_rounds
+from .steps import ModelStep
 
 if TYPE_CHECKING:
     from .call import ModelCall
@@ -145,7 +146,7 @@ def _earlier(call: ModelCall, same: Callable[[ChoiceModel], bool]) -> list:
         step = pkg.steps[i]
         if pkg is call.package and step is call.step:
             return found
-        if step.kind != "model":
+        if not isinstance(step, ModelStep):
             continue
         model, _ = p.compiled(step)
         if isinstance(model, ChoiceModel) and model.sequence is not None and same(model):

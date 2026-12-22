@@ -13,7 +13,8 @@ import pytest
 import choicegraph
 from citydata import copy_loop
 from choicegraph.core import progress
-from choicegraph.core.decl import PackageDecl, StepDecl
+from choicegraph.core.decl import PackageDecl
+from choicegraph.core.steps import PythonStep
 from choicegraph.core.progress import Progress, logger, memory, rows_to
 
 
@@ -26,7 +27,7 @@ def project(tmp_path):
 
 
 def package():
-    return PackageDecl("travel", [], {}, {}, [StepDecl("travel", "python", "steps.slow")])
+    return PackageDecl("travel", [], {}, {}, [PythonStep("travel", "steps.slow")])
 
 
 def messages(caplog):
