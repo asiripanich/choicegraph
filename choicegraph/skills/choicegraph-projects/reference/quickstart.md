@@ -42,7 +42,8 @@ project without loading data, and says which columns are missing.
 $ choicegraph run . --sample 1000
 ```
 
-Each step prints its time and memory as it ends. The first run takes longer: it makes a
+The terminal shows which step the run is in, and its memory ([more](https://cg.amarin.dev/cli.html#run)). The time and
+memory of every step are in `run.log`. The first run takes longer: it makes a
 float32 skim store from `skims.omx` and compiles the models' kernels, which are cached for
 later runs ([more](https://cg.amarin.dev/install.html#compiled-kernels)). Leave `--sample 1000` out
 to run all 5,000.
