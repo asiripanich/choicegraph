@@ -81,7 +81,7 @@ done in 10.2 s: 16,175 choice rows, 0.28 GB peak
 
 The line above the step's row is the kind's: the constant moved from 0 to 1.6820, so that the probabilities of owning an AV
 add up to 10.00% of the households. The 500 households then choose, and 55 of them own one, 11.0%: the share drawn is the share
-expected, give or take the noise of drawing (about 1.3 points at 500 households). The choices are the starter's 15,679 rows and
+expected, give or take the noise of drawing (about 1.3 points at 500 households). The choices are the starter's 15,675 rows and
 the 500 of `av_ownership`.
 
 `runs/own/outputs/mysteps/summaries/av_ownership.csv` counts the owners, and `car_sufficiency.csv` the cars:
