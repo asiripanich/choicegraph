@@ -16,6 +16,7 @@ can change between releases, and no compatibility shims are kept.
 - Ctrl-C ends a run with one line and exit code 130.
 - A run stops when a missing value decides whether an alternative is available (`not (x > 0)` counted a blank as available),
   and names the rule and the value. `isnull()` or a guard settles it; an empty link in a comparison means "none".
+- Poisson samples (explicit error terms) and samples with shadow prices are drawn in the compiled sample kernel.
 
 ## 0.1.0 (2026-12-18)
 
@@ -71,6 +72,10 @@ First release on PyPI. A run is one year: one state of every table, no history.
 - `lint` names more mistakes that quietly did nothing: a package with steps that no flow of `run:` runs (a problem), and
   as notes the coefficient rows that no term reads, the input files that are not there and a missing skim store. A
   coefficient the CSV lacks is reported with the row it may be.
+- `lint` says each mistake in one line, once, at the file and line to change and with the nearest name: a misspelt column or
+  skim at the spec's line, not one problem per step at package.yaml; a file that is not valid YAML, for every command,
+  instead of a traceback; a package that does not load without the complaints that follow from it. The list of
+  files a project replaces and the notes about kernels moved behind `lint --verbose`.
 
 ### Known limits
 

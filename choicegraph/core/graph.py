@@ -38,7 +38,10 @@ from ..spec import (
     load_spec,
     reuse_loaded_specs,
 )
-from ..yaml_lines import at_file
+from .._near import near
+from .._yaml import NOT_YAML
+from ..schema import NO_FORM
+from ..yaml_lines import at_file, shown
 from . import expr as cexpr
 from .constants import Constants
 from .capacity import Solve
@@ -96,8 +99,11 @@ class SystemGraph:
     needs: list[Need] = field(default_factory=list)  # what the inputs must fill, in the order steps first read it
     problems: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)  # lint prints these; they don't fail it
+    details: list[str] = field(default_factory=list)  # how the engine will compute it: `lint --verbose` prints these
     constants: Constants = field(default_factory=Constants)  # constants.yaml of the project and its parents
     constants_read: set[str] = field(default_factory=set)  # names of the constants (c.name) something reads
+    spec_files: dict[str, list[Path]] = field(default_factory=dict)  # model step's id -> the spec files it reads
+    not_loaded: list[str] = field(default_factory=list)  # model steps whose spec does not load
     # id of a logsum sub-model -> (the model, why it has no kernel plan or None): many steps read one logsum
     logsum_plans: dict[int, tuple] = field(default_factory=dict, repr=False)
 
@@ -352,12 +358,22 @@ def _describe(
     g.problems += option_problems(options or {}, pdecl)
     g.constants = pdecl.constants
     decl = Declarations(constants=pdecl.constants)
+    failed: dict[str, str] = {}  # the packages that do not load, and why
     for name in names:
         try:
             decl.add(pdecl.load_package(name))
         except (SpecError, OSError) as exc:
-            g.problems.append(f"package {name}: {exc}")
-    g.problems = _schema_problems(pdecl.folders, decl, names) + g.problems + decl.check(pdecl.constants)
+            failed[name] = str(exc)
+    wrong = _schema_problems(pdecl.folders, decl, names)
+    for name, why in failed.items():  # the schema and the loader find the same slip: keep the one that says more
+        file = _LOCATED.match(why)
+        same = [p for p in wrong if file and p.startswith(re.sub(r":\d+$", "", file[1]) + ":")]
+        if all(NO_FORM in p for p in same):
+            wrong = [p for p in wrong if p not in same]
+            wrong.append(_at_step(f"package {name}: {why}", decl, names))
+    g.problems += wrong
+    first = list(g.problems)
+    g.problems += decl.check(pdecl.constants)
     g.problems += check_scenario(pdecl, decl, list(names))
     g.constants_read |= decl.constants_read
     try:
@@ -498,6 +514,11 @@ def _describe(
     for t in ran:
         g.nodes[t.step].stage = decl.packages[t.package].steps[int(t.step.rpartition(":")[2])].stage
         g.nodes[t.step].writes = sorted(label(*w) for w in t.writes if w[0] != "log")
+    if failed:  # what is left would complain of tables, columns and constants that the package has
+        g.problems = first
+        g.notes = [f"nothing else was checked, since {_these('package', failed)} did not load"]
+        g.touched, g.depends = ran, dependencies(decl, ran)
+        return g
     g.touched = ran
     g.depends = dependencies(decl, ran)
     for lp in plan.loops:  # what a loop needs to be worth repeating
@@ -517,23 +538,74 @@ def _describe(
             )
     g.needs = needed_from_inputs(decl, ran)
     if set(names) == set(pdecl.packages):
-        g.notes += need_notes(g.needs) if pdecl.inputs else []
+        g.details += need_notes(g.needs) if pdecl.inputs else []
         entries = dict(pdecl.inputs)
         if entries:  # the files the specs name (files:) fill their tables too
             entries.update(_spec_files(decl, names, g.problems))
-        g.problems += [
-            _at_step(p, decl, names)
-            for p in need_problems(
-                g.needs,
-                g.nodes,
-                entries,
-                decl,
-                pdecl.root,
-                {**pdecl.options, **(options or {})},
-                bool(pdecl.data),
+        missing = need_problems(
+            g.needs, g.nodes, entries, decl, pdecl.root, {**pdecl.options, **(options or {})}, bool(pdecl.data)
+        )
+        if g.not_loaded and missing:  # a column such a step writes would look like one the inputs lack
+            g.notes.append(
+                f"inputs: their columns were not checked, since the spec of {_these('step', g.not_loaded)} did not load"
             )
-        ]
+        else:
+            g.problems += [_at_step(p, decl, names) for p in missing]
+    g.problems = _once(g.problems)
     return g
+
+
+def _once(problems: list[str]) -> list[str]:
+    """Each problem once. A file that is not valid YAML is found by its schema check and again by every step that
+    reads it: the plain line, `file:line: not valid YAML: ...`, stands for them all."""
+    out = []
+    for p in problems:
+        at, bad, what = p.partition(NOT_YAML)
+        out.append(f"{at.split(': ')[0]}: {NOT_YAML}{what}" if bad else p)
+    return list(dict.fromkeys(out))
+
+
+def _these(what: str, names) -> str:
+    """package a; packages a and b; steps a, b and 4 more."""
+    names = list(dict.fromkeys(names))
+    if len(names) == 1:
+        return f"{what} {names[0]}"
+    head, last = (names[:-1], names[-1]) if len(names) <= 3 else (names[:2], f"{len(names) - 2} more")
+    return f"{what}s {', '.join(head)} and {last}"
+
+
+def _spec_paths(model, path: str | Path) -> list[Path]:
+    """The spec file of a step's model, and the files of the sub-models whose logsums it reads and of its sample."""
+    out = [Path(path)]
+    for sub, file in _sub_specs(model):
+        out += [p for p in _spec_paths(sub, file) if p not in out]
+    return out
+
+
+def _sub_specs(model) -> list[tuple[ChoiceModel, str]]:
+    spec = model.spec if isinstance(model, EntityChoice) else model
+    if not isinstance(spec, ChoiceModel):
+        return []
+    try:
+        subs = [(load_spec(path, name=name), str(path)) for name, path in spec.logsums.items()]
+        return subs + ([(load_sample_spec(spec), str(spec.sample.spec))] if spec.sample else [])
+    except (SpecError, OSError, KeyError, TypeError, ValueError):
+        return []  # reported where the model is checked
+
+
+def _read_at(text: str, files) -> str:
+    """`file:line` of the first line of the spec files that names `text` (chooser.age; od.TIME, also as od.TIME__MD),
+    or '' when none does."""
+    word = re.compile(rf"(?<![\w.]){re.escape(text)}(__\w+)?(?!\w)")
+    for f in files:
+        try:
+            lines = Path(f).read_text().splitlines()
+        except OSError:
+            continue
+        for k, line in enumerate(lines, 1):
+            if word.search(line.split(" #")[0]):
+                return f"{shown(f)}:{k}"
+    return ""
 
 
 def _skim_problems(g: SystemGraph, options: dict, pdecl, touched) -> list[str]:
@@ -550,15 +622,27 @@ def _skim_problems(g: SystemGraph, options: dict, pdecl, touched) -> list[str]:
         return []
     have = {e["name"] for m in manifests for e in json.loads(m.read_text())["matrices"]}
     have |= {name for t in touched for where, name in t.writes if where == "skims"}
-    out = []
+    readers: dict[str, list[Touched]] = {}  # skim -> the steps that read it
     for t in touched:
-        missing = sorted(name for where, name in t.reads if where == "skims" and name not in have and name != ALL)
-        if missing and t.step in g.nodes:
-            i = t.step.rpartition(":")[2]
-            out.append(
-                f"{t.package}.steps[{i}] {g.nodes[t.step].label}: reads skims that no store holds: {', '.join(missing)}"
-            )
-    return out
+        for where, name in t.reads:
+            if where == "skims" and name not in have and name != ALL and t.step in g.nodes:
+                readers.setdefault(name, []).append(t)
+    # a slip in a spec that nine steps read is one problem, at the spec's line, not nine
+    found: dict[tuple[str, tuple[str, ...]], list[str]] = {}  # (file:line, the steps' labels) -> skims
+    for name, steps in sorted(readers.items()):
+        places: dict[str, list[str]] = {}
+        for t in steps:
+            files = g.spec_files.get(t.step, ())
+            texts = [*(f"{side}.{name}" for side in SKIM_NS), name]
+            at = next((at for text in texts if (at := _read_at(text, files))), "")
+            places.setdefault(at or f"{t.package}.steps[{t.step.rpartition(':')[2]}]", []).append(g.nodes[t.step].label)
+        for at, labels in places.items():
+            found.setdefault((at, tuple(labels)), []).append(name)
+    return [
+        f"{at}: reads skims that no store holds: {', '.join(names)}{near(names[0], have) if len(names) == 1 else ''}"
+        f" (read by {_these('step', labels)})"
+        for (at, labels), names in found.items()
+    ]
 
 
 _LOCATED = re.compile(r"(\S+\.(ya?ml|csv|py)(:\d+)?): ")
@@ -648,8 +732,10 @@ def _add_step(
         model = load_model(step.target, *step_model(step.options))
     except (SpecError, OSError, KeyError, TypeError, ValueError) as exc:
         g.add(Node(sid, "model", step.label, pkg.name, i + 1, [f"cannot load: {exc}"]))
+        g.not_loaded.append(step.label)
         g.problems.append(f"{where}: {exc}")
         return
+    g.spec_files[sid] = _spec_paths(model, step.target)
     made.setdefault(MODELS, set()).add(getattr(model, "name", None) or model.spec.name)  # for od_matrices mode:
     overlay_constants(model, g.constants)
     try:
@@ -1090,8 +1176,8 @@ def _note_utilities_without_kernel(g, where, model: ChoiceModel) -> None:
         if not plan.givens:
             return
         note = f"{where} {model.name}: its kernel is given from NumPy: {', '.join(ast.unparse(t) for t in plan.givens)}"
-    if note not in g.notes:
-        g.notes.append(note)
+    if note not in g.details:
+        g.details.append(note)
 
 
 UNAVAILABLE_AT = -999.0  # a coefficient at or below this reads as ActivitySim's way to mark an alternative unavailable
@@ -1114,14 +1200,16 @@ def _note_unavailable_coefficients(g, where, model: ChoiceModel) -> None:
         return  # reported where the model is compiled
     used = model.parameter_names()
     low = table.filter(pl.col("name").is_in(used) & (pl.col("value") <= UNAVAILABLE_AT))
-    for name, rows in low.group_by("name", maintain_order=True):
-        note = (
-            f"{where} {model.name}: coefficient {name[0]} is at or below {UNAVAILABLE_AT:g} in {rows.height} "
-            f"rows of {Path(model.coefficients).name}; if it marks an alternative unavailable, write "
-            f"availability: for it instead (a calibrated value that low is fine)"
-        )
-        if note not in g.notes:
-            g.notes.append(note)
+    if not low.height:
+        return
+    names = low["name"].unique(maintain_order=True).to_list()
+    note = (
+        f"{where} {model.name}: {_these('coefficient', names)} {'is' if len(names) == 1 else 'are'} at or below "
+        f"{UNAVAILABLE_AT:g} in {low.height} rows of {Path(model.coefficients).name}; if that marks an alternative "
+        f"unavailable, write availability: for it instead (a calibrated value that low is fine)"
+    )
+    if note not in g.notes:
+        g.notes.append(note)
 
 
 def _note_without_kernel(g, where, model: ChoiceModel, name: str, sub: ChoiceModel) -> None:
@@ -1140,8 +1228,8 @@ def _note_without_kernel(g, where, model: ChoiceModel, name: str, sub: ChoiceMod
         planned = g.logsum_plans[id(sub)] = (sub, why)
     if planned[1] is not None:
         note = f"{where} {model.name}: logsum.{name} has no kernel plan, so NumPy computes its utilities: {planned[1]}"
-        if note not in g.notes:
-            g.notes.append(note)
+        if note not in g.details:
+            g.details.append(note)
 
 
 def _check_sample(g, decl, t: Touched, where, model: ChoiceModel, made, aliases, detail) -> None:
@@ -1172,7 +1260,11 @@ def _check_prepare(g, decl, t: Touched, pkg: PackageDecl, where, model: ChoiceMo
         t.read("skims", [name for name, _ in cexpr.skims_used(tree)])
         g.problems += [f"{where} {model.name}: prepare {n} {p}" for p in decl.unknown_codes(chooser, tree)]
         for name in sorted(cexpr.names(tree) - known):
-            g.problems.append(f"{where} {model.name}: prepare {n} reads {name!r}, which {chooser} does not declare")
+            line = _read_at(name, g.spec_files.get(t.step, ()))
+            g.problems.append(
+                f"{where} {model.name}: {line + ': ' if line else ''}prepare {n} reads {name!r}, "
+                f"which {chooser} does not declare{near(name, known)}"
+            )
         for path in sorted(cexpr.paths(tree)):
             if decl.resolve_path(chooser, path, made) is None:
                 g.problems.append(f"{where} {model.name}: prepare {n}: link path {path!r} does not resolve")
@@ -1195,8 +1287,10 @@ def _check_attrs(g, decl, t: Touched, where, model, entity, names, made, role) -
     t.read(entity, names)
     known = _known(decl, entity) | made.get(entity, set()) | made.get("*", set())
     for n in sorted(names - known):
+        line = _read_at(n, g.spec_files.get(t.step, ()))
         g.problems.append(
-            f"{where} {model}: reads {role} attribute {n!r}, which {entity} does not declare and no earlier step makes"
+            f"{where} {model}: {line + ': ' if line else ''}reads {role} attribute {n!r}, which {entity} does not "
+            f"declare and no earlier step makes{near(n, known)}"
         )
 
 
@@ -1240,6 +1334,11 @@ def _check_named_refs(g, decl, t: Touched, where, model: ChoiceModel, refs, made
         if entity is None or entity not in decl.entities:
             continue
         t.read(entity, [r.name])
-        if r.name not in _known(decl, entity) | made.get(entity, set()) | made.get("*", set()):
-            g.problems.append(f"{where} {model.name}: reads {r.ns}.{r.name}, which {entity} does not declare")
+        known = _known(decl, entity) | made.get(entity, set()) | made.get("*", set())
+        if r.name not in known:
+            line = _read_at(str(r), g.spec_files.get(t.step, ()))
+            g.problems.append(
+                f"{where} {model.name}: {line + ': ' if line else ''}reads {r.ns}.{r.name}, "
+                f"which {entity} does not declare{near(r.name, known)}"
+            )
     _check_codes(g, decl, where, model, aliases)
