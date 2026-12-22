@@ -72,9 +72,12 @@ def test_a_change_that_names_no_step_is_an_error_lint_reports(tmp_path, parent):
     [
         ({"tour_mode": {"chunk_mb": 64}}, r"name the step as <package>.<step>"),
         ({"trvel.tour_mode": {"chunk_mb": 64}}, r"'trvel' is not under packages:; closest: travel"),
-        ({"travel.tour_mode": None}, r"give what changes as a mapping"),
-        ({"travel.tour_mode": {"model": "models/other.yaml"}}, r"can't set model: it changes a step's settings"),
-        ({"travel.tour_mode": {"stage": "later"}}, r"can't set stage"),
+        ({"travel.tour_mode": {}}, r"give what changes as a mapping"),
+        ({"travel.tour_mode": {"model": "models/other.yaml"}}, r"a step this adds needs a place"),
+        ({"travel.tour_mode": {"stage": "later"}}, r"can't set stage; to run the step somewhere else, give after:"),
+        ({"travel.tour_mode": {"after": "travel.a", "before": "travel.b"}}, r"give one place, not after and before"),
+        ({"travel.tour_mode": {"after": "make_tours"}}, r"after: names a step as <package>.<step>"),
+        ({"travel.tour_mode": {"after": "landuse.x"}}, r"a step moves only within its package \(travel\)"),
         (["travel.tour_mode"], r"steps: maps <package>.<step> to what changes"),
     ],
 )
@@ -117,3 +120,120 @@ def test_a_saved_runs_config_reads_the_same_changed_steps(tmp_path, parent):
     assert not (config / "packages" / "travel" / "package.yaml").read_text().count("chunk_mb")  # copied as it is
     again = ProjectDecl.load(child, config=config).declarations().packages["travel"].steps
     assert next(s for s in again if s.label == "tour_mode").options["chunk_mb"] == 64
+
+
+def labels_of(project: Path) -> list[str]:
+    return [s.label for s in ProjectDecl.load(project).declarations().packages["travel"].steps]
+
+
+def test_null_takes_a_step_out_and_lint_says_so(tmp_path, parent):
+    child = child_of(parent, tmp_path / "c", steps={"travel.accessibility": None})
+    assert labels_of(child) == ["make_tours", "tour_mode"]
+    decl = ProjectDecl.load(child)
+    assert (
+        extends.report(decl.chain, ["travel"], decl.step_changes)[-1]
+        == "packages/travel: steps: takes out accessibility"
+    )
+
+
+def test_after_before_and_first_in_move_a_step_within_its_package(tmp_path, parent):
+    assert labels_of(parent) == ["make_tours", "tour_mode", "accessibility"]
+    child = child_of(parent, tmp_path / "a", steps={"travel.make_tours": {"after": "travel.tour_mode"}})
+    assert labels_of(child) == ["tour_mode", "make_tours", "accessibility"]
+    child = child_of(parent, tmp_path / "b", steps={"travel.accessibility": {"before": "travel.make_tours"}})
+    assert labels_of(child) == ["accessibility", "make_tours", "tour_mode"]
+    child = child_of(
+        parent,
+        tmp_path / "c",
+        steps={"travel.accessibility": {"first_in": "travel.travel", "description": "first"}},
+    )
+    got = steps_of(child)
+    assert list(got) == ["accessibility", "make_tours", "tour_mode"]
+    assert got["accessibility"].options["description"] == "first"  # a move can change settings too
+    assert got["accessibility"].file.endswith("package.yaml")  # still the step package.yaml wrote
+    decl = ProjectDecl.load(child)
+    assert (
+        extends.report(decl.chain, ["travel"], decl.step_changes)[-1] == "packages/travel: steps: moves accessibility"
+    )
+
+
+def test_a_moved_step_takes_the_stage_of_where_it_lands(tmp_path, parent):
+    package = parent / "packages" / "travel" / "package.yaml"
+    text = package.read_text().replace(
+        "  - python: steps.accessibility", "  - stage: publish\n    python: steps.accessibility"
+    )
+    package.write_text(text)
+    assert {s.label: s.stage for s in steps_of(parent).values()}["accessibility"] == "publish"
+    child = child_of(parent, tmp_path / "a", steps={"travel.tour_mode": {"first_in": "travel.publish"}})
+    got = steps_of(child)
+    assert list(got) == ["make_tours", "tour_mode", "accessibility"]
+    assert got["tour_mode"].stage == "publish" and got["make_tours"].stage == "travel"
+    child = child_of(parent, tmp_path / "b", steps={"travel.tour_mode": {"first_in": "travel.publsh"}})
+    with pytest.raises(SpecError, match=r"first_in: package travel has no stage 'publsh'; closest: publish"):
+        ProjectDecl.load(child).declarations()
+
+
+def test_a_name_that_is_no_step_adds_one_where_it_says(tmp_path, parent):
+    models = parent / "packages" / "travel" / "models"
+    (models / "tour_mode_again.yaml").write_text((models / "tour_mode.yaml").read_text())
+    child = child_of(
+        parent,
+        tmp_path / "c",
+        steps={"travel.tour_mode_again": {"model": "models/tour_mode_again.yaml", "after": "travel.tour_mode"}},
+    )
+    got = steps_of(child)
+    assert list(got) == ["make_tours", "tour_mode", "tour_mode_again", "accessibility"]
+    added = got["tour_mode_again"]
+    assert added.file == str(child / "project.yaml") and added.line == 3  # where it is written, for lint and the graph
+    decl = ProjectDecl.load(child)
+    assert (
+        extends.report(decl.chain, ["travel"], decl.step_changes)[-1] == "packages/travel: steps: adds tour_mode_again"
+    )
+
+
+def test_an_added_step_goes_by_its_own_label(tmp_path, parent):
+    child = child_of(
+        parent, tmp_path / "c", steps={"travel.again": {"model": "models/tour_mode.yaml", "after": "travel.tour_mode"}}
+    )
+    with pytest.raises(SpecError, match=r"steps: travel.again: the step it adds goes by 'tour_mode'"):
+        ProjectDecl.load(child).declarations()
+
+
+def test_a_change_cant_say_which_step_an_existing_one_is(tmp_path, parent):
+    child = child_of(
+        parent,
+        tmp_path / "c",
+        steps={"travel.tour_mode": {"model": "models/tour_mode.yaml", "after": "travel.make_tours"}},
+    )
+    with pytest.raises(SpecError, match=r"has a step 'tour_mode' already, and a change can't say which step it is"):
+        ProjectDecl.load(child).declarations()
+
+
+def test_moves_apply_in_the_order_steps_writes_them(tmp_path, parent):
+    child = child_of(
+        parent,
+        tmp_path / "c",
+        steps={"travel.tour_mode": None, "travel.accessibility": {"after": "travel.tour_mode"}},
+    )
+    with pytest.raises(SpecError, match=r"after: package travel has no step 'tour_mode' here"):
+        ProjectDecl.load(child).declarations()
+
+
+def test_a_childs_place_replaces_the_parents_and_a_child_can_bring_a_step_back(tmp_path, parent):
+    mid = child_of(
+        parent,
+        tmp_path / "mid",
+        steps={"travel.make_tours": {"after": "travel.accessibility"}, "travel.tour_mode": None},
+    )
+    assert labels_of(mid) == ["accessibility", "make_tours"]
+    top = child_of(
+        mid,
+        tmp_path / "top",
+        steps={
+            "travel.make_tours": {"before": "travel.accessibility"},
+            "travel.tour_mode": {"after": "travel.make_tours"},
+        },
+    )
+    assert labels_of(top) == ["make_tours", "tour_mode", "accessibility"]
+    again = child_of(mid, tmp_path / "again", steps={"travel.make_tours": None})
+    assert labels_of(again) == ["accessibility"]
