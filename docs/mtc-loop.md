@@ -210,8 +210,8 @@ $ uv run choicegraph run WORK/project --out WORK/run
 :class: cg-tall
 ```
 
-Each step prints its time and memory as it ends (the middle passes are left out
-here; [more on these rows](cli.md#run)). `run` lints first and stops if lint finds a problem. `--out` saves the run
+This is what a file or a pipe gets: each step's time and memory as it ends (the middle passes are left out
+here). On a terminal you see [one screen](cli.md#run) instead, and these rows go to `run.log`. `run` lints first and stops if lint finds a problem. `--out` saves the run
 to that folder (`--name` saves it to `runs/NAME` in the project instead, `--no-save` keeps nothing): the world, the
 choice log and the project's [summaries](models/summaries.md), so you can query them later.
 
