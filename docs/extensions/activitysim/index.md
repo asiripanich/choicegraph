@@ -120,7 +120,8 @@ ActivitySim coefficient, named as ActivitySim names it, whose `rows:` are the ce
 `group: one`, so they are one number), and a `fixed:` list of the cells ActivitySim holds (`constrain` is
 `T`) or writes as numbers in the spec. A coefficient in a segment's own coefficients file is a
 coefficient of that file. The import checks that each pattern picks exactly its cells, and the report
-lists how many coefficients and cells each model has.
+lists how many coefficients and cells each model has. [`choicegraph estimate`](../../estimation.md)
+fits these coefficients to a survey.
 
 ## Alternatives tables
 

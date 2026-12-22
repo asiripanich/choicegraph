@@ -64,7 +64,7 @@ FIT = "fit.json"
 UNREAD = "no chooser of the survey reads it"
 INSIDE = "inside a term, not multiplying one"
 SCALE = "a nest's scale: not fitted yet"
-NOTHING = "it changes no one's choice"
+NOTHING = "changes no one's choice"
 TOO_FEW = "too few choices tell"
 TOGETHER = "only moves together with others"
 

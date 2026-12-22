@@ -19,7 +19,7 @@ $ choicegraph --help
 | [`runs`](#runs) | each run's run.json | lists the project's saved runs |
 | [`status`](#status) | a saved run and the YAML | says which steps of a saved run an edit made stale |
 | [`compare`](#compare) | two saved runs | puts a scenario's results beside its base run's |
-| [`estimate`](#estimate) | a survey project | experimental: writes the data each model is estimated from |
+| [`estimate`](#estimate) | a survey project | experimental: fits the models' coefficients to what its people chose |
 | [`trace`](#trace) | YAML only | says where a column comes from and which steps use it |
 | [`compile`](#compile) | YAML only | builds the kernels the project's models need, so that runs start warm |
 | [`explain`](#explain) | a saved run | says why choosers chose what they chose |
@@ -175,14 +175,17 @@ those too). A `note:` line names each other thing the runs were told differently
 ## estimate
 
 ```console
-$ choicegraph estimate modes my_project --bundle-only
+$ choicegraph estimate modes my_project
+$ choicegraph estimate modes my_project --accept
 ```
 
-Experimental. Computes the utilities of each model that `estimations/modes/estimation.yaml` lists on a survey's
-tables and writes them beside what the survey's people chose, to `runs/modes/estimation/`
-([estimation bundles](estimation.md)). It exits with 1 when the check finds a problem or a model has no chooser it can use.
-Fitting the coefficients is not built yet, so `--bundle-only` must be given. `choicegraph lint my_project --estimation modes`
-checks the same without data.
+Experimental. Fits the coefficients that `estimations/modes/estimation.yaml` names to what a survey's people chose
+([estimation](estimation.md)). It writes what each model computes on the survey's tables and a `report.md` to
+`runs/modes/estimation/`, and the new values as the scenario `modes_estimated`. `--accept` makes the values of the last fit the
+project's own, without fitting again. `--bundle-only` writes the data and fits nothing.
+
+It exits with 1 when the check finds a problem, a model has no chooser it can use or a fit does not settle.
+`choicegraph lint my_project --estimation modes` checks the estimation without data.
 
 ## runs
 

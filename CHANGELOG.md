@@ -7,9 +7,11 @@ can change between releases, and no compatibility shims are kept.
 
 ### Added
 
-- Experimental: `choicegraph estimate NAME --bundle-only` writes estimation bundles: for each model that
-  `estimations/NAME/estimation.yaml` lists, what a survey's people chose beside what each coefficient multiplies, computed
-  by the model as it runs. `choicegraph lint --estimation NAME` checks the estimation and its survey project without data.
+- Experimental: `choicegraph estimate NAME` fits coefficients of plain and nested logit models to what a survey's people
+  chose. `estimations/NAME/estimation.yaml` lists the models and `parameters:` the coefficients (for an ActivitySim import,
+  the `.parameters.yaml` beside each spec). The model as it runs computes what each coefficient multiplies. The result is a
+  report with household-robust standard errors and a scenario; `--accept` makes it the project's own. `--bundle-only`
+  writes the data and fits nothing. `choicegraph lint --estimation NAME` checks the files without data.
 
 ### Changed
 
