@@ -14,10 +14,63 @@ import yaml
 NOT_YAML = "not valid YAML:"
 _Loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 
+# models/<step>.yaml holds a step's settings as top-level keys beside its spec's: no spec uses these names
+STEP_KEYS = (
+    "use",
+    "python",
+    "od_matrices",
+    "kind",
+    "as",
+    "link",
+    "then",
+    "reads",
+    "writes",
+    "skims",
+    "chunk_mb",
+    "description",
+    "spec",
+    "with",
+    "like",
+)
+# in a spec's shadow_pricing: block, how the step finds the prices; the block's other keys say what they fit
+SOLVE_KEYS = (
+    "method",
+    "max_iterations",
+    "damping",
+    "tolerance",
+    "max_iterations_saved",
+    "scale_targets",
+    "size_threshold",
+    "target_threshold",
+    "percent_tolerance",
+    "fail_threshold",
+    "daysim_absolute_tolerance",
+    "daysim_percent_tolerance",
+)
+
 
 def load_yaml(text: str) -> Any:
     """yaml.safe_load(text), with the C parser when it is there."""
     return yaml.load(text, Loader=_Loader)  # noqa: S506 - a safe loader, C or Python
+
+
+def split_step(raw: dict) -> tuple[dict, dict, dict]:
+    """A model's file in its three parts: the step's settings, the spec, and how the spec's shadow prices are found."""
+    settings = {k: v for k, v in raw.items() if k in STEP_KEYS}
+    spec = {k: v for k, v in raw.items() if k not in STEP_KEYS}
+    solve: dict = {}
+    block = spec.get("shadow_pricing")
+    if isinstance(block, dict):
+        solve = {k: v for k, v in block.items() if k in SOLVE_KEYS}
+        if solve:
+            spec["shadow_pricing"] = {k: v for k, v in block.items() if k not in SOLVE_KEYS}
+    return settings, spec, solve
+
+
+def read_spec_yaml(path: str | Path) -> Any:
+    """The spec of a model's file, without the step's settings (which core.decl reads)."""
+    raw = read_yaml(path)
+    return split_step(raw)[1] if isinstance(raw, dict) else raw
 
 
 def read_yaml(path: str | Path, text: str | None = None) -> Any:

@@ -182,32 +182,34 @@ repeats, so the steps stay in their packages and a loop can hold stages of sever
 ```yaml
 # packages/travel/package.yaml: plain steps, in stages
 steps:
-  - python: steps.make_tours           # the stage "travel": steps before the first stage:
-    reads: [persons]
-    writes: [tours]
-  - stage: demand_supply
-    model: models/tour_mode.yaml
-  - od_matrices:
-      name: demand                     # the default
-      from: tours
-      mode: tour_mode                  # the model whose choices give each row's mode
-      origin: home_zone
-      destination: dest_zone
-      period: period                   # or {outbound: start_period, return: end_period}
-      classes: supply.yaml#classes
-  - python: assign.roads
-    reads: [od_matrices.demand]
-    writes: [skims.CAR_TIME]
-  - stage: accessibility
-    python: steps.accessibility        # runs once, after the loop, on the final choices
-    reads: [log, tours, zones]
-    writes: [travel.logsum]
+  tours: [make_tours]
+  demand_supply: [tour_mode, demand, roads]
+  measures: [accessibility]            # runs once, after the loop, on the final choices
+```
+
+```yaml
+# packages/travel/models/demand.yaml: the trips, summed into matrices
+od_matrices:
+  from: tours
+  mode: tour_mode                      # the model whose choices give each row's mode
+  origin: home_zone
+  destination: dest_zone
+  period: period                       # or {outbound: start_period, return: end_period}
+classes:
+  car: {modes: [drive_alone, shared_ride], occupancy: {shared_ride: 2}}
+```
+
+```yaml
+# packages/travel/models/roads.yaml: the assignment
+python: assign.roads
+reads: [od_matrices.demand]
+writes: [skims.CAR_TIME]
 ```
 
 ```yaml
 # project.yaml
 run:
-  - travel.travel                      # once, before the loop
+  - travel.tours                       # once, before the loop
   - loop:
       name: demand_supply              # required
       max_iterations: 8                # required
@@ -215,7 +217,7 @@ run:
       average: {matrices: msa}         # the default, and the only averaging for now
       keep_versions: 2                 # skim versions kept (2: final and previous), or all
       steps: [travel.demand_supply]    # packages and stages, in the order they run
-  - travel.accessibility
+  - travel.measures
 ```
 
 `steps:` lists what the loop repeats: `package.stage` or a bare `package` (every stage that no
@@ -241,8 +243,9 @@ step from the first place where it differs from the project's stale.
 An `od_matrices` step sums the rows of a table (tours or trips) into matrices, zones
 by zones, one per class and period, in the zone order of the skims. A matrix
 holds only the cells that have trips, so memory follows the trips and not the zones
-squared. Classes come from the step or from a file in the package
-(`supply.yaml#classes`), which the assignment step can read too:
+squared. The step listed as `demand` makes the matrices `demand`, which other steps read as
+`od_matrices.demand`. Its classes are the `classes:` of its own file, `models/demand.yaml`, or of a
+file beside it (`classes: classes.yaml#classes` under `od_matrices:`), which the assignment step can read too:
 
 ```yaml
 classes:

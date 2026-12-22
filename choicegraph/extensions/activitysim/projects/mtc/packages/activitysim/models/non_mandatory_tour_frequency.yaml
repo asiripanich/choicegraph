@@ -1,3 +1,8 @@
+with:
+  extend:
+    probs: non_mandatory_tour_frequency_extension_probs.csv
+    by: [ptype, has_mandatory_tour, has_joint_tour]
+
 # ActivitySim's coefficient files per person type are one here, indexed by chooser.ptype (0 where a type leaves
 # a term out).
 model: non_mandatory_tour_frequency

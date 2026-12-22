@@ -415,13 +415,14 @@ def _meets(project: Project, step: StepDecl, partitioned: frozenset[str]) -> str
     model = load_model(step.target, *step_model(step.options))
     name = step.options.get("kind")
     if name:
-        said = find_kind(name).why_meet(model, step.options.get("with") or {})
+        prices = {"shadow_pricing": step.options["shadow_pricing"]} if "shadow_pricing" in step.options else {}
+        said = find_kind(name).why_meet(model, {**(step.options.get("with") or {}), **prices})
         if said:
             return said
     if isinstance(model, EntityChoice) and model.chooser in partitioned:
         if model.shadow_pricing is not None:
             return "capacity"
-    elif not name and "shadow_pricing" in (step.options.get("with") or {}):
+    elif not name and "shadow_pricing" in step.options:
         return "shadow pricing"  # the expected method adds up every chooser's demand (summed across a team)
     return ""
 

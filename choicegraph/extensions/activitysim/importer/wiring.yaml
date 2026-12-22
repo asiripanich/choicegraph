@@ -21,7 +21,7 @@ covered:
 extension_steps:
   trip_purpose_and_destination:
     use: activitysim.trip_purpose_and_destination
-    with: {purpose: trip_purpose, destination: trip_destination, max_iterations: 5}
+    with: {max_iterations: 5}
 
 # Where a chooser's own table does not hold the zone: the column that gives a model's origin zone.
 # households and persons choose from their home zone.
@@ -36,7 +36,7 @@ models:
 
   # What ActivitySim's python decides for a model, which its configs do not say: who chooses, the
   # alternatives file, the order of the rounds. `spec:` keys go into the imported spec, `files:` are
-  # copied beside it; `step:` keys go on the run-order step.
+  # copied beside it; `step:` keys go to the top of the model's file, the step's settings.
   free_parking:
     spec: {filter: chooser.workplace_zone_id >= 0}
     exclude: {work_from_home: not chooser.work_from_home}   # ActivitySim's code leaves home workers out, when the model ran
@@ -49,7 +49,6 @@ models:
     spec:
       filter: chooser.cdap_activity == 'M'
       files: {mtf_alts: mandatory_tour_frequency_alternatives.csv}
-    step: {with: {counts: mtf_alts}}
   joint_tour_frequency:
     aggregates:   # the household's joint tours belong to its person 1
       households: {point_person: "sum(members, where(PNUM == 1, person_id, 0))"}
@@ -58,7 +57,6 @@ models:
       filter: chooser.participates_in_jtf_model
       od: {orig: chooser.home_zone_id}
       files: {jtf_alts: joint_tour_frequency_alternatives.csv}
-    step: {with: {counts: jtf_alts}}
   joint_tour_participation:
     aggregates:   # ActivitySim's persons carry num_hh_joint_tours from the nonmandatory model's annotate: the household's joint tours
       persons: {num_joint_tours_led: "count(tours, tour_category == 'joint')"}
@@ -73,7 +71,6 @@ models:
       od: {orig: person.home_zone_id}   # the accessibilities the spec reads are the person's home zone's
       filter: chooser.tour_type == 'work'
       files: {subtour_alts: atwork_subtour_frequency_alternatives.csv}
-    step: {with: {counts: subtour_alts}}
   # tour scheduling: the one alternative is any start and end hour (the tdd_alts table), and the
   # spec's start, end and duration are the alternative's
   non_mandatory_tour_scheduling:
@@ -229,7 +226,6 @@ models:
       return_purpose: "where(tour_category == 'atwork', 'work', 'home')"
     spec:
       files: {stop_alts: stop_frequency_alternatives.csv}
-    step: {with: {counts: stop_alts}}
   non_mandatory_tour_frequency:
     windows: {python: windows.person_windows, adds: [max_window], skip: [max_window]}   # the time windows' overlaps: a python hook, not a spec column
     segment_columns: true   # the spec's columns are the person types; the alternative is a row of the alternatives table
@@ -242,7 +238,7 @@ models:
     step:
       with:
         extend:
-          probs: models/non_mandatory_tour_frequency_extension_probs.csv
+          probs: non_mandatory_tour_frequency_extension_probs.csv
           by: [ptype, has_mandatory_tour, has_joint_tour]
   cdap: {cdap: true}   # importer/cdap.py: four files, not one spec
 

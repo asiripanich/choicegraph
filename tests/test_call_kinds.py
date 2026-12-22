@@ -16,7 +16,7 @@ from test_ext_activitysim_od import make as make_od
 from test_ext_activitysim_shadow import make as make_location
 
 CITY = Path(__file__).resolve().parent / "data" / "city"
-WITH = "{shadow_pricing: {method: %s, max_iterations: 8}}"
+SOLVE = "method: %s, max_iterations: 8"
 
 
 def worst(call, cg, model):
@@ -30,7 +30,7 @@ def worst(call, cg, model):
 
 @pytest.mark.parametrize("method", ["ctramp", "daysim"])
 def test_a_location_call_computes_with_the_prices_the_run_settled_on(tmp_path, method):
-    cg = choicegraph.open(make_location(tmp_path, WITH % method))
+    cg = choicegraph.open(make_location(tmp_path, SOLVE % method))
     cg.simulate()
     assert worst(cg.model("workplace_location", sample="run"), cg, "workplace_location") < 1e-12
     cg.save(tmp_path / "saved")
@@ -39,7 +39,7 @@ def test_a_location_call_computes_with_the_prices_the_run_settled_on(tmp_path, m
 
 
 def test_the_prices_can_be_left_out_or_given(tmp_path):
-    cg = choicegraph.open(make_location(tmp_path, WITH % "ctramp"))
+    cg = choicegraph.open(make_location(tmp_path, SOLVE % "ctramp"))
     cg.simulate()
     priced = cg.model("workplace_location", sample="run")
     bare = cg.model("workplace_location", sample="run", shadow=None)
@@ -62,7 +62,7 @@ def test_a_step_without_prices_computes_without_them(tmp_path):
 
 
 def test_a_live_project_before_the_step_has_no_prices_and_says_so(tmp_path):
-    cg = choicegraph.open(make_location(tmp_path, WITH % "ctramp"))
+    cg = choicegraph.open(make_location(tmp_path, SOLVE % "ctramp"))
     cg.run_until("workplace_location")
     call = cg.model("workplace_location", sample="run")
     assert call.probabilities().height > 0
@@ -70,7 +70,7 @@ def test_a_live_project_before_the_step_has_no_prices_and_says_so(tmp_path):
 
 
 def test_simulation_prices_are_computed_with_a_note(tmp_path):
-    cg = choicegraph.open(make_location(tmp_path, WITH % "simulation"))
+    cg = choicegraph.open(make_location(tmp_path, SOLVE % "simulation"))
     cg.simulate()
     with pytest.warns(UserWarning, match="moves some choosers again"):
         cg.model("workplace_location", sample="run").probabilities()
@@ -102,7 +102,7 @@ def test_a_start_end_step_is_one_plain_choice(tmp_path):
 
 def test_results_keep_no_rows_once_they_are_logged(tmp_path):
     """project.results holds the small part of a step's result; the rows are in the log."""
-    cg = choicegraph.open(make_location(tmp_path, WITH % "ctramp"))
+    cg = choicegraph.open(make_location(tmp_path, SOLVE % "ctramp"))
     cg.simulate()
     assert cg.results
     for model, kept in cg.results.items():

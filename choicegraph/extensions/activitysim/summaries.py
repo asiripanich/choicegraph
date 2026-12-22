@@ -3,12 +3,12 @@ the summaries summaries.yaml cannot say (ratios by zone and rank-based quantiles
 summaries they are worked out from (`summaries:` in summaries.yaml), which a run in blocks adds up block by
 block, rather than the trips and persons tables.
 
-    - use: activitysim.trip_distances
-      with:
-        columns:
-          auto_distance:                        # skim by trip mode; other modes get 0
-            DRIVEALONEFREE: SOV_DIST
-            DRIVE_LOC: [DRV_LOC_WLK_DDIST, 0.01]  # [skim, what to multiply it by]
+    # models/trip_distances.yaml
+    with:
+      columns:
+        auto_distance:                        # skim by trip mode; other modes get 0
+          DRIVEALONEFREE: SOV_DIST
+          DRIVE_LOC: [DRV_LOC_WLK_DDIST, 0.01]  # [skim, what to multiply it by]
 
 The step writes each column on the trips and reads the skims its columns name.
 """
