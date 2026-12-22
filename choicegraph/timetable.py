@@ -57,6 +57,8 @@ _COLLISIONS = [
 _COLLIDE = np.zeros((8, 8), dtype=bool)
 for _f, _w in _COLLISIONS:
     _COLLIDE[_f, _w] = True
+_COLLIDING = [f for f in range(8) if _COLLIDE[f].any()]  # the footprint states that collide with some window state
+_FITS_ROWS = 8192  # rows of `fits` worked out at once
 
 FEATURES = {
     "fits": "the alternative fits the owner's free time (availability)",
@@ -97,6 +99,10 @@ class Timetable:
         if self.windows is None:
             self.windows = np.zeros((len(self.owners), len(self.periods)), dtype=np.int8)
         self.fp = footprints(self.starts, self.ends, self.periods)
+        # for `fits`: 1.0 where an alternative has a colliding state in a period, shape (states x periods, alternatives)
+        self._fp_states = np.ascontiguousarray(
+            np.concatenate([self.fp == f for f in _COLLIDING], axis=1).astype(np.float32).T
+        )
         self._col = {int(p): i for i, p in enumerate(self.periods)}
         self._sorted = np.argsort(self.owners, kind="stable")
         self._sorted_ids = self.owners[self._sorted]
@@ -174,9 +180,15 @@ class Timetable:
         return np.array([self._col[int(h)] for h in hours])
 
     def _fits(self, W):
-        out = np.ones((W.shape[0], len(self.alt_ids)), dtype=bool)
-        for c in range(W.shape[1]):  # periods: few; rows x alts per period
-            out &= ~_COLLIDE[self.fp[None, :, c], W[:, None, c]]
+        # An alternative fits when no period of its footprint collides with the owner's window. The collisions of
+        # every (row, alternative) are counted in one matrix product over (footprint state, period): whole numbers,
+        # at most one a period, so float32 holds them exactly. A slice of the rows at a time, because a count is
+        # 4 bytes a cell and the answer 1.
+        out = np.empty((W.shape[0], len(self.alt_ids)), dtype=bool)
+        for first in range(0, W.shape[0], _FITS_ROWS):
+            w = W[first : first + _FITS_ROWS]
+            hits = np.concatenate([_COLLIDE[f][w] for f in _COLLIDING], axis=1).astype(np.float32)
+            np.equal(hits @ self._fp_states, 0, out=out[first : first + _FITS_ROWS])
         return out
 
     def _free(self, W):

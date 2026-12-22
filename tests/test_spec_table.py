@@ -221,7 +221,7 @@ def test_spec_show_joins_the_terms_and_their_coefficients(tmp_path, capsys):
 
 
 def test_spec_show_and_coefficients_read_the_constants_of_the_project_the_spec_sits_in(tmp_path, capsys):
-    (tmp_path / "project.yaml").write_text("name: p\npackages: []\nseed: 1\nrun: []\n")
+    (tmp_path / "project.yaml").write_text("name: p\nseed: 1\nrun: []\n")
     (tmp_path / "constants.yaml").write_text("cost_per_mile: 0.2\n")
     (tmp_path / "m.csv").write_text("name,index,value,bus\nasc,,,0.4\n")
     (tmp_path / "m.yaml").write_text(

@@ -104,17 +104,19 @@ what models read, and the operating system can drop those pages under pressure.
 `skims:` in `project.yaml` names the store the run reads. A run holds one state, so there is one:
 
 ```yaml
-skims: {store: skims/base, omx: assign/base.omx}   # converted to the store on first use
+skims: skims.omx     # inputs/skims.omx, converted on first use to the store inputs/skims/
 ```
 
-A store that already exists is just a path: `skims: skims/base`.
+| `skims:` | what a run reads |
+| --- | --- |
+| `skims.omx` | the store of the same name beside it (`skims/`), made from the OMX file the first time a model needs it |
+| `base` | a store that is there already; a missing one is an error |
+| `{store: base, omx: [am.omx, md.omx]}` | several OMX files made into one store |
+| `{store: large, small_zones: small}` | [two zone levels](two-zone.md) |
 
-- Paths are relative to the project folder. A path may name a project option in
-  braces, such as `"{data_dir}/skims.omx"`, so `choicegraph run --option
-  data_dir=...` moves it. The ActivitySim starter projects work this way.
-- With `omx:` (a file or a list of files), a store that doesn't exist yet is made
-  from the OMX files the first time a model needs it. Without it, a missing store
-  is an error.
+- OMX files and stores are in the project's `inputs/` folder. `inputs:` in [local.yaml](cli.md#local-yaml), or
+  `--inputs FOLDER`, names another. `skims:` there, or `--skims FOLDER`, puts the stores alone in another folder, such
+  as a fast disk that every checkout of the region shares.
 - A store opens only when a model first needs it, and is never edited.
 - An input adapter that builds skims in memory adds them with
   `world.use_skims(skims)`; a store named by `skims:` in `project.yaml` wins.
@@ -134,9 +136,10 @@ times inside a demand and supply loop. It names each skim under `writes:` and
 writes them into a **skim version**:
 
 ```yaml
-  - python: assign.roads
-    reads: [links]
-    writes: [skims.CAR_TIME, skims.CAR_DIST]
+# packages/travel/models/roads.yaml, the settings of the step `roads`
+python: assign.roads
+reads: [links]
+writes: [skims.CAR_TIME, skims.CAR_DIST]
 ```
 
 ```python

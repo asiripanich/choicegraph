@@ -32,7 +32,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from .._yaml import load_yaml
+from .._yaml import read_yaml
 from ..spec import ALT, CONSTANT, CONSTANT_PREFIX, FUNCTIONS, NAMESPACES, PARAM, SpecError
 
 if TYPE_CHECKING:
@@ -184,7 +184,7 @@ def read(folder: Path) -> dict[str, Value]:
     path = folder / FILE
     if not path.is_file():
         return {}
-    return parse(load_yaml(path.read_text()), str(path))
+    return parse(read_yaml(path), str(path))
 
 
 def load(chain: "list[Layer]") -> Constants:

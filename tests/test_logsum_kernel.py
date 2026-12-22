@@ -246,7 +246,8 @@ def test_which_logsum_inputs_take_the_zone_as_the_origin():
     assert varies_for(m.spec, {}) is None
 
 
-def test_every_operation_reads_as_the_engine_reads_it(ctx, plain):
+def test_every_operation_reads_as_the_engine_reads_it(ctx, plain, monkeypatch):
+    monkeypatch.setattr("choicegraph.engine.BLANK_STOPS", False)  # one of them divides by zero
     m = _model(
         [
             "is_a * p.b * where(od.asym > 10 and not (do.asym < 5 or chooser.x > 1), od.dist, -do.dist)",

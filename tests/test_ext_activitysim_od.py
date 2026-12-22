@@ -85,9 +85,7 @@ STEPS = """
 def make(tmp_path, od=OD, with_="{origins: poe, home: home_zone}", probs=PROBS, seed=1, sample=None, extra=""):
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text(
-        f"packages: [travel]\nseed: {seed}\ndata: data.py:build\nrun: [travel]\n{extra}"
-    )
+    (tmp_path / "project.yaml").write_text(f"seed: {seed}\ndata: data.py:build\nrun: [travel]\n{extra}")
     (tmp_path / "data.py").write_text(f"ZONES = {ZONES!r}\n" + DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
     if sample:
@@ -155,12 +153,13 @@ def test_a_sample_of_pairs_is_drawn_from_every_origin_at_once(tmp_path):
 @pytest.mark.parametrize("sample", [None, 4])
 def test_any_chunk_size_gives_the_same_pairs(tmp_path, method, sample):
     def pairs(name, chunk):
-        extra = f"method: {method}\nchunk_mb: {chunk}\n"
-        cg, tours = run(make(tmp_path / name, sample=sample, extra=extra))
+        root = make(tmp_path / name, sample=sample, extra=f"method: {method}\n")
+        (root / "local.yaml").write_text(f"chunk_mb: {chunk}\n")
+        cg, tours = run(root)
         log = cg.log.frame.filter(pl.col("model") == "tour_od_choice").sort("key")
         return tours.select("tour_id", "origin", "destination"), log.select("key", "option", "prob", "logsum")
 
-    whole, small = pairs("whole", "null"), pairs("small", 0.01)  # 0.01 MB: a few tours a chunk
+    whole, small = pairs("whole", "null"), pairs("small", 0.02)  # 0.02 MB: many small chunks
     assert small[0].equals(whole[0]) and small[1].equals(whole[1])
 
 

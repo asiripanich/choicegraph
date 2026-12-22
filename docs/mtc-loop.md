@@ -67,12 +67,19 @@ build can't run it, because it needs the data, the download and about ten minute
 ## 1. The setting files
 
 `build.py` writes `WORK/project`, a project that `extends:` `examples/mtc_small` and holds only what the region
-changes: its `project.yaml` and one `package.yaml`. The models, the loop and the road assignment are the loop
+changes. The models, the loop and the road assignment are the loop
 example's, which in turn is the [MTC starter project](extensions/activitysim/index.md) (33 models, with their specs and
 coefficients) plus a few files. Everything that makes it a loop is in plain YAML, with one small Python file for the
 assignment.
 
-**`WORK/project/project.yaml`** points at the data, the road network and the skim store, keeps the reasons of one
+**`WORK/project/local.yaml`** says where this machine has the data and the skim store:
+
+```{literalinclude} mtc_loop_output/region-local.yaml
+:language: yaml
+:caption: WORK/project/local.yaml
+```
+
+**`WORK/project/project.yaml`** points at the road network, keeps the reasons of one
 household (the first of 3 or more people with a worker, `--explain` picks another) for `choicegraph explain`, and gives
 the loop its limit of passes. Its `run:` is the loop example's:
 
@@ -82,7 +89,7 @@ the loop its limit of passes. Its `run:` is the loop example's:
 ```
 
 **`examples/mtc_small/project.yaml`** is what it extends: the packages (`aequilibrae` is the road assignment's
-extension), which file fills which table under `inputs:`, the road network among them, and the order of the run:
+extension), the road network's files under `inputs:`, beside the starter's tables, and the order of the run:
 
 ```{literalinclude} ../examples/mtc_small/project.yaml
 :language: yaml
@@ -101,26 +108,38 @@ names cuts the network to the zones the run has (all 1,454 here, so it keeps all
 :start-at: "def region_links"
 ```
 
-**`packages/activitysim/package.yaml`** is the starter project's but for the shadow pricing of the two
-location models (see the end of this page): every model from accessibility to trip mode
-choice, 45 steps in their stages, the long-term choices among them (where people work and
-study, how many cars they own and what type). It knows nothing of roads.
+**The demand models** are the `activitysim` package of the starter project `activitysim/mtc`, which `examples/mtc_small`
+extends, so this example has no file of its own for them: 41 steps from accessibility to trip mode choice, the long-term
+choices among them (where people work and study, how many cars they own and what type), and 4 that write the outputs.
+`steps:` in `project.yaml` takes the shadow pricing out of the two location models (see the end of this page). The
+package knows nothing of roads.
 
 **`packages/aequilibrae/package.yaml`** is the supply side, a package of its own. Its first step
 puts the empty roads' times and distances into the skims, so that every model reads skims of
-one network (its stage, `free_flow`). Its `with:` is the assignment's settings, which the loop's
-assignment step reuses (`&roads`): the periods and how many hours each lasts, which links columns
+one network (its stage, `free_flow`). Its file has the assignment's settings, from which the loop's
+assignment step starts (`like: free_flow`): the periods and how many hours each lasts, which links columns
 are the time and the capacity, the delay curve, the six classes of driver, and when AequilibraE
-stops. The steps are the extension's own (`use: aequilibrae.free_flow` and `aequilibrae.assign`), so the
-package lists no reads, writes or Python: the step reads `links` and the road trips, and
+stops. The steps are the extension's own (the package has its name), so they
+need no reads, writes or Python: the step reads `links` and the road trips, and
 writes one skim for each name a class gives. Between the two, in the `assign` stage, an
-`od_matrices` step sums the drivers' trips. The region's copy of this file differs in one
-number, the assignment's `scale:`:
+`od_matrices` step (`road_trips`) sums the drivers' trips:
 
 ```{literalinclude} ../examples/mtc_small/packages/aequilibrae/package.yaml
 :language: yaml
 :caption: examples/mtc_small/packages/aequilibrae/package.yaml
 ```
+
+```{literalinclude} ../examples/mtc_small/packages/aequilibrae/models/free_flow.yaml
+:language: yaml
+:caption: examples/mtc_small/packages/aequilibrae/models/free_flow.yaml
+```
+
+```{literalinclude} ../examples/mtc_small/packages/aequilibrae/models/assign.yaml
+:language: yaml
+:caption: examples/mtc_small/packages/aequilibrae/models/assign.yaml
+```
+
+The region differs from this in one number, the assignment's `scale:`, which its project.yaml sets under `steps:`.
 
 `classes.yaml` is the one file of classes. Each class names the modes it sums (the six that
 drive, so that the loop stops when the *car* trips settle; walking and transit trips are left out) and what the
@@ -135,12 +154,11 @@ without loading any data:
 :language: console
 ```
 
-The "notes" are information, not problems: the last line says there are none. A note such as
-`its kernel is given from NumPy: logsum.tour_mode_choice` means that one term of the model's
-utilities, here the logsum of another model, or a timetable term such as `tt.fits` in
-scheduling, is computed in NumPy a block of choosers at a time and handed to the compiled
-kernel. Everything around that term stays in the kernel. The last note is about inputs: those
-columns are read before any step writes them, so your input tables must supply them.
+`lint` may also print notes, which are information and not problems, such as an input file that is not there yet.
+`lint --verbose` adds what the project replaces and what the compiled kernels are given: `its kernel is given from
+NumPy: logsum.tour_mode_choice` means that one term of the model's utilities, here the logsum of another model, or a
+timetable term such as `tt.fits` in scheduling, is computed in NumPy a block of choosers at a time and handed to the
+compiled kernel. Everything around that term stays in the kernel.
 
 When something is wrong it lists each problem with its file and line, as the
 [command line page](cli.md#lint) shows.
@@ -192,8 +210,8 @@ $ uv run choicegraph run WORK/project --out WORK/run
 :class: cg-tall
 ```
 
-Each step prints its time and memory as it ends (the middle passes are left out
-here; [more on these rows](cli.md#run)). `run` lints first and stops if lint finds a problem. `--out` saves the run
+This is what a file or a pipe gets: each step's time and memory as it ends (the middle passes are left out
+here). On a terminal you see [one screen](cli.md#run) instead, and these rows go to `run.log`. `run` lints first and stops if lint finds a problem. `--out` saves the run
 to that folder (`--name` saves it to `runs/NAME` in the project instead, `--no-save` keeps nothing): the world, the
 choice log and the project's [summaries](models/summaries.md), so you can query them later.
 
@@ -293,13 +311,14 @@ The shares of the tours' modes come from the log:
 ## 8. Ask why
 
 Every choice is in the log. The project keeps the reasons of one household (a run keeps
-none by default, see `log: reasons:` in `project.yaml`), so `explain` lists each of its
+none by default, see `save: reasons:` in `project.yaml`), so `explain` lists each of its
 choices with its probability, and the terms of the utility that pulled hardest:
 
 ```{literalinclude} mtc_loop_output/explain-household.txt
 :language: console
 ```
 
+Another household can be asked about too: `explain` then works its reasons out from the saved run and says so.
 [The choice log](concepts/choice-log.md#explain) says how to read the reasons.
 
 ## The same in Python
@@ -307,9 +326,8 @@ choices with its probability, and the terms of the utility that pulled hardest:
 ```python
 import choicegraph as cg
 
-project = cg.open("WORK/project")
-project.simulate()
-project.save("WORK/run")
+done = cg.run("WORK/project", out="WORK/run")  # as `choicegraph run` does, in blocks when memory asks for them
+project = done.load()
 
 project.log.loops  # one row per iteration
 shares = project.log.where(model="tour_mode_choice").shares()
@@ -325,17 +343,20 @@ seconds); the pages of the guide that show its YAML say so.
   have run on all 2.9 million in under 12 GB, in blocks
   ([figures](performance.md#less-memory-say-how-much-you-have)); `--memory` keeps a run of this example inside a budget
   the same way, pass by pass. Scenarios on one machine read the one skim store, so each adds only its own few GB.
-- **School and workplace location run without shadow pricing.** On a sample the method closes most zones for good, and
-  the last open ones fill: 30,000 households put 10 to 15 times their share of jobs in two zones near Gilroy.
+- **School and workplace location run without shadow pricing** unless `build.py` is given `--shadow-pricing`. With it the
+  loop still settles in four passes, and zones get the workers and pupils they have room for. ActivitySim's methods can be
+  named instead, but on a sample the loop does not settle with them
+  ([figures](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#with-shadow-pricing)).
 - **Trucks, commercial vehicles and trips from outside the region are left out**, and the roads use MTC's 2015
   network with one `bpr` delay curve (MTC uses Akcelik's off the freeways).
 
 ## The small version
 
 `examples/mtc_small` is the same project on ActivitySim's prototype_mtc example: 25 zones of downtown San Francisco and
-5,000 households, with the traffic scaled up by 120 to load its roads. It needs no download beyond ActivitySim's own
-4.7 MB of data, takes under a minute on 4 cores and peaks under 1 GB, and settles in three passes. It shows that the
-parts fit and that times and trips answer each other; it says nothing about San Francisco. Its
+5,000 households, with the traffic scaled up by 120 to load its roads. It downloads ActivitySim's own
+4.7 MB of data and 14 MB for the roads and transit lines, takes about three minutes on 4 cores once its kernels are
+compiled, peaks just over 1 GB, and settles in three passes. Unlike the region's run it also assigns transit riders. It
+shows that the parts fit and that times and trips answer each other; it says nothing about San Francisco. Its
 [README](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_small) has the commands, and
 [Examples](examples.md#mtc_small) its expected output. `examples/mtc_region` extends it, so a change to the loop
 example is a change to this one.

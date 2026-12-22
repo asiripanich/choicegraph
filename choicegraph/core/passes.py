@@ -33,9 +33,10 @@ from typing import TYPE_CHECKING
 
 import polars as pl
 
+from .board import Board
 from .blocks import (
     BLOCKS,
-    OD_WHY,
+    COMBINE,
     ONCE,
     SHARED,
     Outcome,
@@ -47,12 +48,11 @@ from .blocks import (
     run_blocks,
     shared_folders,
 )
-from .decl import OD_MATRICES
 from .matrices import OdMatrices
-from .merge import merge_steps
-from .progress import logger, memory
+from .merge import merge_steps, read_steps
+from .progress import memory
 from .progress import PeakWatch
-from .team import Job, run_alone, run_team, threads_for
+from .team import PLACE, Job, run_alone, run_team, threads_for
 
 if TYPE_CHECKING:
     from .project import Project
@@ -101,20 +101,11 @@ def _versions_gone(before: list[dict], after: list[dict]) -> list[Path]:
 def _shared_pass(rank: int, size: int, job: Job, team) -> dict:
     """The shared phase of a pass: every household (on one process, or a keyed share on each of several that add up
     where households meet), the loop's steps up to the last where households meet."""
-    import logging
-    import sys
-
     from .project import Project
 
     inside = job.extra["inside"]
     where = shared_folders(inside["dest"], size, "")[rank] if size > 1 else Path(inside["dest"])
     cut_threads(size)
-    handler = None
-    if rank == 0 and not job.quiet:
-        handler = logging.StreamHandler(sys.stdout)
-        logger.addHandler(handler)
-        logger.setLevel(logging.INFO)
-        logger.propagate = False
     # each process of the shared phase holds a keyed share of the households (the team gives it its slice)
     project = Project.resume(inside["source"], where, shared=True, team=team, skims=inside["versions"])
     if job.extra.get("graph") is not None:
@@ -127,8 +118,6 @@ def _shared_pass(rank: int, size: int, job: Job, team) -> dict:
     project.run_range(project._upto[0] if project._upto else 0, stop, job.mode)
     project._upto = (stop, False)
     project.save(where, final=False)
-    if handler is not None:
-        logger.removeHandler(handler)
     return {
         "rows": project.log.count(),
         "peak": memory().peak,
@@ -142,18 +131,9 @@ def _shared_pass(rank: int, size: int, job: Job, team) -> dict:
 def _once(rank: int, size: int, job: Job, team) -> dict:
     """What a pass does once for the whole region: add up the blocks' shares of the loop's matrices, average them
     over the passes, run the steps that need them (the road assignment), and say how far the demand moved."""
-    import logging
-    import sys
-
     from .project import Project, _LoopState
 
     inside = job.extra["inside"]
-    handler = None
-    if not job.quiet:
-        handler = logging.StreamHandler(sys.stdout)
-        logger.addHandler(handler)
-        logger.setLevel(logging.INFO)
-        logger.propagate = False
     project = Project.load(
         inside["base"], only=_tables_read(job, inside["once"]), run_dir=job.run_dir, skims=inside["versions"]
     )
@@ -170,12 +150,8 @@ def _once(rank: int, size: int, job: Job, team) -> dict:
     project.progress._at = (lp.name, inside["k"])
     project._mode = job.mode
     packages = project.declarations.packages
-    for name, i in (plan.steps[k] for k in range(lp.first, lp.last + 1)):
-        step = packages[name].steps[i]
-        if step.kind != OD_MATRICES or (name, i) not in inside["od"]:
-            continue
-        shares = [OdMatrices.load(Path(p) / "sums" / f"{step.target}.npz") for p in inside["saves"]]
-        project.keep_matrices(step, shares[0].added(shares[1:]))
+    for name, i in inside["blocks"]:
+        packages[name].steps[i].sum_blocks(project, [Path(p) for p in inside["saves"]])
     for name, i in inside["once"]:
         pkg = packages[name]
         if name not in project._ran:
@@ -191,8 +167,6 @@ def _once(rank: int, size: int, job: Job, team) -> dict:
         "converged": done,
         "reported": dict(state.reported),
     }
-    if handler is not None:
-        logger.removeHandler(handler)
     return {
         "row": row,
         "done": done,
@@ -230,7 +204,7 @@ def _frame(rows: list[dict]) -> pl.DataFrame:
 
 
 def _csv(path: Path) -> pl.DataFrame | None:
-    return pl.read_csv(path, try_parse_dates=True) if path.exists() else None
+    return read_steps(path) if path.exists() else None
 
 
 def _take(looped: Looped, saves: list[Path], steps: Path | None = None) -> None:
@@ -251,7 +225,7 @@ def _take(looped: Looped, saves: list[Path], steps: Path | None = None) -> None:
         looped.steps.append(frame)
 
 
-def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, saving: bool, say) -> Outcome:
+def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, saving: bool, board: Board) -> Outcome:
     """Run the plan's loop pass by pass, then what is left of the run (core.blocks.run calls this when the
     plan has a loop that runs in blocks)."""
     from .combine import finish
@@ -264,7 +238,6 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
     once = plan.steps_in(ONCE, "in")
     tail = plan.steps_in(BLOCKS, "after")
     stop_in = lp.first + len(shared_steps)  # the shared phase of a pass runs the loop's steps before this position
-    od_in = {(s.package, s.index) for s in inside if s.why.startswith(OD_WHY)}
     job = replace(
         job,
         folder=str(folder),
@@ -281,13 +254,13 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
 
     shared = folder / "shared"
     procs = plan.shared_processes(at_once, blocks)  # the shared phase of each pass: a process each, or one
-    say("-> before the loop, together")
+    board.phase("before the loop", len(plan.steps_in(SHARED, "before")), ", together")
     t = time.perf_counter()
     with PeakWatch() as watch:
-        first = run_alone(job, _shared)
+        first = run_alone(replace(job, extra={**job.extra, PLACE: "before the loop"}), _shared, board=board)
     seconds["before the loop"] = round(time.perf_counter() - t, 1)
     keep("shared", watch.peak)
-    say(f"before the loop done in {seconds['before the loop']} s ({first['steps']} steps)")
+    board.say(f"before the loop done in {seconds['before the loop']} s ({first['steps']} steps)")
     _take(looped, [shared])
     job.extra.update(skip_total=first["skip_total"])
     looped.versions = first["versions"]
@@ -307,6 +280,7 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
     done, k = False, 0
     while k < lp.max_iterations and not done:
         k += 1
+        board.loop_pass(f"pass {k}")
         began = time.perf_counter()
         pass_base = folder / "passes" / str(k)
         here = {"k": k, "loop": lp.name, "versions": looped.versions}
@@ -315,7 +289,7 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
         rows_last = 0
         # ---- the shared phase
         if shared_steps:
-            say(f"-> pass {k}, shared")
+            board.phase(f"pass {k}, shared", len(shared_steps))
             t = time.perf_counter()
             dest = pass_base / "shared_steps"
             inner = {**here, "removed": sorted(looped.skipped_ids), "source": str(source), "dest": str(dest)}
@@ -325,20 +299,21 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
                     **job.extra,
                     "inside": {**inner, "stop": stop_in, "shadow": shadow},
                     "skipped": len(looped.skipped_ids),
+                    PLACE: f"pass {k}, shared phase",
                 },
             )
             with PeakWatch() as watch:
                 if procs == 1:
-                    got = run_alone(task, _shared_pass)
+                    got = run_alone(task, _shared_pass, board=board)
                 else:
-                    got = _together(run_team(procs, task, _shared_pass, env=threads_for(procs)))
+                    got = _together(run_team(procs, task, _shared_pass, env=threads_for(procs), board=board))
             firsts = shared_folders(pass_base, procs, "shared_steps")
             source = [str(p) for p in firsts] if procs > 1 else str(dest)
             shadow = firsts[0]  # every process works out the same prices: the next pass reads process 0's
             record["shared"] = (round(time.perf_counter() - t, 1), watch.peak)
             seconds["shared"] += record["shared"][0]
             keep("shared", watch.peak)
-            say(f"pass {k}, shared done in {record['shared'][0]} s")
+            board.say(f"pass {k}, shared done in {record['shared'][0]} s")
             looped.skipped_ids |= set(got["skipped_ids"])
             rows_last += got["rows"]
             _take(looped, firsts, pass_base / "steps-shared" if procs > 1 else None)
@@ -346,7 +321,7 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
         saves = [Path(p) for p in source] if isinstance(source, list) else [Path(source)]
         results = []
         if inside:
-            say(f"-> pass {k}, blocks")
+            board.phase(f"pass {k}, blocks", len(inside))
             t = time.perf_counter()
             block = {
                 **here,
@@ -356,6 +331,9 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
                 "source": source,
                 "per_block": False,
                 "stop": min([s.position for s in once], default=lp.last + 1),  # the steps for the whole region wait
+                # The combine phase adds up the sums of the last blocks to run. With steps after the loop, those are not
+                # these, and a summary may read a column those steps make.
+                "sums": not tail,
             }
             with PeakWatch() as watch:
                 results = run_blocks(
@@ -366,7 +344,7 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
                         folder=str(pass_base),
                         extra={**job.extra, "skipped": len(looped.skipped_ids), "block": block},
                     ),
-                    say,
+                    board,
                     label=f"pass {k}, ",
                 )
             saves = [block_folder(pass_base, r) / "save" for r in range(blocks)]
@@ -378,18 +356,20 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
                 rows_last += r["rows"]
             _take(looped, saves, pass_base / "steps")
         # ---- once a pass, for the whole region
-        say(f"-> pass {k}, once")
+        board.phase(f"pass {k}, once", len(once))
         t = time.perf_counter()
         inner = {
             **here,
             "base": str(shared),
             "msa": msa,
             "saves": [str(p) for p in saves] if inside else [],
-            "od": od_in,
+            "blocks": [(s.package, s.index) for s in inside],
             "once": [(s.package, s.index) for s in once],
         }
         with PeakWatch() as watch:
-            got = run_alone(replace(job, extra={**job.extra, "inside": inner}), _once)
+            got = run_alone(
+                replace(job, extra={**job.extra, "inside": inner, PLACE: f"pass {k}, once"}), _once, board=board
+            )
         msa = got["msa"]
         record["once a pass"] = (round(time.perf_counter() - t, 1), watch.peak)
         seconds["once a pass"] += record["once a pass"][0]
@@ -405,17 +385,17 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
         record["seconds"] = round(time.perf_counter() - began, 1)
         looped.passes.append(record)
         change = got["row"]["demand_change"]
-        say(
-            f"pass {k} done in {record['seconds']} s"
-            + ("" if change is None else f", demand changed {change:.2%}")
-            + (", the demand has settled" if done else "")
+        said = ([] if change is None else [f"demand changed {change:.2%}"]) + (
+            ["the demand has settled"] if done else []
         )
+        board.say(", ".join([f"pass {k} done in {record['seconds']} s", *said]))
+        board.loop_pass(f"pass {k}", ", ".join(said))
     looped.averages = {n: m.average for n, m in msa.items() if m.average is not None}
     last = folder / "passes" / str(k)
     before = [shared] + (shared_folders(last, procs, "shared_steps") if shared_steps else [])
     # ---- the steps after the loop, in blocks again, from the last pass's saves
     if tail:
-        say("-> after the last pass, blocks")
+        board.phase("after the last pass, blocks", len(tail) + len(plan.steps_in(COMBINE, "after")))
         t = time.perf_counter()
         firsts = shared_folders(last, procs, "shared_steps")
         if inside:
@@ -444,7 +424,7 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
                     folder=str(folder / "tail"),
                     extra={**job.extra, "skipped": len(looped.skipped_ids), "block": block},
                 ),
-                say,
+                board,
                 label="after the loop, ",
             )
         seconds["blocks"] += round(time.perf_counter() - t, 1)
@@ -457,10 +437,21 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
             rows_last += r["rows"]
         _take(looped, saves, folder / "tail" / "steps")
     # ---- the combine phase
-    say("-> combine")
+    board.phase("combine", len(plan.in_phase(COMBINE)))
     t = time.perf_counter()
     with PeakWatch() as watch:
-        finish(folder, job, plan, first, results, saving, before=before, saves=saves, looped=looped)
+        finish(
+            folder,
+            job,
+            plan,
+            first,
+            results,
+            saving,
+            before=before,
+            saves=saves,
+            looped=looped,
+            tell=lambda at: board.tell("", at),
+        )
     seconds["combine"] = round(time.perf_counter() - t, 1)
     keep("combine", watch.peak)
     seconds = {k_: round(v, 1) for k_, v in seconds.items()}
@@ -489,12 +480,11 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
 def _tables_read(job: Job, once: list) -> dict[str, set[str] | None]:
     """The tables the steps that run once a pass read, every column of each: what the process that runs them loads
     of the save (a household table is never one of them: the plan refuses it)."""
-    from .contract import contract
     from .project_decl import ProjectDecl
 
     declarations = ProjectDecl.load(job.project).declarations(job.packages)
     only: dict[str, set[str] | None] = {}
     for name, i in once:
-        found, _ = contract(declarations, declarations.packages[name].steps[i], "")
+        found, _ = declarations.packages[name].steps[i].contract(declarations)
         only.update({t: None for t in found.reads if t in declarations.entities})
     return only

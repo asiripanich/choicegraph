@@ -2,15 +2,16 @@
 
 project.yaml's `skims:` names one skim store (a run is one year, so there is one):
 
-    skims: skims/base
-    skims: {store: skims/base, omx: assign/base.omx}   # converted on first use
+    skims: skims.omx                                # inputs/skims.omx, converted on first use to the store inputs/skims/
+    skims: skims/base                               # a store that is made already
+    skims: {store: base, omx: [am.omx, md.omx]}     # several OMX files, converted to one store
 
 With zones at two levels (docs/two-zone.md), store: holds the skims between large zones
 and small_zones: the folder with the small zones and the skims between pairs of them.
 
-Paths are relative to the project folder and may name project options in braces
-(`{data_dir}/skims.omx`), so `choicegraph run --option data_dir=...` moves them. The
-store is opened once, when a model first needs it, and never edited.
+Files are looked up in the project's inputs/ folder, or in the one that `inputs:` in local.yaml or --inputs
+names. Stores are there too, unless `skims:` in local.yaml or --skims names another folder for them (a
+fast disk). The store is opened once, when a model first needs it, and never edited.
 
 An input adapter can still give skims it builds in memory with `world.use_skims(skims)`;
 these sit in the same catalog.
@@ -25,7 +26,6 @@ final one and the one before it).
 from __future__ import annotations
 
 import shutil
-import string
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import cast
@@ -34,6 +34,7 @@ import numpy as np
 
 from ..data import DataError, Skims
 from ..spec import SpecError
+from .options import INPUTS_OPTION, SKIMS_OPTION
 
 
 @dataclass
@@ -222,7 +223,7 @@ class SkimCatalog:
         return out
 
 
-# an entry of skims:, unformatted: (store, [omx, ...], small_zones or None)
+# an entry of skims:, as written: (store, [omx, ...], small_zones or None)
 Entry = tuple[str, list[str], str | None]
 
 
@@ -236,6 +237,8 @@ def parse_catalog(raw, where: str) -> Entry | None:
 
 
 def _entry(entry, where: str) -> Entry:
+    if isinstance(entry, str) and entry.endswith(".omx"):
+        return entry.removesuffix(".omx"), [entry], None
     if isinstance(entry, str):
         return entry, [], None
     if isinstance(entry, dict):
@@ -252,23 +255,31 @@ def _entry(entry, where: str) -> Entry:
         if small is not None and not isinstance(small, str):
             raise SpecError(f"{where}: small_zones: names the small zones folder")
         return entry["store"], omx, small
-    raise SpecError(f"{where}: give a store folder, or store: and omx:")
+    raise SpecError(f"{where}: give an OMX file (skims.omx) or a store folder, or store: and omx:")
+
+
+def inputs_folder(root: Path, options: dict) -> Path:
+    """The folder of the project's input files: --inputs, else local.yaml's inputs:, else inputs/ in the project."""
+    return Path(root) / Path(str(options.get(INPUTS_OPTION) or "inputs")).expanduser()
+
+
+def skims_folder(root: Path, options: dict) -> Path:
+    """The folder the skim stores are in: --skims, else local.yaml's skims:, else the inputs folder."""
+    named = options.get(SKIMS_OPTION)
+    return Path(root) / Path(str(named)).expanduser() if named else inputs_folder(root, options)
+
+
+def store_folders(entry: Entry | None, root: Path, options: dict) -> list[Path]:
+    """The folder of the store skims: names, and of its small zones when it has two levels."""
+    return [skims_folder(root, options) / f for f in (entry[0], entry[2]) if f is not None] if entry else []
 
 
 def build_catalog(entry: Entry | None, root: Path, options: dict) -> SkimCatalog:
-    """Fill each path's {option} from the project's options and open nothing yet."""
-
-    def path(text: str) -> Path:
-        names = {n for _, n, _, _ in string.Formatter().parse(text) if n}
-        missing = sorted(names - set(options))
-        if missing:
-            raise SpecError(f"skims: {text!r} names options {missing} that the project does not set")
-        return root / text.format(**{n: options[n] for n in names})
-
+    """The run's skims, with nothing opened yet."""
     cat = SkimCatalog()
     if entry is not None:
-        store, omx, small = entry
-        source = SkimSource(path(store), [path(p) for p in omx])
-        source.small_zones = None if small is None else path(small)
+        store, *small = store_folders(entry, root, options)
+        source = SkimSource(store, [inputs_folder(root, options) / f for f in entry[1]])
+        source.small_zones = small[0] if small else None
         cat.add(source)
     return cat

@@ -11,19 +11,20 @@ then `uv sync`), because the example folders are not in the pip package.
 | [`own_code`](#own_code) | the MTC models plus a Python step, a summary and an extension kind of the project's own | [Write your own step](models/write-your-own-step.md), [Writing an extension](develop/extensions.md) |
 
 To start a project of your own, not run an example, use a starter:
-`choicegraph new NAME --from mtc` (or `sandag`, `mwcog`) copies a starter's `project.yaml` and packages
-([`new`](cli.md#new)). A starter is a starting point; an example is a finished project that shows one idea.
+`choicegraph new NAME --from mtc` (or `sandag`, `mwcog`) makes one that extends the starter and holds only
+what you change ([`new`](cli.md#new)). A starter is a starting point; an example is a finished project that shows one idea.
 
 ## mtc_small
 
 **What it shows.** The small version of [the region example](#mtc_region): the same loop on a few zones, quick to run
 and to change. Demand and supply repeating until they agree. ActivitySim's prototype_mtc example
 (25 zones of downtown San Francisco, 5,000 households) on choicegraph's models, with AequilibraE assigning
-the car trips to MTC's road network. The congested times go back to the models until under 1% of the car
-trips move. The project `extends: activitysim/mtc` and holds only what the loop changes.
+the car trips to MTC's road network. The congested times, and walk to transit skims of MTC's 2015 lines on those
+roads, go back to the models until under 1% of the car trips move. The project `extends: activitysim/mtc` and holds only what the loop changes.
 
-**What to look at.** `project.yaml` (`run:` has a `loop:`), `packages/aequilibrae/package.yaml` (the assignment
-steps and their settings) and `packages/aequilibrae/models/classes.yaml` (the classes of traffic). The folder's
+**What to look at.** `project.yaml` (`run:` has a `loop:`), `packages/aequilibrae/models/free_flow.yaml` (the
+assignment's settings), `packages/aequilibrae/models/classes.yaml` (the classes of traffic, and under `transit:` the
+transit riders: the skims each writes, and the lines each is assigned to after the loop). The folder's
 `README.md` lists every difference from the starter. `scenarios/dearer_driving.yaml` is a
 [scenario](scenarios.md) of it: `--scenario dearer_driving` runs it with driving at 25 cents a mile. The traffic is
 scaled up by 120 to load the sample's roads, so the run shows that the parts fit and says nothing about San Francisco.
@@ -32,14 +33,17 @@ scaled up by 120 to load the sample's roads, so the run shows that the parts fit
 
 ```console
 $ uv sync --extra aequilibrae                       # on a Mac, first: brew install libomp
-$ activitysim create -e prototype_mtc -d /tmp/asim  # the example's data
+$ B=https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data
+$ (mkdir -p examples/mtc_small/inputs && cd examples/mtc_small/inputs &&
+    curl -fsSLO $B/land_use.csv -O $B/households.csv -O $B/persons.csv -O $B/skims.omx)   # the example's data
 $ uv run python benchmarks/aequilibrae/network.py /tmp/cache examples/mtc_small/inputs/network/links.parquet
-$ uv run choicegraph run examples/mtc_small --option data_dir=/tmp/asim/prototype_mtc/data --out runs/mtc_small
+$ uv run python benchmarks/aequilibrae/transit.py /tmp/cache examples/mtc_small/inputs/network
+$ uv run choicegraph run examples/mtc_small --name mtc_small
 ```
 
-**Expected output.** Three passes, 49 seconds on a 4-core cloud machine, `done in 48.9 s: 161,710 choice
-rows, 0.80 GB peak`. `demand_change` (the share of car trips that moved) is 1.05% after pass 2 and 0.29%
-after pass 3, which stops the loop. [The walkthrough](mtc-loop.md) shows every command's real output, from a run of the region version.
+**Expected output.** Three passes, about 3 minutes on a 4-core cloud machine, `done in 169.0 s: 162,011 choice
+rows, 1.01 GB peak`. `demand_change` (the share of car trips that moved) is 2.23% after pass 2, then 0.29% after
+pass 3, which stops the loop. [The walkthrough](mtc-loop.md) shows every command's real output, from a run of the region version.
 
 ## mtc_region
 
@@ -49,7 +53,11 @@ region. It is the example [the walkthrough](mtc-loop.md) runs and captures.
 
 **What to look at.** `build.py`, which downloads and checks the data, draws the households and writes
 `WORK/project`, a project that extends `examples/mtc_small`. The folder's `README.md` lists what differs
-(the data paths, the assignment's `scale:`, the household to explain and the loop's passes).
+(the data paths, the assignment's `scale:`, the household to explain and the loop's passes). Transit is opt-in
+here: `--transit` skims the lines each pass and assigns the riders after the loop, which adds close to 4 minutes a
+pass on 4 cores; without it the models read the input transit skims. Shadow pricing is opt-in too:
+`--shadow-pricing [METHOD]` holds each zone's workers and pupils to its jobs and school places, and the README compares
+the methods.
 
 **How to run it.**
 
@@ -76,8 +84,9 @@ ActivitySim's prototype_mtc data):
 
 Neither changes a choice of the starter's models.
 
-**What to look at.** `project.yaml`: `packages: [activitysim, mysteps]` and a `run:` that names the new package's
-two stages (a package that `run:` does not name does not run). `packages/mysteps/package.yaml` (the two steps),
+**What to look at.** `project.yaml`: a `run:` that names the new package's
+two stages (a package that `run:` does not name does not run). `packages/mysteps/package.yaml` (the two steps) and the
+file of each in `packages/mysteps/models/`,
 `packages/mysteps/steps.py` (plain Polars), `packages/mysteps/models/summaries.yaml` and, for the kind,
 `cg_av/` (its `pyproject.toml` entry point and `KINDS`). The folder's `README.md` has the file-by-file guide.
 
@@ -90,14 +99,13 @@ $ B=https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/e
 $ curl -fsSLO $B/land_use.csv && curl -fsSLO $B/households.csv && curl -fsSLO $B/persons.csv && curl -fsSLO $B/skims.omx
 $ cd -
 $ uv run choicegraph lint examples/own_code           # no data needed: the run order and what each step touches
-$ uv run choicegraph run examples/own_code --option data_dir=/tmp/asim_data \
-    --option skim_store=/tmp/asim_data/skims --option households=500 --out runs/own
+$ uv run choicegraph run examples/own_code --inputs /tmp/asim_data --sample 500 --out runs/own
 ```
 
 The first run builds the skim store from `skims.omx` and takes about a minute on 4 cores.
 Add `--blocks 2` to run the households in two blocks: the choices, summaries and final tables come out the same.
 
-**Expected output.** 10 seconds once the store is built, with `done in 10.2 s: 16,179 choice rows, 0.28 GB peak`.
+**Expected output.** 10 seconds once the store is built, with `done in 10.2 s: 16,175 choice rows, 0.28 GB peak`.
 The kind prints its line above the step's row:
 
 ```text
@@ -108,4 +116,4 @@ The constant moved from 0 to 1.6820, so that the probabilities add up to 10.00% 
 then chose to own an AV (11.0%, within the noise of drawing). `runs/own/outputs/mysteps/summaries/` holds
 `car_sufficiency.csv` (no car 339, fewer cars than workers 35, enough cars 126) and `av_ownership.csv` (445
 without, 55 with). `final_households.parquet` has the new columns `cars_per_worker` and `av_ownership`.
-The starter's final persons (806), tours (971) and trips (2,302) are the same as without the added steps.
+The starter's final persons (806), tours (971) and trips (2,301) are the same as without the added steps.

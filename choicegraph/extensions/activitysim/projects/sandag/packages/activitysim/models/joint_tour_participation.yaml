@@ -1,3 +1,5 @@
+with: {force: true}
+
 # Parties that do not fit draw again.
 model: joint_tour_participation
 type: mnl

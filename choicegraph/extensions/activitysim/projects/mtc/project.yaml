@@ -1,27 +1,11 @@
-# ActivitySim's prototype_mtc example on choicegraph: a starter project to copy.
-# Get ActivitySim's example data (land_use, households, persons .csv and skims.omx) from its prototype_mtc/data folder
-# and point data_dir at its data folder.
-name: activitysim_mtc
-packages: [activitysim]
-seed: 0
-method: monte_carlo   # draws as ActivitySim does, so runs compare with its own; leave out for explicit error terms
-inputs:                          # which file fills which table; `choicegraph tables` says what each holds
-  zones:      {file: "{data_dir}/land_use", rename: {TAZ: zone_id, COUNTY: county_id}}
-  households:
-    file: "{data_dir}/households"
-    rename: {HHID: household_id, PERSONS: hhsize, workers: num_workers, VEHICL: auto_ownership_input, TAZ: home_zone_id}
-    draw: {vot_draw: {normal: vot}}
-    sample: "{households}"
-  persons:
-    file: "{data_dir}/persons"
-    rename: {PERID: person_id, pstudent: pstudent_input}   # pstudent is corrected in entities.yaml
-    links: {household: household_id}
-skims: {store: "{skim_store}", omx: "{data_dir}/skims.omx"}
-options:
-  data_dir: inputs               # land_use, households, persons (.parquet or .csv) and skims.omx
-  skim_store: inputs/skims/base  # float32 skim store, made from skims.omx on first run
-  households: null               # null: all; or a random 1000 or 10%, or ids: [12, 15]
+# ActivitySim's prototype_mtc example: a starter to extend.
+# Put its data (land_use, households, persons and skims.omx) in inputs/; README.md has the command that fetches it.
 run: [activitysim]
-# The final tables come from the activitysim.write_tables step (edit models/write_tables.yaml for other columns).
-# outputs:
-#   saved_run: false               # true keeps what `choicegraph explain` reads, at several times the disk
+method: monte_carlo              # draws as ActivitySim does, to compare with it; leave out for explicit error terms
+skims: skims.omx
+inputs:                          # each table's file in inputs/, and the columns that have another name there
+  zones: {file: land_use, rename: {TAZ: zone_id, COUNTY: county_id}}
+  households:
+    file: households
+    rename: {HHID: household_id, PERSONS: hhsize, workers: num_workers, VEHICL: auto_ownership_input, TAZ: home_zone_id}
+  persons: {file: persons, rename: {PERID: person_id, pstudent: pstudent_input}}   # entities.yaml corrects pstudent

@@ -69,8 +69,8 @@ numbered again, and each trip but the first out starts where the trip before it 
 tour ended.
 
 ```yaml
-- use: activitysim.trip_purpose_and_destination
-  with: {purpose: trip_purpose, destination: trip_destination, max_iterations: 5}
+# models/trip_purpose_and_destination.yaml
+with: {max_iterations: 5}     # purpose: and destination: name the two steps, if they are not trip_purpose and trip_destination
 ```
 
 `activitysim.trip_scheduling` picks the hour each trip leaves with the
@@ -92,8 +92,10 @@ hours within noise: chi-square 14.7 on 16 degrees of freedom out, 15.2 on 18 bac
 own runs the drawn trips leave at the same hours as ActivitySim's (chi-square 18.5 on 18
 degrees of freedom). By primary purpose the hours differ beyond noise, but so do the tour
 hours the trips start from (chi-square 248 on 162), so the gap comes from the tours
-before this step. Only ActivitySim's departure mode with `choose_most_initial` is ported;
-`drop_and_cleanup`, the stop duration and relative modes and logic version 2 are not.
+before this step.
+
+Two of ActivitySim's modes are ported: the departure mode with `choose_most_initial`, used here, and the relative mode,
+which SANDAG's ABM3 uses ([`relative: true`](kinds.md#departures)). `drop_and_cleanup` and the stop duration mode are not.
 
 ARC times trips in two stages instead, and the MTC project carries both specs, converted
 from ARC's files, to put in place of `trip_scheduling` (the step list shows how).

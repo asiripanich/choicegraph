@@ -73,7 +73,7 @@ def build(world, **_):
 
 KINDS = """
 import polars as pl
-from choicegraph.core.extensions import Kind
+from choicegraph.core.extensions import Kind, never
 
 SEEN = []
 
@@ -103,15 +103,15 @@ def handle(step, model, compiled):
     return whole
 
 
-KINDS = {"keeping": Kind(run=keeping), "binding": Kind(run=binding), "handle": Kind(run=handle)}
+KINDS = {n: Kind(run=f, meets=never) for n, f in (("keeping", keeping), ("binding", binding), ("handle", handle))}
 """
 
 
 def make(tmp_path, chunk=None, kind=None):
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
-    own = "" if chunk is None else f"chunk_mb: {chunk}\n"
-    (tmp_path / "project.yaml").write_text("packages: [travel]\ndata: data.py:build\nrun: [travel]\n" + own)
+    (tmp_path / "project.yaml").write_text("data: data.py:build\nrun: [travel]\n")
+    (tmp_path / "local.yaml").write_text("" if chunk is None else f"chunk_mb: {chunk}\n")
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
     (pkg / "steps.py").write_text(STEPS)
@@ -202,3 +202,48 @@ def test_a_handle_runs_often_on_all_rows_or_some_and_replaces_a_prepared_column(
     assert got["age"].to_list() == [90, 91, 92, 93, 94]
     assert got["adult"].to_list() == [False] * 5  # derived from the ages of 3 to 7, before the replacement
     assert all(c.table("persons").height == h.height for c, h in zip(contexts, chunks, strict=True))
+
+
+PATHS_ENTITIES = """
+entities:
+  households: {key: hh_id, attrs: [cars, income]}
+  persons:    {key: person_id, attrs: [age, works], links: {household: {to: households}}}
+  tours:      {key: tour_id, attrs: [stops], links: {person: {to: persons}}}
+"""
+
+PATHS_DATA = """
+import polars as pl
+
+def build(world, **_):
+    hh = [7, 900_000_000, 12, 55]  # far apart: found by a search, not read off an array
+    people = [10, 4_000_000_000, 30, 77, 5]
+    world.add("households", pl.DataFrame({"hh_id": hh, "cars": [0, 1, 2, 3], "income": [1.5, 2.5, None, 4.5]}))
+    world.add("persons", pl.DataFrame({"person_id": people, "age": [30, 40, 50, 60, 70], "works": [True, False] * 2 + [True]}))
+    world.add("tours", pl.DataFrame({"tour_id": list(range(1, 9)), "stops": [0, 1, 2, 3, 0, 1, 2, 3]}))
+    world.link("persons.household", people[:4], [55, 7, 7, 900_000_000])  # the last person has no household
+    world.link("tours.person", [1, 2, 3, 4, 5, 6], [77, 5, 10, 10, 4_000_000_000, 30])  # two tours have no person
+"""
+
+
+def test_several_link_paths_of_a_chunk_are_what_each_gives_alone(tmp_path, monkeypatch):
+    pkg = tmp_path / "packages" / "travel"
+    pkg.mkdir(parents=True)
+    (tmp_path / "project.yaml").write_text("run: [travel]\ndata: data.py:build\n")
+    (tmp_path / "data.py").write_text(PATHS_DATA)
+    (pkg / "entities.yaml").write_text(PATHS_ENTITIES)
+    (pkg / "package.yaml").write_text("package: travel\nsteps: []\n")
+    snap = choicegraph.open(tmp_path).world.snapshot()
+    df = snap.columns("tours", {"stops"}).sort("tour_id", descending=True).slice(1, 6)  # a chunk, in its own order
+    paths = ["person.age", "person.household.income", "person.works", "person.household.cars", "stops"]
+    searched = []
+    positions = KeyIndex.positions
+    monkeypatch.setattr(KeyIndex, "positions", lambda self, keys: (searched.append(self), positions(self, keys))[1])
+    got = snap.paths_values("tours", df, paths, None, {})
+    assert len(searched) == 3  # the tours' own rows, their persons and those persons' households: once each
+    assert [s.name for s in got] == paths
+    for path, series in zip(paths, got, strict=True):
+        alone = snap.path_values("tours", df, path)  # by joins
+        assert series.dtype == alone.dtype and series.to_list() == alone.to_list(), path
+        assert series.to_list() == snap.path_values("tours", df, path, None, {}).to_list(), path
+    # tours 7 to 2: no person, persons 30, 4,000,000,000, 10 and 10, and person 5, who has no household
+    assert got[1].to_list() == [None, 1.5, 1.5, 4.5, 4.5, None]

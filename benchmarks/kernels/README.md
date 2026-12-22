@@ -27,13 +27,13 @@ hide what a real zone system costs (a sample of 30 zones is every zone), so time
 ## A comparison
 
 ```bash
-choicegraph run REGION_PROJECT --option data_dir=REGION --option skim_store=SKIMS \
-    --option log.reasons=none --out RUN        # on main, then on the branch
+choicegraph run REGION_PROJECT --inputs REGION --skims SKIMS \
+    --option save.reasons=none --out RUN        # on main, then on the branch
 python benchmarks/kernels/compare_runs.py MAIN1,MAIN2,MAIN3 BRANCH1,BRANCH2,BRANCH3
 ```
 
 Run main and the branch on the same machine, one after the other, and leave out each
-side's first run (it compiles kernels). `log.reasons=none` is what the kernels are for,
+side's first run (it compiles kernels). `save.reasons=none` is what the kernels are for,
 and becomes the default with the plan's step A0: a run that keeps reasons works every
 term out in NumPy.
 

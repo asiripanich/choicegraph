@@ -1,10 +1,12 @@
 """local.yaml: this machine's options and runs folder, over project.yaml and under --option."""
 
 import json
+from pathlib import Path
 
 import pytest
 
 from choicegraph.cli import main
+from choicegraph.core.catalog import inputs_folder, skims_folder
 from choicegraph.core.project_decl import ProjectDecl
 from choicegraph.spec import SpecError
 from citydata import copy_city
@@ -36,9 +38,24 @@ def test_local_runs_puts_the_runs_elsewhere(city, tmp_path):
     assert (tmp_path / "bigdisk" / "base" / "run.json").exists() and not (city / "runs").exists()
 
 
-def test_local_yaml_takes_only_options_and_runs(city):
+def test_local_yaml_takes_only_what_leaves_the_results_the_same(city):
     (city / "local.yaml").write_text("seed: 3\n")
-    with pytest.raises(SpecError, match="options: and runs:"):
+    with pytest.raises(SpecError, match="local.yaml takes inputs:, skims:, runs:, .*, sample:, options:, not seed"):
+        ProjectDecl.load(city)
+
+
+def test_the_data_folders_and_the_sample_are_keys_of_their_own(city, tmp_path, capsys):
+    data = tmp_path / "data"
+    (city / "local.yaml").write_text(f"inputs: {data}\nskims: ~/stores\nsample: 10%\n")
+    decl = ProjectDecl.load(city)
+    assert inputs_folder(city, decl.options) == data and skims_folder(city, decl.options) == Path.home() / "stores"
+    assert decl.options["sample"] == "10%" and decl.option_sources["sample"] == "local.yaml"
+    assert main(["config", str(city), "--sample", "20"]) == 0
+    rows = {line.split()[0]: line for line in capsys.readouterr().out.splitlines()[1:]}
+    assert "local.yaml" in rows["inputs"] and "20" in rows["sample"] and "--sample" in rows["sample"]
+    assert inputs_folder(city, {}) == skims_folder(city, {}) == city / "inputs"
+    (city / "local.yaml").write_text("options: {sample: 5}\n")
+    with pytest.raises(SpecError, match="sample: is a setting of its own; write sample: at the top"):
         ProjectDecl.load(city)
 
 

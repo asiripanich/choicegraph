@@ -1,6 +1,7 @@
 """The steps the activitysim extension ships whole (steps.py): the starters list them by name, and lint checks their
 settings before a run."""
 
+import re
 from pathlib import Path
 
 import pytest
@@ -9,6 +10,7 @@ import yaml
 import choicegraph
 from choicegraph.core.decl import load_package
 from choicegraph.core.extensions import package_roots
+from choicegraph.core.steps import PythonStep
 from choicegraph.extensions.activitysim import STEPS
 from choicegraph.spec import SpecError
 
@@ -19,14 +21,13 @@ STARTERS = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "p
 def test_a_starter_lists_the_extensions_steps_and_no_python_of_its_own(starter):
     package = STARTERS / starter / "packages" / "activitysim"
     raw = yaml.safe_load((package / "package.yaml").read_text())["steps"]
-    assert not [s for s in raw if isinstance(s, dict) and "python" in s]
-    used = {
-        s["use"].partition(".")[2] for s in raw if isinstance(s, dict) and s.get("use", "").startswith("activitysim.")
-    }
-    assert used & set(STEPS)
+    names = [name for stage in raw.values() for name in stage]
+    assert set(names) & set(STEPS)
+    assert not [f for f in (package / "models").glob("*.yaml") if re.search("^python:", f.read_text(), re.M)]
     steps = load_package(package_roots([STARTERS / starter], "activitysim")).steps
+    assert [s.label.removeprefix("od_matrices.") for s in steps] == names
     for step in steps:
-        if step.kind == "python":  # an extension step: what it touches comes from the step, not package.yaml
+        if isinstance(step, PythonStep):  # an extension step: what it touches comes from the step, not package.yaml
             assert step.options["use"].partition(".")[2] in STEPS and step.options["writes"] is not None
 
 
@@ -46,7 +47,7 @@ def test_a_step_says_what_it_reads_writes_and_the_skims_it_needs_from_its_settin
         ("initialize_vehicles", {"cars": 1}, r"initialize_vehicles takes no with:; unknown: cars"),
         ("school_escort_tours", {}, r"with: takes order:.*; missing: order"),
         ("scale_operating_cost", {"mean": -1}, r"mean: is a number above 0"),
-        ("trip_purpose_and_destination", {"purpose": "p"}, r"missing: destination"),
+        ("trip_purpose_and_destination", {"purposes": "p"}, r"unknown: purposes"),
         ("trip_purpose_and_destination", {"purpose": "p", "destination": "d", "max_iterations": 0}, r"is 1 or more"),
         ("trip_distances", {"columns": {"d": {"WALK": 3}}}, r"columns: \(new trips column"),
         ("write_trip_matrices", {"matrices": "m", "filez": {}}, r"unknown: \['filez'\]"),

@@ -8,12 +8,12 @@ import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
-from choicegraph.core import blocks
+from choicegraph.core import blocks, combine
 from choicegraph.core.graph import describe
 from choicegraph.core.project import Project, load
 from choicegraph.core.project_decl import ProjectDecl
 from citydata import copy_loop
-from blockdata import ENTITIES, city_project, shadow_project, whole_run
+from blockdata import ENTITIES, city_project, shadow_project, solved, whole_run
 
 
 def plan_of(project, **options):
@@ -154,12 +154,10 @@ def test_the_mtc_starter_runs_to_its_workplace_location_together_and_puts_off_it
     import shutil
 
     shutil.copytree(mtc, text, ignore=shutil.ignore_patterns("__pycache__", "skims", "prototype_mtc"))
-    package = text / "packages" / "activitysim" / "package.yaml"
-    package.write_text(
-        package.read_text().replace(
-            "    with: {shadow_pricing: {method: simulation, max_iterations: 10, fail_threshold: 1}}\n", ""
-        )
+    without = "\nsteps:\n" + "".join(
+        f"  activitysim.{n}: {{shadow_pricing: null}}\n" for n in ("school_location", "workplace_location")
     )
+    (text / "project.yaml").write_text((text / "project.yaml").read_text() + without)
     plan = plan_of(text)
     assert [str(s) for s in plan.in_phase(blocks.SHARED)] == [
         "activitysim.accessibility_peak",
@@ -251,6 +249,41 @@ def test_blocks_with_shadow_prices_are_the_run_of_one_process(tmp_path, method, 
     assert not (tmp_path / "many" / "blocks").exists() and not (tmp_path / "many" / "shared").exists()
 
 
+WORKERS = '''
+
+def households_by_workers(households):
+    """How many households have each number of workers: reads the whole households table."""
+    return households.group_by("n_workers").agg(households=pl.len()).sort("n_workers")
+'''
+
+
+@pytest.mark.slow
+def test_a_python_summary_that_names_a_whole_table_works_in_blocks_as_in_one_piece(tmp_path):
+    """`reads: [households]` takes every derived column of households, among them one that counts persons, so the
+    combine phase loads the persons columns that column reads (the issue: cdap_activity was not found)."""
+    project = city_project(tmp_path)
+    travel = project / "packages" / "travel"
+    entities = travel / "entities.yaml"
+    text = entities.read_text()
+    text = text.replace("household: {to: households}", "household: {to: households, back: members}")
+    text = text.replace("      income_k: clip", "      n_workers: count(members, worker)\n      income_k: clip")
+    entities.write_text(text)
+    with (travel / "steps.py").open("a") as f:
+        f.write(WORKERS)
+    with (travel / "models" / "summaries.yaml").open("a") as f:
+        f.write("  workers_per_household: {python: steps.households_by_workers, reads: [households]}\n")
+    want = combine.needed(ProjectDecl.load(project).declarations(None), ["travel"])
+    assert want["households"] is None and "worker" in want["persons"]
+    one = whole_run(project, tmp_path / "one")
+    blocks.run(project, None, plan_of(project), 3, 2, out=tmp_path / "many", quiet=True)
+    name = "workers_per_household.csv"
+    first = (tmp_path / "one" / "outputs" / "travel" / "summaries" / name).read_text()
+    assert (
+        first.count("\n") > 2 and first == (tmp_path / "many" / "outputs" / "travel" / "summaries" / name).read_text()
+    )
+    assert one.view("households")["n_workers"].sum() > 0
+
+
 # ------------------------------------------------------------------ the test city: sums and a step run once
 @pytest.mark.slow
 @pytest.mark.parametrize("blocks_at_once", [(3, 2)])
@@ -282,7 +315,8 @@ def test_a_run_in_blocks_saves_to_the_run_folder_and_does_the_sums_and_the_step_
     project = city_project(tmp_path)
     assert main(["run", str(project), "--workers", "2", "-q", "--no-compile"]) == 0
     said = capsys.readouterr().out
-    assert "combine: travel.note" in said and "in 2 blocks, 2 at once" in said
+    assert "combine: travel.note" not in said and "in 2 blocks, 2 at once" in said
+    assert "combine: travel.note" in (project / "runs" / "base" / "run.log").read_text()  # the plan is a detail
     note = project / "runs" / "base" / "note.txt"
     assert note.exists() and len(note.read_text().split()) == 1
 
@@ -458,6 +492,21 @@ def test_files_stack_with_one_type_per_column_and_a_weight_in_all_or_none(tmp_pa
         stack_files([tmp_path / "a.parquet", tmp_path / "c.parquet"], tmp_path / "out" / "ac.parquet")
 
 
+def test_a_table_that_only_some_blocks_made_is_stacked_from_those(tmp_path):
+    from choicegraph.core.decl import Declarations
+    from choicegraph.core.merge import _world
+
+    saves = [tmp_path / "0", tmp_path / "1"]
+    for k, save in enumerate(saves):
+        (save / "entity").mkdir(parents=True)
+        (save / "keys.json").write_text("{}")
+        pl.DataFrame({"household_id": [k]}).write_parquet(save / "entity" / "household.parquet")
+    pl.DataFrame({"tour_id": [7]}).write_parquet(saves[1] / "entity" / "joint_tour.parquet")  # block 0 has none
+    _world(saves, tmp_path / "out", Declarations(), frozenset({"household", "joint_tour"}))
+    assert pl.read_parquet(tmp_path / "out/entity/joint_tour.parquet")["tour_id"].to_list() == [7]
+    assert pl.read_parquet(tmp_path / "out/entity/household.parquet")["household_id"].to_list() == [0, 1]
+
+
 def test_matrices_save_and_load(tmp_path):
     from choicegraph.core.matrices import Cells, OdMatrices
 
@@ -546,7 +595,6 @@ steps:
   - stage: demand_supply
     use: activitysim.workplace_location
     spec: models/work_location.yaml
-    with: {shadow_pricing: {method: %(method)s, max_iterations: 8, target_threshold: 0}}
   - python: steps.make_tours
     description: one work tour per worker
     reads: [persons]
@@ -601,11 +649,13 @@ def loop_with_shared_phase(tmp_path, method="ctramp"):
         *travel.glob("*.yaml"),
     ]:  # the extension's link is persons.workplace_zone_id
         f.write_text(re.sub(r"\bwork_zone\b", "workplace_zone_id", f.read_text()))
-    (travel / "package.yaml").write_text(LOOP_WITH_PART_1 % {"method": method})
+    (travel / "package.yaml").write_text(LOOP_WITH_PART_1)
     run = project / "project.yaml"
     head = run.read_text().split("run:")[0]
     run.write_text(head + LOOP_RUN)
-    (travel / "models" / "work_location.yaml").write_text(WORK_LOCATION)
+    (travel / "models" / "work_location.yaml").write_text(
+        solved(WORK_LOCATION, f"method: {method}, max_iterations: 8, target_threshold: 0")
+    )
     (travel / "models" / "work_location_sample.yaml").write_text(WORK_LOCATION_SAMPLE)
     (travel / "models" / "work_location.csv").write_text("name,index,value\ncbd,,0.4\n")
     with (travel / "steps.py").open("a") as f:

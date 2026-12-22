@@ -109,7 +109,7 @@ frequency fell from 2.66 s to 2.13 s (20% less) and trip mode choice from 3.65 s
 **choicegraph.** Every choice and its probability go into one log. The *reasons* (what each
 term of the utility added to the option that won) come to about five rows per choice, so
 20 million trips would keep about 600 million of them. A run keeps none unless
-`log: reasons:` names whose to keep (everyone, a sample, or certain households), and
+`save: reasons:` names whose to keep (everyone, a sample, or certain households), and
 `choicegraph explain` reads them back.
 
 **What it was worth.** On 50,000 households, making "keep none" the default took a run from
@@ -214,9 +214,8 @@ mapped from one file, a block, a worker, or a second scenario all read the same 
 each costs only its own households (about 0.5 GB beyond that for the process itself). That is
 what makes running several scenarios on one machine affordable.
 
-A run of several scenarios as one command is designed and not built yet
-([issue 276](https://github.com/asiripanich/choicegraph/issues/276)). Separate runs on
-one machine already share the skims as described.
+`choicegraph run . --scenario a,b --seeds 5` makes such a set of runs with one command, as many at once
+as fit in memory ([Scenarios](scenarios.md#memory-and-time)).
 
 </details>
 
@@ -284,8 +283,6 @@ settle. Nothing is held for earlier states. This has not been measured on its ow
   skims, and it takes ActivitySim's specs unchanged, which is its strength. choicegraph
   designed its specs and kernels together, which is why it can compile faster, and it pays for
   that by being a new format. `choicegraph import activitysim` converts a spec folder.
-- **Not measured yet:** ActivitySim on the whole MTC region; a run with the road assignment
-  loop on the whole region; the whole-region figures once the change to writing the final
-  tables is in; how much of each gain belongs to which choice (the rows above measure one
-  change against the version before it, and the totals come from all of them together); and a
-  release benchmark on a laptop.
+- **Not measured yet:** a run with the road assignment loop on the whole region, ActivitySim on the whole region with
+  shadow pricing on, and how much of each gain belongs to which choice (the rows above measure one change against the
+  version before it, and the totals come from all of them together).

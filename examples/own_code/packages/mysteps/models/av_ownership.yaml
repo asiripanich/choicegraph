@@ -1,3 +1,7 @@
+kind: av.target_share              # the kind of the cg_av extension (examples/own_code/cg_av)
+as: {av_ownership: owns_av}
+with: {target: 0.1, constant: coef_av_target_share, tolerance: 0.001}
+
 # Whether a household owns an autonomous vehicle: SANDAG ABM3's av_ownership (its extensions/av_ownership.py and
 # configs/resident/av_ownership.yaml; ActivitySim 1.6.0 has neither). Low and high income raise or lower the chance of
 # owning one, and coef_av_target_share is the constant that the kind av.target_share moves until the share of

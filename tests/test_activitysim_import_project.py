@@ -83,20 +83,17 @@ def test_the_project_has_inputs_run_order_and_specs(tmp_path):
     out = tmp_path / "out"
     report = import_project([make_configs(tmp_path / "configs")], out, name="small")
     project = yaml.safe_load((out / "project.yaml").read_text())
-    assert project["packages"] == ["activitysim"]
+    assert project["run"] == ["activitysim"]
     assert project["inputs"]["households"]["rename"] == {
         "HHID": "household_id",
         "VEHICL": "auto_ownership_input",  # a model writes auto_ownership, so the file's is its input
         "TAZ": "home_zone_id",
     }
-    assert project["inputs"]["persons"]["links"] == {"household": "household_id"}
+    assert "links" not in project["inputs"]["persons"]  # household_id fills the link household by its name
     assert project["inputs"]["zones"]["rename"] == {"TAZ": "zone_id"}
-    assert project["skims"]["omx"] == "{data_dir}/skims.omx"
+    assert project["skims"] == "skims.omx"
     steps = yaml.safe_load((out / "packages/activitysim/package.yaml").read_text())["steps"]
-    assert steps == [
-        {"use": "activitysim.auto_ownership", "spec": "models/auto_ownership.yaml"},
-        {"use": "activitysim.free_parking", "spec": "models/free_parking.yaml"},
-    ]
+    assert steps == {"models": ["auto_ownership", "free_parking"], "outputs": ["write_tables"]}
     auto = yaml.safe_load((out / "packages/activitysim/models/auto_ownership.yaml").read_text())
     assert auto["alternatives"] == [0, 1, 2]  # cars0, cars1, cars2: the number of cars
     assert auto["od"] == {"orig": "chooser.home_zone_id"}
@@ -109,7 +106,6 @@ def test_the_project_has_inputs_run_order_and_specs(tmp_path):
     assert [m.model for m in report.models if m.note.startswith("covered")] == [
         "initialize_landuse",
         "initialize_households",
-        "write_tables",
     ]
 
 
@@ -153,14 +149,14 @@ def test_the_first_configs_folder_wins_and_settings_inherit(tmp_path):
     report = import_project([mp, base], out, name="small")
     assert report.rows == []  # the first folder's spec has only the row that converts
     project = yaml.safe_load((out / "project.yaml").read_text())
-    assert project["options"]["households"] is None and project["inputs"]["households"]["sample"] == "{households}"
+    assert "sample" not in project and "options" not in project  # every household
 
 
 def test_the_import_command(tmp_path, capsys):
     configs = make_configs(tmp_path / "configs")
     assert cli(["import", "activitysim", str(configs), str(tmp_path / "out"), "--name", "small"]) == 0
     printed = capsys.readouterr().out
-    assert "2 steps; 1 rows not converted" in printed
+    assert "3 steps; 1 rows not converted" in printed
     assert (tmp_path / "out" / "import_report.md").is_file()
 
 
@@ -199,3 +195,110 @@ def test_a_column_annotate_starts_at_a_number_and_a_model_sets_is_reported(tmp_p
     assert any("households.auto_ownership: ActivitySim's annotate starts it at 0" in n for n in report.notes)
     # the settings keep no auto_ownership column, so the input file's is never read: nothing is renamed
     assert "auto_ownership_input" not in (out / "project.yaml").read_text()
+
+
+OUTPUT_TABLES = """
+output_tables:
+  action: include
+  prefix: out_
+  file_type: csv
+  tables:
+    - checkpoints
+    - land_use
+    - tablename: households
+      decode_columns: {home_zone_id: land_use.zone_id}
+"""
+MATRICES_YAML = """
+CONSTANTS:
+  time_periods:
+    AM: {first_hour: 6, last_hour: 9}
+    MD: {first_hour: 10, last_hour: 18}
+    NT: {first_hour: 19, last_hour: 5}
+  OCC: 3.5
+MATRICES:
+"""
+MATRICES_PRE = """Description,Target,Expression
+,tour_participants,trips.tour_id.map(tours.number_of_participants)
+,is_am,"trips.depart.between(6, 9)"
+"""
+
+
+def _with_matrices(folder: Path) -> Path:
+    """Three periods, two files each: cars, and transit by the leg of the tour."""
+    make_configs(folder)
+    text, rows = MATRICES_YAML, MATRICES_PRE
+    for p in ("am", "md", "nt"):
+        P = p.upper()
+        text += f"  - file_name: car_{p}.omx\n    tables: [{{name: POOL, data_field: POOL_{P}}}]\n"
+        text += f"  - file_name: bus_{p}.omx\n    tables: [{{name: RIDE, data_field: RIDE_{P}}}, {{name: BACK, data_field: BACK_{P}}}]\n"
+        rows += f",POOL_{P},\"((trips.trip_mode.isin(['HOV', 'TNC'])) & is_{p}) * tour_participants / OCC\"\n"
+        rows += f",RIDE_{P},((trips.trip_mode == 'PNR') & is_{p} & trips.outbound) * tour_participants\n"
+        rows += f",BACK_{P},((trips.trip_mode == 'PNR') & is_{p} & ~trips.outbound) * tour_participants\n"
+    (folder / "write_trip_matrices.yaml").write_text(text)
+    (folder / "write_trip_matrices_annotate_trips_preprocessor.csv").write_text(rows)
+    settings = folder / "settings.yaml"
+    settings.write_text(
+        settings.read_text().replace("  - write_tables\n", "  - write_trip_matrices\n  - write_tables\n")
+    )
+    return folder
+
+
+def test_output_tables_become_the_write_tables_step(tmp_path):
+    configs = make_configs(tmp_path / "configs")
+    (configs / "settings.yaml").write_text(SETTINGS + OUTPUT_TABLES)
+    out = tmp_path / "out"
+    report = import_project([configs], out)
+    package = out / "packages/activitysim"
+    steps = yaml.safe_load((package / "package.yaml").read_text())["steps"]
+    assert steps["outputs"] == ["write_tables"]
+    tables = yaml.safe_load((package / "models/write_tables.yaml").read_text())
+    assert tables.pop("with") == {"format": "csv"}
+    assert list(tables) == ["land_use", "households"]
+    assert tables["land_use"]["file"] == "out_land_use"
+    # ActivitySim's names and order for the columns it knows, then the project's own
+    assert tables["households"]["columns"] == [
+        "household_id",
+        "home_zone_id",
+        "income",
+        "auto_ownership",
+        "auto_ownership_input",
+        "income_k",
+    ]
+    assert any("checkpoints is not written" in line for line in report.outputs)
+    assert "## What a run writes" in (out / "import_report.md").read_text()
+
+
+def test_trip_matrices_are_read_from_the_preprocessors_rows(tmp_path):
+    out = tmp_path / "out"
+    import_project([_with_matrices(tmp_path / "configs")], out)
+    package = out / "packages/activitysim"
+    od = yaml.safe_load((package / "models/trip_matrices.yaml").read_text())
+    assert od["od_matrices"]["period"] == "depart_period"
+    assert od["classes"] == {
+        "POOL": {"modes": ["HOV", "TNC"], "occupancy": {"HOV": 3.5, "TNC": 3.5}},
+        "RIDE": {"modes": ["PNR"], "where": "outbound"},
+        "BACK": {"modes": ["PNR"], "where": "inbound"},
+    }
+    steps = yaml.safe_load((package / "package.yaml").read_text())["steps"]
+    assert steps["outputs"] == ["trip_matrices", "write_trip_matrices", "write_tables"]
+    write = yaml.safe_load((package / "models/write_trip_matrices.yaml").read_text())
+    assert write["with"] == {
+        "tables": {"car_{period}.omx": {"POOL": "POOL"}, "bus_{period}.omx": {"RIDE": "RIDE", "BACK": "BACK"}},
+        "periods": {"AM": "am", "MD": "md", "NT": "nt"},
+        "named": "{table}",
+    }
+    trips = yaml.safe_load((package / "entities.yaml").read_text())["entities"]["trips"]["derived"]
+    # NT runs over midnight, so it is what the others leave
+    assert trips["depart_period"] == (
+        "where(depart >= 6 and depart <= 9, 'AM', where(depart >= 10 and depart <= 18, 'MD', 'NT'))"
+    )
+
+
+def test_a_matrix_the_import_cannot_read_is_in_the_report(tmp_path):
+    configs = _with_matrices(tmp_path / "configs")
+    rows = configs / "write_trip_matrices_annotate_trips_preprocessor.csv"
+    rows.write_text(rows.read_text().replace("& is_am & trips.outbound)", "& is_am & trips.outbound & big)"))
+    report = import_project([configs], tmp_path / "out")
+    assert any(line.startswith("write_trip_matrices: RIDE_AM was not converted") for line in report.outputs)
+    line = next(m for m in report.models if m.model == "write_trip_matrices")
+    assert line.note.startswith("not made: bus_{period}.omx does not hold the same matrices")

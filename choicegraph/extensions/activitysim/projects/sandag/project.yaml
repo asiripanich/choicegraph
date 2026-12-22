@@ -1,40 +1,25 @@
-# SANDAG's ABM3 resident model on choicegraph, on the small sample in
-# https://github.com/ActivitySim/sandag-abm3-example (README.md says which version).
-# Clone it and point data_dir at its data folder.
-name: activitysim_sandag
-packages: [activitysim]
-seed: 0
-method: monte_carlo   # draws as ActivitySim does, so runs compare with its own; leave out for explicit error terms
-inputs:                           # which file fills which table; adapters.py holds the three that need code
+# SANDAG's ABM3 resident model, on the small sample in https://github.com/ActivitySim/sandag-abm3-example
+# (README.md says which version). Put the files of its data folder in inputs/.
+run: [activitysim]
+method: monte_carlo              # draws as ActivitySim does, to compare with it; leave out for explicit error terms
+skims: {store: skims/large, small_zones: skims/small}   # between large zones (TAZs), and pairs of small ones (MAZs)
+inputs:                          # each table's file in inputs/, and the columns that have another name there
   zones:
-    file: "{data_dir}/land_use.csv"
+    file: land_use
     rename: {MAZ: zone_id}
     python: adapters.py:write_skims   # makes both skim stores on the first run, from the files below; docs/two-zone.md
-    args: {data_dir: "{data_dir}", skim_store: "{skim_store}", zone_skims: "{zone_skims}", ignore_skims: "{ignore_skims}", pair_skims: "{pair_skims}"}
+    args:
+      # The skims are between 385 large zones (TAZs), with walk and bike values between pairs of
+      # small zones laid over them, as in SANDAG's network_los.yaml
+      zone_skims: [traffic_skims_*.omx, transit_skims_*.omx]
+      ignore_skims: [BIKE_TIME__*, BIKE_LOGSUM__*]
+      pair_skims:                # file: the skims it holds, by OMAZ and DMAZ
+        maz_maz_walk.csv: [DISTWALK, walkTime]
+        maz_maz_bike.csv: [BIKE_LOGSUM, BIKE_TIME]
   households:
-    file: "{data_dir}/households.csv"
+    file: households
     rename: {hhid: household_id, persons: hhsize, hworkers: num_workers, veh: auto_ownership_input, mgra: home_zone_id, hinc: income, hht: HHT}
-    draw: {ebike_draw: {uniform: ebike}}
-    python: adapters.py:select_households
-    args: {households: "{households}"}
   persons:
-    file: "{data_dir}/persons.csv"
+    file: persons
     rename: {hhid: household_id, perid: person_id, pnum: PNUM, pstudent: pstudent_input}
-    links: {household: household_id}
-    # entities.yaml makes the two time factors from these standard normal draws
-    draw: {time_factor_work_draw: {normal: time_factor_work}, time_factor_nonwork_draw: {normal: time_factor_nonwork}}
     python: adapters.py:naics_code
-skims: {store: "{skim_store}/large", small_zones: "{skim_store}/small"}
-options:
-  data_dir: inputs                # land_use.csv, households.csv, persons.csv and the skim files
-  skim_store: inputs/skims/base    # folder of the skims, between large zones (TAZs) and pairs of small ones (MAZs)
-  households: null                 # null: all; a number: the first n households; a CSV or parquet
-                                   # file with a household_id column: those households
-  # The skims are between 385 large zones (TAZs), with walk and bike values between pairs of
-  # small zones laid over them, as in SANDAG's network_los.yaml
-  zone_skims: [traffic_skims_*.omx, transit_skims_*.omx]
-  ignore_skims: [BIKE_TIME__*, BIKE_LOGSUM__*]
-  pair_skims:                      # file: the skims it holds, by OMAZ and DMAZ
-    maz_maz_walk.csv: [DISTWALK, walkTime]
-    maz_maz_bike.csv: [BIKE_LOGSUM, BIKE_TIME]
-run: [activitysim]

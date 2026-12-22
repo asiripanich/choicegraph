@@ -3,7 +3,7 @@
 # Workers, memory and chunks
 
 **Most runs need one option: how much memory the run may use.** `choicegraph run PROJECT --memory 16` (or
-`memory: 16` in project.yaml) and choicegraph works out the rest. Everything below says what it does, and when you
+`memory: 16` in [local.yaml](https://cg.amarin.dev/cli.html#local-yaml)) and choicegraph works out the rest. Everything below says what it does, and when you
 would set something else.
 
 ## The picture
@@ -41,16 +41,28 @@ up to 8, when one piece fits). With `--workers` the run goes in blocks even when
 do not fit the budget, fewer run at once and the run says so. Each extra process costs about 0.5 GB.
 [Measured speed-up](https://cg.amarin.dev/performance.html#many-cores-workers).
 
-## What a run in blocks prints: `--heartbeat`
+## What a run in blocks prints: `--verbose`, `--heartbeat`
 
-Each block says one short line when a step ends (`10:32:41  b1  13/45  trip_mode_choice  214.0 s  3.61 GB  block 7m 46s`),
-and one every 120 seconds while a step runs long. `--heartbeat SECONDS` (or `heartbeat: SECONDS` in project.yaml; the
-command line wins) changes that gap; 0 turns the long-step lines off. The block's whole table, with rows, peak and
-engine, is in `steps-b1.log`, `steps-b2.log`, ... in the run's folder.
+On a terminal a run in blocks draws [one screen](https://cg.amarin.dev/cli.html#run). In a file or a pipe it prints a line for each phase and
+each block, and one for a step that took over 10 seconds. Every 120 seconds it says how far it is: the blocks done, and
+for each block that runs its step and the chunk it is in.
+
+```text
+-> blocks
+21:26:07  b5   24/42  trip_mode_choice         96.3 s   3.55 GB  123 chunks
+21:26:40  blocks, 1m 46s: 4 of 16 done
+          b6   24/42  trip_mode_choice    1m 33s  chunk 118 of 123
+          b7   11/42  workplace_location     12s
+block 5 of 16 done in 131.0 s, 3.61 GB peak; the other blocks need about 4m
+```
+
+`--heartbeat SECONDS` (or `heartbeat: SECONDS` in local.yaml; the command line wins) changes the 120 seconds; 0 turns
+those lines off. `--verbose` prints a line for every step of every block, on a terminal too. Either way the whole table of every block, with
+rows, peak, engine and chunks, is in `run.log` in the run's folder: `grep "block 1 |" runs/base/run.log` is one block's.
 
 ## Cores: `--cores`
 
-`--cores N` (or `cores: N` in project.yaml; the command line wins) is the most cores the whole run may use, threads and
+`--cores N` (or `cores: N` in local.yaml; the command line wins) is the most cores the whole run may use, threads and
 processes together; the default is every core. Every thread pool is sized to N (Numba, BLAS, OpenMP, Polars), and so is
 every count of processes: blocks at once, the shared phase, kernel compiling. It works on macOS, which cannot pin a process to cores.
 The command starts itself again once, with the pools sized, because a library fixes its pool when it loads.
@@ -83,7 +95,7 @@ A [demand and supply loop](loops.md) repeats the shared and blocks phases in eve
 
 Inside every process a step computes utilities for its choosers a chunk at a time, so a step's working arrays stay
 within `chunk_mb` (default 256 MB). Chunks do not split the run across processes and do not change a choice. Set
-`chunk_mb:` in project.yaml or on a step to use more or less; `chunk_mb: null` runs all choosers at once. A step that
+`chunk_mb:` in local.yaml or on a step to use more or less; `chunk_mb: null` runs all choosers at once. A step that
 must bind every row at once says why in the `all_at_once` column of steps.csv.
 [Detail](https://cg.amarin.dev/concepts/packages.html).
 

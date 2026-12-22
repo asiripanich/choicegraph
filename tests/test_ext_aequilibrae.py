@@ -14,6 +14,7 @@ import pytest
 import choicegraph
 from citydata import copy_city
 from choicegraph.core.graph import describe
+from choicegraph.core.steps import ShippedStep
 from choicegraph.data import DataError
 from choicegraph.extensions.aequilibrae.roads import RoadClass, Roads, _check, equilibrium, skim
 from choicegraph.spec import SpecError
@@ -161,6 +162,7 @@ def test_bad_settings_are_refused(changes, error):
 
 RUN_ORDER = """run:
   - travel
+  - roads
   - loop:
       name: demand_supply
       max_iterations: 8
@@ -203,7 +205,6 @@ def project(tmp_path, capacity: float, loop: str = LOOP) -> Path:
         "entities:\n  links:\n    key: link_id\n    attrs: [minutes, capacity, toll_AM, toll_IP]\n"
     )
     y = (proj / "project.yaml").read_text()
-    y = y.replace("packages: [travel]", "packages: [travel, aequilibrae, roads]")
     (proj / "project.yaml").write_text(re.sub(r"^run: .*\n", RUN_ORDER, y, flags=re.M))
     zones = choicegraph.open(proj, households=1).world.skim_catalog.base().zone_ids
     n = len(zones)
@@ -304,7 +305,7 @@ def test_a_use_step_reads_and_writes_what_its_settings_say(tmp_path):
         f"  - use: aequilibrae.assign\n    with:\n{body}",
     )
     free, assign = package.steps
-    assert (free.kind, free.label, assign.label) == ("python", "free_flow", "assign")
+    assert (type(free), free.label, assign.label) == (ShippedStep, "free_flow", "assign")
     assert free.options["reads"] == ["links"]
     assert assign.options["reads"] == ["links", "od_matrices.demand"]
     expected = ["skims.car_time", "skims.car_dist", "skims.van_time"]
@@ -322,7 +323,9 @@ def test_free_flow_assigns_no_trips_and_assign_needs_them(tmp_path):
 
 
 def test_a_name_the_extension_does_not_have_lists_its_steps(tmp_path):
-    with pytest.raises(SpecError, match=r"has no model or step 'route' .*steps: \['assign', 'free_flow'\]"):
+    with pytest.raises(
+        SpecError, match=r"has no model or step 'route' .*steps: \['assign', 'free_flow', 'transit_assign'\]"
+    ):
         aequilibrae_package(tmp_path, "  - use: aequilibrae.route\n")
     with pytest.raises(SpecError, match="takes with: and description:"):
         aequilibrae_package(tmp_path / "again", "  - use: aequilibrae.assign\n    spec: models/assign.yaml\n")

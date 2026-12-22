@@ -30,9 +30,7 @@ from typing import Any
 import numpy as np
 import polars as pl
 
-from choicegraph.core.choice import ChoiceResult
-from choicegraph.core.extensions import Kind
-from choicegraph.spec import SpecError
+from choicegraph.extend import ChoiceResult, Kind, SpecError
 
 __all__ = ["KINDS", "solve_shift"]
 
@@ -154,17 +152,17 @@ def target_share(step: Any, model: Any, compiled: Any) -> ChoiceResult:
     return result
 
 
-def meets(model: Any, step_options: dict[str, Any]) -> str:
-    """The share is of all the choosers together (`step_options` is the whole step, `with:` in it)."""
-    _options(model, step_options.get("with"))
+def meets(model: Any, options: dict[str, Any]) -> str:
+    """The share is of all the choosers together."""
+    _options(model, options)
     return f"a target share of all {model.choosers}"
 
 
-def reads_and_writes(model: Any, options: dict[str, Any]) -> dict[str, list[str]]:
+def reads_and_writes(model: Any, options: dict[str, Any]) -> list[str]:
     """Nothing besides the spec's own columns and the choice; checking the settings here (`options` is the step's
     `with:`) makes lint refuse a bad one."""
     _options(model, options)
-    return {}
+    return []
 
 
 KINDS = {

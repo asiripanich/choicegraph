@@ -1,21 +1,6 @@
 # The MTC starter project with a road assignment loop (see README.md).
-# options: and inputs: merge with the starter's, by key.
-name: mtc_small
 extends: activitysim/mtc
-packages: [aequilibrae, activitysim]
-method: eet                      # explicit error terms; the starter uses monte_carlo to compare with ActivitySim
-inputs:
-  links:      {file: "{links}", python: adapters.py:region_links}
-options:
-  links: inputs/network/links.parquet
-log:
-  reasons: {households: [72220]}   # for the docs' `choicegraph explain` example
-chunk_mb: 256
-steps:                           # the starter's steps, with these settings changed
-  activitysim.school_location:   # no shadow pricing: it needs more choosers per zone than a sample has
-    with: {shadow_pricing: null}
-  activitysim.workplace_location:
-    with: {shadow_pricing: null}
+method: eet                      # explicit error terms, so the loop settles in fewer passes than with the starter's draws
 run:
   - aequilibrae.free_flow
   - loop:
@@ -23,4 +8,14 @@ run:
       max_iterations: 10
       until: {demand_change: 0.01}   # share of car trips moved since the last pass
       steps: [activitysim, aequilibrae.assign]   # activitysim: every stage the run does not name
+  - aequilibrae.transit            # riders on the transit lines, from the last pass's trips
   - activitysim.outputs
+steps:                           # no shadow pricing: it needs more choosers per zone than a sample has
+  school_location: {shadow_pricing: null}
+  workplace_location: {shadow_pricing: null}
+inputs:                          # beside the starter's
+  links: {file: network/links, python: adapters.py:region_links}
+  transit_segments: {file: network/transit_segments}
+  walk_links: {file: network/walk_links}
+save:
+  reasons: {households: [72220]}   # for the docs' `choicegraph explain` example

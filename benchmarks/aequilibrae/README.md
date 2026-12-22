@@ -10,7 +10,7 @@ python benchmarks/aequilibrae/run_loop.py MTC_DATA WORK                 # the sa
 python benchmarks/aequilibrae/run_loop.py MTC_DATA WORK --traffic 120   # the same on full roads
 ```
 
-It needs Linux or Windows (AequilibraE has no macOS wheels); `MTC_DATA` is the data folder
+It needs AequilibraE (docs/install.md); `MTC_DATA` is the data folder
 of `activitysim create -e prototype_mtc`.
 
 ## What was run

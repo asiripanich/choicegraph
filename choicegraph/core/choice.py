@@ -13,7 +13,7 @@ Two kinds of model run here:
       utility:
         - p.access * travel.logsum(zone, purpose=work)
         - p.rent   * price
-      shadow_pricing: {supply: vacant_floorspace, demand: space_need, balance: price}
+      shadow_pricing: {supply: vacant_floorspace, demand: space_need, balance: ceiling}
 
   Bare names are attributes of the alternative (price is the building's
   price), chooser.x is the chooser's, and package.measure(attr, by=value)
@@ -41,7 +41,7 @@ from typing import Any
 import numpy as np
 import polars as pl
 
-from .._yaml import load_yaml
+from .._yaml import read_spec_yaml
 from ..data import DataError
 from ..engine import BIND_GATE, OPEN, CompiledModel, compile_model, keeping_sample_rows
 from ..rng import RandomStreams, alt_keys, pick, pick_with_errors
@@ -60,14 +60,16 @@ from ..spec import (
     _param_key,
     _parse_expr,
     load_spec,
+    named_file,
     reused,
     utility_terms,
 )
 from . import expr as cexpr
 from .extensions import find_spec_type
+from .progress import counted
 from .capacity import CapacityResult, EntityShadowPrice, Solve, balance
 from .reasons import keep_mask
-from ..no_alternative import BlankUtilities
+from ..no_alternative import BlankUtilities, closed_by_prices
 from .skip import SKIPPER, skip_choosers
 
 _TARGET = re.compile(r"^\s*([A-Za-z_]\w*)\s*(?:\[(.*)\])?\s*$")
@@ -226,7 +228,7 @@ def _entity_spec(
     spec = ChoiceModel(
         name=name,
         choosers=chooser,
-        alternatives=(Alternative(ALT, tuple(terms), avail, Expr(ast.unparse(body), body)),),
+        alternatives=(Alternative(ALT, tuple(terms), avail, (body,)),),
         alternatives_from=alts,
         coefficients=coefficients,
         effective=effective,
@@ -275,7 +277,7 @@ class ExtensionModel:
     SCHEMA: dict  # JSON Schema of the spec file, for `choicegraph schema` and the file checks
 
     @classmethod
-    def load(cls, path: Path) -> "ExtensionModel":
+    def load(cls, path: Path, folders: tuple[Path, ...] = ()) -> "ExtensionModel":
         raise NotImplementedError
 
     def compile(self):
@@ -301,23 +303,24 @@ class ExtensionModel:
         return [], [], set()
 
 
-def load_model(path: str | Path, filter: str | None = None, name: str | None = None):
+def load_model(path: str | Path, filter: str | None = None, name: str | None = None, folders: tuple[Path, ...] = ()):
     """An EntityChoice (plan grammar), an extension's model (type: <extension>.<type>) or a
     ChoiceModel (named alternatives).
     filter and name: an extension model's chooser filter and name, for a ChoiceModel only.
+    folders: those of the spec's package, nearest first, where the files it names are looked up (spec.named_file).
     A spec error names the file and line it points at."""
     path = Path(path)
     with at_file(path):
-        return reused("model", path, filter, name, lambda: _load_model(path, filter, name))
+        return reused("model", path, filter, name, lambda: _load_model(path, filter, name, folders), folders)
 
 
-def _load_model(path: Path, filter: str | None, name: str | None):
-    raw = load_yaml(path.read_text())
+def _load_model(path: Path, filter: str | None, name: str | None, folders: tuple[Path, ...]):
+    raw = read_spec_yaml(path)
     own = isinstance(raw, dict) and "." in str(raw.get("type", ""))  # an extension's own type of spec
     if (filter is not None or name is not None) and (own or ("chooser" in raw and "utility" in raw)):
         raise SpecError(f"{path.name}: filter: from the extension's model needs a spec with named alternatives")
     if own:
-        return find_spec_type(raw["type"]).load(path)
+        return find_spec_type(raw["type"]).load(path, folders)
     if "chooser" in raw and "utility" in raw:
         model = parse_entity_choice(raw, str(path))
         if not model.spec.coefficients and model.spec.parameter_names():
@@ -327,9 +330,10 @@ def _load_model(path: Path, filter: str | None, name: str | None):
                 f"coefficients: {model.name}.csv (columns name, index, value)"
             )
         if model.spec.coefficients:
-            object.__setattr__(model.spec, "coefficients", str((path.parent / model.spec.coefficients).resolve()))
+            found = named_file(path, model.spec.coefficients, folders)
+            object.__setattr__(model.spec, "coefficients", str(found))
         return model
-    return load_spec(path, filter, name)
+    return load_spec(path, filter, name, folders)
 
 
 def overlay_constants(model, constants) -> None:
@@ -383,7 +387,7 @@ class ChoiceResult:
     kind: str
     labels: list | None = None
     alternatives: str | None = None
-    reasons: pl.DataFrame | None = None  # None: this kind of model records none; empty: log: reasons: kept none
+    reasons: pl.DataFrame | None = None  # None: this kind of model records none; empty: save: reasons: kept none
     capacity: CapacityResult | None = None
     alt_ids: np.ndarray | None = None
     groups: pl.DataFrame | None = None  # a model that chooses for groups: each group's pick
@@ -456,6 +460,41 @@ def _reasons(bound, fixed, P, rows, cols, fixed_name: str, extra: dict | None = 
             ),
             "value": np.concatenate([v[at_] for at_, v in found]),
         }
+    )
+
+
+def _apart(bound) -> tuple[Any, dict]:
+    """(the utility's own terms without a coefficient, the reasons that go by a name of their own): the correction
+    of a sample and the shadow prices."""
+    fixed, extra = bound.fixed, {}
+    if bound.corrected:
+        correction = bound.sample_correction()
+        fixed, extra["sample_correction"] = fixed - correction, (correction, True)
+    if bound._sp_term is not None:
+        extra["shadow_price"] = (np.where(np.isfinite(bound._sp_term), bound._sp_term, 0.0), True)
+    return fixed, extra
+
+
+def reasons_of(bound, choices: pl.DataFrame) -> pl.DataFrame:
+    """key, option, term, value: the reasons of these logged choices (key, option), as a run that keeps them logs
+    them, for the choosers `bound` holds."""
+    ids = bound.ids.astype(np.int64)
+    here = choices.join(
+        pl.DataFrame({"key": ids, "__row": np.arange(len(ids))}), on="key", how="inner", maintain_order="left"
+    )
+    rows, option = here["__row"].to_numpy(), here["option"].to_numpy()
+    values = bound.alt_ids.astype(np.int64) if bound.spec.alternatives_from else np.arange(bound.J)
+    is_it = (values[rows] if values.ndim == 2 else values[None, :]) == option[:, None]
+    has = is_it.any(axis=1)  # an option the model does not have now is left out
+    here, rows, cols = here.filter(pl.Series(has)), rows[has], is_it[has].argmax(axis=1)
+    if not len(rows):
+        return pl.DataFrame(schema={"key": pl.Int64, "option": pl.Int64, "term": pl.String, "value": pl.Float64})
+    P, _ = bound.probabilities_and_logsums()
+    fixed, extra = _apart(bound)
+    r = _reasons(bound, fixed, P, rows, cols, _fixed_name(bound.compiled), extra)
+    at = r["row"].to_numpy()
+    return pl.DataFrame({"key": here["key"].gather(at), "option": here["option"].gather(at)}).with_columns(
+        r["term"], r["value"]
     )
 
 
@@ -581,7 +620,7 @@ def _finish(
         weight = w[rows] * P[rows, j]
     else:
         raise ValueError("mode must be 'micro' or 'fractional'")
-    keep = keep_mask(chooser, bound_ids[rows])  # whose reasons the log keeps (log: reasons:)
+    keep = keep_mask(chooser, bound_ids[rows])  # whose reasons the log keeps (save: reasons:)
     rr, jr = (rows, j) if keep is None else (rows[keep], j[keep])
     # (choosers, columns) when each chooser holds alternatives of their own (two zone levels)
     value = lambda r, c: option_values[c] if option_values.ndim == 1 else option_values[r, c]
@@ -607,7 +646,7 @@ def _finish(
 # A model step's memory budget in MB (project.yaml chunk_mb:, or the step's own),
 # set by the project around the whole step, so every kind that runs run_named chunks.
 CHUNK_MB: ContextVar[float | None] = ContextVar("chunk_mb", default=None)
-_WORKING_COPIES = 12  # choosers x alternatives arrays: utilities, probabilities, sample, products
+WORKING_COPIES = 12  # choosers x alternatives arrays: utilities, probabilities, sample, products
 
 
 @contextmanager
@@ -655,13 +694,19 @@ def chunk_rows(compiled: CompiledModel, ctx, choosers: pl.DataFrame, mb: float, 
         sum(v.size for v in probe._cache.values() if isinstance(v, np.ndarray) and v.shape[:1] == (k,) and v.strides[0])
         / k
     )
-    per = 8 * (held + probe.J * _WORKING_COPIES) + head.estimated_size() / k
+    per = 8 * (held + probe.J * WORKING_COPIES) + head.estimated_size() / k
     return max(int(mb * 2**20 // per), 1)
 
 
 def _chunks(choosers: pl.DataFrame, rows: int, together: str | None) -> Iterator[pl.DataFrame]:
-    """The choosers, `rows` at a time. Choosers next to each other with the same value of the
+    """The choosers, `rows` at a time (`cut`), the run told which chunk is worked on."""
+    return counted(cut(choosers, rows, together))
+
+
+def cut(choosers: pl.DataFrame, rows: int, together: str | None) -> list[pl.DataFrame]:
+    """The choosers in chunks of `rows`, views of them. Choosers next to each other with the same value of the
     column `together` stay in one chunk, which goes over `rows` when they alone do."""
+    parts = []
     n = choosers.height
     if together is None:
         starts = np.arange(n)
@@ -673,8 +718,9 @@ def _chunks(choosers: pl.DataFrame, rows: int, together: str | None) -> Iterator
         end = n if i + rows >= n else int(starts[k])
         if end <= i:  # one group larger than a chunk
             end = int(starts[k + 1]) if k + 1 < len(starts) else n
-        yield choosers.slice(i, end - i)
+        parts.append(choosers.slice(i, end - i))
         i = end
+    return parts
 
 
 def bound_chunks(
@@ -857,13 +903,7 @@ def run_named(
     if (tap := TAP.get()) is not None and tap.see is not None:
         tap.see(bound)
     P, LS = bound.probabilities_and_logsums()
-    fixed, extra = bound.fixed, {}
-    if bound.corrected:  # a reason of its own, apart from the utility's own fixed terms
-        correction = bound.sample_correction()
-        fixed, extra["sample_correction"] = fixed - correction, (correction, True)
-    if shadow is not None:
-        assert bound._sp_term is not None  # binding with shadow prices sets it
-        extra["shadow_price"] = (np.where(np.isfinite(bound._sp_term), bound._sp_term, 0.0), True)
+    fixed, extra = _apart(bound)
     w = bound.choosers[weight].to_numpy().astype(float) if weight in bound.choosers.columns else np.ones(bound.n)
     ids = bound.ids.astype(np.int64)
     if entity is not None:
@@ -934,7 +974,7 @@ def chunk_slices(
         probe, pctx = prepare(rows.head(2))
         per = chunk_rows(compiled, pctx, probe, mb, **bind)
         del probe, pctx
-    return list(_chunks(rows, max(per, 1), together)) or [rows]  # no rows: one empty chunk, so the model still runs
+    return cut(rows, max(per, 1), together) or [rows]  # no rows: one empty chunk, so the model still runs
 
 
 def prepared_chunks(
@@ -942,7 +982,7 @@ def prepared_chunks(
 ) -> Iterator[tuple[pl.DataFrame, Any]]:
     """(prepared choosers, data context) for the rows a chunk at a time; nothing larger than a chunk
     is prepared."""
-    for part in chunk_slices(compiled, prepare, rows, together=together, **bind):
+    for part in counted(chunk_slices(compiled, prepare, rows, together=together, **bind)):
         yield prepare(part)
 
 
@@ -999,7 +1039,7 @@ def run_prepared(
     parts: list[ChoiceResult] = []
     # with more than one chunk, the sample rows of a group of like choosers serve the chunks after the first
     with chunked(None), keeping_sample_rows() if len(slices) > 1 else nullcontext():  # the sizes are decided
-        for part in slices:
+        for part in counted(slices):
             choosers, ctx = prepare(part)
             res = run_named(
                 compiled,
@@ -1065,14 +1105,18 @@ def run_entity(
     start: tuple[np.ndarray, np.ndarray] | None = None,
 ) -> ChoiceResult:
     """A choice among entities, with shadow prices when the spec has a shadow_pricing: block
-    (solved as `solve` says: the step's with: {shadow_pricing: ...}). `start`: (alternative keys, prices) to start
+    (solved as `solve` says: the block's method: and its settings). `start`: (alternative keys, prices) to start
     from, a loop's iteration before; an alternative it does not hold starts at 0."""
     decl = world.decl
     akey = decl.entities[model.alternatives].key
     if model.chooser_filter:
-        choosers = choosers.filter(cexpr.to_polars(cexpr.parse(model.chooser_filter), schema=choosers.schema))
+        choosers = choosers.filter(
+            cexpr.to_polars(cexpr.parse(model.chooser_filter), schema=choosers.schema, constants=decl.constants)
+        )
     if model.alt_filter:
-        alternatives = alternatives.filter(cexpr.to_polars(cexpr.parse(model.alt_filter), schema=alternatives.schema))
+        alternatives = alternatives.filter(
+            cexpr.to_polars(cexpr.parse(model.alt_filter), schema=alternatives.schema, constants=decl.constants)
+        )
     if not alternatives.height:
         raise DataError(f"{model.name}: no {model.alternatives} pass the filter {model.alt_filter!r}")
     alternatives = _with_measures(model.name, model.measures, alternatives, model.alternatives, world)
@@ -1118,7 +1162,6 @@ def _entity_part(
     alt_ids = bound.alt_ids.astype(np.int64)
     w = bound.choosers["weight"].to_numpy().astype(float)
     cap_result, extra = None, None
-    names = _term_names(compiled)
     if model.shadow_pricing is not None:
         cap, how = model.shadow_pricing, solve or Solve()
         size = bound.choosers[cap.demand].to_numpy().astype(float) if cap.demand else np.ones(bound.n)
@@ -1138,16 +1181,14 @@ def _entity_part(
             start=begin,
         )
         c = np.where(np.isfinite(cap_result.constants), cap_result.constants, 0.0)
-        if cap.balance == "price":
-            cap_result.price_coef = _price_coef(model, compiled, bound, cap.price)
-            k = names.index(_strip(_price_key(model, cap.price)))
-            extra = {names[k]: (c, True)}  # the premium counts as part of the price term
-        else:
-            extra = {"shadow_price": (c, True)}
+        extra = {"shadow_price": (c, True)}
         U = U0 + cap_result.constants[None, :]
     else:
         U = U0
-    m = U.max(axis=1, keepdims=True)
+    m = U.max(axis=1, keepdims=True, initial=-np.inf)
+    if np.isneginf(m).any():  # the bind stopped for utilities of -inf, so prices closed what was left
+        assert cap_result is not None
+        raise closed_by_prices(bound, np.isneginf(m[:, 0]), cap_result.constants)
     e = np.exp(U - m)
     s = e.sum(axis=1, keepdims=True)
     P, LS = e / s, (m + np.log(s))[:, 0]
@@ -1177,24 +1218,3 @@ def _entity_part(
 
 def _strip(k: str) -> str:
     return k[len(PARAM) + 1 :] if k.startswith(PARAM + ".") else k
-
-
-def _price_key(model: EntityChoice, price: str) -> str:
-    for t in model.spec.alternatives[0].terms:
-        if t.coef is not None and t.expr.source == f"dest.{price}":
-            return t.coef
-    raise SpecError(f"{model.name}: balance: price needs a term p.<name> * {price} in the utility")
-
-
-def _price_coef(model: EntityChoice, compiled: CompiledModel, bound, price: str) -> float:
-    key = _price_key(model, price)
-    b = bound.beta[:, compiled.coef_names.index(key)]
-    if b.size and not np.allclose(b, b[0]):
-        raise SpecError(
-            f"{model.name}: the price coefficient varies by chooser, so one market price per "
-            f"alternative cannot be found; use balance: ceiling"
-        )
-    b0 = float(b[0]) if b.size else -1.0
-    if b0 >= 0:
-        raise SpecError(f"{model.name}: the price coefficient {key} must be negative for balance: price")
-    return b0

@@ -157,3 +157,102 @@ def test_grouped_period_lookup_broadcasts_over_alternatives(ctx):
     slow = skims.lookup("car_time", o, d, np.broadcast_to(period[:, None], shape))
     assert fast.shape == shape
     assert np.array_equal(fast, slow)
+
+
+# ---------------------------------------------------------------- a block of the matrix
+def _zone_model(period, back_period, terms):
+    from choicegraph.spec import parse_spec
+
+    spec = parse_spec(
+        {
+            "model": "m",
+            "unit": "tours",
+            "alternatives_from": "zones",
+            "alternatives": ["zone"],
+            "od": {"orig": "chooser.home", "period": period, "back_period": back_period},
+            "utilities": [f"p.one * ({t})" for t in terms],
+        }
+    )
+    return compile_model(spec, {"one": 1.0})
+
+
+def _zone_context(coded: bool):
+    from choicegraph.data import CodedMatrix, Skims
+
+    rng = np.random.default_rng(3)
+    zone_ids = np.array([40, 7, 19, 3, 88, 21])  # neither sorted nor one after another
+    Z = len(zone_ids)
+    mats = {}
+    for period in ("AM", "IP"):
+        m = rng.random((Z, Z)).astype(np.float32)  # not symmetric: the two directions differ
+        if coded:
+            values, codes = np.unique(m, return_inverse=True)
+            mats[("time", period)] = CodedMatrix(codes.reshape(Z, Z).astype(np.uint8), values)
+        else:
+            mats[("time", period)] = m
+    tours = pl.DataFrame(
+        {
+            "tour_id": np.arange(1, 41),
+            "home": rng.choice(zone_ids, 40),
+            "period": rng.choice(["AM", "IP"], 40),
+            "am": ["AM"] * 40,
+        }
+    )
+    zones = pl.DataFrame({"zone_id": zone_ids[::-1].copy()})  # the alternatives in another order than the skims
+    return DataContext(
+        {"tours": tours, "zones": zones}, {"tours": "tour_id", "zones": "zone_id"}, {}, Skims(zone_ids, mats), "zones"
+    )
+
+
+# each leg with its own weight, so a leg read the wrong way round or at the wrong period changes the sum
+TERMS = ["od.time", "2 * do.time", "4 * od_back.time", "8 * do_out.time", "16 * od.time__IP - 32 * do.time__IP"]
+
+
+@pytest.mark.parametrize("coded", [False, True], ids=["float32", "coded"])
+@pytest.mark.parametrize(
+    "period, back_period, blocks",
+    [
+        ("chooser.am", "IP", True),  # one period for every chooser, in a column and as a constant
+        ("chooser.period", "chooser.period", False),  # periods differ between choosers: only the fixed-period skims
+    ],
+    ids=["one period", "periods differ"],
+)
+def test_skims_to_every_alternative_read_as_a_block_are_the_cells_read_one_by_one(
+    monkeypatch, coded, period, back_period, blocks
+):
+    ctx, model = _zone_context(coded), _zone_model(period, back_period, TERMS)
+    read = []
+    block = BoundModel._skim_block
+
+    def counted(self, ref, per, outbound):
+        out = block(self, ref, per, outbound)
+        read.append((str(ref), out is not None))
+        return out
+
+    monkeypatch.setattr(BoundModel, "_skim_block", counted)
+    fast = model.bind(ctx).utilities()
+    as_block = {name for name, done in read if done}
+    legs = {name for name, _ in read}
+    assert legs == {"od.time", "do.time", "od_back.time", "do_out.time", "od.time__IP", "do.time__IP"}
+    assert as_block >= {"od.time__IP", "do.time__IP"}  # a fixed period is one period whatever the choosers'
+    assert (as_block == legs) == blocks
+    monkeypatch.setattr(BoundModel, "_skim_block", lambda *a: None)
+    assert np.array_equal(fast, model.bind(ctx).utilities())
+    assert fast.shape == (40, 6)
+
+
+def test_two_zone_levels_are_never_read_as_a_block():
+    """Skims between small zones have no whole matrix: `whole` is another object, and the cells are looked up."""
+    ctx, model = _zone_context(False), _zone_model("chooser.am", "IP", ["od.time"])
+
+    class Wrapped(type(ctx.skims)):
+        @property
+        def whole(self):
+            return ctx.skims
+
+    inner = ctx.skims
+    wrapped = Wrapped(inner.zone_ids, inner._m)
+    bound = model.bind(DataContext(ctx.tables, ctx.ids, {}, wrapped, "zones"))
+    ref = next(r for r in model.spec.requires() if r.ns == "od")
+    assert bound._skim_block(ref, bound._od("period"), True) is None
+    assert np.array_equal(bound.utilities(), model.bind(ctx).utilities())

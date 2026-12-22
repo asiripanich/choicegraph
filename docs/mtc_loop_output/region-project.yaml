@@ -1,15 +1,17 @@
 name: mtc_region
 extends: examples/mtc_small
-options:
-  data_dir: WORK/data
-  links: WORK/links.parquet
-  skim_store: WORK/skims
-  households: null
-log:
+inputs:
+  links:
+    file: WORK/links.parquet
+    python: adapters.py:region_links
+  transit_segments:
+    file: WORK/transit_segments.parquet
+  walk_links:
+    file: WORK/walk_links.parquet
+save:
   reasons:
     households:
     - 332073
-chunk_mb: 256
 run:
 - aequilibrae.free_flow
 - loop:
@@ -21,3 +23,13 @@ run:
     - activitysim
     - aequilibrae.assign
 - activitysim.outputs
+steps:
+  aequilibrae.free_flow:
+    with:
+      transit: null
+  aequilibrae.assign:
+    with:
+      scale: 57.5038
+      transit: null
+  aequilibrae.od_matrices.transit_trips: null
+  aequilibrae.transit_assign: null

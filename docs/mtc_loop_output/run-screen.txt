@@ -1,0 +1,12 @@
+$ choicegraph run mtc --workers 3
+
+activitysim_mtc  base, 3 blocks, 3 at once                                           44s
+
+✓  shared   4 steps, on 3 processes                                                  14s
+⠋  blocks   0 of 3 done  ━━━━━━━━━━━━━━━━━━━━━╺━━                                    29s
+    b1  41/41  write_tables                                           0s   0.49 GB
+    b2  36/41  trip_mode_choice                  chunk 5 of 7         1s   0.48 GB
+    b3  36/41  trip_mode_choice                  chunk 4 of 7         1s   0.49 GB
+·  combine
+
+memory 1.6 of 14.6 GB   slowest so far: trip_destination 5.7 s

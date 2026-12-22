@@ -38,16 +38,19 @@ import ast
 import sys
 import copy
 import functools
+import pickle
 import hashlib
 import operator
 import re
-from collections.abc import Iterator
+from collections import OrderedDict
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
+from ._near import near
 from .expressions import function_names
 
 if TYPE_CHECKING:
@@ -214,9 +217,19 @@ class Alternative:
     name: str
     terms: tuple[Term, ...]
     available: Expr | None = None
-    utility: Expr | None = None  # the utility's terms for this alternative, summed
     # the term of each utilities: item here (None where it is 0), so prune() can redo them
     items: tuple = field(default=(), compare=False, repr=False)
+
+    @functools.cached_property
+    def utility(self) -> Expr:
+        """The utility's items for this alternative, summed. Made when first read: nothing in a run or a lint
+        reads it, and printing hundreds of items for every alternative of a big spec took seconds."""
+        trees = [t for t in self.items if t is not None]
+        tree: ast.AST = trees[0] if trees else ast.Constant(0.0)
+        for extra in trees[1:]:
+            tree = ast.BinOp(cast(ast.expr, tree), ast.Add(), cast(ast.expr, extra))
+        _fix_locations(tree)
+        return Expr(_unparse(tree), tree)
 
 
 @dataclass(frozen=True)
@@ -244,8 +257,8 @@ class ShadowPrice:
     prices; and the balance (match: each zone gets its share of the segment's
     choosers; ceiling: no zone takes more than its supply). The supply may differ only by segment and zone. The engine adds
     shadow_price[zone, segment] to each destination's utility as a separate
-    named term. How the prices are found (the method, its rounds) is the step's:
-    with: {shadow_pricing: {...}}.
+    named term. The block also says how the prices are found (method:, max_iterations:
+    and the rest of _yaml.SOLVE_KEYS), which the step reads, not the spec.
     """
 
     supply: Expr  # dest.jobs, or e.g. p.size_jobs[chooser.segment] * dest.jobs
@@ -293,6 +306,7 @@ class Lookup:
     log work as for any logit."""
 
     table: str  # the CSV file
+    named: str  # as the spec writes it
     match: tuple[str, ...]
     between: tuple[tuple[str, str, str], ...]  # (chooser column, low column, high column)
     alternatives: tuple[str, ...]
@@ -412,6 +426,8 @@ class ChoiceModel:
     # the utilities: items as written
     written: tuple[str, ...] = field(default=(), compare=False, repr=False)
     keys: dict[str, Key] = field(default_factory=dict, compare=False)
+    # the package's folders the files the spec names were looked up in, nearest first (`named_file`)
+    folders: tuple[Path, ...] = field(default=(), compare=False, repr=False)
 
     @property
     def kind(self) -> str:
@@ -489,40 +505,77 @@ def reuse_loaded_specs() -> Iterator[None]:
         _loaded.reset(token)
 
 
-def reused(kind: str, path: Path, filter: str | None, name: str | None, load):
+def reused(kind: str, path: Path, filter: str | None, name: str | None, load, folders: tuple[Path, ...] = ()):
     """load(), or what it gave before for the same file inside reuse_loaded_specs."""
     cache = _loaded.get()
     if cache is None:
         return load()
-    key = (kind, path.resolve(), filter, name)
+    key = (kind, path.resolve(), filter, name, folders)
     if key not in cache:
         cache[key] = load()
     return cache[key]
 
 
-def load_spec(path: str | Path, filter: str | None = None, name: str | None = None) -> ChoiceModel:
+def _candidates(spec_path: Path, name: str, folders: tuple[Path, ...]) -> Iterator[Path]:
+    """Where a file that a spec names can be, nearest folder first and beside the spec last."""
+    beside = (spec_path.parent / name).resolve()
+    roots = [r.resolve() for r in folders]
+    inside = next((beside.relative_to(r) for r in roots if beside.is_relative_to(r)), None)
+    if inside is not None:
+        yield from (r / inside for r in roots)
+    yield beside
+
+
+def named_file(spec_path: Path, name: str, folders: tuple[Path, ...] = ()) -> Path:
+    """The file a spec names (its coefficients, another spec, a table), whose path starts from the spec's own folder.
+    folders: those of the spec's package, nearest first. The first one that has the file gives it, as for every file
+    of a package, so a project can hold its own copy of the spec and not of the files it names, or the reverse."""
+    *near, beside = _candidates(spec_path, name, folders)
+    return next((p for p in near if p.exists()), beside)
+
+
+def load_spec(
+    path: str | Path, filter: str | None = None, name: str | None = None, folders: tuple[Path, ...] = ()
+) -> ChoiceModel:
     """The spec at path. filter: an extra chooser filter (an extension model's, which
     says which of its choosers choose), joined to the spec's own filter with and.
     name: the model's name in place of the spec's (the extension model's, so two
-    models sharing one spec are logged apart)."""
+    models sharing one spec are logged apart).
+    folders: where the files it names are looked up (`named_file`); beside the spec when left out."""
     from .yaml_lines import at_file
 
     path = Path(path)
     with at_file(path):
-        return reused("spec", path, filter, name, lambda: _kept_spec(path, filter, name))
+        return reused("spec", path, filter, name, lambda: _kept_spec(path, filter, name, folders), folders)
 
 
-def _kept_spec(path: Path, filter: str | None, name: str | None) -> ChoiceModel:
-    """The spec, parsed once while the file and the probabilities table it reads keep their content."""
+def _kept_spec(path: Path, filter: str | None, name: str | None, folders: tuple[Path, ...]) -> ChoiceModel:
+    """The spec, parsed once while the file and the probabilities table it reads keep their content. The files it
+    names are looked up each time, since a project may have got its own copy of one since."""
 
     def files(model: ChoiceModel) -> list[Path]:
         lookup = model.prepare.lookup if model.prepare is not None else None
-        return [path] if lookup is None else [path, Path(lookup.table)]
+        if lookup is None:
+            return [path]
+        # with the nearer places that have no such table yet: one made there is then read
+        return [path, *dict.fromkeys(_candidates(path, lookup.named, folders))]
 
-    key = ("spec", str(path.resolve()), filter, name)
-    model = kept(key, lambda: _load_spec(path, filter, name), files)
+    key = ("spec", str(path.resolve()), filter, name, tuple(str(f) for f in folders))
+    model = kept(key, lambda: _load_spec(path, filter, name, folders), files)
     model = copy.copy(model)  # callers may point their copy at other coefficients
     object.__setattr__(model, "_parsed", (key, tuple(files(model))))
+    object.__setattr__(model, "folders", folders)
+    if model.coefficients:
+        object.__setattr__(model, "coefficients", str(named_file(path, model.coefficients, folders)))
+    if model.logsums:
+        found = {n: str(named_file(path, f, folders)) for n, f in model.logsums.items()}
+        object.__setattr__(model, "logsums", found)
+    if model.sample:
+        object.__setattr__(
+            model, "sample", replace(model.sample, spec=str(named_file(path, model.sample.spec, folders)))
+        )
+    if model.files:
+        object.__setattr__(model, "files", {t: str(named_file(path, f, folders)) for t, f in model.files.items()})
     return model
 
 
@@ -560,27 +613,54 @@ def kept(key: tuple, make, files):
     return value
 
 
-def _load_spec(path: Path, filter: str | None, name: str | None) -> ChoiceModel:
-    from ._yaml import load_yaml
+def save_kept(path: str | Path) -> bool:
+    """Write everything `kept` holds in this process (parsed specs, compiled models) to one file, for the
+    processes this one starts: each takes it over with `take_kept` rather than parse and compile every spec
+    again. False, and no file, when nothing is kept or something kept cannot be pickled (the processes then
+    parse for themselves, as before)."""
+    if not _KEPT:
+        return False
+    try:
+        data = pickle.dumps(_KEPT, protocol=pickle.HIGHEST_PROTOCOL)
+    except Exception:  # noqa: BLE001 - whatever an extension's own spec may hold; nothing depends on the file
+        return False
+    Path(path).write_bytes(data)
+    return True
 
-    raw = load_yaml(path.read_text())
+
+def take_kept(path: str | Path) -> int:
+    """Take over what `save_kept` wrote in the process that started this one; the number of entries taken.
+    An entry is still checked against its files' content when it is asked for (`kept`), so a file edited since
+    is read again. A file that is not there, or cannot be read, gives nothing: this process parses its specs."""
+    try:
+        with open(path, "rb") as f:
+            found = pickle.load(f)
+    except Exception:  # noqa: BLE001 - a missing or unreadable file only costs the parsing it would have saved
+        return 0
+    taken = 0
+    for key, value in found.items():
+        if key not in _KEPT:
+            _KEPT[key] = value
+            taken += 1
+    return taken
+
+
+def _load_spec(path: Path, filter: str | None, name: str | None, folders: tuple[Path, ...]) -> ChoiceModel:
+    """The spec parsed, with the files it names as it writes them."""
+    from ._yaml import read_spec_yaml
+
+    raw = read_spec_yaml(path)
     if filter is not None:
         own = raw.get("filter")
         raw = {**raw, "filter": f"({own}) and ({filter})" if own is not None else filter}
     if name is not None:
         raw = {**raw, "model": name}
-    model = parse_spec(raw, path.parent)
-    if model.coefficients:
-        object.__setattr__(model, "coefficients", str((path.parent / model.coefficients).resolve()))
-    if model.logsums:
-        object.__setattr__(model, "logsums", {n: str((path.parent / f).resolve()) for n, f in model.logsums.items()})
-    if model.sample:
-        object.__setattr__(
-            model, "sample", replace(model.sample, spec=str((path.parent / model.sample.spec).resolve()))
-        )
-    if model.files:
-        object.__setattr__(model, "files", {t: str((path.parent / f).resolve()) for t, f in model.files.items()})
-    return model
+    return parse_spec(raw, lambda file: named_file(path, file, folders))
+
+
+def load_logsum_spec(model: ChoiceModel, name: str) -> ChoiceModel:
+    """The model a spec names under logsums: as `name`. One spec may serve two logsums (to and from a stop)."""
+    return load_spec(model.logsums[name], name=name, folders=model.folders)
 
 
 def load_sample_spec(model: ChoiceModel) -> ChoiceModel:
@@ -588,7 +668,7 @@ def load_sample_spec(model: ChoiceModel) -> ChoiceModel:
     among the same alternatives for the same choosers."""
     if model.sample is None:
         raise SpecError(f"{model.name} has no sample: to load")
-    sub = load_spec(model.sample.spec)
+    sub = load_spec(model.sample.spec, folders=model.folders)
     where = f"{model.name}: sample: {Path(model.sample.spec).name}"
     if sub.choosers != model.choosers or sub.alternatives_from != model.alternatives_from:
         raise SpecError(
@@ -604,8 +684,8 @@ def load_sample_spec(model: ChoiceModel) -> ChoiceModel:
     return sub
 
 
-def parse_spec(raw: dict, base: str | Path = ".") -> ChoiceModel:
-    """The spec in raw; base is the folder a probabilities: table is read from."""
+def parse_spec(raw: dict, find: Callable[[str], Path] = Path) -> ChoiceModel:
+    """The spec in raw; find gives the file of a probabilities: table by its name in the spec."""
     lookup = None
     if "not_imported" in raw:
         rows = raw["not_imported"]
@@ -615,7 +695,7 @@ def parse_spec(raw: dict, base: str | Path = ".") -> ChoiceModel:
             f"(import_report.md lists every row); write them as terms and delete not_imported:"
         )
     if "probabilities" in raw:
-        raw, lookup = _parse_probabilities(raw, Path(base))
+        raw, lookup = _parse_probabilities(raw, find)
     if "utilities" not in raw:
         raise SpecError(f"{raw.get('model', 'spec')}: needs a utilities: list of terms, or a probabilities: table")
     model = _parse_spec(raw)
@@ -653,7 +733,7 @@ def _parse_flag(raw: object, where: str) -> bool:
     return raw
 
 
-def _parse_probabilities(raw: dict, base: Path) -> tuple[dict, Lookup]:
+def _parse_probabilities(raw: dict, find: Callable[[str], Path]) -> tuple[dict, Lookup]:
     """raw with the utilities and availability that draw from the table, and the lookup."""
     import polars as pl
 
@@ -667,7 +747,8 @@ def _parse_probabilities(raw: dict, base: Path) -> tuple[dict, Lookup]:
             f"{where}: expected table:, match: and optionally between:, e.g. "
             f"{{table: probs.csv, match: [purpose], between: {{start: [start_from, start_to]}}}}"
         )
-    file = (base / str(body["table"])).resolve()
+    named = str(body["table"])
+    file = find(named).resolve()
     if not file.is_file():
         raise SpecError(f"{where}.table: {file} not found")
     df = pl.read_csv(file, comment_prefix="#", infer_schema_length=None)
@@ -700,7 +781,7 @@ def _parse_probabilities(raw: dict, base: Path) -> tuple[dict, Lookup]:
     if (total <= 0).any():
         raise SpecError(f"{where}: row {int((total <= 0).arg_true()[0]) + 2} of {file.name} has no probability above 0")
     rows = df.select(*given, *[(pl.col(a) / total).alias(f"probability_{a}") for a in alts])
-    lookup = Lookup(str(file), tuple(match), tuple(between), tuple(alts), rows)
+    lookup = Lookup(str(file), named, tuple(match), tuple(between), tuple(alts), rows)
     out = {k: v for k, v in raw.items() if k != "probabilities"}
     out["alternatives"] = alts
     # log(0) never runs: those alternatives are unavailable
@@ -880,24 +961,23 @@ def _parse_spec(raw: dict) -> ChoiceModel:
     availability = _expand_block(raw.get("availability") or {}, alts, sets, f"{where}.availability")
 
     by_name = not raw.get("alternatives_from")  # listed alternatives can have columns of their own
-    effective: dict[str, Expr] = {}
-    alternatives = []
-    for alt in alts:
-        w = f"{where}.{alt}"
-        names = attributes.view(alt)
-        items: list[ast.AST | None] = []
-        for i, t in enumerate(written):
-            item_where = f"{where}.utilities[{i}]" + (f" @ {alt}" if by_name else "")
-            item = _parse_expr(t, item_where, names, (ALT, alt) if by_name else None, used, terms=True, keys=keys)
-            items.append(None if _is_zero(item) else item)  # 0: an attribute the alternative lacks
-        avail = None
-        if alt in availability:
-            a_src, a_var = availability[alt]
-            a_tree = _parse_expr(a_src, f"{w}.available", names, (a_var, alt) if a_var else None, used)
-            if any(not is_constant_name(n) for n in _param_names(a_tree)):
-                raise SpecError(f"{w}.available: availability conditions are data only (constants, c.name, are data)")
-            avail = Expr(_unparse(a_tree), a_tree)
-        alternatives.append(_alternative(alt, tuple(items), avail, effective, by_name))
+    # The utilities of one spec file are the same whatever model name and extra filter a step gives it (a mode
+    # choice spec serves several steps); they are most of the parse, so they are made once for each content.
+    same = repr([(k, raw[k]) for k in sorted(raw, key=str) if k not in ("model", "filter")])
+    made = _UTILITIES.get(same)
+    if made is not None:
+        _UTILITIES.move_to_end(same)
+        alternatives, made_effective, made_used, made_skims = made
+        effective = dict(made_effective)
+        used |= made_used
+        attributes.skims_read |= made_skims
+    else:
+        alternatives, effective, made_skims = _parse_utilities(
+            raw, where, alts, written, availability, attributes, keys, by_name, used
+        )
+        _UTILITIES[same] = (alternatives, dict(effective), set(used), made_skims)
+        while len(_UTILITIES) > _UTILITIES_KEPT:
+            _UTILITIES.popitem(last=False)
 
     nests = _parse_nests(raw.get("nests"), alts, sets, where, effective)
 
@@ -946,7 +1026,7 @@ def _parse_spec(raw: dict) -> ChoiceModel:
     model = ChoiceModel(
         name=name,
         choosers=raw["unit"],
-        alternatives=tuple(alternatives),
+        alternatives=alternatives,
         nests=tuple(nests),
         filter=filt,
         od=od,
@@ -970,6 +1050,35 @@ def _parse_spec(raw: dict) -> ChoiceModel:
     )
     _check_via(model, where)
     return model
+
+
+_UTILITIES: OrderedDict[str, tuple] = OrderedDict()  # a spec's content -> what _parse_utilities made of it
+_UTILITIES_KEPT = 8
+
+
+def _parse_utilities(raw, where, alts, written, availability, attributes, keys, by_name, used):
+    """Each alternative's utility and availability: (the alternatives, their effective coefficients, the
+    skim_sets they read). Adds the attributes they read to used."""
+    skims_before = set(attributes.skims_read)
+    effective: dict[str, Expr] = {}
+    alternatives = []
+    for alt in alts:
+        w = f"{where}.{alt}"
+        names = attributes.view(alt)
+        items: list[ast.AST | None] = []
+        for i, t in enumerate(written):
+            item_where = f"{where}.utilities[{i}]" + (f" @ {alt}" if by_name else "")
+            item = _parse_expr(t, item_where, names, (ALT, alt) if by_name else None, used, terms=True, keys=keys)
+            items.append(None if _is_zero(item) else item)  # 0: an attribute the alternative lacks
+        avail = None
+        if alt in availability:
+            a_src, a_var = availability[alt]
+            a_tree = _parse_expr(a_src, f"{w}.available", names, (a_var, alt) if a_var else None, used)
+            if any(not is_constant_name(n) for n in _param_names(a_tree)):
+                raise SpecError(f"{w}.available: availability conditions are data only (constants, c.name, are data)")
+            avail = Expr(_unparse(a_tree), a_tree)
+        alternatives.append(_alternative(alt, tuple(items), avail, effective, by_name))
+    return tuple(alternatives), effective, attributes.skims_read - skims_before
 
 
 @dataclass(frozen=True)
@@ -1156,14 +1265,10 @@ class _View:
 def _alternative(name: str, items: tuple, available: Expr | None, effective: dict, by_name: bool) -> "Alternative":
     """The alternative whose utility items are its terms, adding their coefficients to effective."""
     terms: list[Term] = []
-    trees = [t for t in items if t is not None]
-    for item in trees:
-        terms += _terms(item, effective, name if by_name else None)
-    tree: ast.AST = trees[0] if trees else ast.Constant(0.0)
-    for extra in trees[1:]:
-        tree = ast.BinOp(cast(ast.expr, tree), ast.Add(), cast(ast.expr, extra))
-    _fix_locations(tree)
-    return Alternative(name, tuple(terms), available, Expr(_unparse(tree), tree), items)
+    for item in items:
+        if item is not None:
+            terms += _terms(item, effective, name if by_name else None)
+    return Alternative(name, tuple(terms), available, items)
 
 
 def prune(model: "ChoiceModel", blank: set[tuple[str, str]]) -> "ChoiceModel":
@@ -1453,6 +1558,8 @@ def build_grid(raw: dict, id_name: str, where: str):
         missing = cexpr.names(tree) - set(table.columns)
         if missing:
             raise SpecError(f"{where}.columns.{col}: {sorted(missing)} are not grid columns")
+        if cexpr.constants_read(tree):
+            raise SpecError(f"{where}.columns.{col}: a grid column cannot read constants (c.name); write the number")
         table = table.with_columns(cexpr.to_polars(tree).alias(str(col)))
     return table
 
@@ -1601,6 +1708,33 @@ class _Expand(ast.NodeTransformer):
         node.slice = ast.Tuple(keys, ast.Load()) if len(keys) > 1 else keys[0]
         return node
 
+    def generic_visit(self, node):
+        """ast.NodeTransformer.generic_visit over the fields that can hold nodes (child_nodes'), skipping the
+        Load/Store contexts and the text fields: it is run on every node of every term of every alternative."""
+        if type(node) not in _CHILD_FIELDS:
+            child_nodes(node)  # learns the node type's fields
+        for name in _CHILD_FIELDS[type(node)]:
+            old = getattr(node, name, None)
+            if isinstance(old, list):
+                new = []
+                for v in old:
+                    if isinstance(v, ast.AST):
+                        v = self.visit(v)
+                        if v is None:
+                            continue
+                        if not isinstance(v, ast.AST):
+                            new.extend(v)
+                            continue
+                    new.append(v)
+                old[:] = new
+            elif isinstance(old, ast.AST) and not isinstance(old, ast.expr_context):
+                new_node = self.visit(old)
+                if new_node is None:
+                    delattr(node, name)
+                else:
+                    setattr(node, name, new_node)
+        return node
+
     def _constant(self, value):
         """The alternative's name as a constant; alternatives [5, 6, 7] are numbers."""
         number = isinstance(value, str) and value.lstrip("-").isdigit()
@@ -1634,8 +1768,9 @@ def _parse_expr(source, where, locals_, loop, used, terms: bool = False, keys=No
         raise SpecError(f"{where}: {exc}") from None
     if getattr(locals_, "dropped", False):
         body = _drop_zeros(body)
-    _fix_locations(body)
-    _check_expr(body, where, text)
+    nodes = _walk_own(body)
+    _fix_locations(body, nodes)
+    _check_expr(body, where, text, nodes)
     return body
 
 
@@ -1667,12 +1802,14 @@ def _drop_zeros(node):
     return node
 
 
-def _fix_locations(body: ast.AST) -> ast.AST:
-    """ast.fix_missing_locations without descending into shared locals (they already have them)."""
-    for node in _walk_own(body):
-        for attr in ("lineno", "col_offset", "end_lineno", "end_col_offset"):
-            if not hasattr(node, attr) and attr in node._attributes:
-                setattr(node, attr, 1 if "lineno" in attr else 0)
+def _fix_locations(body: ast.AST, nodes: list[ast.AST] | None = None) -> ast.AST:
+    """ast.fix_missing_locations without descending into shared locals (they already have them).
+    nodes: _walk_own(body), when the caller has it."""
+    for node in _walk_own(body) if nodes is None else nodes:
+        if node._attributes and not hasattr(node, "col_offset"):  # only a node made here lacks it
+            for attr in ("lineno", "col_offset", "end_lineno", "end_col_offset"):
+                if not hasattr(node, attr):
+                    setattr(node, attr, 1 if "lineno" in attr else 0)
     return body
 
 
@@ -1703,21 +1840,62 @@ def _unparse(body: ast.AST) -> str:
         sys.setrecursionlimit(keep)
 
 
-def _walk_own(body: ast.AST):
-    """ast.walk that does not descend into shared local trees (checked when defined)."""
+def child_nodes(n: ast.AST) -> list[ast.AST]:
+    """ast.iter_child_nodes(n) as a list, in the same order, without the Load/Store contexts (they hold nothing).
+    Spec trees are walked millions of times on a big spec; the generators of ast were most of that time."""
+    fields = _CHILD_FIELDS.get(type(n))
+    if fields is None:  # a Constant's value is never a node
+        fields = () if isinstance(n, ast.Constant) else tuple(f for f in n._fields if f not in _NOT_CHILDREN)
+        _CHILD_FIELDS[type(n)] = fields
+    out = []
+    for name in fields:
+        v = getattr(n, name, None)
+        if isinstance(v, ast.AST):
+            if not isinstance(v, ast.expr_context):
+                out.append(v)
+        elif isinstance(v, list):
+            out += [x for x in v if isinstance(x, ast.AST)]
+    return out
+
+
+_CHILD_FIELDS: dict[type, tuple[str, ...]] = {}  # each node type's fields that can hold nodes
+_NOT_CHILDREN = {"ctx", "id", "attr", "kind", "arg"}  # a context or text, never a node
+
+
+def _walk_all(body: ast.AST) -> list[ast.AST]:
+    """Every node of ast.walk (into shared locals too), without the Load/Store contexts, in a depth-first order."""
+    out = []
     stack = [body]
     while stack:
         n = stack.pop()
-        yield n
+        out.append(n)
+        stack += child_nodes(n)
+    return out
+
+
+def _walk_own(body: ast.AST) -> list[ast.AST]:
+    """The nodes of ast.walk, in a depth-first order, without descending into shared local trees (checked when
+    defined) and without the Load/Store contexts, which hold nothing. Written out rather than with
+    ast.iter_child_nodes: big specs walk millions of nodes, and the generators were most of a lint's time."""
+    out = []
+    stack = [body]
+    while stack:
+        n = stack.pop()
+        out.append(n)
         if n is not body and getattr(n, "_local_key", None) is not None:
             continue
-        stack.extend(ast.iter_child_nodes(n))
+        stack += child_nodes(n)
+    return out
 
 
-def _check_expr(body: ast.AST, where: str, text: str) -> None:
+def _check_expr(body: ast.AST, where: str, text: str, nodes: list[ast.AST] | None = None) -> None:
+    """nodes: _walk_own(body), when the caller has it."""
     allowed_names = set()
     lists = set()  # [1, 2] after in or not in
-    for node in _walk_own(body):
+    names = []
+    for node in _walk_own(body) if nodes is None else nodes:
+        if isinstance(node, ast.Name):
+            names.append(node)
         if not isinstance(node, _ALLOWED_NODES):
             raise SpecError(f"{where}: '{type(node).__name__}' is not allowed in specs: {text!r}")
         if isinstance(node, ast.Compare):
@@ -1731,7 +1909,9 @@ def _check_expr(body: ast.AST, where: str, text: str) -> None:
             raise SpecError(f"{where}: a list of values is only allowed after 'in' and 'not in': {text!r}")
         if isinstance(node, ast.Call):
             if not isinstance(node.func, ast.Name) or node.func.id not in FUNCTIONS:
-                raise SpecError(f"{where}: unknown function in {text!r}; allowed: {sorted(FUNCTIONS)}")
+                name = ast.unparse(node.func)
+                hint = near(name, FUNCTIONS, f"; allowed: {sorted(FUNCTIONS)}")
+                raise SpecError(f"{where}: unknown function {name} in {text!r}{hint}")
             if node.keywords:
                 raise SpecError(f"{where}: keyword arguments are not allowed: {text!r}")
             allowed_names.add(id(node.func))
@@ -1756,8 +1936,8 @@ def _check_expr(body: ast.AST, where: str, text: str) -> None:
                         f"{where}: a parameter index must be an alternative, a quoted "
                         f"value or a data reference: {ast.unparse(node)!r}"
                     )
-    for node in _walk_own(body):
-        if isinstance(node, ast.Name) and id(node) not in allowed_names:
+    for node in names:
+        if id(node) not in allowed_names:
             raise SpecError(
                 f"{where}: unknown name {node.id!r}; parameters need the p. prefix and data names go under attributes:"
             )
@@ -1805,7 +1985,7 @@ def _walk_cached(node, attr, leaf_fn):
         v = leaf_fn(n)
         if v is not None:
             out.add(v)
-        stack.extend(ast.iter_child_nodes(n))
+        stack += child_nodes(n)
     return out
 
 
@@ -1836,7 +2016,7 @@ def _has_data_outside_params(node) -> bool:
         return False
     if isinstance(node, ast.Attribute):
         return True
-    return any(_has_data_outside_params(c) for c in ast.iter_child_nodes(node))
+    return any(_has_data_outside_params(c) for c in child_nodes(node))
 
 
 def _is_one(node) -> bool:
@@ -1855,7 +2035,21 @@ def _neg(d):
     return ast.UnaryOp(ast.USub(), d)
 
 
-def _linearise(node) -> list[tuple]:
+def _reads_params(node, memo: dict) -> bool:
+    """bool(_param_names(node)), remembered for each node of the tree _linearise splits: it asks again at every
+    level, and walking the whole subtree each time made long utilities quadratic."""
+    found = memo.get(id(node))
+    if found is not None and found[0] is node:
+        return found[1]
+    if getattr(node, "_local_key", None) is not None:
+        reads = bool(_param_names(node))
+    else:
+        reads = _param_leaf_name(node) is not None or any(_reads_params(c, memo) for c in child_nodes(node))
+    memo[id(node)] = (node, reads)
+    return reads
+
+
+def _linearise(node, memo: dict | None = None) -> list[tuple]:
     """Split into (parameter expression | None, data expression) pairs that sum to node.
 
     Products of parameters become one effective coefficient; parameters inside
@@ -1864,38 +2058,41 @@ def _linearise(node) -> list[tuple]:
     """
     if getattr(node, "_local_key", None) is not None:  # an attribute is data (a constant in it is a number), not split
         return [(None, node)]
-    if not _param_names(node):
+    memo = {} if memo is None else memo
+    if not _reads_params(node, memo):
         return [(None, node)]
     if not _has_data_outside_params(node):
         return [(node, ast.Constant(1.0))]
     if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Sub)):
-        right = _linearise(node.right)
+        right = _linearise(node.right, memo)
         if isinstance(node.op, ast.Sub):
             right = [(p, _neg(d)) for p, d in right]
-        return _linearise(node.left) + right
+        return _linearise(node.left, memo) + right
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mult):
         return [
             (_mul(pa, pb), _mul(da, db) or ast.Constant(1.0))
-            for pa, da in _linearise(node.left)
-            for pb, db in _linearise(node.right)
+            for pa, da in _linearise(node.left, memo)
+            for pb, db in _linearise(node.right, memo)
         ]
     if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
-        if not _param_names(node.right):
-            return [(p, ast.BinOp(d, ast.Div(), node.right)) for p, d in _linearise(node.left)]
+        if not _reads_params(node.right, memo):
+            return [(p, ast.BinOp(d, ast.Div(), node.right)) for p, d in _linearise(node.left, memo)]
         if not _has_data_outside_params(node.right):
             return [
                 (ast.BinOp(p if p is not None else ast.Constant(1.0), ast.Div(), node.right), d)
-                for p, d in _linearise(node.left)
+                for p, d in _linearise(node.left, memo)
             ]
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
-        return [(p, _neg(d)) for p, d in _linearise(node.operand)]
+        return [(p, _neg(d)) for p, d in _linearise(node.operand, memo)]
     return [(None, node)]
 
 
 def _coef_key(node) -> str:
     """Key of an effective coefficient: b_cost*wtp_ivt[train], or for
     p.asc[chooser.purpose, alt] at walk, asc[chooser.purpose,alt] @ walk."""
-    alts = {i._alt for n in ast.walk(node) for i in _index_nodes(n) if hasattr(i, "_alt")}
+    alts = {
+        i._alt for n in _walk_all(node) if isinstance(n, ast.Subscript) for i in _index_nodes(n) if hasattr(i, "_alt")
+    }
     key = _param_key(node)
     return f"{key}{AT}{alts.pop()}" if alts else key
 

@@ -18,9 +18,8 @@ $ choicegraph new myregion --from mtc
 $ cd myregion
 ```
 
-`myregion` is a copy of the MTC starter, yours to edit: its `project.yaml`, and the specs
-and coefficients of its 33 models in `packages/activitysim/models/`. To keep only what you
-change and take later fixes to the starter, add `--extends` ([new](cli.md#new)).
+`myregion` is a project that extends the MTC starter and its 33 models. Its `project.yaml` has one setting,
+`extends: activitysim/mtc`, and from there on holds only [what you change](#5-make-it-yours).
 
 ## 2. Bring the data
 
@@ -40,12 +39,13 @@ project without loading data, and says which columns are missing.
 ## 3. Run it
 
 ```console
-$ choicegraph run . --option households=1000
+$ choicegraph run . --sample 1000
 ```
 
-Each step prints its time and memory as it ends. The first run takes longer: it makes a
+The terminal shows which step the run is in, and its memory ([more](cli.md#run)). The time and
+memory of every step are in `run.log`. The first run takes longer: it makes a
 float32 skim store from `skims.omx` and compiles the models' kernels, which are cached for
-later runs ([more](install.md#compiled-kernels)). Leave `--option households=1000` out
+later runs ([more](install.md#compiled-kernels)). Leave `--sample 1000` out
 to run all 5,000.
 
 ## 4. Read the results
@@ -68,6 +68,19 @@ print(trips.group_by("trip_mode").len().sort("len", descending=True))
 ```
 
 A rerun replaces `runs/base`; `--name other` keeps both.
+
+## 5. Make it yours
+
+Start small, and go down the table only when you need to:
+
+| to change | do | your project then holds |
+| --- | --- | --- |
+| a setting of a step | [`steps:`](concepts/packages.md#changing-one-step) in `project.yaml` | one line |
+| a few coefficients | [`coefficients:`](concepts/packages.md#changing-a-few-coefficients) in `project.yaml` | a CSV of the changed rows |
+| a model | `choicegraph copy tour_mode_choice`, then edit the [spec](models/index.md) | that model's files |
+| most of it | start again with `choicegraph new myregion --copy` | every file |
+
+`choicegraph config` shows every setting and the file it comes from.
 
 ## Bigger runs
 

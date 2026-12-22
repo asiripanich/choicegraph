@@ -24,14 +24,20 @@ def test_extends_the_starter_and_holds_only_what_it_changes():
     files = sorted(str(p.relative_to(EXAMPLE)) for p in (EXAMPLE / "packages").rglob("*") if p.is_file())
     assert files == [
         "packages/aequilibrae/entities.yaml",
+        "packages/aequilibrae/models/assign.yaml",
         "packages/aequilibrae/models/classes.yaml",
+        "packages/aequilibrae/models/free_flow.yaml",
+        "packages/aequilibrae/models/road_trips.yaml",
+        "packages/aequilibrae/models/transit_assign.yaml",
+        "packages/aequilibrae/models/transit_trips.yaml",
         "packages/aequilibrae/package.yaml",
     ]
     decl = ProjectDecl.load(EXAMPLE)
     assert [layer.folder for layer in decl.chain] == [EXAMPLE, STARTER]
     starter = ProjectDecl.load(STARTER)
-    assert {k: v for k, v in decl.inputs.items() if k != "links"} == starter.inputs
-    assert decl.options == {**starter.options, "links": "inputs/network/links.parquet"}
+    network = {"links", "transit_segments", "walk_links"}
+    assert {k: v for k, v in decl.inputs.items() if k not in network} == starter.inputs
+    assert {k: decl.inputs[k].file for k in network} == {k: f"network/{k}" for k in network}
     assert decl.origins["inputs.zones"] == "activitysim/mtc" and decl.origins["inputs.links"] == "project.yaml"
 
 
@@ -42,10 +48,10 @@ def test_the_demand_package_is_the_starters_but_for_shadow_pricing():
     starter = ProjectDecl.load(STARTER).declarations().packages["activitysim"].steps
     assert [(s.label, s.stage) for s in steps] == [(s.label, s.stage) for s in starter]
     changed = {"school_location", "workplace_location"}
-    assert {s.label for s in starter if "shadow_pricing" in (s.options.get("with") or {})} == changed
+    assert {s.label for s in starter if "shadow_pricing" in s.options} == changed
     for mine, theirs in zip(steps, starter, strict=True):
         if mine.label in changed:
-            theirs.options["with"] = {k: v for k, v in theirs.options["with"].items() if k != "shadow_pricing"}
+            del theirs.options["shadow_pricing"]
         assert mine.options == theirs.options, mine.label
 
 
@@ -54,17 +60,20 @@ def test_the_loop_runs_the_demand_models_then_the_assignment():
     run = yaml.safe_load((EXAMPLE / "project.yaml").read_text())["run"]
     (loop,) = [e["loop"] for e in run if isinstance(e, dict)]
     assert loop["steps"] == ["activitysim", "aequilibrae.assign"]  # every stage the run does not name, then roads
-    assert [e for e in run if isinstance(e, str)] == ["aequilibrae.free_flow", "activitysim.outputs"]
-    package = yaml.safe_load((EXAMPLE / "packages" / "aequilibrae" / "package.yaml").read_text())["steps"]
-    assert [s.get("use") or "od_matrices" for s in package] == [
+    assert [e for e in run if isinstance(e, str)] == [
         "aequilibrae.free_flow",
-        "od_matrices",
-        "aequilibrae.assign",
+        "aequilibrae.transit",
+        "activitysim.outputs",
     ]
-    assert [s.get("stage") for s in package] == ["free_flow", "assign", None]
+    package = yaml.safe_load((EXAMPLE / "packages" / "aequilibrae" / "package.yaml").read_text())["steps"]
+    assert package == {
+        "free_flow": ["free_flow"],
+        "assign": ["road_trips", "assign"],
+        "transit": ["transit_trips", "transit_assign"],
+    }
     graph = describe(EXAMPLE)
     assert graph.order_text.startswith("aequilibrae.free_flow → loop demand_supply [activitysim: ")
-    assert graph.order_text.endswith("aequilibrae.assign] → activitysim.outputs")
+    assert graph.order_text.endswith("aequilibrae.assign] → aequilibrae.transit → activitysim.outputs")
 
 
 def _backwards(project: Path) -> list[str]:

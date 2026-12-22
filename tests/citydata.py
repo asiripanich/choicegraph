@@ -14,9 +14,9 @@ def copy_city(dest: Path, *packages: str) -> Path:
     shutil.copytree(CITY, dest, ignore=shutil.ignore_patterns("__pycache__", "runs", *others))
     project = dest / "project.yaml"
     text = project.read_text()
-    for line in (f"packages: [{', '.join(PACKAGES)}]", f"run: [{', '.join(PACKAGES)}]"):
+    for line in (f"run: [{', '.join(PACKAGES)}]", f"run: [{', '.join(PACKAGES)}]"):
         assert line in text
-    text = text.replace(f"packages: [{', '.join(PACKAGES)}]", f"packages: [{', '.join(keep)}]")
+    text = text.replace(f"run: [{', '.join(PACKAGES)}]", f"run: [{', '.join(keep)}]")
     project.write_text(text.replace(f"run: [{', '.join(PACKAGES)}]", f"run: [{', '.join(keep)}]"))
     return dest
 
@@ -76,3 +76,13 @@ def copy_loop(dest: Path) -> Path:
     with (travel / "models" / "summaries.yaml").open("a") as f:  # tour_mode is a column of tours only inside the loop
         f.write(LOOP_SUMMARIES)
     return dest
+
+
+class Ended:
+    """A child process that has ended (what core.side_by_side.start gives back)."""
+
+    def __init__(self, returncode: int):
+        self.returncode = returncode
+
+    def poll(self) -> int:
+        return self.returncode

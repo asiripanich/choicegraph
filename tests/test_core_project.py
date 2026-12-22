@@ -42,7 +42,7 @@ def test_entity_choice_grammar():
             "chooser": "firms[relocating]",
             "alternatives": "buildings[vacant > 0]",
             "utility": ["p.access * travel.logsum(zone, purpose=work)", "p.rent * price"],
-            "shadow_pricing": {"supply": "vacant", "demand": "space_need", "balance": "price"},
+            "shadow_pricing": {"supply": "vacant", "demand": "space_need", "balance": "ceiling"},
             "coefficients": "firm_location.csv",
         }
     )
@@ -72,6 +72,10 @@ def test_entity_choice_grammar():
     bare = {"model": "x", "chooser": "firms", "alternatives": "buildings", "utility": ["p.a * price"]}
     with pytest.raises(SpecError):
         parse_entity_choice({**bare, "shadow_pricing": {"supply": "s", "balance": "shadow"}})
+    with pytest.raises(SpecError, match="balance must be one of"):
+        parse_entity_choice({**bare, "shadow_pricing": {"supply": "s", "balance": "price"}})
+    with pytest.raises(SpecError, match="unknown keys"):
+        parse_entity_choice({**bare, "shadow_pricing": {"supply": "s", "price": "price"}})
     with pytest.raises(SpecError):
         parse_entity_choice({**bare, "shadow_pricing": {"supply": "s", "max_iter": 50}})
 
@@ -107,19 +111,28 @@ def test_fractional_travel_keeps_weights():
     assert np.allclose(f.group_by("key").agg(pl.col("prob").sum())["prob"], 1.0)
 
 
-def test_run_order_must_name_loaded_packages(tmp_path):
-    (tmp_path / "project.yaml").write_text("packages: [travel]\nrun: [landuse]\n")
+def test_run_must_name_packages_that_are_there(tmp_path):
+    (tmp_path / "project.yaml").write_text("run: [landuse]\n")
     with pytest.raises(SpecError, match="landuse"):
+        ProjectDecl.load(tmp_path).declarations()
+    (tmp_path / "project.yaml").write_text("packages: [landuse]\nrun: [landuse]\n")
+    with pytest.raises(SpecError, match="packages: run: is the only list of packages now; delete packages:"):
         ProjectDecl.load(tmp_path)
+
+
+def test_a_project_opened_as_the_current_folder_has_the_folders_name(monkeypatch):
+    monkeypatch.chdir(CITY)
+    assert ProjectDecl.load(".").name == ProjectDecl.load(CITY).name == "city"
 
 
 def test_a_run_is_one_year_so_run_is_a_list_of_packages(tmp_path):
     for old in ("{base: [travel]}", "{each_year: [travel]}"):
-        (tmp_path / "project.yaml").write_text(f"packages: [travel]\nrun: {old}\n")
+        (tmp_path / "project.yaml").write_text(f"run: {old}\n")
         with pytest.raises(SpecError, match="a run is a list of packages, stages and loops"):
             ProjectDecl.load(tmp_path)
-    (tmp_path / "project.yaml").write_text("packages: [travel]\n")
-    assert ProjectDecl.load(tmp_path).run is None  # left out: every package that has steps, in order
+    (tmp_path / "project.yaml").write_text("seed: 1\n")
+    with pytest.raises(SpecError, match="run: names the packages to run, in order"):
+        ProjectDecl.load(tmp_path)
 
 
 def test_save_and_load_run(travel, tmp_path):

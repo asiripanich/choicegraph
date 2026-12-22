@@ -80,14 +80,36 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from ..._yaml import load_yaml
-from ...core.choice import METHOD, _WORKING_COPIES, ChoiceModel, ChoiceResult, ExtensionModel, row_chunks
-from ...data import DataContext, DataError
-from ...engine import CompiledModel, _as_coef_table, _logsumexp, check_bind, compile_model
-from ...expressions import apply_numpy
-from ...rng import RandomStreams, StepStream, alt_keys, pick, pick_with_errors
-from ...schema import BOOL, INT, STR, described, obj
-from ...spec import SpecError, load_spec
+from choicegraph.extend import (
+    BOOL,
+    INT,
+    METHOD,
+    STR,
+    WORKING_COPIES,
+    ChoiceModel,
+    ChoiceResult,
+    CompiledModel,
+    DataContext,
+    DataError,
+    ExtensionModel,
+    RandomStreams,
+    SpecError,
+    StepStream,
+    alt_keys,
+    apply_numpy,
+    as_coef_table,
+    check_bind,
+    compile_model,
+    described,
+    load_spec,
+    named_file,
+    logsumexp,
+    obj,
+    pick,
+    pick_with_errors,
+    read_spec_yaml,
+    row_chunks,
+)
 
 TYPE = "activitysim.joint"
 UNAVAILABLE = -999.0
@@ -225,11 +247,11 @@ def _parse_option(raw, alts, where: str) -> GroupOption | None:
     return GroupOption(str(raw["label"]), raw.get("requires"), raw.get("member_model"), tuple(terms), skip)
 
 
-def load_joint_spec(path: str | Path) -> JointSpec:
+def load_joint_spec(path: str | Path, folders: tuple[Path, ...] = ()) -> JointSpec:
     path = Path(path)
-    spec = parse_joint_spec(load_yaml(path.read_text()))
+    spec = parse_joint_spec(read_spec_yaml(path))
     if spec.coefficients:
-        object.__setattr__(spec, "coefficients", str((path.parent / spec.coefficients).resolve()))
+        object.__setattr__(spec, "coefficients", str(named_file(path, spec.coefficients, folders)))
     return spec
 
 
@@ -296,17 +318,17 @@ class JointModel(ExtensionModel):
         return self.member.choosers
 
     @classmethod
-    def load(cls, path: Path) -> JointModel:
-        spec = load_joint_spec(path)
+    def load(cls, path: Path, folders: tuple[Path, ...] = ()) -> JointModel:
+        spec = load_joint_spec(path, folders)
 
         def part(ref, key):
-            file = path.parent / ref
+            file = named_file(path, ref, folders)
             if file.suffix not in (".yaml", ".yml") or not file.exists():
                 raise SpecError(
                     f"{spec.name}: {key} names a spec file beside {path.name}, "
                     f"e.g. {key}: cdap_indiv.yaml; {ref!r} is not one"
                 )
-            return load_spec(file)
+            return load_spec(file, folders=folders)
 
         member = part(spec.member_model, "member_model")
         overflow = part(spec.overflow_model, "overflow_model") if spec.overflow_model else None
@@ -422,7 +444,7 @@ def _member_bytes(compiled: CompiledJoint) -> int:
     Draws are keyed on the group, so where the chunks are cut changes no choice."""
     sp = compiled.spec
     A, m = len(sp.member_alternatives), sp.max_members or 1
-    return 8 * (_WORKING_COPIES * max(A, A**m // m) + 64)
+    return 8 * (WORKING_COPIES * max(A, A**m // m) + 64)
 
 
 def _joint_part(sp, bound, members: pl.DataFrame, stream, eet: bool) -> tuple:
@@ -552,7 +574,7 @@ def compile_joint(
         src = coefficients if coefficients is not None else spec.coefficients
         if src is None:
             raise SpecError(f"{spec.name}: interactions and group_option terms need a coefficients file")
-        table = _as_coef_table(src)
+        table = as_coef_table(src)
         have = _plain_values(table)
         missing = sorted(needed - set(have))
         if missing:
@@ -741,12 +763,12 @@ class BoundJoint:
     # ---- outputs ------------------------------------------------------------
     def probabilities(self, s: int) -> np.ndarray:
         U = self.utilities(s)
-        return np.exp(U - _logsumexp(U)[:, None])
+        return np.exp(U - logsumexp(U)[:, None])
 
     def logsums(self) -> pl.DataFrame:
         """Logsum of the joint choice per group."""
         frames = [
-            pl.DataFrame({self.spec.group: c["groups"], "logsum": _logsumexp(self.utilities(s))})
+            pl.DataFrame({self.spec.group: c["groups"], "logsum": logsumexp(self.utilities(s))})
             for s, c in self.classes.items()
         ]
         return pl.concat(frames).sort(self.spec.group)

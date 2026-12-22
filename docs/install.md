@@ -1,7 +1,7 @@
 # Install
 
 choicegraph needs Python 3.11 or newer (it is tested on 3.11 to 3.14). It depends on Polars, NumPy, Numba, PyArrow,
-PyYAML and h5py, and it doesn't use pandas.
+PyYAML, h5py and Rich, and it doesn't use pandas.
 
 ```console
 $ pip install choicegraph
@@ -28,8 +28,7 @@ AequilibraE has no macOS wheels, so on a Mac it is compiled while installing: fi
 $ choicegraph new myregion --from mtc        # or sandag, or mwcog
 ```
 
-This makes a folder with a copy of the starter's files, specs and coefficients included,
-to edit; its `inputs/README.md` says which data files to bring. [Quickstart](quickstart.md)
+This makes a project that extends the starter and holds only what you change; its `inputs/README.md` says which data files to bring. [Quickstart](quickstart.md)
 walks through the whole run.
 
 ## Compiled kernels

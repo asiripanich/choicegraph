@@ -1,27 +1,27 @@
 """Road assignment: a loop's trip matrices onto the links table, and the congested
 times back into the skims.
 
-    - use: aequilibrae.assign          # aequilibrae.free_flow for the skims of the empty network
-      with:
-        matrices: demand               # the od_matrices step it loads
-        periods: {AM: 4, MD: 5}        # the skims' periods, and how many hours each lasts
-        links:                         # columns of links
-          time: free_flow_time         # minutes
-          capacity: capacity           # vehicles an hour
-          distance: distance           # optional: written to links.parquet, for vehicle distance (VMT)
-        bpr: {alpha: 0.15, beta: 4}    # numbers, or columns of links
-        classes:                       # classes of the matrices
-          car:
-            cost: cost_{period}        # minutes added to the time when choosing a path, such as a toll
-            closed: no_cars_{period}   # true on links the class can't use
-            pce: 1
-            skims: {time: CAR_TIME, distance: CAR_DIST}   # time, or a column of links summed on the path
-            modes: [drive]             # modes and occupancy are for the od_matrices step that shares this file
-        algorithm: bfw                 # any of AequilibraE's
-        gap: 1e-4                      # stop at this relative gap
-        max_iterations: 100
-        cores: 4
-        scale: 1                       # times the demand, for a run on a sample of households
+    # models/assign.yaml, for the step assign; the step free_flow, with no matrices:, for the skims of the empty network
+    with:
+      matrices: demand               # the od_matrices step it loads
+      periods: {AM: 4, MD: 5}        # the skims' periods, and how many hours each lasts
+      links:                         # columns of links
+        time: free_flow_time         # minutes
+        capacity: capacity           # vehicles an hour
+        distance: distance           # optional: written to links.parquet, for vehicle distance (VMT)
+      bpr: {alpha: 0.15, beta: 4}    # numbers, or columns of links
+      classes:                       # classes of the matrices
+        car:
+          cost: cost_{period}        # minutes added to the time when choosing a path, such as a toll
+          closed: no_cars_{period}   # true on links the class can't use
+          pce: 1
+          skims: {time: CAR_TIME, distance: CAR_DIST}   # time, or a column of links summed on the path
+          modes: [drive]             # modes and occupancy are for the od_matrices step that shares this file
+      algorithm: bfw                 # any of AequilibraE's
+      gap: 1e-4                      # stop at this relative gap
+      max_iterations: 100
+      cores: 4
+      scale: 1                       # times the demand, for a run on a sample of households
 
 The step reads links and od_matrices.<matrices> and writes each skim a class names; the package
 does not list them. classes: may be `file.yaml#key`, the file the od_matrices step reads its modes from.
@@ -31,6 +31,18 @@ a zone, a skim is half the one to the nearest other zone.
 
 The run folder's outputs/<package>/links.parquet holds each link's final time and volumes, and its distance when
 links: names one (`choicegraph compare` sums volume times distance and volume times time from it).
+
+With transit:, the step also skims the transit lines on the roads as it assigned them, into the same skim
+version (models read one version at a time, so road and transit skims come together):
+
+        transit:
+          classes: models/classes.yaml#transit   # each with lines: and skims: {measure: SKIM, ...}
+          walk: {speed: 3, access: 0.75, transfer: 0.75}
+          wait: 0.5                    # the share of the headway a rider waits on average
+          per_minute: 100              # the skims' units a minute (MTC's are hundredths); boardings are counts
+
+It reads transit_segments and walk_links (see transit.py). A piece of a line whose road_link names a link
+takes that link's time in the period plus the piece's delay; the others keep their minutes.
 """
 
 from __future__ import annotations
@@ -42,14 +54,13 @@ from dataclasses import dataclass, field
 import numpy as np
 import polars as pl
 
-from choicegraph.core.layout import Layout
-from choicegraph.core.step_context import StepContext
-from choicegraph.data import DataError
-from choicegraph.spec import SpecError
+from choicegraph.extend import DataError, Layout, SpecError, StepContext
+
+from .transit import check_skims, lines_and_walks, skim_names, skim_transit, with_road_times
 
 MODES = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"  # AequilibraE's mode letters, one per class
 _SETTINGS = {"periods", "links", "bpr", "classes", "algorithm", "gap", "max_iterations", "cores"}
-_OPTIONAL = {"matrices", "scale"}
+_OPTIONAL = {"matrices", "scale", "transit"}
 
 
 @dataclass
@@ -206,12 +217,10 @@ def assign_roads(step: StepContext) -> None:
 
     demand = step.matrices(opts["matrices"]) if "matrices" in opts else None
     if demand is not None:
-        summed = next(
-            s.options["classes"]
-            for package in step.project.declarations.packages.values()
-            for s in package.steps
-            if s.kind == "od_matrices" and s.target == opts["matrices"]
-        )
+        packages = step.project.declarations.packages.values()
+        summed = next(p.matrices[opts["matrices"]] for p in packages if opts["matrices"] in p.matrices).options[
+            "classes"
+        ]
         strange = sorted(set(opts["classes"]) - set(summed))
         if strange:
             raise DataError(
@@ -227,6 +236,10 @@ def assign_roads(step: StepContext) -> None:
         raise DataError(f"{where}: the project has no skims to take the zones from")
     zones = np.asarray(skims.whole.zone_ids)
     distance = column(opts["links"]["distance"], "distance") if "distance" in opts["links"] else None
+    transit = opts.get("transit")
+    if transit is not None:
+        segments, near = lines_and_walks(step, where, list(opts["periods"]), transit["walk"], zones.astype(np.int64))
+        per_minute = float(transit.get("per_minute", 1))
     with step.write_skims() as w:
         ends = np.concatenate([links["from_node"].to_numpy(), links["to_node"].to_numpy()])
         missing = sorted(set(zones.tolist()) - set(ends.tolist()))
@@ -281,6 +294,13 @@ def assign_roads(step: StepContext) -> None:
                 sums = {m: done.time if m == "time" else column(m, f"{c.name} skims") for m in names}
                 for measure, m in skim(roads, c, done.time, sums, opts["cores"]).items():
                     w.add(names[measure], period, m)
+            if transit is not None:  # the lines on the roads as assigned: a bus on a road takes its time
+                timed = {period: with_road_times(segments, links["link_id"].to_numpy(), done.time, where)}
+                for (_, name), found in skim_transit(timed, near, zones.astype(np.int64), transit, int(opts["cores"])):
+                    for measure, names in transit["classes"][name]["skims"].items():  # written as each is found
+                        m = found[measure] * (1.0 if measure == "boardings" else per_minute)
+                        for skim_name in skim_names(names):
+                            w.add(skim_name, period, m)
     if demand is None:
         return
     out = pl.concat(flows)
@@ -325,3 +345,22 @@ def _check(where: str, opts: dict) -> None:
         if twice:
             raise SpecError(f"{where}: two classes write the skims {twice}")
         written |= set(c["skims"].values())
+    if "transit" in opts:
+        check_skims(where, opts["transit"])
+        twice = sorted(written & set(transit_skim_names(opts)))
+        if twice:
+            raise SpecError(f"{where}: a road class and a transit class both write the skims {twice}")
+
+
+def transit_skim_names(opts: dict) -> list[str]:
+    """The skims transit: writes, in its classes' order."""
+    t = opts.get("transit")
+    if not isinstance(t, dict) or not isinstance(t.get("classes"), dict):
+        return []
+    return [
+        name
+        for c in t["classes"].values()
+        if isinstance(c, dict) and isinstance(c.get("skims"), dict)
+        for names in c["skims"].values()
+        for name in skim_names(names)
+    ]

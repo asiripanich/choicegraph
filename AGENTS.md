@@ -25,7 +25,8 @@ uv run choicegraph lint PROJECT                                    # check decla
 uv run choicegraph config PROJECT                                  # print what project.yaml resolves to, each value with the file it came from (no run)
 uv run choicegraph runs PROJECT                                    # list the project's saved runs: name, status, time, memory, households, disk
 uv run choicegraph compare RUN PROJECT                             # a scenario's run beside its base run: summaries, trips, roads, time and memory
-uv run choicegraph new NAME                                        # make a project folder from a starter: a copy of its files, or with --extends only your changes
+uv run choicegraph new NAME                                        # make a project folder that extends a starter and holds only your changes (--copy: all its files)
+uv run choicegraph copy STEPS                                      # copy one step's files (its spec, coefficients) from the project's parent into it, to edit them
 uv run choicegraph import TOOL                                     # turn another tool's configs into a project: import activitysim CONFIGS OUT
 uv run choicegraph trace PROJECT COLUMN                            # where a column comes from and which steps use it: trace PROJECT tours.cars
 uv run choicegraph status RUN PROJECT                              # which steps of a saved run an edit made stale; no data is loaded
@@ -47,7 +48,7 @@ merge and record the results in the PR.
 
 `.github/workflows/tests.yml` and `docs-check.yml` run on GitHub's own runners (`ubuntu-latest`), never on a
 self-hosted one, because a PR from a fork runs them. The kernel cache comes from `actions/cache`.
-Every run, PR or main, runs every test (`pytest -q --runslow`). Locally, run only the quick relevant tests.
+Every run, PR or main, runs every test (`pytest -q --runslow`): a PR on Python 3.11, main and a run started by hand on 3.11 to 3.14. Locally, run only the quick relevant tests.
 
 uv manages the environment: change dependencies with `uv add`/`uv remove` (or edit
 `pyproject.toml` and run `uv lock`) and commit `uv.lock`. Run the checks listed above
@@ -88,11 +89,15 @@ To get the MTC region's data (skim store, households, network, ActivitySim env l
 What runs, and in which order, is `Project.plan` (`core/runplan.py`): one flat list of steps with the loops over them, made
 from `run:` (entries `package`, `package.stage`, `loop:`; a loop is declared only there, never in a package.yaml; `run:` may name several flows, and `--flow` takes one). Walk it;
 never read `run:` or a package's loops directly, and never name a saved step by its index (`package:label`).
-An extension ships whole steps that need no spec in `STEPS` (`ExtensionStep`, `core/extensions.py`); a package lists one with
-`use: <extension>.<step>` and `with:` (road assignment: `use: aequilibrae.assign`). Its reads, writes and skims come from its settings, which lint checks.
+A package.yaml holds the run order alone: step names under stages (`steps: {tours: [make_tours, tour_mode]}`). A step's settings are top-level keys
+of `models/<step>.yaml`, beside its spec (`_yaml.STEP_KEYS`, `decl._named_step`), and its file names start from that file: read them with `StepContext.file`.
+Read a spec with `_yaml.read_spec_yaml`, which drops those keys. How shadow prices are found (`method:` ...) is in the spec's `shadow_pricing:` block and reaches the
+step as `options["shadow_pricing"]`. A step written out in package.yaml still loads (the test city uses it), but starters, examples and docs use names.
+An extension ships whole steps that need no spec in `STEPS` (`ExtensionStep`, `core/extensions.py`); a package named after the extension lists one by
+name, another says `use: <extension>.<step>` in its file, with settings under `with:`. Its reads, writes and skims come from its settings, which lint checks.
 ActivitySim's code between its models (vehicles, school escorting, trip retries, trip matrices, ...) is such steps (`extensions/activitysim/steps.py`):
-a starter lists `use: activitysim.<step>`, never `python:` with hand-written reads:/writes: for the extension's own code.
-Tables a run writes for other tools are one such step, `use: activitysim.write_tables` (`core/outputs.py`; `outputs:` only says `saved_run`); what a package writes for people goes flat in `runs/NAME/outputs/<package>/` (`Layout.of_package`, `core/layout.py`; summaries in its `summaries/`), core's own files (`loop.parquet`, `skipped_households.parquet`) at `outputs/`, everything else in `state/`; a run writes them only when its `run:` has the step. A step that gives `ExtensionStep.join` runs in every block and the combine phase joins its files.
+a starter lists the step's name, never `python:` with hand-written reads:/writes: for the extension's own code.
+Tables a run writes for other tools are one such step, `write_tables` (`core/outputs.py`; `core/save.py` reads `save:`, what a run keeps: reasons, checkpoints, state); what a package writes for people goes flat in `runs/NAME/outputs/<package>/` (`Layout.of_package`, `core/layout.py`; summaries in its `summaries/`), core's own files (`loop.parquet`, `skipped_households.parquet`) at `outputs/`, everything else in `state/`; a run writes them only when its `run:` has the step. A step that gives `ExtensionStep.join` runs in every block and the combine phase joins its files.
 A model kind binds models only through `step.chunks`/`step.row_chunks`, or `step.all_at_once(reason)`; a bind
 outside core's chunker inside a model step stops the run (`engine.BIND_GATE`, `tests/test_core_bind_gate.py`).
 Tests read the small test city in `tests/data/city` (`copy_city`, and `copy_loop` for a demand and supply loop, in
@@ -106,7 +111,7 @@ of prototype_mtc (`tests/data/mtc`, helpers in `tests/mtcdata.py`, `tests/test_m
 ```
 benchmarks/                                          # activitysim, aequilibrae and skims comparisons, and kernels (step timing, parity), with results
 choicegraph/                                         # package root: spec compiler, engines (NumPy reference, generated Numba logsum kernels), skim store, CLI
-choicegraph/core/                                    # general core: declarations (project_decl), store, choice log, capacity, project (step_context: what a step sees), graph (lint), render (graph drawings), launch (how `run` is routed: one piece, blocks, workers, scenarios), rounds
+choicegraph/core/                                    # general core: declarations (project_decl), steps (the types of step a package lists, one class each), store, choice log, capacity, project (step_context: what a step sees), graph (lint), render (graph drawings), launch (`execute`: the one way a run starts, from `choicegraph run` and `choicegraph.run`), rounds
 choicegraph/core/graph_page/                         # the interactive page of `choicegraph graph -o page.html`; holds vis-network, not ours to edit
 choicegraph/extensions/                              # extensions that ship with choicegraph, one folder each
 choicegraph/extensions/activitysim/                  # the activitysim extension: models.yaml (every ActivitySim model) and its kinds
@@ -197,21 +202,20 @@ These were decided by the project owner. Don't change them without being asked.
 ## Blocks
 
 `choicegraph run --workers N` / `--blocks B` (N blocks at once; `core/blocks.py`, `core/combine.py`, `core/share.py`, `core/merge.py`) is a run in
-three phases: **shared**, **blocks** and **combine** (a household goes to a block by a keyed draw, `World.in_slice`: an `inputs:` entry takes its share with `sample:`, an adapter by
+three phases: **shared**, **blocks** and **combine** (a household goes to a block by a keyed draw, `World.in_slice`: the households `inputs:` fills take their share in `load_inputs`, an adapter by
 calling `world.sample("households", ...)`; a household and everything linked to it, `partitioned_entities`, is in one block and other tables are whole in every block): the shared phase runs every household together up to the last step where households meet inside the step
 (`Kind.meets`, or `shadow_pricing:` on a choice among entities) and the steps at the start that touch no household table, in a child process (with `--workers N`, on N processes, and each pass's shared phase of a loop (`core/passes.py`) the same way,
 `core/team.py` `run_team`: each holds a keyed share of the households and the hub adds up `team.sum`/`gather`/`once`, the shadow price rounds'
 zone counts; each saves to `shared/<rank>/` and a block loads the one that holds its households, so N divides the blocks:
 `Plan.shared_processes`, `Plan.shared_alone` says when the shared phase stays one process),
 and saves a checkpoint; the blocks phase starts B blocks, K at a time, each `Project.resume(shared, team=BlockTeam)`: it loads only its
-share of the save (`World.load(slice=)`, `core/share.py`), runs the rest, streams its log, saves its own files and exits;
+share of the save (`World.load(slice=)`, `core/share.py`), runs the rest, streams its log, saves its own files and exits (every process adds its steps to `run.log`, `core/runlog.py`, and sends the hub its error marked with the step and the line, `core/failure.py`; Ctrl-C is kept by `core/interrupt.py`, as Polars can lose it; `core/board.py` knows how far the run is, and says it in lines or, on a terminal, as the screen of `core/screen.py`, the only module that imports Rich);
 the combine phase stacks the blocks' saves file by file (`merge.stack_files`), adds up what blocks left for the whole (`od_matrices` sums,
 `BlockTeam.sum` writes each block's share to `<save>/sums/`), runs the python steps put off (`team.once` does nothing in a
-block) and works out summaries and `outputs:` tables from only the tables and columns they read (`combine.needed`);
-a table `outputs:` keeps with `all` is copied from the saved files. `blocks.make_plan` decides the phase of every
+block) and works out summaries from only the tables and columns they read (`combine.needed`). `blocks.make_plan` decides the phase of every
 step from the declarations and refuses, before anything runs, what a block cannot do (a step that reads what the combine phase
-adds up or what the shared phase chose, a step that writes skims, a block step after a once-a-pass step in a loop, two loops after the shared phase). A new kind that couples households must say
-so with `Kind.meets`, or it is wrong in blocks.
+adds up or what the shared phase chose, a step that writes skims, a block step after a once-a-pass step in a loop, two loops after the shared phase). Every kind says whether
+households meet in it (`Kind.meets`, `never` when they do not; leaving it out is an error).
 
 A loop that reaches past the shared phase runs in passes (`core/passes.py`, the hub: `run_passes`): steps before the loop in one child
 (`_shared` with `loop_first`); each pass is the shared phase in a child (`passes._shared_pass`, loop steps up to the last meeting step, saved to
@@ -223,8 +227,8 @@ last pass the steps after the loop run in blocks again (`tail`) and `combine.fin
 merged `steps.csv` and the skim versions. Tests: `tests/test_blocks.py` (the run in blocks equals the run of one
 process, and the refusals); `benchmarks/memory/blocks.py` measures memory over all live processes and the DIGEST.
 
-The user does not choose B and K: `memory: 16` in project.yaml or `--memory 16` (GB of own memory, skims not counted; default
-the memory available at start less 10% of the machine's) is the budget, and `core/budget.py` picks (`core/launch.py` `route`): one piece when its estimate fits, else the
+The user does not choose B and K: `memory: 16` in local.yaml or `--memory 16` (GB of own memory, skims not counted; default
+the memory available at start less 10% of the machine's) is the budget, and `core/budget.py` picks (`core/launch.py` `_split`): one piece when its estimate fits, else the
 fewest blocks that fit, then K up while K blocks fit, counting the shared phase and the combine phase too. Its estimates are the numbers in
 `budget.FIGURES`, the only place they live: re-fit them from `benchmarks/memory/blocks.py` runs when steps change; `run`
 prints each phase's real peak beside its estimate to show when they have drifted. `--workers N` runs N blocks at once, in blocks even when one piece fits (`budget.for_workers`: the fewest blocks, at least N, that fit; `--workers auto` is what `budget.pick` gives), and `--blocks` overrides the count. In

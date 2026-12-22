@@ -17,6 +17,6 @@
   <text x="595" y="82" text-anchor="middle">makes its choosers: participation</text>
   <text x="595" y="100" text-anchor="middle">rounds: stops, departures</text>
   <text x="595" y="118" text-anchor="middle">pairs, vehicles by occupancy, CDAP</text>
-  <text x="595" y="160" text-anchor="middle" font-size="11" fill="#c0762b">rounds come in a later PR</text>
+  <text x="595" y="160" text-anchor="middle" font-size="11" fill="#c0762b">run the step to compute these</text>
   <text x="10" y="214" fill="#555">A call never runs the kind's code that writes: the tours' hours, lots and prices are left as they are.</text>
 </svg>

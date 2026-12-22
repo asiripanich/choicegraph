@@ -17,14 +17,15 @@ the models, specs and coefficients are the starter's. This project holds only th
 
 | File | What to look at |
 |---|---|
-| `project.yaml` | `packages: [activitysim, mysteps]` and `run: [activitysim.accessibility, mysteps.av, activitysim.long_term, activitysim, mysteps, activitysim.outputs]`. A package missing from `run:` does not run, and `mysteps.av` and `mysteps` (its other stage) are both named |
-| `packages/mysteps/package.yaml` | the two steps, each in a stage of its own: the model step with `kind: av.target_share` and `with: {target, constant, tolerance}`, and the Python step `python: steps.cars_per_worker` with the columns it `reads:` and `writes:` |
-| `packages/mysteps/models/av_ownership.yaml`, `.csv` | the spec ABM3 gives (low and high income, a static constant, the constant to move). `coef_av_target_share` starts at 0 and the kind moves it |
+| `project.yaml` | `run: [activitysim.accessibility, mysteps.av, activitysim.long_term, activitysim, mysteps, activitysim.outputs]`. A package missing from `run:` does not run, and `mysteps.av` and `mysteps` (its other stage) are both named |
+| `packages/mysteps/package.yaml` | the names of the two steps, each in a stage of its own |
+| `packages/mysteps/models/cars_per_worker.yaml` | the Python step: `python: steps.cars_per_worker` with the columns it `reads:` and `writes:` |
+| `packages/mysteps/models/av_ownership.yaml`, `.csv` | the model step: at the top `kind: av.target_share` and `with: {target, constant, tolerance}`, then the spec ABM3 gives (low and high income, a static constant, the constant to move). `coef_av_target_share` starts at 0 and the kind moves it |
 | `packages/mysteps/steps.py` | the three functions: `cars_per_worker` (the step), `car_sufficiency` and `av_ownership` (the summaries); all plain Polars |
 | `packages/mysteps/models/summaries.yaml` | the summaries, each naming the function and the columns it reads |
 | `cg_av/` | the extension, a pip package of its own: `pyproject.toml` with the entry point `av = "cg_av"`, and `cg_av/__init__.py` with `KINDS = {"target_share": Kind(...)}` |
 
-The links run one way. In `package.yaml`, `python: steps.cars_per_worker` is the function in `steps.py`, and
+The links run one way. In the steps' files, `python: steps.cars_per_worker` is the function in `steps.py`, and
 `kind: av.target_share` is the kind `target_share` of the installed extension that the entry point `av` names.
 
 Why `mysteps.av` comes before `activitysim.long_term`: households meet in this kind (its share is of all of them), so a run in
@@ -55,11 +56,10 @@ Then:
 
 ```
 uv run choicegraph lint examples/own_code           # the run order, and what each step reads and writes; needs no data
-uv run choicegraph run examples/own_code --option data_dir=/tmp/asim_data \
-    --option skim_store=/tmp/asim_data/skims --option households=500 --out runs/own
+uv run choicegraph run examples/own_code --inputs /tmp/asim_data --sample 500 --out runs/own
 ```
 
-The first run builds a float32 skim store from `skims.omx`, in the `skim_store` folder, and takes about a minute on 4 cores.
+The first run builds a float32 skim store from `skims.omx`, beside it in `/tmp/asim_data/skims/`, and takes about a minute on 4 cores.
 Add `--blocks 2` to run the households in two blocks: the choices, the summaries and the final tables come out the same.
 
 ## Expected output
@@ -76,12 +76,12 @@ mysteps, 2 steps
     11:34:11    1  av_ownership         0.0        500   0.20 GB   0.20 GB  numpy
     ...
     11:34:17    2  cars_per_worker      0.0              0.27 GB   0.27 GB
-done in 10.2 s: 16,179 choice rows, 0.28 GB peak
+done in 10.2 s: 16,175 choice rows, 0.28 GB peak
 ```
 
 The line above the step's row is the kind's: the constant moved from 0 to 1.6820, so that the probabilities of owning an AV
 add up to 10.00% of the households. The 500 households then choose, and 55 of them own one, 11.0%: the share drawn is the share
-expected, give or take the noise of drawing (about 1.3 points at 500 households). The choices are the starter's 15,679 rows and
+expected, give or take the noise of drawing (about 1.3 points at 500 households). The choices are the starter's 15,675 rows and
 the 500 of `av_ownership`.
 
 `runs/own/outputs/mysteps/summaries/av_ownership.csv` counts the owners, and `car_sufficiency.csv` the cars:
@@ -98,5 +98,5 @@ the 500 of `av_ownership`.
 | enough cars | 126 |
 
 `runs/own/outputs/activitysim/final_households.parquet` has the extra columns `cars_per_worker` and `av_ownership`. Run the starter on the same
-households and seed, and the final persons (806), tours (971), trips (2,302) and joint tour participants (40) are identical:
+households and seed, and the final persons (806), tours (971), trips (2,301) and joint tour participants (40) are identical:
 neither step changes a choice. The same holds in 2 blocks, and the 55 owners are the same households.

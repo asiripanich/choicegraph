@@ -1,0 +1,98 @@
+"""What a run in blocks says on the console (core.board): short, the rest in its log."""
+
+import io
+import re
+import time
+
+import pytest
+from citydata import copy_loop
+
+from choicegraph.cli import main
+from choicegraph.core import board as boards
+from choicegraph.core import runlog
+from choicegraph.core.blocks import _left
+from choicegraph.core.board import Board, Lines
+from choicegraph.core.decl import PackageDecl
+from choicegraph.core.progress import At
+from choicegraph.core.steps import PythonStep
+
+STEPS = [PythonStep("p", f"steps.{n}") for n in ("a", "slow_one")]
+PKG = PackageDecl("p", [], {}, {}, STEPS)
+
+
+def test_a_process_says_a_long_step_and_with_verbose_every_step():
+    def said(verbose):
+        out = io.StringIO()
+        lines = Lines(out, "b2", 12, verbose)
+        lines.ended(PKG, STEPS[0].label, 0.2, None, None)
+        lines.ended(PKG, STEPS[1].label, 96.3, 3.55, 123)
+        lines.stopped(PKG, STEPS[0].label, 1.0)
+        return out.getvalue().splitlines()
+
+    (line,) = said(False)
+    assert re.fullmatch(r"\d\d:\d\d:\d\d  b2    2/12  \S*slow_one +96.3 s +3.55 GB  123 chunks", line)
+    assert [x.split()[2] for x in said(True)] == ["1/12", "2/12", "3/12"] and "stopped after 1.0 s" in said(True)[2]
+
+
+def test_the_heartbeat_says_the_blocks_done_and_the_step_and_chunk_of_each_that_runs(capsys):
+    board = Board()
+    board.phase("blocks", 42)
+    board.phase_now.blocks = (4, 16)
+    at = At("p", "trip_mode_choice", 30, 46, time.time() - 93)
+    board.tell("b10", at._replace(name="a", began=time.time()))
+    for _ in range(23):
+        board.tell("b6", at)
+        board.tell("b6", None)
+    board.tell("b6", at)
+    board.tell("b6", at._replace(chunk=118, chunks=123))
+    board.tell("b7", at)
+    board.gone("b7")
+    capsys.readouterr()
+    board.beat()
+    head, *rows = capsys.readouterr().out.splitlines()
+    assert re.fullmatch(r"\d\d:\d\d:\d\d  blocks, 0s: 4 of 16 done", head)
+    assert [r.split() for r in rows] == [
+        ["b6", "24/42", "trip_mode_choice", "1m", "33s", "chunk", "118", "of", "123"],
+        ["b10", "1/42", "a", "0s"],
+    ]
+
+
+def test_the_heartbeat_comes_every_so_many_seconds_and_never_with_zero_or_quiet(capsys):
+    for show, every, said in ((True, 0.02, True), (True, 0, False), (False, 0.02, False)):
+        board = Board(show=show, every=every)
+        with board:
+            board.phase("blocks")
+            capsys.readouterr()
+            time.sleep(0.15)
+        assert bool(capsys.readouterr().out) == said
+
+
+def test_a_detail_goes_to_the_log_alone_also_before_the_log_is_open(tmp_path, capsys):
+    runlog.forget()
+    runlog.say("early", show=False)
+    with runlog.logged(tmp_path / "run.log"):
+        for board in (Board(), Board(verbose=True), Board(show=False, verbose=True)):
+            board.say("a line")
+            board.say("a detail", detail=True)
+    assert capsys.readouterr().out.split("\n") == ["a line", "a line", "a detail", ""]
+    assert (tmp_path / "run.log").read_text().splitlines() == ["early", *["a line", "a detail"] * 3]
+
+
+def test_the_time_left_counts_the_blocks_that_wait_and_what_is_left_of_those_that_run():
+    assert _left([120.0], 4, [60.0, 60.0], 2) == 300  # 4 x 2 min and 2 x 1 min, over 2 at once
+    assert _left([120.0], 0, [0.0, 110.0], 4) == 120  # no sooner than the slowest that runs
+    assert _left([120.0], 0, [130.0], 2) == 0 and _left([120.0], 0, [], 2) == 0
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("flag", ["", "--verbose"])
+def test_a_run_in_blocks_prints_the_phases_and_blocks_and_with_verbose_every_step(tmp_path, capfd, flag):
+    project = copy_loop(tmp_path / "loop")
+    assert main(["run", str(project), "--blocks", "2", "--no-compile", *([flag] if flag else [])]) == 0
+    said = capfd.readouterr().out  # what the blocks print, too
+    assert "-> pass 1, blocks" in said and "pass 1, block 2 of 2 done" in said and "peak memory by phase" in said
+    steps = re.findall(r"^\d\d:\d\d:\d\d  (b\d|\S+( \d+, \w+| the loop)?)  +(\d+)/(\d+)  ", said, re.M)
+    assert bool(steps) == bool(flag) == ("block 1 of 2 started" in said) == ("was set by" in said)
+    assert all(int(n) <= int(of) for *_, n, of in steps)
+    log = (project / "runs" / "base" / "run.log").read_text()
+    assert "block 1 of 2 started" in log and "was set by" in log and boards.LONG == 10

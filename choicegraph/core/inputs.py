@@ -1,29 +1,30 @@
 """inputs: of project.yaml: which file fills which table.
 
     inputs:
-      zones:      {file: "{data_dir}/land_use", rename: {TAZ: zone_id}}
-      households: {file: "{data_dir}/households", rename: {HHID: household_id, TAZ: home_zone},
-                   sample: "{households}", draw: {vot_draw: {normal: vot}}}
-      persons:    {file: "{data_dir}/persons", rename: {PERID: person_id}, links: {household: household_id}}
+      zones:      {file: land_use, rename: {TAZ: zone_id}}
+      households: {file: households, rename: {HHID: household_id, TAZ: home_zone}}
+      persons:    {file: persons, rename: {PERID: person_id}}
 
-Each entry is a table that entities.yaml declares. The keys and the links come from
-entities.yaml, so an entry says only where the rows are and what differs from the file:
+Files are looked up in the project's inputs/ folder, or in the one that `inputs:` in local.yaml or --inputs
+names. Each entry is a table that entities.yaml declares. The keys, the links and the columns of random draws
+(draw:) come from entities.yaml, so an entry says only where the rows are and what differs from the file:
 
-    file        the table's file, from the project folder; {option} is filled from the options.
-                Without .parquet or .csv, the .parquet file when there is one, else the .csv
+    file        the table's file, in the inputs folder. Without .parquet or .csv, the .parquet file
+                when there is one, else the .csv
     rename      columns of the file, by their name there: {file's name: the table's name}
     comment     a CSV's comment prefix, as "#": lines that start with it are not rows
     number_rows true: a file with no key column gets one, its row numbers from 0 (alternatives files)
-    draw        columns of keyed random draws: {column: {normal: name}} or {column: {uniform: name}}
-    sample      the rows a run uses: all, a number, a share such as 10%, or a list of keys
     links       {link: column}: the column that holds the link's target key. The default is
-                the column named like the link. A row's null leaves that link unset
+                the column named like the link, or like it with _id. A row's null leaves that link unset
     python      file.py:function, one function for one table: function(world, table, **args)
-                gets the table as read (renamed, with its draws) and returns the table to use
-    args        keyword arguments for the function; {option} is filled from the options
+                gets the table as read (renamed) and returns the table to use. Arguments it calls
+                project, inputs and skims are the project folder, the inputs folder and the folder of
+                the skim stores
+    args        its other keyword arguments; {option} is filled from the project's options:
 
-Tables load in the order written, so list the tables others link to first. A table that links
-to one with `sample:` or `python:` keeps only the rows that point to a row that was kept.
+Tables load in the order written, so list the tables others link to first. The households are those `sample:`
+picks (all of them without it), and a table that links to households, or to a table with `python:`, keeps only
+the rows that point to a row that was kept.
 Declared columns the file lacks start empty (the columns models choose); a column the file
 has and the table does not declare is left out.
 """
@@ -34,19 +35,26 @@ import difflib
 import inspect
 import re
 import string
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-import numpy as np
 import polars as pl
 
 from ..data import DataError
 from ..spec import SpecError
+from .catalog import inputs_folder, skims_folder
+from .options import SAMPLE_OPTION
+from .store import HOUSEHOLDS
 
-KEYS = ("file", "rename", "comment", "number_rows", "draw", "sample", "links", "python", "args")
-DRAWS = ("normal", "uniform")
+KEYS = ("file", "rename", "comment", "number_rows", "links", "python", "args")
+# what an entry held once, and where it is now
+MOVED = {
+    "sample": "the households a run uses are set once, at the top of project.yaml: sample: 10%",
+    "draw": "a column of random draws says so where it is declared, in entities.yaml: "
+    "vot_draw: {type: float, draw: {normal: vot}}",
+}
 _WHOLE = re.compile(r"^\{(\w+)\}$")
 
 
@@ -59,9 +67,6 @@ class InputDecl:
     rename: dict[str, str] = field(default_factory=dict)
     comment: str | None = None
     number_rows: bool = False
-    draw: dict[str, tuple[str, str]] = field(default_factory=dict)  # column -> (normal or uniform, name)
-    sample: Any = None  # a value, or "{option}"
-    has_sample: bool = False
     links: dict[str, str] = field(default_factory=dict)
     python: str | None = None
     args: dict[str, Any] = field(default_factory=dict)
@@ -72,13 +77,15 @@ def parse_inputs(raw: object, where: str) -> dict[str, InputDecl]:
     if raw is None:
         return {}
     if not isinstance(raw, dict):
-        raise SpecError(f"{where}: inputs: maps each table to its entry, as households: {{file: inputs/households}}")
+        raise SpecError(f"{where}: inputs: maps each table to its entry, as households: {{file: households}}")
     out: dict[str, InputDecl] = {}
     for table, entry in raw.items():
         at = f"{where}: inputs.{table}"
         if not isinstance(entry, dict):
             raise SpecError(f"{at}: is a mapping with {', '.join(KEYS[:3])}, ..., not {entry!r}")
         unknown = sorted(set(entry) - set(KEYS))
+        if unknown and unknown[0] in MOVED:
+            raise SpecError(f"{at}: no {unknown[0]}: here; {MOVED[unknown[0]]}")
         if unknown:
             close = difflib.get_close_matches(unknown[0], KEYS, n=1)
             raise SpecError(
@@ -90,17 +97,11 @@ def parse_inputs(raw: object, where: str) -> dict[str, InputDecl]:
         for key in ("file", "comment", "python"):
             if key in entry and not isinstance(entry[key], str):
                 raise SpecError(f"{at}.{key}: is text, not {entry[key]!r}")
-        for key in ("rename", "links", "args", "draw"):
+        for key in ("rename", "links", "args"):
             if key in entry and not isinstance(entry[key], dict):
                 raise SpecError(f"{at}.{key}: is a mapping, not {entry[key]!r}")
         rename = {str(a): str(b) for a, b in (entry.get("rename") or {}).items()}
         links = {str(a): str(b) for a, b in (entry.get("links") or {}).items()}
-        draw: dict[str, tuple[str, str]] = {}
-        for column, how in (entry.get("draw") or {}).items():
-            if not isinstance(how, dict) or len(how) != 1 or next(iter(how)) not in DRAWS:
-                raise SpecError(f"{at}.draw.{column}: is {{normal: name}} or {{uniform: name}}, not {how!r}")
-            kind, name = next(iter(how.items()))
-            draw[str(column)] = (kind, str(name))
         number_rows = entry.get("number_rows", False)
         if not isinstance(number_rows, bool):
             raise SpecError(f"{at}.number_rows: is true or false, not {number_rows!r}")
@@ -113,9 +114,6 @@ def parse_inputs(raw: object, where: str) -> dict[str, InputDecl]:
             rename,
             entry.get("comment"),
             number_rows,
-            draw,
-            entry.get("sample"),
-            "sample" in entry,
             links,
             python,
             dict(entry.get("args") or {}),
@@ -161,10 +159,28 @@ def read_input(path: Path, comment: str | None = None) -> pl.DataFrame:
     return pl.read_csv(path, infer_schema_length=None, comment_prefix=comment)
 
 
-def normal_draw(world, name: str, keys) -> pl.Series:
-    """Standard normal draws, one per key, from two keyed uniform draws (Box-Muller)."""
-    u1, u2 = world.draw(f"{name}_a", keys), world.draw(f"{name}_b", keys)
-    return pl.Series(np.sqrt(-2 * np.log(u1)) * np.cos(2 * np.pi * u2))
+def table_file(d: InputDecl, root: Path, options: dict, where: str = "") -> Path:
+    """Where the entry's file is: in the inputs folder, unless it names a whole path."""
+    return input_file(inputs_folder(root, options) / fill(d.file, options, where or f"inputs.{d.table}"))
+
+
+def sample_file(options: dict, root: Path) -> Path | None:
+    """The file of ids that `sample:` names (a CSV or parquet file in the inputs folder), None when it names none."""
+    which = options.get(SAMPLE_OPTION)
+    named = isinstance(which, str) and which.endswith((".csv", ".parquet"))
+    return inputs_folder(root, options) / str(which) if named else None
+
+
+def read_sample(options: dict, root: Path, key: str) -> Any:
+    """The run's `sample:`: a file as the list of its ids, in the column named like the households' key, anything
+    else as it is written."""
+    path = sample_file(options, root)
+    if path is None:
+        return options.get(SAMPLE_OPTION)
+    ids = read_input(path)
+    if key not in ids.columns:
+        raise DataError(f"sample: {path} has no column {key!r}; it has {', '.join(ids.columns)}")
+    return ids[key].to_list()
 
 
 def adapter(folders: Sequence[Path], ref: str):
@@ -192,9 +208,10 @@ def load_inputs(
 ) -> None:
     """Read every table inputs: names into the world, with its links. A run of some of the
     project's packages (whole is False) leaves out the tables those do not declare. The data files are read from
-    root, the project folder; the adapters named by python: from `folders` (default root): the project's
-    config, a saved run's config/, and the projects it extends."""
-    kept: dict[str, pl.Series] = {}  # tables with sample: or python:, and the keys of the rows kept
+    the inputs folder of the project at `root`; the adapters named by python: from `folders` (default root): the
+    project's config, a saved run's config/, and the projects it extends."""
+    places = {"project": root, "inputs": inputs_folder(root, options), "skims": skims_folder(root, options)}
+    kept: dict[str, pl.Series] = {}  # the households and the tables with python:, and the keys of the rows kept
     for table, d in entries.items():
         at = f"inputs.{table}"
         entity = world.decl.entities.get(table)
@@ -204,7 +221,7 @@ def load_inputs(
             raise SpecError(f"{at}: {table} is not a table that the project's packages declare")
         df = None
         if d.file is not None:
-            path = input_file(root / fill(d.file, options, at))
+            path = table_file(d, root, options)
             df = read_input(path, d.comment)
         if df is not None and d.rename:
             missing = [c for c in d.rename if c not in df.columns]
@@ -213,24 +230,17 @@ def load_inputs(
             df = df.rename(d.rename)
         if df is not None and d.number_rows and entity.key not in df.columns:
             df = df.with_row_index(entity.key)
-        if df is not None:
-            for column, (kind, name) in d.draw.items():
-                if entity.key not in df.columns:
-                    raise DataError(f"{at}: draw needs the key column {entity.key!r}, which the file lacks")
-                keys = df[entity.key]
-                draws = normal_draw(world, name, keys) if kind == "normal" else pl.Series(world.draw(name, keys))
-                df = df.with_columns(draws.alias(column))
         if d.python is not None:
             function = adapter(folders or [root], d.python)
             args = {k: fill(v, options, f"{at}.args") for k, v in d.args.items()}
-            if "project" in inspect.signature(function).parameters:
-                args["project"] = root
+            takes = inspect.signature(function).parameters
+            args.update({name: folder for name, folder in places.items() if name in takes and name not in args})
             df = function(world, df, **args)
             if not isinstance(df, pl.DataFrame):
                 raise DataError(f"{at}: {d.python} returned {type(df).__name__}, not a table (a polars DataFrame)")
         assert df is not None
-        if d.has_sample:
-            df = world.sample(table, df, fill(d.sample, options, f"{at}.sample"))
+        if table == HOUSEHOLDS:
+            df = world.sample(table, df, read_sample(options, root, entity.key))
         links = _links(world, table, d, df, at)
         for link, column in links.items():
             target = world.decl.links[f"{table}.{link}"].target
@@ -240,7 +250,7 @@ def load_inputs(
         for link, column in links.items():
             linked = df.filter(pl.col(column).is_not_null())
             world.link(f"{table}.{link}", linked[entity.key], linked[column])
-        if d.has_sample or d.python is not None:
+        if table == HOUSEHOLDS or d.python is not None:
             kept[table] = df[entity.key]
 
 
@@ -256,7 +266,7 @@ def _links(world, table: str, d: InputDecl, df: pl.DataFrame, at: str) -> dict[s
             )
     out = {}
     for name in sorted(one):
-        column = d.links.get(name, name)
+        column = _link_column(d, name, df.columns)
         if column in df.columns:
             out[name] = column
         elif name in d.links:
@@ -264,10 +274,18 @@ def _links(world, table: str, d: InputDecl, df: pl.DataFrame, at: str) -> dict[s
     return out
 
 
+def _link_column(d: InputDecl, link: str, columns: Collection[str]) -> str:
+    """The column that fills a link: the one links: names, else the link's own name, or that with _id."""
+    return d.links.get(link) or (f"{link}_id" if link not in columns and f"{link}_id" in columns else link)
+
+
 def _declared(entity, df: pl.DataFrame) -> pl.DataFrame:
-    """The declared columns of the table; those the input lacks start empty (a model's choices)."""
+    """The declared columns of the table; those the input lacks start empty (a model's choices), but for the
+    columns of random draws, which World.add makes."""
     keep = df.select([c for c in df.columns if c in entity.columns])
-    return keep.with_columns(pl.lit(None).alias(a) for a in entity.attrs if a not in keep.columns)
+    return keep.with_columns(
+        pl.lit(None).alias(a) for a, c in entity.attrs.items() if a not in keep.columns and c.draw is None
+    )
 
 
 def input_problems(entries: dict[str, InputDecl], decl, folders: Sequence[Path], options: dict) -> list[str]:
@@ -287,17 +305,15 @@ def input_problems(entries: dict[str, InputDecl], decl, folders: Sequence[Path],
                     f"{at}.links: {table} has no one-target link {name!r}"
                     + (f"; did you mean {close[0]!r}?" if close else "")
                 )
-        for column in d.draw:
-            if column not in entity.attrs:
-                out.append(f"{at}.draw: {column} is not a column that {table} declares")
+        fills = {*entity.columns, *one, *(f"{link}_id" for link in one), *d.links.values()}  # as _link_column has it
         for column in d.rename.values():
-            if column not in entity.columns and column not in one and not d.python and column not in d.links.values():
+            if column not in fills and not d.python:
                 out.append(
                     f"{at}.rename: {column} is not a column that {table} declares (a column the table lacks is left out)"
                 )
         if d.python is not None and not any((f / d.python.partition(":")[0]).exists() for f in folders):
             out.append(f"{at}.python: no file {d.python.partition(':')[0]}")
-        for where, value in (("file", d.file), ("sample", d.sample), ("args", d.args)):
+        for where, value in (("file", d.file), ("args", d.args)):
             try:
                 fill(value, options, f"{at}.{where}")
             except SpecError as exc:
@@ -360,18 +376,18 @@ def need_problems(
         if d.python is not None or d.file is None:
             continue  # an adapter makes columns lint cannot see
         try:
-            path = input_file(root / fill(d.file, options, at))
+            path = table_file(d, root, options)
         except SpecError:
             continue  # an option that is not set is reported with the entry
         columns = _file_columns(path, d.comment) if path.exists() else None
         if columns is None:
             continue
-        have = {d.rename.get(c, c) for c in columns} | set(d.draw)
+        have = {d.rename.get(c, c) for c in columns}
         entity = decl.entities[table]
         if d.number_rows:
             have.add(entity.key)
         for n in found:
-            column = d.links.get(n.column, n.column) if n.link else n.column
+            column = _link_column(d, n.column, have) if n.link else n.column
             if column not in have:
                 close = difflib.get_close_matches(column, sorted(have), n=1)
                 out.append(

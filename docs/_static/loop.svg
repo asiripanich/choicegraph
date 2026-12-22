@@ -19,7 +19,7 @@
 
   <rect class="cg-cmd" x="730" y="20" width="120" height="60" rx="10"/>
   <text class="cg-name" x="790" y="46" text-anchor="middle">Assignment</text>
-  <text class="cg-sub" x="790" y="64" text-anchor="middle">your Python step</text>
+  <text class="cg-sub" x="790" y="64" text-anchor="middle">yours or shipped</text>
 
   <path class="cg-arrow" d="M140,50 L188,50" marker-end="url(#cg-loophead)"/>
   <path class="cg-arrow" d="M340,50 L388,50" marker-end="url(#cg-loophead)"/>

@@ -26,21 +26,23 @@ import os
 import re
 import shutil
 import subprocess
-import sys
 import time
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
 import yaml
 
-from .._yaml import load_yaml
+from .._yaml import read_yaml
 from ..spec import SpecError
 from . import constants as constants_file
 from . import entity_files, extends, scenarios
+from .options import SAMPLE_OPTION
 from .runplan import DEFAULT_FLOW
 
 DEFAULT_NAME = "base"
 RUNS = "runs"
+MARKERS = ("run.json", "seeds.json")  # what makes a folder a saved run: one run, or a run per seed (core.seeds)
 _NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
 
 
@@ -83,6 +85,8 @@ def find_project(start: str | Path | None = None) -> Path | None:
 def resolve_run(text: str | Path, project: str | Path | None = None) -> Path:
     """The run folder a command was given: a path that exists wins, else `runs/NAME` of `project`, else of the
     project found from the current folder upwards."""
+    from . import seeds
+
     if Path(text).exists():
         return Path(text)
     root = Path(project) if project else find_project()
@@ -91,9 +95,15 @@ def resolve_run(text: str | Path, project: str | Path | None = None) -> Path:
             f"{text} is no folder, and there is no project.yaml in this folder or above to look for a run "
             "of that name: give the run's folder, or run from inside the project"
         )
-    folder = run_folder(root, str(text))
-    if not folder.exists():
-        names = sorted(p.parent.name for p in folder.parent.glob("*/run.json"))
+    name, _, seed = str(text).partition("/")  # runs/NAME/seed_K: one run of several seeds
+    folder = run_folder(root, name)
+    if seed and seeds.is_seeds(folder):
+        if not seed.startswith(seeds.PREFIX) or not (folder / seed / "run.json").exists():
+            have = ", ".join(f"{name}/{p.name}" for p in seeds.finished(folder).values()) or "none yet"
+            raise SpecError(f"{root} has no run {text} (runs: {have})")
+        return folder / seed
+    if not folder.exists() or seed:
+        names = sorted(p.parent.name for m in MARKERS for p in folder.parent.glob(f"*/{m}"))
         raise SpecError(
             f"{text} is no folder, and {root} has no run named {text} (runs: {', '.join(names) or 'none yet'})"
         )
@@ -105,22 +115,21 @@ def _disk(folder: Path) -> int:
 
 
 def list_runs(root: str | Path) -> list[dict]:
-    """One record per run folder of the project (a folder that holds run.json or study.json), by name."""
+    """One record per run folder of the project (a folder that holds run.json or seeds.json), by name."""
+    from . import seeds
+
     out = []
     for folder in sorted(p for p in run_folder(root, None).parent.glob("*") if p.is_dir()):
-        marker = next((m for m in ("run.json", "study.json") if (folder / m).exists()), None)
+        marker = next((m for m in MARKERS if (folder / m).exists()), None)
         if marker is None:
             continue
         try:
-            meta = json.loads((folder / marker).read_text())
-        except (OSError, ValueError):
+            meta = seeds.summary(folder) if marker == seeds.FILE else json.loads((folder / marker).read_text())
+        except (OSError, ValueError, KeyError):
             meta = {"status": "unreadable"}
-        if marker == "study.json":
-            n = len(list(folder.glob("*/seed_*/run.json")))
-            meta = {**meta, "status": meta.get("status", "study"), "n_runs": n}
-        elif meta.get("status") == "running" and isinstance(meta.get("pid"), int) and not _alive(meta["pid"]):
+        if meta.get("status") == "running" and isinstance(meta.get("pid"), int) and not alive(meta["pid"]):
             meta["status"] = "stopped"  # the process is gone and wrote no end
-        out.append({"name": folder.name, "meta": meta, "bytes": _disk(folder), "study": marker == "study.json"})
+        out.append({"name": folder.name, "meta": meta, "bytes": _disk(folder)})
     return out
 
 
@@ -135,13 +144,11 @@ def format_runs(rows: list[dict]) -> str:
             x /= 1000
         return ""
 
-    table = [["name", "status", "started", "seconds", "peak GB", "households", "scenario", "seed", "disk"]]
+    table = [["name", "status", "started", "seconds", "peak GB", "sample", "scenario", "seed", "disk"]]
     for r in rows:
         m = r["meta"]
         opts = m.get("options") or {}
         status = m.get("status", "?")
-        if r["study"]:
-            status = f"study ({m.get('n_runs', 0)} runs)"
         table.append(
             [
                 r["name"],
@@ -149,7 +156,7 @@ def format_runs(rows: list[dict]) -> str:
                 (m.get("started") or "")[:16].replace("T", " ") or "-",
                 "-" if m.get("seconds") is None else f"{m['seconds']:g}",
                 "-" if m.get("peak_gb") is None else f"{m['peak_gb']:g}",
-                str(opts.get("households", "-")),
+                str(opts.get(SAMPLE_OPTION, "all")),
                 str(m.get("scenario") or "-"),
                 str(m.get("seed", "-")),
                 size(r["bytes"]),
@@ -198,6 +205,14 @@ def read(folder: str | Path) -> dict:
     try:
         return json.loads((Path(folder) / "run.json").read_text())
     except OSError:
+        from . import seeds
+
+        if seeds.is_seeds(folder):
+            one = next(iter(seeds.finished(folder).values()), Path(folder) / f"{seeds.PREFIX}0")
+            raise SpecError(
+                f"{folder} holds a run for each of {len(seeds.read(folder)['seeds'])} seeds: name one of them, "
+                f"such as {folder}/{one.name}"
+            ) from None
         raise SpecError(f"{folder} is not a saved run (it has no run.json)") from None
 
 
@@ -205,7 +220,7 @@ def now() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")
 
 
-def _alive(pid: int) -> bool:
+def alive(pid: int) -> bool:
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
@@ -302,14 +317,14 @@ def write_config(decl, folder: str | Path) -> Path:
     if dest.exists():
         shutil.rmtree(dest)
     dest.mkdir(parents=True)
-    if len(decl.chain) == 1:
+    if len(decl.chain) == 1 and not decl.changed_rows:
         shutil.copy2(decl.config / "project.yaml", dest / "project.yaml")
     else:
         chain = " -> ".join(layer.label for layer in decl.chain[1:])
+        over = f"resolved over its parents ({chain}); extends: is gone" if chain else "without its coefficients:"
+        rows = "; the rows of coefficients: are in the packages' CSVs" if decl.changed_rows else ""
         text = yaml.safe_dump(extends.resolve(decl.config).raw, sort_keys=False, width=120)
-        (dest / "project.yaml").write_text(
-            f"# the project's project.yaml resolved over its parents ({chain}); extends: is gone\n{text}"
-        )
+        (dest / "project.yaml").write_text(f"# the project's project.yaml {over}{rows}\n{text}")
     if decl.constants:  # one file: the constants of the project and its parents, resolved
         (dest / constants_file.FILE).write_text(constants_file.dump(decl.constants))
     for ref in dict.fromkeys(a for a in adapters if a):
@@ -329,6 +344,10 @@ def write_config(decl, folder: str | Path) -> Path:
                     target.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy2(src / rel, target)
         _unite_entities(decl, name, dest / "packages" / name)
+        own = replace(decl, scenario=None)  # the scenario's rows stay in its CSV, below
+        for rel, file in own.load_package(name).changed.items() if own.changed_rows else ():
+            (dest / "packages" / name / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(file, dest / "packages" / name / rel)
     scenario = getattr(decl, "scenario", None)
     if scenario is not None:  # the scenario's file and its coefficient CSVs, read back with the run
         folder_of = dest / scenarios.FOLDER
@@ -351,7 +370,7 @@ def _unite_entities(decl, name: str, folder: Path) -> None:
     ]
     if len(files) < 2:
         return
-    united = entity_files.merge_files([(load_yaml(f.read_text()) or {}).get("entities") or {} for f in files], name)
+    united = entity_files.merge_files([(read_yaml(f) or {}).get("entities") or {} for f in files], name)
     text = yaml.safe_dump({"entities": united}, sort_keys=False, width=120)
     (folder / "entities.yaml").write_text(
         f"# the entities.yaml files of the project and the projects it extends, united\n{text}"
@@ -361,7 +380,7 @@ def _unite_entities(decl, name: str, folder: Path) -> None:
 # --------------------------------------------------------------------------- replacing a run
 def prepare(folder: str | Path, *, protect: tuple[Path, ...] = ()) -> str | None:
     """Make `folder` ready for a run to be written into it. A folder that does not exist, or is empty,
-    is left as it is. A folder that holds a run.json (or study.json) is a run: it is cleared, and
+    is left as it is. A folder that holds a run.json (or seeds.json) is a run: it is cleared, and
     the message that says so (with the date it was made) comes back. A run still being written (its
     process is alive) is refused, and so is any other folder that holds files. `protect` are folders
     the new run reads from (a checkpoint it carries on from), which must not be inside the one cleared."""
@@ -372,7 +391,7 @@ def prepare(folder: str | Path, *, protect: tuple[Path, ...] = ()) -> str | None
         raise SpecError(f"{folder} is a file, not a folder: a run is saved to a folder")
     if not any(folder.iterdir()):
         return None
-    marker = next((m for m in ("run.json", "study.json") if (folder / m).exists()), None)
+    marker = next((m for m in MARKERS if (folder / m).exists()), None)
     if marker is None:
         raise SpecError(
             f"{folder} already holds files that are not a saved run (no run.json), so it is not cleared: "
@@ -382,7 +401,7 @@ def prepare(folder: str | Path, *, protect: tuple[Path, ...] = ()) -> str | None
         meta = json.loads((folder / marker).read_text())
     except (OSError, ValueError):
         meta = {}
-    if meta.get("status") == "running" and isinstance(meta.get("pid"), int) and _alive(meta["pid"]):
+    if meta.get("status") == "running" and isinstance(meta.get("pid"), int) and alive(meta["pid"]):
         raise SpecError(
             f"{folder} is being written by a run that is still going (process {meta['pid']}); "
             "wait for it, or give this run another --name"
@@ -397,26 +416,6 @@ def prepare(folder: str | Path, *, protect: tuple[Path, ...] = ()) -> str | None
     shutil.rmtree(folder)
     when = (meta.get("started") or "")[:16].replace("T", " ")
     state = meta.get("status") or "unfinished"
+    if "seeds" in meta:
+        state = f"{len(meta['seeds'])} seeds, {state}"
     return f"replacing the run in {folder}" + (f" from {when}" if when else "") + f" ({state})"
-
-
-class Tee:
-    """sys.stdout that also writes what is printed to a file: the run's console.txt."""
-
-    def __init__(self, path: Path):
-        self._file = open(path, "w", encoding="utf-8")  # noqa: SIM115 -- closed in close()
-        self._out = sys.stdout
-
-    def write(self, text: str) -> int:
-        self._file.write(text)
-        return self._out.write(text)
-
-    def flush(self) -> None:
-        self._file.flush()
-        self._out.flush()
-
-    def __getattr__(self, name: str):
-        return getattr(self._out, name)
-
-    def close(self) -> None:
-        self._file.close()

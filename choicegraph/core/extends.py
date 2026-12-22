@@ -4,12 +4,13 @@
     extends: ../base_project        # or a path to a project folder, from this project's folder
 
 The parent may extend another; the chain runs from the project up to the root parent and a
-cycle is an error. Two things are looked up through the chain, nothing else:
+cycle is an error. Three things are looked up through the chain, nothing else:
 
 - project.yaml. A key the child sets replaces the parent's whole, except `options:` and
   `inputs:`, which merge by key (the child's entry wins; a new key comes after the parent's
   keys, which is the order tables load in), and `steps:`, the changes to single steps of the packages
   (core.step_changes), where the child's change of a step applies after the parent's.
+- `coefficients:`, the coefficient rows a project changes (core.coefficient_rows), of which a parent's apply first.
 - Package files. `package_roots` (core.extensions) looks a file up in the project's
   `packages/<name>/`, then each parent's, then the installed extension, first match wins. The
   exception is `entities.yaml`: every folder's file is used and each adds to the ones below it
@@ -24,13 +25,16 @@ the parent again.
 
 from __future__ import annotations
 
+import functools
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .._yaml import load_yaml
+from .._yaml import read_yaml
 from ..spec import SpecError
-from . import entity_files, extensions, step_changes
+from . import coefficient_rows, constants, entity_files, extensions, local, step_changes
+from .options import FLAGS
+from .runplan import packages_of, parse_flows
 
 KEY = "extends"
 MERGED = ("options", "inputs")  # the project.yaml keys that merge by key; every other key replaces whole
@@ -55,6 +59,7 @@ class Resolved:
     origins: dict[str, str] = field(
         default_factory=dict
     )  # "seed", "options.links", "inputs.zones" -> label of the layer
+    rows: coefficient_rows.Rows = field(default_factory=dict)  # coefficients: of the whole chain (not in raw)
 
 
 def parent_folder(ref: object, folder: Path) -> Path:
@@ -85,9 +90,9 @@ def _read(folder: Path) -> dict:
     path = folder / OWN
     if not path.exists():
         raise SpecError(f"{folder}: no project.yaml")
-    raw = load_yaml(path.read_text()) or {}
+    raw = read_yaml(path) or {}
     if not isinstance(raw, dict):
-        raise SpecError(f"{path}: project.yaml is a mapping of keys, such as name: and packages:")
+        raise SpecError(f"{path}: project.yaml is a mapping of keys, such as extends: and run:")
     return raw
 
 
@@ -117,13 +122,17 @@ def resolve(folder: str | Path) -> Resolved:
     layers, raws = chain_of(folder)
     merged: dict = {}
     origins: dict[str, str] = {}
+    changes: list[tuple[Layer, dict]] = []  # steps: of each project, the root parent's first
+    rows: coefficient_rows.Rows = {}
     for layer, raw in zip(reversed(layers), reversed(raws)):
         for key, value in raw.items():
-            if key == KEY:
-                continue
-            if key == step_changes.KEY and isinstance(value, dict) and isinstance(merged.get(key), dict):
-                merged[key] = step_changes.combine(merged[key], value)
-                origins.update({f"{key}.{k}": layer.label for k in value})
+            if key == KEY or (key == "name" and layer is not layers[0]):
+                continue  # a project's name is its own
+            if key == coefficient_rows.KEY:
+                rows = coefficient_rows.combine(rows, value, layer)
+                origins.update({f"{key}.{model}": layer.label for model in value})
+            elif key == step_changes.KEY and isinstance(value, dict):
+                changes.append((layer, value))
             elif key in MERGED and isinstance(value, dict) and isinstance(merged.get(key), dict):
                 merged[key] = {**merged[key], **value}
                 origins.update({f"{key}.{k}": layer.label for k in value})
@@ -131,11 +140,24 @@ def resolve(folder: str | Path) -> Resolved:
                 merged[key] = value
                 for stale in [o for o in origins if o.startswith(f"{key}.")]:
                     del origins[stale]  # a replaced block takes its entries' origins with it
-                if (key in MERGED or key == step_changes.KEY) and isinstance(value, dict):
+                if key in MERGED and isinstance(value, dict):
                     origins.update({f"{key}.{k}": layer.label for k in value})
                 else:
                     origins[key] = layer.label
-    return Resolved(layers, merged, origins)
+    names = functools.cache(lambda: _step_names(layers, merged.get("run")))  # read only when a name needs it
+    for layer, value in changes:  # after run:, which says whose steps they are
+        value = step_changes.full_names(value, names)
+        merged[step_changes.KEY] = step_changes.combine(merged.get(step_changes.KEY) or {}, value)
+        origins.update({f"{step_changes.KEY}.{k}": layer.label for k in value})
+    return Resolved(layers, merged, origins, rows)
+
+
+def _step_names(layers: list[Layer], run: object) -> dict[str, step_changes.Names]:
+    """The names of the steps of each package of run:."""
+    from .decl import step_names  # here to avoid an import cycle
+
+    folders = [layer.folder for layer in layers]
+    return {p: step_names(p, extensions.package_roots(folders, p)) for p in packages_of(parse_flows(run))}
 
 
 # --------------------------------------------------------------------------- looking up files
@@ -160,7 +182,8 @@ def package_files(root: Path) -> list[Path]:
 def report(chain: list[Layer], packages: list[str], changes: dict[str, dict] | None = None) -> list[str]:
     """What the project at the head of the chain does to the files below it: its parents' and
     the installed extension's. One line for the chain, one per package that has replaced or added
-    files or whose steps project.yaml's steps: changes (`changes`, {package: {label: change}}), and a note
+    files or whose steps project.yaml's steps: adds, moves, takes out or changes (`changes`,
+    {package: {label: change}}), and a note
     for a file identical to the one it replaces. Empty for a project that extends nothing and replaces nothing."""
     lines: list[str] = []
     notes: list[str] = []
@@ -168,11 +191,25 @@ def report(chain: list[Layer], packages: list[str], changes: dict[str, dict] | N
         lines.append("extends " + " -> ".join(layer.label for layer in chain[1:]))
     installed = extensions.installed()
     for name in packages:
-        changed = list((changes or {}).get(name) or {})
+        by_kind: dict[str, list[str]] = {}
+        for label, change in ((changes or {}).get(name) or {}).items():
+            by_kind.setdefault(step_changes.kind_of(change), []).append(label)
+        changed = (
+            [
+                "steps: "
+                + "; ".join(
+                    f"{kind} {_shown(by_kind[kind])}"
+                    for kind in ("adds", "places", "takes out", "changes")
+                    if kind in by_kind
+                )
+            ]
+            if by_kind
+            else []
+        )
         own = chain[0].folder / "packages" / name
         if not own.is_dir():
             if changed:
-                lines.append(f"packages/{name}: steps: changes {_shown(changed)}")
+                lines.append(f"packages/{name}: " + "; ".join(changed))
             continue
         below: list[tuple[str, Path]] = [
             (layer.label, layer.folder / "packages" / name)
@@ -201,8 +238,7 @@ def report(chain: list[Layer], packages: list[str], changes: dict[str, dict] | N
         ] + united
         if added and len(chain) > 1:
             parts.append(f"adds {len(added)} file{'s' if len(added) != 1 else ''}: {_shown(added)}")
-        if changed:
-            parts.append(f"steps: changes {_shown(changed)}")
+        parts += changed
         if parts:
             lines.append(f"packages/{name}: " + "; ".join(parts))
     return lines + [f"note: {n}" for n in notes]
@@ -210,7 +246,7 @@ def report(chain: list[Layer], packages: list[str], changes: dict[str, dict] | N
 
 def _columns_added(path: Path, most: int = 4) -> str:
     """What an entities.yaml adds, by table: `zones +37 (DISTRICT, SD, ... and 33 more), households +60 (...)`."""
-    entities = (load_yaml(path.read_text()) or {}).get("entities") or {}
+    entities = (read_yaml(path) or {}).get("entities") or {}
     return ", ".join(
         f"{table} +{len(names)} ({_shown(names, most)})"
         for table, names in entity_files.columns(entities).items()
@@ -223,12 +259,17 @@ def _shown(files: list[str], most: int = 6) -> str:
 
 
 # --------------------------------------------------------------------------- choicegraph config
-_DEFAULTS = {"seed": 0, "method": "eet", "chunk_mb": 256, "memory": "available memory less 10%", "cores": "every core"}
+_DEFAULTS = {"seed": 0, "method": "eet", "memory": "available memory less 10%", "cores": "every core", "chunk_mb": 256}
 
 
 def _value(value: object, width: int = 60) -> str:
     text = value if isinstance(value, str) else json.dumps(value, default=str)
     return text if len(text) <= width else text[: width - 1] + "…"
+
+
+def _rows_from(files: list[tuple[Path, str]]) -> str:
+    n = coefficient_rows.count(files)
+    return f"{n} row{'s' if n != 1 else ''} from {', '.join(path.name for path, _ in files)}"
 
 
 def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str]]:
@@ -239,7 +280,7 @@ def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str
     rows: list[tuple[str, str, str]] = []
     for key, value in resolved.raw.items():
         if key == "options" and isinstance(value, dict):
-            for name in {**value, **decl.options}:
+            for name in [n for n in {**value, **decl.options} if n not in FLAGS]:
                 rows.append(
                     (
                         f"options.{name}",
@@ -254,12 +295,25 @@ def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str
             ]
         else:
             rows.append((key, _value(value), resolved.origins.get(key, OWN)))
-    rows += [  # constants.yaml of the project and the projects it extends: c.name
-        (f"constants.{name}", _value(value), decl.constants.origins.get(name, OWN))
-        for name, value in decl.constants.values.items()
+    rows += [
+        (
+            f"{coefficient_rows.KEY}.{model}",
+            _rows_from(files),
+            resolved.origins.get(f"{coefficient_rows.KEY}.{model}", OWN),
+        )
+        for model, files in resolved.rows.items()
     ]
+    for name, value in decl.constants.values.items():  # of the chain's constants.yaml: c.name
+        origin = decl.constants.origins.get(name, OWN)
+        rows.append((f"constants.{name}", _value(value), constants.FILE if origin == OWN else origin))
+    for name in FLAGS:  # sample: of project.yaml, and what local.yaml or a flag says instead
+        value = (overrides or {}).get(name, decl.options.get(name))
+        if value is not None:
+            key = name if name == "sample" else f"{name} (folder)"
+            source = f"--{name}" if name in (overrides or {}) else decl.option_sources.get(name, OWN)
+            rows = [r for r in rows if r[0] != key] + [(key, _value(value), source)]
     for name, value in (overrides or {}).items():
-        if name not in decl.options:
+        if name not in decl.options and name not in FLAGS:
             rows.append((f"options.{name}", _value(value), "--option"))
     scenario = getattr(decl, "scenario", None)
     if scenario is not None:  # what the scenario replaces, and the coefficient rows it changes
@@ -275,6 +329,7 @@ def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str
             )
             for model, csv in scenario.coefficients.items()
         ]
+    rows += [(k, _value(v), local.FILE) for k, v in local.read(decl.config).given.items()]  # how this machine runs it
     present = {r[0] for r in rows}
     rows += [(k, _value(v), "(default)") for k, v in _DEFAULTS.items() if k not in present]
     return rows

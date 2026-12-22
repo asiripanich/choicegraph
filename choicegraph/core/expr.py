@@ -23,14 +23,18 @@ from __future__ import annotations
 import ast
 import functools
 from collections.abc import Mapping
-from typing import NamedTuple, cast
+from typing import TYPE_CHECKING, NamedTuple, cast
 
 import numpy as np
 import polars as pl
 
+from .._near import near
 from ..expressions import apply_polars, function_names
 from ..narrow import wide_type
-from ..spec import CONSTANT, SpecError
+from ..spec import CONSTANT, SpecError, child_nodes
+
+if TYPE_CHECKING:
+    from .constants import Constants
 
 _FUNCS = function_names() | {"skim"}  # skim reads a table, so it is not in the registry
 # aggregates over related rows: count(members, worker), sum(members, age >= 65), mean(participants, age)
@@ -48,7 +52,9 @@ def parse(source: str, where: str = "") -> ast.AST:
     for node in ast.walk(tree):
         if isinstance(node, ast.Call):
             if not isinstance(node.func, ast.Name) or node.func.id not in _FUNCS | AGGREGATES or node.keywords:
-                raise SpecError(f"{where}: unknown function in {text!r}; allowed: {sorted(_FUNCS | AGGREGATES)}")
+                name = ast.unparse(node.func)
+                hint = near(name, _FUNCS | AGGREGATES, f"; allowed: {sorted(_FUNCS | AGGREGATES)}")
+                raise SpecError(f"{where}: unknown function {name} in {text!r}{hint}")
             if node.func.id in AGGREGATES:
                 n_args = (1, 2) if node.func.id == "count" else (2,)
                 if len(node.args) not in n_args or not isinstance(node.args[0], ast.Name):
@@ -112,23 +118,11 @@ def constants_read(tree: ast.AST) -> set[str]:
     return set(_constants_read(tree))
 
 
-# the constants c.name reads when an expression is turned into Polars: the project's, set by `use` when a project
-# opens (a plain module value, not a context variable: threads that evaluate chunks must see it too)
-_CONSTANTS = None
-
-
-def use(constants) -> None:
-    """The constants (`core.constants.Constants`) that expressions evaluated from now on read as c.name."""
-    global _CONSTANTS
-    _CONSTANTS = constants
-
-
-def _constant_expr(node: ast.AST, go) -> pl.Expr:
+def _constant_expr(node: ast.AST, go, constants: "Constants | None") -> pl.Expr:
     """c.name as a literal, or c.name[column] as a lookup of the column's code in the table."""
     leaf = node.value if isinstance(node, ast.Subscript) else node
     name = cast(ast.Attribute, leaf).attr
     shown = ast.unparse(node)
-    constants = _CONSTANTS
     if constants is None or name not in constants.values:
         near = "" if constants is None else constants.near(name)
         raise SpecError(f"{shown}: constants.yaml has no {name!r}{near}")
@@ -237,12 +231,23 @@ def paths(tree: ast.AST) -> set[str]:
     return set(_paths(tree))
 
 
+def _walk(tree: ast.AST) -> list[ast.AST]:
+    """The nodes of ast.walk in its order, without the Load/Store contexts: lint asks this of every term of a big
+    spec, and the generators of ast.walk were most of that time."""
+    out = [tree]
+    i = 0
+    while i < len(out):
+        out += child_nodes(out[i])
+        i += 1
+    return out
+
+
 def compared(tree: ast.AST) -> list[tuple[ast.AST, object]]:
     """(column or link path, value) for every == or != in an expression that compares one
     with a written-out value, aggregates' insides excluded."""
     skip = _outside_aggregates(tree)
     out: list[tuple[ast.AST, object]] = []
-    for n in ast.walk(tree):
+    for n in _walk(tree):
         if not isinstance(n, ast.Compare) or id(n) in skip:
             continue
         sides = [n.left, *n.comparators]
@@ -276,9 +281,16 @@ def _skim_lookup(skims, name: str, period: str):
     return look
 
 
-def to_polars(tree: ast.AST, skims=None, schema: Mapping[str, pl.DataType] | None = None) -> pl.Expr:
+def to_polars(
+    tree: ast.AST,
+    skims=None,
+    schema: Mapping[str, pl.DataType] | None = None,
+    constants: "Constants | None" = None,
+) -> pl.Expr:
     """The expression as a Polars expression. schema: the dtype of each column of the frame it will run on;
-    a narrow integer column is read as Int64 and an Enum as String, so that nothing computes in a narrow type."""
+    a narrow integer column is read as Int64 and an Enum as String, so that nothing computes in a narrow type.
+    constants: the project's, which c.name reads (`Declarations.constants`). They are always handed in, never kept in
+    this module: two projects open at once, a base and its scenario, each have their own."""
 
     def column(name: str) -> pl.Expr:
         c = pl.col(name)
@@ -301,7 +313,7 @@ def to_polars(tree: ast.AST, skims=None, schema: Mapping[str, pl.DataType] | Non
         if isinstance(n, ast.Name):
             return column(n.id)
         if _is_constant(n) or (isinstance(n, ast.Subscript) and _is_constant(n.value)):
-            return _constant_expr(n, go)
+            return _constant_expr(n, go, constants)
         if isinstance(n, ast.Attribute):
             return column(ast.unparse(n))  # link path, materialised by the store
         if isinstance(n, ast.BinOp | ast.UnaryOp | ast.BoolOp | ast.Compare):

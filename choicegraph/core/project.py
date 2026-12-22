@@ -4,16 +4,13 @@
     cg.simulate()                      # the packages of run:, in order
     cg.log.where(model="tour_mode_choice", option="WALK").explain()
 
-project.yaml names the packages, the files that fill the tables (core.inputs) and the run order,
-a plain list of packages:
+project.yaml says which packages run, in order, and which files fill the tables (core.inputs):
 
-    name: mtc_small
-    packages: [aequilibrae, activitysim]
-    seed: 0
-    inputs:                        # which file fills which table
-      households: {file: inputs/households, rename: {HHID: household_id}}
-    data: data.py:build            # optional: more of the data, from a function build(world, **options)
     run: [aequilibrae, activitysim]
+    skims: skims.omx
+    inputs:                        # which file of inputs/ fills which table
+      households: {file: households, rename: {HHID: household_id}}
+    data: data.py:build            # optional: more of the data, from a function build(world, **options)
 
 A run is one year: there is one state of every table and no history.
 
@@ -29,7 +26,6 @@ Each package runs its steps in order. A model step logs every choice, then
 from __future__ import annotations
 
 import contextlib
-import difflib
 import importlib.util
 import inspect
 import json
@@ -41,7 +37,6 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-import numpy as np
 import polars as pl
 
 from ..data import DataError
@@ -49,27 +44,19 @@ from ..no_alternative import NoAlternative
 from ..kernel_report import collecting
 from ..narrow import narrow_frame
 from ..rng import RandomStreams
-from ..engine import SAMPLE_KEY, CompiledModel
-from ..spec import ChoiceModel, SpecError, load_sample_spec, load_spec
+from ..engine import SAMPLE_KEY
+from ..spec import ChoiceModel, SpecError, load_logsum_spec, load_sample_spec
 from ..timetable import Timetable
-from . import expected
-from .capacity import Solve
 from .rounds import Chain, combine, inside_timetable, owner_link, run_rounds, timetable_for
 from .choice import (
     ChoiceResult,
     ChoiceSummary,
     EntityChoice,
     ExtensionModel,
-    choosing,
-    chunked,
     compile_any,
     overlay_constants,
-    gated,
-    load_model,
     noting_all_at_once,
-    run_entity,
 )
-from . import expr as cexpr
 from . import resume as saved_resume
 from .checkpoints import Writer, link_file
 from .checkpoints import parse as parse_checkpoint
@@ -77,58 +64,52 @@ from . import runs
 from .layout import Layout
 from . import state as saved_state
 from .catalog import build_catalog
-from .contract import Contract, contract
+from .contract import Contract
 from .decl import (
-    OD_MATRICES,
-    Declarations,
     PackageDecl,
     WEIGHT,
     StepDecl,
-    step_model,
 )
 from .constants import Constants
-from .scenarios import Scenario
 from .warm import WarmStart
-from .extensions import find_kind, find_step, joins_blocks
-from ..twozone import TwoZoneSkims
 from ..yaml_lines import at_file
 from .checks import check_inputs, check_needed
 from .inputs import load_inputs
 from .model_files import model_files, read_model_files
-from .log import ChoiceLog, choice_column
-from .outputs import parse_saved_run
-from .matrices import Msa, OdMatrices, sum_trips
+from .log import ChoiceLog
+from .save import parse_state
+from .matrices import Msa, OdMatrices
 from .progress import Progress, memory
 from .runplan import PlanLoop, Ref, RunPlan, make_run_plan
-from .skip import OPTION as SKIP_OPTION, Skipper, parse_skip_limit, skipping
+from .skip import OPTION as SKIP_OPTION, Skipper, parse_skip_limit
 from .reasons import (
     Reasons,
     Scope,
     end_households,
     households_of,
     link_path,
-    logging_reasons,
     parse_reasons,
 )
 from .store import HOUSEHOLDS, World
-from .team import ALONE, OD_SUM, Team
+from .team import ALONE, Team
 from .summaries import Summary, compute_all
-from .project_decl import KERNELS_OPTION, ProjectDecl, parse_kernels
+from .options import FLAGS, KERNELS_OPTION, REASONS_OPTION, SAMPLE_OPTION, STATE_OPTION
+from .options import check as check_options
+from .project_decl import ProjectDecl, parse_kernels
+from .steps import ModelStep, PythonStep
 from .step_context import StepContext, _Prepare, handed, weighted
 
 if TYPE_CHECKING:
     from .call import ModelCall
     from .graph import SystemGraph
+    from .log import Explanation
 
 KINDS = ("micro", "fractional")
-SAVED_RUN_OPTION = "outputs.saved_run"  # the run option that sets outputs: saved_run: for one run
-REASONS_OPTION = "log.reasons"  # the run option that sets log: reasons: for one run
 
 
 def _overlay_coefficients(model: ChoiceModel | EntityChoice | ExtensionModel, pkg: PackageDecl, spec_path: str) -> None:
-    """A project may replace only an extension's coefficients: the file with the
-    same relative path in an earlier folder of the package wins."""
-    if len(pkg.roots) < 2:
+    """The specs read the coefficients files whose rows the project changes (core.coefficient_rows)."""
+    if not pkg.changed:
         return
     specs: list
     if isinstance(model, ExtensionModel):
@@ -138,61 +119,10 @@ def _overlay_coefficients(model: ChoiceModel | EntityChoice | ExtensionModel, pk
     for spec in specs:
         if not spec.coefficients:
             continue
-        found = pkg.find(pkg.relative(spec_path).parent / Path(spec.coefficients).name)
+        rel = pkg.relative(spec_path).parent / Path(spec.coefficients).name
+        found = pkg.changed.get(rel)
         if found is not None:
             object.__setattr__(spec, "coefficients", str(found.resolve()))
-
-
-def scenario_coefficients(scenario: Scenario | None, step: StepDecl, compiled):
-    """The compiled model with the coefficient rows the scenario changes for this step (core.scenarios)."""
-    if scenario is None or step.label not in scenario.coefficients:
-        return compiled
-    from ..coef_edit import edit
-
-    where = f"{scenario.label}: coefficients.{step.label}"
-    if not isinstance(compiled, CompiledModel):
-        raise SpecError(
-            f"{where}: {step.label} is an extension's own kind of model, whose coefficients a scenario cannot change "
-            "yet; change its CSV in a project that extends: this one"
-        )
-    try:
-        return edit(compiled, scenario.coefficient_changes(step.label))[0]
-    except SpecError as exc:
-        raise SpecError(f"{where}: {exc}") from None
-
-
-def check_scenario(decl: ProjectDecl, declarations: Declarations, packages: list[str]) -> list[str]:
-    """The problems of the scenario's coefficient changes, for lint: a model it names that the run does not
-    have, and a row its model does not read."""
-    scenario = decl.scenario
-    if scenario is None or not scenario.coefficients:
-        return []
-    steps = {
-        s.label: (declarations.packages[p], s)
-        for p in packages
-        if p in declarations.packages
-        for s in declarations.packages[p].steps
-        if s.kind == "model"
-    }
-    problems = []
-    for model in scenario.coefficients:
-        if model not in steps:
-            near = difflib.get_close_matches(model, list(steps), n=3)
-            problems.append(
-                f"{scenario.label}: coefficients.{model}: the run has no model {model}"
-                + (f"; closest: {', '.join(near)}" if near else "")
-            )
-            continue
-        pkg, step = steps[model]
-        try:
-            with at_file(step.target):
-                m = load_model(step.target, *step_model(step.options))
-                _overlay_coefficients(m, pkg, step.target)
-                overlay_constants(m, decl.constants)
-                scenario_coefficients(scenario, step, compile_any(m, _logsum_models(m, pkg, decl.constants)))
-        except (SpecError, OSError, KeyError, ValueError) as exc:
-            problems.append(str(exc))
-    return problems
 
 
 def _logsum_models(model, pkg: PackageDecl, constants: Constants, seen: tuple[str, ...] = ()) -> dict:
@@ -211,7 +141,7 @@ def _logsum_models(model, pkg: PackageDecl, constants: Constants, seen: tuple[st
     for name, path in model.logsums.items():
         if name in seen:
             raise SpecError(f"{model.name}: logsums go round in a loop through {name}")
-        sub = load_spec(path, name=name)  # one spec may serve two logsums (to and from a stop)
+        sub = load_logsum_spec(model, name)
         _overlay_coefficients(sub, pkg, path)
         overlay_constants(sub, constants)
         out[name] = compile_any(sub, _logsum_models(sub, pkg, constants, (*seen, model.name)))
@@ -243,8 +173,11 @@ class Project:
         build: bool = True,
         run_dir: str | Path | None = None,
         team: Team = ALONE,
+        graph: "SystemGraph | None" = None,  # describe() of this project when the caller has it: not made again
         **data_options,
     ):
+        if build:  # a saved run's options were checked when it ran
+            check_options(data_options, decl)
         self.decl = decl
         self.team = team  # the block this run is (core.team); ALONE for a run of every household in one process
         # where the run writes files while it runs (skim versions); runs/<run_id> by default (run_id: the run's name)
@@ -278,7 +211,6 @@ class Project:
             str, dict[str, tuple]
         ] = {}  # entity -> {as: column: (model, label)}; its values are in _extra
         self._saved_from: Path | None = None  # the shadow_prices folder of the run a loaded project was read from
-        cexpr.use(decl.constants)  # formulas read c.name from this project's constants (one project at a time)
         self._saved_run: Path | None = None  # the folder of the saved run a project was loaded from
         self._extra: dict[str, pl.DataFrame] = {}  # entity -> columns python steps attached
         self._ran: list[str] = []  # the packages run so far, for the summaries
@@ -287,7 +219,7 @@ class Project:
         self.results: dict[str, ChoiceSummary] = {}
         self._matrices: dict[str, OdMatrices] = {}  # name -> od_matrices steps read
         self._loop: _LoopState | None = None  # the loop running now
-        self._graph: SystemGraph | None = None  # describe() of this project, made when first needed
+        self._graph: SystemGraph | None = graph  # describe() of this project, made when first needed
         self._places: dict[str, int] | None = None  # step id -> its place in the run order ({}: no clean describe)
         self._later: list[frozenset[tuple[str, str]]] = []  # derived columns read from each step on
         self._whole: list[frozenset[tuple[str, str]]] = []  # derived columns of the tables each step reads whole
@@ -303,7 +235,7 @@ class Project:
         self._walking: RunPlan | None = None  # the plan being walked now
         self._heading: str | None = None  # the package the last step run belongs to
         self._solo: dict[str, RunPlan] = {}  # a package's own plan, for one that run: does not name
-        # --option log.reasons=all sets whose reasons are kept for this run, over project and models
+        # --option save.reasons=all sets whose reasons are kept for this run, over project and models
         override = data_options.pop(REASONS_OPTION, None)
         self.reasons_override = None if override is None else parse_reasons(override, f"--option {REASONS_OPTION}")
         self.kernels_required = parse_kernels(data_options.pop(KERNELS_OPTION, None))
@@ -311,10 +243,8 @@ class Project:
         self.skip = Skipper(
             self, decl.skip_failed_households if skip is None else parse_skip_limit(skip, f"--option {SKIP_OPTION}")
         )
-        saved_run = data_options.pop(SAVED_RUN_OPTION, None)  # --option outputs.saved_run=false
-        self.outputs = decl.outputs
-        if saved_run is not None:
-            self.outputs = replace(decl.outputs, saved_run=parse_saved_run(saved_run, f"--option {SAVED_RUN_OPTION}"))
+        state = data_options.pop(STATE_OPTION, None)  # --option save.state=false
+        self.save_state = decl.save.state if state is None else parse_state(state, f"--option {STATE_OPTION}")
         self.options = {**decl.options, **data_options}
         self.data_options = frozenset(data_options)  # the options this run was given, over the files'
         self.world.skim_catalog = build_catalog(decl.skims, decl.root, self.options)
@@ -325,8 +255,12 @@ class Project:
             # the tables the models' specs name under files: (alternatives files)
             read_model_files(self.world, model_files(self._specs()), whole=whole)
             if decl.data:
-                options = {**decl.options, **data_options}
-                _load_function(decl.adapter_root(decl.data), decl.data)(self.world, packages=self.packages, **options)
+                function = _load_function(decl.adapter_root(decl.data), decl.data)
+                takes = inspect.signature(function).parameters  # sample: and the folders, when it has a place for them
+                given = {k: v for k, v in self.options.items() if k not in FLAGS or k in takes}
+                function(self.world, packages=self.packages, **given)
+            if self.options.get(SAMPLE_OPTION) is not None and HOUSEHOLDS not in decl.inputs and not decl.data:
+                raise SpecError("sample: picks households, and inputs: names no file for households")
             if (decl.inputs or decl.data) and not team.alone:
                 self._keep_share()
             if decl.inputs or decl.data:
@@ -354,7 +288,14 @@ class Project:
         if self._graph is None:
             from .graph import describe  # here to avoid an import cycle
 
-            self._graph = describe(self.decl.root, self.packages, self.options, config=self.decl.config)
+            self._graph = describe(
+                self.decl.root,
+                self.packages,
+                {k: v for k, v in self.options.items() if k in self.data_options},
+                config=self.decl.config,
+                flow=self.decl.flow,
+                scenario=self.decl.scenario.name if self.decl.scenario else None,
+            )
         return self._graph
 
     @graph.setter
@@ -490,32 +431,30 @@ class Project:
         return self._later[at] if after else self._later[at] | self._whole[here]
 
     # ---------------------------------------------------------------- models
-    def compiled(self, step: StepDecl):
-        key = (step.target, *step_model(step.options))  # one spec may serve two models
+    def compiled(self, step: ModelStep):
+        key = step.spec_key
         if key not in self._models:
             pkg = self.declarations.packages[step.package]
             with at_file(step.target):  # an error in the spec or its coefficients names the file
-                m = load_model(*key)
+                m = step.load()
                 _overlay_coefficients(m, pkg, step.target)
                 overlay_constants(m, self.decl.constants)
-                compiled = compile_any(m, _logsum_models(m, pkg, self.decl.constants))
-                self._models[key] = (m, scenario_coefficients(self.decl.scenario, step, compiled))
+                self._models[key] = (m, compile_any(m, _logsum_models(m, pkg, self.decl.constants)))
         return self._models[key]
 
     def _specs(self):
         """(spec file, spec) of every model step, loaded but not compiled."""
         for name, i in self.plan.steps:
             step = self.declarations.packages[name].steps[i]
-            if step.kind == "model":
+            if isinstance(step, ModelStep):
                 with at_file(step.target):
-                    yield Path(step.target).name, load_model(step.target, *step_model(step.options))
+                    yield Path(step.target).name, step.load()
 
     def models(self):
         """(package, step, model) for every model step, in run order."""
         for name in self.packages:
-            for step in self.declarations.packages[name].steps:
-                if step.kind == "model":
-                    yield name, step, self.compiled(step)[0]
+            for step in self.declarations.packages[name].models:
+                yield name, step, self.compiled(step)[0]
 
     def step(self, name: str, models_only: bool = True) -> tuple[PackageDecl, StepDecl]:
         """The step called `name`: its label (a model's name, a python step's function), or
@@ -524,11 +463,11 @@ class Project:
             (self.declarations.packages[p], s)
             for p in self.packages
             for s in self.declarations.packages[p].steps
-            if s.kind == "model" or not models_only
+            if isinstance(s, ModelStep) or not models_only
         ]
         found = [(pkg, s) for pkg, s in every if name in (s.label, f"{pkg.name}.{s.label}")]
         if not found:  # a model may go by another name than its step's
-            found = [(pkg, s) for pkg, s in every if s.kind == "model" and self.compiled(s)[0].name == name]
+            found = [(pkg, s) for pkg, s in every if isinstance(s, ModelStep) and self.compiled(s)[0].name == name]
         if len(found) != 1:
             have = sorted(f"{p.name}.{s.label}" for p, s in (found or every))
             raise KeyError(f"{'no step' if not found else 'several steps'} called {name!r}; have {have}")
@@ -538,12 +477,10 @@ class Project:
         """The memory budget of a step, in MB: its own chunk_mb, else the project's (None: unlimited)."""
         return step.options.get("chunk_mb", self.decl.chunk_mb)
 
-    def compile_variant(self, model: ChoiceModel, step: StepDecl):
+    def compile_variant(self, model: ChoiceModel, step: ModelStep):
         """The step's spec changed (a sample of another size), compiled with the step's coefficients."""
-        compiled = compile_any(
-            model, _logsum_models(model, self.declarations.packages[step.package], self.decl.constants)
-        )
-        return scenario_coefficients(self.decl.scenario, step, compiled)
+        pkg = self.declarations.packages[step.package]
+        return compile_any(model, _logsum_models(model, pkg, self.decl.constants))
 
     def model(self, name: str, sample: int | str | None = None, shadow: Any = "run") -> "ModelCall":
         """Compute the utilities of one model on the tables as they stand, with nothing drawn, logged or changed
@@ -560,6 +497,14 @@ class Project:
         from .call import open_call  # here to avoid an import cycle
 
         return open_call(self, name, sample, shadow)
+
+    def explain(self, model: str, top: int = 2, **where) -> "Explanation":
+        """Why the choosers of a model chose what they chose: `project.explain("tour_mode_choice", option="BIKE")`.
+        where filters as `project.log.where` does. Reasons the run did not keep (`save: reasons:`) are worked out
+        now, from its tables (core.why)."""
+        from .why import explain
+
+        return explain(self, self.log.where(model=model, **where), top)
 
     # ---------------------------------------------------------------- running
     def simulate(self, mode: str = "micro") -> None:
@@ -737,9 +682,9 @@ class Project:
         self._walk(self.plan, at, len(self.plan), mode)
         return self
 
-    def reasons_setting(self, step: StepDecl) -> Reasons:
-        """Whose reasons a model step logs: --option log.reasons, else the model's own
-        reasons:, else project.yaml's log: reasons:, else none."""
+    def reasons_setting(self, step: ModelStep) -> Reasons:
+        """Whose reasons a model step logs: --option save.reasons, else the model's own
+        reasons:, else project.yaml's save: reasons:, else none."""
         model = self.compiled(step)[0]
         own = (
             model.spec.reasons
@@ -748,9 +693,9 @@ class Project:
             if isinstance(model, ChoiceModel)
             else None
         )
-        return self.reasons_override or own or self.decl.reasons
+        return self.reasons_override or own or self.decl.save.reasons
 
-    def reasons_scope(self, step: StepDecl) -> Scope:
+    def reasons_scope(self, step: ModelStep) -> Scope:
         return Scope(self.reasons_setting(step), self.world)
 
     def _run_logged(self, pkg: PackageDecl, i: int, mode: str) -> ChoiceResult | None:
@@ -772,38 +717,7 @@ class Project:
         return result
 
     def _run_step(self, pkg: PackageDecl, step: StepDecl, mode: str) -> ChoiceResult | None:
-        ctx = StepContext(self, pkg, step, mode)
-        if step.kind == "python":
-            c = self.contract(step)
-            ctx = replace(ctx, contract=c)
-            try:
-                if self.team.alone:
-                    self._run_python(ctx)
-                else:
-                    self._run_python_in_team(ctx)
-            except (DataError, pl.exceptions.ColumnNotFoundError) as exc:
-                raise self._left_out_python(step, c, exc) from exc
-            return None
-        if step.kind == OD_MATRICES:
-            self._run_od(ctx)
-            return None
-        with (
-            chunked(step.options.get("chunk_mb", self.decl.chunk_mb)),  # a step's own budget wins
-            gated(f"{pkg.name}.{step.label}"),  # and its kind binds models through the chunker only
-            choosing(self.decl.method),
-            logging_reasons(self.reasons_scope(step)),
-            skipping(self.skip if self.skip.limit.on else None),
-        ):
-            try:
-                result = self._run_model(ctx)
-            except NoAlternative as exc:
-                raise self._explain_stop(exc) from None
-            except (DataError, pl.exceptions.ColumnNotFoundError) as exc:
-                raise self._left_out(pkg, step, exc) from exc
-            finally:
-                self.skip.flush()
-            self.skip.remove()  # the households this step skipped leave every table
-            return result
+        return step.run(StepContext(self, pkg, step, mode))
 
     def _explain_stop(self, exc: NoAlternative, reason: str | None = None) -> NoAlternative:
         """The error of a model that stops on choosers with no available alternative or blank
@@ -924,40 +838,6 @@ class Project:
             self.world.restore(world)
             self._views, self._extra = views, extra
 
-    def _run_od(self, ctx: "StepContext") -> None:
-        step = ctx.step
-        o = step.options
-        where = f"{ctx.package.name}.{step.label}"
-        skims = self.world.current_skims()
-        if skims is None:
-            raise DataError(f"{where}: needs the skims for its zone order; the project has none")
-        table = o["from"]
-        if table not in self.declarations.entities:
-            raise SpecError(f"{where}: from: {table!r} is not a declared table")
-        key = self.declarations.entities[table].key
-        modes = None
-        if o.get("mode"):
-            model = o["mode"]
-            if model not in self.log.models:
-                raise DataError(f"{where}: mode model {model!r} has no choices in the log; run it before this step")
-            df = self.log.choices(model).filter(pl.col("run") == self.run_id)  # its partition alone
-            if not df.height:
-                raise DataError(f"{where}: mode model {model!r} made no choices")
-            modes = self.log.labelled(df).select("key", pl.col("label").alias("mode"), "weight")
-        large = skims.large_at if isinstance(skims, TwoZoneSkims) else None  # two zone levels: sum to the large zones
-        raw = sum_trips(
-            where,
-            step.target,
-            ctx.table(table),
-            key,
-            o,
-            modes,
-            np.asarray(skims.zone_ids),
-            whole=None if large is None else (np.asarray(skims.whole.zone_ids), large),
-        )
-        raw = self.team.sum(f"{OD_SUM}{step.target}", raw)  # every block's households
-        self.keep_matrices(step, raw)
-
     def keep_matrices(self, step: StepDecl, raw: OdMatrices) -> None:
         """The matrices of an od_matrices step, once every household's trips are added up: scaled by the share
         of households sampled, averaged over a loop's iterations, and kept for the steps that read them."""
@@ -986,123 +866,6 @@ class Project:
         p.world.skim_catalog, p.world.zones = self.world.skim_catalog.copy(), self.world.zones
         return p
 
-    def _run_model(self, ctx: "StepContext") -> ChoiceResult | None:
-        step = ctx.step
-        model, compiled = self.compiled(step)
-        snap = self.world.snapshot()
-        if "kind" in step.options:  # an extension's model kind runs the project's spec
-            result = find_kind(step.options["kind"]).run(ctx, model, compiled)
-            if result is None:  # the kind wrote columns; nothing was chosen
-                return None
-        elif isinstance(model, ExtensionModel):
-            raise SpecError(f"{model.name}: {step.target} is run by a model kind; name one with kind: in the step")
-        elif isinstance(model, EntityChoice):
-            result = run_entity(
-                model,
-                compiled,
-                snap,
-                ctx.table(model.chooser),
-                ctx.table(model.alternatives),
-                self.world,
-                streams=self.streams,
-                kind=ctx.mode,
-                table=ctx.table,
-                solve=Solve.of_step(step.options, model.name),
-                start=_entity_start(ctx.iteration_before(model.name)) if model.shadow_pricing is not None else None,
-            )
-        elif "shadow_pricing" in (step.options.get("with") or {}):
-            if model.alternatives_from is None or model.sequence is not None:
-                raise SpecError(
-                    f"{model.name}: with: shadow_pricing: is for a destination model (alternatives_from: zones)"
-                )
-            if ((step.options.get("with") or {}).get("shadow_pricing") or {}).get("method") is None:
-                raise SpecError(
-                    f"{model.name}: with: shadow_pricing: on a model step runs the core's expected method, which is "
-                    f"opt-in: say method: expected. ActivitySim's methods run with kind: activitysim.location"
-                )
-            result = expected.solve(ctx, model, compiled, Solve.of_step(step.options, model.name))
-        elif model.sequence is not None and model.sequence.timetable is None:
-            result = self._run_plain_rounds(model, compiled, ctx)
-        else:
-            chooser = model.choosers
-            if chooser not in self.declarations.entities:
-                raise SpecError(f"{model.name}: chooser {chooser!r} is not a declared entity")
-            entity = (
-                model.alternatives_from
-                if model.alternatives_table is None and model.alternatives_from in self.declarations.entities
-                else None
-            )
-            if model.sequence is not None:
-                prep = ctx.prepare(model)
-                result = self._run_rounds(model, compiled, snap, prep.for_rounds(entity), prep.rows, ctx)
-            else:
-                result = ctx.run(model, compiled, entity=entity)
-        self.log.record(
-            run=self.run_id,
-            model=result.model,
-            chooser=result.chooser,
-            keys=result.keys,
-            options=result.options,
-            prob=result.prob,
-            logsum=result.logsum,
-            weight=result.weight,
-            labels=result.labels,
-            alternatives=result.alternatives,
-            kind=result.kind,
-            reasons=result.reasons,
-            margin=result.margin,
-        )
-        self.results[result.model] = result.summary()
-        if "as" in step.options:
-            if ctx.mode != "micro":
-                raise SpecError(
-                    f"{result.model}: 'as:' makes a column, which needs one choice per chooser "
-                    f"(micro mode); read log.view() for fractional runs"
-                )
-            spec = step.options["as"]
-            column, label = (spec, None) if isinstance(spec, str) else next(iter(spec.items()))
-            label = None if label is None else str(label)  # as: {cars: 0} names alternative 0
-            if label is not None and label not in (result.labels or []):
-                raise SpecError(f"{result.model}: 'as: {{{column}: {label}}}' names an option the model does not have")
-            e = self.declarations.entities[result.chooser]
-            v = choice_column(result.keys, result.options, result.labels, column)  # from the result, not the log
-            if label is not None:  # as: {relocating: move} -> True / False
-                v = v.with_columns(pl.col(column) == (int(label) if v[column].dtype.is_integer() else label))
-            v = v.rename({"key": e.key})
-            if column in e.attrs:  # a declared column is stored, so formulas over it see it
-                self.world.update(result.chooser, v)
-            else:  # kept for the run, in the columns steps attached; view fills in a flag's rows with no choice
-                self._views.setdefault(result.chooser, {})[column] = (result.model, label)
-                self.attach(result.chooser, v)
-        if "link" in step.options:
-            if ctx.mode != "micro":
-                raise SpecError(f"{result.model}: 'link:' moves each chooser to one entity, which needs micro mode")
-            link = self.declarations.link(result.chooser, step.options["link"])
-            if link is None:
-                raise SpecError(f"{result.model}: link {step.options['link']!r} is not declared on {result.chooser}")
-            if link.target != result.alternatives:
-                raise SpecError(
-                    f"{result.model}: link {link.name} goes {link.source} -> {link.target}, "
-                    f"but the model has {result.chooser} choosing {result.alternatives}"
-                )
-            if len(result.keys):
-                current = (
-                    self.world.snapshot()
-                    .columns(link.source, set())
-                    .select(
-                        pl.col(self.declarations.entities[link.source].key).alias("key"), pl.col(link.name).alias("cur")
-                    )
-                )
-                moved = (
-                    pl.DataFrame({"key": result.keys, "new": result.options})
-                    .join(current, on="key", how="left")
-                    .filter(pl.col("cur").is_null() | (pl.col("cur") != pl.col("new")))
-                )
-                self.world.link(link.id, moved["key"].to_numpy(), moved["new"].to_numpy())
-        if "then" in step.options:
-            ctx.package.function(step.options["then"])(replace(ctx, contract=self.contract(step)), result)
-        return result
-
     def key_maker(self, step: StepDecl, entity: str) -> int:
         """The step's digit in the keys it makes for `entity` from parent rows: its place
         among the loaded packages' steps that may add rows of the entity, in the order
@@ -1111,119 +874,27 @@ class Project:
         makers = self._key_makers.get(entity)
         if makers is None:
             makers = self._key_makers[entity] = [
-                st for name in self.packages for st in self.declarations.packages[name].steps if self._adds(st, entity)
+                st
+                for name in self.packages
+                for st in self.declarations.packages[name].steps
+                if entity in st.adds(self.declarations)
             ]
         for digit, st in enumerate(makers):
             if st is step:
                 return digit
         raise SpecError(
             f"{step.package}.{step.label}: makes keys for {entity!r}, but does not say it adds its rows: a python "
-            f"step names {entity} under writes:, and a model kind's writes() returns {{{entity!r}: ['*']}}"
+            f"step names {entity} under writes:, and a model kind in what its writes() returns"
         )
-
-    def _adds(self, step: StepDecl, entity: str) -> bool:
-        """Whether the step may add rows of the entity, from its writes: or its kind."""
-        if step.kind == "python" or "then" in step.options:
-            if entity in contract(self.declarations, step, "")[0].rows:
-                return True
-        if step.kind == "model" and "kind" in step.options:
-            kind = find_kind(step.options["kind"])  # a kind that fails is an error here, not "adds nothing"
-            wrote = kind.touches("writes", load_model(step.target), step.options.get("with") or {})
-            return "*" in (wrote.get(entity) or [])
-        return False
 
     def contract(self, step: StepDecl) -> Contract:
         """What a python step or a then: hook may touch, from its reads: and writes:."""
         pkg = self.declarations.packages[step.package]
         where = f"{pkg.name}.steps[{next(i for i, s in enumerate(pkg.steps) if s is step)}]"
-        c, problems = contract(self.declarations, step, where)
+        c, problems = step.contract(self.declarations, where)
         if problems:
             raise SpecError("\n  ".join(problems))
         return c
-
-    def _run_python_in_team(self, ctx: "StepContext") -> None:
-        """A python step in a block of a run in blocks (core.blocks.make_plan has refused every one a block cannot
-        run). One that writes skims, or changes nothing in the world (it writes a file, such as the trip matrices), is
-        put off until every block has finished; any other runs on the block's own households."""
-        c = ctx.contract
-        assert c is not None
-        if joins_blocks(ctx.step):
-            self._run_python(ctx)  # on this block's households; the combine phase joins what it wrote
-        elif c.skims:
-            self._skims_once(ctx)
-        elif not (c.written() or c.measures or c.log):
-            self.team.once(f"step {ctx.package.name}.{ctx.step.label}", lambda: self._run_python(ctx))
-        else:
-            self._run_python(ctx)
-
-    def _skims_once(self, ctx: "StepContext") -> None:
-        """A step that writes skims (a loop's road assignment): a block puts it off (core.blocks runs it once, with the
-        whole region's matrices, after every block)."""
-        self.team.once(f"step {ctx.package.name}.{ctx.step.label}", lambda: self._run_python(ctx))
-
-    def _run_python(self, ctx: "StepContext") -> None:
-        """A python step: a table step when its first argument names a table it reads,
-        otherwise a step-object step that gets the step."""
-        ext_step = find_step(ctx.step.options["use"]) if "use" in ctx.step.options else None
-        fn: Any = ext_step.run if ext_step is not None else ctx.package.function(ctx.step.target)
-        c = ctx.contract
-        assert c is not None
-        params = list(inspect.signature(fn).parameters)
-        if not params or params[0] not in self.declarations.entities or params[0] not in c.reads:
-            fn(ctx)
-            return
-        wrong = [p for p in params if p not in self.declarations.entities or p not in c.reads]
-        if wrong:
-            raise SpecError(f"{c.where}: a table step takes the tables under reads:; {wrong} are not among them")
-        out = fn(**{p: ctx.table(p) for p in params})
-        if isinstance(out, pl.DataFrame):
-            tables = c.written()
-            if len(tables) != 1 or c.measures or c.log:
-                raise SpecError(
-                    f"{c.where}: returns one table, but writes: names {tables or 'none'}; a table step that "
-                    f"writes columns of several tables returns {{table: frame}}"
-                )
-            out = {tables[0]: out}
-        if not isinstance(out, dict) or not all(isinstance(v, pl.DataFrame) for v in out.values()):
-            raise SpecError(f"{c.where}: a table step returns a frame, or {{table: frame}}")
-        for table, df in out.items():
-            self._write_table(ctx, c, table, df)
-
-    def _write_table(self, ctx: "StepContext", c: Contract, table: str, df: pl.DataFrame) -> None:
-        """A table step's columns: declared ones are stored, others last the run."""
-        ent = self.declarations.entities.get(table)
-        if ent is None or table not in c.written():
-            raise SpecError(f"{c.where}: returns columns of {table!r}, which is not under writes:")
-        if ent.key not in df.columns:
-            raise SpecError(f"{c.where}: returns {table} without its key column {ent.key!r}")
-        if table in c.rows:  # written whole: its stored columns, and the new ones
-            if c.columns_read(table) is None:
-                have = set(ctx.table(table).columns)
-            else:  # read by column: the table's columns, without reading them all
-                extra = self._extra.get(table)
-                have = {
-                    ent.key,
-                    WEIGHT,
-                    *ent.attrs,
-                    *ent.derived,
-                    *(link.name for link in self.declarations.one_links(table)),
-                }
-                have |= {*self._views.get(table, ()), *(extra.columns if extra is not None else ())}
-            keep = [col for col in df.columns if col in ent.attrs or col not in have]
-        else:
-            wanted = c.columns[table]
-            missing = sorted(wanted - set(df.columns))
-            if missing:
-                raise SpecError(
-                    f"{c.where}: writes {', '.join(f'{table}.{m}' for m in missing)} but does not return it"
-                )
-            keep = [col for col in df.columns if col in wanted]
-        stored = [col for col in keep if col in ent.attrs or col == "weight"]
-        temporary = [col for col in keep if col not in stored]
-        if stored:
-            self.world.update(table, df.select(ent.key, *stored))
-        if temporary:
-            self.attach(table, df.select(ent.key, *temporary))
 
     def _prepare(self, model: ChoiceModel, ctx: "StepContext", snap, df: pl.DataFrame | None = None) -> pl.DataFrame:
         """The choosers (df, or the whole table) with the columns in the model's prepare: block, for this
@@ -1397,7 +1068,9 @@ class Project:
             pkg = self.declarations.packages[name]
             if pkg.summaries:
                 given = (merged or {}).get(name)
-                out[name] = compute_all(pkg, self.summary_table, self.world.current_skims(), given)
+                out[name] = compute_all(
+                    pkg, self.summary_table, self.world.current_skims(), given, self.declarations.constants
+                )
         return out
 
     def summary_table(self, s: Summary, name: str) -> pl.DataFrame:
@@ -1412,15 +1085,15 @@ class Project:
     def run_once(self, pkg: PackageDecl, step: StepDecl, mode: str = "micro") -> None:
         """A python step that changes nothing in the world, run on its own: what a run in blocks puts off until
         every block has finished (core.blocks)."""
-        ctx = replace(StepContext(self, pkg, step, mode), contract=self.contract(step))
-        self._run_python(ctx)
+        assert isinstance(step, PythonStep)
+        step.call(replace(StepContext(self, pkg, step, mode), contract=self.contract(step)))
 
     # ---------------------------------------------------------------- storage
     def save(self, folder: str | Path | None = None, reuse: Any = None, final: bool = True) -> Path:
         """The world, the choice log and the view columns, so a run can be
         queried later (choicegraph explain) without running it again, the run's
         summaries as outputs/<package>/summaries/<name>.csv, each step's time and memory as steps.csv,
-        and graph.html. With outputs: saved_run: false, the world and
+        and graph.html. With save: {state: false}, the world and
         the choices are left out. Shadow prices always go in
         state/shadow_prices/<model>.parquet, for a later run to start from.
         reuse: what core.checkpoints keeps of the checkpoint before, so tables a step did not
@@ -1433,7 +1106,7 @@ class Project:
         folder = self.run_dir if folder is None else Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
         where = Layout(folder, flat=not (final and self._upto is None))
-        if self.outputs.saved_run:
+        if self.save_state:
             self.world.save(where.world, reuse)
             self.log.save(where.log, link=reuse is not None, record=where.record)
         else:
@@ -1468,7 +1141,7 @@ class Project:
                     "warm_start": None if self.warm is None else self.warm.record(),  # where the loop started
                     "warm_prices": None if self.warm_prices is None else str(self.warm_prices),  # where prices started
                     "extends": [layer.label for layer in self.decl.chain[1:]],  # the projects this one extends
-                    "saved_run": self.outputs.saved_run,
+                    "saved_run": self.save_state,
                     "options": self.options,
                     "option_sources": {
                         k: "--option" if k in self.data_options else self.decl.option_sources.get(k, "--option")
@@ -1562,7 +1235,7 @@ class Project:
 
         team: a block of a run in blocks (core.blocks.BlockTeam): the project then holds the block's share of the
         households only, its log starts empty (the choices before the checkpoint stay in the checkpoint's log),
-        and what it saves has the world and the log, whatever outputs: saved_run says.
+        and what it saves has the world and the log, whatever save: {state:} says.
 
         shared: the same for a project that holds every household (the shared phase of a pass, core.passes): its log starts empty.
         keep_log: a block whose log carries on from the checkpoint's (hard links to its files), for a step that reads
@@ -1580,7 +1253,8 @@ class Project:
             if project._upto is None:
                 raise SpecError(
                     f"cannot resume {folder}: it is a finished run, with nothing left to run. "
-                    f"run_until(name, save=folder) saves a checkpoint to resume"
+                    f"Run the project with --checkpoint all to save checkpoints that a later run can start --from "
+                    f"(in Python, run_until(name, save=folder) saves one)"
                 )
             if project._upto[1]:
                 raise SpecError(
@@ -1614,7 +1288,7 @@ class Project:
         meta = json.loads((folder / "run.json").read_text())
         if not meta["saved_run"]:
             raise DataError(
-                f"{folder} was run with outputs: saved_run: false, so it has no world or choices to read; "
+                f"{folder} was run with save: {{state: false}}, so it has no world or choices to read; "
                 f"its tables, summaries and matrices are in the folder"
             )
         kept = folder / runs.CONFIG  # a checkpoint is read against the live project, whose edits resume checks
@@ -1625,6 +1299,7 @@ class Project:
                 use,
                 flow=meta.get("flow"),
                 scenario=meta.get("scenario"),
+                seed=meta.get("seed"),  # the run may have been given --seed
             ),
             meta["packages"],
             meta["run_id"],
@@ -1632,8 +1307,9 @@ class Project:
             run_dir=run_dir,
             **meta["options"],
             **({SKIP_OPTION: meta[SKIP_OPTION]} if meta.get(SKIP_OPTION, "none") != "none" else {}),
-            **({} if team.alone and not shared else {SAVED_RUN_OPTION: True}),  # a block is merged from its files
+            **({} if team.alone and not shared else {STATE_OPTION: True}),  # a block is merged from its files
             team=team,
+            graph=None,  # nothing is built here, so nothing asks for it; the caller hands one over when it has it
         )
         catalog, zones = project.world.skim_catalog, project.world.zones  # from project.yaml's skims:
         here = Layout.of(folder)
@@ -1672,11 +1348,18 @@ class Project:
 
 
 def open(  # noqa: A001
-    root: str | Path, packages: list[str] | None = None, scenario: str | None = None, **options
+    root: str | Path,
+    packages: list[str] | None = None,
+    scenario: str | None = None,
+    flow: str | None = None,
+    seed: int | None = None,
+    **options,
 ) -> Project:
     """Load a project folder: its packages, its data and an empty log. scenario: a file of scenarios/ to apply
-    (core.scenarios), as `run --scenario` does."""
-    return Project(ProjectDecl.load(root, scenario=scenario), packages, **options)
+    (core.scenarios), as `run --scenario` does. flow: which flow of run: to take, as `run --flow` does.
+    seed: the seed of the random draws, instead of project.yaml's, as `run --seed` does.
+    options: the project's own, as `run --option` gives them; one the project does not take is an error."""
+    return Project(ProjectDecl.load(root, flow=flow, scenario=scenario, seed=seed), packages, **options)
 
 
 class _LoopState:
@@ -1724,12 +1407,3 @@ def resume(folder: str | Path, into: str | Path | None = None) -> Project:
     """A project that carries on from a checkpoint saved with run_until(name, save=folder):
     .finish() runs the rest and equals a run that never stopped. See Project.resume."""
     return Project.resume(folder, into)
-
-
-def _entity_start(before) -> tuple[np.ndarray, np.ndarray] | None:
-    """A choice among entities in a loop starts from the prices its iteration before found (alternative keys and
-    prices), so a later iteration needs few rounds; None in the first iteration and outside a loop."""
-    cap = None if before is None else before.capacity
-    if cap is None or before.alt_ids is None or len(before.alt_ids) != len(cap.constants):
-        return None
-    return np.asarray(before.alt_ids, np.int64), np.asarray(cap.constants, float)

@@ -62,7 +62,12 @@ def test_each_schema_is_a_draft_7_schema_with_a_title():
         (
             {"model": "m", "unit": "t", "nestz": {}},
             "model",
-            "nestz: unknown key 'nestz'; the file takes allow_zero_probs, alternatives",
+            "nestz: unknown key 'nestz'; did you mean 'nests'?",
+        ),
+        (
+            {"model": "m", "unit": "t", "xyz": 1},
+            "model",
+            "xyz: unknown key 'xyz'; the file takes allow_zero_probs, alternatives",
         ),
         ({"package": "p", "skims": ["x"]}, "package", "skims: unknown key 'skims'"),
         (
@@ -74,8 +79,8 @@ def test_each_schema_is_a_draft_7_schema_with_a_title():
         ({"model": "m", "type": "activitysim.joint", "group": "g"}, "model", "needs member:"),
         ({"model": "m", "chooser": "firms", "alternatives": "zones"}, "model", "needs utility:"),
         ({"run": 3}, "project", "run: "),
-        ({"chunk_mb": 0}, "project", "chunk_mb: must be above 0"),
-        ({"log": {"reasons": "lots"}}, "project", "log.reasons: all, none, or a percent such as 1%"),
+        ({"steps": [{"model": "a.yaml", "chunk_mb": 0}]}, "package", "steps[0].chunk_mb: must be above 0"),
+        ({"save": {"reasons": "lots"}}, "project", "save.reasons: all, none, or a percent such as 1%"),
         (
             {"model": "m", "unit": "t", "type": "probit"},
             "model",

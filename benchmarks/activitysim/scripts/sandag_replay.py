@@ -31,6 +31,7 @@ import polars as pl
 
 import choicegraph
 from choicegraph.core.step_context import StepContext
+from choicegraph.core.steps import PythonStep
 from choicegraph.engine import SAMPLE_KEY
 from choicegraph.extensions.activitysim.cdap import cdap_rank
 from choicegraph.extensions.activitysim.generation import make_rows
@@ -138,11 +139,15 @@ class Replay:
         self._participants_set = False  # ActivitySim's joint tour participants are in the world
         ids = self.ref.root / "households" / "initialize_households.parquet"
         self.cg = choicegraph.open(
-            PROJECT, data_dir=str((repo / "data").resolve()), skim_store=str(store), households=str(ids.resolve())
+            PROJECT, inputs=str((repo / "data").resolve()), skims=str(store), sample=str(ids.resolve())
         )
         self.packages = self.cg.declarations.packages
         for s in self.packages["activitysim"].steps:  # zone columns, checked on their own
-            if s.kind == "python" and "zones" in str(s.options.get("writes")) or "accessibility_" in str(s.label):
+            if (
+                isinstance(s, PythonStep)
+                and "zones" in str(s.options.get("writes"))
+                or "accessibility_" in str(s.label)
+            ):
                 self.cg._run_step(self.packages["activitysim"], s, "micro")
         self._draws()
 
@@ -300,7 +305,7 @@ class Replay:
     def python(self, target: str) -> None:
         """Run a Python step of the project."""
         pkg = self.packages["activitysim"]
-        step = next(s for s in pkg.steps if s.kind == "python" and s.target == target)
+        step = next(s for s in pkg.steps if isinstance(s, PythonStep) and s.target == target)
         self.cg._run_step(pkg, step, "micro")
 
     def run(self, label: str, draws) -> None:
@@ -556,7 +561,7 @@ def operating_cost(run: Replay, name: str) -> tuple[int, int]:
     step_name = "adjust_auto_operating_cost"
     run.before(step_name)
     pkg = run.packages["activitysim"]
-    step = next(s for s in pkg.steps if s.kind == "python" and name in str(s.label))
+    step = next(s for s in pkg.steps if isinstance(s, PythonStep) and name in str(s.label))
     run.cg._run_step(pkg, step, "micro")
     ours = run.cg.world.snapshot().raw("vehicles").select("vehicle_id", ours="auto_operating_cost")
     got = ours.join(run.ref.table("vehicles", step_name), on="vehicle_id")
@@ -698,7 +703,7 @@ def school_escorting(run: Replay, model: str) -> tuple[int, int]:
     run = Replay(*run.paths)
     run.before(step_name)
     cg, pkg = run.cg, run.packages["activitysim"]
-    python = {s.target: s for s in pkg.steps if s.kind == "python"}
+    python = {s.target: s for s in pkg.steps if isinstance(s, PythonStep)}
     cg._run_step(pkg, python["activitysim.school_escort_participants"], "micro")
     theirs = run.ref.table("households", step_name)
     n, differ = 0, 0

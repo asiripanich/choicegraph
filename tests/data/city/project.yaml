@@ -1,9 +1,8 @@
 # A small synthetic city for the tests: one year of travel, land use and housing. Data is made by data.py.
 name: city
-packages: [travel, landuse, housing]
 seed: 42
 data: data.py:build
-log:
+save:
   reasons: all          # small enough to keep every reason, for `choicegraph explain`
 options:
   households: 3000       # micro population size (rows); segment_size > 1 makes weighted rows

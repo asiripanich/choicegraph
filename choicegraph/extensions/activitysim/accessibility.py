@@ -28,9 +28,7 @@ from dataclasses import replace
 import numpy as np
 import polars as pl
 
-from ...core.extensions import Kind
-from ...engine import CompiledModel
-from ...spec import SpecError
+from choicegraph.extend import CompiledModel, Kind, SpecError, never
 
 
 def accessibility(step, model, compiled):
@@ -54,9 +52,9 @@ def accessibility(step, model, compiled):
     return None
 
 
-def writes(model, options) -> dict[str, list[str]]:
+def writes(model, options) -> list[str]:
     """The columns the step makes, for lint and the graph."""
-    return {model.choosers: [a.name for a in model.alternatives]}
+    return [f"{model.choosers}.{a.name}" for a in model.alternatives]
 
 
-KIND = Kind(run=accessibility, writes=writes, chooses=False)
+KIND = Kind(run=accessibility, writes=writes, chooses=False, meets=never)

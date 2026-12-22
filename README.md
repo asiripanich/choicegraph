@@ -27,12 +27,12 @@ San Francisco, 1,000 of its 5,000 households) on choicegraph's models.
 
 ```
 pip install choicegraph
-choicegraph new myregion --from mtc          # a copy of the MTC starter, yours to edit
+choicegraph new myregion --from mtc          # extends the MTC starter; holds what you change
 cd myregion/inputs
 B=https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data
 curl -fsSLO $B/land_use.csv -O $B/households.csv -O $B/persons.csv -O $B/skims.omx   # 4.7 MB
 cd ..
-choicegraph run . --option households=1000   # about a minute; the first run compiles its kernels
+choicegraph run . --sample 1000   # about a minute; the first run compiles its kernels
 ```
 
 The first run is slower because it compiles the models'
@@ -56,7 +56,8 @@ choicegraph graph . -o model.html                         # draw the model syste
 | install, or get the road assignment (AequilibraE) | [Install](https://cg.amarin.dev/install.html) |
 | run a demand and supply loop | [Run the MTC loop example](https://cg.amarin.dev/mtc-loop.html) |
 | run a whole region in a fixed amount of memory | [Workers, memory and chunks](https://cg.amarin.dev/workers-memory-chunks.html): `--memory 16`, `--workers 4` |
-| write or change a model | [Writing a model](https://cg.amarin.dev/models/) |
+| change a setting, a coefficient or a model of the starter | [Make it yours](https://cg.amarin.dev/quickstart.html#make-it-yours) |
+| write a model | [Writing a model](https://cg.amarin.dev/models/) |
 | change choicegraph's own code | [Developer guide](https://cg.amarin.dev/develop/) |
 
 Starters for ActivitySim's MTC, SANDAG and MWCOG examples ship with the package

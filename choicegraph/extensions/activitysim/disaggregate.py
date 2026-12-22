@@ -4,19 +4,19 @@ compute_disaggregate_accessibility and the merge of the results onto the househo
 A project lists it after the zone accessibility, with its settings under with: (ActivitySim's
 disaggregate_accessibility.yaml):
 
-    - use: activitysim.disaggregate_accessibility
-      with:
-        templates:                      # one row per made-up household, person and tour
-          households: models/proto_households.csv
-          persons: models/proto_persons.csv
-          tours: models/proto_tours.csv
-        origins: {link: households.home_zone_id, size: 5000, weight: TOTPOP}
-        destinations: 0.5               # DESTINATION_SAMPLE_SIZE
-        columns:                        # households column: whose logsums it averages
-          workplace_location_accessibility: {step: workplace_location}
-          shopping_accessibility: {step: non_mandatory_tour_destination, where: {tour_type: shopping}}
-        merge_on: [auto_ownership_input, income_segment]   # MERGE_ON's by, besides the zone
-        nearest: {skim: DIST, period: MD}                  # NEAREST_METHOD skims
+    # models/disaggregate_accessibility.yaml
+    with:
+      templates:                      # one row per made-up household, person and tour
+        households: proto_households.csv
+        persons: proto_persons.csv
+        tours: proto_tours.csv
+      origins: {link: households.home_zone_id, size: 5000, weight: TOTPOP}
+      destinations: 0.5               # DESTINATION_SAMPLE_SIZE
+      columns:                        # households column: whose logsums it averages
+        workplace_location_accessibility: {step: workplace_location}
+        shopping_accessibility: {step: non_mandatory_tour_destination, where: {tour_type: shopping}}
+      merge_on: [auto_ownership_input, income_segment]   # MERGE_ON's by, besides the zone
+      nearest: {skim: DIST, period: MD}                  # NEAREST_METHOD skims
 
 The templates are written in the project's own columns. Each template's key column is
 its table's key, and a column named after one of the table's links holds the template
@@ -48,7 +48,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from choicegraph.spec import SpecError
+from choicegraph.extend import SpecError
 
 KEYS = ("templates", "origins", "destinations", "columns", "merge_on", "nearest")  # its with:
 NEEDS = ("templates", "origins", "columns", "nearest")
@@ -77,7 +77,7 @@ def accessibility(ctx) -> None:
 
     n_zones = zones.height
     size = _sample_size(opts.get("destinations", 0), n_zones, where)
-    steps = {s.label: s for p in ctx.project.packages for s in decl.packages[p].steps if s.kind == "model"}
+    steps = {s.label: s for p in ctx.project.packages for s in decl.packages[p].models}
     per_household = []
     computed: dict[str, pl.DataFrame] = {}  # step -> its choosers' logsums: several columns can read one step
     for column, how in opts["columns"].items():
@@ -155,9 +155,9 @@ def _proto_population(ctx, sandbox, templates: dict, link, origins: np.ndarray, 
     for name, rel in templates.items():
         if name not in decl.entities:
             raise SpecError(f"{where}: templates: {name} is not a table entities.yaml declares")
-        path = ctx.package.find(rel)
+        path = ctx.file(rel)
         if path is None:
-            raise SpecError(f"{where}: templates: {rel} is not in the package (paths are from package.yaml's folder)")
+            raise SpecError(f"{where}: templates: {rel} is not in the package, beside the file that names it")
         read[name] = pl.read_csv(Path(path), comment_prefix="#")
     order = _order(decl, read, link.source, where)
     owner: dict[str, pl.DataFrame] = {}

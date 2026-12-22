@@ -19,7 +19,7 @@ you work; CI is the gate before merge.
 <details>
 <summary>Test tiers</summary>
 
-An unmarked test must finish its setup and call in 2 seconds, or it fails: speed it up or
+An unmarked test must do its setup and call in 3 seconds of CPU time, or it fails: speed it up or
 mark it `slow`. `benchmark` tests need data from outside the repository, such as the
 ActivitySim parity check and the memory ceiling test. `tests/conftest.py` explains the
 tiers.
@@ -29,9 +29,9 @@ tiers.
 <details>
 <summary>CI</summary>
 
-GitHub Actions runs on GitHub's own `ubuntu-latest` runners: lint on Python 3.11 and the tests on Python
-3.11, 3.12, 3.13 and 3.14 for every pull request. `scripts/container_checks.sh` runs the same lint and test
-jobs on your own machine.
+GitHub Actions runs on GitHub's own `ubuntu-latest` runners: lint and the tests on Python 3.11 for every pull request, and the tests on 3.11, 3.12, 3.13 and 3.14 on `main`.
+Before a release is uploaded to PyPI, its wheel is installed in a new environment and makes and lints a starter project.
+`scripts/container_checks.sh` runs the same lint and test jobs on your own machine.
 
 </details>
 

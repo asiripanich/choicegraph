@@ -1,13 +1,18 @@
 """Shadow prices for a zone model by the expected method, the core's own way to solve `shadow_pricing:`.
 
-The spec says what each zone supplies, by segment; the step says how to solve it:
+The spec says what each zone supplies, by segment, and how the prices are found:
 
-    - model: models/workplace_location.yaml
-      with: {shadow_pricing: {method: expected, max_iterations: 200, damping: 1.0, tolerance: 0.005}}
+    shadow_pricing:
+      method: expected
+      max_iterations: 200
+      damping: 1.0
+      tolerance: 0.005
+      segment: chooser.income_segment
+      supply: dest.TOTEMP
 
-The method is opt-in: a model step must say `method: expected` (ActivitySim's methods, in the
+The method is opt-in: without `method:` the model runs with no shadow prices (ActivitySim's methods, in the
 activitysim.location kind, stay the default for location models until this one gives the same zone shares on
-MTC). The other keys are optional, with the defaults shown.
+MTC). max_iterations, damping and tolerance are optional, with the defaults shown.
 
 How it works, in three parts:
 
@@ -18,7 +23,8 @@ How it works, in three parts:
 2. The prices move on the expected demand, the sum of every chooser's probabilities, by segment and zone:
    `price += damping * ln(supply / demand)`, the supply scaled to each segment's choosers. Nothing is re-run in
    these rounds and no draw is made, so a model with no sample finds the same prices whatever the seed. A zone
-   that supplies nothing is closed to its segment.
+   that supplies nothing is closed to its segment. Segments with the same supply in every zone (income groups that
+   compete for the same jobs) share it, and one price per zone: only the sum of their demand is held to it.
 3. The model runs once more with the final prices and chooses as any run does. Its sample model draws without
    them, so each chooser has the sample the prices were found on: with the prices in the sample model too (as
    ActivitySim's methods have them), the sample correction gives back part of each price, and on a small sample
@@ -27,7 +33,8 @@ How it works, in three parts:
 The result's `shadow` table (and `state/shadow_prices/<model>.parquet`) has the same columns as the ActivitySim
 methods': segment, zone, method, target (the supply scaled to the segment's choosers), modelled (the final run's
 choices), value (the price), iterations and converged (whether the expected demand came within `tolerance` of
-the supply in every zone that some chooser could reach).
+the supply in every zone that some chooser could reach). Of segments that share their supply, only the sums over
+them are comparable: each one's own choices follow the model, not the target.
 
 The spec's `balance:` says what the prices aim at. `match` (the default) gives each zone its share of the
 segment's choosers: the supply is scaled to the number choosing. `ceiling` treats the supply as a cap: a zone
@@ -68,7 +75,7 @@ class _Held:
     cols: (
         np.ndarray | None
     )  # (n, J) int32: the zone (a column of the prices) of each utility; None: every zone in order
-    labels: np.ndarray  # (n,) each chooser's segment, as text (codes once every segment is known)
+    labels: np.ndarray  # (n,) each chooser's segment, as text (the row of its prices once every segment is known)
     weight: np.ndarray  # (n,) float32
 
 
@@ -77,7 +84,7 @@ def solve(ctx, model, compiled, how: Solve, prepared=None) -> ChoiceResult:
     `prepared`: the step's rows, when the caller has made them ready already."""
     name, zones = model.name, model.alternatives_from
     if model.shadow_pricing is None:
-        raise SpecError(f"{name}: with: shadow_pricing: needs a shadow_pricing block (supply:, segment:) in the spec")
+        raise SpecError(f"{name}: the spec has no shadow_pricing: block (supply:, segment:)")
     if model.nests:
         raise SpecError(f"{name}: the expected method needs a multinomial model; this one has nests")
     project = ctx.project
@@ -97,15 +104,20 @@ def solve(ctx, model, compiled, how: Solve, prepared=None) -> ChoiceResult:
     keys = np.concatenate([part.keys for part in held]) if held else np.zeros(0, np.int64)
     order = np.argsort(keys)
     of = (keys[order], np.concatenate([p.labels for p in held])[order] if held else np.zeros(0, np.int32))
-    prices = ShadowPrices(zone_ids, segments, np.where(S > 0, 0.0, -np.inf))
+    group = _groups(S)  # the rounds have one row of prices per group of segments that share their supply
+    for part in held:
+        part.labels = group[part.labels]
+    shared = np.zeros((int(group.max(initial=-1)) + 1, len(zone_ids)))
+    shared[group] = S
+    prices = ShadowPrices(zone_ids, tuple(str(g) for g in range(len(shared))), np.where(shared > 0, 0.0, -np.inf))
     ceiling = model.shadow_pricing.balance == "ceiling"
     saved = _saved(ctx, name, segments, zone_ids, S, scaled=not ceiling)
     if saved is not None:
-        prices = _start_from(prices, saved)
+        prices = _start_from(prices, saved, dict(zip(segments, group.tolist(), strict=True)))
     converged, rounds, log = False, 0, []
     for rounds in range(1, how.max_iterations + 1):
         demand = team.sum("shadow: expected demand", _demand(held, prices.values))
-        gaps = _over_gaps(demand, S, prices.values) if ceiling else _off_gaps(demand, scaled(S, demand))
+        gaps = _over_gaps(demand, shared, prices.values) if ceiling else _off_gaps(demand, scaled(shared, demand))
         worst = float(gaps.max(initial=0.0))
         converged = worst <= how.tolerance
         log.append(
@@ -119,22 +131,30 @@ def solve(ctx, model, compiled, how: Solve, prepared=None) -> ChoiceResult:
         if converged:
             break
         if ceiling:
-            prices = _lowered(prices, demand, S, how.damping)
+            prices = _lowered(prices, demand, shared, how.damping)
         else:
-            prices = prices.update(demand, scaled(S, demand), how.damping)
+            prices = prices.update(demand, scaled(shared, demand), how.damping)
     ctx.record_shadow(name, METHOD, log)
     del held
     if not converged:
         warnings.warn(
             f"{name}: the expected method's demand is still more than {how.tolerance:.1%} off the supply after "
-            f"{how.max_iterations} rounds; with: {{shadow_pricing: {{max_iterations: ...}}}} gives it more",
+            f"{how.max_iterations} rounds; max_iterations: in its shadow_pricing: gives it more",
             stacklevel=2,
         )
-    prices = dataclasses.replace(prices, in_sample=False)  # the sample the prices were found on
+    # each segment has its group's prices; in_sample: the sample the prices were found on
+    prices = ShadowPrices(zone_ids, segments, prices.values[group], in_sample=False)
     final = prepared.run(compiled, entity=zones, shadow=prices)
     modelled = team.sum("shadow: modelled", _modelled(final, of, prices))
     target = S if ceiling else scaled(S, modelled)
     return dataclasses.replace(final, shadow=_frame(prices, target, modelled, rounds, converged))
+
+
+def _groups(supply: np.ndarray) -> np.ndarray:
+    """(segments,) each segment's group: segments with the same supply in every zone share it (the MTC work place
+    model's income groups, whose supply is every job), as the simulation method has them (location.py `_together`)."""
+    of: dict[bytes, int] = {}
+    return np.array([of.setdefault(row.tobytes(), len(of)) for row in supply], np.int32)
 
 
 def scaled(supply: np.ndarray, demand: np.ndarray) -> np.ndarray:
@@ -271,10 +291,10 @@ def _of_method(saved: pl.DataFrame, where: str) -> pl.DataFrame:
     return saved
 
 
-def _start_from(prices: ShadowPrices, saved: pl.DataFrame) -> ShadowPrices:
-    """The saved prices where they have the segment and zone; a closed zone stays closed."""
+def _start_from(prices: ShadowPrices, saved: pl.DataFrame, seg: dict[str, int]) -> ShadowPrices:
+    """The saved prices where they have the segment and zone; a closed zone stays closed. `seg` is the row of
+    `prices` of each segment; segments that share a row saved the same prices."""
     values = prices.values.copy()
-    seg = {s: i for i, s in enumerate(prices.segments)}
     pos = {int(z): j for j, z in enumerate(prices.zone_ids.tolist())}
     for s, z, v in saved.select("segment", "zone", "value").iter_rows():
         if s in seg and z in pos and np.isfinite(values[seg[s], pos[z]]) and np.isfinite(v):
@@ -337,7 +357,7 @@ def call_inputs(call, shadow, term=as_terms) -> dict:
         return {"shadow": shadow}
     if not isinstance(shadow, str) or shadow != "run":
         raise SpecError(f"{spec.name}: shadow= is 'run', None or shadow prices, not {shadow!r}")
-    if spec.shadow_pricing is None or "shadow_pricing" not in (call.step.options.get("with") or {}):
+    if spec.shadow_pricing is None or "shadow_pricing" not in call.step.options:
         return {}  # the step runs without prices
     project, name = call.project, spec.name
     result = project.results.get(name)
@@ -347,13 +367,13 @@ def call_inputs(call, shadow, term=as_terms) -> dict:
         path = Path(folder) / f"{name}.parquet"
         saved = pl.read_parquet(path) if path.exists() else None
     if saved is None or not saved.height:
-        call._note(
+        call.note(
             f"{name} asks for shadow prices and the run has none yet; "
             f"it has its utilities computed without them (shadow=None says so)"
         )
         return {}
     if "simulation" in saved["method"].unique().to_list():
-        call._note(
+        call.note(
             f"{name} used shadow_pricing: simulation, which moves some choosers again on streams of their own; "
             f"the call computes utilities for every chooser on the first sample and the final prices, so it is not their last choice"
         )

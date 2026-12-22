@@ -27,6 +27,8 @@ from choicegraph.core.extensions import find_step
 from . import accessibility, annotate, cdap, location, scheduling, segments
 from . import spec as imp
 from .configs import Configs
+from .outputs import STEPS as OUTPUTS
+from .outputs import add_outputs
 from .report import ModelLine, Report
 from .tables import TABLES, Tables, identity_targets, read_tables, self_reads, targets
 
@@ -63,6 +65,8 @@ def import_project(config_dirs: list, out: str | Path, name: str | None = None) 
 
     plan: list[tuple[str, str]] = []  # (ActivitySim's name, the extension's model)
     for asim in settings.get("models") or []:
+        if asim in OUTPUTS:  # made last (add_outputs)
+            continue
         if asim in wiring["covered"]:
             report.models.append(ModelLine(asim, "", 0, 0, f"covered: {wiring['covered'][asim]}"))
             continue
@@ -139,6 +143,7 @@ def import_project(config_dirs: list, out: str | Path, name: str | None = None) 
             steps.append({**step, **(over.get("step") or {})})
     _write_project(out, name, tables, written, steps, cfgs, notes, report)
     report.constants = cfgs.constants.finish(out)  # constants.yaml: the numbers the written files read as c.name
+    add_outputs(out, cfgs, settings, tables, written, report)
     report.write(out)
     return report
 
@@ -493,7 +498,7 @@ def import_model(
                 (folder / f"{model}_sample.yaml").write_text(imp.dump_yaml(sample.yaml))
         if over.get("logsum") is not None and part:  # a mandatory tour's logsum, computed for each tdd
             tables.alt_derived.setdefault("tdd_alts", {}).update(scheduling.tdd_columns(cfgs, list(over["parts"])))
-            if scheduling.logsum(got, yml, part):
+            if scheduling.logsum(got, yml, part, segments=cfgs.path(scheduling.SEGMENTS_FILE) is not None):
                 spec = over["logsum"]
                 extra = _logsum_columns(spec, tables, "person.household", unit)
                 block, _ = location.chooser_block(yml, cfgs, spec.get("chooser") or {}, extra, None, {}, unit=unit)
@@ -799,6 +804,25 @@ def _stub(path: Path, model: str, unit: str, why: str) -> None:
     path.write_text(yaml.dump({"model": model, "unit": unit, "not_imported": [why]}, sort_keys=False, width=110))
 
 
+def _by_name(models: Path, step: dict) -> str:
+    """The name package.yaml lists a step by. What the step says beyond its name goes to the top of
+    models/<name>.yaml: the model's spec, or a file of the step's own."""
+    model = str(step["use"]).partition(".")[2]
+    body = _data("models.yaml")["models"].get(model) or {}
+    spec = Path(str(step.get("spec", ""))).stem
+    name = spec if spec and "filter" not in body else model  # as core.decl.StepDecl.label
+    head = {
+        **({"use": model} if name != model else {}),
+        **({"spec": f"{spec}.yaml"} if spec and spec not in (name, body.get("spec")) else {}),
+        **({"with": step["with"]} if step.get("with") else {}),
+    }
+    if head:
+        file = models / f"{name}.yaml"
+        text = file.read_text() if file.exists() else ""
+        file.write_text(yaml.dump(head, sort_keys=False, width=110) + ("\n" + text if text else ""))
+    return name
+
+
 def _write_project(
     out: Path,
     name: str,
@@ -826,14 +850,19 @@ def _write_project(
     links = {t: set(e.get("links") or {}) for t, e in _data("entities.yaml")["entities"].items()}
     for table, columns in tables.columns.items():
         columns = [*columns, *(c for c in dict.fromkeys(tables.discovered.get(table, [])) if c not in columns)]
-        in_links = links.get(table, set()) | set((tables.inputs.get(table) or {}).get("links", {}).values())
+        ids = {f"{link}_id" for link in links.get(table, ())} - {
+            (_data("entities.yaml")["entities"].get(table) or {}).get("key")
+        }
+        in_links = links.get(table, set()) | ids | set((tables.inputs.get(table) or {}).get("links", {}).values())
         declared = [
             c
             for c in columns
             if c not in _annotated(tables, table) and c not in in_links and c not in tables.attached.get(table, ())
         ]
         key = declared[0] if declared else None
-        attrs = [c for c in declared[1:]] + [c for c in written.get(table, []) if c not in declared]
+        attrs: list | dict = [c for c in declared[1:]] + [c for c in written.get(table, []) if c not in declared]
+        if table == "households" and tables.draws:
+            attrs = {c: {"draw": {"normal": tables.draws[c]}} if c in tables.draws else None for c in attrs}
         entities[table] = {"key": key, "attrs": attrs}
         if derived.get(table):
             entities[table]["derived"] = derived[table]
@@ -849,16 +878,15 @@ def _write_project(
         "# columns of the input tables (settings.yaml input_table_list) and what models write on them\n"
         + yaml.dump({"entities": entities}, sort_keys=False, width=110)
     )
-    pkg = {
-        "package": "activitysim",
-        "description": "ActivitySim's models in the imported project's order",
-        "steps": steps,
-    }
-    (out / "packages" / "activitysim" / "package.yaml").write_text(yaml.dump(pkg, sort_keys=False, width=110))
+    (data / "package.yaml").write_text(
+        "# ActivitySim's models in the imported project's order. A step's settings and spec are in models/<step>.yaml.\n"
+        + yaml.dump(
+            {"steps": {"models": [_by_name(data / "models", step) for step in steps]}}, sort_keys=False, width=110
+        )
+    )
     project: dict = {
         "name": name,
-        "packages": ["activitysim"],
-        "seed": 0,
+        "run": ["activitysim"],
         "method": "monte_carlo",
         "inputs": tables.inputs,
     }
@@ -871,8 +899,7 @@ def _write_project(
             else []
         )
         if found:
-            project["skims"] = {"store": "{skim_store}", "omx": ["{data_dir}/" + f for f in found]}
-            tables.options["skim_store"] = "inputs/skims/base"
+            project["skims"] = {"store": "skims", "omx": found}
             report.notes.append(
                 f"network_los taz_skims is the pattern {omx}: it matched {', '.join(found)} next to the configs"
             )
@@ -881,13 +908,10 @@ def _write_project(
                 f"network_los taz_skims is the pattern {omx}: name the skims files under skims: in project.yaml"
             )
     elif isinstance(omx, str):
-        project["skims"] = {"store": "{skim_store}", "omx": "{data_dir}/" + omx}
-        tables.options["skim_store"] = "inputs/skims/base"
+        project["skims"] = omx
     los = cfgs.yaml("network_los")
     if int(los.get("zone_system") or 1) == 2:
         _two_zone(project, tables, cfgs, los, out, report)
-    project["options"] = tables.options
-    project["run"] = ["activitysim"]
     (out / "project.yaml").write_text(
         f"# imported from ActivitySim configs {', '.join(str(d) for d in cfgs.dirs)}; import_report.md says what is left\n"
         + yaml.dump(project, sort_keys=False, width=110)
@@ -902,17 +926,16 @@ from __future__ import annotations
 from choicegraph.twozone import write_two_zone_store
 
 
-def write_skims(world, table, *, project, data_dir, skim_store, zone_skims, ignore_skims, pair_skims):
+def write_skims(world, table, *, inputs, skims, zone_skims, ignore_skims, pair_skims):
     """The land use as it is; and, the first run, the skim stores."""
-    data = (project / data_dir).resolve()
-    store = project / skim_store
+    store = skims / "skims"
     if not (store / "small" / "manifest.json").exists():
         write_two_zone_store(
             store,
             table["zone_id"].to_numpy(),
             table["TAZ"].to_numpy(),
-            sorted(p for pattern in zone_skims for p in data.glob(pattern)),
-            {data / name: skims for name, skims in pair_skims.items()},
+            sorted(p for pattern in zone_skims for p in inputs.glob(pattern)),
+            {inputs / name: names for name, names in pair_skims.items()},
             ignore=ignore_skims,
         )
     return table
@@ -931,20 +954,18 @@ def _two_zone(project: dict, tables: Tables, cfgs: Configs, los: dict, out: Path
         pairs[name] = [c for c in header if c not in ("OMAZ", "DMAZ")]
         if not pairs[name]:
             report.notes.append(
-                f"maz_to_maz table {name}: name its skim columns under options.pair_skims in project.yaml"
+                f"maz_to_maz table {name}: name its skim columns under pair_skims in inputs.zones.args of project.yaml"
             )
     if (los.get("maz_to_maz") or {}).get("max_blend_distance"):
         report.notes.append("maz_to_maz max_blend_distance is not applied: choicegraph reads a pair's own value")
     zones = tables.inputs["zones"]
     zones["python"] = "adapters.py:write_skims"
-    zones["args"] = {k: "{" + k + "}" for k in ("data_dir", "skim_store", "zone_skims", "ignore_skims", "pair_skims")}
-    project["skims"] = {"store": "{skim_store}/large", "small_zones": "{skim_store}/small"}
-    tables.options.update(
-        skim_store="inputs/skims/base",
-        zone_skims=[omx] if isinstance(omx, str) else list(omx or []),
-        ignore_skims=[],
-        pair_skims=pairs,
-    )
+    zones["args"] = {
+        "zone_skims": [omx] if isinstance(omx, str) else list(omx or []),
+        "ignore_skims": [],
+        "pair_skims": pairs,
+    }
+    project["skims"] = {"store": "skims/large", "small_zones": "skims/small"}
     (out / "adapters.py").write_text(TWO_ZONE_ADAPTER)
     report.notes.append(
         "two zone system: the zones' TAZ column says each small zone's large zone; the first run writes both skim "
@@ -1209,6 +1230,6 @@ def annotate_tables(
         for parent, aggs in result.aggregates.items():
             out.setdefault(parent, {}).update(aggs)
         for column, stream in result.draws.items():
-            tables.inputs.setdefault("households", {}).setdefault("draw", {})[column] = {"normal": stream}
+            tables.draws[column] = stream
             tables.columns.setdefault("households", []).append(column)
     return out

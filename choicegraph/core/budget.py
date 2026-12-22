@@ -1,6 +1,6 @@
 """The memory budget of a run: how many blocks of households, and how many at once, fit in the memory the user gave.
 
-    memory: 16          in project.yaml, or `choicegraph run --memory 16`: GB of own memory for the run (or 16GB, or
+    memory: 16          in local.yaml, or `choicegraph run --memory 16`: GB of own memory for the run (or 16GB, or
                         80% of the machine's memory); the skims, which every process maps from the same files, are not counted
 
 With no budget the run is given the memory available when it starts, less a margin of 10% of the machine's memory. `pick` prefers one piece when its estimate fits.
@@ -22,7 +22,7 @@ import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
 
 from .. import _cores
 from ..data import DataError
@@ -166,7 +166,7 @@ def default_budget_gb() -> float | None:
 
 
 def parse_memory(value, where: str) -> float | None:
-    """`memory:` of project.yaml, or `--memory`, as GB of own memory: a number above 0 (`16`), `16GB`, or a percent
+    """`memory:` of local.yaml, or `--memory`, as GB of own memory: a number above 0 (`16`), `16GB`, or a percent
     of the machine's memory (`80%`). None when not given."""
     if value is None:
         return None
@@ -197,33 +197,36 @@ def parse_memory(value, where: str) -> float | None:
 
 # ----------------------------------------------------------------------------------------- counting
 def count_households(decl: ProjectDecl, options: dict) -> int | None:
-    """How many households a run will have, from the households file of inputs: and its `sample:`, without
+    """How many households a run will have, from the households file of inputs: and `sample:`, without
     loading it. None when the project does not say (an adapter or a data function makes the table)."""
     import polars as pl
 
-    from .inputs import fill, input_file
-    from .store import parse_sample
+    from .inputs import read_input, sample_file, table_file
+    from .options import SAMPLE_OPTION
+    from .store import HOUSEHOLDS, parse_sample
 
     options = {**decl.options, **options}  # project.yaml's options (through extends:), then --option on top
-    entry = decl.inputs.get("households")
+    entry = decl.inputs.get(HOUSEHOLDS)
     if entry is None or entry.file is None or entry.python is not None:
         return None
     try:
-        path = input_file(decl.root / fill(entry.file, options, "inputs.households"))
+        path = table_file(entry, decl.root, options)
         if not path.exists():
             return None
         if path.suffix == ".parquet":
             rows = int(pl.scan_parquet(path).select(pl.len()).collect().item())
         else:
             rows = int(pl.scan_csv(path, comment_prefix=entry.comment).select(pl.len()).collect().item())
-        if entry.has_sample:
-            wanted = parse_sample(fill(entry.sample, options, "inputs.households.sample"), "sample of households")
-            if isinstance(wanted, tuple):
-                rows = len(wanted)
-            elif isinstance(wanted, int):
-                rows = min(rows, wanted)
-            elif isinstance(wanted, float):
-                rows = min(rows, max(1, round(wanted * rows)))
+        ids = sample_file(options, decl.root)
+        if ids is not None:
+            return min(rows, read_input(ids).height)
+        wanted = parse_sample(options.get(SAMPLE_OPTION), "sample")
+        if isinstance(wanted, tuple):
+            rows = len(wanted)
+        elif isinstance(wanted, int):
+            rows = min(rows, wanted)
+        elif isinstance(wanted, float):
+            rows = min(rows, max(1, round(wanted * rows)))
     except (DataError, SpecError, OSError, pl.exceptions.PolarsError):
         return None
     return rows
@@ -233,6 +236,8 @@ def count_households(decl: ProjectDecl, options: dict) -> int | None:
 @dataclass
 class Pick:
     """What a run does with its memory: one piece, or `blocks` blocks `at_once` at a time."""
+
+    ESTIMATE: ClassVar[str] = "  estimated peak by phase: "  # starts the one of `lines` that is a detail
 
     households: int
     budget_gb: float
@@ -272,7 +277,7 @@ class Pick:
                 + (", so the run" if self.one_piece_gb > self.budget_gb else "; the run")
                 + f" is in {self.blocks} blocks of about {self.block_households:,.0f} households, "
                 f"{self.at_once} at once",
-                "  estimated peak by phase: " + ", ".join(f"{k} {v:.1f} GB" for k, v in self.phases.items()),
+                self.ESTIMATE + ", ".join(f"{k} {v:.1f} GB" for k, v in self.phases.items()),
             ]
         out += [f"  {n}" for n in self.notes]
         if not self.fits:
@@ -280,8 +285,10 @@ class Pick:
         return out
 
 
-def one_piece_gb(households: float) -> float:
-    return FIGURES["one piece"].gb(households)
+def one_piece_gb(households: float, loop: bool = False) -> float:
+    """A run in one piece; with a loop, the process holds what the loop's once-steps hold too."""
+    gb = FIGURES["one piece"].gb(households)
+    return gb + FIGURES["loop once-steps"].gb(households) - PROCESS_GB if loop else gb
 
 
 def block_gb(households: float, blocks: int) -> float:
@@ -309,7 +316,7 @@ def pick(
     refuses, means one piece. blocks / at_once: what the user fixed. A fixed `blocks` is used as it is and
     `at_once` is picked beside it (1 when no budget was asked for)."""
     cores = cores or _cores.available()
-    whole = one_piece_gb(households)
+    whole = one_piece_gb(households, loop=plan is not None and plan.loop is not None)
     out = Pick(households, budget_gb, given, None, 1, {}, whole)
     can_split = plan is not None and plan.split is not None and not plan.problems
     if not can_split:
@@ -457,8 +464,11 @@ def report(
         n = block_households[worst]
         if n:
             kb = (block_peaks_gb[worst] - PROCESS_GB) * 1e6 / n
-            out.append(
+            line = (
                 f"  the busiest block took {block_peaks_gb[worst]:.2f} GB for {n:,} households (estimate "
-                f"{FIGURES['block'].gb(n):.2f}): about {kb:.1f} KB per household beyond {PROCESS_GB} GB a process"
+                f"{FIGURES['block'].gb(n):.2f})"
             )
+            if kb > 0:  # a small block can hold less than the figure for an empty process
+                line += f": about {kb:.1f} KB per household beyond {PROCESS_GB} GB a process"
+            out.append(line)
     return out

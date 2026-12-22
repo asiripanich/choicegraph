@@ -34,13 +34,14 @@ reads, and it counts a missing term as zero.
 
 ## Whose reasons are kept
 
-A run keeps no reasons unless it asks for them. They come to about five rows per
+A run keeps no reasons unless it asks for them, and `explain` then
+[works them out from the saved run](#reasons-of-a-run-that-kept-none). They come to about five rows per
 choice, so a run with 20 million trips would keep about 600 million, and working them
-out costs time and memory. `log: reasons:` in `project.yaml` chooses whose reasons are
+out costs time and memory. `save: reasons:` in `project.yaml` chooses whose reasons are
 kept; choices and probabilities are logged for everyone either way.
 
 ```yaml
-log:
+save:
   reasons: all                         # every chooser
   # reasons: 1%                        # a fixed sample of households
   # reasons: {households: [1001, 1002]} # these households
@@ -54,20 +55,38 @@ in every model. The sample is keyed by household alone, not by the project's
 can be compared household by household. A chooser with no link to households is
 sampled on its own key; a list of households keeps none of them.
 
-Without `log: reasons:` a run keeps none. To explain a few choices, rerun with the
-households asked about: `--option log.reasons="{households: [1001]}"`.
-
 A model's spec can set its own `reasons:` with the same values, which wins for that
-model. `choicegraph run --option log.reasons=all` sets it for one run, over both
+model. `choicegraph run --option save.reasons=all` sets it for one run, over both
 (`=1%`, `=none`, or `="{households: [1001]}"` work too).
 
 When reasons cover only some of the choices asked about, `explain` says so: "(from
-the 33 of 163 choices whose reasons were kept)". When none were kept it names the
-option to rerun with, such as `--option log.reasons="{households: [1001]}"`.
+the 33 of 163 choices whose reasons were kept)".
 
 Some models record no reasons whatever the setting: joint choices (`type: activitysim.joint`, such
 as `cdap`) and the activitysim extension's trip scheduling, vehicle allocation and
 origin-destination kinds. `explain` says "(cdap does not record reasons)" for them.
+
+## Reasons of a run that kept none
+
+A saved run has its tables, its coefficients and every choice, so `explain` computes the utilities of the choosers
+asked about again and gives the same reasons, with no rerun:
+
+```console
+$ choicegraph explain dearer/seed_1 tour_mode_choice --where key=26599317
+tour_id 26599317 chose BIKE (p 0.0664); top reasons: ...
+note: reasons worked out now, from the run's saved tables
+note: tour_mode_choice has its utilities computed on the tables as the run ended, and steps after it wrote what it reads: tours.destination (written by activitysim:atwork_subtour_destination); ...
+```
+
+The second note matters when it appears: a later step wrote a column that the model reads, so for some choosers the
+reasons may not be the ones the model had. For the others they are the same as those a run keeps. Some choices can't be
+worked out this way, and `explain` says so and names the option to rerun with, such as
+`--option save.reasons="{households: [1001]}"`:
+
+- steps that can't be [called on their own](../models/call.md): `cdap`, joint tour participation, trip destination;
+- a run saved with `save: {state: false}`, which has no tables.
+
+Above 2,000 choices, the mean is over an even sample of them. In Python it is `project.explain("tour_mode_choice", option="BIKE")`.
 
 ## Views
 
@@ -185,6 +204,4 @@ Designed, not built yet:
 
 - Models that run in rounds (scheduling, trip destination) record each round under
   its own name.
-- `explain` rebuilds the reasons of a chooser whose reasons were not kept, from the
-  saved world, in place of storing them.
 :::

@@ -26,11 +26,18 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.core.choice import _WORKING_COPIES, METHOD, ChoiceResult
-from choicegraph.core.extensions import Kind
-from choicegraph.engine import SAMPLE_KEY
-from choicegraph.rng import pick, pick_counts, pick_with_errors
-from choicegraph.spec import SpecError
+from choicegraph.extend import (
+    METHOD,
+    SAMPLE_KEY,
+    WORKING_COPIES,
+    ChoiceResult,
+    Kind,
+    SpecError,
+    never,
+    pick,
+    pick_counts,
+    pick_with_errors,
+)
 
 _OPTS = {"origins": None, "origin": "origin", "destination": "destination", "home": None}
 
@@ -84,7 +91,7 @@ def od(step, model, compiled):
             f"take method: poisson out of the spec's sample:"
         )
     # a tour's utilities are one row of every origin and destination pair, held in a few working copies
-    per_tour = 8 * O * J * (_WORKING_COPIES + (2 if spec.sample else 0))
+    per_tour = 8 * O * J * (WORKING_COPIES + (2 if spec.sample else 0))
     parts = []
     for choosers, data in prepared.row_chunks(per_tour):
         choosers = choosers.filter(pl.Series(compiled.keeps(data, choosers)))
@@ -134,19 +141,19 @@ def od(step, model, compiled):
     )
 
 
-def writes(model, options) -> dict[str, list[str]]:
+def writes(model, options) -> list[str]:
     """The tours' ends and, with home:, the households' home zone, for lint and the graph."""
     opts = {**_OPTS, **options}
-    tours = {"tours": [opts["origin"], opts["destination"]]}
-    return {**tours, "households": [opts["home"]]} if opts["home"] else tours
+    home = [f"households.{opts['home']}"] if opts["home"] else []
+    return [f"tours.{opts['origin']}", f"tours.{opts['destination']}", *home]
 
 
-def reads(model, options) -> dict[str, list[str]]:
-    home = {"tours": ["person"], "persons": ["household"]} if options.get("home") else {}
-    return {"zones": [options["origins"]], **home}
+def reads(model, options) -> list[str]:
+    home = ["tours.person", "persons.household"] if options.get("home") else []
+    return [f"zones.{options['origins']}", *home]
 
 
-KIND = Kind(run=od, writes=writes, reads=reads)
+KIND = Kind(run=od, writes=writes, reads=reads, meets=never)
 
 
 def _choose(compiled, data, choosers, origins, column, dtype, J, spec, sample_draws, draws, pair_keys) -> tuple:

@@ -117,7 +117,7 @@ def test_a_child_project_overrides_one_name_of_its_parent_and_keeps_the_rest(tmp
         parent
     )
     rows = {key: (value, source) for key, value, source in extends.config_rows(decl)}
-    assert rows["constants.walk_limit"] == ("2", "project.yaml")  # `choicegraph config` names each source
+    assert rows["constants.walk_limit"] == ("2", "constants.yaml")  # `choicegraph config` names each source
     assert rows["constants.bike_limit"] == ("12", str(parent))
 
 
@@ -277,19 +277,38 @@ def test_a_constant_in_a_term_with_a_coefficient_is_one_effective_coefficient():
 # ------------------------------------------------------------------ in a formula of a table
 def test_a_derived_column_reads_a_constant_and_a_table_by_code():
     constants = Constants({"adult": 18, "fare": {"1": 2.5, "2": 4.0}})
-    cexpr.use(constants)
     df = pl.DataFrame({"age": [10, 30, 18], "zone": [1, 2, 1]})
+
+    def formula(text):
+        return cexpr.to_polars(cexpr.parse(text), constants=constants)
+
     out = df.select(
-        young=cexpr.to_polars(cexpr.parse("age < c.adult")),
-        fare=cexpr.to_polars(cexpr.parse("c.fare[zone] * 2")),
+        young=formula("age < c.adult"),
+        fare=formula("c.fare[zone] * 2"),
     )
     assert out["young"].to_list() == [True, False, False] and out["fare"].to_list() == [5.0, 8.0, 5.0]
     assert cexpr.constants_read(cexpr.parse("c.fare[zone] + c.adult")) == {"fare", "adult"}
     assert cexpr.paths(cexpr.parse("c.adult + household.size")) == {"household.size"}  # c. is no link path
     with pytest.raises(SpecError, match="no value for the key '9'"):
-        df.with_columns(zone=pl.lit(9)).select(cexpr.to_polars(cexpr.parse("c.fare[zone]")))
+        df.with_columns(zone=pl.lit(9)).select(formula("c.fare[zone]"))
     with pytest.raises(SpecError, match="constants.yaml has no 'adlt'"):
-        cexpr.to_polars(cexpr.parse("age < c.adlt"))
+        formula("age < c.adlt")
+
+
+def test_two_projects_open_at_once_each_read_their_own_constants(tmp_path):
+    proj = named_city(tmp_path / "city")
+    (proj / "scenarios").mkdir()
+    (proj / "scenarios" / "older.yaml").write_text("constants: {driving_age: 40, youth_age: 60}\n")
+
+    def columns(cg):
+        return cg.view("persons").select("person_id", "licensed_adult", "has_transit_pass").sort("person_id")
+
+    alone = columns(choicegraph.open(proj, households=60))
+    base = choicegraph.open(proj, households=60)
+    older = choicegraph.open(proj, scenario="older", households=60)  # opened before base works out its columns
+    assert columns(base).equals(alone)
+    assert older.view("persons").filter(pl.col("licensed_adult") & (pl.col("age") < 40)).height == 0
+    assert not columns(older).equals(alone)
 
 
 def test_a_derived_column_of_entities_yaml_reads_constants_and_lint_checks_the_names(tmp_path):

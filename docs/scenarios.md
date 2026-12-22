@@ -28,7 +28,7 @@ A scenario file holds any of these keys, and only what it changes:
 | `coefficients:` | coefficient rows of a model | `model: file.csv`: a CSV beside the scenario file with only the changed rows |
 | `inputs:` | an input file | an `inputs:` entry, which replaces the base's entry for that table whole |
 | `skims:` | the skims | a `skims:` block, which replaces the base's whole |
-| `options:` | a data option | the new value |
+| `options:` | an option the project has (any other name is an error) | the new value |
 | `description:` | nothing | one line saying what the scenario is |
 
 A coefficient CSV has the columns `name`, `index` and `value`, and names a row the way the model's own CSV does,
@@ -49,8 +49,12 @@ coefficients:
   tour_mode_choice: dearer_driving.csv
 ```
 
+The rows change the model's CSV itself, so every step that reads it gets them: with a new `coef_ivt` in tour mode
+choice, the logsum that work location takes from tour mode choice changes too. They go over the rows that
+`coefficients:` in project.yaml changes.
+
 Settings are read in this order, each over the one before: `project.yaml`, `local.yaml`, the scenario file,
-`--option`. A project that `extends:` another can run its parent's scenarios.
+the command's own flags. A project that `extends:` another can run its parent's scenarios.
 
 ## Run it
 
@@ -66,24 +70,29 @@ The run is saved to `runs/<scenario>/` unless `--name` gives another name. Its `
 CSVs, so the run reads back with the changes that made it. A step is stale when a scenario's coefficient rows for
 it change, as when its own CSV changes.
 
-In Python, `choicegraph.open(folder, scenario="dearer_driving")` opens the project with the scenario applied.
+In Python, `choicegraph.run(folder, scenario="dearer_driving")` runs it the same way, and
+`choicegraph.open(folder, scenario="dearer_driving")` opens the project with the scenario applied.
 
 ## Compare it with the base
 
 ```console
 $ choicegraph compare dearer_driving
 dearer_driving beside base (runs/base); the tables are in runs/dearer_driving/compare
-                                  base  dearer_driving             change
-seconds                           61.6            46.9     -14.7 (-23.9%)
-peak memory (GB)                 0.671           0.694     +0.023 (+3.4%)
-loop passes: demand_supply           3               2        -1 (-33.3%)
-vehicle distance             479,553.3       467,672.2  -11,881.1 (-2.5%)
-vehicle hours                 25,301.1        24,624.1     -676.9 (-2.7%)
-trips in the matrices         23,890.1        23,899.1     +8.998 (+0.0%)
-total_vmt sum                    940.5           929.1      -11.4 (-1.2%)
-trips_by_mode_count [WALK] sum  16,094          16,108        +14 (+0.1%)
-...
-5 of 24 summaries are the same in both runs
+                                     base  dearer_driving              change
+seconds                             267.8           248.4       -19.4 (-7.2%)
+loop passes: demand_supply              3               4         +1 (+33.3%)
+vehicle distance                497,761.8       471,049.5   -26,712.2 (-5.4%)
+vehicle hours                    26,445.1        24,871.7    -1,573.4 (-5.9%)
+transit boardings                72,743.4        72,685.1      -58.29 (-0.1%)
+trips in the matrices            23,929.1        23,927.2      -1.901 (-0.0%)
+total_vmt                           962.6           936.0      -26.61 (-2.8%)
+trips_by_mode_count (sum)
+  WALK                             16,273          16,281          +8 (+0.0%)
+  WALK_LOC                          4,498           4,495          -3 (-0.1%)
+  DRIVEALONEFREE                      243             231         -12 (-4.9%)
+  ...
+9 more summaries changed; every table is in summaries/
+6 of 29 summaries are the same in both runs
 ```
 
 `compare` reads two saved runs and loads no model. The base is the run of the scenario's flow without a scenario
@@ -94,17 +103,61 @@ trips_by_mode_count [WALK] sum  16,094          16,108        +14 (+0.1%)
 | `summaries/<name>.csv` | every [summary](models/summaries.md) both runs wrote: its group columns, then each value as `<value>_base`, `<value>_scenario` and `<value>_change` |
 | `trips.csv` | the total of each trip matrix the runs wrote (`.omx`): `file`, `matrix`, `base`, `scenario`, `change` |
 | `roads.csv` | vehicle distance (VMT) and vehicle hours (VHT) by period and over all of them, from the road assignment's `links.parquet` |
+| `transit.csv` | transit boardings, passenger hours and passenger distance by period and line type and over all of them, from the [transit assignment's](extensions/aequilibrae.md#transit-assignment) `transit.parquet` |
 | `runs.csv` | each run's time, peak memory, households skipped and loop passes |
+| `seeds.csv` | with [several seeds](#is-the-change-real-or-chance): each seed's totals |
 
-The printed table has those lines, then the summaries that changed most: each with the row that changed most,
-the summaries ordered by how much that change is of the summary's whole. A summary's rows are matched on its
+The printed table starts with the totals: what each run cost, the roads, the transit lines, the trips, and each
+summary of one row. Then come the small tables by one column of names, such as trips by mode, and last the other
+summaries that changed most, each with the row that changed most. A table by zone is counted, not printed, because
+one zone holds few trips and moves the most by chance. A summary's rows are matched on its
 group columns (`by:`, `within:`, `share_of:`, or a histogram's `lo` and `hi`); a group only one run has counts 0
 in the other. Vehicle distance needs `distance:` among the [road assignment's](extensions/aequilibrae.md)
 `links:` settings; it is in the unit of that column (miles on MTC's roads).
 
+`compare` stops when the runs drew different households or ran with different seeds, because most of the change
+would then be the sample's or the random draws', not the scenario's. `--anyway` compares them all the same. When the runs differ in an option, a flow or their packages, `compare`
+goes on and says so in a `note:` line.
+
 Households that either run [skipped](models/spec.md#utilities) (`skip_failed_households`) are left out of both: each run is loaded again without them and
-its summaries are worked out afresh, so a skipped household is not counted as a change. The trip matrices and
-the road volumes stay as the runs wrote them.
+its summaries are worked out afresh, so a skipped household is not counted as a change. The trip matrices, the
+road volumes and the transit riders stay as the runs wrote them.
+
+## Is the change real, or chance?
+
+One run is one set of random draws. A small change, such as walking up 0.1%, may be only those draws. Run the base
+and the scenario with several seeds, and `compare` gives the range each change lies in:
+
+```console
+$ choicegraph run . --seeds 5                             # runs/base/seed_0 ... seed_4
+$ choicegraph run . --scenario dearer_driving --seeds 5   # runs/dearer_driving/seed_0 ... seed_4
+$ choicegraph compare dearer_driving
+```
+
+This is the MTC starter on a made-up city of 200 households with driving twice as dear, over 4 seeds:
+
+```text
+                         base  dearer            change         95% range
+person_trips              954   953.5      -0.5 (-0.1%)  -0.4% to +0.3% ?
+total_vmt               41.95   41.08    -0.865 (-2.1%)  -9.6% to +5.4% ?
+trips_by_mode_count (sum)
+  WALK                    642   641.8     -0.25 (-0.0%)  -0.6% to +0.5% ?
+  DRIVEALONEFREE         10.5    9.25   -1.25 (-11.9%)  -31.0% to +7.2% ?
+means over 4 seeds; the range holds the change 95 times in 100, and ? marks one that may be zero
+```
+
+Every line has a `?`: 200 households are too few to say that dearer driving cut driving at all. More households, or
+more seeds, narrow the range.
+
+Seed 3 of the scenario is paired with seed 3 of the base, so each pair differs only by what the scenario changes.
+The change is the mean over the pairs, and the range is that mean plus or minus Student's t times the standard error
+of the pairs' changes. It needs 3 seeds or more. In the CSVs each `<value>_change` then has `<value>_low` and
+`<value>_high` beside it, and `seeds.csv` has the totals of every seed.
+
+`--seeds N` runs the project's `seed:` and the ones after it; `--seed K` sets the first, or the seed of one run. A
+sampled run draws its households again with each seed, so the range covers the sample too. Each seed is an
+ordinary run folder: `Project.load("runs/base/seed_3")` opens one, and `compare dearer_driving/seed_3` compares one
+pair.
 
 ## Why a change is the scenario's
 
@@ -116,33 +169,46 @@ between the runs is then the scenario's doing and not the noise of another draw.
 That is why a scenario can't change what would change the draws or the households:
 
 - `seed:` and `method:`, which set the draws.
-- `run:`, `packages:`, steps and specs, which set what is drawn.
-- the household sample, whether as an `inputs:` entry's `sample:` or the option it reads.
+- `run:`, steps and specs, which set what is drawn.
+- `sample:`, the households a run uses.
 
 `choicegraph lint` names the key and says why.
 
 ## Memory and time
 
-A scenario run is an ordinary run: it takes the full `--memory` budget and every core. Run scenarios one after
-another, not side by side, so each run has the machine's memory to itself:
+Several scenarios, or several seeds, run at the same time when they fit in memory:
 
 ```console
-$ choicegraph run . --scenario dearer_driving,free_transit   # runs/dearer_driving, then runs/free_transit
+$ choicegraph run . --scenario dearer_driving,free_transit --seeds 5 --memory 24
 ```
 
-Each scenario runs in a process of its own, which gives all of its memory back when it ends. A scenario that fails
-is reported and the next one still runs. A misspelt name stops them all before any runs.
+1. One run's memory is estimated. If two or more fit `--memory`, as many start as fit, sharing the cores evenly.
+2. When the first run ends, the memory it really took replaces the estimate, and the next runs start to fit that.
+3. If two don't fit, the runs go one after another, each with all the memory and every core.
 
-A [loop](models/loops.md) between demand and supply costs the most, and a scenario's loop needs fewer passes when it
-starts from the base run's final road times instead of the project's own skims. On `examples/mtc_small` (5,000
-households, 4 cores), with driving dearer:
+Without `--memory` the budget is the memory available when the command starts, less 10% of the machine's. A tenth of
+the budget stays spare. Runs at once map the same skim files, so the skims are in memory once. `--at-once N` sets the
+number yourself, and `--at-once 1` runs them in turn. A run given `--blocks` or `--workers` has the machine to itself.
+Four seeds of a 200-household city took 19 seconds at once on 4 cores, and 53 seconds in turn.
 
-| run | the loop starts from | passes | time |
-| --- | --- | --- | --- |
-| `--scenario dearer_driving --cold` | the project's skims, as the base did | 3 | 59 s |
-| `--scenario dearer_driving` | the base run's final road times | 2 | 43 s |
+Each run is a process of its own and keeps what it prints in `run.log` in its folder. Runs that go one after another
+each draw their [screen](cli.md#run) on a terminal; of runs at the same time you see a line when each starts and ends. A run that fails is reported
+and the others still run. A misspelt scenario stops them all before any runs.
 
-The two ended 0.5% apart in car trips (the loop stops when under 1% of them move), with the same trips by mode.
+A [loop](models/loops.md) between demand and supply costs the most. A scenario's loop starts from the base run's final
+road times, which fit its demand better than the project's own skims do. Passes on `examples/mtc_small` (5,000
+households), measured on 2026-12-21:
+
+| run | the loop starts from | passes |
+| --- | --- | --- |
+| the base | the project's skims | 3 |
+| a scenario that changes nothing | the base run's final road times | 2 |
+| `--scenario dearer_driving` | the base run's final road times | 4 |
+| `--scenario dearer_driving --cold` | the project's skims | 3 |
+
+So a warm start helps when the scenario leaves the roads much as they were. This example has only about 350 car
+trips and the loop stops when under 1% of them move, so a handful of trips can add a pass. The two
+`dearer_driving` runs ended 0.2% apart in vehicle hours.
 
 When `runs/base` finished with the same seed, flow, packages, mode and options, the scenario's loop starts from its
 newest skim version, and the run says so on its first lines:
@@ -171,6 +237,6 @@ shadow prices: start from those of runs/base; --cold starts afresh
 | Use | When |
 | --- | --- |
 | a scenario | the same model with other numbers or other data: a cost, a fare, a coefficient, a land use file, a skim set |
-| a project that `extends:` the base | another model: other steps, specs, packages or seed, or a calibration that becomes the new base |
+| a project that `extends:` the base | another model: other steps, specs or packages, or a calibration that becomes the new base |
 
 A scenario of a scenario is a project that `extends:` the base and holds its own `scenarios/`.

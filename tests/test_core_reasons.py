@@ -1,4 +1,4 @@
-"""log: reasons: whose reasons the choice log keeps (all, a household sample, chosen households, none)."""
+"""save: reasons: whose reasons the choice log keeps (all, a household sample, chosen households, none)."""
 
 import shutil
 from pathlib import Path
@@ -70,14 +70,14 @@ def test_a_run_keeps_no_reasons_unless_it_asks(tmp_path):
     root = tmp_path / "city"
     shutil.copytree(CITY, root, ignore=shutil.ignore_patterns("__pycache__"))
     text = (root / "project.yaml").read_text()
-    assert "log:\n  reasons: all" in text  # the example keeps reasons for its tutorials
-    (root / "project.yaml").write_text(text.replace("log:\n  reasons: all", "# no log:"))
+    assert "save:\n  reasons: all" in text  # the example keeps reasons for its tutorials
+    (root / "project.yaml").write_text(text.replace("save:\n  reasons: all", "# no save:"))
     cg = run(root)
     assert cg.log.frame.height > 0
     assert cg.log.reasons.height == 0
     why = cg.log.where(model="tour_mode", key=cg.log.frame.filter(model="tour_mode")["key"][0]).explain().text
-    assert "no reasons were kept" in why and "rerun with --option log.reasons=all" in why
-    again = run(root, **{"log.reasons": "all"})
+    assert "no reasons were kept" in why and "rerun with --option save.reasons=all" in why
+    again = run(root, **{"save.reasons": "all"})
     assert again.log.reasons.height > 0
     assert again.log.frame.sort("model", "key").equals(cg.log.frame.sort("model", "key"))  # same choices
 
@@ -85,14 +85,16 @@ def test_a_run_keeps_no_reasons_unless_it_asks(tmp_path):
 def test_the_hint_names_the_households_asked_about(tmp_path):
     root = tmp_path / "city"
     shutil.copytree(CITY, root, ignore=shutil.ignore_patterns("__pycache__"))
-    (root / "project.yaml").write_text((root / "project.yaml").read_text().replace("log:\n  reasons: all", "# no log:"))
+    (root / "project.yaml").write_text(
+        (root / "project.yaml").read_text().replace("save:\n  reasons: all", "# no save:")
+    )
     cg = run(root)
     text = cg.log.where(model="household_move", key=7).explain().text
-    assert '--option log.reasons="{households: [7]}"' in text
+    assert '--option save.reasons="{households: [7]}"' in text
 
 
 def test_none_keeps_choices_but_no_reasons():
-    cg = run(**{"log.reasons": "none"})
+    cg = run(**{"save.reasons": "none"})
     assert cg.log.frame.height > 0
     assert cg.log.reasons.height == 0
     q = cg.log.where(model="tour_mode")
@@ -100,7 +102,7 @@ def test_none_keeps_choices_but_no_reasons():
 
 
 def test_sample_keeps_whole_households():
-    cg = run(**{"log.reasons": "20%"})
+    cg = run(**{"save.reasons": "20%"})
     ids = cg.world.snapshot().table("households")["hh_id"].to_numpy().astype(np.int64)
     sampled = set(ids[R.SAMPLE_STREAM.uniform(ids)[:, 0] < 0.2].tolist())
     assert 0 < len(sampled) < len(ids)
@@ -126,7 +128,7 @@ def test_sample_does_not_follow_the_seed():
 
 
 def test_household_ids_keep_everything_linked_to_them():
-    cg = run(**{"log.reasons": {"households": [7, 8]}})
+    cg = run(**{"save.reasons": {"households": [7, 8]}})
     assert explained(cg, "household_move") <= {7, 8}
     tours = explained(cg, "tour_mode")
     assert tours and households_of(cg, "tours", tours) <= {7, 8}
@@ -145,7 +147,7 @@ def test_model_reasons_win_over_project_and_option_wins_over_both(tmp_path):
     cg = run(root)
     assert explained(cg, "tour_mode") == set()
     assert explained(cg, "household_move")  # project.yaml's all
-    cg = run(root, **{"log.reasons": "all"})
+    cg = run(root, **{"save.reasons": "all"})
     assert explained(cg, "tour_mode")
 
 
@@ -155,5 +157,5 @@ def test_log_block_only_takes_reasons(tmp_path):
     (root / "project.yaml").write_text(
         (root / "project.yaml").read_text().replace("  reasons: all ", "  explain: yes ", 1)
     )
-    with pytest.raises(SpecError, match="log: takes reasons"):
+    with pytest.raises(SpecError, match="save: takes reasons"):
         choicegraph.open(root, **SMALL)

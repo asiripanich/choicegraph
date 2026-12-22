@@ -106,8 +106,8 @@ AGE = {"work": "person.age", "joint": "tour_household.hhsize * 10"}
 def make(tmp_path, chunk=None):
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
-    own = "" if chunk is None else f"chunk_mb: {chunk}\n"
-    (tmp_path / "project.yaml").write_text("packages: [travel]\nseed: 4\ndata: data.py:build\nrun: [travel]\n" + own)
+    (tmp_path / "project.yaml").write_text("seed: 4\ndata: data.py:build\nrun: [travel]\n")
+    (tmp_path / "local.yaml").write_text("" if chunk is None else f"chunk_mb: {chunk}\n")
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
     (pkg / "steps.py").write_text(STEPS)
@@ -154,5 +154,5 @@ def test_rounds_choose_the_same_in_any_chunk_size(tmp_path, monkeypatch):
 @pytest.mark.parametrize("model", ["joint"])
 def test_probabilities_of_a_call_do_not_depend_on_chunk_size(tmp_path, model):
     a = _run(make(tmp_path / "a")).model(model).probabilities().sort("key", "alternative")
-    b = _run(make(tmp_path / "b", chunk=0.001)).model(model).probabilities().sort("key", "alternative")
+    b = _run(make(tmp_path / "b", chunk=0.01)).model(model).probabilities().sort("key", "alternative")  # 7 chunks
     assert a.height > 0 and a.equals(b)

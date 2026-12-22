@@ -43,7 +43,7 @@ from ..rng import RandomStreams
 from ..spec import NAMESPACES, PARAM
 from . import expr as cexpr
 from .catalog import SkimCatalog, SkimSource
-from .decl import WEIGHT, Declarations
+from .decl import WEIGHT, Declarations, EntityDecl
 
 HOUSEHOLDS = "households"  # the entity a run in blocks divides, and a skipped household ends
 
@@ -73,6 +73,10 @@ class KeyIndex:
 
     def values(self, column: pl.Series, keys: pl.Series) -> pl.Series:
         """The column's value at each key's row; null where the key is null or no row has it."""
+        return self.take(column, self.positions(keys))
+
+    def positions(self, keys: pl.Series) -> np.ndarray:
+        """The row of each key, -1 where the key is null or no row has it."""
         valid = keys.is_not_null().to_numpy()
         k = keys.fill_null(0).cast(pl.Int64).to_numpy()
         if self.dense is not None:
@@ -83,9 +87,12 @@ class KeyIndex:
             pos = np.where(valid & (self.sorted[at] == k), self.order[at], -1)
         else:
             pos = np.full(len(k), -1, np.int64)
+        return pos
+
+    def take(self, column: pl.Series, pos: np.ndarray) -> pl.Series:
         found = pos >= 0
         if not found.any():
-            return pl.Series(column.name, [None] * len(k), dtype=column.dtype)
+            return pl.Series(column.name, [None] * len(pos), dtype=column.dtype)
         got = column.gather(np.where(found, pos, 0))
         return (
             got
@@ -262,7 +269,7 @@ class World:
         raise DataError(
             "skims are not read through the world: a model reads them through od./do. terms in "
             "its spec, and a python step through step.skims, after naming them under skims: "
-            "in package.yaml"
+            "in its settings"
         )
 
     # ---------------------------------------------------------------- random inputs
@@ -271,6 +278,11 @@ class World:
         time drawn per household). Each key's draw depends only on the project's seed,
         the name and the key, so dropping or adding rows changes no one else's draw."""
         return self._streams.step(f"input.{name}").uniform(np.asarray(keys, np.int64))[:, 0]
+
+    def normal(self, name: str, keys) -> np.ndarray:
+        """Keyed standard normal draws, from two uniform ones (Box-Muller)."""
+        u1, u2 = self.draw(f"{name}_a", keys), self.draw(f"{name}_b", keys)
+        return np.sqrt(-2 * np.log(u1)) * np.cos(2 * np.pi * u2)
 
     def in_slice(self, keys) -> np.ndarray:
         """Which of these household keys belong to this world's share of the households (all of them
@@ -287,7 +299,7 @@ class World:
         only this block's share of the households (`sample` of households first, so the
         households a run uses do not depend on the number of blocks):
 
-            hh = world.sample("households", hh, households)   # the project's option
+            hh = world.sample("households", hh, sample)   # the run's sample:
 
         which: None or all (every row); a number (that many rows at random); a share such
         as 10%; or a list of keys (those rows). The rows drawn depend on the project's
@@ -431,13 +443,24 @@ class World:
     def _link_columns(self, name: str) -> list[str]:
         return [link.name for link in self.decl.one_links(name)]
 
+    def _drawn(self, e: EntityDecl, df: pl.DataFrame) -> pl.DataFrame:
+        """`df` with the columns declared with draw: that it lacks: a uniform or standard normal draw per row."""
+        lacks = {a: c.draw for a, c in e.attrs.items() if c.draw is not None and a not in df.columns}
+        if not lacks or e.key not in df.columns:
+            return df
+        keys = df[e.key].cast(pl.Int64)
+        return df.with_columns(
+            pl.Series(a, self.normal(name, keys) if how == "normal" else self.draw(name, keys))
+            for a, (how, name) in lacks.items()
+        )
+
     def add(self, name: str, df: pl.DataFrame) -> None:
         """New entities. Rows added again replace the earlier ones, with their links (the
         links to them from other tables go too): a step that runs again (a loop's next
         iteration, a re-run) makes the same rows with the same keys. The new rows go last,
         and their one-target links are null until `link` sets them."""
         e = self._entity(name)
-        df = self._conform(name, df, partial=False)
+        df = self._conform(name, self._drawn(e, df), partial=False)
         df = df.with_columns([pl.lit(None, pl.Int64).alias(c) for c in self._link_columns(name)])
         current = self._rows.get(name)
         current, df = _same_weight(current, df)
@@ -885,7 +908,10 @@ class Snapshot:
                 df = df.with_columns([v.alias(k) for k, v in extra.items()])
             skims = world.current_skims()
             values = df.with_columns(  # not select: a column that is a constant has the table's height
-                [cexpr.to_polars(cexpr.parse(e.derived[d], name), skims, df.schema).alias(d) for d in ready]
+                [
+                    cexpr.to_polars(cexpr.parse(e.derived[d], name), skims, df.schema, world.decl.constants).alias(d)
+                    for d in ready
+                ]
             ).select(ready)
             made = [narrow(v) if narrowable(v.dtype) else v for v in values.get_columns()]
             self._partial[name] = self._partial[name].with_columns(made)
@@ -941,7 +967,7 @@ class Snapshot:
         df = self._partial[name]
         if extra:
             df = df.with_columns([v.alias(k) for k, v in extra.items()])
-        value = cexpr.to_polars(tree, self.world.current_skims(), df.schema)
+        value = cexpr.to_polars(tree, self.world.current_skims(), df.schema, self.world.decl.constants)
         return df.with_columns(value.alias("_value"))["_value"]
 
     def _count_together(self, name: str, ready: list[str]) -> None:
@@ -1026,7 +1052,9 @@ class Snapshot:
             rows = rows.with_columns(self.path_values(related, rows, p, own=True).alias(p))
         skims = self.world.current_skims()
         values = [
-            (pl.lit(True) if inner is None else cexpr.to_polars(inner, skims, rows.schema)).alias(f"_v{i}")
+            (pl.lit(True) if inner is None else cexpr.to_polars(inner, skims, rows.schema, decl.constants)).alias(
+                f"_v{i}"
+            )
             for i, inner in enumerate(inners)
         ]
         if link.many:
@@ -1071,6 +1099,19 @@ class Snapshot:
         many slices of rows (the chunks of a step), valid while the world does not change; left out, each hop
         joins the whole table. own: df holds all the rows of `name` as this snapshot does (a derived column's
         rows), so the keys a path's first links lead to are kept for the next path that starts the same."""
+        hops, last = self._resolved(name, path, table)
+        keys = self._walk(name, df, path, hops, indexes, own)
+        target = hops[-1].target if hops else name
+        t = self.columns(target, {last})
+        if last not in t.columns and table is not None:
+            t = table(target)
+        k = self.world._entity(target).key
+        if indexes is not None:
+            return self._index(indexes, target, t).values(t[last], keys).alias(last)
+        return pl.DataFrame({k: keys}).join(t.select(k, last), on=k, how="left", maintain_order="left")[last]
+
+    def _resolved(self, name: str, path: str, table) -> tuple[list, str]:
+        """A link path's links and the column it ends at (see path_values)."""
         decl = self.world.decl
         resolved = decl.resolve_path(name, path)
         if resolved is None and table is not None:  # the path may end at a column a step attached
@@ -1082,16 +1123,45 @@ class Snapshot:
                 resolved = decl.resolve_path(name, path, {current: set(table(current).columns)})
         if resolved is None:
             raise DataError(f"{name}: link path {path!r} does not resolve")
-        hops, last = resolved
-        keys = self._walk(name, df, path, hops, indexes, own)
-        target = hops[-1].target if hops else name
-        t = self.columns(target, {last})
-        if last not in t.columns and table is not None:
-            t = table(target)
-        k = self.world._entity(target).key
-        if indexes is not None:
-            return self._index(indexes, target, t).values(t[last], keys).alias(last)
-        return pl.DataFrame({k: keys}).join(t.select(k, last), on=k, how="left", maintain_order="left")[last]
+        return resolved
+
+    def paths_values(self, name: str, df: pl.DataFrame, paths: list[str], table, indexes: dict) -> list[pl.Series]:
+        """`path_values` of several link paths for the same rows (the paths a chunk of a step reads), each named by
+        its path. The rows of a table that a chain of links leads to are found once, however many paths go that
+        way: `person.age` and `person.household.income` search the persons once, and ten `person.*` columns too."""
+        keys_of: dict[tuple[str, ...], pl.Series] = {}  # a chain of links -> the keys it leads to, per row of df
+        rows_of: dict[tuple[str, ...], tuple[KeyIndex, np.ndarray]] = {}  # and their rows in the table they are in
+
+        def keys(hops: list) -> pl.Series:
+            chain = tuple(h.name for h in hops)
+            if chain not in keys_of:
+                if len(hops) <= 1:
+                    keys_of[chain] = df[hops[0].name] if hops else df[self.world._entity(name).key]
+                else:
+                    link = hops[-1]
+                    source = self.columns(link.source, set())
+                    index, at = rows(hops[:-1], link.source, source)
+                    keys_of[chain] = index.take(source[link.name], at)
+            return keys_of[chain]
+
+        def rows(hops: list, target: str, t: pl.DataFrame) -> tuple[KeyIndex, np.ndarray]:
+            chain = tuple(h.name for h in hops)
+            index = self._index(indexes, target, t)
+            held = rows_of.get(chain)
+            if held is None or held[0] is not index:
+                held = rows_of[chain] = (index, index.positions(keys(hops)))
+            return held
+
+        out = []
+        for path in paths:
+            hops, last = self._resolved(name, path, table)
+            target = hops[-1].target if hops else name
+            t = self.columns(target, {last})
+            if last not in t.columns and table is not None:
+                t = table(target)
+            index, at = rows(hops, target, t)
+            out.append(index.take(t[last], at).alias(path))
+        return out
 
     def _walk(self, name: str, df: pl.DataFrame, path: str, hops: list, indexes: dict | None, own: bool) -> pl.Series:
         """The keys of the rows that a path's links lead to, for each row of df (see path_values)."""
@@ -1188,4 +1258,5 @@ class Snapshot:
             self.world.current_skims(),
             zones,
             _pos_cache={} if positions is None else positions,
+            links=frozenset(link.name for entity in decl.entities for link in decl.one_links(entity)),
         )

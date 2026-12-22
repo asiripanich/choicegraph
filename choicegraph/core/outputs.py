@@ -1,13 +1,4 @@
-"""What a run keeps on disk, and the tables it writes.
-
-`outputs:` in project.yaml decides whether a saved run keeps the world and the choice log:
-
-    outputs:
-      saved_run: false         # leave out the world and the choice log
-
-The world and the choice log are what `choicegraph explain` and Project.load read. They are
-also most of a run's disk use, so a project that compares many scenarios can drop them.
-Summaries, matrices, the loop's record and shadow prices are always kept.
+"""The tables a run writes for other tools.
 
 The tables a run writes for other tools are a step of the run, as ActivitySim's write_tables is, so a run
 writes them only when its `run:` includes the step (`use: activitysim.write_tables`). Its settings name a file of
@@ -54,36 +45,17 @@ import polars as pl
 from ..narrow import wide_type
 from ..spec import SpecError
 from .layout import Layout
+from .progress import counted
 from .reasons import ROOT, link_path, partitioned_entities
 
 if TYPE_CHECKING:
     from .project import Project
 
-KEYS = ("saved_run",)
 FORMATS = ("parquet", "csv")
 LOGSUM = re.compile(r"^logsum\(\s*(\w+(?:\s*,\s*\w+)*)\s*\)$")
 FILL = re.compile(r"^fill\(\s*(\w+)\s*,\s*(-?\d+)\s*\)$")
 WORK = 8  # a chunk's working memory in bytes for every byte it holds as stored: derived columns, joins, widening
 SUFFIX = "_id"
-
-
-@dataclass(frozen=True)
-class Outputs:
-    saved_run: bool = True
-
-
-def parse_outputs(raw: object, where: str) -> Outputs:
-    if raw is None:
-        return Outputs()
-    if not isinstance(raw, dict) or set(raw) - set(KEYS):
-        raise SpecError(f"{where}: outputs: takes saved_run:")
-    return Outputs(parse_saved_run(raw.get("saved_run", True), f"{where}: outputs.saved_run:"))
-
-
-def parse_saved_run(value: object, where: str) -> bool:
-    if not isinstance(value, bool):
-        raise SpecError(f"{where} is true or false, not {value!r}")
-    return value
 
 
 # ===================================================================== the tables file
@@ -422,7 +394,7 @@ def write_tables(
         scratch.mkdir()
         files[spec["file"]] = []
     split = [s for s in specs if s["table"] in chunks.ids and chunks.n > 1]
-    for c in range(chunks.n if split else 0):
+    for c in counted(range(chunks.n if split else 0)):
         part = chunks.project(project, c)
         for spec in split:
             _write_part(chunk_frame(part, spec["table"], spec, sums), folder, spec, files)

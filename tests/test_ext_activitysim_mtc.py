@@ -6,6 +6,7 @@ import pytest
 
 import choicegraph
 from choicegraph.core.graph import describe
+from choicegraph.core.steps import ModelStep
 
 MTC = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "mtc"
 
@@ -71,7 +72,7 @@ def test_use_step_takes_the_extensions_definition():
     decl = ProjectDecl.load(MTC)
     steps = {s.label: s for s in decl.declarations(decl.packages).packages["activitysim"].steps}
     step = steps["auto_ownership"]
-    assert step.kind == "model" and step.target.endswith("auto_ownership.yaml")
+    assert isinstance(step, ModelStep) and step.target.endswith("auto_ownership.yaml")
     assert step.options["use"] == "activitysim.auto_ownership"
     assert step.options["as"] == "auto_ownership" and step.options["choosers"] == "households"
     work = steps["workplace_location"]
@@ -97,7 +98,7 @@ def test_mandatory_tour_frequency_reads_the_projects_counts_table():
     step = next(s for s in steps if s.label == "mandatory_tour_frequency")
     w = step.options["with"]
     assert w["makes"] == "tours" and w["types"] == ["work", "school"]
-    assert w["counts"] == "mtf_alts"
+    assert "counts" not in w  # the spec declares one table, so the step reads that one
     spec = load_model(step.target)
     assert Path(spec.files["mtf_alts"]).name == "mandatory_tour_frequency_alternatives.csv"
     assert Path(spec.files["mtf_alts"]).exists()
@@ -142,21 +143,16 @@ def test_joint_tour_frequency_composition_spec_compiles():
 
 @pytest.mark.slow  # lints every MTC model, about 3 s
 def test_joint_tour_frequency_composition_swaps_in_cleanly(tmp_path):
-    # the step package.yaml shows, in place of joint_tour_frequency and joint_tour_composition
+    # ready in models/, in place of joint_tour_frequency and joint_tour_composition
     import shutil
 
     root = tmp_path / "mtc"
     shutil.copytree(MTC, root, ignore=shutil.ignore_patterns("__pycache__"))
     pkg = root / "packages/activitysim/package.yaml"
     text = pkg.read_text()
-    old = (
-        "    use: activitysim.joint_tour_frequency\n"
-        "    with: {counts: jtf_alts}\n"
-        "  - use: activitysim.joint_tour_composition\n"
-    )
+    old = "[joint_tour_frequency, joint_tour_composition, "
     assert old in text
-    new = "    use: activitysim.joint_tour_frequency_composition\n    spec: models/joint_tour_frequency_composition.yaml\n"
-    pkg.write_text(text.replace(old, new))
+    pkg.write_text(text.replace(old, "[joint_tour_frequency_composition, "))
     d = describe(root)
     assert not d.problems, d.problems
 
@@ -178,21 +174,16 @@ def test_cdap_joint_tour_option_swaps_in_cleanly(tmp_path):
     assert not d.problems, d.problems
 
 
-def test_disaggregate_accessibility_uncomments_and_fits_the_projects_tables(tmp_path):
-    import re
-    import shutil
-
+def test_disaggregate_accessibility_is_ready_to_list_and_fits_the_projects_tables(tmp_path):
     import polars as pl
 
     from choicegraph.core.project_decl import ProjectDecl
 
-    shutil.copytree(MTC, tmp_path / "mtc", ignore=shutil.ignore_patterns("__pycache__"))
-    steps = tmp_path / "mtc" / "packages" / "activitysim" / "package.yaml"
-    text = steps.read_text()
-    block = re.search(r"^  # - use: activitysim\.disaggregate_accessibility\n(?:  #   .*\n)+", text, re.M)
-    assert block is not None
-    steps.write_text(text.replace(block[0], re.sub(r"^  # ", "  ", block[0], flags=re.M)))
-    decl = ProjectDecl.load(tmp_path / "mtc")
+    (tmp_path / "project.yaml").write_text(
+        "extends: activitysim/mtc\nsteps:\n"
+        "  activitysim.disaggregate_accessibility: {after: activitysim.accessibility_offpeak}\n"
+    )
+    decl = ProjectDecl.load(tmp_path)
     d = decl.declarations(decl.packages)
     step = next(s for s in d.packages["activitysim"].steps if s.target == "activitysim.disaggregate_accessibility")
     opts = step.options["with"]
@@ -200,11 +191,16 @@ def test_disaggregate_accessibility_uncomments_and_fits_the_projects_tables(tmp_
     assert {c["step"] for c in opts["columns"].values()} <= labels
     assert set(opts["columns"]) <= set(d.entities["households"].attrs)
     for name, rel in opts["templates"].items():
-        t = pl.read_csv(d.packages["activitysim"].find(rel), comment_prefix="#")
+        t = pl.read_csv(d.packages["activitysim"].find(step.folder + rel), comment_prefix="#")
         e = d.entities[name]
         links = {lk.name for lk in d.links.values() if lk.source == name}
         assert set(t.columns) <= {e.key, *e.attrs, *links}, name
-    assert pl.read_csv(d.packages["activitysim"].find(opts["templates"]["households"]), comment_prefix="#").height == 24
+    assert (
+        pl.read_csv(
+            d.packages["activitysim"].find(step.folder + opts["templates"]["households"]), comment_prefix="#"
+        ).height
+        == 24
+    )
 
 
 @pytest.mark.slow  # copies and lints every MTC model, about 7 s
@@ -214,15 +210,8 @@ def test_arcs_trip_timing_lints_clean_in_place_of_trip_scheduling(tmp_path):
     shutil.copytree(MTC, tmp_path / "mtc", ignore=shutil.ignore_patterns("__pycache__"))
     steps = tmp_path / "mtc" / "packages" / "activitysim" / "package.yaml"
     text = steps.read_text()
-    old = "  - use: activitysim.trip_scheduling\n    with:"
+    old = "          trip_scheduling,"
     assert old in text
-    old = old + text.split(old)[1].split("\n")[0] + "\n"
-    steps.write_text(
-        text.replace(
-            old,
-            "  - use: activitysim.trip_scheduling_choice\n    spec: models/trip_scheduling_choice.yaml\n"
-            "  - use: activitysim.trip_departure_choice\n    spec: models/trip_departure_choice.yaml\n",
-        )
-    )
+    steps.write_text(text.replace(old, "          trip_scheduling_choice, trip_departure_choice,"))
     d = describe(tmp_path / "mtc")
     assert not d.problems, d.problems

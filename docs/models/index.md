@@ -10,20 +10,21 @@ files, and `choicegraph lint` can check it before anything runs.
 
 ```
 myregion/
-  project.yaml            name, packages, seed, inputs:, run order (or extends: a starter)
+  project.yaml            what runs, and which files fill the tables (or extends: a starter)
   inputs/                 input files: households, persons, zones, skims
   packages/travel/
-    package.yaml          steps in order: models and declared Python steps
+    package.yaml          the names of the steps, in order
     entities.yaml         entities, links, shared derived columns
-    models/tour_mode.yaml + tour_mode.csv
+    models/tour_mode.yaml + tour_mode.csv: one file for each step, with its settings and spec
     models/summaries.yaml what every run reports
     steps.py              the package's Python steps
   local.yaml              this machine's settings, not in Git
   runs/base/              a saved run: outputs/<package>/ to open, state/ for choicegraph
 ```
 
-`choicegraph new myregion --from mtc` starts such a folder: a copy of the MTC starter's
-project.yaml and packages, `inputs/` and `runs/`. A package of your own, such as
+`choicegraph new myregion --from mtc` starts such a folder: a project.yaml that extends the MTC
+starter, `inputs/` and `runs/`. `choicegraph copy tour_mode_choice` brings one model's files into its `packages/`, to edit
+there. A package of your own, such as
 `packages/travel/` above, holds only the models you add or change.
 
 :::{note}

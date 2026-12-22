@@ -20,17 +20,17 @@ choices). A project owns only its specs, coefficients, preprocessors (each spec'
 ```yaml
 # packages/activitysim/package.yaml in a project
 steps:
-  - use: activitysim.auto_ownership
-    spec: models/auto_ownership.yaml       # the project's spec; coefficients beside it
+  long_term: [auto_ownership, free_parking]   # specs: models/auto_ownership.yaml, models/free_parking.yaml
+  vehicles: [initialize_vehicles]
 ```
 
-ActivitySim's code between its models ships whole too, as steps that need no spec. A package lists one by
-name with only its settings; the step says what it reads and writes, and `lint` checks its settings:
+ActivitySim's code between its models ships whole too, as steps that need no spec, such as `initialize_vehicles`
+above. A package lists one by its name like any other; the step says what it reads and writes. One that has
+settings takes them from its own file, and `lint` checks them:
 
 ```yaml
-  - use: activitysim.initialize_vehicles               # after auto_ownership
-  - use: activitysim.school_escort_tours
-    with: {order: time_home_to_school}
+# models/school_escort_tours.yaml
+with: {order: time_home_to_school}
 ```
 
 | step | what it does |
@@ -51,7 +51,7 @@ and at-work subtour mode choice can share one `tour_mode_choice.yaml`, as they s
 in ActivitySim.
 
 `projects/mtc` in the extension is a starter project on ActivitySim's prototype_mtc
-data, which `choicegraph new myregion --from mtc` copies (or extends, with `--extends`).
+data, which `choicegraph new myregion --from mtc` extends (or copies, with `--copy`).
 `projects/mwcog` does the same on prototype_mwcog for the models MTC doesn't run (work
 from home, transit passes, free parking, telecommute frequency, and SANDAG ABM3's
 telecommute status), and `projects/sandag` is SANDAG's ABM3 resident model on its small
@@ -74,6 +74,16 @@ and the rest) and each model's preprocessor become derived columns of the entity
 spec: `persons.age` is `age`, a household's persons are `members`, `other_than(...)` is a household count,
 `reindex(land_use.area_type, persons.workplace_zone_id)` is `workplace_zone_id.area_type`. The import is being
 built up: the report also lists the models it does not convert yet.
+
+The run order ends with a stage `outputs`, so a run of the imported project writes what ActivitySim's does:
+
+| in the configs | in the project | what a run writes to `outputs/activitysim/` |
+|---|---|---|
+| `output_tables:` in `settings.yaml` | `models/write_tables.yaml` | [`final_households`, `final_persons` and the rest](final-tables.md) |
+| `write_trip_matrices.yaml` and its preprocessor | `models/trip_matrices.yaml` | the same OMX files with the same matrix names |
+| (none) | `models/summaries.yaml` | the MTC starter's summaries whose columns the project has, for `choicegraph compare` |
+
+The report's "What a run writes" section lists them, and what was left out and why. `summarize.csv` is not converted.
 
 A number in a model yaml's `CONSTANTS` (`costPerMile`) becomes an entry of `OUT_DIR/constants.yaml` and is
 read as `c.costPerMile` in the specs, so a fuel cost is one number to change. One entry serves every model

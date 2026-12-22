@@ -4,8 +4,8 @@ People leave the region through external stations, zones on its edge. ABM3 looks
 each chooser's nearest station; nearest_station does it once per zone instead, so every
 model that asks reads a zone column:
 
-    - use: activitysim.nearest_external_station
-      with: {stations: external_MAZ, nearest: {skim: DIST, period: MD}}
+    # models/nearest_external_station.yaml
+    with: {stations: external_MAZ, nearest: {skim: DIST, period: MD}}
 
 It writes zones.closest_external_zone and zones.dist_to_external_zone, and reads the skim nearest: names.
 
@@ -17,7 +17,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.spec import SpecError
+from choicegraph.extend import SpecError
 
 
 def nearest_station(ctx) -> None:

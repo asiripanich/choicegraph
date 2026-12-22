@@ -4,7 +4,7 @@ initialize_vehicles is ActivitySim's: one vehicles row per car each household ow
 
 A project lists it after auto ownership, which writes the households column of the number of cars:
 
-    - use: activitysim.initialize_vehicles
+    vehicles: [initialize_vehicles, vehicle_type_choice]
 
 Each household with n cars gets vehicles numbered 1..n (vehicle_num), keyed
 household_id * 10 + vehicle_num as in ActivitySim, linked to the household
@@ -16,8 +16,8 @@ scale_operating_cost is SANDAG ABM3's adjust_auto_operating_cost: after vehicle_
 multiplies every vehicle's operating cost by one number, so that their mean is the cost per mile
 the skims were built with:
 
-    - use: activitysim.scale_operating_cost
-      with: {mean: 32.5}
+    # models/scale_operating_cost.yaml
+    with: {mean: 32.5}
 """
 
 from __future__ import annotations
@@ -25,7 +25,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.spec import SpecError
+from choicegraph.extend import SpecError
 
 CARS = "auto_ownership"  # the households column auto_ownership's as: makes
 

@@ -8,7 +8,7 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.core import choice, project_decl, step_context
+from choicegraph.core import choice, local, step_context
 from choicegraph.core.decl import DEFAULT_CHUNK_MB
 from choicegraph.core.project_decl import ProjectDecl
 from choicegraph.spec import SpecError
@@ -21,8 +21,9 @@ def _project(tmp_path, chunk=None, step_chunk=None):
     """A sampled destination model then a plain mode choice, on 2,000 persons."""
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True, exist_ok=True)
-    head = "packages: [travel]\ndata: data.py:build\nrun: [travel]\nlog: {reasons: all}\n"
-    (tmp_path / "project.yaml").write_text(head + ("" if chunk is None else f"chunk_mb: {chunk}\n"))
+    head = "data: data.py:build\nrun: [travel]\nsave: {reasons: all}\n"
+    (tmp_path / "project.yaml").write_text(head)
+    (tmp_path / "local.yaml").write_text("" if chunk is None else f"chunk_mb: {chunk}\n")
     (tmp_path / "data.py").write_text(
         "import polars as pl\n\ndef build(world, **_):\n"
         "    world.add('zones', pl.DataFrame({'zone_id': [1, 2, 3, 4, 5], 'jobs': [1.0, 2.0, 3.0, 4.0, 5.0]}))\n"
@@ -167,7 +168,7 @@ def test_reasons_leave_out_unavailable_alternatives_and_count_choosers_with_one(
     assert (why.filter(pl.col("key") % 50 == 1)["value"] == 0).all()
 
     # a chunk whose choosers all have one alternative still counts as explained
-    (root / "project.yaml").write_text((root / "project.yaml").read_text() + "chunk_mb: 0.00001\n")
+    (root / "local.yaml").write_text("chunk_mb: 0.00001\n")
     seen = _count_chunks(monkeypatch)
     small = choicegraph.open(root)
     small.run("travel")
@@ -186,7 +187,7 @@ def test_a_steps_own_budget_wins_and_null_turns_chunking_off(tmp_path, monkeypat
 
 def test_steps_have_a_budget_unless_the_project_turns_it_off(tmp_path, monkeypatch):
     seen = _count_chunks(monkeypatch)
-    monkeypatch.setattr(project_decl, "DEFAULT_CHUNK_MB", 0.004)
+    monkeypatch.setattr(local, "DEFAULT_CHUNK_MB", 0.004)
     _choices(_project(tmp_path / "default"))
     assert len(seen) == 2 and min(seen) > 10
     seen.clear()
@@ -216,7 +217,7 @@ def test_chunk_mb_is_for_model_steps(tmp_path):
         ProjectDecl.load(root).declarations()
 
 
-def test_chunk_mb_is_read_from_project_yaml(tmp_path):
+def test_chunk_mb_is_read_from_local_yaml(tmp_path):
     assert ProjectDecl.load(_project(tmp_path, chunk=250)).chunk_mb == 250.0
     assert ProjectDecl.load(_project(tmp_path / "off", chunk="null")).chunk_mb is None
     assert ProjectDecl.load(_project(tmp_path / "default")).chunk_mb == DEFAULT_CHUNK_MB
@@ -241,7 +242,7 @@ def _housing(root, chunk, priced=True, households=600):
         spec.write_text(
             "\n".join(l for l in spec.read_text().splitlines() if not l.startswith("shadow_pricing:")) + "\n"
         )
-    (root / "project.yaml").write_text((root / "project.yaml").read_text() + f"chunk_mb: {chunk}\n")
+    (root / "local.yaml").write_text(f"chunk_mb: {chunk}\n")
     cg = choicegraph.open(root, households=households)
     cg.simulate()
     log = cg.log.frame.filter(pl.col("model") == "residential_location").sort("key")

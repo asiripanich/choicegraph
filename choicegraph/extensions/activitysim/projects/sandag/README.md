@@ -9,20 +9,19 @@ models themselves come from the activitysim extension.
 
 | File | What it holds |
 |---|---|
-| `project.yaml` | Packages, seed, where the input data is and which skims to use |
-| `project.yaml` `inputs:` | Which of the land use, household and person CSV files fills which table |
+| `project.yaml` | What runs, the two skim stores, and under `inputs:` which of the land use, household and person CSV files fills which table |
 | `constants.yaml` | The taxi and ride-hail fares the mode choice specs read as `c.name` |
-| `adapters.py` | Writes the skims between large zones and between pairs of small zones, picks the households a run uses, and makes the NAICS code |
+| `adapters.py` | Writes the skims between large zones and between pairs of small zones, and makes the NAICS code |
 | `packages/activitysim/entities.yaml` | SANDAG's columns, and its annotate steps as derived columns; it adds to the extension's tables (keys and links) |
-| `packages/activitysim/package.yaml` | The models to run, in order |
-| `packages/activitysim/models/` | One YAML spec and one coefficients CSV per model |
+| `packages/activitysim/package.yaml` | The names of the models to run, in order |
+| `packages/activitysim/models/` | One YAML file (the step's settings and the spec) and one coefficients CSV per model |
 
 ## Run it
 
 ```
 git clone https://github.com/ActivitySim/sandag-abm3-example /tmp/sandag
 git -C /tmp/sandag checkout 68b23d4
-choicegraph run choicegraph/extensions/activitysim/projects/sandag --option data_dir=/tmp/sandag/data
+choicegraph run choicegraph/extensions/activitysim/projects/sandag --inputs /tmp/sandag/data
 ```
 
 ## Two zone systems
@@ -72,7 +71,7 @@ ActivitySim's rule.
 | trip_scheduling | `models/trip_scheduling.yaml`, with `relative: true` | Every trip leaves in the same half hour: the 160 that draw when they leave, and the rest, which leave with their tour. School escort trips keep the time escorting gave them |
 | trip_mode_choice | `models/trip_mode_choice.yaml`, then `activitysim.school_escort_trip_modes` | Every choice is the same, and the logsums to 1e-6. ActivitySim then gives 5 chauffeurs the mode of the child they take (so its children are never drive alone); here the child takes the chauffeur's, and a trip that carries children cannot be drive alone (at 50,000 households choicegraph without that rule had 1,052 drive-alone trips by children under 16, ActivitySim none) |
 | parking_location_choice | `models/parking_location_choice.yaml` | All 121 drive trips to zones that charge for parking park in the same zone. ABM3's four segments share their coefficients, so here they are one, and its two parking cost rows, the same for every zone a trip can park in, are left out |
-| write_trip_matrices | the `trip_matrices` `od_matrices` step and `activitysim.write_trip_matrices`, with `models/trip_matrices.yaml` | The 25 OMX files of ABM3's `write_trip_matrices.yaml` in the run's `matrices/` (autotrips by period and value-of-time bin, trantrips and nmottrips by period), with its 205 tables, between large zones. Every table equals the sum of ABM3's own expressions over choicegraph's trips, cell by cell; against ActivitySim's trips the tables are all present, and each group's total is within what the two sets of draws give |
+| write_trip_matrices | the `trip_matrices` `od_matrices` step and `activitysim.write_trip_matrices`, with `models/trip_matrices.yaml` | The 25 OMX files of ABM3's `write_trip_matrices.yaml` in the run's `outputs/activitysim/` (autotrips by period and value-of-time bin, trantrips and nmottrips by period), with its 205 tables, between large zones. Every table equals the sum of ABM3's own expressions over choicegraph's trips, cell by cell; against ActivitySim's trips the tables are all present, and each group's total is within what the two sets of draws give |
 
 ## Workplace shadow pricing
 
@@ -103,7 +102,7 @@ is a utility adjustment of -999, so such a worker chooses among the closed zones
 
 ## Trip matrices
 
-Written as ABM3 does, in `matrices/` of the run: `autotrips_<period>_<low|med|high>.omx` (SOV, SR2 and SR3,
+Written as ABM3 does, in `outputs/activitysim/` of the run: `autotrips_<period>_<low|med|high>.omx` (SOV, SR2 and SR3,
 with and without a transponder, by the bin of the person's value of time), `trantrips_<period>.omx` (walk,
 park and ride, kiss and ride and ride-hail access to local, premium and mixed transit, drive access split into
 out and in) and `nmottrips_<period>.omx` (walk and bike), for the periods EA, AM, MD, PM and EV. A joint trip
@@ -111,10 +110,10 @@ counts all its participants and a shared ride divides by ABM3's occupancy (2.0 a
 and school bus trips are in no matrix. The value of time and its bins are columns of the trips (`entities.yaml`), which
 trip mode choice and the matrices both read.
 
-The matrices count the households the run has. ABM3 divides by `sample_rate`, the share its run drew of the
-sample; `households: <n>` here takes the first n households and does not expand them.
+A run on some of the households (`--sample 5000`) divides its trips by the share of the households it drew, so the
+matrices hold everyone's trips, as ABM3 does with its `sample_rate`.
 
-On the first 50,000 households of the sample (`households=50000`; 4 vCPU, 16 GB cloud machine, skims already built) the
+On the first 50,000 households of the sample (`--sample 50000`; 4 vCPU, 16 GB cloud machine, skims already built) the
 project runs every model, through parking location and the trip matrices, in about 4.3 minutes with a peak of 2.4 GB
 (318,000 trips). Trip destination takes the longest (65 s). Summing the trips into matrices and writing the 25 files takes 1.5 seconds and
 adds nothing to the peak. ABM3 has no summarize step, so this is the whole resident model.

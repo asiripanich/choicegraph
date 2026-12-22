@@ -12,9 +12,8 @@ does, into the column the spec names under `order:`:
 
 The step's `with:` names the person types, as ActivitySim's PERSON_TYPE_MAP:
 
-    - use: activitysim.cdap
-      spec: models/cdap.yaml
-      with: {workers: [1, 2], children: [6, 7, 8]}
+    # models/cdap.yaml
+    with: {workers: [1, 2], children: [6, 7, 8]}
 
 ActivitySim's joint tour option (ADD_JOINT_TOUR_UTILITY) is the spec's group_option:
 patterns where at least two members are out (MMJ, MNJ ...) also come with a J, and the
@@ -26,8 +25,8 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from ...core.extensions import Kind
-from ...spec import SpecError
+from choicegraph.extend import Kind, SpecError, never
+
 from .joint import run_joint
 
 _KEYS = {"workers", "children"}
@@ -86,24 +85,21 @@ def _store_option(step, model, groups, where: str) -> None:
         step.attach("households", out)
 
 
-def writes(model, options) -> dict[str, list[str]]:
+def writes(model, options) -> list[str]:
     """households.has_joint_tour, when the spec has ActivitySim's joint tour option."""
-    return (
-        {"households": [OPTION_COLUMN]}
-        if getattr(model, "spec", None) is not None and getattr(model.spec, "option", None)
-        else {}
-    )
+    makes = getattr(getattr(model, "spec", None), "option", None)
+    return [f"households.{OPTION_COLUMN}"] if makes else []
 
 
-def reads(model, options) -> dict[str, list[str]]:
+def reads(model, options) -> list[str]:
     """The columns that rank the members: their household, person type and age."""
     sp = getattr(model, "spec", None)
     if sp is None or not (sp.group and sp.member_type):
-        return {}
-    return {model.choosers: [sp.group, sp.member_type, "age"]}
+        return []
+    return [f"{model.choosers}.{c}" for c in (sp.group, sp.member_type, "age")]
 
 
-KIND = Kind(run=cdap, writes=writes, reads=reads)
+KIND = Kind(run=cdap, writes=writes, reads=reads, meets=never)
 
 
 def cdap_rank(group, ptype, age, u, workers, children, max_members: int) -> np.ndarray:

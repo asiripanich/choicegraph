@@ -17,10 +17,10 @@ h5py = pytest.importorskip("h5py")
 
 def step(tmp_path: Path, files: dict | None = None, **more) -> SimpleNamespace:
     od = OdMatrices("trips", np.array([10, 20]), {("car", "AM"): Cells(np.array([1]), np.array([2.0]))})
-    od_step = SimpleNamespace(kind="od_matrices", target="trips", options={"classes": {"car": {}, "walk": {}}})
+    od_step = SimpleNamespace(options={"classes": {"car": {}, "walk": {}}})
     project = SimpleNamespace(
         run_dir=tmp_path,
-        declarations=SimpleNamespace(packages={"p": SimpleNamespace(steps=[od_step])}),
+        declarations=SimpleNamespace(packages={"p": SimpleNamespace(matrices={"trips": od_step})}),
     )
     given = {"matrices": "trips", **({"files": files} if files is not None else {}), **more}
     options = {"with": checked(given, lambda rel: None, "p.steps[1]")}  # as the package's use: step is read
@@ -62,6 +62,13 @@ def test_tables_group_matrices_by_file_and_name_them_apart_from_their_class(tmp_
         assert sorted(f["data"]) == ["FOOT_PM", "WALK_PM"]
 
 
+def test_a_file_can_spell_the_period_its_own_way_and_leave_it_out_of_the_matrix_names(tmp_path):
+    more = {"periods": {"AM": "am", "PM": "pm"}, "tables": {"auto_{period}.omx": {"SOV": "car"}}, "named": "{table}"}
+    write_trip_matrices(step(tmp_path, **more))
+    with h5py.File(tmp_path / "outputs" / "p" / "auto_am.omx") as f:
+        assert list(f["data"]) == ["SOV"] and f["data/SOV"][0, 1] == 2
+
+
 @pytest.mark.parametrize(
     ("more", "message"),
     [
@@ -71,6 +78,7 @@ def test_tables_group_matrices_by_file_and_name_them_apart_from_their_class(tmp_
             r"classes the od_matrices step lacks: \['bus'\]",
         ),
         ({"tables": {"cars_{period}.omx": {"SOV": "car"}}}, "either files: .* or tables:"),
+        ({"files": {"AM": "am.omx"}, "named": "{class}"}, "named: is a matrix's name"),
         (
             {"periods": ["PM"], "tables": {"cars_{period}.omx": {"SOV": "car"}}},
             r"periods \['AM'\] that the files: or periods: leave out",

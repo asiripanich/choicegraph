@@ -65,9 +65,11 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest]
-        # Every released Python from the floor in pyproject.toml, listed by hand rather than "latest": Numba
-        # supports a new Python some months after its release, so add a version here once Numba has wheels for it.
-        python-version: ["3.11", "3.12", "3.13", "3.14"]
+        # A pull request runs the floor in pyproject.toml alone, to answer soon.
+        # main and a run started by hand (which can be on any branch) take every released Python, listed by hand
+        # rather than "latest": Numba supports a new Python some months after its release, so add a version here
+        # once Numba has wheels for it.
+        python-version: ${{ fromJSON(github.event_name == 'pull_request' && '["3.11"]' || '["3.11", "3.12", "3.13", "3.14"]') }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:

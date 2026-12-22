@@ -6,3 +6,46 @@ classes:
   SHARED2PAY: {modes: [SHARED2PAY], occupancy: {SHARED2PAY: 2}, cost: "cost_S2_{period}", closed: "closed_S2_PAY_{period}", skims: {time: HOV2TOLL_TIME, distance: HOV2TOLL_DIST}}
   SHARED3FREE: {modes: [SHARED3FREE], occupancy: {SHARED3FREE: 3.33}, cost: "cost_S3_{period}", closed: "closed_S3_FREE_{period}", skims: {time: HOV3_TIME, distance: HOV3_DIST}}
   SHARED3PAY: {modes: [SHARED3PAY], occupancy: {SHARED3PAY: 3.33}, cost: "cost_S3_{period}", closed: "closed_S3_PAY_{period}", skims: {time: HOV3TOLL_TIME, distance: HOV3TOLL_DIST}}
+
+# The walk to transit trips, one class a mode: od_matrices sums `modes` into each class's trips; the transit
+# assignment lets each class ride `lines:` (every line type when left out) and the road assignment writes
+# each class's `skims:` (the measure on the left, MTC's skim on the right). As in MTC's Travel Model One,
+# each mode may also ride the types below it: local, light rail and ferry, express bus, heavy rail (BART),
+# commuter rail; its key time (KEYIVT) is the time on its own types. WLK_TRN_WLK is any line (as COM).
+transit:
+  WALK_LOC:
+    modes: [WALK_LOC]
+    lines: [local]
+    skims: {in_vehicle: WLK_LOC_WLK_TOTIVT, first_wait: WLK_LOC_WLK_IWAIT, transfer_wait: WLK_LOC_WLK_XWAIT, wait: WLK_LOC_WLK_WAIT, transfer_walk: WLK_LOC_WLK_WAUX, boardings: WLK_LOC_WLK_BOARDS}
+  WALK_LRF:
+    modes: [WALK_LRF]
+    key: [light_rail, ferry]  # the class's own lines: taken alone where they feel close to the best (key_within)
+    perceived: {ride: {local: 1.5}}  # a minute on lines other than the class's own feels longer (TM1)
+    lines: [local, light_rail, ferry]
+    skims: {in_vehicle: WLK_LRF_WLK_TOTIVT, "in_vehicle on light_rail, ferry": WLK_LRF_WLK_KEYIVT, in_vehicle on ferry: WLK_LRF_WLK_FERRYIVT, first_wait: WLK_LRF_WLK_IWAIT, transfer_wait: WLK_LRF_WLK_XWAIT, wait: WLK_LRF_WLK_WAIT, transfer_walk: WLK_LRF_WLK_WAUX, boardings: WLK_LRF_WLK_BOARDS}
+  WALK_EXP:
+    modes: [WALK_EXP]
+    key: [express]
+    perceived: {ride: {local: 1.5, ferry: 1.5, light_rail: 1.5}}
+    lines: [local, light_rail, ferry, express]
+    skims: {in_vehicle: WLK_EXP_WLK_TOTIVT, in_vehicle on express: WLK_EXP_WLK_KEYIVT, first_wait: WLK_EXP_WLK_IWAIT, transfer_wait: WLK_EXP_WLK_XWAIT, wait: WLK_EXP_WLK_WAIT, transfer_walk: WLK_EXP_WLK_WAUX, boardings: WLK_EXP_WLK_BOARDS}
+  WALK_HVY:
+    modes: [WALK_HVY]
+    key: [heavy_rail]
+    perceived: {ride: {local: 1.5, express: 1.2, ferry: 1.1, light_rail: 1.1}}
+    lines: [local, light_rail, ferry, express, heavy_rail]
+    skims: {in_vehicle: WLK_HVY_WLK_TOTIVT, in_vehicle on heavy_rail: WLK_HVY_WLK_KEYIVT, first_wait: WLK_HVY_WLK_IWAIT, transfer_wait: WLK_HVY_WLK_XWAIT, wait: WLK_HVY_WLK_WAIT, transfer_walk: WLK_HVY_WLK_WAUX, boardings: WLK_HVY_WLK_BOARDS}
+  WALK_COM:
+    modes: [WALK_COM]
+    key: [commuter_rail]
+    perceived: {ride: {local: 1.5, express: 1.2, ferry: 1.1, light_rail: 1.1, heavy_rail: 1.1}}
+    skims:
+      in_vehicle: [WLK_COM_WLK_TOTIVT, WLK_TRN_WLK_IVT]
+      in_vehicle on commuter_rail: WLK_COM_WLK_KEYIVT
+      first_wait: [WLK_COM_WLK_IWAIT, WLK_TRN_WLK_IWAIT]
+      transfer_wait: [WLK_COM_WLK_XWAIT, WLK_TRN_WLK_XWAIT]
+      wait: WLK_COM_WLK_WAIT
+      transfer_walk: [WLK_COM_WLK_WAUX, WLK_TRN_WLK_WAUX]
+      access: WLK_TRN_WLK_WACC
+      egress: WLK_TRN_WLK_WEGR
+      boardings: WLK_COM_WLK_BOARDS

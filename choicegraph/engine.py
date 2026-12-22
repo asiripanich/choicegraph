@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import ast
 import contextlib
+import difflib
 import functools
 import itertools
 import copy
@@ -32,7 +33,15 @@ import numpy as np
 import polars as pl
 
 from .data import PeriodGroups, DataContext, DataError, Skims
-from .no_alternative import BlankUtilities, NoAlternative, diagnose, diagnose_blank
+from .no_alternative import (
+    BlankUtilities,
+    NoAlternative,
+    blank_availability,
+    blank_refs,
+    closed_by_prices,
+    diagnose,
+    diagnose_blank,
+)
 from .rng import (
     PARALLEL_PICK_MIN,
     NestKeys,
@@ -162,10 +171,13 @@ def _normalise_coefs(df: pl.DataFrame, where: str = "coefficients") -> pl.DataFr
                 for c in cells
             )
         except pl.exceptions.InvalidOperationError as exc:
-            raise SpecError(f"{where}: every value and alternative cell is a number or blank: {exc}") from None
+            raise _in_file(where, _not_numbers(df, cells) or str(exc).splitlines()[0]) from None
         dupes = df.filter(df.select("name", "index").is_duplicated())
         if dupes.height:
-            raise SpecError(f"{where}: duplicate coefficients {dupes['name'].to_list()}; one row each")
+            twice = ", ".join(
+                sorted({r[0] + (f" [{r[1]}]" if r[1] else "") for r in dupes.select("name", "index").rows()})
+            )
+            raise _in_file(where, f"duplicate coefficients: {twice}; one row each")
         long = []
         for i, row in enumerate(df.iter_rows(named=True)):
             shown = f"{row['name']},{row['index']}"
@@ -189,7 +201,32 @@ def _normalise_coefs(df: pl.DataFrame, where: str = "coefficients") -> pl.DataFr
     return out
 
 
-def _as_coef_table(coefficients) -> pl.DataFrame:
+def _in_file(where: str, what: str) -> SpecError:
+    """An error in a coefficients CSV, which is then the file its message points at, not the spec that names it."""
+    error = SpecError(f"{where}: {what}")
+    if where.endswith(".csv"):
+        error.file, error.line = where, None  # type: ignore[attr-defined]
+    return error
+
+
+def _not_numbers(df: pl.DataFrame, cells: list[str]) -> str:
+    """The cells of a coefficients CSV that are not numbers, by row and column."""
+    bad = []
+    for c in cells:
+        if df[c].dtype == pl.String:
+            text = df[c].str.strip_chars().replace("", None)
+            wrong = df.with_columns(text.alias(c)).filter(
+                text.is_not_null() & text.cast(pl.Float64, strict=False).is_null()
+            )
+            bad += [
+                f"{name}{f' [{index}]' if index else ''} has {value!r} under {c}"
+                for name, index, value in wrong.select("name", "index", c).iter_rows()
+            ]
+    more = f" and {len(bad) - 3} more" if len(bad) > 3 else ""
+    return f"{', '.join(bad[:3])}{more}; every value and alternative cell is a number or blank" if bad else ""
+
+
+def as_coef_table(coefficients) -> pl.DataFrame:
     if isinstance(coefficients, pl.DataFrame):
         return _normalise_coefs(coefficients)
     if isinstance(coefficients, dict):
@@ -667,6 +704,7 @@ class CompiledModel:
             refused(self.spec.name, kernels[varies])
             return None
         plan, run = kernels[varies]
+        self._check_pairs(ctx, choosers, row, zone_ids, zone, unit, varies)
         try:
             parts = inputs(plan, self, ctx, choosers, row, zone_ids, zone, unit)
         except NotPlanned as exc:
@@ -681,15 +719,32 @@ class CompiledModel:
             raise DataError(
                 f"{self.spec.name}: {stranded} choosers have no available alternative, e.g. ids {ids[:5].tolist()}"
             )
-        if BLANK_STOPS and np.isnan(out.sum()):  # (+inf and -inf also sum to NaN)
-            blank = np.flatnonzero(np.isnan(out))
+        if BLANK_STOPS and not out.sum() < np.inf:  # NaN or +inf (+inf and -inf also sum to NaN)
+            blank = np.flatnonzero(~(out < np.inf))
             if blank.size:
                 raise self._blank_pairs(ctx, choosers, row, zone_ids, zone, unit, varies, blank)
         computed(self.spec.name, len(row), kernel=True)
         return out
 
+    def _check_pairs(self, ctx, choosers, row, zone_ids, zone, unit, varies) -> None:
+        """Stop when a missing value decides an availability of one of these pairs (see blank_availability). The pairs
+        are looked at only when a column that the availability reads has a missing value."""
+        key = self.spec.od.get(varies)
+        if not BLANK_STOPS or all(a.available is None for a in self.spec.alternatives):
+            return
+        if not (isinstance(key, Ref) and key.ns == "chooser"):
+            return
+        # a relation is read through the chooser's own columns, and a zone's columns by the pairs' zones
+        refs = blank_refs(BoundModel(self, ctx, choosers, build=False, unit=unit))
+        for lo in range(0, len(row) if refs else 0, KERNEL_ROWS):
+            at = slice(lo, lo + KERNEL_ROWS)
+            frame = choosers[row[at]].with_columns(pl.Series(key.name, zone_ids[zone[at]]))
+            error = blank_availability(BoundModel(self, ctx, frame, build=False, unit=unit), refs)
+            if error is not None:
+                raise error
+
     def _blank_pairs(self, ctx, choosers, row, zone_ids, zone, unit, varies, blank: np.ndarray) -> DataError:
-        """The stop for the pairs of a logsum kernel that came out NaN: NumPy computes utilities for the first
+        """The stop for the pairs of a logsum kernel that came out NaN or +inf: NumPy computes utilities for the first
         of them, which names the term; the choosers are all those of the pairs."""
         ids = choosers[ctx.id_column(unit or self.spec.choosers)].to_numpy()[row[blank]]
         key = self.spec.od.get(varies)
@@ -699,9 +754,9 @@ class CompiledModel:
             try:
                 self.bind(ctx, frame, apply_filter=False, unit=unit)
             except BlankUtilities as exc:
-                return BlankUtilities(exc.model, exc.unit, np.unique(ids), exc.rows)
+                return type(exc)(exc.model, exc.unit, np.unique(ids), exc.rows)
         return DataError(
-            f"{self.spec.name}: {blank.size} (chooser, zone) pairs have blank utilities (NaN), "
+            f"{self.spec.name}: {blank.size} (chooser, zone) pairs have blank (NaN) or infinite utilities, "
             f"e.g. choosers {np.unique(ids)[:5].tolist()}"
         )
 
@@ -738,11 +793,11 @@ def _compile_model(
         if not spec.coefficients:
             raise SpecError(f"{spec.name}: no coefficients given and none named in the spec")
         coefficients = spec.coefficients
-    table = _as_coef_table(coefficients)
+    table = as_coef_table(coefficients)
     have = set(table["name"].to_list())
     missing = sorted(needed - have)
     if missing:
-        raise SpecError(f"{spec.name}: coefficients missing from file: {missing}")
+        raise SpecError(f"{spec.name}: coefficients missing from file: {missing}{_near_rows(missing, have, needed)}")
     constants = _constant_table(spec, names - needed)
     declared = spec
     spec = prune(spec, _blank_cells(spec, table, needed))
@@ -752,6 +807,22 @@ def _compile_model(
     model = CompiledModel(spec, table, dict(submodels or {}), warnings, declared=declared, constants=constants)
     check_nest_scales(spec, {n.scale: np.array([model.parameter(SCALE, (n.name,))]) for n in spec.nests})
     return model
+
+
+def _near_rows(missing: list[str], have: set[str], needed: set[str]) -> str:
+    """`; did you mean ...?` for coefficients the file lacks: a row that no term reads is the likelier slip."""
+    near = {}
+    for name in missing:
+        for rows in (have - needed, have):
+            close = difflib.get_close_matches(name, sorted(rows), n=1, cutoff=0.8)
+            if close:
+                near[name] = close[0] + (", a row that no term reads" if close[0] not in needed else "")
+                break
+    if not near:
+        return ""
+    if len(missing) == 1:
+        return f"; did you mean {near[missing[0]]}?"
+    return "; did you mean " + "; ".join(f"for {name}: {row}" for name, row in near.items()) + "?"
 
 
 def _constant_table(spec: ChoiceModel, wanted: set[str]) -> pl.DataFrame:
@@ -924,6 +995,14 @@ def _param_nodes_in(tree: ast.AST):
         stack.extend(ast.iter_child_nodes(node))
 
 
+def _param_text(node: ast.AST) -> str:
+    """ast.unparse of a p.name or p.name[...] node, kept on it: a big spec asks for it of the same nodes many times."""
+    text = getattr(node, "_text", None)
+    if text is None:
+        text = node._text = ast.unparse(node)  # type: ignore[attr-defined]
+    return text
+
+
 def _param_nodes(spec: ChoiceModel):
     """Every p.name and p.name[...] the spec reads: in its coefficients and inside data
     transforms (a Box-Cox lambda)."""
@@ -935,7 +1014,7 @@ def _param_nodes(spec: ChoiceModel):
     seen = set()
     for tree in trees:
         for node in _param_nodes_in(tree):
-            key = ast.unparse(node)
+            key = _param_text(node)
             if key not in seen:
                 seen.add(key)
                 yield node
@@ -1006,29 +1085,45 @@ class BoundModel:
             elif self.spec.sample:
                 self._draw_sample(draws, unit, shadow if shadow is None or shadow.in_sample else None)
             self._warm_skims()
+            self._check_availability()
             self._compute_utilities()
+
+    def _check_availability(self) -> None:
+        """Stop when a missing value decides whether an alternative is available."""
+        if BLANK_STOPS and any(a.available is not None for a in self.spec.alternatives):
+            # a bind that keeps no terms keeps no columns either: a view has a cache of its own
+            error = blank_availability(self if self.terms else self._rows(0, self.n))
+            if error is not None:
+                self._stop(error)
 
     def _compute_utilities(self) -> None:
         """Sum the terms into utilities (fixed, avail, and the linear part utilities() adds)."""
         self.fixed, self.avail = self._accumulate()
         check_nest_scales(self.spec, {n.scale: self._coef(n.scale) for n in self.spec.nests})
-        stranded = ~self.avail.any(axis=1)
-        # compiled.allow_stranded keeps such rows (logsum -inf, probabilities 0)
-        if stranded.any() and not getattr(self.compiled, "allow_stranded", False):
-            error = diagnose(self, stranded)
-            if not self._skip_stranded:
-                raise error
-            self.stranded_error = error
-        # sum the terms now: a blank (NaN) utility of an available alternative stops the run here, as
-        # one pass over the sum; NaN would otherwise become probability 0 and the first alternative
         self._U0 = np.where(self.avail, self._linear + self.fixed, -np.inf)
-        if BLANK_STOPS and self.stranded_error is None and np.isnan(self._U0.sum()):  # (+inf and -inf also sum to NaN)
-            blank = np.isnan(self._U0)
-            if blank.any():
-                error = diagnose_blank(self, blank)
-                if not self._skip_stranded:
-                    raise error
-                self.stranded_error = error
+        # each chooser's largest utility says whether they can choose, in one pass over the sum. Without the stop
+        # their probabilities would all be 0, and the first alternative would be picked: NaN is a blank utility,
+        # +inf has no probability, and -inf is a chooser with nothing available, or nothing with a utility above
+        # -inf (log(0) for every zone)
+        top = self._U0.max(axis=1, initial=-np.inf)
+        if np.isfinite(top).all():
+            return
+        if BLANK_STOPS and (np.isnan(top) | (top == np.inf)).any():
+            self._stop(diagnose_blank(self, np.isnan(self._U0), self._U0 == np.inf))
+        self._stop_stranded(top, lambda stranded: diagnose(self, stranded))
+
+    def _stop(self, error: NoAlternative) -> None:
+        """Raise the error, or keep the first one when the bind goes on past it (skip_stranded)."""
+        if not self._skip_stranded:
+            raise error
+        self.stranded_error = self.stranded_error or error
+
+    def _stop_stranded(self, top: np.ndarray, why: Callable[[np.ndarray], NoAlternative]) -> None:
+        """Stop when a chooser's largest utility is -inf; compiled.allow_stranded keeps such choosers
+        (logsum -inf, probabilities 0)."""
+        stranded = np.isneginf(top)
+        if stranded.any() and not getattr(self.compiled, "allow_stranded", False):
+            self._stop(why(stranded))
 
     def recomputed(self, compiled: CompiledModel, changed: set[str]) -> "BoundModel":
         """This bind with other coefficients: the same choosers and data, and every value
@@ -1111,7 +1206,7 @@ class BoundModel:
             if isinstance(parts, zonesample.Split):
                 drawn = zonesample.draw(parts, sampler, self, draws.uniform, shadow)
                 self._hold_drawn(drawn.at)
-                self.picks, self.pick_prob = drawn.counts, drawn.prob
+                self.picks, self.pick_prob = np.where(drawn.prob > 0, drawn.counts, 0), drawn.prob
                 return
             warnings.warn(
                 f"{self.spec.name}: its sample model {sampler.spec.name} computes utilities for all {self.J} zones for every "
@@ -1132,8 +1227,16 @@ class BoundModel:
         seg = None if shadow is None else shadow.segment_codes(self.shadow_segments())
         size, cap = min(self.J, self.spec.sample.size), self.spec.sample.cap_at_available
         step = max(int(SAMPLE_BLOCK_MB * 2**20 // (8 * 10 * self.J)), 1)
-        fused = (
-            None if poisson or shadow is not None else self._fused_sample(sampler, draws, unit, first, order, ends, cap)
+        fused = self._fused_sample(
+            sampler,
+            draws,
+            unit,
+            first,
+            order,
+            ends,
+            cap,
+            poisson,
+            None if prices is None or seg is None else (prices, seg[first]),
         )
         blocks: list[tuple[np.ndarray, ...]] = [] if fused is None else fused
         for lo in range(0, len(first) if fused is None else 0, step):
@@ -1145,7 +1248,16 @@ class BoundModel:
                 new = np.arange(len(one))
             Q, k = np.empty((len(one), self.J)), np.empty(len(one), dtype=np.int64)
             if len(new):
-                sb = sampler.bind(self.ctx, self.choosers[one[new]], apply_filter=False, unit=unit, terms=False)
+                sb = sampler.bind(
+                    self.ctx,
+                    self.choosers[one[new]],
+                    apply_filter=False,
+                    unit=unit,
+                    terms=False,
+                    skip_stranded=self._skip_stranded,  # they get an empty sample, and this model's bind says so
+                )
+                if isinstance(sb.stranded_error, BlankUtilities):
+                    raise sb.stranded_error
                 if len(sb.alt_ids) != self.J or (sb.alt_ids != self.alt_ids).any():
                     raise DataError(f"{self.spec.name}: the sample model's alternatives differ from the model's")
                 if prices is not None and seg is not None:  # the model's prices, by its own segments
@@ -1184,7 +1296,8 @@ class BoundModel:
         for rows, a, c, q in blocks:
             at[rows, : a.shape[1]], picks[rows, : a.shape[1]], prob[rows, : a.shape[1]] = a, c, q
         self._hold_drawn(at)
-        self.picks, self.pick_prob = picks, prob
+        # a chooser with nothing to draw from draws the first column, with probability 0: that is no draw
+        self.picks, self.pick_prob = np.where(prob > 0, picks, 0), prob
 
     def _fused_sample(
         self,
@@ -1195,11 +1308,14 @@ class BoundModel:
         order: np.ndarray,
         ends: np.ndarray,
         cap: bool,
+        poisson: bool,
+        prices: tuple[np.ndarray, np.ndarray] | None,
     ) -> list[tuple[np.ndarray, ...]] | None:
         """The sample, from the compiled kernel that computes the sample model over every zone and
         draws in the same pass (utility_numba.sample_kernel): for each block of groups of like
         choosers, (their rows, the zones drawn, how many times each and its probability), which is
-        what `sample_rows` gives for the probabilities of the same zones. Nothing of size
+        what `sample_rows` (or `_poisson_sample`) gives for the probabilities of the same zones.
+        `prices` is the shadow prices, (segments, zones), and each group's segment. Nothing of size
         (choosers, zones) is held, and a group's utilities are worked out once for all its choosers.
         None when the sample model has no such kernel, there are too few cells to pay, or the data
         has none (the caller computes it as before, which tells the run why)."""
@@ -1210,6 +1326,7 @@ class BoundModel:
         if problems:
             raise DataError(f"{sampler.spec.name}: data does not meet the spec:\n  " + "\n  ".join(problems))
         size = min(self.J, self.spec.sample.size)
+        keys = alt_keys(self.alt_ids)
         blocks: list[tuple[np.ndarray, ...]] = []
         for lo in range(0, len(first), SAMPLE_FUSED_ROWS):
             reps = first[lo : lo + SAMPLE_FUSED_ROWS]
@@ -1217,28 +1334,34 @@ class BoundModel:
             if len(sb.alt_ids) != self.J or (sb.alt_ids != self.alt_ids).any():
                 raise DataError(f"{self.spec.name}: the sample model's alternatives differ from the model's")
             sb._warm_skims()
+            sb._check_availability()
             found = sb._kernel_inputs(sampler.sample_kernel, report=False)
             if found is None:
                 return None
+            from .utility_numba import PoissonDraws  # only now: Numba is loaded for a kernel alone
+
             _, run, inputs = found
             rows = order[ends[lo] : ends[lo + len(reps)]]
             navail, at, counts, prob = run(
                 inputs,
                 ends[lo : lo + len(reps) + 1] - ends[lo],
-                draws.uniform(self.ids[rows], size),
+                PoissonDraws(self.ids[rows], keys, draws.key) if poisson else draws.uniform(self.ids[rows], size),
                 cap,
                 self.spec.sample.size,
+                None if prices is None else (prices[0], prices[1][lo : lo + len(reps)]),
             )
-            stranded = navail == 0
-            if stranded.any() and not getattr(sampler, "allow_stranded", False):
+            blank = navail < 0  # the kernel counts -1 for a chooser with a blank or infinite utility
+            if BLANK_STOPS and blank.any():  # NumPy computes the first of them, and names the term
+                sampler.bind(self.ctx, self.choosers[reps[blank][:BLANK_PAIRS_SHOWN]], apply_filter=False, unit=unit)
+                raise DataError(f"{sampler.spec.name}: {int(blank.sum())} choosers have blank utilities (NaN)")
+            stranded = navail == 0  # nothing available, or nothing with a utility above -inf
+            if stranded.any() and not (self._skip_stranded or getattr(sampler, "allow_stranded", False)):
+                why = self.choosers[reps[stranded]]
+                sampler.bind(self.ctx, why, apply_filter=False, unit=unit, terms=False)  # stops, and says why
                 raise DataError(
                     f"{sampler.spec.name}: {int(stranded.sum())} choosers have no available "
                     f"alternative, e.g. ids {sb.ids[stranded][:5].tolist()}"
                 )
-            blank = navail < 0  # the kernel counts -1 for a chooser with a blank utility
-            if BLANK_STOPS and blank.any():  # NumPy computes the first of them, and names the term
-                sampler.bind(self.ctx, self.choosers[reps[blank][:BLANK_PAIRS_SHOWN]], apply_filter=False, unit=unit)
-                raise DataError(f"{sampler.spec.name}: {int(blank.sum())} choosers have blank utilities (NaN)")
             blocks.append((rows, at, counts, prob))
         computed(sampler.spec.name, len(first) * self.J, kernel=True)
         return blocks
@@ -1279,11 +1402,16 @@ class BoundModel:
         """A view of choosers first..last of this bind, for evaluating references to their data:
         it shares everything else and has a cache of its own (its values are those of these
         choosers only). Its utilities are not computed."""
+        return self._take(slice(first, last))
+
+    def _take(self, at: slice | np.ndarray) -> "BoundModel":
+        """`_rows` for any choosers (their positions)."""
         view = copy.copy(self)
-        view.choosers, view.ids, view.n = self.choosers[first:last], self.ids[first:last], last - first
+        view.choosers, view.ids = self.choosers[at], self.ids[at]
+        view.n = len(view.ids)
         view._cache = {}
         if self.drawn is not None:
-            view.drawn, view.alt_ids = self.drawn[first:last], self.alt_ids[first:last]
+            view.drawn, view.alt_ids = self.drawn[at], self.alt_ids[at]
         return view
 
     def _per_row(self, values: np.ndarray) -> np.ndarray:
@@ -1339,6 +1467,31 @@ class BoundModel:
             warm({r.skim for r in refs if r.pinned == period}, {period})
 
     # ---- data resolution -------------------------------------------------
+    def _skim_block(self, ref: Ref, period: PeriodGroups, outbound: bool) -> np.ndarray | None:
+        """A skim between every chooser's origin and every row of the alternatives table, shape (choosers,
+        alternatives), read as one block of the matrix (its rows, then its columns) instead of a cell at a time.
+        The cells are the ones `lookup` reads. None when the read is not that plain: a drawn sample, more than
+        one period among the choosers, origins that are not whole numbers, or skims with no whole matrix (two
+        zone levels) or that are not `Skims` (a wrapper with its own `lookup`)."""
+        skims = self._skims(ref)
+        if self.drawn is not None or self.alt_ids.ndim != 1:
+            return None
+        if not isinstance(skims, Skims) or skims.whole is not skims or not isinstance(period, PeriodGroups):
+            return None
+        orig = np.asarray(self._od("orig"))
+        if orig.ndim != 1 or orig.dtype.kind not in "iu":
+            return None
+        if ref.pinned is not None:
+            label = ref.pinned
+        else:
+            used = np.unique(period.codes)
+            if len(used) != 1:
+                return None
+            label = str(period.labels[used[0]])
+        o, d = skims.positions(orig), skims.positions(np.asarray(self.alt_ids))
+        block = skims.block(ref.skim, label, o, d) if outbound else skims.block(ref.skim, label, d, o).T
+        return np.asarray(block, dtype=float)
+
     def _skims(self, ref: Ref) -> Skims:
         if self.ctx.skims is None:
             raise DataError(f"{self.spec.name}: {ref} reads a skim, but the data context has no skims")
@@ -1387,12 +1540,14 @@ class BoundModel:
             orig, period = self._od("orig"), self._od("period")
             if template:
                 shape = (self.n, self.J)
-                out = self._skims(ref).lookup(
-                    ref.skim,
-                    np.broadcast_to(orig[:, None], shape),
-                    np.broadcast_to(self._per_row(self.alt_ids), shape),
-                    _pinned(ref, period.broadcast(shape), shape),
-                )
+                out = self._skim_block(ref, period, True)
+                if out is None:
+                    out = self._skims(ref).lookup(
+                        ref.skim,
+                        np.broadcast_to(orig[:, None], shape),
+                        np.broadcast_to(self._per_row(self.alt_ids), shape),
+                        _pinned(ref, period.broadcast(shape), shape),
+                    )
             else:
                 out = self._skims(ref).lookup(ref.skim, orig, self._od("dest"), _pinned(ref, period, (self.n,)))
         elif ref.ns == "alt":  # a column of the alternatives table
@@ -1406,13 +1561,15 @@ class BoundModel:
             per = self._od("back_period" if back else "period")
             outbound = ref.ns == "od_back"  # origin -> destination, else destination -> origin
             if template:  # each alternative is the destination
-                shape = (self.n, self.J)
-                o, d = (
-                    np.broadcast_to(self._od("orig")[:, None], shape),
-                    np.broadcast_to(self._per_row(self.alt_ids), shape),
-                )
-                o, d = (o, d) if outbound else (d, o)
-                out = self._skims(ref).lookup(ref.skim, o, d, _pinned(ref, per.broadcast(shape), shape))
+                out = self._skim_block(ref, per, outbound)
+                if out is None:
+                    shape = (self.n, self.J)
+                    o, d = (
+                        np.broadcast_to(self._od("orig")[:, None], shape),
+                        np.broadcast_to(self._per_row(self.alt_ids), shape),
+                    )
+                    o, d = (o, d) if outbound else (d, o)
+                    out = self._skims(ref).lookup(ref.skim, o, d, _pinned(ref, per.broadcast(shape), shape))
             else:
                 o, d = (self._od("orig"), self._od("dest")) if outbound else (self._od("dest"), self._od("orig"))
                 out = self._skims(ref).lookup(ref.skim, o, d, _pinned(ref, per, (self.n,)))
@@ -1838,10 +1995,7 @@ class BoundModel:
                 else:
                     assert isinstance(e, ast.Attribute) and isinstance(e.value, ast.Name)
                     idx.append(self._factor(Ref(e.value.id, e.attr)))
-        text = getattr(node, "_text", None)
-        if text is None:
-            text = node._text = ast.unparse(node)
-        cache_key = ("param", text)
+        cache_key = ("param", _param_text(node))
         if cache_key not in self._cache:
             if not idx:
                 values = np.broadcast_to(self.compiled.parameter(name, ()), (self.n,))
@@ -1956,6 +2110,12 @@ class BoundModel:
             out._sp_term = None
         else:
             out._sp_term = self._shadow_term(prices)
+            if self.stranded_error is None and np.isneginf(prices.values).any():  # a price can close every zone left
+                term = out._sp_term
+                out._stop_stranded(
+                    out.utilities().max(axis=1, initial=-np.inf),
+                    lambda stranded: closed_by_prices(out, stranded, term),
+                )
         return out
 
     def _tree(self):
@@ -1968,7 +2128,7 @@ class BoundModel:
         """Inclusive values for every node (alternatives and nests)."""
         nests, roots = self._tree()
         iv = {a: U[:, j] for j, a in enumerate(self.alt_names)}
-        root = _logsumexp(np.stack([self._visit(r, iv, nests) for r in roots], 1))
+        root = logsumexp(np.stack([self._visit(r, iv, nests) for r in roots], 1))
         return iv, root, nests, roots
 
     # Recursion goes through methods, not nested functions: a recursive closure
@@ -1980,13 +2140,13 @@ class BoundModel:
             return iv[name]
         nest: Nest = nests[name]
         mu = self._coef(nest.scale)
-        iv[name] = mu * _logsumexp(np.stack([self._visit(m, iv, nests) for m in nest.members], 1) / mu[:, None])
+        iv[name] = mu * logsumexp(np.stack([self._visit(m, iv, nests) for m in nest.members], 1) / mu[:, None])
         return iv[name]
 
     def logsums(self, shadow: bool = True) -> np.ndarray:
         """Logsum per chooser. shadow=False strips shadow prices from it (appraisal)."""
         U = self.utilities(shadow)
-        return self._inclusive(U)[1] if self.spec.nests else _logsumexp(U)
+        return self._inclusive(U)[1] if self.spec.nests else logsumexp(U)
 
     def probabilities(self) -> np.ndarray:
         return self.probabilities_and_logsums()[0]
@@ -1996,7 +2156,7 @@ class BoundModel:
         inclusive values."""
         U = self.utilities()
         if not self.spec.nests:  # every alternative under the root: one pass, not one per column
-            lse = _logsumexp(U)
+            lse = logsumexp(U)
             with np.errstate(invalid="ignore"):
                 return np.nan_to_num(np.exp(U - lse[:, None])), lse
         iv, root, nests, roots = self._inclusive(U)
@@ -2160,10 +2320,20 @@ class BoundModel:
                             "probability": None,
                         }
                     )
-        return pl.DataFrame(rows)
+        schema = {  # given: the first rows leave some columns empty
+            "alternative": pl.String,
+            "term": pl.String,
+            "coefficient": pl.String,
+            "beta": pl.Float64,
+            "x": pl.Float64,
+            "contribution": pl.Float64,
+            "available": pl.Boolean,
+            "probability": pl.Float64,
+        }
+        return pl.DataFrame(rows, schema=schema)
 
 
-def _logsumexp(a: np.ndarray) -> np.ndarray:
+def logsumexp(a: np.ndarray) -> np.ndarray:
     m = np.max(a, axis=1)
     safe = np.where(np.isfinite(m), m, 0.0)
     with np.errstate(divide="ignore"):
