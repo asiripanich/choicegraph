@@ -86,7 +86,7 @@ def test_a_docs_page_becomes_plain_markdown():
     )
     out = convert(page, "models/page.md", {"models/spec.md": "spec.md"})
     assert "[the spec](spec.md#keys)" in out
-    assert "(https://cg.amarin.dev/models/inputs.html#constants)" in out
+    assert "(https://cg.amarin.dev/stable/models/inputs.html#constants)" in out
     assert "(https://x.org/a)" in out
     assert "```csv\nname,note\nasc,*\n```" in out
     assert "> **Planned:** a thing." in out

@@ -152,7 +152,7 @@ example, in `choicegraph/extensions/activitysim/joint.py`.
 An extension that ships models, as ActivitySim's does, has the folder of a package beside its `__init__.py`:
 `package.yaml`, `entities.yaml`, `models.yaml` (what each model is, who chooses and which kind runs it) and the
 default specs. A project that names the package uses them and overlays any file with one of the same
-name under its own `packages/<name>/`. [Packages](https://cg.amarin.dev/concepts/packages.html) has the search order.
+name under its own `packages/<name>/`. [Packages](https://cg.amarin.dev/stable/concepts/packages.html) has the search order.
 
 ## Test it
 

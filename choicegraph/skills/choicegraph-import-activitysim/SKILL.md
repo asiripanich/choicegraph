@@ -59,7 +59,7 @@ To edit a spec or a coefficients file, use the `choicegraph-specs` skill.
    write `inputs: FOLDER` in `OUT/local.yaml` (`--inputs FOLDER` for one run).
    `choicegraph lint OUT` lists the columns the steps read that the input files lack (without data files
    it prints only the general note that N columns must come from the inputs). The page on `inputs:` is
-   https://cg.amarin.dev/models/inputs.html (renames, links, draws).
+   https://cg.amarin.dev/stable/models/inputs.html (renames, links, draws).
 5. **Run it small.** `choicegraph run OUT --sample 5000` (`--no-compile` skips
    compiling the kernels first, for a few hundred households; a first run otherwise spends about a minute on it). If it fails, read
    the message: it names the file and line. A column that no table has means an annotate or
