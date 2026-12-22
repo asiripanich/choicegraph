@@ -449,8 +449,8 @@ One tour, by its key:
 :language: console
 ```
 
-Why the choosers of one option chose it (`--where option=WALK`; this run kept no reasons for
-them, and says how to):
+Why the choosers of one option chose it (`--where option=WALK`). This run kept no reasons for them, so `explain`
+[works them out from the saved run](concepts/choice-log.md#reasons-of-a-run-that-kept-none) and says so:
 
 ```{literalinclude} mtc_loop_output/explain-option.txt
 :language: console

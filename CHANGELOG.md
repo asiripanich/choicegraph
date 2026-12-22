@@ -72,6 +72,11 @@ can change between releases, and no compatibility shims are kept.
 - Several seeds or scenarios run at the same time, as many as fit `--memory` and the cores; they ran one after
   another before. The first run's real peak replaces the estimate. `--at-once N` sets the number. The estimate of a
   run in one piece now counts what a loop's road assignment holds.
+- `choicegraph explain` gives the reasons of a run that kept none, worked out from the saved run's tables, with no
+  rerun; `project.explain(model, **where)` does so in Python. A note names each column that a later step wrote. A
+  model that cannot be called on its own still needs `--option log.reasons=...`.
+- `cg.model(...)` works on `non_mandatory_tour_scheduling` of a finished run that has joint tours, and `terms()` on a
+  model with many terms: both stopped with an error from Polars.
 
 ## 0.1.0 (2026-12-18)
 

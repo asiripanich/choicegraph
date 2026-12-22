@@ -37,7 +37,7 @@ from ..spec import ChoiceModel, SpecError
 from . import expected
 from . import expr as cexpr
 from .capacity import Solve, balance
-from .choice import EntityChoice, _with_measures, chunk_rows, cut, opened
+from .choice import EntityChoice, _with_measures, chunk_rows, cut, opened, reasons_of
 from .decl import PackageDecl
 from .extensions import find_kind
 from .steps import ModelStep
@@ -67,6 +67,7 @@ class ModelCall:
     ):
         self.project, self.package, self.step = project, pkg, step
         self.spec, self.compiled, self.entity, self.shadow = model, compiled, entity, shadow
+        self.only: pl.Series | None = None  # the keys of the choosers to read, of a finished run (None: all it logged)
         self.warnings: list[str] = []  # what a finished run's tables cannot say exactly
 
     @functools.cached_property
@@ -93,6 +94,8 @@ class ModelCall:
         if p._upto is not None or self.spec.name not in p.log.models:
             return None
         keys = p.log.choices(self.spec.name).filter(pl.col("run") == p.run_id)["key"]
+        if self.only is not None and not self._replayed:  # the rounds need every chooser
+            keys = keys.filter(keys.is_in(self.only.implode()))
         return None if not keys.len() else keys.to_frame()
 
     @contextlib.contextmanager
@@ -146,8 +149,14 @@ class ModelCall:
         if self._replayed:  # the windows the model read are put back from the log's choices (core.replay)
             found = {k: v for k, v in found.items() if not k.endswith(" time windows")}
         if found:
+            said = {
+                f"s:{pkg}:{i}": f"{pkg}:{s.label}"
+                for pkg, d in p.declarations.packages.items()
+                for i, s in enumerate(d.steps)
+            }
             shown = "; ".join(
-                f"{name} (written by {', '.join(sorted(set(steps)))})" for name, steps in sorted(found.items())
+                f"{name} (written by {', '.join(dict.fromkeys(said.get(s, s) for s in steps))})"
+                for name, steps in sorted(found.items())
             )
             self.note(
                 f"{self.spec.name} has its utilities computed on the tables as the run ended, and steps after it wrote what it reads: {shown}"
@@ -541,6 +550,14 @@ class ModelCall:
             out.append(one.with_columns(key=pl.lit(int(k), dtype=pl.Int64)).rename({"contribution": "value"}))
         return pl.concat(out).select("key", pl.all().exclude("key"))
 
+    def reasons(self, choices: pl.DataFrame) -> pl.DataFrame:
+        """key, option, term, value: why these choosers (key) chose these options of the log, term by term: the
+        term at the option less its expected value over all options, as a run with `log: reasons:` keeps it."""
+        if self.entity is not None:
+            raise SpecError(f"{self.spec.name}: a choice among entities keeps its reasons only as it runs")
+        asked = choices.select("key", "option").unique(maintain_order=True)
+        return pl.concat(self._each(lambda b: reasons_of(b, asked), asked["key"].implode()))
+
     def with_coefficients(self, changes) -> ModelCall:
         """The same call with other coefficients, with utilities computed again without reading the tables or
         skims again: `m.with_coefficients({"asc[work/walk]": 0.3, "b_cost": -0.2})`.
@@ -624,7 +641,7 @@ def open_call(project: Project, name: str, sample: int | str | None, shadow: Any
         entity, model = model, model.spec
     if not isinstance(model, ChoiceModel) or not plain_kind:
         what = kind or type(model).__name__
-        raise SpecError(f"{pkg.name}.{step.label}: {what} has cannot be called on its own yet")
+        raise SpecError(f"{pkg.name}.{step.label}: a step of {what} cannot be called on its own yet")
     destination = bool(model.alternatives_from) and entity is None
     if sample is None:
         sample = "all" if destination else "run"

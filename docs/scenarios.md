@@ -182,14 +182,9 @@ Several scenarios, or several seeds, run at the same time when they fit in memor
 $ choicegraph run . --scenario dearer_driving,free_transit --seeds 5 --memory 24
 ```
 
-```{mermaid}
-flowchart LR
-    A[estimate one run] --> B{do two or more<br/>fit --memory?}
-    B -- yes --> C[as many at once as fit,<br/>sharing the cores]
-    B -- no --> D[one after another,<br/>each with all memory and cores]
-    C --> E[a run ends: its real peak<br/>replaces the estimate]
-    E --> C
-```
+1. One run's memory is estimated. If two or more fit `--memory`, as many start as fit, sharing the cores evenly.
+2. When the first run ends, the memory it really took replaces the estimate, and the next runs start to fit that.
+3. If two don't fit, the runs go one after another, each with all the memory and every core.
 
 Without `--memory` the budget is the memory available when the command starts, less 10% of the machine's. A tenth of
 the budget stays spare. Runs at once map the same skim files, so the skims are in memory once. `--at-once N` sets the
