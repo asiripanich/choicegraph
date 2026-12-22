@@ -27,8 +27,8 @@ import polars as pl
 
 from ..spec import ChoiceModel, SpecError, load_sample_spec, load_spec
 from ..yaml_lines import key_lines
-from .choice import EntityChoice, ExtensionModel, load_model
-from .decl import PackageDecl, step_model
+from .choice import EntityChoice, ExtensionModel
+from .decl import PackageDecl
 
 if TYPE_CHECKING:
     from .extends import Layer
@@ -67,11 +67,11 @@ def apply(rows: Rows, pkg: PackageDecl) -> dict[Path, Path]:
     """{a coefficients file of the package, by its path in it: the file with the rows changed}."""
     from ..engine import load_coefficients
 
-    mine = [(s.label, s) for s in pkg.steps if s.kind == "model" and s.label in rows]
+    mine = [(s.label, s) for s in pkg.models if s.label in rows]
     tables: dict[Path, pl.DataFrame] = {}
     given: dict[tuple, str] = {}  # (file, the project.yaml that gives it, name, index) -> the model that gave the row
     for label, step in mine:
-        model = load_model(step.target, *step_model(step.options))
+        model = step.load()
         for source, at in rows[label]:
             where = f"{at}: {KEY}.{label}"
             for prefix, changes in _by_prefix(_read(source, where)).items():
@@ -93,7 +93,7 @@ def apply(rows: Rows, pkg: PackageDecl) -> dict[Path, Path]:
 
 def unknown(rows: Rows, packages: dict[str, PackageDecl]) -> list[str]:
     """A problem for each model of `coefficients:` that no package has."""
-    labels = [s.label for p in packages.values() for s in p.steps if s.kind == "model"]
+    labels = [s.label for p in packages.values() for s in p.models]
     out = []
     for model in rows:
         if model not in labels:
