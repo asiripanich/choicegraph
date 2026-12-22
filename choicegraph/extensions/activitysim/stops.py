@@ -25,11 +25,8 @@ from typing import Any
 import numpy as np
 import polars as pl
 
-from choicegraph.core import expr as cexpr
-from choicegraph.core.choice import ChoiceResult
-from choicegraph.core.extensions import Kind, never
-from choicegraph.core.rounds import combine
-from choicegraph.spec import SpecError
+from choicegraph.extend import ChoiceResult, Kind, SpecError, combine, never
+from choicegraph.extend import expr as cexpr
 
 from . import settings
 

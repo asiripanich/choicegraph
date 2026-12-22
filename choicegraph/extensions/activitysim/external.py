@@ -17,7 +17,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.spec import SpecError
+from choicegraph.extend import SpecError
 
 
 def nearest_station(ctx) -> None:

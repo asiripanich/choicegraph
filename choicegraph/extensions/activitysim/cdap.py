@@ -25,8 +25,8 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from ...core.extensions import Kind, never
-from ...spec import SpecError
+from choicegraph.extend import Kind, SpecError, never
+
 from . import settings
 from .joint import run_joint
 

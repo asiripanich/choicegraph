@@ -106,7 +106,7 @@ class ModelCall:
         catalog, wanted = p.world.skim_catalog, rec.get("iteration")
         as_read = catalog.as_read_at(wanted)
         if wanted and not any(v.iteration == wanted for v in as_read.versions()):
-            self._note(
+            self.note(
                 f"{self.spec.name} read skim version {wanted} in the run, which is not on disk "
                 f"({rec.get('version')}); it has its utilities computed on the skims it has"
             )
@@ -116,7 +116,8 @@ class ModelCall:
         finally:
             p.world.skim_catalog = catalog
 
-    def _note(self, text: str) -> None:
+    def note(self, text: str) -> None:
+        """Warn the caller, and keep the text in `warnings`."""
         self.warnings.append(text)
         warnings.warn(text, stacklevel=4)
 
@@ -147,11 +148,11 @@ class ModelCall:
             shown = "; ".join(
                 f"{name} (written by {', '.join(sorted(set(steps)))})" for name, steps in sorted(found.items())
             )
-            self._note(
+            self.note(
                 f"{self.spec.name} has its utilities computed on the tables as the run ended, and steps after it wrote what it reads: {shown}"
             )
         elif self.spec.prepare is not None and self.spec.prepare.python:
-            self._note(f"{self.spec.name}: its prepare: python function may read columns that later steps wrote")
+            self.note(f"{self.spec.name}: its prepare: python function may read columns that later steps wrote")
 
     @functools.cached_property
     def _prepared(self) -> tuple:

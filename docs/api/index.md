@@ -9,6 +9,7 @@ is for tools, notebooks and the Python steps a package declares.
 | open a project, run it, reopen a saved run, read the choice log | [Run and read a project](run.md) |
 | compute one model on the tables as they stand | [Compute one model](model.md) |
 | write my own Python step | [Write your own step](step.md) |
+| write an extension: a kind or a `use:` step | [Write an extension](extend.md) |
 | read or write skims | [Skims](skims.md) |
 | compile and run a spec from my own code | [Engine](engine.md) |
 
@@ -19,6 +20,7 @@ is for tools, notebooks and the Python steps a package declares.
 run
 model
 step
+extend
 skims
 engine
 ```

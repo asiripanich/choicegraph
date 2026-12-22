@@ -21,10 +21,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.core.choice import METHOD, ChoiceResult
-from choicegraph.core.extensions import Kind, never
-from choicegraph.rng import StepStream, alt_keys, pick_with_errors
-from choicegraph.spec import SpecError
+from choicegraph.extend import METHOD, ChoiceResult, Kind, SpecError, StepStream, alt_keys, never, pick_with_errors
 
 from . import settings
 
