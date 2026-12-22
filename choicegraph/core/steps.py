@@ -5,8 +5,18 @@
     ShippedStep   use: a step an extension ships (core.extensions ExtensionStep); runs as a python step
     MatricesStep  od_matrices: trips summed into origin-destination matrices
 
-core.decl reads a package's files and makes them. `StepDecl`, their base, holds what every step has: its package, its
-target, its settings, and the file and line that hold them.
+core.decl reads a package's files and makes them. `StepDecl`, their base, holds what every step has (its package, its
+target, its settings, and the file and line that hold them) and lists the questions each type answers:
+
+    files, constants                      what it is made of, for a resume and `choicegraph status` to compare
+    contract, adds                        the tables, columns, links, measures and skims it names
+    before, describe, check_settings      its box, its edges and its problems in the graph (core.graph)
+    meets, in_blocks, alone,              its part in a run in blocks (core.blocks)
+    joins, sum_blocks, join_blocks
+    run                                   do it
+
+A new type of step is a class here and its keys in core.decl. Code elsewhere may pick out the model steps
+(`PackageDecl.models`), but asks a step its questions and never what type it is.
 """
 
 from __future__ import annotations
@@ -40,15 +50,22 @@ from .choice import (
     overlay_constants,
     run_entity,
 )
-from .contract import Contract, contract, parse
+from .contract import Contract, parse
 from .decl import OD_MATRICES, WEIGHT, Declarations, StepDecl
 from .extensions import ExtensionStep, find_kind, find_step
 from .log import choice_column
-from .matrices import sum_trips
+from .matrices import OdMatrices, sum_trips
+from .phases import COMBINE, ONCE, InBlocks
 from .reasons import logging_reasons
 from .skip import skipping
 from .step_checks import MODELS, spec_paths, table_id
 from .team import OD_SUM
+
+# the way out for a python step that reads a divided table and changes nothing or writes a whole table
+SUMMARY_HINT = (
+    " A summary in the package's models/summaries.yaml with `python:` runs once on every household, "
+    "in the combine phase (docs/models/summaries.md)."
+)
 
 if TYPE_CHECKING:
     from .project import Project
@@ -59,8 +76,6 @@ if TYPE_CHECKING:
 @dataclass
 class ModelStep(StepDecl):
     """A step with a spec, the project's own or one for an extension's model. Its target is the spec's path."""
-
-    kind: ClassVar[str] = "model"
 
     @property
     def spec_key(self) -> tuple[str, str | None, str | None]:
@@ -111,9 +126,13 @@ class ModelStep(StepDecl):
         have = project.decl.constants
         return {n: have.digest(n) for n in sorted(names) if n in have}
 
+    @property
+    def title(self) -> str:
+        return f"{self.label} then {self.options['then']}" if "then" in self.options else self.label
+
     def adds(self, decl: Declarations) -> frozenset[str]:
         own = self.of_kind(decl)[0].rows if "kind" in self.options else frozenset()
-        return own | (contract(decl, self, "")[0].rows if "then" in self.options else frozenset())
+        return own | (self.contract(decl)[0].rows if "then" in self.options else frozenset())
 
     def of_kind(self, decl: Declarations, where: str = "") -> tuple[Contract, list[str]]:
         """What its kind says the step touches besides its spec and its choice, and the problems with the names."""
@@ -121,6 +140,20 @@ class ModelStep(StepDecl):
         label = f"{where} {self.label}: kind {self.options['kind']}"
         reads, writes = (kind.touches(side, model, settings) for side in ("reads", "writes"))
         return parse(decl, self.package, label, reads, writes)
+
+    def meets(self, partitioned: frozenset[str]) -> str:
+        model, name = self.load(), self.options.get("kind")
+        if name:
+            prices = {"shadow_pricing": self.options["shadow_pricing"]} if "shadow_pricing" in self.options else {}
+            said = find_kind(name).why_meet(model, {**(self.options.get("with") or {}), **prices})
+            if said:
+                return said
+        if isinstance(model, EntityChoice) and model.chooser in partitioned:
+            if model.shadow_pricing is not None:
+                return "capacity"
+        elif not name and "shadow_pricing" in self.options:
+            return "shadow pricing"  # the expected method adds up every chooser's demand (summed across a team)
+        return ""
 
     def before(self, checks: StepChecks) -> None:
         checks.g.spec_files[checks.sid] = [Path(self.target)]  # describe adds the files the spec names
@@ -249,9 +282,9 @@ class ModelStep(StepDecl):
                 g.edge(checks.sid, table_id(link.source), "writes", link.name, dashed=True)
                 t.write(link.source, [link.name])
         if "then" in opts:
-            named = checks.draw_names(self)
-            if named:
-                detail.append(f"then {opts['then']} reads " + ", ".join(named))
+            c = checks.draw_names(self)
+            if c.reads:
+                detail.append(f"then {opts['then']} reads " + ", ".join(sorted(c.reads)))
 
     def _describe_extension(self, checks: StepChecks, model: ExtensionModel) -> tuple[list[str], set[Ref]]:
         """A spec an extension reads, run through one of its kinds: the lines of its box, and what its specs name."""
@@ -510,13 +543,13 @@ class PythonStep(StepDecl):
     """`python:`, a function of the package: a table step when its first argument names a table it reads, otherwise
     it gets the step. Its target is module.function."""
 
-    kind: ClassVar[str] = "python"
+    writes_skims: ClassVar[bool] = True
 
     def files(self, project: Project) -> list[Path]:
         return _resolved([self.module(project, self.target), *super().files(project)])
 
     def adds(self, decl: Declarations) -> frozenset[str]:
-        return contract(decl, self, "")[0].rows
+        return self.contract(decl)[0].rows
 
     def before(self, checks: StepChecks) -> None:
         checks.read_code(self.target)
@@ -526,9 +559,15 @@ class PythonStep(StepDecl):
         g, code = checks.g, checks.code
         detail = [self.options.get("description") or code.doc or "python step"]
         checks.box("python", self.label, detail)
-        named = checks.draw_names(self)
-        if named:
-            detail.append("reads " + ", ".join(named))
+        c = checks.draw_names(self)
+        if code.params and code.params[0] in checks.decl.entities:  # a table step
+            for p in code.params:
+                if p not in c.reads:
+                    checks.report(
+                        f"{c.where}: its code reads {p}, an argument of the table step, which is not under reads:"
+                    )
+        if c.reads:
+            detail.append("reads " + ", ".join(sorted(c.reads)))
         declared = self.options.get("skims") or []
         checks.touched.read("skims", declared)
         if code.world_skims:
@@ -545,6 +584,56 @@ class PythonStep(StepDecl):
             detail.append("skims " + ", ".join(declared))
             g.add_skims()
             g.edge("skims", checks.sid, "skims", ", ".join(declared))
+
+    def _divided(self, c: Contract, partitioned: frozenset[str]) -> tuple[str, str]:
+        """The tables it reads that blocks divide between them, and what it writes that every block holds whole."""
+        whole = [*(t for t in c.written() if t not in partitioned), *sorted(c.measures)]
+        return ", ".join(sorted(t for t in c.reads if t in partitioned)), ", ".join(whole)
+
+    def in_blocks(self, project: Project, partitioned: frozenset[str], loop: bool) -> InBlocks:
+        c = project.contract(self)
+        split, whole = self._divided(c, partitioned)
+        if c.skims:
+            if not loop:
+                return InBlocks(refused="writes skims, which a block cannot do; run the project without --blocks")
+            if c.changes:
+                return InBlocks(
+                    refused=f"writes skims and also {', '.join(c.written() + sorted(c.measures))}, "
+                    "which one process cannot do for the blocks; run the project without --blocks"
+                )
+            if split:
+                return InBlocks(
+                    refused=f"writes skims and reads {split}, which blocks divide between "
+                    "them, so it would see one block's households only"
+                )
+            return InBlocks(ONCE, "runs once a pass, after the blocks, on the whole region's matrices")
+        if not c.changes:
+            if split:
+                return InBlocks(
+                    refused=f"changes nothing in the world and reads {split}, "
+                    "which blocks divide between them, so it would see one block's households only." + SUMMARY_HINT
+                )
+            if loop:
+                return InBlocks(ONCE, "runs once a pass, after the blocks")
+            return InBlocks(COMBINE, "runs once, after every block")
+        if whole and split:
+            return InBlocks(
+                refused=f"reads {split} (which blocks divide between them) and "
+                f"writes {whole} (which every block holds whole), so each block would write its own "
+                "households' answer." + SUMMARY_HINT
+            )
+        return InBlocks()
+
+    def alone(self, project: Project, partitioned: frozenset[str]) -> str:
+        c = project.contract(self)
+        split, whole = self._divided(c, partitioned)
+        if c.skims:
+            return "writes skims"
+        if split and not c.changes:
+            return f"changes nothing in the world and reads {split}, which each process holds a share of"
+        if split and whole:
+            return f"reads {split} (a share in each process) and writes {whole} (which every process holds whole)"
+        return ""
 
     def function(self, ctx: StepContext) -> Callable:
         return ctx.package.function(self.target)
@@ -565,7 +654,7 @@ class PythonStep(StepDecl):
         (a loop's road assignment, which takes the whole region's matrices), or that changes nothing in the world (it
         writes a file, such as the trip matrices). Any other runs on the block's own households, and so does one
         whose files the combine phase joins. core.blocks.make_plan has refused every step a block cannot run."""
-        return not self.joins() and bool(c.skims or not (c.written() or c.measures or c.log))
+        return not self.joins() and (bool(c.skims) or not c.changes)
 
     def call(self, ctx: StepContext) -> None:
         """Call the function, and write the columns a table step returns."""
@@ -651,19 +740,35 @@ class ShippedStep(PythonStep):
     def function(self, ctx: StepContext) -> Callable:
         return self.shipped.run
 
+    def in_blocks(self, project: Project, partitioned: frozenset[str], loop: bool) -> InBlocks:
+        if self.joins():
+            return InBlocks(why="each block writes its own households' files and the combine phase puts them together")
+        return super().in_blocks(project, partitioned, loop)
+
     def joins(self) -> bool:
         return self.shipped.join is not None
+
+    def join_blocks(self, saves: list[Path], folder: Path, partitioned: frozenset[str]) -> None:
+        if self.shipped.join is not None:
+            self.shipped.join(self.options["with"], saves, folder, partitioned, self.package)
 
 
 @dataclass
 class MatricesStep(StepDecl):
     """`od_matrices:`, trips summed into matrices by class and period. Its target is the matrices' name."""
 
-    kind: ClassVar[str] = OD_MATRICES
-
     @property
     def label(self) -> str:
         return f"{OD_MATRICES}.{self.target}"
+
+    def in_blocks(self, project: Project, partitioned: frozenset[str], loop: bool) -> InBlocks:
+        return InBlocks(
+            why=f"its trips are added up over the blocks {'once a pass' if loop else 'in the combine phase'}"
+        )
+
+    def sum_blocks(self, project: Project, saves: list[Path]) -> None:
+        shares = [OdMatrices.load(p / "sums" / f"{self.target}.npz") for p in saves]
+        project.keep_matrices(self, shares[0].added(shares[1:]))
 
     def describe(self, checks: StepChecks) -> None:
         decl, t, o = checks.decl, checks.touched, self.options

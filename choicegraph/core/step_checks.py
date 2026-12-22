@@ -27,7 +27,7 @@ from ..utility_plan import GIVEN_NS
 from ..yaml_lines import shown
 from . import expr as cexpr
 from .choice import EntityChoice
-from .contract import LOG, Contract, contract
+from .contract import LOG, Contract
 from .decl import OD_MATRICES, Declarations, PackageDecl, StepDecl
 from .depends import ALL, Touched, label, read_by
 from .store import relations_of
@@ -259,11 +259,10 @@ class StepChecks:
                         f"{self.where}: {src!r} reads c.{name}, which constants.yaml does not have{self.g.constants.near(name)}"
                     )
 
-    def draw_names(self, step: StepDecl) -> list[str]:
+    def draw_names(self, step: StepDecl) -> Contract:
         """Edges for what a python step or a then: hook names under reads: and writes:, and
-        problems where its names don't fit the declarations or its code touches more. The
-        names it reads, for the step's box."""
-        c, problems = contract(self.decl, step, self.where)
+        problems where its names don't fit the declarations or its code touches more."""
+        c, problems = step.contract(self.decl, self.where)
         self.report(*problems)
         # a step that reads the choice log reads the models its code or its with: options name
         s = self.code
@@ -309,11 +308,7 @@ class StepChecks:
             miss("reads the choice log (log)")
         if s.log_records and not c.log:
             miss("records choices (log)")
-        if step.kind == "python" and s.params and s.params[0] in self.decl.entities:  # a table step
-            for p in s.params:
-                if p not in c.reads:
-                    miss(f"reads {p}, an argument of the table step")
-        return sorted(c.reads)
+        return c
 
     def draw_writes(self, c: Contract) -> list[str]:
         """Edges for what a step says it writes; the names it writes, a table's together, for the step's box."""

@@ -4,6 +4,7 @@ from pathlib import Path
 
 import choicegraph
 from choicegraph.core.project_decl import ProjectDecl
+from choicegraph.core.steps import ModelStep
 
 MWCOG = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "mwcog"
 MODELS = [
@@ -30,6 +31,6 @@ def test_each_model_step_uses_the_extensions_definition():
     for step in _steps():
         if step.label == "write_tables":
             continue
-        assert step.kind == "model"
+        assert isinstance(step, ModelStep)
         assert step.options["use"] == f"activitysim.{step.label.removesuffix('_peak').removesuffix('_offpeak')}"
         assert Path(step.target).parts[-2:] == ("models", f"{step.label}.yaml")
