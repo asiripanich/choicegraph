@@ -48,9 +48,9 @@ import functools
 import hashlib
 import importlib.util
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar, cast
 
 from .._yaml import SOLVE_KEYS, STEP_KEYS, read_yaml, split_step
 from ..spec import SpecError
@@ -64,7 +64,11 @@ from .runplan import STAGE_ID, check_labels
 from .summaries import Summary, parse_summaries
 
 if TYPE_CHECKING:
+    from .choice import ChoiceResult
     from .constants import Constants
+    from .project import Project
+    from .step_context import StepContext
+    from .steps import ModelStep
 
 WEIGHT = "weight"
 
@@ -102,8 +106,11 @@ class LinkDecl:
 
 @dataclass
 class StepDecl:
+    """A step a package lists: what its types (core.steps) have in common."""
+
+    kind: ClassVar[str] = ""  # "model" | "python" | "od_matrices"
+
     package: str
-    kind: str  # "model" | "python" | "od_matrices"
     target: str  # spec path (model), module.function (python) or the matrices' name (od_matrices)
     options: dict = field(default_factory=dict)
     file: str | None = None  # the file that holds its settings: models/<step>.yaml, or package.yaml
@@ -118,11 +125,30 @@ class StepDecl:
 
     @property
     def label(self) -> str:
-        if self.kind == "model":  # a filtered extension model goes by its own name
-            return step_model(self.options)[1] or Path(self.target).stem
-        if self.kind == OD_MATRICES:
-            return f"od_matrices.{self.target}"
+        """What the step goes by in its package."""
         return self.target.split(".")[-1]
+
+    def files(self, project: Project) -> list[Path]:
+        """The files that make the step what it is, as absolute paths: a change to one makes its results stale."""
+        own = Path(self.file) if self.folder and self.file else None  # listed by name: its settings are in its own file
+        return [f.resolve() for f in (self.module(project, self.options.get("then")), own) if f]
+
+    def constants(self, project: Project) -> dict[str, str]:
+        """The constants the step reads, {name: a hash of its value}."""
+        return {}
+
+    def joins(self) -> bool:
+        """Whether each block of a run in blocks writes a part of the step's files, which the combine phase joins."""
+        return False
+
+    def run(self, ctx: StepContext) -> ChoiceResult | None:
+        """Do the step: what was chosen, or None when it chooses nothing."""
+        raise NotImplementedError
+
+    def module(self, project: Project, function: str | None) -> Path | None:
+        """The package's Python file that holds `module.function`."""
+        name = (function or "").rpartition(".")[0]
+        return project.declarations.packages[self.package].find(f"{name}.py") if name else None
 
 
 OD_MATRICES = "od_matrices"
@@ -153,6 +179,11 @@ class PackageDecl:
     summaries: dict[str, Summary] = field(default_factory=dict)  # models/summaries.yaml, by name
     # a coefficients file, by its path in the package -> the file read in its place (core.coefficient_rows)
     changed: dict[Path, Path] = field(default_factory=dict)
+
+    @property
+    def models(self) -> list[ModelStep]:
+        """Its model steps, in order."""
+        return [cast("ModelStep", s) for s in self.steps if s.kind == "model"]
 
     @property
     def stage_ids(self) -> dict[str, list[int]]:
@@ -318,6 +349,8 @@ def _load_package(
     changes: dict[str, dict | None],
     added: dict[str, tuple[str, int | None]],
 ) -> PackageDecl:
+    from .steps import ModelStep, PythonStep, ShippedStep  # here to avoid an import cycle
+
     text = path.read_text()
     raw = read_yaml(path, text) or {}
     lines = key_lines(text)
@@ -353,7 +386,7 @@ def _load_package(
         if OD_MATRICES in s:
             if solve is not AS_WRITTEN:
                 raise SpecError(f"{where}: shadow_pricing: is for a model step")
-            return _od_step(name, s, where, beside)
+            return replace(_od_step(name, s, where, beside), folder=folder)
         if "use" in s:
             s = _use_step(s, where, find, beside)
         kind = "model" if "model" in s else "python"
@@ -424,7 +457,8 @@ def _load_package(
         settings = {k: v for k, v in s.items() if k != kind}
         if kind == "model" and prices:
             settings["shadow_pricing"] = prices
-        return StepDecl(name, kind, target, settings, folder=folder)
+        made = ModelStep if kind == "model" else ShippedStep if "use" in s else PythonStep
+        return made(name, target, settings, folder=folder)
 
     def named(label: str, where: str, stage: str = "", *, added: bool = False) -> step_changes.Item:
         """The step package.yaml lists by its name, as the step it stands for."""
@@ -713,6 +747,8 @@ OD_KEYS = {
 
 def _od_step(package: str, s: dict, where: str, find) -> StepDecl:
     """od_matrices: sums the rows of a table into origin-destination matrices by class and period."""
+    from .steps import MatricesStep  # here to avoid an import cycle
+
     extra = set(s) - {OD_MATRICES, "description"}
     if extra:
         raise SpecError(f"{where}: an od_matrices step holds its settings inside od_matrices:, not {sorted(extra)}")
@@ -796,15 +832,7 @@ def _od_step(package: str, s: dict, where: str, find) -> StepDecl:
         "classes": mine,
         "description": body.get("description", s.get("description", "")),
     }
-    return StepDecl(package, OD_MATRICES, name, options)
-
-
-def step_model(options: dict) -> tuple[str | None, str | None]:
-    """(filter, name) a model step adds to its spec: an extension model with filter:
-    chooses some of the rows, and is named after itself, since two such models can
-    share one spec (tour mode choice and at-work subtour mode choice)."""
-    f = options.get("filter")
-    return (f, str(options["use"]).partition(".")[2]) if f is not None else (None, None)
+    return MatricesStep(package, name, options)
 
 
 def _extension_step(s: dict, where: str, find, ext_step) -> dict:

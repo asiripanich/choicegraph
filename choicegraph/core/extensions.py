@@ -272,12 +272,6 @@ def kind_options(options: dict[str, Any]) -> dict[str, Any]:
     return {**(options.get("with") or {}), **prices}
 
 
-def joins_blocks(step: Any) -> bool:
-    """Whether the step is an extension's that runs in every block and leaves files for the combine phase to join."""
-    found = find_step(step.options["use"]) if step.kind == "python" and "use" in step.options else None
-    return found is not None and found.join is not None
-
-
 def _entry_points() -> tuple[importlib.metadata.EntryPoint, ...]:
     return _entry_points_on(tuple(sys.path))
 

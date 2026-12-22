@@ -77,7 +77,7 @@ def accessibility(ctx) -> None:
 
     n_zones = zones.height
     size = _sample_size(opts.get("destinations", 0), n_zones, where)
-    steps = {s.label: s for p in ctx.project.packages for s in decl.packages[p].steps if s.kind == "model"}
+    steps = {s.label: s for p in ctx.project.packages for s in decl.packages[p].models}
     per_household = []
     computed: dict[str, pl.DataFrame] = {}  # step -> its choosers' logsums: several columns can read one step
     for column, how in opts["columns"].items():
