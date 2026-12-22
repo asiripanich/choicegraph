@@ -33,7 +33,8 @@ To edit a spec or a coefficients file, use the `choicegraph-specs` skill.
    under git before you edit, and import into a scratch folder to see the report again.
 2. **Read `OUT/import_report.md`.** It can be tens of KB, mostly the -999 table at its end: read its first line
    (rows converted, models not imported) and the Models, Rows not converted and Notes sections, and skim the rest.
-   The step count it prints ("28 steps") counts Python steps too, so it can exceed the "27 models" that `lint` counts.
+   The step count it prints ("31 steps") counts the steps that write the outputs too, so it can exceed the "27 models"
+   that `lint` counts.
    - *Models*: a note `no choicegraph step` or `not imported` means the model is still to do.
    - *Rows not converted*: each row with the reason. A step with rows here has `not_imported:` in its
      spec, so `choicegraph lint` fails until you write them as terms and delete the key.

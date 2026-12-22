@@ -43,6 +43,9 @@ if TYPE_CHECKING:
     from .project import Project
 
 
+CHANGED, GONE, NEW = "changed", "is gone", "is new"  # what files_changed says of a file
+
+
 def _digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -97,6 +100,24 @@ def settings_changed(saved: dict[str, str], now: dict[str, str]) -> str:
             return f"{name} (new)"
         return f"{name} ({was}, now {has})" if max(len(was), len(has)) <= _SHORT else name
     return ""
+
+
+def files_changed(saved: dict[str, str], now: dict[str, str]) -> tuple[str, str]:
+    """The first file, as it is named now, that is not what a step ran with, and what happened to it: CHANGED, GONE or
+    NEW; two empty strings when the files are the same. A file that is read from another folder now, as after
+    `choicegraph copy`, is compared with the one of its name that the step no longer reads."""
+    new = [f for f in now if f not in saved]
+    for f, digest in saved.items():
+        at = f
+        if f not in now:
+            moved = [g for g in new if Path(g).name == Path(f).name]
+            if not moved:
+                return f, GONE
+            at = min(moved, key=lambda g: now[g] != digest)  # the one with the same content first
+            new.remove(at)
+        if now[at] != digest:
+            return at, CHANGED
+    return (new[0], NEW) if new else ("", "")
 
 
 def _steps_run(project: Project) -> list[tuple[str, StepDecl]]:
@@ -191,20 +212,27 @@ def check(project: Project, saved: dict, folder: Path) -> None:
                 rel = in_package(shown, root, pkg)
                 path = pkg.changed.get(Path(rel)) or pkg.find(rel) or path
             if not path.exists():
-                problems.setdefault(shown, []).append((step_key, "is gone"))
+                problems.setdefault(shown, []).append((step_key, GONE))
             elif _digest(path) != digest:
-                problems.setdefault(shown, []).append((step_key, "changed"))
-    for step_key, was in (saved.get("constants") or {}).get("steps", {}).items() if not problems else ():
+                problems.setdefault(_shown(project, path), []).append((step_key, CHANGED))
+    constants = (saved.get("constants") or {}).get("steps", {})
+    for step_key, files in saved["reads"].items() if not problems else ():
         # (only when the files are as they were: a changed file may no longer compile)
         step = _step(project, step_key)
-        changed = "" if step is None else constants_changed(was, step.constants(project))
+        if step is None:
+            continue
+        # the files are as they were, but the step may read others now: the project's own copy, or changed rows
+        shown, what = files_changed(files, {_shown(project, p): _digest(p) for p in step.files(project) if p.exists()})
+        if what:
+            problems.setdefault(shown, []).append((step_key, what))
+        changed = constants_changed(constants.get(step_key, {}), step.constants(project))
         if changed:
-            problems.setdefault(f"constants.yaml {changed}", []).append((step_key, "changed"))
+            problems.setdefault(f"constants.yaml {changed}", []).append((step_key, CHANGED))
     for step_key, had in (saved.get("settings") or {}).items():
         step = _step(project, step_key)
         changed = "" if step is None else settings_changed(had, settings_of(step))
         if changed:
-            problems.setdefault(f"setting {changed}", []).append((step_key, "changed"))
+            problems.setdefault(f"setting {changed}", []).append((step_key, CHANGED))
     if problems:
         lines = []
         for shown, hits in problems.items():

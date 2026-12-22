@@ -9,6 +9,9 @@ and [whether the two simulate the same thing](#parity-with-activitysim).
 
 choicegraph is 2.5 to 6 times faster than ActivitySim 1.6.0 with sharrow, and its peak memory is a half to a sixth of ActivitySim's. On the whole MTC region it is about 19 times faster, and ActivitySim could not run the region in one go.
 
+These figures were measured on 17 and 18 December 2026 at commit `6069dc1`, before the last changes in 0.1.0. They have not been
+measured again on the released code.
+
 | Test | choicegraph | ActivitySim | choicegraph is |
 | --- | --- | --- | --- |
 | MTC, 100,000 households, 1 core | 72 s, 4.9 GB | 437 s, 13.6 GB | 6 times faster |

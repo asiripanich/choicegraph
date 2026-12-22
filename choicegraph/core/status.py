@@ -3,7 +3,8 @@
 A run records, for every step it ran, a hash of the files the step read (core.resume, run.json
 state.reads). Status hashes those files again, without loading any data, and marks a step stale when
 
-    - one of its own files changed, appeared or is gone (spec, coefficient CSV, Python module),
+    - one of its own files changed, appeared or is gone (spec, coefficient CSV, Python module); a copy with the
+      same content in the project's own folder is no change,
     - what it was told changed: a setting under with:, its filter: (the run kept each step's by value),
     - its package's entities.yaml changed,
     - a constant it reads changed (constants.yaml, c.name; the run kept each step's constants by value),
@@ -120,7 +121,7 @@ def status(
                 own[sid] = f"constant changed: {moved}"
                 continue
             have = {resume._shown(light, p): resume._digest(p) for p in step.files(light) if p.exists()}
-            diff = _diff(_by_place(reads[key], root, pkg), _by_place(have, root, pkg))
+            diff = _diff(reads[key], have)
             if not diff and key in told:
                 setting = resume.settings_changed(told[key], resume.settings_of(step))
                 diff = f"setting changed: {setting}" if setting else ""
@@ -184,23 +185,13 @@ def _digest_of(root: Path, shown: str) -> str | None:
     return resume._digest(path) if path.exists() else None
 
 
-def _by_place(files: dict[str, str], root: Path, pkg) -> dict[str, str]:
-    """{file: hash} with each file named by its place in the package (resume.in_package)."""
-    return {resume.in_package(f, root, pkg): digest for f, digest in files.items()}
-
-
 def _diff(saved: dict[str, str], now: dict[str, str]) -> str:
     """Why a step's files are not those it ran with; empty when they are."""
-    for f, digest in saved.items():
-        if f not in now:
-            return f"file gone: {_name(f)}"
-        if now[f] != digest:
-            kind = "spec" if f.endswith((".yaml", ".yml")) else "coefficients" if f.endswith(".csv") else "code"
-            return f"{kind} changed: {_name(f)}"
-    for f in now:
-        if f not in saved:
-            return f"new file read: {_name(f)}"
-    return ""
+    f, what = resume.files_changed(saved, now)
+    if what != resume.CHANGED:
+        return f"{'file gone' if what == resume.GONE else 'new file read'}: {_name(f)}" if what else ""
+    kind = "spec" if f.endswith((".yaml", ".yml")) else "coefficients" if f.endswith(".csv") else "code"
+    return f"{kind} changed: {_name(f)}"
 
 
 def format_text(s: Status) -> str:

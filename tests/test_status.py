@@ -71,7 +71,29 @@ def test_a_changed_setting_or_filter_makes_its_step_stale_and_is_named(tmp_path)
     ]
 
 
-def test_a_projects_own_copy_of_a_starters_file_is_the_same_file(tmp_path):
+def test_a_copy_of_a_parents_file_is_stale_only_once_edited(tmp_path, capsys):
+    """`choicegraph copy` moves where a step's files are read from; the step is as it was until the copy is edited."""
+    copy_city(tmp_path / "city")
+    child = tmp_path / "child"
+    child.mkdir()
+    (child / "project.yaml").write_text("extends: ../city\n")
+    p = choicegraph.open(child, households=30)
+    p.simulate()
+    folder = tmp_path / "run"
+    p.save(folder)
+    assert cli.main(["copy", "tour_mode", "--project", str(child)]) == 0
+    models = child / "packages" / "travel" / "models"
+    assert (models / "tour_mode.yaml").is_file() and (models / "tour_mode.csv").is_file()
+    assert stale(child, folder) == {}
+    csv = models / "tour_mode.csv"
+    csv.write_text(csv.read_text().replace("-1.5", "-1.6", 1))
+    assert stale(child, folder)["tour_mode"] == "coefficients changed: tour_mode.csv"
+    (models / "tour_mode.yaml").write_text((models / "tour_mode.yaml").read_text() + "\n# edited\n")
+    assert stale(child, folder)["tour_mode"] == "spec changed: tour_mode.yaml"
+
+
+def test_a_starter_that_moved_to_another_folder_is_the_same(tmp_path):
+    """As when choicegraph is installed in another place: the same files, read from elsewhere."""
     parent = copy_city(tmp_path / "parent")
     child = tmp_path / "child"
     child.mkdir()
@@ -79,15 +101,7 @@ def test_a_projects_own_copy_of_a_starters_file_is_the_same_file(tmp_path):
     p = choicegraph.open(child, households=30)
     p.simulate()
     p.save(tmp_path / "run")
-    rel = "packages/travel/models/tour_mode.csv"
-    copy = child / rel
-    copy.parent.mkdir(parents=True)
-    copy.write_text((parent / rel).read_text())
-    assert stale(child, tmp_path / "run") == {}  # a copy with nothing changed
-    copy.write_text(copy.read_text().replace("-1.5", "-1.6", 1))
-    assert stale(child, tmp_path / "run")["tour_mode"] == "coefficients changed: tour_mode.csv"
-    copy.unlink()
-    parent.rename(tmp_path / "elsewhere")  # the starter moved, as when choicegraph is installed in another place
+    parent.rename(tmp_path / "elsewhere")
     (child / "project.yaml").write_text(f"extends: {tmp_path / 'elsewhere'}\n")
     assert stale(child, tmp_path / "run") == {}
 
