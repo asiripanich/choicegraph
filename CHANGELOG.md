@@ -43,11 +43,13 @@ First release on PyPI. A run is one year: one state of every table, no history.
   targets (a summary written there with its CSV beside the file, or one of `summaries.yaml`; `loss:` squared or
   absolute; `objective: false` reports without fitting) and the method (`newton`, the default; `log_ratio`, the
   adjustment by the logarithm of target over model, on the target rows an entry's `link:` names; or `spsa`, kept
-  for comparison). `--accept` writes the result into the coefficient files, and `choicegraph lint --calibration
+  for comparison). When a later step changes the fitted choice (school escorting changes tour modes), what the run
+  ends with is fitted. `--accept` writes the result into the coefficient files, and `choicegraph lint --calibration
   NAME` says what it will do and writes the table of every cell that may move (docs/calibration.md).
 - `package.yaml` lists its steps by name and stage (`uses: activitysim`, `steps: {long_term: [school_location,
   workplace_location]}`), and a step's settings are the `step:` block at the top of `models/<step>.yaml`, beside
-  its spec. A step written out in full in `package.yaml` stays valid. The starters and `choicegraph import
+  its spec (a project that replaces the spec alone keeps its parent's block). A step written out in full in
+  `package.yaml` stays valid. The starters and `choicegraph import
   activitysim` write the new form.
 
 ### Changed

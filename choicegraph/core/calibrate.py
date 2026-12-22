@@ -23,15 +23,22 @@ A summary is worked out from a model's probabilities by putting each alternative
 writes (`as:` or `link:`) for its choosers, and reading the rows the summary then counts: an alternative's rows
 weigh in by its probability. So a derived column that follows the choice (the distance to the chosen zone)
 follows it here too.
+
+A later step may change what the summary reads (school escorting gives the driver's tour a shared ride after tour
+mode choice). The probabilities do not know of it, so a pass runs on past such a step, and what the step did to the
+summary in the pass is added to the expected values; the rows it changed answer no shift (View.level).
 """
 
 from __future__ import annotations
 
+import codecs
 import csv
 import difflib
+import gc
 import io
 import shutil
 import time
+from collections.abc import Callable, Collection
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -47,16 +54,19 @@ from . import calibration, depends, summaries
 from . import expr as cexpr
 from .calibration import Calibration, Shift
 from .calibration_solve import SMALL, Solved, SpsaState, log_ratio, loss, solve, spsa
+from .graph import columns_missing
 from .log import choice_column
 from .summaries import Summary
 from .targets import Target, against, one_target
 
 if TYPE_CHECKING:
     from .call import ModelCall
+    from .graph import SystemGraph
     from .project import Project
 
 FOLDER = "calibration"  # runs/<name>/calibration/: what the calibration did
 GAIN = 0.01  # a rerun is worth it when the solve expects this share less of the squared gaps
+CHANCE = 4  # standard errors a drawn value may be off its expected one by before something else must have changed it
 KEPT = 6  # sets of probabilities a call keeps for the shift values tried last
 
 
@@ -157,6 +167,53 @@ def drivers(project: Any, wanted: dict[str, Summary]) -> tuple[dict[str, list[Dr
     return out, list(dict.fromkeys(notes))
 
 
+def _graph(project: Any) -> "SystemGraph | None":
+    """What `describe` reads of the project; None when it cannot be read, which lint says."""
+    try:
+        return project.graph
+    except (SpecError, DataError, OSError, KeyError, ValueError):
+        return None
+
+
+@dataclass(frozen=True)
+class Later:
+    """A step that changes what a summary reads after a model the summary is worked out from has chosen."""
+
+    label: str
+    position: int
+    changes: str  # tours.tour_mode, or the table for a step that writes it whole
+    choice: bool  # it changes only the choice itself, so that the rows it changed can be told apart
+
+
+def later_changes(project: Any, wanted: dict[str, Summary], found: dict[str, list[Driver]]) -> dict[str, list[Later]]:
+    """{summary: the steps that change a column or link it reads once the first of its models has chosen}, its own
+    models left out, in run order; from what each step is declared to write (SystemGraph.touched). A model that
+    adds rows to a table changes none of those there, so only a Python step or a then: hook that writes a whole
+    table counts."""
+    decl, graph = project.declarations, _graph(project)
+    writes = {} if graph is None else {t.step: t.writes for t in graph.touched}
+    out: dict[str, list[Later]] = {}
+    for name, by in found.items():
+        if not by:
+            continue
+        reads = {(where, column) for where, column in _reads(decl, wanted[name]) if where in decl.entities}
+        tables, own = {where for where, _ in reads}, {d.position for d in by}
+        choices = {f"{d.table}.{d.column}" for d in by}
+        for position, (package, i) in enumerate(project.plan.steps):
+            if position < min(own):
+                continue
+            step = decl.packages[package].steps[i]
+            code = set(step.options.get("writes") or ())  # a Python step's, or a then: hook's
+            changed = {f"{where}.{column}" for where, column in reads} & code | tables & code
+            if position not in own:
+                changed |= {f"{where}.{c}" for where, c in reads & writes.get(f"s:{package}:{i}", set())}
+            if changed:
+                out.setdefault(name, []).append(
+                    Later(step.label, position, ", ".join(sorted(changed)), changed <= choices)
+                )
+    return out
+
+
 # ---------------------------------------------------------------------------- a summary from probabilities
 @dataclass
 class _Part:
@@ -170,12 +227,22 @@ class _Part:
     amount: np.ndarray | None  # weight x value, for a sum or a mean
     groups: pl.DataFrame  # the groups' columns, one row each
     top: np.ndarray | None  # a histogram's largest value by group
+    held: np.ndarray | None  # the entries of rows whose choice a later step changed
 
 
 class View:
-    """One summary as the probabilities of its models give it, on the tables as a pass left them."""
+    """One summary as the probabilities of its models give it, on the tables as a pass left them. chosen: {model: the
+    column it wrote, as it left it}, for a summary whose choice a later step changes. The rows it changed (held) count
+    as they are now and answer no shift; `level` says what the step did to the values."""
 
-    def __init__(self, project: "Project", package: str, s: Summary, calls: list[tuple[Driver, "ModelCall"]]):
+    def __init__(
+        self,
+        project: "Project",
+        package: str,
+        s: Summary,
+        calls: list[tuple[Driver, "ModelCall"]],
+        chosen: dict[str, pl.DataFrame] | None = None,
+    ):
         self.summary, self.where = s, f"{package}.summaries.{s.name}"
         entity = project.declarations.entities[str(s.table)]
         key, wanted = entity.key, set(s.columns())
@@ -185,13 +252,17 @@ class View:
             return project.view(entity.name, derived=wanted & set(entity.derived), columns=frozenset(wanted | {key}))
 
         keys = [*s.by, str(s.share_of)] if s.kind == "share_of" else [*s.by, "__bin"] if s.kind == "bins" else [*s.by]
-        covered = np.empty(0, np.int64)
+        covered, held = np.empty(0, np.int64), np.empty(0, np.int64)
+        own: list[tuple[Driver, np.ndarray]] = []  # the rows of each model that a later step changed
         self.parts: list[_Part] = []
         for driver, call in reversed(calls):  # where two models chose for a row, the later one's choice stands
             bound = call._bound
             ids = bound.ids.astype(np.int64)
             fresh = ~np.isin(ids, covered)
             covered = np.concatenate([covered, ids[fresh]])
+            if chosen is not None:
+                own.append((driver, np.intersect1d(ids[fresh], _changed(project, driver, chosen[driver.name]))))
+                held = np.concatenate([held, own[-1][1]])
             base = bound.probabilities()
             frames = []
             with project._scratch():
@@ -226,16 +297,42 @@ class View:
                 top = np.full(groups.height, -np.inf)
                 np.maximum.at(top, group, value)
             amount = weight * value if value is not None and s.stat in ("sum", "mean") else None
-            self.parts.append(_Part(driver.name, cells["__cell"].to_numpy(), group, weight, amount, groups, top))
-        rest = table().filter(~pl.col(key).is_in(covered))
-        self.rest = summaries.partial(s, rest, skims, self.where)  # the rows no model here chose for, as they are
+            cell = cells["__cell"].to_numpy()
+            still = np.isin(ids, held)[cell // bound.J] if held.size else None
+            self.parts.append(_Part(driver.name, cell, group, weight, amount, groups, top, still))
+
+        def as_is(rows: pl.DataFrame) -> pl.DataFrame:
+            return summaries.partial(s, rows, skims, self.where)
+
+        self.rest = as_is(table().filter(~pl.col(key).is_in(covered)))  # the rows no model here chose for
+        self.held = bool(held.size)
+        if self.held:
+            self.rest_held = as_is(table().filter(~pl.col(key).is_in(covered) | pl.col(key).is_in(held)))
+            self.now = summaries.merged(s, [as_is(table())])
+            assert chosen is not None
+            with project._scratch():
+                for driver, ids in own:
+                    _put(project, driver, chosen[driver.name].filter(pl.col("key").is_in(ids)))
+                self.chosen = summaries.merged(s, [as_is(table())])
         self.models = [p.name for p in self.parts]
 
-    def table(self, probabilities: dict[str, np.ndarray]) -> pl.DataFrame:
-        """The summary's table at these probabilities of its models ({model: choosers x alternatives})."""
-        frames = [self.rest]
+    def level(self, probabilities: dict[str, np.ndarray], values: Callable[[pl.DataFrame], np.ndarray]) -> np.ndarray:
+        """What to add to values(table(p)) so that it stands, at these probabilities, for what the run ends with: the
+        expected values of every row's choice, and what the later step did to the choices drawn. That adds the drawing
+        noise of the rows the step changed, and of no others."""
+        if not self.held:
+            return np.zeros(values(self.table(probabilities)).size)
+        every = values(self.table(probabilities, every=True))
+        return every + values(self.now) - values(self.chosen) - values(self.table(probabilities))
+
+    def table(self, probabilities: dict[str, np.ndarray], every: bool = False) -> pl.DataFrame:
+        """The summary's table at these probabilities of its models ({model: choosers x alternatives}). every: with
+        the choice its model made for the rows a later step changed too, which else count as they are now."""
+        frames = [self.rest if every or not self.held else self.rest_held]
         for part in self.parts:
             p = probabilities[part.name].ravel()[part.cell]
+            if part.held is not None and not every:
+                p = np.where(part.held, 0.0, p)
             n = part.groups.height
             columns = {"count": np.bincount(part.group, part.weight * p, minlength=n)}
             if part.amount is not None:
@@ -247,26 +344,47 @@ class View:
         return summaries.merged(self.summary, frames)
 
 
+def _column(project: "Project", driver: Driver) -> pl.DataFrame:
+    """The column or link a model writes, as the tables hold it now: key, value."""
+    key = project.declarations.entities[driver.table].key
+    df = project.view(driver.table, derived=set(), columns=frozenset({driver.column}))
+    return df.select(pl.col(key).cast(pl.Int64).alias("key"), pl.col(driver.column).alias("value"))
+
+
+def _changed(project: "Project", driver: Driver, chosen: pl.DataFrame) -> np.ndarray:
+    """The rows whose value is no longer the one the model left (a row that is gone among them)."""
+    both = chosen.join(_column(project, driver).rename({"value": "now"}), on="key", how="left")
+    return both.filter(~pl.col("value").eq_missing(pl.col("now")))["key"].to_numpy()
+
+
 def _write(project: "Project", driver: Driver, call: "ModelCall", at: np.ndarray, j: int) -> None:
     """Put alternative j in the column the model writes, for the choosers at these rows of the call."""
     bound = call._bound
     ids = bound.ids.astype(np.int64)[at]
-    named = bound.drawn is None and not call.spec.alternatives_from
+    if bound.drawn is None and not call.spec.alternatives_from and not driver.link:
+        values = choice_column(ids, np.full(at.size, j), [str(a) for a in bound.alt_names], "value")
+    else:
+        values = pl.DataFrame({"key": ids, "value": np.asarray(bound._ids_at(at, np.full(at.size, j)))})
+    if driver.label is not None and not driver.link:
+        is_whole = values["value"].dtype.is_integer()
+        values = values.with_columns(pl.col("value") == (int(driver.label) if is_whole else driver.label))
+    _put(project, driver, values)
+
+
+def _put(project: "Project", driver: Driver, values: pl.DataFrame) -> None:
+    """Set the column or link a model writes, for the rows of key, value; the other rows keep theirs."""
     if driver.link:
         link = project.declarations.link(driver.table, driver.column)
         assert link is not None
-        project.world.link(link.id, ids, np.asarray(bound._ids_at(at, np.full(at.size, j))))
+        project.world.link(link.id, values["key"].to_numpy(), values["value"].to_numpy())
         return
-    if named:
-        values = choice_column(ids, np.full(at.size, j), [str(a) for a in bound.alt_names], driver.column)
-    else:
-        values = pl.DataFrame({"key": ids, driver.column: np.asarray(bound._ids_at(at, np.full(at.size, j)))})
-    if driver.label is not None:
-        is_whole = values[driver.column].dtype.is_integer()
-        values = values.with_columns(pl.col(driver.column) == (int(driver.label) if is_whole else driver.label))
     entity = project.declarations.entities[driver.table]
-    values = values.rename({"key": entity.key})
-    if driver.column in entity.attrs:
+    stored = driver.column in entity.attrs
+    if not stored:  # a column made in the run is replaced whole
+        others = _column(project, driver).join(values, on="key", how="anti")
+        values = pl.concat([values, others], how="vertical_relaxed")
+    values = values.rename({"key": entity.key, "value": driver.column})
+    if stored:
         project.world.update(driver.table, values)
     else:
         project.attach(driver.table, values)
@@ -364,6 +482,11 @@ def declare(project: Any, cal: Calibration, homes: dict[str, str] | None = None)
                 )
             if s.table not in decl.entities:
                 raise SpecError(f"{goal.where}.summary: from: {s.table!r} is not a table of the project")
+            graph = _graph(project) if homes is None else None  # checked once, as lint checks summaries.yaml's
+            if graph is not None:
+                missing = columns_missing(decl, s, graph.made, f"{goal.where}.summary")
+                if missing:
+                    raise SpecError("; ".join(missing))
             if goal.name in found:
                 pkg = found[goal.name]
                 if pkg.summaries[goal.name] != s or pkg.targets.get(goal.name) != target:
@@ -435,6 +558,7 @@ class Plan:
     files: dict[str, Path]  # each model the calibration names -> its coefficients file
     matched: list[Matched]
     drivers: dict[str, list[Driver]]  # summary -> the models it is worked out from
+    later: dict[str, list[Later]]  # summary -> the steps that change what it reads after those models
     start: int  # the place in the run of the first step that reads a file the shifts change
     readers: list[str]  # the steps that read one, as package.label
     notes: list[str] = field(default_factory=list)
@@ -461,10 +585,12 @@ class Plan:
 
     @property
     def follows(self) -> set[str]:
-        """The matched summaries that follow the run: a model they are worked out from finds its shadow prices by
-        simulation, which sends choosers to choose again, so the run's values are not the ones its probabilities
-        give. Their drawn values are matched, and the probabilities say only how they answer a shift."""
-        return {name for name, found in self.drivers.items() if any(not d.prices for d in found)}
+        """The matched summaries that follow the run, whose values are not the ones the probabilities give: a model
+        they are worked out from finds its shadow prices by simulation, which sends choosers to choose again, or a
+        later step changes something else they read than the choice. Their drawn values are matched, and the
+        probabilities say only how they answer a shift."""
+        prices = {name for name, found in self.drivers.items() if any(not d.prices for d in found)}
+        return prices | {name for name, by in self.later.items() if any(not s.choice for s in by)}
 
     def rows_by_file(self, values, every: bool = False) -> dict[Path, tuple[str, pl.DataFrame]]:
         """The rows the shifts change at these values, by coefficients file (project.with_rows). every: also the
@@ -557,7 +683,8 @@ def plan(project: Any, cal: Calibration) -> Plan:
         ]  # a loop between is run whole each pass; say so, as it is slow
         if between:
             notes.append(f"each pass runs the loop {between[0].settings.name} whole before {d.name}")
-    stop = _stop(project, cal, found_drivers, start, notes)
+    later = later_changes(project, {m.name: m.summary for m in wanted}, found_drivers)
+    stop = _stop(project, cal, found_drivers, later, start, notes)
     linked = {}
     for shift in found:
         reached = min(first_read[files[c.model]] for c in shift.cells)
@@ -569,6 +696,7 @@ def plan(project: Any, cal: Calibration) -> Plan:
         files,
         wanted,
         found_drivers,
+        later,
         start,
         [r for _, r in readers],
         notes,
@@ -583,13 +711,27 @@ def plan(project: Any, cal: Calibration) -> Plan:
         damping,
     )
     for name in sorted(at.follows):
+        why = []
         by = ", ".join(d.name for d in found_drivers[name] if not d.prices)
+        if by:
+            why.append(f"{by} finds its shadow prices by simulation, which sends choosers to choose again")
+        why += [f"{s.label} changes {s.changes} after {_first(at, name)}" for s in later.get(name, [])]
         notes.append(
-            f"{name} follows the run: {by} finds its shadow prices by simulation, which sends choosers to choose "
-            f"again, so the values the run drew are fitted and the probabilities say only how they answer a "
-            f"shift. Expect more passes"
+            f"{name} follows the run: {'; '.join(why)}. So the values the run ends with are fitted, drawing noise "
+            f"included, and the probabilities say only how they answer a shift. Expect more passes"
+        )
+    for name in sorted(set(later) - at.follows):
+        why = [f"{s.label} changes {s.changes} after {_first(at, name)}" for s in later[name]]
+        notes.append(
+            f"{name}: {'; '.join(why)}. A pass runs past it, what it changed is counted in, and the rows it changed "
+            f"answer no shift"
         )
     return at
+
+
+def _first(at: Plan, name: str) -> str:
+    """The first model a target is worked out from."""
+    return min(at.drivers[name], key=lambda d: d.position).name
 
 
 def _links(
@@ -682,11 +824,21 @@ def _said_value(value: Any) -> str:
     return str(value)
 
 
-def _stop(project: Any, cal: Calibration, found: dict[str, list[Driver]], start: int, notes: list[str]) -> int:
-    """The place in the run a pass stops before: after run: through:, or after the last model a fitted target is
-    worked out from. A loop is run whole, so a stop inside one is after it."""
+def _stop(
+    project: Any,
+    cal: Calibration,
+    found: dict[str, list[Driver]],
+    later: dict[str, list[Later]],
+    start: int,
+    notes: list[str],
+) -> int:
+    """The place in the run a pass stops before: after run: through:, or after the last step a fitted target needs:
+    a model it is worked out from, or a later step that changes what it reads. A loop is run whole, so a stop
+    inside one is after it."""
     run_plan = project.plan
-    last = max(d.position for by in found.values() for d in by)
+    needed = [(d.position, name) for name, by in found.items() for d in by]
+    needed += [(s.position, name) for name, by in later.items() for s in by]
+    last, needs = max(needed)
     after = last
     if cal.through is not None:
         where = f"{cal.label}: run: through: {cal.through}"
@@ -702,11 +854,11 @@ def _stop(project: Any, cal: Calibration, found: dict[str, list[Driver]], start:
         if at is None:
             raise SpecError(f"{where}: the step is not in the run")
         if at < last:
-            late = next(d for by in found.values() for d in by if d.position == last)
-            needs = next(name for name, by in found.items() if late in by)
+            late = project._label_at(last)
+            what = "is worked out from" if any(d.position == last for d in found[needs]) else "is changed by"
             raise SpecError(
-                f"{where}: a pass would stop before {late.name}, which the target {needs} is worked out from; "
-                f"name {late.name} or a later step, or leave through: out"
+                f"{where}: a pass would stop before {late}, which the target {needs} {what}; "
+                f"name {late} or a later step, or leave through: out"
             )
         after = at
     loop = run_plan.loop_of(after)
@@ -759,9 +911,16 @@ class Pass:
 
         self.project, self.plan, self.x = project, at, np.asarray(values, float).copy()
         t = time.perf_counter()
-        self.calls = _walk(project, at.listed, at.stop)
+        apart = set(at.later) - at.follows  # what a later step did to the choice is told row by row
+        self.calls, chosen = _walk(project, at.listed, at.stop, {d.name for n in apart for d in at.drivers[n]})
         self.views = {
-            m.name: View(project, m.package, m.summary, [(d, self.calls[d.name]) for d in at.drivers[m.name]])
+            m.name: View(
+                project,
+                m.package,
+                m.summary,
+                [(d, self.calls[d.name]) for d in at.drivers[m.name]],
+                chosen if m.name in apart else None,
+            )
             for m in at.matched
         }
         self.seconds = time.perf_counter() - t
@@ -777,7 +936,10 @@ class Pass:
         }
         self._kept: dict[str, dict[tuple, np.ndarray]] = {name: {} for name in self.calls}
         self.evaluations = 0
-        self.offset = np.zeros(sum(m.rows.height for m in at.matched))  # see follow
+        p = {name: call._bound.probabilities() for name, call in self.calls.items()}
+        # what is added to the values the probabilities give: see View.level, and follow
+        self.level = np.concatenate([self.views[m.name].level(p, m.values) for m in at.matched])
+        self.offset = self.level.copy()
         self._drawn: np.ndarray | None = None
 
     @property
@@ -798,13 +960,13 @@ class Pass:
         """Have these summaries follow the run: their values are the ones the run drew, moved by what the
         probabilities say a change of the shifts does. For a summary whose model the run does more to than draw
         from its probabilities once (shadow prices that send choosers to choose again)."""
-        self.offset[:] = 0.0
+        self.offset = self.level.copy()
         if not names:
             return
         gap = self.drawn_values() - self.values(self.x)
         for m in self.plan.matched:
             if m.name in names:
-                self.offset[m.places] = gap[m.places]
+                self.offset[m.places] += gap[m.places]
 
     def drawn_values(self) -> np.ndarray:
         """The fitted values as the pass drew them, where it stopped."""
@@ -871,11 +1033,14 @@ def _with_rows(compiled, rows):
     return with_rows_all(compiled, rows)
 
 
-def _walk(project: "Project", listed: list[Driver], stop: int) -> dict[str, "ModelCall"]:
+def _walk(
+    project: "Project", listed: list[Driver], stop: int, keep: Collection[str] = ()
+) -> tuple[dict[str, "ModelCall"], dict[str, pl.DataFrame]]:
     """Run the project on to the place `stop` of the run (its end: to the end), keeping the call of each listed
     model: its choosers and tables as the step found them, bound once the step has run (its shadow prices are then
-    the ones the run settled on)."""
+    the ones the run settled on). With them, for the models named in keep, the column each wrote as it left it."""
     calls: dict[str, ModelCall] = {}
+    chosen: dict[str, pl.DataFrame] = {}
     run_plan = project.plan
     finished = False
     for d in listed:
@@ -890,12 +1055,14 @@ def _walk(project: "Project", listed: list[Driver], stop: int) -> dict[str, "Mod
             finished = True
         call._bound  # noqa: B018
         calls[d.name] = call
+        if d.name in keep:
+            chosen[d.name] = _column(project, d)
     if not finished:
         if stop >= len(run_plan):
             project.finish()
         else:
             project.run_to(stop)
-    return calls
+    return calls, chosen
 
 
 # ---------------------------------------------------------------------------- the calibration
@@ -927,6 +1094,8 @@ class Result:
     project: "Project"  # the run saved: the kept pass's shifts, run to the end
     scenario: Path | None
     kept: int = 1  # the pass whose shifts are kept
+    saved: np.ndarray | None = None  # the fitted values as the run saved drew them
+    apart: list[str] = field(default_factory=list)  # the target rows where that is further from `after` than chance
 
     @property
     def target(self) -> np.ndarray:
@@ -953,14 +1122,15 @@ def run(
     one it is then saved in (left out: a folder of work); options: the run's options (households=...)."""
     from .project import SAVED_RUN_OPTION, Project
 
+    run_name = run_id or cal.name  # the scenario says which run it came from, for --accept
     root = decl.root
-    calibration.clear_scenario(root, cal.name)  # pass 1 is the project as it is
     work = Path(work)
     if work.exists():
         shutil.rmtree(work)
     work.mkdir(parents=True)
-    project = Project(decl, packages, run_id or cal.name, run_dir=work / "pass1", **{**options, SAVED_RUN_OPTION: True})
+    project = Project(decl, packages, run_name, run_dir=work / "pass1", **{**options, SAVED_RUN_OPTION: True})
     at = plan(project, cal)
+    calibration.clear_scenario(root, cal.name)  # the file is checked: this calibration takes the place of the last
     k = len(at.shifts)
     target = np.concatenate([m.rows["target"].to_numpy() for m in at.matched])
     tolerance = np.concatenate([m.rows["tolerance"].to_numpy() for m in at.matched])
@@ -977,6 +1147,13 @@ def run(
     checkpoint = work / "checkpoint"
     project.run_until_at(project.declarations.packages[name], i, save=checkpoint)
 
+    def again(x: np.ndarray, folder: Path, note: str) -> "Project":
+        """The project from the checkpoint, with the scenario of these shifts written and read."""
+        file = calibration.write_scenario(root, cal, calibration.rows(at.shifts, x), note, run_name)
+        made = Project.resume(checkpoint, folder, scenario=cal.name if file is not None else None)
+        declare(made, cal, at.homes)
+        return made
+
     limit = passes or cal.passes
     x = np.zeros(k)
     current = Pass(project, at, x)
@@ -984,7 +1161,7 @@ def run(
     current.follow(follows)
     values = current.values(x)
     before, drawn_before = values, {}
-    best, best_values, best_number = current, values, 1
+    best_x, best_values, best_number = x, values, 1
     table: np.ndarray | None = None
     learned = np.zeros((target.size, k))  # what reruns showed of the shifts' effect upstream of the calls
     since_best = 0
@@ -1000,7 +1177,6 @@ def run(
     if current.whole:
         drawn_before = current.drawn()
     reason = "passes"
-    scenario: Path | None = None
     while True:
         if far(values).max() <= 1:
             reason = "inside"
@@ -1044,18 +1220,18 @@ def run(
         move = solved.x - x
         gain = cost(values) - cost(solved.values)  # what the solve expects a rerun at its shifts to win
         if np.abs(move).max(initial=0.0) < SMALL or gain < GAIN * cost(values):
-            reason = solved.reason if solved.reason not in ("inside", "calls") else "settled"
+            reason = "settled" if solved.reason == "inside" else solved.reason
             break
         say(
             f"  solved in {rows[-1].solve_seconds:.1f} s ({rows[-1].solve_calls} model calls): expects the furthest "
             f"gap at {float(far(solved.values).max()):.2f} tolerances"
         )
-        scenario = calibration.write_scenario(root, cal, calibration.rows(at.shifts, solved.x), f"pass {len(rows) + 1}")
-        into = work / f"pass{len(rows) + 1}"
-        project = Project.resume(checkpoint, into, scenario=cal.name if scenario is not None else None)
-        declare(project, cal, at.homes)
-        if best is not current:
-            del current  # the pass before, unless it is the best so far
+        # one pass in memory at a time: this one's tables and calls go before the next is made, also when it is the
+        # best so far (its shifts are kept, and the checkpoint gives its run again)
+        del project, current, pass_now, expected
+        gc.collect()  # a call and its project refer to each other
+        number = len(rows) + 1
+        project = again(solved.x, work / f"pass{number}", f"pass {number}")
         current = Pass(project, at, solved.x)
         current.follow(follows)
         measured = current.values(solved.x)
@@ -1073,40 +1249,77 @@ def run(
         if off.max() > 1:  # the rerun moved a value the calls of the pass before could not see moving
             m = next(m for m in at.matched if m.places.start <= int(off.argmax()) < m.places.stop)
             row = m.labels[int(off.argmax()) - m.first]
+            why = "the shifts moved choices upstream" + (
+                f", or what {at.later[m.name][-1].label} changes" if m.name in at.later else ""
+            )
             say(
                 f"  the rerun differs from what the solve expected by up to {off.max():.2f} tolerances "
-                f"({m.name}: {row}): the shifts moved choices upstream, which the next solve allows for"
+                f"({m.name}: {row}): {why}, which the next solve allows for"
             )
         if cost(values) < cost(best_values):
-            best, best_values, best_number, since_best = current, values, len(rows), 0
+            best_x, best_values, best_number, since_best = x, values, len(rows), 0
         else:
             since_best += 1
             if since_best >= 2:
                 reason = "worse"
                 break
-    if best is not current:  # an earlier pass was nearer: its shifts are the ones kept
+    kept = calibration.write_scenario(root, cal, calibration.rows(at.shifts, best_x), _why(reason), run_name)
+    t = time.perf_counter()
+    if best_number == len(rows):  # the last pass ran under these very shifts: it runs on from where it stopped
+        ran_on = not current.whole
+        current.finish()
+    else:  # an earlier pass was nearer: its shifts are the ones kept, and run again from the checkpoint
         rows[-1].note = f"pass {best_number} is kept"
-    kept = calibration.write_scenario(root, cal, calibration.rows(at.shifts, best.x), _why(reason))
-    project = best.project
-    if not best.whole:  # the passes stopped early: one full run with the kept shifts is the run saved
-        t = time.perf_counter()
-        if best is current:  # the last pass ran under these very shifts: it runs on from where it stopped
-            best.finish()
-        else:  # an earlier pass is kept: from the checkpoint again, with its shifts
-            project = Project.resume(
-                checkpoint,
-                work / "full" if into is None else Path(into),
-                scenario=cal.name if kept is not None else None,
-            )
-            declare(project, cal, at.homes)
-            project.finish()
+        del project, current
+        gc.collect()
+        project, ran_on = again(best_x, work / "full" if into is None else Path(into), _why(reason)), True
+        project.finish()
+    if ran_on:
         seconds = time.perf_counter() - t
         note = f"run on to the end, the run saved: {seconds:.1f} s"
         rows[best_number - 1].note = "; ".join(n for n in (rows[best_number - 1].note, note) if n)
         say(f"pass {best_number} is kept and run to the end, the run that is saved ({seconds:.1f} s)")
+    drawn_after = _drawn(project)
+    saved, apart = _apart(at, drawn_after, best_values)
+    if apart:
+        say(
+            f"warning: {len(apart)} of {target.size} target rows are further from the value fitted in the run saved "
+            f"than drawing noise explains, so a step after the models changed what they count: {'; '.join(apart[:3])}"
+        )
     return Result(
-        at, best.x, before, best_values, table, rows, reason, drawn_before, _drawn(project), project, kept, best_number
+        at,
+        best_x,
+        before,
+        best_values,
+        table,
+        rows,
+        reason,
+        drawn_before,
+        drawn_after,
+        project,
+        kept,
+        best_number,
+        saved,
+        apart,
     )
+
+
+def _apart(at: Plan, drawn: dict[str, pl.DataFrame], fitted: np.ndarray) -> tuple[np.ndarray, list[str]]:
+    """(each fitted value as the run saved drew it, the target rows, the furthest first, where it is off the fitted one by
+    more than the row's tolerance and more than CHANCE standard errors of drawing). A sum's or a mean's error is not known, so only
+    shares and counts are judged."""
+    values: list[np.ndarray] = []
+    apart: list[tuple[float, str]] = []
+    for m in at.matched:
+        table = against(m.summary, m.target, drawn[m.name], m.rows, expected=fitted[m.places])
+        values.append(table["model"].to_numpy().astype(float))
+        off = np.abs(values[-1] - fitted[m.places])
+        noise = table["noise"].cast(pl.Float64).fill_null(np.inf).to_numpy()
+        far = off / m.rows["tolerance"].to_numpy()
+        for i in np.flatnonzero((far > 1) & (off > CHANCE * noise)):
+            said = f"{m.name} {m.labels[i]} is {values[-1][i]:.4g}, not {fitted[m.places][i]:.4g}"
+            apart.append((float(far[i]), said))
+    return np.concatenate(values), [said for _, said in sorted(apart, reverse=True)]
 
 
 def _said(row: Row) -> str:
@@ -1122,7 +1335,7 @@ def _why(reason: str) -> str:
         "passes": "stopped at the passes allowed",
         "limits": "a shift is at its limit and the others can do no more",
         "settled": "no move of the shifts brings the values nearer",
-        "calls": "the solve used the model calls it is allowed",
+        "calls": "the solve used up the model calls its method: allows",
         "worse": "two passes in a row got no nearer; the best one is kept",
     }.get(reason, reason)
 
@@ -1191,6 +1404,9 @@ def write(result: Result, folder: Path) -> Path:
             "gap_before": before - target,
             "gap_after": after - target,
             "inside": np.abs(after - target) <= tolerance,
+            "saved_run": np.concatenate(
+                [result.after if result.saved is None else result.saved, after[result.after.size :]]
+            ),
         }
     )
     targets.write_csv(out / "targets.csv")
@@ -1265,10 +1481,18 @@ def accept(decl, cal: Calibration, run_folder: Path) -> list[str]:
             f"calibrate {cal.name} --accept: {run_folder} has no {FOLDER}/cells.csv; run "
             f"`choicegraph calibrate {cal.name}` first"
         )
-    if not calibration.ours(calibration.scenario_file(decl.root, cal.name)):
+    scenario = calibration.scenario_file(decl.root, cal.name)
+    if not calibration.ours(scenario):
         raise SpecError(
             f"calibrate {cal.name} --accept: the project has no scenarios/{cal.name}.yaml written by the "
             f"calibration: its shifts were accepted already, or it moved nothing"
+        )
+    made_by, run_name = calibration.run_of(scenario), Path(run_folder).name
+    if made_by != run_name:
+        again = "" if made_by == cal.name else f" --name {made_by}"
+        raise SpecError(
+            f"calibrate {cal.name} --accept: scenarios/{cal.name}.yaml holds the shifts of the run {made_by}, not of "
+            f"{run_name}; accept that one (`choicegraph calibrate {cal.name} --accept{again}`), or calibrate again"
         )
     cells = pl.read_csv(
         cells_file, schema_overrides={"index": pl.String, "alt": pl.String, "name": pl.String, "model": pl.String}
@@ -1298,37 +1522,38 @@ def accept(decl, cal: Calibration, run_folder: Path) -> list[str]:
         if moved.height:
             edits.append((pkg, path, moved))
     own = decl.config.resolve()
-    for pkg, path, moved in edits:
+    texts = [_edited(path, moved) for _, path, moved in edits]  # every file's new text, before any is written
+    for (pkg, path, moved), data in zip(edits, texts):
         if not path.is_relative_to(own):  # the extension's file, or a parent project's: the project gets its own
             dest = own / "packages" / pkg.name / pkg.relative(path)
             dest.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(path, dest)
             lines.append(f"copied {path.name} into the project: {dest.relative_to(own)}")
             path = dest
-        _edit_csv(path, moved)
+        path.write_bytes(data)
         lines.append(f"{path.relative_to(own)}: {moved.height} cells written")
     calibration.clear_scenario(decl.root, cal.name)
     lines.append(f"scenarios/{cal.name}.yaml taken away: the project itself is calibrated now")
     return lines
 
 
-def _edit_csv(path: Path, moved: pl.DataFrame) -> None:
-    """Set cells of a coefficients CSV, leaving every other character of the file as it is."""
-    text = path.read_text()
-    lines = text.splitlines(keepends=True)
-    header = next(csv.reader([lines[0]]))
-    wanted: dict[tuple[str, str], list[tuple[str, float]]] = {
-        (r["name"], r["index"]): [] for r in moved.iter_rows(named=True)
-    }
+def _edited(path: Path, moved: pl.DataFrame) -> bytes:
+    """A coefficients CSV with these cells set and every other byte as it is: its line ends, a byte order mark, and
+    the comment lines (also those above the header)."""
+    data = path.read_bytes()
+    mark = codecs.BOM_UTF8 if data.startswith(codecs.BOM_UTF8) else b""
+    lines = data[len(mark) :].decode("utf-8").splitlines(keepends=True)
+    written = [n for n, line in enumerate(lines) if line.strip() and not line.lstrip().startswith("#")]
+    header = [c.strip() for c in next(csv.reader([lines[written[0]]]))]
+    wanted: dict[tuple[str, str], list[tuple[str, float]]] = {}
     for r in moved.iter_rows(named=True):
-        wanted[r["name"], r["index"]].append((r["alt"] or "value", r["after"]))
+        wanted.setdefault((r["name"], r["index"]), []).append((r["alt"] or "value", r["after"]))
     name_at, index_at = header.index("name"), header.index("index") if "index" in header else None
     done = set()
-    for n, line in enumerate(lines[1:], start=1):
-        if not line.strip() or line.lstrip().startswith("#"):
-            continue
-        fields = next(csv.reader([line]))
-        key = (fields[name_at], (fields[index_at] if index_at is not None and index_at < len(fields) else "").strip())
+    for n in written[1:]:
+        fields = next(csv.reader([lines[n]]))
+        index = fields[index_at].strip() if index_at is not None and index_at < len(fields) else ""
+        key = (fields[name_at].strip(), index)
         if key not in wanted or key in done:
             continue
         done.add(key)
@@ -1338,10 +1563,9 @@ def _edit_csv(path: Path, moved: pl.DataFrame) -> None:
             fields[at] = format(value, ".10g")
         buffer = io.StringIO()
         csv.writer(buffer, lineterminator="").writerow(fields)
-        ending = line[len(line.rstrip("\r\n")) :]
-        lines[n] = buffer.getvalue() + ending
+        lines[n] = buffer.getvalue() + lines[n][len(lines[n].rstrip("\r\n")) :]
     missing = set(wanted) - done
     if missing:
         name, index = sorted(missing)[0]
         raise SpecError(f"{path.name}: no row {name},{index} to write a calibrated cell to")
-    path.write_text("".join(lines))
+    return mark + "".join(lines).encode("utf-8")

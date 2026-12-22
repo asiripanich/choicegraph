@@ -40,6 +40,7 @@ import ast
 import hashlib
 import importlib.util
 import sys
+import re
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -385,6 +386,7 @@ def _load_package(
         return StepDecl(name, kind, target, {k: v for k, v in s.items() if k != kind})
 
     steps: list[StepDecl] = []
+    by_name: set[str] = set()  # the steps listed by their name alone
     stage = name  # steps before the first stage: go by the package's name
     stages: set[str] = set()
     uses = raw.get("uses")
@@ -421,7 +423,7 @@ def _load_package(
         file, named = str(path), None
         if isinstance(s, str) and "." not in s:  # a step listed by name: its settings are in models/<name>.yaml
             named = s
-            s, own, own_line = _named_step(named, uses, where, find)
+            s, own, own_line = _named_step(named, uses, where, roots)
             if own is not None:
                 file, line = str(own), own_line
         st = parse(s, where)
@@ -433,11 +435,14 @@ def _load_package(
                 f"{where}: the step listed as {named!r} is the step {st.label!r} (a model step goes by its spec file's "
                 f"name); list it as {st.label}, with its settings in models/{st.label}.yaml"
             )
+        if named is not None:
+            by_name.add(named)
         st.file, st.line, st.stage = file, line, stage
         steps.append(st)
     if changes:
         raise step_changes.unknown(name, changes, [st.label for st in steps])
     check_labels(name, steps)
+    _check_blocks(name, steps, by_name, roots)
     publishes = {}
     for m, body in (raw.get("publishes") or {}).items():
         publishes[m] = MeasureDecl(name, m, body["key"], _as_list(body.get("by")))
@@ -467,6 +472,7 @@ def _load_package(
 
 
 STEP_BLOCK = "step"  # the key of a model's file that holds the step's settings
+_HAS_BLOCK = re.compile(rf"^{STEP_BLOCK}\s*:", re.MULTILINE)
 
 
 def _listed(raw: object, name: str, lines: dict[tuple, int]):
@@ -487,28 +493,58 @@ def _listed(raw: object, name: str, lines: dict[tuple, int]):
         raise SpecError(f"{name}.steps: is a list of steps, or a mapping of each stage to the list of its steps")
 
 
-def _named_step(named: str, uses: str | None, where: str, find) -> tuple[dict, Path | None, int | None]:
+def _mapping(path: Path, where: str, rel: str) -> dict:
+    raw = load_yaml(path.read_text())
+    if raw is not None and not isinstance(raw, dict):
+        raise SpecError(f"{where}: {rel} is not a mapping")
+    return raw or {}
+
+
+def _step_block(files: list[Path]) -> Path | None:
+    """The first of a model's files, the project's own before those it extends, that has a step: block."""
+    return next((f for f in files if _HAS_BLOCK.search(f.read_text())), None)
+
+
+def _check_blocks(name: str, steps: list[StepDecl], named: set[str], roots: list[Path]) -> None:
+    """A step written out in full takes nothing from the step: block of its file, so a block there is an error:
+    its settings would be left out with no word."""
+    for st in steps:
+        if st.label in named:
+            continue
+        spec = Path(st.target) if st.kind == "model" else None
+        stems = {st.label, *([spec.stem] if spec is not None and spec.parent.name == "models" else [])} - named
+        for stem in sorted(stems):
+            rel = f"models/{stem}.yaml"
+            held = _step_block([r / rel for r in roots if (r / rel).exists()])
+            if held is not None:
+                raise SpecError(
+                    f"{name}: {held}: its step: block is read only for a step listed by its name, and package.yaml "
+                    f"writes the step {st.label} out in full; list it as {stem}, or move the block's settings there"
+                )
+
+
+def _named_step(named: str, uses: str | None, where: str, roots: list[Path]) -> tuple[dict, Path | None, int | None]:
     """A step listed by its name alone, as the step it stands for, with the file and line that hold its settings.
-    The settings are the step: block of models/<name>.yaml, written as package.yaml would write them. A step that
-    does not say what it is (use:, model:, python:, od_matrices:) is <uses>.<name> when the extension uses: names
-    has that model or step, and otherwise the spec the file holds."""
+    The settings are the step: block of models/<name>.yaml, written as package.yaml would write them; a project whose
+    file has no block (it replaces the spec only) keeps the block of the nearest project it extends that has one
+    (step: {} says none). A step that does not say what it is (use:, model:, python:, od_matrices:) is <uses>.<name>
+    when the extension uses: names has that model or step, and otherwise the spec the file holds."""
     from .extensions import find_step, offers  # here to avoid an import cycle
 
     rel = f"models/{named}.yaml"
-    path = find(rel)
+    files = [r / rel for r in roots if (r / rel).exists()]
+    path = files[0] if files else None  # the file that holds the settings, once a block is found
     body: dict = {}
     line, spec_there = None, False
     if path is not None:
-        text = path.read_text()
-        raw = load_yaml(text)
-        raw = {} if raw is None else raw
-        if not isinstance(raw, dict):
-            raise SpecError(f"{where}: {rel} is not a mapping")
-        body = raw.get(STEP_BLOCK) or {}
-        if not isinstance(body, dict):
-            raise SpecError(f"{where}: {rel}: step: is a mapping of the step's settings, such as {{with: {{...}}}}")
-        spec_there = bool(set(raw) - {STEP_BLOCK})
-        line = key_lines(text).get((STEP_BLOCK,))
+        spec_there = bool(set(_mapping(path, where, rel)) - {STEP_BLOCK})
+        held = _step_block(files)
+        if held is not None:
+            path = held
+            body = _mapping(held, where, rel)[STEP_BLOCK] or {}
+            if not isinstance(body, dict):
+                raise SpecError(f"{where}: {rel}: step: is a mapping of the step's settings, such as {{with: {{...}}}}")
+            line = key_lines(held.read_text()).get((STEP_BLOCK,))
     if "stage" in body:
         raise SpecError(f"{where}: {rel}: step: can't set stage:; the step's stage is where package.yaml lists it")
     s = dict(body)

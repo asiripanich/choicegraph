@@ -150,6 +150,41 @@ def test_what_is_refused(tmp_path, steps, files, uses, problem):
         load_package(_package(tmp_path, steps, files, uses))
 
 
+def test_a_project_that_replaces_a_spec_keeps_its_parents_step_settings(tmp_path):
+    parent = _package(
+        tmp_path / "parent",
+        "  a: [school_location]\n",
+        {
+            "school_location": "# the parent's\nstep: {with: {shadow_pricing: {method: simulation}}}\nmodel: school_location\n"
+        },
+    )
+    child = tmp_path / "child"
+    (child / "models").mkdir(parents=True)
+    spec = child / "models" / "school_location.yaml"
+    settings = lambda: load_package([child, parent]).steps[0]  # noqa: E731
+    spec.write_text("model: school_location\n")
+    step = settings()
+    assert step.target == str(spec) and step.options["with"]["shadow_pricing"] == {"method": "simulation"}
+    assert step.file.startswith(str(parent)) and step.line == 2  # where the settings are written
+    spec.write_text("step: {with: {shadow_pricing: {method: ctramp}}}\nmodel: school_location\n")
+    assert settings().options["with"]["shadow_pricing"] == {"method": "ctramp"}  # its own block takes its place whole
+    spec.write_text("step: {}\nmodel: school_location\n")
+    assert "shadow_pricing" not in (settings().options.get("with") or {})  # and an empty one says none
+
+
+@pytest.mark.parametrize(
+    "step, file",
+    [
+        ("  - use: activitysim.school_location\n", "school_location"),
+        ("  - use: activitysim.workplace_location\n    spec: models/own.yaml\n", "own"),
+    ],
+)
+def test_a_step_block_nothing_reads_is_an_error(tmp_path, step, file):
+    text = "step: {with: {shadow_pricing: {method: simulation}}}\nmodel: m\n"
+    with pytest.raises(SpecError, match=rf"models/{file}.yaml: its step: block is read only for a step listed by"):
+        load_package(_package(tmp_path, step, {file: text}))
+
+
 def test_a_spec_is_read_without_its_step_block(tmp_path):
     from choicegraph._yaml import load_spec_yaml
 

@@ -273,7 +273,7 @@ def cmd_lint(args) -> int:
         }
     )
     if not g.problems and not any(others.values()) and args.calibration:
-        g.problems += _lint_calibration(args)
+        g.problems += _lint_calibration(args, g)
     if not g.problems and not any(others.values()):
         print(
             f"{g.name}: no problems in {len(g.packages)} packages and {n_models} models "
@@ -290,7 +290,7 @@ def cmd_lint(args) -> int:
     return 1
 
 
-def _lint_calibration(args) -> list[str]:
+def _lint_calibration(args, g) -> list[str]:
     """`lint --calibration NAME`: what the calibration would do, said, and the problems that would stop it."""
     from .core import calibrate, calibration
     from .core.project import Project
@@ -302,6 +302,8 @@ def _lint_calibration(args) -> list[str]:
         light = Project(decl, package_list(args.packages), build=False, **option_pairs(args.option, "--option"))
     except SpecError as exc:
         return [str(exc)]
+    if cal.flow == args.flow or cal.flow is None:
+        light.graph = g
     found, problems = calibrate.problems(light, cal)
     if found is None:
         return problems
@@ -329,6 +331,7 @@ def cmd_calibrate(args) -> int:
     from .core.graph import describe
     from .core.layout import Layout
     from .core.progress import memory
+    from .core.project import Project
     from .core.project_decl import ProjectDecl
     from .data import DataError
 
@@ -348,13 +351,19 @@ def cmd_calibrate(args) -> int:
             print(f"stopped: {exc}")
             return 1
         return 0
+    options = option_pairs(args.option, "--option")
+    # everything the files say is checked first: a mistake in one leaves the earlier calibration's result as it is
     try:
-        calibration.clear_scenario(decl.root, cal.name)  # the one an earlier calibration left: this one starts over
+        calibration.free_scenario(decl.root, cal.name)
+        graph = describe(args.project, None, options, flow=cal.flow)
+        problems = graph.problems
+        if not problems:
+            light = Project(decl, None, build=False, **options)
+            light.graph = graph
+            problems = calibrate.problems(light, cal)[1]
     except SpecError as exc:
         print(f"stopped: {exc}")
         return 1
-    options = option_pairs(args.option, "--option")
-    problems = describe(args.project, None, options, flow=cal.flow).problems
     if problems:
         print("lint found problems, so nothing was run:", *problems, sep="\n  - ")
         return 1

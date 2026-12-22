@@ -49,6 +49,7 @@ from .depends import ALL, Dependency, Need, Touched, dependencies, label, needed
 from .extensions import find_kind, package_roots
 from .inputs import InputDecl, input_problems, need_notes, need_problems
 from .model_files import model_files
+from .summaries import Summary
 
 ZONE_NS = {"orig", "dest"}
 _WRITES = {"attach": "attach", "update": "update", "add": "add", "remove": "remove", "new_keys": "add"}
@@ -94,6 +95,7 @@ class SystemGraph:
     problems: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)  # lint prints these; they don't fail it
     constants: Constants = field(default_factory=Constants)  # constants.yaml of the project and its parents
+    made: dict[str, set[str]] = field(default_factory=dict)  # table -> the columns its steps make ("*": any table's)
     constants_read: set[str] = field(default_factory=set)  # names of the constants (c.name) something reads
     # id of a logsum sub-model -> (the model, why it has no kernel plan or None): many steps read one logsum
     logsum_plans: dict[int, tuple] = field(default_factory=dict, repr=False)
@@ -392,7 +394,7 @@ def _describe(
         )
 
     aliases = {e.alias: e.name for e in decl.entities.values() if e.alias}
-    made: dict[str, set[str]] = {}  # columns earlier steps make: entity -> names (as:, attach)
+    made = g.made  # columns earlier steps make: entity -> names (as:, attach)
     scans: dict[tuple[str, str], _Scan] = {}
     kinds: dict[tuple[str, int], dict[str, dict[str, list[str]]]] = {}  # what each model kind says it touches
     for name in names:
@@ -889,12 +891,17 @@ def _check_summaries(g: SystemGraph, decl: Declarations, pkg: PackageDecl, made:
             if not _scan_function(pkg, s.function).found:
                 g.problems.append(f"{where}: python function {s.function!r} not found in the package folder")
         elif s.table in decl.entities:
-            known = _known(decl, s.table) | made.get(s.table, set()) | made.get("*", set())
-            for col in s.columns():
-                if col not in known:
-                    g.problems.append(
-                        f"{where}: reads {s.table}.{col}, which {s.table} does not declare and no step makes"
-                    )
+            g.problems += columns_missing(decl, s, made, where)
+
+
+def columns_missing(decl: Declarations, s: Summary, made: dict[str, set[str]], where: str) -> list[str]:
+    """The columns a YAML summary reads that its table does not have after the run, a problem each."""
+    known = _known(decl, str(s.table)) | made.get(str(s.table), set()) | made.get("*", set())
+    return [
+        f"{where}: reads {s.table}.{col}, which {s.table} does not declare and no step makes"
+        for col in s.columns()
+        if col not in known
+    ]
 
 
 def _check_targets(g: SystemGraph, pkg: PackageDecl) -> None:

@@ -138,7 +138,7 @@ ones below (`core/entity_files.py`: keys agree, columns, derived columns, links 
 package only to carry columns. A project changes one step's settings with `steps: {<package>.<label>: {...}}` in project.yaml
 (`core/step_changes.py`, merged into the step as JSON merge patch, null deletes), never by copying a `package.yaml`.
 A `package.yaml` lists steps by name and stage (`uses: <extension>`, `steps: {stage: [names]}`); a named step's settings are the `step:` block at the top of `models/<name>.yaml`
-(`core/decl.py` `_named_step`; with no block it is the extension's model or step of that name). Read a spec file with `_yaml.load_spec_yaml`, which drops `step:`. A step written in full in `package.yaml` stays valid (small packages, `tests/data`).
+(`core/decl.py` `_named_step`; with no block in the nearest file the one of the project below holds, and with none anywhere it is the extension's model or step of that name). Read a spec file with `_yaml.load_spec_yaml`, which drops `step:`. A step written in full in `package.yaml` stays valid (small packages, `tests/data`).
 A calibration is `calibrations/<name>/calibration.yaml` with its target CSVs beside it (`core/calibration.py` reads it, `core/calibrate.py` runs it, `docs/calibration.md` is the guide).
 Named numbers are `constants.yaml` at a project's root (`core/constants.py`), merged along `extends:` (nearest wins per name), read as `c.name` / `c.name[code or alt]` in specs and entity expressions.
 `c.x` is rewritten to a parameter leaf `p.c.x` so constants ride the parameter-slot path (changing one never recompiles a kernel); they are not coefficients (`CompiledModel.constants`, never calibrated). Call `with_constants`, not `with_coefficients`.

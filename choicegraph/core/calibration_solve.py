@@ -117,8 +117,8 @@ def solve(
     absolute: np.ndarray | None = None,
 ) -> Solved:
     """The shift values, from x0 within [lo, hi], at which f is nearest its target. tolerance and weight are per
-    value; table: a sensitivity table to start from (none: measured, one call for each shift); at: f(x0) when the
-    caller has it; absolute: the values whose loss is the gap's size and not its square."""
+    value; table: a sensitivity table to start from (none: measured, one call for each shift); max_calls: the calls
+    the moves may take after that, so that many shifts leave as many moves as few; at: f(x0) when the caller has it; absolute: the values whose loss is the gap's size and not its square."""
     x = np.asarray(x0, float).copy()
     lo, hi = np.asarray(lo, float), np.asarray(hi, float)
     target, tolerance = np.asarray(target, float), np.asarray(tolerance, float)
@@ -142,8 +142,8 @@ def solve(
         trace.append((calls, far(values)))
     else:
         table = table.copy()
-    damp, reason, stalled = DAMP, "calls", 0
-    while calls < max_calls:
+    damp, reason, stalled, measured = DAMP, "calls", 0, calls
+    while calls - measured < max_calls:
         scale = _scale(values - target, tolerance, weight, absolute)
         move = _move(table, values - target, scale, damp, x, lo, hi)
         if np.abs(move).max(initial=0.0) < SMALL:

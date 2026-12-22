@@ -98,6 +98,7 @@ METHODS: dict[str, dict[str, object]] = {
 }
 UNAVAILABLE = 999.0  # a cell at or beyond -999 or 999 switches an alternative off: it is never moved
 MARK = "# written by choicegraph calibrate"  # the first line of a scenario a calibration keeps its result in
+RUN = "# run:"  # the line of it that names the run, which --accept checks
 _NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*$")
 _PATTERN = re.compile(r"^\s*([^\[\]\s]+)\s*(?:\[(.*)\])?\s*$")
 
@@ -830,25 +831,39 @@ def ours(path: Path) -> bool:
     return path.is_file() and path.read_text().startswith(MARK)
 
 
-def clear_scenario(root: Path, name: str) -> None:
-    """Take away the scenario a calibration of this name wrote before, with its row files. A scenario of the name
-    that someone else wrote is an error: the calibration's result would replace it."""
+def free_scenario(root: Path, name: str) -> None:
+    """Raises when the project has a scenario of a calibration's name that no calibration wrote: the calibration's
+    result would replace it."""
     path = scenario_file(root, name)
-    if not path.exists():
-        return
-    if not ours(path):
+    if path.exists() and not ours(path):
         raise SpecError(
             f"{scenarios.FOLDER}/{name}.yaml is a scenario of the project; a calibration keeps its result as the "
             f"scenario of its own name, so give the calibration another name"
         )
-    for csv in path.parent.glob(f"{name}_*.csv"):
-        csv.unlink()
+
+
+def clear_scenario(root: Path, name: str) -> None:
+    """Take away the scenario a calibration of this name wrote before, with its row files."""
+    free_scenario(root, name)
+    path = scenario_file(root, name)
+    if not path.exists():
+        return
+    # the row files this scenario names, and no other file that starts like them (calibration modes_by_income's)
+    for file in ((yaml.safe_load(path.read_text()) or {}).get("coefficients") or {}).values():
+        if Path(file).name == file and file.startswith(f"{name}_"):
+            (path.parent / file).unlink(missing_ok=True)
     path.unlink()
 
 
-def write_scenario(root: Path, cal: Calibration, changed: dict[str, pl.DataFrame], note: str = "") -> Path | None:
+def run_of(path: Path) -> str | None:
+    """The run (its name under runs/) whose shifts a scenario of a calibration holds."""
+    line = next((x for x in path.read_text().splitlines() if x.startswith(RUN)), None)
+    return None if line is None else line[len(RUN) :].strip()
+
+
+def write_scenario(root: Path, cal: Calibration, changed: dict[str, pl.DataFrame], note: str, run: str) -> Path | None:
     """The rows as the project's scenario of the calibration's name (scenarios/<name>.yaml and one CSV for each
-    model), replacing the one it wrote before. None, and no file, when no row changes."""
+    model), replacing the one it wrote before. None, and no file, when no row changes. run: the run they are from."""
     clear_scenario(root, cal.name)
     if not changed:
         return None
@@ -864,6 +879,7 @@ def write_scenario(root: Path, cal: Calibration, changed: dict[str, pl.DataFrame
     }
     text = yaml.safe_dump(body, sort_keys=False, width=120, allow_unicode=True)
     lines = [f"{MARK} {cal.name}{': ' + note if note else ''}"]
+    lines.append(f"{RUN} {run}")
     lines.append(f"# the rows {cal.label} moved; `choicegraph calibrate {cal.name} --accept` writes them")
     lines.append("# into the coefficient files and takes this scenario away")
     path.write_text("\n".join(lines) + "\n" + text)

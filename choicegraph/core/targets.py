@@ -28,6 +28,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
+import numpy as np
 import polars as pl
 
 from ..spec import SpecError
@@ -109,6 +110,13 @@ class Target:
             ).drop("__tol", "__rel")
         else:
             df = df.with_columns(tolerance=default)
+        exact = df.filter(pl.col("tolerance") <= 0)
+        if exact.height:
+            row = ", ".join(str(v) for v in exact.select(groups).row(0)) if groups else "the target"
+            raise SpecError(
+                f"{self.where}: {self.file.name}: {row}: the tolerance is a share of the target and the target is 0, "
+                f"so no value but 0 is inside; give the row a number under a tolerance column, such as 0.005"
+            )
         if summary.kind in ("share_of", "bins") and self.column(summary) == "share":
             by = list(summary.by)
             total = df.group_by(by).agg(pl.col("target").sum()) if by else df.select(pl.col("target").sum())
@@ -186,9 +194,16 @@ def parse_targets(
     return out
 
 
-def against(summary: Summary, target: Target, table: pl.DataFrame, rows: pl.DataFrame | None = None) -> pl.DataFrame:
+def against(
+    summary: Summary,
+    target: Target,
+    table: pl.DataFrame,
+    rows: pl.DataFrame | None = None,
+    expected: np.ndarray | None = None,
+) -> pl.DataFrame:
     """The summary's table beside its target: one row per target row, with the group columns, model, target, gap,
-    tolerance, inside and noise, and the CSV's n and note. rows: target.rows(summary), when the caller has them."""
+    tolerance, inside and noise, and the CSV's n and note. rows: target.rows(summary), when the caller has them.
+    expected: the value of each row before drawing, which then gives the noise (the drawn one gives none at 0)."""
     rows = target.rows(summary) if rows is None else rows
     value = target.column(summary)
     if value not in table.columns:
@@ -224,6 +239,10 @@ def against(summary: Summary, target: Target, table: pl.DataFrame, rows: pl.Data
     noise = pl.lit(None, dtype=pl.Float64)
     if shares:
         p, n = pl.col("__p").fill_null(0.0), pl.col("__n")
+        if expected is not None:
+            by = list(summary.by)
+            n = n.max().over(by) if by else n.max()
+            p = (pl.lit(pl.Series(expected, dtype=pl.Float64)) / (1.0 if value == "share" else n)).clip(0.0, 1.0)
         spread = (p * (1 - p) / n).sqrt()
         noise = pl.when(n > 0).then(spread if value == "share" else spread * n if value == "count" else None)
     out = out.with_columns(gap=pl.col("model") - pl.col("target"), noise=noise)

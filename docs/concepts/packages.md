@@ -266,6 +266,10 @@ model's own file. The `step:` block is written as a step in `package.yaml` would
 | `as:`, `link:`, `kind:` | a model of the project's own that the extension does not define |
 | `description:`, `chunk_mb:` | as on any step |
 
+A project that [extends](#extending-another-project) another and replaces only a model's spec keeps the settings: when its own
+`models/<name>.yaml` has no `step:` block, the block of the nearest project it extends holds. A block of its own
+takes the parent's place whole, and `step: {}` says there are no settings.
+
 A step with no spec of its own gets a file that holds only its `step:` block. Paths in the
 block are from the package's folder, as in `package.yaml`.
 
@@ -278,6 +282,9 @@ steps:
   - use: activitysim.accessibility
     spec: models/accessibility_peak.yaml  # the file is not named after the model
 ```
+
+The `step:` block of a file is read only for a step listed by its name. A step written out in full whose file
+has such a block is an error, so no setting is left out in silence.
 
 Either way the step runs as a model step with the extension's `as:`, `link:`, `kind:` and
 `with:`. The project may add `with:` options that the extension leaves open, such
