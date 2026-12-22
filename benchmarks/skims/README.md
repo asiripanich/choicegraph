@@ -104,7 +104,7 @@ export_omx(skims, "for_emme.omx")  # back to standard OMX
 A skim with few distinct values is kept as 1-byte or 2-byte codes plus a table of its exact float32
 values (`convert_omx(..., codes="exact")`; `"off"` keeps float32). Whole
 MTC region (1,454 zones, 826 matrices, 50,000 households, seed 0), one cloud machine (4 vCPU Xeon
-2.1 GHz, 15.6 GB, one session, nothing else running), `--option log.reasons=none`, page cache
+2.1 GHz, 15.6 GB, one session, nothing else running), `--option save.reasons=none`, page cache
 warmed for the store under test and emptied of the other. Raw files: `results/compact/`; scripts
 `bench_run.py`, `bench_lookup.py`, `digest_run.py` here and `benchmarks/kernels/compare_runs.py`.
 

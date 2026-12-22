@@ -566,7 +566,7 @@ class ModelCall:
 
     def reasons(self, choices: pl.DataFrame) -> pl.DataFrame:
         """key, option, term, value: why these choosers (key) chose these options of the log, term by term: the
-        term at the option less its expected value over all options, as a run with `log: reasons:` keeps it."""
+        term at the option less its expected value over all options, as a run with `save: reasons:` keeps it."""
         if self.entity is not None:
             raise SpecError(f"{self.spec.name}: a choice among entities keeps its reasons only as it runs")
         asked = choices.select("key", "option").unique(maintain_order=True)

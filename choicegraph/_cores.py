@@ -1,4 +1,4 @@
-"""`--cores N` (and `cores:` in project.yaml): how many cores a run may use, in threads and in processes.
+"""`--cores N` (and `cores:` in local.yaml): how many cores a run may use, in threads and in processes.
 
 macOS cannot pin a process to cores, so the cap is made in two places: every thread pool a run starts is sized to N
 (Numba, OpenMP, BLAS, Polars and the rest, by their environment variables), and every count of processes (blocks at

@@ -27,6 +27,10 @@ can change between releases, and no compatibility shims are kept.
   starters' options `data_dir` and `skim_store`.
 - `sample: 10%` at the top of `project.yaml` or `local.yaml`, or `--sample`, says how many households a run uses, in place of
   `sample:` in an `inputs:` entry and the option `households`. It may name a file of ids.
+- What a run keeps is under one key of `project.yaml`, `save: {reasons: 1%, checkpoints: all, state: false}`, in place of
+  `log:`, `checkpoint:` and `outputs:`. The run options `log.reasons` and `outputs.saved_run` are `save.reasons` and `save.state`.
+- `memory:`, `cores:`, `chunk_mb:` and `heartbeat:` are about the machine and never change a choice, so they are set in
+  `local.yaml`, no longer in `project.yaml`. A step's own `chunk_mb:` stays with the step.
 - A column of random draws is declared where the column is, in `entities.yaml`: `vot_draw: {type: float, draw: {normal: vot}}`,
   no longer as `draw:` in its `inputs:` entry.
 - `choicegraph lint` reports a folder in `packages/` that `run:` does not name.
@@ -85,9 +89,18 @@ can change between releases, and no compatibility shims are kept.
   run in one piece now counts what a loop's road assignment holds.
 - `choicegraph explain` gives the reasons of a run that kept none, worked out from the saved run's tables, with no
   rerun; `project.explain(model, **where)` does so in Python. A note names each column that a later step wrote. A
-  model that cannot be called on its own still needs `--option log.reasons=...`.
+  model that cannot be called on its own still needs `--option save.reasons=...`.
 - `cg.model(...)` works on `non_mandatory_tour_scheduling` of a finished run that has joint tours, and `terms()` on a
   model with many terms: both stopped with an error from Polars.
+
+### Fixed
+
+- A project that extends another can copy one spec: the files it names (`coefficients:`, `sample:`, `logsums:`, `files:`, a
+  probabilities table) are looked up in the project's folder, then in its parents'. They were looked for beside the copy
+  only, so the step did not load; and a project's own copy of a sample or logsum spec was left unread when the spec that
+  names it was the parent's. `choicegraph spec show` and `coefficients` look them up too.
+- `choicegraph lint` reports a column read through a link the choosers do not have (`hh.cars` where the link is `household`)
+  and names the one to write. Lint passed it, and the run stopped at that step.
 
 ## 0.1.0 (2026-12-18)
 

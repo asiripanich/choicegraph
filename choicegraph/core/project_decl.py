@@ -12,18 +12,12 @@ from ..spec import SpecError
 from .choice import (
     METHODS,
 )
-from .checkpoints import Checkpoint
-from .checkpoints import parse as parse_checkpoint
 from . import local
-from .. import _cores
-from .budget import parse_memory
-from .progress import parse_heartbeat
 from .catalog import Entry, parse_catalog
 from .decl import (
     DEFAULT_CHUNK_MB,
     Declarations,
     PackageDecl,
-    chunk_mb,
     load_package,
 )
 from . import constants as constants_file
@@ -36,17 +30,21 @@ from .extends import Layer
 from .extensions import package_roots
 from ..yaml_lines import at_file, key_lines
 from .inputs import InputDecl, parse_inputs
-from .outputs import Outputs, parse_outputs
 from .runplan import DEFAULT_FLOW, RunEntry, packages_of, parse_flows
 from .skip import NONE as NO_SKIP, OPTION as SKIP_OPTION, SkipLimit, parse_skip_limit
-from .reasons import (
-    NONE,
-    Reasons,
-    parse_reasons,
-)
+from .save import KEY as SAVE
+from .save import Save
+from .save import parse as parse_save
 
 if TYPE_CHECKING:
     pass
+
+# keys that save: took over: {key: how it is written now}
+MOVED = {
+    "log": "save: {reasons: 1%}",
+    "outputs": "save: {state: false}",
+    "checkpoint": "save: {checkpoints: all}",
+}
 
 
 @dataclass
@@ -58,12 +56,9 @@ class ProjectDecl:
     data: str | None
     options: dict = field(default_factory=dict)  # options:, and sample, inputs and skims (core.options)
     run: list[RunEntry] | None = None  # the chosen flow: packages, stages and loops, in order
-    chunk_mb: float | None = DEFAULT_CHUNK_MB  # memory budget of each model step, in MB (None: one chunk)
     skims: Entry | None = None  # the run's skim store, as parse_catalog reads skims:
-    reasons: Reasons = NONE  # log: reasons: whose reasons the choice log keeps
     method: str = "eet"  # how micro choices are drawn: eet (explicit error terms) or monte_carlo
-    outputs: Outputs = field(default_factory=Outputs)  # what a saved run keeps on disk
-    checkpoint: Checkpoint = field(default_factory=Checkpoint)  # checkpoints a run writes as it goes
+    save: Save = field(default_factory=Save)  # save: what a run keeps on disk beside its results (core.save)
     skip_failed_households: SkipLimit = NO_SKIP  # households a run may skip when a chooser has no alternative
     option_sources: dict = field(default_factory=dict)  # option name -> project.yaml or local.yaml
     inputs: dict[str, InputDecl] = field(default_factory=dict)  # which file fills which table
@@ -74,13 +69,13 @@ class ProjectDecl:
     # each in turn. A saved run's config/ is one project with no parent.
     chain: list[Layer] = None  # type: ignore[assignment]  # set to [config] by __post_init__
     origins: dict[str, str] = field(default_factory=dict)  # "seed", "options.links" -> the project.yaml that set it
-    memory_gb: float | None = None  # memory: the run's own memory in GB (core.budget), None: available memory less 10%
     flow: str = DEFAULT_FLOW  # the flow of run: this project runs (--flow; default: the first one written)
     flows: dict = field(default_factory=dict)  # every flow of run: by name, in order (None entries: left out)
-    heartbeat: float | None = (
-        None  # heartbeat: seconds between the lines a run in blocks says how far it is (core.progress)
-    )
-    cores: int | None = None  # cores: the cores the run may use, threads and processes (_cores), None: every core
+    # local.yaml's memory:, cores:, chunk_mb: and heartbeat:, how a run is done on this machine (core.local)
+    memory_gb: float | None = None  # the run's own memory in GB (core.budget), None: available memory less 10%
+    cores: int | None = None  # the cores the run may use, threads and processes (_cores), None: every core
+    chunk_mb: float | None = DEFAULT_CHUNK_MB  # memory budget of each model step, in MB (None: one chunk)
+    heartbeat: float | None = None  # seconds between the lines a run in blocks says how far it is (core.progress)
     constants: Constants = field(default_factory=Constants)  # constants.yaml of the project and its parents: c.name
     scenario: Scenario | None = None  # --scenario: scenarios/<name>.yaml, already applied to the fields above
     # steps: of project.yaml, {package: {step label: change}} (None takes the step out), applied to the packages (core.step_changes)
@@ -136,6 +131,12 @@ class ProjectDecl:
             raw = resolved.raw
             if "packages" in raw:
                 raise SpecError("packages: run: is the only list of packages now; delete packages:")
+            for key in local.MACHINE:
+                if key in raw:
+                    raise SpecError(f"{key}: is about the machine, not the project; move {key}: to {local.FILE}")
+            for key, now in MOVED.items():
+                if key in raw:
+                    raise SpecError(f"{key}: what a run keeps goes under save: now; write {now}")
             flows = parse_flows(raw.get("run"))
             packages = packages_of(flows)
             name = flow or next(iter(flows))
@@ -168,30 +169,28 @@ class ProjectDecl:
                 skims = chosen.skims if chosen.skims is not None else skims
                 constants = scenarios.apply_constants(constants, chosen)
             decl = cls(
-                raw.get("name", root.name),
+                raw.get("name", root.resolve().name),
                 root,
                 packages,
                 int(raw.get("seed", 0)) if seed is None else seed,
                 raw.get("data"),
                 options,
                 run,
-                chunk_mb(raw.get("chunk_mb", DEFAULT_CHUNK_MB), "project.yaml"),
                 parse_catalog(skims, chosen.label if chosen and chosen.skims is not None else "project.yaml"),
-                _parse_log(raw.get("log"), "project.yaml"),
                 _parse_method(raw.get("method"), "project.yaml"),
-                parse_outputs(raw.get("outputs"), "project.yaml"),
-                parse_checkpoint(raw.get("checkpoint"), "project.yaml"),
+                parse_save(raw.get(SAVE), "project.yaml"),
                 parse_skip_limit(raw.get(SKIP_OPTION), "project.yaml"),
                 sources,
                 parse_inputs(inputs, "project.yaml"),
                 config,
                 resolved.chain,
                 resolved.origins if seed is None else {**resolved.origins, "seed": "--seed"},
-                parse_memory(raw.get("memory"), "project.yaml"),
                 flow=name,
                 flows=flows,
-                cores=_cores.parse(raw.get("cores"), "project.yaml"),
-                heartbeat=parse_heartbeat(raw.get("heartbeat"), "project.yaml"),
+                memory_gb=here.memory_gb,
+                cores=here.cores,
+                chunk_mb=here.chunk_mb,
+                heartbeat=here.heartbeat,
                 constants=constants,
                 scenario=chosen,
                 step_changes=step_changes.parse(raw.get(step_changes.KEY), packages),
@@ -253,15 +252,6 @@ def _parse_method(raw: object, where: str) -> str:
     if raw not in METHODS:
         raise SpecError(f"{where}: method: is {' or '.join(METHODS)}, got {raw!r}")
     return str(raw)
-
-
-def _parse_log(raw, where: str) -> Reasons:
-    """The log: block of project.yaml: reasons: (all, none, 1%, {households: [...]})."""
-    if raw is None:
-        return NONE
-    if not isinstance(raw, dict) or set(raw) - {"reasons"}:
-        raise SpecError(f"{where}: log: takes reasons: (all, none, a percent such as 1%, or {{households: [ids]}})")
-    return parse_reasons(raw.get("reasons"), f"{where}: log")
 
 
 def parse_kernels(raw: object) -> bool:

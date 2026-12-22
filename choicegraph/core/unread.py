@@ -9,7 +9,7 @@ from pathlib import Path
 
 import polars as pl
 
-from ..spec import ChoiceModel, SpecError, load_sample_spec, load_spec
+from ..spec import ChoiceModel, SpecError, load_logsum_spec, load_sample_spec
 from .choice import EntityChoice, ExtensionModel
 from .catalog import store_folders
 from .inputs import InputDecl, table_file
@@ -45,7 +45,7 @@ def _reads(model, seen: set[int]) -> Iterator[tuple[Path, set[str]]]:
         if model.coefficients:
             yield Path(model.coefficients), model.parameter_names()
         try:
-            subs = [load_spec(path, name=name) for name, path in model.logsums.items()]
+            subs = [load_logsum_spec(model, name) for name in model.logsums]
             subs += [load_sample_spec(model)] if model.sample else []
         except (SpecError, OSError, KeyError, TypeError, ValueError):
             return  # reported where the model is checked

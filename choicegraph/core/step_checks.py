@@ -20,13 +20,14 @@ from ..spec import (
     Ref,
     SpecError,
     is_constant_name,
+    load_logsum_spec,
     load_sample_spec,
-    load_spec,
 )
+from ..utility_plan import GIVEN_NS
 from ..yaml_lines import shown
 from . import expr as cexpr
 from .choice import EntityChoice
-from .contract import LOG, Contract, contract
+from .contract import LOG, Contract
 from .decl import OD_MATRICES, Declarations, PackageDecl, StepDecl
 from .depends import ALL, Touched, label, read_by
 from .store import relations_of
@@ -163,7 +164,7 @@ def _sub_specs(model) -> list[tuple[ChoiceModel, str]]:
     if not isinstance(spec, ChoiceModel):
         return []
     try:
-        subs = [(load_spec(path, name=name), str(path)) for name, path in spec.logsums.items()]
+        subs = [(load_logsum_spec(spec, name), str(path)) for name, path in spec.logsums.items()]
         return subs + ([(load_sample_spec(spec), str(spec.sample.spec))] if spec.sample else [])
     except (SpecError, OSError, KeyError, TypeError, ValueError):
         return []  # reported where the model is checked
@@ -258,11 +259,10 @@ class StepChecks:
                         f"{self.where}: {src!r} reads c.{name}, which constants.yaml does not have{self.g.constants.near(name)}"
                     )
 
-    def draw_names(self, step: StepDecl) -> list[str]:
+    def draw_names(self, step: StepDecl) -> Contract:
         """Edges for what a python step or a then: hook names under reads: and writes:, and
-        problems where its names don't fit the declarations or its code touches more. The
-        names it reads, for the step's box."""
-        c, problems = contract(self.decl, step, self.where)
+        problems where its names don't fit the declarations or its code touches more."""
+        c, problems = step.contract(self.decl, self.where)
         self.report(*problems)
         # a step that reads the choice log reads the models its code or its with: options name
         s = self.code
@@ -308,11 +308,7 @@ class StepChecks:
             miss("reads the choice log (log)")
         if s.log_records and not c.log:
             miss("records choices (log)")
-        if step.kind == "python" and s.params and s.params[0] in self.decl.entities:  # a table step
-            for p in s.params:
-                if p not in c.reads:
-                    miss(f"reads {p}, an argument of the table step")
-        return sorted(c.reads)
+        return c
 
     def draw_writes(self, c: Contract) -> list[str]:
         """Edges for what a step says it writes; the names it writes, a table's together, for the step's box."""
@@ -364,12 +360,12 @@ class StepChecks:
         self.note_utilities_without_kernel(where, model)
         for name in sorted(wanted - set(model.logsums)):
             self.report(f"{where} {model.name}: reads logsum.{name}; name its spec under logsums:")
-        for name, path in model.logsums.items():
+        for name in model.logsums:
             if name in seen:
                 self.report(f"{where} {model.name}: logsums go round in a loop through {name}")
                 continue
             try:
-                sub = load_spec(path, name=name)
+                sub = load_logsum_spec(model, name)
             except (SpecError, OSError, KeyError, TypeError, ValueError) as exc:
                 self.report(f"{where} {model.name}: logsums: {name}: {exc}")
                 continue
@@ -529,16 +525,24 @@ class StepChecks:
         a vehicle, by the link vehicles.household (through any number of one-target links)."""
         if ns == "chooser":
             return model.choosers
-        if ns in self.aliases:
-            return self.aliases[ns]
         if ns in ZONE_NS:
             return "zones"
         if ns == "alt":
             return model.alternatives_from
-        if model.choosers in self.decl.entities:
+        if model.choosers in self.decl.entities:  # as a run finds them: a link that is not there has no table
             reached = relations_of(self.decl, model.choosers).get(ns)
             return None if reached is None else reached[0]
-        return None
+        return self.aliases.get(ns)
+
+    def _no_link(self, chooser: str, ref: Ref) -> str:
+        """What to say of hh.cars when no link from the choosers is called hh, with the links that have the column."""
+        reached = relations_of(self.decl, chooser)
+        have = sorted(ns for ns, (entity, _) in reached.items() if ref.name in self.known(entity))
+        if have:
+            links = f"; write {' or '.join(f'{ns}.{ref.name}' for ns in have)}"
+        else:
+            links = f"; they reach {', '.join(sorted(reached))}" if reached else ""
+        return f"no link from {chooser} is called {ref.ns!r}{links}"
 
     def check_codes(self, where: str, model: ChoiceModel) -> None:
         """Comparisons in a spec with a value the column never holds (person.ptype == 9)."""
@@ -559,6 +563,12 @@ class StepChecks:
             entity = self._table_of(model, r.ns)
             if entity is None and r.ns in SKIM_NS:
                 self.touched.read("skims", [r.skim])
+            elif entity is None and r.ns not in ("alt", *GIVEN_NS) and model.choosers in self.decl.entities:
+                line = read_at(str(r), self.g.spec_files.get(self.sid, ()))
+                self.report(
+                    f"{where} {model.name}: {line + ': ' if line else ''}reads {r}, but "
+                    f"{self._no_link(model.choosers, r)}"
+                )
             if entity is None or entity not in self.decl.entities:
                 continue
             self.touched.read(entity, [r.name])

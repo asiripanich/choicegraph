@@ -120,6 +120,11 @@ def test_run_must_name_packages_that_are_there(tmp_path):
         ProjectDecl.load(tmp_path)
 
 
+def test_a_project_opened_as_the_current_folder_has_the_folders_name(monkeypatch):
+    monkeypatch.chdir(CITY)
+    assert ProjectDecl.load(".").name == ProjectDecl.load(CITY).name == "city"
+
+
 def test_a_run_is_one_year_so_run_is_a_list_of_packages(tmp_path):
     for old in ("{base: [travel]}", "{each_year: [travel]}"):
         (tmp_path / "project.yaml").write_text(f"run: {old}\n")
