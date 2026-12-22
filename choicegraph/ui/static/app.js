@@ -643,7 +643,8 @@ function Coefficients({ model, lit, pick, edit }) {
   return html`<section class="pane" aria-label="Coefficients">
     <div class="pane-head"><h2>Coefficients</h2><span class="file">${model.coefficients_shown}</span>
       <span class="badge">${model.rows.length} row${model.rows.length === 1 ? "" : "s"}</span>
-      <${Owner} owned=${model.coefficients_owned} overrides=${model.coefficients_overrides} what="coefficients file" /></div>
+      <${Owner} owned=${model.coefficients_owned} overrides=${model.coefficients_overrides} what="coefficients file" />
+      ${model.coefficients_changed ? html`<span class="muted small">with the rows that <span class="mono">coefficients:</span> in project.yaml changes; edit those rows in the CSV it names</span>` : null}</div>
     <div class="rows">${groups(model.rows).map(([rname, rows]) => {
       const used = [...new Set(rows.flatMap((r) => r.used_by))].sort((a, b) => a - b);
       const use = rname === "mu" ? "a nest's scale" : used.length ?

@@ -301,14 +301,14 @@ def write_config(decl, folder: str | Path) -> Path:
     if dest.exists():
         shutil.rmtree(dest)
     dest.mkdir(parents=True)
-    if len(decl.chain) == 1:
+    if len(decl.chain) == 1 and not decl.changed_rows:
         shutil.copy2(decl.config / "project.yaml", dest / "project.yaml")
     else:
         chain = " -> ".join(layer.label for layer in decl.chain[1:])
+        over = f"resolved over its parents ({chain}); extends: is gone" if chain else "without its coefficients:"
+        rows = "; the rows of coefficients: are in the packages' CSVs" if decl.changed_rows else ""
         text = yaml.safe_dump(extends.resolve(decl.config).raw, sort_keys=False, width=120)
-        (dest / "project.yaml").write_text(
-            f"# the project's project.yaml resolved over its parents ({chain}); extends: is gone\n{text}"
-        )
+        (dest / "project.yaml").write_text(f"# the project's project.yaml {over}{rows}\n{text}")
     if decl.constants:  # one file: the constants of the project and its parents, resolved
         (dest / constants_file.FILE).write_text(constants_file.dump(decl.constants))
     for ref in dict.fromkeys(a for a in adapters if a):
@@ -328,6 +328,9 @@ def write_config(decl, folder: str | Path) -> Path:
                     target.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy2(src / rel, target)
         _unite_entities(decl, name, dest / "packages" / name)
+        for rel, file in decl.load_package(name).changed.items() if decl.changed_rows else ():
+            (dest / "packages" / name / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(file, dest / "packages" / name / rel)
     scenario = getattr(decl, "scenario", None)
     if scenario is not None:  # the scenario's file and its coefficient CSVs, read back with the run
         folder_of = dest / scenarios.FOLDER

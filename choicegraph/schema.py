@@ -148,7 +148,7 @@ PROJECT = obj(
         "extends": described(
             STR,
             "one parent project, which this one holds the changes to: <extension>/<starter> (activitysim/mtc) or a "
-            "path to a project folder; options:, inputs: and steps: merge by key, every other key replaces the parent's",
+            "path to a project folder; options:, inputs:, steps: and coefficients: merge by key, every other key replaces the parent's",
         ),
         "seed": INT,
         "data": described(STR, "a function that loads more of the run's data: file.py:function"),
@@ -166,6 +166,11 @@ PROJECT = obj(
             "(null deletes a key), null takes the step out, after:, before: or first_in: moves it, and a name that "
             "is no step adds one (use:, python: or model:, and a place), so a project changes its steps without "
             "copying package.yaml",
+        ),
+        "coefficients": described(
+            {"type": "object", "additionalProperties": {"type": ["string", "null"]}},
+            "coefficient rows the project changes, by model: a CSV (name, index, value) in the project folder with only the "
+            "changed rows; they go over the rows of the projects it extends, and null drops those",
         ),
         "run": described(
             {

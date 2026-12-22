@@ -203,7 +203,13 @@ def record(project: Project) -> dict:
 
 
 def _shown(project: Project, path: Path) -> str:
-    """A file as the messages and the record name it: relative to the project folder when it is in it."""
+    """A file as the messages and the record name it: relative to the project folder when it is in it. A coefficients
+    file with rows changed by project.yaml's coefficients: is named as the package file it stands for, which it is in a
+    saved run's config/."""
+    for pkg in project.declarations.packages.values():
+        for rel, file in pkg.changed.items():
+            if file == path:
+                return f"packages/{pkg.name}/{rel.as_posix()}"
     try:
         return str(path.relative_to(project.decl.config.resolve()))
     except ValueError:
@@ -225,7 +231,7 @@ def in_package(shown: str, root: Path, pkg: PackageDecl) -> str:
     try:
         return str(pkg.relative(path))
     except SpecError:
-        places = [shown.rpartition(f"/{kind}/{pkg.name}/")[2] for kind in ("packages", "extensions")]
+        places = [f"/{shown}".rpartition(f"/{kind}/{pkg.name}/")[2] for kind in ("packages", "extensions")]
         return min([shown, *places], key=len)
 
 
@@ -247,8 +253,9 @@ def check(project: Project, saved: dict, folder: Path) -> None:
         for shown, digest in files.items():
             root = project.decl.config.resolve()
             path = Path(shown) if Path(shown).is_absolute() else root / shown
-            nearest = pkg.find(in_package(shown, root, pkg)) if pkg is not None else None
-            path = nearest or path  # a copy in the project stands in for the starter's file the step read
+            if pkg is not None:  # the file read now: with rows changed by coefficients:, or a copy in the project
+                rel = in_package(shown, root, pkg)
+                path = pkg.changed.get(Path(rel)) or pkg.find(rel) or path
             if not path.exists():
                 problems.setdefault(shown, []).append((step_key, "is gone"))
             elif _digest(path) != digest:

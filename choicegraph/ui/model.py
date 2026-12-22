@@ -152,10 +152,13 @@ def read_rows(path: Path) -> tuple[list[str], list[Row]]:
     """The CSV's value columns (value, then alternatives) and its rows as written."""
     text = plain(read(path))
     reader = csv.reader(io.StringIO(text))
+    top = 1
     header = next(reader, [])
+    while header and header[0].lstrip().startswith("#"):  # comments above the header
+        top, header = top + 1, next(reader, [])
     columns = [c for c in header if c not in ("name", "index", NOTE)]
     rows = []
-    for n, cells in enumerate(reader, start=2):
+    for n, cells in enumerate(reader, start=top + 1):
         if not cells or not any(c.strip() for c in cells) or cells[0].lstrip().startswith("#"):
             continue  # a blank line or a comment
         got = dict(zip(header, cells))

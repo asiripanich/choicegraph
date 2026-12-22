@@ -296,8 +296,13 @@ class Workspace:
         model["coefficients_owned"] = view.coefficients_path is not None and self.owned(view.coefficients_path)
         model["coefficients_overrides"] = None
         if view.coefficients_path is not None:
-            model["coefficients_shown"] = self._shown(view.coefficients_path)
-            model["coefficients_overrides"] = self._overrides(pkg, Path(view.coefficients_path))
+            csv_path = Path(view.coefficients_path)
+            if _changed_rows(pkg, wanted, csv_path.name) is not None:  # the cache folder's file: name the package's
+                csv_path = pkg.find(pkg.relative(wanted).parent / csv_path.name) or csv_path
+                model["coefficients_changed"] = True
+            model["coefficients_shown"] = self._shown(csv_path)
+            model["coefficients_owned"] = self.owned(csv_path)
+            model["coefficients_overrides"] = self._overrides(pkg, csv_path)
         out["model"] = model
         return out
 
@@ -339,13 +344,18 @@ class Workspace:
 
     def edit(self, step_id: str, file: str | None, op: str, args: dict) -> dict:
         """Make one edit (edits.py), write it, and answer with the step as it now reads and every change so far."""
-        from .edits import plan_edit
+        from .edits import ROW_OPS, plan_edit
         from .step_edits import LIST_OPS, SETTING_OPS
 
         if op in SETTING_OPS or op in LIST_OPS:
             return self.step_edit(step_id, op, args)
         with self._lock:  # from reading the files to writing them, so two edits at once are both kept
             pkg, spec, csv_path = self._spec_of(step_id, file)
+            if op in ROW_OPS and csv_path is not None and _changed_rows(pkg, spec, csv_path.name) is not None:
+                raise EditError(
+                    f"coefficients: in project.yaml changes rows of {csv_path.name}, and the app does not edit those "
+                    f"yet; change them in the CSV that project.yaml names"
+                )
             changes = plan_edit(op, spec, csv_path, pkg, self.root, args)
             self.session.write(changes)
             self._state = None  # read again: a copy changes which file the run finds
@@ -796,6 +806,15 @@ def _names(message: str, name: str) -> bool:
     return re.search(rf"(?<![\w.]){re.escape(name)}(?![\w])", message) is not None
 
 
+def _changed_rows(pkg, spec: Path, name: str) -> Path | None:
+    """The coefficients CSV with the rows that coefficients: in project.yaml changes, when it changes any."""
+    try:
+        found = pkg.changed.get(pkg.relative(spec).parent / Path(name).name)
+    except SpecError:
+        return None
+    return None if found is None else Path(found)
+
+
 def _coefficients(pkg, spec: Path, name: str) -> Path | None:
     """The coefficients CSV a run reads for the spec: the nearest folder of the package with the same relative
     path (core.project._overlay_coefficients), else the one beside the spec."""
@@ -804,7 +823,7 @@ def _coefficients(pkg, spec: Path, name: str) -> Path | None:
     except SpecError:
         found = None
     if found is not None:
-        return Path(found)
+        return _changed_rows(pkg, spec, name) or Path(found)
     beside = spec.parent / name
     return beside if beside.exists() else None
 
