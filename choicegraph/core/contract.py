@@ -75,35 +75,37 @@ class Contract:
     def read(self, name: str) -> None:
         if name not in self.reads:
             what = "the choice log" if name == LOG else repr(name)
-            raise SpecError(f"{self.where}: reads {what}, which is not under reads: in package.yaml")
+            raise SpecError(f"{self.where}: reads {what}, which is not under reads: in the step's settings")
 
     def rows_of(self, table: str, verb: str) -> None:
         if table not in self.rows:
             raise SpecError(
-                f"{self.where}: {verb} rows of {table!r}, which needs {table} itself under writes: in package.yaml"
+                f"{self.where}: {verb} rows of {table!r}, which needs {table} itself under writes: in the step's settings"
             )
 
     def columns_of(self, table: str, df: pl.DataFrame, key: str, verb: str) -> None:
         refused = self.may_write_columns(table, [c for c in df.columns if c != key])
         if refused:
             names = ", ".join(f"{table}.{c}" for c in refused)
-            raise SpecError(f"{self.where}: {verb} {names}, not under writes: in package.yaml")
+            raise SpecError(f"{self.where}: {verb} {names}, not under writes: in the step's settings")
 
     def link(self, link: str) -> None:
         if not self.may_link(link):
-            raise SpecError(f"{self.where}: sets link {link}, which is not under writes: in package.yaml")
+            raise SpecError(f"{self.where}: sets link {link}, which is not under writes: in the step's settings")
 
     def publish(self, measure: str) -> None:
         if measure not in self.measures:
-            raise SpecError(f"{self.where}: publishes {measure}, which is not under writes: in package.yaml")
+            raise SpecError(f"{self.where}: publishes {measure}, which is not under writes: in the step's settings")
 
     def write_skim(self, name: str) -> None:
         if name not in self.skims:
-            raise SpecError(f"{self.where}: writes skim {name!r}; add skims.{name} under writes: in package.yaml")
+            raise SpecError(
+                f"{self.where}: writes skim {name!r}; add skims.{name} under writes: in the step's settings"
+            )
 
     def record(self) -> None:
         if not self.log:
-            raise SpecError(f"{self.where}: records choices in the log; add log under writes: in package.yaml")
+            raise SpecError(f"{self.where}: records choices in the log; add log under writes: in the step's settings")
 
 
 def contract(decl: Declarations, step: StepDecl, where: str) -> tuple[Contract, list[str]]:

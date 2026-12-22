@@ -1,3 +1,5 @@
+use: mandatory_tour_scheduling
+
 # Most terms count the half hours before or after a usual day, 9 (7:00 to 7:30) to 29 (17:00 to 17:30). Terms with
 # coefficients of 0 are left out. Kept from ABM3 because its coefficients were calibrated with them: the length
 # terms of people with several tours look at when the tour ends, not at its length, to tell short from long; and

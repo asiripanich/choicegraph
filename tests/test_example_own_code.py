@@ -40,6 +40,7 @@ def test_holds_only_the_steps_the_summaries_the_av_spec_and_the_run_order():
     assert files == [
         "packages/mysteps/models/av_ownership.csv",
         "packages/mysteps/models/av_ownership.yaml",
+        "packages/mysteps/models/cars_per_worker.yaml",
         "packages/mysteps/models/summaries.yaml",
         "packages/mysteps/package.yaml",
         "packages/mysteps/steps.py",

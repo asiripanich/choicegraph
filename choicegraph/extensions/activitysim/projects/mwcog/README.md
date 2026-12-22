@@ -10,8 +10,8 @@ this project's own; the models themselves come from the activitysim extension.
 | `project.yaml` | Packages, seed and where the input data is |
 | `project.yaml` `inputs:` | Which of MWCOG's land use, synthetic households and persons CSV files fills which table; `adapters.py` joins the workplaces file |
 | `packages/activitysim/entities.yaml` | MWCOG's columns, and its annotate steps as derived columns; it adds to the extension's tables (keys and links) |
-| `packages/activitysim/package.yaml` | The models to run, in order |
-| `packages/activitysim/models/` | One YAML spec and one coefficients CSV per model |
+| `packages/activitysim/package.yaml` | The names of the models to run, in order |
+| `packages/activitysim/models/` | One YAML file (the step's settings and the spec) and one coefficients CSV per model |
 
 Zones keep their TAZ numbers (1, 2, 7 ... 60), as `skims.omx` and ActivitySim's
 output tables number them.

@@ -94,8 +94,8 @@ def test_the_project_has_inputs_run_order_and_specs(tmp_path):
     assert project["skims"]["omx"] == "{data_dir}/skims.omx"
     steps = yaml.safe_load((out / "packages/activitysim/package.yaml").read_text())["steps"]
     assert steps == [
-        {"use": "activitysim.auto_ownership", "spec": "models/auto_ownership.yaml"},
-        {"use": "activitysim.free_parking", "spec": "models/free_parking.yaml"},
+        "auto_ownership",
+        "free_parking",
     ]
     auto = yaml.safe_load((out / "packages/activitysim/models/auto_ownership.yaml").read_text())
     assert auto["alternatives"] == [0, 1, 2]  # cars0, cars1, cars2: the number of cars

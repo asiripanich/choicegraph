@@ -1,27 +1,27 @@
 """Road assignment: a loop's trip matrices onto the links table, and the congested
 times back into the skims.
 
-    - use: aequilibrae.assign          # aequilibrae.free_flow for the skims of the empty network
-      with:
-        matrices: demand               # the od_matrices step it loads
-        periods: {AM: 4, MD: 5}        # the skims' periods, and how many hours each lasts
-        links:                         # columns of links
-          time: free_flow_time         # minutes
-          capacity: capacity           # vehicles an hour
-          distance: distance           # optional: written to links.parquet, for vehicle distance (VMT)
-        bpr: {alpha: 0.15, beta: 4}    # numbers, or columns of links
-        classes:                       # classes of the matrices
-          car:
-            cost: cost_{period}        # minutes added to the time when choosing a path, such as a toll
-            closed: no_cars_{period}   # true on links the class can't use
-            pce: 1
-            skims: {time: CAR_TIME, distance: CAR_DIST}   # time, or a column of links summed on the path
-            modes: [drive]             # modes and occupancy are for the od_matrices step that shares this file
-        algorithm: bfw                 # any of AequilibraE's
-        gap: 1e-4                      # stop at this relative gap
-        max_iterations: 100
-        cores: 4
-        scale: 1                       # times the demand, for a run on a sample of households
+    # models/assign.yaml, for the step assign; the step free_flow, with no matrices:, for the skims of the empty network
+    with:
+      matrices: demand               # the od_matrices step it loads
+      periods: {AM: 4, MD: 5}        # the skims' periods, and how many hours each lasts
+      links:                         # columns of links
+        time: free_flow_time         # minutes
+        capacity: capacity           # vehicles an hour
+        distance: distance           # optional: written to links.parquet, for vehicle distance (VMT)
+      bpr: {alpha: 0.15, beta: 4}    # numbers, or columns of links
+      classes:                       # classes of the matrices
+        car:
+          cost: cost_{period}        # minutes added to the time when choosing a path, such as a toll
+          closed: no_cars_{period}   # true on links the class can't use
+          pce: 1
+          skims: {time: CAR_TIME, distance: CAR_DIST}   # time, or a column of links summed on the path
+          modes: [drive]             # modes and occupancy are for the od_matrices step that shares this file
+      algorithm: bfw                 # any of AequilibraE's
+      gap: 1e-4                      # stop at this relative gap
+      max_iterations: 100
+      cores: 4
+      scale: 1                       # times the demand, for a run on a sample of households
 
 The step reads links and od_matrices.<matrices> and writes each skim a class names; the package
 does not list them. classes: may be `file.yaml#key`, the file the od_matrices step reads its modes from.

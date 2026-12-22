@@ -6,12 +6,11 @@ express and the prepare functions ActivitySim's preprocessors need (windows.py).
 A project lists the models it runs, in order, and owns every spec, coefficients
 file and constant:
 
-    - use: activitysim.mandatory_tour_frequency
-      spec: models/mandatory_tour_frequency.yaml
-      with: {counts: mtf_alts}   # an alternatives table (its spec names the file under files:)
+    steps:                                     # packages/activitysim/package.yaml
+      long_term: [school_location, workplace_location, auto_ownership]   # each with models/<step>.yaml
 
 ActivitySim's code between its models (vehicles, school escorting, the trip matrices, ...) ships as whole
-steps that need no spec, `use: activitysim.initialize_vehicles` and the others in steps.py.
+steps that need no spec, `initialize_vehicles` and the others in steps.py.
 """
 
 from .accessibility import KIND as accessibility

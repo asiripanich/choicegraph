@@ -23,8 +23,8 @@ utilities:
 ```
 
 ```yaml
-- use: activitysim.accessibility
-  spec: models/accessibility_peak.yaml
+# models/accessibility_peak.yaml, at its top
+use: accessibility
 ```
 
 The columns go on the zones. Nothing is chosen, so the step logs nothing.
@@ -41,9 +41,8 @@ the tours column `<prefix>_<level>` (prefix `vehicle_occup` by default; 3.5 beco
 `non_hh_veh`. A declared tours column is stored; any other lasts for the run.
 
 ```yaml
-- use: activitysim.vehicle_allocation
-  spec: models/vehicle_allocation.yaml
-  with: {levels: [1, 2, 3.5]}
+# models/vehicle_allocation.yaml, at its top
+with: {levels: [1, 2, 3.5]}
 ```
 
 `keep: [auto_operating_cost]` also writes those columns of the chosen vehicle, such as
@@ -61,9 +60,8 @@ children (by person type), a random `max_members` of the household, then the res
 the youngest first within each group. The step names the person types:
 
 ```yaml
-- use: activitysim.cdap
-  spec: models/cdap.yaml
-  with: {workers: [1, 2], children: [6, 7, 8]}   # ActivitySim's PERSON_TYPE_MAP
+# models/cdap.yaml, at its top
+with: {workers: [1, 2], children: [6, 7, 8]}   # ActivitySim's PERSON_TYPE_MAP
 ```
 
 The choice goes to `persons.cdap_activity`, which the MTC project declares, so its
@@ -102,9 +100,8 @@ trip_scheduling:                     # the extension's models.yaml
 ```
 
 ```yaml
-- use: activitysim.trip_scheduling   # the project's step list
-  spec: models/trip_scheduling.yaml
-  with: {first_hour: 5, max_iterations: 100}
+# models/trip_scheduling.yaml, at its top
+with: {first_hour: 5, max_iterations: 100}
 ```
 
 ## generation
@@ -122,20 +119,20 @@ work_and_school,1,1
 ```
 
 ```yaml
-- model: models/mandatory_tour_frequency.yaml
-  kind: activitysim.generation
-  with:
-    makes: tours                 # entity of the new rows
-    link: person                 # link from the new rows to the choosers, or
-                                 # {person: point_person}: a link that takes the chooser's column
-    counts: mtf_alts             # the alternatives table with the counts
-    types: [work, school]        # count columns, in the order rows are numbered
-    columns: {type: tour_type, num: tour_num, count: tour_count,
-              type_num: tour_type_num, type_count: tour_type_count}
-    set: {tour_category: mandatory}
-    links: {destination: {work: workplace_zone_id, school: school_zone_id}}   # optional
-    add: 1                       # optional: rows each type gets beyond its count
-    last: {purpose: {out: primary_purpose, in: return_purpose}}   # optional
+# models/my_tour_frequency.yaml, at its top
+kind: activitysim.generation
+with:
+  makes: tours                 # entity of the new rows
+  link: person                 # link from the new rows to the choosers, or
+                               # {person: point_person}: a link that takes the chooser's column
+  counts: mtf_alts             # the alternatives table with the counts; left out, the spec's one table (files:)
+  types: [work, school]        # count columns, in the order rows are numbered
+  columns: {type: tour_type, num: tour_num, count: tour_count,
+            type_num: tour_type_num, type_count: tour_type_count}
+  set: {tour_category: mandatory}
+  links: {destination: {work: workplace_zone_id, school: school_zone_id}}   # optional
+  add: 1                       # optional: rows each type gets beyond its count
+  last: {purpose: {out: primary_purpose, in: return_purpose}}   # optional
 ```
 
 `links:` gives each new row a link, by its type, from the chooser's links: a work
@@ -151,14 +148,8 @@ names, so a household's joint tours belong to its point person. The kind runs th
 spec's `prepare:` block first, so that column can come from it.
 
 The extension defines `activitysim.mandatory_tour_frequency` with all of these
-options but `counts:`, so the MTC project's step names only its spec and the
-alternatives table:
-
-```yaml
-- use: activitysim.mandatory_tour_frequency
-  spec: models/mandatory_tour_frequency.yaml       # filter: chooser.cdap_activity == 'M'
-  with: {counts: mtf_alts}
-```
+options but `counts:`, and the MTC project's spec has one table (`files: {mtf_alts: ...}`), so the step needs no
+settings: `mandatory_tour_frequency` in package.yaml is all of it.
 
 `slots:` takes the place of `types:` when each alternative lists its rows one at a
 time, as joint tour frequency with composition's alternatives do. Each key names a
@@ -181,20 +172,19 @@ When the spec chooses among a table (`alternatives_from: nmtf_alts`), `counts:` 
 left out: the table's columns named in `types:` are the counts. `extend:` is
 ActivitySim's extend_tour_counts: for a chooser whose total is 1 to 4, each type at its
 largest count across the alternatives may get up to two more rows, drawn from a
-probabilities file in the package (its path from `package.yaml`'s folder; it holds
+probabilities file in the package (beside the spec; it holds
 probabilities, like a coefficients file, not alternatives) with the `by:` chooser columns,
 `nonmandatory_tour_type` (the type's place in `types:`, from 1) and the cumulative
 `0_tours`, `1_tours` and `2_tours`. A model whose `types:` the extension sets takes another
-order of them from `order:` in the package step, for a project whose file counts the types
+order of them from `order:` in the step's `with:`, for a project whose file counts the types
 in another order. It runs in micro mode only:
 
 ```yaml
-- use: activitysim.non_mandatory_tour_frequency
-  spec: models/non_mandatory_tour_frequency.yaml   # alternatives_from: nmtf_alts
-  with:
-    extend:
-      probs: models/non_mandatory_tour_frequency_extension_probs.csv
-      by: [ptype, has_mandatory_tour, has_joint_tour]
+# models/non_mandatory_tour_frequency.yaml, at its top
+with:
+  extend:
+    probs: non_mandatory_tour_frequency_extension_probs.csv
+    by: [ptype, has_mandatory_tour, has_joint_tour]
 ```
 
 `add: 1` gives each type one row more than its count, as stop frequency's trips: a tour
@@ -226,17 +216,15 @@ trip_departure_choice:               # the extension's models.yaml
   as: depart
 ```
 
-```yaml
-- use: activitysim.trip_departure_choice   # the project's step list
-  spec: models/trip_departure_choice.yaml  # alternatives_from: {grid: {stop_time_duration: 0..23}}
-```
+The project lists `trip_departure_choice`, and its spec has
+`alternatives_from: {grid: {stop_time_duration: 0..23}}`.
 
 ## location
 
 School and workplace location, with ActivitySim's shadow pricing
-(`shadow_pricing.yaml`) when the step sets `with: {shadow_pricing: {...}}`. The
-options and their defaults are ActivitySim's names in lower case: `method`
-(ctramp, daysim or simulation; ctramp), `max_iterations` (5), `size_threshold` (10),
+(`shadow_pricing.yaml`) when the spec's `shadow_pricing:` block has a `method:`. The block's
+settings and their defaults are ActivitySim's names in lower case: `method`
+(ctramp, daysim or simulation), `max_iterations` (5), `size_threshold` (10),
 `target_threshold` (20), `percent_tolerance` (5), `fail_threshold` (10), `damping`
 (1), `daysim_absolute_tolerance` (50) and `daysim_percent_tolerance` (10).
 `method: expected` runs the core's method instead, with the core's options
@@ -317,9 +305,8 @@ ActivitySim samples its od pairs. The choice sets the tours links `origin` and
 no nests.
 
 ```yaml
-- use: activitysim.tour_od_choice
-  spec: models/tour_od_choice.yaml
-  with: {origins: is_port_of_entry, origin: origin, destination: destination, home: home_zone_id}
+# models/tour_od_choice.yaml, at its top
+with: {origins: is_port_of_entry, origin: origin, destination: destination, home: home_zone_id}
 ```
 
 ## participation
@@ -331,9 +318,9 @@ again for the tours whose party doesn't fit until each fits or `max_iterations` 
 reached. It runs in micro mode only, and reads `persons.adult` and `persons.PNUM`.
 
 ```yaml
-- model: models/joint_tour_participation.yaml
-  kind: activitysim.participation
-  with: {participate: participate, max_iterations: 5000}   # the alternative that means going
+# at the top of a spec of your own; activitysim.joint_tour_participation has these already
+kind: activitysim.participation
+with: {participate: participate, max_iterations: 5000}   # the alternative that means going
 ```
 
 With `force: true`, a tour whose party still doesn't fit after `max_iterations` draws takes

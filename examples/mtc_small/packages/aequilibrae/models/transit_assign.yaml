@@ -1,0 +1,16 @@
+with:
+  matrices: transit_trips
+  periods: [EA, AM, MD, PM, EV]
+  classes: classes.yaml#transit
+  walk:
+    speed: 3
+    access: 0.75
+    transfer: 0.75
+    access_by_type: {express: 1.1, ferry: 1.1, light_rail: 1.1, heavy_rail: 1.1, commuter_rail: 1.1}
+  wait: 0.5
+  ride_share: 0.4      # riders of a mode take its own lines where its skims do
+  key_within: 3
+  perceived: {walk: 2, wait: 2, transfer: 5}
+  buses: assigned      # buses on streets take the times of the last road assignment
+  cores: 4
+  scale: 9.7486        # the example's households to every household of the 25 zones (see README.md)

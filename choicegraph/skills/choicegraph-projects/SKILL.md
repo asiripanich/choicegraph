@@ -27,10 +27,10 @@ Read a reference page when you need its rules, not all of them first:
    the `choicegraph-specs` skill, if installed, says how to edit a spec). To change one step's settings
    (its `with:`, say), take a step out, move it or add one, never copy `package.yaml`: write `steps:` in
    `project.yaml`, by `<package>.<step>`, for example
-   `steps: {activitysim.school_location: {with: {shadow_pricing: null}}}` (null takes a setting out),
+   `steps: {activitysim.school_location: {shadow_pricing: null}}` (null takes a setting out),
    `activitysim.free_parking: null` (takes the step out), `activitysim.cdap: {after: activitysim.auto_ownership}`
-   (moves it; also `before:`, `first_in: <package>.<stage>`), or a new name with `use:`/`python:`/`model:` and a
-   place (adds a step).
+   (moves it; also `before:`, `first_in: <package>.<stage>`), or the name of a step that has a
+   file in the package's `models/` and is not listed, with a place (adds it).
 2. **Bring the data.** Put the files in `inputs/` (the default `data_dir` option), or name their folder
    with `--option data_dir=FOLDER`. `inputs:` in `project.yaml` says which file fills which table
    and how its columns are renamed (`reference/inputs.md`). Never invent a table or column name:

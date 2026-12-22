@@ -131,19 +131,20 @@ and a saved run name it: a model's spec file without `.yaml`, an extension step'
 extends: activitysim/mtc
 steps:
   activitysim.school_location:
-    with: {shadow_pricing: null}      # null takes a setting out
+    shadow_pricing: null              # null takes a setting out: no shadow prices
   activitysim.trip_scheduling:
     with: {max_iterations: 50}        # the step's other settings stay
   activitysim.free_parking: null      # take the step out of the run
   activitysim.cdap: {after: activitysim.vehicle_type_choice}   # move it
-  activitysim.my_tour_purpose:        # no such step: this adds one
-    model: models/my_tour_purpose.yaml
+  activitysim.my_tour_purpose:        # not in package.yaml: this adds it
     after: activitysim.mandatory_tour_frequency
 ```
 
-The change is merged into the step as `package.yaml` writes it: a mapping merges key by key, a list or a
-value replaces, and `null` deletes the key (JSON merge patch). The step is then checked as if
-`package.yaml` had said so. `examples/mtc_small` takes shadow pricing out of the starter's two location
+The change is merged into the step's settings, which its [file](#packages) holds: a mapping merges key by
+key, a list or a value replaces, and `null` deletes the key (JSON merge patch). The step is then checked
+as if its file had said so. `shadow_pricing:` changes how the spec's prices are found (`method:`,
+`max_iterations:` and the [other settings](../models/shadow-pricing.md)); what they fit, and the rest of
+the spec, a project changes in its own copy of the file. `examples/mtc_small` takes shadow pricing out of the starter's two location
 models this way.
 
 - **Take a step out:** `null` instead of a mapping. A step that others read is then a `lint` problem
@@ -151,8 +152,8 @@ models this way.
 - **Move a step:** `after:` or `before:` another step of the same package, or `first_in: <package>.<stage>`.
   It runs in the stage of where it lands. A step moves only within its package; `run:` orders the packages
   and stages, and `stage:` stays `package.yaml`'s.
-- **Add a step:** a name that is no step of the package, with what it is (`use:`, `python:` or `model:`, as
-  in `package.yaml`) and a place. Its name must be the label it goes by.
+- **Add a step:** a name `package.yaml` doesn't list, and a place. What the step is comes from its file
+  `models/<step>.yaml` (or from the extension's step of that name), as for a step `package.yaml` lists.
 - Takes out, moves and adds apply in the order `steps:` writes them. A name that is no step and adds none
   is an error that `lint` reports with the closest names. Along `extends:`, a child's place replaces its
   parent's, and a child that changes a step its parent took out brings it back.
@@ -176,7 +177,7 @@ outputs:
   saved_run: false       # default: true
 ```
 
-The tables are the step `use: activitysim.write_tables`, which an ActivitySim starter lists in
+The tables are the step `write_tables`, which an ActivitySim starter lists in
 its `outputs` stage. It reads the package's `models/write_tables.yaml`, in ActivitySim's names, with the id columns first
 (see [Final tables](../extensions/activitysim/final-tables.md)); a project that drops the step
 writes none, and one that replaces the file writes its own.
@@ -195,30 +196,61 @@ A package is a part of the model system with its own entities, models and steps:
 
 ```
 packages/travel/
-  package.yaml        steps in run order, and the measures it publishes
-  entities.yaml       entities and links the package uses
-  models/tour_mode.yaml + tour_mode.csv
-  steps.py            the package's Python steps
+  package.yaml          which steps run, in order
+  entities.yaml         entities and links the package uses
+  models/
+    make_tours.yaml     one file for each step: its settings, and a model's spec
+    tour_mode.yaml      + tour_mode.csv, its coefficients
+    accessibility.yaml
+  steps.py              the package's Python steps
 ```
 
-`package.yaml` lists the steps in order:
+`package.yaml` is the run order and nothing else, the steps by name under each
+[stage](../models/steps.md#stages):
 
 ```yaml
-package: travel
-description: Workers make a work tour and choose its mode.
-publishes:
-  logsum: {key: zones, by: [purpose]}
 steps:
-  - python: steps.make_tours
-    reads: [persons]
-    writes: [tours]
-  - model: models/tour_mode.yaml
-  - python: steps.accessibility
-    reads: [log, tours, zones]
-    writes: [travel.logsum]
+  tours: [make_tours, tour_mode]
+  measures: [accessibility]
 ```
 
-A python step names what it reads and writes; see [python steps](../models/steps.md).
+Everything about a step is in the one file of its name, `models/<step>.yaml`. For a model that is its spec, with
+the step's few settings as keys at the top; most models need none:
+
+```yaml
+# models/tour_mode.yaml
+as: mode                # a setting of the step: the choice becomes the column tours.mode
+
+# from here on, the model's spec: model:, unit:, alternatives:, utilities: ...
+```
+
+For any other step the file is only its settings:
+
+```yaml
+# models/make_tours.yaml
+python: steps.make_tours
+reads: [persons]
+writes: [tours]
+```
+
+So `package.yaml` says what runs, a step's file says how, and nothing is said twice. A file name in a step's
+settings starts from the file itself (`classes: classes.yaml#classes` is `models/classes.yaml`). `lint` stops at
+a key it doesn't know.
+
+What a step is comes from the first of these that fits: `python:`, `od_matrices:` or `use:` in its file;
+the model or step of that name in the extension the package is named after; the spec in its file. So a package
+called `activitysim` lists `school_location` and gets [the extension's model](#extensions).
+
+| Setting | For | Is |
+|---|---|---|
+| `use:` | any | the extension's model or step, when the step's name is not its name |
+| `python:`, `reads:`, `writes:`, `skims:` | a Python step | the function, and what it touches ([python steps](../models/steps.md)) |
+| `od_matrices:` | trip matrices | how trips are summed ([matrices](../models/loops.md)) |
+| `kind:`, `with:` | a model step, an extension's step | a kind and its options |
+| `like:` | the same | start from the `with:` of another step of the package |
+| `spec:` | an extension's model | another model's file, when this one shares its spec |
+| `as:`, `link:`, `then:`, `chunk_mb:` | a model step | what happens to the choice (below) |
+| `description:` | any | what the step is for, which `choicegraph graph` shows |
 
 A model step logs its choices and can then:
 
@@ -234,6 +266,11 @@ A model step logs its choices and can then:
 A `loop:` of `run:` repeats the stages it names until the demand they sum with an
 `od_matrices` step stops changing; see [demand and supply loops](../models/loops.md).
 
+`package.yaml` can also say `description:`, the entities it has (instead of `entities.yaml`) and the measures it
+publishes, `publishes: {logsum: {key: zones, by: [purpose]}}`. A step can be written out in full there too, as
+`- {python: steps.make_tours, reads: [persons], writes: [tours]}` in a list of steps; its file names then start from
+the package folder. That suits a package of two or three small steps.
+
 Packages share entities through the world. A region package and the activitysim
 extension can both declare `zones`, each listing the attributes it reads.
 
@@ -247,14 +284,19 @@ and spec format as your own packages, so the code a reviewer reads stays small.
 An extension defines its models in `models.yaml`: what each one is, who chooses,
 where the choice goes and which of the extension's kinds runs it. A project's step
 uses one by name. Its spec is `models/<model>.yaml` of the package, which the project owns
-with its coefficients; `spec:` names a file of another name, and the bare form
-`- activitysim.auto_ownership` is the same step with the default spec:
+with its coefficients. A step with another name says which model it is:
 
 ```yaml
+# packages/activitysim/package.yaml
 steps:
-  - use: activitysim.auto_ownership       # models/auto_ownership.yaml
-  - use: activitysim.accessibility
-    spec: models/accessibility_peak.yaml  # the file is not named after the model
+  accessibility: [accessibility_peak, accessibility_offpeak]
+  long_term: [auto_ownership]             # the extension's model of that name
+```
+
+```yaml
+# packages/activitysim/models/accessibility_peak.yaml
+use: accessibility                        # the extension's model, under a name of its own
+# and the spec: model: accessibility_peak, ...
 ```
 
 The step runs as a model step with the extension's `as:`, `link:`, `kind:` and

@@ -13,7 +13,7 @@ from choicegraph.core.graph import describe
 from choicegraph.core.project import Project, load
 from choicegraph.core.project_decl import ProjectDecl
 from citydata import copy_loop
-from blockdata import ENTITIES, city_project, shadow_project, whole_run
+from blockdata import ENTITIES, city_project, shadow_project, solved, whole_run
 
 
 def plan_of(project, **options):
@@ -154,12 +154,10 @@ def test_the_mtc_starter_runs_to_its_workplace_location_together_and_puts_off_it
     import shutil
 
     shutil.copytree(mtc, text, ignore=shutil.ignore_patterns("__pycache__", "skims", "prototype_mtc"))
-    package = text / "packages" / "activitysim" / "package.yaml"
-    package.write_text(
-        package.read_text().replace(
-            "    with: {shadow_pricing: {method: simulation, max_iterations: 10, fail_threshold: 1}}\n", ""
-        )
+    without = "\nsteps:\n" + "".join(
+        f"  activitysim.{n}: {{shadow_pricing: null}}\n" for n in ("school_location", "workplace_location")
     )
+    (text / "project.yaml").write_text((text / "project.yaml").read_text() + without)
     plan = plan_of(text)
     assert [str(s) for s in plan.in_phase(blocks.SHARED)] == [
         "activitysim.accessibility_peak",
@@ -581,7 +579,6 @@ steps:
   - stage: demand_supply
     use: activitysim.workplace_location
     spec: models/work_location.yaml
-    with: {shadow_pricing: {method: %(method)s, max_iterations: 8, target_threshold: 0}}
   - python: steps.make_tours
     description: one work tour per worker
     reads: [persons]
@@ -636,11 +633,13 @@ def loop_with_shared_phase(tmp_path, method="ctramp"):
         *travel.glob("*.yaml"),
     ]:  # the extension's link is persons.workplace_zone_id
         f.write_text(re.sub(r"\bwork_zone\b", "workplace_zone_id", f.read_text()))
-    (travel / "package.yaml").write_text(LOOP_WITH_PART_1 % {"method": method})
+    (travel / "package.yaml").write_text(LOOP_WITH_PART_1)
     run = project / "project.yaml"
     head = run.read_text().split("run:")[0]
     run.write_text(head + LOOP_RUN)
-    (travel / "models" / "work_location.yaml").write_text(WORK_LOCATION)
+    (travel / "models" / "work_location.yaml").write_text(
+        solved(WORK_LOCATION, f"method: {method}, max_iterations: 8, target_threshold: 0")
+    )
     (travel / "models" / "work_location_sample.yaml").write_text(WORK_LOCATION_SAMPLE)
     (travel / "models" / "work_location.csv").write_text("name,index,value\ncbd,,0.4\n")
     with (travel / "steps.py").open("a") as f:

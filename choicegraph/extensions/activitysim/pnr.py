@@ -26,9 +26,8 @@ its own stream, so a tour that chooses again can choose otherwise. With method: 
 rerun keeps the model's one stream instead: the tour keeps its error terms, so it takes
 the best lot that is left and changes mode only if the new lot makes another mode best.
 
-    - use: activitysim.tour_mode_choice
-      spec: models/tour_mode_choice.yaml
-      with: {pnr: {modes: [DRIVE_TRN_PNR], spaces: pnr_spaces, full: pnr_lot_full}}
+    # models/tour_mode_choice.yaml
+    with: {pnr: {modes: [DRIVE_TRN_PNR], spaces: pnr_spaces, full: pnr_lot_full}}
 """
 
 from __future__ import annotations
