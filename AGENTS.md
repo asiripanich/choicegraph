@@ -22,6 +22,7 @@ uv run mypy                                                        # mypy on cho
 uv run pytest -q --runslow --cov                                   # tests with coverage; a manual CI job fails below the floor in pyproject.toml
 uv run choicegraph graph PROJECT                                   # draw the model system: entities, links, models, inputs and run order
 uv run choicegraph lint PROJECT                                    # check declarations, models, links and measures without loading data
+uv run choicegraph estimate NAME PROJECT                           # experimental: write what each model computes from a survey (--bundle-only)
 uv run choicegraph config PROJECT                                  # print what project.yaml resolves to, each value with the file it came from (no run)
 uv run choicegraph runs PROJECT                                    # list the project's saved runs: name, status, time, memory, households, disk
 uv run choicegraph compare RUN PROJECT                             # a scenario's run beside its base run: summaries, trips, roads, time and memory
@@ -140,6 +141,8 @@ ones below (`core/entity_files.py`: keys agree, columns, derived columns, links 
 `packages/activitysim/entities.yaml` (the starters do) or a road network's in `packages/aequilibrae/entities.yaml` without copying the extension's file. Never make a
 package only to carry columns. A project changes one step's settings with `steps: {<package>.<label>: {...}}` in project.yaml
 (`core/step_changes.py`, merged into the step as JSON merge patch, null deletes), never by copying a `package.yaml`.
+An estimation (`estimations/NAME/estimation.yaml`, `core/estimation.py`) calls each listed model on a survey project's tables with `project.model`: nothing is drawn, and
+the models need not be in the survey's package.yaml (`ProjectDecl.estimated`). A bundle (`core/bundle.py`) must give the engine's utilities from its files alone (`tests/test_estimation.py`).
 Named numbers are `constants.yaml` at a project's root (`core/constants.py`), merged along `extends:` (nearest wins per name), read as `c.name` / `c.name[code or alt]` in specs and entity expressions.
 `c.x` is rewritten to a parameter leaf `p.c.x` so constants ride the parameter-slot path (changing one never recompiles a kernel); they are not coefficients (`CompiledModel.constants`, never calibrated). Call `with_constants`, not `with_coefficients`.
 

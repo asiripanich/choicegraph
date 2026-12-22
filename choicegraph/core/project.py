@@ -447,8 +447,11 @@ class Project:
 
     def _specs(self):
         """(spec file, spec) of every model step, loaded but not compiled."""
-        for name, i in self.plan.steps:
-            step = self.declarations.packages[name].steps[i]
+        packages = self.declarations.packages
+        steps = [packages[name].steps[i] for name, i in self.plan.steps]
+        for name, labels in (self.decl.estimated or {}).items():  # read by an estimation, in the run or not
+            steps += [s for s in packages[name].steps if s.label in labels]
+        for step in steps:
             if isinstance(step, ModelStep):
                 with at_file(step.target):
                     yield Path(step.target).name, step.load()

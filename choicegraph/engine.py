@@ -392,23 +392,8 @@ class CompiledModel:
         memo_key = (name, tuple(key))
         if memo_key in self._memo:
             return self._memo[memo_key]
-        if memo_key in self._exact:  # no wildcard: the most specific match
-            self._memo[memo_key] = self._exact[memo_key]
-            return self._exact[memo_key]
-        first = key[0] if key else None
-        candidates = (
-            self._by_first.get((name, first), [])
-            + self._by_first.get((name, ANY), [])
-            + ([] if first is None else self._by_first.get((name, None), []))
-        )
-        best, best_wild = None, None
-        for pattern, value in candidates:
-            wild = _wildness(pattern, len(key))
-            if wild is None or not _covers(pattern, tuple(map(str, key))):
-                continue
-            if best_wild is None or wild < best_wild:
-                best, best_wild = value, wild
-        if best is None:
+        pattern = self._match(name, tuple(key))
+        if pattern is None:
             shown = f"{name}[{', '.join(map(str, key))}]" if key else name
             row = f"{name},{KEY_SEP.join(map(str, key))}" if key else name
             if is_constant_name(name):
@@ -420,8 +405,48 @@ class CompiledModel:
                 f"{self.spec.name}: no value for {shown} in the coefficients file; add a row {row},<value> "
                 f"(or a row with * to cover it, such as {name},*,0)"
             )
-        self._memo[memo_key] = best
+        self._memo[memo_key] = self._exact[(name, pattern)]
+        return self._memo[memo_key]
+
+    def _match(self, name: str, key: tuple) -> tuple | None:
+        """The keys, as the coefficients file writes them, that give parameter `name` its value at `key`: the most
+        specific match."""
+        if (name, key) in self._exact:  # no wildcard: the most specific match
+            return key
+        first = key[0] if key else None
+        candidates = (
+            self._by_first.get((name, first), [])
+            + self._by_first.get((name, ANY), [])
+            + ([] if first is None else self._by_first.get((name, None), []))
+        )
+        best, best_wild = None, None
+        for pattern, _ in candidates:
+            wild = _wildness(pattern, len(key))
+            if wild is None or not _covers(pattern, tuple(map(str, key))):
+                continue
+            if best_wild is None or wild < best_wild:
+                best, best_wild = pattern, wild
         return best
+
+    @functools.cached_property
+    def values(self) -> pl.DataFrame:
+        """Every value a parameter can take: the rows of `coefficients`, then those of the project's `constants`."""
+        return pl.concat([self.coefficients, self.constants.select(self.coefficients.columns)])
+
+    @functools.cached_property
+    def _row_of(self) -> dict[tuple, int]:
+        out = {}
+        for i, (n, idx, _, column) in enumerate(self.values.iter_rows()):
+            for keys in index_patterns(idx, n):
+                out[(n, (*keys, column) if column else keys)] = i
+        return out
+
+    def value_row(self, name: str, key: tuple = ()) -> int:
+        """Which row of `values` gives parameter `name` its value at index `key`."""
+        self.parameter(name, key)  # an error when none does
+        pattern = self._match(name, tuple(key))
+        assert pattern is not None
+        return self._row_of[(name, pattern)]
 
     def _index_values(self, node: ast.expr) -> tuple:
         """What one index of a parameter can be before data is read: the constant, the
@@ -1982,6 +2007,21 @@ class BoundModel:
     def _param(self, node, template: bool):
         """Parameter values per chooser: p.name, or p.name[i, ...] indexed by
         alternatives (constants) and data (looked up per chooser)."""
+        cache_key = ("param", _param_text(node))
+        if cache_key not in self._cache:
+            self._cache[cache_key] = self._per_key(node, self.compiled.parameter, float)
+        values = self._cache[cache_key]
+        return values[:, None] if template else values
+
+    def value_rows(self) -> dict[str, np.ndarray]:
+        """For estimation: each parameter the effective coefficients read, as the spec writes it, and the row of
+        `CompiledModel.values` that gives each chooser its value."""
+        nodes = [n for key in self.compiled.coef_names for n in _param_nodes_in(self.spec.effective[key].tree)]
+        found = {_param_text(n): n for n in nodes}
+        return {text: self._per_key(n, self.compiled.value_row, np.int64) for text, n in found.items()}
+
+    def _per_key(self, node, value: Callable[[str, tuple], float], dtype: Any) -> np.ndarray:
+        """value(name, key) of a p.name or p.name[i, ...] node, at the key each chooser has."""
         sub = node if isinstance(node, ast.Subscript) else None
         leaf = sub.value if sub else node
         assert isinstance(leaf, ast.Attribute)
@@ -1995,34 +2035,28 @@ class BoundModel:
                 else:
                     assert isinstance(e, ast.Attribute) and isinstance(e.value, ast.Name)
                     idx.append(self._factor(Ref(e.value.id, e.attr)))
-        cache_key = ("param", _param_text(node))
-        if cache_key not in self._cache:
-            if not idx:
-                values = np.broadcast_to(self.compiled.parameter(name, ()), (self.n,))
-            else:
-                # tuned: mixed-radix integer code per chooser, one parameter lookup per distinct key
-                code = np.zeros(self.n, dtype=np.int64)
-                for labels, inv in idx:
-                    code = code * len(labels) + inv
-                size = int(np.prod([len(labels) for labels, _ in idx], dtype=float))
-                if size <= max(self.n, 1024):  # few possible keys: index a table of them, no sort
-                    uniq, inverse = np.flatnonzero(np.bincount(code, minlength=size)), code
-                    lookup = np.empty(size)
-                    at = uniq
-                else:
-                    uniq, inverse = np.unique(code, return_inverse=True)
-                    lookup = np.empty(len(uniq))
-                    at = np.arange(len(uniq))
-                for i, c in zip(at.tolist(), uniq.tolist()):
-                    key = []
-                    for labels, _ in reversed(idx):
-                        c, r = divmod(int(c), len(labels))
-                        key.append(str(labels[r]))
-                    lookup[i] = self.compiled.parameter(name, tuple(reversed(key)))
-                values = lookup[inverse.ravel()] if self.n else np.empty(0)
-            self._cache[cache_key] = values
-        values = self._cache[cache_key]
-        return values[:, None] if template else values
+        if not idx:
+            return np.broadcast_to(np.asarray(value(name, ()), dtype), (self.n,))
+        # tuned: mixed-radix integer code per chooser, one parameter lookup per distinct key
+        code = np.zeros(self.n, dtype=np.int64)
+        for labels, inv in idx:
+            code = code * len(labels) + inv
+        size = int(np.prod([len(labels) for labels, _ in idx], dtype=float))
+        if size <= max(self.n, 1024):  # few possible keys: index a table of them, no sort
+            uniq, inverse = np.flatnonzero(np.bincount(code, minlength=size)), code
+            lookup = np.empty(size, dtype)
+            at = uniq
+        else:
+            uniq, inverse = np.unique(code, return_inverse=True)
+            lookup = np.empty(len(uniq), dtype)
+            at = np.arange(len(uniq))
+        for i, c in zip(at.tolist(), uniq.tolist()):
+            key = []
+            for labels, _ in reversed(idx):
+                c, r = divmod(int(c), len(labels))
+                key.append(str(labels[r]))
+            lookup[i] = value(name, tuple(reversed(key)))
+        return lookup[inverse.ravel()] if self.n else np.empty(0, dtype)
 
     def _factor(self, ref: Ref):
         """(labels, codes) for a data reference, computed once per bind (tuned)."""

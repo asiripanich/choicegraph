@@ -150,6 +150,7 @@ concepts/index
 models/index
 cli
 scenarios
+estimation
 skims
 workers-memory-chunks
 performance

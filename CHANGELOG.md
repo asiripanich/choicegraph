@@ -5,6 +5,12 @@ can change between releases, and no compatibility shims are kept.
 
 ## Unreleased
 
+### Added
+
+- Experimental: `choicegraph estimate NAME --bundle-only` writes estimation bundles: for each model that
+  `estimations/NAME/estimation.yaml` lists, what a survey's people chose beside what each coefficient multiplies, computed
+  by the model as it runs. `choicegraph lint --estimation NAME` checks the estimation and its survey project without data.
+
 ### Changed
 
 - A scenario's coefficient rows reach every step that reads the model's CSV, as an edit of the CSV would. They changed
