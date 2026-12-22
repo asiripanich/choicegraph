@@ -1,0 +1,10 @@
+# riders on the transit lines, once the loop has settled: transit times don't change with the riders,
+# so the riders go back to nothing (walk to transit only; drive to transit is not assigned yet)
+od_matrices:
+  from: trips
+  mode_column: trip_mode
+  weight: number_of_participants
+  origin: origin
+  destination: destination
+  period: depart_period
+  classes: classes.yaml#transit

@@ -13,11 +13,7 @@ from test_ext_activitysim_shadow import make
 
 @pytest.mark.parametrize("method", ["expected", "ctramp", "daysim", "simulation"])
 def test_every_round_is_in_the_log_and_the_saved_run(tmp_path, method):
-    proj = (
-        core(tmp_path / "p")
-        if method == "expected"
-        else make(tmp_path / "p", f"{{shadow_pricing: {{method: {method}}}}}")
-    )
+    proj = core(tmp_path / "p") if method == "expected" else make(tmp_path / "p", f"method: {method}")
     assert main(["run", str(proj), "-q", "--no-compile"]) == 0
     saved = choicegraph.load(proj / "runs" / "base")
     rounds = saved.log.shadow_rounds
@@ -32,7 +28,7 @@ def test_every_round_is_in_the_log_and_the_saved_run(tmp_path, method):
 
 
 def test_a_run_with_no_shadow_prices_keeps_no_rounds(tmp_path):
-    proj = core(tmp_path / "p", with_=None)
+    proj = core(tmp_path / "p", solve="")
     assert main(["run", str(proj), "-q", "--no-compile"]) == 0
     assert choicegraph.load(proj / "runs" / "base").log.shadow_rounds.height == 0
     assert not (proj / "runs" / "base" / "state" / "log" / "shadow_rounds.parquet").exists()

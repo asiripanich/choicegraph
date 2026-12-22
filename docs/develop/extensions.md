@@ -43,7 +43,8 @@ A kind runs a model step whose spec and coefficients the project owns. It is a `
 | `meets(model, options)` | required: the reason households meet inside the step (`"a target share of all households"`), or `None`; `meets=never` (from the same module) for a kind where they never do. A run in blocks runs such a step in the shared phase, on every household together, and everything before it |
 | `call_inputs(call, shadow)` | extra arguments `cg.model` binds the model with, for a kind that adds terms of its own, such as shadow prices |
 
-`writes`, `reads` and `meets` get the step's `with:` settings.
+`writes`, `reads` and `meets` get the step's `with:` settings; `meets` also gets `shadow_pricing`, the block's `method:` and
+its settings, when the step finds shadow prices.
 A hook that raises, or returns the wrong shape, is an error naming the kind. The AV ownership kind:
 
 ```{literalinclude} ../../examples/own_code/cg_av/cg_av/__init__.py
@@ -87,8 +88,10 @@ road assignment. It runs as a Python step:
 :start-at: "STEPS = {"
 ```
 
-A project uses it as `- use: aequilibrae.assign` with its settings under `with:`. The step takes `with:` and
-`description:` and nothing else: what it reads and writes comes from `reads(options)` and `writes(options)`.
+A project lists it by name, `assign` in a package called `aequilibrae`, with its settings under `with:` in
+`models/assign.yaml`; in a package of another name the file says `use: aequilibrae.assign` too. A step whose settings are
+mostly one list can name it in `rest`: the file's other keys are then that setting, as `write_tables.yaml` is its
+`tables`. The step takes `with:` and `description:` and nothing else: what it reads and writes comes from `reads(options)` and `writes(options)`.
 
 ## A spec type: `SPEC_TYPES`
 

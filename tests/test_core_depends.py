@@ -119,10 +119,10 @@ def test_a_stage_runs_until_the_next_one(tmp_path):
 
 
 def test_bad_stages_are_refused(tmp_path):
-    with pytest.raises(SpecError, match=r"steps\[2\]: two stages are named 'trips'"):
+    with pytest.raises(SpecError, match=r"two stages are named 'trips'"):
         package(tmp_path, "trips", "tours", "trips")
     for bad in ("", 3, "Long-term choices"):
-        with pytest.raises(SpecError, match="stage: is a name"):
+        with pytest.raises(SpecError, match="a stage's name is made of"):
             package(tmp_path, bad)
 
 

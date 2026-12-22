@@ -10,8 +10,8 @@ alternative and adjusted until demand fits supply. The spec says what to fit
               alternative is over-subscribed (vacant floorspace, dwellings):
                  c = min(0, c + damping * ln(S / D))
 
-The step says how to solve it (`with: {shadow_pricing: {...}}`, `Solve`): the
-method, its rounds, its tolerance and its damping.
+The block also says how to solve it (`Solve`): the method, its rounds, its
+tolerance and its damping.
 
 Demand is each chooser's size (employees, a household's 1) times its weight,
 times the probability. Fractional runs balance exact expected demand; micro
@@ -63,8 +63,8 @@ class EntityShadowPrice:
 
 @dataclass(frozen=True)
 class Solve:
-    """How the core solves a spec's shadow_pricing: block, from the step's
-    `with: {shadow_pricing: {method: expected, max_iterations: 200, damping: 1, tolerance: 0.005}}`."""
+    """How the core solves a spec's shadow_pricing: block, from the block's own
+    `method: expected`, `max_iterations: 200`, `damping: 1` and `tolerance: 0.005`."""
 
     method: str = "expected"
     max_iterations: int = 200
@@ -73,14 +73,14 @@ class Solve:
 
     @classmethod
     def parse(cls, raw, where: str) -> "Solve":
-        where = f"{where}: with: shadow_pricing"
+        where = f"{where}: shadow_pricing"
         if raw is None:
             return cls()
         if not isinstance(raw, dict):
             raise SpecError(f"{where} must be a mapping, e.g. {{method: expected, max_iterations: 200}}")
         unknown = set(raw) - {"method", "max_iterations", "damping", "tolerance"}
         if unknown:
-            raise SpecError(f"{where}: unknown keys {sorted(unknown)}")
+            raise SpecError(f"{where}: the core's method does not take {sorted(unknown)}")
         out = cls(**raw)
         if out.method not in METHODS:
             raise SpecError(
@@ -99,7 +99,7 @@ class Solve:
 
     @classmethod
     def of_step(cls, options: dict, where: str) -> "Solve":
-        return cls.parse((options.get("with") or {}).get("shadow_pricing"), where)
+        return cls.parse(options.get("shadow_pricing"), where)
 
 
 @dataclass

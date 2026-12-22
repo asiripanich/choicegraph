@@ -12,6 +12,7 @@ import pytest
 import yaml
 from mtcdata import asim_configs, copy_slice
 
+from choicegraph.core.decl import load_package
 from choicegraph.extensions.activitysim.importer.project import import_project
 
 pytestmark = pytest.mark.slow
@@ -118,17 +119,11 @@ def test_sample_spec_matches_the_starter(imported, model):
 
 
 def test_wired_steps_match_the_starter(imported):
-    def steps(path):
-        return {  # a model's step, or one step per spec file where a model has several
-            Path(s["spec"]).stem if "spec" in s else s["use"].split(".")[1]: {
-                k: v for k, v in s.items() if k not in ("stage", "use", "spec")
-            }
-            for s in yaml.safe_load(path.read_text())["steps"]
-            if "use" in s
-        }
+    def steps(package):
+        keep = ("with", "kind", "as", "link", "then")
+        return {s.label: {k: v for k, v in s.options.items() if k in keep} for s in load_package(package).steps}
 
-    got = steps(imported / "packages/activitysim/package.yaml")
-    want = steps(STARTER / "package.yaml")
+    got, want = steps(imported / "packages/activitysim"), steps(STARTER)
     for model in WIRED:
         if model in SAMPLES or model.endswith(
             "mode_choice"
@@ -217,12 +212,11 @@ def test_lint_of_the_import_lists_only_the_models_left(imported, capsys):
 def test_the_retry_step_is_the_starters(imported):
     """trip_purpose_and_destination is a step the extension ships, with ActivitySim's MAX_ITERATIONS."""
 
-    def retries(path):
-        steps = yaml.safe_load(path.read_text())["steps"]
-        return [s for s in steps if s.get("use") == "activitysim.trip_purpose_and_destination"]
-
-    got = retries(imported / "packages/activitysim/package.yaml")
-    assert got and got == retries(STARTER / "package.yaml")
+    got, want = (
+        next(s for s in load_package(p).steps if s.label == "trip_purpose_and_destination").options
+        for p in (imported / "packages/activitysim", STARTER)
+    )
+    assert got == want
 
 
 def test_accessibility_is_the_asim_csv_with_the_skim_periods_named(imported):

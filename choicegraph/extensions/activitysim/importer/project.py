@@ -804,6 +804,25 @@ def _stub(path: Path, model: str, unit: str, why: str) -> None:
     path.write_text(yaml.dump({"model": model, "unit": unit, "not_imported": [why]}, sort_keys=False, width=110))
 
 
+def _by_name(models: Path, step: dict) -> str:
+    """The name package.yaml lists a step by. What the step says beyond its name goes to the top of
+    models/<name>.yaml: the model's spec, or a file of the step's own."""
+    model = str(step["use"]).partition(".")[2]
+    body = _data("models.yaml")["models"].get(model) or {}
+    spec = Path(str(step.get("spec", ""))).stem
+    name = spec if spec and "filter" not in body else model  # as core.decl.StepDecl.label
+    head = {
+        **({"use": model} if name != model else {}),
+        **({"spec": f"{spec}.yaml"} if spec and spec not in (name, body.get("spec")) else {}),
+        **({"with": step["with"]} if step.get("with") else {}),
+    }
+    if head:
+        file = models / f"{name}.yaml"
+        text = file.read_text() if file.exists() else ""
+        file.write_text(yaml.dump(head, sort_keys=False, width=110) + ("\n" + text if text else ""))
+    return name
+
+
 def _write_project(
     out: Path,
     name: str,
@@ -854,12 +873,12 @@ def _write_project(
         "# columns of the input tables (settings.yaml input_table_list) and what models write on them\n"
         + yaml.dump({"entities": entities}, sort_keys=False, width=110)
     )
-    pkg = {
-        "package": "activitysim",
-        "description": "ActivitySim's models in the imported project's order",
-        "steps": steps,
-    }
-    (out / "packages" / "activitysim" / "package.yaml").write_text(yaml.dump(pkg, sort_keys=False, width=110))
+    (data / "package.yaml").write_text(
+        "# ActivitySim's models in the imported project's order. A step's settings and spec are in models/<step>.yaml.\n"
+        + yaml.dump(
+            {"steps": {"models": [_by_name(data / "models", step) for step in steps]}}, sort_keys=False, width=110
+        )
+    )
     project: dict = {
         "name": name,
         "packages": ["activitysim"],

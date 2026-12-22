@@ -1,21 +1,20 @@
 """ActivitySim's write_trip_matrices: the matrices an od_matrices step summed, as OMX
 files in the run folder's outputs/<package>/.
 
-    - od_matrices: {name: trip_matrices, from: trips, ...}   # counts the trips
-    - use: activitysim.write_trip_matrices
-      with:
-        matrices: trip_matrices
-        files: {AM: trips_am.omx, PM: trips_pm.omx}   # one file a period
-        mapping: zone_number                          # the name of the files' zone lookup
+    # models/write_trip_matrices.yaml
+    with:
+      matrices: trip_matrices                       # the od_matrices step that counts the trips (the default)
+      files: {AM: trips_am.omx, PM: trips_pm.omx}   # one file a period
+      mapping: zone_number                          # the name of the files' zone lookup
 
 Each file holds one matrix a class, named <class>_<period>, all zeros where no trip
 was counted. Needs h5py.
 
 A model that groups its matrices in files by more than the period (ABM3's autotrips_<period>_<bin>.omx)
 gives tables: in place of files:
-        tables:
-          "autotrips_{period}_low.omx": {SOVNOTRPDR: SOVNOTRPDR_low}   # file: {table: class}
-        periods: [EA, AM, MD, PM, EV]
+      tables:
+        "autotrips_{period}_low.omx": {SOVNOTRPDR: SOVNOTRPDR_low}   # file: {table: class}
+      periods: [EA, AM, MD, PM, EV]
 A file is written for each period, with {period} in its name filled in, and holds a matrix a table
 named <table>_<period>, from the class named. A class in no table is not written.
 periods: {AM: am, PM: pm} says how the file names spell each period.
@@ -42,7 +41,7 @@ NAMED = "{table}_{period}"  # a matrix's name in its file
 
 
 def options(given: dict, find, where: str) -> dict:
-    """write_trip_matrices' with:, checked: matrices: (default demand), mapping: (default zone_number), named:, and files:
+    """write_trip_matrices' with:, checked: matrices: (default trip_matrices), mapping: (default zone_number), named:, and files:
     or tables: with periods:."""
     where = f"{where}: activitysim.write_trip_matrices"
     unknown = sorted(set(given) - set(KEYS))
@@ -62,7 +61,7 @@ def options(given: dict, find, where: str) -> dict:
     return {
         **given,
         "named": named,
-        "matrices": str(given.get("matrices", "demand")),
+        "matrices": str(given.get("matrices", "trip_matrices")),
         "mapping": str(given.get("mapping", "zone_number")),
     }
 
