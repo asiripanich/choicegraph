@@ -140,7 +140,11 @@ def _is_run(pid: int) -> bool:
     """Whether the process is a choicegraph run: a number in an old run.json may be another program's by now."""
     try:
         out = subprocess.run(  # noqa: S603
-            ["ps", "-p", str(pid), "-o", "command="], capture_output=True, text=True, check=False, timeout=5
+            ["ps", "-ww", "-p", str(pid), "-o", "command="],  # -ww: the whole line, however narrow the terminal is
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=5,
         )
     except (OSError, subprocess.SubprocessError):
         return False
