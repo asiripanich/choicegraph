@@ -41,13 +41,13 @@ packages = ["cg_av"]
 The search is `core/extensions.find_kind` and `find_step`: entry points first, then the built-ins.
 A name that nothing registers is an error that lists what is installed.
 
-A project does not list the extension under `packages:` to use a kind or a step of it. A package that an
-extension ships, with its own `package.yaml` and models, is named under `packages:` like any other.
+A project does not name the extension in `run:` to use a kind or a step of it. A package that an
+extension ships, with its own `package.yaml` and models, is named in `run:` like any other.
 
 ## A kind: `KINDS`
 
 A kind runs a model step whose spec and coefficients the project owns. It is a `Kind` (from
-`choicegraph.core.extensions`):
+`choicegraph.extend`):
 
 | field | is |
 |---|---|
@@ -56,10 +56,11 @@ A kind runs a model step whose spec and coefficients the project owns. It is a `
 | `reads(model, options)` | the same, for what the kind reads that the spec does not name |
 | `chooses` | `False` for a kind that works out columns and chooses nothing (default `True`) |
 | `plain` | `True` when the kind makes one plain choice for each chooser, so `cg.model` can compute utilities for it alone |
-| `meets(model, step_options)` | the reason households meet inside the step (`"a target share of all households"`), or `None`. A run in blocks runs such a step in the shared phase, on every household together, and everything before it |
+| `meets(model, options)` | required: the reason households meet inside the step (`"a target share of all households"`), or `None`; `meets=never` (from the same module) for a kind where they never do. A run in blocks runs such a step in the shared phase, on every household together, and everything before it |
 | `call_inputs(call, shadow)` | extra arguments `cg.model` binds the model with, for a kind that adds terms of its own, such as shadow prices |
 
-`writes` and `reads` get the step's `with:` settings; `meets` gets the whole step's options, with `with:` inside.
+`writes`, `reads` and `meets` get the step's `with:` settings; `meets` also gets `shadow_pricing`, the block's `method:` and
+its settings, when the step finds shadow prices.
 A hook that raises, or returns the wrong shape, is an error naming the kind. The AV ownership kind:
 
 `examples/own_code/cg_av/cg_av/__init__.py`:
@@ -80,7 +81,7 @@ KINDS = {
   `prepared.run(compiled.with_coefficients(...))` to choose once.
 - **Choose with the run's draws.** `prepared.run` draws with the run's own seed and the chooser's key, so the
   same households choose the same way in one piece and in blocks.
-- **Say what meets.** A kind that adds up over all households (`team.sum`, a share, capacity) must give `meets`.
+- **Say what meets.** A kind that adds up over all households (`team.sum`, a share, capacity) gives a `meets` that returns the reason. Leaving `meets` out is an error, because a run in blocks would choose wrongly.
 - **Refuse a bad setting with `SpecError`**, naming the step. `target_share` checks `with:` and the spec in
   `_options`, and lint calls it through `reads` and `writes`, so a mistake shows before a run.
 
@@ -130,13 +131,15 @@ STEPS = {
 }
 ```
 
-A project uses it as `- use: aequilibrae.assign` with its settings under `with:`. The step takes `with:` and
-`description:` and nothing else: what it reads and writes comes from `reads(options)` and `writes(options)`.
+A project lists it by name, `assign` in a package called `aequilibrae`, with its settings under `with:` in
+`models/assign.yaml`; in a package of another name the file says `use: aequilibrae.assign` too. A step whose settings are
+mostly one list can name it in `rest`: the file's other keys are then that setting, as `write_tables.yaml` is its
+`tables`. The step takes `with:` and `description:` and nothing else: what it reads and writes comes from `reads(options)` and `writes(options)`.
 
 ## A spec type: `SPEC_TYPES`
 
 A model that a spec cannot list alternatives for, a household's whole day, is a class of
-`core.choice.ExtensionModel`. The module lists them in `SPEC_TYPES`, a spec names one with
+`choicegraph.extend.ExtensionModel`. The module lists them in `SPEC_TYPES`, a spec names one with
 `type: <extension>.<type>`, and a kind runs it (so `kind:` is required). The class loads and compiles the
 spec and tells lint and the graph what it reads. The activitysim extension's `type: activitysim.joint` is the
 example, in `choicegraph/extensions/activitysim/joint.py`.

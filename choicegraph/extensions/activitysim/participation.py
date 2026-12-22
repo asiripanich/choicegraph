@@ -30,8 +30,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.core.extensions import Kind
-from choicegraph.spec import SpecError
+from choicegraph.extend import Kind, SpecError, never
 
 TABLE = "joint_tour_participants"
 MAX_PNUM = 100  # ActivitySim's MAX_PARTICIPANT_PNUM
@@ -83,7 +82,7 @@ def reads(model, options) -> dict[str, list[str]]:
     return {"tours": ["tour_category", "composition", "person"], "persons": ["adult", "PNUM", "household"]}
 
 
-KIND = Kind(run=participation, writes=writes, reads=reads)
+KIND = Kind(run=participation, writes=writes, reads=reads, meets=never)
 
 
 def candidates(step) -> pl.DataFrame:

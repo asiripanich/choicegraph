@@ -10,12 +10,12 @@ files, and `choicegraph lint` can check it before anything runs.
 
 ```
 myregion/
-  project.yaml            name, packages, seed, inputs:, run order (or extends: a starter)
+  project.yaml            what runs, and which files fill the tables (or extends: a starter)
   inputs/                 input files: households, persons, zones, skims
   packages/travel/
-    package.yaml          steps in order: models and declared Python steps
+    package.yaml          the names of the steps, in order
     entities.yaml         entities, links, shared derived columns
-    models/tour_mode.yaml + tour_mode.csv
+    models/tour_mode.yaml + tour_mode.csv: one file for each step, with its settings and spec
     models/summaries.yaml what every run reports
     steps.py              the package's Python steps
   local.yaml              this machine's settings, not in Git
@@ -27,8 +27,8 @@ project.yaml and packages, `inputs/` and `runs/`. A package of your own, such as
 `packages/travel/` above, holds only the models you add or change.
 
 :::{note}
-**Planned:** targets (observed values with their source) are designed, not built. `scenarios/` holds
-[scenarios](../scenarios.md): only what differs from the base.
+Two more folders of a project: `scenarios/` holds [scenarios](../scenarios.md), only what differs from the base, and
+`calibrations/` holds [calibrations](../calibration.md), the targets and the coefficients that may move to meet them.
 :::
 
 ## Where Python is allowed

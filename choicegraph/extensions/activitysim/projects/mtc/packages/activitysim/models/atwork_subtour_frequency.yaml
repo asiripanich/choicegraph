@@ -1,5 +1,3 @@
-step: {with: {counts: subtour_alts}}
-
 model: atwork_subtour_frequency
 type: mnl
 unit: tours

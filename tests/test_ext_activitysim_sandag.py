@@ -50,7 +50,7 @@ def test_trip_matrices_name_ABM3s_files_and_tables():
 
     packages = SANDAG / "packages"
     classes = yaml.safe_load((packages / "activitysim" / "models" / "trip_matrices.yaml").read_text())["classes"]
-    step = yaml.safe_load((packages / "activitysim" / "models" / "write_trip_matrices.yaml").read_text())["step"]
+    step = yaml.safe_load((packages / "activitysim" / "models" / "write_trip_matrices.yaml").read_text())
     tables = step["with"]["tables"]
     assert step["with"]["periods"] == ["EA", "AM", "MD", "PM", "EV"]
     assert {len(t) for f, t in tables.items() if f.startswith("autotrips")} == {6}

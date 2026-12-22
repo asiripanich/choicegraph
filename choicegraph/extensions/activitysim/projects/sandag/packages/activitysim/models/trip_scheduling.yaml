@@ -1,4 +1,4 @@
-step: {with: {first_hour: 0, relative: true}}
+with: {first_hour: 0, relative: true}
 
 # Relative mode: each stop's trip leaves a number of half hours after the trip before it. The All column of
 # trip_scheduling_probs_purpose_stops.csv is left out. The kind gives each trip its window, earliest to latest,

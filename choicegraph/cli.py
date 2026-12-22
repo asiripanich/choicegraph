@@ -20,30 +20,26 @@ choicegraph schema  examples/mtc_small --vscode         # JSON Schemas for edito
 from __future__ import annotations
 
 import argparse
-import contextlib
 import json
-import logging
 import os
 import shutil
 import sys
-import tempfile
 import time
-from dataclasses import replace
 from pathlib import Path
 
-from .core import targets
+from ._near import near
+from .core import interrupt
 from .core.launch import (
+    NotRun,
+    RunRequest,
     Saved,
-    checkpoint_project,
-    compile_ahead,
+    execute,
     option_pairs,
     package_list,
-    route,
-    run_scenarios,
-    say_extends,
+    run_each,
     say_local,
-    warm_start,
 )
+from .core.problems import Problem
 from .spec import SpecError
 
 
@@ -72,54 +68,32 @@ def cmd_graph(args) -> int:
     return 0
 
 
-def _picks_stale(args) -> bool:
-    """--from a run's folder (not one checkpoint) with no --resume-after: start at the first stale step."""
-    from .core.layout import Layout
-
-    run = Path(args.resume_from)
-    return not args.resume_after and Layout(run).checkpoints.exists()
-
-
-def _from_stale(run: str):
-    """The checkpoint to carry on from after an edit: the latest before the first stale step. "none" when
-    nothing is stale (it says so)."""
-    from .core.status import checkpoint_before_stale, format_text, status
-
-    st = status(run)
-    if not st.stale:
-        print(format_text(st))
-        print("nothing to rerun")
-        return "none"
-    print(format_text(st))
-    found = checkpoint_before_stale(run, st)
-    first = st.stale[0]
-    if found is None:
-        raise SpecError(
-            f"no checkpoint of {run} is before {first.step}, the first stale step. Run the project again "
-            f"from its start, with --checkpoint all (or checkpoint: in project.yaml) so a later edit has one to start from"
-        )
-    print(f"carrying on from {found.name}, the latest checkpoint before {first.step}")
-    return found
-
-
 def cmd_compare(args) -> int:
-    from .core import runs
+    from .core import runs, seeds
     from .core.compare import FOLDER, compare
     from .core.project_decl import ProjectDecl
     from .core.warm import base_name
 
+    if args.project and not args.base and not (Path(args.project) / "project.yaml").exists():
+        root = runs.find_project()  # compare A B: B is a run, not a project
+        if root is not None and runs.run_folder(root, args.project).exists():
+            raise SpecError(f"to compare two runs, use choicegraph compare {args.run} --base {args.project}")
     scenario = runs.resolve_run(args.run, args.project)
     if args.base:
         base = runs.resolve_run(args.base, args.project)
     else:
-        meta = runs.read(scenario)
-        decl = ProjectDecl.load(runs.project_of(scenario, meta), flow=meta.get("flow"))
-        base = scenario.parent / base_name(decl)
-        if not (base / "run.json").exists():
+        home = seeds.set_of(scenario) or scenario  # runs/NAME, of runs/NAME/seed_K too
+        run = seeds.folder_of(home, seeds.read(home)["seeds"][0]) if seeds.is_seeds(home) else scenario
+        meta = runs.read(run)
+        decl = ProjectDecl.load(runs.project_of(run, meta), flow=meta.get("flow"))
+        base = home.parent / base_name(decl)
+        if not any((base / marker).exists() for marker in runs.MARKERS):
             raise SpecError(f"there is no base run at {base} to compare {scenario.name} with: run it, or give --base")
-    result = compare(scenario, base)
+    result = compare(scenario, base, anyway=args.anyway)
     folder = result.write(scenario / FOLDER)
-    print(f"{scenario.name} beside {result.base.name} ({base}); the tables are in {folder}")
+    print(f"{result.scenario.name} beside {result.base.name} ({result.base.folder}); the tables are in {folder}")
+    for line in result.told:
+        print(f"note: {line}")
     if any(result.left_out.values()):
         counts = ", ".join(f"{n} by {name}" for name, n in result.left_out.items() if n)
         print(
@@ -233,6 +207,7 @@ def _say_skills(project) -> None:
 
 
 def cmd_lint(args) -> int:
+    from .core import coefficient_rows, extends
     from .core.graph import describe
     from .core.project_decl import ProjectDecl
 
@@ -246,15 +221,18 @@ def cmd_lint(args) -> int:
         scenario=args.scenario,
     )
     decl = ProjectDecl.load(args.project, flow=args.flow, scenario=args.scenario)
-    say_extends(decl)
+    for line in extends.report(decl.chain, decl.packages, decl.step_changes) + coefficient_rows.said(decl.changed_rows):
+        if args.verbose or line.startswith(("extends ", "note: ")):
+            print(line)
     n_models = sum(n.kind == "model" for n in g.nodes.values())
     if len(decl.flows) > 1:
         print(f"{g.name}: flows {', '.join(decl.flows)}; this checks {decl.flow} (--flow NAME checks another)")
     if g.order_text:
         print(f"{g.name}: runs {g.order_text}")
-    if g.notes:
-        print(f"{g.name}: {len(g.notes)} notes")
-        for n in g.notes:
+    notes = [*g.notes, *g.details] if args.verbose else g.notes
+    if notes:
+        print(f"{g.name}: {len(notes)} note{'s' if len(notes) > 1 else ''}")
+        for n in notes:
             print(f"  - {n}")
     # the other flows of run: are checked too, unless --flow names one: a broken flow shows up at lint, not when chosen
     others = (
@@ -273,7 +251,7 @@ def cmd_lint(args) -> int:
         }
     )
     if not g.problems and not any(others.values()) and args.calibration:
-        g.problems += _lint_calibration(args, g)
+        g.problems += [Problem(p) for p in _lint_calibration(args, g)]
     if not g.problems and not any(others.values()):
         print(
             f"{g.name}: no problems in {len(g.packages)} packages and {n_models} models "
@@ -283,8 +261,8 @@ def cmd_lint(args) -> int:
         return _lint_blocks(args, g) if args.blocks else 0
     for name, problems in others.items():
         for p in problems:
-            g.problems.append(f"flow {name}: {p}")
-    print(f"{g.name}: {len(g.problems)} problems")
+            g.problems.append(p.of(f"flow {name}: {p}"))
+    print(f"{g.name}: {len(g.problems)} problem{'s' if len(g.problems) > 1 else ''}")
     for p in g.problems:
         print(f"  - {p}")
     return 1
@@ -309,12 +287,7 @@ def _lint_calibration(args, g) -> list[str]:
         return problems
     for line in calibrate.describe(light, found):
         print(f"{cal.label}: {line}")
-    table = calibration.table(
-        found.shifts,
-        {model: calibrate._shown(path, light) for model, path in found.files.items()},
-        found.linked,
-        found.link_shown,
-    )
+    table = calibration.table(found.shifts, calibrate.file_of(light, found), found.linked, found.link_shown)
     for line in calibration.table_lines(found.shifts, found.linked, found.link_shown):
         print(f"  {line}")
     out = decl.root / calibration.FOLDER / cal.name / "parameters.csv"
@@ -327,15 +300,13 @@ def _lint_calibration(args, g) -> list[str]:
 def cmd_calibrate(args) -> int:
     """`choicegraph calibrate NAME`: move the coefficient rows a calibration file names until its targets are
     met, and keep the result as the scenario of its name (core.calibrate)."""
-    from .core import calibrate, calibration, runs
+    from .core import calibrate, calibration, runs, targets
     from .core.graph import describe
     from .core.layout import Layout
     from .core.progress import memory
     from .core.project import Project
     from .core.project_decl import ProjectDecl
-    from .data import DataError
 
-    say_local(args.project)
     try:
         cal = calibration.read(ProjectDecl.load(args.project).chain, args.calibration)
         decl = ProjectDecl.load(args.project, flow=cal.flow)
@@ -356,7 +327,7 @@ def cmd_calibrate(args) -> int:
     try:
         calibration.free_scenario(decl.root, cal.name)
         graph = describe(args.project, None, options, flow=cal.flow)
-        problems = graph.problems
+        problems: list = graph.problems
         if not problems:
             light = Project(decl, None, build=False, **options)
             light.graph = graph
@@ -367,13 +338,14 @@ def cmd_calibrate(args) -> int:
     if problems:
         print("lint found problems, so nothing was run:", *problems, sep="\n  - ")
         return 1
-    saved = Saved(argparse.Namespace(name=name, out=None, no_save=False, until=None), decl)
+    saved = Saved(RunRequest(project=args.project, name=name, flow=cal.flow, options=options), decl)
     try:
         saved.begin()
     except SpecError as exc:
         print(f"stopped: {exc}")
         return 1
     assert saved.folder is not None
+    shutil.rmtree(saved.folder / calibrate.FOLDER, ignore_errors=True)  # an earlier calibration's, now replaced
     work = saved.folder / calibrate.FOLDER / "work"
     t = time.perf_counter()
     try:
@@ -405,21 +377,14 @@ def cmd_calibrate(args) -> int:
             where = result.scenario.relative_to(decl.root)
             print(
                 f"the shifts are the scenario {cal.name} ({where}): `choicegraph run --scenario {cal.name}` runs "
-                f"them, `choicegraph calibrate {cal.name} --accept` writes them into the coefficient files"
+                f"them, `choicegraph calibrate {cal.name} --accept` makes them the project's own"
             )
         else:
             print("no coefficient moved, so no scenario was written")
         saved.end("finished", peak=memory().peak)
-    except (SpecError, DataError, KeyError, ValueError) as exc:
-        print(f"stopped: {exc}")
-        saved.end("failed", str(exc.args[0] if exc.args else exc))
+    except BaseException as exc:  # noqa: BLE001 - whatever stopped it is said, and kept in run.json and run.log
+        saved.over(exc)
         return 1
-    except KeyboardInterrupt:
-        saved.end("stopped", "interrupted")
-        raise
-    except Exception as exc:
-        saved.end("failed", f"{type(exc).__name__}: {exc}")
-        raise
     finally:
         saved.close()
     return 0
@@ -541,252 +506,29 @@ def cmd_compile(args) -> int:
     return failed
 
 
-@contextlib.contextmanager
-def _show_steps():
-    """Print the rows of core.progress, each as it comes."""
-    from .core.progress import logger
-
-    handler = logging.StreamHandler(sys.stdout)
-    before = logger.level, logger.propagate
-    logger.addHandler(handler)
-    logger.setLevel(logging.INFO)
-    logger.propagate = False
-    try:
-        yield
-    finally:
-        logger.removeHandler(handler)
-        logger.setLevel(before[0])
-        logger.propagate = before[1]
-
-
-def _refuse_same_run(args) -> None:
-    """`run --from RUN` writes a new run and leaves RUN as it was: the new run cannot be named like it."""
-    from .core import runs
-
-    if args.no_save:
-        return
-    source = Path(args.resume_from)
-    target = Path(args.out) if args.out else runs.run_folder(runs.project_of(source), args.name)
-    if target.resolve() == source.resolve():
-        raise SpecError(
-            f"--from {source} would write the new run over {source}, which is left as it is: "
-            f"give it another name, as in: choicegraph run --from {source} --name {target.name}2"
-        )
-
-
-def _check_save_flags(args) -> str | None:
-    """Why the flags about saving cannot go together, or None."""
-    if args.no_save:
-        given = [f for f, v in [("--out", args.out), ("--name", args.name), ("--until", args.until)] if v]
-        given += [f for f, v in [("--checkpoint", args.checkpoint), ("--checkpoint-keep", args.checkpoint_keep)] if v]
-        if given:
-            return f"--no-save keeps nothing, so it cannot go with {', '.join(given)}"
-    return None
-
-
 def cmd_run(args) -> int:
-    from .core import runs
-    from .core.layout import Layout
-    from .core.checkpoints import find as find_checkpoint
-    from .core.checkpoints import parse as parse_checkpoint
-    from .core.progress import memory
-    from .core.project import Project
-    from .core.project_decl import ProjectDecl
-    from .data import DataError
-    from .core.graph import describe
-
-    if bool(args.project) == bool(args.resume_from):
-        print("stopped: give the project to run, or --from a checkpoint (which knows its project), not both")
-        return 1
-    if args.project:
-        _say_skills(args.project)
-    if args.resume_from:
-        given = [
-            flag
-            for flag, value in [
-                ("--packages", args.packages),
-                ("--option", args.option),
-                ("--mode", args.mode),
-                ("--until", args.until),
-                ("--flow", args.flow),
-                ("--scenario", args.scenario),
-            ]
-            if value
-        ]
-        if given:
-            print(
-                f"stopped: {', '.join(given)} cannot go with --from: "
-                "the checkpoint holds the packages, flow, scenario, options and mode it ran with"
-            )
-            return 1
-        if not (args.name or args.out or args.no_save):
-            print(
-                f"stopped: --from starts a new run and leaves {args.resume_from} as it is, so name it: "
-                f"choicegraph run --from {args.resume_from} --name NAME (or --out FOLDER, or --no-save)"
-            )
-            return 1
-    problem = _check_save_flags(args)
-    if problem:
-        print(f"stopped: {problem}")
-        return 1
-    if args.scenario and "," in args.scenario:
-        return run_scenarios(args)
-    if args.resume_after and not args.resume_from:
-        print("stopped: --resume-after chooses a checkpoint of the run --from names")
-        return 1
-    if args.until and (args.checkpoint or args.checkpoint_keep):
-        print("stopped: --until saves one checkpoint; --checkpoint saves them as a whole run goes")
-        return 1
-    routed = route(args)
-    if routed is not None:
-        return routed
-    checkpoint = None
-    flow = args.flow  # a checkpoint carries on with the flow its run ran, and its scenario
-    scenario = args.scenario
-    if args.resume_from:
-        try:
-            _refuse_same_run(args)
-            checkpoint = _from_stale(args.resume_from) if _picks_stale(args) else None
-            if checkpoint == "none":
-                return 0
-            checkpoint = checkpoint or find_checkpoint(args.resume_from, args.resume_after)
-            folder = checkpoint_project(checkpoint)
-            flow = runs.read(checkpoint).get("flow")
-            scenario = runs.read(checkpoint).get("scenario")
-        except (ValueError, SpecError) as exc:
-            print(f"stopped: {exc}")
-            return 1
-        problems = describe(folder, None, flow=flow, scenario=scenario).problems
-        graph = None
-    else:
-        graph = describe(
-            args.project,
-            package_list(args.packages),
-            option_pairs(args.option, "--option"),
-            flow=flow,
-            scenario=args.scenario,
-        )
-        problems = graph.problems
-    if problems:
-        print("lint found problems, so nothing was run:", *problems, sep="\n  - ")
-        return 1
-    decl = ProjectDecl.load(folder if args.resume_from else args.project, flow=flow, scenario=scenario)
-    saved = Saved(args, decl, (Path(args.resume_from),) if args.resume_from else ())
+    request = RunRequest.from_args(args)
     try:
-        saved.begin()
-    except SpecError as exc:
-        print(f"stopped: {exc}")
+        request.check()
+        if args.seeds is not None and args.resume_from:
+            raise NotRun("--seeds cannot go with --from: a checkpoint carries on with the seed its run had")
+        if args.project:
+            _say_skills(args.project)
+        if args.seeds is not None or (args.scenario and "," in args.scenario):
+            return run_each(args)
+        if args.at_once is not None:
+            raise NotRun("--at-once goes with --seeds or several scenarios (--workers N runs one run on N processes)")
+        return 0 if execute(request).error is None else 1
+    except NotRun as exc:
+        print(exc if exc.problems else f"stopped: {exc}")
         return 1
-    folder_out = saved.folder
-    t = time.perf_counter()
-    background = None if args.no_compile or args.resume_from else compile_ahead(args)
-    # choices and reasons go to disk as each step logs them, so memory holds one step;
-    # when the run doesn't keep them, they go to a folder that is deleted when it ends
-    scratch: list[Path] = []  # folders that are removed when the run ends
-    try:
-        mode = args.mode or "micro"
-        if args.resume_from:
-            assert checkpoint is not None
-            project = Project.resume(checkpoint, folder_out)
-            project.name = saved.name
-            project.config_kept = None if saved.folder is None or saved.checkpoint else saved.folder
-            if folder_out is None:
-                scratch.append(project.run_dir)  # a temporary folder: gone when this ends
-            print(f"resuming {project.decl.name} from {checkpoint}", flush=True)
-            project.warm = warm_start(args, project, project._mode, folder_out)
-        else:
-            if folder_out is None:  # skim versions and matrices go here
-                scratch.append(Path(tempfile.mkdtemp(prefix="choicegraph-run-")))
-            project = Project(
-                decl,
-                package_list(args.packages),
-                run_id=args.name or runs.default_name(decl),
-                run_dir=folder_out if folder_out is not None else scratch[0],
-                graph=graph,  # the one lint made above: the run's cache keeps the columns it says later steps read
-                **option_pairs(args.option, "--option"),
-            )
-            project.name = saved.name
-            project.config_kept = None if saved.folder is None or saved.checkpoint else saved.folder
-            if folder_out is not None and project.outputs.saved_run:
-                saving = Layout(folder_out, flat=bool(args.until))  # --until saves a checkpoint
-                project.log.stream_to(saving.log, None if saving.flat else saving.record)
-            else:
-                scratch.append(Path(tempfile.mkdtemp(prefix="choicegraph-log-")))
-                project.log.stream_to(scratch[-1])
-            if background is not None:
-                said, background = background.wait(), None
-                if said:
-                    print(f"kernels: {said}", flush=True)
-            print(f"running {project.decl.name} ({mode})", flush=True)
-            flows = (
-                f"flow {project.decl.flow} of {', '.join(project.decl.flows)}: " if len(project.decl.flows) > 1 else ""
-            )
-            print(f"run order: {flows}{project.plan.order(project.declarations)}", flush=True)
-            project.warm = warm_start(args, project, mode, folder_out)
-        every = parse_checkpoint(args.checkpoint, "--checkpoint") if args.checkpoint else project.decl.checkpoint
-        if args.checkpoint_keep:
-            every = replace(every, keep=args.checkpoint_keep)
-        if every.on and not args.until:
-            if folder_out is not None:
-                project.checkpoint_to(Layout(folder_out).checkpoints, every.steps, every.keep)
-            else:
-                print("project.yaml asks for checkpoints, which a run with --no-save does not make")
-        with contextlib.nullcontext() if args.quiet else _show_steps():
-            if args.until:
-                project.run_until(args.until, mode=mode)
-            elif args.resume_from:
-                project.finish()
-            else:
-                project.simulate(mode=mode)
-        peak = memory().peak
-        held = "" if peak is None else f", {peak / 1e9:.2f} GB peak"
-        print(f"done in {time.perf_counter() - t:.1f} s: {project.log.count():,} choice rows{held}")
-        if project.skip.skipped:
-            n = project.skip.summary()
-            where = (
-                f": {Layout(folder_out).outputs / 'skipped_households.parquet'}"
-                if folder_out
-                else " (--no-save keeps no list of them)"
-            )
-            print(f"skipped {n['households']:,} households ({n['share']:.4%}) with no available alternative{where}")
-        if not args.quiet:
-            print(f"slowest: {project.progress.slowest()}")
-        if folder_out is not None:
-            project.save(folder_out)
-            if args.until:
-                print(f"stopped before {args.until}; checkpoint saved to {folder_out}")
-                print(f"carry on with: choicegraph run --from {folder_out} --name NAME")
-            else:
-                kept = ["the world and the choice log"] if project.outputs.saved_run else []
-                written = len(list(Layout(folder_out).tables()))
-                kept += [f"{written} tables"] if written else []
-                print(f"saved {' and '.join(kept) or 'the summaries'}, with steps.csv, to {folder_out}")
-                for text in targets.lines_of(folder_out):
-                    print(f"targets: {text}")
-            saved.end("checkpoint" if args.until else "finished", peak=peak)
-    except (SpecError, DataError, KeyError, ValueError) as exc:
-        print(f"stopped: {exc}")
-        saved.end("failed", str(exc.args[0] if exc.args else exc))
-        return 1
-    except KeyboardInterrupt:
-        saved.end("stopped", "interrupted")
-        raise
-    except Exception as exc:
-        saved.end("failed", f"{type(exc).__name__}: {exc}")
-        raise
-    finally:
-        if background is not None:  # the run stopped before it needed them: leave them whole in the cache
-            background.wait()
-        for path in scratch:
-            shutil.rmtree(path, ignore_errors=True)
-        saved.close()
-    return 0
 
 
 def cmd_explain(args) -> int:
     import polars as pl
 
     from .core.project import Project
+    from .core.why import explain
     from .data import DataError
 
     try:
@@ -806,7 +548,8 @@ def cmd_explain(args) -> int:
     filters = {"model": args.model, **option_pairs(args.where, "--where")}
     models = project.log.models
     if filters["model"] not in models:
-        print(f"{args.run} has no model {filters['model']!r}; its models: {', '.join(models)}", file=sys.stderr)
+        hint = near(filters["model"], models, f"; its models: {', '.join(models)}")
+        print(f"{args.run} has no model {filters['model']!r}{hint}", file=sys.stderr)
         return 1
     try:
         q = project.log.where(**filters)
@@ -830,7 +573,7 @@ def cmd_explain(args) -> int:
         with pl.Config(tbl_rows=-1):  # every option, however many
             print(q.shares())
         return 0
-    print(q.explain(top=args.top))
+    print(explain(project, q, top=args.top))
     return 0
 
 
@@ -970,6 +713,43 @@ CORES_HELP = (
 )
 
 
+def _data_flags(parser: argparse.ArgumentParser) -> None:
+    """--sample, --inputs and --skims: project.yaml's and local.yaml's keys, for one command (options, core.options)."""
+
+    def folder(name: str):
+        return lambda text: f"{name}={Path(text).expanduser().absolute()}"
+
+    def sample(text: str) -> str:
+        ids = text.endswith((".csv", ".parquet"))
+        return f"sample={Path(text).expanduser().absolute() if ids else text}"
+
+    parser.add_argument(
+        "--sample",
+        metavar="N|PERCENT|IDS",
+        dest="option",
+        action="append",
+        type=sample,
+        help="the households to use: a number or a share of them at random (1000, 10%%), ids ('[12, 15]'), a CSV or "
+        "parquet file of ids, or all (over sample: in project.yaml and local.yaml)",
+    )
+    parser.add_argument(
+        "--inputs",
+        metavar="FOLDER",
+        dest="option",
+        action="append",
+        type=folder("inputs"),
+        help="the folder of the input files (default: inputs/ in the project; inputs: in local.yaml keeps another)",
+    )
+    parser.add_argument(
+        "--skims",
+        metavar="FOLDER",
+        dest="option",
+        action="append",
+        type=folder("skims"),
+        help="the folder of the skim stores (default: the inputs folder; skims: in local.yaml keeps another)",
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     """The command line's parser, without running anything."""
     from . import __version__
@@ -1012,12 +792,20 @@ def build_parser() -> argparse.ArgumentParser:
         "and stops, and the models each target is worked out from. Writes calibrations/NAME/parameters.csv, every "
         "cell that may move with its file, value, bounds, group and the targets it is linked to",
     )
-    lint.add_argument("--option", action="append", help="data option, name=value, to find the skim stores (repeatable)")
+    lint.add_argument("--option", action="append", help="one of the project's own options, name=value (repeatable)")
+    _data_flags(lint)
     lint.add_argument(
         "--blocks",
         action="store_true",
         help="also show the phase each step would run in under `run --blocks`: where the blocks start, which steps "
         "are put off, and what a run in blocks cannot do",
+    )
+    lint.add_argument(
+        "-v",
+        "--verbose",
+        action="store_true",
+        help="also list the files the project replaces and adds, what the kernels are given from NumPy, and what the "
+        "inputs must hold",
     )
     lint.set_defaults(fn=cmd_lint)
 
@@ -1026,6 +814,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     cfg.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
     cfg.add_argument("--option", action="append", help="option, name=value, as a run would be given it (repeatable)")
+    _data_flags(cfg)
     cfg.add_argument(
         "--scenario", metavar="NAME", help="show the project with scenarios/NAME.yaml applied, as its run would see it"
     )
@@ -1045,6 +834,11 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="RUN",
         help="the run to compare it with (default: the run of its flow without a scenario, base)",
     )
+    cm.add_argument(
+        "--anyway",
+        action="store_true",
+        help="compare runs of different households or seeds too; much of the change is then the sample or the random draws",
+    )
     cm.set_defaults(fn=cmd_compare)
 
     cb = sub.add_parser(
@@ -1054,13 +848,14 @@ def build_parser() -> argparse.ArgumentParser:
     )
     cb.add_argument("calibration", metavar="NAME", help="a folder of calibrations/, which holds calibration.yaml")
     cb.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
-    cb.add_argument("--option", action="append", help="data option, name=value, such as households=50000 (repeatable)")
+    cb.add_argument("--option", action="append", help="one of the project's own options, name=value (repeatable)")
+    _data_flags(cb)
     cb.add_argument("--passes", type=int, metavar="N", help="runs from the checkpoint at most (default: the file's)")
     cb.add_argument("--name", help="the run's name: saved to runs/NAME (default: the calibration's name)")
     cb.add_argument(
         "--accept",
         action="store_true",
-        help="run nothing: write the shifts the calibration found into the coefficient files, cell by cell, and "
+        help="run nothing: make the coefficients the calibration found the project's own, cell by cell, and "
         "take its scenario away",
     )
     cb.add_argument("--cores", metavar="N", help=CORES_HELP)
@@ -1123,7 +918,8 @@ def build_parser() -> argparse.ArgumentParser:
     cp.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
     cp.add_argument("--packages")
     cp.add_argument("--flow", help="the flow of run: to compile for, by name (default: the first one in project.yaml)")
-    cp.add_argument("--option", action="append", help="project option, name=value (repeatable)")
+    cp.add_argument("--option", action="append", help="one of the project's own options, name=value (repeatable)")
+    _data_flags(cp)
     cp.add_argument(
         "--processes", type=int, help="kernels to compile at once, in separate processes (default 4 or fewer)"
     )
@@ -1150,13 +946,25 @@ def build_parser() -> argparse.ArgumentParser:
         "options it changes. The run is saved to runs/NAME unless --name is given, and keeps the base's seed",
     )
     r.add_argument(
+        "--seed", type=int, metavar="K", help="the seed of the random draws, instead of project.yaml's seed:"
+    )
+    r.add_argument(
+        "--seeds",
+        type=int,
+        metavar="N",
+        help="run the project, or each scenario of --scenario, N times, with the seed and the ones after it, each "
+        "saved to runs/NAME/seed_K. Run the base and a scenario with the same --seeds, and compare gives the range "
+        "of each change",
+    )
+    r.add_argument(
         "--cold",
         action="store_true",
         help="start a scenario's loop from the project's skims and its shadow prices afresh, as the base run did, "
         "instead of from the base run's final road times and prices",
     )
     r.add_argument("--mode", choices=["micro", "fractional"], help="default micro")
-    r.add_argument("--option", action="append", help="data option, name=value (repeatable)")
+    _data_flags(r)
+    r.add_argument("--option", action="append", help="one of the project's own options, name=value (repeatable)")
     r.add_argument(
         "--name",
         help="the run's name: it is saved to PROJECT/runs/NAME (default base). A rerun under the same name "
@@ -1217,14 +1025,27 @@ def build_parser() -> argparse.ArgumentParser:
         "counted); the one option most runs need. choicegraph picks how many blocks of households to run, and how many at once, to stay "
         "under it. Default: project.yaml's memory:, else the memory available at start less 10%% of the machine's. --workers and --blocks override",
     )
+    r.add_argument(
+        "--at-once",
+        type=int,
+        metavar="N",
+        help="with --seeds or several scenarios: how many runs go at the same time. Default: as many as the memory "
+        "(--memory) and the cores allow, else one after another",
+    )
     r.add_argument("--cores", metavar="N", help=CORES_HELP)
     r.add_argument(
         "--heartbeat",
         metavar="SECONDS",
-        help="in a run in blocks, the seconds between the lines a block says while a step runs long (0: none). "
+        help="the seconds between the lines a run in blocks says how far it is (0: none). "
         "Default: heartbeat: in project.yaml, else 120",
     )
     r.add_argument("-q", "--quiet", action="store_true", help="print no row per step")
+    r.add_argument(
+        "--verbose",
+        action="store_true",
+        help="print what otherwise only goes to the run's run.log: a line for every step of every block, what the "
+        "project replaces of the extensions, and the plan of the phases",
+    )
     r.add_argument(
         "--no-compile",
         action="store_true",
@@ -1325,10 +1146,14 @@ def main(argv: list[str] | None = None) -> int:
                 return code
             if note:
                 print(note, flush=True)
-        return args.fn(args)
+        with interrupt.noted():
+            return args.fn(args)
     except (SpecError, FileNotFoundError) as exc:
         print(f"choicegraph {args.command}: {exc}", file=sys.stderr)
         return 2
+    except KeyboardInterrupt:
+        print(f"choicegraph {args.command}: interrupted", file=sys.stderr)
+        return 130  # as a shell says of a command stopped by Ctrl-C
 
 
 if __name__ == "__main__":

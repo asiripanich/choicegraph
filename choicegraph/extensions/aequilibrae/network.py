@@ -6,7 +6,7 @@ from pathlib import Path
 
 import polars as pl
 
-from choicegraph.data import DataError
+from choicegraph.extend import DataError
 
 
 def clip_links(df: pl.DataFrame, zones=None, centroids: tuple[int, int] | None = None) -> pl.DataFrame:

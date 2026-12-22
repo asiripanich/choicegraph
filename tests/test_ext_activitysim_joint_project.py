@@ -64,7 +64,7 @@ KIND = "    kind: activitysim.cdap\n    with: {workers: [1], children: [3]}\n"
 def make(tmp_path, cdap=CDAP, step_extra="    as: cdap_activity\n" + KIND):
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("packages: [travel]\nseed: 2\ndata: data.py:build\nrun: [travel]\n")
+    (tmp_path / "project.yaml").write_text("seed: 2\ndata: data.py:build\nrun: [travel]\n")
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
     (pkg / "package.yaml").write_text(f"package: travel\nsteps:\n  - model: models/cdap.yaml\n{step_extra}")

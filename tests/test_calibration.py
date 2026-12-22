@@ -12,7 +12,7 @@ import yaml
 import choicegraph
 from choicegraph import SpecError
 from choicegraph.cli import main
-from choicegraph.core import calibrate, calibration
+from choicegraph.core import calibrate, calibration, coefficient_rows
 from choicegraph.core.calibration_solve import loss, solve
 from choicegraph.core.graph import describe
 from choicegraph.core.project import Project
@@ -153,28 +153,6 @@ def test_a_child_project_adds_a_target_to_its_parents_summary(city, tmp_path):
     assert set(kept["targets"]) == {"mode_shares", "tour_periods"}  # the run's own copy holds both files' entries
 
 
-# ------------------------------------------------------------------ rows follow the coefficients file
-def test_scenario_rows_reach_every_step_that_reads_the_coefficients_file(city):
-    models = city / "packages" / "travel" / "models"
-    text = (models / "tour_mode.yaml").read_text().replace("model: tour_mode", "model: mode_again")
-    (models / "mode_again.yaml").write_text(text)  # a second model on the same tour_mode.csv
-    package = city / "packages" / "travel" / "package.yaml"
-    package.write_text(
-        package.read_text().replace("    as: tour_mode\n", "    as: tour_mode\n  - model: models/mode_again.yaml\n")
-    )
-    (city / "scenarios").mkdir()
-    (city / "scenarios" / "dear.yaml").write_text("coefficients: {tour_mode: dear.csv}\n")
-    (city / "scenarios" / "dear.csv").write_text("name,index,value\nb_cost,,-0.7\n")
-    base, scen = choicegraph.open(city, households=60), choicegraph.open(city, households=60, scenario="dear")
-    for cg in (base, scen):
-        cg.run_until("mode_again")
-    expected = base.model("mode_again").with_coefficients({"b_cost": -0.7}).probabilities()
-    assert scen.model("mode_again").probabilities().equals(expected)
-    scen.finish()
-    reads = json.loads((scen.save(city / "runs" / "dear") / "run.json").read_text())["state"]["reads"]
-    assert all(any(f.endswith("dear.csv") for f in reads[step]) for step in ("travel:tour_mode", "travel:mode_again"))
-
-
 # ------------------------------------------------------------------ the calibration file
 def test_a_calibration_file_is_read_and_its_mistakes_named(city):
     cal = calibration.read(ProjectDecl.load(city).chain, "modes")
@@ -272,7 +250,7 @@ def test_bounds_and_keep_sign_cut_how_far_a_shift_may_move(city):
         _shifts(city, [{**rows, "bounds": [-5, 0]}])
     stuck, notes = _shifts(city, [{"rows": {"tour_mode": "asc[low/train]"}, "bounds": [0.1, 0.1 + 1e-9]}])
     assert "cannot move" in notes[0]
-    table = calibration.table(found, {"tour_mode": "packages/travel/models/tour_mode.csv"}, {"asc {train}": ["x"]})
+    table = calibration.table(found, lambda c: "packages/travel/models/tour_mode.csv", {"asc {train}": ["x"]})
     assert table.columns[:4] == ["shift", "group", "model", "file"] and table.height == 4
     first = table.row(0, named=True)
     assert (first["group"], first["value"], first["move_highest"], first["bound_highest"]) == ("alt", 0.1, 0.4, 0.5)
@@ -723,6 +701,17 @@ def test_accept_takes_the_run_its_scenario_came_from(city, capsys):
     assert csv.read_bytes() != before
 
 
+def test_the_scenario_can_be_run_again_before_it_is_accepted(city, capsys):
+    csv = city / "packages" / "travel" / "models" / "tour_mode.csv"
+    before = csv.read_bytes()
+    assert main(["calibrate", "modes", str(city), *OPT]) == 0
+    assert main(["run", str(city), "--scenario", "modes", *OPT, "--no-compile"]) == 0
+    assert "replacing the run in" in capsys.readouterr().out
+    assert (city / "runs" / "modes" / "calibration" / "report.html").is_file()
+    assert main(["calibrate", "modes", str(city), "--accept"]) == 0
+    assert csv.read_bytes() != before
+
+
 @pytest.mark.parametrize(
     "written",
     [
@@ -745,7 +734,84 @@ def test_accept_leaves_every_other_byte_of_the_csv(tmp_path, written):
         }
     )
     want = plain.replace(b"high,,0.3,0.4", b"high,,1,2").replace(b"b,,1.5", b"b,,-3.25")
-    assert calibrate._edited(file, moved) == written(want)
+    assert calibrate._edited(file.read_bytes(), file.name, moved) == written(want)
+
+
+def test_accept_gives_a_child_project_the_changed_rows_only(city, tmp_path, capsys):
+    """The CSV is the parent's: the cells go to a CSV of changed rows, which project.yaml's coefficients: names."""
+    child = tmp_path / "child"
+    child.mkdir()
+    (child / "project.yaml").write_text("extends: ../city  # the city\nname: child\n")
+    csv = city / "packages" / "travel" / "models" / "tour_mode.csv"
+    before = csv.read_bytes()
+    assert main(["calibrate", "modes", str(child), *OPT]) == 0
+    cells = pl.read_csv(child / "runs" / "modes" / "calibration" / "cells.csv")
+    assert set(cells["file"]) == {str(csv)}
+    assert main(["calibrate", "modes", str(child), "--accept"]) == 0
+    said = capsys.readouterr().out
+    assert "coefficients/tour_mode.csv: 5 rows added" in said and "project.yaml: coefficients: names" in said
+    assert csv.read_bytes() == before and not (child / "packages").exists()
+    assert (child / "project.yaml").read_text().startswith("extends: ../city  # the city\nname: child\n")
+    assert yaml.safe_load((child / "project.yaml").read_text())["coefficients"] == {
+        "tour_mode": "coefficients/tour_mode.csv"
+    }
+
+    def values():
+        light = choicegraph.open(child, households=60)
+        table = light.compiled(light.step("tour_mode")[1])[1].coefficients
+        return {(r["name"], r["index"], r["alt"]): r["value"] for r in table.iter_rows(named=True)}
+
+    now = values()
+    for r in cells.with_columns(pl.col("index").fill_null("")).iter_rows(named=True):
+        assert now[r["name"], r["index"], r["alt"]] == pytest.approx(r["after"])
+    # calibrated again to another target, the rows it has change where they are
+    folder = child / "calibrations" / "again"
+    folder.mkdir(parents=True)
+    (folder / "calibration.yaml").write_text(
+        CALIBRATION.replace("[mode_shares]", "{s: {summary: BODY, file: s.csv, tolerance: 0.005}}").replace(
+            "BODY", "{from: tours, share_of: tour_mode}"
+        )
+    )
+    target = pl.read_csv(city / "packages" / "travel" / "models" / "targets" / "mode_shares.csv")
+    share = dict(target.iter_rows())
+    share["train"], share["walk"] = share["train"] - 0.03, share["walk"] + 0.03
+    pl.DataFrame({"tour_mode": list(share), "target": list(share.values())}).write_csv(folder / "s.csv")
+    assert main(["calibrate", "again", str(child), *OPT]) == 0
+    cells = pl.read_csv(child / "runs" / "again" / "calibration" / "cells.csv")
+    assert set(cells["file"]) == {"coefficients/tour_mode.csv"}
+    capsys.readouterr()
+    assert main(["calibrate", "again", str(child), "--accept"]) == 0
+    assert "coefficients/tour_mode.csv: 5 rows written" in capsys.readouterr().out
+    assert len((child / "coefficients" / "tour_mode.csv").read_text().splitlines()) == 6
+    now = values()
+    for r in cells.with_columns(pl.col("index").fill_null("")).iter_rows(named=True):
+        assert now[r["name"], r["index"], r["alt"]] == pytest.approx(r["after"])
+
+
+@pytest.mark.parametrize(
+    "top, want",
+    [
+        ("name: x\n", "name: x\n\ncoefficients:\n  m: c/m.csv\n"),
+        ("coefficients:  # none yet\nname: x\n", "coefficients:\n  m: c/m.csv\nname: x\n"),
+        (
+            "coefficients:\n    a: a.csv  # mine\nname: x\n",
+            "coefficients:\n    m: c/m.csv\n    a: a.csv  # mine\nname: x\n",
+        ),
+        ("coefficients: {a: a.csv}\nname: x\n", "coefficients: {m: c/m.csv, a: a.csv}\nname: x\n"),
+        ("coefficients: {m: null, a: a.csv}\n", None),
+    ],
+)
+def test_project_yaml_names_a_new_csv_of_changed_rows(top, want):
+    if want is None:
+        with pytest.raises(SpecError, match="name the changed rows yourself"):
+            coefficient_rows.named(top, "m", "c/m.csv")
+    else:
+        assert coefficient_rows.named(top, "m", "c/m.csv") == want
+
+
+def test_rows_are_added_to_a_csv_that_has_no_index():
+    data = b"# mine\nname,value\nb,1.5\n"
+    assert calibrate._added(data, [("asc", "low/car", 0.25)]) == b"# mine\nname,value,index\nb,1.5,\nasc,0.25,low/car\n"
 
 
 def test_lint_checks_the_columns_and_tolerances_of_the_files_own_targets(city, capsys):
@@ -927,7 +993,7 @@ def test_a_link_names_the_target_rows_a_shift_follows_under_log_ratio(city, caps
     at, _ = plan([{**rows, "link": narrowed}])
     assert at.links.sum() == 2 and at.down.tolist() == [True] and at.damping.tolist() == [0.5]
     assert at.link_shown["asc"].endswith(", down, damping 0.5")
-    table = calibration.table(at.shifts, {}, at.linked, at.link_shown)
+    table = calibration.table(at.shifts, lambda c: "", at.linked, at.link_shown)
     assert table.columns[-1] == "link" and set(table["link"]) == {at.link_shown["asc"]}
     for parameters, problem in [
         ([{**rows, "group": "alt"}], "method: log_ratio moves a shift by the target rows it is linked to"),

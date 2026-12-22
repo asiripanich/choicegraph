@@ -1,47 +1,25 @@
 # Calibration
 
-`choicegraph calibrate` moves the coefficients you name until the [summaries](models/summaries.md) you name
-meet their targets. It moves them all together, across models, and it changes no file of the project until
-you accept the result.
+`choicegraph calibrate` moves the coefficients you name until the [summaries](models/summaries.md) you name meet
+their targets, all of them together and across models. Nothing of the project changes until you accept the result.
 
 ![How a calibration runs: one checkpoint, passes that stop after the last model a target needs, and a solve between passes that reruns nothing](calibration.svg)
 
-You write **one file**, `calibrations/NAME/calibration.yaml`: what to run, which coefficients may move, the
-targets, and the method. The target CSVs sit beside it. The run does the rest and leaves a scenario, a saved
-run and a report.
+You write one file, `calibrations/NAME/calibration.yaml`, with the target CSVs beside it. Then four commands:
 
-## What it does
-
-- **Any summary as a target.** Mode shares, shares within groups, a trip length distribution, a mean:
-  whatever a [summary](models/summaries.md) can say of a model's own table, written in the calibration file
-  or taken from `summaries.yaml`.
-- **Several models at once.** Tour mode and workplace location are solved together, so a mode constant that
-  also moves destinations (through the mode choice logsum) is allowed for, not fought over in turns.
-- **One number for many cells.** A shift is one number added to every coefficient cell it holds: all the
-  walk to transit constants, or one shift for each alternative, each segment or each row.
-- **Bounds.** A shift has a limit on how far it moves, the value itself can be held inside bounds, and
-  `keep_sign:` stops a coefficient from crossing 0.
-- **A coefficients file is changed once.** Rows follow the file to every step that reads it: the model,
-  the logsums other models take from it, and its copies in later steps.
-- **Few reruns, and short ones.** Between passes the summaries are worked out from the models'
-  probabilities, so the solve needs no rerun and no random draw. A pass stops after the last model a target
-  needs, so the trip models are not run again for a tour mode target.
-- **Nothing is overwritten.** The result is a [scenario](scenarios.md): run it, compare it with the base,
-  and only `--accept` writes the coefficient files.
-- **Checked before it runs.** `choicegraph lint --calibration NAME` says what will move, where a pass
-  starts and stops, and lists every cell that may move with its file, value, bounds and targets.
-- **Three methods.** `newton` solves all shifts together and is the default. `log_ratio` is the adjustment
-  ActivitySim calibrations make, a constant moved by the logarithm of target over model. `spsa` is there to
-  compare.
+```console
+$ choicegraph lint . --calibration work_modes    # what will move, and to fit what
+$ choicegraph calibrate work_modes               # find the shifts, run them, report
+$ choicegraph compare work_modes                 # what else moved, beside the base run
+$ choicegraph calibrate work_modes --accept      # make the result the project's own
+```
 
 ## How to
 
-The example: the MTC starter project, with work tours that share rides and take transit too little. The numbers
-on this page are from 5,000 households of the MTC region on 4 cores, with invented targets.
+The example is the MTC starter project with 5,000 households of the MTC region. Its work tours share rides and take
+transit less than the targets say. The targets are invented.
 
 ### 1. Write the calibration
-
-A calibration is a folder of the project with one file and its target CSVs:
 
 ```text
 calibrations/work_modes/
@@ -68,32 +46,45 @@ parameters:
     name: walk to transit
   - rows: {tour_mode_choice: "ASC_*[work/DRIVE_*]"}
     name: drive to transit
-watch: [tour_modes]
 ```
 
 ```text
 # calibrations/work_modes/work_tour_modes.csv
 tour_mode,target
-DRIVEALONEFREE,0.378
+DRIVEALONEFREE,0.384
 SHARED2FREE,0.209
-SHARED3FREE,0.153
-WALK,0.036
-WALK_LOC,0.060
+SHARED3FREE,0.144
+WALK,0.038
+WALK_LOC,0.066
 ...
 ```
 
-A **target** is a summary, the CSV of what it should be, and a tolerance: how far the model may be and still
-count as inside (0.01 of a share is one percentage point). Each **parameters** entry picks cells of a model's
-coefficients CSV with a [row pattern](#row-patterns) and makes one shift of them, or one for each alternative
-with `group: alt`. Here 41 cells move as 5 numbers.
+- A **target** is a summary, the CSV of what it should be, and a tolerance: how far the model may be and still count
+  as inside. 0.01 of a share is one percentage point.
+- A **parameters** entry picks cells of a model's coefficients CSV with a [row pattern](#row-patterns) and moves them
+  by one number, a **shift**. `group: alt` gives each alternative a shift of its own.
+
+Here 41 cells move as 5 shifts.
 
 ### 2. Check it
+
+```console
+$ choicegraph lint . --calibration work_modes
+```
+
+Lint loads no data. It says how many cells will move, which steps a pass runs, and which models each target is worked
+out from. It writes `calibrations/work_modes/parameters.csv`: every cell that may move, with its value, its limits and
+its targets. Read that file before a long calibration.
+
+<details>
+<summary>What lint prints, and what to read in it</summary>
 
 ```console
 $ choicegraph lint . --calibration work_modes
 calibrations/work_modes/calibration.yaml: 5 shifts on 41 cells of tour_mode_choice.csv
 calibrations/work_modes/calibration.yaml: a pass reruns from school_location and stops after atwork_subtour_mode_choice; the pass kept runs on to the end and is saved; 9 steps read a changed file: activitysim.school_location, activitysim.workplace_location, activitysim.mandatory_tour_scheduling_work, activitysim.mandatory_tour_scheduling_school and 5 more
 calibrations/work_modes/calibration.yaml: target work_tour_modes: 20 rows, worked out from the probabilities of tour_mode_choice, atwork_subtour_mode_choice
+calibrations/work_modes/calibration.yaml: note: work_tour_modes: school_escort_tour_modes changes tours.tour_mode after tour_mode_choice. A pass runs past it, what it changed is counted in, and the rows it changed answer no shift
   shared ride: 10 cells of tour_mode_choice, now -1.46997 to -0.338031; may move -5 to +5; targets: work_tour_modes
   active {WALK}: 3 cells of tour_mode_choice, now 0.0532653 to 5.76722; may move -5 to +5; targets: work_tour_modes
   active {BIKE}: 3 cells of tour_mode_choice, now -1.58002 to 3.19401; may move -5 to +5; targets: work_tour_modes
@@ -102,99 +93,116 @@ calibrations/work_modes/calibration.yaml: target work_tour_modes: 20 rows, worke
 calibrations/work_modes/calibration.yaml: the 41 cells that may move are listed in calibrations/work_modes/parameters.csv
 ```
 
-No data is loaded. Three things are worth reading:
+- **Where a pass starts.** The mode choice logsums of the location models also read `tour_mode_choice.csv`, so a pass
+  starts at school location. The cells change once, for all nine steps that read the file.
+- **Where a pass stops.** After at-work subtour mode choice, the last model the target is worked out from. The trip
+  models after it run once, at the end.
+- **The note** is about [a later step that changes the choice](#where-a-pass-stops): school escorting.
 
-- **Where a pass starts.** `tour_mode_choice.csv` is also read by the mode choice logsums of the location
-  models, so a pass starts at school location, not at tour mode choice.
-- **Where a pass stops.** After at-work subtour mode choice, the last model the target is worked out from.
-  The trip models after it run once, at the end.
-- **The parameter table.** One line for each shift, and `parameters.csv` beside the calibration file with a
-  row for each cell: its shift and group, its model and file, its name, index and alternative, its value now,
-  how far it may move, the bounds on its value, and the targets it is linked to.
+</details>
 
 ### 3. Run it
 
 ```console
 $ choicegraph calibrate work_modes
-calibrating work_modes
-  5 shifts on 41 cells of tour_mode_choice.csv
-  ...
-pass 1: 13 of 20 target rows inside, the furthest gap at 9.77 tolerances (6.5 s)
-  pass 1 ran on to the end of the run, for what is watched or reported before (7.4 s)
-  solved in 2.4 s (20 model calls): expects the furthest gap at 0.58 tolerances
-pass 2: 20 of 20 target rows inside, the furthest gap at 0.60 tolerances (7.7 s)
-pass 2 is kept and run to the end, the run that is saved (6.8 s)
-done in 37.3 s after 2 passes: 20 of 20 target rows inside (every fitted target row is inside its tolerance)
-  shared ride: +0.4307
-  active {WALK}: +0.6229
-  active {BIKE}: -0.3435
-  walk to transit: +0.6773
-  drive to transit: -0.1702
-saved the calibrated run to runs/work_modes; what the calibration did is in runs/work_modes/calibration/report.html
-as the saved run drew them (a drawn value differs from its expected one by drawing noise):
-  targets: work_tour_modes: 20 of 20 target rows inside
-the shifts are the scenario work_modes (scenarios/work_modes.yaml): `choicegraph run --scenario work_modes` runs them, `choicegraph calibrate work_modes --accept` writes them into the coefficient files
+...
+pass 1: 13 of 20 target rows inside, the furthest gap at 9.22 tolerances (8.5 s)
+  solved in 1.9 s (14 model calls): expects the furthest gap at 0.19 tolerances
+pass 2: 20 of 20 target rows inside, the furthest gap at 0.21 tolerances (8.0 s)
+pass 2 is kept and run to the end, the run that is saved (9.9 s)
+done in 32.9 s after 2 passes: 20 of 20 target rows inside (every fitted target row is inside its tolerance)
+  shared ride: +0.4011
+  active {WALK}: +0.6785
+  active {BIKE}: -0.2649
+  walk to transit: +0.7345
+  drive to transit: -0.2222
 ```
 
-A gap is counted in tolerances: 1.00 is the edge, and under 1 is inside.
-
-The files are checked before anything is replaced: a mistake in one of them leaves the result of an earlier
-calibration of the same name as it was.
+A gap is counted in tolerances: 1.00 is the edge of the tolerance, and under 1 is inside. To try a calibration quickly,
+run it on a sample with `--sample 10%`; fit the final one on the households the model is used with.
 
 ### 4. Look at what it did
 
-`runs/work_modes/` is an ordinary saved run, a full run with the shifts that were kept.
-`runs/work_modes/calibration/` holds:
+`runs/work_modes/` is a full saved run with the shifts in. `runs/work_modes/calibration/report.html` is the picture
+below, then the shifts, the cells and the passes. This one is of the [joint calibration](#several-targets-several-models):
+
+![The report of a calibration of work tour modes and distance to work: a dot for each target row shows its gap to the target before (hollow) and after (filled), in tolerances; after, all 26 are inside the band](_static/calibration/report.png)
+
+<details>
+<summary>Every file of the report</summary>
+
+In `runs/work_modes/calibration/`:
 
 | file | what it holds |
 | --- | --- |
-| `report.html` | the picture below, then the shifts, the cells, the passes and the watched summaries |
+| `report.html` | the picture above, the shifts, the cells, the passes and the watched summaries |
 | `shifts.csv` | each shift: its value, its limits, whether it ended at a limit, how many cells it moves |
-| `cells.csv` | each cell: model, file, name, index, alternative, value before and after |
+| `cells.csv` | each cell: model, the CSV that gives its value, name, index, alternative, value before and after |
 | `parameters.csv` | the parameter table lint writes: each cell with its bounds, group, linked targets and `link:` rows |
 | `targets.csv` | each target row: target, tolerance, value and gap before and after, inside or not, fitted or only reported, and the value the saved run drew |
 | `passes.csv` | each pass: rows inside, the furthest gap, seconds, and the model calls of its solve |
 | `sensitivity.csv` | what one unit of each shift does to each target row, as the solve last had it (`newton` only) |
 | `watch/<summary>.csv` | each watched summary before and after, as the full runs drew it |
 
-![The report of a calibration of work tour modes and distance to work: a dot for each target row shows its gap to the target before (hollow) and after (filled), in tolerances; after, all 26 are inside the band](_static/calibration/report.png)
+The folder stays when the scenario is run again, until the next calibration of the same name.
+
+</details>
 
 ### 5. Keep it
 
-The shifts are a scenario, `scenarios/work_modes.yaml`, with the moved rows in a CSV beside it. So the
-calibrated model is run, [compared with the base](scenarios.md#compare-it-with-the-base) and looked at like
-any scenario, and nothing of the project has changed yet.
+The shifts are a [scenario](scenarios.md), `scenarios/work_modes.yaml`, with the moved rows in a CSV beside it. Run it
+and compare it as any scenario:
 
 ```console
-$ choicegraph run --scenario work_modes        # the calibrated model, as often as you like
-$ choicegraph compare work_modes               # what else moved, beside the base run
-$ choicegraph calibrate work_modes --accept    # write the cells into the coefficient files
-packages/activitysim/models/tour_mode_choice.csv: 41 cells written
+$ choicegraph run                                     # the base, if it has not been run
+$ choicegraph compare work_modes                      # what else moved
+$ choicegraph calibrate work_modes --accept           # make it the project's own
+```
+
+`--accept` runs nothing. Where it writes depends on whose coefficients CSV it is:
+
+| the CSV that was calibrated | what `--accept` does |
+| --- | --- |
+| is in the project's own folder | writes the moved cells where they stand and leaves every other character as it was |
+| comes from a project this one `extends:`, or from an extension | writes only the moved rows to `coefficients/<model>.csv`, and names it under [`coefficients:`](concepts/packages.md#extending-another-project) in `project.yaml`. The parent's file is not copied and not changed |
+
+In a project that says `extends: activitysim/mtc`:
+
+```console
+$ choicegraph calibrate work_modes --accept
+project.yaml: coefficients: names coefficients/tour_mode_choice.csv for tour_mode_choice
+coefficients/tour_mode_choice.csv: 41 rows added
 scenarios/work_modes.yaml taken away: the project itself is calibrated now
 ```
 
-`--accept` runs nothing. It edits each cell where it stands in the CSV and leaves every other character of
-the file as it was, its line ends and comments too. It refuses when a cell no longer holds the value the
-calibration started from, and when `--name` gives another run than the one the scenario came from. A file
-that belongs to an extension or to a project this one `extends:` is first copied into the project, where a
-project's own files go, so the parent is never edited.
+```yaml
+# project.yaml, after it
+extends: activitysim/mtc
+coefficients:
+  tour_mode_choice: coefficients/tour_mode_choice.csv
+```
 
-To drop a result instead, delete `scenarios/work_modes.yaml` and its CSVs, or calibrate again: a new
-calibration of the same name starts over from the coefficient files and replaces them.
+A later calibration of the same cells writes into that CSV again. To drop a result instead, delete
+`scenarios/work_modes.yaml` and its CSVs, or calibrate again: it starts over from the project's own coefficients.
 
-## Examples
+<details>
+<summary>When <code>--accept</code> refuses</summary>
 
-### One file read by many steps
+- When a cell no longer holds the value the calibration started from. Calibrate again.
+- When `--name` gives another run than the one the scenario came from.
+- When the rows go to a new CSV and `project.yaml` says the model takes no changed rows (`tour_mode_choice: null` under
+  `coefficients:`). Name the changed rows yourself.
 
-Nothing to write: it is the example above. `tour_mode_choice.csv` is read by tour mode choice, by the at-work
-subtour mode choice and by the mode choice logsums of five destination and scheduling models. The 41 cells
-change once, for all nine steps, and each pass reruns from the first of them. `watch: [tour_modes]` reports the
-mode shares of all tours before and after, since the constants that moved also serve the subtours.
+Nothing is written when any cell is refused.
 
-### Tour mode and workplace location together
+</details>
+
+## Several targets, several models
+
+List all the targets and all the parameters in one file. They are solved together, not in turns:
 
 ```yaml
-# calibrations/joint/calibration.yaml   (work_tour_modes.csv and work_distance.csv beside it)
+# calibrations/joint/calibration.yaml, with work_tour_modes.csv and work_distance.csv
 description: work tour modes and the distance to work, together
 targets:
   work_tour_modes:
@@ -222,46 +230,52 @@ parameters:
     name: distance
 ```
 
-```console
-$ choicegraph calibrate joint
-calibrating joint
-  8 shifts on 44 cells of tour_mode_choice.csv, workplace_location.csv
-  a pass reruns from school_location and stops after atwork_subtour_mode_choice; ...
-  target work_tour_modes: 20 rows, worked out from the probabilities of tour_mode_choice, atwork_subtour_mode_choice
-  target work_distance: 6 rows, worked out from the probabilities of workplace_location
-pass 1: 15 of 26 target rows inside, the furthest gap at 9.77 tolerances (7.6 s)
-  solved in 9.1 s (42 model calls): expects the furthest gap at 0.58 tolerances
-pass 2: 26 of 26 target rows inside, the furthest gap at 0.58 tolerances (9.8 s)
-pass 2 is kept and run to the end, the run that is saved (9.1 s)
-done in 42.6 s after 2 passes: 26 of 26 target rows inside (every fitted target row is inside its tolerance)
-  shared ride: +0.4311
-  active {WALK}: +0.5649
-  active {BIKE}: -0.3172
-  walk to transit: +0.6786
-  drive to transit: -0.1575
-  distance {dist_2_5}: -0.0728
-  distance {dist_5_15}: +0.0292
-  distance {dist_15_up}: +0.0222
+```text
+pass 1: 15 of 26 target rows inside, the furthest gap at 9.64 tolerances (9.9 s)
+  solved in 9.2 s (39 model calls): expects the furthest gap at 0.46 tolerances
+pass 2: 26 of 26 target rows inside, the furthest gap at 0.64 tolerances (9.8 s)
+...
+  shared ride: +0.4176
+  ...
+  distance {dist_2_5}: -0.0753
+  distance {dist_5_15}: +0.0307
+  distance {dist_15_up}: +0.0209
 ```
 
-The eight shifts are found in one solve against all 26 rows. The mode constants reach workplace location
-through its mode choice logsum, and a workplace further away changes the modes on offer, so each side's
-targets depend on the other side's shifts. Solving them in turns would undo part of each turn's work; here
-the solve sees both effects in one table (`sensitivity.csv`). `distance_to_work` is a derived column that
-reads the chosen zone, and it follows the choice here too: the summary is worked out from every zone a
-worker could have chosen, weighed by its probability.
+**How they are balanced.** A solve first measures what each shift does to every target row, in every model. A mode
+constant also moves workplaces, through the mode choice logsum, and a further workplace changes the modes. The solve
+sees both effects, then moves all the shifts together to make one sum as small as it gets:
 
-`dist_15_up` is -0.0917 in its file, so with `bounds: [null, 0]` its shift may go from -0.3 to +0.0917: the
-smaller of what `move:` and the bounds leave. Lint says so for each shift.
+```text
+sum over all target rows of   weight x (gap / tolerance) squared
+```
 
-### Shares within groups, a shift for each group
+So three things decide who gives way when not all targets can be met:
+
+| to make a target count more | do this |
+| --- | --- |
+| ask for more precision | halve its `tolerance:`: the same gap then counts four times as much |
+| say it matters more | give it a `weight:`: with `weight: 4` its rows count four times as much |
+| mind its number of rows | every row counts, so a target of 20 rows weighs more than one of 6. Set `weight:` to even them out |
+
+Set a tolerance from what the data can bear: a share from 250 observations is not known to a percentage point. A row of
+the CSV can have its own `tolerance`. Use `weight:` only when two targets cannot both be met.
+
+## More examples
+
+<details>
+<summary>Shares within groups, a shift for each group</summary>
 
 Mode shares differ by how many cars a household has, and the MTC spec has a set of constants for each group
 (`ASC_no_auto`, `ASC_auto_deficient`, `ASC_auto_sufficient`). `group: name` makes a shift for each:
 
 ```yaml
-# entities.yaml, added to tours: derived:
-car_group: where(person.household.auto_ownership == 0, 'no car', where(person.household.auto_ownership < person.household.num_workers, 'fewer cars than workers', 'a car each'))
+# packages/activitysim/entities.yaml: only what the project adds
+entities:
+  tours:
+    key: tour_id
+    derived:
+      car_group: where(person.household.auto_ownership == 0, 'no car', where(person.household.auto_ownership < person.household.num_workers, 'fewer cars than workers', 'a car each'))
 ```
 
 ```text
@@ -296,7 +310,7 @@ parameters:
     group: alt                # one shift for walk and one for bike, over the three car groups
     move: [-1, 1]
     name: active
-watch: [tour_modes]
+watch: [trips_by_mode_count]
 ```
 
 ```text
@@ -320,7 +334,10 @@ shared ride constants, to their limit. A shift at its limit means the targets as
 after the workplace in this model, so the shifts move tours between the groups themselves; that is why this
 calibration took more passes than the others.
 
-### A target that is reported and not fitted
+</details>
+
+<details>
+<summary>A target that is reported and not fitted</summary>
 
 ```yaml
 targets:
@@ -337,7 +354,10 @@ or one that cannot be fitted (trip modes follow trip mode choice, which runs aft
 parameter here is one of its own). The report has its rows with their gaps before and after, read from the
 full runs as they drew them. `watch:` is the same without a target.
 
-### A project with a demand and supply loop
+</details>
+
+<details>
+<summary>A project with a demand and supply loop</summary>
 
 A model inside a [loop](models/loops.md) cannot be fitted, and lint says so:
 
@@ -373,32 +393,13 @@ $ choicegraph run --scenario work_modes         # the loop, with what the calibr
 
 The calibration itself holds the road times fixed. A target written in the calibration file is reported by
 the calibration's own runs; to have every run of the project report it, the loop's too, write it in
-`summaries.yaml` ([below](#targets)).
+`summaries.yaml` ([targets](#targets)).
 
-### Weights, limits and tolerances
-
-```yaml
-targets:
-  work_tour_modes:                         # weight 1
-  work_distance: {weight: 4}               # its rows count four times as much when not all can be met
-parameters:
-  - rows: {workplace_location: "dist_*"}
-    group: name
-    move: [-0.3, 0.3]                      # a distance coefficient may move by 0.3 at most
-    keep_sign: true                        # and none of them changes sign
-passes: 4
-```
-
-Tolerances do most of the weighing: the solve works on gaps counted in tolerances, so a row with half the
-tolerance pulls twice as hard. Set a tolerance to what the data can bear (a share from 250 observations is not
-known to a percentage point), on the target or on single rows of its CSV. `weight:` is for when two targets
-cannot both be met and one matters more. The two targets here are named only: they are summaries that have
-their target in `summaries.yaml`.
+</details>
 
 ## The calibration file
 
-`calibrations/NAME/calibration.yaml`, in the project's folder, with its target CSVs beside it. A project that
-`extends:` another can run its parent's.
+The file is in the project's folder. A project that `extends:` another can run its parent's.
 
 | key | what it says |
 | --- | --- |
@@ -412,7 +413,11 @@ their target in `summaries.yaml`.
 
 ### Targets
 
-A target is a summary with the CSV of what it should be. It is written in one of three ways:
+A target is a summary with the CSV of what it should be. A summary written here belongs to this calibration. One in
+`summaries.yaml` with a target there is reported by every run of the project.
+
+<details>
+<summary>Every key of a target</summary>
 
 | written as | the summary | the target CSV |
 | --- | --- | --- |
@@ -427,7 +432,7 @@ A target is a summary with the CSV of what it should be. It is written in one of
 | `summary:` | the summary: `from:`, `where:`, and `share_of:`, `bins:` or `stat:`, as in [summaries](models/summaries.md) |
 | `file:` | the target CSV: the summary's group columns, then `target`, and optionally `tolerance`, `n` and `note` |
 | `tolerance:` | how far the model may be from the target: a number in the value's unit, or a share of the target (`5%`) |
-| `loss:` | `squared` unless given, or `absolute` ([below](#squared-or-absolute)) |
+| `loss:` | `squared` unless given, or `absolute` (below) |
 | `objective:` | `true` unless given. `false`: reported against its target before and after, never fitted |
 | `weight:` | how much its rows count beside the other targets' rows, 1 unless given |
 | `value:`, `source:` | as for a target of [summaries.yaml](models/summaries.md#targets) |
@@ -437,13 +442,24 @@ A target written in `summaries.yaml` is reported by every run of the project (`t
 `summaries.yaml` for the targets the model is held to, and the calibration file for the ones only this
 calibration needs.
 
-#### Squared or absolute
+</details>
+
+<details>
+<summary>Squared or absolute loss</summary>
 
 A row's loss is its gap in tolerances, squared, or with `loss: absolute` the gap's size. With a squared loss
 a row far from its target pulls much harder than a near one, which is right when every row can be met.
 `absolute` lets a row that cannot be met stay far without dragging the others off their targets.
 
+</details>
+
 ### Parameters
+
+An entry picks cells and says how they may move. A shift moves all its cells by the same number, so it stops where the
+first of them meets its limit.
+
+<details>
+<summary>Every key of an entry</summary>
 
 | key | what it says |
 | --- | --- |
@@ -453,12 +469,15 @@ a row far from its target pulls much harder than a near one, which is right when
 | `bounds:` | `[lowest, highest]` the value of a cell itself must stay inside. `null` leaves an end open |
 | `keep_sign:` | `true`: no cell crosses 0 |
 | `name:` | what the shift is called in the output |
-| `link:` | the target rows the entry's shifts follow, for `method: log_ratio` ([links](#links)) |
+| `link:` | the target rows the entry's shifts follow, for `method: log_ratio` (below) |
 
 A shift moves all its cells by the same number, so its range is the tightest of what `move:`, `bounds:` and
 `keep_sign:` leave for any of its cells. A cell that is outside `bounds:` in its file is an error.
 
-#### Links
+</details>
+
+<details>
+<summary><code>link:</code>, for the <code>log_ratio</code> method</summary>
 
 `newton` and `spsa` work out by themselves which target rows a shift moves. `log_ratio` does not: it moves a
 shift by the target rows the entry links it to, so under it every entry needs `link:`.
@@ -489,10 +508,15 @@ set of shares, which sum to one whatever it does. Lint prints each shift's rows 
 WALK_COM; WALK_EXP; WALK_HVY and 2 more`) and `parameters.csv` has them in its `link` column. A link is
 checked under every method and read only by `log_ratio`, so one file can switch methods.
 
+</details>
+
 ### Row patterns
 
-A pattern names coefficients the way a spec reads them, `name[key/key]`, with the alternative as the last key
-of a coefficient read by alternative.
+A pattern names coefficients the way a spec reads them, `name[key/key]`, with the alternative as the last key of a
+coefficient read by alternative. `*` is any text and `a|b` is either.
+
+<details>
+<summary>Patterns, with what each picks</summary>
 
 | pattern | picks |
 | --- | --- |
@@ -511,19 +535,27 @@ never moved. A cell belongs to one shift only, and lint names a cell two entries
 The steps that read a coefficients file share it, so name its rows under one of them (`tour_mode_choice`, not
 also `atwork_subtour_mode_choice`).
 
+</details>
+
 ### Where a pass stops
 
-A pass starts at the first step that reads a coefficients file the shifts change. It stops after the last
-step a fitted target needs, and the steps after that are not run. That step is the last model the target is
-worked out from, or a [later step that changes its choice](#when-a-later-step-changes-the-choice).
+A pass starts at the first step that reads a coefficients file the shifts change, and stops after the last step a
+fitted target needs. The pass that is kept runs on to the end, and that full run is the one saved.
+
+<details>
+<summary>Stop it later, and what makes the first pass run to the end</summary>
+
+The last step a target needs is the last model it is worked out from, or a later step that changes its choice (below).
 `run: {through: MODEL}` names a later step to stop after instead; an earlier one is an error.
 
-When the passes are done, the pass that is kept runs on to the end of the run, and that full run is the one
-saved. So the steps after the stop run once, however many passes there were. Two things make the first pass
+The steps after the stop run once, however many passes there were. Two things make the first pass
 run to the end too, because they are read from a full run of the project as it was: `watch:`, and a target
 with `objective: false`.
 
-### When a later step changes the choice
+</details>
+
+<details>
+<summary>When a later step changes the choice</summary>
 
 School escorting runs after tour mode choice and gives an escorted child the mode of the parent's tour. A
 target of school tour modes is about the modes the run ends with, not about the ones the model chose. So a
@@ -542,18 +574,23 @@ changed cannot be told apart. The target then follows the run: the drawn values 
 `writes:` is found at the end, when the saved run is further from the fitted values than drawing noise
 explains: the calibration prints a warning that names the rows.
 
+</details>
+
 ### Methods
 
-`method:` names how a solve moves the shifts between two passes. All three work on the same model calls,
-inside the same limits, and are judged by the same thing: the sum of the targets' losses (gaps counted in
-tolerances and weights, squared unless a target says `absolute`). `newton` and `spsa` lower that sum.
-`log_ratio` does not look at it: each shift follows its own linked rows.
+`newton` is the method unless the file names another, and there is seldom a reason to.
 
 | method | a solve | use it |
 | --- | --- | --- |
-| `newton` | measures what each shift does to each target row, one model call for each shift, then moves all shifts together (a damped Gauss-Newton least squares) | always, unless there is a reason not to. It is the method when `method:` is left out |
-| `log_ratio` | moves each shift by `damping * ln(target / model)` of the rows it is [linked](#links) to, again and again, one model call an iteration | for constants against shares, the adjustment ActivitySim calibrations make by hand, when the steps must be easy to explain |
-| `spsa` | nudges all shifts at once in a random direction, up and down, and steps against the difference of the two losses (simultaneous perturbation, Spall 1998) | to compare with `newton` |
+| `newton` | measures what each shift does to each target row, then moves all shifts together | always, unless there is a reason not to |
+| `log_ratio` | moves each shift by the logarithm of target over model of the rows it is [linked](#parameters) to, again and again | for constants against shares, the adjustment ActivitySim calibrations make by hand |
+| `spsa` | nudges all shifts at once in a random direction and steps against the difference | to compare with `newton` |
+
+<details>
+<summary>The options of each method</summary>
+
+All three work on the same model calls and inside the same limits. `newton` and `spsa` lower the sum of the targets'
+losses. `log_ratio` does not look at it: each shift follows its own linked rows.
 
 ```yaml
 method: newton                # the same as leaving it out
@@ -591,28 +628,10 @@ A file can keep a block for each method and switch `use:`. An option of a block 
 The iteration count carries on from one pass's solve to the next, so the steps keep shrinking over a
 calibration. SPSA keeps no table of what a shift does to a target row, so its report has no `sensitivity.csv`.
 
-Measured side by side on 5,000 households, on the two calibrations of [time and memory](#time-and-memory),
-with 100 iterations a solve and a model call counted for each model a target follows. These runs were made
-when every pass still ran to the end of the run, so the times are a little above today's for both methods;
-the model calls and the results are not affected:
+</details>
 
-| calibration | method | passes | model calls | time | ended with |
-| --- | --- | --- | --- | --- | --- |
-| work modes (5 shifts, 20 rows) | `newton` | 2 | 20 | 42 s | 20 of 20 rows inside |
-| | `spsa` | 6 | 2,026 | 406 s | 20 of 20 rows inside |
-| | `spsa`, `per_parameter` | 2 | 428 | 97 s | 20 of 20 rows inside |
-| modes and distance (8 shifts, 26 rows) | `newton` | 2 | 42 | 47 s | 26 of 26 rows inside |
-| | `spsa` | 2 | 1,236 | 290 s | 17 of 26, the furthest gap at 4.5 tolerances |
-| | `spsa`, `per_parameter` | 2 | 1,254 | 296 s | 12 of 26, the furthest gap at 5.4 tolerances |
-| | `spsa`, `per_parameter`, `first_step: 0.02`, `c: 0.02` | 6 | 3,063 | 705 s | 25 of 26, the furthest gap at 1.3 tolerances |
-
-SPSA as it comes meets the mode shares and not the joint case: a first step of 0.1 suits a mode constant and
-is several times what a distance coefficient needs (these moved by 0.02 to 0.07), and the two joint runs
-stopped after their second solve found nothing nearer. With the step and the nudge set by hand to the size
-of the distance shifts it comes to within 1.3 tolerances in six passes. `newton` needs no such setting,
-because it measures what each shift does before it moves.
-
-#### The log-ratio adjustment
+<details>
+<summary>The log-ratio adjustment</summary>
 
 ```yaml
 method: log_ratio             # or {use: log_ratio, log_ratio: {damping: 0.5, iterations: 30}}
@@ -636,7 +655,7 @@ What it does not do is the reason `newton` is the default:
 
 Measured back to back on 5,000 households, the two calibrations above with a `link:` on each entry and no
 `watch:`. The distance coefficients are one entry each, linked to the bins from their own distance up with
-`damping: 0.1`. The machine ran slower that hour than for [time and memory](#time-and-memory), so compare
+`damping: 0.1`. The machine ran slower that hour than for time and memory, [below](#the-command), so compare
 the two methods with each other, not with that table:
 
 | calibration | method | passes | model calls | time | ended with |
@@ -650,23 +669,54 @@ For the mode constants the two end in the same place: every row inside, and shif
 other. On the joint case the log-ratio adjustment brings the modes in and leaves three distance rows
 outside: the three distance coefficients share the same bins, and each moves as if it were alone.
 
+</details>
+
+<details>
+<summary><code>newton</code> and <code>spsa</code> side by side</summary>
+
+Measured side by side on 5,000 households, on the two calibrations of time and memory, [below](#the-command),
+with 100 iterations a solve and a model call counted for each model a target follows. These runs were made
+when every pass still ran to the end of the run, so the times are a little above today's for both methods;
+the model calls and the results are not affected:
+
+| calibration | method | passes | model calls | time | ended with |
+| --- | --- | --- | --- | --- | --- |
+| work modes (5 shifts, 20 rows) | `newton` | 2 | 20 | 42 s | 20 of 20 rows inside |
+| | `spsa` | 6 | 2,026 | 406 s | 20 of 20 rows inside |
+| | `spsa`, `per_parameter` | 2 | 428 | 97 s | 20 of 20 rows inside |
+| modes and distance (8 shifts, 26 rows) | `newton` | 2 | 42 | 47 s | 26 of 26 rows inside |
+| | `spsa` | 2 | 1,236 | 290 s | 17 of 26, the furthest gap at 4.5 tolerances |
+| | `spsa`, `per_parameter` | 2 | 1,254 | 296 s | 12 of 26, the furthest gap at 5.4 tolerances |
+| | `spsa`, `per_parameter`, `first_step: 0.02`, `c: 0.02` | 6 | 3,063 | 705 s | 25 of 26, the furthest gap at 1.3 tolerances |
+
+SPSA as it comes meets the mode shares and not the joint case: a first step of 0.1 suits a mode constant and
+is several times what a distance coefficient needs (these moved by 0.02 to 0.07), and the two joint runs
+stopped after their second solve found nothing nearer. With the step and the nudge set by hand to the size
+of the distance shifts it comes to within 1.3 tolerances in six passes. `newton` needs no such setting,
+because it measures what each shift does before it moves.
+
+</details>
+
 ## The command
 
 ```console
-$ choicegraph calibrate NAME [PROJECT] [--option key=value] [--passes N]
-                                       [--name RUN] [--cores N]
+$ choicegraph calibrate NAME [PROJECT] [--passes N] [--name RUN] [--cores N]
+              [--sample 10%] [--inputs FOLDER] [--skims PATH] [--option key=value]
 $ choicegraph calibrate NAME [PROJECT] --accept [--name RUN]
 $ choicegraph lint [PROJECT] --calibration NAME
 ```
 
-The passes and the saved run take the project's options and `--option`, as `choicegraph run` does. A
-calibration on a sample of households (`--option households=10%`) is a calibration of that sample.
+`--sample`, `--inputs`, `--skims` and `--option` are those of [`choicegraph run`](cli.md#run), for the passes and for the
+run that is saved. The project's own settings, in `project.yaml` and `local.yaml`, hold for a calibration too.
 
-It stops when every fitted target row is inside its tolerance, and otherwise when the solve expects no real
-gain from another pass, when two passes in a row got no nearer, or at `passes:`. The best pass is the one kept,
-and the last line of the output says which reason it was.
+A calibration stops when every fitted target row is inside its tolerance. Otherwise it stops when the solve expects no
+real gain from another pass, when two passes in a row got no nearer, or at `passes:`. The best pass is kept, and the
+output says which reason it was.
 
-### Time and memory
+<details>
+<summary>Time and memory</summary>
+
+Measured on 2026-12-21, before the setting files moved; the work modes run above now takes 33 s without `watch:`.
 
 Measured on a 4 core cloud machine, the MTC region's zones, no shadow pricing, invented targets:
 
@@ -688,7 +738,30 @@ two summaries then), and 130 s now. `watch:` takes the saving away for a calibra
 the first pass then runs to the end for the values before: the work modes calibration, which watches all
 tours' modes, took 116 s before and 122 s now. A calibration that needs more passes gains more.
 
+</details>
+
+## Is a gap real, or chance?
+
+A calibration fits **expected** values, worked out from the models' probabilities. The saved run is one set of random
+draws, so its values differ a little from the fitted ones. In the joint example above all 26 rows are inside, and in the
+saved run 25 are: one drive alone share was drawn 1.1 points under its target. The smaller the
+sample, the larger this noise, and calibrating again does not remove it.
+
+To see how much a summary moves by chance, run the calibrated model with several seeds and compare. `compare` then gives
+[the range each change lies in](scenarios.md#is-the-change-real-or-chance):
+
+```console
+$ choicegraph run --seeds 5
+$ choicegraph run --scenario work_modes --seeds 5
+$ choicegraph compare work_modes
+```
+
+The `noise` column of `outputs/<package>/targets/` says for one run how large the drawing noise of a share is.
+
 ## How it works
+
+<details>
+<summary>The six steps of a calibration</summary>
 
 1. **A checkpoint.** The project runs to the first step that reads a file the shifts change, and is saved
    there. Every pass starts from it, with the same seed, so the steps before it run once.
@@ -706,12 +779,19 @@ tours' modes, took 116 s before and 122 s now. A calibration that needs more pas
 6. **The end of the run.** The pass that is kept runs on from where it stopped to the end of the run, and is
    saved. When an earlier pass is the one kept, its shifts are run once more from the checkpoint to the end.
 
+</details>
+
 ## Limitations
 
-- **A fitted summary's table must be the model's chooser table.** Tour mode shares of `tours` can be fitted;
-  trips by the mode of their tour cannot yet, nor a summary of households that counts their members' choices. A
-  fitted target with no model behind it is an error; lint names it. `objective: false` reports such a target
-  without fitting it.
+- **A fitted summary's table must be the model's chooser table.** Tour mode shares of `tours` can be fitted. Trips by the
+  mode of their tour cannot. Lint names a target that cannot be fitted; `objective: false` reports it without fitting.
+- **Road times are held.** There is no calibration to counts, vehicle distance or matrices yet.
+- **Not estimation.** The shifts are fitted to aggregate targets, with no standard errors. Many shifts against few target
+  rows fit noise: keep shifts fewer than target rows, and set limits.
+
+<details>
+<summary>The other limitations</summary>
+
 - **Models a call cannot stand in for** count as the run drew them and cannot be fitted on their own: models
   that choose in rounds, destination models without `sample:`, models run by an extension kind that is not a
   plain model step, and models inside a loop (use `run: {flow: NAME}`).
@@ -723,11 +803,6 @@ tours' modes, took 116 s before and 122 s now. A calibration that needs more pas
   measured.
 - **A choice that a later step changes** needs more passes, and may have rows no shift can reach: the rows the
   step changed keep the value it gave them. On 5,000 households, school tour modes with escorting took 5 passes.
-- **Expected, not drawn.** The calibration brings the expected summaries to the targets. The saved run's drawn
-  values differ by drawing noise, which is large on a small sample; the `noise` column of
-  `outputs/<package>/targets/` says how large for a share.
-- **Road times are held.** There is no calibration to counts, vehicle distance or matrices yet, which need the
-  assignment in each pass.
 - **Python summaries, and `min` and `max`,** cannot be fitted (they can be watched, or reported with
   `objective: false`).
 - **Only the methods here.** A target that no model's probabilities give (any formula of the final tables)
@@ -738,5 +813,5 @@ tours' modes, took 116 s before and 122 s now. A calibration that needs more pas
   reached.
 - **One process.** The passes do not run in [blocks](workers-memory-chunks.md) or on several worker
   processes, so a pass needs the memory of a run in one piece and of its saved choice log.
-- **Not estimation.** The shifts are fitted to aggregate targets with no standard errors. Many shifts against
-  few target rows will fit noise; keep shifts fewer than target rows and set limits.
+
+</details>

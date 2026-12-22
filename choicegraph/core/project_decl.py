@@ -27,9 +27,9 @@ from .decl import (
     load_package,
 )
 from . import constants as constants_file
-from . import extends, scenarios, step_changes
+from . import coefficient_rows, extends, scenarios, step_changes
 from . import options as project_options
-from .options import KERNELS_OPTION
+from .options import KERNELS_OPTION, SAMPLE_OPTION
 from .constants import Constants
 from .scenarios import Scenario
 from .extends import Layer
@@ -37,7 +37,7 @@ from .extensions import package_roots
 from ..yaml_lines import at_file, key_lines
 from .inputs import InputDecl, parse_inputs
 from .outputs import Outputs, parse_outputs
-from .runplan import DEFAULT_FLOW, LoopEntry, RunEntry, parse_flows
+from .runplan import DEFAULT_FLOW, RunEntry, packages_of, parse_flows
 from .skip import NONE as NO_SKIP, OPTION as SKIP_OPTION, SkipLimit, parse_skip_limit
 from .reasons import (
     NONE,
@@ -56,8 +56,8 @@ class ProjectDecl:
     packages: list[str]
     seed: int
     data: str | None
-    options: dict = field(default_factory=dict)
-    run: list[RunEntry] | None = None  # run: of the chosen flow: packages, stages and loops, in order (None: left out)
+    options: dict = field(default_factory=dict)  # options:, and sample, inputs and skims (core.options)
+    run: list[RunEntry] | None = None  # the chosen flow: packages, stages and loops, in order
     chunk_mb: float | None = DEFAULT_CHUNK_MB  # memory budget of each model step, in MB (None: one chunk)
     skims: Entry | None = None  # the run's skim store, as parse_catalog reads skims:
     reasons: Reasons = NONE  # log: reasons: whose reasons the choice log keeps
@@ -66,7 +66,7 @@ class ProjectDecl:
     checkpoint: Checkpoint = field(default_factory=Checkpoint)  # checkpoints a run writes as it goes
     skip_failed_households: SkipLimit = NO_SKIP  # households a run may skip when a chooser has no alternative
     option_sources: dict = field(default_factory=dict)  # option name -> project.yaml or local.yaml
-    inputs: dict[str, InputDecl] = field(default_factory=dict)  # inputs: which file fills which table
+    inputs: dict[str, InputDecl] = field(default_factory=dict)  # which file fills which table
     # where project.yaml, packages/ and the input adapter are read: the project folder, or the config/ a saved
     # run keeps of them (root is then the project folder its inputs are read from)
     config: Path = None  # type: ignore[assignment]  # set to root by __post_init__
@@ -78,13 +78,15 @@ class ProjectDecl:
     flow: str = DEFAULT_FLOW  # the flow of run: this project runs (--flow; default: the first one written)
     flows: dict = field(default_factory=dict)  # every flow of run: by name, in order (None entries: left out)
     heartbeat: float | None = (
-        None  # heartbeat: seconds between the lines a block says while a step runs long (core.progress)
+        None  # heartbeat: seconds between the lines a run in blocks says how far it is (core.progress)
     )
     cores: int | None = None  # cores: the cores the run may use, threads and processes (_cores), None: every core
     constants: Constants = field(default_factory=Constants)  # constants.yaml of the project and its parents: c.name
     scenario: Scenario | None = None  # --scenario: scenarios/<name>.yaml, already applied to the fields above
     # steps: of project.yaml, {package: {step label: change}} (None takes the step out), applied to the packages (core.step_changes)
     step_changes: dict[str, dict[str, dict | None]] = field(default_factory=dict)
+    # coefficients: of project.yaml and the projects it extends, model -> its CSVs of changed rows (core.coefficient_rows)
+    changed_rows: coefficient_rows.Rows = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if self.config is None:
@@ -109,12 +111,18 @@ class ProjectDecl:
 
     @classmethod
     def load(
-        cls, root: str | Path, config: str | Path | None = None, flow: str | None = None, scenario: str | None = None
+        cls,
+        root: str | Path,
+        config: str | Path | None = None,
+        flow: str | None = None,
+        scenario: str | None = None,
+        seed: int | None = None,
     ) -> "ProjectDecl":
         """The project at `root`. config: read project.yaml, packages/ and the adapter from this folder
         instead (a saved run's config/); relative paths and the inputs still resolve from root.
         flow: which of project.yaml's flows of run: to take (None: the first one written).
-        scenario: the name of a file of scenarios/ to apply over project.yaml and local.yaml (core.scenarios)."""
+        scenario: the name of a file of scenarios/ to apply over project.yaml and local.yaml (core.scenarios).
+        seed: the seed of the random draws, over project.yaml's (run --seed)."""
         root = Path(root)
         config = Path(config) if config is not None else root
         path = config / "project.yaml"
@@ -123,8 +131,10 @@ class ProjectDecl:
         with at_file(path):
             resolved = extends.resolve(config)  # project.yaml over the projects it extends
             raw = resolved.raw
-            packages = list(raw.get("packages") or [])
+            if "packages" in raw:
+                raise SpecError("packages: run: is the only list of packages now; delete packages:")
             flows = parse_flows(raw.get("run"))
+            packages = packages_of(flows)
             name = flow or next(iter(flows))
             if name not in flows:
                 near = difflib.get_close_matches(name, list(flows), n=3)
@@ -138,33 +148,27 @@ class ProjectDecl:
             options = dict(raw.get("options") or {})
             declared = set(options)
             sources = {k: resolved.origins.get(f"options.{k}", "project.yaml") for k in options}
-            here = local.read(config, options)  # this machine's options win over project.yaml's
+            project_options.refuse_settings(options, "project.yaml: options")
+            if raw.get(SAMPLE_OPTION) is not None:
+                options[SAMPLE_OPTION] = raw[SAMPLE_OPTION]
+                sources[SAMPLE_OPTION] = resolved.origins.get(SAMPLE_OPTION, "project.yaml")
+            here = local.read(config, declared)  # this machine's options win over project.yaml's
             options.update(here.options)
             sources.update(dict.fromkeys(here.options, "local.yaml"))
             inputs, skims, constants = raw.get("inputs"), raw.get("skims"), constants_file.load(resolved.chain)
             chosen = scenarios.read(resolved.chain, scenario) if scenario else None
             if chosen is not None:  # over project.yaml and local.yaml; --option still wins
-                scenarios.check_options(chosen, inputs or {})
                 parse_inputs(chosen.inputs, chosen.label)  # an error names the scenario's file
                 options.update(chosen.options)
                 sources.update(dict.fromkeys(chosen.options, chosen.label))
                 inputs = {**(inputs or {}), **chosen.inputs} if chosen.inputs else inputs
                 skims = chosen.skims if chosen.skims is not None else skims
                 constants = scenarios.apply_constants(constants, chosen)
-            for entries in flows.values():  # every flow names packages of the project, not only the chosen one
-                for entry in entries or ():
-                    for ref in entry.steps if isinstance(entry, LoopEntry) else (entry,):
-                        if ref.package not in packages:
-                            near = difflib.get_close_matches(ref.package, packages, n=3)
-                            raise SpecError(
-                                f"project.yaml: run: names package {ref.package!r}, which is not under packages:"
-                                + (f"; closest: {', '.join(near)}" if near else f"; packages: {', '.join(packages)}")
-                            )
             decl = cls(
                 raw.get("name", root.name),
                 root,
                 packages,
-                int(raw.get("seed", 0)),
+                int(raw.get("seed", 0)) if seed is None else seed,
                 raw.get("data"),
                 options,
                 run,
@@ -179,7 +183,7 @@ class ProjectDecl:
                 parse_inputs(inputs, "project.yaml"),
                 config,
                 resolved.chain,
-                resolved.origins,
+                resolved.origins if seed is None else {**resolved.origins, "seed": "--seed"},
                 parse_memory(raw.get("memory"), "project.yaml"),
                 flow=name,
                 flows=flows,
@@ -188,6 +192,7 @@ class ProjectDecl:
                 constants=constants,
                 scenario=chosen,
                 step_changes=step_changes.parse(raw.get(step_changes.KEY), packages),
+                changed_rows=resolved.rows,
             )
         if chosen is not None and chosen.options:
             base = replace(decl, options={k: v for k, v in options.items() if k in declared})
@@ -198,7 +203,19 @@ class ProjectDecl:
         """One of the project's packages, its files looked up along the chain and its steps changed as
         project.yaml's steps: says."""
         changes = self.step_changes.get(name)
-        return load_package(package_roots(self.folders, name), changes, self._added(name, changes or {}))
+        rows = self.coefficient_rows
+        pkg = load_package(package_roots(self.folders, name), changes, self._added(name, changes or {}))
+        if rows:
+            pkg.changed = coefficient_rows.apply(rows, pkg)
+        return pkg
+
+    @property
+    def coefficient_rows(self) -> coefficient_rows.Rows:
+        """The coefficient rows changed over the packages' CSVs: project.yaml's, and the scenario's over them."""
+        out = dict(self.changed_rows)
+        for model, file in (self.scenario.rows if self.scenario is not None else {}).items():
+            out[model] = [*out.get(model, []), file]
+        return out
 
     def _added(self, package: str, changes: dict) -> dict[str, tuple[str, int | None]]:
         """{label: (file, line)} of each step that project.yaml's steps: adds to `package`, for the graph and lint."""
@@ -210,14 +227,18 @@ class ProjectDecl:
             file = files.get(
                 self.origins.get(f"{step_changes.KEY}.{package}.{label}", ""), self.chain[0].folder / "project.yaml"
             )
-            line = key_lines(file.read_text()).get((step_changes.KEY, f"{package}.{label}")) if file.exists() else None
-            out[label] = (str(file), line)
+            lines = key_lines(file.read_text()) if file.exists() else {}
+            full = (step_changes.KEY, f"{package}.{label}")  # as <package>.<step>, or by its name alone
+            out[label] = (str(file), lines.get(full) or lines.get((step_changes.KEY, label)))
         return out
 
     def declarations(self, packages: list[str] | None = None) -> Declarations:
         decl = Declarations(constants=self.constants)
         for name in packages or self.packages:
             decl.add(self.load_package(name))
+        if set(decl.packages) == set(self.packages):
+            for problem in coefficient_rows.unknown(self.coefficient_rows, decl.packages):
+                raise SpecError(problem)
         return decl
 
 

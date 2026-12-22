@@ -13,13 +13,11 @@ from choicegraph.spec import SpecError
 from test_ext_activitysim_shadow import TARGETS, counts, make
 
 
-def core(tmp_path, with_="{shadow_pricing: {method: expected}}", sample=True):
+def core(tmp_path, solve="method: expected", sample=True):
     """The project with a core step (no kind) that links each worker to the zone chosen."""
-    proj = make(tmp_path)
+    proj = make(tmp_path, solve)
     pkg = proj / "packages" / "work"
     step = "  - model: models/workplace_location.yaml\n    link: workplace_zone_id\n"
-    if with_ is not None:
-        step += f"    with: {with_}\n"
     (pkg / "package.yaml").write_text(f"package: work\nsteps:\n{step}")
     if not sample:
         spec = pkg / "models" / "workplace_location.yaml"
@@ -39,7 +37,7 @@ def test_expected_brings_each_zones_share_to_its_supply(tmp_path, sample):
     want = shares(TARGETS)
     # the pull toward zone 5 is priced away: each zone's share within sampling noise of its supply's
     assert np.all(np.abs(shares(got) - want) <= 0.04), shares(got)
-    plain, _ = counts(core(tmp_path / "plain", with_=None, sample=sample))
+    plain, _ = counts(core(tmp_path / "plain", solve="", sample=sample))
     assert plain[:, 4].sum() > 2 * TARGETS[:, 4].sum()
     table = cg.results["workplace_location"].shadow
     assert set(table["method"]) == {"expected"} and table["converged"].all()
@@ -74,19 +72,51 @@ def test_with_no_sample_the_prices_are_the_same_whatever_the_seed(tmp_path):
 
 
 def test_the_location_kind_runs_the_expected_method_too(tmp_path):
-    got, cg = counts(make(tmp_path, "{shadow_pricing: {method: expected}}"))
+    got, cg = counts(make(tmp_path, "method: expected"))
     assert np.all(np.abs(shares(got) - shares(TARGETS)) <= 0.04)
     assert set(cg.results["workplace_location"].shadow["method"]) == {"expected"}
 
 
+@pytest.mark.parametrize("balance", ["match", "ceiling"])
+def test_segments_with_the_same_supply_share_one_price_per_zone(tmp_path, balance):
+    """Both segments compete for the same jobs and only the first is pulled to zone 5: the zones' totals are held
+    to the jobs, and the first segment still has more of zone 5 than the second."""
+    from test_ext_activitysim_shadow import TARGET
+
+    jobs = np.array([200.0, 300.0, 400.0, 100.0, 100.0])
+    scale = 1 if balance == "match" else 1000 / jobs.sum() * 1.2  # as a cap: a little more room than workers
+
+    def shared(proj):
+        spec = proj / "packages" / "work" / "models" / "workplace_location.yaml"
+        for path in (spec, spec.with_name("workplace_location_sample.yaml")):
+            text = path.read_text().replace(TARGET, "(dest.jobs1 * 2 - dest.jobs1 * dest.pull)")
+            path.write_text(text.replace("p.pull * dest.pull", "p.pull * dest.pull * (chooser.seg == 1)"))
+        text = spec.read_text().replace("  supply: ", f"  supply: {scale} * ")
+        spec.write_text(text.replace("shadow_pricing:\n", f"shadow_pricing:\n  balance: {balance}\n"))
+        return proj
+
+    got, cg = counts(shared(core(tmp_path, sample=False)))
+    zones = got.sum(axis=0)
+    if balance == "match":
+        assert np.all(np.abs(zones / 1000 - jobs / jobs.sum()) <= 0.04), zones
+    else:
+        cap = scale * jobs
+        assert np.all(zones <= cap + 3 * np.sqrt(cap)), (zones, cap)
+    by = shares(got)
+    assert by[0, 4] > 2 * by[1, 4], by
+    table = cg.results["workplace_location"].shadow
+    assert table["converged"].all() and table.height == 10
+    one, two = (table.filter(pl.col("segment") == s)["value"].to_numpy() for s in ("1", "2"))
+    assert np.array_equal(one, two) and one[4] < 0
+
+
 def test_words_that_say_what_to_do(tmp_path):
     with pytest.raises(SpecError, match="name kind: activitysim.location"):
-        counts(core(tmp_path / "a", with_="{shadow_pricing: {method: ctramp}}"))
-    with pytest.raises(SpecError, match="unknown keys"):
-        counts(core(tmp_path / "b", with_="{shadow_pricing: {method: expected, percent_tolerance: 5}}"))
-    # the expected method is opt-in: a model step says so
-    with pytest.raises(SpecError, match="opt-in: say method: expected"):
-        counts(core(tmp_path / "c", with_="{shadow_pricing: {}}"))
+        counts(core(tmp_path / "a", solve="method: ctramp"))
+    with pytest.raises(SpecError, match="does not take"):
+        counts(core(tmp_path / "b", solve="method: expected, percent_tolerance: 5"))
+    with pytest.raises(SpecError, match="max_iterations need method:"):
+        counts(core(tmp_path / "c", solve="max_iterations: 5"))
 
 
 def test_a_model_with_no_sample_too_big_to_hold_is_told_to_sample(tmp_path, monkeypatch):
@@ -123,7 +153,7 @@ def test_ceiling_holds_zone_5_to_its_supply_and_leaves_the_rest_alone(tmp_path, 
         return proj
 
     got, cg = counts(ceiling(core(tmp_path, sample=sample)))
-    plain, _ = counts(ceiling(core(tmp_path / "plain", with_=None, sample=sample)))
+    plain, _ = counts(ceiling(core(tmp_path / "plain", solve="", sample=sample)))
     cap = 2 * TARGETS[:, 4]
     assert np.all(plain[:, 4] > cap * 1.2), plain[:, 4]
     # zone 5 comes down to its supply, within noise; no other zone is near its supply, so none has a price
@@ -138,7 +168,7 @@ def test_ceiling_holds_zone_5_to_its_supply_and_leaves_the_rest_alone(tmp_path, 
 def test_activitysim_methods_take_only_match(tmp_path):
     from test_ext_activitysim_shadow import TARGET
 
-    proj = make(tmp_path, "{shadow_pricing: {method: ctramp}}")
+    proj = make(tmp_path, "method: ctramp")
     spec = proj / "packages" / "work" / "models" / "workplace_location.yaml"
     spec.write_text(spec.read_text().replace(f"  supply: {TARGET}\n", f"  supply: {TARGET}\n  balance: ceiling\n"))
     with pytest.raises(SpecError, match="needs method: expected"):

@@ -85,9 +85,7 @@ STEPS = """
 def make(tmp_path, od=OD, with_="{origins: poe, home: home_zone}", probs=PROBS, seed=1, sample=None, extra=""):
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text(
-        f"packages: [travel]\nseed: {seed}\ndata: data.py:build\nrun: [travel]\n{extra}"
-    )
+    (tmp_path / "project.yaml").write_text(f"seed: {seed}\ndata: data.py:build\nrun: [travel]\n{extra}")
     (tmp_path / "data.py").write_text(f"ZONES = {ZONES!r}\n" + DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
     if sample:

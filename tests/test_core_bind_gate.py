@@ -76,7 +76,7 @@ def test_extensions_bind_only_where_listed():
 
 KIND = """
 from choicegraph.core.choice import run_named
-from choicegraph.core.extensions import Kind
+from choicegraph.core.extensions import Kind, never
 
 
 def _choose(step, compiled, choosers, data):
@@ -106,7 +106,7 @@ def together(step, model, compiled):
     return _choose(step, compiled, choosers, data)
 
 
-KINDS = {name: Kind(run=f) for name, f in {"alone": alone, "chunked": chunked, "together": together}.items()}
+KINDS = {name: Kind(run=f, meets=never) for name, f in {"alone": alone, "chunked": chunked, "together": together}.items()}
 """
 
 

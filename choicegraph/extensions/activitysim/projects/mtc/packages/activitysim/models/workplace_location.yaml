@@ -1,5 +1,3 @@
-step: {with: {shadow_pricing: {method: simulation, max_iterations: 10, fail_threshold: 1}}}
-
 model: workplace_location
 unit: persons
 filter: chooser.is_worker
@@ -9,6 +7,9 @@ coefficients: workplace_location.csv
 logsums: {tour_mode_choice: tour_mode_choice.yaml}
 sample: {size: 30, spec: workplace_location_sample.yaml, cap_at_available: true}
 shadow_pricing:         # employment less 10% external workers
+  method: simulation
+  max_iterations: 10
+  fail_threshold: 1
   segment: chooser.income_segment
   supply: dest.TOTEMP * 0.9
 

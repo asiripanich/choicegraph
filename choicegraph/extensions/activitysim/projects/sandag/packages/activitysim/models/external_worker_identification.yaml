@@ -1,5 +1,4 @@
-step:
-  as: {is_external_worker: work_external}
+as: {is_external_worker: work_external}
 
 # The constant for years before 2021 (PRE_COVID) is left out. So is coef_part_time: ABM3 compares a true or false
 # column with the text 'TRUE', so its term is always 0.

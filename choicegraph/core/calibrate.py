@@ -48,9 +48,9 @@ import polars as pl
 
 from .. import coef_edit
 from ..data import DataError
-from ..engine import ALT_COLUMN, KEY_SEP, CompiledModel
+from ..engine import ALT_COLUMN, KEY_SEP, CompiledModel, index_patterns
 from ..spec import ChoiceModel, SpecError
-from . import calibration, depends, summaries
+from . import calibration, coefficient_rows, depends, runs, summaries
 from . import expr as cexpr
 from .calibration import Calibration, Shift
 from .calibration_solve import SMALL, Solved, SpsaState, log_ratio, loss, solve, spsa
@@ -64,7 +64,7 @@ if TYPE_CHECKING:
     from .graph import SystemGraph
     from .project import Project
 
-FOLDER = "calibration"  # runs/<name>/calibration/: what the calibration did
+FOLDER = runs.CALIBRATION  # runs/<name>/calibration/: what the calibration did
 GAIN = 0.01  # a rerun is worth it when the solve expects this share less of the squared gaps
 CHANCE = 4  # standard errors a drawn value may be off its expected one by before something else must have changed it
 KEPT = 6  # sets of probabilities a call keeps for the shift values tried last
@@ -161,7 +161,7 @@ def drivers(project: Any, wanted: dict[str, Summary]) -> tuple[dict[str, list[Dr
                     bool(model.alternatives_from),
                     # prices found by simulation shut the zones that filled up, after most choosers had chosen
                     # with them open: the first choice, with no prices, is the nearer stand-in for the run
-                    ((options.get("with") or {}).get("shadow_pricing") or {}).get("method") != "simulation",
+                    (options.get("shadow_pricing") or {}).get("method") != "simulation",
                 )
             )
     return out, list(dict.fromkeys(notes))
@@ -605,8 +605,6 @@ class Plan:
 
 def plan(project: Any, cal: Calibration) -> Plan:
     """Check a calibration against the project and say what it will do. Raises SpecError on what cannot run."""
-    from .project import coefficient_files
-
     steps = {step.label: (position, pkg, step) for position, pkg, step in _model_steps(project)}
     tables: dict[str, pl.DataFrame] = {}
     files: dict[str, Path] = {}
@@ -616,7 +614,7 @@ def plan(project: Any, cal: Calibration) -> Plan:
         compiled = project.compiled(steps[model][2])[1]
         if isinstance(compiled, CompiledModel) and compiled.spec.coefficients:
             tables[model] = compiled.coefficients
-            files[model] = Path(compiled.spec.coefficients).resolve()
+            files[model] = project.own_file(compiled.spec.coefficients)
     found, notes = calibration.shifts(cal, tables)
     by_file: dict[Path, str] = {}
     for model, path in files.items():
@@ -633,7 +631,7 @@ def plan(project: Any, cal: Calibration) -> Plan:
     first_read: dict[Path, int] = {}  # each changed file -> the place in the run of the first step that reads it
     for position, pkg, step in _model_steps(project):
         compiled = project.compiled(step)[1]
-        read = changed & set(coefficient_files(compiled))
+        read = changed & set(project.coefficient_files(compiled))
         if read:
             readers.append((position, f"{pkg.name}.{step.label}"))
         for path in read:
@@ -907,8 +905,6 @@ class Pass:
     the matched summaries as functions of those calls' probabilities."""
 
     def __init__(self, project: "Project", at: Plan, values: np.ndarray):
-        from .project import coefficient_files
-
         self.project, self.plan, self.x = project, at, np.asarray(values, float).copy()
         t = time.perf_counter()
         apart = set(at.later) - at.follows  # what a later step did to the choice is told row by row
@@ -928,7 +924,7 @@ class Pass:
         self._reach = {
             name: np.array(
                 [
-                    bool({at.files[c.model] for c in shift.cells} & set(coefficient_files(call.compiled)))
+                    bool({at.files[c.model] for c in shift.cells} & set(project.coefficient_files(call.compiled)))
                     for shift in at.shifts
                 ]
             )
@@ -998,7 +994,7 @@ class Pass:
             if key not in kept:
                 moved = np.where(reach, x, self.x)
                 rows = self.plan.rows_by_file(moved, every=True)
-                new = _with_rows(call.compiled, rows)
+                new = _with_rows(self.project, call.compiled, rows)
                 changed = coef_edit.changed_names(call.compiled.coefficients, new.coefficients)
                 kept[key] = call._again(new, changed)._bound.probabilities()
                 self.evaluations += 1
@@ -1031,10 +1027,10 @@ def _drawn(project: "Project") -> dict[str, pl.DataFrame]:
     return {name: t for tables in project.summaries_by_package().values() for name, t in tables.items()}
 
 
-def _with_rows(compiled, rows):
-    from .project import with_rows_all
+def _with_rows(project, compiled, rows):
+    from .project import with_rows
 
-    return with_rows_all(compiled, rows)
+    return with_rows(project, compiled, rows)
 
 
 def _walk(
@@ -1123,7 +1119,7 @@ def run(
 ) -> Result:
     """Calibrate: see the module's note. decl: the project (ProjectDecl, no scenario); work: a folder for the
     checkpoint and each pass's files, cleared at the end; into: the folder the full run at the end writes to, the
-    one it is then saved in (left out: a folder of work); options: the run's options (households=...)."""
+    one it is then saved in (left out: a folder of work); options: the run's options (sample=...)."""
     from .project import SAVED_RUN_OPTION, Project
 
     run_name = run_id or cal.name  # the scenario says which run it came from, for --accept
@@ -1351,6 +1347,7 @@ def write(result: Result, folder: Path) -> Path:
     from .calibration_report import page
 
     at = result.plan
+    shown = file_of(result.project, at)
     out = Path(folder) / FOLDER
     out.mkdir(parents=True, exist_ok=True)
     shifts = pl.DataFrame(
@@ -1369,7 +1366,7 @@ def write(result: Result, folder: Path) -> Path:
             (
                 s.name,
                 c.model,
-                _shown(at.files[c.model], result.project),
+                shown(c),
                 c.name,
                 c.index,
                 c.alt,
@@ -1383,9 +1380,7 @@ def write(result: Result, folder: Path) -> Path:
         orient="row",
     )
     cells.write_csv(out / "cells.csv")
-    calibration.table(
-        at.shifts, {model: _shown(path, result.project) for model, path in at.files.items()}, at.linked, at.link_shown
-    ).write_csv(out / "parameters.csv")
+    calibration.table(at.shifts, shown, at.linked, at.link_shown).write_csv(out / "parameters.csv")
     # the fitted rows from probabilities, then the rows only reported, as the full runs drew them
     reported = [
         (r, r.values(result.drawn_before.get(r.name)), r.values(result.drawn_after.get(r.name))) for r in at.reported
@@ -1465,86 +1460,170 @@ def write(result: Result, folder: Path) -> Path:
     return out
 
 
-def _shown(path: Path, project: "Project") -> str:
-    """A coefficients file as cells.csv names it: from the project's folder when it is inside it."""
-    root = project.decl.config.resolve()
+def file_of(project: "Project", at: Plan) -> Callable[[calibration.Cell], str]:
+    """The file that gives a cell its value, as cells.csv names it: the CSV of changed rows project.yaml's
+    `coefficients:` names, for a cell it gives, else the model's coefficients file."""
+    given = _given(project)
+
+    def shown(cell: calibration.Cell) -> str:
+        path = at.files[cell.model]
+        row = given.get(path, {}).get((cell.name, _joined(cell.index, cell.alt)))
+        return _shown(path if row is None else row.source, project.decl)
+
+    return shown
+
+
+def _given(project: "Project") -> dict[Path, dict[tuple[str, str], coefficient_rows.Given]]:
+    """The rows project.yaml's `coefficients:` changes, by the package's own coefficients file."""
+    out = {}
+    for pkg in project.declarations.packages.values():
+        for rel, rows in coefficient_rows.given(project.decl.changed_rows, pkg).items():
+            found = pkg.find(rel)
+            if found is not None:
+                out[found.resolve()] = rows
+    return out
+
+
+def _joined(index: str, alt: str) -> str:
+    """A cell's place as a CSV of changed rows writes it: the index, with the alternative last."""
+    return KEY_SEP.join(k for k in (index, alt) if k)
+
+
+def _shown(path: Path, decl) -> str:
+    """A file from the project's folder when it is inside it."""
+    root = decl.config.resolve()
     return str(path.relative_to(root)) if path.is_relative_to(root) else str(path)
 
 
 # ---------------------------------------------------------------------------- accept
 def accept(decl, cal: Calibration, run_folder: Path) -> list[str]:
-    """Write the cells a calibration moved into the coefficient files, and take its scenario away. The cells are
-    read from the run's calibration/cells.csv; a cell whose value is no longer the one the calibration started
-    from is refused, with nothing written. A file of an installed extension or of a project this one extends is
-    copied into the project first, where its package's files go. Returns what was done, a line each."""
+    """Make the cells a calibration moved the project's own, and take its scenario away. A cell of a CSV in the
+    project's folder is written there. A cell of an installed extension's CSV, or of a project this one extends, goes
+    to a CSV of changed rows that project.yaml's `coefficients:` names (core.coefficient_rows), and so does a cell
+    those rows give already. The cells are read from the run's calibration/cells.csv; a cell whose value is no longer
+    the one the calibration started from is refused, with nothing written. Returns what was done, a line each."""
     from .project import Project
 
+    said = f"calibrate {cal.name} --accept"
     cells_file = Path(run_folder) / FOLDER / "cells.csv"
     if not cells_file.is_file():
-        raise SpecError(
-            f"calibrate {cal.name} --accept: {run_folder} has no {FOLDER}/cells.csv; run "
-            f"`choicegraph calibrate {cal.name}` first"
-        )
+        raise SpecError(f"{said}: {run_folder} has no {FOLDER}/cells.csv; run `choicegraph calibrate {cal.name}` first")
     scenario = calibration.scenario_file(decl.root, cal.name)
     if not calibration.ours(scenario):
         raise SpecError(
-            f"calibrate {cal.name} --accept: the project has no scenarios/{cal.name}.yaml written by the "
+            f"{said}: the project has no scenarios/{cal.name}.yaml written by the "
             f"calibration: its shifts were accepted already, or it moved nothing"
         )
     made_by, run_name = calibration.run_of(scenario), Path(run_folder).name
     if made_by != run_name:
         again = "" if made_by == cal.name else f" --name {made_by}"
         raise SpecError(
-            f"calibrate {cal.name} --accept: scenarios/{cal.name}.yaml holds the shifts of the run {made_by}, not of "
+            f"{said}: scenarios/{cal.name}.yaml holds the shifts of the run {made_by}, not of "
             f"{run_name}; accept that one (`choicegraph calibrate {cal.name} --accept{again}`), or calibrate again"
         )
     cells = pl.read_csv(
         cells_file, schema_overrides={"index": pl.String, "alt": pl.String, "name": pl.String, "model": pl.String}
     ).with_columns(pl.col("index").fill_null(""), pl.col("alt").fill_null(""))
     light = Project(decl, None, build=False)
-    steps = {step.label: (pkg, step) for _, pkg, step in _model_steps(light)}
-    lines, edits = [], []
-    for (model,), part in cells.group_by(["model"], maintain_order=True):
+    steps = {step.label: step for _, _, step in _model_steps(light)}
+    own, given = decl.config.resolve(), _given(light)
+    top = own / "project.yaml"
+    texts: dict[Path, bytes] = {}  # every file's new text, made before any is written
+    lines: list[str] = []
+    for (name,), part in cells.group_by(["model"], maintain_order=True):
+        model = str(name)
         if model not in steps:
-            raise SpecError(f"calibrate {cal.name} --accept: the run has no model {model} any more")
-        pkg, step = steps[str(model)]
-        compiled = light.compiled(step)[1]
-        path = Path(compiled.spec.coefficients).resolve()
+            raise SpecError(f"{said}: the run has no model {model} any more")
+        compiled = light.compiled(steps[model])[1]
+        path = light.own_file(compiled.spec.coefficients)
         now = {
             (r["name"], r["index"] or "", r[ALT_COLUMN] or ""): r["value"]
             for r in compiled.coefficients.iter_rows(named=True)
         }
-        moved = part.filter((pl.col("after") - pl.col("before")).abs() > 0)
-        for r in moved.iter_rows(named=True):
-            have = now.get((r["name"], r["index"], r["alt"]))
+        in_file: list[dict] = []
+        in_rows: list[dict] = []
+        for r in part.filter((pl.col("after") - pl.col("before")).abs() > 0).iter_rows(named=True):
+            have, at = now.get((r["name"], r["index"], r["alt"])), _joined(r["index"], r["alt"])
             if have is None or abs(have - r["before"]) > 1e-9 * max(1.0, abs(r["before"])):
-                keys = KEY_SEP.join(k for k in (r["index"], r["alt"]) if k)
                 raise SpecError(
-                    f"calibrate {cal.name} --accept: {path.name}: {r['name']}[{keys}] is {have} now, not the "
+                    f"{said}: {path.name}: {r['name']}[{at}] is {have} now, not the "
                     f"{r['before']} the calibration started from; run the calibration again"
                 )
-        if moved.height:
-            edits.append((pkg, path, moved))
-    own = decl.config.resolve()
-    texts = [_edited(path, moved) for _, path, moved in edits]  # every file's new text, before any is written
-    for (pkg, path, moved), data in zip(edits, texts):
-        if not path.is_relative_to(own):  # the extension's file, or a parent project's: the project gets its own
-            dest = own / "packages" / pkg.name / pkg.relative(path)
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(path, dest)
-            lines.append(f"copied {path.name} into the project: {dest.relative_to(own)}")
-            path = dest
+            changed = (r["name"], at) in given.get(path, {})
+            (in_file if path.is_relative_to(own) and not changed else in_rows).append(r)
+        if in_file:
+            texts[path] = _edited(path.read_bytes(), path.name, pl.DataFrame(in_file))
+            lines.append(f"{_shown(path, decl)}: {len(in_file)} cells written")
+        if not in_rows:
+            continue
+        mine = {k: g for k, g in given.get(path, {}).items() if g.layer == own}  # this project's own rows of the file
+        there = [r for r in in_rows if (r["name"], _joined(r["index"], r["alt"])) in mine]
+        for source in dict.fromkeys(mine[r["name"], _joined(r["index"], r["alt"])].source for r in there):
+            rows = [
+                {**r, "name": mine[k].written, "index": k[1], "alt": ""}
+                for r in there
+                if mine[k := (r["name"], _joined(r["index"], r["alt"]))].source == source
+            ]
+            texts[source] = _edited(texts.get(source) or source.read_bytes(), source.name, pl.DataFrame(rows))
+            lines.append(f"{_shown(source, decl)}: {len(rows)} rows written")
+        new = [
+            (r["name"], _joined(KEY_SEP.join(keys), r["alt"]), r["after"])
+            for r in in_rows
+            if r not in there
+            for keys in index_patterns(r["index"])
+        ]
+        if not new:
+            continue
+        named = [f for f, at in decl.changed_rows.get(model, []) if Path(at.rpartition(":")[0]).parent.resolve() == own]
+        if named:
+            source, head = named[-1], texts.get(named[-1]) or named[-1].read_bytes()
+        else:
+            source, head = _free(own / coefficient_rows.KEY, model), b"name,index,value\n"
+            texts[top] = coefficient_rows.named(
+                (texts.get(top) or top.read_bytes()).decode("utf-8"), model, source.relative_to(own).as_posix()
+            ).encode("utf-8")
+            lines.append(f"project.yaml: {coefficient_rows.KEY}: names {_shown(source, decl)} for {model}")
+        texts[source] = _added(head, new)
+        lines.append(f"{_shown(source, decl)}: {len(new)} rows added")
+    for path, data in texts.items():
+        path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
-        lines.append(f"{path.relative_to(own)}: {moved.height} cells written")
     calibration.clear_scenario(decl.root, cal.name)
     lines.append(f"scenarios/{cal.name}.yaml taken away: the project itself is calibrated now")
     return lines
 
 
-def _edited(path: Path, moved: pl.DataFrame) -> bytes:
+def _free(folder: Path, model: str) -> Path:
+    """A CSV for the changed rows of a model, that is not there yet."""
+    out, k = folder / f"{model}.csv", 2
+    while out.exists():
+        out, k = folder / f"{model}_{k}.csv", k + 1
+    return out
+
+
+def _added(data: bytes, rows: list[tuple[str, str, float]]) -> bytes:
+    """A CSV of changed rows with these rows at its end, and every line it has as it is."""
+    text = data.decode("utf-8")
+    end = "\r\n" if "\r\n" in text else "\n"
+    lines = text.splitlines()
+    first = next(n for n, line in enumerate(lines) if line.strip() and not line.lstrip().startswith("#"))
+    header = [c.strip().lstrip("\ufeff") for c in next(csv.reader([lines[first]]))]
+    if "index" not in header:  # its rows had no index: give them an empty one
+        header.append("index")
+        for n, line in enumerate(lines[first:], first):
+            if line.strip() and not line.lstrip().startswith("#"):
+                lines[n] = line + (",index" if n == first else ",")
+    for name, index, value in rows:
+        given = {"name": name, "index": index, "value": format(value, ".10g")}
+        buffer = io.StringIO()
+        csv.writer(buffer, lineterminator="").writerow([given.get(c, "") for c in header])
+        lines.append(buffer.getvalue())
+    return (end.join(lines) + end).encode("utf-8")
+
+
+def _edited(data: bytes, file: str, moved: pl.DataFrame) -> bytes:
     """A coefficients CSV with these cells set and every other byte as it is: its line ends, a byte order mark, and
     the comment lines (also those above the header)."""
-    data = path.read_bytes()
     mark = codecs.BOM_UTF8 if data.startswith(codecs.BOM_UTF8) else b""
     lines = data[len(mark) :].decode("utf-8").splitlines(keepends=True)
     written = [n for n, line in enumerate(lines) if line.strip() and not line.lstrip().startswith("#")]
@@ -1571,5 +1650,5 @@ def _edited(path: Path, moved: pl.DataFrame) -> bytes:
     missing = set(wanted) - done
     if missing:
         name, index = sorted(missing)[0]
-        raise SpecError(f"{path.name}: no row {name},{index} to write a calibrated cell to")
+        raise SpecError(f"{file}: no row {name},{index} to write a calibrated cell to")
     return mark + "".join(lines).encode("utf-8")

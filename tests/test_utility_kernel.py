@@ -22,6 +22,7 @@ from choicegraph import utility_plan  # noqa: E402
 from choicegraph import SpecError, engine, utility_numba
 from choicegraph.engine import compile_model
 from choicegraph.rng import RandomStreams
+from choicegraph.shadow import ShadowPrices
 from choicegraph.spec import parse_spec
 from choicegraph.engine import SAMPLE_KEY, BoundModel  # noqa: E402
 from choicegraph.kernel_report import KernelRefused, collecting  # noqa: E402
@@ -328,7 +329,7 @@ def _project(tmp_path):
     """A project with one destination model drawing its sample, over 4,000 persons."""
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("packages: [travel]\ndata: data.py:build\nrun: [travel]\n")
+    (tmp_path / "project.yaml").write_text("data: data.py:build\nrun: [travel]\n")
     (tmp_path / "data.py").write_text(
         "import polars as pl\n\ndef build(world, **_):\n"
         "    world.add('zones', pl.DataFrame({'zone_id': [1, 2, 3, 4, 5], 'jobs': [1.0, 2.0, 3.0, 4.0, 5.0]}))\n"
@@ -657,7 +658,8 @@ def test_a_leg_from_each_zone_to_the_chooser_is_given_transposed_and_read_along_
 
 
 # ---------------------------------------------------------------- the sample kernel
-def _sample_model(utilities=None, availability=None, **sample):
+def _sample_model(utilities=None, availability=None, priced=False, **sample):
+    """A model that samples its zones; `priced`, with shadow prices by the chooser's kind."""
     spec = {
         "model": "place",
         "unit": "tours",
@@ -667,7 +669,9 @@ def _sample_model(utilities=None, availability=None, **sample):
         "utilities": ["p.b_dist * od.dist", "p.b_dist * dp.dist", *(utilities or FEW)],
         "sample": {"size": 6, "spec": "place_sample.yaml", **sample},
     }
-    sampler = {k: v for k, v in spec.items() if k != "sample"} | {"model": "place_sample"}
+    if priced:
+        spec["shadow_pricing"] = {"segment": "chooser.kind", "supply": "dest.jobs"}
+    sampler = {k: v for k, v in spec.items() if k not in ("sample", "shadow_pricing")} | {"model": "place_sample"}
     if availability:
         sampler["availability"] = {"zone": availability}
     return compile_model(
@@ -704,6 +708,60 @@ def test_the_sample_kernel_draws_for_every_chooser_of_a_group_of_like_choosers(c
     assert 1 < len(first) < bound.n  # the sample model computes fewer rows than there are choosers
     fused, numpy_ = _bound(model, ctx, True, monkeypatch), _bound(model, ctx, False, monkeypatch)
     assert np.array_equal(fused.drawn, numpy_.drawn) and np.array_equal(fused.picks, numpy_.picks)
+
+
+def _prices(ctx):
+    zones = ctx.table("zones")[ctx.id_column("zones")].to_numpy()
+    values = np.random.default_rng(3).normal(0, 1, (2, len(zones)))
+    values[0, ::4] = values[1, 1::4] = -np.inf  # no supply, so closed
+    return ShadowPrices(zones, ("a", "b"), values)
+
+
+def _with_and_without(model, ctx, monkeypatch, method, shadow=None):
+    """The model bound with its sample from the sample kernel, and from the probabilities NumPy works out."""
+    out = []
+    with np.errstate(over="ignore"):  # the kernel run as plain Python mixes its keys in NumPy's scalars
+        for cells in (1, 10**12):
+            monkeypatch.setattr(engine, "UTILITY_KERNEL_MIN_CELLS", cells)
+            draws = RandomStreams(5).step("place.sample")
+            out.append(model.bind(ctx, draws=draws, sample_method=method, shadow=shadow, skip_stranded=True))
+    return out
+
+
+def _same_sample(a, b):
+    assert a.picks.sum() > 0
+    assert np.array_equal(a.drawn, b.drawn) and np.array_equal(a.picks, b.picks)
+    assert np.allclose(a.pick_prob, b.pick_prob, rtol=1e-12, atol=0)
+
+
+@pytest.mark.parametrize("cap", [False, True])
+@pytest.mark.parametrize("priced", [False, True])
+@pytest.mark.parametrize("method", ["poisson", "replacement"])
+def test_the_sample_kernel_draws_poisson_samples_and_adds_shadow_prices_as_the_engine_does(
+    ctx, plain, monkeypatch, method, priced, cap
+):
+    available = "dest.jobs > 1000 or chooser.x > 0.5"
+    model, prices = _sample_model(FEW, available, priced, cap_at_available=cap), _prices(ctx) if priced else None
+    real, ran = BoundModel._fused_sample, []
+    monkeypatch.setattr(BoundModel, "_fused_sample", lambda *a: ran.append(real(*a)) or ran[-1])
+    fused, numpy_ = _with_and_without(model, ctx, monkeypatch, method, prices)
+    assert ran[0] is not None and ran[1] is None
+    _same_sample(fused, numpy_)
+
+
+def test_a_poisson_sample_of_the_kernel_that_comes_up_empty_takes_the_likeliest_zones(ctx, plain, monkeypatch):
+    model = _sample_model(FEW, size=1)
+    fused, numpy_ = _with_and_without(model, ctx, monkeypatch, "poisson")
+    _same_sample(fused, numpy_)
+    alone = (numpy_.picks.sum(axis=1) == 1) & (numpy_.pick_prob.max(axis=1) == 1.0)
+    assert alone.sum() > 3  # with one draw each, about a third of the samples come up empty
+
+
+def test_a_poisson_sample_with_more_zones_than_the_kernel_made_room_for_is_drawn_again(ctx, plain, monkeypatch):
+    monkeypatch.setattr(utility_numba.PoissonDraws, "width", lambda self, limit: 2)
+    fused, numpy_ = _with_and_without(_sample_model(FEW), ctx, monkeypatch, "poisson")
+    assert fused.drawn.shape[1] > 2
+    _same_sample(fused, numpy_)
 
 
 def test_the_sample_kernel_reports_a_chooser_with_nothing_available_as_the_engine_does(ctx, plain, monkeypatch):
@@ -771,6 +829,7 @@ def test_the_compiled_sample_kernel_draws_the_engines_sample(ctx, monkeypatch, u
     assert fused.picks.sum() > 0
     assert np.array_equal(fused.drawn, numpy_.drawn) and np.array_equal(fused.picks, numpy_.picks)
     assert np.allclose(fused.pick_prob, numpy_.pick_prob, rtol=1e-12, atol=0)
+    _same_sample(*_with_and_without(_sample_model(utilities, None, True), ctx, monkeypatch, "poisson", _prices(ctx)))
     plan, _ = model.submodels[SAMPLE_KEY].sample_kernel()
     assert utility_numba.warm_sample(plan)[0] >= 0 and utility_numba.warm(plan)[0] >= 0  # and `choicegraph compile`
 

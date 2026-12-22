@@ -1,4 +1,2 @@
-step:
-  with:
-    matrices: trip_matrices
-    files: {EA: trips_ea.omx, AM: trips_am.omx, MD: trips_md.omx, PM: trips_pm.omx, EV: trips_ev.omx}
+with:
+  files: {EA: trips_ea.omx, AM: trips_am.omx, MD: trips_md.omx, PM: trips_pm.omx, EV: trips_ev.omx}

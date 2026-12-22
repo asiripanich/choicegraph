@@ -49,7 +49,7 @@ STEP = "{round: trip_num, leg: [tour, outbound], next: origin}"
 def make(tmp_path, open3=True, with_=STEP, attrs="[tour, outbound, trip_num, trip_count, failed]"):
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("packages: [travel]\nseed: 3\ndata: data.py:build\nrun: [travel]\n")
+    (tmp_path / "project.yaml").write_text("seed: 3\ndata: data.py:build\nrun: [travel]\n")
     failed = ', "failed": [False] * 5' if "failed" in attrs else ""
     (tmp_path / "data.py").write_text(DATA.replace("OPEN3", str(open3)).replace("FAILED", failed))
     (pkg / "entities.yaml").write_text(ENTITIES.replace("[tour, outbound, trip_num, trip_count, failed]", attrs))

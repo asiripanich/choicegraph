@@ -21,10 +21,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.core.choice import METHOD, ChoiceResult
-from choicegraph.core.extensions import Kind
-from choicegraph.rng import StepStream, alt_keys, pick_with_errors
-from choicegraph.spec import SpecError
+from choicegraph.extend import METHOD, ChoiceResult, Kind, SpecError, StepStream, alt_keys, never, pick_with_errors
 
 COLUMN = "stop_time_duration"
 _KEPT = ("tour", "outbound", "trip_num", "trip_count", "leg_duration")
@@ -203,4 +200,4 @@ def reads(model, options) -> dict[str, list[str]]:
     return {"tours": ["start", "end"], "trips": ["tour", "outbound", "trip_num", "trip_count"]}
 
 
-KIND = Kind(run=leg_departures, reads=reads)
+KIND = Kind(run=leg_departures, reads=reads, meets=never)

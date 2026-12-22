@@ -43,7 +43,7 @@ PEOPLE = {
 def project(tmp_path, households=(), persons=(), homes=(1, 1, 2), entities=ENTITIES):
     pkg = tmp_path / "packages" / "p"
     pkg.mkdir(parents=True, exist_ok=True)
-    (tmp_path / "project.yaml").write_text("name: t\npackages: [p]\ndata: data.py:build\n")
+    (tmp_path / "project.yaml").write_text("run: [p]\ndata: data.py:build\n")
     (pkg / "package.yaml").write_text("package: p\n")
     (pkg / "entities.yaml").write_text(entities)
     hh, people = {**HH, **dict(households)}, {**PEOPLE, **dict(persons)}
@@ -153,7 +153,7 @@ def test_packages_share_a_column(tmp_path):
     proj = project(tmp_path)
     other = proj / "packages" / "q"
     other.mkdir()
-    (proj / "project.yaml").write_text("name: t\npackages: [p, q]\ndata: data.py:build\n")
+    (proj / "project.yaml").write_text("run: [p, q]\ndata: data.py:build\n")
     (other / "package.yaml").write_text("package: q\n")
     (other / "entities.yaml").write_text("entities: {persons: {key: person_id, attrs: [age]}}")
     assert choicegraph.open(proj).declarations.entities["persons"].attrs["age"].max == 120

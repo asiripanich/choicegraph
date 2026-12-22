@@ -26,9 +26,8 @@ its own stream, so a tour that chooses again can choose otherwise. With method: 
 rerun keeps the model's one stream instead: the tour keeps its error terms, so it takes
 the best lot that is left and changes mode only if the new lot makes another mode best.
 
-    - use: activitysim.tour_mode_choice
-      spec: models/tour_mode_choice.yaml
-      with: {pnr: {modes: [DRIVE_TRN_PNR], spaces: pnr_spaces, full: pnr_lot_full}}
+    # models/tour_mode_choice.yaml
+    with: {pnr: {modes: [DRIVE_TRN_PNR], spaces: pnr_spaces, full: pnr_lot_full}}
 """
 
 from __future__ import annotations
@@ -36,10 +35,8 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.core.choice import ChoiceResult
-from choicegraph.core.extensions import Kind, extension_model
+from choicegraph.extend import ChoiceResult, Kind, SpecError, extension_model
 from choicegraph.extensions.activitysim.location import merge_results
-from choicegraph.spec import SpecError
 
 LOT_MODEL = "activitysim.park_and_ride_lot_choice"
 _PNR = {
@@ -93,7 +90,7 @@ def call_inputs(call, shadow) -> dict:
     """A call computes utilities for the tours' mode choice on the tables as they stand: the lots the tables
     hold (a finished run's are the last ones), and not the rounds of lot capacity."""
     if "pnr" in (call.step.options.get("with") or {}):
-        call._note(
+        call.note(
             f"{call.spec.name} has park and ride lot capacity; the call computes utilities for the mode choice "
             f"with each tour's lot as the tables hold it, not the rounds that moved tours off full lots"
         )
@@ -102,7 +99,7 @@ def call_inputs(call, shadow) -> dict:
 
 def meets(model, options: dict) -> str | None:
     """Households meet at a park and ride lot's capacity."""
-    return "park and ride lot capacity" if "pnr" in (options.get("with") or {}) else None
+    return "park and ride lot capacity" if "pnr" in options else None
 
 
 KIND = Kind(run=mode, writes=writes, reads=reads, plain=True, call_inputs=call_inputs, meets=meets)

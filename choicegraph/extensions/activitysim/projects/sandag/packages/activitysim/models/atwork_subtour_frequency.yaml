@@ -1,5 +1,3 @@
-step: {with: {counts: subtour_alts}}
-
 # Left out: the term for work tours driven alone. It looks for modes ABM3 does not have (DRIVEALONEFREE and
 # DRIVEALONEPAY), so it never applies.
 model: atwork_subtour_frequency

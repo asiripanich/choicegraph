@@ -1,1 +1,3 @@
-step: {with: {stations: external_MAZ, nearest: {skim: DIST, period: MD}}}
+with:
+  stations: external_MAZ
+  nearest: {skim: DIST, period: MD}

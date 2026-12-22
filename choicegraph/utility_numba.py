@@ -39,13 +39,15 @@ Three things make a destination model's kernel fast on a big table of zones:
   Nothing of size (choosers, zones) is made. It does the arithmetic the engine does
   (`BoundModel.probabilities` and `rng.sample_rows`: the sum in `exp` order of NumPy's
   pairwise sum, the running total, the first running share above the draw), so the sample is
-  the engine's.
+  the engine's. It adds shadow prices before the softmax, and takes a Poisson sample too
+  (`PoissonDraws`): each zone on the chooser's own draw for it.
 """
 
 from __future__ import annotations
 
 import re
 from collections.abc import Callable, Iterator, Mapping
+from dataclasses import dataclass
 
 import numba
 import numpy as np
@@ -101,6 +103,8 @@ def tables(first, last, Ru, A, TB):
 # sample kernel divides by the engine's own total. Written with a stack of its own: Numba's cache
 # cannot hold a function that calls itself
 _SAMPLE_HELPERS = """
+import math
+
 
 @njit(cache=True, nogil=True, error_model="numpy")
 def _leaf(a, lo, n):
@@ -174,13 +178,60 @@ def _share(x, lse):
     if v == np.inf:
         return 1.7976931348623157e308
     return v
+
+
+@njit(inline="always")
+def _mix(x):
+    x = x + np.uint64(0x9E3779B97F4A7C15)
+    x = (x ^ (x >> np.uint64(30))) * np.uint64(0xBF58476D1CE4E5B9)
+    x = (x ^ (x >> np.uint64(27))) * np.uint64(0x94D049BB133111EB)
+    return x ^ (x >> np.uint64(31))
+
+
+@njit(cache=True, nogil=True, error_model="numpy")
+def _take(row, keys, chance, at, prob):
+    n = 0
+    width = at.shape[0]
+    for c in range(keys.shape[0]):
+        bits = _mix(row + keys[c] * np.uint64(0xBF58476D1CE4E5B9)) >> np.uint64(11)
+        if min((np.float64(bits) + 0.5) * (1.0 / 9007199254740992.0), 1.0 - 2.0**-53) < chance[c]:
+            if n < width:
+                at[n] = c
+                prob[n] = chance[c]
+            n += 1
+    return n
+
+
+@njit(cache=True, nogil=True, error_model="numpy")
+def _likeliest(share, k, at, prob):
+    Z = share.shape[0]
+    chosen = np.zeros(Z, dtype=np.bool_)
+    n = 0
+    while n < k:
+        best = -1
+        for c in range(Z):
+            if share[c] > 0.0 and not chosen[c] and (best < 0 or share[c] > share[best]):
+                best = c
+        if best < 0:
+            break
+        chosen[best] = True
+        n += 1
+    m = 0
+    for c in range(Z):
+        if chosen[c]:
+            if m < at.shape[0]:
+                at[m] = c
+                prob[m] = 1.0
+            m += 1
+    return m
 """
 
 _SAMPLE = """
 
 @njit(cache=True, nogil=True, error_model="numpy")
-def sample(first, last, rows, R, A, alt_pos, ends, group, B, S, TB, tcode, mstart, Um, cap, limit, navail, at, counts, prob):
+def sample(first, last, rows, R, A, alt_pos, ends, group, B, S, TB, tcode, mstart, Um, cap, limit, prices, seg, keys, ids, step_key, navail, at, counts, prob, took):
     Z = A.shape[0]
+    poisson = keys.shape[0] > 0
     u = np.empty(Z)
     cum = np.empty(Z)
     for q in range(first, last):
@@ -189,23 +240,44 @@ def sample(first, last, rows, R, A, alt_pos, ends, group, B, S, TB, tcode, mstar
 """
 
 # what follows the loop over the zones of one chooser: the engine's logsumexp, probabilities and
-# running shares, then each of the chooser's like choosers draws from them (rng.sample_rows)
-_SAMPLE_TAIL = """navail[i] = n_ok if top == top else -1
+# running shares, then each of the chooser's like choosers draws from them (rng.sample_rows). Shadow
+# prices are added first, as BoundModel.utilities adds them. A Poisson sample (`keys` is given) takes
+# each zone on a draw of its own, as BoundModel._poisson_sample does: `took` counts the zones, also
+# those there was no room for
+_SAMPLE_TAIL = """navail[i] = -1 if not top < np.inf else (n_ok if top > -np.inf else 0)
+if prices.shape[0] > 0:
+    top = -np.inf
+    for c in range(Z):
+        u[c] += prices[seg[i], c]
+        if u[c] != u[c] or u[c] > top:
+            top = u[c]
 safe = top if np.isfinite(top) else 0.0
 for c in range(Z):
     cum[c] = np.exp(u[c] - safe)
 lse = safe + np.log(_psum(cum, 0, Z))
+kk = n_ok if cap else Z
+if kk < 1:
+    kk = 1
+if kk > limit:
+    kk = limit
+if poisson:
+    possible = False
+    for c in range(Z):
+        x = _share(u[c], lse)
+        possible |= x > 0.0
+        u[c] = x
+        cum[c] = 1.0 if x >= 1.0 else -math.expm1(float(kk) * math.log1p(-x))
+    for p in range(mstart[i], mstart[i + 1]):
+        took[p] = _take(_mix(ids[p] * np.uint64(0x9E3779B97F4A7C15) ^ step_key), keys, cum, at[p], prob[p])
+        if took[p] == 0 and possible:
+            took[p] = _likeliest(u, kk, at[p], prob[p])
+    continue
 run = 0.0
 for c in range(Z):
     run += _share(u[c], lse)
     cum[c] = run
 for c in range(Z):
     cum[c] /= run
-kk = n_ok if cap else Z
-if kk < 1:
-    kk = 1
-if kk > limit:
-    kk = limit
 width = Um.shape[1]
 for p in range(mstart[i], mstart[i + 1]):
     for d in range(kk):
@@ -687,6 +759,25 @@ def kernel(plan: UtilityPlan) -> Callable[[UtilityInputs, np.ndarray, np.ndarray
 
 
 # ---------------------------------------------------------------- the sample kernel
+@dataclass(frozen=True)
+class PoissonDraws:
+    """What a Poisson sample draws from: the id of each like chooser, the draw key of each row of
+    the table (rng.alt_keys) and the step's key. Chooser i's draw for zone j is `StepStream.uniform`'s."""
+
+    ids: np.ndarray
+    keys: np.ndarray
+    step_key: np.uint64
+
+    def width(self, limit: int) -> int:
+        """Room for the zones of one sample: they number `limit` at most on average, with a spread of
+        its square root, so eight of those is more than a run ever draws (`run` widens it if not)."""
+        return min(limit + 8 * int(np.ceil(np.sqrt(limit))), len(self.keys))
+
+
+_NO_POISSON = PoissonDraws(np.zeros(0, dtype=np.uint64), np.zeros(0, dtype=np.uint64), np.uint64(0))
+_NO_PRICES = np.zeros((0, 0)), np.zeros(0, dtype=np.int64)
+
+
 def _sample_arguments(
     data: UtilityData,
     coefs: UtilityCoefs,
@@ -698,10 +789,13 @@ def _sample_arguments(
     uniform: np.ndarray,
     cap: bool,
     limit: int,
+    prices: tuple[np.ndarray, np.ndarray],
+    poisson: PoissonDraws,
     navail: np.ndarray,
     at: np.ndarray,
     counts: np.ndarray,
     prob: np.ndarray,
+    took: np.ndarray,
 ) -> tuple:
     ints = lambda a: np.ascontiguousarray(a, dtype=np.int64)  # noqa: E731
     floats = lambda a: np.ascontiguousarray(a, dtype=np.float64)  # noqa: E731
@@ -720,10 +814,16 @@ def _sample_arguments(
         floats(uniform),
         bool(cap),
         int(limit),
+        floats(prices[0]),
+        ints(prices[1]),
+        np.ascontiguousarray(poisson.keys, dtype=np.uint64),
+        np.ascontiguousarray(poisson.ids, dtype=np.uint64),
+        np.uint64(poisson.step_key),
         navail,
         at,
         counts,
         prob,
+        took,
     )
 
 
@@ -743,10 +843,13 @@ def warm_sample(plan: UtilityPlan, coding: Mapping[str, str] | None = None, chec
         floats,
         False,
         1,
+        _NO_PRICES,
+        _NO_POISSON,
         ints.copy(),
         np.zeros((1, 1), dtype=np.int64),
         np.zeros((1, 1), dtype=np.int64),
         floats.copy(),
+        ints.copy(),
     )
     spent, made = _warm_tables(plan, text, check)
     seconds, fresh = logsum_numba._compile_once(
@@ -756,26 +859,30 @@ def warm_sample(plan: UtilityPlan, coding: Mapping[str, str] | None = None, chec
 
 
 def sample_kernel(plan: UtilityPlan) -> Callable:
-    """The plan's sample kernel: (inputs, mstart, uniform, cap, limit) -> (the number of rows
+    """The plan's sample kernel: (inputs, mstart, draws, cap, limit, prices) -> (the number of rows
     each representative chooser has available, and for each of the like choosers it stands
     for the zones drawn, how many times each and its probability), as `rng.sample_rows`
     gives them.
 
     The choosers of `inputs` are one of each group of like choosers, group g's like choosers
-    being the rows mstart[g]:mstart[g + 1] of `uniform` (their draws, in the engine's order)
-    and of the results. `cap` is `sample.cap_at_available` and `limit` the spec's sample size.
+    being the rows mstart[g]:mstart[g + 1] of `draws` (in the engine's order) and of the
+    results. `draws` is their uniform draws, a column for each zone to draw, or `PoissonDraws`
+    for a Poisson sample. `cap` is `sample.cap_at_available`, `limit` the spec's sample size and
+    `prices` the shadow prices, (segments, rows of the table), with each group's segment.
     The plan has no givens: a sample model that reads a logsum is computed by the utility kernel."""
     assert not plan.givens
     text = sample_source(plan)
     compiled, name = logsum_numba._load(text, "sample"), logsum_numba._name(text)
     tables = logsum_numba._load(text, "tables") if plan.tables else None
 
-    def run(inputs: UtilityInputs, mstart: np.ndarray, uniform: np.ndarray, cap: bool, limit: int):
+    def pass_over(inputs, mstart, uniform, poisson, cap, limit, prices, width):
         data, coefs = inputs.data, inputs.coefs
-        n, threads, width = len(mstart) - 1, numba.get_num_threads(), max(data.alt_values.shape[0], 1)
+        n, threads, zones = len(mstart) - 1, numba.get_num_threads(), max(data.alt_values.shape[0], 1)
+        members = int(mstart[-1])
         navail = np.zeros(n, dtype=np.int64)
-        at = np.empty(uniform.shape, dtype=np.int64)
-        counts, prob = np.empty(uniform.shape, dtype=np.int64), np.empty(uniform.shape)
+        at, prob = np.empty((members, width), dtype=np.int64), np.empty((members, width))
+        counts = np.empty((members, width) if poisson is _NO_POISSON else (0, 0), dtype=np.int64)
+        took = np.zeros(members if poisson is not _NO_POISSON else 0, dtype=np.int64)
         tcode = np.zeros(n, dtype=np.int64)
         for lo, hi, table in _table_blocks(
             plan, tables, name + ".tables", data.row_values, data.alt_values, tcode, 0, n
@@ -785,15 +892,52 @@ def sample_kernel(plan: UtilityPlan) -> Callable:
                 if not len(rows):
                     continue
                 args = _sample_arguments(
-                    data, coefs, rows, part.skims, table, tcode, mstart, uniform, cap, limit, navail, at, counts, prob
+                    data,
+                    coefs,
+                    rows,
+                    part.skims,
+                    table,
+                    tcode,
+                    mstart,
+                    uniform,
+                    cap,
+                    limit,
+                    prices,
+                    poisson,
+                    navail,
+                    at,
+                    counts,
+                    prob,
+                    took,
                 )
                 logsum_numba._compile_once(compiled, name, plan.model, args)
                 count = len(rows)
-                step = max(-(-logsum_numba._SLICE[0] // width), count // (8 * threads))
+                step = max(-(-logsum_numba._SLICE[0] // zones), count // (8 * threads))
                 if threads == 1 or count <= step:
                     compiled(0, count, *args)
                 else:
                     _in_ranges(compiled, args, count, step, threads)
-        return navail, at, counts, prob
+        return navail, at, counts, prob, took
+
+    def run(
+        inputs: UtilityInputs,
+        mstart: np.ndarray,
+        draws: np.ndarray | PoissonDraws,
+        cap: bool,
+        limit: int,
+        prices: tuple[np.ndarray, np.ndarray] | None = None,
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+        prices = prices or _NO_PRICES
+        if not isinstance(draws, PoissonDraws):
+            return pass_over(inputs, mstart, draws, _NO_POISSON, cap, limit, prices, draws.shape[1])[:4]
+        none, width = np.zeros((0, 0)), draws.width(limit)
+        navail, at, _, prob, took = pass_over(inputs, mstart, none, draws, cap, limit, prices, width)
+        most = int(took.max(initial=0))
+        if most > width:  # a sample had no room: the same draws again, with it
+            navail, at, _, prob, took = pass_over(inputs, mstart, none, draws, cap, limit, prices, most)
+        at, prob = at[:, : max(most, 1)].copy(), prob[:, : max(most, 1)].copy()
+        empty = np.arange(at.shape[1])[None, :] >= took[:, None]
+        at[empty], prob[empty] = 0, 0.0
+        return navail, at, (~empty).astype(np.int64), prob
 
     return run

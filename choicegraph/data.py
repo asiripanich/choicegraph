@@ -230,6 +230,8 @@ class DataContext:
     # namespace -> (timetable.Timetable, owner column on the chooser table);
     # specs read chooser x alternative features from it, e.g. tt.fits, tt.adjacent_before
     timetables: dict = field(default_factory=dict)
+    # the columns that link a row to one row of another table (persons.workplace_zone_id): empty means it has none
+    links: frozenset[str] = frozenset()
 
     def with_table(self, name: str, df: pl.DataFrame, id_column: str | None = None) -> "DataContext":
         """New context with one table replaced; the original is untouched."""
@@ -244,6 +246,7 @@ class DataContext:
             self.zones,
             _pos_cache=self._pos_cache,  # the chunks of a step share the positions they find
             timetables=self.timetables,
+            links=self.links,
         )
 
     def table(self, name: str) -> pl.DataFrame:

@@ -7,7 +7,7 @@ the project would make. So a checkpoint records, for each step it holds the resu
 the files that step read, and a resume refuses a change to one, naming the file and the step.
 Steps still to run are free to change: editing downstream specs and carrying on is the use of it.
 
-Recorded for a model step: its spec, the coefficient CSV of it and of every model it reads (logsums:,
+Recorded for every step that package.yaml lists by name: models/<step>.yaml. For a model step: its spec, the coefficient CSV of it and of every model it reads (logsums:,
 sample:), and the Python modules it names (prepare: python, then:). For a python step: its module.
 Recorded apart, in state.declared: each package's entities.yaml. Not recorded: the input data; changed
 skims are warned about when the state is read (core.state).
@@ -28,9 +28,8 @@ import hashlib
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..spec import CONSTANT_PREFIX, ChoiceModel, SpecError, is_constant_name
+from ..spec import CONSTANT_PREFIX, SpecError
 from . import expr as cexpr
-from .choice import EntityChoice
 from . import runplan
 from .decl import StepDecl
 
@@ -40,77 +39,6 @@ if TYPE_CHECKING:
 
 def _digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def reads_of(project: Project, step: StepDecl) -> list[Path]:
-    """The files a step read to be what it is, as absolute paths."""
-    pkg = project.declarations.packages[step.package]
-    files: dict[Path, None] = {}
-
-    def add(path) -> None:
-        if path:
-            files[Path(path).resolve()] = None
-
-    def module(dotted: str | None) -> None:
-        mod = (dotted or "").rpartition(".")[0]
-        found = pkg.find(f"{mod}.py") if mod else None
-        add(found)
-
-    if step.kind == "model":
-        add(step.target)
-        model, compiled = project.compiled(step)
-        spec = model.spec if isinstance(model, EntityChoice) else model
-        specs = model.specs() if hasattr(model, "specs") else [spec]
-        for s in specs:
-            add(getattr(s, "coefficients", None))
-            for path in (getattr(s, "logsums", None) or {}).values():
-                add(path)
-            sample, prepare = getattr(s, "sample", None), getattr(s, "prepare", None)
-            if sample is not None:
-                add(sample.spec)
-            if prepare is not None:
-                module(prepare.python)
-        for sub in getattr(compiled, "submodels", {}).values():
-            add(sub.spec.coefficients)
-        scenario = getattr(project.decl, "scenario", None)
-        if scenario is not None and scenario.coefficients:  # the rows the scenario changes in a file the step reads
-            from .project import coefficient_files, rows_of
-
-            rows = rows_of(project)
-            for path in coefficient_files(compiled):
-                if path in rows:
-                    for name in rows[path][0].split(", "):
-                        add(scenario.coefficients[name])
-    elif step.kind == "python":
-        module(step.target)
-    module(step.options.get("then"))
-    if step.file and Path(step.file).name != "package.yaml":  # listed by name: the file that holds its settings
-        add(step.file)
-    return list(files)
-
-
-def constants_of(project: Project, step: StepDecl) -> dict[str, str]:
-    """The constants a model step reads, {name: a hash of its value}: those of its specs and of the models it
-    reads (logsums:, sample:), and of its formulas (prepare:, filters)."""
-    if step.kind != "model":
-        return {}
-    model, compiled = project.compiled(step)
-    names: set[str] = set()
-    formulas: list[str] = (
-        [f for f in (model.chooser_filter, model.alt_filter) if f] if isinstance(model, EntityChoice) else []
-    )
-    specs = model.specs() if hasattr(model, "specs") else [model.spec if isinstance(model, EntityChoice) else model]
-    for spec in [*specs, *(c.spec for c in getattr(compiled, "submodels", {}).values())]:
-        if not isinstance(spec, ChoiceModel):  # an extension's own spec (a joint model's) holds its parts' specs
-            continue
-        names |= {n[len(CONSTANT_PREFIX) :] for n in spec.parameter_names() if is_constant_name(n)}
-        if spec.prepare is not None:
-            formulas += [str(src) for src in spec.prepare.derived.values()]
-    for src in formulas:
-        if src:
-            names |= cexpr.constants_read(cexpr.parse(src))
-    have = project.decl.constants
-    return {n: have.digest(n) for n in sorted(names) if n in have}
 
 
 def declared_constants(project: Project) -> dict[str, str]:
@@ -151,8 +79,8 @@ def record(project: Project) -> dict:
     """What a checkpoint keeps of the files its steps read (see the module's note)."""
     reads, read_constants = {}, {}
     for name, step in _steps_run(project):
-        reads[f"{name}:{step.label}"] = {_shown(project, p): _digest(p) for p in reads_of(project, step) if p.exists()}
-        read_constants[f"{name}:{step.label}"] = constants_of(project, step)
+        reads[f"{name}:{step.label}"] = {_shown(project, p): _digest(p) for p in step.files(project) if p.exists()}
+        read_constants[f"{name}:{step.label}"] = step.constants(project)
     declared = {}
     for name in project.declarations.packages:
         for path in project.declarations.packages[name].entity_files():
@@ -168,7 +96,13 @@ def record(project: Project) -> dict:
 
 
 def _shown(project: Project, path: Path) -> str:
-    """A file as the messages and the record name it: relative to the project folder when it is in it."""
+    """A file as the messages and the record name it: relative to the project folder when it is in it. A coefficients
+    file with rows changed by project.yaml's coefficients: is named as the package file it stands for, which it is in a
+    saved run's config/."""
+    for pkg in project.declarations.packages.values():
+        for rel, file in pkg.changed.items():
+            if file == path:
+                return f"packages/{pkg.name}/{rel.as_posix()}"
     try:
         return str(path.relative_to(project.decl.config.resolve()))
     except ValueError:
@@ -188,9 +122,12 @@ def check(project: Project, saved: dict, folder: Path) -> None:
             "Run from the start, or put the steps back"
         )
     problems: dict[str, list[tuple[str, str]]] = {}
+    changed_rows = {_shown(project, f): f for p in project.declarations.packages.values() for f in p.changed.values()}
     for step_key, files in saved["reads"].items():
         for shown, digest in files.items():
-            path = Path(shown) if Path(shown).is_absolute() else project.decl.config.resolve() / shown
+            path = changed_rows.get(shown) or (
+                Path(shown) if Path(shown).is_absolute() else project.decl.config.resolve() / shown
+            )
             if not path.exists():
                 problems.setdefault(shown, []).append((step_key, "is gone"))
             elif _digest(path) != digest:
@@ -200,7 +137,7 @@ def check(project: Project, saved: dict, folder: Path) -> None:
         package, _, label = step_key.partition(":")
         pkg = project.declarations.packages.get(package)
         step = next((s for s in pkg.steps if s.label == label), None) if pkg is not None else None
-        changed = "" if step is None else constants_changed(was, constants_of(project, step))
+        changed = "" if step is None else constants_changed(was, step.constants(project))
         if changed:
             problems.setdefault(f"constants.yaml {changed}", []).append((step_key, "changed"))
     if problems:

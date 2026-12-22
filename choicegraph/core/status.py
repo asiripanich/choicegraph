@@ -18,7 +18,6 @@ Not hashed: the input data and the skims, so a change to them is not seen.
 
 from __future__ import annotations
 
-import json
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -55,7 +54,7 @@ class Status:
 
 
 class _Light:
-    """What resume.reads_of needs of a Project, with no data loaded."""
+    """What StepDecl.files needs of a Project, with no data loaded."""
 
     def __init__(self, decl, packages):
         self.decl = decl
@@ -68,13 +67,6 @@ class _Light:
         return Project.compiled(self, step)
 
 
-def _read_meta(folder: Path) -> dict:
-    try:
-        return json.loads((folder / "run.json").read_text())
-    except OSError:
-        raise SpecError(f"{folder} is not a saved run (it has no run.json)") from None
-
-
 def status(
     run: str | Path, project: str | Path | None = None, flow: str | None = None, scenario: str | None = None
 ) -> Status:
@@ -85,7 +77,7 @@ def status(
     from .project_decl import ProjectDecl
 
     folder = Path(run)
-    meta = _read_meta(folder)
+    meta = runs.read(folder)
     saved = meta.get("state") or {}
     if "reads" not in saved:
         raise SpecError(
@@ -97,7 +89,7 @@ def status(
     flow = flow or meta.get("flow")  # a run from before flows ran the first one
     scenario = scenario or meta.get("scenario")
     decl = ProjectDecl.load(root, None, flow, scenario)
-    light: Any = _Light(decl, packages)  # stands in for a Project: reads_of needs no more
+    light: Any = _Light(decl, packages)  # stands in for a Project: a step's files need no more
     g = describe(root, packages, flow=flow, scenario=scenario)
 
     reads: dict[str, dict[str, str]] = saved["reads"]
@@ -125,10 +117,10 @@ def status(
             if moved:  # a formula of a table reads it, so any step may
                 own[sid] = f"constant changed: {moved}"
                 continue
-            have = {resume._shown(light, p): resume._digest(p) for p in resume.reads_of(light, step) if p.exists()}
+            have = {resume._shown(light, p): resume._digest(p) for p in step.files(light) if p.exists()}
             diff = _diff(reads[key], have)
             if not diff and key in kept.get("steps", {}):
-                moved_now = resume.constants_changed(kept["steps"][key], resume.constants_of(light, step))
+                moved_now = resume.constants_changed(kept["steps"][key], step.constants(light))
                 diff = f"constant changed: {moved_now}" if moved_now else ""
             if diff:
                 own[sid] = diff

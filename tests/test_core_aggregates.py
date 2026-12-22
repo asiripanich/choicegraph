@@ -47,7 +47,7 @@ def build(world, **_):
 def make(tmp_path, entities=ENTITIES):
     pkg = tmp_path / "packages" / "travel"
     pkg.mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("packages: [travel]\ndata: data.py:build\n")
+    (tmp_path / "project.yaml").write_text("run: [travel]\ndata: data.py:build\n")
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(entities)
     (pkg / "package.yaml").write_text("package: travel\nsteps: []\n")
@@ -151,7 +151,7 @@ def test_float_sum_and_mean_do_not_depend_on_row_order(tmp_path):
     for order in (ids, ids[::-1], [3, 1, 8, 5, 2, 7, 4, 6]):
         root = tmp_path / f"order{len(answers)}"
         (root / "packages" / "travel").mkdir(parents=True)
-        (root / "project.yaml").write_text("packages: [travel]\ndata: data.py:build\n")
+        (root / "project.yaml").write_text("run: [travel]\ndata: data.py:build\n")
         (root / "data.py").write_text(
             "import polars as pl\n"
             "def build(world, **_):\n"

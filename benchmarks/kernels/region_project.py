@@ -25,7 +25,7 @@ if __name__ == "__main__":
     shutil.copytree(STARTER, out, ignore=shutil.ignore_patterns("__pycache__", "skims", "prototype_mtc"))
     top = yaml.safe_load((out / "project.yaml").read_text())
     top["chunk_mb"] = 256
-    if not keep:  # a change to the two steps' settings, which are in their models' files
-        top["steps"] = {f"activitysim.{m}": {"with": None} for m in ("school_location", "workplace_location")}
+    if not keep:
+        top["steps"] = {f"activitysim.{m}": {"shadow_pricing": None} for m in ("school_location", "workplace_location")}
     (out / "project.yaml").write_text(yaml.safe_dump(top, sort_keys=False))
     print(out)

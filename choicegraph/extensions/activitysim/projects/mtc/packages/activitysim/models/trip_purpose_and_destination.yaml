@@ -1,1 +1,1 @@
-step: {with: {purpose: trip_purpose, destination: trip_destination, max_iterations: 5}}
+with: {max_iterations: 5}

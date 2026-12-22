@@ -32,7 +32,7 @@ to, so under it an entry of parameters: says which rows with `link:`:
 
 `choicegraph calibrate work_modes` finds one number for each shift, adds it to every cell the shift holds, and
 keeps the result as a scenario, `scenarios/work_modes.yaml`, so the calibrated project is run, compared and looked
-at as any scenario is. `--accept` then writes the cells into the coefficient files themselves (core.calibrate
+at as any scenario is. `--accept` then makes the cells the project's own (core.calibrate
 does the finding; docs/calibration.md is the guide).
 
 A row pattern is a coefficient the way the spec reads it, `name[key/key]`, the last key the alternative for a
@@ -47,6 +47,7 @@ from __future__ import annotations
 import difflib
 import fnmatch
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -715,13 +716,13 @@ def shifts(cal: Calibration, tables: dict[str, pl.DataFrame]) -> tuple[list[Shif
 
 def table(
     found: list[Shift],
-    files: dict[str, str],
+    files: Callable[[Cell], str],
     linked: dict[str, list[str]] | None = None,
     links: dict[str, str] | None = None,
 ) -> pl.DataFrame:
     """The parameter table: one row for each cell a shift may move, with the shift it belongs to, its file, its
     value, how far it may move, the bounds on the value and the targets its shift is linked to.
-    files: model -> its coefficients file as the table names it; linked: shift -> the targets that answer it;
+    files: the file that gives a cell its value, as the table names it; linked: shift -> the targets that answer it;
     links: shift -> the target rows its link: names, the ones method: log_ratio moves it by."""
     lines = []
     for shift in found:
@@ -733,7 +734,7 @@ def table(
                     shift.name,
                     "" if entry is None else entry.grouped,
                     cell.model,
-                    files.get(cell.model, ""),
+                    files(cell),
                     cell.name,
                     cell.index,
                     cell.alt,
@@ -881,6 +882,6 @@ def write_scenario(root: Path, cal: Calibration, changed: dict[str, pl.DataFrame
     lines = [f"{MARK} {cal.name}{': ' + note if note else ''}"]
     lines.append(f"{RUN} {run}")
     lines.append(f"# the rows {cal.label} moved; `choicegraph calibrate {cal.name} --accept` writes them")
-    lines.append("# into the coefficient files and takes this scenario away")
+    lines.append("# into the project's coefficients and takes this scenario away")
     path.write_text("\n".join(lines) + "\n" + text)
     return path

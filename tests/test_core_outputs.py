@@ -1,5 +1,5 @@
 """outputs: in project.yaml (whether a run keeps the world and the choice log), and the tables a run writes, a step of
-the run (`use: activitysim.write_tables`): chunked, in ActivitySim's names, and joined from the blocks of a run in blocks."""
+the run (`write_tables`): chunked, in ActivitySim's names, and joined from the blocks of a run in blocks."""
 
 from pathlib import Path
 
@@ -337,13 +337,13 @@ def test_the_mtc_starters_final_tables_name_every_column_activitysim_writes(tmp_
     """tests/data/asim_final_columns.json: the columns of ActivitySim 1.6.0's final tables on prototype_mtc (200 households)."""
     import json
 
-    from choicegraph._yaml import load_spec_yaml
+    from choicegraph._yaml import load_yaml
     from choicegraph.extensions.activitysim import projects
 
     start = Path(projects.__path__[0]) / "mtc"
     asim = json.loads((Path(__file__).parent / "data" / "asim_final_columns.json").read_text())
     tables = parse_tables(
-        load_spec_yaml((start / "packages" / "activitysim" / "models" / "write_tables.yaml").read_text()),
+        load_yaml((start / "packages" / "activitysim" / "models" / "write_tables.yaml").read_text()),
         "write_tables.yaml",
     )
     decl = ProjectDecl.load(start).declarations(None)
@@ -391,12 +391,12 @@ def test_the_mtc_starters_final_tables_name_every_column_activitysim_writes(tmp_
 )
 def test_the_starters_write_their_output_tables_as_a_step(starter, files):
     """The SANDAG and MWCOG starters list write_tables in their outputs stage, with the tables of their output_tables."""
-    from choicegraph._yaml import load_spec_yaml, load_yaml
+    from choicegraph._yaml import load_yaml
     from choicegraph.extensions.activitysim import projects
 
     start = Path(projects.__path__[0]) / starter
     tables = parse_tables(
-        load_spec_yaml((start / "packages" / "activitysim" / "models" / "write_tables.yaml").read_text()),
+        load_yaml((start / "packages" / "activitysim" / "models" / "write_tables.yaml").read_text()),
         "write_tables.yaml",
     )
     assert {t["file"] for t in tables.values()} == {f"final_{name}" for name in files}
@@ -412,13 +412,13 @@ def test_the_starters_final_tables_write_activitysim_columns_ids_first(starter):
     (MWCOG: 100 households; SANDAG: 50,000). Every column the starter lists is one of them, and the id columns come first."""
     import json
 
-    from choicegraph._yaml import load_spec_yaml
+    from choicegraph._yaml import load_yaml
     from choicegraph.extensions.activitysim import projects
 
     start = Path(projects.__path__[0]) / starter
     asim = json.loads((Path(__file__).parent / "data" / f"asim_{starter}_final_columns.json").read_text())
     tables = parse_tables(
-        load_spec_yaml((start / "packages" / "activitysim" / "models" / "write_tables.yaml").read_text()),
+        load_yaml((start / "packages" / "activitysim" / "models" / "write_tables.yaml").read_text()),
         "write_tables.yaml",
     )
     decl = ProjectDecl.load(start).declarations(None)
@@ -441,12 +441,12 @@ def test_the_starters_final_tables_write_activitysim_columns_ids_first(starter):
 def test_the_starters_final_tables_write_every_link_with_its_id_suffix(starter):
     """A link column of a final table is written as <link>_id, not by the name the spec gives it (MTC: tours.destination
     was written as destination; it is destination_id now)."""
-    from choicegraph._yaml import load_spec_yaml
+    from choicegraph._yaml import load_yaml
     from choicegraph.extensions.activitysim import projects
 
     start = Path(projects.__path__[0]) / starter
     tables = parse_tables(
-        load_spec_yaml((start / "packages" / "activitysim" / "models" / "write_tables.yaml").read_text()),
+        load_yaml((start / "packages" / "activitysim" / "models" / "write_tables.yaml").read_text()),
         "write_tables.yaml",
     )
     decl = ProjectDecl.load(start).declarations(None)

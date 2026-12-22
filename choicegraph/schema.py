@@ -20,11 +20,11 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-import yaml
-
-from ._yaml import load_yaml
+from ._near import near
+from ._yaml import SOLVE_KEYS, read_yaml, split_step
 from .spec import SpecError
 
+NO_FORM = "is not one of the forms this key takes"
 DRAFT = "http://json-schema.org/draft-07/schema#"
 KINDS = ("project", "package", "entities", "model", "extension_models", "summaries", "constants")
 
@@ -124,16 +124,10 @@ _RUN_FLOW = {"type": "array", "items": {"anyOf": [STR, _LOOP]}}
 
 _INPUT = obj(
     {
-        "file": described(
-            STR, "the table's file from the project folder; without .parquet or .csv, whichever there is"
-        ),
+        "file": described(STR, "the table's file in the inputs folder; without .parquet or .csv, whichever there is"),
         "rename": described({"type": "object", "additionalProperties": STR}, "{name in the file: name in the table}"),
         "comment": described(STR, "a CSV's comment prefix, such as #"),
         "number_rows": described(BOOL, "a file with no key column gets its row numbers from 0"),
-        "draw": described({"type": "object", "additionalProperties": _DRAW}, "columns of keyed random draws"),
-        "sample": described(
-            {"type": ["string", "integer", "array", "null"]}, "the rows a run uses: all, a number, 10%, or keys"
-        ),
         "links": described(
             {"type": "object", "additionalProperties": STR}, "{link: the column holding its target's key}"
         ),
@@ -144,28 +138,36 @@ _INPUT = obj(
 PROJECT = obj(
     {
         "name": STR,
-        "packages": described({"type": "array", "items": STR}, "the packages, in the order they are read"),
         "extends": described(
             STR,
             "one parent project, which this one holds the changes to: <extension>/<starter> (activitysim/mtc) or a "
-            "path to a project folder; options:, inputs: and steps: merge by key, every other key replaces the parent's",
+            "path to a project folder; options:, inputs:, steps: and coefficients: merge by key, every other key replaces the parent's",
         ),
         "seed": INT,
         "data": described(STR, "a function that loads more of the run's data: file.py:function"),
         "inputs": described(
             {"type": "object", "additionalProperties": _INPUT}, "which file fills which table, in the order they load"
         ),
-        "options": described(ANY_MAP, "values a run reads, and {name} in other settings"),
+        "sample": described(
+            {"type": ["string", "integer", "array", "null"]},
+            "the households a run uses: all (the default), a number or a share of them at random (1000, 10%), a list "
+            "of ids, or a file of ids in the inputs folder",
+        ),
+        "options": described(ANY_MAP, "values the project's own code reads, and {name} in inputs:"),
         "steps": described(
             {
                 "type": "object",
-                "propertyNames": {"pattern": "^[^.]+\\..+$"},
                 "additionalProperties": {"anyOf": [ANY_MAP, {"type": "null"}]},
             },
-            "changes to single steps of the packages, by <package>.<step label>: merged into the step key by key "
+            "changes to single steps of the packages, by the step's name (<package>.<step> where two packages have it): merged into the step key by key "
             "(null deletes a key), null takes the step out, after:, before: or first_in: moves it, and a name that "
             "is no step adds one (use:, python: or model:, and a place), so a project changes its steps without "
             "copying package.yaml",
+        ),
+        "coefficients": described(
+            {"type": "object", "additionalProperties": {"type": ["string", "null"]}},
+            "coefficient rows the project changes, by model: a CSV (name, index, value) in the project folder with only the "
+            "changed rows; they go over the rows of the projects it extends, and null drops those",
         ),
         "run": described(
             {
@@ -179,7 +181,7 @@ PROJECT = obj(
                 ]
             },
             "what a run runs, in order: a package, package.stage, or a loop over several of them; "
-            "or named flows, run: {name: [...]}, the first one the default; default: every package that has steps",
+            "or named flows, run: {name: [...]}, the first one the default. The packages it names are the project's",
         ),
         "chunk_mb": CHUNK_MB,
         "memory": described(
@@ -194,7 +196,7 @@ PROJECT = obj(
         ),
         "heartbeat": described(
             {"type": "number", "minimum": 0},
-            "seconds between the lines a block says while a step runs long (default 120; 0: none). `--heartbeat` on the command line wins",
+            "seconds between the lines a run in blocks says how far it is (default 120; 0: none). `--heartbeat` on the command line wins",
         ),
         "skip_failed_households": described(
             {"type": ["string", "integer"]},
@@ -207,7 +209,7 @@ PROJECT = obj(
         ),
         "skims": {
             **_SKIM_ENTRY,
-            "description": "the run's skim store: a folder, or store: and omx: (and small_zones:)",
+            "description": "the run's skims, in the inputs folder: an OMX file, a store folder, or store: and omx: (and small_zones:)",
         },
         "log": obj({"reasons": REASONS}),
         "checkpoint": {
@@ -258,6 +260,7 @@ COLUMN = obj(
         "missing": described({"enum": ["ok"]}, "rows may have no value (without this, that is an error)"),
         "unit": STR,
         "description": STR,
+        "draw": described(_DRAW, "a random draw per row, {normal: name} or {uniform: name}, when the input has none"),
     },
     description="what a column holds; without type or codes it is not checked",
 )
@@ -316,7 +319,7 @@ _STEP_COMMON = {
     "as": AS,
     "link": STR,
     "then": STR,
-    "with": described(ANY_MAP, "the kind's options, or shadow_pricing: (how to solve the spec's shadow prices)"),
+    "with": described(ANY_MAP, "the kind's options"),
     "choosers": STR,
     "reads": NAMES,
     "writes": NAMES,
@@ -365,22 +368,40 @@ OD_STEP = obj(
 )
 STEP_NAME = described(
     {"type": "string", "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"},
-    "a step by its name: its settings are the step: block of models/<name>.yaml",
+    "a step by its name: models/<name>.yaml holds its settings and its spec",
 )
-STEP = {"anyOf": [MODEL_STEP, PYTHON_STEP, USE_STEP, USE_NAME, OD_STEP]}
-STEP_ITEM = {"anyOf": [STEP_NAME, *STEP["anyOf"]]}
-# step: at the top of models/<name>.yaml: the settings of the step listed by that name, as package.yaml writes a step
-STEP_SETTINGS = described(
-    obj(
+STEP = {"anyOf": [STEP_NAME, MODEL_STEP, PYTHON_STEP, USE_STEP, USE_NAME, OD_STEP]}
+
+# the settings of a step package.yaml lists by name, as top-level keys of models/<name>.yaml (_yaml.STEP_KEYS)
+_OD = OD_STEP["properties"]["od_matrices"]
+STEP_SETTINGS = {
+    "use": described(STR, "the extension's model or step this is, where its name is another: <extension>.<name>"),
+    "python": PYTHON_STEP["properties"]["python"],
+    "od_matrices": described(
         {
-            k: v
-            for form in (MODEL_STEP, PYTHON_STEP, USE_STEP, OD_STEP)
-            for k, v in form["properties"].items()
-            if k != "stage"
-        }
+            **_OD,
+            "properties": {**_OD["properties"], "classes": {"type": ["string", "object"]}},
+            "required": ["from", "origin", "destination"],
+        },
+        "trips summed into matrices; the classes are the file's own classes: unless it names others",
     ),
-    "the settings of the step package.yaml lists by this file's name: use:, spec:, with:, description:, or a "
-    "python: or od_matrices: step in full. Left out, the step is the model this file holds",
+    "kind": described(STR, "the kind of model that runs the spec: <extension>.<kind>"),
+    "as": AS,
+    "link": described(STR, "the link the choice is stored as"),
+    "then": described(STR, "module.function, called with the model's result"),
+    "reads": NAMES,
+    "writes": NAMES,
+    "skims": NAMES,
+    "chunk_mb": CHUNK_MB,
+    "description": described(STR, "what the step is for, which the graph shows"),
+    "spec": described(STR, "another model's spec file, beside this one, that this step runs"),
+    "with": described(ANY_MAP, "the options of the step or of its kind"),
+    "like": described(STR, "a step whose with: this one starts from"),
+}
+STEP_FILE = obj(
+    {**STEP_SETTINGS, "classes": described(ANY_MAP, "an od_matrices step's classes")},
+    (),
+    "a step with no spec of its own: its settings alone",
 )
 PACKAGE = obj(
     {
@@ -389,14 +410,13 @@ PACKAGE = obj(
         "reads": described(NAMES, "measures this package reads from others"),
         "publishes": {"type": "object", "additionalProperties": obj({"key": STR, "by": NAMES}, ("key",))},
         "entities": ENTITIES,
-        "uses": described(STR, "the extension a step listed by name alone is a model or step of"),
         "steps": {
             "anyOf": [
-                described({"type": "array", "items": STEP_ITEM}, "the steps in order; stage: starts a stage"),
                 described(
-                    {"type": "object", "additionalProperties": {"type": "array", "items": STEP_ITEM, "minItems": 1}},
-                    "each stage with the list of its steps, in order",
+                    {"type": "object", "additionalProperties": {"type": "array", "items": STEP, "minItems": 1}},
+                    "each stage with the list of its steps, in the order they run",
                 ),
+                described({"type": "array", "items": STEP}, "the steps in order; stage: in a step starts a stage"),
             ]
         },
     }
@@ -526,8 +546,27 @@ _PLAIN_MODEL = {
 }
 
 
+_SOLVE = {
+    "method": described(STR, "how the prices are found: expected, or a method of the step's kind"),
+    **{k: {"type": ["number", "null"], "minimum": 0} for k in SOLVE_KEYS if k not in ("method", "scale_targets")},
+    "scale_targets": BOOL,
+}
+
+
+def _with_step(body: dict) -> dict:
+    """A spec's schema that also takes the settings of the step the file is named after, and in shadow_pricing:
+    how the prices are found."""
+    if "properties" not in body:
+        return {k: _with_step(v) if k in ("then", "else") else v for k, v in body.items()}
+    props = {**body["properties"], **STEP_SETTINGS}
+    if "shadow_pricing" in props:
+        block = props["shadow_pricing"]
+        props["shadow_pricing"] = {**block, "properties": {**block["properties"], **_SOLVE}}
+    return {**body, "properties": props}
+
+
 def _model_body(extensions: bool | str = True) -> dict:
-    """The schema of a model spec: a core spec, or an extension's own `type: <ext>.<type>`
+    """The schema of a model's file: a core spec, or an extension's own `type: <ext>.<type>`, with the step's settings
     (extensions: every installed one, False for none, or the one type that is named)."""
     from .core.extensions import spec_types
 
@@ -540,16 +579,6 @@ def _model_body(extensions: bool | str = True) -> dict:
     return body
 
 
-def _with_step(body: dict) -> dict:
-    """A spec's schema that also takes step:, the settings of the step the file is named after."""
-    if "properties" in body:
-        return {**body, "properties": {**body["properties"], "step": STEP_SETTINGS}}
-    return {k: _with_step(v) if k in ("then", "else") else v for k, v in body.items()}
-
-
-STEP_FILE = obj({"step": STEP_SETTINGS}, ("step",), "a step's settings alone, for a step with no spec of its own")
-
-
 # ---------------------------------------------------------------- an extension's models.yaml
 EXTENSION_MODELS = obj(
     {
@@ -558,6 +587,7 @@ EXTENSION_MODELS = obj(
             "additionalProperties": obj(
                 {
                     "description": STR,
+                    "spec": described(STR, "the model whose spec this one runs, unless the project gives another"),
                     "choosers": STR,
                     "filter": STR,
                     "as": AS,
@@ -635,7 +665,7 @@ TITLES = {
     "project": "choicegraph project.yaml",
     "package": "choicegraph package.yaml",
     "entities": "choicegraph entities.yaml",
-    "model": "choicegraph model spec",
+    "model": "choicegraph model file: a step's settings and its spec",
     "extension_models": "choicegraph extension models.yaml",
     "summaries": "choicegraph summaries.yaml",
     "constants": "choicegraph constants.yaml",
@@ -644,9 +674,8 @@ TITLES = {
 
 def schema(kind: str) -> dict:
     """The JSON Schema for one kind of file."""
-    if kind == "model":  # a model's file: a spec (with or without step:), or step: alone
-        return {"$schema": DRAFT, "title": TITLES[kind], "anyOf": [STEP_FILE, _model_body()]}
-    return {"$schema": DRAFT, "title": TITLES[kind], **_BODIES[kind]}
+    body = {"anyOf": [STEP_FILE, _model_body()]} if kind == "model" else _BODIES[kind]
+    return {"$schema": DRAFT, "title": TITLES[kind], **body}
 
 
 # ---------------------------------------------------------------- checking
@@ -694,7 +723,7 @@ def _problems(value, s: dict, path: tuple) -> list[tuple[tuple, str]]:
         fits = [t for b, t in zip(s["anyOf"], tries, strict=True) if _fits(value, b)]
         if len(fits) == 1:
             return fits[0]
-        return [(path, s.get("description") or f"{_kind_of(value)} is not one of the forms this key takes")]
+        return [(path, s.get("description") or f"{_kind_of(value)} {NO_FORM}")]
     out: list[tuple[tuple, str]] = []
     if "const" in s and value != s["const"]:
         return [(path, f"must be {s['const']!r}")]
@@ -728,8 +757,8 @@ def _problems(value, s: dict, path: tuple) -> list[tuple[tuple, str]]:
             if k in props:
                 out += _problems(v, props[k], (*path, k))
             elif extra is False:
-                allowed = ", ".join(sorted(props))
-                out.append(((*path, k), f"unknown key {k!r}; {_path(path) or 'the file'} takes {allowed}"))
+                allowed = f"; {_path(path) or 'the file'} takes {', '.join(sorted(props))}"
+                out.append(((*path, k), f"unknown key {k!r}{near(k, props, allowed)}"))
             elif isinstance(extra, dict):
                 out += _problems(v, extra, (*path, k))
     if isinstance(value, list) and len(value) < s.get("minItems", 0):
@@ -753,9 +782,9 @@ def problems(data, kind: str) -> list[str]:
     starting with the key's dotted path."""
     data = {} if data is None else data
     body = _BODIES[kind]
-    if kind == "model":  # only the extension the spec's type names is loaded
-        if isinstance(data, dict) and set(data) == {"step"}:  # a step's settings alone
-            return [f"{_path(p)}: {msg}" if p else msg for p, msg in _problems(data, STEP_FILE, ())]
+    if kind == "model" and isinstance(data, dict) and data and not set(split_step(data)[1]) - {"classes"}:
+        body = STEP_FILE
+    elif kind == "model":  # only the extension the spec's type names is loaded
         own = data.get("type") if isinstance(data, dict) else None
         body = _model_body(own if isinstance(own, str) and "." in own else False)
     return [f"{_path(p)}: {msg}" if p else msg for p, msg in _problems(data, body, ())]
@@ -767,14 +796,13 @@ def check(path: str | Path, kind: str) -> list[str]:
 
     path = Path(path)
     try:
-        data = load_yaml(path.read_text())
-    except yaml.YAMLError as exc:
-        mark = getattr(exc, "problem_mark", None)
-        where = f"{path}:{mark.line + 1}" if mark is not None else str(path)
-        return [f"{where}: not valid YAML: {getattr(exc, 'problem', exc)}"]
-    if kind == "step":  # only the step: block of a file that holds a step's settings beside something else
-        data = {"step": data["step"]} if isinstance(data, dict) and "step" in data else {"step": {}}
-        kind = "model"
+        data = read_yaml(path)
+    except SpecError as exc:  # not valid YAML
+        return [str(exc)]
+    if kind == "step":  # a file with something else than a spec below the step's settings (write_tables' tables)
+        data, kind = split_step(data)[0] if isinstance(data, dict) else {}, "model"
+        if not data:
+            return []
     return [str(located(SpecError(p), [path])) for p in problems(data, kind)]
 
 

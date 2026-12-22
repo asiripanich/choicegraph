@@ -73,7 +73,7 @@ def build(world, **_):
 
 KINDS = """
 import polars as pl
-from choicegraph.core.extensions import Kind
+from choicegraph.core.extensions import Kind, never
 
 SEEN = []
 
@@ -103,7 +103,7 @@ def handle(step, model, compiled):
     return whole
 
 
-KINDS = {"keeping": Kind(run=keeping), "binding": Kind(run=binding), "handle": Kind(run=handle)}
+KINDS = {n: Kind(run=f, meets=never) for n, f in (("keeping", keeping), ("binding", binding), ("handle", handle))}
 """
 
 
@@ -111,7 +111,7 @@ def make(tmp_path, chunk=None, kind=None):
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
     own = "" if chunk is None else f"chunk_mb: {chunk}\n"
-    (tmp_path / "project.yaml").write_text("packages: [travel]\ndata: data.py:build\nrun: [travel]\n" + own)
+    (tmp_path / "project.yaml").write_text("data: data.py:build\nrun: [travel]\n" + own)
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
     (pkg / "steps.py").write_text(STEPS)
@@ -228,7 +228,7 @@ def build(world, **_):
 def test_several_link_paths_of_a_chunk_are_what_each_gives_alone(tmp_path, monkeypatch):
     pkg = tmp_path / "packages" / "travel"
     pkg.mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("packages: [travel]\ndata: data.py:build\n")
+    (tmp_path / "project.yaml").write_text("run: [travel]\ndata: data.py:build\n")
     (tmp_path / "data.py").write_text(PATHS_DATA)
     (pkg / "entities.yaml").write_text(PATHS_ENTITIES)
     (pkg / "package.yaml").write_text("package: travel\nsteps: []\n")

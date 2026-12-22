@@ -1,4 +1,4 @@
-step: {use: activitysim.mandatory_tour_scheduling}
+use: mandatory_tour_scheduling
 
 model: mandatory_tour_scheduling_school
 type: mnl

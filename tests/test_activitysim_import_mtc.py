@@ -12,6 +12,7 @@ import pytest
 import yaml
 from mtcdata import asim_configs, copy_slice
 
+from choicegraph.core.decl import load_package
 from choicegraph.extensions.activitysim.importer.project import import_project
 
 pytestmark = pytest.mark.slow
@@ -118,18 +119,11 @@ def test_sample_spec_matches_the_starter(imported, model):
 
 
 def test_wired_steps_match_the_starter(imported):
-    def steps(path):  # each step by its name, with the settings its models/<name>.yaml gives it under step:
-        listed = yaml.safe_load(path.read_text())["steps"]
-        names = [n for names in listed.values() for n in names] if isinstance(listed, dict) else listed
-        out = {}
-        for name in names:
-            file = path.parent / "models" / f"{name}.yaml"
-            block = (yaml.safe_load(file.read_text()) or {}).get("step") if file.exists() else None
-            out[name] = {k: v for k, v in (block or {}).items() if k not in ("use", "spec")}
-        return out
+    def steps(package):
+        keep = ("with", "kind", "as", "link", "then")
+        return {s.label: {k: v for k, v in s.options.items() if k in keep} for s in load_package(package).steps}
 
-    got = steps(imported / "packages/activitysim/package.yaml")
-    want = steps(STARTER / "package.yaml")
+    got, want = steps(imported / "packages/activitysim"), steps(STARTER)
     for model in WIRED:
         if model in SAMPLES or model.endswith(
             "mode_choice"
@@ -218,11 +212,11 @@ def test_lint_of_the_import_lists_only_the_models_left(imported, capsys):
 def test_the_retry_step_is_the_starters(imported):
     """trip_purpose_and_destination is a step the extension ships, with ActivitySim's MAX_ITERATIONS."""
 
-    def retries(path):
-        return yaml.safe_load((path.parent / "models/trip_purpose_and_destination.yaml").read_text())["step"]
-
-    got = retries(imported / "packages/activitysim/package.yaml")
-    assert got and got == retries(STARTER / "package.yaml")
+    got, want = (
+        next(s for s in load_package(p).steps if s.label == "trip_purpose_and_destination").options
+        for p in (imported / "packages/activitysim", STARTER)
+    )
+    assert got == want
 
 
 def test_accessibility_is_the_asim_csv_with_the_skim_periods_named(imported):
@@ -263,7 +257,8 @@ def test_mwcog_imports_whole_and_lints_clean(tmp_path, capsys):
 
 def test_the_imported_mtc_project_runs_every_step_on_the_slice(tmp_path):
     """The project imported from prototype_mtc's configs runs end to end on the checked-in slice (200 households
-    of its 25 zones): every step runs, and the tables it fills have rows."""
+    of its 25 zones): every step runs, the tables it fills have rows, and it writes ActivitySim's outputs."""
+    import h5py
     import polars as pl
 
     from choicegraph.cli import main as cli
@@ -271,28 +266,41 @@ def test_the_imported_mtc_project_runs_every_step_on_the_slice(tmp_path):
     project = tmp_path / "imported"
     import_project([_configs()], project)
     data = copy_slice(tmp_path / "data")
-    assert cli(["run", str(project), "--option", f"data_dir={data}", "--option", "households=100", "--no-compile"]) in (
+    assert cli(["run", str(project), "--inputs", str(data), "--sample", "100", "--no-compile"]) in (
         0,
         None,
     )
     steps = pl.read_csv(project / "runs/base/steps.csv")
-    assert steps.height == 28
+    assert steps.height == 31
     assert steps["rows"].drop_nulls().min() > 0
 
+    made = project / "runs/base/outputs/activitysim"
+    tables = ("land_use", "accessibility", "households", "persons", "tours", "trips", "joint_tour_participants")
+    assert {f.stem for f in made.glob("*.parquet")} == {f"final_{t}" for t in tables}
+    trips = pl.read_parquet(made / "final_trips.parquet").join(
+        pl.read_parquet(made / "final_tours.parquet").select("tour_id", "number_of_participants"), on="tour_id"
+    )
+    walked = trips.filter((pl.col("trip_mode") == "WALK") & pl.col("depart").is_between(6, 9))
+    with h5py.File(made / "trips_am.omx") as f:  # the run took half of the slice's households
+        assert f["data/WALK_AM"][:].sum() == pytest.approx(walked["number_of_participants"].sum() * 2)
+    modes = pl.read_csv(made / "summaries/trips_by_mode_count.csv")
+    assert modes["sum"].sum() == trips["number_of_participants"].sum()
 
-def test_arc_imports_its_stop_frequency_whose_segments_have_different_alternatives(tmp_path):
+
+def test_arc_imports_whole_and_lints_clean(tmp_path):
     """ARC's stop frequency specs do not all list the same alternatives (a segment lacks 1out_2in): the merged
-    spec has 0 for the segments that lack it."""
+    spec has 0 for the segments that lack it. Its configs have no representative hours for the tour scheduling
+    logsum (tour_departure_and_duration_segments.csv), so the logsum reads each alternative's own duration."""
+    from choicegraph.core.graph import describe
+
     report = import_project([_configs("prototype_arc")], tmp_path / "arc")
     stop = next(m for m in report.models if m.model == "stop_frequency")
     assert not stop.note.startswith("not imported")
+    assert describe(tmp_path / "arc").problems == []
 
 
 def test_the_import_skill_works_on_prototype_mtc(tmp_path):
-    """The commands of choicegraph-import-activitysim: import, a report with nothing left, the write_tables step, lint clean."""
-    import re
-    import textwrap
-
+    """The commands of choicegraph-import-activitysim: import, a report with nothing left, the outputs it says are made, lint clean."""
     from choicegraph import cli
     from choicegraph.core.graph import describe
 
@@ -303,7 +311,7 @@ def test_the_import_skill_works_on_prototype_mtc(tmp_path):
     assert "(0 not); 0 models not imported" in report
     assert describe(out).problems == []
 
-    step = re.search(r"^ +(- use: activitysim\.write_tables\n(?: +(?!```)\S.*\n)+)", skill.read_text(), re.M)
-    package = out / "packages/activitysim/package.yaml"
-    package.write_text(package.read_text() + textwrap.dedent("   " + step.group(1)))
-    assert describe(out).problems == []
+    for name in ("write_tables", "trip_matrices", "summaries"):
+        assert f"models/{name}.yaml" in skill.read_text()
+        assert (out / f"packages/activitysim/models/{name}.yaml").is_file()
+    assert "## What a run writes" in report

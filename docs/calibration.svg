@@ -36,5 +36,5 @@
   <text x="118" y="240" fill="#c0762b">new shifts</text>
 
   <rect x="10" y="296" width="700" height="28" rx="6" fill="#eaf5ea" stroke="#4d8b4d"/>
-  <text x="360" y="315" text-anchor="middle">the result: scenarios/NAME.yaml, the best pass run to the end in runs/NAME, and a report; --accept writes the CSVs</text>
+  <text x="360" y="315" font-size="12" text-anchor="middle">the result: scenarios/NAME.yaml, the best pass run to the end in runs/NAME, and a report; --accept makes it the project's own</text>
 </svg>

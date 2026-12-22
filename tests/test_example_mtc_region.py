@@ -10,7 +10,9 @@ import pytest
 import yaml
 
 from choicegraph.core import extends
+from choicegraph.core.expected import Solve
 from choicegraph.core.graph import describe
+from choicegraph.core.project_decl import ProjectDecl
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -41,14 +43,11 @@ def test_project_reads_the_given_folders_and_scales_the_trips(tmp_path):
     top = yaml.safe_load((project / "project.yaml").read_text())
     assert top["name"] == "mtc_region" and top["chunk_mb"] == 256 and top["log"] == {"reasons": "none"}
     assert top["extends"] == str(ROOT / "examples" / "mtc_small")
-    assert top["options"]["data_dir"] == str(tmp_path / "data")
-    assert top["options"]["links"] == str(tmp_path / "links.parquet")
-    assert top["options"]["skim_store"] == str(tmp_path / "skims")
-    assert top["options"]["transit_segments"] == str(tmp_path / "transit_segments.parquet")
-    assert top["options"]["walk_links"] == str(tmp_path / "walk_links.parquet")
-    steps = yaml.safe_load((project / "packages" / "aequilibrae" / "package.yaml").read_text())["steps"]
-    assigned = [s for s in steps if s.get("use") in ("aequilibrae.assign", "aequilibrae.transit_assign")]
-    assert [s["with"]["scale"] for s in assigned] == [57.5]
+    here = yaml.safe_load((project / "local.yaml").read_text())
+    assert here == {"inputs": str(tmp_path / "data"), "skims": str(tmp_path)}  # skims.omx's store is skims/ there
+    files = {name: entry["file"] for name, entry in top["inputs"].items()}
+    assert files == {n: str(tmp_path / f"{n}.parquet") for n in ("links", "transit_segments", "walk_links")}
+    assert top["steps"]["aequilibrae.assign"]["with"]["scale"] == 57.5
 
 
 def test_transit_is_left_out_unless_asked_for(tmp_path):
@@ -61,19 +60,51 @@ def test_transit_is_left_out_unless_asked_for(tmp_path):
             57.5,
             transit=transit,
         )
-        steps = yaml.safe_load((project / "packages" / "aequilibrae" / "package.yaml").read_text())["steps"]
-        return yaml.safe_load((project / "project.yaml").read_text())["run"], steps
+        steps = ProjectDecl.load(project).declarations(["aequilibrae"]).packages["aequilibrae"].steps
+        return yaml.safe_load((project / "project.yaml").read_text())["run"], {s.label: s for s in steps}
 
     run, steps = made(False)
     assert "aequilibrae.transit" not in run and "activitysim.outputs" in run
-    assert [s.get("stage") for s in steps if "stage" in s] == ["free_flow", "assign"]
-    assert not any("transit" in s.get("with", {}) for s in steps)  # the roads skim no lines
-    assert not any(s.get("use") == "aequilibrae.transit_assign" for s in steps)
+    assert list(steps) == ["free_flow", "od_matrices.road_trips", "assign"]
+    assert not any("transit" in s.options.get("with", {}) for s in steps.values())  # the roads skim no lines
+    assert steps["assign"].options["with"]["scale"] == 57.5
     run, steps = made(True)
     assert "aequilibrae.transit" in run
-    assigned = [s for s in steps if s.get("use") in ("aequilibrae.assign", "aequilibrae.transit_assign")]
-    assert [s["with"]["scale"] for s in assigned] == [57.5, 57.5]
-    assert all("transit" in s["with"] for s in steps if s.get("use") in ("aequilibrae.assign", "aequilibrae.free_flow"))
+    assert [steps[s].options["with"]["scale"] for s in ("assign", "transit_assign")] == [57.5, 57.5]
+    assert all("transit" in steps[s].options["with"] for s in ("assign", "free_flow"))
+
+
+def _priced(tmp_path: Path, method: str | None) -> Path:
+    where = tmp_path / "data", tmp_path / "links.parquet", tmp_path / "skims"
+    return build.make_project(tmp_path / str(method), *where, 57.5, shadow_pricing=method)
+
+
+def test_shadow_pricing_is_left_out_unless_a_method_is_asked_for(tmp_path):
+    def steps(method):
+        made = yaml.safe_load((_priced(tmp_path, method) / "project.yaml").read_text())["steps"]
+        return {k: v for k, v in made.items() if k.startswith("activitysim.")}
+
+    assert steps(None) == {}
+    for method in build.SHADOW_PRICING:
+        assert sorted(steps(method)) == ["activitysim.school_location", "activitysim.workplace_location"]
+        assert {s["shadow_pricing"]["method"] for s in steps(method).values()} == {method}
+    with pytest.raises(SystemExit, match="'ctramp': choose one of expected, simulation, daysim"):
+        _priced(tmp_path, "ctramp")
+
+
+@pytest.mark.parametrize("method", [None, *build.SHADOW_PRICING])
+def test_the_location_steps_take_the_settings_of_the_method(tmp_path, method):
+    """The settings the starter's method has and this one hasn't are taken out, so the step takes the rest."""
+    packages = ProjectDecl.load(_priced(tmp_path, method)).declarations().packages
+    steps = {s.label: s for s in packages["activitysim"].steps}
+    for name in ("school_location", "workplace_location"):
+        given = steps[name].options.get("shadow_pricing")
+        if method is None:
+            assert given is None
+        elif method == "expected":
+            assert Solve.parse(given, name).max_iterations > 10
+        else:
+            assert given == {"method": method, "max_iterations": 10, "fail_threshold": 1}
 
 
 def test_the_run_keeps_the_reasons_of_the_household_to_explain(tmp_path):
@@ -109,7 +140,7 @@ def test_the_loop_stops_at_the_passes_asked_for(tmp_path):
 def test_project_holds_only_what_it_changes_of_the_loop(tmp_path):
     project = _project(tmp_path)
     files = sorted(str(p.relative_to(project)) for p in project.rglob("*") if p.is_file())
-    assert files == [str(Path("packages", "aequilibrae", "package.yaml")), "project.yaml"]
+    assert files == ["local.yaml", "project.yaml"]
     chain = extends.resolve(project).chain
     assert [layer.folder.name for layer in chain] == ["project", "mtc_small", "mtc"]
 

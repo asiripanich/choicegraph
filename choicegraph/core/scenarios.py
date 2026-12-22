@@ -7,8 +7,8 @@
     coefficients:
       tour_mode_choice: dearer_driving.csv  # only the changed rows (name, index, value), beside this file
     inputs:
-      land_use: {file: inputs/land_use_2030.csv}  # an inputs: entry, replaced whole
-    skims: {file: skims/2030}                    # the skims: block, replaced whole
+      land_use: {file: land_use_2030.csv}   # an inputs: entry, replaced whole
+    skims: skims_2030.omx                   # the skims:, replaced whole
     options:
       parking_cost: high                         # a data option
 
@@ -35,9 +35,11 @@ from typing import TYPE_CHECKING
 
 import polars as pl
 
-from .._yaml import load_yaml
+from .._yaml import read_yaml
 from ..spec import SpecError
+from ..yaml_lines import key_lines
 from . import extends
+from .options import refuse_settings
 
 if TYPE_CHECKING:
     from .constants import Constants
@@ -53,10 +55,9 @@ FIXED = {
     "by what the scenario changes",
     "method": "a scenario draws its choices the way its base does, so that the two runs can be compared",
     "run": f"a scenario runs its base's steps; {_STRUCTURE}",
-    "packages": f"a scenario runs its base's packages; {_STRUCTURE}",
     "steps": f"a scenario runs its base's steps; {_STRUCTURE}",
     "specs": f"a scenario reads its base's specs and changes coefficients: or constants:; {_STRUCTURE}",
-    "sample": "a scenario runs its base's households; the household sample is the base's options:",
+    "sample": "a scenario runs its base's households; the household sample is the base's sample:",
     "extends": "a scenario is read with its project; a project that extends: another is a project, not a scenario",
     "name": "a scenario's name is its file's name",
 }
@@ -79,6 +80,12 @@ class Scenario:
     def label(self) -> str:
         """How messages and `choicegraph config` name the file."""
         return f"{FOLDER}/{self.name}.yaml"
+
+    @property
+    def rows(self) -> dict[str, tuple[Path, str]]:
+        """model -> the CSV of its changed rows, and the line that names it (core.coefficient_rows)."""
+        lines = key_lines(self.file.read_text())
+        return {m: (f, f"{self.label}:{lines.get(('coefficients', m), 1)}") for m, f in self.coefficients.items()}
 
     def coefficient_changes(self, model: str) -> pl.DataFrame:
         """The changed coefficient rows of one model: columns name, index and value."""
@@ -112,7 +119,7 @@ def read(chain: list[Layer], name: str) -> Scenario:
             )
         )
     where = f"{FOLDER}/{name}.yaml"
-    raw = load_yaml(path.read_text())
+    raw = read_yaml(path)
     if not isinstance(raw, dict) or not raw:
         raise SpecError(f"{where}: a scenario is a mapping of what it changes: {', '.join(KEYS[1:])}")
     for key in raw:
@@ -127,6 +134,7 @@ def read(chain: list[Layer], name: str) -> Scenario:
     for key in ("constants", "coefficients", "inputs", "options"):
         if key in raw and not isinstance(raw[key], dict):
             raise SpecError(f"{where}: {key}: is a mapping, not {raw[key]!r}")
+    refuse_settings(raw.get("options") or {}, f"{where}: options")
     description = raw.get("description")
     if description is not None and not isinstance(description, str):
         raise SpecError(f"{where}: description: is text")
@@ -175,26 +183,6 @@ def read_coefficients(path: Path, where: str) -> pl.DataFrame:
     if "index" not in table.columns:
         table = table.with_columns(index=pl.lit(""))
     return table.select("name", pl.col("index").fill_null(""), "value")
-
-
-def check_options(scenario: Scenario, inputs: dict) -> None:
-    """A scenario keeps the base's household sample: it may not set an option an inputs: entry samples by, nor
-    replace an entry with one that samples otherwise."""
-    for table, entry in (inputs or {}).items():
-        sample = entry.get("sample") if isinstance(entry, dict) else None
-        if isinstance(sample, str) and sample.startswith("{") and sample.endswith("}"):
-            option = sample[1:-1]
-            if option in scenario.options:
-                raise SpecError(
-                    f"{scenario.label}: options.{option}: cannot change in a scenario: inputs.{table} samples by it, "
-                    f"and {FIXED['sample']}"
-                )
-    for table, entry in scenario.inputs.items():
-        base = (inputs or {}).get(table)
-        was = base.get("sample") if isinstance(base, dict) else None
-        now = entry.get("sample") if isinstance(entry, dict) else None
-        if was != now:
-            raise SpecError(f"{scenario.label}: inputs.{table}.sample: cannot change in a scenario: {FIXED['sample']}")
 
 
 def apply_constants(constants: Constants, scenario: Scenario) -> Constants:

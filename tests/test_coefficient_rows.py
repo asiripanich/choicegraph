@@ -1,0 +1,151 @@
+"""coefficients: in project.yaml: a project changes single rows of a coefficients CSV, its own or its parent's."""
+
+from pathlib import Path
+
+import polars as pl
+import pytest
+import yaml
+
+import choicegraph
+from choicegraph.cli import main
+from choicegraph.core import resume
+from choicegraph.core.graph import describe
+from choicegraph.core.project_decl import ProjectDecl
+from choicegraph.core.status import status
+from choicegraph.engine import load_coefficients
+from choicegraph.spec import SpecError
+from citydata import copy_city
+
+RUN = ["-q", "--no-compile", "--option", "households=150"]
+TOUR_MODE = Path("models/tour_mode.csv")
+
+
+def child_of(parent: Path, folder: Path, rows: dict[str, str | None], **top) -> Path:
+    """A project that extends `parent` and changes the rows given, model -> CSV text."""
+    folder.mkdir(parents=True)
+    files = {}
+    for model, text in rows.items():
+        files[model] = None if text is None else f"{model}.csv"
+        if text is not None:
+            (folder / f"{model}.csv").write_text(text)
+    body = {"extends": str(parent), "coefficients": files, **top}
+    (folder / "project.yaml").write_text(yaml.safe_dump(body, sort_keys=False))
+    return folder
+
+
+@pytest.fixture()
+def parent(tmp_path):
+    return copy_city(tmp_path / "parent")
+
+
+def values(project: Path, name: str) -> list[float]:
+    changed = ProjectDecl.load(project).load_package("travel").changed
+    table = load_coefficients(changed[TOUR_MODE])
+    return table.filter(pl.col("name") == name)["value"].to_list()
+
+
+def modes(project: Path, name: str = "base") -> list[str]:
+    return choicegraph.load(project / "runs" / name).log.choices("tour_mode").sort("key")["option"].to_list()
+
+
+def test_a_run_with_changed_rows_is_the_run_of_a_project_with_the_whole_csv(tmp_path, parent):
+    child = child_of(parent, tmp_path / "child", {"tour_mode": "name,value\nb_cost,-0.7\n"})
+    whole = copy_city(tmp_path / "whole")
+    csv = whole / "packages/travel" / TOUR_MODE
+    old = load_coefficients(csv).filter(pl.col("name") == "b_cost")["value"][0]
+    csv.write_text("\n".join("b_cost,,-0.7" if r.startswith("b_cost,") else r for r in csv.read_text().splitlines()))
+    assert old != -0.7
+    for project in (parent, child, whole):
+        assert main(["run", str(project), *RUN]) in (0, None)
+    assert modes(child) == modes(whole) != modes(parent)
+
+    # the saved run stands by itself: its config/ holds the changed CSV as a package file, and no coefficients:
+    config = child / "runs/base/config"
+    assert "coefficients" not in yaml.safe_load((config / "project.yaml").read_text())
+    saved = load_coefficients(config / "packages/travel" / TOUR_MODE)
+    assert saved.filter(pl.col("name") == "b_cost")["value"].to_list() == [-0.7]
+
+
+def test_the_childs_rows_go_over_its_parents_and_null_drops_them(tmp_path, parent):
+    mid = child_of(parent, tmp_path / "mid", {"tour_mode": "name,value\nb_cost,-0.7\nb_pass,0.5\n"})
+    low = child_of(mid, tmp_path / "low", {"tour_mode": "name,value\nb_cost,-0.9\n"})
+    assert values(low, "b_cost") == [-0.9] and values(low, "b_pass") == [0.5]
+    bare = child_of(mid, tmp_path / "bare", {"tour_mode": None})
+    assert ProjectDecl.load(bare).load_package("travel").changed == {}
+
+
+def test_a_scenarios_row_goes_over_the_projects_for_every_step_that_reads_the_file(tmp_path, parent):
+    models = parent / "packages/travel/models"  # a second model on the same tour_mode.csv
+    (models / "mode_again.yaml").write_text(
+        (models / "tour_mode.yaml").read_text().replace("model: tour_mode", "model: mode_again")
+    )
+    package = parent / "packages/travel/package.yaml"
+    step = "  - model: models/tour_mode.yaml\n"
+    package.write_text(package.read_text().replace(step, step + "  - model: models/mode_again.yaml\n"))
+    both = child_of(parent, tmp_path / "both", {"tour_mode": "name,value\nb_cost,-0.7\nb_pass,0.5\n"})
+    (both / "scenarios").mkdir()
+    (both / "scenarios/dear.yaml").write_text("coefficients: {tour_mode: dear.csv}\n")
+    (both / "scenarios/dear.csv").write_text("name,value\nb_cost,-0.9\n")
+    plain = child_of(parent, tmp_path / "plain", {"tour_mode": "name,value\nb_cost,-0.9\nb_pass,0.5\n"})
+    assert main(["run", str(both), *RUN, "--scenario", "dear"]) in (0, None)
+    assert main(["run", str(plain), *RUN]) in (0, None)
+    for model in ("tour_mode", "mode_again"):
+        chosen = [
+            choicegraph.load(run).log.choices(model).sort("key")["option"].to_list()
+            for run in (both / "runs/dear", plain / "runs/base")
+        ]
+        assert chosen[0] == chosen[1] and chosen[0], model
+    # the saved run's packages have the project's rows, and its scenarios/ the scenario's
+    saved = load_coefficients(both / "runs/dear/config/packages/travel" / TOUR_MODE)
+    assert saved.filter(pl.col("name") == "b_cost")["value"].to_list() == [-0.7]
+    assert (both / "runs/dear/config/scenarios/dear.csv").exists()
+    assert status(both / "runs/dear").stale == []
+
+
+@pytest.mark.parametrize(
+    ("rows", "says"),
+    [
+        ({"tour_mode": "name,value\nb_cots,-0.7\n"}, "no coefficient 'b_cots'; did you mean 'b_cost'?"),
+        ({"tour_mod": "name,value\nb_cost,-0.7\n"}, "the project has no model tour_mod; closest: tour_mode"),
+        ({"tour_mode": "name,value\nsample.b_cost,1\n"}, "no model 'sample' that it reads"),
+    ],
+)
+def test_lint_names_the_line_of_project_yaml(tmp_path, parent, rows, says):
+    child = child_of(parent, tmp_path / "child", rows)
+    (problem,) = describe(child).problems
+    assert says in problem
+    line = next(i for i, t in enumerate((child / "project.yaml").read_text().splitlines(), 1) if "tour_mod" in t)
+    assert problem.startswith(f"{child / 'project.yaml'}:{line}: ")
+
+
+def test_a_file_that_is_not_there_is_an_error(tmp_path, parent):
+    child = child_of(parent, tmp_path / "child", {"tour_mode": "name,value\nb_cost,-0.7\n"})
+    (child / "tour_mode.csv").unlink()
+    with pytest.raises(SpecError, match=r"project.yaml:3: coefficients.tour_mode: there is no file tour_mode.csv"):
+        ProjectDecl.load(child)
+
+
+def test_status_and_config_say_what_changed(tmp_path, parent, capsys):
+    child = child_of(parent, tmp_path / "child", {"tour_mode": "name,value\nb_cost,-0.7\n"})
+    assert main(["config", str(child)]) in (0, None)
+    assert "1 row from tour_mode.csv" in capsys.readouterr().out
+    main(["run", str(child), *RUN])
+    capsys.readouterr()
+    main(["status", str(child / "runs/base")])
+    assert "tour_mode.csv" not in capsys.readouterr().out
+    (child / "tour_mode.csv").write_text("name,value\nb_cost,-0.8\n")
+    main(["status", str(child / "runs/base")])
+    assert "tour_mode.csv" in capsys.readouterr().out
+
+
+def test_a_checkpoint_refuses_other_rows_for_a_step_that_ran(tmp_path, parent):
+    child = child_of(parent, tmp_path / "child", {"tour_mode": "name,value\nb_cost,-0.7\n"})
+    project = choicegraph.open(child, households=100)
+    project.run("travel")
+    kept = resume.record(project)
+    (name,) = {f for files in kept["reads"].values() for f in files if f.endswith("tour_mode.csv")}
+    assert name == f"packages/travel/{TOUR_MODE}"
+    resume.check(project, kept, tmp_path)
+    (child / "tour_mode.csv").write_text("name,value\nb_cost,-0.8\n")
+    with pytest.raises(SpecError, match="models/tour_mode.csv changed, read by travel.tour_mode"):
+        resume.check(choicegraph.open(child, households=100), kept, tmp_path)

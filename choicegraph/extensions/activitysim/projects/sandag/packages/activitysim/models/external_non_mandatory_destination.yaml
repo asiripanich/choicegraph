@@ -1,1 +1,1 @@
-step: {spec: models/external_tour_destination.yaml}
+spec: external_tour_destination.yaml

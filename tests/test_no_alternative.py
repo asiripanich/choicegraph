@@ -142,7 +142,7 @@ def test_skipped_households_leave_every_table_and_are_written_out(tmp_path):
     assert out["household"].to_list() == [3, 7] and set(out["model"]) == {"choose"}
     assert out["chooser"].to_list() == [3, 7]
     assert "chooser.bad == 0" in out["diagnosis"][0]
-    assert '--option households="[3]"' in out["rerun"][0] and "log.reasons" in out["rerun"][0]
+    assert '--sample "[3]"' in out["rerun"][0] and "log.reasons" in out["rerun"][0]
     assert cg.skip.summary() == {"households": 2, "share": 0.2}
 
 

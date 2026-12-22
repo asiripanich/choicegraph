@@ -3,6 +3,7 @@
 tests/data/mtc holds 25 zones and 200 households (see its README.md), so CI runs every step of the starter and the
 loop of examples/mtc_small with no download. The loop runs on a small invented road network, not MTC's."""
 
+import re
 import shutil
 from pathlib import Path
 
@@ -22,7 +23,7 @@ FINAL = ("final_households", "final_persons", "final_tours", "final_trips")
 
 
 def _run(project: Path, data: Path, *args: str) -> None:
-    assert cli(["run", str(project), "--option", f"data_dir={data}", "--no-compile", *args]) in (0, None)
+    assert cli(["run", str(project), "--inputs", str(data), "--no-compile", *args]) in (0, None)
 
 
 def _final(project: Path, name: str) -> pl.DataFrame:
@@ -81,7 +82,14 @@ def test_in_two_blocks_the_starter_makes_the_same_tables(whole, data, tmp_path, 
                 assert blocks[column].to_list() == pytest.approx(df[column].to_list(), rel=1e-9, nan_ok=True), name
             else:
                 assert blocks[column].to_list() == df[column].to_list(), (name, column)
-    assert (project / "runs/base/steps-b1.log").exists() and (project / "runs/base/steps-b2.log").exists()
+    log = (project / "runs/base/run.log").read_text()  # every step of every process, once
+    for place, step in (
+        ("shared phase", "workplace_location"),
+        ("block 1", "trip_mode_choice"),
+        ("block 2", "trip_mode_choice"),
+    ):
+        assert len(re.findall(rf"^{place} \|.* {step} ", log, re.M)) == 1, place
+    assert re.search(r"^combine phase \|.* write_trip_matrices ", log, re.M)
     for name in FINAL:
         a, b = _final(whole, name), _final(project, name)
         assert a.height == b.height, name
@@ -92,9 +100,11 @@ def test_in_two_blocks_the_starter_makes_the_same_tables(whole, data, tmp_path, 
     assert a.equals(b)
 
 
-def test_the_loop_runs_a_pass_on_the_slice(data, tmp_path):
+@pytest.mark.parametrize("blocks", [1, 2])
+def test_the_loop_runs_a_pass_on_the_slice(data, tmp_path, blocks):
     """examples/mtc_small, one pass, on the slice and a small invented road network: the empty roads give the skims,
-    the demand models run on them, the car trips are assigned, and the final tables come out."""
+    the demand models run on them, the car trips are assigned, and the final tables come out. In one piece, and in two
+    blocks, where the step after the loop makes a column that a summary reads."""
     pytest.importorskip("aequilibrae")
     project = tmp_path / "mtc_small"
     shutil.copytree(
@@ -103,21 +113,15 @@ def test_the_loop_runs_a_pass_on_the_slice(data, tmp_path):
     text = (project / "project.yaml").read_text()
     assert "max_iterations: 10" in text
     (project / "project.yaml").write_text(text.replace("max_iterations: 10", "max_iterations: 1"))
-    links = tmp_path / "links.parquet"
-    toy_roads().write_parquet(links)
+    network = data / "network"
+    network.mkdir(exist_ok=True)
     segments, walks = toy_transit()
-    segments.write_parquet(tmp_path / "transit_segments.parquet")
-    walks.write_parquet(tmp_path / "walk_links.parquet")
-    _run(
-        project,
-        data,
-        "--option",
-        f"links={links}",
-        "--option",
-        f"transit_segments={tmp_path / 'transit_segments.parquet'}",
-        "--option",
-        f"walk_links={tmp_path / 'walk_links.parquet'}",
-    )
+    for name, table in (("links", toy_roads()), ("transit_segments", segments), ("walk_links", walks)):
+        table.write_parquet(network / f"{name}.parquet")
+    _run(project, data, *(("--blocks", str(blocks)) if blocks > 1 else ()))
+    bins = project / "runs/base/outputs/activitysim/summaries/non_motorized_trip_distance_bins.csv"
+    on_foot = _final(project, "final_trips").filter(pl.col("major_trip_mode") == "Non-Motorized")
+    assert on_foot.height and pl.read_csv(bins)["count"].sum() == on_foot.height
     steps = pl.read_csv(project / "runs/base/steps.csv")
     assert {"assign", "free_flow", "transit_assign"} <= set(steps["name"])
     assert steps["iteration"].drop_nulls().n_unique() == 1

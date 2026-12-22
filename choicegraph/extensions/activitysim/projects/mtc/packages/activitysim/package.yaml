@@ -1,18 +1,13 @@
-package: activitysim
-uses: activitysim
-description: ActivitySim's models in prototype_mtc's order. The extension defines each model; this project gives its spec and coefficients.
-# The order, by stage. A step's settings are the step: block of models/<step>.yaml, beside its spec.
-# Left out of the list, each with its file in models/ ready:
-#   disaggregate_accessibility, after the accessibility steps (no model here reads it)
+# ActivitySim's models in prototype_mtc's order. A step's settings and spec are in models/<step>.yaml.
+# Three choices of ActivitySim's are ready in models/ and not listed:
+#   disaggregate_accessibility, after accessibility_offpeak, for a model that reads it
 #   joint_tour_frequency_composition, in place of joint_tour_frequency and joint_tour_composition
-#     (joint tours and their parties chosen at once)
-#   trip_scheduling_choice and trip_departure_choice, in place of trip_scheduling (ARC's trip timing)
+#   trip_scheduling_choice and trip_departure_choice (ARC's trip timing), in place of trip_scheduling
 steps:
   accessibility: [accessibility_peak, accessibility_offpeak]
   long_term: [school_location, workplace_location, auto_ownership, free_parking]
   vehicles: [initialize_vehicles, vehicle_type_choice]
-  daily_pattern: [cdap, mandatory_tour_frequency, mandatory_tour_scheduling_work,
-                  mandatory_tour_scheduling_school]
+  daily_pattern: [cdap, mandatory_tour_frequency, mandatory_tour_scheduling_work, mandatory_tour_scheduling_school]
   school_escorting: [school_escort_participants, school_escorting_outbound, school_escorting_inbound,
                      school_escorting_outbound_cond, school_escort_tours]
   joint_tours: [joint_tour_frequency, joint_tour_composition, joint_tour_participation, joint_tour_destination,

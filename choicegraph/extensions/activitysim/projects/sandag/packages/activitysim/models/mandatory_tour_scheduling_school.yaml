@@ -1,4 +1,4 @@
-step: {use: activitysim.mandatory_tour_scheduling}
+use: mandatory_tour_scheduling
 
 # Terms with coefficients of 0 are left out, the tour mode choice logsum's among them. Kept from ABM3 because its
 # coefficients were calibrated with it: the age groups' length terms look at when the tour starts, not at its

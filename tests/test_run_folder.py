@@ -35,7 +35,8 @@ def test_a_run_is_saved_to_runs_base_and_says_what_it_is(city):
     assert m["status"] == "finished" and m["name"] == "base" and m["project"] == "../.."
     assert "seed" in m and m["seconds"] >= 0 and m["started"] < m["ended"] + "~" and "pid" not in m
     assert (folder / "steps.csv").exists() and (folder / "state" / "world").exists()
-    assert "saved" in (folder / "console.txt").read_text()
+    log = (folder / "run.log").read_text()
+    assert "saved" in log and "  accessibility " in log  # the steps too, though -q prints none
     assert choicegraph.load(folder).log.count() > 0
 
 
@@ -92,7 +93,7 @@ def test_a_run_that_stops_says_so_and_is_never_left_as_running(city, capsys):
     assert main(["run", str(city), "--until", "no_such_step", *OPT]) == 1
     m = meta(city / "runs" / "base")
     assert m["status"] == "failed" and "no_such_step" in m["message"] and "pid" not in m
-    assert "stopped:" in (city / "runs" / "base" / "console.txt").read_text()
+    assert "stopped:" in (city / "runs" / "base" / "run.log").read_text()
 
 
 def test_from_needs_a_name_and_cannot_replace_what_it_reads(city, capsys):
@@ -151,7 +152,7 @@ def tree(folder, depth=1):
 def test_a_run_keeps_what_you_open_in_outputs_and_what_choicegraph_reads_in_state(loop):
     assert main(["run", str(loop), "--checkpoint", "make_tours", *OPT]) == 0
     folder = loop / "runs" / "base"
-    assert tree(folder) == ["config", "console.txt", "graph.html", "outputs", "run.json", "state", "steps.csv"]
+    assert tree(folder) == ["config", "graph.html", "outputs", "run.json", "run.log", "state", "steps.csv"]
     outputs, state = (sorted(p.name for p in (folder / d).iterdir()) for d in ("outputs", "state"))
     assert "loop.parquet" in outputs and "demand.parquet" not in outputs  # the loop's final matrices are state
     assert (folder / "outputs" / "travel" / "summaries").is_dir()
@@ -276,7 +277,7 @@ def test_new_copies_a_starter_or_makes_a_project_that_extends_it(tmp_path, capsy
     mine = tmp_path / "mine"
     assert main(["new", str(mine), "--from", "mtc"]) == 0
     assert "a copy of mtc" in capsys.readouterr().out
-    assert "extends" not in (mine / "project.yaml").read_text() and "name: mine" in (mine / "project.yaml").read_text()
+    assert "\nextends:" not in (mine / "project.yaml").read_text()
     assert (mine / "packages" / "activitysim" / "package.yaml").exists()
     assert (mine / "packages" / "activitysim" / "models" / "auto_ownership.yaml").exists()
     assert (mine / "inputs" / "README.md").exists() and (mine / "runs").is_dir()

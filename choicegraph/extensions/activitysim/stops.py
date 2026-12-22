@@ -25,11 +25,8 @@ from typing import Any
 import numpy as np
 import polars as pl
 
-from choicegraph.core import expr as cexpr
-from choicegraph.core.choice import ChoiceResult
-from choicegraph.core.extensions import Kind
-from choicegraph.core.rounds import combine
-from choicegraph.spec import SpecError
+from choicegraph.extend import ChoiceResult, Kind, SpecError, combine, never
+from choicegraph.extend import expr as cexpr
 
 _KEYS = {"round", "leg", "next"}
 
@@ -240,7 +237,7 @@ def reads(model, options) -> dict[str, list[str]]:
     return {model.choosers: [options["round"], *(leg if isinstance(leg, list) else [leg])]}
 
 
-KIND = Kind(run=stops, writes=writes, reads=reads)
+KIND = Kind(run=stops, writes=writes, reads=reads, meets=never)
 
 
 def _subset(res: ChoiceResult, keep: np.ndarray) -> ChoiceResult:

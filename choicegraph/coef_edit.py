@@ -32,10 +32,13 @@ _KEY = re.compile(r"^\s*([A-Za-z_]\w*)\s*(?:\[(.*)\])?\s*$")
 _COLUMNS = {"name": pl.String, "index": pl.String, "value": pl.Float64, ALT_COLUMN: pl.String}
 
 
-def _reads(compiled: CompiledModel) -> dict[str, tuple[bool, set[int]]]:
-    """name -> (read with [alt], how many keys each place that reads it gives it)."""
-    out: dict[str, tuple[bool, set[int]]] = {}
-    for node in _param_nodes(compiled.declared or compiled.spec):
+Reads = dict[str, tuple[bool, set[int]]]  # name -> (read with [alt], how many keys each place that reads it gives it)
+
+
+def reads_of(spec) -> Reads:
+    """How a spec reads each of its coefficients."""
+    out: Reads = {}
+    for node in _param_nodes(spec):
         elts = []
         if isinstance(node, ast.Subscript):
             elts = list(node.slice.elts) if isinstance(node.slice, ast.Tuple) else [node.slice]
@@ -44,62 +47,68 @@ def _reads(compiled: CompiledModel) -> dict[str, tuple[bool, set[int]]]:
     return out
 
 
-def _parse(compiled: CompiledModel, changes) -> pl.DataFrame:
+def _parse(model: str, table: pl.DataFrame, reads: Reads, alternatives: list[str], changes) -> pl.DataFrame:
     """The changes as rows of the coefficient table: name, index, value, alt."""
-    spec, reads = compiled.spec, _reads(compiled)
-    have = sorted(set(compiled.coefficients["name"].to_list()))
+    have = sorted(set(table["name"].to_list()))
     if isinstance(changes, dict):
         pairs = []
         for key, value in changes.items():
             m = _KEY.match(str(key))
             if m is None:
-                raise SpecError(f"{spec.name}: coefficient {key!r} is not name or name[key/key]")
+                raise SpecError(f"{model}: coefficient {key!r} is not name or name[key/key]")
             pairs.append((m[1], m[2] or "", value))
     elif isinstance(changes, pl.DataFrame):
         missing = [c for c in ("name", "value") if c not in changes.columns]
         extra = set(changes.columns) - {"name", "index", "value"}
         if missing or extra:
             raise SpecError(
-                f"{spec.name}: changes are a table with columns name, index (optional) and value; got {changes.columns}"
+                f"{model}: changes are a table with columns name, index (optional) and value; got {changes.columns}"
             )
         index = changes["index"].fill_null("") if "index" in changes.columns else pl.Series([""] * changes.height)
         pairs = list(zip(changes["name"], index, changes["value"]))
     else:
-        raise SpecError(f"{spec.name}: changes are a dict or a Polars table, not {type(changes).__name__}")
+        raise SpecError(f"{model}: changes are a dict or a Polars table, not {type(changes).__name__}")
     rows = []
     for name, keys, value in pairs:
         if name not in have:
             close = difflib.get_close_matches(name, have, n=1)
             raise SpecError(
-                f"{spec.name}: no coefficient {name!r}"
-                + (f"; did you mean {close[0]!r}?" if close else f"; have {have}")
+                f"{model}: no coefficient {name!r}" + (f"; did you mean {close[0]!r}?" if close else f"; have {have}")
             )
         by_alt, lengths = reads.get(name, (False, set()))
         parts = [k.strip() for k in keys.split(KEY_SEP)] if keys.strip() else []
         if lengths and len(parts) not in lengths:
             raise SpecError(
-                f"{spec.name}: {name} is read with {' or '.join(map(str, sorted(lengths)))} keys"
+                f"{model}: {name} is read with {' or '.join(map(str, sorted(lengths)))} keys"
                 f"{' (the last is the alternative)' if by_alt else ''}, not {len(parts)}: {name}[{keys}]"
             )
         alt = ""
         if by_alt:
             alt = parts.pop()
-            if alt not in spec.alternative_names:
-                close = difflib.get_close_matches(alt, spec.alternative_names, n=1)
+            if alt not in alternatives:
+                close = difflib.get_close_matches(alt, alternatives, n=1)
                 raise SpecError(
-                    f"{spec.name}: {name}[{keys}] ends in {alt!r}, which is not an alternative"
-                    + (f"; did you mean {close[0]!r}?" if close else f": {list(spec.alternative_names)}")
+                    f"{model}: {name}[{keys}] ends in {alt!r}, which is not an alternative"
+                    + (f"; did you mean {close[0]!r}?" if close else f": {list(alternatives)}")
                 )
         rows.append((name, KEY_SEP.join(parts), float(value), alt))
     if len({(n, i, a) for n, i, _, a in rows}) != len(rows):
-        raise SpecError(f"{spec.name}: a coefficient is changed twice")
+        raise SpecError(f"{model}: a coefficient is changed twice")
     return pl.DataFrame(rows, schema=_COLUMNS, orient="row")
 
 
 def override(compiled: CompiledModel, changes) -> pl.DataFrame:
     """The model's coefficient table with the changes applied (see the module's note)."""
-    rows = list(compiled.coefficients.iter_rows(named=True))
-    for new in _parse(compiled, changes).iter_rows(named=True):
+    spec = compiled.spec
+    reads = reads_of(compiled.declared or spec)
+    return override_table(spec.name, compiled.coefficients, reads, list(spec.alternative_names), changes)
+
+
+def override_table(model: str, table: pl.DataFrame, reads: Reads, alternatives: list[str], changes) -> pl.DataFrame:
+    """A coefficient table with the changes applied: `model` is its name for messages, `reads` how the spec reads
+    each coefficient."""
+    rows = list(table.iter_rows(named=True))
+    for new in _parse(model, table, reads, alternatives, changes).iter_rows(named=True):
         key = tuple(new["index"].split(KEY_SEP)) if new["index"] else ()
         out, done = [], False
         for row in rows:

@@ -15,8 +15,7 @@ import re
 import numpy as np
 import polars as pl
 
-from choicegraph.core.extensions import Kind
-from choicegraph.spec import SpecError
+from choicegraph.extend import Kind, SpecError, never
 
 _NAME = re.compile(r"^(\d+)_(\d+)$")
 
@@ -54,4 +53,4 @@ def writes(model, options) -> dict[str, list[str]]:
     return {"tours": ["start", "end", "duration"]}
 
 
-KIND = Kind(run=start_end, writes=writes, plain=True)
+KIND = Kind(run=start_end, writes=writes, plain=True, meets=never)

@@ -1,5 +1,4 @@
-step:
-  with: {workers: [1, 2], children: [6, 7, 8]}   # ptype codes
+with: {workers: [1, 2], children: [6, 7, 8]}   # ptype codes
 
 # Each household's members choose M (mandatory), N (non-mandatory) or H (home) together.
 # Members beyond max_members take cdap_extra.

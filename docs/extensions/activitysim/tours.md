@@ -58,8 +58,8 @@ utilities:
 ```
 
 ```yaml
-# models/tour_od_choice.yaml
-step: {with: {origins: is_port_of_entry, home: home_zone_id}}
+# models/tour_od_choice.yaml, at its top
+with: {origins: is_port_of_entry, home: home_zone_id}
 ```
 
 Neither has run against ActivitySim's own cross-border example, which needs SANDAG's
@@ -120,13 +120,7 @@ linked to its tour and person. The project's spec has unit `joint_tour_participa
 `windows.participant_overlaps`, each candidate's longest overlap with the rest of their
 household by kind. A tour's draw stands once its party fits: two or more people, and for
 a mixed tour at least one adult and one child. The other tours draw again, from the same
-probabilities, up to `max_iterations` times:
-
-```yaml
-# package.yaml
-steps:
-  joint_tours: [joint_tour_frequency, joint_tour_composition, joint_tour_participation]
-```
+probabilities, up to `max_iterations` times.
 
 Afterwards the rows are the participants (`participant_num` 1.. within each tour), the
 tour's person is participant 1, `tours.number_of_participants` counts them and

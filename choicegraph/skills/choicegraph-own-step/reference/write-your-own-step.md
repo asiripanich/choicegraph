@@ -2,16 +2,16 @@
 
 # Write your own step
 
-**Put a Python file in a package folder, list its function in `package.yaml`, and name the package in
-`project.yaml`.** That is a step of your own. Every step says which tables and columns it reads and
+**Put a Python file in a package folder, give the step a file in `models/`, list its name in
+`package.yaml`, and name the package in `project.yaml`.** That is a step of your own. Every step says which tables and columns it reads and
 writes, so `choicegraph lint` can check the run before it starts and a run in blocks knows where it may go.
 
 ```
 myregion/
-  project.yaml                 packages: [activitysim, mysteps]
-                               run: [activitysim, mysteps]
+  project.yaml                 run: [activitysim, mysteps]
   packages/mysteps/
-    package.yaml               lists the step
+    package.yaml               lists the step by name
+    models/cars_per_worker.yaml   what the step is
     steps.py                   your Python
 ```
 
@@ -34,33 +34,38 @@ def cars_per_worker(households: pl.DataFrame) -> pl.DataFrame:
     )
 ```
 
-`package.yaml` names the function (`steps.cars_per_worker` is the file `steps.py`, the function
+The step's file names the function (`steps.cars_per_worker` is the file `steps.py`, the function
 `cars_per_worker`) and says what it reads and writes:
+
+`packages/mysteps/models/cars_per_worker.yaml`:
+
+```yaml
+python: steps.cars_per_worker
+description: cars each household owns per worker, for the final households table
+reads: [households.auto_ownership, households.num_workers]
+writes: [households.cars_per_worker]
+```
+
+`package.yaml` lists the step by the name of its file, under a stage of your choosing:
 
 `packages/mysteps/package.yaml`:
 
 ```yaml
-  - stage: cars
-    python: steps.cars_per_worker
-    description: cars each household owns per worker, for the final households table
-    reads: [households.auto_ownership, households.num_workers]
-    writes: [households.cars_per_worker]
+# The project's own steps: av_ownership runs before the long-term models, cars_per_worker after all of them.
+steps:
+  av: [av_ownership]
+  cars: [cars_per_worker]
 ```
 
-`project.yaml` then names the package, in two places:
+`project.yaml` then names the package in `run:`. This one also says where in ActivitySim's steps each of its two stages goes:
 
 `project.yaml`:
 
 ```yaml
-packages: [activitysim, mysteps]
-# mysteps.av runs before the long-term models (households meet in it, and in their location choices, so all three are
-# in the shared phase of a run in blocks), mysteps.cars after all of ActivitySim's models, and the final tables last
 run: [activitysim.accessibility, mysteps.av, activitysim.long_term, activitysim, mysteps, activitysim.outputs]
 ```
 
-> When `project.yaml` has a `run:`, a package that is not named in it does not run, and nothing
-> says so except `choicegraph lint`, whose run order does not list it. Add a new package to `packages:` **and**
-> to `run:`.
+> A package that `run:` does not name does not run. `choicegraph lint` says so when its folder is in `packages/`.
 
 After that, any later step or summary can read `households.cars_per_worker`. The rules for the function (a
 table step, a step that takes `step`, `reads:` and `writes:`) are on [Python steps](steps.md).
@@ -102,10 +107,10 @@ summaries:
 
 | you want to | write | where |
 |---|---|---|
-| add or change columns, make rows, draw random numbers | a [Python step](steps.md) | `package.yaml`, with `python:` |
+| add or change columns, make rows, draw random numbers | a [Python step](steps.md) | `models/<step>.yaml`, with `python:` |
 | count or total what a run made | a summary | `models/summaries.yaml`, with `python:` |
-| a ready-made step with settings of its own, such as road assignment | an extension step (`STEPS`) | an installed pip package, named `use: ext.step` |
-| a choice that a spec alone cannot run (a target share, sampled destinations) | an extension kind (`KINDS`) | an installed pip package, named `kind: ext.kind` |
+| a ready-made step with settings of its own, such as road assignment | an extension step (`STEPS`) | an installed pip package, named `use: ext.step` in `models/<step>.yaml` |
+| a choice that a spec alone cannot run (a target share, sampled destinations) | an extension kind (`KINDS`) | an installed pip package, named `kind: ext.kind` in the model's file |
 
 Start with the first two. They need no install and no new package, and most of what ActivitySim's
 extension folder does is one of them. An extension is a small Python package that you `pip install`; it
@@ -128,16 +133,28 @@ share 10%, and then chooses once, with the run's own draws.
 | settings | `AV_OWNERSHIP_TARGET_PERCENT` and three more | `with: {target: 0.10, constant: coef_av_target_share, tolerance: 0.001}` |
 | how it is found | imported in `extensions/__init__.py`, run with `--ext` | a pip entry point, then `kind: av.target_share` on the step |
 
-The step names the kind. The spec and its coefficients stay in the project:
+The model's file names the kind at its top, and the spec follows. File and coefficients stay in the project:
 
-`packages/mysteps/package.yaml`:
+`packages/mysteps/models/av_ownership.yaml`:
 
 ```yaml
-  - stage: av
-    model: models/av_ownership.yaml
-    kind: av.target_share              # the kind of the cg_av extension (examples/own_code/cg_av)
-    as: {av_ownership: owns_av}
-    with: {target: 0.10, constant: coef_av_target_share, tolerance: 0.001}
+kind: av.target_share              # the kind of the cg_av extension (examples/own_code/cg_av)
+as: {av_ownership: owns_av}
+with: {target: 0.1, constant: coef_av_target_share, tolerance: 0.001}
+
+# Whether a household owns an autonomous vehicle: SANDAG ABM3's av_ownership (its extensions/av_ownership.py and
+# configs/resident/av_ownership.yaml; ActivitySim 1.6.0 has neither). Low and high income raise or lower the chance of
+# owning one, and coef_av_target_share is the constant that the kind av.target_share moves until the share of
+# households that own one is the step's target.
+model: av_ownership
+unit: households
+coefficients: av_ownership.csv
+alternatives: [owns_av, does_not_own_av]
+utilities:
+- p.coef_low_income[alt] * (chooser.income < 50000)
+- p.coef_high_income[alt] * (chooser.income > 100000)
+- p.coef_static[alt]
+- p.coef_av_target_share[alt]
 ```
 
 The extension is a pip package of its own, in `examples/own_code/cg_av`. Its `pyproject.toml` registers
@@ -206,7 +223,7 @@ describes both.
 
 | in ActivitySim | in choicegraph |
 |---|---|
-| `@workflow.step` function | a Python step: a function listed with `python:` in `package.yaml` |
+| `@workflow.step` function | a Python step: a function that `models/<step>.yaml` names with `python:` |
 | `state.get_dataframe("households")` | the table named under `reads:` is the function's argument, or `step.table("households")` |
 | `state.add_table(...)`, or assigning a column to the frame | return the columns the step `writes:`, or `step.world.add` for new rows |
 | a step that totals a column for a report | a summary in `models/summaries.yaml` |

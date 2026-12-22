@@ -1,5 +1,4 @@
-step:
-  as: {transponder_ownership: Pass}
+as: {transponder_ownership: Pass}
 
 # Households with a vehicle from 2029 on, or a self-driving one, always have one. The constant for years before
 # 2021 (PRE_COVID) is left out, as is everyone_owns, which is 0.

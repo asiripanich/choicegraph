@@ -1,7 +1,7 @@
 # Final tables
 
 ActivitySim ends a run with `write_tables`, a step in its model list that writes `final_households.csv`, `final_persons.csv`,
-`final_tours.csv`, `final_trips.csv` and the rest. choicegraph does the same with a step, `activitysim.write_tables`:
+`final_tours.csv`, `final_trips.csv` and the rest. choicegraph does the same with a step of the same name:
 a run writes its tables only when its `run:` includes the step, and nothing else writes them.
 
 ```yaml
@@ -14,8 +14,8 @@ The files go to `outputs/<package>/` in the run's folder (`outputs/activitysim/`
 of its `run:` (or drops the `outputs` stage); one that wants other columns edits its package's `models/write_tables.yaml`
 (a project that `extends:` a starter copies that file into its own package's `models/` first).
 
-The step needs no `with:`. It reads `models/write_tables.yaml` and writes Parquet; `with: {format: csv}` writes CSV,
-`tables:` names another file or holds the tables inline, and `chunk_mb:` sets how much it writes at a time.
+The step's file, `models/write_tables.yaml`, is the list of tables. It writes Parquet; `with: {format: csv}` at the top
+of the file writes CSV, and `chunk_mb:` under `with:` sets how much it writes at a time.
 
 ## The file of tables
 

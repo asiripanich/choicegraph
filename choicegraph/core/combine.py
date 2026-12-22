@@ -8,7 +8,7 @@
                   from the columns they read
 
 No household table is held whole: the saved run is read with only the tables and columns that the steps put off and
-the summaries that the blocks could not add up name (`needed`), most often none.
+the summaries that the blocks could not add up read (`needed`).
 """
 
 from __future__ import annotations
@@ -16,21 +16,23 @@ from __future__ import annotations
 import json
 import shutil
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Sequence
 
 import polars as pl
 
 from . import runs
 from .blocks import BLOCKS, COMBINE, Plan, block_folder, shared_folders
-from .decl import Declarations, OD_MATRICES
-from .extensions import find_step, joins_blocks
+from .contract import contract
+from .decl import Declarations, OD_MATRICES, StepDecl
+from .steps import ShippedStep
 from .layout import Layout
 from .matrices import OdMatrices
-from .merge import merge, merge_skipped, merge_steps
+from .merge import merge, merge_skipped, merge_steps, read_steps
 from .reasons import partitioned_entities
 from .store import World
 from .summaries import Summary, merged, partial, whole_region
-from .team import Job
+from .progress import Tell
+from .team import LOG, Job
 
 if TYPE_CHECKING:
     from .project import Project
@@ -75,12 +77,15 @@ def _sums_file(save: Path, package: str, name: str) -> Path:
 
 
 def needed(
-    decl: Declarations, packages: list[str], done: dict[str, dict[str, pl.DataFrame]] | None = None
+    decl: Declarations,
+    packages: list[str],
+    done: dict[str, dict[str, pl.DataFrame]] | None = None,
+    steps: Sequence[StepDecl] = (),
 ) -> dict[str, set[str] | None]:
     """The tables and columns the combine phase reads. A summary names the columns it reads (and, of a derived column, the
     columns that is worked out from); a python summary that names a table alone reads it whole, with the columns every
     derived column of it is worked out from. done: the summaries the blocks added up
-    (`read_sums`), which read nothing here."""
+    (`read_sums`), which read nothing here. steps: those put off to this phase, which read each of their tables whole."""
     world = World(decl)
     want: dict[str, set[str] | None] = {}
 
@@ -112,6 +117,10 @@ def needed(
             else:
                 have.add(c)
 
+    for step in steps:
+        for t in contract(decl, step, "")[0].reads:
+            if t in decl.entities:
+                add(t, None)
     for name in packages:
         for s in decl.packages[name].summaries.values():
             if s.name in (done or {}).get(name, {}):
@@ -135,16 +144,36 @@ def finish(
     before: list[Path] | None = None,
     saves: list[Path] | None = None,
     looped=None,
+    tell: Tell | None = None,
 ) -> dict:
     """Put the saves together in `folder` (the saved run when --out gave one), then do what blocks left for
     the whole. Returns the memory this process held at its peak.
     before, saves: the saves whose choices were made before the blocks began, and the blocks' own saves; a run
-    in blocks has the shared phase's save and the blocks' saves. looped: what a loop that ran in passes left (core.passes)."""
+    in blocks has the shared phase's save and the blocks' saves. looped: what a loop that ran in passes left (core.passes).
+    tell: called with the steps run here as they go (core.board)."""
+    from .runlog import phase
+
+    with phase("combine phase", job.extra.get(LOG), tell):
+        return _finish(folder, job, plan, first, results, saving, before=before, saves=saves, looped=looped)
+
+
+def _finish(
+    folder: Path,
+    job: Job,
+    plan: Plan,
+    first: dict,
+    results: list[dict],
+    saving: bool,
+    *,
+    before: list[Path] | None,
+    saves: list[Path] | None,
+    looped,
+) -> dict:
     from .progress import memory
     from .project import Project
     from .project_decl import ProjectDecl
 
-    decl = ProjectDecl.load(job.project, flow=job.flow, scenario=job.scenario)
+    decl = ProjectDecl.load(job.project, flow=job.flow, scenario=job.scenario, seed=job.seed)
     declarations = decl.declarations(job.packages)
     user = job.extra["options"]
     outputs = Project(decl, job.packages, build=False, **user).outputs  # as the user set them, not as the blocks ran
@@ -178,7 +207,8 @@ def finish(
         (folder / "run.json").write_text(json.dumps(meta, indent=1, default=str))
         base = folder
         sums = read_sums(declarations, job.packages or decl.packages, saves)
-        only = needed(declarations, job.packages or decl.packages, sums)
+        later = [declarations.packages[p.package].steps[p.index] for p in plan.in_phase(COMBINE)]
+        only = needed(declarations, job.packages or decl.packages, sums, later)
     else:
         base, only, sums = shared, {}, {}
     project = Project.load(base, only=only, run_dir=run_dir)
@@ -202,13 +232,15 @@ def finish(
             project.keep_matrices(step, shares[0].added(shares[1:]))
     for planned in plan.in_phase(COMBINE):
         pkg = loaded.packages[planned.package]
-        project.run_once(pkg, pkg.steps[planned.index], job.mode)
+        with project.progress.step(pkg, planned.index):
+            project.run_once(pkg, pkg.steps[planned.index], job.mode)
     if saving:
         for planned in plan.in_phase(BLOCKS):
             step = loaded.packages[planned.package].steps[planned.index]
-            joiner = find_step(step.options["use"]).join if joins_blocks(step) else None  # type: ignore[union-attr]
-            if joiner is not None:
-                joiner(step.options["with"], saves, folder, partitioned_entities(declarations), planned.package)
+            if isinstance(step, ShippedStep) and step.shipped.join is not None:
+                step.shipped.join(
+                    step.options["with"], saves, folder, partitioned_entities(declarations), planned.package
+                )
         project.write_results(folder, sums)
         meta["saved_run"] = outputs.saved_run
         (folder / "run.json").write_text(json.dumps(meta, indent=1, default=str))
@@ -255,8 +287,6 @@ def _steps(firsts: list[Path], saves: list[Path], out: Path) -> None:
         merge_steps(firsts, firsts[0])  # the shared phase's rows, in the first save
     first, rest = firsts[0] / "steps.csv", out / "steps.csv"
     if first.exists() and rest.exists():
-        pl.concat(
-            [pl.read_csv(first, try_parse_dates=True), pl.read_csv(rest, try_parse_dates=True)], how="diagonal_relaxed"
-        ).write_csv(rest)
+        pl.concat([read_steps(first), read_steps(rest)], how="diagonal_relaxed").write_csv(rest)
     elif first.exists():
         shutil.copy2(first, rest)

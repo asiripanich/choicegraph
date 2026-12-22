@@ -1,8 +1,4 @@
-package: activitysim
-uses: activitysim
-description: >
-  SANDAG ABM3's resident models, in ABM3's order. The extension defines each model; this
-  project gives its spec and coefficients.
+# SANDAG ABM3's resident models, in ABM3's order. A step's settings and spec are in models/<step>.yaml.
 steps:
   accessibility: [accessibility_peak, accessibility_offpeak, nearest_external_station,
                   disaggregate_accessibility]

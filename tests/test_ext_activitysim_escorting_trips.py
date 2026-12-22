@@ -79,7 +79,7 @@ def test_mtc_households_with_children_get_escort_tours_and_trips(tmp_path):
     hh = pl.read_csv(data / "households.csv")
     hh.filter(pl.col("PERSONS") >= 4).sort("HHID").head(40).write_csv(kids / "households.csv")
     decl = replace(ProjectDecl.load(MTC), seed=1)
-    p = Project(decl, data_dir=str(kids), skim_store=str(tmp_path / "skims"))
+    p = Project(decl, inputs=str(kids), skims=str(tmp_path / "skims"))
     p.simulate()
     bundles, tours, trips = (p.view(t) for t in ("escort_bundles", "tours", "trips"))
     assert bundles.height > 0

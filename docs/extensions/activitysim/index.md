@@ -16,29 +16,22 @@ The extension works like ActivitySim's own list of models. It defines each model
 `models.yaml`: who chooses, where the choice goes and which kind runs it, for the
 steps that plain choices can't express (location, scheduling, generation, group
 choices). A project owns only its specs, coefficients, preprocessors (each spec's
-`prepare:` block, or columns in its own tables) and the list of steps in order, as ActivitySim's
-`settings.yaml` lists its models:
+`prepare:` block, or columns in its own tables) and the list of steps in order:
 
 ```yaml
 # packages/activitysim/package.yaml in a project
-package: activitysim
-uses: activitysim
 steps:
-  long_term: [school_location, workplace_location, auto_ownership, free_parking]
-  vehicles: [initialize_vehicles, vehicle_type_choice]
+  long_term: [auto_ownership, free_parking]   # specs: models/auto_ownership.yaml, models/free_parking.yaml
+  vehicles: [initialize_vehicles]
 ```
 
-Each name is a model of the extension, with the project's spec in `models/<name>.yaml` and its coefficients
-beside it. A model's settings are the `step:` block at the top of its spec file
-([how a step is read](../../concepts/packages.md#extensions)).
-
-ActivitySim's code between its models ships whole too, as steps that need no spec. A package lists one by
-name; its settings, when it has any, are a `step:` block in a file of its name. The step says what it reads
-and writes, and `lint` checks its settings:
+ActivitySim's code between its models ships whole too, as steps that need no spec, such as `initialize_vehicles`
+above. A package lists one by its name like any other; the step says what it reads and writes. One that has
+settings takes them from its own file, and `lint` checks them:
 
 ```yaml
 # models/school_escort_tours.yaml
-step: {with: {order: time_home_to_school}}
+with: {order: time_home_to_school}
 ```
 
 | step | what it does |
@@ -82,6 +75,16 @@ and the rest) and each model's preprocessor become derived columns of the entity
 spec: `persons.age` is `age`, a household's persons are `members`, `other_than(...)` is a household count,
 `reindex(land_use.area_type, persons.workplace_zone_id)` is `workplace_zone_id.area_type`. The import is being
 built up: the report also lists the models it does not convert yet.
+
+The run order ends with a stage `outputs`, so a run of the imported project writes what ActivitySim's does:
+
+| in the configs | in the project | what a run writes to `outputs/activitysim/` |
+|---|---|---|
+| `output_tables:` in `settings.yaml` | `models/write_tables.yaml` | [`final_households`, `final_persons` and the rest](final-tables.md) |
+| `write_trip_matrices.yaml` and its preprocessor | `models/trip_matrices.yaml` | the same OMX files with the same matrix names |
+| (none) | `models/summaries.yaml` | the MTC starter's summaries whose columns the project has, for `choicegraph compare` |
+
+The report's "What a run writes" section lists them, and what was left out and why. `summarize.csv` is not converted.
 
 A number in a model yaml's `CONSTANTS` (`costPerMile`) becomes an entry of `OUT_DIR/constants.yaml` and is
 read as `c.costPerMile` in the specs, so a fuel cost is one number to change. One entry serves every model

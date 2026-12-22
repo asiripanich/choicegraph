@@ -102,7 +102,7 @@ def page(
     was = int((targets["gap_before"].abs() <= targets["tolerance"]).sum())
     kept = (
         f"The shifts are the project's scenario <code>{html.escape(cal.name)}</code>: run it, compare it, and "
-        f"<code>choicegraph calibrate {html.escape(cal.name)} --accept</code> writes them into the coefficient files."
+        f"<code>choicegraph calibrate {html.escape(cal.name)} --accept</code> makes them the project's own."
         if result.scenario is not None
         else "No coefficient moved, so no scenario was written."
     )

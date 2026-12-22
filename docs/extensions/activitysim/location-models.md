@@ -49,10 +49,10 @@ shadow_pricing:
           where(chooser.school_segment == 2, dest.HSENROLL, dest.AGE0519))
 ```
 
-and the step turns it on: `with: {shadow_pricing: {method: simulation}}`. Without
-`with:` the step is a plain destination choice, as in both prototype examples.
+and `method: simulation` in that block turns it on. Without a method the step is a plain destination choice,
+as in both prototype examples.
 [Shadow pricing](../../models/shadow-pricing.md) explains each method, and the core's
-expected method, which a step can opt in to.
+expected method.
 
 Park and ride lot choice is a location model too, with the lot as the zone the tour
 passes through. `via: alt` makes each zone the via zone, and the `ov.` `vd.` `dv.`
@@ -93,11 +93,10 @@ lot is full they get no lot. The lot reruns are logged as
 `park_and_ride_lot_choice_1`, `_2` and so on.
 
 ```yaml
-# models/tour_mode_choice.yaml
-step:
-  with:
-    pnr: {modes: [DRIVE_TRN_PNR], spaces: pnr_spaces, full: pnr_lot_full,
-          resample: latest, max_iterations: 5, tolerance: 0.95}
+# models/tour_mode_choice.yaml, at its top
+with:
+  pnr: {modes: [DRIVE_TRN_PNR], spaces: pnr_spaces, full: pnr_lot_full,
+        resample: latest, max_iterations: 5, tolerance: 0.95}
 ```
 
 The project gives `full` as a zones column that is 0 (a formula, `pnr_lot_full: 0`),
@@ -141,23 +140,22 @@ compute_disaggregate_accessibility and the merge onto the population) is the ste
 `activitysim.disaggregate_accessibility`. It copies a made-up population into each origin zone, runs
 the project's own location steps on it for their logsums, with nothing chosen, and
 averages them onto the households. Its settings, ActivitySim's
-`disaggregate_accessibility.yaml`, go under `with:` in the step's file:
+`disaggregate_accessibility.yaml`, go under `with:`:
 
 ```yaml
 # models/disaggregate_accessibility.yaml
-step:
-    with:
-      templates:                       # FROM_TEMPLATES: one row per made-up household, person and tour
-        households: models/proto_households.csv
-        persons: models/proto_persons.csv
-        tours: models/proto_tours.csv
-      origins: {link: households.home_zone_id, size: 5000, weight: TOTPOP}   # ORIGIN_SAMPLE_SIZE, ORIGIN_WEIGHTING_COLUMN
-      destinations: 0.5                                                  # DESTINATION_SAMPLE_SIZE
-      columns:                         # households column: the step whose logsums it averages
-        workplace_location_accessibility: {step: workplace_location}
-        shopping_accessibility: {step: non_mandatory_tour_destination, where: {tour_type: shopping}}
-      merge_on: [auto_ownership_input, income_segment]                   # MERGE_ON by, besides the zone
-      nearest: {skim: DIST, period: MD}                                  # NEAREST_METHOD skims
+with:
+  templates:                       # FROM_TEMPLATES: one row per made-up household, person and tour
+    households: proto_households.csv
+    persons: proto_persons.csv
+    tours: proto_tours.csv
+  origins: {link: households.home_zone_id, size: 5000, weight: TOTPOP}   # ORIGIN_SAMPLE_SIZE, ORIGIN_WEIGHTING_COLUMN
+  destinations: 0.5                                                  # DESTINATION_SAMPLE_SIZE
+  columns:                         # households column: the step whose logsums it averages
+    workplace_location_accessibility: {step: workplace_location}
+    shopping_accessibility: {step: non_mandatory_tour_destination, where: {tour_type: shopping}}
+  merge_on: [auto_ownership_input, income_segment]                   # MERGE_ON by, besides the zone
+  nearest: {skim: DIST, period: MD}                                  # NEAREST_METHOD skims
 ```
 
 - **Templates:** written in the project's own columns. A column named after a link
@@ -174,11 +172,11 @@ step:
   origin zone whose households match it on `merge_on`, or stays empty with no match.
   The households must declare the columns.
 
-The MTC project holds the step after zone accessibility, with prototype_mtc_extended's
-templates (24 households, every origin zone), but leaves it out of the list: no model in its
+The MTC project has the step's file, with prototype_mtc_extended's
+templates (24 households, every origin zone), but its package.yaml doesn't list it: no model in its
 list reads the columns, and the time the step takes grows with the square of the number of
-zones when `destinations:` is a share. Add `disaggregate_accessibility` to the `accessibility`
-stage of package.yaml for a model that reads them, as SANDAG ABM3's specs do. Its made-up households take the middle draw of the
+zones when `destinations:` is a share. List it after accessibility_offpeak for a model that reads
+them, as SANDAG ABM3's specs do. Its made-up households take the middle draw of the
 value of time (`vot_draw` 0), where ActivitySim draws one each. With ActivitySim's
 draws put in, and every destination's utilities computed, the logsums of all 600 made-up households
 matched ActivitySim 1.6.0's to 1e-7 for work, shopping and other discretionary tours,

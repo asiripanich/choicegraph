@@ -10,13 +10,13 @@ import yaml
 
 import choicegraph
 from choicegraph.cli import main
-from choicegraph.core import launch, scenarios
-from choicegraph.core.extends import Layer, config_rows
+from choicegraph.core import side_by_side
+from choicegraph.core.extends import config_rows
 from choicegraph.core.graph import describe
 from choicegraph.core.project_decl import ProjectDecl
 from choicegraph.core.status import status
 from choicegraph.spec import SpecError
-from citydata import copy_city, copy_loop
+from citydata import Ended, copy_city, copy_loop
 
 TESTS = Path(__file__).resolve().parent
 OPT = ["--option", "households=30", "-q", "--no-compile"]
@@ -130,27 +130,22 @@ def test_an_unknown_scenario_names_the_closest(city):
         ProjectDecl.load(city, scenario="short_walks")
 
 
-def test_a_scenario_keeps_the_base_household_sample(tmp_path):
-    (tmp_path / "scenarios").mkdir()
-    chain = [Layer(tmp_path)]
-    inputs = {"households": {"file": "hh.csv", "sample": "{households}"}}
-    (tmp_path / "scenarios" / "s.yaml").write_text("options: {households: 10}\n")
-    with pytest.raises(SpecError, match="options.households: cannot change.*inputs.households samples by it"):
-        scenarios.check_options(scenarios.read(chain, "s"), inputs)
-    (tmp_path / "scenarios" / "s.yaml").write_text("inputs: {households: {file: hh2.csv, sample: 50}}\n")
-    with pytest.raises(SpecError, match="inputs.households.sample: cannot change"):
-        scenarios.check_options(scenarios.read(chain, "s"), inputs)
-    (tmp_path / "scenarios" / "s.yaml").write_text("inputs: {households: {file: hh2.csv, sample: '{households}'}}\n")
-    scenarios.check_options(scenarios.read(chain, "s"), inputs)  # another file, the same sample: fine
+@pytest.mark.parametrize("body", [{"sample": 10}, {"options": {"sample": 10}}])
+def test_a_scenario_keeps_the_base_household_sample(city, body):
+    write(city, "few", body)
+    with pytest.raises(SpecError, match="sample: "):
+        ProjectDecl.load(city, scenario="few")
 
 
 def test_lint_checks_the_coefficient_rows_a_scenario_changes(city, capsys):
     write(city, "typo", {"coefficients": {"tour_mode": "typo.csv"}}, "name,index,value\nb_cots,,-0.7\n")
     g = describe(city, scenario="typo")
-    assert any("scenarios/typo.yaml: coefficients.tour_mode" in p and "b_cost" in p for p in g.problems)
+    assert any(
+        p.startswith("scenarios/typo.yaml:") and "coefficients.tour_mode" in p and "b_cost" in p for p in g.problems
+    )
     write(city, "other", {"coefficients": {"tour_mod": "other.csv"}}, "name,index,value\nb_cost,,-0.7\n")
     assert any(
-        "the run has no model tour_mod; closest: tour_mode" in p for p in describe(city, scenario="other").problems
+        "the project has no model tour_mod; closest: tour_mode" in p for p in describe(city, scenario="other").problems
     )
     assert main(["lint", str(city), "--scenario", "typo"]) == 1
     assert "b_cots" in capsys.readouterr().out
@@ -227,11 +222,13 @@ def test_a_scenario_starts_cold_when_the_base_ran_otherwise(loop, capsys):
     assert "this run is saved over the base run, runs/base" in capsys.readouterr().out
 
 
-def test_several_scenarios_run_one_after_another(loop, capsys, monkeypatch):
+def test_several_scenarios_run_each_in_a_process(loop, capsys, monkeypatch):
 
     ran: list[list[str]] = []
-    monkeypatch.setattr(launch, "_run_child", lambda argv: ran.append(argv) or (3 if "dear" in argv else 0))
-    assert main(["run", str(loop), "--scenario", "dear,cheap", "-q", "--no-compile"]) == 1  # one of them failed
+    done = lambda argv, console: ran.append(argv) or Ended(3 if "dear" in argv else 0)  # noqa: E731
+    monkeypatch.setattr(side_by_side, "start", done)
+    one = ["--at-once", "1"]
+    assert main(["run", str(loop), "--scenario", "dear,cheap", "-q", "--no-compile", *one]) == 1  # one of them failed
     assert ran == [["run", str(loop), "-q", "--no-compile", "--scenario", n] for n in ("dear", "cheap")]
     out = capsys.readouterr().out
     assert "dear: failed (exit code 3)" in out and "cheap: finished" in out and str(loop / "runs" / "cheap") in out

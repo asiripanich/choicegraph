@@ -125,8 +125,10 @@ stops the run and says why. `choicegraph lint` notes each used coefficient at or
 
 | case | what happens | written to `<run folder>/` |
 |---|---|---|
-| no available alternative | the run stops and lists the clauses that left nothing | `no_alternative/<model>.parquet` |
+| no available alternative, or every one left has a utility of minus infinity | the run stops and lists the clauses and terms that left nothing | `no_alternative/<model>.parquet` |
 | a blank (NaN) utility on an available alternative | the run stops and names the first blank term | `blank_utilities/<model>.parquet` |
+| a blank value that decides an `availability:` rule | the run stops and names the clause and the column | `blank_availability/<model>.parquet` |
+| a utility of plus infinity on an available alternative | the run stops and names the first infinite term | `infinite_utilities/<model>.parquet` |
 | the spec says `allow_zero_probs: true` | choosers with no available alternative get no choice; the rest choose as before | |
 | `skip_failed_households:` is set | the household is left out from then on, up to the limit | `outputs/skipped_households.parquet` |
 
@@ -139,13 +141,26 @@ clauses that matter most, for example `tt.fits leaves 0 of 190; the other clause
 together leave 6`, with up to five chooser ids and their households. The file holds
 every stranded chooser and clause.
 
+**Minus infinity.** `log(dest.size)` of a size of 0 is minus infinity, which closes that
+zone to the chooser and leaves the others: it works like an availability clause. When it
+closes every zone, the run stops as above and the error names the term. A shadow price
+closes a zone with no supply the same way.
+
 **Blank utilities.** A term that reads a column with no value for a chooser (a null, or
 the log of a negative number) would otherwise become probability 0 and the first
 alternative would be picked. So the error names the model, up to five chooser ids and
 the first term that is blank for them, for example
 `coef_access_to_workplaces * chooser.workplace_location_logsum reads persons.workplace_location_logsum, empty for 434`.
 A blank term of an unavailable alternative is not an error. The file holds every blank
-chooser and term.
+chooser and term. A division by 0 gives a utility of plus infinity, which has no
+probability, and stops the run the same way.
+
+**Blank values in `availability:`.** A rule that needs a value the chooser (or the zone)
+doesn't have can't say yes or no, so it stops the run. Say what a blank means and it
+doesn't: `isnull(chooser.x) or chooser.x > 0`, or `chooser.has_x and chooser.x > 0`,
+where the first half settles it. An empty link is not a blank in a comparison:
+`chooser.workplace_zone_id > 0` is false for a person with no workplace. A blank in a
+skim matrix is not looked for here; it does stop the run in a utility.
 
 **`allow_zero_probs: true`** does what ActivitySim's does: a trip with no parking zone
 within walking distance parks nowhere. Those choosers are left out of that model's
@@ -156,7 +171,7 @@ skip_failed_households=0.01%` for one run.
 
 - Values: `none` (stop, the default), a number of households (`10`), or a share of the
   households by weight (`0.01%`). On a small test a share rounds to 0, so use a count.
-- A household with a chooser that has no available alternative or blank utilities is
+- A household with a chooser that has no available alternative, or blank or infinite values, is
   left out of that step and of every table from then on (its persons, tours, trips and
   the rest).
 - The file holds the household, the model and chooser, the clauses that left nothing,
@@ -362,6 +377,7 @@ instead). For each group of like choosers it computes the utilities over every z
 their softmax and each chooser's draws in one pass, and keeps only the zones drawn. So
 nothing of size choosers by zones is held, only a few arrays of one chooser's zones per
 core. Each draw is the engine's own, so the sample is the one NumPy would draw.
+This holds for draws with replacement and for a Poisson sample, with shadow prices or without.
 
 - A size term or availability rule that reads only the chooser's segment and the zone
   (`log(1 + p.size_X[purpose] * dest.X + ...)`) is computed once per segment and zone,
@@ -548,13 +564,12 @@ availability:
   home to it, and `logsum.tour_mode_choice` the mode choice logsum to it.
 - `sample:` has each worker choose among 30 zones drawn from a simpler model
   ([Sampling alternatives](#sampling-alternatives)).
-- `shadow_pricing:` balances the workers each zone gets against its jobs, by income
-  segment ([shadow pricing](https://cg.amarin.dev/models/shadow-pricing.html)). The spec says what each zone
-  supplies and how to balance it (`balance: match`, the default, gives each zone its
-  share of the workers; `balance: ceiling` treats the supply as a cap). The step says
-  how to find the prices: in the `activitysim.location` kind, one of ActivitySim's
-  methods (`with: {shadow_pricing: {method: simulation}}` on MTC). The core's expected
-  method is opt-in, with `with: {shadow_pricing: {method: expected}}`.
+- `shadow_pricing:` balances the workers each zone gets against its jobs
+  ([shadow pricing](https://cg.amarin.dev/models/shadow-pricing.html)); the income segments share the jobs. It says what each zone
+  supplies, how to balance it (`balance: match`, the default, gives each zone its
+  share of the workers; `balance: ceiling` treats the supply as a cap) and, with `method:`,
+  how to find the prices: `simulation` or another of ActivitySim's methods in its location
+  models, or the core's `expected`. With no `method:` the model has no shadow prices.
 
 `coefficients:` names a CSV beside the spec, as for any other model. The model has one
 utility for every zone, so the CSV has one `value` column and no alternative columns:

@@ -97,7 +97,7 @@ def test_mandatory_tour_frequency_reads_the_projects_counts_table():
     step = next(s for s in steps if s.label == "mandatory_tour_frequency")
     w = step.options["with"]
     assert w["makes"] == "tours" and w["types"] == ["work", "school"]
-    assert w["counts"] == "mtf_alts"
+    assert "counts" not in w  # the spec declares one table, so the step reads that one
     spec = load_model(step.target)
     assert Path(spec.files["mtf_alts"]).name == "mandatory_tour_frequency_alternatives.csv"
     assert Path(spec.files["mtf_alts"]).exists()
@@ -142,16 +142,16 @@ def test_joint_tour_frequency_composition_spec_compiles():
 
 @pytest.mark.slow  # lints every MTC model, about 3 s
 def test_joint_tour_frequency_composition_swaps_in_cleanly(tmp_path):
-    # the step package.yaml shows, in place of joint_tour_frequency and joint_tour_composition
+    # ready in models/, in place of joint_tour_frequency and joint_tour_composition
     import shutil
 
     root = tmp_path / "mtc"
     shutil.copytree(MTC, root, ignore=shutil.ignore_patterns("__pycache__"))
     pkg = root / "packages/activitysim/package.yaml"
     text = pkg.read_text()
-    old = "joint_tour_frequency, joint_tour_composition,"
-    assert old in text  # the file in models/ has no step: block: the step is the extension's model of its name
-    pkg.write_text(text.replace(old, "joint_tour_frequency_composition,"))
+    old = "[joint_tour_frequency, joint_tour_composition, "
+    assert old in text
+    pkg.write_text(text.replace(old, "[joint_tour_frequency_composition, "))
     d = describe(root)
     assert not d.problems, d.problems
 
@@ -173,20 +173,16 @@ def test_cdap_joint_tour_option_swaps_in_cleanly(tmp_path):
     assert not d.problems, d.problems
 
 
-def test_disaggregate_accessibility_is_listed_by_name_and_fits_the_projects_tables(tmp_path):
-    import shutil
-
+def test_disaggregate_accessibility_is_ready_to_list_and_fits_the_projects_tables(tmp_path):
     import polars as pl
 
     from choicegraph.core.project_decl import ProjectDecl
 
-    shutil.copytree(MTC, tmp_path / "mtc", ignore=shutil.ignore_patterns("__pycache__"))
-    steps = tmp_path / "mtc" / "packages" / "activitysim" / "package.yaml"
-    text = steps.read_text()  # the step is left out of the list; its settings are in models/ all the same
-    listed = "accessibility: [accessibility_peak, accessibility_offpeak"
-    assert listed in text and "disaggregate_accessibility]" not in text
-    steps.write_text(text.replace(listed, listed + ", disaggregate_accessibility"))
-    decl = ProjectDecl.load(tmp_path / "mtc")
+    (tmp_path / "project.yaml").write_text(
+        "extends: activitysim/mtc\nsteps:\n"
+        "  activitysim.disaggregate_accessibility: {after: activitysim.accessibility_offpeak}\n"
+    )
+    decl = ProjectDecl.load(tmp_path)
     d = decl.declarations(decl.packages)
     step = next(s for s in d.packages["activitysim"].steps if s.target == "activitysim.disaggregate_accessibility")
     opts = step.options["with"]
@@ -194,11 +190,16 @@ def test_disaggregate_accessibility_is_listed_by_name_and_fits_the_projects_tabl
     assert {c["step"] for c in opts["columns"].values()} <= labels
     assert set(opts["columns"]) <= set(d.entities["households"].attrs)
     for name, rel in opts["templates"].items():
-        t = pl.read_csv(d.packages["activitysim"].find(rel), comment_prefix="#")
+        t = pl.read_csv(d.packages["activitysim"].find(step.folder + rel), comment_prefix="#")
         e = d.entities[name]
         links = {lk.name for lk in d.links.values() if lk.source == name}
         assert set(t.columns) <= {e.key, *e.attrs, *links}, name
-    assert pl.read_csv(d.packages["activitysim"].find(opts["templates"]["households"]), comment_prefix="#").height == 24
+    assert (
+        pl.read_csv(
+            d.packages["activitysim"].find(step.folder + opts["templates"]["households"]), comment_prefix="#"
+        ).height
+        == 24
+    )
 
 
 @pytest.mark.slow  # copies and lints every MTC model, about 7 s
@@ -208,10 +209,8 @@ def test_arcs_trip_timing_lints_clean_in_place_of_trip_scheduling(tmp_path):
     shutil.copytree(MTC, tmp_path / "mtc", ignore=shutil.ignore_patterns("__pycache__"))
     steps = tmp_path / "mtc" / "packages" / "activitysim" / "package.yaml"
     text = steps.read_text()
-    old = " trip_purpose_and_destination,\n          trip_scheduling,"
+    old = "          trip_scheduling,"
     assert old in text
-    steps.write_text(
-        text.replace(old, " trip_purpose_and_destination,\n          trip_scheduling_choice, trip_departure_choice,")
-    )
+    steps.write_text(text.replace(old, "          trip_scheduling_choice, trip_departure_choice,"))
     d = describe(tmp_path / "mtc")
     assert not d.problems, d.problems

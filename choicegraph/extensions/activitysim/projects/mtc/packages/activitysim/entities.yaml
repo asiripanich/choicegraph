@@ -1,13 +1,47 @@
-# Codes: ptype 1 full-time, 2 part-time, 3 university, 4 non-worker, 5 retired, 6 driving-age student,
-# 7 school child, 8 preschool; pemploy 1 full, 2 part; pstudent 1 grade or high school, 2 university,
-# 3 not a student.
+# What the columns hold is from MTC's own data dictionary:
+# https://github.com/BayAreaMetro/modeling-website/wiki/DataDictionary
+# `choicegraph tables` shows it, and a run checks its inputs against it.
 entities:
   zones:
     key: zone_id
-    attrs: [DISTRICT, SD, county_id, TOTHH, HHPOP, TOTPOP, EMPRES, SFDU, MFDU, HHINCQ1, HHINCQ2, HHINCQ3, HHINCQ4,
-            TOTACRE, RESACRE, CIACRE, SHPOP62P, TOTEMP, AGE0004, AGE0519, AGE2044, AGE4564, AGE65P, RETEMPN,
-            FPSEMPN, HEREMPN, OTHEMPN, AGREMPN, MWTEMPN, PRKCST, OPRKCST, area_type, HSENROLL, COLLFTE, COLLPTE,
-            TOPOLOGY, TERMINAL]
+    attrs:                       # missing: ok on those no model reads, so a file may leave them out
+      DISTRICT:  {type: int, description: superdistrict}
+      SD:        {type: int, description: superdistrict again}
+      county_id: {codes: {1: San Francisco, 2: San Mateo, 3: Santa Clara, 4: Alameda, 5: Contra Costa, 6: Solano, 7: Napa, 8: Sonoma, 9: Marin}}
+      TOTHH:     {type: int, min: 0, unit: households, description: all households}
+      HHPOP:     {type: int, min: 0, missing: ok, unit: persons, description: residents who live in households}
+      TOTPOP:    {type: int, min: 0, unit: persons, description: all residents}
+      EMPRES:    {type: int, min: 0, missing: ok, unit: persons, description: residents with a job}
+      SFDU:      {type: int, min: 0, missing: ok, unit: homes, description: single-family}
+      MFDU:      {type: int, min: 0, missing: ok, unit: homes, description: multi-family}
+      HHINCQ1:   {type: int, min: 0, missing: ok, unit: households, description: income below 30 thousand year-2000 dollars}
+      HHINCQ2:   {type: int, min: 0, missing: ok, unit: households, description: income of 30 to 60 thousand dollars}
+      HHINCQ3:   {type: int, min: 0, missing: ok, unit: households, description: income of 60 to 100 thousand dollars}
+      HHINCQ4:   {type: int, min: 0, missing: ok, unit: households, description: income above 100 thousand dollars}
+      TOTACRE:   {type: float, min: 0, unit: acres, description: the whole zone}
+      RESACRE:   {type: float, min: 0, unit: acres, description: land with homes}
+      CIACRE:    {type: float, min: 0, unit: acres, description: "land with shops, offices or industry"}
+      SHPOP62P:  {type: float, min: 0, max: 1, missing: ok, description: share of the residents aged 62 or older}
+      TOTEMP:    {type: int, min: 0, unit: jobs, description: all jobs}
+      AGE0004:   {type: int, min: 0, missing: ok, unit: persons, description: residents aged 0 to 4}
+      AGE0519:   {type: int, min: 0, unit: persons, description: residents aged 5 to 19}
+      AGE2044:   {type: int, min: 0, missing: ok, unit: persons, description: residents aged 20 to 44}
+      AGE4564:   {type: int, min: 0, missing: ok, unit: persons, description: residents aged 45 to 64}
+      AGE65P:    {type: int, min: 0, missing: ok, unit: persons, description: residents aged 65 or older}
+      RETEMPN:   {type: int, min: 0, unit: jobs, description: retail trade}
+      FPSEMPN:   {type: int, min: 0, unit: jobs, description: financial and professional services}
+      HEREMPN:   {type: int, min: 0, unit: jobs, description: "health, education and recreation"}
+      OTHEMPN:   {type: int, min: 0, unit: jobs, description: other jobs}
+      AGREMPN:   {type: int, min: 0, unit: jobs, description: agriculture and natural resources}
+      MWTEMPN:   {type: int, min: 0, unit: jobs, description: "manufacturing, wholesale trade and transport"}
+      PRKCST:    {type: float, min: 0, unit: year-2000 cents per hour, description: "parking for the day (8 hours), as workers pay"}
+      OPRKCST:   {type: float, min: 0, unit: year-2000 cents per hour, description: parking for a short stay}
+      area_type: {codes: {0: regional core, 1: central business district, 2: urban business, 3: urban, 4: suburban, 5: rural}}
+      HSENROLL:  {type: float, min: 0, unit: students, description: enrolled in high schools here}
+      COLLFTE:   {type: float, min: 0, unit: students, description: enrolled full time in colleges here}
+      COLLPTE:   {type: float, min: 0, unit: students, description: enrolled part time in colleges here}
+      TOPOLOGY:  {codes: {1: flat, 2: in between, 3: steep}}
+      TERMINAL:  {type: float, min: 0, unit: minutes, description: from the parked car to the door}
     derived:
       household_density: TOTHH / (RESACRE + CIACRE)
       employment_density: TOTEMP / (RESACRE + CIACRE)
@@ -16,21 +50,30 @@ entities:
   households:
     key: household_id
     attrs:
-      income:               {type: float, unit: dollars per year, description: can be below zero}
+      income:               {type: float, unit: year-2000 dollars, description: can be below zero}
       hhsize:               {type: int, min: 1, unit: persons}
-      HHT:                  {description: "census household type: 1 to 3 families, 4 and above non-families"}
+      HHT:                  # census household type: 1 to 3 are families
+        codes:
+          0: group quarters
+          1: married couple
+          2: family headed by a man
+          3: family headed by a woman
+          4: man living alone
+          5: man living with people who are not family
+          6: woman living alone
+          7: woman living with people who are not family
       auto_ownership_input: {type: int, min: 0, unit: cars, description: the input's cars; auto_ownership replaces it}
       num_workers:          {type: int, min: 0, unit: persons}
-      vot_draw:             {type: float, description: a standard normal draw for the value of time}
+      vot_draw:             {type: float, draw: {normal: vot}, description: a random draw for the value of time}
       # models' choices, empty until they run
-      auto_ownership:
-      joint_tour_frequency:
-      joint_tour_frequency_composition:
+      auto_ownership:                   {unit: cars, description: how many cars the household owns}
+      joint_tour_frequency:             {description: "the joint tours made together, such as 1_Shop"}
+      joint_tour_frequency_composition: {description: the joint tours' purposes and parties (a row of jtfc_alts)}
       # activitysim.disaggregate_accessibility, off by default
-      workplace_location_accessibility:
-      school_location_accessibility:
-      shopping_accessibility:
-      othdiscr_accessibility:
+      workplace_location_accessibility: {description: how well the home reaches workplaces (a logsum)}
+      school_location_accessibility:    {description: how well the home reaches schools (a logsum)}
+      shopping_accessibility:           {description: how well the home reaches shops (a logsum)}
+      othdiscr_accessibility:           {description: how well the home reaches other leisure (a logsum)}
     checks:
       - {that: hhsize == count(members), level: warn, says: a household has as many persons as hhsize}
     derived:
@@ -168,10 +211,10 @@ entities:
           7: school child
           8: preschool child
       # models' choices, empty until they run
-      free_parking_at_work:
-      cdap_activity:  {codes: {M: mandatory, N: non-mandatory, H: home}, missing: ok}
-      mandatory_tour_frequency:
-      non_mandatory_tour_frequency:
+      free_parking_at_work:         {description: true when the employer pays for the parking}
+      cdap_activity:                {codes: {M: mandatory, N: non-mandatory, H: home}, missing: ok}
+      mandatory_tour_frequency:     {description: "the day's work and school tours, such as work1 or work_and_school"}
+      non_mandatory_tour_frequency: {description: the day's other tours (a row of nmtf_alts)}
     derived:
       household_income: household.income
       age_16_to_19: 16 <= age <= 19
@@ -254,13 +297,29 @@ entities:
       num_indiv_social_tours: count(tours, tour_category != 'joint' and tour_type == 'social')
   vehicles:                                     # vehicle_type_choice keeps its choice here
     key: vehicle_id
-    attrs: [body_type, age, fuel_type, auto_operating_cost, Range, MPG]
+    attrs:
+      body_type:           {description: "Car, Motorcycle, Pickup, SUV or Van"}
+      age:                 {unit: years, description: 1 for the newest}
+      fuel_type:           {description: "Gas, Diesel, Hybrid, PEV (plug-in hybrid) or BEV (battery)"}
+      auto_operating_cost: {unit: cents per mile}
+      Range:               {unit: miles, description: on a full battery; 0 for the other fuels}
+      MPG:                 {unit: miles per gallon, description: or the electric equivalent}
     derived:
       body_code: where(body_type == 'Car', 1, where(body_type == 'Motorcycle', 2, where(body_type == 'Pickup', 3, where(body_type == 'SUV', 4, where(body_type == 'Van', 5, -1)))))
       fuel_code: where(fuel_type == 'BEV', 1, where(fuel_type == 'Diesel', 2, where(fuel_type == 'Gas', 3, where(fuel_type == 'Hybrid', 4, where(fuel_type == 'PEV', 5, -1)))))
   vehicle_types:
     key: vehicle_type_id
-    attrs: [body_type, fuel_type, vehicle_year, NumMakes, NumModels, MPG, Range, NewPrice, auto_operating_cost, co2gpm]
+    attrs:
+      body_type:           {codes: [Car, Motorcycle, Pickup, SUV, Van]}
+      fuel_type:           {codes: {Gas: gasoline, Diesel: diesel, Hybrid: hybrid, PEV: plug-in hybrid, BEV: battery}}
+      vehicle_year:        {type: int, description: the model year}
+      NumMakes:            {type: int, min: 0, description: makes on the market}
+      NumModels:           {type: int, min: 0, description: models on the market}
+      MPG:                 {type: float, min: 0, unit: miles per gallon, description: or the electric equivalent}
+      Range:               {type: float, min: 0, unit: miles, description: on a full battery; 0 for the other fuels}
+      NewPrice:            {type: float, min: 0, unit: dollars, description: price when new}
+      auto_operating_cost: {type: float, min: 0, unit: cents per mile}
+      co2gpm:              {type: float, min: 0, unit: grams of CO2 per mile}
     derived:
       age: 1 + 2017 - vehicle_year              # the fleet year
   tours:

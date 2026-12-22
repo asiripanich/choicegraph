@@ -131,9 +131,11 @@ def _all_labels(columns: list[pl.Series]) -> list[str] | None:
 
 def _world(saves: list[Path], out: Path, decl: Declarations, partitioned: frozenset[str]) -> None:
     for kind in ("entity", "link", "measure"):
-        for path in sorted((saves[0] / kind).glob("*.parquet")):
+        for file in sorted({f.name for p in saves for f in (p / kind).glob("*.parquet")}):
             (out / kind).mkdir(parents=True, exist_ok=True)  # a folder only when it holds a table
-            name = path.stem
+            # a block that made no joint tour has no such table
+            files = [p / kind / file for p in saves if (p / kind / file).exists()]
+            path, name = files[0], files[0].stem
             if kind == "entity":
                 split = name in partitioned
             elif kind == "link":
@@ -141,7 +143,7 @@ def _world(saves: list[Path], out: Path, decl: Declarations, partitioned: frozen
             else:
                 split = False
             if split:
-                stack_files([p / kind / path.name for p in saves], out / kind / path.name)
+                stack_files(files, out / kind / path.name)
             else:
                 shutil.copy2(path, out / kind / path.name)
     keys: dict[str, int] = {}
@@ -237,10 +239,15 @@ def merge_skipped(saves: list[Path], out: Path) -> None:
         pl.concat(frames).write_parquet(Layout(out).outputs / "skipped_households.parquet")
 
 
+def read_steps(path: Path) -> pl.DataFrame:
+    """A steps.csv, a column of counts read as such when a run left all of it blank."""
+    return pl.read_csv(path, try_parse_dates=True, schema_overrides={"rows": pl.Int64, "chunks": pl.Int64})
+
+
 def merge_steps(saves: list[Path], out: Path) -> None:
     """steps.csv: a row for each step, as the slowest block took it: the time is the longest, the rows
     and the memory add up (a block's memory is its own, plus the shared skims it maps)."""
-    frames = [pl.read_csv(p / "steps.csv", try_parse_dates=True) for p in saves if (p / "steps.csv").exists()]
+    frames = [read_steps(p / "steps.csv") for p in saves if (p / "steps.csv").exists()]
     if not frames:
         return
     base = frames[0]
@@ -260,6 +267,7 @@ def merge_steps(saves: list[Path], out: Path) -> None:
     merged = base.with_columns(
         column("seconds").select(pl.max_horizontal(pl.all()))[:, 0].alias("seconds"),
         added("rows").alias("rows"),
+        added("chunks").alias("chunks"),
         added("memory_gb").alias("memory_gb"),
         added("memory_with_files_gb").alias("memory_with_files_gb"),
         added("peak_gb").alias("peak_gb"),

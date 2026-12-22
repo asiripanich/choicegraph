@@ -73,39 +73,62 @@ options:
 
 ```text
 usage: choicegraph lint [-h] [--packages PACKAGES] [--flow FLOW] [--scenario NAME]
-                        [--calibration NAME] [--option OPTION] [--blocks]
+                        [--calibration NAME] [--option OPTION] [--sample N|PERCENT|IDS]
+                        [--inputs FOLDER] [--skims FOLDER] [--blocks] [-v]
                         [project]
 
 positional arguments:
-  project              project folder (default: the project this folder is in)
+  project               project folder (default: the project this folder is in)
 
 options:
-  -h, --help           show this help message and exit
+  -h, --help            show this help message and exit
   --packages PACKAGES
-  --flow FLOW          the flow of run: to check, by name (default: the first one in project.yaml)
-  --scenario NAME      check the project with scenarios/NAME.yaml applied, and the coefficient
-                       rows it changes
-  --calibration NAME   also check calibrations/NAME/calibration.yaml and say what it would do: its
-                       shifts, where a pass starts and stops, and the models each target is worked
-                       out from. Writes calibrations/NAME/parameters.csv, every cell that may move
-                       with its file, value, bounds, group and the targets it is linked to
-  --option OPTION      data option, name=value, to find the skim stores (repeatable)
-  --blocks             also show the phase each step would run in under `run --blocks`: where the
-                       blocks start, which steps are put off, and what a run in blocks cannot do
+  --flow FLOW           the flow of run: to check, by name (default: the first one in
+                        project.yaml)
+  --scenario NAME       check the project with scenarios/NAME.yaml applied, and the coefficient
+                        rows it changes
+  --calibration NAME    also check calibrations/NAME/calibration.yaml and say what it would do:
+                        its shifts, where a pass starts and stops, and the models each target is
+                        worked out from. Writes calibrations/NAME/parameters.csv, every cell that
+                        may move with its file, value, bounds, group and the targets it is linked
+                        to
+  --option OPTION       one of the project's own options, name=value (repeatable)
+  --sample N|PERCENT|IDS
+                        the households to use: a number or a share of them at random (1000, 10%),
+                        ids ('[12, 15]'), a CSV or parquet file of ids, or all (over sample: in
+                        project.yaml and local.yaml)
+  --inputs FOLDER       the folder of the input files (default: inputs/ in the project; inputs: in
+                        local.yaml keeps another)
+  --skims FOLDER        the folder of the skim stores (default: the inputs folder; skims: in
+                        local.yaml keeps another)
+  --blocks              also show the phase each step would run in under `run --blocks`: where the
+                        blocks start, which steps are put off, and what a run in blocks cannot do
+  -v, --verbose         also list the files the project replaces and adds, what the kernels are
+                        given from NumPy, and what the inputs must hold
 ```
 
 ### choicegraph config
 
 ```text
-usage: choicegraph config [-h] [--option OPTION] [--scenario NAME] [project]
+usage: choicegraph config [-h] [--option OPTION] [--sample N|PERCENT|IDS] [--inputs FOLDER]
+                          [--skims FOLDER] [--scenario NAME]
+                          [project]
 
 positional arguments:
-  project          project folder (default: the project this folder is in)
+  project               project folder (default: the project this folder is in)
 
 options:
-  -h, --help       show this help message and exit
-  --option OPTION  option, name=value, as a run would be given it (repeatable)
-  --scenario NAME  show the project with scenarios/NAME.yaml applied, as its run would see it
+  -h, --help            show this help message and exit
+  --option OPTION       option, name=value, as a run would be given it (repeatable)
+  --sample N|PERCENT|IDS
+                        the households to use: a number or a share of them at random (1000, 10%),
+                        ids ('[12, 15]'), a CSV or parquet file of ids, or all (over sample: in
+                        project.yaml and local.yaml)
+  --inputs FOLDER       the folder of the input files (default: inputs/ in the project; inputs: in
+                        local.yaml keeps another)
+  --skims FOLDER        the folder of the skim stores (default: the inputs folder; skims: in
+                        local.yaml keeps another)
+  --scenario NAME       show the project with scenarios/NAME.yaml applied, as its run would see it
 ```
 
 ### choicegraph runs
@@ -123,7 +146,7 @@ options:
 ### choicegraph compare
 
 ```text
-usage: choicegraph compare [-h] [--base RUN] run [project]
+usage: choicegraph compare [-h] [--base RUN] [--anyway] run [project]
 
 positional arguments:
   run         the scenario's run: its folder or its name, such as dearer_driving
@@ -132,32 +155,42 @@ positional arguments:
 options:
   -h, --help  show this help message and exit
   --base RUN  the run to compare it with (default: the run of its flow without a scenario, base)
+  --anyway    compare runs of different households or seeds too; much of the change is then the
+              sample or the random draws
 ```
 
 ### choicegraph calibrate
 
 ```text
-usage: choicegraph calibrate [-h] [--option OPTION] [--passes N] [--name NAME] [--accept]
-                             [--cores N]
+usage: choicegraph calibrate [-h] [--option OPTION] [--sample N|PERCENT|IDS] [--inputs FOLDER]
+                             [--skims FOLDER] [--passes N] [--name NAME] [--accept] [--cores N]
                              NAME [project]
 
 positional arguments:
-  NAME             a folder of calibrations/, which holds calibration.yaml
-  project          project folder (default: the project this folder is in)
+  NAME                  a folder of calibrations/, which holds calibration.yaml
+  project               project folder (default: the project this folder is in)
 
 options:
-  -h, --help       show this help message and exit
-  --option OPTION  data option, name=value, such as households=50000 (repeatable)
-  --passes N       runs from the checkpoint at most (default: the file's)
-  --name NAME      the run's name: saved to runs/NAME (default: the calibration's name)
-  --accept         run nothing: write the shifts the calibration found into the coefficient files,
-                   cell by cell, and take its scenario away
-  --cores N        the cores the run may use in all: every thread pool (Numba, BLAS, OpenMP,
-                   Polars) and every process (--workers, blocks at once, the shared phase, kernel
-                   compiling) is held to N; --cores 1 is one process on one thread, on macOS too.
-                   --workers above N is cut to N, and each of W workers gets N//W threads. The
-                   command starts itself again once with the pools sized, a second or two.
-                   Default: cores: in project.yaml, else every core
+  -h, --help            show this help message and exit
+  --option OPTION       one of the project's own options, name=value (repeatable)
+  --sample N|PERCENT|IDS
+                        the households to use: a number or a share of them at random (1000, 10%),
+                        ids ('[12, 15]'), a CSV or parquet file of ids, or all (over sample: in
+                        project.yaml and local.yaml)
+  --inputs FOLDER       the folder of the input files (default: inputs/ in the project; inputs: in
+                        local.yaml keeps another)
+  --skims FOLDER        the folder of the skim stores (default: the inputs folder; skims: in
+                        local.yaml keeps another)
+  --passes N            runs from the checkpoint at most (default: the file's)
+  --name NAME           the run's name: saved to runs/NAME (default: the calibration's name)
+  --accept              run nothing: make the coefficients the calibration found the project's
+                        own, cell by cell, and take its scenario away
+  --cores N             the cores the run may use in all: every thread pool (Numba, BLAS, OpenMP,
+                        Polars) and every process (--workers, blocks at once, the shared phase,
+                        kernel compiling) is held to N; --cores 1 is one process on one thread, on
+                        macOS too. --workers above N is cut to N, and each of W workers gets N//W
+                        threads. The command starts itself again once with the pools sized, a
+                        second or two. Default: cores: in project.yaml, else every core
 ```
 
 ### choicegraph new
@@ -241,6 +274,7 @@ options:
 
 ```text
 usage: choicegraph compile [-h] [--packages PACKAGES] [--flow FLOW] [--option OPTION]
+                           [--sample N|PERCENT|IDS] [--inputs FOLDER] [--skims FOLDER]
                            [--processes PROCESSES] [--list] [--cores N]
                            [project]
 
@@ -252,7 +286,15 @@ options:
   --packages PACKAGES
   --flow FLOW           the flow of run: to compile for, by name (default: the first one in
                         project.yaml)
-  --option OPTION       project option, name=value (repeatable)
+  --option OPTION       one of the project's own options, name=value (repeatable)
+  --sample N|PERCENT|IDS
+                        the households to use: a number or a share of them at random (1000, 10%),
+                        ids ('[12, 15]'), a CSV or parquet file of ids, or all (over sample: in
+                        project.yaml and local.yaml)
+  --inputs FOLDER       the folder of the input files (default: inputs/ in the project; inputs: in
+                        local.yaml keeps another)
+  --skims FOLDER        the folder of the skim stores (default: the inputs folder; skims: in
+                        local.yaml keeps another)
   --processes PROCESSES
                         kernels to compile at once, in separate processes (default 4 or fewer)
   --list                say which kernels there are and compile none
@@ -267,12 +309,13 @@ options:
 ### choicegraph run
 
 ```text
-usage: choicegraph run [-h] [--packages PACKAGES] [--flow FLOW] [--scenario NAME] [--cold]
-                       [--mode {micro,fractional}] [--option OPTION] [--name NAME] [--out OUT]
-                       [--no-save] [--until STEP] [--checkpoint STEPS]
+usage: choicegraph run [-h] [--packages PACKAGES] [--flow FLOW] [--scenario NAME] [--seed K]
+                       [--seeds N] [--cold] [--mode {micro,fractional}] [--sample N|PERCENT|IDS]
+                       [--inputs FOLDER] [--skims FOLDER] [--option OPTION] [--name NAME]
+                       [--out OUT] [--no-save] [--until STEP] [--checkpoint STEPS]
                        [--checkpoint-keep {all,latest}] [--resume-after STEP] [--from FOLDER]
-                       [--workers N] [--blocks B] [--memory GB|PERCENT] [--cores N]
-                       [--heartbeat SECONDS] [-q] [--no-compile]
+                       [--workers N] [--blocks B] [--memory GB|PERCENT] [--at-once N] [--cores N]
+                       [--heartbeat SECONDS] [-q] [--verbose] [--no-compile]
                        [project]
 
 positional arguments:
@@ -288,12 +331,24 @@ options:
   --scenario NAME       run the project with scenarios/NAME.yaml applied: the constants,
                         coefficient rows, inputs, skims and options it changes. The run is saved
                         to runs/NAME unless --name is given, and keeps the base's seed
+  --seed K              the seed of the random draws, instead of project.yaml's seed:
+  --seeds N             run the project, or each scenario of --scenario, N times, with the seed
+                        and the ones after it, each saved to runs/NAME/seed_K. Run the base and a
+                        scenario with the same --seeds, and compare gives the range of each change
   --cold                start a scenario's loop from the project's skims and its shadow prices
                         afresh, as the base run did, instead of from the base run's final road
                         times and prices
   --mode {micro,fractional}
                         default micro
-  --option OPTION       data option, name=value (repeatable)
+  --sample N|PERCENT|IDS
+                        the households to use: a number or a share of them at random (1000, 10%),
+                        ids ('[12, 15]'), a CSV or parquet file of ids, or all (over sample: in
+                        project.yaml and local.yaml)
+  --inputs FOLDER       the folder of the input files (default: inputs/ in the project; inputs: in
+                        local.yaml keeps another)
+  --skims FOLDER        the folder of the skim stores (default: the inputs folder; skims: in
+                        local.yaml keeps another)
+  --option OPTION       one of the project's own options, name=value (repeatable)
   --name NAME           the run's name: it is saved to PROJECT/runs/NAME (default base). A rerun
                         under the same name replaces that run; another name keeps both
   --out OUT             save the run to exactly this folder, instead of PROJECT/runs/NAME
@@ -325,15 +380,21 @@ options:
                         many blocks of households to run, and how many at once, to stay under it.
                         Default: project.yaml's memory:, else the memory available at start less
                         10% of the machine's. --workers and --blocks override
+  --at-once N           with --seeds or several scenarios: how many runs go at the same time.
+                        Default: as many as the memory (--memory) and the cores allow, else one
+                        after another
   --cores N             the cores the run may use in all: every thread pool (Numba, BLAS, OpenMP,
                         Polars) and every process (--workers, blocks at once, the shared phase,
                         kernel compiling) is held to N; --cores 1 is one process on one thread, on
                         macOS too. --workers above N is cut to N, and each of W workers gets N//W
                         threads. The command starts itself again once with the pools sized, a
                         second or two. Default: cores: in project.yaml, else every core
-  --heartbeat SECONDS   in a run in blocks, the seconds between the lines a block says while a
-                        step runs long (0: none). Default: heartbeat: in project.yaml, else 120
+  --heartbeat SECONDS   the seconds between the lines a run in blocks says how far it is (0:
+                        none). Default: heartbeat: in project.yaml, else 120
   -q, --quiet           print no row per step
+  --verbose             print what otherwise only goes to the run's run.log: a line for every step
+                        of every block, what the project replaces of the extensions, and the plan
+                        of the phases
   --no-compile          do not compile the kernels the cache lacks before the run starts (they
                         compile when a step first needs them; for tests and quick small runs).
                         `choicegraph compile` does it without a run

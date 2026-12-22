@@ -15,7 +15,7 @@ WORK/run/
     skims/  ...
     world/  ...
     timetables.npz
-  console.txt
   graph.html
   run.json
+  run.log
   steps.csv
