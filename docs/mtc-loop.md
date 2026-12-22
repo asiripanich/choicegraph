@@ -307,9 +307,8 @@ choices with its probability, and the terms of the utility that pulled hardest:
 ```python
 import choicegraph as cg
 
-project = cg.open("WORK/project")
-project.simulate()
-project.save("WORK/run")
+done = cg.run("WORK/project", out="WORK/run")  # as `choicegraph run` does, in blocks when memory asks for them
+project = done.load()
 
 project.log.loops  # one row per iteration
 shares = project.log.where(model="tour_mode_choice").shares()

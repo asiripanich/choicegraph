@@ -227,7 +227,9 @@ def bind(text: str, df: pl.DataFrame):
             "utilities": [f"p.one * ({text})"],
         }
     )
-    return compile_model(spec, {"one": 1.0}).bind(ctx)
+    model = compile_model(spec, {"one": 1.0})
+    model.allow_stranded = True  # a value of -inf is compared too
+    return model.bind(ctx)
 
 
 @pytest.mark.parametrize("name", [n for n in CASES])
