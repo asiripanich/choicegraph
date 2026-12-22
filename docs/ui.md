@@ -68,7 +68,7 @@ Where it writes:
 - A setting of a step whose `models/<step>.yaml` the project owns is changed in that file: one line of its
   `with:`, and a comment at its end stays. The same goes for a step written out in the project's own package.yaml.
 - A move or a take out in a starter's package is one line of `steps:` in project.yaml
-  ([changing one step](concepts/packages.md#extending-another-project)): `after:` the step before it, `first_in:` its stage when it is
+  ([changing one step](concepts/packages.md#changing-one-step)): `after:` the step before it, `first_in:` its stage when it is
   first, or `null` to take it out. The starter's `package.yaml` is not copied, so its later changes still reach
   the project. A step moved back to where the starter has it loses its line.
 - In a package.yaml the project owns (and whose steps project.yaml does not move), a move or take out edits

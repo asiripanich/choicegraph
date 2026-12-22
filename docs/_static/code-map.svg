@@ -1,8 +1,8 @@
-<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 520" role="img" aria-label="Where the code lives. The command line and the Python API call the project, which runs steps. A step goes through the spec compiler, plans and generated kernels, the choice engine, or an extension kind. All of them read and write the world store, the choice log and the skim store.">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 520" role="img" aria-label="Where the code lives. The command line, the browser app and the Python API call the project, which runs steps. A step goes through the spec compiler, plans and generated kernels, the choice engine, or an extension kind. All of them read and write the world store, the choice log and the skim store.">
   <defs><marker id="cg-codehead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
   <rect class="cg-box" x="40" y="20" width="680" height="56" rx="10"/>
-  <text class="cg-name" x="54" y="45">Command line and Python API</text>
-  <text class="cg-sub" x="54" y="65">cli.py: lint, graph, compile, run, explain   ·   cg.run, cg.open, cg.model, cg.resume</text>
+  <text class="cg-name" x="54" y="45">Command line, browser app and Python API</text>
+  <text class="cg-sub" x="54" y="65">cli.py: lint, graph, compile, run, explain   ·   ui/: the app   ·   cg.run, cg.open, cg.model, cg.resume</text>
   <rect class="cg-cmd" x="40" y="112" width="680" height="72" rx="10"/>
   <text class="cg-name" x="54" y="137">Project: core/project.py</text>
   <text class="cg-sub" x="54" y="157">reads project.yaml and packages (project_decl.py, decl.py), runs steps in order (runplan.py, steps.py),</text>
