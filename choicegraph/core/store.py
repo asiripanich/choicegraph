@@ -269,7 +269,7 @@ class World:
         raise DataError(
             "skims are not read through the world: a model reads them through od./do. terms in "
             "its spec, and a python step through step.skims, after naming them under skims: "
-            "in package.yaml"
+            "in its settings"
         )
 
     # ---------------------------------------------------------------- random inputs

@@ -15,9 +15,9 @@ The step's `with:` names everything the rows get, so nothing is hidden:
                                       # {person: point_person}: a link of the new rows that
                                       # takes the chooser's column (a household's tours
                                       # belong to its point person)
-    counts:  mtf_alts                 # the alternatives table; left out when the spec has
-                                      # alternatives_from: a table whose columns are the
-                                      # counts (96 non-mandatory alternatives)
+    counts:  mtf_alts                 # the alternatives table; left out, it is the spec's
+                                      # alternatives_from: table (96 non-mandatory alternatives)
+                                      # or the only table under its files:
     types:   [work, school]           # count columns, in the order rows are numbered
     type_values: {out: true, in: false}   # optional: the value each type stores in the type column,
                                       # where the type's own name is not what the table holds
@@ -43,7 +43,7 @@ The step's `with:` names everything the rows get, so nothing is hidden:
         columns: [party1, party2]     #   values; rows are numbered in slot order. The key
         values: {1: adults, 2: children, 3: mixed}   # that names columns: type: is required
     extend:                           # optional: ActivitySim's extend_tour_counts
-      probs: models/non_mandatory_tour_frequency_extension_probs.csv   # from package.yaml's folder
+      probs: non_mandatory_tour_frequency_extension_probs.csv   # beside the step's own file
       by: [ptype, has_mandatory_tour, has_joint_tour]           # chooser columns the file matches
 
 With extend:, a chooser with 1 to 4 rows in all may get more rows of a type whose count
@@ -165,13 +165,23 @@ def reads(model, options) -> dict[str, list[str]]:
     copied = [c for k in ("links", "last") for by_type in (options.get(k) or {}).values() for c in by_type.values()]
     parent = [] if isinstance(options["link"], str) else list(options["link"].values())
     out = {model.choosers: [*copied, *parent, *(options.get("extend") or {}).get("by", [])]}
-    table = options.get("counts") or (model.alternatives_from if isinstance(model.alternatives_from, str) else None)
+    table = _table(model, options)
     if table is not None:  # the counts of each type per alternative: a small table, read whole
         out[table] = [*out.get(table, []), "*"]
     return out
 
 
 KIND = Kind(run=generation, writes=writes, reads=reads, plain=True, meets=never)
+
+
+def _table(model, opts) -> str | None:
+    """The table of the counts of each type by alternative: counts:, else the spec's own."""
+    if opts.get("counts"):
+        return opts["counts"]
+    if isinstance(model.alternatives_from, str):
+        return model.alternatives_from
+    files = list(model.files or {})
+    return files[0] if len(files) == 1 else None
 
 
 def _link(opts) -> tuple[str, str | None]:
@@ -414,10 +424,12 @@ def _slots(step, model, opts, labels, chosen) -> dict[str, np.ndarray]:
 def _alternatives(step, model, opts, labels, need) -> tuple[pl.DataFrame, str]:
     """The alternatives' columns need, one row per label in order, from the counts table (or
     the spec's alternatives table): its alt column holds the labels, or else its key does."""
-    table = opts.get("counts") or (model.alternatives_from if isinstance(model.alternatives_from, str) else None)
+    table = _table(model, opts)
     entities = step.project.declarations.entities
     if table is None:
-        raise SpecError(f"{model.name}: with: needs counts: a table, or a spec with alternatives_from: a table")
+        raise SpecError(
+            f"{model.name}: with: needs counts: a table, or a spec with alternatives_from: or files: naming one"
+        )
     if table not in entities:
         raise SpecError(f"{model.name}: counts table {table} is not declared in entities.yaml")
     t = step.table(table)
@@ -449,11 +461,9 @@ def _extend(step, model, opts, choosers, result, per, most) -> np.ndarray:
         raise SpecError(f"{where} draws extra rows, so it runs in micro mode only")
     if not isinstance(ext, dict) or set(ext) != {"probs", "by"}:
         raise SpecError(f"{where} needs probs: (a file in the package) and by: (chooser columns)")
-    path = step.package.find(ext["probs"])  # of whichever folder holds it: a project may overlay only package.yaml
+    path = step.file(ext["probs"])  # of whichever folder holds it: a project may overlay only package.yaml
     if path is None:
-        raise SpecError(
-            f"{where} probs file {ext['probs']} is not in the package (paths are from package.yaml's folder)"
-        )
+        raise SpecError(f"{where} probs file {ext['probs']} is not in the package, beside the file that names it")
     probs = pl.read_csv(path, comment_prefix="#")
     by = list(ext["by"])
     missing = [c for c in [*by, "nonmandatory_tour_type", *_EXTEND] if c not in probs.columns]

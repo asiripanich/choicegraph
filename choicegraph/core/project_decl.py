@@ -27,7 +27,7 @@ from .decl import (
     load_package,
 )
 from . import constants as constants_file
-from . import extends, scenarios, step_changes
+from . import coefficient_rows, extends, scenarios, step_changes
 from . import options as project_options
 from .options import KERNELS_OPTION
 from .constants import Constants
@@ -78,13 +78,15 @@ class ProjectDecl:
     flow: str = DEFAULT_FLOW  # the flow of run: this project runs (--flow; default: the first one written)
     flows: dict = field(default_factory=dict)  # every flow of run: by name, in order (None entries: left out)
     heartbeat: float | None = (
-        None  # heartbeat: seconds between the lines a block says while a step runs long (core.progress)
+        None  # heartbeat: seconds between the lines a run in blocks says how far it is (core.progress)
     )
     cores: int | None = None  # cores: the cores the run may use, threads and processes (_cores), None: every core
     constants: Constants = field(default_factory=Constants)  # constants.yaml of the project and its parents: c.name
     scenario: Scenario | None = None  # --scenario: scenarios/<name>.yaml, already applied to the fields above
     # steps: of project.yaml, {package: {step label: change}} (None takes the step out), applied to the packages (core.step_changes)
     step_changes: dict[str, dict[str, dict | None]] = field(default_factory=dict)
+    # coefficients: of project.yaml and the projects it extends, model -> its CSVs of changed rows (core.coefficient_rows)
+    changed_rows: coefficient_rows.Rows = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if self.config is None:
@@ -188,6 +190,7 @@ class ProjectDecl:
                 constants=constants,
                 scenario=chosen,
                 step_changes=step_changes.parse(raw.get(step_changes.KEY), packages),
+                changed_rows=resolved.rows,
             )
         if chosen is not None and chosen.options:
             base = replace(decl, options={k: v for k, v in options.items() if k in declared})
@@ -198,7 +201,10 @@ class ProjectDecl:
         """One of the project's packages, its files looked up along the chain and its steps changed as
         project.yaml's steps: says."""
         changes = self.step_changes.get(name)
-        return load_package(package_roots(self.folders, name), changes, self._added(name, changes or {}))
+        pkg = load_package(package_roots(self.folders, name), changes, self._added(name, changes or {}))
+        if self.changed_rows:
+            pkg.changed = coefficient_rows.apply(self.changed_rows, pkg)
+        return pkg
 
     def _added(self, package: str, changes: dict) -> dict[str, tuple[str, int | None]]:
         """{label: (file, line)} of each step that project.yaml's steps: adds to `package`, for the graph and lint."""
@@ -218,6 +224,9 @@ class ProjectDecl:
         decl = Declarations(constants=self.constants)
         for name in packages or self.packages:
             decl.add(self.load_package(name))
+        if set(decl.packages) == set(self.packages):
+            for problem in coefficient_rows.unknown(self.changed_rows, decl.packages):
+                raise SpecError(problem)
         return decl
 
 

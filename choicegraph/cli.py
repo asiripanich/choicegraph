@@ -27,6 +27,7 @@ import time
 from pathlib import Path
 
 from ._near import near
+from .core import interrupt
 from .core.launch import (
     NotRun,
     RunRequest,
@@ -201,7 +202,7 @@ def _say_skills(project) -> None:
 
 
 def cmd_lint(args) -> int:
-    from .core import extends
+    from .core import coefficient_rows, extends
     from .core.graph import describe
     from .core.project_decl import ProjectDecl
 
@@ -215,7 +216,7 @@ def cmd_lint(args) -> int:
         scenario=args.scenario,
     )
     decl = ProjectDecl.load(args.project, flow=args.flow, scenario=args.scenario)
-    for line in extends.report(decl.chain, decl.packages, decl.step_changes):
+    for line in extends.report(decl.chain, decl.packages, decl.step_changes) + coefficient_rows.said(decl.changed_rows):
         if args.verbose or line.startswith(("extends ", "note: ")):
             print(line)
     n_models = sum(n.kind == "model" for n in g.nodes.values())
@@ -815,10 +816,16 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument(
         "--heartbeat",
         metavar="SECONDS",
-        help="in a run in blocks, the seconds between the lines a block says while a step runs long (0: none). "
+        help="the seconds between the lines a run in blocks says how far it is (0: none). "
         "Default: heartbeat: in project.yaml, else 120",
     )
     r.add_argument("-q", "--quiet", action="store_true", help="print no row per step")
+    r.add_argument(
+        "--verbose",
+        action="store_true",
+        help="print what otherwise only goes to the run's run.log: a line for every step of every block, what the "
+        "project replaces of the extensions, and the plan of the phases",
+    )
     r.add_argument(
         "--no-compile",
         action="store_true",
@@ -919,7 +926,8 @@ def main(argv: list[str] | None = None) -> int:
                 return code
             if note:
                 print(note, flush=True)
-        return args.fn(args)
+        with interrupt.noted():
+            return args.fn(args)
     except (SpecError, FileNotFoundError) as exc:
         print(f"choicegraph {args.command}: {exc}", file=sys.stderr)
         return 2

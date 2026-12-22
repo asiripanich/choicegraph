@@ -12,9 +12,8 @@ does, into the column the spec names under `order:`:
 
 The step's `with:` names the person types, as ActivitySim's PERSON_TYPE_MAP:
 
-    - use: activitysim.cdap
-      spec: models/cdap.yaml
-      with: {workers: [1, 2], children: [6, 7, 8]}
+    # models/cdap.yaml
+    with: {workers: [1, 2], children: [6, 7, 8]}
 
 ActivitySim's joint tour option (ADD_JOINT_TOUR_UTILITY) is the spec's group_option:
 patterns where at least two members are out (MMJ, MNJ ...) also come with a J, and the

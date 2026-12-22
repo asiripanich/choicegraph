@@ -18,9 +18,9 @@ Read a reference page when you need its rules, not all of them first:
 
 ## Steps
 
-1. **Find the model.** A package lists its models under `steps:` in `packages/NAME/package.yaml`
-   (`- model: models/tour_mode.yaml`); a starter's steps read `- use: activitysim.tour_mode_choice`, and
-   its spec is `packages/activitysim/models/tour_mode_choice.yaml`, the same name. `choicegraph lint PROJECT` prints the folders and files the
+1. **Find the model.** A package lists its steps by name under `steps:` in `packages/NAME/package.yaml`,
+   and the spec of `tour_mode_choice` is `packages/NAME/models/tour_mode_choice.yaml`. Keys above `model:` in that
+   file (`with:`, `as:`, `kind:`, `link:`, `use:`) are the step's settings, not the spec's. `choicegraph lint PROJECT` prints the folders and files the
    project is made of, and `choicegraph config PROJECT` prints each `project.yaml` value with the file it
    came from. A project that `extends:` another finds a file in its own `packages/NAME/` first, then
    in each parent, then in the installed extension. To change a spec the project does not hold,
@@ -52,7 +52,7 @@ Read a reference page when you need its rules, not all of them first:
 7. **Run it small.** `choicegraph run PROJECT --option households=1000` (the option and the data come
    from the project; its README says how to get the data), then `choicegraph explain RUN MODEL` to see
    why choosers chose what they chose. Check that the shares moved the way the change should move them.
-8. **A new model** also needs its step: add `- model: models/NAME.yaml` to `steps:` in `package.yaml`,
+8. **A new model** also needs its step: add its name under a stage of `steps:` in `package.yaml`,
    and make sure the package is in `run:` of `project.yaml`. Lint reports a spec that no step uses.
 
 ## Rules that bite
@@ -72,6 +72,9 @@ Read a reference page when you need its rules, not all of them first:
 - **Fixed numbers are constants, not coefficients.** Write `c.cost_per_mile` and give the number in
   `constants.yaml`. A coefficient is an estimated value (calibration changes it); a constant never changes.
 - **Values never go in the spec.** A `p.` name needs a `coefficients:` CSV with a row for it.
+- **Changing a few values of a parent's or a starter's CSV:** don't copy the CSV. Write `coefficients: {MODEL: rows.csv}`
+  in `project.yaml`, a CSV (`name,index,value`) with only the changed rows; `index` ends in the alternative when the
+  value differs by alternative (`work/WALK`).
 - **Never invent an estimated value.** A new coefficient has no right value until the model is estimated
   or calibrated. Ask the user for it, or write `0` (the model is then unchanged), and tell the user that it
   is a placeholder. A value that was in the file before and went missing may be in `runs/` or git.

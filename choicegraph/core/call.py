@@ -37,7 +37,7 @@ from ..spec import ChoiceModel, SpecError
 from . import expected
 from . import expr as cexpr
 from .capacity import Solve, balance
-from .choice import EntityChoice, _chunks, _with_measures, chunk_rows, opened
+from .choice import EntityChoice, _with_measures, chunk_rows, cut, opened
 from .decl import PackageDecl, StepDecl
 from .extensions import find_kind
 
@@ -217,7 +217,7 @@ class ModelCall:
         """What the step's kind binds besides the spec (its call_inputs hook): shadow prices."""
         kind = self.step.options.get("kind")
         hook = find_kind(kind).call_inputs if kind else None
-        if not kind and "shadow_pricing" in (self.step.options.get("with") or {}) and self.entity is None:
+        if not kind and "shadow_pricing" in self.step.options and self.entity is None:
             hook = expected.call_inputs  # the core's own shadow prices on a zone model
         if hook is None:
             if not (self.shadow is None or (isinstance(self.shadow, str) and self.shadow == "run")):
@@ -272,7 +272,7 @@ class ModelCall:
         if n > 1:
             with self._skims_as_read(), opened():
                 n = chunk_rows(self.compiled, self._prepared[0], rows, mb, **self._bind_kw)
-        return list(_chunks(rows, n, None)) or [rows]
+        return cut(rows, n, None) or [rows]
 
     def _parts(self, keys=None):
         """The BoundModels that hold the choosers whose utilities are computed (those with these keys): one for a model

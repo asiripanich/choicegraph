@@ -285,6 +285,8 @@ def _schema_problems(folders: list[Path], decl: Declarations, names: list[str]) 
             files += [(f, kind) for f in (found if kind == "entities" else found[:1])]
     for pkg in decl.packages.values():
         files += [(Path(st.target), "model") for st in pkg.steps if st.kind == "model"]
+        # a step listed by name keeps its settings in its own file, which may hold something else than a spec
+        files += [(Path(st.file), "step") for st in pkg.steps if st.folder and st.file]
     seen: set[Path] = set()
     out: list[str] = []
     for f, kind in files:
@@ -341,6 +343,7 @@ def _describe(
     flow: str | None = None,
     scenario: str | None = None,
 ) -> SystemGraph:
+    from . import coefficient_rows
     from .options import problems as option_problems
     from .project import check_scenario  # here to avoid an import cycle
     from .project_decl import ProjectDecl
@@ -358,6 +361,8 @@ def _describe(
             decl.add(pdecl.load_package(name))
         except (SpecError, OSError) as exc:
             failed[name] = str(exc)
+    if set(decl.packages) == set(pdecl.packages):
+        g.problems += coefficient_rows.unknown(pdecl.changed_rows, decl.packages)
     wrong = _schema_problems(pdecl.folders, decl, names)
     for name, why in failed.items():  # the schema and the loader find the same slip: keep the one that says more
         file = _LOCATED.match(why)
@@ -509,7 +514,7 @@ def _describe(
         g.nodes[t.step].stage = decl.packages[t.package].steps[int(t.step.rpartition(":")[2])].stage
         g.nodes[t.step].writes = sorted(label(*w) for w in t.writes if w[0] != "log")
     if failed:  # what is left would complain of tables, columns and constants that the package has
-        g.problems = first
+        g.problems = _once(first)
         g.notes = [f"nothing else was checked, since {_these('package', failed)} did not load"]
         g.touched, g.depends = ran, dependencies(decl, ran)
         return g
@@ -708,13 +713,12 @@ def _add_step(
         if s.world_skims:
             g.problems.append(
                 f"{where} {step.label}: reads skims through the world; name them under skims: "
-                f"in package.yaml and read them through step.skims"
+                f"in the step's settings and read them through step.skims"
             )
         for name in dict.fromkeys(s.skims):
             if name not in declared:
                 g.problems.append(
-                    f"{where} {step.label}: reads skim {name!r}, which is not under skims: "
-                    f"for this step in package.yaml"
+                    f"{where} {step.label}: reads skim {name!r}, which is not under skims: in the step's settings"
                 )
         if declared:
             node.detail.append("skims " + ", ".join(declared))
@@ -785,7 +789,9 @@ def _add_step(
             if ref.measure not in decl.measures:
                 g.problems.append(f"{where} {spec.name}: reads {ref.measure}, which no loaded package publishes")
             elif ref.measure not in pkg.reads:
-                g.problems.append(f"{where} {spec.name}: reads {ref.measure}; list it under reads: in package.yaml")
+                g.problems.append(
+                    f"{where} {spec.name}: reads {ref.measure}; list it under reads: in the step's settings"
+                )
         measures = [ref.measure for ref in model.measures]
         t.read("measures", measures)
         refs = spec.requires()

@@ -126,8 +126,8 @@ KINDS = ("micro", "fractional")
 
 def _overlay_coefficients(model: ChoiceModel | EntityChoice | ExtensionModel, pkg: PackageDecl, spec_path: str) -> None:
     """A project may replace only an extension's coefficients: the file with the
-    same relative path in an earlier folder of the package wins."""
-    if len(pkg.roots) < 2:
+    same relative path in an earlier folder of the package wins, or some of its rows (core.coefficient_rows)."""
+    if len(pkg.roots) < 2 and not pkg.changed:
         return
     specs: list
     if isinstance(model, ExtensionModel):
@@ -137,7 +137,8 @@ def _overlay_coefficients(model: ChoiceModel | EntityChoice | ExtensionModel, pk
     for spec in specs:
         if not spec.coefficients:
             continue
-        found = pkg.find(pkg.relative(spec_path).parent / Path(spec.coefficients).name)
+        rel = pkg.relative(spec_path).parent / Path(spec.coefficients).name
+        found = pkg.changed.get(rel) or pkg.find(rel)
         if found is not None:
             object.__setattr__(spec, "coefficients", str(found.resolve()))
 
@@ -1018,16 +1019,9 @@ class Project:
                 solve=Solve.of_step(step.options, model.name),
                 start=_entity_start(ctx.iteration_before(model.name)) if model.shadow_pricing is not None else None,
             )
-        elif "shadow_pricing" in (step.options.get("with") or {}):
+        elif "shadow_pricing" in step.options:
             if model.alternatives_from is None or model.sequence is not None:
-                raise SpecError(
-                    f"{model.name}: with: shadow_pricing: is for a destination model (alternatives_from: zones)"
-                )
-            if ((step.options.get("with") or {}).get("shadow_pricing") or {}).get("method") is None:
-                raise SpecError(
-                    f"{model.name}: with: shadow_pricing: on a model step runs the core's expected method, which is "
-                    f"opt-in: say method: expected. ActivitySim's methods run with kind: activitysim.location"
-                )
+                raise SpecError(f"{model.name}: shadow_pricing: is for a destination model (alternatives_from: zones)")
             result = expected.solve(ctx, model, compiled, Solve.of_step(step.options, model.name))
         elif model.sequence is not None and model.sequence.timetable is None:
             result = self._run_plain_rounds(model, compiled, ctx)

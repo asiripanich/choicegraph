@@ -1,24 +1,6 @@
-package: activitysim
-description: >
-  ActivitySim's models in prototype_mwcog's order, from compute_accessibility to
-  telecommute_frequency, then SANDAG ABM3's telecommute_status. The extension defines each model; this project gives its
-  spec and coefficients. School and workplace location come before work from home in
-  MWCOG; until they are ported the work zones and logsums are an input (workplaces:).
+# ActivitySim's models in prototype_mwcog's order, then SANDAG ABM3's telecommute_status.
 steps:
-  - stage: accessibility
-    use: activitysim.accessibility
-    spec: models/accessibility_peak.yaml
-  - use: activitysim.accessibility
-    spec: models/accessibility_offpeak.yaml
-  - stage: long_term
-    use: activitysim.work_from_home
-  - use: activitysim.transit_pass_subsidy
-  - use: activitysim.transit_pass_ownership
-  - use: activitysim.auto_ownership
-  - use: activitysim.free_parking
-  - stage: telecommuting
-    use: activitysim.telecommute_frequency
-  - use: activitysim.telecommute_status
-  - stage: outputs
-    use: activitysim.write_tables
-    description: ActivitySim's final tables for prototype_mwcog's output_tables
+  accessibility: [accessibility_peak, accessibility_offpeak]
+  long_term: [work_from_home, transit_pass_subsidy, transit_pass_ownership, auto_ownership, free_parking]
+  telecommuting: [telecommute_frequency, telecommute_status]
+  outputs: [write_tables]

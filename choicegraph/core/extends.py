@@ -4,12 +4,13 @@
     extends: ../base_project        # or a path to a project folder, from this project's folder
 
 The parent may extend another; the chain runs from the project up to the root parent and a
-cycle is an error. Two things are looked up through the chain, nothing else:
+cycle is an error. Three things are looked up through the chain, nothing else:
 
 - project.yaml. A key the child sets replaces the parent's whole, except `options:` and
   `inputs:`, which merge by key (the child's entry wins; a new key comes after the parent's
   keys, which is the order tables load in), and `steps:`, the changes to single steps of the packages
   (core.step_changes), where the child's change of a step applies after the parent's.
+- `coefficients:`, the coefficient rows a project changes (core.coefficient_rows), of which a parent's apply first.
 - Package files. `package_roots` (core.extensions) looks a file up in the project's
   `packages/<name>/`, then each parent's, then the installed extension, first match wins. The
   exception is `entities.yaml`: every folder's file is used and each adds to the ones below it
@@ -30,7 +31,7 @@ from pathlib import Path
 
 from .._yaml import read_yaml
 from ..spec import SpecError
-from . import entity_files, extensions, step_changes
+from . import coefficient_rows, entity_files, extensions, step_changes
 
 KEY = "extends"
 MERGED = ("options", "inputs")  # the project.yaml keys that merge by key; every other key replaces whole
@@ -55,6 +56,7 @@ class Resolved:
     origins: dict[str, str] = field(
         default_factory=dict
     )  # "seed", "options.links", "inputs.zones" -> label of the layer
+    rows: coefficient_rows.Rows = field(default_factory=dict)  # coefficients: of the whole chain (not in raw)
 
 
 def parent_folder(ref: object, folder: Path) -> Path:
@@ -117,9 +119,14 @@ def resolve(folder: str | Path) -> Resolved:
     layers, raws = chain_of(folder)
     merged: dict = {}
     origins: dict[str, str] = {}
+    rows: coefficient_rows.Rows = {}
     for layer, raw in zip(reversed(layers), reversed(raws)):
         for key, value in raw.items():
             if key == KEY:
+                continue
+            if key == coefficient_rows.KEY:
+                rows = coefficient_rows.combine(rows, value, layer)
+                origins.update({f"{key}.{model}": layer.label for model in value})
                 continue
             if key == step_changes.KEY and isinstance(value, dict) and isinstance(merged.get(key), dict):
                 merged[key] = step_changes.combine(merged[key], value)
@@ -135,7 +142,7 @@ def resolve(folder: str | Path) -> Resolved:
                     origins.update({f"{key}.{k}": layer.label for k in value})
                 else:
                     origins[key] = layer.label
-    return Resolved(layers, merged, origins)
+    return Resolved(layers, merged, origins, rows)
 
 
 # --------------------------------------------------------------------------- looking up files
@@ -177,7 +184,7 @@ def report(chain: list[Layer], packages: list[str], changes: dict[str, dict] | N
                 "steps: "
                 + "; ".join(
                     f"{kind} {_shown(by_kind[kind])}"
-                    for kind in ("adds", "moves", "takes out", "changes")
+                    for kind in ("adds", "places", "takes out", "changes")
                     if kind in by_kind
                 )
             ]
@@ -245,6 +252,11 @@ def _value(value: object, width: int = 60) -> str:
     return text if len(text) <= width else text[: width - 1] + "…"
 
 
+def _rows_from(files: list[tuple[Path, str]]) -> str:
+    n = coefficient_rows.count(files)
+    return f"{n} row{'s' if n != 1 else ''} from {', '.join(path.name for path, _ in files)}"
+
+
 def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str]]:
     """(key, value, where it came from) for everything the project's project.yaml resolves to: each top-level key,
     each option, each inputs: entry and each step change (steps:) on its own row, and each constant of constants.yaml (constants.<name>). An option's source is project.yaml, a project it extends,
@@ -268,6 +280,14 @@ def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str
             ]
         else:
             rows.append((key, _value(value), resolved.origins.get(key, OWN)))
+    rows += [
+        (
+            f"{coefficient_rows.KEY}.{model}",
+            _rows_from(files),
+            resolved.origins.get(f"{coefficient_rows.KEY}.{model}", OWN),
+        )
+        for model, files in resolved.rows.items()
+    ]
     rows += [  # constants.yaml of the project and the projects it extends: c.name
         (f"constants.{name}", _value(value), decl.constants.origins.get(name, OWN))
         for name, value in decl.constants.values.items()

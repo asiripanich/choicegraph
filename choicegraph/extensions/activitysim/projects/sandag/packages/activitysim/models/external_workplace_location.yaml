@@ -1,3 +1,7 @@
+kind: activitysim.location
+link: workplace_zone_id
+with: {keep: {workplace_modechoice_logsum: tour_mode_choice}}   # cdap reads it
+
 model: external_workplace_location
 unit: persons
 filter: chooser.is_external_worker == True

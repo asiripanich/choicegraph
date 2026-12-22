@@ -41,7 +41,7 @@ from typing import Any
 import numpy as np
 import polars as pl
 
-from .._yaml import read_yaml
+from .._yaml import read_spec_yaml
 from ..data import DataError
 from ..engine import BIND_GATE, OPEN, CompiledModel, compile_model, keeping_sample_rows
 from ..rng import RandomStreams, alt_keys, pick, pick_with_errors
@@ -65,6 +65,7 @@ from ..spec import (
 )
 from . import expr as cexpr
 from .extensions import find_spec_type
+from .progress import counted
 from .capacity import CapacityResult, EntityShadowPrice, Solve, balance
 from .reasons import keep_mask
 from ..no_alternative import BlankUtilities, closed_by_prices
@@ -312,7 +313,7 @@ def load_model(path: str | Path, filter: str | None = None, name: str | None = N
 
 
 def _load_model(path: Path, filter: str | None, name: str | None):
-    raw = read_yaml(path)
+    raw = read_spec_yaml(path)
     own = isinstance(raw, dict) and "." in str(raw.get("type", ""))  # an extension's own type of spec
     if (filter is not None or name is not None) and (own or ("chooser" in raw and "utility" in raw)):
         raise SpecError(f"{path.name}: filter: from the extension's model needs a spec with named alternatives")
@@ -660,8 +661,14 @@ def chunk_rows(compiled: CompiledModel, ctx, choosers: pl.DataFrame, mb: float, 
 
 
 def _chunks(choosers: pl.DataFrame, rows: int, together: str | None) -> Iterator[pl.DataFrame]:
-    """The choosers, `rows` at a time. Choosers next to each other with the same value of the
+    """The choosers, `rows` at a time (`cut`), the run told which chunk is worked on."""
+    return counted(cut(choosers, rows, together))
+
+
+def cut(choosers: pl.DataFrame, rows: int, together: str | None) -> list[pl.DataFrame]:
+    """The choosers in chunks of `rows`, views of them. Choosers next to each other with the same value of the
     column `together` stay in one chunk, which goes over `rows` when they alone do."""
+    parts = []
     n = choosers.height
     if together is None:
         starts = np.arange(n)
@@ -673,8 +680,9 @@ def _chunks(choosers: pl.DataFrame, rows: int, together: str | None) -> Iterator
         end = n if i + rows >= n else int(starts[k])
         if end <= i:  # one group larger than a chunk
             end = int(starts[k + 1]) if k + 1 < len(starts) else n
-        yield choosers.slice(i, end - i)
+        parts.append(choosers.slice(i, end - i))
         i = end
+    return parts
 
 
 def bound_chunks(
@@ -934,7 +942,7 @@ def chunk_slices(
         probe, pctx = prepare(rows.head(2))
         per = chunk_rows(compiled, pctx, probe, mb, **bind)
         del probe, pctx
-    return list(_chunks(rows, max(per, 1), together)) or [rows]  # no rows: one empty chunk, so the model still runs
+    return cut(rows, max(per, 1), together) or [rows]  # no rows: one empty chunk, so the model still runs
 
 
 def prepared_chunks(
@@ -942,7 +950,7 @@ def prepared_chunks(
 ) -> Iterator[tuple[pl.DataFrame, Any]]:
     """(prepared choosers, data context) for the rows a chunk at a time; nothing larger than a chunk
     is prepared."""
-    for part in chunk_slices(compiled, prepare, rows, together=together, **bind):
+    for part in counted(chunk_slices(compiled, prepare, rows, together=together, **bind)):
         yield prepare(part)
 
 
@@ -999,7 +1007,7 @@ def run_prepared(
     parts: list[ChoiceResult] = []
     # with more than one chunk, the sample rows of a group of like choosers serve the chunks after the first
     with chunked(None), keeping_sample_rows() if len(slices) > 1 else nullcontext():  # the sizes are decided
-        for part in slices:
+        for part in counted(slices):
             choosers, ctx = prepare(part)
             res = run_named(
                 compiled,
@@ -1065,7 +1073,7 @@ def run_entity(
     start: tuple[np.ndarray, np.ndarray] | None = None,
 ) -> ChoiceResult:
     """A choice among entities, with shadow prices when the spec has a shadow_pricing: block
-    (solved as `solve` says: the step's with: {shadow_pricing: ...}). `start`: (alternative keys, prices) to start
+    (solved as `solve` says: the block's method: and its settings). `start`: (alternative keys, prices) to start
     from, a loop's iteration before; an alternative it does not hold starts at 0."""
     decl = world.decl
     akey = decl.entities[model.alternatives].key

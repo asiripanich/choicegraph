@@ -16,10 +16,9 @@ log:
   reasons: {households: [72220]}   # for the docs' `choicegraph explain` example
 chunk_mb: 256
 steps:                           # the starter's steps, with these settings changed
-  activitysim.school_location:   # no shadow pricing: it needs more choosers per zone than a sample has
-    with: {shadow_pricing: null}
-  activitysim.workplace_location:
-    with: {shadow_pricing: null}
+  # no shadow pricing: it needs more choosers per zone than a sample has
+  activitysim.school_location: {shadow_pricing: null}
+  activitysim.workplace_location: {shadow_pricing: null}
 run:
   - aequilibrae.free_flow
   - loop:

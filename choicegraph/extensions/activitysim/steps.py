@@ -1,11 +1,10 @@
-"""The steps the activitysim extension ships whole: ActivitySim's code between its models, as `use:` steps.
+"""The steps the activitysim extension ships whole: ActivitySim's code between its models.
 
-A package lists one by name, with its settings under `with:`, and gives no reads:, writes: or skims:: the step
+A package lists one by name, with its settings under `with:` in models/<step>.yaml, and gives no reads:, writes: or skims:: the step
 says them, from its settings (core.extensions, "Extension steps"). Lint checks the settings before a run:
 
-    - use: activitysim.initialize_vehicles               # after auto_ownership
-    - use: activitysim.school_escort_tours
-      with: {order: time_home_to_school}
+    # models/school_escort_tours.yaml
+    with: {order: time_home_to_school}
 
 | step | ActivitySim's | module |
 | --- | --- | --- |
@@ -67,10 +66,11 @@ def _tries_options(given: dict, find: Find, where: str) -> dict[str, Any]:
     opts = _settings(
         "trip_purpose_and_destination",
         tuple(trips.KEYS),
-        ("purpose", "destination"),
-        "purpose: and destination: (the labels of the trip_purpose and trip_destination steps) and "
-        "max_iterations: (5 if left out)",
+        (),
+        "purpose: and destination: (the labels of those two steps, trip_purpose and trip_destination if left out) "
+        "and max_iterations: (5 if left out)",
     )(given, find, where)
+    opts = {"purpose": "trip_purpose", "destination": "trip_destination", **opts}
     tries = opts.setdefault("max_iterations", 5)
     if isinstance(tries, bool) or not isinstance(tries, int) or tries < 1:
         raise SpecError(

@@ -66,8 +66,8 @@ def add_outputs(out: Path, cfgs: Configs, settings: dict, tables: Tables, writte
         report.outputs.append(why)
         report.models += [ModelLine(m, "", 0, 0, why) for m in STEPS if m in asked]
         return
-    made: list[tuple[str, str, list[dict]]] = []  # ActivitySim's name, what the report says, its steps
-    makers: list[tuple[str, bool, Callable[[], tuple[str, list[dict]]]]] = [
+    made: list[str] = []  # the names of the steps, in the order they run
+    makers: list[tuple[str, bool, Callable[[], tuple[str, list[str]]]]] = [
         ("write_trip_matrices", "write_trip_matrices" in asked, lambda: _matrices(package, cfgs, report)),
         (
             "write_tables",
@@ -86,15 +86,19 @@ def add_outputs(out: Path, cfgs: Configs, settings: dict, tables: Tables, writte
             if asim in asked:
                 report.models.append(ModelLine(asim, "", 0, 0, f"not made: {exc}"))
             continue
-        made.append((asim, said, steps))
+        made += steps
         report.outputs.append(said)
         if asim in asked:
-            report.models.append(ModelLine(asim, steps[-1]["use"] if steps else "models/summaries.yaml", 0, 0, said))
-    steps = [s for _, _, group in made for s in group]
-    if steps:
-        steps[0] = {"stage": "outputs", **steps[0]}
-        with (package / "package.yaml").open("a") as f:  # steps: is the file's last key
-            f.write(yaml.dump(steps, sort_keys=False, width=110))
+            report.models.append(
+                ModelLine(asim, f"activitysim.{asim}" if steps else "models/summaries.yaml", 0, 0, said)
+            )
+    if made:
+        with (package / "package.yaml").open("a") as f:  # steps: is the file's last key, and models its last stage
+            f.write(
+                yaml.dump({"outputs": made}, sort_keys=False, width=110, default_flow_style=None).replace(
+                    "outputs:", "  outputs:", 1
+                )
+            )
 
 
 def _shipped(name: str) -> dict:
@@ -157,7 +161,7 @@ def _period_of(periods: dict[str, tuple[int, int]]) -> str:
 
 
 # ===================================================================== the trip matrices
-def _matrices(package: Path, cfgs: Configs, report: Report) -> tuple[str, list[dict]]:
+def _matrices(package: Path, cfgs: Configs, report: Report) -> tuple[str, list[str]]:
     config = _config(cfgs)
     periods = _periods(cfgs)
     if not config.get("MATRICES") or not periods:
@@ -209,10 +213,20 @@ def _matrices(package: Path, cfgs: Configs, report: Report) -> tuple[str, list[d
         package / "models" / MATRICES_FILE,
         "# One class a matrix, as write_trip_matrices.yaml and its preprocessor make them: counting people, or vehicles where\n"
         "# occupancy (people per vehicle) is given.\n",
-        {"classes": classes},
+        {
+            "od_matrices": {
+                "from": "trips",
+                "mode_column": "trip_mode",
+                "weight": "number_of_participants",
+                "origin": "origin",
+                "destination": "destination",
+                "period": PERIOD,
+            },
+            "classes": classes,
+        },
     )
     spell = {p: next(iter(spellings[p])) for p in used}
-    with_: dict[str, Any] = {"matrices": "trip_matrices"}
+    with_: dict[str, Any] = {}
     if len(groups) == 1 and all(t == c for t, c in next(iter(groups.values())).items()):
         (name,) = groups
         with_["files"] = {p: name.format(period=spell[p]) for p in used}
@@ -221,23 +235,12 @@ def _matrices(package: Path, cfgs: Configs, report: Report) -> tuple[str, list[d
         with_["periods"] = used if all(p == s for p, s in spell.items()) else spell
     if not suffixed:
         with_["named"] = named
-    steps: list[dict] = [
-        {
-            "od_matrices": {
-                "name": "trip_matrices",
-                "from": "trips",
-                "mode_column": "trip_mode",
-                "weight": "number_of_participants",
-                "origin": "origin",
-                "destination": "destination",
-                "period": PERIOD,
-                "classes": f"models/{MATRICES_FILE}#classes",
-            }
-        },
-        {"use": "activitysim.write_trip_matrices", "with": with_},
-    ]
+    _dump(package / "models" / "write_trip_matrices.yaml", "", {"with": with_})
     count = len(groups) * len(used)
-    return f"write_trip_matrices: {count} files of trip matrices, {len(classes)} matrices for each period", steps
+    return f"write_trip_matrices: {count} files of trip matrices, {len(classes)} matrices for each period", [
+        "trip_matrices",
+        "write_trip_matrices",
+    ]
 
 
 def _without(name: str, period: str) -> str:
@@ -284,7 +287,7 @@ def _fields(cfgs: Configs, config: dict, periods: dict, report: Report) -> dict[
 
 
 # ===================================================================== the final tables
-def _tables(out: Path, settings: dict, tables: Tables, written: dict, report: Report) -> tuple[str, list[dict]]:
+def _tables(out: Path, settings: dict, tables: Tables, written: dict, report: Report) -> tuple[str, list[str]]:
     given = settings.get("output_tables") or {}
     names: list[str] = []
     for t in given.get("tables") or []:
@@ -327,17 +330,14 @@ def _tables(out: Path, settings: dict, tables: Tables, written: dict, report: Re
         body[name] = entry
     if not body:
         raise _Skip("settings.yaml's output_tables names no table of the project")
+    form = "csv" if given.get("file_type") == "csv" else "parquet"
     _dump(
         out / "packages/activitysim/models" / TABLES_FILE,
         "# settings.yaml's output_tables, in ActivitySim's column names. A link is written as <link>_id. Without only: true a\n"
         "# table has every other column too, such as the counts the import made for the models' terms.\n",
-        body,
+        {**({"with": {"format": form}} if form == "csv" else {}), **body},
     )
-    step: dict[str, Any] = {"use": "activitysim.write_tables"}
-    form = "csv" if given.get("file_type") == "csv" else "parquet"
-    if form == "csv":
-        step["with"] = {"format": form}
-    return f"write_tables: {', '.join(e['file'] for e in body.values())}, as {form} files", [step]
+    return f"write_tables: {', '.join(e['file'] for e in body.values())}, as {form} files", ["write_tables"]
 
 
 def _has(column: str | dict, entity: str, decl, known: set[str], models: set[str]) -> bool:
@@ -350,7 +350,7 @@ def _has(column: str | dict, entity: str, decl, known: set[str], models: set[str
 
 
 # ===================================================================== the summaries
-def _summaries(out: Path, asked: bool) -> tuple[str, list[dict]]:
+def _summaries(out: Path, asked: bool) -> tuple[str, list[str]]:
     """The starter's summaries that read only what this project has."""
     decl = ProjectDecl.load(out).declarations()
     shipped = _shipped(SUMMARIES_FILE)["summaries"]

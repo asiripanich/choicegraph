@@ -28,7 +28,8 @@ Read a reference page when you need its rules, not all of them first:
    `choicegraph trace PROJECT tours.cars` says where a column comes from and who uses it. Never
    invent a column.
 3. **Write the function** in `packages/NAME/steps.py` (a new package folder, or a file in an existing
-   one), then list it in `packages/NAME/package.yaml` with `reads:` and `writes:` (see below).
+   one), say what it `reads:` and `writes:` in `packages/NAME/models/STEP.yaml`, and list STEP in
+   `packages/NAME/package.yaml` (see below).
 4. **Name the package in two places** in `project.yaml`: `packages:` **and** `run:`. A package missing
    from `run:` silently does not run.
 5. **Lint until clean.** `choicegraph lint PROJECT`. It reads the function's code and flags a `step.table(...)`
@@ -44,16 +45,20 @@ Read a reference page when you need its rules, not all of them first:
 
 ## A Python step
 
-`package.yaml`:
+`package.yaml` lists the steps by name, under stages:
 
 ```yaml
-package: mysteps
 steps:
-  - stage: cars                          # a name, so run: can place it
-    python: steps.cars_per_worker        # file steps.py, function cars_per_worker
-    description: cars each household owns per worker
-    reads: [households.auto_ownership, households.num_workers]
-    writes: [households.cars_per_worker]
+  cars: [cars_per_worker]              # cars is a stage, a name so that run: can place it
+```
+
+`models/cars_per_worker.yaml` is the step, named after its function:
+
+```yaml
+python: steps.cars_per_worker          # file steps.py, function cars_per_worker
+description: cars each household owns per worker
+reads: [households.auto_ownership, households.num_workers]
+writes: [households.cars_per_worker]
 ```
 
 `steps.py`, a table step: the tables named under `reads:` are the function's arguments (Polars frames),
@@ -151,7 +156,8 @@ pip package:
 - `pyproject.toml` registers it under the entry point group `choicegraph.packages` (`av = "cg_av"`).
 - It imports from `choicegraph.extend` alone (`Kind`, `never`, `ExtensionStep`, `ChoiceResult`, `SpecError`, ...).
 - Its module lists `KINDS = {...}`, `STEPS = {...}` or `SPEC_TYPES = {...}`.
-- A project uses it as `kind: av.target_share` on a model step, or `use: ext.step`, with settings under `with:`.
+- A project uses it as `kind: av.target_share` at the top of a model's file, or `use: ext.step` in a step's own
+  `models/STEP.yaml`, with settings under `with:`.
   It does not list the extension under `packages:`.
 - Every kind gives `meets`: `never`, or a function that returns why households meet inside it (a share of all
   of them). A run in blocks then runs that step in the shared phase, with everything before it in the run order.

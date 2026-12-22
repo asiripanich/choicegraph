@@ -199,7 +199,7 @@ def test_memory_picks_the_blocks_and_the_report_follows_the_run(tmp_path, monkey
     project = shadow_with_tours(tmp_path / "project", "ctramp")
     monkeypatch.setattr(budget, "count_households", lambda decl, options: 2_875_192)
     asked = fake_blocks(monkeypatch)
-    assert main(["run", str(project), "--memory", "16", "--no-compile", "-q"]) == 0
+    assert main(["run", str(project), "--memory", "16", "--no-compile", "-q", "--verbose"]) == 0
     said = capsys.readouterr().out
     assert asked and asked[0][0] > 1
     assert "memory: 16.0 GB (asked for)" in said and f"in {asked[0][0]} blocks" in said
@@ -346,7 +346,7 @@ def test_a_budget_that_asks_for_blocks_runs_them_for_real_and_reports_the_peaks(
 
     project = city_project(tmp_path)
     monkeypatch.setattr(budget, "count_households", lambda decl, options: 3_000)
-    assert main(["run", str(project), "--memory", "0.9", "--blocks", "2", "-q", "--no-compile"]) == 0
+    assert main(["run", str(project), "--memory", "0.9", "--blocks", "2", "-q", "--verbose", "--no-compile"]) == 0
     said = capsys.readouterr().out
     assert "in 2 blocks, 1 at once" in said
     assert "peak memory by phase (real, estimated): shared" in said and "the peak," in said

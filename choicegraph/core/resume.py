@@ -7,7 +7,7 @@ the project would make. So a checkpoint records, for each step it holds the resu
 the files that step read, and a resume refuses a change to one, naming the file and the step.
 Steps still to run are free to change: editing downstream specs and carrying on is the use of it.
 
-Recorded for a model step: its spec, the coefficient CSV of it and of every model it reads (logsums:,
+Recorded for every step that package.yaml lists by name: models/<step>.yaml. For a model step: its spec, the coefficient CSV of it and of every model it reads (logsums:,
 sample:), and the Python modules it names (prepare: python, then:). For a python step: its module.
 Recorded apart, in state.declared: each package's entities.yaml. Not recorded: the input data; changed
 skims are warned about when the state is read (core.state).
@@ -78,6 +78,8 @@ def reads_of(project: Project, step: StepDecl) -> list[Path]:
     elif step.kind == "python":
         module(step.target)
     module(step.options.get("then"))
+    if step.folder:  # listed by name: its settings are in its own file
+        add(step.file)
     return list(files)
 
 
@@ -160,7 +162,13 @@ def record(project: Project) -> dict:
 
 
 def _shown(project: Project, path: Path) -> str:
-    """A file as the messages and the record name it: relative to the project folder when it is in it."""
+    """A file as the messages and the record name it: relative to the project folder when it is in it. A coefficients
+    file with rows changed by project.yaml's coefficients: is named as the package file it stands for, which it is in a
+    saved run's config/."""
+    for pkg in project.declarations.packages.values():
+        for rel, file in pkg.changed.items():
+            if file == path:
+                return f"packages/{pkg.name}/{rel.as_posix()}"
     try:
         return str(path.relative_to(project.decl.config.resolve()))
     except ValueError:
@@ -180,9 +188,12 @@ def check(project: Project, saved: dict, folder: Path) -> None:
             "Run from the start, or put the steps back"
         )
     problems: dict[str, list[tuple[str, str]]] = {}
+    changed_rows = {_shown(project, f): f for p in project.declarations.packages.values() for f in p.changed.values()}
     for step_key, files in saved["reads"].items():
         for shown, digest in files.items():
-            path = Path(shown) if Path(shown).is_absolute() else project.decl.config.resolve() / shown
+            path = changed_rows.get(shown) or (
+                Path(shown) if Path(shown).is_absolute() else project.decl.config.resolve() / shown
+            )
             if not path.exists():
                 problems.setdefault(shown, []).append((step_key, "is gone"))
             elif _digest(path) != digest:

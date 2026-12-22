@@ -11,13 +11,13 @@ missing here is added here.
 - Draw: `RandomStreams`, `StepStream`, `alt_keys`, `pick`, `pick_counts`, `pick_with_errors`.
 - Compute utilities in a way of its own: `compile_model`, `CompiledModel`, `BoundModel`, `DataContext`, `check_bind`,
   `as_coef_table`, `logsumexp`, `apply_numpy`, `row_chunks`, `WORKING_COPIES`, `KEY_ROWS`, `SAMPLE_KEY`, `widen`.
-- Read a spec format of its own (`SPEC_TYPES`): `ExtensionModel`, `ChoiceModel`, `load_spec`, `read_yaml`, and the
-  schema pieces `obj`, `described`, `STR`, `INT`, `BOOL`.
+- Read a spec format of its own (`SPEC_TYPES`): `ExtensionModel`, `ChoiceModel`, `load_spec`, `read_spec_yaml` (a model's file
+  without the step's settings), `read_yaml`, and the schema pieces `obj`, `described`, `STR`, `INT`, `BOOL`.
 - Meet a target or a capacity: `ShadowPrices`, `same_targets`, `Solve`, and the module `expected`.
 - Read expressions and write files: the modules `expr` and `outputs`, and `write_omx`.
 """
 
-from ._yaml import read_yaml
+from ._yaml import read_spec_yaml, read_yaml
 from .core import expected, expr, outputs
 from .core.capacity import Solve
 from .core.choice import METHOD, WORKING_COPIES, ChoiceModel, ChoiceResult, ExtensionModel, row_chunks
@@ -71,6 +71,7 @@ __all__ = [
     "expr",
     "extension_model",
     "load_spec",
+    "read_spec_yaml",
     "read_yaml",
     "logsumexp",
     "never",
