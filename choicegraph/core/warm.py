@@ -24,7 +24,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from ..spec import SpecError
-from . import runs
+from . import runs, seeds
 from .layout import Layout
 from .runplan import DEFAULT_FLOW
 
@@ -72,6 +72,12 @@ def base_name(decl) -> str:
     return runs.DEFAULT_NAME if decl.flow == first else decl.flow
 
 
+def base_run(decl) -> Path:
+    """The folder of that run: the one with this seed when the base was run with several (run --seeds)."""
+    folder = runs.run_folder(decl.root, base_name(decl))
+    return seeds.folder_of(folder, decl.seed) if seeds.is_seeds(folder) else folder
+
+
 def find(
     decl,
     packages: list[str] | None,
@@ -90,7 +96,7 @@ def find(
         return None, ""
     if cold:
         return None, "loop: starts from the project's skims (--cold)"
-    folder = runs.run_folder(decl.root, base_name(decl))
+    folder = base_run(decl)
     meta, why = _base(decl, folder, packages, options, mode, into)
     if not why and scenario.skims is not None:
         why = f"{scenario.label} names its own skims, so the base's road times are not its roads'"
@@ -115,7 +121,7 @@ def base_prices(
     a scenario that moves jobs starts those zones afresh."""
     if getattr(decl, "scenario", None) is None:
         return None, ""
-    folder = runs.run_folder(decl.root, base_name(decl))
+    folder = base_run(decl)
     saved = Layout.of(folder).shadow
     if not saved.is_dir() or not any(saved.glob("*.parquet")):
         return None, ""
@@ -169,4 +175,5 @@ def _plain(options: dict) -> dict:
 def _shown(folder: Path) -> str:
     """runs/NAME for a run under its project, else the folder."""
     folder = Path(folder)
-    return f"{folder.parent.name}/{folder.name}" if folder.parent.name == runs.RUNS else str(folder)
+    home = folder.parent if folder.name.startswith(seeds.PREFIX) else folder
+    return folder.relative_to(home.parent.parent).as_posix() if home.parent.name == runs.RUNS else str(folder)

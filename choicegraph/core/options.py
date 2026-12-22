@@ -51,7 +51,7 @@ ELSEWHERE = {
     "mode": "--mode, or simulate(mode)",
     "packages": "--packages, or open(packages=...)",
     "scenario": "--scenario, or open(scenario=...)",
-    "seed": "seed: in project.yaml",
+    "seed": "--seed, or seed: in project.yaml",
     "workers": "--workers",
 }
 
