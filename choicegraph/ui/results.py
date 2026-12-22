@@ -115,12 +115,16 @@ def run_view(root: Path, name: str) -> dict:
     }
 
 
-def compare_view(root: Path, base: str, scenario: str, save: bool = False) -> dict:
-    """Two saved runs side by side, as `choicegraph compare SCENARIO --base BASE` works them out."""
-    from ..core.compare import FOLDER, _biggest, compare
+def compare_view(root: Path, base: str, scenario: str, save: bool = False, anyway: bool = False) -> dict:
+    """Two saved runs side by side, as `choicegraph compare SCENARIO --base BASE` works them out. Runs of different
+    households or seeds come back as {"refused": why} until the page asks for them `anyway`."""
+    from ..core.compare import FOLDER, OtherPeople, _biggest, compare
 
     a, b = _folder(root, base), _folder(root, scenario)
-    result = compare(b, a)
+    try:
+        result = compare(b, a, anyway=anyway)
+    except OtherPeople as exc:
+        return {"base": base, "scenario": scenario, "refused": exc.why}
     saved = str(result.write(b / FOLDER).relative_to(root)) if save else None
     ranked = []
     for name, df in result.summaries.items():
@@ -148,6 +152,8 @@ def compare_view(root: Path, base: str, scenario: str, save: bool = False) -> di
             tables[key] = frame(table)
     return {
         "base": result.base.name,
+        "anyway": anyway,
+        "told": result.told,
         "scenario": result.scenario.name,
         "tables": tables,
         "summaries": ranked,

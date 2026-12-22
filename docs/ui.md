@@ -101,8 +101,9 @@ The **Results** tab opens a saved run: its summaries as tables, its time per ste
 since would recompute (what [`choicegraph status`](cli.md) says), each a link to the step. Pick a second run
 **Beside** it to see the two the way `choicegraph compare SCENARIO --base BASE` does: what moved most first, the
 time and memory of each run, trips, roads and transit when the runs have them, and every summary side by side.
-Nothing is written unless you press **Save these tables**, which writes `runs/SCENARIO/compare/` as the command
-does.
+Runs of different household samples or seeds are not compared until you press **Compare them anyway**, and whatever
+else the two were told differently is listed above the tables. Nothing is written unless you press **Save these
+tables**, which writes `runs/SCENARIO/compare/` as the command does.
 
 ## The files stay the truth
 

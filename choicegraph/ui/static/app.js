@@ -772,12 +772,12 @@ function ResultsScreen({ open }) {
     if (!pick.run) return;
     setBusy(true);
     setError(null);
-    const q = pick.other ? `compare?base=${encodeURIComponent(pick.run)}&scenario=${encodeURIComponent(pick.other)}` : `run?name=${encodeURIComponent(pick.run)}`;
+    const q = pick.other ? `compare?base=${encodeURIComponent(pick.run)}&scenario=${encodeURIComponent(pick.other)}${pick.anyway ? "&anyway=1" : ""}` : `run?name=${encodeURIComponent(pick.run)}`;
     api(q).then((v) => { setView({ kind: pick.other ? "compare" : "run", ...v }); setBusy(false); },
       (e) => { setError(String(e.message || e)); setView(null); setBusy(false); });
-  }, [pick.run, pick.other]);
+  }, [pick.run, pick.other, pick.anyway]);
   const save = async () => {
-    try { const v = await api("compare", { base: pick.run, scenario: pick.other }); setView({ kind: "compare", ...v }); } catch (e) { setError(String(e.message || e)); }
+    try { const v = await api("compare", { base: pick.run, scenario: pick.other, anyway: !!pick.anyway }); setView({ kind: "compare", ...v }); } catch (e) { setError(String(e.message || e)); }
   };
   const done = (list || []).filter((r) => r.status === "finished");
   return html`<div class="cols results-cols">
@@ -787,7 +787,7 @@ function ResultsScreen({ open }) {
       ${!list ? html`<p class="muted">Reading…</p>` : !done.length ? html`<p class="muted">No finished runs yet: start one on the Run screen.</p>` : html`
         <label class="pick">Run <select value=${pick.run} onChange=${(e) => setPick({ run: e.target.value, other: pick.other === e.target.value ? "" : pick.other })}>
           ${done.map((r) => html`<option value=${r.name}>${r.name}</option>`)}</select></label>
-        <label class="pick">Beside <select value=${pick.other} onChange=${(e) => setPick({ ...pick, other: e.target.value })}>
+        <label class="pick">Beside <select value=${pick.other} onChange=${(e) => setPick({ run: pick.run, other: e.target.value })}>
           <option value="">nothing: this run alone</option>
           ${done.filter((r) => r.name !== pick.run).map((r) => html`<option value=${r.name}>${r.name}</option>`)}</select></label>
         <ul class="saved">${list.map((r) => html`<li class=${r.name === pick.run || r.name === pick.other ? "picked" : ""}>
@@ -796,7 +796,12 @@ function ResultsScreen({ open }) {
     </aside>
     <main class="main results-main">
       ${error ? html`<div class="notice" role="alert"><span>${error}</span><button class="ghost" onClick=${() => setError(null)}>Close</button></div>` : null}
-      ${busy ? html`<p class="loading">Reading the runs…</p>` : !view ? null : view.kind === "run" ? html`<${OneRun} v=${view} open=${open} />` : html`<${TwoRuns} v=${view} save=${save} />`}
+      ${busy ? html`<p class="loading">Reading the runs…</p>` : !view ? null : view.kind === "run" ? html`<${OneRun} v=${view} open=${open} />` : view.refused ? html`<div class="card" role="alert">
+        <h2>These two runs are not like for like</h2>
+        <p>${view.refused}.</p>
+        <p class="muted">To see what a scenario does, run both on the same households and seed.</p>
+        <button class="ghost" onClick=${() => setPick({ ...pick, anyway: true })}>Compare them anyway</button></div>` :
+        html`<${TwoRuns} v=${view} save=${save} />`}
     </main>
   </div>`;
 }
@@ -847,9 +852,11 @@ function TwoRuns({ v, save }) {
   const same = v.summaries.length - moved.length;
   return html`<div>
     <h1 class="step-name">${v.scenario} <span class="muted">beside</span> ${v.base}</h1>
-    <p class="muted">What <span class="mono">choicegraph compare ${v.scenario} --base ${v.base}</span> works out: each summary side by side,
+    <p class="muted">What <span class="mono">choicegraph compare ${v.scenario} --base ${v.base}${v.anyway ? " --anyway" : ""}</span> works out: each summary side by side,
       the biggest moves first. ${v.saved ? html`Saved to <span class="mono">${v.saved}</span>.` :
       html`<button class="ghost" onClick=${save}>Save these tables to runs/${v.scenario}/compare</button>`}</p>
+    ${v.told.length ? html`<div class="fit bad">The runs were also told different things, so not every change is the scenario's:
+      <ul>${v.told.map((t) => html`<li>${t}</li>`)}</ul></div>` : null}
     ${Object.values(v.left_out || {}).some((n) => n) ? html`<div class="fit bad">Households a run skipped are left out of both: ${Object.entries(v.left_out).filter(([, n]) => n).map(([k, n]) => `${n} by ${k}`).join(", ")}.</div>` : null}
     <section class="card">
       <h2>What moved most</h2>
