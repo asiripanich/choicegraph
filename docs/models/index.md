@@ -22,8 +22,9 @@ myregion/
   runs/base/              a saved run: outputs/<package>/ to open, state/ for choicegraph
 ```
 
-`choicegraph new myregion --from mtc` starts such a folder: a copy of the MTC starter's
-project.yaml and packages, `inputs/` and `runs/`. A package of your own, such as
+`choicegraph new myregion --from mtc` starts such a folder: a project.yaml that extends the MTC
+starter, `inputs/` and `runs/`. `choicegraph copy tour_mode_choice` brings one model's files into its `packages/`, to edit
+there. A package of your own, such as
 `packages/travel/` above, holds only the models you add or change.
 
 :::{note}

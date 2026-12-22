@@ -303,7 +303,7 @@ def test_in_a_project_that_extends_mtc_shadow_prices_and_settings_go_to_project_
 @pytest.mark.slow
 def test_in_a_project_that_owns_steps_listed_by_name_their_own_files_change(tmp_path):
     root = tmp_path / "own"
-    assert main(["new", str(root), "--from", "mtc"]) == 0
+    assert main(["new", str(root), "--from", "mtc", "--copy"]) == 0
     package = root / "packages" / "activitysim"
     listed, step = package / "package.yaml", package / "models" / "trip_scheduling.yaml"
     before, order = step.read_text(), listed.read_text()

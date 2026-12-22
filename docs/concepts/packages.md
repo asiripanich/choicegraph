@@ -144,6 +144,7 @@ folders named on the command line. Without a `name:`, a project is named like it
   replaces the parent's value for that name (the nearest project wins, name by name). A child
   changes `c.costPerMile` by writing that one line, and a scenario is a child that does so.
 
+(changing-one-step)=
 #### Changing one step
 
 To change a step, take it out, move it or add one, a project doesn't copy the package's `package.yaml`. It
@@ -166,7 +167,7 @@ The change is merged into the step's settings, which its [file](#packages) holds
 key, a list or a value replaces, and `null` deletes the key (JSON merge patch). The step is then checked
 as if its file had said so. `shadow_pricing:` changes how the spec's prices are found (`method:`,
 `max_iterations:` and the [other settings](../models/shadow-pricing.md)); what they fit, and the rest of
-the spec, a project changes in its own copy of the file. `examples/mtc_small` takes shadow pricing out of the starter's two location
+the spec, a project changes in its own copy of the file, which [`choicegraph copy STEP`](../cli.md#copy) makes. `examples/mtc_small` takes shadow pricing out of the starter's two location
 models this way.
 
 - **Take a step out:** `null` instead of a mapping. A step that others read is then a `lint` problem
@@ -180,6 +181,7 @@ models this way.
   is an error that `lint` reports with the closest names. Along `extends:`, a child's place replaces its
   parent's, and a child that changes a step its parent took out brings it back.
 
+(changing-a-few-coefficients)=
 #### Changing a few coefficients
 
 To change some values of a model, a project doesn't copy its coefficients CSV. It names a CSV with only the changed

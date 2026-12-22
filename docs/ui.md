@@ -43,7 +43,7 @@ When the project [extends](concepts/packages.md#extending-another-project) a sta
 never written. The first edit copies the one file it needs into the project's own package folder, at the same
 place, where the run finds it first: a coefficient edit copies only the CSV, a term edit only the spec. The
 model then says **this project's own copy**, and the starter's later changes to that file no longer reach the
-project. Undo all takes the copies away again.
+project. Undo all takes the copies away again. (`choicegraph copy STEP` makes both copies from the command line.)
 
 An undo takes back the lines the edit changed, and no others: what you, or an agent, changed in the same file
 since stays. When the same lines were changed since, the undo is refused and says which file to look at. Undo

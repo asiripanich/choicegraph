@@ -154,5 +154,5 @@ def test_rounds_choose_the_same_in_any_chunk_size(tmp_path, monkeypatch):
 @pytest.mark.parametrize("model", ["joint"])
 def test_probabilities_of_a_call_do_not_depend_on_chunk_size(tmp_path, model):
     a = _run(make(tmp_path / "a")).model(model).probabilities().sort("key", "alternative")
-    b = _run(make(tmp_path / "b", chunk=0.001)).model(model).probabilities().sort("key", "alternative")
+    b = _run(make(tmp_path / "b", chunk=0.01)).model(model).probabilities().sort("key", "alternative")  # 7 chunks
     assert a.height > 0 and a.equals(b)

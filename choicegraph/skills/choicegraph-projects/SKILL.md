@@ -20,11 +20,12 @@ Read a reference page when you need its rules, not all of them first:
 ## Steps
 
 1. **Make the project.** `choicegraph new NAME --from mtc` (or `mwcog`, `sandag`, or the folder of another
-   project). A copy is yours to edit. `choicegraph new NAME --from mtc --extends` keeps only what you change
-   and takes later fixes to the starter. The starter's `README.md` says where to get its data; the
-   command's last line says the next step. To change one model of an extending project, copy that model's
-   `.yaml` and `.csv` into the project's own `packages/NAME/models/` (a file there replaces the parent's;
-   the `choicegraph-specs` skill, if installed, says how to edit a spec). To change one step's settings
+   project). It extends the starter, holds only what you change and takes later fixes to the starter; `--copy`
+   gives it every file instead. The starter's `README.md` says where to get its data; the
+   command's last line says the next step. To change a few coefficients, write `coefficients: {STEP: my_rows.csv}` in
+   `project.yaml`. To change a model, `choicegraph copy STEP` puts its files into the project's own
+   `packages/NAME/models/`, where they replace the parent's (the `choicegraph-specs` skill, if installed, says how to
+   edit a spec). To change one step's settings
    (its `with:`, say), take a step out, move it or add one, never copy `package.yaml`: write `steps:` in
    `project.yaml`, by the step's name, for example
    `steps: {school_location: {shadow_pricing: null}}` (null takes a setting out),
