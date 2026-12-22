@@ -409,3 +409,14 @@ def test_rounds_keep_the_margin_of_error_term_choices(tmp_path):
     cg.simulate()
     log = cg.log.frame
     assert log.height and log["margin"].null_count() == 0
+
+
+def test_a_step_may_read_a_column_that_rounds_before_it_kept(tmp_path):
+    pkg = make_vehicles(tmp_path) / "packages" / "cars"
+    entities = (pkg / "entities.yaml").read_text()
+    entities = entities.replace("[vehicle_num, kind]", "[vehicle_num]").replace("kind == 1", "vehicle_num == 1")
+    (pkg / "entities.yaml").write_text(entities)
+    package = (pkg / "package.yaml").read_text()
+    (pkg / "package.yaml").write_text(package + "  - {python: steps.note, reads: [vehicles.kind], writes: []}\n")
+    (pkg / "steps.py").write_text('def note(step):\n    step.table("vehicles")\n')
+    assert describe(tmp_path).problems == []
