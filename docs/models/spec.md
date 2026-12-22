@@ -549,8 +549,8 @@ availability:
   home to it, and `logsum.tour_mode_choice` the mode choice logsum to it.
 - `sample:` has each worker choose among 30 zones drawn from a simpler model
   ([Sampling alternatives](#sampling-alternatives)).
-- `shadow_pricing:` balances the workers each zone gets against its jobs, by income
-  segment ([shadow pricing](shadow-pricing.md)). The spec says what each zone
+- `shadow_pricing:` balances the workers each zone gets against its jobs
+  ([shadow pricing](shadow-pricing.md)); the income segments share the jobs. The spec says what each zone
   supplies and how to balance it (`balance: match`, the default, gives each zone its
   share of the workers; `balance: ceiling` treats the supply as a cap). The step says
   how to find the prices: in the `activitysim.location` kind, one of ActivitySim's

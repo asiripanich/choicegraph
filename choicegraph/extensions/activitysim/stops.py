@@ -191,6 +191,7 @@ def _reading(step, p: Plan, columns: frozenset[str] | set[str]) -> dict[str, Any
 def _derive(step, p: Plan, df: pl.DataFrame, stale: dict[str, Any], snap, table, indexes: dict) -> pl.DataFrame:
     """The derived columns in `stale` worked out again over the rows of df."""
     skims = step.project.world.current_skims()
+    constants = step.project.declarations.constants
     pending = dict(stale)
     while pending:
         ready = [n for n, tree in pending.items() if not cexpr.names(tree) & set(pending)]
@@ -201,7 +202,7 @@ def _derive(step, p: Plan, df: pl.DataFrame, stale: dict[str, Any], snap, table,
             paths = sorted(cexpr.paths(tree))
             for path in paths:
                 df = df.with_columns(snap.path_values(p.chooser, df, path, table, indexes).alias(path))
-            df = df.with_columns(cexpr.to_polars(tree, skims, df.schema).alias(n)).drop(paths)
+            df = df.with_columns(cexpr.to_polars(tree, skims, df.schema, constants).alias(n)).drop(paths)
     return df
 
 

@@ -57,7 +57,7 @@ def test_a_scenario_starts_from_the_base_runs_prices(tmp_path, capsys, monkeypat
     assert main(["run", str(proj), *QUIET]) == 0
     started = []
     real = expected._start_from
-    monkeypatch.setattr(expected, "_start_from", lambda p, s: started.append(s) or real(p, s))
+    monkeypatch.setattr(expected, "_start_from", lambda p, s, rows: started.append(s) or real(p, s, rows))
     capsys.readouterr()
     assert main(["run", str(proj), "--scenario", "pull", *QUIET]) == 0
     assert "shadow prices: start from those of runs/base; --cold starts afresh" in capsys.readouterr().out
@@ -78,7 +78,7 @@ def test_a_scenario_that_moves_jobs_starts_those_zones_afresh(tmp_path, monkeypa
     assert main(["run", str(proj), *QUIET]) == 0
     started = []
     real = expected._start_from
-    monkeypatch.setattr(expected, "_start_from", lambda p, s: started.append(s) or real(p, s))
+    monkeypatch.setattr(expected, "_start_from", lambda p, s, rows: started.append(s) or real(p, s, rows))
     assert main(["run", str(proj), "--scenario", "more", *QUIET]) == 0
     kept = started[0].select("segment", "zone").rows()
     assert ("1", 3) not in kept and ("2", 3) in kept and len(kept) == 9  # segment 1's zone 3 alone starts afresh

@@ -147,7 +147,8 @@ class _Prepare:
                 if paths:
                     found = self.snap.paths_values(model.choosers, df, list(paths), self.table, self.indexes)
                     df = df.with_columns(found)
-                df = df.with_columns([cexpr.to_polars(tree, skims, df.schema).alias(n) for n, tree in group])
+                constants = self.project.declarations.constants
+                df = df.with_columns([cexpr.to_polars(tree, skims, df.schema, constants).alias(n) for n, tree in group])
                 if paths:
                     df = df.drop(paths)
         if p.lookup is not None:

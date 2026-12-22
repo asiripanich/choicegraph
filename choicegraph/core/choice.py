@@ -1070,9 +1070,13 @@ def run_entity(
     decl = world.decl
     akey = decl.entities[model.alternatives].key
     if model.chooser_filter:
-        choosers = choosers.filter(cexpr.to_polars(cexpr.parse(model.chooser_filter), schema=choosers.schema))
+        choosers = choosers.filter(
+            cexpr.to_polars(cexpr.parse(model.chooser_filter), schema=choosers.schema, constants=decl.constants)
+        )
     if model.alt_filter:
-        alternatives = alternatives.filter(cexpr.to_polars(cexpr.parse(model.alt_filter), schema=alternatives.schema))
+        alternatives = alternatives.filter(
+            cexpr.to_polars(cexpr.parse(model.alt_filter), schema=alternatives.schema, constants=decl.constants)
+        )
     if not alternatives.height:
         raise DataError(f"{model.name}: no {model.alternatives} pass the filter {model.alt_filter!r}")
     alternatives = _with_measures(model.name, model.measures, alternatives, model.alternatives, world)
