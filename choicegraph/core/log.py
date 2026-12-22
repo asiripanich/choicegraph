@@ -607,6 +607,8 @@ class LogQuery:
             elif self.log.world is not None and (target := link_target(self.log.world.decl, k)) is not None:
                 df = self._linked_to(df, target, v)
             else:
+                if k == "chosen":
+                    raise KeyError(f"unknown filter {k!r}; for the choosers that chose {v}, use option={v}")
                 raise KeyError(
                     f"unknown filter {k!r}; use model, run, key, option, chosen_<attribute>, "
                     "or an entity the choosers link to, such as household"

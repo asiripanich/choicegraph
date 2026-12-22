@@ -163,10 +163,13 @@ def _normalise_coefs(df: pl.DataFrame, where: str = "coefficients") -> pl.DataFr
                 for c in cells
             )
         except pl.exceptions.InvalidOperationError as exc:
-            raise SpecError(f"{where}: every value and alternative cell is a number or blank: {exc}") from None
+            raise _in_file(where, _not_numbers(df, cells) or str(exc).splitlines()[0]) from None
         dupes = df.filter(df.select("name", "index").is_duplicated())
         if dupes.height:
-            raise SpecError(f"{where}: duplicate coefficients {dupes['name'].to_list()}; one row each")
+            twice = ", ".join(
+                sorted({r[0] + (f" [{r[1]}]" if r[1] else "") for r in dupes.select("name", "index").rows()})
+            )
+            raise _in_file(where, f"duplicate coefficients: {twice}; one row each")
         long = []
         for i, row in enumerate(df.iter_rows(named=True)):
             shown = f"{row['name']},{row['index']}"
@@ -188,6 +191,31 @@ def _normalise_coefs(df: pl.DataFrame, where: str = "coefficients") -> pl.DataFr
     if dupes.height:
         raise SpecError(f"{where}: duplicate coefficients {dupes['name'].to_list()}")
     return out
+
+
+def _in_file(where: str, what: str) -> SpecError:
+    """An error in a coefficients CSV, which is then the file its message points at, not the spec that names it."""
+    error = SpecError(f"{where}: {what}")
+    if where.endswith(".csv"):
+        error.file, error.line = where, None  # type: ignore[attr-defined]
+    return error
+
+
+def _not_numbers(df: pl.DataFrame, cells: list[str]) -> str:
+    """The cells of a coefficients CSV that are not numbers, by row and column."""
+    bad = []
+    for c in cells:
+        if df[c].dtype == pl.String:
+            text = df[c].str.strip_chars().replace("", None)
+            wrong = df.with_columns(text.alias(c)).filter(
+                text.is_not_null() & text.cast(pl.Float64, strict=False).is_null()
+            )
+            bad += [
+                f"{name}{f' [{index}]' if index else ''} has {value!r} under {c}"
+                for name, index, value in wrong.select("name", "index", c).iter_rows()
+            ]
+    more = f" and {len(bad) - 3} more" if len(bad) > 3 else ""
+    return f"{', '.join(bad[:3])}{more}; every value and alternative cell is a number or blank" if bad else ""
 
 
 def _as_coef_table(coefficients) -> pl.DataFrame:

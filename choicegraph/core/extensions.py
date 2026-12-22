@@ -118,7 +118,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from .._yaml import load_yaml
+from .._near import near
+from .._yaml import read_yaml
 from ..spec import SpecError
 
 if TYPE_CHECKING:
@@ -335,11 +336,11 @@ def extension_model(name: str) -> dict:
     if folder is None:
         raise SpecError(f"use {name!r}: no installed extension {ext!r} (installed: {sorted(installed())})")
     path = folder / "models.yaml"
-    models = (load_yaml(path.read_text()) or {}).get("models") or {} if path.exists() else {}
+    models = (read_yaml(path) or {}).get("models") or {} if path.exists() else {}
     if model not in models:
         raise SpecError(
-            f"use {name!r}: extension {ext} has no model or step {model!r} "
-            f"(models: {sorted(models)}, steps: {step_names(ext)})"
+            f"use {name!r}: extension {ext} has no model or step {model!r}"
+            + near(model, [*models, *step_names(ext)], f" (models: {sorted(models)}, steps: {step_names(ext)})")
         )
     body = models[model]
     where = f"{ext}/models.yaml: {model}"

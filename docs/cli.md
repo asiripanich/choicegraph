@@ -46,26 +46,28 @@ Checks each YAML file against its [schema](#schema) (a key that no loader reads,
 such as a misspelt `nestz:`, is a problem), then entity and link declarations, model specs, chooser and alternative
 attributes, links named by `link:`, measures read and published, and Python steps
 (read from their source, not run). It exits with 1 and lists each problem when it
-finds any. `--packages activitysim` checks a subset, and `--flow NAME` one flow of `run:`. It also prints a note for each
-model whose logsum another model reads and that has no
-[compiled kernel](models/spec.md) plan, with the reason, so you see
-before a run that NumPy will compute its utilities, and for each coefficient the specs use that is
+finds any. `--packages activitysim` checks a subset, and `--flow NAME` one flow of `run:`. A note names the coefficients the specs use that are
 -999 or lower, which `availability:` says better (see [the spec](models/spec.md)).
+
+`--verbose` adds what is rarely needed: the files the project replaces and adds, how many columns the inputs must
+hold, and what each model's [compiled kernel](models/spec.md) is given from NumPy, or why it has no kernel, so you
+see before a run that NumPy will compute its utilities.
 
 Some mistakes look fine and quietly do nothing, so lint names them too: a package with steps that no flow of `run:`
 runs is a problem, and a coefficient row that no term reads is a note.
 
-A project that `extends:` another starts with the chain and the files it replaces and adds
+A project that `extends:` another starts with the chain, and with `--verbose` the files it replaces and adds
 (`packages/activitysim: replaces 1 file of activitysim/mtc: package.yaml; adds 2 files: ...`). An `entities.yaml` replaces nothing: it adds
 columns to the tables of the one below it, and lint lists them by table (`adds columns to activitysim extension's tables: zones +25 (...)`).
 The steps that `steps:` in project.yaml adds, moves, takes out or changes are listed too (`packages/activitysim: steps: moves cdap; takes out free_parking; changes school_location, workplace_location`).
 
-Each problem starts with the file and line it points at, so an editor or terminal
-can jump there:
+Each problem is one line, told once however many steps read the file it is in. It starts with the file and line it
+points at, so an editor or terminal can jump there, and names the nearest name for a misspelt one:
 
 ```console
 $ choicegraph lint my_project
-my_project: 2 problems
+my_project: 3 problems
+  - packages/travel/models/tour_mode.yaml:33: travel.steps[1] tour_mode: reads person.has_transit_pas, which persons does not declare; did you mean 'has_transit_pass'?
   - packages/travel/package.yaml:11: travel.steps[2] accessibility: reads 'zonez', which is not a table, a declared measure, od_matrices.NAME or log
   - packages/travel/models/tour_mode.yaml:50: travel.steps[1]: tour_mode.nests.auto: give the nest's members, as a list or the name of a set
 ```
@@ -73,7 +75,8 @@ my_project: 2 problems
 The line is the deepest key the message names (`tour_mode.nests.auto` above); a
 problem that names no key gives the file alone. Errors raised while loading a
 project (`choicegraph run`, `load()`) carry the same prefix, and the error's
-`.file` and `.line` hold it for code.
+`.file` and `.line` hold it for code. When a package or a spec does not load, lint says in a note what it could not
+check because of that, rather than complaining of what that file would have declared.
 
 Lint loads no data. When every [skim store](skims.md) that `project.yaml` names is
 already there, it also reads their manifests and reports skims a step reads that no
