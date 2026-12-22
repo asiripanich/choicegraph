@@ -37,6 +37,9 @@ def test_progress_lines_from_several_processes_become_one_row_per_step(tmp_path)
     assert first["status"] == "done" and first["seconds"] == 2.0 and first["rows"] == 10
     assert second["status"] == "running" and second["where"] == ["b2"] and second["ended"] == 1
     assert got["memory_gb"] == 0.7 and got["processes"] == 1  # b2's latest line; shared and b1 are done
+    ended = summarise(tmp_path / "progress.jsonl", going=False)  # killed: b2 wrote no end line
+    assert [s["status"] for s in ended["steps"]] == ["done", "stopped"]
+    assert ended["steps"][1]["where"] == [] and ended["processes"] == 0 and ended["memory_gb"] is None
     assert summarise(tmp_path / "nothing.jsonl")["steps"] == []
 
 
@@ -67,5 +70,11 @@ def test_a_run_started_from_the_app_is_saved_and_a_stopped_one_says_so(tmp_path)
     ws.runner.start({"name": "two"})
     wait(lambda s: any(x["status"] == "running" for x in s["progress"]["steps"]))
     ws.runner.stop()
+    st = wait(lambda s: not s["running"])
+    assert st["status"] == "stopped" and st["progress"]["steps"][-1]["status"] == "stopped"
+
+    ws.runner.start({"name": "three"})  # killed: it writes no end, and the app says it stopped all the same
+    wait(lambda s: any(x["status"] == "running" for x in s["progress"]["steps"]))
+    ws.runner.proc.kill()
     st = wait(lambda s: not s["running"])
     assert st["status"] == "stopped" and st["progress"]["steps"][-1]["status"] == "stopped"

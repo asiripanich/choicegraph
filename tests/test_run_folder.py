@@ -62,6 +62,20 @@ def test_progress_jsonl_has_a_start_and_an_end_line_for_every_step_as_steps_csv(
     assert PROGRESS_ENV not in os.environ  # the run puts it back, so a later run in this process writes nothing stale
 
 
+def test_a_run_interrupted_as_a_step_starts_still_says_the_step_stopped(city, monkeypatch):
+    from choicegraph.core import progress
+
+    def interrupt(*args):  # Ctrl-C lands after the start line is written and before the step does anything
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(progress, "_Heartbeat", interrupt)
+    with pytest.raises(KeyboardInterrupt):
+        main(["run", str(city), *OPT])
+    folder = city / "runs" / "base"
+    assert meta(folder)["status"] == "stopped"
+    assert [line["event"] for line in progress_lines(folder)] == ["start", "stopped"]
+
+
 def test_a_name_keeps_runs_side_by_side_and_a_rerun_replaces_its_own(city, capsys):
     assert main(["run", str(city), *OPT]) == 0
     assert main(["run", str(city), "--name", "second", *OPT]) == 0
