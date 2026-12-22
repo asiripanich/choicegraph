@@ -10,8 +10,8 @@ alternative and adjusted until demand fits supply. The spec says what to fit
               alternative is over-subscribed (vacant floorspace, dwellings):
                  c = min(0, c + damping * ln(S / D))
 
-The step says how to solve it (`with: {shadow_pricing: {...}}`, `Solve`): the
-method, its rounds, its tolerance and its damping.
+The block also says how to solve it (`Solve`): the method, its rounds, its
+tolerance and its damping.
 
 Demand is each chooser's size (employees, a household's 1) times its weight,
 times the probability. Fractional runs balance exact expected demand; micro
@@ -63,8 +63,8 @@ class EntityShadowPrice:
 
 @dataclass(frozen=True)
 class Solve:
-    """How the core solves a spec's shadow_pricing: block, from the step's
-    `with: {shadow_pricing: {method: expected, max_iterations: 200, damping: 1, tolerance: 0.005}}`."""
+    """How the core solves a spec's shadow_pricing: block, from the block's own
+    `method: expected`, `max_iterations: 200`, `damping: 1` and `tolerance: 0.005`."""
 
     method: str = "expected"
     max_iterations: int = 200
@@ -73,14 +73,14 @@ class Solve:
 
     @classmethod
     def parse(cls, raw, where: str) -> "Solve":
-        where = f"{where}: with: shadow_pricing"
+        where = f"{where}: shadow_pricing"
         if raw is None:
             return cls()
         if not isinstance(raw, dict):
             raise SpecError(f"{where} must be a mapping, e.g. {{method: expected, max_iterations: 200}}")
         unknown = set(raw) - {"method", "max_iterations", "damping", "tolerance"}
         if unknown:
-            raise SpecError(f"{where}: unknown keys {sorted(unknown)}")
+            raise SpecError(f"{where}: the core's method does not take {sorted(unknown)}")
         out = cls(**raw)
         if out.method not in METHODS:
             raise SpecError(
@@ -99,25 +99,23 @@ class Solve:
 
     @classmethod
     def of_step(cls, options: dict, where: str) -> "Solve":
-        return cls.parse((options.get("with") or {}).get("shadow_pricing"), where)
+        return cls.parse(options.get("shadow_pricing"), where)
 
     @classmethod
     def of_model_step(cls, options: dict, model) -> "Solve":
-        """The settings of a model step with no kind whose with: has shadow_pricing: (a choice among a model's
-        alternatives, not among entities): refused when the spec or the settings do not give one the core solves."""
+        """The settings of a model step with no kind that finds shadow prices (a choice among a model's alternatives,
+        not among entities): refused when the spec or the settings do not give one the core solves."""
         name = model.name
         if model.alternatives_from is None or model.sequence is not None:
-            raise SpecError(f"{name}: with: shadow_pricing: is for a destination model (alternatives_from: zones)")
-        given = (options.get("with") or {}).get("shadow_pricing") or {}
+            raise SpecError(f"{name}: shadow_pricing: is for a destination model (alternatives_from: zones)")
+        given = options.get("shadow_pricing") or {}
         if isinstance(given, dict) and given.get("method") is None:
             raise SpecError(
-                f"{name}: with: shadow_pricing: on a model step runs the core's expected method, which is "
+                f"{name}: shadow_pricing: on a model step runs the core's expected method, which is "
                 f"opt-in: say method: expected. ActivitySim's methods run with kind: activitysim.location"
             )
         if model.shadow_pricing is None:
-            raise SpecError(
-                f"{name}: with: shadow_pricing: needs a shadow_pricing block (supply:, segment:) in the spec"
-            )
+            raise SpecError(f"{name}: shadow_pricing: needs a shadow_pricing block (supply:, segment:) in the spec")
         return cls.of_step(options, name)
 
 

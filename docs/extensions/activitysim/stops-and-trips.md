@@ -69,8 +69,8 @@ numbered again, and each trip but the first out starts where the trip before it 
 tour ended.
 
 ```yaml
-- use: activitysim.trip_purpose_and_destination
-  with: {purpose: trip_purpose, destination: trip_destination, max_iterations: 5}
+# models/trip_purpose_and_destination.yaml
+with: {max_iterations: 5}     # purpose: and destination: name the two steps, if they are not trip_purpose and trip_destination
 ```
 
 `activitysim.trip_scheduling` picks the hour each trip leaves with the

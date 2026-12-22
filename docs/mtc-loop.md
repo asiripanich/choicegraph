@@ -67,7 +67,7 @@ build can't run it, because it needs the data, the download and about ten minute
 ## 1. The setting files
 
 `build.py` writes `WORK/project`, a project that `extends:` `examples/mtc_small` and holds only what the region
-changes: its `project.yaml` and one `package.yaml`. The models, the loop and the road assignment are the loop
+changes, all in its `project.yaml`. The models, the loop and the road assignment are the loop
 example's, which in turn is the [MTC starter project](extensions/activitysim/index.md) (33 models, with their specs and
 coefficients) plus a few files. Everything that makes it a loop is in plain YAML, with one small Python file for the
 assignment.
@@ -108,19 +108,30 @@ study, how many cars they own and what type). It knows nothing of roads.
 
 **`packages/aequilibrae/package.yaml`** is the supply side, a package of its own. Its first step
 puts the empty roads' times and distances into the skims, so that every model reads skims of
-one network (its stage, `free_flow`). Its `with:` is the assignment's settings, which the loop's
-assignment step reuses (`&roads`): the periods and how many hours each lasts, which links columns
+one network (its stage, `free_flow`). Its file has the assignment's settings, from which the loop's
+assignment step starts (`like: free_flow`): the periods and how many hours each lasts, which links columns
 are the time and the capacity, the delay curve, the six classes of driver, and when AequilibraE
-stops. The steps are the extension's own (`use: aequilibrae.free_flow` and `aequilibrae.assign`), so the
-package lists no reads, writes or Python: the step reads `links` and the road trips, and
+stops. The steps are the extension's own (the package has its name), so they
+need no reads, writes or Python: the step reads `links` and the road trips, and
 writes one skim for each name a class gives. Between the two, in the `assign` stage, an
-`od_matrices` step sums the drivers' trips. The region's copy of this file differs in one
-number, the assignment's `scale:`:
+`od_matrices` step (`road_trips`) sums the drivers' trips:
 
 ```{literalinclude} ../examples/mtc_small/packages/aequilibrae/package.yaml
 :language: yaml
 :caption: examples/mtc_small/packages/aequilibrae/package.yaml
 ```
+
+```{literalinclude} ../examples/mtc_small/packages/aequilibrae/models/free_flow.yaml
+:language: yaml
+:caption: examples/mtc_small/packages/aequilibrae/models/free_flow.yaml
+```
+
+```{literalinclude} ../examples/mtc_small/packages/aequilibrae/models/assign.yaml
+:language: yaml
+:caption: examples/mtc_small/packages/aequilibrae/models/assign.yaml
+```
+
+The region differs from this in one number, the assignment's `scale:`, which its project.yaml sets under `steps:`.
 
 `classes.yaml` is the one file of classes. Each class names the modes it sums (the six that
 drive, so that the loop stops when the *car* trips settle; walking and transit trips are left out) and what the
@@ -135,12 +146,11 @@ without loading any data:
 :language: console
 ```
 
-The "notes" are information, not problems: the last line says there are none. A note such as
-`its kernel is given from NumPy: logsum.tour_mode_choice` means that one term of the model's
-utilities, here the logsum of another model, or a timetable term such as `tt.fits` in
-scheduling, is computed in NumPy a block of choosers at a time and handed to the compiled
-kernel. Everything around that term stays in the kernel. The last note is about inputs: those
-columns are read before any step writes them, so your input tables must supply them.
+`lint` may also print notes, which are information and not problems, such as an input file that is not there yet.
+`lint --verbose` adds what the project replaces and what the compiled kernels are given: `its kernel is given from
+NumPy: logsum.tour_mode_choice` means that one term of the model's utilities, here the logsum of another model, or a
+timetable term such as `tt.fits` in scheduling, is computed in NumPy a block of choosers at a time and handed to the
+compiled kernel. Everything around that term stays in the kernel.
 
 When something is wrong it lists each problem with its file and line, as the
 [command line page](cli.md#lint) shows.

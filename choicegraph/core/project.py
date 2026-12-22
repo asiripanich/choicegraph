@@ -88,7 +88,7 @@ from .decl import (
 from .constants import Constants
 from .scenarios import Scenario
 from .warm import WarmStart
-from .extensions import find_kind, find_step, joins_blocks
+from .extensions import find_kind, find_step, joins_blocks, kind_options
 from ..twozone import TwoZoneSkims
 from ..yaml_lines import at_file
 from .checks import check_inputs, check_needed
@@ -1001,7 +1001,7 @@ class Project:
         if "kind" in step.options:  # an extension's model kind runs the project's spec
             kind = find_kind(step.options["kind"])
             try:
-                kind.refuse(step.options["kind"], model, step.options.get("with") or {})
+                kind.refuse(step.options["kind"], model, kind_options(step.options))
             except SpecError as exc:
                 raise SpecError(f"{model.name}: {exc}") from None
             result = kind.run(ctx, model, compiled)
@@ -1023,7 +1023,7 @@ class Project:
                 solve=Solve.of_step(step.options, model.name),
                 start=_entity_start(ctx.iteration_before(model.name)) if model.shadow_pricing is not None else None,
             )
-        elif "shadow_pricing" in (step.options.get("with") or {}):
+        elif "shadow_pricing" in step.options:
             result = expected.solve(ctx, model, compiled, Solve.of_model_step(step.options, model))
         elif model.sequence is not None and model.sequence.timetable is None:
             result = self._run_plain_rounds(model, compiled, ctx)
@@ -1586,7 +1586,8 @@ class Project:
             if project._upto is None:
                 raise SpecError(
                     f"cannot resume {folder}: it is a finished run, with nothing left to run. "
-                    f"run_until(name, save=folder) saves a checkpoint to resume"
+                    f"Run the project with --checkpoint all to save checkpoints that a later run can start --from "
+                    f"(in Python, run_until(name, save=folder) saves one)"
                 )
             if project._upto[1]:
                 raise SpecError(

@@ -1,3 +1,5 @@
+with: {workers: [1, 2], children: [6, 7, 8]}   # ptype codes
+
 # Also chooses whether the household makes a joint tour (J). Interactions with a coefficient of 0 are left out, as
 # are types 187, 287 and 487, which never match in ActivitySim (it sorts the types, so those households match 178,
 # 278 and 478).

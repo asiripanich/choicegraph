@@ -1,15 +1,18 @@
 """The location kind: school and workplace location, with ActivitySim's shadow pricing
-when the step asks for it (shadow_pricing.yaml, abm/tables/shadow_pricing.py).
+when the spec asks for it (shadow_pricing.yaml, abm/tables/shadow_pricing.py).
 
-Without with: the kind is a plain destination choice, run as any model step runs.
-With `with: {shadow_pricing: {method: ...}}` the choosers choose, then, up to
+Without shadow prices the kind is a plain destination choice, run as any model step runs.
+With `method:` in the spec's shadow_pricing: block the choosers choose, then, up to
 max_iterations - 1 times, the prices are updated from how many chose each zone and
-the choosers choose again, until the fit is good enough. The spec's shadow_pricing
-block says what each zone should attract (supply:, per segment and zone, ActivitySim's
+the choosers choose again, until the fit is good enough. The block also
+says what each zone should attract (supply:, per segment and zone, ActivitySim's
 target) and which chooser column holds the segment (segment:). The three methods
 balance it as balance: match does:
 
     shadow_pricing:
+      method: simulation
+      max_iterations: 10
+      fail_threshold: 1
       segment: chooser.school_segment
       supply: where(chooser.school_segment == 3, dest.TOTENR_univ, dest.AGE0519)
 
@@ -49,19 +52,15 @@ max_iterations_saved iterations run (max_iterations unless given).
 The simulation method always starts afresh: its closed zones say where the last run's
 choosers had to leave, not what a zone is worth, and most zones end closed.
 
-    - use: activitysim.workplace_location
-      spec: models/workplace_location.yaml
-      with: {shadow_pricing: {method: simulation, max_iterations: 10, fail_threshold: 1}}
-
 `keep:` stores, on the choosers, a logsum of the spec's logsums: at the zone each one chose
 (ActivitySim's MODE_CHOICE_LOGSUM_COLUMN_NAME), for later models to read:
 
-      with: {keep: {workplace_modechoice_logsum: tour_mode_choice}}
+    with: {keep: {workplace_modechoice_logsum: tour_mode_choice}}
 
 `logsum_as:` stores the model's own logsum (the log of the sum over the zones of exp(utility) the chooser
 faced; ActivitySim's DEST_CHOICE_LOGSUM_COLUMN_NAME) in a column of the choosers:
 
-      with: {logsum_as: workplace_location_logsum}
+    with: {logsum_as: workplace_location_logsum}
 """
 
 from __future__ import annotations
@@ -110,7 +109,7 @@ def location(step, model, compiled):
     if (keep or as_column) and step.mode != "micro":
         raise SpecError(f"{where}: keep: and logsum_as: store a value for each chooser, so they run in micro mode")
     prepared = step.prepare(model)
-    final = _simulate(step, model, compiled, prepared, opts, where)
+    final = _simulate(step, model, compiled, prepared, step.step.options.get("shadow_pricing"), where)
     values = {}
     if keep and len(final.keys):
         values = {column: _logsum_at(step, compiled, prepared, final, name) for column, name in keep.items()}
@@ -143,8 +142,10 @@ def meets(model, options: dict) -> str | None:
 
 
 def check(model, options) -> None:
-    """The step's with:, for lint and before the step runs."""
-    settings.takes(options, ("shadow_pricing", "keep", "logsum_as"), "shadow_pricing:, keep: and logsum_as: only")
+    """The step's with: and how it finds shadow prices, for lint and before the step runs."""
+    settings.takes(
+        {k: v for k, v in options.items() if k != "shadow_pricing"}, ("keep", "logsum_as"), "keep: and logsum_as: only"
+    )
     for name in (options.get("keep") or {}).values():
         if name not in model.logsums:
             raise SpecError(f"with: keep: {name!r} is not one of the spec's logsums: {sorted(model.logsums)}")
@@ -152,28 +153,28 @@ def check(model, options) -> None:
         return
     given = options["shadow_pricing"] or {}
     if not isinstance(given, dict):
-        raise SpecError("with: shadow_pricing: is a mapping, e.g. {method: simulation}")
+        raise SpecError("shadow_pricing: is a mapping, e.g. {method: simulation}")
     if model.shadow_pricing is None:
-        raise SpecError("with: shadow_pricing: needs a shadow_pricing block (supply:, segment:) in the spec")
+        raise SpecError("shadow_pricing: needs a shadow_pricing block (supply:, segment:) in the spec")
     if given.get("method") == expected.METHOD:  # the core's method, with the core's options
         Solve.parse(given, model.name)
         return
     if model.shadow_pricing.balance != "match":
         raise SpecError(
-            f"with: shadow_pricing: ActivitySim's methods match each zone's share (balance: match); "
+            f"shadow_pricing: ActivitySim's methods match each zone's share (balance: match); "
             f"balance: {model.shadow_pricing.balance} needs method: expected"
         )
     sp = {**_SP, **given}
     unknown = sorted(set(sp) - set(_SP))
     if unknown:
-        raise SpecError(f"with: shadow_pricing: takes {sorted(_SP)}; unknown: {unknown}")
+        raise SpecError(f"shadow_pricing: takes {sorted(_SP)}; unknown: {unknown}")
     if sp["method"] not in METHODS:
-        raise SpecError(f"with: shadow_pricing: method is one of {(*METHODS, expected.METHOD)}, not {sp['method']!r}")
+        raise SpecError(f"shadow_pricing: method is one of {(*METHODS, expected.METHOD)}, not {sp['method']!r}")
     damping = sp["damping"]
     if isinstance(damping, bool) or not isinstance(damping, int | float) or not 0 < damping <= 1:
-        raise SpecError(f"with: shadow_pricing: damping is above 0 and at most 1, not {damping!r}")
+        raise SpecError(f"shadow_pricing: damping is above 0 and at most 1, not {damping!r}")
     if not isinstance(sp["scale_targets"], bool):
-        raise SpecError(f"with: shadow_pricing: scale_targets is true or false, not {sp['scale_targets']!r}")
+        raise SpecError(f"shadow_pricing: scale_targets is true or false, not {sp['scale_targets']!r}")
 
 
 KIND = Kind(run=location, writes=writes, plain=True, call_inputs=call_inputs, meets=meets, check=check)
@@ -194,13 +195,14 @@ def _logsum_at(step, compiled, prepared, final: ChoiceResult, name: str) -> np.n
     )
 
 
-def _simulate(step, model, compiled, prepared, opts, where) -> ChoiceResult:
+def _simulate(step, model, compiled, prepared, solve: dict | None, where) -> ChoiceResult:
+    """solve: how the spec's shadow prices are found; None for a run without them."""
     zones = model.alternatives_from
-    if "shadow_pricing" not in opts:
+    if solve is None:
         return _choose(compiled, prepared, zones)
-    if (opts["shadow_pricing"] or {}).get("method") == expected.METHOD:  # the core's method, with the core's options
-        return expected.solve(step, model, compiled, Solve.parse(opts["shadow_pricing"], model.name), prepared)
-    sp = {**_SP, **(opts["shadow_pricing"] or {})}
+    if solve["method"] == expected.METHOD:  # the core's method, with the core's options
+        return expected.solve(step, model, compiled, Solve.parse(solve, model.name), prepared)
+    sp = {**_SP, **solve}
     if sp["method"] == "simulation" and step.mode != "micro":
         raise SpecError(f"{where}: the simulation method chooses again for some choosers, so it runs in micro mode")
     return _ShadowPricing(step, compiled, prepared, zones, sp).run()

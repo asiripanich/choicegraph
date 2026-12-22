@@ -50,6 +50,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
+from ._near import near
 from .expressions import function_names
 
 if TYPE_CHECKING:
@@ -256,8 +257,8 @@ class ShadowPrice:
     prices; and the balance (match: each zone gets its share of the segment's
     choosers; ceiling: no zone takes more than its supply). The supply may differ only by segment and zone. The engine adds
     shadow_price[zone, segment] to each destination's utility as a separate
-    named term. How the prices are found (the method, its rounds) is the step's:
-    with: {shadow_pricing: {...}}.
+    named term. The block also says how the prices are found (method:, max_iterations:
+    and the rest of _yaml.SOLVE_KEYS), which the step reads, not the spec.
     """
 
     supply: Expr  # dest.jobs, or e.g. p.size_jobs[chooser.segment] * dest.jobs
@@ -605,9 +606,9 @@ def take_kept(path: str | Path) -> int:
 
 
 def _load_spec(path: Path, filter: str | None, name: str | None) -> ChoiceModel:
-    from ._yaml import load_yaml
+    from ._yaml import read_spec_yaml
 
-    raw = load_yaml(path.read_text())
+    raw = read_spec_yaml(path)
     if filter is not None:
         own = raw.get("filter")
         raw = {**raw, "filter": f"({own}) and ({filter})" if own is not None else filter}
@@ -1872,7 +1873,9 @@ def _check_expr(body: ast.AST, where: str, text: str, nodes: list[ast.AST] | Non
             raise SpecError(f"{where}: a list of values is only allowed after 'in' and 'not in': {text!r}")
         if isinstance(node, ast.Call):
             if not isinstance(node.func, ast.Name) or node.func.id not in FUNCTIONS:
-                raise SpecError(f"{where}: unknown function in {text!r}; allowed: {sorted(FUNCTIONS)}")
+                name = ast.unparse(node.func)
+                hint = near(name, FUNCTIONS, f"; allowed: {sorted(FUNCTIONS)}")
+                raise SpecError(f"{where}: unknown function {name} in {text!r}{hint}")
             if node.keywords:
                 raise SpecError(f"{where}: keyword arguments are not allowed: {text!r}")
             allowed_names.add(id(node.func))

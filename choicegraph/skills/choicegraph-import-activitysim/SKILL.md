@@ -50,9 +50,9 @@ To edit a spec or a coefficients file, use the `choicegraph-specs` skill.
    - A `rename_columns` entry whose column the input file lacks: ActivitySim skips it, choicegraph
      stops the run. Delete that line under `inputs.TABLE.rename`.
    - The importer does not add `write_tables` (the final tables): see step 6.
-   - `choicegraph lint` notes "kernel is given from NumPy" and "read by nothing" (a constant the import
-     kept that no spec reads) are not errors; delete the constant if you like.
-   - A lint note "coefficient X is at or below -999 in N rows" is a coefficient that still acts as "unavailable".
+   - `choicegraph lint` notes "read by nothing" (a constant the import kept that no spec reads) and "no term
+     reads" (a coefficient row) are not errors; delete them if you like.
+   - A lint note "coefficients X and Y are at or below -999 in N rows" names coefficients that still act as "unavailable".
      It is not an error: leave it unless the user wants availability written as a rule (then add an
      `availability:` line for those alternatives and delete the row), and mention it.
 4. **Point the inputs at the data.** `inputs:` in project.yaml names a file for each table; the
@@ -65,19 +65,15 @@ To edit a spec or a coefficients file, use the `choicegraph-specs` skill.
    compiling the kernels first, for a few hundred households; a first run otherwise spends about a minute on it). If it fails, read
    the message: it names the file and line. A column that no table has means an annotate or
    preprocessor row was not converted or an input is missing a column.
-6. **Write the final tables.** Add a step as the last item of the `steps:` list of
-   `packages/activitysim/package.yaml` (same indentation as the other `- model:` / `- use:` items; the
-   extension's starters list it the same way). The project has no
-   `models/write_tables.yaml`, so name the tables inline; every column is written by default:
+6. **Write the final tables.** Add `- write_tables` as the last line of the `steps:` list of
+   `packages/activitysim/package.yaml`, and say which tables in a new file
+   `packages/activitysim/models/write_tables.yaml` (every column is written by default):
 
    ```yaml
-   - use: activitysim.write_tables
-     with:
-       tables:
-         households: {file: final_households}
-         persons: {file: final_persons}
-         tours: {file: final_tours}
-         trips: {file: final_trips}
+   households: {file: final_households}
+   persons: {file: final_persons}
+   tours: {file: final_tours}
+   trips: {file: final_trips}
    ```
 
    The run then writes `runs/NAME/outputs/activitysim/final_*.parquet`. To get ActivitySim's own column

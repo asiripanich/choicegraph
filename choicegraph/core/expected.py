@@ -1,13 +1,18 @@
 """Shadow prices for a zone model by the expected method, the core's own way to solve `shadow_pricing:`.
 
-The spec says what each zone supplies, by segment; the step says how to solve it:
+The spec says what each zone supplies, by segment, and how the prices are found:
 
-    - model: models/workplace_location.yaml
-      with: {shadow_pricing: {method: expected, max_iterations: 200, damping: 1.0, tolerance: 0.005}}
+    shadow_pricing:
+      method: expected
+      max_iterations: 200
+      damping: 1.0
+      tolerance: 0.005
+      segment: chooser.income_segment
+      supply: dest.TOTEMP
 
-The method is opt-in: a model step must say `method: expected` (ActivitySim's methods, in the
+The method is opt-in: without `method:` the model runs with no shadow prices (ActivitySim's methods, in the
 activitysim.location kind, stay the default for location models until this one gives the same zone shares on
-MTC). The other keys are optional, with the defaults shown.
+MTC). max_iterations, damping and tolerance are optional, with the defaults shown.
 
 How it works, in three parts:
 
@@ -79,7 +84,7 @@ def solve(ctx, model, compiled, how: Solve, prepared=None) -> ChoiceResult:
     `prepared`: the step's rows, when the caller has made them ready already."""
     name, zones = model.name, model.alternatives_from
     if model.shadow_pricing is None:
-        raise SpecError(f"{name}: with: shadow_pricing: needs a shadow_pricing block (supply:, segment:) in the spec")
+        raise SpecError(f"{name}: the spec has no shadow_pricing: block (supply:, segment:)")
     if model.nests:
         raise SpecError(f"{name}: the expected method needs a multinomial model; this one has nests")
     project = ctx.project
@@ -134,7 +139,7 @@ def solve(ctx, model, compiled, how: Solve, prepared=None) -> ChoiceResult:
     if not converged:
         warnings.warn(
             f"{name}: the expected method's demand is still more than {how.tolerance:.1%} off the supply after "
-            f"{how.max_iterations} rounds; with: {{shadow_pricing: {{max_iterations: ...}}}} gives it more",
+            f"{how.max_iterations} rounds; max_iterations: in its shadow_pricing: gives it more",
             stacklevel=2,
         )
     # each segment has its group's prices; in_sample: the sample the prices were found on
@@ -352,7 +357,7 @@ def call_inputs(call, shadow, term=as_terms) -> dict:
         return {"shadow": shadow}
     if not isinstance(shadow, str) or shadow != "run":
         raise SpecError(f"{spec.name}: shadow= is 'run', None or shadow prices, not {shadow!r}")
-    if spec.shadow_pricing is None or "shadow_pricing" not in (call.step.options.get("with") or {}):
+    if spec.shadow_pricing is None or "shadow_pricing" not in call.step.options:
         return {}  # the step runs without prices
     project, name = call.project, spec.name
     result = project.results.get(name)

@@ -88,7 +88,7 @@ options:
 
 ```text
 usage: choicegraph lint [-h] [--packages PACKAGES] [--flow FLOW] [--scenario NAME]
-                        [--option OPTION] [--blocks]
+                        [--option OPTION] [--blocks] [-v]
                         [project]
 
 positional arguments:
@@ -103,6 +103,8 @@ options:
   --option OPTION      data option, name=value, to find the skim stores (repeatable)
   --blocks             also show the phase each step would run in under `run --blocks`: where the
                        blocks start, which steps are put off, and what a run in blocks cannot do
+  -v, --verbose        also list the files the project replaces and adds, what the kernels are
+                       given from NumPy, and what the inputs must hold
 ```
 
 ### choicegraph config

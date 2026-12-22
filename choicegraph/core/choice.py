@@ -41,7 +41,7 @@ from typing import Any
 import numpy as np
 import polars as pl
 
-from .._yaml import load_yaml
+from .._yaml import read_spec_yaml
 from ..data import DataError
 from ..engine import BIND_GATE, OPEN, CompiledModel, compile_model, keeping_sample_rows
 from ..rng import RandomStreams, alt_keys, pick, pick_with_errors
@@ -312,7 +312,7 @@ def load_model(path: str | Path, filter: str | None = None, name: str | None = N
 
 
 def _load_model(path: Path, filter: str | None, name: str | None):
-    raw = load_yaml(path.read_text())
+    raw = read_spec_yaml(path)
     own = isinstance(raw, dict) and "." in str(raw.get("type", ""))  # an extension's own type of spec
     if (filter is not None or name is not None) and (own or ("chooser" in raw and "utility" in raw)):
         raise SpecError(f"{path.name}: filter: from the extension's model needs a spec with named alternatives")
@@ -1065,7 +1065,7 @@ def run_entity(
     start: tuple[np.ndarray, np.ndarray] | None = None,
 ) -> ChoiceResult:
     """A choice among entities, with shadow prices when the spec has a shadow_pricing: block
-    (solved as `solve` says: the step's with: {shadow_pricing: ...}). `start`: (alternative keys, prices) to start
+    (solved as `solve` says: the block's method: and its settings). `start`: (alternative keys, prices) to start
     from, a loop's iteration before; an alternative it does not hold starts at 0."""
     decl = world.decl
     akey = decl.entities[model.alternatives].key

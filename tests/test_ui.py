@@ -11,7 +11,8 @@ from pathlib import Path
 import pytest
 
 from choicegraph.ui import model as ui_model
-from choicegraph.ui.server import STATIC, App
+from choicegraph.spec import SpecError
+from choicegraph.ui.server import STATIC, App, serve
 from choicegraph.ui.workspace import Workspace
 from citydata import copy_city
 
@@ -153,3 +154,8 @@ def test_the_page_imports_only_files_that_ship():
     for js in Path(STATIC).glob("*.js"):
         for ref in re.findall(r'from "(\./[^"]+)"', js.read_text()):
             assert (STATIC / ref).exists(), f"{js.name} imports {ref}"
+
+
+def test_a_port_that_is_taken_is_a_plain_message(ws, app):
+    with pytest.raises(SpecError, match="leave --port out for a free one"):
+        serve(ws.root, port=app.server_address[1], open_browser=False)

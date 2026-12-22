@@ -18,13 +18,14 @@ the models, specs and coefficients are the starter's. This project holds only th
 | File | What to look at |
 |---|---|
 | `project.yaml` | `packages: [activitysim, mysteps]` and `run: [activitysim.accessibility, mysteps.av, activitysim.long_term, activitysim, mysteps, activitysim.outputs]`. A package missing from `run:` does not run, and `mysteps.av` and `mysteps` (its other stage) are both named |
-| `packages/mysteps/package.yaml` | the two steps, each in a stage of its own: the model step with `kind: av.target_share` and `with: {target, constant, tolerance}`, and the Python step `python: steps.cars_per_worker` with the columns it `reads:` and `writes:` |
-| `packages/mysteps/models/av_ownership.yaml`, `.csv` | the spec ABM3 gives (low and high income, a static constant, the constant to move). `coef_av_target_share` starts at 0 and the kind moves it |
+| `packages/mysteps/package.yaml` | the names of the two steps, each in a stage of its own |
+| `packages/mysteps/models/cars_per_worker.yaml` | the Python step: `python: steps.cars_per_worker` with the columns it `reads:` and `writes:` |
+| `packages/mysteps/models/av_ownership.yaml`, `.csv` | the model step: at the top `kind: av.target_share` and `with: {target, constant, tolerance}`, then the spec ABM3 gives (low and high income, a static constant, the constant to move). `coef_av_target_share` starts at 0 and the kind moves it |
 | `packages/mysteps/steps.py` | the three functions: `cars_per_worker` (the step), `car_sufficiency` and `av_ownership` (the summaries); all plain Polars |
 | `packages/mysteps/models/summaries.yaml` | the summaries, each naming the function and the columns it reads |
 | `cg_av/` | the extension, a pip package of its own: `pyproject.toml` with the entry point `av = "cg_av"`, and `cg_av/__init__.py` with `KINDS = {"target_share": Kind(...)}` |
 
-The links run one way. In `package.yaml`, `python: steps.cars_per_worker` is the function in `steps.py`, and
+The links run one way. In the steps' files, `python: steps.cars_per_worker` is the function in `steps.py`, and
 `kind: av.target_share` is the kind `target_share` of the installed extension that the entry point `av` names.
 
 Why `mysteps.av` comes before `activitysim.long_term`: households meet in this kind (its share is of all of them), so a run in

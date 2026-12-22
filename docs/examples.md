@@ -22,8 +22,8 @@ and to change. Demand and supply repeating until they agree. ActivitySim's proto
 the car trips to MTC's road network. The congested times, and walk to transit skims of MTC's 2015 lines on those
 roads, go back to the models until under 1% of the car trips move. The project `extends: activitysim/mtc` and holds only what the loop changes.
 
-**What to look at.** `project.yaml` (`run:` has a `loop:`), `packages/aequilibrae/package.yaml` (the assignment
-steps and their settings), `packages/aequilibrae/models/classes.yaml` (the classes of traffic, and under `transit:` the
+**What to look at.** `project.yaml` (`run:` has a `loop:`), `packages/aequilibrae/models/free_flow.yaml` (the
+assignment's settings), `packages/aequilibrae/models/classes.yaml` (the classes of traffic, and under `transit:` the
 transit riders: the skims each writes, and the lines each is assigned to after the loop). The folder's
 `README.md` lists every difference from the starter. `scenarios/dearer_driving.yaml` is a
 [scenario](scenarios.md) of it: `--scenario dearer_driving` runs it with driving at 25 cents a mile. The traffic is
@@ -81,7 +81,8 @@ ActivitySim's prototype_mtc data):
 Neither changes a choice of the starter's models.
 
 **What to look at.** `project.yaml`: `packages: [activitysim, mysteps]` and a `run:` that names the new package's
-two stages (a package that `run:` does not name does not run). `packages/mysteps/package.yaml` (the two steps),
+two stages (a package that `run:` does not name does not run). `packages/mysteps/package.yaml` (the two steps) and the
+file of each in `packages/mysteps/models/`,
 `packages/mysteps/steps.py` (plain Polars), `packages/mysteps/models/summaries.yaml` and, for the kind,
 `cg_av/` (its `pyproject.toml` entry point and `KINDS`). The folder's `README.md` has the file-by-file guide.
 

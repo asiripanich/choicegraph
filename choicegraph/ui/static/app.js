@@ -261,7 +261,7 @@ function Settings({ step, stepEdit }) {
   const set = (k, v) => stepEdit(step.id, "set_setting", { key: k, value: v });
   const add = async () => { if (await set(key.trim(), value)) { setAdding(false); setKey(""); setValue(""); } };
   return html`<section class="card settings-card" aria-label="Settings">
-    <div class="settings-head"><h2>Settings</h2><span class="muted">the step's <span class="mono">with:</span>; a change goes to${" "}
+    <div class="settings-head"><h2>Settings</h2><span class="muted">the step's <span class="mono">with:</span>, and how it finds shadow prices; a change goes to${" "}
       <span class="mono">${st.goes_to === "project.yaml" ? "steps: in project.yaml" : st.goes_to}</span></span></div>
     ${st.rows.length ? html`<div class="set-rows">${st.rows.map((r) => html`<div class=${`set-row${r.filled ? " filled" : ""}`}>
       <span class="set-key mono">${r.key}</span>
@@ -273,12 +273,14 @@ function Settings({ step, stepEdit }) {
         html`<input class="set-val mono" aria-label=${`${r.key}, value`} value=${r.value} spellcheck="false"
             onKeyDown=${(e) => { if (e.key === "Enter") e.target.blur(); if (e.key === "Escape") { e.target.value = r.value; e.target.blur(); } }}
             onBlur=${(e) => { if (e.target.value.trim() !== r.value) set(r.key, e.target.value); }} />
-          <span class="muted">${r.changed ? html`changed${r.starter !== null ? html`; the starter's: <span class="mono">${r.starter}</span>` : " here"}` : ""}</span>
+          <span class="muted">${r.changed ? html`changed${r.starter !== null ? html`; the starter's: <span class="mono">${r.starter}</span>` : " here"}` :
+            r.goes_to && r.goes_to !== st.goes_to ? html`a change goes to steps: in ${r.goes_to}` : ""}</span>
           <span class="set-tools">
             ${r.restorable && r.starter !== null ? html`<button class="ghost" onClick=${() => stepEdit(step.id, "restore_setting", { key: r.key })}>Put back the starter's</button>` : null}
             <button class="del" aria-label=${`Take out ${r.key}`} onClick=${() => stepEdit(step.id, "unset_setting", { key: r.key })}>Take out</button>
           </span>`}
-    </div>`)}</div>` : html`<p class="muted">No settings. ${step.kind === "model" ? "A model's own settings are in its spec." : ""}</p>`}
+    </div>`)}</div>` : st.in_file ? null : html`<p class="muted">No settings. ${step.kind === "model" ? "A model's own settings are in its spec." : ""}</p>`}
+    ${st.in_file ? html`<p class="muted">What the step does is written in <span class="mono">${st.in_file}</span>; ${st.in_file_owned ? "edit it there" : "to change it, give the project its own copy of the file"}.</p>` : null}
     ${adding ? html`<div class="add-row set-add">
       <label>Name <input class="mono" value=${key} placeholder="max_iterations" onInput=${(e) => setKey(e.target.value)} /></label>
       <label>Value <input class="mono" value=${value} placeholder="10, [1, 2] or {a: 1}" onInput=${(e) => setValue(e.target.value)}
@@ -711,7 +713,7 @@ function Side({ step, project, open, changes, undo }) {
     ${step.writes.length ? html`<div class="cols-read mono muted">${step.writes.join(", ")}</div>` : html`<p class="muted">Nothing another step reads by name.</p>`}
     <h3>Read by</h3>
     ${fromList(step.read_by) || html`<p class="muted">No later step reads what it writes.</p>`}
-    <h3>Where it is listed</h3>
+    <h3>Where its settings are</h3>
     <p class="muted mono">${step.declared.file}${step.declared.line ? `:${step.declared.line}` : ""}</p>`;
   return html`<aside class="side" aria-label="About this step">
     ${about}
