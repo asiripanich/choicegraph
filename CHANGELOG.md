@@ -21,6 +21,7 @@ can change between releases, and no compatibility shims are kept.
 - Ctrl-C ends a run with one line and exit code 130.
 - A run stops when a missing value decides whether an alternative is available (`not (x > 0)` counted a blank as available),
   and names the rule and the value. `isnull()` or a guard settles it; an empty link in a comparison means "none".
+- Poisson samples (explicit error terms) and samples with shadow prices are drawn in the compiled sample kernel.
 
 ## 0.1.0 (2026-12-18)
 
@@ -78,6 +79,12 @@ First release on PyPI. A run is one year: one state of every table, no history.
   skim at the spec's line, not one problem per step at package.yaml; a file that is not valid YAML, for every command,
   instead of a traceback; a package that does not load without the complaints that follow from it. The list of
   files a project replaces and the notes about kernels moved behind `lint --verbose`.
+
+- `choicegraph import activitysim` ends the project's run order with a stage `outputs`: the final tables of settings.yaml's
+  `output_tables:`, the OMX files of `write_trip_matrices.yaml` and summaries for `choicegraph compare`. The report
+  lists them under "What a run writes". A tour scheduling logsum of configs with no representative hours (ARC's) reads each
+  alternative's own duration, as ActivitySim does. `activitysim.write_trip_matrices` takes `periods: {AM: am}` for
+  how the file names spell a period and `named: "{table}"` for matrix names without it.
 
 ### Known limits
 

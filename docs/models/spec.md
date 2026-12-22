@@ -378,6 +378,7 @@ instead). For each group of like choosers it computes the utilities over every z
 their softmax and each chooser's draws in one pass, and keeps only the zones drawn. So
 nothing of size choosers by zones is held, only a few arrays of one chooser's zones per
 core. Each draw is the engine's own, so the sample is the one NumPy would draw.
+This holds for draws with replacement and for a Poisson sample, with shadow prices or without.
 
 - A size term or availability rule that reads only the chooser's segment and the zone
   (`log(1 + p.size_X[purpose] * dest.X + ...)`) is computed once per segment and zone,

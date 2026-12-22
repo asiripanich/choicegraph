@@ -49,7 +49,6 @@ To edit a spec or a coefficients file, use the `choicegraph-specs` skill.
    - 3-zone transit (TVPB) is not supported. Tell the user.
    - A `rename_columns` entry whose column the input file lacks: ActivitySim skips it, choicegraph
      stops the run. Delete that line under `inputs.TABLE.rename`.
-   - The importer does not add `write_tables` (the final tables): see step 6.
    - `choicegraph lint` notes "read by nothing" (a constant the import kept that no spec reads) and "no term
      reads" (a coefficient row) are not errors; delete them if you like.
    - A lint note "coefficients X and Y are at or below -999 in N rows" names coefficients that still act as "unavailable".
@@ -65,19 +64,13 @@ To edit a spec or a coefficients file, use the `choicegraph-specs` skill.
    compiling the kernels first, for a few hundred households; a first run otherwise spends about a minute on it). If it fails, read
    the message: it names the file and line. A column that no table has means an annotate or
    preprocessor row was not converted or an input is missing a column.
-6. **Write the final tables.** Add `- write_tables` as the last line of the `steps:` list of
-   `packages/activitysim/package.yaml`, and say which tables in a new file
-   `packages/activitysim/models/write_tables.yaml` (every column is written by default):
-
-   ```yaml
-   households: {file: final_households}
-   persons: {file: final_persons}
-   tours: {file: final_tours}
-   trips: {file: final_trips}
-   ```
-
-   The run then writes `runs/NAME/outputs/activitysim/final_*.parquet`. To get ActivitySim's own column
-   names and order, copy a starter's `models/write_tables.yaml` instead (`reference/final-tables.md`).
+6. **Check what the run writes.** The import ends the run order with a stage `outputs`, made from the configs:
+   the tables of settings.yaml's `output_tables:` (`models/write_tables.yaml`), the matrices of
+   `write_trip_matrices.yaml` (`models/trip_matrices.yaml`) and the summaries `choicegraph compare` reads
+   (`models/summaries.yaml`). They go to `runs/NAME/outputs/activitysim/`. "What a run writes" in
+   import_report.md lists them, and each table or matrix that was left out with the reason. To add a column to a
+   table, add its name in `models/write_tables.yaml` (`reference/final-tables.md`). ActivitySim's `summarize.csv` is
+   not converted: write a summary the user needs in `models/summaries.yaml`.
 
 ## Check the accuracy
 
