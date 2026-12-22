@@ -737,7 +737,7 @@ class Workspace:
     def runs(self) -> dict:
         """The project's saved runs (as `choicegraph runs` lists them), the scenarios it can run, and the run the
         app started."""
-        from ..core import runs as saved
+        from ..core import runs as saved, seeds
         from .runner import free_name
 
         loaded = self.state().loaded
@@ -745,22 +745,10 @@ class Workspace:
         scenarios = sorted({p.stem for f in folders for p in Path(f).glob("scenarios/*.yaml")})
         rows = []
         for r in saved.list_runs(self.root):
-            meta = r["meta"]
-            rows.append(
-                {
-                    "name": r["name"],
-                    "status": meta.get("status"),
-                    "started": meta.get("started"),
-                    "seconds": meta.get("seconds"),
-                    "peak_gb": meta.get("peak_gb"),
-                    "message": meta.get("message"),
-                    "scenario": (meta.get("scenario") or {}).get("name")
-                    if isinstance(meta.get("scenario"), dict)
-                    else meta.get("scenario"),
-                    "mb": round(r["bytes"] / 1e6, 1),
-                    "study": r["study"],
-                }
-            )
+            rows.append(_run_row(r["name"], r["meta"], r["bytes"]))
+            if "seeds" in r["meta"]:  # run --seeds: the row of the whole, then one for each seed's own run
+                metas = seeds.run_metas(saved.run_folder(self.root, r["name"]))
+                rows += [_run_row(f"{r['name']}/{seeds.PREFIX}{k}", meta, None) for k, meta in metas.items()]
         return {
             "runs": rows,
             "free_name": free_name(self.root),
@@ -810,6 +798,17 @@ def _problems(graph: "SystemGraph", step: "StepDecl") -> list[str]:
     elif step.folder and step.file:
         names.add(Path(step.file).name)
     return [p for p in graph.problems if any(_names(p, n) for n in names)]
+
+
+def _run_row(name: str, meta: dict, size: int | None) -> dict:
+    """A saved run in the list the Run and Results screens show."""
+    scenario = meta.get("scenario")
+    return {
+        "name": name,
+        **{k: meta.get(k) for k in ("status", "started", "seconds", "peak_gb", "message")},
+        "scenario": scenario.get("name") if isinstance(scenario, dict) else scenario,
+        "mb": None if size is None else round(size / 1e6, 1),
+    }
 
 
 def shorter(message: str, root: Path) -> str:

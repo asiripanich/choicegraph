@@ -54,9 +54,13 @@ def read_csv(path: Path, limit: int = ROWS) -> dict:
 
 
 def _folder(root: Path, name: str) -> Path:
-    from ..core import runs
+    """A saved run's folder, by its name: base, or base/seed_0 for one run of several seeds."""
+    from ..core import runs, seeds
 
-    folder = runs.run_folder(root, name)
+    of, _, seed = name.partition("/")
+    folder = runs.run_folder(root, of)
+    if seed:
+        folder /= seed if seed in {f"{seeds.PREFIX}{k}" for k in seeds.run_metas(folder)} else "nothing"
     if not (folder / "run.json").exists():
         raise SpecError(f"there is no saved run {name!r}")
     return folder
@@ -104,7 +108,7 @@ def run_view(root: Path, name: str) -> dict:
             stale["error"] = str(exc)
     keep = ("status", "started", "ended", "seconds", "peak_gb", "message", "seed", "flow", "choicegraph")
     return {
-        "name": folder.name,
+        "name": name,
         "meta": {k: meta.get(k) for k in keep if meta.get(k) is not None},
         "scenario": (meta.get("scenario") or {}).get("name")
         if isinstance(meta.get("scenario"), dict)
@@ -135,7 +139,7 @@ def compare_view(root: Path, base: str, scenario: str, save: bool = False, anywa
                 "value": result.values.get(name),
                 "moved": None
                 if big is None
-                else {"label": big[1], "base": big[2], "scenario": big[3], "change": big[4]},
+                else {"label": big[1], **{k: big[2][f"{big[3]}{k}"] for k in ("base", "scenario", "change")}},
                 "size": 0.0 if big is None else (big[0] if math.isfinite(big[0]) else 1e9),
                 **frame(df),
             }
@@ -151,10 +155,10 @@ def compare_view(root: Path, base: str, scenario: str, save: bool = False, anywa
         if table is not None and table.height:
             tables[key] = frame(table)
     return {
-        "base": result.base.name,
+        "base": base,
         "anyway": anyway,
         "told": result.told,
-        "scenario": result.scenario.name,
+        "scenario": scenario,
         "tables": tables,
         "summaries": ranked,
         "only_one": result.only_one,
