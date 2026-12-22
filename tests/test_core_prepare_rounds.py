@@ -107,7 +107,7 @@ def make(tmp_path, chunk=None):
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
     own = "" if chunk is None else f"chunk_mb: {chunk}\n"
-    (tmp_path / "project.yaml").write_text("packages: [travel]\nseed: 4\ndata: data.py:build\nrun: [travel]\n" + own)
+    (tmp_path / "project.yaml").write_text("seed: 4\ndata: data.py:build\nrun: [travel]\n" + own)
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
     (pkg / "steps.py").write_text(STEPS)

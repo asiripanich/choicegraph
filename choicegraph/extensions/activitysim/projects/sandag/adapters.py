@@ -13,34 +13,21 @@ from __future__ import annotations
 
 import polars as pl
 
-from choicegraph.core.inputs import read_input
 from choicegraph.twozone import write_two_zone_store
 
 
-def write_skims(world, table, *, project, data_dir, skim_store, zone_skims, ignore_skims, pair_skims):
+def write_skims(world, table, *, inputs, skims, zone_skims, ignore_skims, pair_skims):
     """The land use as it is; and, the first run, the skim store between large zones and between pairs of small ones."""
-    data = (project / data_dir).resolve()
-    store = project / skim_store
+    store = skims / "skims"
     if not (store / "small" / "manifest.json").exists():
         write_two_zone_store(
             store,
             table["zone_id"].to_numpy(),
             table["TAZ"].to_numpy(),
-            sorted(p for pattern in zone_skims for p in data.glob(pattern)),
-            {data / name: skims for name, skims in pair_skims.items()},
+            sorted(p for pattern in zone_skims for p in inputs.glob(pattern)),
+            {inputs / name: names for name, names in pair_skims.items()},
             ignore=ignore_skims,
         )
-    return table
-
-
-def select_households(world, table, *, project, households):
-    """The households a run uses: all (null), the first n by id (a number), or those a CSV or parquet file
-    with a household_id column lists."""
-    if isinstance(households, str) and not households.isdigit():
-        ids = read_input(project / households)
-        return table.filter(pl.col("household_id").is_in(ids["household_id"].implode()))
-    if households:
-        return table.sort("household_id").head(int(households))
     return table
 
 

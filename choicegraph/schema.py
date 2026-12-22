@@ -124,16 +124,10 @@ _RUN_FLOW = {"type": "array", "items": {"anyOf": [STR, _LOOP]}}
 
 _INPUT = obj(
     {
-        "file": described(
-            STR, "the table's file from the project folder; without .parquet or .csv, whichever there is"
-        ),
+        "file": described(STR, "the table's file in the inputs folder; without .parquet or .csv, whichever there is"),
         "rename": described({"type": "object", "additionalProperties": STR}, "{name in the file: name in the table}"),
         "comment": described(STR, "a CSV's comment prefix, such as #"),
         "number_rows": described(BOOL, "a file with no key column gets its row numbers from 0"),
-        "draw": described({"type": "object", "additionalProperties": _DRAW}, "columns of keyed random draws"),
-        "sample": described(
-            {"type": ["string", "integer", "array", "null"]}, "the rows a run uses: all, a number, 10%, or keys"
-        ),
         "links": described(
             {"type": "object", "additionalProperties": STR}, "{link: the column holding its target's key}"
         ),
@@ -144,7 +138,6 @@ _INPUT = obj(
 PROJECT = obj(
     {
         "name": STR,
-        "packages": described({"type": "array", "items": STR}, "the packages, in the order they are read"),
         "extends": described(
             STR,
             "one parent project, which this one holds the changes to: <extension>/<starter> (activitysim/mtc) or a "
@@ -155,14 +148,18 @@ PROJECT = obj(
         "inputs": described(
             {"type": "object", "additionalProperties": _INPUT}, "which file fills which table, in the order they load"
         ),
-        "options": described(ANY_MAP, "values a run reads, and {name} in other settings"),
+        "sample": described(
+            {"type": ["string", "integer", "array", "null"]},
+            "the households a run uses: all (the default), a number or a share of them at random (1000, 10%), a list "
+            "of ids, or a file of ids in the inputs folder",
+        ),
+        "options": described(ANY_MAP, "values the project's own code reads, and {name} in inputs:"),
         "steps": described(
             {
                 "type": "object",
-                "propertyNames": {"pattern": "^[^.]+\\..+$"},
                 "additionalProperties": {"anyOf": [ANY_MAP, {"type": "null"}]},
             },
-            "changes to single steps of the packages, by <package>.<step label>: merged into the step key by key "
+            "changes to single steps of the packages, by the step's name (<package>.<step> where two packages have it): merged into the step key by key "
             "(null deletes a key), null takes the step out, after:, before: or first_in: moves it, and a name that "
             "is no step adds one (use:, python: or model:, and a place), so a project changes its steps without "
             "copying package.yaml",
@@ -184,7 +181,7 @@ PROJECT = obj(
                 ]
             },
             "what a run runs, in order: a package, package.stage, or a loop over several of them; "
-            "or named flows, run: {name: [...]}, the first one the default; default: every package that has steps",
+            "or named flows, run: {name: [...]}, the first one the default. The packages it names are the project's",
         ),
         "chunk_mb": CHUNK_MB,
         "memory": described(
@@ -212,7 +209,7 @@ PROJECT = obj(
         ),
         "skims": {
             **_SKIM_ENTRY,
-            "description": "the run's skim store: a folder, or store: and omx: (and small_zones:)",
+            "description": "the run's skims, in the inputs folder: an OMX file, a store folder, or store: and omx: (and small_zones:)",
         },
         "log": obj({"reasons": REASONS}),
         "checkpoint": {
@@ -263,6 +260,7 @@ COLUMN = obj(
         "missing": described({"enum": ["ok"]}, "rows may have no value (without this, that is an error)"),
         "unit": STR,
         "description": STR,
+        "draw": described(_DRAW, "a random draw per row, {normal: name} or {uniform: name}, when the input has none"),
     },
     description="what a column holds; without type or codes it is not checked",
 )

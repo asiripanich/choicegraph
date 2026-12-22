@@ -35,8 +35,8 @@ def read(seed, table):
 def project(seed):
     cg = choicegraph.open(
         MWCOG,
-        data_dir=D,
-        skim_store=S,
+        inputs=D,
+        skims=S,
         workplaces=f"{R}/ref{seed}/pipeline.parquetpipeline/persons/workplace_location.parquet",
     )
     cg.streams = RandomStreams(seed)

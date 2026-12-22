@@ -83,15 +83,15 @@ def test_the_project_has_inputs_run_order_and_specs(tmp_path):
     out = tmp_path / "out"
     report = import_project([make_configs(tmp_path / "configs")], out, name="small")
     project = yaml.safe_load((out / "project.yaml").read_text())
-    assert project["packages"] == ["activitysim"]
+    assert project["run"] == ["activitysim"]
     assert project["inputs"]["households"]["rename"] == {
         "HHID": "household_id",
         "VEHICL": "auto_ownership_input",  # a model writes auto_ownership, so the file's is its input
         "TAZ": "home_zone_id",
     }
-    assert project["inputs"]["persons"]["links"] == {"household": "household_id"}
+    assert "links" not in project["inputs"]["persons"]  # household_id fills the link household by its name
     assert project["inputs"]["zones"]["rename"] == {"TAZ": "zone_id"}
-    assert project["skims"]["omx"] == "{data_dir}/skims.omx"
+    assert project["skims"] == "skims.omx"
     steps = yaml.safe_load((out / "packages/activitysim/package.yaml").read_text())["steps"]
     assert steps == {"models": ["auto_ownership", "free_parking"], "outputs": ["write_tables"]}
     auto = yaml.safe_load((out / "packages/activitysim/models/auto_ownership.yaml").read_text())
@@ -149,7 +149,7 @@ def test_the_first_configs_folder_wins_and_settings_inherit(tmp_path):
     report = import_project([mp, base], out, name="small")
     assert report.rows == []  # the first folder's spec has only the row that converts
     project = yaml.safe_load((out / "project.yaml").read_text())
-    assert project["options"]["households"] is None and project["inputs"]["households"]["sample"] == "{households}"
+    assert "sample" not in project and "options" not in project  # every household
 
 
 def test_the_import_command(tmp_path, capsys):

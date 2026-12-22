@@ -32,7 +32,7 @@ cd myregion/inputs
 B=https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data
 curl -fsSLO $B/land_use.csv -O $B/households.csv -O $B/persons.csv -O $B/skims.omx   # 4.7 MB
 cd ..
-choicegraph run . --option households=1000   # about a minute; the first run compiles its kernels
+choicegraph run . --sample 1000   # about a minute; the first run compiles its kernels
 ```
 
 The first run is slower because it compiles the models'

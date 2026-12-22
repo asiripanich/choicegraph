@@ -197,33 +197,36 @@ def parse_memory(value, where: str) -> float | None:
 
 # ----------------------------------------------------------------------------------------- counting
 def count_households(decl: ProjectDecl, options: dict) -> int | None:
-    """How many households a run will have, from the households file of inputs: and its `sample:`, without
+    """How many households a run will have, from the households file of inputs: and `sample:`, without
     loading it. None when the project does not say (an adapter or a data function makes the table)."""
     import polars as pl
 
-    from .inputs import fill, input_file
-    from .store import parse_sample
+    from .inputs import read_input, sample_file, table_file
+    from .options import SAMPLE_OPTION
+    from .store import HOUSEHOLDS, parse_sample
 
     options = {**decl.options, **options}  # project.yaml's options (through extends:), then --option on top
-    entry = decl.inputs.get("households")
+    entry = decl.inputs.get(HOUSEHOLDS)
     if entry is None or entry.file is None or entry.python is not None:
         return None
     try:
-        path = input_file(decl.root / fill(entry.file, options, "inputs.households"))
+        path = table_file(entry, decl.root, options)
         if not path.exists():
             return None
         if path.suffix == ".parquet":
             rows = int(pl.scan_parquet(path).select(pl.len()).collect().item())
         else:
             rows = int(pl.scan_csv(path, comment_prefix=entry.comment).select(pl.len()).collect().item())
-        if entry.has_sample:
-            wanted = parse_sample(fill(entry.sample, options, "inputs.households.sample"), "sample of households")
-            if isinstance(wanted, tuple):
-                rows = len(wanted)
-            elif isinstance(wanted, int):
-                rows = min(rows, wanted)
-            elif isinstance(wanted, float):
-                rows = min(rows, max(1, round(wanted * rows)))
+        ids = sample_file(options, decl.root)
+        if ids is not None:
+            return min(rows, read_input(ids).height)
+        wanted = parse_sample(options.get(SAMPLE_OPTION), "sample")
+        if isinstance(wanted, tuple):
+            rows = len(wanted)
+        elif isinstance(wanted, int):
+            rows = min(rows, wanted)
+        elif isinstance(wanted, float):
+            rows = min(rows, max(1, round(wanted * rows)))
     except (DataError, SpecError, OSError, pl.exceptions.PolarsError):
         return None
     return rows

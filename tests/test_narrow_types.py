@@ -171,7 +171,7 @@ def build(world, **_):
 def test_a_spec_term_a_derived_formula_a_prepare_formula_and_a_python_step_compute_in_64_bits(tmp_path):
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("packages: [travel]\ndata: data.py:build\nrun: [travel]\n")
+    (tmp_path / "project.yaml").write_text("data: data.py:build\nrun: [travel]\n")
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
     (pkg / "steps.py").write_text(STEPS)

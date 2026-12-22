@@ -1,10 +1,10 @@
 """Which options a project takes: `--option name=value`, `choicegraph.open(name=value)` and a scenario's `options:`.
 
-An option nothing reads is an error that names the closest one, never ignored: `household=1000` for
-`households=1000` would run every household and replace the run it was meant to try. A project takes
+An option nothing reads is an error that names the closest one, never ignored: `samples=1000` for
+`sample=1000` would run every household and replace the run it was meant to try. A project takes
 
     the names under options: in project.yaml (and the projects it extends)
-    the names in braces in inputs: and skims:, such as {data_dir}
+    the names in braces in inputs:, such as {workplaces}
     the arguments of its data: function
     RUN_OPTIONS, which every project has
 
@@ -30,12 +30,20 @@ KERNELS_OPTION = "kernels"  # kernels=require: a model with no kernel is an erro
 REASONS_OPTION = "log.reasons"  # log: reasons: for one run
 SAVED_RUN_OPTION = "outputs.saved_run"  # outputs: saved_run: for one run
 SHADOW_PRICES_OPTION = "shadow_prices"  # the run whose shadow prices this one starts from
-RUN_OPTIONS = (KERNELS_OPTION, REASONS_OPTION, SAVED_RUN_OPTION, SHADOW_PRICES_OPTION, SKIP_OPTION)
+# settings of project.yaml and local.yaml that a run takes as options, each with a flag of its own (--sample 1000)
+SAMPLE_OPTION = "sample"  # sample: the households a run uses
+INPUTS_OPTION = "inputs"  # inputs: of local.yaml: the folder of the input files
+SKIMS_OPTION = "skims"  # skims: of local.yaml: the folder of the skim stores
+FLAGS = (SAMPLE_OPTION, INPUTS_OPTION, SKIMS_OPTION)
+RUN_OPTIONS = (*FLAGS, KERNELS_OPTION, REASONS_OPTION, SAVED_RUN_OPTION, SHADOW_PRICES_OPTION, SKIP_OPTION)
 
 # what is set another way: name -> how
 ELSEWHERE = {
     "blocks": "--blocks",
     "chunk_mb": "chunk_mb: in project.yaml",
+    "data_dir": "--inputs, or inputs: in local.yaml",
+    "households": "--sample, or sample: in project.yaml",
+    "skim_store": "--skims, or skims: in local.yaml",
     "cores": "--cores, or cores: in project.yaml",
     "flow": "--flow, or open(flow=...)",
     "memory": "--memory, or memory: in project.yaml",
@@ -48,8 +56,16 @@ ELSEWHERE = {
 }
 
 
+def refuse_settings(options: Iterable[str], where: str) -> None:
+    """options: holds a project's own options, not the settings that have a key of their own."""
+    for name in options:
+        if name in FLAGS:
+            file = "project.yaml or local.yaml" if name == SAMPLE_OPTION else "local.yaml"
+            raise SpecError(f"{where}: {name}: is a setting of its own; write {name}: at the top of {file}")
+
+
 def named(value: Any) -> set[str]:
-    """The names in braces in a text, a list or a mapping: {"data_dir"} of "{data_dir}/skims.omx"."""
+    """The names in braces in a text, a list or a mapping: {"data_dir"} of "{data_dir}/zones"."""
     if isinstance(value, str):
         return {n for _, n, _, _ in string.Formatter().parse(value) if n}
     if isinstance(value, dict):
@@ -75,9 +91,9 @@ def _arguments(path: Path, function: str) -> set[str] | None:
 
 def taken(decl: "ProjectDecl") -> set[str] | None:
     """The names of the options the project takes; None when its data: function may read any."""
-    names = {*map(str, decl.options), *RUN_OPTIONS, *named(decl.skims)}
+    names = {*map(str, decl.options), *RUN_OPTIONS}
     for entry in decl.inputs.values():
-        names |= named([entry.file, entry.sample, entry.args])
+        names |= named([entry.file, entry.args])
     if decl.data:
         file, _, function = decl.data.partition(":")
         read = _arguments(decl.adapter_root(decl.data) / file, function)

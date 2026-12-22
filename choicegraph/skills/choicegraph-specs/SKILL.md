@@ -49,8 +49,8 @@ Read a reference page when you need its rules, not all of them first:
    `constants.yaml` of the project the file sits in.
 6. **Lint until clean.** `choicegraph lint PROJECT` checks every spec and coefficient file without
    loading data, and names the file and line of each problem.
-7. **Run it small.** `choicegraph run PROJECT --option households=1000` (the option and the data come
-   from the project; its README says how to get the data), then `choicegraph explain RUN MODEL` to see
+7. **Run it small.** `choicegraph run PROJECT --sample 1000` (the project
+   README says how to get the data), then `choicegraph explain RUN MODEL` to see
    why choosers chose what they chose. Check that the shares moved the way the change should move them.
 8. **A new model** also needs its step: add its name under a stage of `steps:` in `package.yaml`,
    and make sure the package is in `run:` of `project.yaml`. Lint reports a spec that no step uses.

@@ -25,6 +25,7 @@ the parent again.
 
 from __future__ import annotations
 
+import functools
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -32,6 +33,8 @@ from pathlib import Path
 from .._yaml import read_yaml
 from ..spec import SpecError
 from . import coefficient_rows, entity_files, extensions, step_changes
+from .options import FLAGS
+from .runplan import packages_of, parse_flows
 
 KEY = "extends"
 MERGED = ("options", "inputs")  # the project.yaml keys that merge by key; every other key replaces whole
@@ -89,7 +92,7 @@ def _read(folder: Path) -> dict:
         raise SpecError(f"{folder}: no project.yaml")
     raw = read_yaml(path) or {}
     if not isinstance(raw, dict):
-        raise SpecError(f"{path}: project.yaml is a mapping of keys, such as name: and packages:")
+        raise SpecError(f"{path}: project.yaml is a mapping of keys, such as extends: and run:")
     return raw
 
 
@@ -119,18 +122,17 @@ def resolve(folder: str | Path) -> Resolved:
     layers, raws = chain_of(folder)
     merged: dict = {}
     origins: dict[str, str] = {}
+    changes: list[tuple[Layer, dict]] = []  # steps: of each project, the root parent's first
     rows: coefficient_rows.Rows = {}
     for layer, raw in zip(reversed(layers), reversed(raws)):
         for key, value in raw.items():
-            if key == KEY:
-                continue
+            if key == KEY or (key == "name" and layer is not layers[0]):
+                continue  # a project's name is its own
             if key == coefficient_rows.KEY:
                 rows = coefficient_rows.combine(rows, value, layer)
                 origins.update({f"{key}.{model}": layer.label for model in value})
-                continue
-            if key == step_changes.KEY and isinstance(value, dict) and isinstance(merged.get(key), dict):
-                merged[key] = step_changes.combine(merged[key], value)
-                origins.update({f"{key}.{k}": layer.label for k in value})
+            elif key == step_changes.KEY and isinstance(value, dict):
+                changes.append((layer, value))
             elif key in MERGED and isinstance(value, dict) and isinstance(merged.get(key), dict):
                 merged[key] = {**merged[key], **value}
                 origins.update({f"{key}.{k}": layer.label for k in value})
@@ -138,11 +140,24 @@ def resolve(folder: str | Path) -> Resolved:
                 merged[key] = value
                 for stale in [o for o in origins if o.startswith(f"{key}.")]:
                     del origins[stale]  # a replaced block takes its entries' origins with it
-                if (key in MERGED or key == step_changes.KEY) and isinstance(value, dict):
+                if key in MERGED and isinstance(value, dict):
                     origins.update({f"{key}.{k}": layer.label for k in value})
                 else:
                     origins[key] = layer.label
+    names = functools.cache(lambda: _step_names(layers, merged.get("run")))  # read only when a name needs it
+    for layer, value in changes:  # after run:, which says whose steps they are
+        value = step_changes.full_names(value, names)
+        merged[step_changes.KEY] = step_changes.combine(merged.get(step_changes.KEY) or {}, value)
+        origins.update({f"{step_changes.KEY}.{k}": layer.label for k in value})
     return Resolved(layers, merged, origins, rows)
+
+
+def _step_names(layers: list[Layer], run: object) -> dict[str, step_changes.Names]:
+    """The names of the steps of each package of run:."""
+    from .decl import step_names  # here to avoid an import cycle
+
+    folders = [layer.folder for layer in layers]
+    return {p: step_names(p, extensions.package_roots(folders, p)) for p in packages_of(parse_flows(run))}
 
 
 # --------------------------------------------------------------------------- looking up files
@@ -265,7 +280,7 @@ def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str
     rows: list[tuple[str, str, str]] = []
     for key, value in resolved.raw.items():
         if key == "options" and isinstance(value, dict):
-            for name in {**value, **decl.options}:
+            for name in [n for n in {**value, **decl.options} if n not in FLAGS]:
                 rows.append(
                     (
                         f"options.{name}",
@@ -292,8 +307,14 @@ def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str
         (f"constants.{name}", _value(value), decl.constants.origins.get(name, OWN))
         for name, value in decl.constants.values.items()
     ]
+    for name in FLAGS:  # sample: of project.yaml, and what local.yaml or a flag says instead
+        value = (overrides or {}).get(name, decl.options.get(name))
+        if value is not None:
+            key = name if name == "sample" else f"{name} (folder)"
+            source = f"--{name}" if name in (overrides or {}) else decl.option_sources.get(name, OWN)
+            rows = [r for r in rows if r[0] != key] + [(key, _value(value), source)]
     for name, value in (overrides or {}).items():
-        if name not in decl.options:
+        if name not in decl.options and name not in FLAGS:
             rows.append((f"options.{name}", _value(value), "--option"))
     scenario = getattr(decl, "scenario", None)
     if scenario is not None:  # what the scenario replaces, and the coefficient rows it changes

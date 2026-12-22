@@ -201,7 +201,7 @@ These were decided by the project owner. Don't change them without being asked.
 ## Blocks
 
 `choicegraph run --workers N` / `--blocks B` (N blocks at once; `core/blocks.py`, `core/combine.py`, `core/share.py`, `core/merge.py`) is a run in
-three phases: **shared**, **blocks** and **combine** (a household goes to a block by a keyed draw, `World.in_slice`: an `inputs:` entry takes its share with `sample:`, an adapter by
+three phases: **shared**, **blocks** and **combine** (a household goes to a block by a keyed draw, `World.in_slice`: the households `inputs:` fills take their share in `load_inputs`, an adapter by
 calling `world.sample("households", ...)`; a household and everything linked to it, `partitioned_entities`, is in one block and other tables are whole in every block): the shared phase runs every household together up to the last step where households meet inside the step
 (`Kind.meets`, or `shadow_pricing:` on a choice among entities) and the steps at the start that touch no household table, in a child process (with `--workers N`, on N processes, and each pass's shared phase of a loop (`core/passes.py`) the same way,
 `core/team.py` `run_team`: each holds a keyed share of the households and the hub adds up `team.sum`/`gather`/`once`, the shadow price rounds'

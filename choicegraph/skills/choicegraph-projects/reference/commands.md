@@ -71,37 +71,57 @@ options:
 
 ```text
 usage: choicegraph lint [-h] [--packages PACKAGES] [--flow FLOW] [--scenario NAME]
-                        [--option OPTION] [--blocks] [-v]
+                        [--option OPTION] [--sample N|PERCENT|IDS] [--inputs FOLDER]
+                        [--skims FOLDER] [--blocks] [-v]
                         [project]
 
 positional arguments:
-  project              project folder (default: the project this folder is in)
+  project               project folder (default: the project this folder is in)
 
 options:
-  -h, --help           show this help message and exit
+  -h, --help            show this help message and exit
   --packages PACKAGES
-  --flow FLOW          the flow of run: to check, by name (default: the first one in project.yaml)
-  --scenario NAME      check the project with scenarios/NAME.yaml applied, and the coefficient
-                       rows it changes
-  --option OPTION      data option, name=value, to find the skim stores (repeatable)
-  --blocks             also show the phase each step would run in under `run --blocks`: where the
-                       blocks start, which steps are put off, and what a run in blocks cannot do
-  -v, --verbose        also list the files the project replaces and adds, what the kernels are
-                       given from NumPy, and what the inputs must hold
+  --flow FLOW           the flow of run: to check, by name (default: the first one in
+                        project.yaml)
+  --scenario NAME       check the project with scenarios/NAME.yaml applied, and the coefficient
+                        rows it changes
+  --option OPTION       one of the project's own options, name=value (repeatable)
+  --sample N|PERCENT|IDS
+                        the households to use: a number or a share of them at random (1000, 10%),
+                        ids ('[12, 15]'), a CSV or parquet file of ids, or all (over sample: in
+                        project.yaml and local.yaml)
+  --inputs FOLDER       the folder of the input files (default: inputs/ in the project; inputs: in
+                        local.yaml keeps another)
+  --skims FOLDER        the folder of the skim stores (default: the inputs folder; skims: in
+                        local.yaml keeps another)
+  --blocks              also show the phase each step would run in under `run --blocks`: where the
+                        blocks start, which steps are put off, and what a run in blocks cannot do
+  -v, --verbose         also list the files the project replaces and adds, what the kernels are
+                        given from NumPy, and what the inputs must hold
 ```
 
 ### choicegraph config
 
 ```text
-usage: choicegraph config [-h] [--option OPTION] [--scenario NAME] [project]
+usage: choicegraph config [-h] [--option OPTION] [--sample N|PERCENT|IDS] [--inputs FOLDER]
+                          [--skims FOLDER] [--scenario NAME]
+                          [project]
 
 positional arguments:
-  project          project folder (default: the project this folder is in)
+  project               project folder (default: the project this folder is in)
 
 options:
-  -h, --help       show this help message and exit
-  --option OPTION  option, name=value, as a run would be given it (repeatable)
-  --scenario NAME  show the project with scenarios/NAME.yaml applied, as its run would see it
+  -h, --help            show this help message and exit
+  --option OPTION       option, name=value, as a run would be given it (repeatable)
+  --sample N|PERCENT|IDS
+                        the households to use: a number or a share of them at random (1000, 10%),
+                        ids ('[12, 15]'), a CSV or parquet file of ids, or all (over sample: in
+                        project.yaml and local.yaml)
+  --inputs FOLDER       the folder of the input files (default: inputs/ in the project; inputs: in
+                        local.yaml keeps another)
+  --skims FOLDER        the folder of the skim stores (default: the inputs folder; skims: in
+                        local.yaml keeps another)
+  --scenario NAME       show the project with scenarios/NAME.yaml applied, as its run would see it
 ```
 
 ### choicegraph runs
@@ -213,6 +233,7 @@ options:
 
 ```text
 usage: choicegraph compile [-h] [--packages PACKAGES] [--flow FLOW] [--option OPTION]
+                           [--sample N|PERCENT|IDS] [--inputs FOLDER] [--skims FOLDER]
                            [--processes PROCESSES] [--list] [--cores N]
                            [project]
 
@@ -224,7 +245,15 @@ options:
   --packages PACKAGES
   --flow FLOW           the flow of run: to compile for, by name (default: the first one in
                         project.yaml)
-  --option OPTION       project option, name=value (repeatable)
+  --option OPTION       one of the project's own options, name=value (repeatable)
+  --sample N|PERCENT|IDS
+                        the households to use: a number or a share of them at random (1000, 10%),
+                        ids ('[12, 15]'), a CSV or parquet file of ids, or all (over sample: in
+                        project.yaml and local.yaml)
+  --inputs FOLDER       the folder of the input files (default: inputs/ in the project; inputs: in
+                        local.yaml keeps another)
+  --skims FOLDER        the folder of the skim stores (default: the inputs folder; skims: in
+                        local.yaml keeps another)
   --processes PROCESSES
                         kernels to compile at once, in separate processes (default 4 or fewer)
   --list                say which kernels there are and compile none
@@ -240,11 +269,12 @@ options:
 
 ```text
 usage: choicegraph run [-h] [--packages PACKAGES] [--flow FLOW] [--scenario NAME] [--cold]
-                       [--mode {micro,fractional}] [--option OPTION] [--name NAME] [--out OUT]
-                       [--no-save] [--until STEP] [--checkpoint STEPS]
-                       [--checkpoint-keep {all,latest}] [--resume-after STEP] [--from FOLDER]
-                       [--workers N] [--blocks B] [--memory GB|PERCENT] [--cores N]
-                       [--heartbeat SECONDS] [-q] [--verbose] [--no-compile]
+                       [--mode {micro,fractional}] [--sample N|PERCENT|IDS] [--inputs FOLDER]
+                       [--skims FOLDER] [--option OPTION] [--name NAME] [--out OUT] [--no-save]
+                       [--until STEP] [--checkpoint STEPS] [--checkpoint-keep {all,latest}]
+                       [--resume-after STEP] [--from FOLDER] [--workers N] [--blocks B]
+                       [--memory GB|PERCENT] [--cores N] [--heartbeat SECONDS] [-q] [--verbose]
+                       [--no-compile]
                        [project]
 
 positional arguments:
@@ -265,7 +295,15 @@ options:
                         times and prices
   --mode {micro,fractional}
                         default micro
-  --option OPTION       data option, name=value (repeatable)
+  --sample N|PERCENT|IDS
+                        the households to use: a number or a share of them at random (1000, 10%),
+                        ids ('[12, 15]'), a CSV or parquet file of ids, or all (over sample: in
+                        project.yaml and local.yaml)
+  --inputs FOLDER       the folder of the input files (default: inputs/ in the project; inputs: in
+                        local.yaml keeps another)
+  --skims FOLDER        the folder of the skim stores (default: the inputs folder; skims: in
+                        local.yaml keeps another)
+  --option OPTION       one of the project's own options, name=value (repeatable)
   --name NAME           the run's name: it is saved to PROJECT/runs/NAME (default base). A rerun
                         under the same name replaces that run; another name keeps both
   --out OUT             save the run to exactly this folder, instead of PROJECT/runs/NAME

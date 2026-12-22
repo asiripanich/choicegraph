@@ -27,7 +27,7 @@ def asim_configs(example: str) -> Path:
 
 
 def copy_slice(dest: Path) -> Path:
-    """The slice's four files in `dest` (made if missing), for a project's `data_dir`."""
+    """The slice's four files in `dest` (made if missing), for a project's `inputs`."""
     dest.mkdir(parents=True, exist_ok=True)
     for name in SLICE_FILES:
         shutil.copy2(SLICE / name, dest / name)

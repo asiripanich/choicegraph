@@ -57,8 +57,8 @@ def make_project(
     transit: bool = False,
     shadow_pricing: str | None = None,
 ) -> Path:
-    """A project in `out` that extends the loop example: its one file, project.yaml, sets the data, links
-    and skims folders, scales the trips the roads take by `scale` (steps:), and has the loop's run:, stopping at
+    """A project in `out` that extends the loop example: local.yaml names the folders of the data and the
+    skims, and project.yaml names the network's files, scales the trips the roads take by `scale` (steps:), and has the loop's run:, stopping at
     `passes`. The transit network's two tables are beside `links`.
 
     The loop stops at `passes` if under 1% of the car trips haven't moved by then. `explain` is a household
@@ -71,13 +71,10 @@ def make_project(
     top = {
         "name": "mtc_region",
         "extends": str(loop.resolve()),  # the models, the loop and the road assignment stay the loop's
-        "options": {
-            "data_dir": str(data),
-            "links": str(links),
-            "transit_segments": str(links.parent / "transit_segments.parquet"),
-            "walk_links": str(links.parent / "walk_links.parquet"),
-            "skim_store": str(skims),
-            "households": None,
+        "inputs": {
+            "links": {"file": str(links), "python": "adapters.py:region_links"},
+            "transit_segments": {"file": str(links.parent / "transit_segments.parquet")},
+            "walk_links": {"file": str(links.parent / "walk_links.parquet")},
         },
         # household 72220 is the 25-zone example's; the sample may not hold it
         "log": {"reasons": {"households": [explain]} if explain is not None else "none"},
@@ -107,6 +104,8 @@ def make_project(
     if shadow_pricing is not None:  # the loop example's own steps: turns the starter's off for these two
         top["steps"].update({step: {"shadow_pricing": dict(SHADOW_PRICING[shadow_pricing])} for step in LOCATIONS})
     (out / "project.yaml").write_text(yaml.safe_dump(top, sort_keys=False))
+    here = {"inputs": str(data), "skims": str(skims.parent)}  # skims.omx's store is the folder skims/ there
+    (out / "local.yaml").write_text(yaml.safe_dump(here, sort_keys=False))
     return out
 
 

@@ -26,7 +26,7 @@ from __future__ import annotations
 
 import difflib
 import re
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
@@ -150,12 +150,11 @@ FLOW_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
 YEAR_KEYS = ("base", "years", "each_year")  # refused: a run is one year, so these are not flows
 
 
-def parse_flows(raw: object, where: str = "run") -> dict[str, list[RunEntry] | None]:
+def parse_flows(raw: object, where: str = "run") -> dict[str, list[RunEntry]]:
     """project.yaml's `run:` as named flows, in the order written. A list is one flow, named default; a mapping
-    names several flows, `run: {name: [entries]}`, and the first of them is the default. None (run: left out) is
-    one flow, default, with no entries: every package that has steps."""
+    names several flows, `run: {name: [entries]}`, and the first of them is the default."""
     if raw is None:
-        return {DEFAULT_FLOW: None}
+        raise SpecError(f"{where}: names the packages to run, in order, such as run: [activitysim]")
     if isinstance(raw, list):
         return {DEFAULT_FLOW: parse_run(raw, where)}
     if not isinstance(raw, dict) or not raw:
@@ -163,7 +162,7 @@ def parse_flows(raw: object, where: str = "run") -> dict[str, list[RunEntry] | N
             f"{where}: a run is a list of packages, stages and loops, such as run: [travel], or named flows, "
             f"such as run: {{peak: [travel]}}"
         )
-    flows: dict[str, list[RunEntry] | None] = {}
+    flows: dict[str, list[RunEntry]] = {}
     for name, body in raw.items():
         if name in YEAR_KEYS:  # the years of the old multi-year runs: a run is one year
             raise SpecError(
@@ -176,6 +175,12 @@ def parse_flows(raw: object, where: str = "run") -> dict[str, list[RunEntry] | N
             )
         flows[name] = parse_run(body, f"{where}.{name}")
     return flows
+
+
+def packages_of(flows: Mapping[str, Sequence[RunEntry]]) -> list[str]:
+    """The project's packages: those its flows name, in the order they first do."""
+    entries = [e for run in flows.values() for e in run]
+    return list(dict.fromkeys(r.package for e in entries for r in (e.steps if isinstance(e, LoopEntry) else (e,))))
 
 
 # ===================================================================== the plan
@@ -319,12 +324,9 @@ def make_run_plan(
     declared = list(packages) or list(declarations.packages)
     if run is None:
         run = [Ref(p) for p in declared if p in have and declarations.packages[p].steps]
-        explicit = False
-    else:
-        explicit = True
     refs = [r for e in run for r in (e.steps if isinstance(e, LoopEntry) else (e,))]
     for r in refs:
-        _check_ref(declarations, r, have, declared, explicit)
+        _check_ref(declarations, r, have, declared)
     named: dict[str, set[str]] = {}  # package -> stages some entry names
     bare: set[str] = set()
     for r in refs:
@@ -379,22 +381,17 @@ def make_run_plan(
     return plan
 
 
-def _check_ref(declarations: "Declarations", ref: Ref, have: set[str], declared: Sequence[str], explicit: bool) -> None:
-    """A run: entry names a package of the project, with steps, and a stage it has."""
+def _check_ref(declarations: "Declarations", ref: Ref, have: set[str], declared: Sequence[str]) -> None:
+    """A run: entry names a package of the project, and a stage it has."""
     if ref.package not in declarations.packages:
         if ref.package in have or ref.package in declared:
             return  # declared but not loaded: a project run on some of its packages
         near = difflib.get_close_matches(ref.package, list(declared), n=3)
         raise SpecError(
-            f"run: {ref} names package {ref.package!r}, which is not under packages:"
+            f"run: {ref} names package {ref.package!r}, which the project does not have"
             + (f"; closest: {', '.join(near)}" if near else f"; the project's packages: {', '.join(declared)}")
         )
     pkg = declarations.packages[ref.package]
-    if explicit and not pkg.steps:
-        raise SpecError(
-            f"run: {ref} names package {ref.package!r}, which has no steps (it holds tables); "
-            f"list it under packages: and leave it out of run:"
-        )
     if ref.stage is not None and ref.stage not in pkg.stage_ids:
         near = difflib.get_close_matches(ref.stage, list(pkg.stage_ids), n=3)
         raise SpecError(

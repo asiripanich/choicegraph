@@ -84,7 +84,7 @@ ActivitySim's prototype_mtc data):
 
 Neither changes a choice of the starter's models.
 
-**What to look at.** `project.yaml`: `packages: [activitysim, mysteps]` and a `run:` that names the new package's
+**What to look at.** `project.yaml`: a `run:` that names the new package's
 two stages (a package that `run:` does not name does not run). `packages/mysteps/package.yaml` (the two steps) and the
 file of each in `packages/mysteps/models/`,
 `packages/mysteps/steps.py` (plain Polars), `packages/mysteps/models/summaries.yaml` and, for the kind,
@@ -99,8 +99,7 @@ $ B=https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/e
 $ curl -fsSLO $B/land_use.csv && curl -fsSLO $B/households.csv && curl -fsSLO $B/persons.csv && curl -fsSLO $B/skims.omx
 $ cd -
 $ uv run choicegraph lint examples/own_code           # no data needed: the run order and what each step touches
-$ uv run choicegraph run examples/own_code --option data_dir=/tmp/asim_data \
-    --option skim_store=/tmp/asim_data/skims --option households=500 --out runs/own
+$ uv run choicegraph run examples/own_code --inputs /tmp/asim_data --sample 500 --out runs/own
 ```
 
 The first run builds the skim store from `skims.omx` and takes about a minute on 4 cores.

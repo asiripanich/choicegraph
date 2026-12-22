@@ -144,9 +144,9 @@ th = threading.Thread(target=sampler, daemon=True)
 th.start()
 
 args.out.mkdir(parents=True, exist_ok=True)
-options = {"data_dir": args.data, "skim_store": args.skims}
+options = {"inputs": args.data, "skims": args.skims}
 if args.households != "all":
-    options["households"] = args.households
+    options["sample"] = args.households
 for o in args.option:
     k, v = o.split("=", 1)
     options[k] = v

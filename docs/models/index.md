@@ -10,7 +10,7 @@ files, and `choicegraph lint` can check it before anything runs.
 
 ```
 myregion/
-  project.yaml            name, packages, seed, inputs:, run order (or extends: a starter)
+  project.yaml            what runs, and which files fill the tables (or extends: a starter)
   inputs/                 input files: households, persons, zones, skims
   packages/travel/
     package.yaml          the names of the steps, in order

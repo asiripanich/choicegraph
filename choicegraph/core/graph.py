@@ -48,6 +48,7 @@ from . import expr as cexpr
 from .constants import Constants
 from .choice import EntityChoice, ExtensionModel, compile_any, overlay_constants
 from .contract import LOG, Contract, contract
+from .catalog import store_folders
 from .decl import OD_MATRICES, Declarations, PackageDecl, StepDecl
 from .steps import ModelStep, PythonStep, ShippedStep
 from .store import relations_of
@@ -516,7 +517,7 @@ def _describe(
     g.report(*_skim_problems(g, {**pdecl.options, **(options or {})}, pdecl, touched.values()))
     if set(names) == set(pdecl.packages):  # some of the packages may not have every table
         g.report(*input_problems(pdecl.inputs, decl, pdecl.folders, {**pdecl.options, **(options or {})}))
-        g.report(*packages_never_run(decl, pdecl.flows, names))
+        g.report(*packages_never_run(pdecl.config, names))
         g.notes += missing_files(pdecl.inputs, pdecl.skims, pdecl.root, {**pdecl.options, **(options or {})})
         g.notes += unread_rows((model for _, model in _models(decl, names)), pdecl.root)
     if set(names) == set(pdecl.packages):  # some of the packages may not read every constant
@@ -637,13 +638,7 @@ def _read_at(text: str, files) -> str:
 def _skim_problems(g: SystemGraph, options: dict, pdecl, touched) -> list[Problem]:
     """Skims that steps read and no store holds. Only the stores' manifests are read,
     and only when every store project.yaml names is there."""
-    try:
-        store, _, small = pdecl.skims or (None, [], None)
-        folders = [f for f in (store, small) if f is not None]
-        stores = [pdecl.root / f.format(**options) for f in folders]
-    except (KeyError, IndexError):
-        return []  # an option the store's path needs is not set: run reports it
-    manifests = [store / "manifest.json" for store in stores]
+    manifests = [store / "manifest.json" for store in store_folders(pdecl.skims, pdecl.root, options)]
     if not manifests or not all(m.exists() for m in manifests):
         return []
     have = {e["name"] for m in manifests for e in json.loads(m.read_text())["matrices"]}

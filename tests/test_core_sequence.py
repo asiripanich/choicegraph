@@ -47,7 +47,7 @@ def build(world, **_):
 def make(tmp_path, kinds=("work", "other")):
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("packages: [travel]\nseed: 3\ndata: data.py:build\nrun: [travel]\n")
+    (tmp_path / "project.yaml").write_text("seed: 3\ndata: data.py:build\nrun: [travel]\n")
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
     steps = "".join(f"  - model: models/{k}_schedule.yaml\n" for k in kinds)
@@ -240,7 +240,7 @@ GROUP_STEPS = {
 def make_group(tmp_path, kinds=("work", "joint", "atwork")):
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("packages: [travel]\nseed: 5\ndata: data.py:build\nrun: [travel]\n")
+    (tmp_path / "project.yaml").write_text("seed: 5\ndata: data.py:build\nrun: [travel]\n")
     (tmp_path / "data.py").write_text(GROUP_DATA)
     (pkg / "entities.yaml").write_text(GROUP_ENTITIES)
     (pkg / "package.yaml").write_text(
@@ -353,7 +353,7 @@ KIND_TABLE = """
 def make_vehicles(tmp_path, seq="{rounds: vehicle_num, keep: [kind]}", table=False):
     pkg = tmp_path / "packages" / "cars"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("packages: [cars]\nseed: 2\ndata: data.py:build\nrun: [cars]\n")
+    (tmp_path / "project.yaml").write_text("seed: 2\ndata: data.py:build\nrun: [cars]\n")
     (tmp_path / "data.py").write_text(VEHICLE_DATA)
     spec = VEHICLE_SPEC.format(seq=seq)
     if table:  # the alternatives are a declared table, not a grid

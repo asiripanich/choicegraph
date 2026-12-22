@@ -108,34 +108,37 @@ def test_no_block_is_smaller_than_the_least_worth_having(tmp_path):
 
 
 # ------------------------------------------------------------------ counting the households
-def project_with(tmp_path, inputs: str):
-    (tmp_path / "project.yaml").write_text(f"name: p\npackages: [travel]\ninputs:\n  households:\n{inputs}\n")
+def project_with(tmp_path, file: str, more: str = "", key: str = "file"):
+    (tmp_path / "project.yaml").write_text(f"run: [travel]\n{more}inputs:\n  households: {{{key}: {file}}}\n")
+    (tmp_path / "inputs").mkdir(exist_ok=True)
     return ProjectDecl.load(tmp_path)
 
 
+def rows(tmp_path, name: str, n: int):
+    (tmp_path / "inputs").mkdir(exist_ok=True)
+    pl.DataFrame({"hh_id": range(n)}).write_csv(tmp_path / "inputs" / name)
+
+
 def test_households_are_counted_from_the_file_without_loading_it(tmp_path):
-    pl.DataFrame({"hh_id": range(1000)}).write_csv(tmp_path / "households.csv")
-    assert budget.count_households(project_with(tmp_path, "    file: households.csv"), {}) == 1000
-    pl.DataFrame({"hh_id": range(500)}).write_parquet(tmp_path / "households.parquet")
-    assert budget.count_households(project_with(tmp_path, "    file: households"), {}) == 500
+    rows(tmp_path, "households.csv", 1000)
+    assert budget.count_households(project_with(tmp_path, "households.csv"), {}) == 1000
+    pl.DataFrame({"hh_id": range(500)}).write_parquet(tmp_path / "inputs" / "households.parquet")
+    assert budget.count_households(project_with(tmp_path, "households"), {}) == 500
 
 
 def test_a_sample_is_counted(tmp_path):
-    pl.DataFrame({"hh_id": range(1000)}).write_csv(tmp_path / "households.csv")
-    file = "    file: households.csv\n"
-    assert budget.count_households(project_with(tmp_path, file + "    sample: 10%"), {}) == 100
-    assert budget.count_households(project_with(tmp_path, file + "    sample: 250"), {}) == 250
-    assert budget.count_households(project_with(tmp_path, file + "    sample: 5000"), {}) == 1000
-    assert budget.count_households(project_with(tmp_path, file + "    sample: '{n}'"), {"n": 40}) == 40
+    rows(tmp_path, "households.csv", 1000)
+    for sample, count in (("10%", 100), (250, 250), (5000, 1000)):
+        assert budget.count_households(project_with(tmp_path, "households", f"sample: {sample}\n"), {}) == count
+    assert budget.count_households(project_with(tmp_path, "households", "sample: 250\n"), {"sample": 40}) == 40
+    pl.DataFrame({"hh_id": [3, 5, 8]}).write_csv(tmp_path / "inputs" / "mine.csv")
+    assert budget.count_households(project_with(tmp_path, "households", "sample: mine.csv\n"), {}) == 3
 
 
 def test_options_of_project_yaml_and_extends_count_before_option_flags(tmp_path):
-    pl.DataFrame({"hh_id": range(30)}).write_csv(tmp_path / "small.csv")
-    pl.DataFrame({"hh_id": range(60)}).write_csv(tmp_path / "big.csv")
-    (tmp_path / "project.yaml").write_text(
-        "name: p\npackages: [travel]\noptions:\n  hh: small.csv\ninputs:\n  households:\n    file: '{hh}'\n"
-    )
-    decl = ProjectDecl.load(tmp_path)
+    rows(tmp_path, "small.csv", 30)
+    rows(tmp_path, "big.csv", 60)
+    decl = project_with(tmp_path, "'{hh}'", "options: {hh: small.csv}\n")
     assert budget.count_households(decl, {}) == 30  # project.yaml's option, as the run has it
     assert budget.count_households(decl, {"hh": "big.csv"}) == 60  # --option on top
 
@@ -159,8 +162,8 @@ def test_one_piece_and_a_block_share_one_figure_and_the_full_region_pick_is_28_b
 
 def test_households_are_not_counted_when_the_project_does_not_say(tmp_path):
     assert budget.count_households(ProjectDecl.load(city_project(tmp_path)), {}) is None  # data: makes them
-    assert budget.count_households(project_with(tmp_path, "    file: nowhere.csv"), {}) is None
-    assert budget.count_households(project_with(tmp_path, "    python: adapt.py:households"), {}) is None
+    assert budget.count_households(project_with(tmp_path, "nowhere.csv"), {}) is None
+    assert budget.count_households(project_with(tmp_path, "'adapt.py:households'", key="python"), {}) is None
 
 
 # ------------------------------------------------------------------ after the run

@@ -36,7 +36,7 @@ and `inputs:` in `project.yaml` names the file (Parquet or CSV):
 
 ```yaml
 inputs:
-  links: {file: inputs/network/links.parquet}
+  links: {file: network/links}
 ```
 
 A run on some of a network's zones adds an adapter that calls `clip_links(table, zones=,
