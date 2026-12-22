@@ -35,8 +35,8 @@ usage: benchmarks/run_region.sh [options]
   --work DIR          worktrees, environments, kernel caches, the local copy of the data (default ~/choicegraph-bench)
   --out DIR           results folder (default WORK/results/N-OLD-NEW)
   --project DIR       the project to run, inside each worktree (default the MTC starter)
-  --skims-old DIR     a skim store for the old side instead of the pack's
-  --skims-new DIR     a skim store for the new side instead of the pack's
+  --skims-old DIR     a skim store (a folder named skims) for the old side instead of the pack's
+  --skims-new DIR     a skim store (a folder named skims) for the new side instead of the pack's
 USAGE
   exit "${1:-0}"
 }
@@ -170,10 +170,19 @@ tree_of() { [ "$1" = old ] && echo "$WT_OLD" || echo "$WT_NEW"; }
 data_of() { [ "$1" = old ] && echo "$DATA_OLD_DIR" || echo "$DATA_NEW_DIR"; }
 skims_of() { [ "$1" = old ] && echo "$SK_OLD" || echo "$SK_NEW"; }
 
+flags_of() {  # flags_of SIDE: where the data is, one word a line; a ref from before --inputs and --skims takes options
+  if grep -q '"--inputs"' "$(tree_of "$1")/choicegraph/cli.py"; then
+    printf '%s\n' --inputs "$(data_of "$1")" --skims "$(dirname "$(skims_of "$1")")"
+  else
+    printf '%s\n' --option "data_dir=$(data_of "$1")" --option "skim_store=$(skims_of "$1")"
+  fi
+}
+
 run_one() {  # run_one SIDE KIND(cold|run1|...)
   local side="$1" kind="$2" wt tmp="$WORK/run_$1" json="$OUT/raw/$1_$2.json"
   wt="$(tree_of "$side")"
-  local opts=(--option "data_dir=$(data_of "$side")" --option "skim_store=$(skims_of "$side")")
+  local opts=() word
+  while IFS= read -r word; do opts+=("$word"); done < <(flags_of "$side")
   rm -rf "$tmp"
   say "$side $kind"
   # cd into the worktree (harness cwd): `python -m choicegraph` puts the cwd first on the path
@@ -199,8 +208,10 @@ if [ "$COLD" = 1 ]; then
 else
   for side in old new; do
     say "$side: compiling kernels (unmeasured)"
+    opts=()
+    while IFS= read -r word; do opts+=("$word"); done < <(flags_of "$side")
     (cd "$(tree_of "$side")" && CHOICEGRAPH_CACHE="$WORK/cache_$side" .venv/bin/python -m choicegraph compile "$PROJECT" \
-      --option "data_dir=$(data_of "$side")" --option "skim_store=$(skims_of "$side")" >/dev/null) \
+      "${opts[@]}" >/dev/null) \
       || echo "warning: $side: choicegraph compile failed; its first warm run may include compiling" >&2
   done
 fi

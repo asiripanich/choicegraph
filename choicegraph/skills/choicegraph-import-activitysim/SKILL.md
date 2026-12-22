@@ -37,7 +37,7 @@ To edit a spec or a coefficients file, use the `choicegraph-specs` skill.
    - *Models*: a note `no choicegraph step` or `not imported` means the model is still to do.
    - *Rows not converted*: each row with the reason. A step with rows here has `not_imported:` in its
      spec, so `choicegraph lint` fails until you write them as terms and delete the key.
-   - *Notes*: settings the import changed (`households_sample_size` became the option `households`;
+   - *Notes*: settings the import changed (`households_sample_size` is left out: `--sample N` says it for a run;
      `recode_columns` is not applied, so zone ids stay as in the file).
    - *Unavailable (-999)*: rows that became `availability:` rules. Information, not work, unless a
      -999 was a calibrated value (then put the term back as a coefficient).
@@ -54,13 +54,13 @@ To edit a spec or a coefficients file, use the `choicegraph-specs` skill.
    - A lint note "coefficients X and Y are at or below -999 in N rows" names coefficients that still act as "unavailable".
      It is not an error: leave it unless the user wants availability written as a rule (then add an
      `availability:` line for those alternatives and delete the row), and mention it.
-4. **Point the inputs at the data.** `inputs:` in project.yaml names a file for each table; the
-   options `data_dir` (default `inputs/`) and `skim_store` say where. Put `households`, `persons`,
-   `land_use` (any of `.csv` or `.parquet`) and `skims.omx` in `OUT/inputs/`, or change `data_dir`.
+4. **Point the inputs at the data.** `inputs:` in project.yaml names a file for each table. Put `households`, `persons`,
+   `land_use` (any of `.csv` or `.parquet`) and `skims.omx` in `OUT/inputs/`, or leave them where they are and
+   write `inputs: FOLDER` in `OUT/local.yaml` (`--inputs FOLDER` for one run).
    `choicegraph lint OUT` lists the columns the steps read that the input files lack (without data files
    it prints only the general note that N columns must come from the inputs). The page on `inputs:` is
    https://cg.amarin.dev/models/inputs.html (renames, links, draws).
-5. **Run it small.** `choicegraph run OUT --option households=5000` (`--no-compile` skips
+5. **Run it small.** `choicegraph run OUT --sample 5000` (`--no-compile` skips
    compiling the kernels first, for a few hundred households; a first run otherwise spends about a minute on it). If it fails, read
    the message: it names the file and line. A column that no table has means an annotate or
    preprocessor row was not converted or an input is missing a column.
@@ -80,14 +80,14 @@ stop at the first one that fails.
 1. **Report and lint clean** (step 2 and 3): 0 rows not converted, 0 models not imported (or each one
    explained to the user), `choicegraph lint OUT` with no problems.
 2. **Same households on both sides.** ActivitySim's `households_sample_size` takes the first N
-   households of the file and choicegraph's `--option households=N` draws a random sample, so the two
+   households of the file and choicegraph's `--sample N` draws a random sample, so the two
    would not be the same households. Cut `households` and `persons` to the same N households (a file of
    their own, or a list of ids) and run both on all of them: `households_sample_size: 0` in ActivitySim,
-   no `households` option in choicegraph. With `method: monte_carlo` in project.yaml (the import sets it)
+   no `sample:` in choicegraph. With `method: monte_carlo` in project.yaml (the import sets it)
    choicegraph draws like ActivitySim; with `eet` it does not. Draws are not shared between the two
    tools, so every count differs a little by chance.
 3. **Several seeds on each side.** Run 3 or more seeds of each: ActivitySim's `rng_base_seed` in
-   settings.yaml, choicegraph's `seed:` in project.yaml, a run for each (`--name seed1`). A gap between
+   settings.yaml, choicegraph's `--seeds 3` (a run for each, `runs/base/seed_K/`). A gap between
    one run of each is not a finding.
 4. **Compare the counts.** Both sides write `final_*` tables (ActivitySim with `output_tables` in its
    settings.yaml). Save the script at the end of this page as `compare.py` and run

@@ -2,20 +2,19 @@
 
     extends: activitysim/mtc
     steps:
-      activitysim.trip_scheduling:                 # <package>.<step label>
+      trip_scheduling:
         with: {max_iterations: 50}                 # the other settings stay
-      activitysim.school_location:
-        shadow_pricing: null                       # null takes a setting out: no shadow prices
-      activitysim.free_parking: null               # take the step out of the run
-      activitysim.cdap: {after: activitysim.free_parking_choice}   # move it; also before:, first_in: <package>.<stage>
-      activitysim.joint_tour_frequency_composition:   # a step the package has a file for and does not list: added
-        after: activitysim.cdap
+      school_location: {shadow_pricing: null}      # null takes a setting out: no shadow prices
+      free_parking: null                           # take the step out of the run
+      cdap: {after: free_parking_choice}           # move it; also before:, first_in: <stage>
+      joint_tour_frequency_composition:            # a step the package has a file for and does not list: added
+        after: cdap
       activitysim.work_from_home:                  # any other step says which step it is
         use: activitysim.work_from_home
-        after: activitysim.workplace_location
+        after: workplace_location
 
-A step is named by its package and its label, the name package.yaml lists it by and a saved run and
-`choicegraph graph` give it. A change is merged into the step's settings (models/<step>.yaml, or package.yaml
+A step is named by its label, the name package.yaml lists it by and a saved run and `choicegraph graph` give
+it; where several packages have a step of that name, or none yet, it is `<package>.<step>`. A change is merged into the step's settings (models/<step>.yaml, or package.yaml
 where it writes the step out), key by key and mapping by mapping: a value replaces the step's, a mapping merges
 into the step's mapping, a list replaces the whole list, and null deletes the key (JSON merge patch, RFC 7396).
 The step is then read as if its own file had said so, with the same checks, and a file name means what it means
@@ -90,6 +89,44 @@ def _compose(first: object, then: object) -> object:
     return out
 
 
+@dataclass
+class Names:
+    """The names a package's steps go by: those it lists, and whether it has another one ready."""
+
+    listed: list[str]
+    ready: Callable[[str], bool]
+
+
+def full_names(raw: dict, names: Callable[[], dict[str, Names]]) -> dict:
+    """`steps:` with each step written as <package>.<step>. A name alone is the step of the one package that lists
+    it, else of the one that has it ready. names(): the names of each package, asked for only when one is needed."""
+    if all("." in str(name) for name in raw):
+        return raw
+    have = names()
+    out: dict = {}
+    for name, change in raw.items():
+        label = str(name)
+        if "." not in label:
+            owners = [p for p, n in have.items() if label in n.listed] or [p for p, n in have.items() if n.ready(label)]
+            if len(owners) > 1:
+                raise SpecError(
+                    f"project.yaml: steps: {label}: packages {' and '.join(owners)} both have a step {label!r}; "
+                    f"write {' or '.join(f'{p}.{label}' for p in owners)}"
+                )
+            if not owners and len(have) > 1:
+                near = difflib.get_close_matches(label, [s for n in have.values() for s in n.listed], n=3)
+                raise SpecError(
+                    f"project.yaml: steps: {label}: no package of run: has a step {label!r}"
+                    + (f"; closest: {', '.join(near)}" if near else "")
+                    + f"; to add one, write its package too, such as {next(iter(have))}.{label}"
+                )
+            label = f"{(owners or list(have))[0]}.{label}"
+        if label in out:
+            raise SpecError(f"project.yaml: steps: {label} is there twice; keep one")
+        out[label] = change
+    return out
+
+
 def parse(raw: object, packages: Iterable[str], where: str = "project.yaml") -> dict[str, dict[str, dict | None]]:
     """`steps:` of project.yaml, checked: {package: {label: change}}, a change None taking the step out."""
     if raw is None:
@@ -97,8 +134,7 @@ def parse(raw: object, packages: Iterable[str], where: str = "project.yaml") -> 
     packages = list(packages)
     if not isinstance(raw, dict):
         raise SpecError(
-            f"{where}: steps: maps <package>.<step> to what changes in that step, such as "
-            f"activitysim.school_location: {{shadow_pricing: null}}"
+            f"{where}: steps: maps a step to what changes in it, such as school_location: {{shadow_pricing: null}}"
         )
     out: dict[str, dict[str, dict | None]] = {}
     for name, change in raw.items():
@@ -109,7 +145,7 @@ def parse(raw: object, packages: Iterable[str], where: str = "project.yaml") -> 
         if package not in packages:
             near = difflib.get_close_matches(package, packages, n=3)
             raise SpecError(
-                f"{here}: {package!r} is not under packages:"
+                f"{here}: run: names no package {package!r}"
                 + (f"; closest: {', '.join(near)}" if near else f"; packages: {', '.join(packages)}")
             )
         if change is not None:
@@ -139,9 +175,9 @@ def _check(change: object, package: str, here: str) -> None:
         ref = change[key]
         other, _, rest = str(ref).partition(".")
         what = "stage" if key == "first_in" else "step"
-        if not isinstance(ref, str) or not rest:
-            raise SpecError(f"{here}: {key}: names a {what} as <package>.<{what}>, such as {package}.<{what}>")
-        if other != package:
+        if not isinstance(ref, str) or not ref or ref.endswith("."):
+            raise SpecError(f"{here}: {key}: names a {what} of package {package}")
+        if rest and other != package:
             raise SpecError(
                 f"{here}: {key}: {ref} is in package {other}; a step moves only within its package ({package}); "
                 f"run: in project.yaml orders the packages"
@@ -149,7 +185,7 @@ def _check(change: object, package: str, here: str) -> None:
     if set(change) & set(KINDS) and not places:
         raise SpecError(
             f"{here}: a step this adds needs a place: after: or before: another step, or first_in: a stage, "
-            f"such as after: {package}.<step>"
+            f"such as after: <step>"
         )
 
 
@@ -211,7 +247,7 @@ def arrange(
             settings[label] = rest
         if place is not None:
             key, ref = place
-            target = str(ref).partition(".")[2]
+            target = str(ref).removeprefix(f"{package}.")  # a label may have a dot of its own: od_matrices.trips
             if key == "first_in":
                 to = next((i for i, it in enumerate(items) if it.stage == target), None)
                 if to is None:

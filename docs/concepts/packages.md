@@ -2,28 +2,51 @@
 
 ## Projects
 
-A project folder holds `project.yaml` and one folder per package:
+A project folder holds `project.yaml`, its data in `inputs/` and one folder per package. `project.yaml` says which
+packages run and which files the data is in:
 
 ```yaml
-name: mtc_small
-packages: [aequilibrae, activitysim]
-seed: 0
+run: [activitysim]
+skims: skims.omx
 inputs:
-  households: {file: inputs/households, rename: {HHID: household_id}}   # which file fills which table
-run:                                   # how the packages' steps fit together
+  zones:      {file: land_use, rename: {TAZ: zone_id}}
+  households: {file: households, rename: {HHID: household_id}}
+  persons:    {file: persons, rename: {PERID: person_id}}
+```
+
+That is a whole project. The other keys are there when you need them:
+
+| you want | write |
+| --- | --- |
+| to run on some of the households | [`sample: 10%`](../models/inputs.md#run-on-a-sample) |
+| other random draws | `seed: 7` (0 when left out) |
+| draws as ActivitySim makes them | [`method: monte_carlo`](#how-choices-are-drawn) |
+| demand and supply to repeat until they settle | [`loop:` in `run:`](#the-order-of-the-run) |
+| to change one step | [`steps:`](#changing-one-step) |
+| to change a few coefficients | [`coefficients:`](#changing-a-few-coefficients) |
+| to start from another project | [`extends:`](#extending-another-project) |
+| to explain choices after the run | [`log: {reasons: 1%}`](choice-log.md#whose-reasons-are-kept) |
+| this machine's folders | [local.yaml](../cli.md#local-yaml), not project.yaml |
+
+### The order of the run
+
+`run:` names the packages, in order, and it is the only list of them: a package it does not name is not part of the
+project. A demand and supply loop names stages of several packages:
+
+```yaml
+run:
   - aequilibrae.free_flow
   - loop: {name: demand_supply, max_iterations: 10, until: {demand_change: 0.01}, steps: [activitysim, aequilibrae.assign]}
   - activitysim.outputs
 ```
 
-`run:` arranges the packages' stages, in order. An entry is a package (all its steps), a
+`run:` arranges the packages' stages. An entry is a package (all its steps), a
 `package.stage` (the steps from that [stage](../models/steps.md#stages) to the next), or a
 `loop:` that repeats the entries under `steps:` ([loops](../models/loops.md)). So `run: [activitysim]`
 runs one package, `run: [aequilibrae.free_flow, activitysim]` several, and a loop can hold stages of several
 packages. A package named beside some of its stages stands for the stages no other entry
-names, in the package's order. Each stage runs at one place in the run, and a package that
-has no steps (it only declares entities or models) is listed under `packages:` alone.
-Leave `run:` out to run every package that has steps, in the order of `packages:`.
+names, in the package's order. Each stage runs at one place in the run. A package that
+has no steps (it only declares entities or models) is named too, anywhere in the list.
 `choicegraph lint` and the first lines of a run print the order this makes. A run has no years;
 `base:`, `years:` and `each_year:` are refused.
 
@@ -34,8 +57,11 @@ unless `--flow` names one. A saved run
 keeps the name of its flow when that is not the default, so `runs/demand`, and it records the flow
 so that `--from` and `status` carry on with the same one.
 
+### How choices are drawn
+
 `seed` sets the keyed random streams, so the same project and seed give the same
-choices.
+choices. `run --seed K` runs with another, and `run --seeds N` with N of them
+([is the change real, or chance?](../scenarios.md#is-the-change-real-or-chance)).
 
 `method:` says how micro choices are drawn ([a picture of the two ways](micro-fractional.md#how-a-micro-choice-is-drawn)). The default, `eet`, draws them with explicit
 error terms: each chooser takes the alternative with the highest utility plus a random
@@ -62,6 +88,8 @@ until the party fits do draw new errors each time, since the same ones would giv
 same party. These still draw one draw against the probabilities, and log no margin: a choice drawn from a table of probabilities (trip scheduling, the
 extra tours of a tour frequency) and a python step that runs a model
 itself.
+
+### Memory, reasons and what is kept
 
 Each model step works within a memory budget of 256 MB: it runs its choosers in chunks
 that fit, measured from one chooser's alternatives and terms. `chunk_mb: 500` sets
@@ -91,14 +119,14 @@ A project that differs from another in a few files names it as its parent and ho
 those files:
 
 ```yaml
-name: mtc_small
 extends: activitysim/mtc        # <extension>/<starter>, or a path to a project folder, such as ../base
-packages: [aequilibrae, activitysim]
-options: {links: inputs/network/links.parquet}   # the starter's options stay; this one is added
+run: [aequilibrae, activitysim]
+inputs:                         # the starter's entries stay; this one is added
+  links: {file: network/links}
 ```
 
 A parent may extend another, a cycle is an error, and there is one parent, not a stack of
-folders named on the command line. Three things come from the parents:
+folders named on the command line. Without a `name:`, a project is named like its folder. Three things come from the parents:
 
 ```{raw} html
 :file: ../_generated/showcase/file-lookup.html
@@ -125,21 +153,20 @@ folders named on the command line. Three things come from the parents:
 #### Changing one step
 
 To change a step, take it out, move it or add one, a project doesn't copy the package's `package.yaml`. It
-names the step under `steps:` in `project.yaml`, as `<package>.<step>` (the step's label, as `choicegraph graph`
-and a saved run name it: a model's spec file without `.yaml`, an extension step's name), with what changes:
+names the step under `steps:` in `project.yaml`, as `package.yaml` lists it, with what changes:
 
 ```yaml
 extends: activitysim/mtc
 steps:
-  activitysim.school_location:
-    shadow_pricing: null              # null takes a setting out: no shadow prices
-  activitysim.trip_scheduling:
-    with: {max_iterations: 50}        # the step's other settings stay
-  activitysim.free_parking: null      # take the step out of the run
-  activitysim.cdap: {after: activitysim.vehicle_type_choice}   # move it
-  activitysim.my_tour_purpose:        # not in package.yaml: this adds it
-    after: activitysim.mandatory_tour_frequency
+  school_location: {shadow_pricing: null}          # null takes a setting out: no shadow prices
+  trip_scheduling: {with: {max_iterations: 50}}    # the step's other settings stay
+  free_parking: null                               # take the step out of the run
+  cdap: {after: vehicle_type_choice}               # move it
+  my_tour_purpose: {after: mandatory_tour_frequency}   # not in package.yaml: this adds it
 ```
+
+When two packages have a step of the same name, write the package too: `activitysim.school_location`. The long name is
+always right, and it is the one `choicegraph config` and error messages give.
 
 The change is merged into the step's settings, which its [file](#packages) holds: a mapping merges key by
 key, a list or a value replaces, and `null` deletes the key (JSON merge patch). The step is then checked
@@ -150,7 +177,7 @@ models this way.
 
 - **Take a step out:** `null` instead of a mapping. A step that others read is then a `lint` problem
   ("nothing writes ..."), not a refusal, so you can take it out and add your own.
-- **Move a step:** `after:` or `before:` another step of the same package, or `first_in: <package>.<stage>`.
+- **Move a step:** `after:` or `before:` another step of the same package, or `first_in: <stage>`.
   It runs in the stage of where it lands. A step moves only within its package; `run:` orders the packages
   and stages, and `stage:` stays `package.yaml`'s.
 - **Add a step:** a name `package.yaml` doesn't list, and a place. What the step is comes from its file
@@ -194,7 +221,7 @@ replaces ("delete it"). `choicegraph config PROJECT` prints every resolved value
 project.yaml (or local.yaml, or `--option`) it came from, without running anything. A saved
 run's `config/` holds the resolved project.yaml (no `extends:`), the resolved constants.yaml and each package file as it
 was used, and run.json lists the chain, so a run opens without its parents. Data and inputs are
-the child's own: `inputs/` and the options' paths are relative to the child.
+the child's own: `inputs/` and `runs/` are the child's folders.
 
 ### What a run keeps
 

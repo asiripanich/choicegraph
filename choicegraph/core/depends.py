@@ -261,6 +261,8 @@ def needed_from_inputs(decl: Declarations, steps: list[Touched]) -> list[Need]:
             link = decl.link(entity, column)
             if column not in e.attrs and not (link is not None and not link.many):
                 continue
+            if column in e.attrs and e.attrs[column].draw is not None:
+                continue  # a random draw fills it
             n = need.setdefault(pair, Need(entity, column, link is not None, t.step))
             n.readers += 1
         written |= t.writes

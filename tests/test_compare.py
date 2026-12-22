@@ -1,6 +1,8 @@
 """choicegraph compare: a scenario's saved run beside its base run (core.compare)."""
 
 import json
+import shutil
+from pathlib import Path
 
 import numpy as np
 import polars as pl
@@ -8,10 +10,10 @@ import pytest
 import yaml
 
 from choicegraph.cli import main
-from choicegraph.core.compare import compare, road_totals, side_by_side, transit_totals
+from choicegraph.core.compare import compare, mean_of, road_totals, side_by_side, transit_totals
 from choicegraph.skimstore import write_omx
 from choicegraph.spec import SpecError
-from citydata import copy_city
+from citydata import Ended, copy_city
 
 OPT = ["--option", "households=30", "-q", "--no-compile"]
 
@@ -173,3 +175,119 @@ def test_compare_does_not_name_an_option_the_scenario_sets(city):
         json.dumps({**was, "options": {**was["options"], "fare": 3}, "option_sources": source})
     )
     assert compare(scen, base).told == []
+
+
+# --------------------------------------------------------------------------- several seeds
+def test_seeds_run_the_base_and_a_scenario_and_compare_gives_the_range(tmp_path, capsys, monkeypatch):
+    from choicegraph.core import seeds, side_by_side
+
+    def here(argv, console):  # in this process: the runs are small
+        cut = argv.index("--cores") if "--cores" in argv else len(argv)
+        code = main(argv[:cut])
+        return Ended(code)
+
+    monkeypatch.setattr(side_by_side, "start", here)
+    proj = copy_city(tmp_path / "city")
+    (proj / "scenarios").mkdir()
+    (proj / "scenarios" / "same.yaml").write_text("description: nothing changes\n")
+    assert main(["run", str(proj), "--scenario", "same", "--seeds", "3", *OPT]) == 0
+    assert "base was not run with these seeds" in capsys.readouterr().out
+    assert main(["run", str(proj), "--seeds", "3", *OPT]) == 0
+    base = proj / "runs" / "base"
+    meta = json.loads((base / "seeds.json").read_text())
+    assert meta["seeds"] == [42, 43, 44] and meta["status"] == "finished" and "pid" not in meta
+    metas = seeds.run_metas(base)
+    assert [m["seed"] for m in metas.values()] == [42, 43, 44] and metas[43]["name"] == "base/seed_43"
+    choices = [pl.read_parquet(sorted((base / f"seed_{k}").rglob("choices/**/*.parquet"))) for k in (42, 43)]
+    assert not choices[0].equals(choices[1])  # another seed, other draws
+
+    capsys.readouterr()
+    assert main(["compare", "same", str(proj)]) == 0
+    out = capsys.readouterr().out
+    assert out.startswith("same beside base") and "means over 3 seeds" in out
+    periods = pl.read_csv(proj / "runs" / "same" / "compare" / "summaries" / "tour_periods.csv")
+    assert (periods["count_change"] == 0).all() and (periods["count_low"] == 0).all()  # the same draws in each pair
+    assert pl.read_csv(proj / "runs" / "same" / "compare" / "seeds.csv")["seed"].unique().sort().to_list() == [
+        42,
+        43,
+        44,
+    ]
+
+    assert main(["runs", str(proj)]) == 0
+    assert "3 seeds finished" in capsys.readouterr().out
+    assert main(["compare", "same/seed_43", str(proj)]) == 0  # one seed, beside the base's run of that seed
+    assert capsys.readouterr().out.startswith("same/seed_43 beside base/seed_43")
+    assert main(["status", "same", str(proj)]) == 2
+    assert "holds a run for each of 3 seeds: name one of them" in capsys.readouterr().err
+
+
+def test_the_mean_over_seeds_and_the_range_of_its_change():
+    pairs = [({"car": 10.0}, {"car": 8.0}), ({"car": 12.0}, {"car": 9.0}), ({"car": 11.0, "bus": 3.0}, {"car": 7.0})]
+    frames = [
+        side_by_side(*(pl.DataFrame({"mode": list(d), "count": list(d.values())}) for d in pair), ["mode"])
+        for pair in pairs
+    ]
+    out = {r["mode"]: r for r in mean_of(frames, zero=True).iter_rows(named=True)}
+    assert out["car"]["count_base"] == 11 and out["car"]["count_change"] == -3
+    assert out["car"]["count_low"] == pytest.approx(-3 - 4.303 / 3**0.5)  # changes -2, -3, -4: their deviation is 1
+    assert out["car"]["count_high"] == pytest.approx(-3 + 4.303 / 3**0.5)
+    assert out["bus"]["count_base"] == 1 and out["bus"]["count_change"] == -1  # 0 in the two seeds without a row
+    two = mean_of(frames[:2], zero=True)
+    assert two["count_change"].to_list() == [-2.5] and two["count_low"].to_list() == [None]
+
+
+def test_a_seed_that_did_not_finish_is_left_out_and_one_run_does_not_pair_with_seeds(city, capsys):
+    from choicegraph.core import seeds
+
+    one = city / "runs" / "short_walks"
+    many = city / "runs" / "many"
+    record = seeds.Record(many, city, "many", None, [42, 43, 44])
+    for k, status in ((42, "finished"), (43, "finished"), (44, "failed")):
+        shutil.copytree(city / "runs" / "base", many / f"seed_{k}")
+        meta = json.loads((many / f"seed_{k}" / "run.json").read_text())
+        (many / f"seed_{k}" / "run.json").write_text(json.dumps({**meta, "seed": k, "status": status}))
+        record.add(k, status)
+    assert compare(one, many).base.folder == many / "seed_42"  # the base's run with the scenario's seed
+    with pytest.raises(SpecError, match="many holds 3 seeds and .*short_walks is one run: run the base with --seeds 3"):
+        compare(many, one)
+    other = shutil.copytree(many, city / "runs" / "other")
+    result = compare(other, many)
+    assert list(result.by_seed) == [42, 43] and result.told == ["seed 44 left out: not finished in both other and many"]
+    assert any("means over 2 seeds; 3 or more give the range" in line for line in result.lines())
+
+
+def test_the_printed_table_leads_with_totals_and_modes_not_a_single_zone():
+    from choicegraph.core.compare import Comparison, Side
+
+    def frame(keys, base, scenario):
+        n = len(base)
+        return pl.DataFrame(
+            {
+                **keys,
+                "sum_base": base,
+                "sum_scenario": scenario,
+                "sum_change": [scenario[i] - base[i] for i in range(n)],
+            }
+        )
+
+    zones = list(range(40))
+    c = Comparison(Side(Path("base"), {}), Side(Path("dearer"), {}))
+    c.summaries = {
+        "by_zone": frame({"zone": zones}, [1.0] * 40, [9.0] + [1.0] * 39),
+        "trips_by_mode": frame({"mode": ["bus", "car"]}, [10.0, 90.0], [15.0, 85.0]),
+        "by_two": frame({"a": ["x"] * 2, "b": ["y", "z"]}, [1.0, 1.0], [1.0, 2.0]),
+    }
+    lines = [line.split("  ")[0].strip() or line.strip().split("  ")[0] for line in c.lines()]
+    assert lines[1:5] == ["trips_by_mode (sum)", "car", "bus", "by_two [x, z] sum"]
+    assert "1 more summaries changed; every table is in summaries/" in c.lines()
+    assert not any(line.startswith("by_zone") for line in c.lines())
+
+
+def test_seeds_goes_with_a_saved_run_and_a_known_project(city, capsys):
+    for flags, said in (
+        (["--seeds", "0"], "--seeds is at least 1"),
+        (["--seeds", "2", "--no-save"], "cannot go with --no-save"),
+        (["--seeds", "2", "--out", "x"], "--out cannot go with --seeds"),
+    ):
+        assert main(["run", str(city), *flags]) == 1
+        assert said in capsys.readouterr().out

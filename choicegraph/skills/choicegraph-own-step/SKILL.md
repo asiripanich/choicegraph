@@ -30,14 +30,14 @@ Read a reference page when you need its rules, not all of them first:
 3. **Write the function** in `packages/NAME/steps.py` (a new package folder, or a file in an existing
    one), say what it `reads:` and `writes:` in `packages/NAME/models/STEP.yaml`, and list STEP in
    `packages/NAME/package.yaml` (see below).
-4. **Name the package in two places** in `project.yaml`: `packages:` **and** `run:`. A package missing
-   from `run:` silently does not run.
+4. **Name the package in `run:`** of `project.yaml`. A package that `run:` does not name does not run, and
+   `choicegraph lint` says so.
 5. **Lint until clean.** `choicegraph lint PROJECT`. It reads the function's code and flags a `step.table(...)`
    that the step did not list under `reads:`. `choicegraph graph PROJECT` draws what the step reads and writes.
    A table step that reads one table and writes columns of another (`reads: [tours.home_zone, zones.zone_id]`,
    `writes: [zones.tours_out]`) takes both tables as arguments and returns the written table's key and
    columns, here `zone_id` and `tours_out`; give it every zone key it should fill (join, then fill nulls).
-6. **Run it small** (`choicegraph run PROJECT --option households=500`) and look at the column or table it made.
+6. **Run it small** (`choicegraph run PROJECT --sample 500`) and look at the column or table it made.
 7. **Try it in blocks** when the project will run large: `choicegraph lint PROJECT --blocks` shows the phase of each step, and
    a short run with `--blocks 2` should give the same counts as one piece (see "Blocks" below). `lint --blocks`
    prints each refused step after its "no problems" line, and a run with `--blocks` stops on the same lines. A project that cannot be
@@ -79,8 +79,7 @@ def cars_per_worker(households: pl.DataFrame) -> pl.DataFrame:
 `project.yaml`:
 
 ```yaml
-packages: [activitysim, mysteps]
-run: [activitysim, mysteps]              # the new package is named here too
+run: [activitysim, mysteps]              # the new package is named here
 ```
 
 A step that makes or removes rows, adds links, draws random numbers or publishes a measure takes `step`
@@ -158,7 +157,7 @@ pip package:
 - Its module lists `KINDS = {...}`, `STEPS = {...}` or `SPEC_TYPES = {...}`.
 - A project uses it as `kind: av.target_share` at the top of a model's file, or `use: ext.step` in a step's own
   `models/STEP.yaml`, with settings under `with:`.
-  It does not list the extension under `packages:`.
+  It does not name the extension in `run:`.
 - Every kind gives `meets`: `never`, or a function that returns why households meet inside it (a share of all
   of them). A run in blocks then runs that step in the shared phase, with everything before it in the run order.
 - Test the pieces without a run, and call `choicegraph.testing.assert_chunking(project)` on a small project.

@@ -582,6 +582,20 @@ def _listed(raw: object, name: str, lines: dict[tuple, int]):
         raise SpecError(f"{name}.steps: is a mapping of each stage to the list of its steps, or a list of steps")
 
 
+def step_names(package: str, roots: list[Path]) -> step_changes.Names:
+    """The names of a package's steps, for project.yaml's steps:."""
+    path = next(r / "package.yaml" for r in roots if (r / "package.yaml").exists())
+    with at_file(path):
+        listed = [s for _, s, _, _ in _listed((read_yaml(path) or {}).get("steps"), package, {})]
+    if not all(
+        isinstance(s, str) and "." not in s for s in listed
+    ):  # written out: a step's name comes from its settings
+        listed = [s.label for s in load_package(roots).steps]
+    return step_changes.Names(
+        listed, lambda name: any((r / MODELS / f"{name}.yaml").exists() for r in roots) or offers(package, name)
+    )
+
+
 @functools.lru_cache(maxsize=512)
 def _parts(path: Path, stamp: tuple[int, int]) -> tuple[dict, dict, dict]:
     raw = read_yaml(path) or {}

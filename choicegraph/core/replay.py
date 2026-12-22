@@ -177,15 +177,15 @@ def _rewind(call: ModelCall, tt, last: Chain, members, snap, ctx) -> None:
 
     for m, got in _earlier(call, windows_of):
         other = owner_link(m, p.declarations)
-        table = ctx.table(m.choosers)
-        id_col = p.declarations.entities[m.choosers].key
-        owner = table.select(pl.col(id_col).alias("key"), pl.col(str(_seq(m).timetable)).alias("_owner"))
-        joined = got.join(owner, on="key", how="left", maintain_order="left")
-        pos = joined["option"].to_numpy()
-        if other.many:
+        if other.many:  # a joint tour's participants: a table of links, not a column of the tours
             links = snap.links(other.id).select(pl.col("source").alias("key"), pl.col("target").alias("_owner"))
             joined = got.join(links, on="key", how="inner", maintain_order="left")
-            pos = joined["option"].to_numpy()
+        else:
+            id_col = p.declarations.entities[m.choosers].key
+            owner = pl.col(str(_seq(m).timetable)).alias("_owner")
+            owners = ctx.table(m.choosers).select(pl.col(id_col).alias("key"), owner)
+            joined = got.join(owners, on="key", how="left", maintain_order="left")
+        pos = joined["option"].to_numpy()
         np.bitwise_or.at(tt.windows, tt.rows(joined["_owner"].to_numpy()), tt.fp[pos])
 
     def chain_of(m: ChoiceModel) -> bool:

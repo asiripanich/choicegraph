@@ -19,7 +19,6 @@ Not hashed: the input data and the skims, so a change to them is not seen.
 
 from __future__ import annotations
 
-import json
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
@@ -69,13 +68,6 @@ class _Light:
         return Project.compiled(self, step)
 
 
-def _read_meta(folder: Path) -> dict:
-    try:
-        return json.loads((folder / "run.json").read_text())
-    except OSError:
-        raise SpecError(f"{folder} is not a saved run (it has no run.json)") from None
-
-
 def status(
     run: str | Path, project: str | Path | None = None, flow: str | None = None, scenario: str | None = None
 ) -> Status:
@@ -86,7 +78,7 @@ def status(
     from .project_decl import ProjectDecl
 
     folder = Path(run)
-    meta = _read_meta(folder)
+    meta = runs.read(folder)
     saved = meta.get("state") or {}
     if "reads" not in saved:
         raise SpecError(

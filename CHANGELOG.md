@@ -14,6 +14,16 @@ can change between releases, and no compatibility shims are kept.
   `models/<step>.yaml`, beside its spec, and how shadow prices are found is in the spec's `shadow_pricing:` block
   (`method: simulation`), no longer under the step's `with:`. In project.yaml's `steps:`, change it with
   `shadow_pricing:`, not `with: {shadow_pricing: ...}`. Steps written out in full in package.yaml still load.
+- `project.yaml` needs only `run:` and `inputs:`. `run:` is the only list of packages (`packages:` is gone), `name:` is the
+  folder's name when left out, and `steps:` takes a step's name alone (`school_location`) when one package has it.
+- Input files are looked up in the project's `inputs/` folder: `file: households`, `skims: skims.omx` (converted to the store
+  `inputs/skims/`). `inputs:` and `skims:` in `local.yaml`, or `--inputs` and `--skims`, name other folders, in place of the
+  starters' options `data_dir` and `skim_store`.
+- `sample: 10%` at the top of `project.yaml` or `local.yaml`, or `--sample`, says how many households a run uses, in place of
+  `sample:` in an `inputs:` entry and the option `households`. It may name a file of ids.
+- A column of random draws is declared where the column is, in `entities.yaml`: `vot_draw: {type: float, draw: {normal: vot}}`,
+  no longer as `draw:` in its `inputs:` entry.
+- `choicegraph lint` reports a folder in `packages/` that `run:` does not name.
 - A project's files load about three times as fast.
 - A problem lint finds is still its text, and also says which step it is about and the file and line to mend it in (`.step`, `.file`, `.line`), for tools that show problems beside the steps.
 - `choicegraph.run(folder, ...)` runs a project from Python as `choicegraph run` does: the memory budget picks one piece or blocks, and the run is saved with `run.json` and `run.log`. Before, Python ran every household in one piece.
@@ -51,9 +61,22 @@ can change between releases, and no compatibility shims are kept.
 - A project changes single coefficient rows with `coefficients: {tour_mode_choice: my_rows.csv}` in project.yaml, in the
   format of a scenario's CSV, and no longer needs a copy of the whole file. Every step, logsum and sample that reads
   the file gets the rows. They add up along `extends:`, the child's over the parent's.
-- Ctrl-C ends a run with one line and exit code 130.
 - The MTC starter says what each of its zone, household, person, tour, trip and vehicle columns holds, with units and
   codes from MTC's data dictionary: `choicegraph tables` shows them, and a run checks its zones and households against them.
+- `choicegraph run . --seeds N` runs the project, or each scenario, with N seeds, saved to
+  `runs/NAME/seed_K/`; `--seed K` runs with another seed than project.yaml's, as does `choicegraph.open(seed=K)`.
+  `choicegraph compare NAME` pairs the seeds and prints the mean of each change with its 95% range, and marks a
+  change that may be zero.
+- `choicegraph compare` prints the totals and the trips by mode first. It no longer leads with the single zone that
+  moved most.
+- Several seeds or scenarios run at the same time, as many as fit `--memory` and the cores; they ran one after
+  another before. The first run's real peak replaces the estimate. `--at-once N` sets the number. The estimate of a
+  run in one piece now counts what a loop's road assignment holds.
+- `choicegraph explain` gives the reasons of a run that kept none, worked out from the saved run's tables, with no
+  rerun; `project.explain(model, **where)` does so in Python. A note names each column that a later step wrote. A
+  model that cannot be called on its own still needs `--option log.reasons=...`.
+- `cg.model(...)` works on `non_mandatory_tour_scheduling` of a finished run that has joint tours, and `terms()` on a
+  model with many terms: both stopped with an error from Polars.
 
 ## 0.1.0 (2026-12-18)
 

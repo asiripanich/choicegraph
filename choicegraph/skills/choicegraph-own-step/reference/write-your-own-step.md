@@ -8,8 +8,7 @@ writes, so `choicegraph lint` can check the run before it starts and a run in bl
 
 ```
 myregion/
-  project.yaml                 packages: [activitysim, mysteps]
-                               run: [activitysim, mysteps]
+  project.yaml                 run: [activitysim, mysteps]
   packages/mysteps/
     package.yaml               lists the step by name
     models/cars_per_worker.yaml   what the step is
@@ -58,20 +57,15 @@ steps:
   cars: [cars_per_worker]
 ```
 
-`project.yaml` then names the package, in two places:
+`project.yaml` then names the package in `run:`. This one also says where in ActivitySim's steps each of its two stages goes:
 
 `project.yaml`:
 
 ```yaml
-packages: [activitysim, mysteps]
-# mysteps.av runs before the long-term models (households meet in it, and in their location choices, so all three are
-# in the shared phase of a run in blocks), mysteps.cars after all of ActivitySim's models, and the final tables last
 run: [activitysim.accessibility, mysteps.av, activitysim.long_term, activitysim, mysteps, activitysim.outputs]
 ```
 
-> When `project.yaml` has a `run:`, a package that is not named in it does not run, and nothing
-> says so except `choicegraph lint`, whose run order does not list it. Add a new package to `packages:` **and**
-> to `run:`.
+> A package that `run:` does not name does not run. `choicegraph lint` says so when its folder is in `packages/`.
 
 After that, any later step or summary can read `households.cars_per_worker`. The rules for the function (a
 table step, a step that takes `step`, `reads:` and `writes:`) are on [Python steps](steps.md).

@@ -11,30 +11,19 @@ import polars as pl
 
 from ..spec import ChoiceModel, SpecError, load_sample_spec, load_spec
 from .choice import EntityChoice, ExtensionModel
-from .inputs import InputDecl, fill, input_file
-from .runplan import RunEntry, make_run_plan
+from .catalog import store_folders
+from .inputs import InputDecl, table_file
 
 
-def packages_never_run(
-    declarations, flows: Mapping[str, Sequence[RunEntry] | None], packages: Sequence[str]
-) -> list[str]:
-    """A problem for each package that has steps and that no flow of run: names."""
-    runs: set[str] = set()
-    for run in flows.values():
-        try:
-            runs.update(make_run_plan(declarations, run, packages, packages=packages).packages)
-        except SpecError:
-            return []  # a broken run: is reported by itself, and says nothing about what it would run
-    out = []
-    for name in packages:
-        pkg = declarations.packages.get(name)
-        if pkg is not None and pkg.steps and name not in runs:
-            n = len(pkg.steps)
-            out.append(
-                f"project.yaml: run: nothing runs package {name}, which has {n} step{'s' if n > 1 else ''}; "
-                f"add {name} to run:, or take it out of packages:"
-            )
-    return out
+def packages_never_run(root: Path, packages: Sequence[str]) -> list[str]:
+    """A problem for each folder of the project's own packages/ that no flow of run: names."""
+    own = sorted(p.parent.name for p in (Path(root) / "packages").glob("*/package.yaml"))
+    return [
+        f"project.yaml: run: names no package {name}, so nothing runs packages/{name}; add {name} to run:, or "
+        f"delete the folder"
+        for name in own
+        if name not in packages
+    ]
 
 
 # --------------------------------------------------------------------------- coefficient rows
@@ -96,23 +85,17 @@ def missing_files(entries: Mapping[str, InputDecl], skims, root: Path, options: 
         if d.file is None:
             continue
         try:
-            path = input_file(root / fill(d.file, options, table))
+            path = table_file(d, root, options)
         except SpecError:
             continue  # an option that is not set is reported with the entry
         if not path.exists():
             gone.append(f"{_shown(path, root)} ({table})")
     out = [f"inputs: not there, so their columns were not checked: {', '.join(gone)}"] if gone else []
-    if skims is not None:
-        store, _, small = skims
-        for text in (store, small):
-            if text is None:
-                continue
-            try:
-                path = root / fill(text, options, "skims")
-            except SpecError:
-                continue
-            if not (path / "manifest.json").exists():
-                out.append(f"skims: there is no skim store at {_shown(path, root)} yet, so skim names were not checked")
+    out += [
+        f"skims: there is no skim store at {_shown(path, root)} yet, so skim names were not checked"
+        for path in store_folders(skims, root, options)
+        if not (path / "manifest.json").exists()
+    ]
     return out
 
 

@@ -110,7 +110,7 @@ def test_the_share_is_the_target_in_one_piece_and_in_blocks_and_no_other_choice_
     for f in ("land_use.csv", "persons.csv", "skims.omx"):
         (kids / f).symlink_to(data / f)
     pl.read_csv(data / "households.csv").sort("HHID").head(500).write_csv(kids / "households.csv")
-    options = {"data_dir": str(kids), "skim_store": str(tmp_path / "skims")}
+    options = {"inputs": str(kids), "skims": str(tmp_path / "skims")}
 
     one = Project(ProjectDecl.load(EXAMPLE), **options)
     one.simulate()

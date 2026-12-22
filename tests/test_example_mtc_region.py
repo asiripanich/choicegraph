@@ -43,11 +43,10 @@ def test_project_reads_the_given_folders_and_scales_the_trips(tmp_path):
     top = yaml.safe_load((project / "project.yaml").read_text())
     assert top["name"] == "mtc_region" and top["chunk_mb"] == 256 and top["log"] == {"reasons": "none"}
     assert top["extends"] == str(ROOT / "examples" / "mtc_small")
-    assert top["options"]["data_dir"] == str(tmp_path / "data")
-    assert top["options"]["links"] == str(tmp_path / "links.parquet")
-    assert top["options"]["skim_store"] == str(tmp_path / "skims")
-    assert top["options"]["transit_segments"] == str(tmp_path / "transit_segments.parquet")
-    assert top["options"]["walk_links"] == str(tmp_path / "walk_links.parquet")
+    here = yaml.safe_load((project / "local.yaml").read_text())
+    assert here == {"inputs": str(tmp_path / "data"), "skims": str(tmp_path)}  # skims.omx's store is skims/ there
+    files = {name: entry["file"] for name, entry in top["inputs"].items()}
+    assert files == {n: str(tmp_path / f"{n}.parquet") for n in ("links", "transit_segments", "walk_links")}
     assert top["steps"]["aequilibrae.assign"]["with"]["scale"] == 57.5
 
 
@@ -141,7 +140,7 @@ def test_the_loop_stops_at_the_passes_asked_for(tmp_path):
 def test_project_holds_only_what_it_changes_of_the_loop(tmp_path):
     project = _project(tmp_path)
     files = sorted(str(p.relative_to(project)) for p in project.rglob("*") if p.is_file())
-    assert files == ["project.yaml"]
+    assert files == ["local.yaml", "project.yaml"]
     chain = extends.resolve(project).chain
     assert [layer.folder.name for layer in chain] == ["project", "mtc_small", "mtc"]
 

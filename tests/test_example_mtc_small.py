@@ -37,7 +37,7 @@ def test_extends_the_starter_and_holds_only_what_it_changes():
     starter = ProjectDecl.load(STARTER)
     network = {"links", "transit_segments", "walk_links"}
     assert {k: v for k, v in decl.inputs.items() if k not in network} == starter.inputs
-    assert decl.options == {**starter.options, **{k: f"inputs/network/{k}.parquet" for k in network}}
+    assert {k: decl.inputs[k].file for k in network} == {k: f"network/{k}" for k in network}
     assert decl.origins["inputs.zones"] == "activitysim/mtc" and decl.origins["inputs.links"] == "project.yaml"
 
 

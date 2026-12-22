@@ -200,8 +200,8 @@ def test_the_return_leg_reads_the_other_direction(two, copied):
 
 def test_the_catalog_lays_versions_over_the_large_zones(folders, tmp_path):
     large, small = folders
-    spec = parse_catalog({"store": "{at}/large", "small_zones": "{at}/small"}, "p")
-    cat = build_catalog(spec, tmp_path, {"at": str(large.parent)})
+    spec = parse_catalog({"store": "large", "small_zones": "small"}, "p")
+    cat = build_catalog(spec, tmp_path, {"skims": str(large.parent)})
     before = cat.current()
     assert isinstance(before, TwoZoneSkims) and before.whole.zone_ids.tolist() == LARGE.tolist()
     assert cat.record()["digest"] == f"{store_digest(large)}+{store_digest(small)}"
@@ -232,7 +232,7 @@ def test_a_project_reads_writes_and_lints_two_zone_levels(folders, tmp_path):
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
     (tmp_path / "project.yaml").write_text(
-        f"packages: [travel]\ndata: data.py:build\nrun: [travel]\nskims: {{store: '{large}', small_zones: '{small}'}}\n"
+        f"data: data.py:build\nrun: [travel]\nskims: {{store: '{large}', small_zones: '{small}'}}\n"
     )
     (tmp_path / "data.py").write_text(
         "import polars as pl\n\ndef build(world, **_):\n"

@@ -257,7 +257,7 @@ keeps the columns it reads whole in the combine phase: have it take other summar
 [Summaries](models/summaries.md)), or name the columns it needs (`reads: [trips.auto_distance]`) so that the combine
 phase loads only those. Blocks do not go with `--from`, `--until` or `--checkpoint`.
 
-The households are counted before the run from the file `inputs:` names for `households` and its `sample:`. A project
+The households are counted before the run from the file `inputs:` names for `households` and `sample:`. A project
 whose households come from a python adapter or a `data:` function cannot be counted, so a budget picks nothing for
 it: give `--blocks`.
 

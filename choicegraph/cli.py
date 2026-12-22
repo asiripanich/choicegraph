@@ -34,7 +34,7 @@ from .core.launch import (
     execute,
     option_pairs,
     package_list,
-    run_scenarios,
+    run_each,
     say_local,
 )
 from .spec import SpecError
@@ -72,7 +72,7 @@ def cmd_ui(args) -> int:
 
 
 def cmd_compare(args) -> int:
-    from .core import runs
+    from .core import runs, seeds
     from .core.compare import FOLDER, compare
     from .core.project_decl import ProjectDecl
     from .core.warm import base_name
@@ -85,14 +85,16 @@ def cmd_compare(args) -> int:
     if args.base:
         base = runs.resolve_run(args.base, args.project)
     else:
-        meta = runs.read(scenario)
-        decl = ProjectDecl.load(runs.project_of(scenario, meta), flow=meta.get("flow"))
-        base = scenario.parent / base_name(decl)
-        if not (base / "run.json").exists():
+        home = seeds.set_of(scenario) or scenario  # runs/NAME, of runs/NAME/seed_K too
+        run = seeds.folder_of(home, seeds.read(home)["seeds"][0]) if seeds.is_seeds(home) else scenario
+        meta = runs.read(run)
+        decl = ProjectDecl.load(runs.project_of(run, meta), flow=meta.get("flow"))
+        base = home.parent / base_name(decl)
+        if not any((base / marker).exists() for marker in runs.MARKERS):
             raise SpecError(f"there is no base run at {base} to compare {scenario.name} with: run it, or give --base")
     result = compare(scenario, base, anyway=args.anyway)
     folder = result.write(scenario / FOLDER)
-    print(f"{scenario.name} beside {result.base.name} ({base}); the tables are in {folder}")
+    print(f"{result.scenario.name} beside {result.base.name} ({result.base.folder}); the tables are in {folder}")
     for line in result.told:
         print(f"note: {line}")
     if any(result.left_out.values()):
@@ -387,10 +389,14 @@ def cmd_run(args) -> int:
     request = RunRequest.from_args(args)
     try:
         request.check()
+        if args.seeds is not None and args.resume_from:
+            raise NotRun("--seeds cannot go with --from: a checkpoint carries on with the seed its run had")
         if args.project:
             _say_skills(args.project)
-        if args.scenario and "," in args.scenario:
-            return run_scenarios(args)
+        if args.seeds is not None or (args.scenario and "," in args.scenario):
+            return run_each(args)
+        if args.at_once is not None:
+            raise NotRun("--at-once goes with --seeds or several scenarios (--workers N runs one run on N processes)")
         return 0 if execute(request).error is None else 1
     except NotRun as exc:
         print(exc if exc.problems else f"stopped: {exc}")
@@ -401,6 +407,7 @@ def cmd_explain(args) -> int:
     import polars as pl
 
     from .core.project import Project
+    from .core.why import explain
     from .data import DataError
 
     try:
@@ -445,7 +452,7 @@ def cmd_explain(args) -> int:
         with pl.Config(tbl_rows=-1):  # every option, however many
             print(q.shares())
         return 0
-    print(q.explain(top=args.top))
+    print(explain(project, q, top=args.top))
     return 0
 
 
@@ -585,6 +592,43 @@ CORES_HELP = (
 )
 
 
+def _data_flags(parser: argparse.ArgumentParser) -> None:
+    """--sample, --inputs and --skims: project.yaml's and local.yaml's keys, for one command (options, core.options)."""
+
+    def folder(name: str):
+        return lambda text: f"{name}={Path(text).expanduser().absolute()}"
+
+    def sample(text: str) -> str:
+        ids = text.endswith((".csv", ".parquet"))
+        return f"sample={Path(text).expanduser().absolute() if ids else text}"
+
+    parser.add_argument(
+        "--sample",
+        metavar="N|PERCENT|IDS",
+        dest="option",
+        action="append",
+        type=sample,
+        help="the households to use: a number or a share of them at random (1000, 10%%), ids ('[12, 15]'), a CSV or "
+        "parquet file of ids, or all (over sample: in project.yaml and local.yaml)",
+    )
+    parser.add_argument(
+        "--inputs",
+        metavar="FOLDER",
+        dest="option",
+        action="append",
+        type=folder("inputs"),
+        help="the folder of the input files (default: inputs/ in the project; inputs: in local.yaml keeps another)",
+    )
+    parser.add_argument(
+        "--skims",
+        metavar="FOLDER",
+        dest="option",
+        action="append",
+        type=folder("skims"),
+        help="the folder of the skim stores (default: the inputs folder; skims: in local.yaml keeps another)",
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     """The command line's parser, without running anything."""
     from . import __version__
@@ -629,7 +673,8 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="NAME",
         help="check the project with scenarios/NAME.yaml applied, and the coefficient rows it changes",
     )
-    lint.add_argument("--option", action="append", help="data option, name=value, to find the skim stores (repeatable)")
+    lint.add_argument("--option", action="append", help="one of the project's own options, name=value (repeatable)")
+    _data_flags(lint)
     lint.add_argument(
         "--blocks",
         action="store_true",
@@ -650,6 +695,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     cfg.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
     cfg.add_argument("--option", action="append", help="option, name=value, as a run would be given it (repeatable)")
+    _data_flags(cfg)
     cfg.add_argument(
         "--scenario", metavar="NAME", help="show the project with scenarios/NAME.yaml applied, as its run would see it"
     )
@@ -733,7 +779,8 @@ def build_parser() -> argparse.ArgumentParser:
     cp.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
     cp.add_argument("--packages")
     cp.add_argument("--flow", help="the flow of run: to compile for, by name (default: the first one in project.yaml)")
-    cp.add_argument("--option", action="append", help="project option, name=value (repeatable)")
+    cp.add_argument("--option", action="append", help="one of the project's own options, name=value (repeatable)")
+    _data_flags(cp)
     cp.add_argument(
         "--processes", type=int, help="kernels to compile at once, in separate processes (default 4 or fewer)"
     )
@@ -760,13 +807,25 @@ def build_parser() -> argparse.ArgumentParser:
         "options it changes. The run is saved to runs/NAME unless --name is given, and keeps the base's seed",
     )
     r.add_argument(
+        "--seed", type=int, metavar="K", help="the seed of the random draws, instead of project.yaml's seed:"
+    )
+    r.add_argument(
+        "--seeds",
+        type=int,
+        metavar="N",
+        help="run the project, or each scenario of --scenario, N times, with the seed and the ones after it, each "
+        "saved to runs/NAME/seed_K. Run the base and a scenario with the same --seeds, and compare gives the range "
+        "of each change",
+    )
+    r.add_argument(
         "--cold",
         action="store_true",
         help="start a scenario's loop from the project's skims and its shadow prices afresh, as the base run did, "
         "instead of from the base run's final road times and prices",
     )
     r.add_argument("--mode", choices=["micro", "fractional"], help="default micro")
-    r.add_argument("--option", action="append", help="data option, name=value (repeatable)")
+    _data_flags(r)
+    r.add_argument("--option", action="append", help="one of the project's own options, name=value (repeatable)")
     r.add_argument(
         "--name",
         help="the run's name: it is saved to PROJECT/runs/NAME (default base). A rerun under the same name "
@@ -826,6 +885,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="the memory the run may use, in GB (16 or 16GB) or as a percent of the machine's memory (80%%), of its own (the skims, which every process shares, are not "
         "counted); the one option most runs need. choicegraph picks how many blocks of households to run, and how many at once, to stay "
         "under it. Default: project.yaml's memory:, else the memory available at start less 10%% of the machine's. --workers and --blocks override",
+    )
+    r.add_argument(
+        "--at-once",
+        type=int,
+        metavar="N",
+        help="with --seeds or several scenarios: how many runs go at the same time. Default: as many as the memory "
+        "(--memory) and the cores allow, else one after another",
     )
     r.add_argument("--cores", metavar="N", help=CORES_HELP)
     r.add_argument(

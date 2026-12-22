@@ -20,6 +20,7 @@ import yaml
 
 from ..spec import SpecError
 from . import extends, extensions
+from .catalog import parse_catalog
 from .runs import CONFIG, write_config
 
 GITIGNORE = "inputs/\nruns/\nlocal.yaml\n.choicegraph/\n__pycache__/\n"
@@ -58,22 +59,15 @@ def find_starter(ref: str) -> tuple[Path, str]:
 def _inputs_note(root: Path) -> str:
     """inputs/README.md: which files the starter's `inputs:` and `skims:` name, from where inputs/ is."""
     raw = extends.resolve(root).raw
-    options = {k: ("" if v is None else v) for k, v in (raw.get("options") or {}).items()}
-
-    def show(text: object) -> str:
-        return re.sub(r"\{(\w+)\}", lambda m: str(options.get(m.group(1), m.group(0))), str(text))
-
     lines = ["# inputs/", "", "What you bring. A run only reads these files; they are not in Git (see .gitignore).", ""]
     for table, entry in (raw.get("inputs") or {}).items():
         file = entry.get("file") if isinstance(entry, dict) else None
         if file:
-            lines.append(f"- `{show(file)}` fills the table `{table}` (.parquet or .csv)")
-    skims = raw.get("skims")
-    if isinstance(skims, dict):
-        if skims.get("omx"):
-            lines.append(f"- `{show(skims['omx'])}`: the skims, as an OMX file")
-        if skims.get("store"):
-            lines.append(f"- `{show(skims['store'])}/`: the skim store, made from the OMX file on the first run")
+            lines.append(f"- `{file}` fills the table `{table}` (.parquet or .csv)")
+    store, omx, _ = parse_catalog(raw.get("skims"), "project.yaml") or (None, [], None)
+    lines += [f"- `{file}`: the skims, as an OMX file" for file in omx]
+    if store is not None:
+        lines.append(f"- `{store}/`: the skim store" + (", made from the OMX file on the first run" if omx else ""))
     lines += [
         "",
         "`choicegraph tables .` says what each table holds, and `choicegraph lint .` which columns are missing.",
@@ -95,7 +89,7 @@ def make(name: str | Path, source: str = "mtc", extends_it: bool = False) -> Pat
     try:
         if extends_it:
             ref = ref or Path(os.path.relpath(start, folder.resolve())).as_posix()
-            text = yaml.safe_dump({"name": label, "extends": ref}, sort_keys=False)
+            text = yaml.safe_dump({"extends": ref}, sort_keys=False)
             (folder / "project.yaml").write_text(
                 f"# A project that extends {ref}: it holds only what it changes. `choicegraph config .` says where\n"
                 "# each setting comes from; `choicegraph lint .` lists the files it replaces.\n" + text
@@ -108,7 +102,9 @@ def make(name: str | Path, source: str = "mtc", extends_it: bool = False) -> Pat
                 write_config(ProjectDecl.load(start), tmp)
                 shutil.copytree(Path(tmp) / CONFIG, folder, dirs_exist_ok=True)
             path = folder / "project.yaml"
-            path.write_text(re.sub(r"(?m)^name:.*$", f"name: {label}", path.read_text(), count=1))
+            path.write_text(
+                re.sub(r"(?m)^name:.*\n", "", path.read_text(), count=1)
+            )  # a project goes by its folder's name
             about = (
                 f"A choicegraph project (a copy of {ref or start}).\n\n"
                 "The model specs and coefficients are in `packages/`: edit them there."

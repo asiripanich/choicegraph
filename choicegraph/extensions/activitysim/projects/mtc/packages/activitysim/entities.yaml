@@ -64,7 +64,7 @@ entities:
           7: woman living with people who are not family
       auto_ownership_input: {type: int, min: 0, unit: cars, description: the input's cars; auto_ownership replaces it}
       num_workers:          {type: int, min: 0, unit: persons}
-      vot_draw:             {type: float, description: standard normal draw for the value of time}
+      vot_draw:             {type: float, draw: {normal: vot}, description: a random draw for the value of time}
       # models' choices, empty until they run
       auto_ownership:                   {unit: cars, description: how many cars the household owns}
       joint_tour_frequency:             {description: "the joint tours made together, such as 1_Shop"}

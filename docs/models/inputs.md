@@ -31,31 +31,27 @@ an entry says only where the rows are and how the file differs from the table:
 
 ```yaml
 inputs:
-  zones: {file: "{data_dir}/land_use", rename: {TAZ: zone_id}}
-  households:
-    file: "{data_dir}/households"
-    rename: {HHID: household_id, TAZ: home_zone}   # home_zone is a link: this column fills it
-    draw: {vot_draw: {normal: vot}}                 # a standard normal draw per household
-    sample: "{households}"                          # the option: all, 5000, 10%, or a list of ids
-  persons:
-    file: "{data_dir}/persons"
-    rename: {PERID: person_id}
-    links: {household: household_id}               # the column that holds the link's target
+  zones:      {file: land_use, rename: {TAZ: zone_id}}
+  households: {file: households, rename: {HHID: household_id, TAZ: home_zone}}   # home_zone is a link: this column fills it
+  persons:    {file: persons, rename: {PERID: person_id}}
 ```
+
+The files are in the project's `inputs/` folder. Data that lies elsewhere stays there: name its folder once, in
+[local.yaml](../cli.md#local-yaml) (`inputs: ~/data/mtc`) or for one run (`--inputs ~/data/mtc`).
+
+Most entries need only `file` and `rename`. All the keys:
 
 | Key | What it does |
 | --- | --- |
-| `file` | The table's file, from the project folder. `{option}` is filled from the options. Without `.parquet` or `.csv`, the Parquet file when there is one, else the CSV |
+| `file` | The table's file, in the inputs folder. Without `.parquet` or `.csv`, the Parquet file when there is one, else the CSV |
 | `rename` | `{name in the file: name in the table}` |
-| `links` | `{link: column}`: the column holding the target's key. The default is the column named like the link. A null leaves that row's link unset |
-| `draw` | Columns of keyed random draws, `{column: {normal: name}}` or `{column: {uniform: name}}` ([below](#random-inputs)) |
-| `sample` | The rows a run uses ([below](#run-on-a-sample)) |
+| `links` | `{link: column}`: the column holding the target's key. The default is the column named like the link, or like it with `_id` (`household_id` fills `household`). A null leaves that row's link unset |
 | `comment`, `number_rows` | For a CSV: lines that start with this are comments; a file with no key column gets its row numbers from 0 |
 | `python`, `args` | One function for one table ([below](#adapters)) |
 
 Tables load in the order written, so list the tables that others link to first. A table
-that links to one with `sample:` or `python:` keeps only the rows that point to a kept
-row, so a sample of households takes its persons along. A column the file has and the
+that links to the households, or to a table with `python:`, keeps only the rows that point to a kept
+row, so a [sample](#run-on-a-sample) of households takes its persons along. A column the file has and the
 table doesn't declare is left out. A declared column the file lacks starts empty (the
 columns models choose).
 
@@ -100,39 +96,49 @@ unusual shape, names a Python function, `file.py:function` from the project fold
 ```yaml
 inputs:
   persons:
-    file: "{data_dir}/synthpop.csv"
+    file: synthpop.csv
     python: adapters.py:read_synthpop
     args: {above: "{limit}"}          # keyword arguments; {option} is filled in
 ```
 
 ```python
-def read_synthpop(world, table, above, project):  # `project` is the project folder; leave it out if unused
+def read_synthpop(world, table, above):
     return table.filter(table["age"] > above)
 ```
 
-The function gets the table as read (renamed, with its draws) and returns the table to
-use, which is checked like any other. With no `file:`, `table` is `None` and the function
+The function gets the table as read and renamed, and returns the table to
+use, which is checked like any other. A function that reads files of its own takes an argument named `inputs`, `skims`
+or `project`, and gets that folder. With no `file:`, `table` is `None` and the function
 makes the table. The project's [`data:`](../concepts/packages.md#projects) function, if it
 has one, runs after `inputs:`.
 
 (random-inputs)=
 Some inputs are random draws, such as ActivitySim's value of time, drawn per
-household around its income group's median. `draw:` in an entry makes them, and an adapter draws them with `world.draw(name, keys)`: uniform numbers between 0 and
-1, one per key, that depend only on the project's `seed`, the name and the key.
+household around its income group's median. A column says so where it is declared, in `entities.yaml`:
+
+```yaml
+households:
+  key: household_id
+  attrs:
+    vot_draw: {type: float, draw: {normal: vot}}   # or {uniform: name}, a number between 0 and 1
+```
+
+Each draw depends only on the project's `seed`, the name (`vot`) and the household's id. An adapter draws the same way
+with `world.draw(name, keys)`, uniform numbers, one per key.
 Changing the seed changes them, and dropping or adding rows changes no one else's
 draw.
 
 ### Run on a sample
 
-An entry's `sample:` (or an adapter calling `world.sample(name, rows, which)`) runs on part of
-a big table, as the ActivitySim projects' `households` option does:
+`sample:` at the top of `project.yaml` says how many households a run uses, and `--sample` says it for one run:
 
-| `--option households=` | the households a run uses |
+| `sample:` or `--sample` | the households a run uses |
 | --- | --- |
 | left out, or `all` | every one |
 | `5000` | 5,000 at random |
 | `10%` | a random tenth |
 | `"[12, 15]"` | these two |
+| `mine.csv` | those whose ids the file lists, in a column named like the households' key |
 
 The draw depends on the project's `seed` and each household's id, so runs with the same
 seed use the same households, whatever the file's order, and a bigger sample holds every

@@ -24,15 +24,18 @@ def test_the_plan_lists_each_loaded_package_in_run_order_with_its_loop_span(tmp_
     assert plan.packages == ["travel"]
 
 
-def test_a_package_the_run_leaves_out_is_not_in_the_plan_but_the_graph_shows_it(tmp_path):
+def test_a_package_only_another_flow_runs_is_not_in_the_plan_but_the_graph_shows_it(tmp_path):
     city = copy_city(tmp_path / "city", "travel", "landuse", "housing")
-    text = (city / "project.yaml").read_text().replace("run: [travel, landuse, housing]", "run: [travel, housing]")
+    flows = "run:\n  short: [travel, housing]\n  whole: [travel, landuse, housing]"
+    text = (city / "project.yaml").read_text().replace("run: [travel, landuse, housing]", flows)
     (city / "project.yaml").write_text(text)
     cg = choicegraph.open(city, households=20)
     assert cg.plan.packages == ["travel", "housing"]
     g = describe(city)
     flags = {t.package: t.in_plan for t in g.touched}
     assert flags == {"travel": True, "housing": True, "landuse": False}
+    (city / "project.yaml").write_text(text.replace("  whole: [travel, landuse, housing]", ""))
+    assert {t.package for t in describe(city).touched} == {"travel", "housing"}  # no flow names it: not read at all
 
 
 def test_run_until_and_finish_walk_positions(tmp_path):

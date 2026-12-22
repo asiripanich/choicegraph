@@ -67,12 +67,19 @@ build can't run it, because it needs the data, the download and about ten minute
 ## 1. The setting files
 
 `build.py` writes `WORK/project`, a project that `extends:` `examples/mtc_small` and holds only what the region
-changes, all in its `project.yaml`. The models, the loop and the road assignment are the loop
+changes. The models, the loop and the road assignment are the loop
 example's, which in turn is the [MTC starter project](extensions/activitysim/index.md) (33 models, with their specs and
 coefficients) plus a few files. Everything that makes it a loop is in plain YAML, with one small Python file for the
 assignment.
 
-**`WORK/project/project.yaml`** points at the data, the road network and the skim store, keeps the reasons of one
+**`WORK/project/local.yaml`** says where this machine has the data and the skim store:
+
+```{literalinclude} mtc_loop_output/region-local.yaml
+:language: yaml
+:caption: WORK/project/local.yaml
+```
+
+**`WORK/project/project.yaml`** points at the road network, keeps the reasons of one
 household (the first of 3 or more people with a worker, `--explain` picks another) for `choicegraph explain`, and gives
 the loop its limit of passes. Its `run:` is the loop example's:
 
@@ -82,7 +89,7 @@ the loop its limit of passes. Its `run:` is the loop example's:
 ```
 
 **`examples/mtc_small/project.yaml`** is what it extends: the packages (`aequilibrae` is the road assignment's
-extension), which file fills which table under `inputs:`, the road network among them, and the order of the run:
+extension), the road network's files under `inputs:`, beside the starter's tables, and the order of the run:
 
 ```{literalinclude} ../examples/mtc_small/project.yaml
 :language: yaml

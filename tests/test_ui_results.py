@@ -58,3 +58,17 @@ def test_runs_with_different_seeds_are_compared_only_when_asked_anyway(two):
     assert "seed 8" in v["refused"] and "--anyway" not in v["refused"] and "summaries" not in v
     v = two.compare("base", "reseeded", anyway=True)
     assert v["anyway"] and "seed 8" in v["told"][0] and v["summaries"]
+
+
+@pytest.mark.slow  # a process for each seed
+def test_a_run_of_several_seeds_lists_each_seeds_run(two):
+    assert main(["run", str(two.root), "--name", "often", "--seeds", "2", *OPT]) == 0
+    rows = {r["name"]: r for r in two.runs()["runs"]}
+    assert [n for n in rows if n.startswith("often")] == ["often", "often/seed_42", "often/seed_43"]
+    assert rows["often"]["status"] == "2 seeds finished" and rows["often/seed_43"]["status"] == "finished"
+    assert two.run("often/seed_43")["meta"]["seed"] == 43
+    v = two.compare("often/seed_42", "often/seed_43", anyway=True)
+    assert (v["base"], v["scenario"]) == ("often/seed_42", "often/seed_43") and v["summaries"][0]["moved"]
+    for name in ("often/seed_9", "often", "often/../base"):
+        with pytest.raises(SpecError, match="no saved run"):
+            two.run(name)
