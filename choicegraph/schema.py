@@ -194,7 +194,7 @@ PROJECT = obj(
         ),
         "heartbeat": described(
             {"type": "number", "minimum": 0},
-            "seconds between the lines a block says while a step runs long (default 120; 0: none). `--heartbeat` on the command line wins",
+            "seconds between the lines a run in blocks says how far it is (default 120; 0: none). `--heartbeat` on the command line wins",
         ),
         "skip_failed_households": described(
             {"type": ["string", "integer"]},

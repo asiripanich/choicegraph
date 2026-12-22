@@ -69,7 +69,7 @@ def test_a_run_interrupted_as_a_step_starts_still_says_the_step_stopped(city, mo
     def interrupt(*args):  # Ctrl-C lands after the start line is written and before the step does anything
         raise KeyboardInterrupt
 
-    monkeypatch.setattr(progress, "_Heartbeat", interrupt)
+    monkeypatch.setattr(progress, "Heartbeat", interrupt)
     assert main(["run", str(city), *OPT]) == 130
     folder = city / "runs" / "base"
     assert meta(folder)["status"] == "stopped"

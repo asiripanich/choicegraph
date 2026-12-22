@@ -19,8 +19,12 @@ import sysconfig
 import traceback
 from dataclasses import dataclass, replace
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from ..spec import SpecError
+
+if TYPE_CHECKING:
+    from .progress import At
 
 _MARK = "_choicegraph_failure"
 _PACKAGE = Path(__file__).resolve().parents[1]
@@ -85,13 +89,14 @@ def unpacked(found: Failure, exc: BaseException) -> BaseException:
     return exc
 
 
-def died(what: str, exitcode: int | None, place: str | None, at: tuple[str, int, int] | None) -> BaseException:
+def died(what: str, exitcode: int | None, place: str | None, at: At | None) -> BaseException:
     """The error of a process that ended without a word, in the step `at` it had said it started."""
     from .team import TeamError
 
     exc = TeamError(f"{what} died (exit code {exitcode}); it may have run out of memory")
-    step, number, total = at or (None, None, None)
-    mark(exc, step=step, number=number, total=total, place=place)
+    if at is not None:
+        mark(exc, step=at.step, number=at.number, total=at.total)
+    mark(exc, place=place)
     return exc
 
 

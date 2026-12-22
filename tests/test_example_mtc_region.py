@@ -10,6 +10,7 @@ import pytest
 import yaml
 
 from choicegraph.core import extends
+from choicegraph.core.expected import Solve
 from choicegraph.core.graph import describe
 from choicegraph.core.project_decl import ProjectDecl
 
@@ -72,6 +73,39 @@ def test_transit_is_left_out_unless_asked_for(tmp_path):
     assert "aequilibrae.transit" in run
     assert [steps[s].options["with"]["scale"] for s in ("assign", "transit_assign")] == [57.5, 57.5]
     assert all("transit" in steps[s].options["with"] for s in ("assign", "free_flow"))
+
+
+def _priced(tmp_path: Path, method: str | None) -> Path:
+    where = tmp_path / "data", tmp_path / "links.parquet", tmp_path / "skims"
+    return build.make_project(tmp_path / str(method), *where, 57.5, shadow_pricing=method)
+
+
+def test_shadow_pricing_is_left_out_unless_a_method_is_asked_for(tmp_path):
+    def steps(method):
+        made = yaml.safe_load((_priced(tmp_path, method) / "project.yaml").read_text())["steps"]
+        return {k: v for k, v in made.items() if k.startswith("activitysim.")}
+
+    assert steps(None) == {}
+    for method in build.SHADOW_PRICING:
+        assert sorted(steps(method)) == ["activitysim.school_location", "activitysim.workplace_location"]
+        assert {s["shadow_pricing"]["method"] for s in steps(method).values()} == {method}
+    with pytest.raises(SystemExit, match="'ctramp': choose one of expected, simulation, daysim"):
+        _priced(tmp_path, "ctramp")
+
+
+@pytest.mark.parametrize("method", [None, *build.SHADOW_PRICING])
+def test_the_location_steps_take_the_settings_of_the_method(tmp_path, method):
+    """The settings the starter's method has and this one hasn't are taken out, so the step takes the rest."""
+    packages = ProjectDecl.load(_priced(tmp_path, method)).declarations().packages
+    steps = {s.label: s for s in packages["activitysim"].steps}
+    for name in ("school_location", "workplace_location"):
+        given = steps[name].options.get("shadow_pricing")
+        if method is None:
+            assert given is None
+        elif method == "expected":
+            assert Solve.parse(given, name).max_iterations > 10
+        else:
+            assert given == {"method": method, "max_iterations": 10, "fail_threshold": 1}
 
 
 def test_the_run_keeps_the_reasons_of_the_household_to_explain(tmp_path):

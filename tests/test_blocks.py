@@ -315,7 +315,8 @@ def test_a_run_in_blocks_saves_to_the_run_folder_and_does_the_sums_and_the_step_
     project = city_project(tmp_path)
     assert main(["run", str(project), "--workers", "2", "-q", "--no-compile"]) == 0
     said = capsys.readouterr().out
-    assert "combine: travel.note" in said and "in 2 blocks, 2 at once" in said
+    assert "combine: travel.note" not in said and "in 2 blocks, 2 at once" in said
+    assert "combine: travel.note" in (project / "runs" / "base" / "run.log").read_text()  # the plan is a detail
     note = project / "runs" / "base" / "note.txt"
     assert note.exists() and len(note.read_text().split()) == 1
 

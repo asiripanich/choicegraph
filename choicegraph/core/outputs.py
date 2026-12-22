@@ -54,6 +54,7 @@ import polars as pl
 from ..narrow import wide_type
 from ..spec import SpecError
 from .layout import Layout
+from .progress import counted
 from .reasons import ROOT, link_path, partitioned_entities
 
 if TYPE_CHECKING:
@@ -422,7 +423,7 @@ def write_tables(
         scratch.mkdir()
         files[spec["file"]] = []
     split = [s for s in specs if s["table"] in chunks.ids and chunks.n > 1]
-    for c in range(chunks.n if split else 0):
+    for c in counted(range(chunks.n if split else 0)):
         part = chunks.project(project, c)
         for spec in split:
             _write_part(chunk_frame(part, spec["table"], spec, sums), folder, spec, files)

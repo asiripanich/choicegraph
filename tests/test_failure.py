@@ -1,14 +1,17 @@
 """A run that fails says where: the block or phase, the step, and the line of the project's own Python (core.failure)."""
 
+import contextlib
 import json
 import os
 import re
+import signal
 
+import polars as pl
 import pytest
 from citydata import copy_city, copy_loop
 
 from choicegraph.cli import main
-from choicegraph.core import failure
+from choicegraph.core import failure, interrupt
 from choicegraph.core.project import Project
 from choicegraph.core.team import PLACE, Job, TeamError, run_alone
 
@@ -63,10 +66,43 @@ def test_ctrl_c_ends_a_run_with_one_line(city, capsys, monkeypatch):
     assert json.loads((city / "runs" / "base" / "run.json").read_text())["status"] == "stopped"
 
 
+@pytest.mark.parametrize("pressed, code, status", [(True, 130, "stopped"), (False, 1, "failed")])
+def test_a_panic_of_polars_is_a_failure_and_after_ctrl_c_the_interrupt(
+    city, monkeypatch, capsys, pressed, code, status
+):
+    """Polars can raise its PanicException, no Exception, in place of the KeyboardInterrupt."""
+
+    def panics(*args, **kwargs):
+        with contextlib.suppress(KeyboardInterrupt):
+            if pressed:
+                signal.raise_signal(signal.SIGINT)
+        raise pl.exceptions.PanicException("Python function failed")
+
+    monkeypatch.setattr(Project, "simulate", panics)
+    assert main(["run", str(city), *OPT]) == code
+    assert json.loads((city / "runs" / "base" / "run.json").read_text())["status"] == status
+    assert ("Python function failed" in capsys.readouterr().out) == (not pressed)
+
+
+def test_a_ctrl_c_that_a_library_loses_stops_the_run_at_the_next_step(city):
+    break_step(
+        city,
+        "make_tours",
+        "with __import__('contextlib').suppress(KeyboardInterrupt): __import__('signal').raise_signal(2)",
+    )
+    before = signal.getsignal(signal.SIGINT)
+    assert main(["run", str(city), *OPT]) == 130
+    folder = city / "runs" / "base"
+    assert json.loads((folder / "run.json").read_text())["status"] == "stopped"
+    log = (folder / "run.log").read_text()
+    assert "make_tours" in log and "tour_mode" not in log[log.index("make_tours") :]
+    assert signal.getsignal(signal.SIGINT) is before and not interrupt.asked()
+
+
 def _dies(rank, size, job, team):
     from choicegraph.core import progress
 
-    progress._working["tell"](("travel.accessibility", 2, 9))
+    progress._working["tell"](progress.At("travel", "accessibility", 2, 9, 0.0))
     os._exit(3)
 
 

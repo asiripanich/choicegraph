@@ -33,8 +33,10 @@ from typing import TYPE_CHECKING
 
 import polars as pl
 
+from .board import Board
 from .blocks import (
     BLOCKS,
+    COMBINE,
     OD_WHY,
     ONCE,
     SHARED,
@@ -50,7 +52,7 @@ from .blocks import (
 )
 from .decl import OD_MATRICES
 from .matrices import OdMatrices
-from .merge import merge_steps
+from .merge import merge_steps, read_steps
 from .progress import memory
 from .progress import PeakWatch
 from .team import PLACE, Job, run_alone, run_team, threads_for
@@ -211,7 +213,7 @@ def _frame(rows: list[dict]) -> pl.DataFrame:
 
 
 def _csv(path: Path) -> pl.DataFrame | None:
-    return pl.read_csv(path, try_parse_dates=True) if path.exists() else None
+    return read_steps(path) if path.exists() else None
 
 
 def _take(looped: Looped, saves: list[Path], steps: Path | None = None) -> None:
@@ -232,7 +234,7 @@ def _take(looped: Looped, saves: list[Path], steps: Path | None = None) -> None:
         looped.steps.append(frame)
 
 
-def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, saving: bool, say) -> Outcome:
+def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, saving: bool, board: Board) -> Outcome:
     """Run the plan's loop pass by pass, then what is left of the run (core.blocks.run calls this when the
     plan has a loop that runs in blocks)."""
     from .combine import finish
@@ -262,13 +264,13 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
 
     shared = folder / "shared"
     procs = plan.shared_processes(at_once, blocks)  # the shared phase of each pass: a process each, or one
-    say("-> before the loop, together")
+    board.phase("before the loop", len(plan.steps_in(SHARED, "before")), ", together")
     t = time.perf_counter()
     with PeakWatch() as watch:
-        first = run_alone(replace(job, extra={**job.extra, PLACE: "before the loop"}), _shared)
+        first = run_alone(replace(job, extra={**job.extra, PLACE: "before the loop"}), _shared, board=board)
     seconds["before the loop"] = round(time.perf_counter() - t, 1)
     keep("shared", watch.peak)
-    say(f"before the loop done in {seconds['before the loop']} s ({first['steps']} steps)")
+    board.say(f"before the loop done in {seconds['before the loop']} s ({first['steps']} steps)")
     _take(looped, [shared])
     job.extra.update(skip_total=first["skip_total"])
     looped.versions = first["versions"]
@@ -296,7 +298,7 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
         rows_last = 0
         # ---- the shared phase
         if shared_steps:
-            say(f"-> pass {k}, shared")
+            board.phase(f"pass {k}, shared", len(shared_steps))
             t = time.perf_counter()
             dest = pass_base / "shared_steps"
             inner = {**here, "removed": sorted(looped.skipped_ids), "source": str(source), "dest": str(dest)}
@@ -311,16 +313,16 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
             )
             with PeakWatch() as watch:
                 if procs == 1:
-                    got = run_alone(task, _shared_pass)
+                    got = run_alone(task, _shared_pass, board=board)
                 else:
-                    got = _together(run_team(procs, task, _shared_pass, env=threads_for(procs)))
+                    got = _together(run_team(procs, task, _shared_pass, env=threads_for(procs), board=board))
             firsts = shared_folders(pass_base, procs, "shared_steps")
             source = [str(p) for p in firsts] if procs > 1 else str(dest)
             shadow = firsts[0]  # every process works out the same prices: the next pass reads process 0's
             record["shared"] = (round(time.perf_counter() - t, 1), watch.peak)
             seconds["shared"] += record["shared"][0]
             keep("shared", watch.peak)
-            say(f"pass {k}, shared done in {record['shared'][0]} s")
+            board.say(f"pass {k}, shared done in {record['shared'][0]} s")
             looped.skipped_ids |= set(got["skipped_ids"])
             rows_last += got["rows"]
             _take(looped, firsts, pass_base / "steps-shared" if procs > 1 else None)
@@ -328,7 +330,7 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
         saves = [Path(p) for p in source] if isinstance(source, list) else [Path(source)]
         results = []
         if inside:
-            say(f"-> pass {k}, blocks")
+            board.phase(f"pass {k}, blocks", len(inside))
             t = time.perf_counter()
             block = {
                 **here,
@@ -351,7 +353,7 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
                         folder=str(pass_base),
                         extra={**job.extra, "skipped": len(looped.skipped_ids), "block": block},
                     ),
-                    say,
+                    board,
                     label=f"pass {k}, ",
                 )
             saves = [block_folder(pass_base, r) / "save" for r in range(blocks)]
@@ -363,7 +365,7 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
                 rows_last += r["rows"]
             _take(looped, saves, pass_base / "steps")
         # ---- once a pass, for the whole region
-        say(f"-> pass {k}, once")
+        board.phase(f"pass {k}, once", len(once))
         t = time.perf_counter()
         inner = {
             **here,
@@ -374,7 +376,9 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
             "once": [(s.package, s.index) for s in once],
         }
         with PeakWatch() as watch:
-            got = run_alone(replace(job, extra={**job.extra, "inside": inner, PLACE: f"pass {k}, once"}), _once)
+            got = run_alone(
+                replace(job, extra={**job.extra, "inside": inner, PLACE: f"pass {k}, once"}), _once, board=board
+            )
         msa = got["msa"]
         record["once a pass"] = (round(time.perf_counter() - t, 1), watch.peak)
         seconds["once a pass"] += record["once a pass"][0]
@@ -390,7 +394,7 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
         record["seconds"] = round(time.perf_counter() - began, 1)
         looped.passes.append(record)
         change = got["row"]["demand_change"]
-        say(
+        board.say(
             f"pass {k} done in {record['seconds']} s"
             + ("" if change is None else f", demand changed {change:.2%}")
             + (", the demand has settled" if done else "")
@@ -400,7 +404,7 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
     before = [shared] + (shared_folders(last, procs, "shared_steps") if shared_steps else [])
     # ---- the steps after the loop, in blocks again, from the last pass's saves
     if tail:
-        say("-> after the last pass, blocks")
+        board.phase("after the last pass, blocks", len(tail) + len(plan.steps_in(COMBINE, "after")))
         t = time.perf_counter()
         firsts = shared_folders(last, procs, "shared_steps")
         if inside:
@@ -429,7 +433,7 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
                     folder=str(folder / "tail"),
                     extra={**job.extra, "skipped": len(looped.skipped_ids), "block": block},
                 ),
-                say,
+                board,
                 label="after the loop, ",
             )
         seconds["blocks"] += round(time.perf_counter() - t, 1)
@@ -442,10 +446,21 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
             rows_last += r["rows"]
         _take(looped, saves, folder / "tail" / "steps")
     # ---- the combine phase
-    say("-> combine")
+    board.phase("combine", len(plan.in_phase(COMBINE)))
     t = time.perf_counter()
     with PeakWatch() as watch:
-        finish(folder, job, plan, first, results, saving, before=before, saves=saves, looped=looped)
+        finish(
+            folder,
+            job,
+            plan,
+            first,
+            results,
+            saving,
+            before=before,
+            saves=saves,
+            looped=looped,
+            tell=lambda at: board.tell("", at),
+        )
     seconds["combine"] = round(time.perf_counter() - t, 1)
     keep("combine", watch.peak)
     seconds = {k_: round(v, 1) for k_, v in seconds.items()}
