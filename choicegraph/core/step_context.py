@@ -529,6 +529,11 @@ class StepContext:
             self.contract.columns_of(entity, df, self.project.declarations.entities[entity].key, "attaches")
         self.project.attach(entity, df)
 
+    def keep_columns(self, model: ChoiceModel, keys, values: dict) -> None:
+        """Keep columns of the choosers of `model` that a kind computed with its choice (a logsum), for the rows
+        `keys`: a column the table declares is stored in it, any other is kept for the run."""
+        self.project._keep(model, keys, values)
+
     def timetable(self, owner: str, alternatives: str) -> Timetable:
         """The time windows of `owner` (e.g. persons) over the start-end table
         `alternatives` (e.g. tdd_alts): the windows scheduling models fill and read. A

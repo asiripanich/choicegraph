@@ -34,9 +34,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.core.choice import ChoiceResult
-from choicegraph.core.extensions import Kind, never
-from choicegraph.spec import SpecError
+from choicegraph.extend import ChoiceResult, Kind, SpecError, never
 
 _OPTS = {"first_hour": 5, "max_iterations": 1, "relative": False}
 

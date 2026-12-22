@@ -367,13 +367,13 @@ def call_inputs(call, shadow, term=as_terms) -> dict:
         path = Path(folder) / f"{name}.parquet"
         saved = pl.read_parquet(path) if path.exists() else None
     if saved is None or not saved.height:
-        call._note(
+        call.note(
             f"{name} asks for shadow prices and the run has none yet; "
             f"it has its utilities computed without them (shadow=None says so)"
         )
         return {}
     if "simulation" in saved["method"].unique().to_list():
-        call._note(
+        call.note(
             f"{name} used shadow_pricing: simulation, which moves some choosers again on streams of their own; "
             f"the call computes utilities for every chooser on the first sample and the final prices, so it is not their last choice"
         )

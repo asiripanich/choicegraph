@@ -30,9 +30,7 @@ from typing import Any
 import numpy as np
 import polars as pl
 
-from choicegraph.core.choice import ChoiceResult
-from choicegraph.core.extensions import Kind
-from choicegraph.spec import SpecError
+from choicegraph.extend import ChoiceResult, Kind, SpecError
 
 __all__ = ["KINDS", "solve_shift"]
 

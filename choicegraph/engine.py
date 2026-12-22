@@ -226,7 +226,7 @@ def _not_numbers(df: pl.DataFrame, cells: list[str]) -> str:
     return f"{', '.join(bad[:3])}{more}; every value and alternative cell is a number or blank" if bad else ""
 
 
-def _as_coef_table(coefficients) -> pl.DataFrame:
+def as_coef_table(coefficients) -> pl.DataFrame:
     if isinstance(coefficients, pl.DataFrame):
         return _normalise_coefs(coefficients)
     if isinstance(coefficients, dict):
@@ -793,7 +793,7 @@ def _compile_model(
         if not spec.coefficients:
             raise SpecError(f"{spec.name}: no coefficients given and none named in the spec")
         coefficients = spec.coefficients
-    table = _as_coef_table(coefficients)
+    table = as_coef_table(coefficients)
     have = set(table["name"].to_list())
     missing = sorted(needed - have)
     if missing:
@@ -2128,7 +2128,7 @@ class BoundModel:
         """Inclusive values for every node (alternatives and nests)."""
         nests, roots = self._tree()
         iv = {a: U[:, j] for j, a in enumerate(self.alt_names)}
-        root = _logsumexp(np.stack([self._visit(r, iv, nests) for r in roots], 1))
+        root = logsumexp(np.stack([self._visit(r, iv, nests) for r in roots], 1))
         return iv, root, nests, roots
 
     # Recursion goes through methods, not nested functions: a recursive closure
@@ -2140,13 +2140,13 @@ class BoundModel:
             return iv[name]
         nest: Nest = nests[name]
         mu = self._coef(nest.scale)
-        iv[name] = mu * _logsumexp(np.stack([self._visit(m, iv, nests) for m in nest.members], 1) / mu[:, None])
+        iv[name] = mu * logsumexp(np.stack([self._visit(m, iv, nests) for m in nest.members], 1) / mu[:, None])
         return iv[name]
 
     def logsums(self, shadow: bool = True) -> np.ndarray:
         """Logsum per chooser. shadow=False strips shadow prices from it (appraisal)."""
         U = self.utilities(shadow)
-        return self._inclusive(U)[1] if self.spec.nests else _logsumexp(U)
+        return self._inclusive(U)[1] if self.spec.nests else logsumexp(U)
 
     def probabilities(self) -> np.ndarray:
         return self.probabilities_and_logsums()[0]
@@ -2156,7 +2156,7 @@ class BoundModel:
         inclusive values."""
         U = self.utilities()
         if not self.spec.nests:  # every alternative under the root: one pass, not one per column
-            lse = _logsumexp(U)
+            lse = logsumexp(U)
             with np.errstate(invalid="ignore"):
                 return np.nan_to_num(np.exp(U - lse[:, None])), lse
         iv, root, nests, roots = self._inclusive(U)
@@ -2323,7 +2323,7 @@ class BoundModel:
         return pl.DataFrame(rows)
 
 
-def _logsumexp(a: np.ndarray) -> np.ndarray:
+def logsumexp(a: np.ndarray) -> np.ndarray:
     m = np.max(a, axis=1)
     safe = np.where(np.isfinite(m), m, 0.0)
     with np.errstate(divide="ignore"):

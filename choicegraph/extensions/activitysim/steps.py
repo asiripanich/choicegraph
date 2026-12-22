@@ -26,8 +26,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from choicegraph.core.extensions import ExtensionStep
-from choicegraph.spec import SpecError
+from choicegraph.extend import ExtensionStep, SpecError
 
 from . import disaggregate, escorting, external, matrices, summaries, trips, vehicles
 from .tables import WRITE_TABLES

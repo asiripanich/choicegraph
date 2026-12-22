@@ -1,0 +1,87 @@
+"""What an extension imports: the one supported place for code that adds a kind of model step or a `use:` step.
+
+    from choicegraph.extend import ChoiceResult, Kind, SpecError, never
+
+The other modules of choicegraph may change without notice. The shipped extensions and the example
+(`examples/own_code/cg_av`) import from here alone, and a test keeps it so: a name an extension needs that is
+missing here is added here.
+
+- Declare: `Kind`, `never`, `ExtensionStep`, `SpecError` (the project's files are wrong), `DataError` (its data is).
+- Run a step: `StepContext`, `ChoiceResult`, `METHOD`, `combine`, `extension_model`, `Layout` (the run folder).
+- Draw: `RandomStreams`, `StepStream`, `alt_keys`, `pick`, `pick_counts`, `pick_with_errors`.
+- Compute utilities in a way of its own: `compile_model`, `CompiledModel`, `BoundModel`, `DataContext`, `check_bind`,
+  `as_coef_table`, `logsumexp`, `apply_numpy`, `row_chunks`, `WORKING_COPIES`, `KEY_ROWS`, `SAMPLE_KEY`, `widen`.
+- Read a spec format of its own (`SPEC_TYPES`): `ExtensionModel`, `ChoiceModel`, `load_spec`, `read_spec_yaml` (a model's file
+  without the step's settings), `read_yaml`, and the schema pieces `obj`, `described`, `STR`, `INT`, `BOOL`.
+- Meet a target or a capacity: `ShadowPrices`, `same_targets`, `Solve`, and the module `expected`.
+- Read expressions and write files: the modules `expr` and `outputs`, and `write_omx`.
+"""
+
+from ._yaml import read_spec_yaml, read_yaml
+from .core import expected, expr, outputs
+from .core.capacity import Solve
+from .core.choice import METHOD, WORKING_COPIES, ChoiceModel, ChoiceResult, ExtensionModel, row_chunks
+from .core.extensions import ExtensionStep, Kind, extension_model, never
+from .core.layout import Layout
+from .core.rounds import combine
+from .core.step_context import StepContext
+from .core.store import KEY_ROWS
+from .data import DataContext, DataError
+from .engine import SAMPLE_KEY, BoundModel, CompiledModel, as_coef_table, check_bind, compile_model, logsumexp
+from .expressions import apply_numpy
+from .narrow import widen
+from .rng import RandomStreams, StepStream, alt_keys, pick, pick_counts, pick_with_errors
+from .schema import BOOL, INT, STR, described, obj
+from .shadow import ShadowPrices, same_targets
+from .skimstore import write_omx
+from .spec import SpecError, load_spec
+
+__all__ = [
+    "BOOL",
+    "INT",
+    "KEY_ROWS",
+    "METHOD",
+    "SAMPLE_KEY",
+    "STR",
+    "WORKING_COPIES",
+    "BoundModel",
+    "ChoiceModel",
+    "ChoiceResult",
+    "CompiledModel",
+    "DataContext",
+    "DataError",
+    "ExtensionModel",
+    "ExtensionStep",
+    "Kind",
+    "Layout",
+    "RandomStreams",
+    "ShadowPrices",
+    "Solve",
+    "SpecError",
+    "StepContext",
+    "StepStream",
+    "alt_keys",
+    "apply_numpy",
+    "as_coef_table",
+    "check_bind",
+    "combine",
+    "compile_model",
+    "described",
+    "expected",
+    "expr",
+    "extension_model",
+    "load_spec",
+    "read_spec_yaml",
+    "read_yaml",
+    "logsumexp",
+    "never",
+    "obj",
+    "outputs",
+    "pick",
+    "pick_counts",
+    "pick_with_errors",
+    "row_chunks",
+    "same_targets",
+    "widen",
+    "write_omx",
+]
