@@ -102,6 +102,7 @@ from choicegraph.extend import (
     compile_model,
     described,
     load_spec,
+    named_file,
     logsumexp,
     obj,
     pick,
@@ -246,11 +247,11 @@ def _parse_option(raw, alts, where: str) -> GroupOption | None:
     return GroupOption(str(raw["label"]), raw.get("requires"), raw.get("member_model"), tuple(terms), skip)
 
 
-def load_joint_spec(path: str | Path) -> JointSpec:
+def load_joint_spec(path: str | Path, folders: tuple[Path, ...] = ()) -> JointSpec:
     path = Path(path)
     spec = parse_joint_spec(read_spec_yaml(path))
     if spec.coefficients:
-        object.__setattr__(spec, "coefficients", str((path.parent / spec.coefficients).resolve()))
+        object.__setattr__(spec, "coefficients", str(named_file(path, spec.coefficients, folders)))
     return spec
 
 
@@ -317,17 +318,17 @@ class JointModel(ExtensionModel):
         return self.member.choosers
 
     @classmethod
-    def load(cls, path: Path) -> JointModel:
-        spec = load_joint_spec(path)
+    def load(cls, path: Path, folders: tuple[Path, ...] = ()) -> JointModel:
+        spec = load_joint_spec(path, folders)
 
         def part(ref, key):
-            file = path.parent / ref
+            file = named_file(path, ref, folders)
             if file.suffix not in (".yaml", ".yml") or not file.exists():
                 raise SpecError(
                     f"{spec.name}: {key} names a spec file beside {path.name}, "
                     f"e.g. {key}: cdap_indiv.yaml; {ref!r} is not one"
                 )
-            return load_spec(file)
+            return load_spec(file, folders=folders)
 
         member = part(spec.member_model, "member_model")
         overflow = part(spec.overflow_model, "overflow_model") if spec.overflow_model else None

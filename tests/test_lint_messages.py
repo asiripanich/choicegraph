@@ -48,6 +48,24 @@ def test_a_misspelt_column_points_at_the_spec_with_the_nearest_name(city):
     assert problem.endswith("which persons does not declare; did you mean 'has_transit_pass'?")
 
 
+def test_a_link_the_choosers_do_not_have_names_the_one_that_has_the_column(city):
+    spec = city / "packages" / "travel" / "models" / "tour_mode.yaml"
+    line = _edit(spec, "(hh.cars == 1)", "(home.cars == 1)")
+    problem = _only(city)
+    assert f"tour_mode.yaml:{line}: " in problem
+    assert problem.endswith("reads home.cars, but no link from tours is called 'home'; write hh.cars or household.cars")
+
+
+def test_the_short_name_of_a_table_the_choosers_do_not_reach_is_a_problem(tmp_path):
+    city = copy_city(tmp_path / "city", "travel", "landuse")
+    # firms choose here, and no link leads from a firm to a household, though households are called hh
+    _edit(
+        city / "packages" / "landuse" / "models" / "firm_relocation.yaml", "utilities:", "utilities:\n- 0.1 * hh.cars"
+    )
+    problem = _only(city)
+    assert "reads hh.cars, but no link from firms is called 'hh'; they reach building, parcel" in problem
+
+
 def test_a_misspelt_key_in_package_yaml_is_the_only_problem(city):
     package = city / "packages" / "travel" / "package.yaml"
     (city / "constants.yaml").write_text("unread: 3\n")

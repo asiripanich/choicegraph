@@ -45,7 +45,7 @@ from ..kernel_report import collecting
 from ..narrow import narrow_frame
 from ..rng import RandomStreams
 from ..engine import SAMPLE_KEY
-from ..spec import ChoiceModel, SpecError, load_sample_spec, load_spec
+from ..spec import ChoiceModel, SpecError, load_logsum_spec, load_sample_spec
 from ..timetable import Timetable
 from .rounds import Chain, combine, inside_timetable, owner_link, run_rounds, timetable_for
 from .choice import (
@@ -108,9 +108,8 @@ KINDS = ("micro", "fractional")
 
 
 def _overlay_coefficients(model: ChoiceModel | EntityChoice | ExtensionModel, pkg: PackageDecl, spec_path: str) -> None:
-    """A project may replace only an extension's coefficients: the file with the
-    same relative path in an earlier folder of the package wins, or some of its rows (core.coefficient_rows)."""
-    if len(pkg.roots) < 2 and not pkg.changed:
+    """The specs read the coefficients files whose rows the project changes (core.coefficient_rows)."""
+    if not pkg.changed:
         return
     specs: list
     if isinstance(model, ExtensionModel):
@@ -121,7 +120,7 @@ def _overlay_coefficients(model: ChoiceModel | EntityChoice | ExtensionModel, pk
         if not spec.coefficients:
             continue
         rel = pkg.relative(spec_path).parent / Path(spec.coefficients).name
-        found = pkg.changed.get(rel) or pkg.find(rel)
+        found = pkg.changed.get(rel)
         if found is not None:
             object.__setattr__(spec, "coefficients", str(found.resolve()))
 
@@ -142,7 +141,7 @@ def _logsum_models(model, pkg: PackageDecl, constants: Constants, seen: tuple[st
     for name, path in model.logsums.items():
         if name in seen:
             raise SpecError(f"{model.name}: logsums go round in a loop through {name}")
-        sub = load_spec(path, name=name)  # one spec may serve two logsums (to and from a stop)
+        sub = load_logsum_spec(model, name)
         _overlay_coefficients(sub, pkg, path)
         overlay_constants(sub, constants)
         out[name] = compile_any(sub, _logsum_models(sub, pkg, constants, (*seen, model.name)))

@@ -141,7 +141,9 @@ mostly one list can name it in `rest`: the file's other keys are then that setti
 A model that a spec cannot list alternatives for, a household's whole day, is a class of
 `choicegraph.extend.ExtensionModel`. The module lists them in `SPEC_TYPES`, a spec names one with
 `type: <extension>.<type>`, and a kind runs it (so `kind:` is required). The class loads and compiles the
-spec and tells lint and the graph what it reads. The activitysim extension's `type: activitysim.joint` is the
+spec and tells lint and the graph what it reads. Its `load(path, folders)` gets the folders of the spec's package,
+nearest first: find each file the spec names with `named_file(path, name, folders)`, so that a project can hold its own
+copy of one of them. The activitysim extension's `type: activitysim.joint` is the
 example, in `choicegraph/extensions/activitysim/joint.py`.
 
 ## A package inside an extension

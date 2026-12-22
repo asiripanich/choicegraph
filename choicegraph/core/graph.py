@@ -37,12 +37,13 @@ from ..spec import (
     SpecError,
     is_constant_name,
     load_sample_spec,
-    load_spec,
+    load_logsum_spec,
     reuse_loaded_specs,
 )
 from .._near import near
 from .._yaml import NOT_YAML
 from ..schema import NO_FORM
+from ..utility_plan import GIVEN_NS
 from ..yaml_lines import at_file, shown
 from . import expr as cexpr
 from .constants import Constants
@@ -613,7 +614,7 @@ def _sub_specs(model) -> list[tuple[ChoiceModel, str]]:
     if not isinstance(spec, ChoiceModel):
         return []
     try:
-        subs = [(load_spec(path, name=name), str(path)) for name, path in spec.logsums.items()]
+        subs = [(load_logsum_spec(spec, name), str(path)) for name, path in spec.logsums.items()]
         return subs + ([(load_sample_spec(spec), str(spec.sample.spec))] if spec.sample else [])
     except (SpecError, OSError, KeyError, TypeError, ValueError):
         return []  # reported where the model is checked
@@ -1120,12 +1121,12 @@ def _check_logsums(g, decl, t: Touched, where, model: ChoiceModel, made, aliases
     _note_utilities_without_kernel(g, where, model)
     for name in sorted(wanted - set(model.logsums)):
         g.report(f"{where} {model.name}: reads logsum.{name}; name its spec under logsums:")
-    for name, path in model.logsums.items():
+    for name in model.logsums:
         if name in seen:
             g.report(f"{where} {model.name}: logsums go round in a loop through {name}")
             continue
         try:
-            sub = load_spec(path, name=name)
+            sub = load_logsum_spec(model, name)
         except (SpecError, OSError, KeyError, TypeError, ValueError) as exc:
             g.report(f"{where} {model.name}: logsums: {name}: {exc}")
             continue
@@ -1289,16 +1290,24 @@ def _ns_entity(model: ChoiceModel, ns: str, aliases: dict[str, str], decl: Decla
     a vehicle, by the link vehicles.household (through any number of one-target links)."""
     if ns == "chooser":
         return model.choosers
-    if ns in aliases:
-        return aliases[ns]
     if ns in ZONE_NS:
         return "zones"
     if ns == "alt":
         return model.alternatives_from
-    if decl is not None and model.choosers in decl.entities:
+    if decl is not None and model.choosers in decl.entities:  # as a run finds them: a link that is not there has none
         reached = relations_of(decl, model.choosers).get(ns)
         return None if reached is None else reached[0]
-    return None
+    return aliases.get(ns)
+
+
+def _no_link(decl: Declarations, chooser: str, ref: Ref) -> str:
+    """What to say of hh.cars when no link from the choosers is called hh, with the links that have the column."""
+    reached = relations_of(decl, chooser)
+    have = sorted(ns for ns, (entity, _) in reached.items() if ref.name in _known(decl, entity))
+    if have:
+        return f"no link from {chooser} is called {ref.ns!r}; write {' or '.join(f'{ns}.{ref.name}' for ns in have)}"
+    links = f"; they reach {', '.join(sorted(reached))}" if reached else ""
+    return f"no link from {chooser} is called {ref.ns!r}{links}"
 
 
 def _check_codes(g, decl: Declarations, where, model: ChoiceModel, aliases) -> None:
@@ -1321,6 +1330,11 @@ def _check_named_refs(g, decl, t: Touched, where, model: ChoiceModel, refs, made
         entity = _ns_entity(model, r.ns, aliases, decl)
         if entity is None and r.ns in SKIM_NS:
             t.read("skims", [r.skim])
+        elif entity is None and r.ns not in ("alt", *GIVEN_NS) and model.choosers in decl.entities:
+            line = _read_at(str(r), g.spec_files.get(t.step, ()))
+            g.report(
+                f"{where} {model.name}: {line + ': ' if line else ''}reads {r}, but {_no_link(decl, model.choosers, r)}"
+            )
         if entity is None or entity not in decl.entities:
             continue
         t.read(entity, [r.name])

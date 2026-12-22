@@ -73,7 +73,7 @@ class ModelStep(StepDecl):
 
     def load(self) -> Any:
         """The model of its spec, not compiled."""
-        return load_model(*self.spec_key)
+        return load_model(*self.spec_key, folders=self.folders)
 
     def files(self, project: Project) -> list[Path]:
         model, compiled = project.compiled(self)
