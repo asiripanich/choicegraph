@@ -335,6 +335,9 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
                 "source": source,
                 "per_block": False,
                 "stop": min([s.position for s in once], default=lp.last + 1),  # the steps for the whole region wait
+                # The combine phase adds up the sums of the last blocks to run. With steps after the loop, those are not
+                # these, and a summary may read a column those steps make.
+                "sums": not tail,
             }
             with PeakWatch() as watch:
                 results = run_blocks(
