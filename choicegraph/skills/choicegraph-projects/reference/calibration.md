@@ -675,17 +675,18 @@ Measured on a 4 core cloud machine, the MTC region's zones, no shadow pricing, i
 | households | a plain run | work modes (5 shifts, 20 rows, `watch:`) | modes and distance (8 shifts, 26 rows) |
 | --- | --- | --- | --- |
 | 5,000 | 20 s | 37 s, 2 passes | 43 s, 2 passes |
-| 50,000 | 48 s | 122 s, 2 passes, 3.4 GB | 128 s, 2 passes, 4.1 GB |
+| 50,000 | 48 s | 122 s, 2 passes | 130 s, 2 passes, 2.5 GB |
 
 A calibration costs its passes plus the solves, and one run of the steps after the stop. On 50,000 households
 a pass from school location to at-work subtour mode choice took 32 s, and the steps after it 19 s. A solve is
 tens of model calls: the 39 calls of the joint solve on 50,000 households took 33 s. Memory is higher than a
 plain run's (1.0 GB at 50,000 households), because a pass keeps its choice log and the term values of the
-models the targets follow.
+models the targets follow: 2.0 GB for the work modes without `watch:`, 2.5 GB for the joint calibration. One
+pass is held at a time, so more passes take no more memory.
 
 Stopping a pass early saves the steps after the stop once for each pass but the last. With two passes that is
 little: the joint calibration on 50,000 households took 152 s when every pass ran to the end (it also watched
-two summaries then), and 128 s now. `watch:` takes the saving away for a calibration of two passes, because
+two summaries then), and 130 s now. `watch:` takes the saving away for a calibration of two passes, because
 the first pass then runs to the end for the values before: the work modes calibration, which watches all
 tours' modes, took 116 s before and 122 s now. A calibration that needs more passes gains more.
 
