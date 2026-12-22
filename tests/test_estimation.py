@@ -19,12 +19,12 @@ from mtcdata import copy_slice, copy_starter
 HOUSEHOLDS = 300
 
 
-def make_city(at: Path) -> Path:
+def make_city(at: Path, households: int = HOUSEHOLDS) -> Path:
     """The city's travel package, a few hundred households, the mode a column of tours."""
     city = copy_city(at)
     project, package = city / "project.yaml", city / "packages/travel/package.yaml"
     assert "households: 3000" in project.read_text() and "tour_mode.yaml\n" in package.read_text()
-    project.write_text(project.read_text().replace("households: 3000", f"households: {HOUSEHOLDS}"))
+    project.write_text(project.read_text().replace("households: 3000", f"households: {households}"))
     package.write_text(package.read_text().replace("tour_mode.yaml\n", "tour_mode.yaml\n    as: tour_mode\n"))
     return city
 
@@ -304,12 +304,6 @@ def test_reading_an_estimation(tmp_path):
         estimation.read(chain, "modes")
     with pytest.raises(SpecError, match="name a folder"):
         estimation.read(chain, "../modes")
-
-
-def test_the_fit_is_not_there_yet(tmp_path, capsys):
-    city = copy_city(tmp_path / "city")
-    assert main(["estimate", "modes", str(city)]) == 2
-    assert "--bundle-only" in capsys.readouterr().err
 
 
 def test_a_saved_run_is_not_written_over(ran, written, tmp_path):

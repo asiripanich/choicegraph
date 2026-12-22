@@ -141,20 +141,44 @@ def _pair(value, where: str, what: str, open_ends: bool = False) -> tuple:
     return tuple(None if v is None else float(v) for v in value)
 
 
-def parse(raw, where: str, extra_keys: tuple[str, ...] = ()) -> tuple[Parameter, ...]:
+def parse(raw, where: str, extra_keys: tuple[str, ...] = (), move: tuple[float, float] = MOVE) -> tuple[Parameter, ...]:
     """The entries of a `parameters:` list, checked but for the project they are for. `where` names the file and the
     key in messages. extra_keys: more keys an entry may hold for the caller (calibration's `link`); each is kept,
-    as written, in Parameter.extra."""
+    as written, in Parameter.extra. move: that of an entry that gives none."""
     entries = _listed(raw)
     if not entries:
         raise SpecError(
             f"{where}: needs parameters:, the coefficient rows that may change, such as "
             f'- rows: {{tour_mode_choice: "ASC[work/*]"}}'
         )
-    return tuple(_parameter(entry, f"{where}[{i}]", extra_keys) for i, entry in enumerate(entries))
+    return tuple(_parameter(entry, f"{where}[{i}]", extra_keys, move) for i, entry in enumerate(entries))
 
 
-def _parameter(entry, where: str, extra_keys: tuple[str, ...]) -> Parameter:
+def row_patterns(raw: dict, where: str) -> dict[str, tuple[Pattern, ...]]:
+    """model -> its row patterns, from a mapping as `rows:` writes it."""
+    rows = {}
+    for model, patterns in raw.items():
+        found = []
+        for p in _listed(patterns):
+            if isinstance(p, dict) and set(p) == {"re"} and isinstance(p["re"], str) and p["re"]:
+                try:
+                    re.compile(p["re"])
+                except re.error as exc:
+                    raise SpecError(f"{where}.{model}: re: {p['re']!r} is not a regular expression: {exc}") from None
+                found.append(Pattern(p["re"], True))
+            elif isinstance(p, str) and _PATTERN.match(p) is not None:
+                found.append(Pattern(p))
+            else:
+                raise SpecError(
+                    f"{where}.{model}: {p!r} is not a row pattern: name, name[key/key], or {{re: expression}}"
+                )
+        if not found:
+            raise SpecError(f"{where}.{model}: has no row pattern")
+        rows[str(model)] = tuple(found)
+    return rows
+
+
+def _parameter(entry, where: str, extra_keys: tuple[str, ...], move: tuple[float, float]) -> Parameter:
     if not isinstance(entry, dict) or not isinstance(entry.get("rows"), dict) or not entry["rows"]:
         raise SpecError(
             f'{where}: needs rows:, a model and its row patterns, such as rows: {{tour_mode: "asc[*/bus]"}}'
@@ -168,27 +192,7 @@ def _parameter(entry, where: str, extra_keys: tuple[str, ...]) -> Parameter:
             + (f"; did you mean {close[0]!r}?" if close else "")
             + f". An entry takes {', '.join(keys)}"
         )
-    rows = {}
-    for model, patterns in entry["rows"].items():
-        found = []
-        for p in _listed(patterns):
-            if isinstance(p, dict) and set(p) == {"re"} and isinstance(p["re"], str) and p["re"]:
-                try:
-                    re.compile(p["re"])
-                except re.error as exc:
-                    raise SpecError(
-                        f"{where}: rows.{model}: re: {p['re']!r} is not a regular expression: {exc}"
-                    ) from None
-                found.append(Pattern(p["re"], True))
-            elif isinstance(p, str) and _PATTERN.match(p) is not None:
-                found.append(Pattern(p))
-            else:
-                raise SpecError(
-                    f"{where}: rows.{model}: {p!r} is not a row pattern: name, name[key/key], or {{re: expression}}"
-                )
-        if not found:
-            raise SpecError(f"{where}: rows.{model}: has no row pattern")
-        rows[str(model)] = tuple(found)
+    rows = row_patterns(entry["rows"], f"{where}: rows")
     given = entry.get("group", "one")
     group = () if given == "one" else GROUP if given == "each" else tuple(_listed(given))
     if any(g not in GROUP for g in group) or len(set(group)) < len(group):
@@ -197,7 +201,7 @@ def _parameter(entry, where: str, extra_keys: tuple[str, ...]) -> Parameter:
             f"{', '.join(GROUP)} (a number for each value); got {given!r}"
         )
     lo, hi = _pair(
-        entry.get("move", list(MOVE)),
+        entry.get("move", move),
         f"{where}: move:",
         "how far the number may go from the value now, such as [-2, 2]",
     )
@@ -285,6 +289,36 @@ def _range(entry: Parameter, picked: list[Cell]) -> tuple[float, float]:
     return min(lo, 0.0), max(hi, 0.0)
 
 
+class Cells:
+    """The cells of one model's coefficient table, for the row patterns that pick them. Those of a name are found
+    without a look at the others: an import ties hundreds of coefficients, each by its cells."""
+
+    def __init__(self, model: str, table: pl.DataFrame):
+        self.model, self.all = model, cells(model, table)
+        self._by_name: dict[str, list[Cell]] = {}
+        for cell in self.all:
+            for name in {cell.name, *(n.strip() for n in cell.name.split("|"))}:
+                self._by_name.setdefault(name, []).append(cell)
+
+    def pick(self, pattern: Pattern, where: str) -> list[Cell]:
+        """The cells of a pattern; an error that starts with `where` when it picks none."""
+        m = None if pattern.regex else _PATTERN.match(pattern.text)
+        plain = m is not None and not set(m[1]) & set("*?[]|")
+        hit = [c for c in (self._by_name.get(m[1], []) if m and plain else self.all) if _matches(pattern, c)]
+        if hit:
+            return hit
+        near = difflib.get_close_matches(m[1], sorted({c.name for c in self.all}), n=3) if m is not None else []
+        raise SpecError(
+            f"{where}: {pattern.shown!r} is no cell of its coefficients file"
+            + (f"; coefficients like it: {', '.join(near)}" if near else "")
+            + (
+                f". An expression is searched for in a cell written name[key/alternative], such as {self.all[0].written}"
+                if pattern.regex and self.all
+                else ". Write a coefficient as the spec reads it: name[key/alternative]"
+            )
+        )
+
+
 def groups(entries: tuple[Parameter, ...], tables: dict[str, pl.DataFrame]) -> tuple[list[Group], list[str]]:
     """(the groups the entries make, notes on cells left out). tables: for each model they name, its coefficient
     table. Raises SpecError for a model or a pattern that picks nothing, a cell two groups hold, and two entries
@@ -292,8 +326,9 @@ def groups(entries: tuple[Parameter, ...], tables: dict[str, pl.DataFrame]) -> t
     out: list[Group] = []
     notes: list[str] = []
     taken: dict[tuple, str] = {}
+    every: dict[str, Cells] = {}
     for entry in entries:
-        found: dict[tuple, list[Cell]] = {}
+        found: dict[tuple, dict[Cell, None]] = {}  # the cells of each group, in order
         for model, patterns in entry.rows.items():
             if model not in tables:
                 near = difflib.get_close_matches(model, list(tables), n=3)
@@ -301,24 +336,10 @@ def groups(entries: tuple[Parameter, ...], tables: dict[str, pl.DataFrame]) -> t
                     f"{entry.where}: rows.{model}: the run has no model {model} with a coefficients file"
                     + (f"; closest: {', '.join(near)}" if near else "")
                 )
-            table = tables[model]
-            every = cells(model, table)
+            if model not in every:
+                every[model] = Cells(model, tables[model])
             for pattern in patterns:
-                hit = [cell for cell in every if _matches(pattern, cell)]
-                if not hit:
-                    have = sorted(set(table["name"].to_list()))
-                    wanted = None if pattern.regex else _PATTERN.match(pattern.text)
-                    near = difflib.get_close_matches(wanted[1], have, n=3) if wanted is not None else []
-                    raise SpecError(
-                        f"{entry.where}: rows.{model}: {pattern.shown!r} is no cell of its coefficients file"
-                        + (f"; coefficients like it: {', '.join(near)}" if near else "")
-                        + (
-                            f". An expression is searched for in a cell written name[key/alternative], such as "
-                            f"{every[0].written}"
-                            if pattern.regex and every
-                            else ". Write a coefficient as the spec reads it: name[key/alternative]"
-                        )
-                    )
+                hit = every[model].pick(pattern, f"{entry.where}: rows.{model}")
                 off = [c for c in hit if abs(c.value) >= UNAVAILABLE]
                 if off:
                     notes.append(
@@ -329,12 +350,12 @@ def groups(entries: tuple[Parameter, ...], tables: dict[str, pl.DataFrame]) -> t
                     if abs(cell.value) >= UNAVAILABLE:
                         continue
                     key = tuple(getattr(cell, p) for p in entry.group)
-                    if cell not in found.setdefault(key, []):
-                        found[key].append(cell)
+                    found.setdefault(key, {})[cell] = None
         if not found:
             raise SpecError(f"{entry.where}: every cell its rows pick switches an alternative off; nothing can change")
         base = entry.name or "; ".join(f"{m}: {' '.join(p.shown for p in ps)}" for m, ps in entry.rows.items())
-        for key, picked in found.items():
+        for key, those in found.items():
+            picked = list(those)
             name = base if not entry.group else f"{base} {{{', '.join(k or '-' for k in key)}}}"
             for cell in picked:
                 at = (cell.model, cell.name, cell.index, cell.alt)

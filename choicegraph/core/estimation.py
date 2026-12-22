@@ -39,13 +39,14 @@ from .._yaml import read_yaml
 from ..data import DataError
 from ..spec import SpecError
 from ..yaml_lines import key_lines
-from . import bundle, extends, runs
+from . import bundle, estimate, extends, runs
 from .decl import step_names
 from .depends import ALL, Need, stored
 from .extensions import find_kind, package_roots
 from .graph import SystemGraph, describe
 from .inputs import file_columns, need_problems, table_file
 from .model_files import model_files, read_model_files
+from .parameters import Parameter, Pattern, parse
 from .problems import Problem
 from .project_decl import ProjectDecl
 from .step_checks import step_id
@@ -59,7 +60,7 @@ if TYPE_CHECKING:
 
 FOLDER = "estimations"
 FILE = "estimation.yaml"
-KEYS = ("description", "survey", "models")
+KEYS = ("description", "survey", "models", "parameters", "fixed", "min_choosers")
 MODEL_KEYS = ("observed", "weight")
 OUT = "estimation"  # runs/<name>/estimation/<model>/
 _NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*$")
@@ -84,6 +85,9 @@ class Estimation:
     survey: Path
     models: tuple[Wanted, ...]
     description: str | None = None
+    parameters: tuple[Parameter, ...] = ()  # what is fitted (core.estimate)
+    fixed: dict[str, tuple[Pattern, ...]] = field(default_factory=dict)  # model -> the cells that stay
+    min_choosers: int = estimate.MIN_CHOOSERS  # the choices that must ask for more of a number, and for less of it
 
     @property
     def label(self) -> str:
@@ -133,7 +137,20 @@ def read(chain: list[Layer], name: str) -> Estimation:
         raise SpecError(
             f"{where}: models: lists the models to estimate, such as tour_mode_choice: {{observed: tours.tour_mode}}"
         )
-    return Estimation(name, path, folder, tuple(_wanted(m, body, where) for m, body in models.items()), description)
+    wanted = tuple(_wanted(m, body, where) for m, body in models.items())
+    given = raw.get("parameters")
+    entries = parse(given, f"{where}: parameters", move=estimate.NO_LIMIT) if given is not None else ()
+    fixed = estimate.fixed_patterns(raw.get("fixed"), where)
+    labels = [w.model.rpartition(".")[2] for w in wanted]
+    for at, model in [(e.where, m) for e in entries for m in e.rows] + [(f"{where}: fixed", m) for m in fixed]:
+        if model not in labels:
+            raise SpecError(
+                f"{at}: {model} is not under models:" + near(model, labels, f"; they are {', '.join(labels)}")
+            )
+    least = raw.get("min_choosers", estimate.MIN_CHOOSERS)
+    if not isinstance(least, int) or isinstance(least, bool) or least < 1:
+        raise SpecError(f"{where}: min_choosers: is a whole number from 1; got {least!r}")
+    return Estimation(name, path, folder, wanted, description, entries, fixed, least)
 
 
 def _wanted(model: object, body: object, where: str) -> Wanted:
@@ -183,6 +200,7 @@ class Survey:
     draws: list[str] = field(default_factory=list)  # those of them that choose something
     notes: list[str] = field(default_factory=list)  # what the bundles may get wrong
     missing: list[str] = field(default_factory=list)  # files of inputs: and skims: that are not there
+    plan: estimate.Plan | None = None  # what is fitted, once there are no problems
 
     def lines(self) -> list[str]:
         """What it would do, for people."""
@@ -196,6 +214,14 @@ class Survey:
             what = f"{m.choosers}.{m.observed}" + (f" (true: {m.flag})" if m.flag else "")
             weighted = f", weighted by {m.choosers}.{m.weight}" if m.weight else ""
             out.append(f"  {m.model:<{width}}  observed: {what}{weighted}")
+        if self.plan is not None:
+            out += [
+                f"  fits {len(groups)} coefficient{'s' if len(groups) > 1 else ''} of {' and '.join(models)}"
+                for models, groups in self.plan.together()
+            ]
+            if self.plan.missing:
+                out.append(f"  fits nothing of {', '.join(self.plan.missing)}: no parameters: for them")
+            out += [f"  note: {n}" for n in self.plan.notes]
         out += [f"  note: {n}" for n in self.notes]
         return out
 
@@ -328,6 +354,11 @@ def _check(found: Survey, where: dict[str, tuple[str, str]]) -> None:
                     f"must hold; declare it under {table} in the survey project's packages/{m.package}/entities.yaml"
                 )
             )
+    if not found.problems:
+        try:
+            found.plan = estimate.plan(found, project)
+        except SpecError as exc:
+            found.problems.append(Problem(str(exc)))
 
 
 def _listed(project: Project, w: Wanted, package: str, label: str) -> Listed:

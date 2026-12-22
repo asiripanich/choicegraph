@@ -11,7 +11,7 @@ choicegraph run     examples/mtc_small --mode fractional
 choicegraph new     my_project --from mtc              # a project that extends the MTC starter (--copy: with all its files)
 choicegraph copy    tour_mode_choice                   # one step's files, into the project this folder is in
 choicegraph runs                                       # the saved runs of the project this folder is in
-choicegraph estimate mode_2023 --bundle-only            # what a survey's people chose, beside each model's utilities
+choicegraph estimate mode_2023                          # fit coefficients to what a survey's people chose
 choicegraph explain base tour_mode_choice --where household=72220
 choicegraph explain runs/base tour_mode_choice --shares
 choicegraph explain runs/base tour_mode_choice --shares --analytic   # against the model's probabilities
@@ -299,7 +299,7 @@ def _lint_estimation(args) -> int:
         print(line)
     print(
         f"{args.estimation}: no problems (names, links and columns checked; data is not loaded). "
-        f"`choicegraph estimate {args.estimation} --bundle-only` checks each observed choice"
+        f"`choicegraph estimate {args.estimation}` checks each observed choice"
     )
     return 0
 
@@ -313,19 +313,23 @@ def _say_problems(found) -> int:
 
 
 def cmd_estimate(args) -> int:
-    """Write the bundle of every model of an estimation."""
-    from .core import estimation
+    """Write the bundle of every model of an estimation and fit its coefficients to them."""
+    from .core import estimate, estimation, runs
+    from .core.project_decl import ProjectDecl
     from .data import DataError
 
-    if not args.bundle_only:
-        raise SpecError(
-            "estimating coefficients is not built yet; --bundle-only writes what the models compute from the survey, "
-            "beside what its people chose"
-        )
     say_local(args.project)
+    if args.accept:
+        decl = ProjectDecl.load(args.project)
+        for line in estimate.accept(decl, args.name, runs.run_folder(args.project, args.name) / estimation.OUT):
+            print(line)
+        return 0
     found = estimation.survey(args.project, args.name)
     if found.problems:
         return _say_problems(found)
+    if not args.bundle_only:
+        estimate.need_parameters(found)
+        estimate.check_scenario(args.project, args.name)
     for line in found.lines():
         print(line, flush=True)
     try:
@@ -337,7 +341,16 @@ def cmd_estimate(args) -> int:
     empty = [w.model for w in written if not w.written]
     if empty:
         print(f"no chooser could be used for {', '.join(empty)}; the reasons are above and in left_out.parquet")
-    return 1 if empty else 0
+    if empty or args.bundle_only:
+        return 1 if empty else 0
+    lots, scenario = estimate.run(found, args.project, out, say=functools.partial(print, flush=True))
+    print(f"wrote {out / 'report.md'}")
+    if scenario is not None:
+        print(
+            f"wrote {scenario}: run the project with the new values by --scenario {scenario.stem}, or make them its own "
+            f"with `choicegraph estimate {args.name} --accept`"
+        )
+    return 0 if all(lot.converged for lot in lots) else 1
 
 
 def cmd_config(args) -> int:
@@ -761,17 +774,23 @@ def build_parser() -> argparse.ArgumentParser:
         "--estimation",
         metavar="NAME",
         help="check estimations/NAME/estimation.yaml and its survey project instead: that each model can be computed "
-        "alone, and that the survey's files hold what was observed",
+        "alone, that the survey's files hold what was observed, and which coefficients would be fitted",
     )
     lint.set_defaults(fn=cmd_lint)
 
-    es = sub.add_parser("estimate", help="experimental: write what each model computes from a survey (--bundle-only)")
+    es = sub.add_parser("estimate", help="experimental: fit a model's coefficients to what a survey's people chose")
     es.add_argument("name", help="the estimation: estimations/NAME/estimation.yaml")
     es.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
-    es.add_argument(
+    how = es.add_mutually_exclusive_group()
+    how.add_argument(
         "--bundle-only",
         action="store_true",
-        help="write the bundles to runs/NAME/estimation/ and stop; fitting the coefficients is not built yet",
+        help="write what each model computes from the survey to runs/NAME/estimation/ and stop, with nothing fitted",
+    )
+    how.add_argument(
+        "--accept",
+        action="store_true",
+        help="make the values of the last fit the project's own: its rows go under coefficients: in project.yaml",
     )
     es.set_defaults(fn=cmd_estimate)
 
