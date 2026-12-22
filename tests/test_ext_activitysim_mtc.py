@@ -6,6 +6,7 @@ import pytest
 
 import choicegraph
 from choicegraph.core.graph import describe
+from choicegraph.core.steps import ModelStep
 
 MTC = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "mtc"
 
@@ -71,7 +72,7 @@ def test_use_step_takes_the_extensions_definition():
     decl = ProjectDecl.load(MTC)
     steps = {s.label: s for s in decl.declarations(decl.packages).packages["activitysim"].steps}
     step = steps["auto_ownership"]
-    assert step.kind == "model" and step.target.endswith("auto_ownership.yaml")
+    assert isinstance(step, ModelStep) and step.target.endswith("auto_ownership.yaml")
     assert step.options["use"] == "activitysim.auto_ownership"
     assert step.options["as"] == "auto_ownership" and step.options["choosers"] == "households"
     work = steps["workplace_location"]

@@ -34,7 +34,7 @@ from dataclasses import dataclass, field
 import polars as pl
 
 from ..spec import SpecError
-from .decl import OD_MATRICES, Declarations, StepDecl
+from .decl import OD_MATRICES, Declarations
 
 LOG = "log"
 SKIMS = "skims"  # writes: skims.CAR_TIME
@@ -53,6 +53,11 @@ class Contract:
     skims: frozenset[str] = frozenset()  # skims it writes into a skim version
 
     # ------------------------------------------------------------ questions
+    @property
+    def changes(self) -> bool:
+        """Whether it writes anything besides skims: tables, measures or the log."""
+        return bool(self.rows or self.columns or self.links or self.measures or self.log)
+
     def written(self) -> list[str]:
         """The tables it writes, whole or in part (rows, columns or links)."""
         names = [*self.rows, *self.columns, *(link.partition(".")[0] for link in self.links)]
@@ -109,13 +114,6 @@ class Contract:
             raise SpecError(f"{self.where}: records choices in the log; add log under writes: in the step's settings")
 
 
-def contract(decl: Declarations, step: StepDecl, where: str) -> tuple[Contract, list[str]]:
-    """The step's contract and the problems with its names (empty when they all fit)."""
-    label = f"{where} {step.label}" + (f" then {step.options['then']}" if step.kind == "model" else "")
-    named = (step.options.get("reads") or [], step.options.get("writes") or [])
-    return parse(decl, step.package, label, *named, skims=step.kind == "python")
-
-
 def parse(
     decl: Declarations, package: str, label: str, reads: Sequence[str], writes: Sequence[str], skims: bool = False
 ) -> tuple[Contract, list[str]]:
@@ -131,7 +129,7 @@ def parse(
         elif head in decl.entities and rest and "." not in rest:
             named.setdefault(head, set()).add(rest)
         elif head == OD_MATRICES:
-            if not any(st.kind == OD_MATRICES and st.target == rest for p in decl.packages.values() for st in p.steps):
+            if not any(rest in p.matrices for p in decl.packages.values()):
                 problems.append(f"{label}: reads {name}, but no od_matrices step is named {rest!r}")
             whole.add(name)
         else:

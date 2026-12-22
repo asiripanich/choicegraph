@@ -294,7 +294,7 @@ def _tables(out: Path, settings: dict, tables: Tables, written: dict, report: Re
         names.append(str(t.get("tablename") if isinstance(t, dict) else t))
     shipped = _shipped(TABLES_FILE)
     decl = ProjectDecl.load(out).declarations()
-    models = {str(s.label) for p in decl.packages.values() for s in p.steps if s.kind == "model"}
+    models = {str(s.label) for p in decl.packages.values() for s in p.models}
     if given.get("action") == "skip" or not names:  # every table but these
         names = [n for n in shipped if n not in names]
     own = yaml.safe_load((out / "packages/activitysim/entities.yaml").read_text())["entities"]

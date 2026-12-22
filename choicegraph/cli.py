@@ -287,6 +287,7 @@ def _lint_blocks(args, g) -> int:
     """`lint --blocks`: the phase each step runs in under blocks (core.blocks), what that run would refuse, and the blocks
     the memory budget would pick."""
     from .core import blocks, budget
+    from .core.phases import PHASES
     from .core.project import Project
     from .core.project_decl import ProjectDecl
 
@@ -301,7 +302,7 @@ def _lint_blocks(args, g) -> int:
     for line in plan.lines():
         print(f"  {line}")
     for s in plan.steps:
-        print(f"    {blocks.PHASES[s.phase]:18s} {s}" + (f"  ({s.why})" if s.why else ""))
+        print(f"    {PHASES[s.phase]:18s} {s}" + (f"  ({s.why})" if s.why else ""))
     for p in plan.problems:
         print(f"  - {p}")
     decl = ProjectDecl.load(args.project, flow=args.flow, scenario=args.scenario)

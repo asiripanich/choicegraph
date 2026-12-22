@@ -64,7 +64,7 @@ from . import runs
 from .layout import Layout
 from . import state as saved_state
 from .catalog import build_catalog
-from .contract import Contract, contract
+from .contract import Contract
 from .decl import (
     PackageDecl,
     WEIGHT,
@@ -892,7 +892,7 @@ class Project:
         """What a python step or a then: hook may touch, from its reads: and writes:."""
         pkg = self.declarations.packages[step.package]
         where = f"{pkg.name}.steps[{next(i for i, s in enumerate(pkg.steps) if s is step)}]"
-        c, problems = contract(self.declarations, step, where)
+        c, problems = step.contract(self.declarations, where)
         if problems:
             raise SpecError("\n  ".join(problems))
         return c

@@ -4,6 +4,7 @@ string form `- activitysim.school_location` is the same step as `- use: activity
 import pytest
 
 from choicegraph.core.decl import SpecError, load_package
+from choicegraph.core.steps import ModelStep
 
 
 def _package(tmp_path, steps: str, files=("school_location",)):
@@ -18,15 +19,15 @@ def _package(tmp_path, steps: str, files=("school_location",)):
 def test_use_without_spec_reads_the_default_file(tmp_path):
     root = _package(tmp_path, "  - use: activitysim.school_location\n")
     (step,) = load_package(root).steps
-    assert step.kind == "model" and step.label == "school_location"
+    assert isinstance(step, ModelStep) and step.label == "school_location"
     assert step.target == str((root / "models" / "school_location.yaml").resolve())
 
 
 def test_bare_string_is_the_same_step(tmp_path):
     long_form = load_package(_package(tmp_path / "a", "  - use: activitysim.school_location\n")).steps
     short = load_package(_package(tmp_path / "b", "  - activitysim.school_location\n")).steps
-    assert [(s.label, s.kind, _file(s.target)) for s in short] == [
-        (s.label, s.kind, _file(s.target)) for s in long_form
+    assert [(s.label, type(s), _file(s.target)) for s in short] == [
+        (s.label, type(s), _file(s.target)) for s in long_form
     ]
 
 
