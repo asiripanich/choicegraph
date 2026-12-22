@@ -12,6 +12,7 @@ import pytest
 from choicegraph import schema
 from choicegraph._yaml import read_spec_yaml
 from choicegraph.core.decl import SpecError, load_package
+from choicegraph.core.steps import MatricesStep, ModelStep, PythonStep, ShippedStep
 
 PRICED = "model: x\nalternatives_from: zones\nshadow_pricing: {method: simulation, supply: dest.jobs}\n"
 
@@ -27,7 +28,7 @@ def _package(tmp_path, steps: str, files: dict[str, str], name: str = "activitys
 
 
 def _said(steps):
-    return [(s.label, s.kind, s.stage, s.options) for s in steps]
+    return [(s.label, type(s), s.stage, s.options) for s in steps]
 
 
 def test_names_by_stage_are_the_steps_written_in_full(tmp_path):
@@ -74,12 +75,12 @@ def test_a_step_says_what_it_is_when_its_name_is_not_the_extensions(tmp_path):
         },
     )
     steps = load_package(root).steps
-    assert [(s.label, s.kind, s.stage) for s in steps] == [
-        ("accessibility_peak", "model", "accessibility"),
-        ("cars_per_worker", "python", "own"),
-        ("av", "model", "own"),
-        ("od_matrices.trip_matrices", "od_matrices", "own"),  # listed by the matrices' name
-        ("write_tables", "python", "own"),  # a step the extension ships
+    assert [(s.label, type(s), s.stage) for s in steps] == [
+        ("accessibility_peak", ModelStep, "accessibility"),
+        ("cars_per_worker", PythonStep, "own"),
+        ("av", ModelStep, "own"),
+        ("od_matrices.trip_matrices", MatricesStep, "own"),  # listed by the matrices' name
+        ("write_tables", ShippedStep, "own"),  # a step the extension ships
     ]
     assert steps[0].options["use"] == "activitysim.accessibility"
     assert steps[0].target.endswith("models/accessibility_peak.yaml")  # the file is the model's spec
