@@ -36,7 +36,7 @@ A kind runs a model step whose spec and coefficients the project owns. It is a `
 | field | is |
 |---|---|
 | `run(step, model, compiled)` | runs the step and returns the `ChoiceResult` to log, or `None` for a kind that only writes columns |
-| `writes(model, options)` | `{table: [columns or links]}` the kind writes besides its choice (`"*"` for new rows); lint and the graph use it |
+| `writes(model, options)` | what the kind writes besides its choice, as a python step lists it under `writes:` (`["trips", "tours.stops"]`: new rows of trips, and one column of tours); lint checks the names, and the graph shows them |
 | `reads(model, options)` | the same, for what the kind reads that the spec does not name |
 | `chooses` | `False` for a kind that works out columns and chooses nothing (default `True`) |
 | `plain` | `True` when the kind makes one plain choice for each chooser, so `cg.model` can compute utilities for it alone |

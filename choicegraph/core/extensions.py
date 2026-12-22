@@ -47,7 +47,7 @@ the compiled model, and returns the ChoiceResult that the project logs (and appl
 A kind that chooses nothing (zone accessibility, say) writes its columns with
 ``step.attach`` and returns None; the step then logs nothing. It is declared with
 ``chooses=False``, and says which columns it writes, for lint and the graph, with
-``writes(model, options)``, which returns ``{entity: [column, ...]}``.
+``writes(model, options)``, which returns what a step lists under writes: (``["zones.access"]``).
 
 Spec types
 ----------
@@ -134,7 +134,7 @@ GROUP = "choicegraph.packages"
 _BUILTIN = Path(__file__).resolve().parent.parent / "extensions"
 
 
-Touches = Callable[[Any, dict[str, Any]], dict[str, list[str]]]
+Touches = Callable[[Any, dict[str, Any]], list[str]]
 Meets = Callable[[Any, dict[str, Any]], str | None]
 
 
@@ -149,9 +149,9 @@ class Kind:
 
     `run(step, model, compiled)` returns the ChoiceResult to log, or None for a kind
     that only writes columns (then `chooses` is False). `writes(model, options)` and
-    `reads(model, options)` name what the kind touches besides its spec and its choice,
-    as `{entity: [column or link, ...]}` (`"*"` for new rows), given the parsed spec and
-    the step's `with:` options; lint, the graph and key numbering use them. `plain` says
+    `reads(model, options)` list what the kind touches besides its spec and its choice, as a
+    python step's writes: and reads: do (`["trips", "tours.stops"]`: `trips` for new rows of it),
+    given the parsed spec and the step's `with:` options; lint, the graph and key numbering use them. `plain` says
     the kind makes one plain choice per chooser, so `cg.model` may compute utilities for it alone.
 
     `call_inputs(call, shadow)` is for a plain kind that adds terms to the project's spec when it
@@ -201,13 +201,13 @@ class Kind:
             raise SpecError(f"{what} returned {why!r}; it returns the reason households meet, or None")
         return why or ""
 
-    def touches(self, side: str, model: Any, options: dict[str, Any]) -> dict[str, list[str]]:
-        """What the kind says it `reads` or `writes` for this model and these options, or {}
-        when it says nothing. A kind that fails, or answers in the wrong shape, is a spec
+    def touches(self, side: str, model: Any, options: dict[str, Any]) -> list[str]:
+        """What the kind says it `reads` or `writes` for this model and these options, [] when it
+        says nothing. A kind that fails, or answers in the wrong shape, is a spec
         error naming the kind, never silence."""
         says = getattr(self, side)
         if says is None:
-            return {}
+            return []
         what = f"{side}() of kind {self._name!r}"
         try:
             found = says(model, options)
@@ -215,13 +215,9 @@ class Kind:
             raise
         except Exception as exc:  # a kind is the extension's code: report whatever it raised
             raise SpecError(f"{what} failed: {type(exc).__name__}: {exc}") from exc
-        ok = isinstance(found, dict) and all(
-            isinstance(k, str) and isinstance(v, (list, tuple)) and all(isinstance(c, str) for c in v)
-            for k, v in found.items()
-        )
-        if not ok:
-            raise SpecError(f"{what} returned {found!r}; it returns {{entity: [column, ...]}}")
-        return {k: list(v) for k, v in found.items()}
+        if not isinstance(found, (list, tuple)) or not all(isinstance(name, str) for name in found):
+            raise SpecError(f"{what} returned {found!r}; it returns a list of names, as {side}: does (tours.stops)")
+        return list(found)
 
 
 @dataclass(frozen=True)

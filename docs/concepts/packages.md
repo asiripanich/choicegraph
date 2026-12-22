@@ -376,7 +376,7 @@ says tells `graph` and `lint` so, with functions of the step's parsed spec and `
 | field of `Kind` | is |
 |---|---|
 | `run` | `(step, model, compiled)`: the ChoiceResult to log, or `None` for a kind that only writes columns |
-| `writes` | `(model, options)` to `{table: [names]}`: columns and links, or `"*"` for new rows |
+| `writes` | `(model, options)` to the names a python step lists under `writes:`: `tours.stops` for a column or a link, `tours` for new rows |
 | `reads` | the same, for what the kind reads that the spec doesn't name |
 | `chooses` | `False` for a kind that works out columns and chooses nothing (default `True`) |
 | `plain` | `True` for a kind that makes one plain choice per chooser, so `cg.model` can compute utilities for it alone |
@@ -390,7 +390,7 @@ def run(step, model, compiled): ...
 
 
 def writes(model, options):
-    return {"tours": ["*"]}
+    return ["tours"]
 
 
 KINDS = {"my_kind": Kind(run=run, writes=writes, meets=never)}

@@ -139,10 +139,10 @@ def call_inputs(call, shadow):
     return expected.call_inputs(call, shadow, term=shadow_term)
 
 
-def writes(model, options) -> dict[str, list[str]]:
+def writes(model, options) -> list[str]:
     """The columns `keep:` and `logsum_as:` store on the choosers, for lint and the graph."""
     columns = [*(options.get("keep") or {}), *([str(options["logsum_as"])] if options.get("logsum_as") else [])]
-    return {model.choosers: columns} if columns else {}
+    return [f"{model.choosers}.{c}" for c in columns]
 
 
 def meets(model, options: dict) -> str | None:

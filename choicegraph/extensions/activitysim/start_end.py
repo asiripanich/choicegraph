@@ -48,9 +48,9 @@ def start_end(step, model, compiled):
     return result
 
 
-def writes(model, options) -> dict[str, list[str]]:
+def writes(model, options) -> list[str]:
     """The tours' hours, for lint and the graph."""
-    return {"tours": ["start", "end", "duration"]}
+    return ["tours.start", "tours.end", "tours.duration"]
 
 
 KIND = Kind(run=start_end, writes=writes, plain=True, meets=never)
