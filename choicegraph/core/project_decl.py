@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import difflib
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -28,6 +28,8 @@ from .decl import (
 )
 from . import constants as constants_file
 from . import extends, scenarios, step_changes
+from . import options as project_options
+from .options import KERNELS_OPTION
 from .constants import Constants
 from .scenarios import Scenario
 from .extends import Layer
@@ -45,8 +47,6 @@ from .reasons import (
 
 if TYPE_CHECKING:
     pass
-
-KERNELS_OPTION = "kernels"  # the run option kernels=require: a model with no kernel is an error, not NumPy
 
 
 @dataclass
@@ -136,6 +136,7 @@ class ProjectDecl:
             if "base_year" in raw:
                 raise SpecError("base_year: a run is one year and has no year; delete base_year:")
             options = dict(raw.get("options") or {})
+            declared = set(options)
             sources = {k: resolved.origins.get(f"options.{k}", "project.yaml") for k in options}
             here = local.read(config, options)  # this machine's options win over project.yaml's
             options.update(here.options)
@@ -159,7 +160,7 @@ class ProjectDecl:
                                 f"project.yaml: run: names package {ref.package!r}, which is not under packages:"
                                 + (f"; closest: {', '.join(near)}" if near else f"; packages: {', '.join(packages)}")
                             )
-            return cls(
+            decl = cls(
                 raw.get("name", root.name),
                 root,
                 packages,
@@ -188,6 +189,10 @@ class ProjectDecl:
                 scenario=chosen,
                 step_changes=step_changes.parse(raw.get(step_changes.KEY), packages),
             )
+        if chosen is not None and chosen.options:
+            base = replace(decl, options={k: v for k, v in options.items() if k in declared})
+            project_options.check(chosen.options, base, f"{chosen.label}: options:")
+        return decl
 
     def load_package(self, name: str) -> PackageDecl:
         """One of the project's packages, its files looked up along the chain and its steps changed as
@@ -210,7 +215,7 @@ class ProjectDecl:
         return out
 
     def declarations(self, packages: list[str] | None = None) -> Declarations:
-        decl = Declarations()
+        decl = Declarations(constants=self.constants)
         for name in packages or self.packages:
             decl.add(self.load_package(name))
         return decl

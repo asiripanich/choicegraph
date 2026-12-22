@@ -23,7 +23,7 @@ from __future__ import annotations
 import ast
 import functools
 from collections.abc import Mapping
-from typing import NamedTuple, cast
+from typing import TYPE_CHECKING, NamedTuple, cast
 
 import numpy as np
 import polars as pl
@@ -31,6 +31,9 @@ import polars as pl
 from ..expressions import apply_polars, function_names
 from ..narrow import wide_type
 from ..spec import CONSTANT, SpecError, child_nodes
+
+if TYPE_CHECKING:
+    from .constants import Constants
 
 _FUNCS = function_names() | {"skim"}  # skim reads a table, so it is not in the registry
 # aggregates over related rows: count(members, worker), sum(members, age >= 65), mean(participants, age)
@@ -112,23 +115,11 @@ def constants_read(tree: ast.AST) -> set[str]:
     return set(_constants_read(tree))
 
 
-# the constants c.name reads when an expression is turned into Polars: the project's, set by `use` when a project
-# opens (a plain module value, not a context variable: threads that evaluate chunks must see it too)
-_CONSTANTS = None
-
-
-def use(constants) -> None:
-    """The constants (`core.constants.Constants`) that expressions evaluated from now on read as c.name."""
-    global _CONSTANTS
-    _CONSTANTS = constants
-
-
-def _constant_expr(node: ast.AST, go) -> pl.Expr:
+def _constant_expr(node: ast.AST, go, constants: "Constants | None") -> pl.Expr:
     """c.name as a literal, or c.name[column] as a lookup of the column's code in the table."""
     leaf = node.value if isinstance(node, ast.Subscript) else node
     name = cast(ast.Attribute, leaf).attr
     shown = ast.unparse(node)
-    constants = _CONSTANTS
     if constants is None or name not in constants.values:
         near = "" if constants is None else constants.near(name)
         raise SpecError(f"{shown}: constants.yaml has no {name!r}{near}")
@@ -287,9 +278,16 @@ def _skim_lookup(skims, name: str, period: str):
     return look
 
 
-def to_polars(tree: ast.AST, skims=None, schema: Mapping[str, pl.DataType] | None = None) -> pl.Expr:
+def to_polars(
+    tree: ast.AST,
+    skims=None,
+    schema: Mapping[str, pl.DataType] | None = None,
+    constants: "Constants | None" = None,
+) -> pl.Expr:
     """The expression as a Polars expression. schema: the dtype of each column of the frame it will run on;
-    a narrow integer column is read as Int64 and an Enum as String, so that nothing computes in a narrow type."""
+    a narrow integer column is read as Int64 and an Enum as String, so that nothing computes in a narrow type.
+    constants: the project's, which c.name reads (`Declarations.constants`). They are always handed in, never kept in
+    this module: two projects open at once, a base and its scenario, each have their own."""
 
     def column(name: str) -> pl.Expr:
         c = pl.col(name)
@@ -312,7 +310,7 @@ def to_polars(tree: ast.AST, skims=None, schema: Mapping[str, pl.DataType] | Non
         if isinstance(n, ast.Name):
             return column(n.id)
         if _is_constant(n) or (isinstance(n, ast.Subscript) and _is_constant(n.value)):
-            return _constant_expr(n, go)
+            return _constant_expr(n, go, constants)
         if isinstance(n, ast.Attribute):
             return column(ast.unparse(n))  # link path, materialised by the store
         if isinstance(n, ast.BinOp | ast.UnaryOp | ast.BoolOp | ast.Compare):
