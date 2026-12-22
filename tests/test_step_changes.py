@@ -256,3 +256,9 @@ def test_a_childs_place_replaces_the_parents_and_a_child_can_bring_a_step_back(t
     assert labels_of(top) == ["make_tours", "tour_mode", "accessibility"]
     again = child_of(mid, tmp_path / "again", steps={"travel.make_tours": None})
     assert labels_of(again) == ["accessibility"]
+
+
+def test_a_step_moves_beside_one_whose_label_has_a_dot():
+    items = [step_changes.Item(label, "s", {}, "") for label in ("od_matrices.trips", "a", "b")]
+    moved, _ = step_changes.arrange("travel", items, {"b": {"before": "travel.od_matrices.trips"}})
+    assert [i.label for i in moved] == ["b", "od_matrices.trips", "a"]

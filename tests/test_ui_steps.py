@@ -101,7 +101,7 @@ def test_in_a_project_that_extends_a_setting_goes_to_project_yaml(child):
     assert step["settings"]["goes_to"] == "project.yaml" and step["list"]["owned"] is False
 
     out = ws.edit("travel:accessibility", None, "set_setting", {"key": "purposes", "value": "[work]"})
-    assert project.read_text().endswith("steps:\n  travel.accessibility:\n    with: {purposes: [work]}\n")
+    assert project.read_text().endswith("steps:\n  accessibility:\n    with: {purposes: [work]}\n")
     (row,) = out["step"]["settings"]["rows"]
     assert row["value"] == "[work]" and row["changed"] and row["restorable"]
     ws.edit("travel:accessibility", None, "restore_setting", {"key": "purposes"})
@@ -119,13 +119,13 @@ def test_in_a_project_that_extends_a_move_is_one_line_of_steps_and_the_starter_i
     top = "name: child\nextends: ../city\n"
 
     ws.edit("travel:accessibility", None, "move_step", {"to": 1})
-    assert project.read_text() == top + "steps:\n  travel.accessibility: {after: travel.make_tours}\n"
+    assert project.read_text() == top + "steps:\n  accessibility: {after: make_tours}\n"
     assert labels(ws) == ["make_tours", "accessibility", "tour_mode"]
     assert not (child / "child" / "packages").exists()
     assert (child / "city" / "packages" / "travel" / "package.yaml").read_text() == starter
 
     ws.edit("travel:accessibility", None, "move_step", {"to": 0})  # first: first_in its stage
-    assert project.read_text() == top + "steps:\n  travel.accessibility: {first_in: travel.travel}\n"
+    assert project.read_text() == top + "steps:\n  accessibility: {first_in: travel}\n"
     assert labels(ws) == ["accessibility", "make_tours", "tour_mode"]
 
     ws.edit("travel:accessibility", None, "move_step", {"to": 2})  # back where the starter has it: no line
@@ -133,9 +133,7 @@ def test_in_a_project_that_extends_a_move_is_one_line_of_steps_and_the_starter_i
 
     ws.edit("travel:make_tours", None, "set_setting", {"key": "x", "value": "1"})
     ws.edit("travel:make_tours", None, "move_step", {"to": 1})  # a move keeps the step's settings
-    assert project.read_text() == top + (
-        "steps:\n  travel.make_tours:\n    with: {x: 1}\n    after: travel.tour_mode\n"
-    )
+    assert project.read_text() == top + ("steps:\n  make_tours:\n    with: {x: 1}\n    after: tour_mode\n")
     ws.undo(everything=True)
     assert project.read_text() == top
 
@@ -146,7 +144,7 @@ def test_in_a_project_that_extends_take_out_writes_null_and_put_back_drops_it(ch
     top = "name: child\nextends: ../city\n"
     out = ws.edit("travel:accessibility", None, "take_out_step", {})
     assert out["step"] is None
-    assert project.read_text() == top + "steps:\n  travel.accessibility: null\n"
+    assert project.read_text() == top + "steps:\n  accessibility: null\n"
     order = ws.steps()
     assert [s["label"] for s in order["steps"]] == ["make_tours", "tour_mode"]
     assert order["taken_out"] == [{"id": "travel:accessibility", "package": "travel", "label": "accessibility"}]
@@ -154,6 +152,18 @@ def test_in_a_project_that_extends_take_out_writes_null_and_put_back_drops_it(ch
         ws.edit("travel:tour_mode", None, "put_back_step", {})
     ws.edit("travel:accessibility", None, "put_back_step", {})
     assert project.read_text() == top and labels(ws) == ["make_tours", "tour_mode", "accessibility"]
+
+
+def test_an_entry_that_names_the_steps_package_is_found_and_keeps_its_name(child):
+    project = child / "child" / "project.yaml"
+    top = "name: child\nextends: ../city\nsteps:\n  travel.accessibility: null\n"
+    project.write_text(top)
+    ws = Workspace(child / "child")
+    ws.edit("travel:make_tours", None, "set_setting", {"key": "x", "value": "1"})
+    assert project.read_text() == top + "  make_tours:\n    with: {x: 1}\n"
+    ws.edit("travel:accessibility", None, "put_back_step", {})
+    ws.edit("travel:make_tours", None, "restore_setting", {"key": "x"})
+    assert project.read_text() == "name: child\nextends: ../city\n"
 
 
 def test_a_step_the_project_adds_is_taken_out_by_dropping_its_entry(child):
@@ -169,7 +179,7 @@ def test_a_step_the_project_adds_is_taken_out_by_dropping_its_entry(child):
     step = ws.step("travel:tour_mode_again")
     assert step["declared"]["file"] == "project.yaml" and step["list"]["owned"] is False
     ws.edit("travel:tour_mode_again", None, "move_step", {"to": 0})
-    assert "    first_in: travel.travel\n" in project.read_text() and "after:" not in project.read_text()
+    assert "    first_in: travel\n" in project.read_text() and "after:" not in project.read_text()
     ws.edit("travel:tour_mode_again", None, "take_out_step", {})
     assert project.read_text() == "name: child\nextends: ../city\n"
 
@@ -205,9 +215,7 @@ def test_a_step_moved_again_after_others_moved_still_takes_one_line(tmp_path):
     assert (
         (child / "project.yaml")
         .read_text()
-        .endswith(
-            "steps:\n  travel.tour_mode: {after: travel.make_tours}\n  travel.make_tours: {after: travel.tour_mode}\n"
-        )
+        .endswith("steps:\n  tour_mode: {after: make_tours}\n  make_tours: {after: tour_mode}\n")
     )
     ws.undo(everything=True)
     assert (child / "project.yaml").read_text() == "name: child\nextends: ../city\n"
@@ -272,7 +280,7 @@ def test_in_a_project_that_extends_mtc_shadow_prices_and_settings_go_to_project_
 
     ws.edit(school, None, "set_setting", {"key": "shadow_pricing", "value": "{method: simulation, max_iterations: 4}"})
     assert project.read_text() == start + (
-        "steps:\n  activitysim.school_location:\n    shadow_pricing: {fail_threshold: null, max_iterations: 4}\n"
+        "steps:\n  school_location:\n    shadow_pricing: {fail_threshold: null, max_iterations: 4}\n"
     )
     out = ws.edit(school, None, "unset_setting", {"key": "shadow_pricing"})
     row = rows(out["step"])["shadow_pricing"]
@@ -285,8 +293,8 @@ def test_in_a_project_that_extends_mtc_shadow_prices_and_settings_go_to_project_
     ws.edit("activitysim:cdap", None, "move_step", {"index": 8, "to": 9})
     ws.edit("activitysim:renumber_tours", None, "take_out_step", {})
     assert project.read_text() == start + (
-        "steps:\n  activitysim.trip_scheduling:\n    with: {max_iterations: 50}\n"
-        "  activitysim.cdap: {after: activitysim.mandatory_tour_frequency}\n  activitysim.renumber_tours: null\n"
+        "steps:\n  trip_scheduling:\n    with: {max_iterations: 50}\n"
+        "  cdap: {after: mandatory_tour_frequency}\n  renumber_tours: null\n"
     )
     tables = ws.step("activitysim:write_tables")["settings"]
     assert "tables" not in [r["key"] for r in tables["rows"]] and tables["in_file"].endswith("models/write_tables.yaml")

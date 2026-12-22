@@ -32,6 +32,7 @@ _GONE = object()  # Workspace._order: the project's own steps: has no entry for 
 if TYPE_CHECKING:
     from ..core.decl import Declarations, PackageDecl, StepDecl
     from ..core.graph import SystemGraph
+    from ..core.step_changes import Names
     from ..core.project_decl import ProjectDecl
 
 SKIP = frozenset({"runs", "inputs", ".git", "__pycache__", ".choicegraph", ".venv", "node_modules"})
@@ -44,6 +45,16 @@ class _Loaded:
     declarations: "Declarations"
     graph: "SystemGraph"  # lint's answer: the plan, the steps' nodes, what reads what, the problems
     ids: dict[str, tuple[str, int]]  # package:label -> (package, index)
+    _names: "dict[str, Names] | None" = None
+
+    def step_names(self) -> "dict[str, Names]":
+        """The names each package's steps go by, for a step that steps: names without its package."""
+        if self._names is None:
+            from ..core.decl import step_names
+            from ..core.extensions import package_roots
+
+            self._names = {p: step_names(p, package_roots(self.decl.folders, p)) for p in self.decl.packages}
+        return self._names
 
 
 @dataclass
@@ -192,8 +203,8 @@ class Workspace:
             )
         taken_out = [
             {"id": name.replace(".", ":", 1), "package": name.partition(".")[0], "label": name.partition(".")[2]}
-            for name, change in self._own_changes().items()
-            if change is None and "." in str(name)
+            for name, change in self._own_changes(loaded).items()
+            if change is None
         ]
         loops = [
             {"name": lp.name, "first": lp.first, "last": lp.last, "max_iterations": lp.max_iterations}
@@ -353,7 +364,26 @@ class Workspace:
         pkg = loaded.declarations.packages[package]
         return loaded, package, index, pkg, pkg.steps[index]
 
-    def _own_changes(self) -> dict:
+    def _own_changes(self, loaded: _Loaded) -> dict:
+        """steps: of the project's own project.yaml, each step by its full name, <package>.<step>."""
+        from ..core import step_changes
+
+        return step_changes.full_names(self._steps_written(), loaded.step_names)
+
+    def _key(self, loaded: _Loaded, name: str) -> str:
+        """How steps: of project.yaml names the step <package>.<step>: as it does already, else by the step's name
+        alone where that is enough."""
+        from ..core import step_changes
+
+        label = name.partition(".")[2]
+        if "." in label or name in self._steps_written():
+            return name
+        try:
+            return label if name in step_changes.full_names({label: None}, loaded.step_names) else name
+        except SpecError:  # several packages have a step of that name
+            return name
+
+    def _steps_written(self) -> dict:
         """steps: of the project's own project.yaml, as written."""
         raw = load_yaml(plain(read(self.root / "project.yaml"))) or {}
         steps = raw.get("steps") if isinstance(raw, dict) else None
@@ -379,7 +409,7 @@ class Workspace:
         theirs = self._parent_changes(loaded, package).get(step.label) or {}
         written = dict(step_changes.merge(item, mine)).get("with") or {}  # type: ignore[call-overload]
         base = dict(step_changes.merge(item, theirs)).get("with") or {}  # type: ignore[call-overload]
-        own = self._own_changes().get(f"{package}.{step.label}") or {}
+        own = self._own_changes(loaded).get(f"{package}.{step.label}") or {}
         return written, base, own
 
     def _item(self, loaded: _Loaded, package: str, step: "StepDecl") -> dict:
@@ -528,7 +558,7 @@ class Workspace:
         from ..core.decl import load_package
         from ..core.extensions import package_roots
 
-        own = dict(self._own_changes())
+        own = dict(self._own_changes(loaded))
         if change is _GONE or last:
             own.pop(name, None)
         if change is not _GONE:
@@ -553,7 +583,7 @@ class Workspace:
 
         steps = loaded.declarations.packages[package].steps
         name = f"{package}.{step.label}"
-        own = self._own_changes().get(name) or {}
+        own = self._own_changes(loaded).get(name) or {}
         rest = {k: v for k, v in own.items() if k not in step_changes.PLACES}
         want = [(s.label, s.stage) for s in steps]
         del want[index]
@@ -566,11 +596,15 @@ class Workspace:
                 raise EditError(f"the package has no place {to + 1}")
             stage = steps[to].stage
             want.insert(to, (step.label, stage))
-            places = [{"first_in": f"{package}.{stage}"}]
+
+            def ref(name: str) -> str:
+                return f"{package}.{name}" if "." in name else name  # od_matrices.trips would read as a package's
+
+            places = [{"first_in": ref(stage)}]
             if to > 0 and want[to - 1][1] == stage:
-                places = [{"after": f"{package}.{want[to - 1][0]}"}]
+                places = [{"after": ref(want[to - 1][0])}]
             if to + 1 < len(want) and want[to + 1][1] == stage:
-                places.append({"before": f"{package}.{want[to + 1][0]}"})
+                places.append({"before": ref(want[to + 1][0])})
             candidates = [(rest or _GONE, False)]
             candidates += [({**rest, **place}, last) for last in (False, True) for place in places]
         for entry, last in candidates:
@@ -605,7 +639,7 @@ class Workspace:
         if not step.file:
             raise EditError(f"{step_id} is not listed in a package.yaml or in project.yaml")
         project = self.root / "project.yaml"
-        name = f"{package}.{step.label}"
+        name = self._key(loaded, f"{package}.{step.label}")
         if op in ("set_setting", "unset_setting", "restore_setting"):
             key = str(args.get("key") or "").strip()
             if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", key):
@@ -673,7 +707,7 @@ class Workspace:
         prices must fit stays in the spec."""
         from .step_edits import merge_patch
 
-        own = self._own_changes().get(f"{package}.{step.label}") or {}
+        own = self._own_changes(loaded).get(f"{package}.{step.label}") or {}
         entry = {k: v for k, v in own.items() if k != PRICES}
         starter, file, below = self._prices(loaded, package, step)
         if op == "set_setting":
@@ -689,12 +723,15 @@ class Workspace:
         """Drop the project's own `null` of a step in steps:, so the step runs again where its files put it."""
         from .step_edits import set_step_change
 
-        package, _, label = step_id.partition(":")
-        name = f"{package}.{label}"
-        own = self._own_changes()
+        name = step_id.replace(":", ".", 1)
+        loaded = self.state().loaded
+        if loaded is None:
+            raise EditError(self.state().error or "the project could not be read")
+        own = self._own_changes(loaded)
         if name not in own or own[name] is not None:
             raise EditError(f"this project's steps: does not take {name} out")
-        return change(self.root / "project.yaml", lambda text: set_step_change(text, name, None))
+        key = self._key(loaded, name)
+        return change(self.root / "project.yaml", lambda text: set_step_change(text, key, None))
 
     # ------------------------------------------------------------------ runs
     def runs(self) -> dict:
