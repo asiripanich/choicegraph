@@ -110,6 +110,8 @@ coefficients has changed since.
   are. So are models that one entry of `parameters:` names together.
 - **An entry for a model in estimation.yaml replaces its `.parameters.yaml` whole.** `fixed:` always counts. The report says
   which file was used.
+- **The scales of nests**, each between 0 and that of the nest around its own ([more](#nest-scales)).
+- **The weights in the size of a zone** ([more](#the-size-of-a-zone)).
 - `move:` and `bounds:` limit a number: `move: [-0.5, 0.5]` from where it is now, `bounds: [0, 1]` in all. Without them it
   goes where the choices take it.
 
@@ -141,7 +143,47 @@ rows are read from the bundle's files at each step, so memory does not grow with
 | 7,312 | 8 s | 3.5 s | 1.0 GB | 88 MB |
 | 29,824 | 37 s | 15 s | 1.1 GB | 352 MB |
 
+With 10 weights of the size among 29 coefficients, the fit of 7,312 tours takes 8 s.
+
 **Shadow prices are left out**: a school or work location model is fitted as if each zone had room for all who want it.
+
+### Nest scales
+
+Name a nest's scale as any coefficient: `mu[TRANSIT]`. Its t in the report says whether the nest is there: how far the scale
+is below that of the nest around its own (1 for the outermost), in standard errors.
+
+A scale that reaches the one around it stops there, and the report says the nest changes nothing. A scale you hold limits
+those inside it and around it too.
+
+### The size of a zone
+
+In `log(1 + p.size_jobs * dest.jobs + p.size_homes * dest.homes)`, `size_jobs` and `size_homes` are weights:
+
+- **Only their ratio says much, so one weight is held as the unit**: the one that makes up most of the size of the zones
+  people chose. The report names it. Hold another in `fixed:` to make it the unit, or fit every weight with
+  `hold_size_unit: false`.
+- **A weight of 0 stays 0.** To see whether a column belongs in the size, start its weight above 0. One that falls to a
+  thousandth of its start is reported as going to zero.
+- A weight has a standard error and no t, as it cannot be below 0.
+- The size must be the same for everyone, or everyone of a segment (`p.size_jobs[income_group]`): it reads only
+  `dest.` columns. The weights of another keep their values.
+
+An import from ActivitySim lists the weights above 0 of its size terms, and has the zeros under `fixed:`.
+
+### Weights of the survey
+
+`weight:` names a column of the model's own table. When the weight is the household's, give the table a
+[derived column](concepts/entities.md) in the survey, and write `weight: tours.household_weight`:
+
+```yaml
+# survey/packages/activitysim/entities.yaml
+entities:
+  households: {key: household_id, attrs: [survey_weight]}
+  tours: {key: tour_id, derived: {household_weight: person.household.survey_weight}}
+```
+
+Weights count as shares: doubling them all changes nothing. The report says how many choosers of equal weight would say as
+much. The log-likelihoods are weighted sums, so do not test one model against another with their difference.
 
 ### What is held
 
@@ -152,11 +194,11 @@ A coefficient the survey cannot tell keeps its value. The report names each one 
 | too few choices tell | fewer than 10 choosers ask for a higher value, or for a lower one. `min_choosers:` sets the number |
 | changes no one's choice, or no chooser reads it | |
 | only moves together with others | the choices give their sum or their ratio, not each. The last one is held; name another in `fixed:` to hold that one |
-| inside a term | a power, or the size of a zone |
-| a nest's scale | not fitted yet |
+| inside a term | a power, such as a Box-Cox one |
+| the unit of its size, or 0 in its size | [the size of a zone](#the-size-of-a-zone) |
 
 **Standard errors** are robust and take the choices of a household together, because one household's choices
-are not independent. They take what is held as known. With `weight:`, weights count as shares: doubling them all changes nothing.
+are not independent. They take what is held as known.
 
 ## Who is left out
 
@@ -194,10 +236,12 @@ your own:
 | `choosers.parquet` | chooser | `observed`, `weight`, `household` and the columns the model reads |
 | `coefficients.csv` | value | the model's coefficients and constants, as they are now |
 | `parameters.parquet` | chooser | which row of `coefficients.csv` each coefficient reads (they may differ by purpose or income) |
-| `bundle.json` | | the alternatives, the nests, each coefficient's formula, what is held, and counts |
+| `alternatives.parquet` | alternative | for a model with size terms: what each weight multiplies, and the rest of the size |
+| `bundle.json` | | the alternatives, the nests, the size terms, each coefficient's formula, what is held, and counts |
 | `left_out.parquet`, `spec.yaml` | | who is not in the bundle, and the spec |
 
-The utility is `fixed` plus each column times its coefficient. In Python, with your own values if you like:
+The utility is `fixed` plus each column times its coefficient, plus the size terms (`sizes` in `bundle.json`). In Python,
+with your own values if you like:
 
 ```python
 from choicegraph.core.bundle import Bundle
@@ -214,7 +258,6 @@ of `logsums_with_fitted`, which were fitted before.
 
 ## What it cannot do yet
 
-- **Nest scales and size terms** keep their values.
 - **Models in rounds** (tour scheduling), CDAP, stops, trip destination, participation and vehicle allocation have no
   bundle: they cannot be [called on their own](models/call.md) as a plain choice.
 - **Free hours.** Joint tour frequency and composition and non-mandatory tour frequency read the hours left free by the tours

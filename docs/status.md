@@ -28,7 +28,7 @@ region with the road assignment loop.
 | `inputs:` in project.yaml | works | which file fills which table, with Python only as a per-table adapter ([inputs](models/inputs.md#inputs)) |
 | Named constants (`constants.yaml`, `c.name`) | works | numbers and tables of numbers, read in specs and formulas, never in a kernel ([constants](models/inputs.md#constants)); the importer keeps an ActivitySim model yaml's numbers named, and the starters read theirs as `c.name` |
 | Changed coefficients | works | `coefficients:` in project.yaml or a scenario changes rows of a model's CSV without copying it ([how](concepts/packages.md#changing-a-few-coefficients)) |
-| Estimation | experimental | [`estimate NAME`](estimation.md) fits plain and nested logit models to a survey. Nest scales, size terms and models in rounds are not fitted yet |
+| Estimation | experimental | [`estimate NAME`](estimation.md) fits plain and nested logit models to a survey, with their nest scales and size terms. Models in rounds are not fitted yet |
 | Targets | not yet | designed |
 
 <details>
