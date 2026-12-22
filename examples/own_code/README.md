@@ -17,7 +17,7 @@ the models, specs and coefficients are the starter's. This project holds only th
 
 | File | What to look at |
 |---|---|
-| `project.yaml` | `packages: [activitysim, mysteps]` and `run: [activitysim.accessibility, mysteps.av, activitysim.long_term, activitysim, mysteps, activitysim.outputs]`. A package missing from `run:` does not run, and `mysteps.av` and `mysteps` (its other stage) are both named |
+| `project.yaml` | `run: [activitysim.accessibility, mysteps.av, activitysim.long_term, activitysim, mysteps, activitysim.outputs]`. A package missing from `run:` does not run, and `mysteps.av` and `mysteps` (its other stage) are both named |
 | `packages/mysteps/package.yaml` | the names of the two steps, each in a stage of its own |
 | `packages/mysteps/models/cars_per_worker.yaml` | the Python step: `python: steps.cars_per_worker` with the columns it `reads:` and `writes:` |
 | `packages/mysteps/models/av_ownership.yaml`, `.csv` | the model step: at the top `kind: av.target_share` and `with: {target, constant, tolerance}`, then the spec ABM3 gives (low and high income, a static constant, the constant to move). `coef_av_target_share` starts at 0 and the kind moves it |
@@ -56,11 +56,10 @@ Then:
 
 ```
 uv run choicegraph lint examples/own_code           # the run order, and what each step reads and writes; needs no data
-uv run choicegraph run examples/own_code --option data_dir=/tmp/asim_data \
-    --option skim_store=/tmp/asim_data/skims --option households=500 --out runs/own
+uv run choicegraph run examples/own_code --inputs /tmp/asim_data --sample 500 --out runs/own
 ```
 
-The first run builds a float32 skim store from `skims.omx`, in the `skim_store` folder, and takes about a minute on 4 cores.
+The first run builds a float32 skim store from `skims.omx`, beside it in `/tmp/asim_data/skims/`, and takes about a minute on 4 cores.
 Add `--blocks 2` to run the households in two blocks: the choices, the summaries and the final tables come out the same.
 
 ## Expected output

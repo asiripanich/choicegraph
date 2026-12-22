@@ -81,7 +81,7 @@ check because of that, rather than complaining of what that file would have decl
 
 Lint loads no data. When every [skim store](skims.md) that `project.yaml` names is
 already there, it also reads their manifests and reports skims a step reads that no
-store holds; `--option skim_store=...` says where the stores are, as for `run`. It also reads the
+store holds; `--skims FOLDER` says where the stores are, as for `run`. It also reads the
 header of each file that `inputs:` names (never its rows) and reports the columns the steps read
 that a file lacks, and the tables with no entry ([what the models need from inputs](models/inputs.md#what-the-models-need-from-inputs)).
 A note names each input file and skim store that is not there, since lint could not check their columns and names;
@@ -97,11 +97,11 @@ overrides.
 $ choicegraph config examples/mtc_small
 mtc_small: examples/mtc_small
 extends activitysim/mtc: .../extensions/activitysim/projects/mtc
-  name              mtc_small                       project.yaml
-  seed              0                              activitysim/mtc
-  method            eet                            project.yaml
-  options.data_dir  inputs                         activitysim/mtc
-  options.links     inputs/network/links.parquet   project.yaml
+  method             eet                                                    project.yaml
+  skims              skims.omx                                              activitysim/mtc
+  inputs.households  {"file": "households", "rename": {"HHID": "househol…   activitysim/mtc
+  inputs.links       {"file": "network/links", "python": "adapters.py:r…   project.yaml
+  seed               0                                                      (default)
   ...
 ```
 
@@ -125,7 +125,7 @@ packages, with every spec and coefficients file under `packages/<name>/models/`,
 `.gitignore` for `inputs/`, `runs/`, `local.yaml`. The folder must not exist or be empty. `new` also prints the line to run `choicegraph skills install` for the agents that write specs. `--from` is a
 starter (`mtc`, `mwcog`, `sandag`, or `extension/starter`) or a project folder.
 
-With `--extends` the folder gets no copy: its project.yaml holds only `name:` and `extends: activitysim/mtc`
+With `--extends` the folder gets no copy: its project.yaml holds only `extends: activitysim/mtc`
 (a project folder is extended by path), so it keeps what you change and gets every fix to the starter
 ([extending](concepts/packages.md#extending-another-project)).
 
@@ -326,7 +326,10 @@ and load it.
 | `--scenario NAME` or `--scenario a,b` | run the project with [`scenarios/NAME.yaml`](scenarios.md) applied, saved to `runs/NAME`. Several names run one after another, each in a process of its own with the whole memory budget and every core; one that fails is reported and the next still runs. A loop starts from the base run's final road times when `runs/base` finished with the same seed, flow, packages, mode and options |
 | `--cold` | start a scenario's loop from the project's own skims, as the base run did |
 | `--mode micro` or `--mode fractional` | individuals, or weighted segments (a project whose steps use `as:` to make a column needs micro) |
-| `--option name=value` | an option of the project, repeatable: a name under `options:` in project.yaml, one in braces in its `inputs:` or `skims:`, or an argument of its `data:` function. Any other name is an error that names the closest one, and nothing is run. `--option log.reasons=1%` sets whose reasons are kept for this run (`all`, `none`, a percent, or `"{households: [1001]}"`; none by default) |
+| `--sample 1000` | the households the run uses: a number or a percent of them at random, ids (`"[12, 15]"`), a CSV or Parquet file of ids, or `all`. Default: [`sample:`](models/inputs.md#run-on-a-sample) in project.yaml, else all |
+| `--inputs FOLDER` | the folder of the input files, instead of the project's `inputs/` |
+| `--skims FOLDER` | the folder of the skim stores, instead of the inputs folder |
+| `--option name=value` | an option of the project's own, repeatable: a name under `options:` in project.yaml, one in braces in its `inputs:`, or an argument of its `data:` function. Any other name is an error that names the closest one, and nothing is run. `--option log.reasons=1%` sets whose reasons are kept for this run (`all`, `none`, a percent, or `"{households: [1001]}"`; none by default) |
 | `--name NAME` | the run's name: it is saved to `PROJECT/runs/NAME` (default `base`; letters, digits, `-`, `_`, `.`). A rerun under the same name replaces that run, and says so on its first line; another name keeps both. Only a folder that holds a `run.json` is ever cleared, and a run still being written is refused |
 | `--out folder` | save the run to exactly this folder instead of `PROJECT/runs/NAME` (the same replace rule applies). It saves the world and the choice log for `explain` and later queries, and the tables the run's [`write_tables`](extensions/activitysim/final-tables.md) step writes; skim versions a run writes go here too |
 | `--no-save` | keep nothing: the choice log, skim versions and matrices go to a temporary folder that is removed when the run ends, so nothing is left in `runs/` |
@@ -415,19 +418,21 @@ choices to disk as it goes, so memory holds one step's choices at a time (see
 
 ## local.yaml
 
-A file at the project root that is not in Git and holds this machine's settings: `options:` (the
-same keys as project.yaml's options, such as `data_dir` or `skim_store`) and `runs:` (another folder
-for the runs, such as a bigger disk). Nothing else is allowed, because a seed, a package or a method
-changes the results and belongs in project.yaml. An option that project.yaml does not have is an
-error that names the closest one. The order is project.yaml, then local.yaml, then `--option`.
-`lint` and `run` print what local.yaml sets, and run.json records where each option came from
-(`option_sources`).
+A file at the project root that is not in Git and holds this machine's settings. Every key may be left out:
 
 ```yaml
-options:
-  skim_store: ~/data/mtc/skims    # one store for every checkout of this region
-runs: /bigdisk/mtc_runs
+inputs: ~/data/mtc         # the folder of the input files, instead of the project's inputs/
+skims: /fast/mtc_skims     # the folder of the skim stores, one for every checkout of this region
+runs: /bigdisk/mtc_runs    # the folder of the runs, instead of the project's runs/
+sample: 1000               # the households a run uses here
+options: {firms: 200}      # the project's own options
 ```
+
+Nothing else is allowed, because a seed, a package or a method
+changes the results and belongs in project.yaml. An option that project.yaml does not have is an
+error that names the closest one. The order is project.yaml, then local.yaml, then the command's own flags.
+`lint` and `run` print what local.yaml sets, and run.json records where each option came from
+(`option_sources`).
 
 ## explain
 

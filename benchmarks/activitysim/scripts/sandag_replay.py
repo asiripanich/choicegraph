@@ -138,7 +138,7 @@ class Replay:
         self._participants_set = False  # ActivitySim's joint tour participants are in the world
         ids = self.ref.root / "households" / "initialize_households.parquet"
         self.cg = choicegraph.open(
-            PROJECT, data_dir=str((repo / "data").resolve()), skim_store=str(store), households=str(ids.resolve())
+            PROJECT, inputs=str((repo / "data").resolve()), skims=str(store), sample=str(ids.resolve())
         )
         self.packages = self.cg.declarations.packages
         for s in self.packages["activitysim"].steps:  # zone columns, checked on their own

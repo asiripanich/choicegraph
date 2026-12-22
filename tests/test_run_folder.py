@@ -324,7 +324,7 @@ def test_new_copies_a_starter_or_makes_a_project_that_extends_it(tmp_path, capsy
     mine = tmp_path / "mine"
     assert main(["new", str(mine), "--from", "mtc"]) == 0
     assert "a copy of mtc" in capsys.readouterr().out
-    assert "extends" not in (mine / "project.yaml").read_text() and "name: mine" in (mine / "project.yaml").read_text()
+    assert "\nextends:" not in (mine / "project.yaml").read_text()
     assert (mine / "packages" / "activitysim" / "package.yaml").exists()
     assert (mine / "packages" / "activitysim" / "models" / "auto_ownership.yaml").exists()
     assert (mine / "inputs" / "README.md").exists() and (mine / "runs").is_dir()

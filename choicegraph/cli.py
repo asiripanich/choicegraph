@@ -585,6 +585,43 @@ CORES_HELP = (
 )
 
 
+def _data_flags(parser: argparse.ArgumentParser) -> None:
+    """--sample, --inputs and --skims: project.yaml's and local.yaml's keys, for one command (options, core.options)."""
+
+    def folder(name: str):
+        return lambda text: f"{name}={Path(text).expanduser().absolute()}"
+
+    def sample(text: str) -> str:
+        ids = text.endswith((".csv", ".parquet"))
+        return f"sample={Path(text).expanduser().absolute() if ids else text}"
+
+    parser.add_argument(
+        "--sample",
+        metavar="N|PERCENT|IDS",
+        dest="option",
+        action="append",
+        type=sample,
+        help="the households to use: a number or a share of them at random (1000, 10%%), ids ('[12, 15]'), a CSV or "
+        "parquet file of ids, or all (over sample: in project.yaml and local.yaml)",
+    )
+    parser.add_argument(
+        "--inputs",
+        metavar="FOLDER",
+        dest="option",
+        action="append",
+        type=folder("inputs"),
+        help="the folder of the input files (default: inputs/ in the project; inputs: in local.yaml keeps another)",
+    )
+    parser.add_argument(
+        "--skims",
+        metavar="FOLDER",
+        dest="option",
+        action="append",
+        type=folder("skims"),
+        help="the folder of the skim stores (default: the inputs folder; skims: in local.yaml keeps another)",
+    )
+
+
 def build_parser() -> argparse.ArgumentParser:
     """The command line's parser, without running anything."""
     from . import __version__
@@ -629,7 +666,8 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="NAME",
         help="check the project with scenarios/NAME.yaml applied, and the coefficient rows it changes",
     )
-    lint.add_argument("--option", action="append", help="data option, name=value, to find the skim stores (repeatable)")
+    lint.add_argument("--option", action="append", help="one of the project's own options, name=value (repeatable)")
+    _data_flags(lint)
     lint.add_argument(
         "--blocks",
         action="store_true",
@@ -650,6 +688,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     cfg.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
     cfg.add_argument("--option", action="append", help="option, name=value, as a run would be given it (repeatable)")
+    _data_flags(cfg)
     cfg.add_argument(
         "--scenario", metavar="NAME", help="show the project with scenarios/NAME.yaml applied, as its run would see it"
     )
@@ -733,7 +772,8 @@ def build_parser() -> argparse.ArgumentParser:
     cp.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
     cp.add_argument("--packages")
     cp.add_argument("--flow", help="the flow of run: to compile for, by name (default: the first one in project.yaml)")
-    cp.add_argument("--option", action="append", help="project option, name=value (repeatable)")
+    cp.add_argument("--option", action="append", help="one of the project's own options, name=value (repeatable)")
+    _data_flags(cp)
     cp.add_argument(
         "--processes", type=int, help="kernels to compile at once, in separate processes (default 4 or fewer)"
     )
@@ -766,7 +806,8 @@ def build_parser() -> argparse.ArgumentParser:
         "instead of from the base run's final road times and prices",
     )
     r.add_argument("--mode", choices=["micro", "fractional"], help="default micro")
-    r.add_argument("--option", action="append", help="data option, name=value (repeatable)")
+    _data_flags(r)
+    r.add_argument("--option", action="append", help="one of the project's own options, name=value (repeatable)")
     r.add_argument(
         "--name",
         help="the run's name: it is saved to PROJECT/runs/NAME (default base). A rerun under the same name "

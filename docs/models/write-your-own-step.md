@@ -6,8 +6,7 @@ writes, so `choicegraph lint` can check the run before it starts and a run in bl
 
 ```
 myregion/
-  project.yaml                 packages: [activitysim, mysteps]
-                               run: [activitysim, mysteps]
+  project.yaml                 run: [activitysim, mysteps]
   packages/mysteps/
     package.yaml               lists the step by name
     models/cars_per_worker.yaml   what the step is
@@ -40,17 +39,15 @@ The step's file names the function (`steps.cars_per_worker` is the file `steps.p
 :caption: packages/mysteps/package.yaml
 ```
 
-`project.yaml` then names the package, in two places:
+`project.yaml` then names the package in `run:`. This one also says where in ActivitySim's steps each of its two stages goes:
 
 ```{literalinclude} ../../examples/own_code/project.yaml
 :caption: project.yaml
-:start-at: "packages:"
+:start-at: "run:"
 ```
 
 :::{important}
-When `project.yaml` has a `run:`, a package that is not named in it does not run, and nothing
-says so except `choicegraph lint`, whose run order does not list it. Add a new package to `packages:` **and**
-to `run:`.
+A package that `run:` does not name does not run. `choicegraph lint` says so when its folder is in `packages/`.
 :::
 
 After that, any later step or summary can read `households.cars_per_worker`. The rules for the function (a

@@ -19,7 +19,7 @@ KEYS = {"zones": "zone_id", "households": "household_id", "persons": "person_id"
 @dataclass
 class Tables:
     inputs: dict = field(default_factory=dict)  # project.yaml's inputs: block
-    options: dict = field(default_factory=dict)
+    draws: dict[str, str] = field(default_factory=dict)  # households column -> the name of its standard normal draw
     columns: dict[str, list[str]] = field(default_factory=dict)  # table -> its columns, the key first
     input_columns: dict[str, set[str]] = field(default_factory=dict)  # the ones the input file has
     annotate: dict[str, list[tuple[str, str]]] = field(default_factory=dict)  # table -> [(csv name, table it reads)]
@@ -102,7 +102,6 @@ def read_tables(cfgs: Configs, settings: dict, report: Report) -> Tables:
     """inputs: from settings.yaml's input_table_list, with each table's columns."""
     out = Tables()
     sample = settings.get("households_sample_size")
-    out.options["data_dir"] = "inputs"
     for entry in settings.get("input_table_list") or []:
         asim = entry["tablename"]
         table = TABLES.get(asim, asim)
@@ -110,17 +109,15 @@ def read_tables(cfgs: Configs, settings: dict, report: Report) -> Tables:
         index = entry.get("index_col")
         file = str(entry.get("filename") or f"{asim}.csv")
         stem = file.rsplit(".", 1)[0]
-        decl: dict = {"file": "{data_dir}/" + stem}
+        decl: dict = {"file": stem}
         if rename:
             decl["rename"] = rename
-        if table == "persons":
-            decl["links"] = {"household": rename.get("household_id", "household_id")}
+        if table == "persons" and rename.get("household_id", "household_id") != "household_id":
+            decl["links"] = {"household": rename["household_id"]}
         if table == "households" and isinstance(sample, int) and sample > 0:
-            decl["sample"] = "{households}"
-            out.options["households"] = None
             report.notes.append(
-                f"households_sample_size is {sample}: the option `households` (null for all) takes its place; "
-                "`choicegraph run --option households=1000` draws a sample"
+                f"households_sample_size is {sample}: `choicegraph run --sample {sample}` draws a sample, or sample: in "
+                "project.yaml; without it a run has every household"
             )
         out.inputs[table] = decl
         key = rename.get(index, index) if index else KEYS.get(table)

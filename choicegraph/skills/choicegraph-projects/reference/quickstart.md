@@ -39,12 +39,12 @@ project without loading data, and says which columns are missing.
 ## 3. Run it
 
 ```console
-$ choicegraph run . --option households=1000
+$ choicegraph run . --sample 1000
 ```
 
 Each step prints its time and memory as it ends. The first run takes longer: it makes a
 float32 skim store from `skims.omx` and compiles the models' kernels, which are cached for
-later runs ([more](https://cg.amarin.dev/install.html#compiled-kernels)). Leave `--option households=1000` out
+later runs ([more](https://cg.amarin.dev/install.html#compiled-kernels)). Leave `--sample 1000` out
 to run all 5,000.
 
 ## 4. Read the results

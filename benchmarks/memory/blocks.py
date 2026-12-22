@@ -83,10 +83,10 @@ def main() -> None:
         "--out",
         str(run),
         "--no-compile",
-        "--option",
-        f"data_dir={args.data}",
-        "--option",
-        f"skim_store={args.skims}",
+        "--inputs",
+        args.data,
+        "--skims",
+        args.skims,
     ]
     for o in args.option:
         cmd += ["--option", o]

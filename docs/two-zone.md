@@ -13,7 +13,7 @@ choicegraph reads such skims, and why it does it this way.
 
 ```yaml
 skims:
-  store: skims/large
+  store: skims/large          # inputs/skims/large
   small_zones: skims/small
 ```
 

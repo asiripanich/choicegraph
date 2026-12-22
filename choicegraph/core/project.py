@@ -4,16 +4,13 @@
     cg.simulate()                      # the packages of run:, in order
     cg.log.where(model="tour_mode_choice", option="WALK").explain()
 
-project.yaml names the packages, the files that fill the tables (core.inputs) and the run order,
-a plain list of packages:
+project.yaml says which packages run, in order, and which files fill the tables (core.inputs):
 
-    name: mtc_small
-    packages: [aequilibrae, activitysim]
-    seed: 0
-    inputs:                        # which file fills which table
-      households: {file: inputs/households, rename: {HHID: household_id}}
-    data: data.py:build            # optional: more of the data, from a function build(world, **options)
     run: [aequilibrae, activitysim]
+    skims: skims.omx
+    inputs:                        # which file of inputs/ fills which table
+      households: {file: households, rename: {HHID: household_id}}
+    data: data.py:build            # optional: more of the data, from a function build(world, **options)
 
 A run is one year: there is one state of every table and no history.
 
@@ -30,6 +27,7 @@ from __future__ import annotations
 
 import contextlib
 import importlib.util
+import inspect
 import json
 import re
 import shutil
@@ -97,7 +95,7 @@ from .reasons import (
 from .store import HOUSEHOLDS, World
 from .team import ALONE, Team
 from .summaries import Summary, compute_all
-from .options import KERNELS_OPTION, REASONS_OPTION, SAVED_RUN_OPTION
+from .options import FLAGS, KERNELS_OPTION, REASONS_OPTION, SAMPLE_OPTION, SAVED_RUN_OPTION
 from .options import check as check_options
 from .project_decl import ProjectDecl, parse_kernels
 from .steps import ModelStep, PythonStep
@@ -261,8 +259,12 @@ class Project:
             # the tables the models' specs name under files: (alternatives files)
             read_model_files(self.world, model_files(self._specs()), whole=whole)
             if decl.data:
-                options = {**decl.options, **data_options}
-                _load_function(decl.adapter_root(decl.data), decl.data)(self.world, packages=self.packages, **options)
+                function = _load_function(decl.adapter_root(decl.data), decl.data)
+                takes = inspect.signature(function).parameters  # sample: and the folders, when it has a place for them
+                given = {k: v for k, v in self.options.items() if k not in FLAGS or k in takes}
+                function(self.world, packages=self.packages, **given)
+            if self.options.get(SAMPLE_OPTION) is not None and HOUSEHOLDS not in decl.inputs and not decl.data:
+                raise SpecError("sample: picks households, and inputs: names no file for households")
             if (decl.inputs or decl.data) and not team.alone:
                 self._keep_share()
             if decl.inputs or decl.data:

@@ -111,19 +111,23 @@ def test_fractional_travel_keeps_weights():
     assert np.allclose(f.group_by("key").agg(pl.col("prob").sum())["prob"], 1.0)
 
 
-def test_run_order_must_name_loaded_packages(tmp_path):
-    (tmp_path / "project.yaml").write_text("packages: [travel]\nrun: [landuse]\n")
+def test_run_must_name_packages_that_are_there(tmp_path):
+    (tmp_path / "project.yaml").write_text("run: [landuse]\n")
     with pytest.raises(SpecError, match="landuse"):
+        ProjectDecl.load(tmp_path).declarations()
+    (tmp_path / "project.yaml").write_text("packages: [landuse]\nrun: [landuse]\n")
+    with pytest.raises(SpecError, match="packages: run: is the only list of packages now; delete packages:"):
         ProjectDecl.load(tmp_path)
 
 
 def test_a_run_is_one_year_so_run_is_a_list_of_packages(tmp_path):
     for old in ("{base: [travel]}", "{each_year: [travel]}"):
-        (tmp_path / "project.yaml").write_text(f"packages: [travel]\nrun: {old}\n")
+        (tmp_path / "project.yaml").write_text(f"run: {old}\n")
         with pytest.raises(SpecError, match="a run is a list of packages, stages and loops"):
             ProjectDecl.load(tmp_path)
-    (tmp_path / "project.yaml").write_text("packages: [travel]\n")
-    assert ProjectDecl.load(tmp_path).run is None  # left out: every package that has steps, in order
+    (tmp_path / "project.yaml").write_text("seed: 1\n")
+    with pytest.raises(SpecError, match="run: names the packages to run, in order"):
+        ProjectDecl.load(tmp_path)
 
 
 def test_save_and_load_run(travel, tmp_path):

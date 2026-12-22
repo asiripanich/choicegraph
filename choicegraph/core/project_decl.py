@@ -29,7 +29,7 @@ from .decl import (
 from . import constants as constants_file
 from . import coefficient_rows, extends, scenarios, step_changes
 from . import options as project_options
-from .options import KERNELS_OPTION
+from .options import KERNELS_OPTION, SAMPLE_OPTION
 from .constants import Constants
 from .scenarios import Scenario
 from .extends import Layer
@@ -37,7 +37,7 @@ from .extensions import package_roots
 from ..yaml_lines import at_file, key_lines
 from .inputs import InputDecl, parse_inputs
 from .outputs import Outputs, parse_outputs
-from .runplan import DEFAULT_FLOW, LoopEntry, RunEntry, parse_flows
+from .runplan import DEFAULT_FLOW, RunEntry, packages_of, parse_flows
 from .skip import NONE as NO_SKIP, OPTION as SKIP_OPTION, SkipLimit, parse_skip_limit
 from .reasons import (
     NONE,
@@ -56,8 +56,8 @@ class ProjectDecl:
     packages: list[str]
     seed: int
     data: str | None
-    options: dict = field(default_factory=dict)
-    run: list[RunEntry] | None = None  # run: of the chosen flow: packages, stages and loops, in order (None: left out)
+    options: dict = field(default_factory=dict)  # options:, and sample, inputs and skims (core.options)
+    run: list[RunEntry] | None = None  # the chosen flow: packages, stages and loops, in order
     chunk_mb: float | None = DEFAULT_CHUNK_MB  # memory budget of each model step, in MB (None: one chunk)
     skims: Entry | None = None  # the run's skim store, as parse_catalog reads skims:
     reasons: Reasons = NONE  # log: reasons: whose reasons the choice log keeps
@@ -66,7 +66,7 @@ class ProjectDecl:
     checkpoint: Checkpoint = field(default_factory=Checkpoint)  # checkpoints a run writes as it goes
     skip_failed_households: SkipLimit = NO_SKIP  # households a run may skip when a chooser has no alternative
     option_sources: dict = field(default_factory=dict)  # option name -> project.yaml or local.yaml
-    inputs: dict[str, InputDecl] = field(default_factory=dict)  # inputs: which file fills which table
+    inputs: dict[str, InputDecl] = field(default_factory=dict)  # which file fills which table
     # where project.yaml, packages/ and the input adapter are read: the project folder, or the config/ a saved
     # run keeps of them (root is then the project folder its inputs are read from)
     config: Path = None  # type: ignore[assignment]  # set to root by __post_init__
@@ -125,8 +125,10 @@ class ProjectDecl:
         with at_file(path):
             resolved = extends.resolve(config)  # project.yaml over the projects it extends
             raw = resolved.raw
-            packages = list(raw.get("packages") or [])
+            if "packages" in raw:
+                raise SpecError("packages: run: is the only list of packages now; delete packages:")
             flows = parse_flows(raw.get("run"))
+            packages = packages_of(flows)
             name = flow or next(iter(flows))
             if name not in flows:
                 near = difflib.get_close_matches(name, list(flows), n=3)
@@ -140,28 +142,22 @@ class ProjectDecl:
             options = dict(raw.get("options") or {})
             declared = set(options)
             sources = {k: resolved.origins.get(f"options.{k}", "project.yaml") for k in options}
-            here = local.read(config, options)  # this machine's options win over project.yaml's
+            project_options.refuse_settings(options, "project.yaml: options")
+            if raw.get(SAMPLE_OPTION) is not None:
+                options[SAMPLE_OPTION] = raw[SAMPLE_OPTION]
+                sources[SAMPLE_OPTION] = resolved.origins.get(SAMPLE_OPTION, "project.yaml")
+            here = local.read(config, declared)  # this machine's options win over project.yaml's
             options.update(here.options)
             sources.update(dict.fromkeys(here.options, "local.yaml"))
             inputs, skims, constants = raw.get("inputs"), raw.get("skims"), constants_file.load(resolved.chain)
             chosen = scenarios.read(resolved.chain, scenario) if scenario else None
             if chosen is not None:  # over project.yaml and local.yaml; --option still wins
-                scenarios.check_options(chosen, inputs or {})
                 parse_inputs(chosen.inputs, chosen.label)  # an error names the scenario's file
                 options.update(chosen.options)
                 sources.update(dict.fromkeys(chosen.options, chosen.label))
                 inputs = {**(inputs or {}), **chosen.inputs} if chosen.inputs else inputs
                 skims = chosen.skims if chosen.skims is not None else skims
                 constants = scenarios.apply_constants(constants, chosen)
-            for entries in flows.values():  # every flow names packages of the project, not only the chosen one
-                for entry in entries or ():
-                    for ref in entry.steps if isinstance(entry, LoopEntry) else (entry,):
-                        if ref.package not in packages:
-                            near = difflib.get_close_matches(ref.package, packages, n=3)
-                            raise SpecError(
-                                f"project.yaml: run: names package {ref.package!r}, which is not under packages:"
-                                + (f"; closest: {', '.join(near)}" if near else f"; packages: {', '.join(packages)}")
-                            )
             decl = cls(
                 raw.get("name", root.name),
                 root,
@@ -225,8 +221,9 @@ class ProjectDecl:
             file = files.get(
                 self.origins.get(f"{step_changes.KEY}.{package}.{label}", ""), self.chain[0].folder / "project.yaml"
             )
-            line = key_lines(file.read_text()).get((step_changes.KEY, f"{package}.{label}")) if file.exists() else None
-            out[label] = (str(file), line)
+            lines = key_lines(file.read_text()) if file.exists() else {}
+            full = (step_changes.KEY, f"{package}.{label}")  # as <package>.<step>, or by its name alone
+            out[label] = (str(file), lines.get(full) or lines.get((step_changes.KEY, label)))
         return out
 
     def declarations(self, packages: list[str] | None = None) -> Declarations:
