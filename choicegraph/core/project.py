@@ -1303,6 +1303,7 @@ class Project:
                 use,
                 flow=meta.get("flow"),
                 scenario=meta.get("scenario"),
+                seed=meta.get("seed"),  # the run may have been given --seed
             ),
             meta["packages"],
             meta["run_id"],
@@ -1355,12 +1356,14 @@ def open(  # noqa: A001
     packages: list[str] | None = None,
     scenario: str | None = None,
     flow: str | None = None,
+    seed: int | None = None,
     **options,
 ) -> Project:
     """Load a project folder: its packages, its data and an empty log. scenario: a file of scenarios/ to apply
     (core.scenarios), as `run --scenario` does. flow: which flow of run: to take, as `run --flow` does.
+    seed: the seed of the random draws, instead of project.yaml's, as `run --seed` does.
     options: the project's own, as `run --option` gives them; one the project does not take is an error."""
-    return Project(ProjectDecl.load(root, flow=flow, scenario=scenario), packages, **options)
+    return Project(ProjectDecl.load(root, flow=flow, scenario=scenario, seed=seed), packages, **options)
 
 
 class _LoopState:

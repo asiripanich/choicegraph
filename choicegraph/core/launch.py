@@ -49,55 +49,107 @@ def option_pairs(items: list[str] | None, flag: str) -> dict:
     return out
 
 
-def run_scenarios(args) -> int:
-    """`run --scenario a,b`: each scenario in a process of its own, one after another, so that each has the whole
-    memory budget and every core and gives all of it back when it ends. A scenario that fails is reported and the
-    next one still runs; the exit code is 1 when any failed."""
-    from . import runs
+def run_each(args) -> int:
+    """`run --scenario a,b` and `run --seeds N`: each scenario with each seed in a process of its own, one after
+    another, so that each has the whole memory budget and every core and gives all of it back when it ends. A run
+    that fails is reported and the next one still runs; the exit code is 1 when any failed."""
+    from . import runs, seeds
+    from .graph import describe
     from .project_decl import ProjectDecl
+    from .warm import base_name
 
-    names = [n.strip() for n in args.scenario.split(",")]
-    if any(not n for n in names) or len(set(names)) < len(names):
+    names: list[str | None] = [n.strip() for n in args.scenario.split(",")] if args.scenario else [None]
+    if args.scenario and (any(not n for n in names) or len(set(names)) < len(names)):
         print(f"stopped: --scenario {args.scenario}: name each scenario once, separated by commas (a,b)")
         return 1
-    given = [flag for flag, value in [("--name", args.name), ("--out", args.out), ("--until", args.until)] if value]
+    several = "several scenarios" if len(names) > 1 else "--seeds"
+    wrong = [("--out", args.out), ("--until", args.until), ("--name", args.name if len(names) > 1 else None)]
+    given = [flag for flag, value in wrong if value]
     if given:
+        where = "runs/<its name>" if len(names) > 1 else "runs/NAME/seed_K"
         print(
-            f"stopped: {', '.join(given)} cannot go with several scenarios: each is saved to runs/<its name>, "
-            f"so run them one by one to name them"
+            f"stopped: {', '.join(given)} cannot go with {several}: each is saved to {where}, "
+            f"so run them one by one to {'name them' if '--name' in given else 'do that'}"
         )
         return 1
+    if args.seeds is not None and (args.seeds < 1 or args.no_save):
+        why = "is at least 1" if args.seeds < 1 else "needs the runs saved, so it cannot go with --no-save"
+        print(f"stopped: --seeds {args.seeds}: --seeds {why}")
+        return 1
     try:  # a misspelt name stops the lot before anything runs
-        folders = {
-            name: runs.run_folder(decl.root, runs.default_name(decl))
-            for name in names
-            for decl in [ProjectDecl.load(args.project, flow=args.flow, scenario=name)]
-        }
+        decls = {n: ProjectDecl.load(args.project, flow=args.flow, scenario=n, seed=args.seed) for n in names}
+        folders = {n: runs.run_folder(d.root, args.name or runs.default_name(d)) for n, d in decls.items()}
+        own = _without(args.argv, "--scenario", "--seeds", "--seed", "--name")
+        todo: list[tuple[str, str | None, int | None, list[str]]] = []  # what it is, scenario, seed, command
+        for n, folder in folders.items():
+            chosen = [*own, "--scenario", n] if n else own
+            if args.seeds is None:
+                todo.append((f"scenario {n}", n, None, [*chosen, *_seed(args.seed)]))
+                continue
+            for seed in range(decls[n].seed, decls[n].seed + args.seeds):
+                out = ["--out", str(seeds.folder_of(folder, seed))]
+                todo.append((f"{folder.name}, seed {seed}", n, seed, [*chosen, *_seed(seed), *out]))
+        for n in names if args.seeds is not None else []:  # checked before the runs they replace are cleared
+            options = option_pairs(args.option, "--option")
+            problems = describe(args.project, package_list(args.packages), options, flow=args.flow, scenario=n).problems
+            if problems:
+                print("lint found problems, so nothing was run:", *problems, sep="\n  - ")
+                return 1
+        for n in names if args.seeds is not None else []:
+            note = runs.prepare(folders[n])
+            if note:
+                print(note, flush=True)
     except SpecError as exc:
         print(f"stopped: {exc}")
         return 1
-    outcome: list[tuple[str, int, float]] = []
-    for k, name in enumerate(names, 1):
-        print(f"== scenario {k} of {len(names)}: {name}", flush=True)
-        t = time.perf_counter()
-        code = _run_child([*_without_scenario(args.argv), "--scenario", name])
-        outcome.append((name, code, time.perf_counter() - t))
-    print(f"== {len(names)} scenarios:")
-    for name, code, seconds in outcome:
-        where = "not saved" if args.no_save else str(folders[name])
-        print(f"  {name}: {'finished' if code == 0 else f'failed (exit code {code})'} in {seconds:.0f} s, {where}")
-    return 0 if all(code == 0 for _, code, _ in outcome) else 1
+    records: dict[str | None, seeds.Record] = {}
+    outcome: list[tuple[str, int, float, Path]] = []
+    try:
+        for i, (what, n, k, argv) in enumerate(todo, 1):
+            print(f"== run {i} of {len(todo)}: {what}", flush=True)
+            folder = folders[n]
+            if k is not None:
+                if n not in records:
+                    ks = [seed for _, m, seed, _ in todo if m == n and seed is not None]
+                    records[n] = seeds.Record(folder, decls[n].root, folder.name, n, ks)
+                folder = seeds.folder_of(folder, k)
+            t = time.perf_counter()
+            code = _run_child(argv)
+            outcome.append((what, code, time.perf_counter() - t, folder))
+            if k is not None:
+                records[n].add(k, "finished" if code == 0 else "failed")
+    except KeyboardInterrupt:
+        for record in records.values():
+            if "pid" in record.meta:
+                record.end("stopped")
+        raise
+    print(f"== {len(outcome)} runs:")
+    for what, code, seconds, folder in outcome:
+        where = "not saved" if args.no_save else str(folder)
+        print(f"  {what}: {'finished' if code == 0 else f'failed (exit code {code})'} in {seconds:.0f} s, {where}")
+    if args.seeds is not None and args.scenario:
+        base = runs.run_folder(decls[names[0]].root, base_name(decls[names[0]]))
+        have = set(seeds.finished(base)) if seeds.is_seeds(base) else set()
+        if not {k for _, _, k, _ in todo} <= have:
+            print(
+                f"{base} was not run with these seeds; choicegraph compare needs it: run the same --seeds without --scenario"
+            )
+    return 0 if all(code == 0 for _, code, _, _ in outcome) else 1
 
 
-def _without_scenario(argv: list[str]) -> list[str]:
-    """The command line without its --scenario."""
+def _seed(seed: int | None) -> list[str]:
+    return [] if seed is None else ["--seed", str(seed)]
+
+
+def _without(argv: list[str], *flags: str) -> list[str]:
+    """The command line without these flags and their values."""
     out, skip = [], False
     for a in argv:
         if skip:
             skip = False
-        elif a == "--scenario":
+        elif a in flags:
             skip = True
-        elif not a.startswith("--scenario="):
+        elif not a.startswith(tuple(f"{f}=" for f in flags)):
             out.append(a)
     return out
 
@@ -127,6 +179,7 @@ class RunRequest:
     options: dict[str, Any] = field(default_factory=dict)
     flow: str | None = None
     scenario: str | None = None
+    seed: int | None = None  # instead of project.yaml's
     mode: str | None = None  # micro
     name: str | None = None
     out: str | Path | None = None  # exactly this folder, instead of PROJECT/runs/NAME
@@ -161,23 +214,23 @@ class RunRequest:
         from .project_decl import ProjectDecl
 
         assert self.project is not None
-        return ProjectDecl.load(self.project, flow=self.flow, scenario=self.scenario)
+        return ProjectDecl.load(self.project, flow=self.flow, scenario=self.scenario, seed=self.seed)
 
     def given(self, *names: str) -> list[str]:
         """Which of these the request sets, as flags."""
         flags = {"resume_from": "--from", "options": "--option"}
-        return [flags.get(n, f"--{n.replace('_', '-')}") for n in names if getattr(self, n)]
+        return [flags.get(n, f"--{n.replace('_', '-')}") for n in names if getattr(self, n) not in (None, False, {})]
 
     def check(self) -> None:
         """Refuse what cannot go together, before anything is read."""
         if bool(self.project) == bool(self.resume_from):
             raise NotRun("give the project to run, or --from a checkpoint (which knows its project), not both")
         if self.resume_from:
-            given = self.given("packages", "options", "mode", "until", "flow", "scenario")
+            given = self.given("packages", "options", "mode", "until", "flow", "scenario", "seed")
             if given:
                 raise NotRun(
                     f"{', '.join(given)} cannot go with --from: "
-                    "the checkpoint holds the packages, flow, scenario, options and mode it ran with"
+                    "the checkpoint holds the packages, flow, scenario, options, mode and seed it ran with"
                 )
             if not (self.name or self.out or not self.save):
                 raise NotRun(
@@ -412,7 +465,9 @@ def _checkpoint(request: RunRequest) -> tuple[RunRequest, Path] | None:
         project = runs.project_of(found)
     except (ValueError, SpecError) as exc:
         raise NotRun(str(exc)) from None
-    request = replace(request, project=project, flow=ran.get("flow"), scenario=ran.get("scenario"))
+    request = replace(
+        request, project=project, flow=ran.get("flow"), scenario=ran.get("scenario"), seed=ran.get("seed")
+    )
     _lint(request)
     return request, found
 
@@ -631,6 +686,7 @@ def _in_blocks(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_rea
         verbose=request.verbose,
         flow=request.flow,
         scenario=request.scenario,
+        seed=request.seed,
         heartbeat=heartbeat(request, decl),
         warm=warm,
         warm_prices=probe.warm_prices,
@@ -706,7 +762,7 @@ class Saved:
     then finished, failed or stopped (core.runs). No folder when the run is not saved (--no-save)."""
 
     def __init__(self, request: RunRequest, decl: ProjectDecl, protect: tuple[Path, ...] = ()):
-        from . import runs
+        from . import runs, seeds
 
         if request.name:
             runs.check_name(request.name)
@@ -719,6 +775,8 @@ class Saved:
             else runs.run_folder(decl.root, request.name or default)
         )
         self.name = request.name or (self.folder.name if request.out and self.folder else default)
+        if request.out and self.folder and seeds.set_of(self.folder):  # one seed of runs/NAME: NAME/seed_K
+            self.name = f"{self.folder.parent.name}/{self.name}"
         self.decl, self.root, self.seed, self.protect = decl, decl.root, decl.seed, protect
         self.verbose = request.verbose
         self.checkpoint = bool(request.until)  # --until saves a checkpoint, which is read against the live project

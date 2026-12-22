@@ -111,12 +111,18 @@ class ProjectDecl:
 
     @classmethod
     def load(
-        cls, root: str | Path, config: str | Path | None = None, flow: str | None = None, scenario: str | None = None
+        cls,
+        root: str | Path,
+        config: str | Path | None = None,
+        flow: str | None = None,
+        scenario: str | None = None,
+        seed: int | None = None,
     ) -> "ProjectDecl":
         """The project at `root`. config: read project.yaml, packages/ and the adapter from this folder
         instead (a saved run's config/); relative paths and the inputs still resolve from root.
         flow: which of project.yaml's flows of run: to take (None: the first one written).
-        scenario: the name of a file of scenarios/ to apply over project.yaml and local.yaml (core.scenarios)."""
+        scenario: the name of a file of scenarios/ to apply over project.yaml and local.yaml (core.scenarios).
+        seed: the seed of the random draws, over project.yaml's (run --seed)."""
         root = Path(root)
         config = Path(config) if config is not None else root
         path = config / "project.yaml"
@@ -162,7 +168,7 @@ class ProjectDecl:
                 raw.get("name", root.name),
                 root,
                 packages,
-                int(raw.get("seed", 0)),
+                int(raw.get("seed", 0)) if seed is None else seed,
                 raw.get("data"),
                 options,
                 run,
@@ -177,7 +183,7 @@ class ProjectDecl:
                 parse_inputs(inputs, "project.yaml"),
                 config,
                 resolved.chain,
-                resolved.origins,
+                resolved.origins if seed is None else {**resolved.origins, "seed": "--seed"},
                 parse_memory(raw.get("memory"), "project.yaml"),
                 flow=name,
                 flows=flows,

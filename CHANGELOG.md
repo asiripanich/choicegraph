@@ -61,9 +61,14 @@ can change between releases, and no compatibility shims are kept.
 - A project changes single coefficient rows with `coefficients: {tour_mode_choice: my_rows.csv}` in project.yaml, in the
   format of a scenario's CSV, and no longer needs a copy of the whole file. Every step, logsum and sample that reads
   the file gets the rows. They add up along `extends:`, the child's over the parent's.
-- Ctrl-C ends a run with one line and exit code 130.
 - The MTC starter says what each of its zone, household, person, tour, trip and vehicle columns holds, with units and
   codes from MTC's data dictionary: `choicegraph tables` shows them, and a run checks its zones and households against them.
+- `choicegraph run . --seeds N` runs the project, or each scenario, with N seeds, one after another, saved to
+  `runs/NAME/seed_K/`; `--seed K` runs with another seed than project.yaml's, as does `choicegraph.open(seed=K)`.
+  `choicegraph compare NAME` pairs the seeds and prints the mean of each change with its 95% range, and marks a
+  change that may be zero.
+- `choicegraph compare` prints the totals and the trips by mode first. It no longer leads with the single zone that
+  moved most.
 
 ## 0.1.0 (2026-12-18)
 

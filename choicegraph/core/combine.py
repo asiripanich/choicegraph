@@ -173,7 +173,7 @@ def _finish(
     from .project import Project
     from .project_decl import ProjectDecl
 
-    decl = ProjectDecl.load(job.project, flow=job.flow, scenario=job.scenario)
+    decl = ProjectDecl.load(job.project, flow=job.flow, scenario=job.scenario, seed=job.seed)
     declarations = decl.declarations(job.packages)
     user = job.extra["options"]
     outputs = Project(decl, job.packages, build=False, **user).outputs  # as the user set them, not as the blocks ran

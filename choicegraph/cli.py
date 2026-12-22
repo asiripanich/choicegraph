@@ -34,7 +34,7 @@ from .core.launch import (
     execute,
     option_pairs,
     package_list,
-    run_scenarios,
+    run_each,
     say_local,
 )
 from .spec import SpecError
@@ -72,7 +72,7 @@ def cmd_ui(args) -> int:
 
 
 def cmd_compare(args) -> int:
-    from .core import runs
+    from .core import runs, seeds
     from .core.compare import FOLDER, compare
     from .core.project_decl import ProjectDecl
     from .core.warm import base_name
@@ -85,14 +85,16 @@ def cmd_compare(args) -> int:
     if args.base:
         base = runs.resolve_run(args.base, args.project)
     else:
-        meta = runs.read(scenario)
-        decl = ProjectDecl.load(runs.project_of(scenario, meta), flow=meta.get("flow"))
-        base = scenario.parent / base_name(decl)
-        if not (base / "run.json").exists():
+        home = seeds.set_of(scenario) or scenario  # runs/NAME, of runs/NAME/seed_K too
+        run = seeds.folder_of(home, seeds.read(home)["seeds"][0]) if seeds.is_seeds(home) else scenario
+        meta = runs.read(run)
+        decl = ProjectDecl.load(runs.project_of(run, meta), flow=meta.get("flow"))
+        base = home.parent / base_name(decl)
+        if not any((base / marker).exists() for marker in runs.MARKERS):
             raise SpecError(f"there is no base run at {base} to compare {scenario.name} with: run it, or give --base")
     result = compare(scenario, base, anyway=args.anyway)
     folder = result.write(scenario / FOLDER)
-    print(f"{scenario.name} beside {result.base.name} ({base}); the tables are in {folder}")
+    print(f"{result.scenario.name} beside {result.base.name} ({result.base.folder}); the tables are in {folder}")
     for line in result.told:
         print(f"note: {line}")
     if any(result.left_out.values()):
@@ -387,10 +389,12 @@ def cmd_run(args) -> int:
     request = RunRequest.from_args(args)
     try:
         request.check()
+        if args.seeds is not None and args.resume_from:
+            raise NotRun("--seeds cannot go with --from: a checkpoint carries on with the seed its run had")
         if args.project:
             _say_skills(args.project)
-        if args.scenario and "," in args.scenario:
-            return run_scenarios(args)
+        if args.seeds is not None or (args.scenario and "," in args.scenario):
+            return run_each(args)
         return 0 if execute(request).error is None else 1
     except NotRun as exc:
         print(exc if exc.problems else f"stopped: {exc}")
@@ -798,6 +802,17 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="NAME",
         help="run the project with scenarios/NAME.yaml applied: the constants, coefficient rows, inputs, skims and "
         "options it changes. The run is saved to runs/NAME unless --name is given, and keeps the base's seed",
+    )
+    r.add_argument(
+        "--seed", type=int, metavar="K", help="the seed of the random draws, instead of project.yaml's seed:"
+    )
+    r.add_argument(
+        "--seeds",
+        type=int,
+        metavar="N",
+        help="run the project, or each scenario of --scenario, N times, with the seed and the ones after it, each "
+        "saved to runs/NAME/seed_K. Run the base and a scenario with the same --seeds, and compare gives the range "
+        "of each change",
     )
     r.add_argument(
         "--cold",

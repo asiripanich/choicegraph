@@ -131,9 +131,11 @@ def _all_labels(columns: list[pl.Series]) -> list[str] | None:
 
 def _world(saves: list[Path], out: Path, decl: Declarations, partitioned: frozenset[str]) -> None:
     for kind in ("entity", "link", "measure"):
-        for path in sorted((saves[0] / kind).glob("*.parquet")):
+        for file in sorted({f.name for p in saves for f in (p / kind).glob("*.parquet")}):
             (out / kind).mkdir(parents=True, exist_ok=True)  # a folder only when it holds a table
-            name = path.stem
+            # a block that made no joint tour has no such table
+            files = [p / kind / file for p in saves if (p / kind / file).exists()]
+            path, name = files[0], files[0].stem
             if kind == "entity":
                 split = name in partitioned
             elif kind == "link":
@@ -141,7 +143,7 @@ def _world(saves: list[Path], out: Path, decl: Declarations, partitioned: frozen
             else:
                 split = False
             if split:
-                stack_files([p / kind / path.name for p in saves], out / kind / path.name)
+                stack_files(files, out / kind / path.name)
             else:
                 shutil.copy2(path, out / kind / path.name)
     keys: dict[str, int] = {}
