@@ -881,7 +881,8 @@ def _block(rank: int, blocks: int, at_once: int, skipped, job: Job) -> dict:
         project._upto = (stop, False)
     from .combine import write_sums
 
-    write_sums(project, where)  # the summaries the combine phase adds up, from this block's households
+    if inside is None or inside.get("sums", True):  # a pass with steps left for after the loop writes none
+        write_sums(project, where)  # the summaries the combine phase adds up, from this block's households
     project.save(where, final=False)
     for log, handler in handlers:
         log.removeHandler(handler)
