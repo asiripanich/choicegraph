@@ -78,7 +78,7 @@ class ProjectDecl:
     flow: str = DEFAULT_FLOW  # the flow of run: this project runs (--flow; default: the first one written)
     flows: dict = field(default_factory=dict)  # every flow of run: by name, in order (None entries: left out)
     heartbeat: float | None = (
-        None  # heartbeat: seconds between the lines a block says while a step runs long (core.progress)
+        None  # heartbeat: seconds between the lines a run in blocks says how far it is (core.progress)
     )
     cores: int | None = None  # cores: the cores the run may use, threads and processes (_cores), None: every core
     constants: Constants = field(default_factory=Constants)  # constants.yaml of the project and its parents: c.name

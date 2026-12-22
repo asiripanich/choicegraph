@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, TextIO
 
 from ..spec import SpecError
+from . import interrupt, runlog
 
 if TYPE_CHECKING:
     from . import blocks, budget
@@ -141,6 +142,7 @@ class RunRequest:
     cold: bool = False
     compile: bool = True
     quiet: bool = False
+    verbose: bool = False
 
     @classmethod
     def from_args(cls, args) -> RunRequest:
@@ -199,7 +201,7 @@ class RunResult:
     folder: Path | None = None  # None: not saved
     seconds: float = 0.0
     peak_gb: float | None = None  # the largest memory of its own a process of the run held
-    error: Exception | None = None  # what stopped a run that failed
+    error: BaseException | None = None  # what stopped a run that failed
 
     def load(self) -> Project:
         """The saved run, opened, as `choicegraph.load(folder)` opens it."""
@@ -217,6 +219,7 @@ def execute(request: RunRequest) -> RunResult:
     Raises NotRun when the run is refused before it starts. An error in the run is said, kept in run.json and
     returned in the result."""
     request.check()
+    runlog.forget()
     memory, workers = _asked(request)
     if source := request.resume_from:
         found = _checkpoint(request)
@@ -276,11 +279,8 @@ def _carry_out(
         done = body(request, decl, saved, kernels_ready)
         saved.end(done.status, peak=None if done.peak_gb is None else done.peak_gb * 1e9)
         return RunResult(done.status, saved.folder, saved.seconds(), done.peak_gb)
-    except KeyboardInterrupt:
-        saved.end("stopped", "interrupted")
-        raise
-    except Exception as exc:  # noqa: BLE001 - whatever stopped the run is said, and kept in run.json and run.log
-        saved.failed(exc)
+    except BaseException as exc:  # noqa: BLE001 - whatever stopped the run is said, and kept in run.json and run.log
+        saved.over(exc)
         return RunResult("failed", saved.folder, saved.seconds(), error=exc)
     finally:
         if background is not None:  # the run stopped before it needed them: leave them whole in the cache
@@ -338,7 +338,6 @@ def _walk(request: RunRequest, project: Project, saved: Saved, mode: str, go: Ca
     from .checkpoints import parse as parse_checkpoint
     from .layout import Layout
     from .progress import memory, rows_to
-    from .runlog import terminal
 
     project.name = saved.name
     project.config_kept = None if saved.folder is None or saved.checkpoint else saved.folder
@@ -352,7 +351,7 @@ def _walk(request: RunRequest, project: Project, saved: Saved, mode: str, go: Ca
         else:
             print("project.yaml asks for checkpoints, which a run with --no-save does not make")
     with (
-        contextlib.nullcontext() if request.quiet else rows_to(terminal()),
+        contextlib.nullcontext() if request.quiet else rows_to(runlog.terminal()),
         contextlib.nullcontext() if saved.log is None else rows_to(saved.log),  # -q too
     ):
         go()
@@ -503,7 +502,7 @@ def _split(request: RunRequest, memory: float | None, workers: int | str | None)
     if request.given(*ONE_PIECE):  # these run in one piece; still say the memory the run has
         if budget_gb is not None:
             count = f"; {households:,} households" if households is not None else ""
-            print(f"memory: {budget_gb:.1f} GB ({how}){count}; this run goes in one piece", flush=True)
+            runlog.say(f"memory: {budget_gb:.1f} GB ({how}){count}; this run goes in one piece")
         return None
     if request.blocks is None and workers is None:
         if budget_gb is None:
@@ -517,10 +516,9 @@ def _split(request: RunRequest, memory: float | None, workers: int | str | None)
                 )
             return None
         if budget.one_piece_gb(households) <= budget_gb:
-            print(
+            runlog.say(
                 f"memory: {budget_gb:.1f} GB ({how}); {households:,} households fit in one piece "
-                f"(about {budget.one_piece_gb(households):.1f} GB)",
-                flush=True,
+                f"(about {budget.one_piece_gb(households):.1f} GB)"
             )
             return None
     return _divide(request, decl, workers, households, budget_gb, asked is not None)
@@ -540,9 +538,13 @@ def _divide(
     from .project import Project
     from ..data import DataError
 
-    def say(lines: list[str]) -> None:
-        for line in lines:
-            print(line, flush=True)
+    def say_plan(plan: blocks.Plan) -> None:
+        for line in plan.lines():  # what each phase runs is a detail
+            runlog.say(line, request.verbose or plan.split is None or line in plan.notes)
+
+    def say_pick(picked: budget.Pick) -> None:
+        for line in picked.lines():  # what each phase should take is a detail
+            runlog.say(line, request.verbose or not line.startswith(picked.ESTIMATE))
 
     graph = _lint(request)
     try:
@@ -559,7 +561,7 @@ def _divide(
     picked = None
     if workers is not None:
         if plan.split is None:
-            say(plan.lines())
+            say_plan(plan)
             print(
                 f"--workers {workers}: every step of this project has households meet, so blocks cannot split it; "
                 "the run goes in one piece",
@@ -577,27 +579,30 @@ def _divide(
         if estimate is not None:
             picked = estimate(blocks=count, at_once=at_once)
             picked.notes += notes
-        say(picked.lines() if picked is not None else notes)
-        say(plan.lines())
+            say_pick(picked)
+        else:
+            for line in notes:
+                runlog.say(line)
+        say_plan(plan)
         return _Split(plan, count, min(at_once, count), picked)
     if estimate is not None:
         picked = estimate(blocks=count)
         if auto:
-            say(picked.lines())
+            say_pick(picked)
             count = picked.blocks
     if count is None:
         return None
-    say(plan.lines())
+    say_plan(plan)
     if plan.split is None:  # every step meets: one piece, as without the flag
         return None
     if picked is not None and not auto:
-        say(picked.lines())
+        say_pick(picked)
     return _Split(plan, count, min(picked.at_once if picked else 1, count), picked)
 
 
 def _in_blocks(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_ready, *, split: _Split) -> _Done:
     """The project in three phases (core.blocks), each in processes of its own."""
-    from . import blocks, budget, runlog, runs
+    from . import blocks, budget, runs
     from .project import Project
 
     kernels_ready()  # compiled before the blocks start, so that they do not all compile
@@ -622,6 +627,7 @@ def _in_blocks(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_rea
         name=saved.name,
         options=request.options,
         quiet=request.quiet,
+        verbose=request.verbose,
         flow=request.flow,
         scenario=request.scenario,
         heartbeat=heartbeat(request, decl),
@@ -629,8 +635,9 @@ def _in_blocks(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_rea
         warm_prices=probe.warm_prices,
     )
     print(f"done in {saved.seconds():.1f} s: {blocks.describe(outcome)}")
-    for line in budget.report(split.picked, outcome.phase_peaks_gb, outcome.block_peaks_gb, outcome.block_households):
-        print(line)
+    report = budget.report(split.picked, outcome.phase_peaks_gb, outcome.block_peaks_gb, outcome.block_households)
+    for k, line in enumerate(report):  # the first line has each phase's peak
+        runlog.say(line, request.verbose or k == 0)
     if outcome.skipped["households"]:
         _say_skipped(outcome.skipped, saved)
     if saved.folder:
@@ -712,6 +719,7 @@ class Saved:
         )
         self.name = request.name or (self.folder.name if request.out and self.folder else default)
         self.decl, self.root, self.seed, self.protect = decl, decl.root, decl.seed, protect
+        self.verbose = request.verbose
         self.checkpoint = bool(request.until)  # --until saves a checkpoint, which is read against the live project
         self.record: runs.Record | None = None
         self.log: TextIO | None = None  # run.log, while the run goes
@@ -725,12 +733,12 @@ class Saved:
     def begin(self) -> None:
         """Clear the run this one replaces, say so, and write run.json as running. run.log keeps what
         is printed from here (core.runlog)."""
-        from . import runlog, runs
+        from . import runs
 
         if self.folder is None:
             return
         say_local(self.root)
-        say_extends(self.decl)
+        say_extends(self.decl, lambda line: runlog.say(line, self.verbose))
         note = runs.prepare(self.folder, protect=self.protect)
         if note:
             print(note, flush=True)
@@ -745,10 +753,19 @@ class Saved:
             self.record.end(status, message, peak)
             self.record = None
 
-    def failed(self, exc: Exception) -> None:
+    def over(self, exc: BaseException) -> None:
+        """An error ended the run: say it and keep it. Ctrl-C and an exit go on, raised."""
+        if isinstance(exc, KeyboardInterrupt) or interrupt.asked():
+            self.end("stopped", "interrupted")
+            raise KeyboardInterrupt from exc
+        if isinstance(exc, SystemExit):
+            raise exc
+        self.failed(exc)  # also Polars' PanicException, which is no Exception
+
+    def failed(self, exc: BaseException) -> None:
         """Say where the run stopped and why (core.failure), mark it failed, and keep the traceback in run.log. A run
         that is not saved prints it, unless the error's text says all."""
-        from . import failure, runlog
+        from . import failure
 
         print(failure.report(exc, self.root), flush=True)
         trace, offered = failure.trace(exc), not failure.of(exc).expected
@@ -781,10 +798,11 @@ def run(
     cold: bool = False,
     compile: bool = True,
     quiet: bool = False,
+    verbose: bool = False,
     **options: Any,
 ) -> RunResult:
     """Run a project as `choicegraph run` does and save it: `name`, `out`, `flow`, `scenario`, `packages`, `mode`,
-    `memory`, `workers`, `blocks`, `cold` and `quiet` are that command's flags (`compile=False` is `--no-compile`), and
+    `memory`, `workers`, `blocks`, `cold`, `quiet` and `verbose` are that command's flags (`compile=False` is `--no-compile`), and
     `options` the project's own options (`households=1000`). The memory budget decides between one piece and blocks.
 
     Returns a RunResult: `folder`, `seconds`, `peak_gb`, and `load()` for the saved run opened as a Project. Raises
@@ -813,6 +831,7 @@ def run(
             cold=cold,
             compile=compile,
             quiet=quiet,
+            verbose=verbose,
         )
     )
     if done.error is not None:
@@ -831,9 +850,9 @@ def say_local(root) -> None:
         print(f"local.yaml puts the runs in {here.runs}")
 
 
-def say_extends(decl) -> None:
+def say_extends(decl, say: Callable[[str], None] = print) -> None:
     """The first lines of a run or lint about extends: the chain, and every file the project replaces or adds."""
     from . import coefficient_rows, extends
 
     for line in extends.report(decl.chain, decl.packages, decl.step_changes) + coefficient_rows.said(decl.changed_rows):
-        print(line)
+        say(line)

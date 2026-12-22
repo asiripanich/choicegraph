@@ -25,7 +25,7 @@ import os
 import shutil
 import tempfile
 import time
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from multiprocessing.connection import Connection, wait
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -38,7 +38,9 @@ from .progress import PeakWatch
 from .runs import DEFAULT_NAME
 from .. import _cores
 from . import failure, runlog
-from .team import LOG, PLACE, BlockTeam, Job, hand_over_specs, reporting, take_specs, threads_for
+from .board import Board
+from .progress import At
+from .team import LOG, PLACE, BlockTeam, Job, for_board, hand_over_specs, reporting, take_specs, threads_for
 
 if TYPE_CHECKING:
     from .graph import SystemGraph
@@ -507,6 +509,7 @@ def run(
     name: str | None = None,
     options: dict | None = None,
     quiet: bool = False,
+    verbose: bool = False,
     flow: str | None = None,
     heartbeat: float | None = None,
     scenario: str | None = None,
@@ -536,55 +539,53 @@ def run(
             "options": options or {},
             "graph": plan.graph,
             "name": name or run_id,
-            "heartbeat": heartbeat,  # seconds between the lines a long step says it is running; None: progress.HEARTBEAT
             LOG: None if out is None else str(Path(out) / runlog.FILE),  # every process adds its steps to it
             PLACE: "shared phase",
             "warm": warm,  # a scenario's loop starts from the base run's final road times (core.warm.WarmStart)
             "warm_prices": warm_prices,  # and its shadow prices from the base run's (core.warm.base_prices)
         },
     )
-    say = (lambda *_: None) if quiet else (lambda m: print(m, flush=True))
+    board = Board(show=not quiet, verbose=verbose, every=heartbeat)
     t0 = time.perf_counter()
     seconds: dict = {}
     peaks: dict = {}
     specs = hand_over_specs(job)  # every block starts with what this process parsed and compiled
+    board.start()
     try:
         if plan.loop is not None:  # the loop runs in passes
             from .passes import run_passes
 
-            return run_passes(folder, job, plan, blocks, at_once, out is not None, say)
+            return run_passes(folder, job, plan, blocks, at_once, out is not None, board)
         # ---- the shared phase
         from .team import run_alone, run_team
 
         procs = plan.shared_processes(at_once, blocks)
         job.extra["shared_procs"] = procs
-        if procs == 1:
-            say("-> shared" + (f" (in one process: {plan.shared_alone})" if at_once > 1 and plan.shared_alone else ""))
-        else:
-            say(f"-> shared, on {procs} processes")
+        note = f" (in one process: {plan.shared_alone})" if at_once > 1 and plan.shared_alone else ""
+        board.phase("shared", len(plan.in_phase(SHARED)), note if procs == 1 else f", on {procs} processes")
         with PeakWatch() as watch:
             if procs == 1:
-                first = run_alone(job, _shared)
+                first = run_alone(job, _shared, board=board)
             else:
-                first = _together(run_team(procs, job, _shared, env=threads_for(procs)))
+                first = _together(run_team(procs, job, _shared, env=threads_for(procs), board=board))
         seconds["shared"] = round(time.perf_counter() - t0, 1)
         peaks["shared"] = watch.peak  # the hub and the process that runs the shared phase
-        say(f"shared done in {seconds['shared']} s ({first['steps']} steps)")
+        board.say(f"shared done in {seconds['shared']} s ({first['steps']} steps)")
         job.extra.update(skip_total=first["skip_total"], skipped=first["skipped"]["households"])
         # ---- the blocks phase
         t1 = time.perf_counter()
-        say("-> blocks")
+        board.phase("blocks", len(plan.in_phase(BLOCKS)) + len(plan.in_phase(COMBINE)))  # it passes those it puts off
         with PeakWatch() as watch:
-            results = run_blocks(blocks, at_once, job, say)
+            results = run_blocks(blocks, at_once, job, board)
         seconds["blocks"] = round(time.perf_counter() - t1, 1)
         peaks["blocks"] = watch.peak  # the hub and the blocks alive together, summed
         # ---- the combine phase
         t2 = time.perf_counter()
-        say("-> combine")
+        board.phase("combine", len(plan.in_phase(COMBINE)))
         from .combine import finish
 
         with PeakWatch() as watch:
-            finish(folder, job, plan, first, results, out is not None)
+            finish(folder, job, plan, first, results, out is not None, tell=lambda at: board.tell("", at))
         seconds["combine"] = round(time.perf_counter() - t2, 1)
         peaks["combine"] = watch.peak
         skipped = first["skipped"]["households"] + sum(r["skipped"]["households"] for r in results)
@@ -604,6 +605,7 @@ def run(
             shared_procs=procs,
         )
     finally:
+        board.stop()
         if specs is not None:
             specs.unlink(missing_ok=True)
         if scratch:
@@ -690,7 +692,7 @@ def _together(firsts: list[dict]) -> dict:
 
 
 # --------------------------------------------------------------------------- the blocks phase, a process for each block
-def run_blocks(blocks: int, at_once: int, job: Job, say, label: str = "") -> list[dict]:
+def run_blocks(blocks: int, at_once: int, job: Job, board: Board, label: str = "") -> list[dict]:
     """The blocks, `at_once` alive at a time (a spawned process each, so its memory goes back when it ends).
     The first to fail stops the others and its error is raised here. Returns what each block returned, by block."""
     ctx = mp.get_context("spawn")
@@ -699,8 +701,10 @@ def run_blocks(blocks: int, at_once: int, job: Job, say, label: str = "") -> lis
     before = {k: os.environ.get(k) for k in env}
     waiting = list(range(blocks))
     alive: dict[int, tuple[Any, Connection, float]] = {}
-    at: dict[int, tuple[str, int, int] | None] = {}  # the step each block is in
-    job = replace(job, extra={**job.extra, PLACE: label})
+    at: dict[int, At | None] = {}  # the step each block is in
+    job = for_board(job, board, **{PLACE: label})
+    board.blocks = (0, blocks)
+    took: list[float] = []  # seconds, of the blocks that ended
     results: dict[int, dict] = {}
     try:
         os.environ.update(env)
@@ -713,7 +717,7 @@ def run_blocks(blocks: int, at_once: int, job: Job, say, label: str = "") -> lis
                 )
                 p.start()
                 theirs.close()
-                say(f"{label}block {rank + 1} of {blocks} started")
+                board.say(f"{label}block {rank + 1} of {blocks} started", detail=True)
                 alive[rank] = (p, mine, time.perf_counter())
             ready = wait([c for _, c, _ in alive.values()] + [p.sentinel for p, _, _ in alive.values()])
             for rank in sorted(alive):
@@ -729,18 +733,21 @@ def run_blocks(blocks: int, at_once: int, job: Job, say, label: str = "") -> lis
                     continue
                 if op == "at":
                     at[rank] = value
+                    board.tell(f"b{rank + 1}", value)
                     continue
                 if op == "done":
                     results[rank] = value
                     del alive[rank]
                     proc.join(timeout=30)
                     peak = value["peak"]
-                    job.extra["block_seconds"] = (
-                        time.perf_counter() - began
-                    )  # blocks that start now can say how long is left
-                    say(
-                        f"{label}block {rank + 1} of {blocks} done in {time.perf_counter() - began:.1f} s"
+                    took.append(time.perf_counter() - began)
+                    board.gone(f"b{rank + 1}")
+                    board.blocks = (len(results), blocks)
+                    running = [time.perf_counter() - b for _, _, b in alive.values()]
+                    board.say(
+                        f"{label}block {rank + 1} of {blocks} done in {took[-1]:.1f} s"
                         + ("" if peak is None else f", {peak / 1e9:.2f} GB peak")
+                        + _left(took, len(waiting), running, at_once)
                     )
                 elif op == "failed":
                     _stop_blocks(alive, rank)
@@ -761,15 +768,19 @@ def run_blocks(blocks: int, at_once: int, job: Job, say, label: str = "") -> lis
     return [results[r] for r in range(blocks)]
 
 
+def _left(took: list[float], waiting: int, running: list[float], at_once: int) -> str:
+    """; the other blocks need about 4m: what the blocks that ended took, for those that wait and what is left of those that run."""
+    if not waiting and not running:
+        return ""
+    each = sum(took) / len(took)
+    seconds = max((waiting * each + sum(max(each - r, 0) for r in running)) / at_once, *(each - r for r in running), 0)
+    return f"; the other blocks need about {round(seconds / 60)}m" if seconds >= 60 else ""
+
+
 def _stop_blocks(alive: dict, failed: int) -> None:
     for rank, (p, _, _) in alive.items():
         if rank != failed and p.is_alive():
             p.terminate()
-
-
-def block_label(rank: int, blocks: int) -> str:
-    """What starts each console line of block `rank`: b1, b2, ... padded so the columns of all blocks line up."""
-    return f"b{rank + 1}".ljust(len(str(blocks)) + 1)
 
 
 def block_folder(base: str | Path, rank: int) -> Path:
@@ -801,16 +812,13 @@ def shared_of_block(job: Job, rank: int, blocks: int) -> Path:
 
 
 def _block_main(rank: int, blocks: int, at_once: int, conn: Connection, skipped, job: Job) -> None:
-    from .progress import console
-
-    # the table of the steps (rows, peak, engine) goes to the run's log; the console gets a short line a step
-    with reporting(conn, job, f"{job.extra.get(PLACE, '')}block {rank + 1}", console):
+    with reporting(conn, job, f"{job.extra.get(PLACE, '')}block {rank + 1}", f"b{rank + 1}"):
         take_specs(job)
         conn.send(("done", "", _block(rank, blocks, at_once, skipped, job)))
 
 
 def _block(rank: int, blocks: int, at_once: int, skipped, job: Job) -> dict:
-    from .progress import Compact, memory
+    from .progress import memory
     from .project import Project
 
     if _cores.share_numba_threads():  # the cores shared out among the blocks alive together
@@ -834,10 +842,6 @@ def _block(rank: int, blocks: int, at_once: int, skipped, job: Job) -> dict:
     if job.extra.get("graph") is not None:
         project.graph = job.extra["graph"]
     project.skip._total = float(job.extra["skip_total"])
-    if not job.quiet:
-        project.progress.compact = Compact(
-            block_label(rank, blocks), job.extra.get("block_seconds"), job.extra.get("heartbeat")
-        )
     if inside is None:
         project.finish()
     else:
