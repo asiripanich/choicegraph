@@ -105,7 +105,7 @@ $ uv run choicegraph run examples/own_code --inputs /tmp/asim_data --sample 500 
 The first run builds the skim store from `skims.omx` and takes about a minute on 4 cores.
 Add `--blocks 2` to run the households in two blocks: the choices, summaries and final tables come out the same.
 
-**Expected output.** 10 seconds once the store is built, with `done in 10.2 s: 16,179 choice rows, 0.28 GB peak`.
+**Expected output.** 10 seconds once the store is built, with `done in 10.2 s: 16,175 choice rows, 0.28 GB peak`.
 The kind prints its line above the step's row:
 
 ```text
@@ -116,4 +116,4 @@ The constant moved from 0 to 1.6820, so that the probabilities add up to 10.00% 
 then chose to own an AV (11.0%, within the noise of drawing). `runs/own/outputs/mysteps/summaries/` holds
 `car_sufficiency.csv` (no car 339, fewer cars than workers 35, enough cars 126) and `av_ownership.csv` (445
 without, 55 with). `final_households.parquet` has the new columns `cars_per_worker` and `av_ownership`.
-The starter's final persons (806), tours (971) and trips (2,302) are the same as without the added steps.
+The starter's final persons (806), tours (971) and trips (2,301) are the same as without the added steps.
