@@ -35,7 +35,7 @@
   <text class="cg-sub" x="635" y="114">in runs/NAME/outputs/</text>
   <rect class="cg-cmd" x="620" y="136" width="230" height="52" rx="10"/>
   <text class="cg-mono" x="635" y="158">explain</text>
-  <text class="cg-sub" x="635" y="176">why they chose it, from the reasons</text>
+  <text class="cg-sub" x="635" y="176">why: kept reasons, or worked out</text>
   <rect class="cg-cmd" x="620" y="198" width="230" height="52" rx="10"/>
   <text class="cg-mono" x="635" y="220">shares()</text>
   <text class="cg-sub" x="635" y="238">weighted shares, micro or fractional</text>

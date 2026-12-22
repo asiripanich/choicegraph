@@ -43,7 +43,8 @@ Read a reference page when you need its rules, not all of them first:
    with the file it came from, and `choicegraph graph PROJECT` draws the steps in their run order.
 4. **Run it small first.** `choicegraph run PROJECT --sample 1000`. The first run builds the skim
    store and compiles kernels, so it is slower; `choicegraph compile PROJECT` does that without a run.
-   Each step prints its time and memory as it ends. `choicegraph runs PROJECT` lists every saved run with its
+   In a file or a pipe each step prints its time and memory as it ends; a terminal shows one screen, and
+   `run.log` in the run's folder has the rows. `choicegraph runs PROJECT` lists every saved run with its
    time, peak memory, households and disk, so quote those from it.
 5. **Run it all.** Leave `--sample` out. A big run needs one option:
    `--memory GB`. See "A big run" below.

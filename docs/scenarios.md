@@ -194,7 +194,8 @@ the budget stays spare. Runs at once map the same skim files, so the skims are i
 number yourself, and `--at-once 1` runs them in turn. A run given `--blocks` or `--workers` has the machine to itself.
 Four seeds of a 200-household city took 19 seconds at once on 4 cores, and 53 seconds in turn.
 
-Each run is a process of its own and keeps what it prints in `run.log` in its folder. A run that fails is reported
+Each run is a process of its own and keeps what it prints in `run.log` in its folder. Runs that go one after another
+each draw their [screen](cli.md#run) on a terminal; of runs at the same time you see a line when each starts and ends. A run that fails is reported
 and the others still run. A misspelt scenario stops them all before any runs.
 
 A [loop](models/loops.md) between demand and supply costs the most. A scenario's loop starts from the base run's final

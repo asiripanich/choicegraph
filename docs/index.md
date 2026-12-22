@@ -69,6 +69,7 @@ which, and the columns between them). Every saved run holds this page as `graph.
 | add Python or an extension of your own | [Write your own step](models/write-your-own-step.md) |
 | know what works today | [Status](status.md) |
 | write or change a model | [Writing a model](models/index.md) |
+| fit coefficients to observed targets | [Calibration](calibration.md) |
 | understand the ideas | [Concepts](concepts/index.md) |
 | see why it is faster than ActivitySim | [Why choicegraph is faster](why-faster.md) |
 | change choicegraph's own code | [Developer guide](develop/index.md) |
@@ -88,7 +89,7 @@ which, and the columns between them). Every saved run holds this page as `graph.
   weighted population segments that receive choice shares.
 - **A fast skim store:** float32 matrices, memory-mapped and shared by every process
   on a machine, with only the matrices a model uses read from disk.
-- **A command line:** `new`, `lint`, `graph`, `compile`, `run`, `status` and `explain`.
+- **A command line:** `new`, `lint`, `graph`, `compile`, `run`, `calibrate`, `status` and `explain`.
 - **A run in a fixed amount of memory:** `--memory 16` runs the households in blocks,
   and `--workers N` runs N blocks at once, with the same choices as one piece.
 - **Choices among any entities:** a model can choose among the rows of any table, with

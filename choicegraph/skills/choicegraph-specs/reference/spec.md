@@ -654,6 +654,4 @@ A model with `alternatives_from:` has one utility for every alternative, so its
 [`prepare:`](prepare.md) is for values that are one per chooser; `attributes:` for
 values per chooser and alternative.
 
-> **Planned for the grammar: `bands()` and `cut()`,
-> aggregates over related rows such as `count(members, worker)`, and errors
-> that name the alternative and line with a "did you mean" suggestion.
+> **Planned for the grammar:** `bands()` and `cut()`, and aggregates over related rows such as `count(members, worker)`.
