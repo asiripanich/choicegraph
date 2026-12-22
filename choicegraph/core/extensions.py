@@ -34,11 +34,11 @@ module lists them in ``KINDS``, each a ``Kind``::
 
     KINDS = {"location": Kind(run=location, plain=True, meets=meets)}
 
-and a project's step names one as ``<extension>.<kind>``::
+and a model's file names one as ``<extension>.<kind>``, at its top::
 
-    - model: models/workplace_location.yaml
-      kind: activitysim.location
-      with: {shadow_pricing: {method: simulation}}   # the kind's own options
+    kind: av.target_share
+    with: {target: 0.1, constant: coef_av}   # the kind's own options
+    model: av_ownership
 
 A kind's ``run(step, model, compiled)`` gets the step context, the parsed spec and
 the compiled model, and returns the ChoiceResult that the project logs (and applies
@@ -67,10 +67,11 @@ road assignment has. The module lists them in ``STEPS``, each an ``ExtensionStep
 
     STEPS = {"assign": ExtensionStep(run=assign, options=..., reads=..., writes=...)}
 
-and a package's step names one as ``<extension>.<step>`` with its settings under ``with:``::
+and a package named after the extension lists one by name, with its settings under ``with:`` in
+``models/<step>.yaml``; in another package the file names it, ``use: <extension>.<step>``, too::
 
-    - use: aequilibrae.assign
-      with: {periods: {AM: 4}, links: {...}, classes: models/classes.yaml#classes}
+    use: aequilibrae.assign
+    with: {periods: {AM: 4}, links: {...}, classes: classes.yaml#classes}
 
 `options(with, find, where)` checks the settings and loads the files they name (`find` looks a
 file up in the package), `reads(options)` and `writes(options)` say what the step touches,
@@ -88,10 +89,11 @@ each model is, who chooses, where the choice goes and which kind runs it::
         choosers: households
         as: auto_ownership
 
-A project's step uses one by name and gives the spec, which the project owns::
+A project's package named after the extension lists one by name and gives the spec, ``models/<model>.yaml``,
+which the project owns::
 
-    - use: activitysim.auto_ownership
-      spec: models/auto_ownership.yaml
+    steps:
+      long_term: [auto_ownership]
 
 The step then runs as a model step with the extension's ``as:``, ``link:``,
 ``kind:`` and ``with:``; the project may add ``with:`` options the extension
@@ -111,6 +113,7 @@ tour_mode_choice.yaml::
 
 from __future__ import annotations
 
+import copy
 import functools
 import importlib
 import importlib.metadata
@@ -159,12 +162,13 @@ class Kind:
 
     `meets(model, options)` says whether households meet inside the step (they share a target, a capacity or a
     price), so that a run in blocks (core.blocks) must run it on every household together: it returns the reason
-    (a short text, "shadow pricing") or None, given what `writes` is given. Every kind says it, with `meets=never`
+    (a short text, "shadow pricing") or None, given what `writes` is given and, when the step
+    finds shadow prices, their settings as `shadow_pricing`. Every kind says it, with `meets=never`
     when they never do: a kind that left it out would run block by block, and choose wrongly if they did meet.
 
     `check(model, options)` raises SpecError when the step's `with:` settings are not ones the kind takes ("with:
     takes first_hour, max_iterations and relative; unknown: max_iteration"). Lint calls it, and a run calls it
-    before `run`, so the kind need not. Left out, lint says nothing about the settings."""
+    before `run`, so the kind need not. It is given what `meets` is given. Left out, lint says nothing about the settings."""
 
     run: Callable[..., Any]
     writes: Touches | None = None
@@ -248,7 +252,8 @@ class ExtensionStep:
     `join(options, saves, folder, partitioned, package)` with the blocks' save folders in block order, the run's
     folder, the tables that blocks divide and the name of the package the step is in, so the blocks' files become the run's. `check(options, decl, known,
     models)` returns what lint reports about the names in the settings (known(table): the columns the table has).
-    `skims(options)` names the skims the step reads through `step.skims`, as a python step's skims: does."""
+    `skims(options)` names the skims the step reads through `step.skims`, as a python step's skims: does.
+    `rest` names the setting that models/<step>.yaml holds below the step's other settings (write_tables' tables)."""
 
     run: Callable[[Any], None]
     options: Callable[[dict[str, Any], Callable[[str], Path | None], str], dict[str, Any]]
@@ -258,6 +263,13 @@ class ExtensionStep:
     join: Callable[..., None] | None = None
     check: Callable[..., list[str]] | None = None
     skims: Callable[[dict[str, Any]], list[str]] | None = None
+    rest: str = ""
+
+
+def kind_options(options: dict[str, Any]) -> dict[str, Any]:
+    """What a kind's `meets` and `check` are given of a step's options: its `with:`, and how it finds shadow prices."""
+    prices = {"shadow_pricing": options["shadow_pricing"]} if "shadow_pricing" in options else {}
+    return {**(options.get("with") or {}), **prices}
 
 
 def joins_blocks(step: Any) -> bool:
@@ -266,17 +278,21 @@ def joins_blocks(step: Any) -> bool:
     return found is not None and found.join is not None
 
 
+def _entry_points() -> tuple[importlib.metadata.EntryPoint, ...]:
+    return _entry_points_on(tuple(sys.path))
+
+
 @functools.lru_cache(maxsize=4)
-def _entry_points(path: tuple[str, ...]) -> tuple[importlib.metadata.EntryPoint, ...]:
-    """The packages that installed distributions register. Looking them up reads the metadata of every distribution
-    on sys.path, and reading one project asks for them hundreds of times."""
+def _entry_points_on(path: tuple[str, ...]) -> tuple[importlib.metadata.EntryPoint, ...]:
+    """Read once for each search path: finding them opens a file of every installed distribution, and a project asks for
+    each of its steps."""
     return tuple(importlib.metadata.entry_points(group=GROUP))
 
 
 def installed() -> dict[str, Path]:
     """name -> folder of every installed extension."""
     found: dict[str, Path] = {}
-    for ep in _entry_points(tuple(sys.path)):
+    for ep in _entry_points():
         if ep.name in found:
             continue
         try:
@@ -297,7 +313,7 @@ def installed() -> dict[str, Path]:
 def modules() -> dict[str, str]:
     """name -> importable module of every installed extension (entry points, then built-ins)."""
     found: dict[str, str] = {}
-    for ep in _entry_points(tuple(sys.path)):
+    for ep in _entry_points():
         found.setdefault(ep.name, ep.value.split(":")[0])
     if _BUILTIN.is_dir():
         for p in sorted(_BUILTIN.iterdir()):
@@ -382,7 +398,31 @@ def spec_types() -> dict[str, type[ExtensionModel]]:
     return out
 
 
-_MODEL_KEYS = {"description", "choosers", "filter", "as", "link", "kind", "with"}
+def offers(ext: str, name: str) -> bool:
+    """Whether `ext` is an installed extension with a model or a step of this name."""
+    folder = installed().get(ext)
+    if folder is None:
+        return False
+    if find_step(f"{ext}.{name}") is not None:
+        return True
+    return name in _models_of(folder)
+
+
+def _models_of(folder: Path) -> dict[str, Any]:
+    """The models of an extension's models.yaml, parsed once for as long as the file stays as it is. Not to be changed."""
+    path = folder / "models.yaml"
+    if not path.exists():
+        return {}
+    stat = path.stat()
+    return _models_in(path, (stat.st_mtime_ns, stat.st_size))
+
+
+@functools.lru_cache(maxsize=32)
+def _models_in(path: Path, stamp: tuple[int, int]) -> dict[str, Any]:
+    return (read_yaml(path) or {}).get("models") or {}
+
+
+_MODEL_KEYS = {"spec", "description", "choosers", "filter", "as", "link", "kind", "with"}
 
 
 def extension_model(name: str) -> dict:
@@ -394,8 +434,7 @@ def extension_model(name: str) -> dict:
     folder = installed().get(ext)
     if folder is None:
         raise SpecError(f"use {name!r}: no installed extension {ext!r} (installed: {sorted(installed())})")
-    path = folder / "models.yaml"
-    models = (read_yaml(path) or {}).get("models") or {} if path.exists() else {}
+    models = _models_of(folder)
     if model not in models:
         raise SpecError(
             f"use {name!r}: extension {ext} has no model or step {model!r}"
@@ -412,7 +451,7 @@ def extension_model(name: str) -> dict:
         raise SpecError(f"{where}: filter: is an expression on the choosers, e.g. chooser.tour_category == 'atwork'")
     if "with" in body and ("kind" not in body or not isinstance(body["with"], dict)):
         raise SpecError(f"{where}: with: is a mapping of the kind's options, so it needs kind:")
-    out = dict(body)
+    out = copy.deepcopy(body)
     if "kind" in out:
         if "." in str(out["kind"]):
             raise SpecError(f"{where}: kind: names one of this extension's kinds, without {ext}.")

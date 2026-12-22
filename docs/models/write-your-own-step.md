@@ -1,7 +1,7 @@
 # Write your own step
 
-**Put a Python file in a package folder, list its function in `package.yaml`, and name the package in
-`project.yaml`.** That is a step of your own. Every step says which tables and columns it reads and
+**Put a Python file in a package folder, give the step a file in `models/`, list its name in
+`package.yaml`, and name the package in `project.yaml`.** That is a step of your own. Every step says which tables and columns it reads and
 writes, so `choicegraph lint` can check the run before it starts and a run in blocks knows where it may go.
 
 ```
@@ -9,7 +9,8 @@ myregion/
   project.yaml                 packages: [activitysim, mysteps]
                                run: [activitysim, mysteps]
   packages/mysteps/
-    package.yaml               lists the step
+    package.yaml               lists the step by name
+    models/cars_per_worker.yaml   what the step is
     steps.py                   your Python
 ```
 
@@ -26,12 +27,17 @@ is tested.
 :caption: packages/mysteps/steps.py
 ```
 
-`package.yaml` names the function (`steps.cars_per_worker` is the file `steps.py`, the function
+The step's file names the function (`steps.cars_per_worker` is the file `steps.py`, the function
 `cars_per_worker`) and says what it reads and writes:
+
+```{literalinclude} ../../examples/own_code/packages/mysteps/models/cars_per_worker.yaml
+:caption: packages/mysteps/models/cars_per_worker.yaml
+```
+
+`package.yaml` lists the step by the name of its file, under a stage of your choosing:
 
 ```{literalinclude} ../../examples/own_code/packages/mysteps/package.yaml
 :caption: packages/mysteps/package.yaml
-:start-at: "  - stage: cars"
 ```
 
 `project.yaml` then names the package, in two places:
@@ -74,10 +80,10 @@ households and the columns of other tables that its derived columns read.
 
 | you want to | write | where |
 |---|---|---|
-| add or change columns, make rows, draw random numbers | a [Python step](steps.md) | `package.yaml`, with `python:` |
+| add or change columns, make rows, draw random numbers | a [Python step](steps.md) | `models/<step>.yaml`, with `python:` |
 | count or total what a run made | a summary | `models/summaries.yaml`, with `python:` |
-| a ready-made step with settings of its own, such as road assignment | an extension step (`STEPS`) | an installed pip package, named `use: ext.step` |
-| a choice that a spec alone cannot run (a target share, sampled destinations) | an extension kind (`KINDS`) | an installed pip package, named `kind: ext.kind` |
+| a ready-made step with settings of its own, such as road assignment | an extension step (`STEPS`) | an installed pip package, named `use: ext.step` in `models/<step>.yaml` |
+| a choice that a spec alone cannot run (a target share, sampled destinations) | an extension kind (`KINDS`) | an installed pip package, named `kind: ext.kind` in the model's file |
 
 Start with the first two. They need no install and no new package, and most of what ActivitySim's
 extension folder does is one of them. An extension is a small Python package that you `pip install`; it
@@ -100,12 +106,10 @@ share 10%, and then chooses once, with the run's own draws.
 | settings | `AV_OWNERSHIP_TARGET_PERCENT` and three more | `with: {target: 0.10, constant: coef_av_target_share, tolerance: 0.001}` |
 | how it is found | imported in `extensions/__init__.py`, run with `--ext` | a pip entry point, then `kind: av.target_share` on the step |
 
-The step names the kind. The spec and its coefficients stay in the project:
+The model's file names the kind at its top, and the spec follows. File and coefficients stay in the project:
 
-```{literalinclude} ../../examples/own_code/packages/mysteps/package.yaml
-:caption: packages/mysteps/package.yaml
-:start-at: "  - stage: av"
-:end-before: "  - stage: cars"
+```{literalinclude} ../../examples/own_code/packages/mysteps/models/av_ownership.yaml
+:caption: packages/mysteps/models/av_ownership.yaml
 ```
 
 The extension is a pip package of its own, in `examples/own_code/cg_av`. Its `pyproject.toml` registers
@@ -168,7 +172,7 @@ describes both.
 
 | in ActivitySim | in choicegraph |
 |---|---|
-| `@workflow.step` function | a Python step: a function listed with `python:` in `package.yaml` |
+| `@workflow.step` function | a Python step: a function that `models/<step>.yaml` names with `python:` |
 | `state.get_dataframe("households")` | the table named under `reads:` is the function's argument, or `step.table("households")` |
 | `state.add_table(...)`, or assigning a column to the frame | return the columns the step `writes:`, or `step.world.add` for new rows |
 | a step that totals a column for a report | a summary in `models/summaries.yaml` |

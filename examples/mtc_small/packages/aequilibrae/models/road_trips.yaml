@@ -1,0 +1,9 @@
+# drivers' trips only: most of this sample walks, which would hide whether car trips settled
+od_matrices:
+  from: trips
+  mode_column: trip_mode
+  weight: number_of_participants
+  origin: origin
+  destination: destination
+  period: depart_period
+  classes: classes.yaml#classes

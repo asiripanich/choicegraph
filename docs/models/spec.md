@@ -566,12 +566,11 @@ availability:
 - `sample:` has each worker choose among 30 zones drawn from a simpler model
   ([Sampling alternatives](#sampling-alternatives)).
 - `shadow_pricing:` balances the workers each zone gets against its jobs
-  ([shadow pricing](shadow-pricing.md)); the income segments share the jobs. The spec says what each zone
-  supplies and how to balance it (`balance: match`, the default, gives each zone its
-  share of the workers; `balance: ceiling` treats the supply as a cap). The step says
-  how to find the prices: in the `activitysim.location` kind, one of ActivitySim's
-  methods (`with: {shadow_pricing: {method: simulation}}` on MTC). The core's expected
-  method is opt-in, with `with: {shadow_pricing: {method: expected}}`.
+  ([shadow pricing](shadow-pricing.md)); the income segments share the jobs. It says what each zone
+  supplies, how to balance it (`balance: match`, the default, gives each zone its
+  share of the workers; `balance: ceiling` treats the supply as a cap) and, with `method:`,
+  how to find the prices: `simulation` or another of ActivitySim's methods in its location
+  models, or the core's `expected`. With no `method:` the model has no shadow prices.
 
 `coefficients:` names a CSV beside the spec, as for any other model. The model has one
 utility for every zone, so the CSV has one `value` column and no alternative columns:

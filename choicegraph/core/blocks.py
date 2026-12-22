@@ -33,7 +33,7 @@ from typing import TYPE_CHECKING, Any
 from .choice import EntityChoice, load_model
 from .decl import OD_MATRICES, StepDecl, step_model
 from .summaries import whole_region
-from .extensions import find_kind, joins_blocks
+from .extensions import find_kind, joins_blocks, kind_options
 from .progress import PeakWatch
 from .runs import DEFAULT_NAME
 from .. import _cores
@@ -415,13 +415,13 @@ def _meets(project: Project, step: StepDecl, partitioned: frozenset[str]) -> str
     model = load_model(step.target, *step_model(step.options))
     name = step.options.get("kind")
     if name:
-        said = find_kind(name).why_meet(model, step.options.get("with") or {})
+        said = find_kind(name).why_meet(model, kind_options(step.options))
         if said:
             return said
     if isinstance(model, EntityChoice) and model.chooser in partitioned:
         if model.shadow_pricing is not None:
             return "capacity"
-    elif not name and "shadow_pricing" in (step.options.get("with") or {}):
+    elif not name and "shadow_pricing" in step.options:
         return "shadow pricing"  # the expected method adds up every chooser's demand (summed across a team)
     return ""
 

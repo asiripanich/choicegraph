@@ -85,14 +85,14 @@ def test_a_scenario_that_moves_jobs_starts_those_zones_afresh(tmp_path, monkeypa
 
 
 def test_the_location_kind_starts_ctramp_from_the_base_and_simulation_afresh(tmp_path, capsys):
-    ctramp = make(tmp_path / "c", "{shadow_pricing: {method: ctramp, max_iterations: 20}}")
+    ctramp = make(tmp_path / "c", "method: ctramp, max_iterations: 20")
     scenario(ctramp, "pull", "coefficients:\n  workplace_location: pull.csv\n")
     (ctramp / "scenarios" / "pull.csv").write_text("name,index,value\npull,,1.6\n")
     assert main(["run", str(ctramp), *QUIET]) == 0
     assert main(["run", str(ctramp), "--scenario", "pull", *QUIET]) == 0
     assert "shadow prices: start from those of runs/base" in capsys.readouterr().out
     assert saved(ctramp, "pull")["iterations"][0] < saved(ctramp, "base")["iterations"][0]
-    sim = make(tmp_path / "s", "{shadow_pricing: {method: simulation, max_iterations: 10}}")
+    sim = make(tmp_path / "s", "method: simulation, max_iterations: 10")
     scenario(sim, "pull", "coefficients:\n  workplace_location: pull.csv\n")
     (sim / "scenarios" / "pull.csv").write_text("name,index,value\npull,,1.6\n")
     assert main(["run", str(sim), *QUIET]) == 0
@@ -128,7 +128,7 @@ def test_a_scenario_that_leaves_the_model_alone_makes_the_base_runs_choices(tmp_
     in the first round and chooses as the base did, so a warm start changes no choice a scenario did not move."""
     import choicegraph
 
-    for proj in (core(tmp_path / "e"), make(tmp_path / "c", "{shadow_pricing: {method: ctramp, max_iterations: 20}}")):
+    for proj in (core(tmp_path / "e"), make(tmp_path / "c", "method: ctramp, max_iterations: 20")):
         scenario(proj, "same", "coefficients:\n  workplace_location: same.csv\n")
         (proj / "scenarios" / "same.csv").write_text("name,index,value\npull,,1.5\n")  # the base's value
         assert main(["run", str(proj), *QUIET]) == 0

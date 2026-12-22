@@ -5,7 +5,17 @@ import pytest
 
 from choicegraph._yaml import load_yaml
 from choicegraph.ui.edits import EditError
-from choicegraph.ui.step_edits import flow, merge_patch, reorder, set_step_change, set_step_with, stage_range
+from choicegraph.cli import main
+from choicegraph.ui.step_edits import (
+    flow,
+    merge_patch,
+    reorder,
+    reorder_stage,
+    set_file_with,
+    set_step_change,
+    set_step_with,
+    stage_range,
+)
 from choicegraph.ui.workspace import Workspace
 from citydata import copy_city
 
@@ -201,3 +211,105 @@ def test_a_step_moved_again_after_others_moved_still_takes_one_line(tmp_path):
     )
     ws.undo(everything=True)
     assert (child / "project.yaml").read_text() == "name: child\nextends: ../city\n"
+
+
+BY_STAGE = """\
+# the order
+steps:
+  first: [a, b,   # b is second
+          c]
+  second:
+    - x.d   # about d
+    # before e
+    - e
+    - {use: x.f}
+"""
+
+
+def test_in_a_list_by_stage_the_names_change_places_and_the_rest_stays():
+    assert reorder_stage(BY_STAGE, "first", 2, 0) == BY_STAGE.replace("[a, b, ", "[c, a, ").replace("  c]", "  b]")
+    assert reorder_stage(BY_STAGE, "first", 0, None) == BY_STAGE.replace("[a, b,", "[b,")
+    assert reorder_stage("steps: {s: [a, b]}\n", "s", 1, None) == "steps: {s: [a]}\n"
+    got = reorder_stage(BY_STAGE, "second", 0, 1)
+    assert got == BY_STAGE.replace(
+        "    - x.d   # about d\n    # before e\n    - e\n", "    - e\n    # before e\n    - x.d   # about d\n"
+    )
+    assert reorder_stage(BY_STAGE, "second", 2, None) == BY_STAGE.replace("    - {use: x.f}\n", "")
+    with pytest.raises(EditError, match="only step"):
+        reorder_stage("steps: {s: [a]}\n", "s", 0, None)
+    with pytest.raises(EditError, match="inside its stage"):
+        reorder_stage(BY_STAGE, "first", 0, 3)
+
+
+def test_a_setting_in_the_steps_own_file_changes_one_line():
+    spec = "# why\nmodel: m\nunit: trips\n"
+    with_one = set_file_with(spec, {"n": 1})
+    assert with_one == "# why\nwith: {n: 1}\nmodel: m\nunit: trips\n"
+    assert set_file_with(with_one, {"n": 2, "m": [1]}) == with_one.replace("{n: 1}", "{n: 2, m: [1]}")
+    assert set_file_with(with_one, None) == spec
+    assert set_file_with("link: tour\n\n" + spec, {"n": 1}) == "link: tour\nwith: {n: 1}\n\n" + spec
+    block = "with:\n  # why 5\n  n: 5   # hours\n  types:\n    - a\n    - b\nmodel: m\n"
+    assert set_file_with(block, {"n": 6, "types": ["a", "b"]}) == block.replace("n: 5 ", "n: 6 ")
+    assert set_file_with(block, {"n": 5, "types": ["a"], "add": 1}) == block.replace(
+        "  types:\n    - a\n    - b\n", "  types: [a]\n  add: 1\n"
+    )
+    assert set_file_with(block, {"n": 5}) == block.replace("  types:\n    - a\n    - b\n", "")
+
+
+def rows(step) -> dict[str, dict]:
+    return {r["key"]: r for r in step["settings"]["rows"]}
+
+
+@pytest.mark.slow
+def test_in_a_project_that_extends_mtc_shadow_prices_and_settings_go_to_project_yaml(tmp_path):
+    project = tmp_path / "project.yaml"
+    start = "name: kid\nextends: activitysim/mtc\n"
+    project.write_text(start)
+    ws = Workspace(tmp_path)
+    school = "activitysim:school_location"
+    row = rows(ws.step(school))["shadow_pricing"]
+    assert row["value"] == "{method: simulation, max_iterations: 10, fail_threshold: 1}" and not row["changed"]
+
+    ws.edit(school, None, "set_setting", {"key": "shadow_pricing", "value": "{method: simulation, max_iterations: 4}"})
+    assert project.read_text() == start + (
+        "steps:\n  activitysim.school_location:\n    shadow_pricing: {fail_threshold: null, max_iterations: 4}\n"
+    )
+    out = ws.edit(school, None, "unset_setting", {"key": "shadow_pricing"})
+    row = rows(out["step"])["shadow_pricing"]
+    assert row["value"] is None and row["restorable"] and "shadow_pricing: null" in project.read_text()
+    ws.edit(school, None, "restore_setting", {"key": "shadow_pricing"})
+    assert project.read_text() == start
+
+    out = ws.edit("activitysim:trip_scheduling", None, "set_setting", {"key": "max_iterations", "value": "50"})
+    assert rows(out["step"])["max_iterations"]["starter"] == "100"
+    ws.edit("activitysim:cdap", None, "move_step", {"index": 8, "to": 9})
+    ws.edit("activitysim:renumber_tours", None, "take_out_step", {})
+    assert project.read_text() == start + (
+        "steps:\n  activitysim.trip_scheduling:\n    with: {max_iterations: 50}\n"
+        "  activitysim.cdap: {after: activitysim.mandatory_tour_frequency}\n  activitysim.renumber_tours: null\n"
+    )
+    tables = ws.step("activitysim:write_tables")["settings"]
+    assert "tables" not in [r["key"] for r in tables["rows"]] and tables["in_file"].endswith("models/write_tables.yaml")
+
+
+@pytest.mark.slow
+def test_in_a_project_that_owns_steps_listed_by_name_their_own_files_change(tmp_path):
+    root = tmp_path / "own"
+    assert main(["new", str(root), "--from", "mtc"]) == 0
+    package = root / "packages" / "activitysim"
+    listed, step = package / "package.yaml", package / "models" / "trip_scheduling.yaml"
+    before, order = step.read_text(), listed.read_text()
+    ws = Workspace(root)
+    out = ws.edit("activitysim:trip_scheduling", None, "set_setting", {"key": "max_iterations", "value": "50"})
+    assert step.read_text() == before.replace("max_iterations: 100", "max_iterations: 50")
+    assert out["step"]["settings"]["goes_to"] == "packages/activitysim/models/trip_scheduling.yaml"
+    at = labels(ws).index("free_parking")
+    assert ws.step("activitysim:free_parking")["list"] | {"index": 0} == {
+        "file": "packages/activitysim/package.yaml", "owned": True, "scope": "stage", "index": 0, "first": 2, "last": 5
+    }  # fmt: skip
+    ws.edit("activitysim:free_parking", None, "move_step", {"index": at, "to": at - 1})
+    assert listed.read_text() == order.replace("auto_ownership, free_parking]", "free_parking, auto_ownership]")
+    ws.edit("activitysim:auto_ownership", None, "take_out_step", {})
+    assert listed.read_text() == order.replace("auto_ownership, free_parking]", "free_parking]")
+    ws.undo(everything=True)
+    assert (step.read_text(), listed.read_text()) == (before, order)

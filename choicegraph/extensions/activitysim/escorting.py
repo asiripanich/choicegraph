@@ -4,14 +4,14 @@ outbound_cond) make, and the way later models keep them. A project lists these s
 extension ships around the models, in prototype_mtc_extended's order (each says what it reads
 and writes, steps.py):
 
-    - use: activitysim.school_escort_participants   # after mandatory tour scheduling
-    - (the three school_escorting choices)
-    - use: activitysim.school_escort_tours          # after school_escorting_outbound_cond
-      with: {order: time_home_to_school}            # persons column: the car time from home to school
-    - use: activitysim.renumber_tours               # after non_mandatory_tour_frequency
-    - use: activitysim.school_escort_trips          # after stop_frequency
-    - use: activitysim.school_escort_tour_modes     # after tour_mode_choice
-    - use: activitysim.school_escort_trip_modes     # after trip_mode_choice
+    school_escort_participants   # after mandatory tour scheduling
+    (the three school_escorting choices)
+    school_escort_tours          # after school_escorting_outbound_cond; its file, models/school_escort_tours.yaml, has
+                                 # with: {order: time_home_to_school}, persons' car time from home to school
+    renumber_tours               # after non_mandatory_tour_frequency
+    school_escort_trips          # after stop_frequency
+    school_escort_tour_modes     # after tour_mode_choice
+    school_escort_trip_modes     # after trip_mode_choice
 
 school_escort_participants (participants below), as ActivitySim's determine_escorting_participants, for each household:
 

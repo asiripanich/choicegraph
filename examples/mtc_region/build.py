@@ -57,9 +57,9 @@ def make_project(
     transit: bool = False,
     shadow_pricing: str | None = None,
 ) -> Path:
-    """A project in `out` that extends the loop example: its project.yaml sets the data, links and skims
-    folders, and its one package file is the loop's aequilibrae package.yaml with the trips scaled by `scale`; its run: is the loop's,
-    stopping at `passes`. The transit network's two tables are beside `links`.
+    """A project in `out` that extends the loop example: its one file, project.yaml, sets the data, links
+    and skims folders, scales the trips the roads take by `scale` (steps:), and has the loop's run:, stopping at
+    `passes`. The transit network's two tables are beside `links`.
 
     The loop stops at `passes` if under 1% of the car trips haven't moved by then. `explain` is a household
     whose reasons the run keeps for `choicegraph explain` (none by default). Transit is left out unless
@@ -67,8 +67,7 @@ def make_project(
     models read the input transit skims and no riders are put on the lines. `shadow_pricing` is the method (one of
     SHADOW_PRICING) that school and work place location find their prices with; None runs them without."""
     shutil.rmtree(out, ignore_errors=True)
-    package = out / "packages" / "aequilibrae" / "package.yaml"
-    package.parent.mkdir(parents=True)
+    out.mkdir(parents=True)
     top = {
         "name": "mtc_region",
         "extends": str(loop.resolve()),  # the models, the loop and the road assignment stay the loop's
@@ -87,8 +86,6 @@ def make_project(
     if shadow_pricing is not None:
         if shadow_pricing not in SHADOW_PRICING:
             raise SystemExit(f"shadow pricing method {shadow_pricing!r}: choose one of {', '.join(SHADOW_PRICING)}")
-        # the loop example's own steps: turns the starter's shadow pricing off for these two
-        top["steps"] = {step: {"with": {"shadow_pricing": dict(SHADOW_PRICING[shadow_pricing])}} for step in LOCATIONS}
     run = yaml.safe_load((loop / "project.yaml").read_text())["run"]
     loops = [e["loop"] for e in run if isinstance(e, dict) and "loop" in e]
     if len(loops) != 1:
@@ -97,33 +94,20 @@ def make_project(
     if not transit:
         run = [e for e in run if e != "aequilibrae.transit"]
     top["run"] = run  # a project's run: replaces its parent's whole, so it says the loop again
+    times = round(scale, 4)
+    if transit:  # the transit riders have no invented extra
+        top["steps"] = {f"aequilibrae.{s}": {"with": {"scale": times}} for s in ("assign", "transit_assign")}
+    else:  # the road assignments skim no lines, and the transit stage's steps are taken out
+        top["steps"] = {
+            "aequilibrae.free_flow": {"with": {"transit": None}},
+            "aequilibrae.assign": {"with": {"scale": times, "transit": None}},
+            "aequilibrae.od_matrices.transit_trips": None,
+            "aequilibrae.transit_assign": None,
+        }
+    if shadow_pricing is not None:  # the loop example's own steps: turns the starter's off for these two
+        top["steps"].update({step: {"shadow_pricing": dict(SHADOW_PRICING[shadow_pricing])} for step in LOCATIONS})
     (out / "project.yaml").write_text(yaml.safe_dump(top, sort_keys=False))
-    doc = yaml.safe_load((loop / "packages" / "aequilibrae" / "package.yaml").read_text())
-    if not transit:
-        doc["steps"] = _without_transit(doc["steps"])
-    uses = ("aequilibrae.assign", "aequilibrae.transit_assign") if transit else ("aequilibrae.assign",)
-    for use in uses:  # the transit riders have no invented extra
-        assigned = [s for s in doc["steps"] if s.get("use") == use]
-        if len(assigned) != 1:
-            raise SystemExit(f"{loop}: expected one {use} step, found {len(assigned)}")
-        assigned[0]["with"]["scale"] = round(scale, 4)
-    package.write_text(yaml.safe_dump(doc, sort_keys=False))
     return out
-
-
-def _without_transit(steps: list[dict]) -> list[dict]:
-    """The aequilibrae package's steps with no transit: the road assignments skim no lines, and the
-    transit stage (from its `stage: transit` step to the next stage) is gone."""
-    kept, in_transit = [], False
-    for step in steps:
-        if "stage" in step:
-            in_transit = step["stage"] == "transit"
-        if in_transit:
-            continue
-        if str(step.get("use", "")).startswith("aequilibrae.") and isinstance(step.get("with"), dict):
-            step["with"] = {k: v for k, v in step["with"].items() if k != "transit"}
-        kept.append(step)
-    return kept
 
 
 def example_household(data: Path) -> int | None:

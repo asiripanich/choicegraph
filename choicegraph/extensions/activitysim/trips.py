@@ -4,10 +4,11 @@ trip_destination (the stops kind) leaves a stop with no zone available in trips.
 This step gives each leg with a failed stop (the trips of the same tour and direction)
 another go: it draws the leg's purposes again with the project's trip_purpose step, then
 its stops' zones with the trip_destination step, up to `max_iterations` times, each try
-with its own random numbers. The step's with: names the two steps:
+with its own random numbers. The step's with: names the two steps (left out,
+trip_purpose and trip_destination):
 
-    - use: activitysim.trip_purpose_and_destination
-      with: {purpose: trip_purpose, destination: trip_destination, max_iterations: 5}
+    # models/trip_purpose_and_destination.yaml
+    with: {purpose: trip_purpose, destination: trip_destination, max_iterations: 5}
 
 What still fails after the last try is dropped as in ActivitySim (cleanup_failed_trips):
 the failed trips end, the rest of their leg is numbered again (trip_num, trip_count), and

@@ -78,6 +78,7 @@ def test_a_change_that_names_no_step_is_an_error_lint_reports(tmp_path, parent):
         ({"travel.tour_mode": {"after": "travel.a", "before": "travel.b"}}, r"give one place, not after and before"),
         ({"travel.tour_mode": {"after": "make_tours"}}, r"after: names a step as <package>.<step>"),
         ({"travel.tour_mode": {"after": "landuse.x"}}, r"a step moves only within its package \(travel\)"),
+        ({"travel.tour_mode": {"with": {"shadow_pricing": None}}}, r"shadow_pricing"),
         (["travel.tour_mode"], r"steps: maps <package>.<step> to what changes"),
     ],
 )
@@ -105,11 +106,11 @@ def test_along_extends_each_projects_change_applies_after_its_parents(tmp_path, 
 def test_the_mtc_starter_drops_one_setting_without_a_copy_of_its_package_yaml(tmp_path):
     child = tmp_path / "c"
     child.mkdir()
-    change = {"steps": {"activitysim.school_location": {"with": {"shadow_pricing": None}}}}
+    change = {"steps": {"activitysim.school_location": {"shadow_pricing": None}}}
     (child / "project.yaml").write_text("extends: activitysim/mtc\n" + yaml.safe_dump(change))
     got = {s.label: s for s in ProjectDecl.load(child).declarations().packages["activitysim"].steps}
-    assert "shadow_pricing" not in got["school_location"].options["with"]
-    assert got["workplace_location"].options["with"]["shadow_pricing"]["method"] == "simulation"
+    assert "shadow_pricing" not in got["school_location"].options
+    assert got["workplace_location"].options["shadow_pricing"]["method"] == "simulation"
 
 
 def test_a_saved_runs_config_reads_the_same_changed_steps(tmp_path, parent):
@@ -153,7 +154,7 @@ def test_after_before_and_first_in_move_a_step_within_its_package(tmp_path, pare
     assert got["accessibility"].file.endswith("package.yaml")  # still the step package.yaml wrote
     decl = ProjectDecl.load(child)
     assert (
-        extends.report(decl.chain, ["travel"], decl.step_changes)[-1] == "packages/travel: steps: moves accessibility"
+        extends.report(decl.chain, ["travel"], decl.step_changes)[-1] == "packages/travel: steps: places accessibility"
     )
 
 

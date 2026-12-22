@@ -51,7 +51,7 @@ from .decl import OD_MATRICES, Declarations, PackageDecl, StepDecl, step_model
 from .store import relations_of
 from .runplan import DEFAULT_FLOW, RunPlan, make_run_plan
 from .depends import ALL, Dependency, Need, Touched, dependencies, label, needed_from_inputs, read_by
-from .extensions import find_kind, package_roots
+from .extensions import find_kind, kind_options, package_roots
 from .inputs import InputDecl, input_problems, need_notes, need_problems
 from .model_files import model_files
 from .unread import missing_files, packages_never_run, unread_rows
@@ -164,7 +164,7 @@ def _kind(g: SystemGraph, where: str, step: StepDecl) -> dict[str, dict[str, lis
     except (SpecError, OSError, KeyError, TypeError, ValueError):
         return says  # an unknown kind or a spec that does not load: reported where the step is drawn
     try:  # its settings first: with a bad one, what it touches would only say the same less plainly
-        kind.refuse(step.options["kind"], model, step.options.get("with") or {})
+        kind.refuse(step.options["kind"], model, kind_options(step.options))
     except SpecError as exc:
         g.problems.append(f"{where} {step.label}: {exc}")
         return says
@@ -291,6 +291,8 @@ def _schema_problems(folders: list[Path], decl: Declarations, names: list[str]) 
             files += [(f, kind) for f in (found if kind == "entities" else found[:1])]
     for pkg in decl.packages.values():
         files += [(Path(st.target), "model") for st in pkg.steps if st.kind == "model"]
+        # a step listed by name keeps its settings in its own file, which may hold something else than a spec
+        files += [(Path(st.file), "step") for st in pkg.steps if st.folder and st.file]
     seen: set[Path] = set()
     out: list[str] = []
     for f, kind in files:
@@ -515,7 +517,7 @@ def _describe(
         g.nodes[t.step].stage = decl.packages[t.package].steps[int(t.step.rpartition(":")[2])].stage
         g.nodes[t.step].writes = sorted(label(*w) for w in t.writes if w[0] != "log")
     if failed:  # what is left would complain of tables, columns and constants that the package has
-        g.problems = first
+        g.problems = _once(first)
         g.notes = [f"nothing else was checked, since {_these('package', failed)} did not load"]
         g.touched, g.depends = ran, dependencies(decl, ran)
         return g
@@ -714,13 +716,12 @@ def _add_step(
         if s.world_skims:
             g.problems.append(
                 f"{where} {step.label}: reads skims through the world; name them under skims: "
-                f"in package.yaml and read them through step.skims"
+                f"in the step's settings and read them through step.skims"
             )
         for name in dict.fromkeys(s.skims):
             if name not in declared:
                 g.problems.append(
-                    f"{where} {step.label}: reads skim {name!r}, which is not under skims: "
-                    f"for this step in package.yaml"
+                    f"{where} {step.label}: reads skim {name!r}, which is not under skims: in the step's settings"
                 )
         if declared:
             node.detail.append("skims " + ", ".join(declared))
@@ -744,7 +745,7 @@ def _add_step(
     except (SpecError, OSError, KeyError, ValueError) as exc:
         g.problems.append(f"{where} {step.label}: {exc}")
 
-    if "kind" not in step.options and "shadow_pricing" in (step.options.get("with") or {}):
+    if "kind" not in step.options and "shadow_pricing" in step.options:
         try:
             if isinstance(model, EntityChoice):
                 Solve.of_step(step.options, model.name)
@@ -800,7 +801,9 @@ def _add_step(
             if ref.measure not in decl.measures:
                 g.problems.append(f"{where} {spec.name}: reads {ref.measure}, which no loaded package publishes")
             elif ref.measure not in pkg.reads:
-                g.problems.append(f"{where} {spec.name}: reads {ref.measure}; list it under reads: in package.yaml")
+                g.problems.append(
+                    f"{where} {spec.name}: reads {ref.measure}; list it under reads: in the step's settings"
+                )
         measures = [ref.measure for ref in model.measures]
         t.read("measures", measures)
         refs = spec.requires()
