@@ -14,7 +14,8 @@ time. A step's own prints and warnings go to both, and the traceback of a run th
 from __future__ import annotations
 
 import sys
-from collections.abc import Iterator
+import threading
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 from typing import TYPE_CHECKING, TextIO
@@ -49,6 +50,45 @@ def terminal() -> TextIO:
     """The standard output itself, past the log: for a line the log has in another form."""
     out = sys.stdout
     return out.stream if isinstance(out, Tee) else out
+
+
+def above(text: str) -> None:
+    """Print what another process of the run printed: it is in the log already."""
+    terminal().write(text)
+
+
+class Sent:
+    """In a process of a run in blocks, while the hub draws a screen: what it prints goes to `send` whole lines at a time,
+    in place of the terminal. Only the main thread sends, as the pipe takes one sender; the lines of others wait for it."""
+
+    encoding = "utf-8"
+
+    def __init__(self, send: Callable[[str], None]) -> None:
+        self.send, self._text = send, ""
+
+    def write(self, text: str) -> int:
+        self._text += text
+        if "\n" in text:
+            self.flush()
+        return len(text)
+
+    def flush(self) -> None:
+        if threading.current_thread() is threading.main_thread():
+            lines, end, rest = self._text.rpartition("\n")
+            if end:
+                self._text = rest
+                self.send(lines + end)
+
+    def isatty(self) -> bool:
+        return False
+
+    def __enter__(self) -> Sent:
+        self._before = sys.stdout, sys.stderr
+        sys.stdout = sys.stderr = self
+        return self
+
+    def __exit__(self, *exc: object) -> None:
+        sys.stdout, sys.stderr = self._before
 
 
 _early: list[str] = []  # what `say` was given before the log was open
