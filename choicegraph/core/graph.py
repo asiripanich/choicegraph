@@ -336,7 +336,7 @@ def _describe(
     title = pdecl.name if set(names) == set(pdecl.packages) else f"{pdecl.name}: {', '.join(names)}"
     g = SystemGraph(title, [], list(names))
     g.constants = pdecl.constants
-    decl = Declarations()
+    decl = Declarations(constants=pdecl.constants)
     for name in names:
         try:
             decl.add(pdecl.load_package(name))

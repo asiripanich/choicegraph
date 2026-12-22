@@ -195,7 +195,7 @@ class ProjectDecl:
         return load_package(package_roots(self.folders, name), self.step_changes.get(name))
 
     def declarations(self, packages: list[str] | None = None) -> Declarations:
-        decl = Declarations()
+        decl = Declarations(constants=self.constants)
         for name in packages or self.packages:
             decl.add(self.load_package(name))
         return decl

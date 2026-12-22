@@ -69,7 +69,6 @@ from .choice import (
     noting_all_at_once,
     run_entity,
 )
-from . import expr as cexpr
 from . import resume as saved_resume
 from .checkpoints import Writer, link_file
 from .checkpoints import parse as parse_checkpoint
@@ -279,7 +278,6 @@ class Project:
             str, dict[str, tuple]
         ] = {}  # entity -> {as: column: (model, label)}; its values are in _extra
         self._saved_from: Path | None = None  # the shadow_prices folder of the run a loaded project was read from
-        cexpr.use(decl.constants)  # formulas read c.name from this project's constants (one project at a time)
         self._saved_run: Path | None = None  # the folder of the saved run a project was loaded from
         self._extra: dict[str, pl.DataFrame] = {}  # entity -> columns python steps attached
         self._ran: list[str] = []  # the packages run so far, for the summaries
@@ -1398,7 +1396,9 @@ class Project:
             pkg = self.declarations.packages[name]
             if pkg.summaries:
                 given = (merged or {}).get(name)
-                out[name] = compute_all(pkg, self.summary_table, self.world.current_skims(), given)
+                out[name] = compute_all(
+                    pkg, self.summary_table, self.world.current_skims(), given, self.declarations.constants
+                )
         return out
 
     def summary_table(self, s: Summary, name: str) -> pl.DataFrame:
