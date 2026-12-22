@@ -116,18 +116,35 @@ it changes named as `scenarios/NAME.yaml`.
 
 ```console
 $ choicegraph new my_city --from mtc
-$ choicegraph new my_city --from mtc --extends
+$ choicegraph new my_city --from mtc --copy
 ```
 
-Makes the folder `my_city` as a copy of the starter, yours to edit: `project.yaml`, its adapters and its
-packages, with every spec and coefficients file under `packages/<name>/models/`, resolved as a run's
-`config/` is. It also gets `inputs/` (its README.md says which files go there), `runs/`, `README.md` and a
+Makes the folder `my_city`, a project that [extends](concepts/packages.md#extending-another-project) the starter: its
+project.yaml holds only `extends: activitysim/mtc` (a project folder is extended by path), so it keeps what you change
+and gets every fix to the starter. It also gets `inputs/` (its README.md says which files go there), `runs/`, `README.md` and a
 `.gitignore` for `inputs/`, `runs/`, `local.yaml`. The folder must not exist or be empty. `new` also prints the line to run `choicegraph skills install` for the agents that write specs. `--from` is a
 starter (`mtc`, `mwcog`, `sandag`, or `extension/starter`) or a project folder.
 
-With `--extends` the folder gets no copy: its project.yaml holds only `extends: activitysim/mtc`
-(a project folder is extended by path), so it keeps what you change and gets every fix to the starter
-([extending](concepts/packages.md#extending-another-project)).
+With `--copy` the folder gets every file of the starter instead, yours to edit: `project.yaml`, its adapters and its
+packages, with every spec and coefficients file under `packages/<name>/models/`, resolved as a run's `config/` is. Later
+fixes to the starter don't reach it.
+
+## copy
+
+```console
+$ choicegraph copy tour_mode_choice
+copied packages/activitysim/models/tour_mode_choice.yaml (also read by school_location, workplace_location, mandatory_tour_scheduling_work and 5 more)
+copied packages/activitysim/models/tour_mode_choice.csv (also read by school_location, workplace_location, mandatory_tour_scheduling_work and 5 more)
+```
+
+Copies the files of a step into the project's own `packages/`, to edit them there: `models/<step>.yaml` and the CSV with
+its coefficients. The project then reads its own copy in place of its parent's, for every step that reads the file. The
+other files the spec names, such as the spec that draws its sample, stay the parent's; copy one of those by its own name
+(`choicegraph copy school_location_sample`). A file that is already there is left as it is. Delete the copies to go back
+to the parent's. It takes several steps at once, and `--project FOLDER` for a project elsewhere.
+
+Often less will do: `steps:` in project.yaml [changes a step's settings](concepts/packages.md#changing-one-step), and
+`coefficients:` [a few coefficients](concepts/packages.md#changing-a-few-coefficients).
 
 ## import
 
