@@ -3,7 +3,8 @@
 A run records, for every step it ran, a hash of the files the step read (core.resume, run.json
 state.reads). Status hashes those files again, without loading any data, and marks a step stale when
 
-    - one of its own files changed, appeared or is gone (spec, coefficient CSV, Python module),
+    - one of its own files changed, appeared or is gone (spec, coefficient CSV, Python module); a copy with the
+      same content in the project's own folder is no change,
     - its package's entities.yaml changed,
     - a constant it reads changed (constants.yaml, c.name; the run kept each step's constants by value),
     - it is new, or
@@ -180,17 +181,21 @@ def _digest_of(root: Path, shown: str) -> str | None:
 
 
 def _diff(saved: dict[str, str], now: dict[str, str]) -> str:
-    """Why a step's files are not those it ran with; empty when they are."""
+    """Why a step's files are not those it ran with; empty when they are. A file that is read from another folder now,
+    as after `choicegraph copy`, is compared with the one of its name that the step no longer reads."""
+    new = [f for f in now if f not in saved]
     for f, digest in saved.items():
+        at = f
         if f not in now:
-            return f"file gone: {_name(f)}"
-        if now[f] != digest:
+            moved = sorted((g for g in new if _name(g) == _name(f)), key=lambda g: now[g] != digest)  # the same first
+            if not moved:
+                return f"file gone: {_name(f)}"
+            at = moved[0]
+            new.remove(at)
+        if now[at] != digest:
             kind = "spec" if f.endswith((".yaml", ".yml")) else "coefficients" if f.endswith(".csv") else "code"
             return f"{kind} changed: {_name(f)}"
-    for f in now:
-        if f not in saved:
-            return f"new file read: {_name(f)}"
-    return ""
+    return f"new file read: {_name(new[0])}" if new else ""
 
 
 def format_text(s: Status) -> str:
