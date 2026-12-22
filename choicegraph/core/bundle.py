@@ -254,9 +254,13 @@ class Bundle:
         )
         self.parameters = pl.read_parquet(self.folder / "parameters.parquet")
 
+    def files(self) -> list[Path]:
+        """The files of utilities/, each a chunk of choosers, in the order of `choosers`."""
+        return sorted((self.folder / "utilities").glob("*.parquet"))
+
     def parts(self) -> Iterator[pl.DataFrame]:
-        """The rows of utilities/, a chunk of choosers at a time, in the order of `choosers`."""
-        for file in sorted((self.folder / "utilities").glob("*.parquet")):
+        """The rows of utilities/, a file at a time."""
+        for file in self.files():
             yield pl.read_parquet(file)
 
     def effective(self, values: np.ndarray | None = None) -> dict[str, np.ndarray]:

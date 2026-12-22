@@ -58,10 +58,12 @@ class _Nest:
     at: int = 0  # its place among its parent's children
 
 
-class Data:
-    """One bundle, ready for the likelihood. takes: as `take` has it."""
+class Choosers:
+    """The choosers of one bundle and the values they read: what every way to its likelihood shares. order: the
+    choosers' places in the bundle, as they are kept here; None sorts those that read the same values together. takes:
+    as `take` has it."""
 
-    def __init__(self, bundle: Bundle, takes: np.ndarray, n_parameters: int):
+    def __init__(self, bundle: Bundle, takes: np.ndarray, n_parameters: int, order: np.ndarray | None = None):
         self.n_parameters = n_parameters
         self.values = bundle.coefficients["value"].to_numpy().astype(float)
         about = bundle.about
@@ -70,8 +72,8 @@ class Data:
         rows = bundle.parameters.select(texts).to_numpy().reshape(bundle.choosers.height, len(texts))
         # choosers that read the same values share their coefficients (and derivatives): a pattern
         self.patterns, pattern = np.unique(rows, axis=0, return_inverse=True)
-        order = np.argsort(pattern.ravel(), kind="stable")  # alike together, so a chunk has few parameters to look at
-        self.n, self.pattern = len(order), pattern.ravel()[order]
+        self.order = np.argsort(pattern.ravel(), kind="stable") if order is None else order
+        self.n, self.pattern = len(self.order), pattern.ravel()[self.order]
         self._column = {t: j for j, t in enumerate(texts)}
         self._trees = [ast.parse(t, mode="eval").body for t in about["coefficients"].values()]
         texts_of = (
@@ -79,10 +81,104 @@ class Data:
         )
         self._text = {id(node): text for node, text in texts_of if text in self._column}  # the parameters in the trees
         self.take(takes)
-        self._read_rows(bundle, np.argsort(order))
-        self.weight = bundle.choosers["weight"].to_numpy()[order].astype(float)
-        self.households = _codes(bundle.choosers["household"])[order]
-        self._set_nests(about["nests"])
+        self.weight = bundle.choosers["weight"].to_numpy()[self.order].astype(float)
+        self.households = _codes(bundle.choosers["household"])[self.order]
+
+    def evaluate(self, x: np.ndarray, second: bool = False) -> Point:
+        """The log-likelihood at x, its gradient, the expected information, and the scores by household; with second,
+        minus the second derivatives as well."""
+        raise NotImplementedError
+
+    def equal_shares(self) -> float:
+        """The log-likelihood when everyone takes each alternative they have with the same chance."""
+        raise NotImplementedError
+
+    def support(self, x: np.ndarray) -> Support:
+        """How many choosers each parameter can be told from, with the parameters at x."""
+        raise NotImplementedError
+
+    # ------------------------------------------------------------ the coefficients and their derivatives
+    def take(self, takes: np.ndarray) -> None:
+        """Say which parameter fills each row of coefficients.csv, -1 for a row that keeps its value."""
+        self.takes = np.asarray(takes, np.int64)
+        # (coefficient, the parameter text it reads, the parameter there per pattern) where one is fitted
+        self.reads: list[tuple[int, str, np.ndarray]] = []
+        for k, tree in enumerate(self._trees):
+            for text in dict.fromkeys(self._text[id(n)] for n in ast.walk(tree) if id(n) in self._text):
+                which = self.takes[self.patterns[:, self._column[text]]]
+                if (which >= 0).any():
+                    self.reads.append((k, text, which))
+
+    def with_values(self, x: np.ndarray) -> np.ndarray:
+        """The rows of coefficients.csv with the parameters at x."""
+        return np.where(self.takes >= 0, np.asarray(x, float)[self.takes], self.values) if len(x) else self.values
+
+    def _work_out(self, k: int, read: dict[str, np.ndarray]) -> np.ndarray:
+        def value(node: ast.AST):
+            if isinstance(node, ast.Constant):
+                return node.value
+            text = self._text.get(id(node))
+            return apply_numpy(node, value) if text is None else read[text]
+
+        return np.broadcast_to(np.asarray(value(self._trees[k]), float), (len(self.patterns),))
+
+    def _coefficients(self, x: np.ndarray, second: bool = False):
+        """(coefficients, slopes, curves): each coefficient per pattern; the derivative of the coefficient of each of
+        self.reads by the value it reads; and, with second, (the two reads, the second derivative by both). The
+        coefficients are short expressions, so differences of them are exact but for rounding."""
+        values = self.with_values(x)
+        read = {t: values[self.patterns[:, j]] for t, j in self._column.items()}
+        beta = np.stack([self._work_out(k, read) for k in range(len(self.names))])
+
+        def moved(k: int, steps: dict[str, np.ndarray]) -> np.ndarray:
+            return self._work_out(k, {**read, **{t: read[t] + h for t, h in steps.items()}})
+
+        def size(text: str, power: float) -> np.ndarray:
+            return np.finfo(float).eps ** power * np.maximum(np.abs(read[text]), 1.0)
+
+        slopes, curves = [], []
+        for k, text, _ in self.reads:
+            if self._text.get(id(self._trees[k])) == text:
+                slopes.append(np.ones(len(self.patterns)))
+                continue
+            h = size(text, 1 / 3)
+            slopes.append((moved(k, {text: h}) - moved(k, {text: -h})) / (2 * h))
+        for i, (k, a, _) in enumerate(self.reads) if second else ():
+            for j, (other, b, _) in enumerate(self.reads):
+                if other != k or j < i or self._text.get(id(self._trees[k])) == a:
+                    continue
+                h, g = size(a, 1 / 4), size(b, 1 / 4)
+                if a == b:
+                    curve = (moved(k, {a: h}) - 2 * beta[k] + moved(k, {a: -h})) / h**2
+                else:
+                    curve = (
+                        moved(k, {a: h, b: g})
+                        - moved(k, {a: h, b: -g})
+                        - moved(k, {a: -h, b: g})
+                        + moved(k, {a: -h, b: -g})
+                    ) / (4 * h * g)
+                curves.append((i, j, curve))
+        return beta, slopes, curves
+
+    def _bend(self, curvature: np.ndarray, residual: np.ndarray, x: np.ndarray) -> None:
+        """Add to minus the second derivatives what bends the coefficients themselves: products of values. residual: the
+        derivative of the log-likelihood by each coefficient, a pattern at a time."""
+        for i, j, curve in self._coefficients(x, second=True)[2]:
+            (k, _, a), (_, _, b) = self.reads[i], self.reads[j]
+            ok = (a >= 0) & (b >= 0)
+            amount = (residual[k] * curve)[ok]
+            np.add.at(curvature, (a[ok], b[ok]), -amount)
+            if i != j:
+                np.add.at(curvature, (b[ok], a[ok]), -amount)
+
+
+class Data(Choosers):
+    """One bundle, all of it in memory, its nests as they are."""
+
+    def __init__(self, bundle: Bundle, takes: np.ndarray, n_parameters: int):
+        super().__init__(bundle, takes, n_parameters)  # alike together, so a chunk has few parameters to look at
+        self._read_rows(bundle, np.argsort(self.order))
+        self._set_nests(bundle.about["nests"])
 
     # ------------------------------------------------------------ reading
     def _read_rows(self, bundle: Bundle, place: np.ndarray) -> None:
@@ -150,69 +246,6 @@ class Data:
         for q, nest in enumerate(self.nests):
             self.nest_of[nest.members], self.at_in_nest[nest.members] = q, np.arange(len(nest.members))
 
-    # ------------------------------------------------------------ the coefficients and their derivatives
-    def take(self, takes: np.ndarray) -> None:
-        """Say which parameter fills each row of coefficients.csv, -1 for a row that keeps its value."""
-        self.takes = np.asarray(takes, np.int64)
-        # (coefficient, the parameter text it reads, the parameter there per pattern) where one is fitted
-        self.reads: list[tuple[int, str, np.ndarray]] = []
-        for k, tree in enumerate(self._trees):
-            for text in dict.fromkeys(self._text[id(n)] for n in ast.walk(tree) if id(n) in self._text):
-                which = self.takes[self.patterns[:, self._column[text]]]
-                if (which >= 0).any():
-                    self.reads.append((k, text, which))
-
-    def with_values(self, x: np.ndarray) -> np.ndarray:
-        """The rows of coefficients.csv with the parameters at x."""
-        return np.where(self.takes >= 0, np.asarray(x, float)[self.takes], self.values) if len(x) else self.values
-
-    def _work_out(self, k: int, read: dict[str, np.ndarray]) -> np.ndarray:
-        def value(node: ast.AST):
-            if isinstance(node, ast.Constant):
-                return node.value
-            text = self._text.get(id(node))
-            return apply_numpy(node, value) if text is None else read[text]
-
-        return np.broadcast_to(np.asarray(value(self._trees[k]), float), (len(self.patterns),))
-
-    def _coefficients(self, x: np.ndarray, second: bool = False):
-        """(coefficients, slopes, curves): each coefficient per pattern; the derivative of the coefficient of each of
-        self.reads by the value it reads; and, with second, (the two reads, the second derivative by both). The
-        coefficients are short expressions, so differences of them are exact but for rounding."""
-        values = self.with_values(x)
-        read = {t: values[self.patterns[:, j]] for t, j in self._column.items()}
-        beta = np.stack([self._work_out(k, read) for k in range(len(self.names))])
-
-        def moved(k: int, steps: dict[str, np.ndarray]) -> np.ndarray:
-            return self._work_out(k, {**read, **{t: read[t] + h for t, h in steps.items()}})
-
-        def size(text: str, power: float) -> np.ndarray:
-            return np.finfo(float).eps ** power * np.maximum(np.abs(read[text]), 1.0)
-
-        slopes, curves = [], []
-        for k, text, _ in self.reads:
-            if self._text.get(id(self._trees[k])) == text:
-                slopes.append(np.ones(len(self.patterns)))
-                continue
-            h = size(text, 1 / 3)
-            slopes.append((moved(k, {text: h}) - moved(k, {text: -h})) / (2 * h))
-        for i, (k, a, _) in enumerate(self.reads) if second else ():
-            for j, (other, b, _) in enumerate(self.reads):
-                if other != k or j < i or self._text.get(id(self._trees[k])) == a:
-                    continue
-                h, g = size(a, 1 / 4), size(b, 1 / 4)
-                if a == b:
-                    curve = (moved(k, {a: h}) - 2 * beta[k] + moved(k, {a: -h})) / h**2
-                else:
-                    curve = (
-                        moved(k, {a: h, b: g})
-                        - moved(k, {a: h, b: -g})
-                        - moved(k, {a: -h, b: g})
-                        + moved(k, {a: -h, b: -g})
-                    ) / (4 * h * g)
-                curves.append((i, j, curve))
-        return beta, slopes, curves
-
     # ------------------------------------------------------------ the likelihood
     def _chunks(self, x: np.ndarray, second: bool = False):
         """(first, last, the parameters its choosers read, V, dV) a chunk of choosers at a time: the utilities, minus
@@ -272,8 +305,6 @@ class Data:
             first = last
 
     def evaluate(self, x: np.ndarray, second: bool = False) -> Point:
-        """The log-likelihood at x, its gradient, the expected information, and the scores by household; with second,
-        minus the second derivatives as well."""
         N = self.n_parameters
         out = Point(0.0, np.zeros(N), np.zeros((N, N)), np.zeros((N, N)) if second else None, [])
         residual = np.zeros((len(self.names), len(self.patterns)))  # d log-likelihood / d coefficient
@@ -340,22 +371,14 @@ class Data:
                 cell, k = self.x_cell[a:b] - first * self.J, self.x_of[a:b]
                 r = cell // self.J
                 np.add.at(residual, (k, self.pattern[first:last][r]), self.x[a:b] * R.ravel()[cell] * w[r])
-        if out.curvature is not None:  # what bends the coefficients themselves: products of values
-            for i, j, curve in self._coefficients(x, second=True)[2]:
-                (k, _, a), (_, _, b) = self.reads[i], self.reads[j]
-                ok = (a >= 0) & (b >= 0)
-                amount = (residual[k] * curve)[ok]
-                np.add.at(out.curvature, (a[ok], b[ok]), -amount)
-                if i != j:
-                    np.add.at(out.curvature, (b[ok], a[ok]), -amount)
+        if out.curvature is not None:
+            self._bend(out.curvature, residual, x)
         return out
 
     def equal_shares(self) -> float:
-        """The log-likelihood when everyone takes each alternative they have with the same chance."""
         return float(-(self.weight @ np.log(np.bincount(self.cell // self.J, minlength=self.n))))
 
     def support(self, x: np.ndarray) -> Support:
-        """How many choosers each parameter can be told from, with the parameters at x."""
         N = self.n_parameters
         out = Support(np.zeros(N, np.int64), np.zeros(N, np.int64), np.zeros(N, np.int64), np.zeros(N))
         for first, last, here, V, dV, _ in self._chunks(x):
@@ -423,7 +446,7 @@ class Support:
         )
 
 
-def evaluate(data: Sequence[Data], x: np.ndarray, second: bool = False) -> Point:
+def evaluate(data: Sequence[Choosers], x: np.ndarray, second: bool = False) -> Point:
     """The likelihood of several bundles together."""
     out = data[0].evaluate(x, second)
     for d in data[1:]:
@@ -501,7 +524,7 @@ def _step(H: np.ndarray, g: np.ndarray, x: np.ndarray, lo: np.ndarray, hi: np.nd
 
 
 def fit(
-    data: Sequence[Data],
+    data: Sequence[Choosers],
     x: np.ndarray,
     lo: np.ndarray,
     hi: np.ndarray,

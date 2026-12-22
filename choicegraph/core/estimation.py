@@ -19,6 +19,9 @@ survey's tables as they stand and writes them beside the observed choices (core.
 model and nothing it chose is written, so every model sees what the survey saw: trip mode choice reads the
 tour mode people reported. It does not matter whether the survey's package.yaml lists the models.
 
+Without --bundle-only the models are fitted too (core.estimate), one after the other: the bundle of a model that reads the
+logsum of one fitted before is made with the new values.
+
 `choicegraph lint --estimation mode_2023` finds what would stop it from the files alone.
 """
 
@@ -39,7 +42,7 @@ from .._yaml import read_yaml
 from ..data import DataError
 from ..spec import SpecError
 from ..yaml_lines import key_lines
-from . import bundle, estimate, extends, runs
+from . import budget, bundle, estimate, extends, runs
 from .decl import step_names
 from .depends import ALL, Need, stored
 from .extensions import find_kind, package_roots
@@ -311,6 +314,11 @@ def _check(found: Survey, where: dict[str, tuple[str, str]]) -> None:
             found.problems.append(Problem(f"{est.at('models', w.model)}: {exc}"))
         else:
             found.models.append(m)
+            if spec.shadow_pricing is not None:
+                found.notes.append(
+                    f"{label}: its shadow prices are left out, so the fit takes each zone to have room for all who "
+                    f"want it"
+                )
             if spec.prepare is not None and spec.prepare.python:
                 found.notes.append(
                     f"{label} takes {', '.join(spec.prepare.adds)} from {spec.prepare.python}, a function that reads the "
@@ -359,6 +367,8 @@ def _check(found: Survey, where: dict[str, tuple[str, str]]) -> None:
             found.plan = estimate.plan(found, project)
         except SpecError as exc:
             found.problems.append(Problem(str(exc)))
+        else:
+            found.notes += estimate.read_early(found.plan, found, project, [steps[t.step] for t in running])
 
 
 def _listed(project: Project, w: Wanted, package: str, label: str) -> Listed:
@@ -462,9 +472,25 @@ def _overwrites(table: str, column: str, files: dict[str, set[str] | None]) -> s
 
 
 # ---------------------------------------------------------------- the bundles
+@dataclass
+class Done:
+    """What an estimation wrote."""
+
+    folder: Path  # runs/<name>/estimation/
+    written: list[bundle.Written]
+    lots: list[estimate.Lot] = field(default_factory=list)  # what came of each fit, in order
+    scenario: Path | None = None  # the scenario of the new values
+
+
 def write_bundles(found: Survey, root: str | Path, say: Callable[[str], None] = print) -> tuple[Path, list[Any]]:
+    """Write each model's bundle and fit nothing: (their folder, what each holds)."""
+    done = run(found, root, say, fit=False)
+    return done.folder, done.written
+
+
+def run(found: Survey, root: str | Path, say: Callable[[str], None] = print, fit: bool = True) -> Done:
     """Run the steps the survey project needs, then write each model's bundle to runs/<name>/estimation/<model>/ of the
-    project at `root`: (that folder, what each holds). The folder is replaced once every bundle is written."""
+    project at `root` and fit it, a lot of models after the other. The folder is replaced once everything is there."""
     from .project import Project
 
     est, decl = found.estimation, found.decl
@@ -474,15 +500,7 @@ def write_bundles(found: Survey, root: str | Path, say: Callable[[str], None] = 
     out, partial = folder / OUT, folder / f"{OUT}.partial"
     shutil.rmtree(partial, ignore_errors=True)
     partial.mkdir(parents=True)
-    about = {
-        "choicegraph": runs.version(),
-        "written_at": runs.now(),
-        "estimation": est.name,
-        "project": str(Path(root).resolve()),
-        "git": runs.git_state(root),
-        "survey": str(decl.root.resolve()),
-    }
-    done = []
+    done = Done(out, [])
     try:
         project = Project(decl, run_id=est.name, run_dir=partial / "state", graph=found.graph)
         _alternatives_files(found.project, project)
@@ -490,22 +508,13 @@ def write_bundles(found: Survey, root: str | Path, say: Callable[[str], None] = 
         for k, at in enumerate(project.plan.steps):
             if at not in read:
                 project.run_range(k, k + 1)
-        for m in found.models:
-            t0 = time.perf_counter()
-            call = project.model(f"{m.package}.{m.model}", shadow=None)
-            says = {
-                **about,
-                "step": f"{m.package}.{m.model}",
-                "observed": f"{m.choosers}.{m.observed}",
-                "weight": f"{m.choosers}.{m.weight}" if m.weight else None,
-            }
-            written = bundle.write(partial / m.model, call, _observed(project, m), m.flag, says)
-            written = replace(written, model=m.model)
-            for line in written.lines():
-                say(line)
-            say(f"  {time.perf_counter() - t0:.1f} s")
-            done.append(written)
-        (partial / "report.md").write_text(_report(found, done), encoding="utf-8")
+        if fit:
+            _fit_in_order(found, project, partial, done, say)
+        else:
+            done.written = [_write(found, project, m, partial, [], say) for m in found.models]
+        (partial / "report.md").write_text(_report(found, done.written), encoding="utf-8")
+        if fit:
+            done.scenario = estimate.finish(found, root, partial, done.lots)
         shutil.rmtree(partial / "state", ignore_errors=True)
         shutil.rmtree(out, ignore_errors=True)
         partial.rename(out)
@@ -513,7 +522,69 @@ def write_bundles(found: Survey, root: str | Path, say: Callable[[str], None] = 
         shutil.rmtree(partial, ignore_errors=True)
         if not any(folder.iterdir()):
             folder.rmdir()
-    return out, done
+    return done
+
+
+def _fit_in_order(found: Survey, project: Project, folder: Path, done: Done, say: Callable[[str], None]) -> None:
+    """Write the bundles of a lot of models and fit them, then those of the next, with what was fitted before in the
+    logsums they read. A lot that reads a model whose fit failed is not fitted."""
+    plan = found.plan
+    assert plan is not None
+    listed = {m.model: m for m in found.models}
+    budget_gb = found.project.memory_gb or budget.default_budget_gb()
+    lots = plan.together()
+    fitted = {m for models, _ in lots for m in models}
+    failed: set[str] = set()
+    moved: set[str] = set()  # those whose new values the project has
+    for i, (models, groups) in enumerate(lots):
+        needs = list(dict.fromkeys(n for m in models for n in plan.needs(m)))
+        if bad := [n for n in needs if n in failed]:
+            why = f"it reads the logsum of {', '.join(bad)}, whose fit did not give new values"
+            lot = estimate.skipped(models, groups, why)
+        else:
+            after = [n for n in needs if n in moved]
+            done.written += [_write(found, project, listed[m], folder, after, say) for m in models]
+            bundles = {m: bundle.Bundle(folder / m) for m in models}
+            lot = estimate.fit_lot(bundles, plan.home, groups, found.estimation.min_choosers, budget_gb=budget_gb)
+            lot.after = after
+        for line in lot.lines():
+            say(line)
+        done.lots.append(lot)
+        if not lot.converged:
+            failed |= set(models)
+        elif lot.told and any(set(plan.needs(m)) & set(models) for later, _ in lots[i + 1 :] for m in later):
+            rows = estimate.new_rows(lot, folder / "state" / "fitted")
+            project.change_coefficients(rows, f"fitted by {found.estimation.name}")
+            moved |= set(models)
+    for m in found.models:
+        if m.model not in fitted:  # fixed: holds all it has
+            done.written.append(_write(found, project, m, folder, [n for n in plan.needs(m.model) if n in moved], say))
+
+
+def _write(
+    found: Survey, project: Project, m: Listed, folder: Path, after: list[str], say: Callable[[str], None]
+) -> bundle.Written:
+    """Write the bundle of one model. after: the models whose new values its logsums have."""
+    t0 = time.perf_counter()
+    root = found.project.root
+    says = {
+        "choicegraph": runs.version(),
+        "written_at": runs.now(),
+        "estimation": found.estimation.name,
+        "project": str(root.resolve()),
+        "git": runs.git_state(root),
+        "survey": str(found.decl.root.resolve()),
+        "step": f"{m.package}.{m.model}",
+        "observed": f"{m.choosers}.{m.observed}",
+        "weight": f"{m.choosers}.{m.weight}" if m.weight else None,
+        "logsums_with_fitted": after,
+    }
+    call = project.model(f"{m.package}.{m.model}", shadow=None)
+    written = replace(bundle.write(folder / m.model, call, _observed(project, m), m.flag, says), model=m.model)
+    for line in written.lines():
+        say(line)
+    say(f"  {time.perf_counter() - t0:.1f} s")
+    return written
 
 
 def _alternatives_files(ours: ProjectDecl, survey: Project) -> None:

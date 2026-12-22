@@ -14,8 +14,14 @@ there, `<spec>.parameters.yaml` beside its spec, as `choicegraph import activity
 The cells of a group get one value (a tie). A cell belongs to a coefficients file and not to a model, so models that read
 one file, or that one entry names together, are fitted together, their likelihoods added up (`Plan.together`).
 
-A number the survey cannot tell is held at its value and the report names it and why (`HELD`). Which are held is settled
-once, at the values the fit starts from. The bundles are fitted by core.fit; `run` writes
+A number the survey cannot tell is held at its value and the report names it and why. Which are held is settled
+once, at the values the fit starts from. The bundles are fitted by core.fit.
+
+Models are fitted in the order of `models:`. One that reads the logsum of another (a destination reads tour mode's) must
+come after it, and its bundle is written once the other is fitted, with the new values in its logsum (`Plan.wrong`,
+estimation.run). When a fit does not settle, the models that read it are not fitted.
+
+`finish` writes
 
     runs/<name>/estimation/report.md, estimates.csv, cells.csv, fit.json
     scenarios/<name>_estimated.yaml and a CSV of the changed rows for each model
@@ -39,21 +45,21 @@ import polars as pl
 import yaml
 
 from .._yaml import load_yaml, read_yaml
-from ..data import DataError
-from ..engine import ALT_COLUMN, CompiledModel
+from ..engine import ALT_COLUMN, SAMPLE_KEY, CompiledModel
 from ..spec import SpecError
 from ..yaml_lines import key_lines
 from . import coefficient_rows, parameters, scenarios
 from .bundle import Bundle
 from .choice import EntityChoice
-from .fit import Data, Fitted, Support, dependent, evaluate, fit
+from .fit import Fitted, Support, dependent, evaluate, fit
+from .fit_zones import open_data
+from .steps import ModelStep, StepDecl
 
 if TYPE_CHECKING:
     from .decl import PackageDecl
     from .estimation import Listed, Survey
     from .project import Project
     from .project_decl import ProjectDecl
-    from .steps import ModelStep
 
 SIDECAR = ".parameters.yaml"  # beside a spec: the parameters: and fixed: of its coefficients file
 NO_LIMIT = (-math.inf, math.inf)  # move: of an entry that gives none: a limit nobody wrote stops no estimate
@@ -67,6 +73,7 @@ SCALE = "a nest's scale: not fitted yet"
 NOTHING = "changes no one's choice"
 TOO_FEW = "too few choices tell"
 TOGETHER = "only moves together with others"
+NOT_FITTED = "its model was not fitted"
 
 
 # ---------------------------------------------------------------- what is fitted
@@ -79,9 +86,47 @@ class Plan:
     source: dict[str, str]  # the first of a file's models -> the file its parameters come from
     missing: list[str] = field(default_factory=list)  # models with no parameters
     notes: list[str] = field(default_factory=list)
+    # a listed model -> what is inside the logsums it reads, as (the first listed model of a file, a coefficient's name)
+    logsums: dict[str, set[tuple[str, str]]] = field(default_factory=dict)
+
+    def needs(self, model: str) -> list[str]:
+        """The listed models whose fitted values are inside a logsum that this one reads."""
+        fitted = {(c.model, c.name) for g in self.groups for c in g.cells}
+        read = {home for home, _ in self.logsums.get(model, set()) & fitted}
+        return [m for m, h in self.home.items() if h in read and m == h]
+
+    def wrong(self) -> str | None:
+        """Why the models cannot be fitted in the order they are listed, None when they can."""
+        lots = [models for models, _ in self.together()]
+        of = {m: i for i, models in enumerate(lots) for m in models}
+        waits = [{of[n]: (m, n) for m in models for n in self.needs(m)} for models in lots]
+        for i, for_ in enumerate(waits):
+            if i in for_:
+                m, n = for_[i]
+                return (
+                    f"{m} reads a logsum made with coefficients of {n} that are fitted in the same step as its own, because "
+                    f"they share a coefficients file or an entry of parameters: names both; keep one of them at its "
+                    f"values with fixed:, or estimate them one after the other in two estimations"
+                )
+        order: list[int] = []
+        while left := [i for i in range(len(lots)) if i not in order]:
+            ready = [i for i in left if set(waits[i]) <= set(order)]
+            if not ready:
+                those = [m for i in left for m in lots[i]]
+                return f"{', '.join(those)} read each other's logsums, so none can be fitted first: estimate them apart"
+            order.append(ready[0])
+        too_soon = [pair for i, for_ in enumerate(waits) for n, pair in for_.items() if n > i]
+        if not too_soon:
+            return None
+        m, n = too_soon[0]
+        return (
+            f"{m} reads the logsum of {n}, so {n} must be fitted first, and models are fitted in the order they are "
+            f"listed; list them as {', '.join(x for i in order for x in lots[i])}"
+        )
 
     def together(self) -> list[tuple[list[str], list[parameters.Group]]]:
-        """(models, their groups), each lot fitted by itself: models of one file, or that share a group."""
+        """(models, their groups), each lot fitted by itself: models of one file, or that share a group. In the order
+        of the first model of each."""
         lot = {h: h for h in dict.fromkeys(self.home.values())}
         for g in self.groups:
             names = [lot[c.model] for c in g.cells]
@@ -112,13 +157,19 @@ def plan(found: Survey, project: Project) -> Plan:
         assert isinstance(compiled, CompiledModel)  # Project.model called it
         if home[one.model] == one.model:
             tables[one.model], first[one.model] = compiled.coefficients, one
+    logsums = {}
+    for one in found.models:
+        package = project.declarations.packages[one.package]
+        # as its bundle has it: every zone, so with no sample
+        read = _inside_logsums(project.model(f"{one.package}.{one.model}", shadow=None).compiled, package)
+        logsums[one.model] = {(homes[one.package, file], name) for file, name in read if (one.package, file) in homes}
     ours = tuple(_at_home(e, home) for e in est.parameters)
     fixed: dict[str, tuple[parameters.Pattern, ...]] = {m: () for m in tables}
     for m, patterns in est.fixed.items():
         if m in home:
             fixed[home[m]] = (*fixed[home[m]], *patterns)
     named = {m for e in ours for m in e.rows}
-    out = Plan([], home, {m: est.label for m in tables if m in named})
+    out = Plan([], home, {m: est.label for m in tables if m in named}, logsums=logsums)
     groups, out.notes = parameters.groups(ours, tables)
     for m in tables:
         if m in named:
@@ -160,6 +211,51 @@ def _file_of(package: PackageDecl, step: ModelStep) -> Path | None:
     if not name:
         return None
     return package.relative(step.target).parent / Path(name).name
+
+
+def _inside_logsums(compiled: CompiledModel, package: PackageDecl) -> set[tuple[Path, str]]:
+    """(coefficients file, name) of every value in the logsums a model reads, and in the logsums those read."""
+    out: set[tuple[Path, str]] = set()
+    for name, sub in compiled.submodels.items():
+        if name == SAMPLE_KEY:
+            continue
+        if sub.spec.coefficients:
+            file = package.relative(compiled.spec.logsums[name]).parent / Path(sub.spec.coefficients).name
+            out |= {(file, n) for n in sub.spec.parameter_names()}
+        out |= _inside_logsums(sub, package)
+    return out
+
+
+def read_early(plan: Plan, found: Survey, project: Project, steps: Iterable[StepDecl]) -> list[str]:
+    """What to know of the steps that run before the bundles and use coefficients that are fitted: they use the
+    project's values."""
+    fitted = {c.model for g in plan.groups for c in g.cells}
+    files: dict[Path, str] = {}
+    for m in found.models:
+        package = project.declarations.packages[m.package]
+        if m.model in fitted and (file := _file_of(package, m.step)) is not None:
+            if (path := package.changed.get(file) or package.find(file)) is not None:
+                files[path.resolve()] = m.model
+    out = []
+    for step in steps:
+        models = [step]
+        for name in _steps_named(step.options.get("with")):  # disaggregate accessibility: logsums of other steps
+            models += [s for p in project.declarations.packages.values() for s in p.models if s.label == name]
+        read = [files[f] for s in models if isinstance(s, ModelStep) for f in s.files(project) if f in files]
+        if read:
+            out.append(
+                f"{step.label} runs before the fits, so what it makes has the project's values of "
+                f"{', '.join(dict.fromkeys(read))} and not the fitted ones"
+            )
+    return out
+
+
+def _steps_named(settings: Any) -> list[str]:
+    """Every `step: <name>` in a step's settings."""
+    if isinstance(settings, dict):
+        mine = [settings["step"]] if isinstance(settings.get("step"), str) else []
+        return mine + [n for v in settings.values() for n in _steps_named(v)]
+    return [n for v in settings for n in _steps_named(v)] if isinstance(settings, list) else []
 
 
 def _other_readers(found: Survey) -> dict[Any, list[str]]:
@@ -220,9 +316,13 @@ def fixed_patterns(raw: Any, where: str) -> dict[str, tuple[parameters.Pattern, 
 
 
 def need_parameters(found: Survey) -> None:
-    """Raises when a model of the estimation has nothing to fit."""
+    """Raises when a model of the estimation has nothing to fit, or cannot be fitted in its place."""
     at = found.plan
-    if at is None or not (at.missing or not at.groups):
+    if at is None:
+        return
+    if at.groups and not at.missing:
+        if why := at.wrong():
+            raise SpecError(f"{found.estimation.at('models')}: {why}")
         return
     name = (at.missing or [found.models[0].model])[0]
     raise SpecError(
@@ -269,10 +369,12 @@ class Lot:
     fitted: Fitted | None
     warnings: list[str]
     seconds: float = 0.0
+    skipped: str | None = None  # why it was not fitted at all
+    after: list[str] = field(default_factory=list)  # the models fitted before, whose new values its logsums have
 
     @property
     def converged(self) -> bool:
-        return self.fitted is None or self.fitted.converged
+        return self.skipped is None and (self.fitted is None or self.fitted.converged)
 
     @property
     def told(self) -> list[Row]:
@@ -284,6 +386,8 @@ class Lot:
 
     def lines(self) -> list[str]:
         """For the console."""
+        if self.skipped is not None:
+            return [f"{' and '.join(self.models)}: not fitted: {self.skipped}"]
         n = len(self.told)
         out = [
             f"{' and '.join(self.models)}: {n} of {len(self.rows)} coefficient{'s' if len(self.rows) > 1 else ''} fitted to {self.choosers:,} choosers"
@@ -309,17 +413,19 @@ def fit_lot(
     groups: list[parameters.Group],
     least: int,
     say: Callable[[str], None] = lambda text: None,
+    budget_gb: float | None = None,
 ) -> Lot:
-    """Fit the groups to the bundles (by model). least: the choosers a number needs either way."""
+    """Fit the groups to the bundles (by model). least: the choosers a number needs either way. budget_gb: the memory
+    the fit may use."""
     t0 = time.perf_counter()
     models, N = list(bundles), len(groups)
     if empty := [m for m, b in bundles.items() if b.choosers.is_empty()]:
-        raise DataError(f"no chooser of {', '.join(empty)} is in its bundle; its left_out.parquet says why")
+        return skipped(models, groups, f"no chooser of {', '.join(empty)} could be used; left_out.parquet says why")
     of = {(c.model, c.name, c.index, c.alt): g for g, group in enumerate(groups) for c in group.cells}
     takes = {m: _takes(b, home[m], of) for m, b in bundles.items()}
     x, lo, hi = _limits(groups)
     why = _never(bundles, takes, N)
-    data = [Data(b, np.full(b.coefficients.height, -1), N) for b in bundles.values()]
+    data = [open_data(b, np.full(b.coefficients.height, -1), N, budget_gb) for b in bundles.values()]
     equal = sum(d.equal_shares() for d in data)
     now = evaluate(data, x).value
 
@@ -358,6 +464,14 @@ def fit_lot(
         lot.warnings = _warnings(rows, done)
     lot.seconds = time.perf_counter() - t0
     return lot
+
+
+def skipped(models: list[str], groups: list[parameters.Group], why: str) -> Lot:
+    """The lot of models that were not fitted."""
+    x = _limits(groups)[0]
+    return Lot(
+        models, 0, [Row(g, float(b), None, why=NOT_FITTED) for g, b in zip(groups, x)], False, 0, 0, None, [], 0, why
+    )
 
 
 def _takes(b: Bundle, home: str, of: dict[tuple, int]) -> np.ndarray:
@@ -445,20 +559,12 @@ def _warnings(rows: list[Row], done: Fitted) -> list[str]:
 
 
 # ---------------------------------------------------------------- the whole estimation
-def run(
-    found: Survey, root: str | Path, folder: Path, say: Callable[[str], None] = print
-) -> tuple[list[Lot], Path | None]:
-    """Fit the bundles in `folder`: what came of each lot of models, and the scenario that holds the new values (None
-    when a fit did not settle or nothing was fitted)."""
+def finish(found: Survey, root: str | Path, folder: Path, lots: list[Lot]) -> Path | None:
+    """Write what came of the fits to `folder`, and the new values as a scenario of the project: its file, None when a fit
+    did not settle or nothing was fitted."""
     at, est = found.plan, found.estimation
     assert at is not None
     clear_scenario(root, est.name)
-    lots = []
-    for models, groups in at.together():
-        bundles = {m: Bundle(folder / m) for m in models}
-        lots.append(fit_lot(bundles, at.home, groups, est.min_choosers))
-        for line in lots[-1].lines():
-            say(line)
     scenario = None
     if all(lot.converged for lot in lots):
         scenario = _write_scenario(root, est.name, est.description, [r for lot in lots for r in lot.told])
@@ -466,7 +572,17 @@ def run(
     first = _report(found, lots, at, scenario, folder)
     report = folder / "report.md"
     report.write_text(first + "\n" + report.read_text(encoding="utf-8"), encoding="utf-8")
-    return lots, scenario
+    return scenario
+
+
+def new_rows(lot: Lot, folder: Path) -> dict[str, Path]:
+    """The fitted values of a lot as CSVs of changed rows in `folder`, by model, as a scenario or `coefficients:` has them."""
+    folder.mkdir(parents=True, exist_ok=True)
+    out = {}
+    for model, table in parameters.rows([r.group for r in lot.told], [r.estimate for r in lot.told], add=False).items():
+        out[model] = folder / f"{model}.csv"
+        table.with_columns(pl.col("index").replace("", None)).write_csv(out[model])
+    return out
 
 
 def _write_tables(folder: Path, name: str, lots: list[Lot], scenario: Path | None) -> None:
@@ -501,6 +617,8 @@ def _write_tables(folder: Path, name: str, lots: list[Lot], scenario: Path | Non
         "fits": [
             {
                 "models": lot.models,
+                "not_fitted": lot.skipped,
+                "logsums_with_fitted": lot.after,
                 "choosers": lot.choosers,
                 "households": 0 if lot.fitted is None else lot.fitted.households,
                 "weighted": lot.weighted,
@@ -547,6 +665,9 @@ def _report(found: Survey, lots: list[Lot], at: Plan, scenario: Path | None, fol
     lines += ["| Models | Choosers | Fitted | Held | Log-likelihood now | fitted | equal shares | Rho-squared |"]
     lines += ["| --- | --- | --- | --- | --- | --- | --- | --- |"]
     for lot in lots:
+        if lot.skipped is not None:
+            lines.append(f"| {', '.join(lot.models)} | | 0 | {len(lot.rows)} | | not fitted | | |")
+            continue
         rho = 1 - lot.final / lot.equal if lot.equal else 0.0
         lines.append(
             f"| {', '.join(lot.models)} | {lot.choosers:,} | {len(lot.told)} | {len(lot.rows) - len(lot.told)} | "
@@ -558,24 +679,35 @@ def _report(found: Survey, lots: list[Lot], at: Plan, scenario: Path | None, fol
         "",
     ]
     lines += ["What was not fitted:", ""]
-    nested = any(
-        b.get("nests") for m in found.models for b in [json.loads((folder / m.model / "bundle.json").read_text())]
-    )
+    says = {f.parent.name: json.loads(f.read_text()) for f in sorted(folder.glob("*/bundle.json"))}
+    nested = any(b.get("nests") for b in says.values())
     lines += ["- Nest scales are held at their values; the standard errors take them as known."] if nested else []
     lines += [
-        "- So are values inside a term (a power, the size of a zone).",
-        "- A logsum of another model is the one its values gave before this fit.",
+        "- Values inside a term (a power, the size of a zone) are held at theirs.",
+        *[f"- {n}." for n in [*at.notes, *found.notes]],
         "",
     ]
     for lot in lots:
         lines += [f"## {', '.join(lot.models)}", ""]
+        if lot.skipped is not None:
+            lines += [f"Not fitted: {lot.skipped}.", ""]
+            continue
         lines += [
             f"Which coefficients are fitted is in {_near(at.source[m], found)}." for m in lot.models if m in at.source
         ]
         errors = "robust, with the choices of a household taken together"
         if lot.fitted is not None:
             errors += f" ({lot.fitted.households:,} households)"
-        lines += ["" if not lot.weighted else "Choosers are weighted.", f"Standard errors are {errors}.", ""]
+        lines += ["" if not lot.weighted else "Choosers are weighted.", f"Standard errors are {errors}."]
+        if lot.after:
+            lines += [
+                f"The logsum it reads has the new values of {', '.join(lot.after)}, fitted before it, also in the "
+                f"log-likelihood now. The standard errors take that logsum as known: its own error is not in them."
+            ]
+        spec = {n for m in lot.models for n in says[m]["logsums_of"]}
+        if spec and not lot.after:
+            lines += [f"The logsum of {', '.join(sorted(spec))} has the project's values."]
+        lines.append("")
         lines += [f"- {w}" for w in lot.warnings] + ([""] if lot.warnings else [])
         if lot.told:
             lines += [

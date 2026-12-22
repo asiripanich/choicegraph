@@ -89,6 +89,8 @@ trip_mode_choice: 95 of 264 coefficients fitted to 43,580 choosers
 
 `lint --estimation` loads no data. `estimate` checks each observed choice.
 
+A list of several models is fitted [one after the other](#several-models-in-order).
+
 **5. Read `runs/modes/estimation/report.md`, and try the new values.** They are a scenario, so your project has not changed:
 
 ```console
@@ -110,6 +112,38 @@ coefficients has changed since.
   which file was used.
 - `move:` and `bounds:` limit a number: `move: [-0.5, 0.5]` from where it is now, `bounds: [0, 1]` in all. Without them it
   goes where the choices take it.
+
+### Several models, in order
+
+A destination model reads the logsum of tour mode choice: how easy each zone is to reach by all the modes together. So
+fit the modes first. Models are fitted in the order of `models:`, and each one reads the new values of those before it:
+
+```yaml
+models:
+  tour_mode_choice:                 # fitted first
+  non_mandatory_tour_destination:   # its logsum has the new tour mode values
+    observed: tours.destination
+```
+
+- In the wrong order, `lint` and `estimate` stop and print the right one.
+- When a fit does not settle, the models that read its logsum are not fitted. The others are. No value is kept.
+- The standard errors take the logsum as known: its own error is not in them. The report says so.
+- A step that runs before the models, such as disaggregate accessibility, has the project's old values. Lint and the
+  report name it.
+
+### Destinations
+
+A destination model is fitted over every zone, whatever its `sample:` says, so no correction for a sample is needed. The
+rows are read from the bundle's files at each step, so memory does not grow with the survey. With 1,454 zones, on 4 cores:
+
+| Tours | Bundle | Fit of 17 coefficients | Own memory of the command | Disk |
+| --- | --- | --- | --- | --- |
+| 7,312 | 8 s | 3.5 s | 1.0 GB | 88 MB |
+| 29,824 | 37 s | 15 s | 1.1 GB | 352 MB |
+
+**Shadow prices are left out**: a school or work location model is fitted as if each zone had room for all who want it.
+
+### What is held
 
 A coefficient the survey cannot tell keeps its value. The report names each one and says why it is held:
 
@@ -175,17 +209,14 @@ b.utilities(values)  # tour_id, alternative, chosen, utility
 ```
 
 `held` in `bundle.json` names the values that no column stands for, because they are inside a term (a Box-Cox power).
-`logsums_of` names the models whose logsum this one reads, computed with their coefficients as they are now.
+`logsums_of` names the models whose logsum this one reads. They have the project's coefficients, or new ones for the models
+of `logsums_with_fitted`, which were fitted before.
 
 ## What it cannot do yet
 
 - **Nest scales and size terms** keep their values.
-- **Logsums** of another model are the ones its values gave before the fit. Estimate from the bottom up: tour mode, then
-  destination.
 - **Models in rounds** (tour scheduling), CDAP, stops, trip destination, participation and vehicle allocation have no
   bundle: they cannot be [called on their own](models/call.md) as a plain choice.
 - **Free hours.** Joint tour frequency and composition and non-mandatory tour frequency read the hours left free by the tours
   scheduled so far. The survey has every tour of the day, so these hours can come out shorter than in a run. Lint says so.
-- **Shadow prices** are off: a location model's bundle has the spec's utilities alone.
-- **Destinations** list every zone for each chooser. 15,453 tours over 1,454 zones make 183 MB.
-  Fitting 16 coefficients to 7,310 tours took 34 seconds; the whole command used 6 GB.
+- **A sample of zones** for a destination model, which systems of tens of thousands of zones need.

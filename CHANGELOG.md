@@ -11,7 +11,9 @@ can change between releases, and no compatibility shims are kept.
   chose. `estimations/NAME/estimation.yaml` lists the models and `parameters:` the coefficients (for an ActivitySim import,
   the `.parameters.yaml` beside each spec). The model as it runs computes what each coefficient multiplies. The result is a
   report with household-robust standard errors and a scenario; `--accept` makes it the project's own. `--bundle-only`
-  writes the data and fits nothing. `choicegraph lint --estimation NAME` checks the files without data.
+  writes the data and fits nothing. `choicegraph lint --estimation NAME` checks the files without data. Models are fitted
+  in the order listed, a destination with the logsum of the tour mode values fitted before it. Destinations are fitted over
+  every zone, in memory that does not grow with the survey.
 
 ### Changed
 

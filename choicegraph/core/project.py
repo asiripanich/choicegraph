@@ -57,6 +57,7 @@ from .choice import (
     overlay_constants,
     noting_all_at_once,
 )
+from . import coefficient_rows
 from . import resume as saved_resume
 from .checkpoints import Writer, link_file
 from .checkpoints import parse as parse_checkpoint
@@ -441,6 +442,16 @@ class Project:
                 overlay_constants(m, self.decl.constants)
                 self._models[key] = (m, compile_any(m, _logsum_models(m, pkg, self.decl.constants)))
         return self._models[key]
+
+    def change_coefficients(self, rows: dict[str, Path], why: str) -> None:
+        """From here on the project's models read these rows too (model -> a CSV of changed rows), over those it has, as
+        with `coefficients:` in project.yaml. Nothing a step has made is made again."""
+        mine = self.decl.changed_rows
+        more = {m: [*mine.get(m, []), (path, f"{why}:1")] for m, path in rows.items()}
+        self.decl = replace(self.decl, changed_rows={**mine, **more})
+        for package in self.declarations.packages.values():
+            package.changed = coefficient_rows.apply(self.decl.coefficient_rows, package)
+        self._models.clear()
 
     def _specs(self):
         """(spec file, spec) of every model step, loaded but not compiled."""

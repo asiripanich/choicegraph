@@ -289,10 +289,13 @@ def cmd_lint(args) -> int:
 def _lint_estimation(args) -> int:
     """Whether the estimation can write its bundles, from the survey project's files alone."""
     from .core import estimation
+    from .core.problems import Problem
 
     found = estimation.survey(args.project, args.estimation)
     for n in [*found.graph.notes, *found.graph.details] if args.verbose else found.missing:
         print(f"  - {n}")
+    if not found.problems and found.plan is not None and found.plan.groups and (why := found.plan.wrong()):
+        found.problems.append(Problem(f"{found.estimation.at('models')}: {why}"))
     if found.problems:
         return _say_problems(found)
     for line in found.lines():
@@ -333,24 +336,20 @@ def cmd_estimate(args) -> int:
     for line in found.lines():
         print(line, flush=True)
     try:
-        out, written = estimation.write_bundles(found, args.project, say=functools.partial(print, flush=True))
+        done = estimation.run(found, args.project, functools.partial(print, flush=True), fit=not args.bundle_only)
     except DataError as exc:
         print(f"choicegraph estimate: {exc}", file=sys.stderr)
         return 1
-    print(f"wrote {out}")
-    empty = [w.model for w in written if not w.written]
+    print(f"wrote {done.folder if args.bundle_only else done.folder / 'report.md'}")
+    empty = [w.model for w in done.written if not w.written]
     if empty:
         print(f"no chooser could be used for {', '.join(empty)}; the reasons are above and in left_out.parquet")
-    if empty or args.bundle_only:
-        return 1 if empty else 0
-    lots, scenario = estimate.run(found, args.project, out, say=functools.partial(print, flush=True))
-    print(f"wrote {out / 'report.md'}")
-    if scenario is not None:
+    if done.scenario is not None:
         print(
-            f"wrote {scenario}: run the project with the new values by --scenario {scenario.stem}, or make them its own "
-            f"with `choicegraph estimate {args.name} --accept`"
+            f"wrote {done.scenario}: run the project with the new values by --scenario {done.scenario.stem}, or make "
+            f"them its own with `choicegraph estimate {args.name} --accept`"
         )
-    return 0 if all(lot.converged for lot in lots) else 1
+    return 1 if empty or not all(lot.converged for lot in done.lots) else 0
 
 
 def cmd_config(args) -> int:
