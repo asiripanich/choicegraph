@@ -24,6 +24,24 @@ can change between releases, and no compatibility shims are kept.
 - Poisson samples (explicit error terms) and samples with shadow prices are drawn in the compiled sample kernel.
 - `examples/mtc_region/build.py --shadow-pricing [METHOD]` runs the region loop with shadow prices for school and work
   places, found with `expected` (the default), `simulation` or `daysim`.
+- `compare` stops when the two runs are of different household samples or seeds, since most of the change would then
+  not be the scenario's; `--anyway` compares them. It prints a `note:` for each option, flow or package the runs do
+  not share.
+- `lint` names more mistakes that quietly did nothing: a package with steps that no flow of `run:` runs (a problem), and
+  as notes the coefficient rows that no term reads, the input files that are not there and a missing skim store. A
+  coefficient the CSV lacks is reported with the row it may be.
+- `lint` says each mistake in one line, once, at the file and line to change and with the nearest name: a misspelt column or
+  skim at the spec's line, not one problem per step at package.yaml; a file that is not valid YAML, for every command,
+  instead of a traceback; a package that does not load without the complaints that follow from it. The list of
+  files a project replaces and the notes about kernels moved behind `lint --verbose`.
+- `choicegraph import activitysim` ends the project's run order with a stage `outputs`: the final tables of settings.yaml's
+  `output_tables:`, the OMX files of `write_trip_matrices.yaml` and summaries for `choicegraph compare`. The report
+  lists them under "What a run writes". A tour scheduling logsum of configs with no representative hours (ARC's) reads each
+  alternative's own duration, as ActivitySim does. `activitysim.write_trip_matrices` takes `periods: {AM: am}` for
+  how the file names spell a period and `named: "{table}"` for matrix names without it.
+- A project changes single coefficient rows with `coefficients: {tour_mode_choice: my_rows.csv}` in project.yaml, in the
+  format of a scenario's CSV, and no longer needs a copy of the whole file. Every step, logsum and sample that reads
+  the file gets the rows. They add up along `extends:`, the child's over the parent's.
 
 ## 0.1.0 (2026-12-18)
 
@@ -70,23 +88,6 @@ First release on PyPI. A run is one year: one state of every table, no history.
   walks over expression trees are cheaper. Lint of a project made by `choicegraph import activitysim` from
   prototype_mtc takes about 16 s instead of 39 s; the MTC starter 5.5 s instead of 8.5 s. Lint's messages are
   unchanged.
-
-- `compare` stops when the two runs are of different household samples or seeds, since most of the change would then
-  not be the scenario's; `--anyway` compares them. It prints a `note:` for each option, flow or package the runs do
-  not share.
-- `lint` names more mistakes that quietly did nothing: a package with steps that no flow of `run:` runs (a problem), and
-  as notes the coefficient rows that no term reads, the input files that are not there and a missing skim store. A
-  coefficient the CSV lacks is reported with the row it may be.
-- `lint` says each mistake in one line, once, at the file and line to change and with the nearest name: a misspelt column or
-  skim at the spec's line, not one problem per step at package.yaml; a file that is not valid YAML, for every command,
-  instead of a traceback; a package that does not load without the complaints that follow from it. The list of
-  files a project replaces and the notes about kernels moved behind `lint --verbose`.
-
-- `choicegraph import activitysim` ends the project's run order with a stage `outputs`: the final tables of settings.yaml's
-  `output_tables:`, the OMX files of `write_trip_matrices.yaml` and summaries for `choicegraph compare`. The report
-  lists them under "What a run writes". A tour scheduling logsum of configs with no representative hours (ARC's) reads each
-  alternative's own duration, as ActivitySim does. `activitysim.write_trip_matrices` takes `periods: {AM: am}` for
-  how the file names spell a period and `named: "{table}"` for matrix names without it.
 
 ### Known limits
 

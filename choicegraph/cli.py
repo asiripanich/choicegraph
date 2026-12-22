@@ -202,7 +202,7 @@ def _say_skills(project) -> None:
 
 
 def cmd_lint(args) -> int:
-    from .core import extends
+    from .core import coefficient_rows, extends
     from .core.graph import describe
     from .core.project_decl import ProjectDecl
 
@@ -216,7 +216,7 @@ def cmd_lint(args) -> int:
         scenario=args.scenario,
     )
     decl = ProjectDecl.load(args.project, flow=args.flow, scenario=args.scenario)
-    for line in extends.report(decl.chain, decl.packages, decl.step_changes):
+    for line in extends.report(decl.chain, decl.packages, decl.step_changes) + coefficient_rows.said(decl.changed_rows):
         if args.verbose or line.startswith(("extends ", "note: ")):
             print(line)
     n_models = sum(n.kind == "model" for n in g.nodes.values())
