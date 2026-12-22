@@ -176,7 +176,8 @@ runs/base: 2 of 3 steps stale against /work/city
 
 Says which steps of a saved run an edit made stale. A run records a hash of the files each step
 read (its spec, coefficient CSVs and Python modules) and of each package's `entities.yaml`; status
-hashes them again, loads no data, and lists a step when its own files changed or a step it depends
+hashes them again, loads no data, and lists a step when its own files changed, when what `package.yaml` or
+project.yaml's `steps:` tells it changed (`setting changed: max_iterations (100, now 50)`), or when a step it depends
 on is stale (the arrows of [`graph`](#graph)). A stale step in a loop makes the whole loop stale, and a run order that differs from the saved one makes every step from the first difference stale.
 It exits with 1 when anything is stale, and `--json` prints the list. The project defaults to the
 one the run was made from; pass another folder after the run to compare against it.

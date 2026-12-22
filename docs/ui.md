@@ -1,5 +1,7 @@
 # The browser app
 
+The app is experimental: its screens and what they write may still change.
+
 ```console
 $ choicegraph ui examples/mtc_small
 choicegraph ui: /home/you/choicegraph/examples/mtc_small
@@ -34,15 +36,18 @@ utilities and coefficients in the middle, and whether the step fits and what you
   **Undo the last edit** and **Undo all**.
 
 Each edit changes only its own lines: a term is the lines from its `- ` to the next item, a coefficient row is
-one line of the CSV, and comments and every other line stay as they were. An edit that would not read back as
+one line of the CSV, and comments, line ends and every other line stay as they were. An edit that would not read back as
 meant, a term that is two terms, or a value that is not a number is refused and nothing is written.
 
 When the project [extends](concepts/packages.md#extending-another-project) a starter, the starter's files are
 never written. The first edit copies the one file it needs into the project's own package folder, at the same
 place, where the run finds it first: a coefficient edit copies only the CSV, a term edit only the spec. The
 model then says **this project's own copy**, and the starter's later changes to that file no longer reach the
-project. Undo all takes the copies away again. Undo lasts while the app runs; after a restart, use git or put
-the file back by hand.
+project. Undo all takes the copies away again.
+
+An undo takes back the lines the edit changed, and no others: what you, or an agent, changed in the same file
+since stays. When the same lines were changed since, the undo is refused and says which file to look at. Undo
+lasts while the app runs; after a restart, use git or put the file back by hand.
 
 ## Settings and run order
 
@@ -50,7 +55,8 @@ the file back by hand.
 
 - **Settings** are the step's `with:`. Change a value (written as YAML: `10`, `[1, 2]`, `{method: simulation}`),
   **Take out** a setting, **Add a setting**, or **Put back the starter's** value. Settings the extension fills
-  in are shown greyed, with **Set it here**.
+  in are shown greyed, with **Set it here**. A setting the step does not take, or a misspelt one, shows under
+  **Does it fit** at once, as in `choicegraph lint`.
 - **Move up**, **Move down**, or drag a step in the run order to another place in its package. **Take out of the
   run** takes it out; the steps the project took out are listed under the run order, each with **Put back**.
   Lint answers at once: a step that now reads a column before it is written does not fit.
@@ -73,15 +79,18 @@ Where it writes:
 ![the Run screen while accessibility runs: steps done and running, and what the run prints](ui-run.png)
 
 The **Run** tab starts `choicegraph run` with a name, and a flow, scenario, memory budget and number of workers
-when you give them. It shows the command it runs, the same as you would type, and says when the name already
-has a saved run that the new one replaces. A run saves to `runs/NAME` like any other, and lint's check before it
-starts is the same, so the button waits until every step fits.
+when you give them. It shows the command it runs, the same as you would type. A run saves to `runs/NAME` like any
+other, and lint's check before it starts is the same, so the button waits until every step fits.
+
+The name offered is a free one (`base`, then `run-2`, or the scenario's), so a run you have is never replaced by
+default. Type the name of a saved run to replace it: the button then asks once more, by name.
 
 While it runs, the run order marks each step done, running or stopped, and a table gives each step's seconds,
 rows and peak memory, with the memory the run holds now. All of it comes from the run folder's
 `progress.jsonl`, which every process of the run writes to, so steps that run in blocks show which blocks are in
 them. **Stop it** stops the run as Ctrl-C would, and its run.json says stopped. A run goes on if you stop the
-app. On the right are the project's saved runs, as `choicegraph runs` lists them.
+app, and the app follows a run that is going when it opens, whether an earlier app or a shell started it. On the
+right are the project's saved runs, as `choicegraph runs` lists them.
 
 ## Results
 
@@ -97,7 +106,8 @@ does.
 ## The files stay the truth
 
 The app keeps nothing of its own: every edit is a change to a file you could make by hand. It reads `project.yaml`, the packages and the specs, and reads them again when
-one changes, so an edit made by hand or by an agent shows within two seconds. Everything it shows is also on the
+one changes, so an edit made by hand or by an agent shows within a few seconds. A file that does not read, halfway
+through an edit by hand, is named with its line, and the page goes on once it reads again. Everything it shows is also on the
 command line: `lint`, `graph`, `spec show`, `coefficients`.
 
 ## Safety

@@ -650,7 +650,7 @@ function RunScreen({ project, order, open }) {
           <label>Workers <input class="mono" value=${form.workers} placeholder="default" onInput=${set("workers")} title="a number, or auto" /></label>
         </div>
         <p class="muted">Runs <span class="mono">${cmd}</span>, the same as from a shell. It saves to <span class="mono">runs/${name}</span>${replaces && !(going && active.name === name) ? html`, <strong>replacing the run saved there</strong>` : ""}.</p>
-        ${asking && asking === name && replaces ? html`<div class="notice" role="alert"><span>This deletes the results saved in
+        ${asking && asking === name && replaces ? html`<div class="notice" role="alert"><span>This deletes the results saved in${" "}
           <span class="mono">runs/${name}</span>. To keep them, give the new run another name, such as <span class="mono">${data.free_name}</span>.</span>
           <button class="ghost" onClick=${() => setAsking(null)}>Keep them</button></div>` : null}
         ${problems.length ? html`<div class="fit bad">Lint found ${problems.length} problem${problems.length === 1 ? "" : "s"}, so a run would stop before it starts. Fix ${problems.length === 1 ? "it" : "them"} on the Models screen first.</div>` : null}

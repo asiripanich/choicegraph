@@ -40,6 +40,7 @@ A kind runs a model step whose spec and coefficients the project owns. It is a `
 | `reads(model, options)` | the same, for what the kind reads that the spec does not name |
 | `chooses` | `False` for a kind that works out columns and chooses nothing (default `True`) |
 | `plain` | `True` when the kind makes one plain choice for each chooser, so `cg.model` can compute utilities for it alone |
+| `check(model, options)` | raises `SpecError` when the step's `with:` settings are not ones the kind takes ("with: takes target and constant; unknown: tolerence"); lint calls it, and a run calls it before the step |
 | `meets(model, step_options)` | the reason households meet inside the step (`"a target share of all households"`), or `None`. A run in blocks runs such a step in the shared phase, on every household together, and everything before it |
 | `call_inputs(call, shadow)` | extra arguments `cg.model` binds the model with, for a kind that adds terms of its own, such as shadow prices |
 

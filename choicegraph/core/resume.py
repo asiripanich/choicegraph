@@ -217,12 +217,14 @@ def _step(project: Project, key: str) -> StepDecl | None:
 
 def in_package(shown: str, root: Path, pkg: PackageDecl) -> str:
     """A file of a package by its place in it, whichever of its folders holds it, so a project's own copy of a
-    starter's file is the same file edited, not another one; any other file as it is shown."""
+    starter's file is the same file edited, not another one, and so is a starter's file after choicegraph moved to
+    another folder (a new environment); any other file as it is shown."""
     path = Path(shown) if Path(shown).is_absolute() else root.resolve() / shown
     try:
         return str(pkg.relative(path))
     except SpecError:
-        return shown
+        places = [shown.rpartition(f"/{kind}/{pkg.name}/")[2] for kind in ("packages", "extensions")]
+        return min([shown, *places], key=len)
 
 
 def check(project: Project, saved: dict, folder: Path) -> None:

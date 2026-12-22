@@ -86,6 +86,10 @@ def test_a_projects_own_copy_of_a_starters_file_is_the_same_file(tmp_path):
     assert stale(child, tmp_path / "run") == {}  # a copy with nothing changed
     copy.write_text(copy.read_text().replace("-1.5", "-1.6", 1))
     assert stale(child, tmp_path / "run")["tour_mode"] == "coefficients changed: tour_mode.csv"
+    copy.unlink()
+    parent.rename(tmp_path / "elsewhere")  # the starter moved, as when choicegraph is installed in another place
+    (child / "project.yaml").write_text(f"extends: {tmp_path / 'elsewhere'}\n")
+    assert stale(child, tmp_path / "run") == {}
 
 
 def test_a_changed_run_order_makes_every_step_from_there_stale(tmp_path):
