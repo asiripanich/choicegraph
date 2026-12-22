@@ -2,7 +2,8 @@
 
 A bundle gives each chooser's utilities as sums of columns times coefficients, so the likelihood needs neither the
 project nor the skims. `Data` holds one bundle for it, `fit` finds the values, and `Data.support` and `dependent` say
-beforehand which of them the survey cannot tell. A parameter here is one number; which cells of coefficients.csv it fills is `Data`'s `takes`.
+beforehand which of them the survey cannot tell. A parameter here is one number; which cells of coefficients.csv it
+fills is `Data`'s `takes`.
 
 The probabilities are the engine's (engine.BoundModel.probabilities), nest by nest. For a nest q with scale mu and the
 members c (the root is a nest of scale 1):
