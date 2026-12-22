@@ -142,6 +142,34 @@ def test_the_own_step_skill_shows_the_tested_example_code():
     )
 
 
+@pytest.mark.slow  # reads the starter's 33 specs
+def test_the_own_step_page_works_when_followed(tmp_path):
+    """The files sections 1 and 2 of Write your own step show, and nothing else, make a project that lints."""
+    page = (SKILLS / "choicegraph-own-step" / "reference" / "write-your-own-step.md").read_text(encoding="utf-8")
+    page = page[page.index("\n## 1. ") : page.index("\n## 3. ")]
+    files: dict[str, str] = {}
+    for caption, first, rest in re.findall(
+        r"(?:^`([^`\n]+)`:\n\n)?^```(?:python|yaml)\n([^\n]*\n)(.*?)^```", page, re.S | re.M
+    ):
+        path = caption or first.removeprefix("# ").strip()  # the caption above the block, or the comment it opens with
+        files[path] = files.get(path, "") + first + rest + "\n"
+    assert sorted(files) == [
+        "packages/mysteps/models/cars_per_worker.yaml",
+        "packages/mysteps/models/summaries.yaml",
+        "packages/mysteps/package.yaml",
+        "packages/mysteps/steps.py",
+        "project.yaml",
+    ]
+    for path, text in files.items():
+        (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / path).write_text(text, encoding="utf-8")
+    d = describe(tmp_path)
+    assert not d.problems, d.problems
+    assert d.order_text.endswith("→ mysteps → activitysim.outputs")
+    functions = runpy.run_path(str(tmp_path / "packages" / "mysteps" / "steps.py"))
+    assert {"cars_per_worker", "car_sufficiency"} <= functions.keys()
+
+
 def test_the_projects_skill_commands_make_and_check_a_project(tmp_path, monkeypatch):
     """`choicegraph new NAME --from FOLDER`, then `choicegraph lint`, as the skill's steps 1 and 3 say."""
     from choicegraph.cli import main

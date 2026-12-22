@@ -6,10 +6,12 @@ supply loop with AequilibraE assigning the car trips to MTC's 2015 road network.
 how many households to simulate. The default is a random 50,000 of the 2.8 million.
 
 ```bash
-uv sync --extra aequilibrae                                          # Linux or Windows
-uv run python examples/mtc_region/build.py WORK --households 50000   # downloads 1.0 GB once
+uv sync --extra aequilibrae
+uv run python examples/mtc_region/build.py WORK --households 50000
 uv run choicegraph run WORK/project --out WORK/run
 ```
+
+`WORK` is a folder of your choosing. The first `build.py` downloads 1.0 GB. On a Mac, run `brew install libomp` first.
 
 Transit is opt-in: add `--transit` to `build.py` to skim the transit lines each pass, on the roads as assigned,
 and put the riders on the lines after the loop, as `mtc_small` does. It adds close to 4 minutes a pass on 4 cores,
