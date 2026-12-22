@@ -50,10 +50,11 @@ def command(root: Path, args: dict) -> list[str]:
     return cmd
 
 
-def summarise(path: Path) -> dict:
+def summarise(path: Path, going: bool = True) -> dict:
     """progress.jsonl as one row per step (package, step number), in the order the run started them, with how
     many of its processes have started and ended it and its seconds; and the memory held now by the processes that
-    are in a step (each one's latest line)."""
+    are in a step (each one's latest line). going: whether the run still goes; in one that ended, a step with no end
+    line stopped (a killed process writes none)."""
     steps: dict[tuple, dict] = {}
     memory: dict[str, float] = {}  # where -> the memory its latest line gave
     try:
@@ -89,6 +90,9 @@ def summarise(path: Path) -> dict:
     busy: set[str] = set()  # the processes in a step now
     for s in steps.values():
         running = s.pop("running")
+        if not going and running:
+            s["stopped"] += len(running)
+            running = {}
         s["status"] = "running" if running else "stopped" if s["stopped"] else "done"
         s["where"] = sorted(running)
         busy |= set(running)
@@ -185,22 +189,25 @@ class Runner:
         if self.proc is None:
             return {"started": False}
         folder = runs.run_folder(self.root, self.name)
+        going = self.running()  # asked before the files are read: what an ended run left there is final
         meta: dict = {}
         try:
             meta = json.loads((folder / "run.json").read_text())
         except (OSError, ValueError):
             pass
-        if self.ended is None and self.proc.poll() is not None:
+        if meta.get("status") == "running" and not going:
+            meta["status"] = "stopped"  # the process is gone and wrote no end, as core.runs.list_runs says it
+        if self.ended is None and not going:
             self.ended = time.time()
         ours = meta.get("pid") == self.proc.pid or _since(meta.get("started"), self.started)  # not the run it replaces
         return {
             "started": True,
             "name": folder.name,
             "command": " ".join(["choicegraph", *self.cmd[3:]]),
-            "running": self.running(),
-            "returncode": self.proc.poll(),
+            "running": going,
+            "returncode": None if going else self.proc.poll(),
             "seconds": round((self.ended or time.time()) - self.started, 1),
             "status": meta.get("status") if ours else None,
             "console": self.console(),
-            "progress": summarise(folder / "progress.jsonl") if ours else summarise(Path("")),
+            "progress": summarise(folder / "progress.jsonl", going) if ours else summarise(Path("")),
         }
