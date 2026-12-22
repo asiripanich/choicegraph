@@ -11,8 +11,8 @@ missing here is added here.
 - Draw: `RandomStreams`, `StepStream`, `alt_keys`, `pick`, `pick_counts`, `pick_with_errors`.
 - Compute utilities in a way of its own: `compile_model`, `CompiledModel`, `BoundModel`, `DataContext`, `check_bind`,
   `as_coef_table`, `logsumexp`, `apply_numpy`, `row_chunks`, `WORKING_COPIES`, `KEY_ROWS`, `SAMPLE_KEY`, `widen`.
-- Read a spec format of its own (`SPEC_TYPES`): `ExtensionModel`, `ChoiceModel`, `load_spec`, `read_spec_yaml` (a model's file
-  without the step's settings), `read_yaml`, and the schema pieces `obj`, `described`, `STR`, `INT`, `BOOL`.
+- Read a spec format of its own (`SPEC_TYPES`): `ExtensionModel`, `ChoiceModel`, `load_spec`, `named_file` (a file the spec
+  names, from the package's folders), `read_spec_yaml` (a model's file without the step's settings), `read_yaml`, and the schema pieces `obj`, `described`, `STR`, `INT`, `BOOL`.
 - Meet a target or a capacity: `ShadowPrices`, `same_targets`, `Solve`, and the module `expected`.
 - Read expressions and write files: the modules `expr` and `outputs`, and `write_omx`.
 """
@@ -34,7 +34,7 @@ from .rng import RandomStreams, StepStream, alt_keys, pick, pick_counts, pick_wi
 from .schema import BOOL, INT, STR, described, obj
 from .shadow import ShadowPrices, same_targets
 from .skimstore import write_omx
-from .spec import SpecError, load_spec
+from .spec import SpecError, load_spec, named_file
 
 __all__ = [
     "BOOL",
@@ -74,6 +74,7 @@ __all__ = [
     "read_spec_yaml",
     "read_yaml",
     "logsumexp",
+    "named_file",
     "never",
     "obj",
     "outputs",

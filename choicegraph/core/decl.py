@@ -120,6 +120,7 @@ class StepDecl:
     line: int | None = None  # its line there
     stage: str = ""  # the stage it belongs to
     folder: str = ""  # the package's folder its settings' file names start from: "models/" for models/<step>.yaml
+    folders: tuple[Path, ...] = ()  # where the package's files are looked up, nearest first: its spec's files too
 
     @property
     def at(self) -> str:
@@ -523,7 +524,7 @@ def _load_package(
         if kind == "model" and prices:
             settings["shadow_pricing"] = prices
         made = ModelStep if kind == "model" else ShippedStep if "use" in s else PythonStep
-        return made(name, target, settings, folder=folder)
+        return made(name, target, settings, folder=folder, folders=tuple(roots))
 
     def named(label: str, where: str, stage: str = "", *, added: bool = False) -> step_changes.Item:
         """The step package.yaml lists by its name, as the step it stands for."""

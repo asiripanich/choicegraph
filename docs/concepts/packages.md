@@ -133,6 +133,8 @@ folders named on the command line. Without a `name:`, a project is named like it
 - **Package files.** A file is looked up in the project's `packages/<name>/`, then in each
   parent's, then in the installed extension, and the first match is used. A child that writes
   `packages/activitysim/package.yaml` replaces that one file and keeps the parent's models.
+  The files a spec names (`coefficients:`, `sample:`, `logsums:`, `files:`, a probabilities table) are looked up the
+  same way, so a child that changes one term copies that one spec.
   The one exception is `entities.yaml`: every folder's file is used, and each **adds** to the ones
   below it. The keys must agree, the columns, derived columns, links and checks are combined, and a
   column two files declare must say the same in both. So a project adds its region's columns to the
