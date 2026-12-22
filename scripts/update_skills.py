@@ -154,6 +154,8 @@ def _literal_include(options: list[str], source: str) -> list[str]:
         if end is None:
             raise SystemExit(f"{source}: {target} has no line with {settings['end-before']!r} to stop at")
         lines = lines[:end]
+    while lines and not lines[-1].strip():  # blank lines between the quoted part and what follows it
+        lines = lines[:-1]
     language = settings.get("language") or LANGUAGES.get(path.suffix, "text")
     caption = [f"`{settings['caption']}`:", ""] if "caption" in settings else []
     return [*caption, f"```{language}", *lines, "```"]

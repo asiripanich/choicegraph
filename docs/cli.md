@@ -159,10 +159,13 @@ says what becomes what.
 ## compare
 
 ```console
-$ choicegraph compare dearer_driving            # runs/dearer_driving beside runs/base
-$ choicegraph compare dearer_driving --base b2  # beside runs/b2
-$ choicegraph compare seed7 --anyway            # two runs of different households or seeds
+$ choicegraph compare dearer_driving
+$ choicegraph compare dearer_driving --base b2
+$ choicegraph compare seed7 --anyway
 ```
+
+The first compares `runs/dearer_driving` with `runs/base`, the second with `runs/b2`. `--anyway` compares two runs of
+different households or seeds.
 
 Puts a [scenario](scenarios.md#compare-it-with-the-base)'s saved run beside its base run: every summary, the
 trip matrix totals, vehicle distance and hours on the roads, and each run's time, peak memory and loop passes.
@@ -195,13 +198,13 @@ folder or a name: a path that exists wins, else `runs/NAME` of that project. So
 ## status
 
 ```console
-$ choicegraph status runs/base   # or: choicegraph status base
+$ choicegraph status runs/base
 runs/base: 2 of 3 steps stale against /work/city
   tour_mode      spec changed: tour_mode.yaml
   accessibility  after tour_mode
 ```
 
-Says which steps of a saved run an edit made stale. A run records a hash of the files each step
+Says which steps of a saved run an edit made stale (`choicegraph status base` does the same). A run records a hash of the files each step
 read (its spec, coefficient CSVs and Python modules) and of each package's `entities.yaml`; status
 hashes them again, loads no data, and lists a step when its own files changed or a step it depends
 on is stale (the arrows of [`graph`](#graph)). A stale step in a loop makes the whole loop stale, and a run order that differs from the saved one makes every step from the first difference stale.
@@ -227,14 +230,15 @@ column's table.
 ## graph
 
 ```console
-$ choicegraph graph examples/mtc_small                    # Mermaid text to stdout
-$ choicegraph graph examples/mtc_small -o mtc_small.html   # an interactive page to explore
-$ choicegraph graph examples/mtc_small -o mtc_small.svg    # also .dot, .json, .mmd, .md
+$ choicegraph graph examples/mtc_small
+$ choicegraph graph examples/mtc_small -o mtc_small.html
+$ choicegraph graph examples/mtc_small -o mtc_small.svg
 $ choicegraph graph examples/mtc_small --packages activitysim -o activitysim.svg
 $ choicegraph graph examples/mtc_small --io -o mtc_small-io.svg
 ```
 
-The format follows the file's extension, or `--format`. No format needs Graphviz or a
+Without `-o` it prints Mermaid text. With it, the format follows the file's extension, or `--format`: `.html` is an
+interactive page to explore, `.svg` a picture, and `.dot`, `.json`, `.mmd` and `.md` work too. No format needs Graphviz or a
 network: the SVG layout is built in, and the HTML page carries the library that draws it
 ([vis-network](https://visjs.github.io/vis-network/)).
 
@@ -601,8 +605,8 @@ loaders still check the rest, such as expressions and alternative names.
 ## skills
 
 ```console
-$ choicegraph skills install my_city            # into my_city/.claude/skills
-$ choicegraph skills install --user             # into ~/.claude/skills, for every project
+$ choicegraph skills install my_city
+$ choicegraph skills install --user
 $ choicegraph skills list my_city
 ```
 
