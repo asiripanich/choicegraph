@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import ast
 import contextlib
+import difflib
 import functools
 import itertools
 import copy
@@ -32,7 +33,15 @@ import numpy as np
 import polars as pl
 
 from .data import PeriodGroups, DataContext, DataError, Skims
-from .no_alternative import BlankUtilities, NoAlternative, closed_by_prices, diagnose, diagnose_blank
+from .no_alternative import (
+    BlankUtilities,
+    NoAlternative,
+    blank_availability,
+    blank_refs,
+    closed_by_prices,
+    diagnose,
+    diagnose_blank,
+)
 from .rng import (
     PARALLEL_PICK_MIN,
     NestKeys,
@@ -667,6 +676,7 @@ class CompiledModel:
             refused(self.spec.name, kernels[varies])
             return None
         plan, run = kernels[varies]
+        self._check_pairs(ctx, choosers, row, zone_ids, zone, unit, varies)
         try:
             parts = inputs(plan, self, ctx, choosers, row, zone_ids, zone, unit)
         except NotPlanned as exc:
@@ -687,6 +697,23 @@ class CompiledModel:
                 raise self._blank_pairs(ctx, choosers, row, zone_ids, zone, unit, varies, blank)
         computed(self.spec.name, len(row), kernel=True)
         return out
+
+    def _check_pairs(self, ctx, choosers, row, zone_ids, zone, unit, varies) -> None:
+        """Stop when a missing value decides an availability of one of these pairs (see blank_availability). The pairs
+        are looked at only when a column that the availability reads has a missing value."""
+        key = self.spec.od.get(varies)
+        if not BLANK_STOPS or all(a.available is None for a in self.spec.alternatives):
+            return
+        if not (isinstance(key, Ref) and key.ns == "chooser"):
+            return
+        # a relation is read through the chooser's own columns, and a zone's columns by the pairs' zones
+        refs = blank_refs(BoundModel(self, ctx, choosers, build=False, unit=unit))
+        for lo in range(0, len(row) if refs else 0, KERNEL_ROWS):
+            at = slice(lo, lo + KERNEL_ROWS)
+            frame = choosers[row[at]].with_columns(pl.Series(key.name, zone_ids[zone[at]]))
+            error = blank_availability(BoundModel(self, ctx, frame, build=False, unit=unit), refs)
+            if error is not None:
+                raise error
 
     def _blank_pairs(self, ctx, choosers, row, zone_ids, zone, unit, varies, blank: np.ndarray) -> DataError:
         """The stop for the pairs of a logsum kernel that came out NaN or +inf: NumPy computes utilities for the first
@@ -742,7 +769,7 @@ def _compile_model(
     have = set(table["name"].to_list())
     missing = sorted(needed - have)
     if missing:
-        raise SpecError(f"{spec.name}: coefficients missing from file: {missing}")
+        raise SpecError(f"{spec.name}: coefficients missing from file: {missing}{_near_rows(missing, have, needed)}")
     constants = _constant_table(spec, names - needed)
     declared = spec
     spec = prune(spec, _blank_cells(spec, table, needed))
@@ -752,6 +779,22 @@ def _compile_model(
     model = CompiledModel(spec, table, dict(submodels or {}), warnings, declared=declared, constants=constants)
     check_nest_scales(spec, {n.scale: np.array([model.parameter(SCALE, (n.name,))]) for n in spec.nests})
     return model
+
+
+def _near_rows(missing: list[str], have: set[str], needed: set[str]) -> str:
+    """`; did you mean ...?` for coefficients the file lacks: a row that no term reads is the likelier slip."""
+    near = {}
+    for name in missing:
+        for rows in (have - needed, have):
+            close = difflib.get_close_matches(name, sorted(rows), n=1, cutoff=0.8)
+            if close:
+                near[name] = close[0] + (", a row that no term reads" if close[0] not in needed else "")
+                break
+    if not near:
+        return ""
+    if len(missing) == 1:
+        return f"; did you mean {near[missing[0]]}?"
+    return "; did you mean " + "; ".join(f"for {name}: {row}" for name, row in near.items()) + "?"
 
 
 def _constant_table(spec: ChoiceModel, wanted: set[str]) -> pl.DataFrame:
@@ -1014,7 +1057,16 @@ class BoundModel:
             elif self.spec.sample:
                 self._draw_sample(draws, unit, shadow if shadow is None or shadow.in_sample else None)
             self._warm_skims()
+            self._check_availability()
             self._compute_utilities()
+
+    def _check_availability(self) -> None:
+        """Stop when a missing value decides whether an alternative is available."""
+        if BLANK_STOPS and any(a.available is not None for a in self.spec.alternatives):
+            # a bind that keeps no terms keeps no columns either: a view has a cache of its own
+            error = blank_availability(self if self.terms else self._rows(0, self.n))
+            if error is not None:
+                self._stop(error)
 
     def _compute_utilities(self) -> None:
         """Sum the terms into utilities (fixed, avail, and the linear part utilities() adds)."""
@@ -1242,6 +1294,7 @@ class BoundModel:
             if len(sb.alt_ids) != self.J or (sb.alt_ids != self.alt_ids).any():
                 raise DataError(f"{self.spec.name}: the sample model's alternatives differ from the model's")
             sb._warm_skims()
+            sb._check_availability()
             found = sb._kernel_inputs(sampler.sample_kernel, report=False)
             if found is None:
                 return None

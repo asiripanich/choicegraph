@@ -14,6 +14,8 @@ can change between releases, and no compatibility shims are kept.
 - `run.log` in the run's folder replaces `console.txt` and the `steps-b<n>.log` files: what the run printed, every step of
   every block and pass, and the traceback of a run that failed.
 - Ctrl-C ends a run with one line and exit code 130.
+- A run stops when a missing value decides whether an alternative is available (`not (x > 0)` counted a blank as available),
+  and names the rule and the value. `isnull()` or a guard settles it; an empty link in a comparison means "none".
 
 ## 0.1.0 (2026-12-18)
 
@@ -49,6 +51,7 @@ First release on PyPI. A run is one year: one state of every table, no history.
 
 ### Changed
 
+- Every model kind says whether households meet inside its step: `Kind(meets=never)`, or a function that returns the reason. A kind that leaves it out is an error; it used to run block by block. `meets` is given the step's `with:` settings, as `reads` and `writes` are.
 - An option the project does not take (`--option household=1000`, `choicegraph.open(..., household=1000)`, a scenario's `options:`) is an error that names the closest one, and nothing is run; it was ignored before. An option only a step's own Python reads is listed under `options:` in project.yaml.
 - `choicegraph.open` takes `flow=`, as `run --flow` does.
 - Projects open at once in one Python process each read their own `constants.yaml`; the last one opened no longer changes the others.
@@ -61,6 +64,13 @@ First release on PyPI. A run is one year: one state of every table, no history.
   walks over expression trees are cheaper. Lint of a project made by `choicegraph import activitysim` from
   prototype_mtc takes about 16 s instead of 39 s; the MTC starter 5.5 s instead of 8.5 s. Lint's messages are
   unchanged.
+
+- `compare` stops when the two runs are of different household samples or seeds, since most of the change would then
+  not be the scenario's; `--anyway` compares them. It prints a `note:` for each option, flow or package the runs do
+  not share.
+- `lint` names more mistakes that quietly did nothing: a package with steps that no flow of `run:` runs (a problem), and
+  as notes the coefficient rows that no term reads, the input files that are not there and a missing skim store. A
+  coefficient the CSV lacks is reported with the row it may be.
 
 ### Known limits
 

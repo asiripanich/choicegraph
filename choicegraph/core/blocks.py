@@ -413,8 +413,7 @@ def _meets(project: Project, step: StepDecl, partitioned: frozenset[str]) -> str
     model = load_model(step.target, *step_model(step.options))
     name = step.options.get("kind")
     if name:
-        kind = find_kind(name)
-        said = kind.meets(model, step.options) if kind.meets else None
+        said = find_kind(name).why_meet(model, step.options.get("with") or {})
         if said:
             return said
     if isinstance(model, EntityChoice) and model.chooser in partitioned:

@@ -27,7 +27,7 @@ import polars as pl
 
 from choicegraph.core import expr as cexpr
 from choicegraph.core.choice import ChoiceResult
-from choicegraph.core.extensions import Kind
+from choicegraph.core.extensions import Kind, never
 from choicegraph.core.rounds import combine
 from choicegraph.spec import SpecError
 
@@ -246,7 +246,7 @@ def check(model, options) -> None:
     settings.takes(options, _KEYS, says, needs=("round", "leg", "next"))
 
 
-KIND = Kind(run=stops, writes=writes, reads=reads, check=check)
+KIND = Kind(run=stops, writes=writes, reads=reads, meets=never, check=check)
 
 
 def _subset(res: ChoiceResult, keep: np.ndarray) -> ChoiceResult:

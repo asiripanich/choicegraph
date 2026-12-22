@@ -27,7 +27,7 @@ import numpy as np
 import polars as pl
 
 from choicegraph.core.choice import _WORKING_COPIES, METHOD, ChoiceResult
-from choicegraph.core.extensions import Kind
+from choicegraph.core.extensions import Kind, never
 from choicegraph.engine import SAMPLE_KEY
 from choicegraph.rng import pick, pick_counts, pick_with_errors
 from choicegraph.spec import SpecError
@@ -152,7 +152,7 @@ def check(model, options) -> None:
     settings.takes(options, _OPTS, says, needs=("origins",))
 
 
-KIND = Kind(run=od, writes=writes, reads=reads, check=check)
+KIND = Kind(run=od, writes=writes, reads=reads, meets=never, check=check)
 
 
 def _choose(compiled, data, choosers, origins, column, dtype, J, spec, sample_draws, draws, pair_keys) -> tuple:

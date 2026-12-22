@@ -9,7 +9,7 @@
     GET /api/changes         every file the app has written since it started, as -/+ lines
     GET /api/runs            the saved runs, the scenarios, and the run the app started (runner.py)
     GET /api/run?name=       one saved run: its steps, its summaries, what an edit made stale (results.py)
-    GET /api/compare?base=&scenario=   two saved runs side by side, as `choicegraph compare` (POST: also save them)
+    GET /api/compare?base=&scenario=   (&anyway=1 for runs of different households or seeds) two saved runs side by side, as `choicegraph compare` (POST: also save them)
     POST /api/edit           one edit of a model's files: {step, file, op, ...} (edits.py); answers the step again
     POST /api/undo           take the last edit back ({"all": true}: every edit); changes made outside the app stay
     POST /api/run            start `choicegraph run` ({name, flow, scenario, memory, workers}; replace: the name of a
@@ -137,7 +137,8 @@ class Handler(BaseHTTPRequestHandler):
             if route == "run":
                 return self._json(ws.run(query.get("name", "")))
             if route == "compare":
-                return self._json(ws.compare(query.get("base", ""), query.get("scenario", "")))
+                anyway = query.get("anyway") == "1"
+                return self._json(ws.compare(query.get("base", ""), query.get("scenario", ""), anyway=anyway))
         except SpecError as exc:  # a run that cannot be read: the page says why
             return self._refuse(HTTPStatus.CONFLICT, str(exc))
         except Exception as exc:  # noqa: BLE001 - the page shows it; the server keeps going
@@ -175,7 +176,8 @@ class Handler(BaseHTTPRequestHandler):
             if route == "/api/stop":
                 return self._json(ws.runner.stop())
             if route == "/api/compare":  # the same tables, written to runs/<scenario>/compare/ as the command does
-                return self._json(ws.compare(str(body.get("base", "")), str(body.get("scenario", "")), save=True))
+                base, scenario = str(body.get("base", "")), str(body.get("scenario", ""))
+                return self._json(ws.compare(base, scenario, save=True, anyway=bool(body.get("anyway"))))
         except SpecError as exc:  # an edit that cannot be made: nothing was written
             return self._refuse(HTTPStatus.CONFLICT, str(exc))
         except Exception as exc:  # noqa: BLE001 - the page shows it; the server keeps going

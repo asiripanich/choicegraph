@@ -62,7 +62,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from ...core.extensions import Kind
+from ...core.extensions import Kind, never
 from ...core.store import KEY_ROWS
 from ...data import DataError
 from ...spec import SpecError
@@ -485,4 +485,4 @@ def _extend(step, model, opts, choosers, result, per, most) -> np.ndarray:
     return per
 
 
-KIND = Kind(run=generation, writes=writes, reads=reads, plain=True, check=check)
+KIND = Kind(run=generation, writes=writes, reads=reads, plain=True, meets=never, check=check)

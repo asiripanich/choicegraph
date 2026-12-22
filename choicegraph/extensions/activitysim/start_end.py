@@ -15,7 +15,7 @@ import re
 import numpy as np
 import polars as pl
 
-from choicegraph.core.extensions import Kind
+from choicegraph.core.extensions import Kind, never
 from choicegraph.spec import SpecError
 
 from . import settings
@@ -59,4 +59,4 @@ def check(model, options) -> None:
     settings.takes(options, (), "")
 
 
-KIND = Kind(run=start_end, writes=writes, plain=True, check=check)
+KIND = Kind(run=start_end, writes=writes, plain=True, meets=never, check=check)

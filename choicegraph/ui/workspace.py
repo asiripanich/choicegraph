@@ -630,10 +630,10 @@ class Workspace:
 
         return run_view(self.root, name)
 
-    def compare(self, base: str, scenario: str, save: bool = False) -> dict:
+    def compare(self, base: str, scenario: str, save: bool = False, anyway: bool = False) -> dict:
         from .results import compare_view
 
-        return compare_view(self.root, base, scenario, save)
+        return compare_view(self.root, base, scenario, save, anyway)
 
     def undo(self, everything: bool = False) -> dict:
         kept: list[str] = []  # why an edit could not be undone

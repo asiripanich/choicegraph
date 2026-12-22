@@ -25,6 +25,7 @@ import json
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 from ..spec import (
     CONSTANT_PREFIX,
@@ -50,6 +51,7 @@ from .depends import ALL, Dependency, Need, Touched, dependencies, label, needed
 from .extensions import find_kind, package_roots
 from .inputs import InputDecl, input_problems, need_notes, need_problems
 from .model_files import model_files
+from .unread import missing_files, packages_never_run, unread_rows
 
 ZONE_NS = {"orig", "dest"}
 _WRITES = {"attach": "attach", "update": "update", "add": "add", "remove": "remove", "new_keys": "add"}
@@ -308,18 +310,23 @@ def describe(
         return _describe(root, packages, options, config, flow, scenario)
 
 
-def _spec_files(decl: Declarations, names, problems: list[str]) -> dict[str, InputDecl]:
-    """An inputs: entry for each table that a model spec names under files: (core.model_files)."""
-    specs = []
+def _models(decl: Declarations, names) -> list[tuple[Path, Any]]:
+    """(spec file, model) of every model step whose spec loads; the step's own node reports one that does not."""
+    out = []
     for name in names:
         for step in decl.packages[name].steps if name in decl.packages else []:
             if step.kind == "model":
                 try:
-                    specs.append((Path(step.target).name, load_model(step.target, *step_model(step.options))))
+                    out.append((Path(step.target), load_model(step.target, *step_model(step.options))))
                 except (SpecError, OSError, KeyError, TypeError, ValueError):
-                    continue  # the step's own node reports it
+                    continue
+    return out
+
+
+def _spec_files(decl: Declarations, names, problems: list[str]) -> dict[str, InputDecl]:
+    """An inputs: entry for each table that a model spec names under files: (core.model_files)."""
     try:
-        found = model_files(specs)
+        found = model_files([(path.name, model) for path, model in _models(decl, names)])
     except SpecError as exc:
         problems.append(str(exc))
         return {}
@@ -467,6 +474,9 @@ def _describe(
     g.problems += _skim_problems(g, {**pdecl.options, **(options or {})}, pdecl, touched.values())
     if set(names) == set(pdecl.packages):  # some of the packages may not have every table
         g.problems += input_problems(pdecl.inputs, decl, pdecl.folders, {**pdecl.options, **(options or {})})
+        g.problems += packages_never_run(decl, pdecl.flows, names)
+        g.notes += missing_files(pdecl.inputs, pdecl.skims, pdecl.root, {**pdecl.options, **(options or {})})
+        g.notes += unread_rows((model for _, model in _models(decl, names)), pdecl.root)
     if set(names) == set(pdecl.packages):  # some of the packages may not read every constant
         g.notes += [
             f"constants.yaml ({pdecl.constants.origins[n]}): c.{n} is read by nothing"

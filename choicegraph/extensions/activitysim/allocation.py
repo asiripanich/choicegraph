@@ -27,7 +27,7 @@ import numpy as np
 import polars as pl
 
 from choicegraph.core.choice import METHOD
-from choicegraph.core.extensions import Kind
+from choicegraph.core.extensions import Kind, never
 from choicegraph.spec import SpecError
 
 from . import settings
@@ -114,7 +114,7 @@ def check(model, options) -> None:
     settings.takes(options, _OPTS, says, needs=("levels",))
 
 
-KIND = Kind(run=allocation, writes=writes, reads=reads, check=check)
+KIND = Kind(run=allocation, writes=writes, reads=reads, meets=never, check=check)
 
 
 def _vehicle_types(step, n: int, keep=()) -> pl.DataFrame:

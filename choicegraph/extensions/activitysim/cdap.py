@@ -26,7 +26,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from ...core.extensions import Kind
+from ...core.extensions import Kind, never
 from ...spec import SpecError
 from . import settings
 from .joint import run_joint
@@ -108,7 +108,7 @@ def check(model, options) -> None:
     settings.takes(options, _KEYS, says, needs=("workers", "children"))
 
 
-KIND = Kind(run=cdap, writes=writes, reads=reads, check=check)
+KIND = Kind(run=cdap, writes=writes, reads=reads, meets=never, check=check)
 
 
 def cdap_rank(group, ptype, age, u, workers, children, max_members: int) -> np.ndarray:

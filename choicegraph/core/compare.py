@@ -8,12 +8,17 @@
       transit.csv            boardings, passenger hours and passenger distance by period and line type, from each
                              run's transit.parquet
       runs.csv               time, peak memory, households skipped and loop passes of each run
-      compare.json           which two runs, and the households left out
+      compare.json           which two runs, the households left out, and what the runs were told differently
 
 A summary's rows are matched on its group columns: by:, within: and share_of:, and a histogram's lo and hi.
 A Python summary is matched on its text columns or, with none, on a first column of whole numbers that has no
 repeats (a zone's id). A row that only one run has counts 0 in the other (an empty group), except in a Python
 summary, where it is left empty.
+
+Two runs of different people say little about a scenario: most of what differs is the sample or the random draws.
+compare stops when the runs drew different households or ran with different seeds, and compares them all the same
+when it is told to (`--anyway`). What else they were told differently (options, flow, packages) is in the printed
+header, since that can be the point of the comparison.
 
 Households that either run skipped (skip_failed_households) are left out of both: each run is loaded again
 without them and its summaries are worked out afresh. The trip matrices, the road volumes and the transit riders
@@ -69,6 +74,7 @@ class Comparison:
     costs: pl.DataFrame | None = None
     left_out: dict[str, int] = field(default_factory=dict)  # households each run skipped, left out of both
     only_one: list[str] = field(default_factory=list)  # summaries that only one run wrote
+    told: list[str] = field(default_factory=list)  # what the two runs were told differently, one line each
 
     def write(self, folder: Path) -> Path:
         """Write the tables to folder (what was there goes first)."""
@@ -89,6 +95,7 @@ class Comparison:
             "base": runs.relative_to(self.base.folder, self.scenario.folder.parent),
             "scenario": runs.relative_to(self.scenario.folder, self.scenario.folder.parent),
             "left_out_households": self.left_out,
+            "told_differently": self.told,
         }
         (folder / "compare.json").write_text(json.dumps(about, indent=1))
         return folder
@@ -137,8 +144,62 @@ class Comparison:
         return out
 
 
-def compare(scenario: Path, base: Path) -> Comparison:
-    """The scenario's run beside the base run (see the module)."""
+def _sample(meta: dict) -> dict[str, float]:
+    """table -> the share of its rows the run kept, for the tables it sampled."""
+    return {t: float(rate) for t, rate in (meta.get("sample_rates") or {}).items() if rate != 1}
+
+
+def _share(sample: dict[str, float], table: str) -> str:
+    return f"{100 * sample[table]:.3g}% of {table}" if table in sample else f"all {table}"
+
+
+class OtherPeople(SpecError):
+    """The two runs are of different households or random draws; `why` is the sentence that says so."""
+
+    def __init__(self, why: str) -> None:
+        super().__init__(f"{why}: run both on the same households and seed, or compare them with --anyway")
+        self.why = why
+
+
+def other_people(a: Side, b: Side) -> str:
+    """Why the runs' choices differ whatever the scenario does ('' when they are of the same people with the same
+    random draws): another sample, or another seed."""
+    was, now = _sample(a.meta), _sample(b.meta)
+    tables = sorted(t for t in {*was, *now} if was.get(t) != now.get(t))
+    if tables:
+        return (
+            f"{a.name} ran {', '.join(_share(was, t) for t in tables)} and {b.name} "
+            f"{', '.join(_share(now, t) for t in tables)}, so the change between them is mostly the sample's"
+        )
+    if a.meta.get("seed") != b.meta.get("seed"):
+        return (
+            f"{a.name} ran with seed {a.meta.get('seed')} and {b.name} with seed {b.meta.get('seed')}, so part of the "
+            f"change between them is the random draws'"
+        )
+    return ""
+
+
+def told_differently(a: Side, b: Side) -> list[str]:
+    """The flow, packages, mode and options that the runs do not share, but for the options the scenario itself sets."""
+    out = []
+    for what in ("flow", "packages"):
+        if a.meta.get(what) != b.meta.get(what):
+            out.append(f"{what}: {a.name} {a.meta.get(what)}, {b.name} {b.meta.get(what)}")
+    modes = [(s.meta.get("state") or {}).get("mode", "micro") for s in (a, b)]
+    if modes[0] != modes[1]:
+        out.append(f"mode: {a.name} {modes[0]}, {b.name} {modes[1]}")
+    was, now = (s.meta.get("options") or {} for s in (a, b))
+    sources = [s.meta.get("option_sources") or {} for s in (a, b)]
+    for k in sorted({*was, *now}):
+        by_scenario = any(str(source.get(k, "")).startswith("scenarios/") for source in sources)
+        if was.get(k) != now.get(k) and not by_scenario:
+            out.append(f"option {k}: {a.name} {was.get(k)}, {b.name} {now.get(k)}")
+    return out
+
+
+def compare(scenario: Path, base: Path, anyway: bool = False) -> Comparison:
+    """The scenario's run beside the base run (see the module). anyway: also when the runs are of different
+    households or seeds."""
     sides = []
     for folder in (base, scenario):
         meta = runs.read(folder)
@@ -148,7 +209,10 @@ def compare(scenario: Path, base: Path) -> Comparison:
     a, b = sides
     if a.folder.resolve() == b.folder.resolve():
         raise SpecError(f"{a.folder} is the run itself; give --base another run")
-    out = Comparison(a, b)
+    other = other_people(a, b)
+    if other and not anyway:
+        raise OtherPeople(other)
+    out = Comparison(a, b, told=[*([other] if other else []), *told_differently(a, b)])
     skipped = {a.name: a.skipped(), b.name: b.skipped()}
     left_out = set().union(*skipped.values())
     out.left_out = {name: len(ids) for name, ids in skipped.items()}
