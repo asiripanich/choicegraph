@@ -10,6 +10,7 @@ import yaml
 import choicegraph
 from choicegraph.core.decl import load_package
 from choicegraph.core.extensions import package_roots
+from choicegraph.core.steps import PythonStep
 from choicegraph.extensions.activitysim import STEPS
 from choicegraph.spec import SpecError
 
@@ -26,7 +27,7 @@ def test_a_starter_lists_the_extensions_steps_and_no_python_of_its_own(starter):
     steps = load_package(package_roots([STARTERS / starter], "activitysim")).steps
     assert [s.label.removeprefix("od_matrices.") for s in steps] == names
     for step in steps:
-        if step.kind == "python":  # an extension step: what it touches comes from the step, not package.yaml
+        if isinstance(step, PythonStep):  # an extension step: what it touches comes from the step, not package.yaml
             assert step.options["use"].partition(".")[2] in STEPS and step.options["writes"] is not None
 
 
