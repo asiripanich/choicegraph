@@ -12,7 +12,8 @@ one box of the map below.
 1. `core/launch.py` starts the run, whoever asked for it (`choicegraph run` or `choicegraph.run`): the run's folder, the
    kernels, and whether it runs in one piece or in blocks. `core/runplan.py` turns `run:` into one list of steps and loops.
 2. `core/project.py` takes the next step from that list. Each type of step is a class in `core/steps.py`, and
-   `core/step_context.py` is what a step sees.
+   `core/step_context.py` is what a step sees. The class also draws the step for `choicegraph graph` and checks it for
+   `choicegraph lint`, with what the types share in `core/step_checks.py`.
 3. It builds a snapshot of the tables the step reads from `core/store.py`: the stored
    frames, plus the derived columns the step needs.
 4. A plain model goes to `core/choice.py`; a step that names a kind goes to that kind's

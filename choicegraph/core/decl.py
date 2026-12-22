@@ -67,6 +67,7 @@ if TYPE_CHECKING:
     from .choice import ChoiceResult
     from .constants import Constants
     from .project import Project
+    from .step_checks import StepChecks
     from .step_context import StepContext
     from .steps import ModelStep
 
@@ -144,6 +145,22 @@ class StepDecl:
     def joins(self) -> bool:
         """Whether each block of a run in blocks writes a part of the step's files, which the combine phase joins."""
         return False
+
+    def before(self, checks: StepChecks) -> None:
+        """Note the columns the step makes, before any step is described: the others may read them."""
+        if "reads" in self.options:  # a python step or a then: hook: the columns it names
+            for name in self.options.get("writes") or []:
+                table, dot, column = name.partition(".")
+                if dot and table in checks.decl.entities:
+                    checks.made.setdefault(table, set()).add(column)
+
+    def describe(self, checks: StepChecks) -> None:
+        """Draw the step in the graph: its box and its edges, what it reads and writes, and what does not fit."""
+        raise NotImplementedError
+
+    def check_settings(self, checks: StepChecks) -> list[str]:
+        """What is wrong with the names in its settings, once every step has been described."""
+        return []
 
     def run(self, ctx: StepContext) -> ChoiceResult | None:
         """Do the step: what was chosen, or None when it chooses nothing."""
