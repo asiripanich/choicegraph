@@ -12,10 +12,9 @@ import pytest
 
 import choicegraph
 from citydata import copy_loop
-from choicegraph.cli import _show_steps
 from choicegraph.core import progress
 from choicegraph.core.decl import PackageDecl, StepDecl
-from choicegraph.core.progress import Progress, logger, memory
+from choicegraph.core.progress import Progress, logger, memory, rows_to
 
 
 def project(tmp_path):
@@ -85,7 +84,7 @@ def test_nothing_is_printed_until_asked(capsys):
     with p.step(package(), 0):
         pass
     assert capsys.readouterr() == ("", "") and len(p.rows) == 1  # kept all the same
-    with _show_steps(), p.step(package(), 0):
+    with rows_to(sys.stdout), p.step(package(), 0):
         pass
     assert " slow " in capsys.readouterr().out
     assert not logger.handlers and logger.propagate

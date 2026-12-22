@@ -45,8 +45,8 @@ do not fit the budget, fewer run at once and the run says so. Each extra process
 
 Each block says one short line when a step ends (`10:32:41  b1  13/45  trip_mode_choice  214.0 s  3.61 GB  block 7m 46s`),
 and one every 120 seconds while a step runs long. `--heartbeat SECONDS` (or `heartbeat: SECONDS` in project.yaml; the
-command line wins) changes that gap; 0 turns the long-step lines off. The block's whole table, with rows, peak and
-engine, is in `steps-b1.log`, `steps-b2.log`, ... in the run's folder.
+command line wins) changes that gap; 0 turns the long-step lines off. The whole table of every block, with rows,
+peak and engine, is in `run.log` in the run's folder: `grep "block 1 |" runs/base/run.log` is one block's.
 
 ## Cores: `--cores`
 

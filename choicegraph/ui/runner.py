@@ -3,7 +3,7 @@
 The app runs exactly the command the person could type (`python -m choicegraph run PROJECT --name NAME ...`, shown
 on the page), so a run started here is the same run, saved to the same `runs/NAME`, with the same lint check
 before it starts. The app keeps no record of its own: what it shows of a run comes from the run's folder
-(run.json, progress.jsonl, console.txt) and, until the folder is there, from the child's output.
+(run.json, progress.jsonl, run.log) and, until the folder is there, from the child's output.
 
     progress.jsonl  one line per step start, beat (memory every few seconds) and end, from each process of the run
                     (`where` names the block or phase); summarised here to one row per step of the run order
@@ -157,7 +157,7 @@ class Runner:
         self.name = ""
         self.started = 0.0
         self.ended: float | None = None
-        self.output: Path | None = None  # what the run prints, until its folder's console.txt is there
+        self.output: Path | None = None  # what the run prints, until its folder has a run.log
         self.told_to_stop = False
         self.followed: tuple[str, int] | None = None  # (name, process) of a run the app did not start
         self._lock = threading.Lock()
@@ -310,7 +310,7 @@ class Runner:
             "returncode": None,
             "seconds": seconds,
             "status": "stopped" if status == "running" and now is None else status,
-            "console": self._tail(folder / "console.txt"),
+            "console": self._tail(folder / "run.log"),
             "progress": summarise(folder / "progress.jsonl", now is not None),
         }
 
@@ -335,7 +335,9 @@ class Runner:
         code = None if going else self.proc.poll()
         status = meta.get("status") if ours else None
         if status is None and code is not None:  # it ended before it had a folder: refused, or failed as it started
-            status = "finished" if code == 0 else "stopped" if self.told_to_stop or code < 0 else "failed"
+            status = (
+                "finished" if code == 0 else "stopped" if self.told_to_stop or code < 0 or code == 130 else "failed"
+            )
         return {
             "started": True,
             "followed": False,
