@@ -11,6 +11,7 @@ from choicegraph.cli import main
 from choicegraph.core import resume
 from choicegraph.core.graph import describe
 from choicegraph.core.project_decl import ProjectDecl
+from choicegraph.core.status import status
 from choicegraph.engine import load_coefficients
 from choicegraph.spec import SpecError
 from citydata import copy_city
@@ -71,6 +72,34 @@ def test_the_childs_rows_go_over_its_parents_and_null_drops_them(tmp_path, paren
     assert values(low, "b_cost") == [-0.9] and values(low, "b_pass") == [0.5]
     bare = child_of(mid, tmp_path / "bare", {"tour_mode": None})
     assert ProjectDecl.load(bare).load_package("travel").changed == {}
+
+
+def test_a_scenarios_row_goes_over_the_projects_for_every_step_that_reads_the_file(tmp_path, parent):
+    models = parent / "packages/travel/models"  # a second model on the same tour_mode.csv
+    (models / "mode_again.yaml").write_text(
+        (models / "tour_mode.yaml").read_text().replace("model: tour_mode", "model: mode_again")
+    )
+    package = parent / "packages/travel/package.yaml"
+    step = "  - model: models/tour_mode.yaml\n"
+    package.write_text(package.read_text().replace(step, step + "  - model: models/mode_again.yaml\n"))
+    both = child_of(parent, tmp_path / "both", {"tour_mode": "name,value\nb_cost,-0.7\nb_pass,0.5\n"})
+    (both / "scenarios").mkdir()
+    (both / "scenarios/dear.yaml").write_text("coefficients: {tour_mode: dear.csv}\n")
+    (both / "scenarios/dear.csv").write_text("name,value\nb_cost,-0.9\n")
+    plain = child_of(parent, tmp_path / "plain", {"tour_mode": "name,value\nb_cost,-0.9\nb_pass,0.5\n"})
+    assert main(["run", str(both), *RUN, "--scenario", "dear"]) in (0, None)
+    assert main(["run", str(plain), *RUN]) in (0, None)
+    for model in ("tour_mode", "mode_again"):
+        chosen = [
+            choicegraph.load(run).log.choices(model).sort("key")["option"].to_list()
+            for run in (both / "runs/dear", plain / "runs/base")
+        ]
+        assert chosen[0] == chosen[1] and chosen[0], model
+    # the saved run's packages have the project's rows, and its scenarios/ the scenario's
+    saved = load_coefficients(both / "runs/dear/config/packages/travel" / TOUR_MODE)
+    assert saved.filter(pl.col("name") == "b_cost")["value"].to_list() == [-0.7]
+    assert (both / "runs/dear/config/scenarios/dear.csv").exists()
+    assert status(both / "runs/dear").stale == []
 
 
 @pytest.mark.parametrize(

@@ -31,7 +31,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.spec import SpecError
+from choicegraph.extend import SpecError
 
 _PAIRS_AT_ONCE = 100_000  # pairs of persons whose hours are compared in one block (a few MB)
 _TOURS_AT_ONCE = 100_000  # tours whose busy hours are marked in one block

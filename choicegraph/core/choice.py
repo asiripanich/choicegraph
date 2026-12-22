@@ -608,7 +608,7 @@ def _finish(
 # A model step's memory budget in MB (project.yaml chunk_mb:, or the step's own),
 # set by the project around the whole step, so every kind that runs run_named chunks.
 CHUNK_MB: ContextVar[float | None] = ContextVar("chunk_mb", default=None)
-_WORKING_COPIES = 12  # choosers x alternatives arrays: utilities, probabilities, sample, products
+WORKING_COPIES = 12  # choosers x alternatives arrays: utilities, probabilities, sample, products
 
 
 @contextmanager
@@ -656,7 +656,7 @@ def chunk_rows(compiled: CompiledModel, ctx, choosers: pl.DataFrame, mb: float, 
         sum(v.size for v in probe._cache.values() if isinstance(v, np.ndarray) and v.shape[:1] == (k,) and v.strides[0])
         / k
     )
-    per = 8 * (held + probe.J * _WORKING_COPIES) + head.estimated_size() / k
+    per = 8 * (held + probe.J * WORKING_COPIES) + head.estimated_size() / k
     return max(int(mb * 2**20 // per), 1)
 
 

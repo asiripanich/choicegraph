@@ -29,7 +29,6 @@ Each package runs its steps in order. A model step logs every choice, then
 from __future__ import annotations
 
 import contextlib
-import difflib
 import importlib.util
 import inspect
 import json
@@ -49,7 +48,7 @@ from ..no_alternative import NoAlternative
 from ..kernel_report import collecting
 from ..narrow import narrow_frame
 from ..rng import RandomStreams
-from ..engine import SAMPLE_KEY, CompiledModel
+from ..engine import SAMPLE_KEY
 from ..spec import ChoiceModel, SpecError, load_sample_spec, load_spec
 from ..timetable import Timetable
 from . import expected
@@ -79,14 +78,12 @@ from .catalog import build_catalog
 from .contract import Contract, contract
 from .decl import (
     OD_MATRICES,
-    Declarations,
     PackageDecl,
     WEIGHT,
     StepDecl,
     step_model,
 )
 from .constants import Constants
-from .scenarios import Scenario
 from .warm import WarmStart
 from .extensions import find_kind, find_step, joins_blocks, kind_options
 from ..twozone import TwoZoneSkims
@@ -141,58 +138,6 @@ def _overlay_coefficients(model: ChoiceModel | EntityChoice | ExtensionModel, pk
         found = pkg.changed.get(rel) or pkg.find(rel)
         if found is not None:
             object.__setattr__(spec, "coefficients", str(found.resolve()))
-
-
-def scenario_coefficients(scenario: Scenario | None, step: StepDecl, compiled):
-    """The compiled model with the coefficient rows the scenario changes for this step (core.scenarios)."""
-    if scenario is None or step.label not in scenario.coefficients:
-        return compiled
-    from ..coef_edit import edit
-
-    where = f"{scenario.label}: coefficients.{step.label}"
-    if not isinstance(compiled, CompiledModel):
-        raise SpecError(
-            f"{where}: {step.label} is an extension's own kind of model, whose coefficients a scenario cannot change "
-            "yet; change its CSV in a project that extends: this one"
-        )
-    try:
-        return edit(compiled, scenario.coefficient_changes(step.label))[0]
-    except SpecError as exc:
-        raise SpecError(f"{where}: {exc}") from None
-
-
-def check_scenario(decl: ProjectDecl, declarations: Declarations, packages: list[str]) -> list[str]:
-    """The problems of the scenario's coefficient changes, for lint: a model it names that the run does not
-    have, and a row its model does not read."""
-    scenario = decl.scenario
-    if scenario is None or not scenario.coefficients:
-        return []
-    steps = {
-        s.label: (declarations.packages[p], s)
-        for p in packages
-        if p in declarations.packages
-        for s in declarations.packages[p].steps
-        if s.kind == "model"
-    }
-    problems = []
-    for model in scenario.coefficients:
-        if model not in steps:
-            near = difflib.get_close_matches(model, list(steps), n=3)
-            problems.append(
-                f"{scenario.label}: coefficients.{model}: the run has no model {model}"
-                + (f"; closest: {', '.join(near)}" if near else "")
-            )
-            continue
-        pkg, step = steps[model]
-        try:
-            with at_file(step.target):
-                m = load_model(step.target, *step_model(step.options))
-                _overlay_coefficients(m, pkg, step.target)
-                overlay_constants(m, decl.constants)
-                scenario_coefficients(scenario, step, compile_any(m, _logsum_models(m, pkg, decl.constants)))
-        except (SpecError, OSError, KeyError, ValueError) as exc:
-            problems.append(str(exc))
-    return problems
 
 
 def _logsum_models(model, pkg: PackageDecl, constants: Constants, seen: tuple[str, ...] = ()) -> dict:
@@ -507,8 +452,7 @@ class Project:
                 m = load_model(*key)
                 _overlay_coefficients(m, pkg, step.target)
                 overlay_constants(m, self.decl.constants)
-                compiled = compile_any(m, _logsum_models(m, pkg, self.decl.constants))
-                self._models[key] = (m, scenario_coefficients(self.decl.scenario, step, compiled))
+                self._models[key] = (m, compile_any(m, _logsum_models(m, pkg, self.decl.constants)))
         return self._models[key]
 
     def _specs(self):
@@ -549,10 +493,8 @@ class Project:
 
     def compile_variant(self, model: ChoiceModel, step: StepDecl):
         """The step's spec changed (a sample of another size), compiled with the step's coefficients."""
-        compiled = compile_any(
-            model, _logsum_models(model, self.declarations.packages[step.package], self.decl.constants)
-        )
-        return scenario_coefficients(self.decl.scenario, step, compiled)
+        pkg = self.declarations.packages[step.package]
+        return compile_any(model, _logsum_models(model, pkg, self.decl.constants))
 
     def model(self, name: str, sample: int | str | None = None, shadow: Any = "run") -> "ModelCall":
         """Compute the utilities of one model on the tables as they stand, with nothing drawn, logged or changed

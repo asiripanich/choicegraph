@@ -10,11 +10,13 @@ so the models, specs and coefficients are the starter's: the project `extends: a
 files below that differ (`choicegraph lint examples/mtc_small` lists them, `choicegraph config examples/mtc_small` says which file each setting comes from).
 
 ```bash
-uv sync --extra aequilibrae                       # Linux or Windows; AequilibraE has no macOS wheels
-activitysim create -e prototype_mtc -d /tmp/asim  # the example's data (ActivitySim's own installer)
+uv sync --extra aequilibrae        # on a Mac, first: brew install libomp
+B=https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data
+(mkdir -p examples/mtc_small/inputs && cd examples/mtc_small/inputs &&
+  curl -fsSLO $B/land_use.csv -O $B/households.csv -O $B/persons.csv -O $B/skims.omx)   # the example's data, 4.7 MB
 uv run python benchmarks/aequilibrae/network.py /tmp/cache examples/mtc_small/inputs/network/links.parquet   # 11 MB, once
 uv run python benchmarks/aequilibrae/transit.py /tmp/cache examples/mtc_small/inputs/network                  # 3 MB more, once
-uv run choicegraph run examples/mtc_small --option data_dir=/tmp/asim/prototype_mtc/data --name mtc_small
+uv run choicegraph run examples/mtc_small --name mtc_small
 ```
 
 It takes about three minutes on 4 cores once its kernels are compiled (about 30 s a pass go to the transit

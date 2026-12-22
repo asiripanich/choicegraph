@@ -7,6 +7,9 @@ can change between releases, and no compatibility shims are kept.
 
 ### Changed
 
+- A scenario's coefficient rows reach every step that reads the model's CSV, as an edit of the CSV would. They changed
+  only the model named: the logsums and samples of other steps kept the base's values. An extension's own kinds of model
+  take them too.
 - `package.yaml` is the run order alone: step names under each stage. A step's settings are keys at the top of
   `models/<step>.yaml`, beside its spec, and how shadow prices are found is in the spec's `shadow_pricing:` block
   (`method: simulation`), no longer under the step's `with:`. In project.yaml's `steps:`, change it with
@@ -47,6 +50,9 @@ can change between releases, and no compatibility shims are kept.
 - A project changes single coefficient rows with `coefficients: {tour_mode_choice: my_rows.csv}` in project.yaml, in the
   format of a scenario's CSV, and no longer needs a copy of the whole file. Every step, logsum and sample that reads
   the file gets the rows. They add up along `extends:`, the child's over the parent's.
+- Ctrl-C ends a run with one line and exit code 130.
+- The MTC starter says what each of its zone, household, person, tour, trip and vehicle columns holds, with units and
+  codes from MTC's data dictionary: `choicegraph tables` shows them, and a run checks its zones and households against them.
 
 ## 0.1.0 (2026-12-18)
 
@@ -82,6 +88,7 @@ First release on PyPI. A run is one year: one state of every table, no history.
 
 ### Changed
 
+- An extension imports what it needs from one module, `choicegraph.extend`; the other modules may change without notice.
 - Every model kind says whether households meet inside its step: `Kind(meets=never)`, or a function that returns the reason. A kind that leaves it out is an error; it used to run block by block. `meets` is given the step's `with:` settings, as `reads` and `writes` are.
 - An option the project does not take (`--option household=1000`, `choicegraph.open(..., household=1000)`, a scenario's `options:`) is an error that names the closest one, and nothing is run; it was ignored before. An option only a step's own Python reads is listed under `options:` in project.yaml.
 - `choicegraph.open` takes `flow=`, as `run --flow` does.
@@ -99,5 +106,5 @@ First release on PyPI. A run is one year: one state of every table, no history.
 ### Known limits
 
 - Early release: not yet a production model.
-- Road assignment needs AequilibraE, which has no macOS wheels; install it with the
-  `aequilibrae` extra on Linux or Windows.
+- Road assignment needs AequilibraE, the `aequilibrae` extra. It has no macOS wheels, so on a Mac it is compiled while
+  installing, after `brew install libomp`.

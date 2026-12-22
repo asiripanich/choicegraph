@@ -3,7 +3,7 @@ before a run, and the run before the step."""
 
 from __future__ import annotations
 
-from choicegraph.spec import SpecError
+from choicegraph.extend import SpecError
 
 
 def takes(options: dict, allowed, says: str, needs=()) -> None:

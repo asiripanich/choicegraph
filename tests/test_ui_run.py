@@ -61,6 +61,7 @@ def test_progress_lines_from_several_processes_become_one_row_per_step(tmp_path)
 def test_a_run_that_loses_the_first_interrupt_is_asked_again(tmp_path, monkeypatch, followed):
     # as when an interrupt lands inside a Polars query that drops it: the run goes on
     monkeypatch.setattr("choicegraph.ui.runner.ASK_AGAIN", 0.1)
+    monkeypatch.setenv("COLUMNS", "20")  # ps cuts its lines at this width unless told not to
     folder = tmp_path / "runs" / "one"
     folder.mkdir(parents=True)
     code = (
@@ -79,7 +80,9 @@ def test_a_run_that_loses_the_first_interrupt_is_asked_again(tmp_path, monkeypat
         runner = Runner(tmp_path)
         if not followed:
             runner.proc, runner.name = proc, "one"
+        until = time.monotonic() + 20
         while not (folder / "run.json").exists() or (followed and not runner.status().get("running")):
+            assert time.monotonic() < until, "the app does not see the run"
             time.sleep(0.02)
         runner.stop()
         assert proc.wait(20) == 0 and json.loads((folder / "run.json").read_text())["status"] == "stopped"

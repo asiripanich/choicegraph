@@ -16,12 +16,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from choicegraph._yaml import read_yaml
-from choicegraph.core import outputs
-from choicegraph.core.extensions import ExtensionStep
-from choicegraph.core.layout import Layout
-from choicegraph.spec import SpecError
-
+from choicegraph.extend import ExtensionStep, Layout, SpecError, read_yaml, outputs
 
 TABLES = "models/write_tables.yaml"  # the step's file, as a model's spec is models/<model>.yaml
 
