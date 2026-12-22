@@ -35,10 +35,8 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.core.choice import ChoiceResult
-from choicegraph.core.extensions import Kind, extension_model
+from choicegraph.extend import ChoiceResult, Kind, SpecError, extension_model
 from choicegraph.extensions.activitysim.location import merge_results
-from choicegraph.spec import SpecError
 
 LOT_MODEL = "activitysim.park_and_ride_lot_choice"
 _PNR = {
@@ -92,7 +90,7 @@ def call_inputs(call, shadow) -> dict:
     """A call computes utilities for the tours' mode choice on the tables as they stand: the lots the tables
     hold (a finished run's are the last ones), and not the rounds of lot capacity."""
     if "pnr" in (call.step.options.get("with") or {}):
-        call._note(
+        call.note(
             f"{call.spec.name} has park and ride lot capacity; the call computes utilities for the mode choice "
             f"with each tour's lot as the tables hold it, not the rounds that moved tours off full lots"
         )

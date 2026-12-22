@@ -39,8 +39,8 @@ street); the others keep their minutes.
 from __future__ import annotations
 
 import os
-from collections.abc import Iterator
 import warnings
+from collections.abc import Iterator
 from dataclasses import dataclass
 from functools import partial
 from typing import Any
@@ -48,10 +48,7 @@ from typing import Any
 import numpy as np
 import polars as pl
 
-from choicegraph.core.layout import Layout
-from choicegraph.core.step_context import StepContext
-from choicegraph.data import DataError
-from choicegraph.spec import SpecError
+from choicegraph.extend import DataError, Layout, SpecError, StepContext
 
 _SETTINGS = {"matrices", "periods", "classes", "walk", "cores"}
 _OPTIONAL = {"wait", "scale", "buses", "perceived", "ride_share", "key_within"}

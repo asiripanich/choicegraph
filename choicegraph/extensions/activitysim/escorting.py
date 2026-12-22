@@ -71,8 +71,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.core.store import KEY_ROWS
-from choicegraph.spec import SpecError
+from choicegraph.extend import KEY_ROWS, SpecError
 
 ESCORTEE_AGE = 16  # escorted children are younger
 CHAUFFEUR_AGE = 18  # chauffeurs are older
