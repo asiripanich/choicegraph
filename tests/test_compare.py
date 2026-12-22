@@ -13,7 +13,7 @@ from choicegraph.cli import main
 from choicegraph.core.compare import compare, mean_of, road_totals, side_by_side, transit_totals
 from choicegraph.skimstore import write_omx
 from choicegraph.spec import SpecError
-from citydata import copy_city
+from citydata import Ended, copy_city
 
 OPT = ["--option", "households=30", "-q", "--no-compile"]
 
@@ -179,9 +179,14 @@ def test_compare_does_not_name_an_option_the_scenario_sets(city):
 
 # --------------------------------------------------------------------------- several seeds
 def test_seeds_run_the_base_and_a_scenario_and_compare_gives_the_range(tmp_path, capsys, monkeypatch):
-    from choicegraph.core import launch, seeds
+    from choicegraph.core import seeds, side_by_side
 
-    monkeypatch.setattr(launch, "_run_child", main)  # in this process: the runs are small
+    def here(argv, console):  # in this process: the runs are small
+        cut = argv.index("--cores") if "--cores" in argv else len(argv)
+        code = main(argv[:cut])
+        return Ended(code)
+
+    monkeypatch.setattr(side_by_side, "start", here)
     proj = copy_city(tmp_path / "city")
     (proj / "scenarios").mkdir()
     (proj / "scenarios" / "same.yaml").write_text("description: nothing changes\n")

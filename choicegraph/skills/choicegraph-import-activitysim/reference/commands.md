@@ -273,7 +273,7 @@ usage: choicegraph run [-h] [--packages PACKAGES] [--flow FLOW] [--scenario NAME
                        [--inputs FOLDER] [--skims FOLDER] [--option OPTION] [--name NAME]
                        [--out OUT] [--no-save] [--until STEP] [--checkpoint STEPS]
                        [--checkpoint-keep {all,latest}] [--resume-after STEP] [--from FOLDER]
-                       [--workers N] [--blocks B] [--memory GB|PERCENT] [--cores N]
+                       [--workers N] [--blocks B] [--memory GB|PERCENT] [--at-once N] [--cores N]
                        [--heartbeat SECONDS] [-q] [--verbose] [--no-compile]
                        [project]
 
@@ -339,6 +339,9 @@ options:
                         many blocks of households to run, and how many at once, to stay under it.
                         Default: project.yaml's memory:, else the memory available at start less
                         10% of the machine's. --workers and --blocks override
+  --at-once N           with --seeds or several scenarios: how many runs go at the same time.
+                        Default: as many as the memory (--memory) and the cores allow, else one
+                        after another
   --cores N             the cores the run may use in all: every thread pool (Numba, BLAS, OpenMP,
                         Polars) and every process (--workers, blocks at once, the shared phase,
                         kernel compiling) is held to N; --cores 1 is one process on one thread, on

@@ -76,3 +76,13 @@ def copy_loop(dest: Path) -> Path:
     with (travel / "models" / "summaries.yaml").open("a") as f:  # tour_mode is a column of tours only inside the loop
         f.write(LOOP_SUMMARIES)
     return dest
+
+
+class Ended:
+    """A child process that has ended (what core.side_by_side.start gives back)."""
+
+    def __init__(self, returncode: int):
+        self.returncode = returncode
+
+    def poll(self) -> int:
+        return self.returncode
