@@ -46,9 +46,10 @@ from ..schema import NO_FORM
 from ..yaml_lines import at_file, shown
 from . import expr as cexpr
 from .constants import Constants
-from .choice import EntityChoice, ExtensionModel, compile_any, load_model, overlay_constants
+from .choice import EntityChoice, ExtensionModel, compile_any, overlay_constants
 from .contract import LOG, Contract, contract
-from .decl import OD_MATRICES, Declarations, PackageDecl, StepDecl, step_model
+from .decl import OD_MATRICES, Declarations, PackageDecl, StepDecl
+from .steps import ModelStep, PythonStep, ShippedStep
 from .store import relations_of
 from .runplan import DEFAULT_FLOW, RunPlan, make_run_plan
 from .depends import ALL, Dependency, Need, Touched, dependencies, label, needed_from_inputs, read_by
@@ -175,7 +176,7 @@ class _Scan:
     log_records: bool = False  # step.log.record
 
 
-def _kind(g: SystemGraph, where: str, step: StepDecl) -> dict[str, dict[str, list[str]]]:
+def _kind(g: SystemGraph, where: str, step: ModelStep) -> dict[str, dict[str, list[str]]]:
     """What a model kind reads and writes besides its spec and its choice (side -> entity ->
     columns and links, or ALL for new rows), when the kind says: its `reads` and `writes`,
     given the spec and the step's with: options. A kind that fails is a problem of the graph,
@@ -183,7 +184,7 @@ def _kind(g: SystemGraph, where: str, step: StepDecl) -> dict[str, dict[str, lis
     says: dict[str, dict[str, list[str]]] = {"reads": {}, "writes": {}}
     try:
         kind = find_kind(step.options["kind"])
-        model = load_model(step.target, *step_model(step.options))
+        model = step.load()
     except (SpecError, OSError, KeyError, TypeError, ValueError):
         return says  # an unknown kind or a spec that does not load: reported where the step is drawn
     for side in says:
@@ -306,7 +307,7 @@ def _schema_problems(folders: list[Path], decl: Declarations, names: list[str]) 
             found = [r / fname for r in roots if (r / fname).exists()]
             files += [(f, kind) for f in (found if kind == "entities" else found[:1])]
     for pkg in decl.packages.values():
-        files += [(Path(st.target), "model") for st in pkg.steps if st.kind == "model"]
+        files += [(Path(st.target), "model") for st in pkg.models]
         # a step listed by name keeps its settings in its own file, which may hold something else than a spec
         files += [(Path(st.file), "step") for st in pkg.steps if st.folder and st.file]
     seen: set[Path] = set()
@@ -338,12 +339,11 @@ def _models(decl: Declarations, names) -> list[tuple[Path, Any]]:
     """(spec file, model) of every model step whose spec loads; the step's own node reports one that does not."""
     out = []
     for name in names:
-        for step in decl.packages[name].steps if name in decl.packages else []:
-            if step.kind == "model":
-                try:
-                    out.append((Path(step.target), load_model(step.target, *step_model(step.options))))
-                except (SpecError, OSError, KeyError, TypeError, ValueError):
-                    continue
+        for step in decl.packages[name].models if name in decl.packages else []:
+            try:
+                out.append((Path(step.target), step.load()))
+            except (SpecError, OSError, KeyError, TypeError, ValueError):
+                continue
     return out
 
 
@@ -448,12 +448,14 @@ def _describe(
         if pkg is None:
             continue
         for i, step in enumerate(pkg.steps):
-            if step.kind == "model":
+            if isinstance(step, ModelStep):
                 g.spec_files[_sid(name, i)] = [Path(step.target)]  # _add_step adds the files the spec names
             for fn in (
-                [step.target] if step.kind == "python" else ([step.options["then"]] if "then" in step.options else [])
+                [step.target]
+                if isinstance(step, PythonStep)
+                else ([step.options["then"]] if "then" in step.options else [])
             ):
-                if "use" in step.options:  # an extension's own step: its reads and writes come from its settings
+                if isinstance(step, ShippedStep):  # its reads and writes come from its settings, not from its code
                     scans[(name, fn)] = s = _Scan(found=True, doc=step.options.get("description") or "")
                 else:
                     scans[(name, fn)] = s = _scan_function(pkg, fn)
@@ -468,11 +470,11 @@ def _describe(
                     ent, dot, rest = col.partition(".")
                     if dot and ent in decl.entities:
                         made.setdefault(ent, set()).add(rest)
-            if step.kind == "model" and "as" in step.options:
+            if isinstance(step, ModelStep) and "as" in step.options:
                 spec = step.options["as"]
                 column = spec if isinstance(spec, str) else next(iter(spec))
                 made.setdefault("*", set()).add(column)
-            if step.kind == "model" and "kind" in step.options:  # columns a kind writes
+            if isinstance(step, ModelStep) and "kind" in step.options:  # columns a kind writes
                 with g.about(_sid(name, i)):
                     kinds[(name, i)] = _kind(g, f"{name}.steps[{i}]", step)
                 for ent, cols in kinds[(name, i)]["writes"].items():
@@ -675,7 +677,6 @@ def _skim_problems(g: SystemGraph, options: dict, pdecl, touched) -> list[Proble
 
 def _check_settings(g: SystemGraph, decl: Declarations, names: list[str], made: dict[str, set[str]]) -> None:
     """What the extension steps of the run say about the names in their settings (find_step(...).check)."""
-    from .extensions import find_step
 
     def known(table: str) -> set[str]:
         return _known(decl, table) | made.get(table, set()) | made.get("*", set())
@@ -683,11 +684,10 @@ def _check_settings(g: SystemGraph, decl: Declarations, names: list[str], made: 
     for n in names:
         pkg = decl.packages.get(n)
         for i, step in enumerate(pkg.steps if pkg is not None else ()):
-            ext = find_step(step.options["use"]) if step.kind == "python" and "use" in step.options else None
-            if ext is None or ext.check is None:
+            if not isinstance(step, ShippedStep) or (check := step.shipped.check) is None:
                 continue
             with g.about(_sid(n, i)):
-                g.report(*(f"{n}.{step.label}: {p}" for p in ext.check(step.options["with"], decl, known, None)))
+                g.report(*(f"{n}.{step.label}: {p}" for p in check(step.options["with"], decl, known, None)))
 
 
 def _at_step(problem: Problem, decl: Declarations) -> Problem:
@@ -716,7 +716,7 @@ def _add_step(
     if step.kind == OD_MATRICES:
         _add_od_step(g, decl, t, pkg, i, step, made)
         return
-    if step.kind == "python":
+    if isinstance(step, PythonStep):
         s = scans[(pkg.name, step.target)]
         detail = [step.options.get("description") or s.doc or "python step"]
         node = g.add(Node(sid, "python", step.label, pkg.name, i + 1, detail))
@@ -739,8 +739,9 @@ def _add_step(
             g.edge("skims", sid, "skims", ", ".join(declared))
         return
 
+    assert isinstance(step, ModelStep)
     try:
-        model = load_model(step.target, *step_model(step.options))
+        model = step.load()
     except (SpecError, OSError, KeyError, TypeError, ValueError) as exc:
         g.add(Node(sid, "model", step.label, pkg.name, i + 1, [f"cannot load: {exc}"]))
         g.not_loaded.append(step.label)

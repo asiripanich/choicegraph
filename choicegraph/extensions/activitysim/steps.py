@@ -80,7 +80,7 @@ def _tries_options(given: dict, find: Find, where: str) -> dict[str, Any]:
 
 
 def _tries_check(options: dict, decl, known, models) -> list[str]:
-    labels = {s.label for p in decl.packages.values() for s in p.steps if s.kind == "model"}
+    labels = {s.label for p in decl.packages.values() for s in p.models}
     return [
         f"with: {k}: {options[k]!r} is not a model step of the project"
         for k in ("purpose", "destination")

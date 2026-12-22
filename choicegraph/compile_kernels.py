@@ -96,9 +96,8 @@ class Result:
 def compiled_models(project: Project) -> Iterator[object]:
     """The compiled model of every model step of the project, in run order."""
     for package in project.packages:
-        for step in project.declarations.packages[package].steps:
-            if step.kind == "model":
-                yield project.compiled(step)[1]
+        for step in project.declarations.packages[package].models:
+            yield project.compiled(step)[1]
 
 
 def find(models: Iterable[object]) -> tuple[list[Kernel], dict[str, str]]:

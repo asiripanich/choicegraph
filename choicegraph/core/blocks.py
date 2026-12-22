@@ -30,10 +30,11 @@ from multiprocessing.connection import Connection, wait
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from .choice import EntityChoice, load_model
-from .decl import OD_MATRICES, StepDecl, step_model
+from .choice import EntityChoice
+from .decl import OD_MATRICES, StepDecl
+from .steps import ModelStep
 from .summaries import whole_region
-from .extensions import find_kind, joins_blocks
+from .extensions import find_kind
 from .progress import PeakWatch
 from .runs import DEFAULT_NAME
 from .. import _cores
@@ -254,7 +255,7 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
     writes_od: dict[str, Planned] = {}  # od_matrices NAME -> the step that sums it
     for k, ((pkg, i), planned) in enumerate(zip(order, plan.steps)):
         step = pkg.steps[i]
-        if (joins := joins_blocks(step)) and planned.phase == SHARED:
+        if (joins := step.joins()) and planned.phase == SHARED:
             plan.problems.append(
                 f"--blocks: {planned} writes each household's rows, but households meet in {plan.steps[last]} after it, "
                 "so it would run once on every household together and leave nothing for the blocks; put it last"
@@ -410,9 +411,9 @@ def _leading(run, order, touched, partitioned: frozenset[str]) -> int:
 
 def _meets(project: Project, step: StepDecl, partitioned: frozenset[str]) -> str:
     """Why households meet inside this step ('' when they do not): the kind says so, or the model has capacity."""
-    if step.kind != "model":
+    if not isinstance(step, ModelStep):
         return ""
-    model = load_model(step.target, *step_model(step.options))
+    model = step.load()
     name = step.options.get("kind")
     if name:
         prices = {"shadow_pricing": step.options["shadow_pricing"]} if "shadow_pricing" in step.options else {}
