@@ -166,7 +166,7 @@ class ProjectDecl:
                 skims = chosen.skims if chosen.skims is not None else skims
                 constants = scenarios.apply_constants(constants, chosen)
             decl = cls(
-                raw.get("name", root.name),
+                raw.get("name", root.resolve().name),
                 root,
                 packages,
                 int(raw.get("seed", 0)) if seed is None else seed,

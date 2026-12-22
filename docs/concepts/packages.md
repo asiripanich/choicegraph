@@ -25,7 +25,7 @@ That is a whole project. The other keys are there when you need them:
 | to change one step | [`steps:`](#changing-one-step) |
 | to change a few coefficients | [`coefficients:`](#changing-a-few-coefficients) |
 | to start from another project | [`extends:`](#extending-another-project) |
-| to explain choices after the run | [`save: {reasons: 1%}`](choice-log.md#whose-reasons-are-kept) |
+| to keep the reasons as the run goes ([`explain`](choice-log.md#reasons-of-a-run-that-kept-none) works out most of them without) | [`save: {reasons: 1%}`](choice-log.md#whose-reasons-are-kept) |
 | to carry a long run on from a step | [`save: {checkpoints: all}`](../models/call.md#checkpoints-as-the-run-goes) |
 | this machine's folders, memory and cores | [local.yaml](../cli.md#local-yaml), not project.yaml |
 
