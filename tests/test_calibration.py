@@ -1038,8 +1038,8 @@ def test_tour_mode_and_workplace_are_calibrated_together_on_the_mtc_slice(tmp_pa
 
     root, data = copy_starter(tmp_path / "mtc"), copy_slice(tmp_path / "data")
     with (root / "project.yaml").open("a") as f:  # a sample this small has no use for shadow prices
-        f.write("steps:\n  activitysim.school_location: {with: {shadow_pricing: null}}\n")
-        f.write("  activitysim.workplace_location: {with: {shadow_pricing: null}}\n")
+        f.write("steps:\n  activitysim.school_location: {shadow_pricing: null}\n")
+        f.write("  activitysim.workplace_location: {shadow_pricing: null}\n")
     folder = root / "calibrations" / "joint"  # the summaries and their targets are the calibration's own
     folder.mkdir(parents=True)
     (folder / "work_tour_modes.csv").write_text("tour_mode,target\nWALK,0.1\n")  # filled in below
@@ -1048,7 +1048,7 @@ def test_tour_mode_and_workplace_are_calibrated_together_on_the_mtc_slice(tmp_pa
     # the targets: what the models' probabilities give at shifts the calibration should find again
     decl = ProjectDecl.load(root)
     cal = calibration.read(decl.chain, "joint")
-    project = Project(decl, None, "first", run_dir=tmp_path / "first", data_dir=str(data))
+    project = Project(decl, None, "first", run_dir=tmp_path / "first", inputs=str(data))
     at = calibrate.plan(project, cal)
     assert [d.name for d in at.listed] == ["workplace_location", "tour_mode_choice", "atwork_subtour_mode_choice"]
     assert project._label_at(at.start) == "school_location"  # it reads tour_mode_choice.csv for its mode logsum
@@ -1062,7 +1062,7 @@ def test_tour_mode_and_workplace_are_calibrated_together_on_the_mtc_slice(tmp_pa
         folder / "work_tour_modes.csv"
     )
     tables["work_distance"].select("lo", "hi", pl.col("share").alias("target")).write_csv(folder / "work_distance.csv")
-    assert main(["calibrate", "joint", str(root), "--option", f"data_dir={data}"]) == 0
+    assert main(["calibrate", "joint", str(root), "--inputs", str(data)]) == 0
     out = capsys.readouterr().out
     assert "worked out from the probabilities of workplace_location" in out
     assert "stops after atwork_subtour_mode_choice; the pass kept runs on to the end and is saved" in out
