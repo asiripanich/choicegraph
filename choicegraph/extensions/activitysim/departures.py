@@ -35,7 +35,7 @@ import numpy as np
 import polars as pl
 
 from choicegraph.core.choice import ChoiceResult
-from choicegraph.core.extensions import Kind
+from choicegraph.core.extensions import Kind, never
 from choicegraph.spec import SpecError
 
 _OPTS = {"first_hour": 5, "max_iterations": 1, "relative": False}
@@ -163,7 +163,7 @@ def reads(model, options) -> dict[str, list[str]]:
     }
 
 
-KIND = Kind(run=departures, reads=reads)
+KIND = Kind(run=departures, reads=reads, meets=never)
 
 
 def legs(step) -> pl.DataFrame:

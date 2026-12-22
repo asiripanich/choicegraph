@@ -62,7 +62,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from ...core.extensions import Kind
+from ...core.extensions import Kind, never
 from ...core.store import KEY_ROWS
 from ...data import DataError
 from ...spec import SpecError
@@ -174,7 +174,7 @@ def reads(model, options) -> dict[str, list[str]]:
     return out
 
 
-KIND = Kind(run=generation, writes=writes, reads=reads, plain=True)
+KIND = Kind(run=generation, writes=writes, reads=reads, plain=True, meets=never)
 
 
 def _link(opts) -> tuple[str, str | None]:

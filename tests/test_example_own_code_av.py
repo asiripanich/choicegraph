@@ -31,7 +31,7 @@ def test_the_kind_is_found_through_the_entry_point_and_says_where_households_mee
     kind = find_kind("av.target_share")
     assert kind.plain and kind.run is cg_av.target_share
     model = load_model(SPEC)
-    assert kind.meets(model, {"with": OPTIONS}) == "a target share of all households"
+    assert kind.why_meet(model, OPTIONS) == "a target share of all households"
 
 
 @pytest.mark.parametrize("target", [0.02, 0.05, 0.1, 0.5, 0.93])

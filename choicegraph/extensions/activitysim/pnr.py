@@ -102,7 +102,7 @@ def call_inputs(call, shadow) -> dict:
 
 def meets(model, options: dict) -> str | None:
     """Households meet at a park and ride lot's capacity."""
-    return "park and ride lot capacity" if "pnr" in (options.get("with") or {}) else None
+    return "park and ride lot capacity" if "pnr" in options else None
 
 
 KIND = Kind(run=mode, writes=writes, reads=reads, plain=True, call_inputs=call_inputs, meets=meets)

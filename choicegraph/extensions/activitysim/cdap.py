@@ -26,7 +26,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from ...core.extensions import Kind
+from ...core.extensions import Kind, never
 from ...spec import SpecError
 from .joint import run_joint
 
@@ -103,7 +103,7 @@ def reads(model, options) -> dict[str, list[str]]:
     return {model.choosers: [sp.group, sp.member_type, "age"]}
 
 
-KIND = Kind(run=cdap, writes=writes, reads=reads)
+KIND = Kind(run=cdap, writes=writes, reads=reads, meets=never)
 
 
 def cdap_rank(group, ptype, age, u, workers, children, max_members: int) -> np.ndarray:

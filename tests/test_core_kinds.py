@@ -14,7 +14,7 @@ from choicegraph.spec import SpecError
 
 KIND = """
 from choicegraph.core.choice import run_named
-from choicegraph.core.extensions import Kind
+from choicegraph.core.extensions import Kind, never
 
 CALLS = []
 
@@ -44,10 +44,10 @@ def odd_shape(model, options):
 
 
 KINDS = {
-    "plain": Kind(run=plain),
-    "flag": Kind(run=flag, writes=flag_writes, chooses=False),
-    "broken": Kind(run=plain, writes=broken_writes),
-    "odd": Kind(run=plain, reads=odd_shape),
+    "plain": Kind(run=plain, meets=never),
+    "flag": Kind(run=flag, writes=flag_writes, chooses=False, meets=never),
+    "broken": Kind(run=plain, writes=broken_writes, meets=never),
+    "odd": Kind(run=plain, reads=odd_shape, meets=never),
     "bare": plain,
 }
 """
@@ -147,3 +147,21 @@ def test_a_kind_that_fails_is_an_error_when_keys_are_numbered(project):
 def test_a_kind_must_be_a_kind(project):
     with pytest.raises(SpecError, match="not a Kind"):
         extensions.find_kind("fakeext.bare")
+
+
+def test_a_kind_says_whether_households_meet_and_its_answer_is_checked():
+    with pytest.raises(SpecError, match="kind 'run': say whether households meet.*meets=never"):
+        extensions.Kind(run=run)
+    assert extensions.Kind(run=run, meets=extensions.never).why_meet(None, {}) == ""
+    assert (
+        extensions.Kind(run=run, meets=lambda model, options: options["why"]).why_meet(None, {"why": "a price"})
+        == "a price"
+    )
+    with pytest.raises(SpecError, match="meets.. of kind 'run' failed: KeyError"):
+        extensions.Kind(run=run, meets=lambda model, options: options["why"]).why_meet(None, {})
+    with pytest.raises(SpecError, match="meets.. of kind 'run' returned True"):
+        extensions.Kind(run=run, meets=lambda model, options: True).why_meet(None, {})
+
+
+def run(step, model, compiled):
+    return None
