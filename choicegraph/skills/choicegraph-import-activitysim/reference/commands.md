@@ -8,15 +8,16 @@ Each command with its options, as `choicegraph COMMAND --help` prints them.
 
 ```text
 usage: choicegraph [-h] [--version]
-                   {graph,lint,config,runs,compare,new,import,trace,status,compile,run,explain,coefficients,spec,tables,schema,skills}
+                   {graph,lint,estimate,config,runs,compare,new,import,trace,status,compile,run,explain,coefficients,spec,tables,schema,skills}
                    ...
 
 Declare, check, draw, run and explain choice models.
 
 positional arguments:
-  {graph,lint,config,runs,compare,new,import,trace,status,compile,run,explain,coefficients,spec,tables,schema,skills}
+  {graph,lint,estimate,config,runs,compare,new,import,trace,status,compile,run,explain,coefficients,spec,tables,schema,skills}
     graph               draw the model system: entities, links, models, inputs and run order
     lint                check declarations, models, links and measures without loading data
+    estimate            experimental: write what each model computes from a survey (--bundle-only)
     config              print what project.yaml resolves to, each value with the file it came from
                         (no run)
     runs                list the project's saved runs: name, status, time, memory, households,
@@ -72,7 +73,7 @@ options:
 ```text
 usage: choicegraph lint [-h] [--packages PACKAGES] [--flow FLOW] [--scenario NAME]
                         [--option OPTION] [--sample N|PERCENT|IDS] [--inputs FOLDER]
-                        [--skims FOLDER] [--blocks] [-v]
+                        [--skims FOLDER] [--blocks] [-v] [--estimation NAME]
                         [project]
 
 positional arguments:
@@ -98,6 +99,24 @@ options:
                         blocks start, which steps are put off, and what a run in blocks cannot do
   -v, --verbose         also list the files the project replaces and adds, what the kernels are
                         given from NumPy, and what the inputs must hold
+  --estimation NAME     check estimations/NAME/estimation.yaml and its survey project instead:
+                        that each model can be computed alone, and that the survey's files hold
+                        what was observed
+```
+
+### choicegraph estimate
+
+```text
+usage: choicegraph estimate [-h] [--bundle-only] name [project]
+
+positional arguments:
+  name           the estimation: estimations/NAME/estimation.yaml
+  project        project folder (default: the project this folder is in)
+
+options:
+  -h, --help     show this help message and exit
+  --bundle-only  write the bundles to runs/NAME/estimation/ and stop; fitting the coefficients is
+                 not built yet
 ```
 
 ### choicegraph config
