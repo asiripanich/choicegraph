@@ -96,6 +96,7 @@ from .inputs import load_inputs
 from .model_files import model_files, read_model_files
 from .log import ChoiceLog, choice_column
 from .outputs import parse_saved_run
+from .problems import Problem
 from .matrices import Msa, OdMatrices, sum_trips
 from .progress import Progress, memory
 from .runplan import PlanLoop, Ref, RunPlan, make_run_plan
@@ -161,7 +162,7 @@ def scenario_coefficients(scenario: Scenario | None, step: StepDecl, compiled):
         raise SpecError(f"{where}: {exc}") from None
 
 
-def check_scenario(decl: ProjectDecl, declarations: Declarations, packages: list[str]) -> list[str]:
+def check_scenario(decl: ProjectDecl, declarations: Declarations, packages: list[str]) -> list[Problem]:
     """The problems of the scenario's coefficient changes, for lint: a model it names that the run does not
     have, and a row its model does not read."""
     scenario = decl.scenario
@@ -178,10 +179,8 @@ def check_scenario(decl: ProjectDecl, declarations: Declarations, packages: list
     for model in scenario.coefficients:
         if model not in steps:
             near = difflib.get_close_matches(model, list(steps), n=3)
-            problems.append(
-                f"{scenario.label}: coefficients.{model}: the run has no model {model}"
-                + (f"; closest: {', '.join(near)}" if near else "")
-            )
+            closest = f"; closest: {', '.join(near)}" if near else ""
+            problems.append(Problem(f"{scenario.label}: coefficients.{model}: the run has no model {model}{closest}"))
             continue
         pkg, step = steps[model]
         try:
@@ -191,7 +190,7 @@ def check_scenario(decl: ProjectDecl, declarations: Declarations, packages: list
                 overlay_constants(m, decl.constants)
                 scenario_coefficients(scenario, step, compile_any(m, _logsum_models(m, pkg, decl.constants)))
         except (SpecError, OSError, KeyError, ValueError) as exc:
-            problems.append(str(exc))
+            problems.append(Problem(str(exc), step=f"s:{pkg.name}:{pkg.steps.index(step)}"))
     return problems
 
 
