@@ -2,7 +2,7 @@
 name: city
 seed: 42
 data: data.py:build
-log:
+save:
   reasons: all          # small enough to keep every reason, for `choicegraph explain`
 options:
   households: 3000       # micro population size (rows); segment_size > 1 makes weighted rows

@@ -56,6 +56,7 @@ from .calibration import Calibration, Shift
 from .calibration_solve import SMALL, Solved, SpsaState, log_ratio, loss, solve, spsa
 from .graph import columns_missing
 from .log import choice_column
+from .steps import ModelStep
 from .summaries import Summary
 from .targets import Target, against, one_target
 
@@ -92,7 +93,7 @@ def _model_steps(project: Any) -> list[tuple[int, Any, Any]]:
     out = []
     for position, (name, i) in enumerate(project.plan.steps):
         pkg = project.declarations.packages[name]
-        if pkg.steps[i].kind == "model":
+        if isinstance(pkg.steps[i], ModelStep):
             out.append((position, pkg, pkg.steps[i]))
     return out
 
@@ -1120,7 +1121,7 @@ def run(
     """Calibrate: see the module's note. decl: the project (ProjectDecl, no scenario); work: a folder for the
     checkpoint and each pass's files, cleared at the end; into: the folder the full run at the end writes to, the
     one it is then saved in (left out: a folder of work); options: the run's options (sample=...)."""
-    from .project import SAVED_RUN_OPTION, Project
+    from .project import STATE_OPTION, Project
 
     run_name = run_id or cal.name  # the scenario says which run it came from, for --accept
     root = decl.root
@@ -1128,7 +1129,8 @@ def run(
     if work.exists():
         shutil.rmtree(work)
     work.mkdir(parents=True)
-    project = Project(decl, packages, run_name, run_dir=work / "pass1", **{**options, SAVED_RUN_OPTION: True})
+    keep_state = Project(decl, packages, build=False, **options).save_state  # as the user set it, not as a pass runs
+    project = Project(decl, packages, run_name, run_dir=work / "pass1", **{**options, STATE_OPTION: True})
     at = plan(project, cal)
     calibration.clear_scenario(root, cal.name)  # the file is checked: this calibration takes the place of the last
     k = len(at.shifts)
@@ -1279,6 +1281,7 @@ def run(
         note = f"run on to the end, the run saved: {seconds:.1f} s"
         rows[best_number - 1].note = "; ".join(n for n in (rows[best_number - 1].note, note) if n)
         say(f"pass {best_number} is kept and run to the end, the run that is saved ({seconds:.1f} s)")
+    project.save_state = keep_state
     drawn_after = _drawn(project)
     saved, apart = _apart(at, drawn_after, best_values)
     if apart:

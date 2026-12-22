@@ -27,28 +27,32 @@ if TYPE_CHECKING:
     from .project_decl import ProjectDecl
 
 KERNELS_OPTION = "kernels"  # kernels=require: a model with no kernel is an error, not NumPy
-REASONS_OPTION = "log.reasons"  # log: reasons: for one run
-SAVED_RUN_OPTION = "outputs.saved_run"  # outputs: saved_run: for one run
+REASONS_OPTION = "save.reasons"  # save: reasons: for one run
+STATE_OPTION = "save.state"  # save: state: for one run
 SHADOW_PRICES_OPTION = "shadow_prices"  # the run whose shadow prices this one starts from
 # settings of project.yaml and local.yaml that a run takes as options, each with a flag of its own (--sample 1000)
 SAMPLE_OPTION = "sample"  # sample: the households a run uses
 INPUTS_OPTION = "inputs"  # inputs: of local.yaml: the folder of the input files
 SKIMS_OPTION = "skims"  # skims: of local.yaml: the folder of the skim stores
 FLAGS = (SAMPLE_OPTION, INPUTS_OPTION, SKIMS_OPTION)
-RUN_OPTIONS = (*FLAGS, KERNELS_OPTION, REASONS_OPTION, SAVED_RUN_OPTION, SHADOW_PRICES_OPTION, SKIP_OPTION)
+RUN_OPTIONS = (*FLAGS, KERNELS_OPTION, REASONS_OPTION, STATE_OPTION, SHADOW_PRICES_OPTION, SKIP_OPTION)
 
 # what is set another way: name -> how
 ELSEWHERE = {
     "blocks": "--blocks",
-    "chunk_mb": "chunk_mb: in project.yaml",
+    "checkpoint": "--checkpoint, or save: {checkpoints: ...} in project.yaml",
+    "chunk_mb": "chunk_mb: in local.yaml",
     "data_dir": "--inputs, or inputs: in local.yaml",
     "households": "--sample, or sample: in project.yaml",
     "skim_store": "--skims, or skims: in local.yaml",
-    "cores": "--cores, or cores: in project.yaml",
+    "cores": "--cores, or cores: in local.yaml",
     "flow": "--flow, or open(flow=...)",
-    "memory": "--memory, or memory: in project.yaml",
+    "heartbeat": "--heartbeat, or heartbeat: in local.yaml",
+    "log.reasons": "--option save.reasons=...",
+    "memory": "--memory, or memory: in local.yaml",
     "method": "method: in project.yaml",
     "mode": "--mode, or simulate(mode)",
+    "outputs.saved_run": "--option save.state=...",
     "packages": "--packages, or open(packages=...)",
     "scenario": "--scenario, or open(scenario=...)",
     "seed": "--seed, or seed: in project.yaml",

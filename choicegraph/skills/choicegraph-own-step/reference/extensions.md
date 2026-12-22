@@ -52,7 +52,7 @@ A kind runs a model step whose spec and coefficients the project owns. It is a `
 | field | is |
 |---|---|
 | `run(step, model, compiled)` | runs the step and returns the `ChoiceResult` to log, or `None` for a kind that only writes columns |
-| `writes(model, options)` | `{table: [columns or links]}` the kind writes besides its choice (`"*"` for new rows); lint and the graph use it |
+| `writes(model, options)` | what the kind writes besides its choice, as a python step lists it under `writes:` (`["trips", "tours.stops"]`: new rows of trips, and one column of tours); lint checks the names, and the graph shows them |
 | `reads(model, options)` | the same, for what the kind reads that the spec does not name |
 | `chooses` | `False` for a kind that works out columns and chooses nothing (default `True`) |
 | `plain` | `True` when the kind makes one plain choice for each chooser, so `cg.model` can compute utilities for it alone |
@@ -141,7 +141,9 @@ mostly one list can name it in `rest`: the file's other keys are then that setti
 A model that a spec cannot list alternatives for, a household's whole day, is a class of
 `choicegraph.extend.ExtensionModel`. The module lists them in `SPEC_TYPES`, a spec names one with
 `type: <extension>.<type>`, and a kind runs it (so `kind:` is required). The class loads and compiles the
-spec and tells lint and the graph what it reads. The activitysim extension's `type: activitysim.joint` is the
+spec and tells lint and the graph what it reads. Its `load(path, folders)` gets the folders of the spec's package,
+nearest first: find each file the spec names with `named_file(path, name, folders)`, so that a project can hold its own
+copy of one of them. The activitysim extension's `type: activitysim.joint` is the
 example, in `choicegraph/extensions/activitysim/joint.py`.
 
 ## A package inside an extension

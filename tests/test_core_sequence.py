@@ -85,11 +85,11 @@ def test_rounds_fill_windows_across_steps(tmp_path):
 
 def test_a_round_whose_reasons_are_not_kept_leaves_the_others(tmp_path):
     # only tour 10 (round 1) is kept, so round 2 keeps none
-    cg = choicegraph.open(make(tmp_path), **{"log.reasons": {"tours": [10]}})
+    cg = choicegraph.open(make(tmp_path), **{"save.reasons": {"tours": [10]}})
     cg.simulate()
     assert cg.log.reasons["key"].unique().to_list() == [10]
     assert "(from the 1 of 4 choices" in cg.log.where(model="work_schedule").explain().text
-    assert "rerun with --option log.reasons=" in cg.log.where(model="other_schedule").explain().text
+    assert "rerun with --option save.reasons=" in cg.log.where(model="other_schedule").explain().text
 
 
 def test_a_later_step_continues_the_chain(tmp_path):
@@ -409,3 +409,14 @@ def test_rounds_keep_the_margin_of_error_term_choices(tmp_path):
     cg.simulate()
     log = cg.log.frame
     assert log.height and log["margin"].null_count() == 0
+
+
+def test_a_step_may_read_a_column_that_rounds_before_it_kept(tmp_path):
+    pkg = make_vehicles(tmp_path) / "packages" / "cars"
+    entities = (pkg / "entities.yaml").read_text()
+    entities = entities.replace("[vehicle_num, kind]", "[vehicle_num]").replace("kind == 1", "vehicle_num == 1")
+    (pkg / "entities.yaml").write_text(entities)
+    package = (pkg / "package.yaml").read_text()
+    (pkg / "package.yaml").write_text(package + "  - {python: steps.note, reads: [vehicles.kind], writes: []}\n")
+    (pkg / "steps.py").write_text('def note(step):\n    step.table("vehicles")\n')
+    assert describe(tmp_path).problems == []

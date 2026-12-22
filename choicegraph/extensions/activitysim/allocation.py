@@ -95,15 +95,16 @@ def _suffix(level) -> str:
     return f"{level:g}".replace(".", "_")
 
 
-def writes(model, options) -> dict[str, list[str]]:
+def writes(model, options) -> list[str]:
     """The chosen vehicle's type and kept columns for each occupancy level, for lint and the graph."""
     names = [f"{options['prefix']}_{_suffix(level)}" for level in options["levels"]]
-    return {model.choosers: names + [f"{n}_{c}" for n in names for c in options.get("keep", ())]}
+    names += [f"{n}_{c}" for n in names for c in options.get("keep", ())]
+    return [f"{model.choosers}.{n}" for n in names]
 
 
-def reads(model, options) -> dict[str, list[str]]:
+def reads(model, options) -> list[str]:
     vehicles = ["household", "vehicle_num", "body_type", "age", "fuel_type", *options.get("keep", ())]
-    return {"vehicles": vehicles, model.choosers: ["person"], "persons": ["household"]}
+    return [*(f"vehicles.{c}" for c in vehicles), f"{model.choosers}.person", "persons.household"]
 
 
 KIND = Kind(run=allocation, writes=writes, reads=reads, meets=never)

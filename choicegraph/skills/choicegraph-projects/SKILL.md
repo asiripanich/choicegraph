@@ -21,11 +21,12 @@ Read a reference page when you need its rules, not all of them first:
 ## Steps
 
 1. **Make the project.** `choicegraph new NAME --from mtc` (or `mwcog`, `sandag`, or the folder of another
-   project). A copy is yours to edit. `choicegraph new NAME --from mtc --extends` keeps only what you change
-   and takes later fixes to the starter. The starter's `README.md` says where to get its data; the
-   command's last line says the next step. To change one model of an extending project, copy that model's
-   `.yaml` and `.csv` into the project's own `packages/NAME/models/` (a file there replaces the parent's;
-   the `choicegraph-specs` skill, if installed, says how to edit a spec). To change one step's settings
+   project). It extends the starter, holds only what you change and takes later fixes to the starter; `--copy`
+   gives it every file instead. The starter's `README.md` says where to get its data; the
+   command's last line says the next step. To change a few coefficients, write `coefficients: {STEP: my_rows.csv}` in
+   `project.yaml`. To change a model, `choicegraph copy STEP` puts its files into the project's own
+   `packages/NAME/models/`, where they replace the parent's (the `choicegraph-specs` skill, if installed, says how to
+   edit a spec). To change one step's settings
    (its `with:`, say), take a step out, move it or add one, never copy `package.yaml`: write `steps:` in
    `project.yaml`, by the step's name, for example
    `steps: {school_location: {shadow_pricing: null}}` (null takes a setting out),
@@ -55,7 +56,7 @@ Read a reference page when you need its rules, not all of them first:
    key=ID`, it says why, from the saved run (no rerun needed).
 7. **After an edit,** `choicegraph status RUN PROJECT` says which steps of a saved run are stale. It loads no
    data. To rerun only the stale steps, the run needs checkpoints from before them: save them in the first run
-   (`--checkpoint all`, or `checkpoint: all` in `project.yaml`; the default is none). Then
+   (`--checkpoint all`, or `save: {checkpoints: all}` in `project.yaml`; the default is none). Then
    `choicegraph run --from runs/NAME --name NEW` starts at the latest checkpoint before the first stale step and
    writes the finished run beside the old one (`--resume-after STEP` picks another; the project is left out).
    A run saved without checkpoints fails with "a finished run, with nothing left to run": rerun it whole with
@@ -73,8 +74,8 @@ inputs:                         # which file of inputs/ fills which table
 sample: 10%                     # only when not all households: 5000, 10%, a list of ids or a file of them
 ```
 
-Leave out what has its default (`seed: 0`, `method: eet`, `chunk_mb: 256`). This machine's folders go in `local.yaml`
-(`inputs:`, `skims:`, `runs:`), which is not in Git.
+Leave out what has its default (`seed: 0`, `method: eet`). This machine's settings go in `local.yaml`, which is
+not in Git: its folders (`inputs:`, `skims:`, `runs:`), `memory:` and `cores:`.
 
 - **The run order is `run:` in `project.yaml`** (packages, `package.stage`, `loop:`), never in a
   `package.yaml`. It is the only list of packages: one it does not name does **not run**, and `choicegraph lint` says

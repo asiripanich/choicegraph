@@ -3,11 +3,16 @@
     inputs: ~/data/mtc         # the folder of the input files, instead of inputs/ in the project
     skims: /fast/skims         # the folder of the skim stores, instead of the inputs folder
     runs: /scratch/runs        # the folder of the runs, instead of runs/ in the project
+    memory: 16                 # GB the run may use, or a percent of the machine's (core.budget)
+    cores: 4                   # the cores it may use, in threads and processes (_cores)
+    chunk_mb: 256              # the memory budget of each model step, in MB (null: every chooser at once)
+    heartbeat: 120             # seconds between the lines a run in blocks says how far it is (core.progress)
     sample: 1000               # as sample: in project.yaml: the households a run uses here
     options: {workplaces: w.csv}   # the project's own options, as options: in project.yaml
 
-Every key may be left out, and nothing else goes here: seed, run and method change results, so they stay in
-project.yaml. Precedence: project.yaml < local.yaml < scenario file < the command's own flags.
+Every key may be left out. memory, cores, chunk_mb and heartbeat change how a run is done and never what it
+chooses, so this is their only file; seed, run and method change results, so they stay in project.yaml.
+Precedence: project.yaml < local.yaml < scenario file < the command's own flags.
 """
 
 from __future__ import annotations
@@ -17,18 +22,28 @@ from collections.abc import Collection
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .. import _cores
 from .._yaml import read_yaml
 from ..spec import SpecError
+from .budget import parse_memory
+from .decl import DEFAULT_CHUNK_MB, chunk_mb
 from .options import FLAGS, INPUTS_OPTION, SKIMS_OPTION, refuse_settings
+from .progress import parse_heartbeat
 
 FILE = "local.yaml"
-KEYS = ("inputs", "skims", "runs", "sample", "options")
+MACHINE = ("memory", "cores", "chunk_mb", "heartbeat")  # how a run is done on this machine, never what it chooses
+KEYS = ("inputs", "skims", "runs", *MACHINE, "sample", "options")
 
 
 @dataclass
 class Local:
     options: dict = field(default_factory=dict)  # the project's options, and sample, inputs and skims (core.options)
     runs: Path | None = None  # where runs/ goes, instead of PROJECT/runs
+    memory_gb: float | None = None  # the run's own memory in GB, None: the memory available less 10%
+    cores: int | None = None  # None: every core
+    chunk_mb: float | None = DEFAULT_CHUNK_MB  # None: one chunk
+    heartbeat: float | None = None  # None: 120 seconds
+    given: dict = field(default_factory=dict)  # the MACHINE keys the file has, as written
 
 
 def read(root: str | Path, known: Collection[str] | None = None) -> Local:
@@ -62,6 +77,11 @@ def read(root: str | Path, known: Collection[str] | None = None) -> Local:
     return Local(
         {**options, **{k: raw[k] for k in FLAGS if raw.get(k) is not None}},
         (root / str(runs)).expanduser() if runs else None,
+        parse_memory(raw.get("memory"), str(path)),
+        _cores.parse(raw.get("cores"), str(path)),
+        chunk_mb(raw.get("chunk_mb", DEFAULT_CHUNK_MB), str(path)),
+        parse_heartbeat(raw.get("heartbeat"), str(path)),
+        {k: raw[k] for k in MACHINE if k in raw},
     )
 
 

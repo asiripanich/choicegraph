@@ -195,9 +195,9 @@ def _departs(trips, stops) -> np.ndarray:
     return t["depart"].to_numpy().astype(np.int64)
 
 
-def reads(model, options) -> dict[str, list[str]]:
+def reads(model, options) -> list[str]:
     """The tours' hours and the trips' order, for the graph."""
-    return {"tours": ["start", "end"], "trips": ["tour", "outbound", "trip_num", "trip_count"]}
+    return ["tours.start", "tours.end", *(f"trips.{c}" for c in ("tour", "outbound", "trip_num", "trip_count"))]
 
 
 KIND = Kind(run=leg_departures, reads=reads, meets=never)

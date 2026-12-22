@@ -18,8 +18,8 @@ $ choicegraph calibrate work_modes --accept      # make the result the project's
 
 ## How to
 
-The example is the MTC starter project with 5,000 households of the MTC region. Its work tours share rides and take
-transit less than the targets say. The targets are invented.
+The example is a project made with `choicegraph new myregion`, so it extends the MTC starter, with 5,000 households of
+the MTC region. Its work tours share rides and take transit less than the targets say. The targets are invented.
 
 ### 1. Write the calibration
 
@@ -165,10 +165,10 @@ $ choicegraph calibrate work_modes --accept           # make it the project's ow
 
 | the CSV that was calibrated | what `--accept` does |
 | --- | --- |
-| is in the project's own folder | writes the moved cells where they stand and leaves every other character as it was |
-| comes from a project this one `extends:`, or from an extension | writes only the moved rows to `coefficients/<model>.csv`, and names it under [`coefficients:`](https://cg.amarin.dev/concepts/packages.html#extending-another-project) in `project.yaml`. The parent's file is not copied and not changed |
+| comes from the project this one `extends:`, as after `choicegraph new`, or from an extension | writes only the moved rows to `coefficients/<model>.csv`, and names it under [`coefficients:`](https://cg.amarin.dev/concepts/packages.html#extending-another-project) in `project.yaml`. The parent's file is not copied and not changed |
+| is in the project's own folder, as after `choicegraph copy tour_mode_choice` or `choicegraph new --copy` | writes the moved cells where they stand and leaves every other character as it was |
 
-In a project that says `extends: activitysim/mtc`:
+In the example:
 
 ```console
 $ choicegraph calibrate work_modes --accept
@@ -709,7 +709,8 @@ $ choicegraph lint [PROJECT] --calibration NAME
 ```
 
 `--sample`, `--inputs`, `--skims` and `--option` are those of [`choicegraph run`](https://cg.amarin.dev/cli.html#run), for the passes and for the
-run that is saved. The project's own settings, in `project.yaml` and `local.yaml`, hold for a calibration too.
+run that is saved. The project's own settings, in `project.yaml` and `local.yaml`, hold for a calibration too, `cores:` and [`save:`](https://cg.amarin.dev/concepts/packages.html#what-a-run-keeps)
+among them. `memory:` does not: a calibration runs in one piece.
 
 A calibration stops when every fitted target row is inside its tolerance. Otherwise it stops when the solve expects no
 real gain from another pass, when two passes in a row got no nearer, or at `passes:`. The best pass is kept, and the

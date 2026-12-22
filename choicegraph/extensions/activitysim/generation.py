@@ -155,19 +155,19 @@ def _ordinals(step, model, rows: pl.DataFrame) -> np.ndarray | None:
     return ordinals
 
 
-def writes(model, options) -> dict[str, list[str]]:
+def writes(model, options) -> list[str]:
     """New rows of the table it makes, for lint and the graph."""
-    return {options["makes"]: ["*"]}
+    return [options["makes"]]
 
 
-def reads(model, options) -> dict[str, list[str]]:
+def reads(model, options) -> list[str]:
     """The chooser columns that with: copies to the new rows or extends their counts by."""
     copied = [c for k in ("links", "last") for by_type in (options.get(k) or {}).values() for c in by_type.values()]
     parent = [] if isinstance(options["link"], str) else list(options["link"].values())
-    out = {model.choosers: [*copied, *parent, *(options.get("extend") or {}).get("by", [])]}
+    out = [f"{model.choosers}.{c}" for c in (*copied, *parent, *(options.get("extend") or {}).get("by", []))]
     table = _table(model, options)
     if table is not None:  # the counts of each type per alternative: a small table, read whole
-        out[table] = [*out.get(table, []), "*"]
+        out.append(table)
     return out
 
 

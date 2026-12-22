@@ -45,7 +45,7 @@ from ..kernel_report import collecting
 from ..narrow import narrow_frame
 from ..rng import RandomStreams
 from ..engine import SAMPLE_KEY, CompiledModel
-from ..spec import ChoiceModel, SpecError, load_sample_spec, load_spec
+from ..spec import ChoiceModel, SpecError, load_logsum_spec, load_sample_spec
 from ..timetable import Timetable
 from .rounds import Chain, combine, inside_timetable, owner_link, run_rounds, timetable_for
 from .choice import (
@@ -55,7 +55,6 @@ from .choice import (
     ExtensionModel,
     compile_any,
     overlay_constants,
-    load_model,
     noting_all_at_once,
 )
 from . import resume as saved_resume
@@ -65,7 +64,7 @@ from . import runs
 from .layout import Layout
 from . import state as saved_state
 from .catalog import build_catalog
-from .contract import Contract, contract
+from .contract import Contract
 from .decl import (
     PackageDecl,
     WEIGHT,
@@ -73,13 +72,12 @@ from .decl import (
 )
 from .constants import Constants
 from .warm import WarmStart
-from .extensions import find_kind
 from ..yaml_lines import at_file
 from .checks import check_inputs, check_needed
 from .inputs import load_inputs
 from .model_files import model_files, read_model_files
 from .log import ChoiceLog
-from .outputs import parse_saved_run
+from .save import parse_state
 from .matrices import Msa, OdMatrices
 from .progress import Progress, memory
 from .runplan import PlanLoop, Ref, RunPlan, make_run_plan
@@ -96,7 +94,7 @@ from .store import HOUSEHOLDS, World
 from .team import ALONE, Team
 from .summaries import Summary, compute_all
 from .targets import against
-from .options import FLAGS, KERNELS_OPTION, REASONS_OPTION, SAMPLE_OPTION, SAVED_RUN_OPTION
+from .options import FLAGS, KERNELS_OPTION, REASONS_OPTION, SAMPLE_OPTION, STATE_OPTION
 from .options import check as check_options
 from .project_decl import ProjectDecl, parse_kernels
 from .steps import ModelStep, PythonStep
@@ -111,9 +109,8 @@ KINDS = ("micro", "fractional")
 
 
 def _overlay_coefficients(model: ChoiceModel | EntityChoice | ExtensionModel, pkg: PackageDecl, spec_path: str) -> None:
-    """A project may replace only an extension's coefficients: the file with the
-    same relative path in an earlier folder of the package wins, or some of its rows (core.coefficient_rows)."""
-    if len(pkg.roots) < 2 and not pkg.changed:
+    """The specs read the coefficients files whose rows the project changes (core.coefficient_rows)."""
+    if not pkg.changed:
         return
     specs: list
     if isinstance(model, ExtensionModel):
@@ -124,7 +121,7 @@ def _overlay_coefficients(model: ChoiceModel | EntityChoice | ExtensionModel, pk
         if not spec.coefficients:
             continue
         rel = pkg.relative(spec_path).parent / Path(spec.coefficients).name
-        found = pkg.changed.get(rel) or pkg.find(rel)
+        found = pkg.changed.get(rel)
         if found is not None:
             object.__setattr__(spec, "coefficients", str(found.resolve()))
 
@@ -145,7 +142,7 @@ def _logsum_models(model, pkg: PackageDecl, constants: Constants, seen: tuple[st
     for name, path in model.logsums.items():
         if name in seen:
             raise SpecError(f"{model.name}: logsums go round in a loop through {name}")
-        sub = load_spec(path, name=name)  # one spec may serve two logsums (to and from a stop)
+        sub = load_logsum_spec(model, name)
         _overlay_coefficients(sub, pkg, path)
         overlay_constants(sub, constants)
         out[name] = compile_any(sub, _logsum_models(sub, pkg, constants, (*seen, model.name)))
@@ -261,7 +258,7 @@ class Project:
         self._walking: RunPlan | None = None  # the plan being walked now
         self._heading: str | None = None  # the package the last step run belongs to
         self._solo: dict[str, RunPlan] = {}  # a package's own plan, for one that run: does not name
-        # --option log.reasons=all sets whose reasons are kept for this run, over project and models
+        # --option save.reasons=all sets whose reasons are kept for this run, over project and models
         override = data_options.pop(REASONS_OPTION, None)
         self.reasons_override = None if override is None else parse_reasons(override, f"--option {REASONS_OPTION}")
         self.kernels_required = parse_kernels(data_options.pop(KERNELS_OPTION, None))
@@ -269,10 +266,8 @@ class Project:
         self.skip = Skipper(
             self, decl.skip_failed_households if skip is None else parse_skip_limit(skip, f"--option {SKIP_OPTION}")
         )
-        saved_run = data_options.pop(SAVED_RUN_OPTION, None)  # --option outputs.saved_run=false
-        self.outputs = decl.outputs
-        if saved_run is not None:
-            self.outputs = replace(decl.outputs, saved_run=parse_saved_run(saved_run, f"--option {SAVED_RUN_OPTION}"))
+        state = data_options.pop(STATE_OPTION, None)  # --option save.state=false
+        self.save_state = decl.save.state if state is None else parse_state(state, f"--option {STATE_OPTION}")
         self.options = {**decl.options, **data_options}
         self.data_options = frozenset(data_options)  # the options this run was given, over the files'
         self.world.skim_catalog = build_catalog(decl.skims, decl.root, self.options)
@@ -554,7 +549,7 @@ class Project:
 
     def explain(self, model: str, top: int = 2, **where) -> "Explanation":
         """Why the choosers of a model chose what they chose: `project.explain("tour_mode_choice", option="BIKE")`.
-        where filters as `project.log.where` does. Reasons the run did not keep (`log: reasons:`) are worked out
+        where filters as `project.log.where` does. Reasons the run did not keep (`save: reasons:`) are worked out
         now, from its tables (core.why)."""
         from .why import explain
 
@@ -754,8 +749,8 @@ class Project:
         return self
 
     def reasons_setting(self, step: ModelStep) -> Reasons:
-        """Whose reasons a model step logs: --option log.reasons, else the model's own
-        reasons:, else project.yaml's log: reasons:, else none."""
+        """Whose reasons a model step logs: --option save.reasons, else the model's own
+        reasons:, else project.yaml's save: reasons:, else none."""
         model = self.compiled(step)[0]
         own = (
             model.spec.reasons
@@ -764,7 +759,7 @@ class Project:
             if isinstance(model, ChoiceModel)
             else None
         )
-        return self.reasons_override or own or self.decl.reasons
+        return self.reasons_override or own or self.decl.save.reasons
 
     def reasons_scope(self, step: ModelStep) -> Scope:
         return Scope(self.reasons_setting(step), self.world)
@@ -945,32 +940,24 @@ class Project:
         makers = self._key_makers.get(entity)
         if makers is None:
             makers = self._key_makers[entity] = [
-                st for name in self.packages for st in self.declarations.packages[name].steps if self._adds(st, entity)
+                st
+                for name in self.packages
+                for st in self.declarations.packages[name].steps
+                if entity in st.adds(self.declarations)
             ]
         for digit, st in enumerate(makers):
             if st is step:
                 return digit
         raise SpecError(
             f"{step.package}.{step.label}: makes keys for {entity!r}, but does not say it adds its rows: a python "
-            f"step names {entity} under writes:, and a model kind's writes() returns {{{entity!r}: ['*']}}"
+            f"step names {entity} under writes:, and a model kind in what its writes() returns"
         )
-
-    def _adds(self, step: StepDecl, entity: str) -> bool:
-        """Whether the step may add rows of the entity, from its writes: or its kind."""
-        if isinstance(step, PythonStep) or "then" in step.options:
-            if entity in contract(self.declarations, step, "")[0].rows:
-                return True
-        if isinstance(step, ModelStep) and "kind" in step.options:
-            kind = find_kind(step.options["kind"])  # a kind that fails is an error here, not "adds nothing"
-            wrote = kind.touches("writes", load_model(step.target), step.options.get("with") or {})
-            return "*" in (wrote.get(entity) or [])
-        return False
 
     def contract(self, step: StepDecl) -> Contract:
         """What a python step or a then: hook may touch, from its reads: and writes:."""
         pkg = self.declarations.packages[step.package]
         where = f"{pkg.name}.steps[{next(i for i, s in enumerate(pkg.steps) if s is step)}]"
-        c, problems = contract(self.declarations, step, where)
+        c, problems = step.contract(self.declarations, where)
         if problems:
             raise SpecError("\n  ".join(problems))
         return c
@@ -1172,7 +1159,7 @@ class Project:
         """The world, the choice log and the view columns, so a run can be
         queried later (choicegraph explain) without running it again, the run's
         summaries as outputs/<package>/summaries/<name>.csv, each step's time and memory as steps.csv,
-        and graph.html. With outputs: saved_run: false, the world and
+        and graph.html. With save: {state: false}, the world and
         the choices are left out. Shadow prices always go in
         state/shadow_prices/<model>.parquet, for a later run to start from.
         reuse: what core.checkpoints keeps of the checkpoint before, so tables a step did not
@@ -1185,7 +1172,7 @@ class Project:
         folder = self.run_dir if folder is None else Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
         where = Layout(folder, flat=not (final and self._upto is None))
-        if self.outputs.saved_run:
+        if self.save_state:
             self.world.save(where.world, reuse)
             self.log.save(where.log, link=reuse is not None, record=where.record)
         else:
@@ -1220,7 +1207,7 @@ class Project:
                     "warm_start": None if self.warm is None else self.warm.record(),  # where the loop started
                     "warm_prices": None if self.warm_prices is None else str(self.warm_prices),  # where prices started
                     "extends": [layer.label for layer in self.decl.chain[1:]],  # the projects this one extends
-                    "saved_run": self.outputs.saved_run,
+                    "saved_run": self.save_state,
                     "options": self.options,
                     "option_sources": {
                         k: "--option" if k in self.data_options else self.decl.option_sources.get(k, "--option")
@@ -1330,7 +1317,7 @@ class Project:
 
         team: a block of a run in blocks (core.blocks.BlockTeam): the project then holds the block's share of the
         households only, its log starts empty (the choices before the checkpoint stay in the checkpoint's log),
-        and what it saves has the world and the log, whatever outputs: saved_run says.
+        and what it saves has the world and the log, whatever save: {state:} says.
 
         shared: the same for a project that holds every household (the shared phase of a pass, core.passes): its log starts empty.
         keep_log: a block whose log carries on from the checkpoint's (hard links to its files), for a step that reads
@@ -1393,7 +1380,7 @@ class Project:
         meta = json.loads((folder / "run.json").read_text())
         if not meta["saved_run"]:
             raise DataError(
-                f"{folder} was run with outputs: saved_run: false, so it has no world or choices to read; "
+                f"{folder} was run with save: {{state: false}}, so it has no world or choices to read; "
                 f"its tables, summaries and matrices are in the folder"
             )
         kept = folder / runs.CONFIG  # a checkpoint is read against the live project, whose edits resume checks
@@ -1412,7 +1399,7 @@ class Project:
             run_dir=run_dir,
             **meta["options"],
             **({SKIP_OPTION: meta[SKIP_OPTION]} if meta.get(SKIP_OPTION, "none") != "none" else {}),
-            **({} if team.alone and not shared else {SAVED_RUN_OPTION: True}),  # a block is merged from its files
+            **({} if team.alone and not shared else {STATE_OPTION: True}),  # a block is merged from its files
             team=team,
             graph=None,  # nothing is built here, so nothing asks for it; the caller hands one over when it has it
         )

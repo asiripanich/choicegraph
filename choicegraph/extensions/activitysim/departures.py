@@ -153,12 +153,11 @@ def relative(step, model, trips, offsets, where) -> tuple[np.ndarray, np.ndarray
     return hour, prob
 
 
-def reads(model, options) -> dict[str, list[str]]:
+def reads(model, options) -> list[str]:
     """The tours' hours and the trips' order, for the graph."""
-    return {
-        "tours": ["start", "end", "tour_category", "parent_tour", "tour_num", "tour_count"],
-        "trips": ["tour", "outbound", "trip_num", "trip_count", "school_escort"],
-    }
+    tours = ("start", "end", "tour_category", "parent_tour", "tour_num", "tour_count")
+    trips = ("tour", "outbound", "trip_num", "trip_count", "school_escort")
+    return [*(f"tours.{c}" for c in tours), *(f"trips.{c}" for c in trips)]
 
 
 KIND = Kind(run=departures, reads=reads, meets=never)

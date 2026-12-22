@@ -247,7 +247,7 @@ def arrange(
             settings[label] = rest
         if place is not None:
             key, ref = place
-            target = str(ref).rpartition(".")[2]
+            target = str(ref).removeprefix(f"{package}.")  # a label may have a dot of its own: od_matrices.trips
             if key == "first_in":
                 to = next((i for i, it in enumerate(items) if it.stage == target), None)
                 if to is None:

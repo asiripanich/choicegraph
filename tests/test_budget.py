@@ -232,7 +232,7 @@ def test_memory_in_project_yaml_is_the_budget_and_an_estimate_that_fits_runs_in_
     from choicegraph.cli import main
 
     project = city_project(tmp_path)
-    (project / "project.yaml").write_text((project / "project.yaml").read_text() + "memory: 8\n")
+    (project / "local.yaml").write_text("memory: 8\n")
     assert ProjectDecl.load(project).memory_gb == 8.0
     monkeypatch.setattr(budget, "count_households", lambda decl, options: 3_000)
     asked = fake_blocks(monkeypatch)
@@ -336,7 +336,7 @@ def test_lint_blocks_says_what_the_budget_would_pick(tmp_path, monkeypatch, caps
     from choicegraph.cli import main
 
     project = shadow_with_tours(tmp_path / "project", "ctramp")
-    (project / "project.yaml").write_text((project / "project.yaml").read_text() + "memory: 16\n")
+    (project / "local.yaml").write_text("memory: 16\n")
     monkeypatch.setattr(budget, "count_households", lambda decl, options: 2_875_192)
     assert main(["lint", str(project), "--blocks"]) == 0
     said = capsys.readouterr().out

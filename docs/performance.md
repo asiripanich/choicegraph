@@ -204,7 +204,7 @@ A run's peak memory grows with the number of households, because every step hold
 much memory the run may use and it works out how to stay under it:
 
 ```yaml
-# project.yaml
+# local.yaml
 memory: 16          # GB of the run's own memory (16, 16GB, or a percent of the machine's: 80%); the skims, which every process shares, are not counted
 ```
 

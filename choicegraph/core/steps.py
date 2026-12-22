@@ -5,8 +5,18 @@
     ShippedStep   use: a step an extension ships (core.extensions ExtensionStep); runs as a python step
     MatricesStep  od_matrices: trips summed into origin-destination matrices
 
-core.decl reads a package's files and makes them. `StepDecl`, their base, holds what every step has: its package, its
-target, its settings, and the file and line that hold them.
+core.decl reads a package's files and makes them. `StepDecl`, their base, holds what every step has (its package, its
+target, its settings, and the file and line that hold them) and lists the questions each type answers:
+
+    files, constants                      what it is made of, for a resume and `choicegraph status` to compare
+    contract, adds                        the tables, columns, links, measures and skims it names
+    before, describe, check_settings      its box, its edges and its problems in the graph (core.graph)
+    meets, in_blocks, alone,              its part in a run in blocks (core.blocks)
+    joins, sum_blocks, join_blocks
+    run                                   do it
+
+A new type of step is a class here and its keys in core.decl. Code elsewhere may pick out the model steps
+(`PackageDecl.models`), but asks a step its questions and never what type it is.
 """
 
 from __future__ import annotations
@@ -22,8 +32,9 @@ import polars as pl
 
 from ..data import DataError
 from ..no_alternative import NoAlternative
-from ..spec import CONSTANT_PREFIX, ChoiceModel, SpecError, is_constant_name
+from ..spec import CONSTANT_PREFIX, SKIM_NS, ChoiceModel, Ref, SpecError, is_constant_name
 from ..twozone import TwoZoneSkims
+from ..yaml_lines import at_file
 from . import expected
 from . import expr as cexpr
 from .capacity import Solve
@@ -33,29 +44,38 @@ from .choice import (
     ExtensionModel,
     choosing,
     chunked,
+    compile_any,
     gated,
     load_model,
+    overlay_constants,
     run_entity,
 )
-from .contract import Contract
-from .decl import OD_MATRICES, WEIGHT, StepDecl
+from .contract import Contract, parse
+from .decl import OD_MATRICES, WEIGHT, Declarations, StepDecl
 from .extensions import ExtensionStep, find_kind, find_step
 from .log import choice_column
-from .matrices import sum_trips
+from .matrices import OdMatrices, sum_trips
+from .phases import COMBINE, ONCE, InBlocks
 from .reasons import logging_reasons
 from .skip import skipping
+from .step_checks import MODELS, spec_paths, table_id
 from .team import OD_SUM
+
+# the way out for a python step that reads a divided table and changes nothing or writes a whole table
+SUMMARY_HINT = (
+    " A summary in the package's models/summaries.yaml with `python:` runs once on every household, "
+    "in the combine phase (docs/models/summaries.md)."
+)
 
 if TYPE_CHECKING:
     from .project import Project
+    from .step_checks import StepChecks
     from .step_context import StepContext
 
 
 @dataclass
 class ModelStep(StepDecl):
     """A step with a spec, the project's own or one for an extension's model. Its target is the spec's path."""
-
-    kind: ClassVar[str] = "model"
 
     @property
     def spec_key(self) -> tuple[str, str | None, str | None]:
@@ -73,7 +93,7 @@ class ModelStep(StepDecl):
 
     def load(self) -> Any:
         """The model of its spec, not compiled."""
-        return load_model(*self.spec_key)
+        return load_model(*self.spec_key, folders=self.folders)
 
     def files(self, project: Project) -> list[Path]:
         model, compiled = project.compiled(self)
@@ -105,6 +125,274 @@ class ModelStep(StepDecl):
                 names |= cexpr.constants_read(cexpr.parse(src))
         have = project.decl.constants
         return {n: have.digest(n) for n in sorted(names) if n in have}
+
+    @property
+    def title(self) -> str:
+        return f"{self.label} then {self.options['then']}" if "then" in self.options else self.label
+
+    def adds(self, decl: Declarations) -> frozenset[str]:
+        own = self.of_kind(decl)[0].rows if "kind" in self.options else frozenset()
+        return own | (self.contract(decl)[0].rows if "then" in self.options else frozenset())
+
+    def of_kind(self, decl: Declarations, where: str = "") -> tuple[Contract, list[str]]:
+        """What its kind says the step touches besides its spec and its choice, and the problems with the names."""
+        kind, model, settings = find_kind(self.options["kind"]), self.load(), self.options.get("with") or {}
+        label = f"{where} {self.label}: kind {self.options['kind']}"
+        reads, writes = (kind.touches(side, model, settings) for side in ("reads", "writes"))
+        return parse(decl, self.package, label, reads, writes)
+
+    def meets(self, partitioned: frozenset[str]) -> str:
+        model, name = self.load(), self.options.get("kind")
+        if name:
+            prices = {"shadow_pricing": self.options["shadow_pricing"]} if "shadow_pricing" in self.options else {}
+            said = find_kind(name).why_meet(model, {**(self.options.get("with") or {}), **prices})
+            if said:
+                return said
+        if isinstance(model, EntityChoice) and model.chooser in partitioned:
+            if model.shadow_pricing is not None:
+                return "capacity"
+        elif not name and "shadow_pricing" in self.options:
+            return "shadow pricing"  # the expected method adds up every chooser's demand (summed across a team)
+        return ""
+
+    def before(self, checks: StepChecks) -> None:
+        checks.g.spec_files[checks.sid] = [Path(self.target)]  # describe adds the files the spec names
+        if "then" in self.options:
+            checks.read_code(self.options["then"])
+        super().before(checks)
+        if "as" in self.options:
+            spec = self.options["as"]
+            checks.made.setdefault("*", set()).add(spec if isinstance(spec, str) else next(iter(spec)))
+        if "kind" in self.options:
+            checks.says = self._kind_says(checks)
+            for table, columns in checks.says.columns.items():
+                checks.made.setdefault(table, set()).update(columns)
+
+    def _kind_says(self, checks: StepChecks) -> Contract:
+        """What its kind reads and writes besides its spec and its choice. An unknown kind, or a spec that does not
+        load, is reported where the step is described."""
+        try:
+            find_kind(self.options["kind"])
+            self.load()
+        except (SpecError, OSError, KeyError, TypeError, ValueError):
+            return Contract(checks.where)
+        try:
+            says, problems = self.of_kind(checks.decl, checks.where)
+        except SpecError as exc:
+            checks.report(f"{checks.where}: kind {self.options['kind']}: {exc}")
+            return Contract(checks.where)
+        checks.report(*problems)
+        return says
+
+    def describe(self, checks: StepChecks) -> None:
+        g, decl, t, where = checks.g, checks.decl, checks.touched, checks.where
+        try:
+            model = self.load()
+        except (SpecError, OSError, KeyError, TypeError, ValueError) as exc:
+            checks.box("model", self.label, [f"cannot load: {exc}"])
+            g.not_loaded.append(self.label)
+            checks.report(f"{where}: {exc}")
+            return
+        g.spec_files[checks.sid] = spec_paths(model, self.target)
+        name = getattr(model, "name", None) or model.spec.name
+        checks.made.setdefault(MODELS, set()).add(name)  # for od_matrices mode:
+        overlay_constants(model, g.constants)
+        try:
+            with at_file(self.target):
+                compile_any(model)
+        except (SpecError, OSError, KeyError, ValueError) as exc:
+            checks.report(f"{where} {self.label}: {exc}")
+        parts = [model, getattr(model, "spec", None)]
+        parts += model.parts() if isinstance(model, ExtensionModel) else []
+        checks.note_constants(model, parts)
+        g.notes += [n for p in parts for n in getattr(p, "notes", ()) if n not in g.notes]
+        for part in parts:
+            if isinstance(part, ChoiceModel):
+                checks.note_unavailable_coefficients(part)
+
+        spec: ExtensionModel | ChoiceModel
+        if isinstance(model, ExtensionModel):
+            spec, chooser, alts = model, model.choosers, None
+            detail, refs = self._describe_extension(checks, model)
+        elif isinstance(model, EntityChoice):
+            spec, chooser, alts = model.spec, model.chooser, model.alternatives
+            detail, refs = self._describe_entities(checks, model)
+        else:
+            spec, chooser, alts = model, model.choosers, model.alternatives_from
+            detail, refs = self._describe_choice(checks, model)
+        t.write("log", [spec.name])
+        for used in (chooser, alts):
+            if used in decl.entities:  # reading a table's rows
+                t.read(used, [decl.entities[used].key])
+        if chooser not in decl.entities:
+            checks.report(f"{where} {spec.name}: chooser {chooser!r} is not a declared entity")
+
+        opts = self.options
+        if "use" in opts:
+            detail.insert(1, f"use: {opts['use']}")
+            if opts["choosers"] != chooser:
+                checks.report(
+                    f"{where} {spec.name}: {opts['use']} is chosen by {opts['choosers']}, "
+                    f"but the spec has {chooser} choosing"
+                )
+        if "as" in opts:
+            a = opts["as"]
+            t.write(chooser, [a] if isinstance(a, str) else a)
+            detail.append(f"as: {a}" if isinstance(a, str) else "as: " + ", ".join(f"{k} = {v}" for k, v in a.items()))
+        if "link" in opts:
+            detail.append(f"link: {opts['link']}")
+        if "then" in opts:
+            detail.append(f"then: {opts['then']}")
+        chooses = True
+        if "kind" in opts:
+            detail.insert(1, f"kind: {opts['kind']}")
+            try:
+                chooses = find_kind(opts["kind"]).chooses
+            except SpecError as exc:
+                checks.report(f"{where} {spec.name}: {exc}")
+        checks.box("model", spec.name, detail)
+
+        g.edge(table_id(chooser), checks.sid, "chooser", "chooses")
+        if alts:
+            g.edge(checks.sid, table_id(alts), "alternatives", "from")
+        for ref in model.measures if isinstance(model, EntityChoice) else ():
+            g.edge(f"m:{ref.measure}", checks.sid, "reads", ref.measure.split(".")[-1])
+        if any(r.ns in SKIM_NS for r in refs):
+            g.add_skims()
+            g.edge("skims", checks.sid, "skims")
+        if "as" in opts:
+            a = opts["as"]
+            g.edge(checks.sid, table_id(chooser), "writes", a if isinstance(a, str) else next(iter(a)), dashed=True)
+        if checks.says is not None:
+            if not chooses:
+                detail[0] = f"works out {chooser} columns; nothing is chosen"
+                t.writes.discard(("log", spec.name))
+            checks.touch(checks.says)
+            detail += [f"writes {names}" for names in checks.draw_writes(checks.says)]
+        if "link" in opts:
+            link = decl.link(chooser, opts["link"])
+            if link is None:
+                checks.report(f"{where} {spec.name}: link {opts['link']!r} is not declared on {chooser}")
+            else:
+                if link.target != alts:
+                    checks.report(
+                        f"{where} {spec.name}: link {link.name} goes {link.source} → {link.target}, "
+                        f"but the model has {chooser} choosing {alts}"
+                    )
+                g.edge(checks.sid, table_id(link.source), "writes", link.name, dashed=True)
+                t.write(link.source, [link.name])
+        if "then" in opts:
+            c = checks.draw_names(self)
+            if c.reads:
+                detail.append(f"then {opts['then']} reads " + ", ".join(sorted(c.reads)))
+
+    def _describe_extension(self, checks: StepChecks, model: ExtensionModel) -> tuple[list[str], set[Ref]]:
+        """A spec an extension reads, run through one of its kinds: the lines of its box, and what its specs name."""
+        where, chooser, tables = checks.where, model.choosers, checks.decl.entities
+        columns = checks.known(chooser) if chooser in tables else None
+        detail, found, wanted = model.check(columns, tables[chooser].key if chooser in tables else None)
+        checks.report(*[f"{where} {model.name}: {p}" for p in found])
+        if "kind" not in self.options:
+            checks.report(f"{where} {model.name}: this type of spec is run by a model kind; name one with kind:")
+        filled = model.filled_by_kind()  # the kind fills these in before the model runs
+        checks.touched.read(chooser, wanted - filled)
+        checks.own[chooser] = set(filled)
+        for part in model.parts():  # a member model may read what the kind fills
+            checks.check_refs(where, part, part.requires())
+        checks.own.clear()
+        return detail, set().union(*(m.requires() for m in model.parts()))
+
+    def _describe_entities(self, checks: StepChecks, model: EntityChoice) -> tuple[list[str], set[Ref]]:
+        """A choice among the rows of a table."""
+        where, spec, chooser, alts = checks.where, model.spec, model.chooser, model.alternatives
+        detail = [
+            f"{chooser}{f'[{model.chooser_filter}]' if model.chooser_filter else ''} choose "
+            f"{alts}{f'[{model.alt_filter}]' if model.alt_filter else ''}"
+        ]
+        if model.shadow_pricing:
+            c = model.shadow_pricing
+            detail.append(f"shadow_pricing: {c.supply}" + (f" for {c.demand}" if c.demand else "") + f", {c.balance}")
+        reads = model.reads()
+        if alts not in checks.decl.entities:
+            checks.report(f"{where} {spec.name}: alternatives {alts!r} is not a declared entity")
+        else:
+            checks.check_attrs(spec.name, alts, reads["alternatives"], "alternatives")
+        if chooser in checks.decl.entities:
+            checks.check_attrs(spec.name, chooser, reads["chooser"], "chooser")
+        for ref in model.measures:
+            if ref.measure not in checks.decl.measures:
+                checks.report(f"{where} {spec.name}: reads {ref.measure}, which no loaded package publishes")
+            elif ref.measure not in checks.pkg.reads:
+                checks.report(f"{where} {spec.name}: reads {ref.measure}; list it under reads: in the step's settings")
+        checks.touched.read("measures", [ref.measure for ref in model.measures])
+        refs = spec.requires()
+        checks.touched.read("skims", [r.skim for r in refs if r.ns in SKIM_NS])
+        return detail, refs
+
+    def _describe_choice(self, checks: StepChecks, model: ChoiceModel) -> tuple[list[str], set[Ref]]:
+        """A choice among named alternatives, or the rows of an alternatives table."""
+        t, chooser, alts = checks.touched, model.choosers, model.alternatives_from
+        names = [a.name for a in model.alternatives]
+        shown = ", ".join(names[:4]) + (f" +{len(names) - 4}" if len(names) > 4 else "")
+        detail = [f"{chooser} choose " + (alts if alts else f"{shown}") + f" ({model.kind.replace('_', ' ')})"]
+        refs = model.requires()
+        uses = sorted({r.ns for r in refs} - {"chooser", "p"})
+        if uses:
+            detail.append("reads " + ", ".join(uses))
+        own: set[str] = set()  # columns the model's prepare: makes for itself
+        prepared: set[tuple[str, str]] = set()  # what prepare: reads
+        prep = model.prepare
+        if prep is not None:
+            own = checks.own[chooser] = set(prep.columns)
+            shown_own = [c for c in prep.columns if not prep.lookup or c not in prep.lookup.columns]
+            if shown_own:
+                detail.append("prepares " + ", ".join(shown_own))
+            if prep.lookup:
+                detail.append(f"draws from {Path(prep.lookup.table).name} by " + ", ".join(prep.lookup.keys))
+            prepared = checks.check_prepare(model)
+        checks.check_logsums(checks.where, model, detail)
+        checks.check_sample(model, detail)
+        if model.sequence is not None:
+            self._describe_rounds(checks, model, detail)
+        checks.check_refs(checks.where, model, refs)
+        t.reads = {r for r in t.reads if r[0] != chooser or r[1] not in own} | prepared
+        return detail, refs
+
+    def _describe_rounds(self, checks: StepChecks, model: ChoiceModel, detail: list[str]) -> None:
+        """sequence: the rounds fill <carry>_previous on the choosers, and may fill time windows."""
+        t, decl, where = checks.touched, checks.decl, checks.where
+        chooser, alts, seq = model.choosers, model.alternatives_from, model.sequence
+        assert seq is not None
+        checks.own[chooser] = checks.own.get(chooser, set()) | set(seq.previous_columns)
+        detail.append(
+            f"in rounds by {seq.rounds}, filling {seq.timetable} windows"
+            if seq.timetable
+            else f"in rounds by {seq.rounds}, each seeing the rounds before"
+        )
+        if seq.inside:
+            detail.append(f"inside the {seq.timetable}'s {seq.inside[0]}..{seq.inside[1]}")
+        if seq.keep:  # later steps read the kept times
+            checks.made.setdefault(chooser, set()).update(seq.keep)
+            detail.append("keeps " + ", ".join(seq.keep))
+            t.write(chooser, seq.keep)
+        columns = checks.known(chooser) if chooser in decl.entities else None
+        for col in {seq.rounds, seq.previous_by} - {seq.timetable, None}:
+            if columns is not None and col not in columns:
+                checks.report(f"{where} {model.name}: sequence reads {chooser}.{col}, which {chooser} does not declare")
+        t.read(chooser, [c for c in (seq.rounds, seq.previous_by, seq.timetable) if c is not None])
+        if alts in decl.entities:  # the alternatives' windows, what the next round sees and what is kept
+            t.read(alts, {*(("start", "end") if seq.timetable else ()), *seq.carry, *seq.keep})
+        if seq.timetable:
+            link = decl.link(chooser, seq.timetable)
+            if link is not None and seq.inside and link.target in decl.entities:
+                t.read(link.target, seq.inside)  # the owner's own span
+            if link is None:
+                checks.report(
+                    f"{where} {model.name}: sequence.timetable {seq.timetable!r} is not a link from {chooser}"
+                )
+            elif not seq.inside:  # the windows, which every such model reads and fills
+                t.read("timetable", [link.target])
+                t.write("timetable", [link.target])
 
     def run(self, ctx: StepContext) -> ChoiceResult | None:
         """Choose, log the choices, and do with them what as:, link: and then: say."""
@@ -255,31 +543,118 @@ class PythonStep(StepDecl):
     """`python:`, a function of the package: a table step when its first argument names a table it reads, otherwise
     it gets the step. Its target is module.function."""
 
-    kind: ClassVar[str] = "python"
+    writes_skims: ClassVar[bool] = True
 
     def files(self, project: Project) -> list[Path]:
         return _resolved([self.module(project, self.target), *super().files(project)])
+
+    def adds(self, decl: Declarations) -> frozenset[str]:
+        return self.contract(decl)[0].rows
+
+    def before(self, checks: StepChecks) -> None:
+        checks.read_code(self.target)
+        super().before(checks)
+
+    def describe(self, checks: StepChecks) -> None:
+        g, code = checks.g, checks.code
+        detail = [self.options.get("description") or code.doc or "python step"]
+        checks.box("python", self.label, detail)
+        c = checks.draw_names(self)
+        if code.params and code.params[0] in checks.decl.entities:  # a table step
+            for p in code.params:
+                if p not in c.reads:
+                    checks.report(
+                        f"{c.where}: its code reads {p}, an argument of the table step, which is not under reads:"
+                    )
+        if c.reads:
+            detail.append("reads " + ", ".join(sorted(c.reads)))
+        declared = self.options.get("skims") or []
+        checks.touched.read("skims", declared)
+        if code.world_skims:
+            checks.report(
+                f"{checks.where} {self.label}: reads skims through the world; name them under skims: "
+                f"in the step's settings and read them through step.skims"
+            )
+        for name in dict.fromkeys(code.skims):
+            if name not in declared:
+                checks.report(
+                    f"{checks.where} {self.label}: reads skim {name!r}, which is not under skims: in the step's settings"
+                )
+        if declared:
+            detail.append("skims " + ", ".join(declared))
+            g.add_skims()
+            g.edge("skims", checks.sid, "skims", ", ".join(declared))
+
+    def _divided(self, c: Contract, partitioned: frozenset[str]) -> tuple[str, str]:
+        """The tables it reads that blocks divide between them, and what it writes that every block holds whole."""
+        whole = [*(t for t in c.written() if t not in partitioned), *sorted(c.measures)]
+        return ", ".join(sorted(t for t in c.reads if t in partitioned)), ", ".join(whole)
+
+    def in_blocks(self, project: Project, partitioned: frozenset[str], loop: bool) -> InBlocks:
+        c = project.contract(self)
+        split, whole = self._divided(c, partitioned)
+        if c.skims:
+            if not loop:
+                return InBlocks(refused="writes skims, which a block cannot do; run the project without --blocks")
+            if c.changes:
+                return InBlocks(
+                    refused=f"writes skims and also {', '.join(c.written() + sorted(c.measures))}, "
+                    "which one process cannot do for the blocks; run the project without --blocks"
+                )
+            if split:
+                return InBlocks(
+                    refused=f"writes skims and reads {split}, which blocks divide between "
+                    "them, so it would see one block's households only"
+                )
+            return InBlocks(ONCE, "runs once a pass, after the blocks, on the whole region's matrices")
+        if not c.changes:
+            if split:
+                return InBlocks(
+                    refused=f"changes nothing in the world and reads {split}, "
+                    "which blocks divide between them, so it would see one block's households only." + SUMMARY_HINT
+                )
+            if loop:
+                return InBlocks(ONCE, "runs once a pass, after the blocks")
+            return InBlocks(COMBINE, "runs once, after every block")
+        if whole and split:
+            return InBlocks(
+                refused=f"reads {split} (which blocks divide between them) and "
+                f"writes {whole} (which every block holds whole), so each block would write its own "
+                "households' answer." + SUMMARY_HINT
+            )
+        return InBlocks()
+
+    def alone(self, project: Project, partitioned: frozenset[str]) -> str:
+        c = project.contract(self)
+        split, whole = self._divided(c, partitioned)
+        if c.skims:
+            return "writes skims"
+        if split and not c.changes:
+            return f"changes nothing in the world and reads {split}, which each process holds a share of"
+        if split and whole:
+            return f"reads {split} (a share in each process) and writes {whole} (which every process holds whole)"
+        return ""
 
     def function(self, ctx: StepContext) -> Callable:
         return ctx.package.function(self.target)
 
     def run(self, ctx: StepContext) -> None:
-        contract = ctx.project.contract(self)
-        ctx = replace(ctx, contract=contract)
+        c = ctx.project.contract(self)
+        ctx = replace(ctx, contract=c)
         try:
-            if ctx.project.team.alone or not self._after_every_block(contract):
+            if ctx.project.team.alone or not self._after_every_block(c):
                 self.call(ctx)
             else:
                 ctx.project.team.once(f"step {ctx.package.name}.{self.label}", lambda: self.call(ctx))
         except (DataError, pl.exceptions.ColumnNotFoundError) as exc:
-            raise ctx.project._left_out_python(self, contract, exc) from exc
+            raise ctx.project._left_out_python(self, c, exc) from exc
 
     def _after_every_block(self, c: Contract) -> bool:
         """Whether a block of a run in blocks puts the step off until every block has finished: one that writes skims
         (a loop's road assignment, which takes the whole region's matrices), or that changes nothing in the world (it
         writes a file, such as the trip matrices). Any other runs on the block's own households, and so does one
         whose files the combine phase joins. core.blocks.make_plan has refused every step a block cannot run."""
-        return not self.joins() and bool(c.skims or not (c.written() or c.measures or c.log))
+        return not self.joins() and (bool(c.skims) or not c.changes)
 
     def call(self, ctx: StepContext) -> None:
         """Call the function, and write the columns a table step returns."""
@@ -355,22 +730,74 @@ class ShippedStep(PythonStep):
         assert found is not None  # core.decl makes this step only of one it found
         return found
 
+    def before(self, checks: StepChecks) -> None:
+        StepDecl.before(self, checks)  # what it reads and writes comes from its settings, not from its code
+
+    def check_settings(self, checks: StepChecks) -> list[str]:
+        check = self.shipped.check
+        return [] if check is None else check(self.options["with"], checks.decl, checks.known, None)
+
     def function(self, ctx: StepContext) -> Callable:
         return self.shipped.run
 
+    def in_blocks(self, project: Project, partitioned: frozenset[str], loop: bool) -> InBlocks:
+        if self.joins():
+            return InBlocks(why="each block writes its own households' files and the combine phase puts them together")
+        return super().in_blocks(project, partitioned, loop)
+
     def joins(self) -> bool:
         return self.shipped.join is not None
+
+    def join_blocks(self, saves: list[Path], folder: Path, partitioned: frozenset[str]) -> None:
+        if self.shipped.join is not None:
+            self.shipped.join(self.options["with"], saves, folder, partitioned, self.package)
 
 
 @dataclass
 class MatricesStep(StepDecl):
     """`od_matrices:`, trips summed into matrices by class and period. Its target is the matrices' name."""
 
-    kind: ClassVar[str] = OD_MATRICES
-
     @property
     def label(self) -> str:
         return f"{OD_MATRICES}.{self.target}"
+
+    def in_blocks(self, project: Project, partitioned: frozenset[str], loop: bool) -> InBlocks:
+        return InBlocks(
+            why=f"its trips are added up over the blocks {'once a pass' if loop else 'in the combine phase'}"
+        )
+
+    def sum_blocks(self, project: Project, saves: list[Path]) -> None:
+        shares = [OdMatrices.load(p / "sums" / f"{self.target}.npz") for p in saves]
+        project.keep_matrices(self, shares[0].added(shares[1:]))
+
+    def describe(self, checks: StepChecks) -> None:
+        decl, t, o = checks.decl, checks.touched, self.options
+        where, table, legs = f"{checks.where} {self.label}", o["from"], o["legs"]
+        periods = [p for _, _, p in legs if p]
+        detail = [
+            o.get("description") or f"sums {table} into origin-destination matrices by class and period",
+            "classes " + ", ".join(o["classes"]),
+        ]
+        if o.get("mode"):
+            detail.append(f"modes from {o['mode']}")
+        elif o.get("mode_column"):
+            detail.append(f"modes from {table}.{o['mode_column']}")
+        checks.box("python", self.label, detail)
+        t.write(OD_MATRICES, [self.target])
+        if o.get("mode"):
+            t.read("log", [o["mode"]])
+        if table not in decl.entities:
+            checks.report(f"{where}: from: {table!r} is not a declared table")
+            return
+        checks.g.edge(table_id(table), checks.sid, "uses", "reads")
+        named = [o.get("mode_column"), o.get("weight"), *(c.get("where") for c in o["classes"].values())]
+        cols = list(dict.fromkeys([legs[0][0], legs[0][1], *periods, *filter(None, named)]))
+        t.read(table, [decl.entities[table].key, *cols])
+        for col in cols:
+            if col not in checks.known(table):
+                checks.report(f"{where}: reads {table}.{col}, which {table} does not declare and no earlier step makes")
+        if o.get("mode") and o["mode"] not in checks.made.get(MODELS, set()):
+            checks.report(f"{where}: mode: {o['mode']!r} is not a model that runs before it")
 
     def run(self, ctx: StepContext) -> None:
         project, o = ctx.project, self.options

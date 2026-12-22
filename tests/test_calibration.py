@@ -701,6 +701,16 @@ def test_accept_takes_the_run_its_scenario_came_from(city, capsys):
     assert csv.read_bytes() != before
 
 
+def test_the_run_saved_keeps_its_state_as_the_project_says(city):
+    project = city / "project.yaml"
+    project.write_text(project.read_text() + "\nsave: {state: false}\n")
+    assert main(["calibrate", "modes", str(city), *OPT]) == 0
+    run = city / "runs" / "modes"
+    assert (run / "outputs").is_dir()
+    assert not (run / "state" / "world").exists() and not (run / "state" / "log" / "choices").exists()
+    assert main(["calibrate", "modes", str(city), "--accept"]) == 0
+
+
 def test_the_scenario_can_be_run_again_before_it_is_accepted(city, capsys):
     csv = city / "packages" / "travel" / "models" / "tour_mode.csv"
     before = csv.read_bytes()

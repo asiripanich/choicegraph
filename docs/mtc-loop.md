@@ -311,7 +311,7 @@ The shares of the tours' modes come from the log:
 ## 8. Ask why
 
 Every choice is in the log. The project keeps the reasons of one household (a run keeps
-none by default, see `log: reasons:` in `project.yaml`), so `explain` lists each of its
+none by default, see `save: reasons:` in `project.yaml`), so `explain` lists each of its
 choices with its probability, and the terms of the utility that pulled hardest:
 
 ```{literalinclude} mtc_loop_output/explain-household.txt

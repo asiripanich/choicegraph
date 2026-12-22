@@ -1,10 +1,10 @@
-"""Which choosers' reasons the choice log keeps: log: reasons: in project.yaml.
+"""Which choosers' reasons the choice log keeps: reasons: under save: in project.yaml.
 
 Reasons say how much each utility term pulled toward the option a chooser took; they
 are what choicegraph explain reads. They come to about five rows per choice, so a full
 run of 20 million trips would keep about 600 million. reasons: chooses whose are kept:
 
-    log:
+    save:
       reasons: all                          # every chooser
       reasons: 1%                           # a fixed sample of households, and everyone
                                             #   and everything linked to them
@@ -12,7 +12,7 @@ run of 20 million trips would keep about 600 million. reasons: chooses whose are
       reasons: none                         # no reasons
 
 A model's spec may set its own reasons: (the same values), which wins for that model,
-and `choicegraph run --option log.reasons=all` (or `=1%`, `=none`,
+and `choicegraph run --option save.reasons=all` (or `=1%`, `=none`,
 `="{households: [1001]}"`) sets it for one run, over both.
 Without any, a run keeps no reasons: working them out costs time and memory that most
 runs never use. Ask for them when you want to explain choices.
@@ -46,7 +46,7 @@ from ..spec import SpecError
 if TYPE_CHECKING:
     from .store import World
 
-SAMPLE_STREAM = StepStream(_key("log.reasons"))  # the same households whatever the seed
+SAMPLE_STREAM = StepStream(_key("log.reasons"))  # its own stream: the same households whatever the seed
 ROOT = "households"  # what a sample is drawn over, when the packages declare it
 _PERCENT = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*%\s*$")
 
@@ -74,7 +74,7 @@ def parse_reasons(value, where: str) -> Reasons:
     """all, none, a percent such as 1% or 0.5%, or a mapping of entity to ids (None: none)."""
     if value is None:
         return NONE
-    if isinstance(value, str) and value.lstrip().startswith("{"):  # --option log.reasons={households: [1]}
+    if isinstance(value, str) and value.lstrip().startswith("{"):  # --option save.reasons={households: [1]}
         try:
             value = load_yaml(value)
         except yaml.YAMLError as e:

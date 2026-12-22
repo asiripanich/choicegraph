@@ -86,7 +86,7 @@ def test_options_go_over_project_yaml_and_local_yaml_and_option_goes_over_them(c
     assert decl.options["firms"] == 2500 and decl.option_sources["firms"] == "scenarios/busy.yaml"
     rows = {k: (v, s) for k, v, s in config_rows(decl, {"firms": 9})}
     assert rows["options.firms"] == ("9", "--option")
-    assert rows["constants.walk_limit"][1] == "project.yaml"
+    assert rows["constants.walk_limit"][1] == "constants.yaml"
 
 
 def test_config_names_the_scenario_as_the_source_of_what_it_changes(city, capsys):

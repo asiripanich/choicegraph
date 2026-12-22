@@ -158,11 +158,11 @@ def meets(model: Any, options: dict[str, Any]) -> str:
     return f"a target share of all {model.choosers}"
 
 
-def reads_and_writes(model: Any, options: dict[str, Any]) -> dict[str, list[str]]:
+def reads_and_writes(model: Any, options: dict[str, Any]) -> list[str]:
     """Nothing besides the spec's own columns and the choice; checking the settings here (`options` is the step's
     `with:`) makes lint refuse a bad one."""
     _options(model, options)
-    return {}
+    return []
 
 
 KINDS = {

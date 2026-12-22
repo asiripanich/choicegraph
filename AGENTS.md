@@ -26,7 +26,8 @@ uv run choicegraph config PROJECT                                  # print what 
 uv run choicegraph runs PROJECT                                    # list the project's saved runs: name, status, time, memory, households, disk
 uv run choicegraph compare RUN PROJECT                             # a scenario's run beside its base run: summaries, trips, roads, time and memory
 uv run choicegraph calibrate CALIBRATION PROJECT                   # move coefficients until summaries meet their targets: calibrate NAME reads calibrations/NAME/calibration.yaml
-uv run choicegraph new NAME                                        # make a project folder from a starter: a copy of its files, or with --extends only your changes
+uv run choicegraph new NAME                                        # make a project folder that extends a starter and holds only your changes (--copy: all its files)
+uv run choicegraph copy STEPS                                      # copy one step's files (its spec, coefficients) from the project's parent into it, to edit them
 uv run choicegraph import TOOL                                     # turn another tool's configs into a project: import activitysim CONFIGS OUT
 uv run choicegraph trace PROJECT COLUMN                            # where a column comes from and which steps use it: trace PROJECT tours.cars
 uv run choicegraph status RUN PROJECT                              # which steps of a saved run an edit made stale; no data is loaded
@@ -97,7 +98,7 @@ An extension ships whole steps that need no spec in `STEPS` (`ExtensionStep`, `c
 name, another says `use: <extension>.<step>` in its file, with settings under `with:`. Its reads, writes and skims come from its settings, which lint checks.
 ActivitySim's code between its models (vehicles, school escorting, trip retries, trip matrices, ...) is such steps (`extensions/activitysim/steps.py`):
 a starter lists the step's name, never `python:` with hand-written reads:/writes: for the extension's own code.
-Tables a run writes for other tools are one such step, `write_tables` (`core/outputs.py`; `outputs:` only says `saved_run`); what a package writes for people goes flat in `runs/NAME/outputs/<package>/` (`Layout.of_package`, `core/layout.py`; summaries in its `summaries/`), core's own files (`loop.parquet`, `skipped_households.parquet`) at `outputs/`, everything else in `state/`; a run writes them only when its `run:` has the step. A step that gives `ExtensionStep.join` runs in every block and the combine phase joins its files.
+Tables a run writes for other tools are one such step, `write_tables` (`core/outputs.py`; `core/save.py` reads `save:`, what a run keeps: reasons, checkpoints, state); what a package writes for people goes flat in `runs/NAME/outputs/<package>/` (`Layout.of_package`, `core/layout.py`; summaries in its `summaries/`), core's own files (`loop.parquet`, `skipped_households.parquet`) at `outputs/`, everything else in `state/`; a run writes them only when its `run:` has the step. A step that gives `ExtensionStep.join` runs in every block and the combine phase joins its files.
 A model kind binds models only through `step.chunks`/`step.row_chunks`, or `step.all_at_once(reason)`; a bind
 outside core's chunker inside a model step stops the run (`engine.BIND_GATE`, `tests/test_core_bind_gate.py`).
 Tests read the small test city in `tests/data/city` (`copy_city`, and `copy_loop` for a demand and supply loop, in
@@ -213,8 +214,7 @@ and saves a checkpoint; the blocks phase starts B blocks, K at a time, each `Pro
 share of the save (`World.load(slice=)`, `core/share.py`), runs the rest, streams its log, saves its own files and exits (every process adds its steps to `run.log`, `core/runlog.py`, and sends the hub its error marked with the step and the line, `core/failure.py`; Ctrl-C is kept by `core/interrupt.py`, as Polars can lose it; `core/board.py` knows how far the run is, and says it in lines or, on a terminal, as the screen of `core/screen.py`, the only module that imports Rich);
 the combine phase stacks the blocks' saves file by file (`merge.stack_files`), adds up what blocks left for the whole (`od_matrices` sums,
 `BlockTeam.sum` writes each block's share to `<save>/sums/`), runs the python steps put off (`team.once` does nothing in a
-block) and works out summaries and `outputs:` tables from only the tables and columns they read (`combine.needed`);
-a table `outputs:` keeps with `all` is copied from the saved files. `blocks.make_plan` decides the phase of every
+block) and works out summaries from only the tables and columns they read (`combine.needed`). `blocks.make_plan` decides the phase of every
 step from the declarations and refuses, before anything runs, what a block cannot do (a step that reads what the combine phase
 adds up or what the shared phase chose, a step that writes skims, a block step after a once-a-pass step in a loop, two loops after the shared phase). Every kind says whether
 households meet in it (`Kind.meets`, `never` when they do not; leaving it out is an error).
@@ -229,7 +229,7 @@ last pass the steps after the loop run in blocks again (`tail`) and `combine.fin
 merged `steps.csv` and the skim versions. Tests: `tests/test_blocks.py` (the run in blocks equals the run of one
 process, and the refusals); `benchmarks/memory/blocks.py` measures memory over all live processes and the DIGEST.
 
-The user does not choose B and K: `memory: 16` in project.yaml or `--memory 16` (GB of own memory, skims not counted; default
+The user does not choose B and K: `memory: 16` in local.yaml or `--memory 16` (GB of own memory, skims not counted; default
 the memory available at start less 10% of the machine's) is the budget, and `core/budget.py` picks (`core/launch.py` `_split`): one piece when its estimate fits, else the
 fewest blocks that fit, then K up while K blocks fit, counting the shared phase and the combine phase too. Its estimates are the numbers in
 `budget.FIGURES`, the only place they live: re-fit them from `benchmarks/memory/blocks.py` runs when steps change; `run`
