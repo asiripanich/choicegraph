@@ -242,7 +242,7 @@ usage: choicegraph run [-h] [--packages PACKAGES] [--flow FLOW] [--scenario NAME
                        [--no-save] [--until STEP] [--checkpoint STEPS]
                        [--checkpoint-keep {all,latest}] [--resume-after STEP] [--from FOLDER]
                        [--workers N] [--blocks B] [--memory GB|PERCENT] [--cores N]
-                       [--heartbeat SECONDS] [-q] [--no-compile]
+                       [--heartbeat SECONDS] [-q] [--verbose] [--no-compile]
                        [project]
 
 positional arguments:
@@ -301,9 +301,12 @@ options:
                         macOS too. --workers above N is cut to N, and each of W workers gets N//W
                         threads. The command starts itself again once with the pools sized, a
                         second or two. Default: cores: in project.yaml, else every core
-  --heartbeat SECONDS   in a run in blocks, the seconds between the lines a block says while a
-                        step runs long (0: none). Default: heartbeat: in project.yaml, else 120
+  --heartbeat SECONDS   the seconds between the lines a run in blocks says how far it is (0:
+                        none). Default: heartbeat: in project.yaml, else 120
   -q, --quiet           print no row per step
+  --verbose             print what otherwise only goes to the run's run.log: a line for every step
+                        of every block, what the project replaces of the extensions, and the plan
+                        of the phases
   --no-compile          do not compile the kernels the cache lacks before the run starts (they
                         compile when a step first needs them; for tests and quick small runs).
                         `choicegraph compile` does it without a run
