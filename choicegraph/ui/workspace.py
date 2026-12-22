@@ -20,6 +20,7 @@ from typing import TYPE_CHECKING
 
 import yaml
 
+from .._yaml import NOT_YAML
 from ..spec import SpecError
 from ..yaml_lines import key_lines
 from .edits import Change, EditError, Session, change
@@ -110,7 +111,9 @@ class Workspace:
         except yaml.YAMLError as exc:  # a file being edited by hand
             return _State(sig, error=self._unreadable() or str(exc))
         except (SpecError, OSError, KeyError, ValueError, TypeError) as exc:
-            return _State(sig, error=str(exc))
+            return _State(sig, error=shorter(str(exc), self.root))
+        if any(NOT_YAML in p for p in graph.problems):  # lint goes on without the file; the page keeps what it shows
+            return _State(sig, error=self._unreadable() or graph.problems[0])
         ids = {step_id(declarations.packages[p].steps[i]): (p, i) for p, i in graph.plan.steps}
         return _State(sig, loaded=_Loaded(decl, declarations, graph, ids))
 
