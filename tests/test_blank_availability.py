@@ -1,18 +1,22 @@
 """An availability: that a missing value decides stops the run. NumPy takes a missing number as true on its own and as
 false in a comparison, so before, the alternative was open or closed by the way the rule was written."""
 
+from pathlib import Path
+
 import numpy as np
 import polars as pl
 import pytest
 
+import choicegraph
 from choicegraph.data import DataContext
 from choicegraph.engine import SAMPLE_KEY, compile_model
 from choicegraph.no_alternative import BlankAvailability, BlankUtilities
 from choicegraph.rng import RandomStreams
-from choicegraph.spec import parse_spec
+from choicegraph.spec import load_spec, parse_spec
 from test_zone_sampling import OD, _dest
 from toy_data import build_context
 
+PROJECTS = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects"
 DIST, COEFS = "p.b_dist * od.dist", {"b_dist": -0.3}
 
 
@@ -125,3 +129,19 @@ def test_a_logsum_kernel_stops_too(city, rule, reads):
     row, zone = np.repeat(np.arange(tours.height), len(zones)), np.tile(np.arange(len(zones)), tours.height)
     with pytest.raises(BlankAvailability, match=reads):
         model.kernel_logsums(city, tours, row, zones, zone)
+
+
+@pytest.mark.parametrize("starter", ["sandag", "mwcog"])
+def test_a_worker_with_no_telecommute_frequency_may_telecommute_in_the_starters(starter):
+    """Who works at home is asked no frequency: commuting is closed to them, so telecommuting must be open."""
+    persons = pl.DataFrame(
+        {
+            "person_id": [1, 2, 3],
+            "is_worker": True,
+            "work_from_home": [True, False, False],
+            "telecommute_frequency": [None, "No_Telecommute", "4_days_week"],
+        }
+    )
+    model = compile_model(load_spec(PROJECTS / starter / "packages/activitysim/models/telecommute_status.yaml"))
+    bound = model.bind(DataContext({"persons": persons}, {"persons": "person_id"}, {}))
+    assert bound.avail.tolist() == [[True, False], [False, True], [True, True]]
