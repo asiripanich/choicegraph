@@ -76,6 +76,16 @@ spec: `persons.age` is `age`, a household's persons are `members`, `other_than(.
 `reindex(land_use.area_type, persons.workplace_zone_id)` is `workplace_zone_id.area_type`. The import is being
 built up: the report also lists the models it does not convert yet.
 
+The run order ends with a stage `outputs`, so a run of the imported project writes what ActivitySim's does:
+
+| in the configs | in the project | what a run writes to `outputs/activitysim/` |
+|---|---|---|
+| `output_tables:` in `settings.yaml` | `models/write_tables.yaml` | [`final_households`, `final_persons` and the rest](final-tables.md) |
+| `write_trip_matrices.yaml` and its preprocessor | `models/trip_matrices.yaml` | the same OMX files with the same matrix names |
+| (none) | `models/summaries.yaml` | the MTC starter's summaries whose columns the project has, for `choicegraph compare` |
+
+The report's "What a run writes" section lists them, and what was left out and why. `summarize.csv` is not converted.
+
 A number in a model yaml's `CONSTANTS` (`costPerMile`) becomes an entry of `OUT_DIR/constants.yaml` and is
 read as `c.costPerMile` in the specs, so a fuel cost is one number to change. One entry serves every model
 that gives the name the same value; where two models disagree (MTC's `walkThresh` is 1.5 for tour mode choice and

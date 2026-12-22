@@ -42,12 +42,23 @@ up to 8, when one piece fits). With `--workers` the run goes in blocks even when
 do not fit the budget, fewer run at once and the run says so. Each extra process costs about 0.5 GB.
 [Measured speed-up](performance.md#many-cores-workers).
 
-## What a run in blocks prints: `--heartbeat`
+## What a run in blocks prints: `--verbose`, `--heartbeat`
 
-Each block says one short line when a step ends (`10:32:41  b1  13/45  trip_mode_choice  214.0 s  3.61 GB  block 7m 46s`),
-and one every 120 seconds while a step runs long. `--heartbeat SECONDS` (or `heartbeat: SECONDS` in project.yaml; the
-command line wins) changes that gap; 0 turns the long-step lines off. The whole table of every block, with rows,
-peak and engine, is in `run.log` in the run's folder: `grep "block 1 |" runs/base/run.log` is one block's.
+A run in blocks prints a line for each phase and each block, and one for a step that took over 10 seconds. Every 120
+seconds it says how far it is: the blocks done, and for each block that runs its step and the chunk it is in.
+
+```text
+-> blocks
+21:26:07  b5   24/42  trip_mode_choice         96.3 s   3.55 GB  123 chunks
+21:26:40  blocks, 1m 46s: 4 of 16 done
+          b6   24/42  trip_mode_choice    1m 33s  chunk 118 of 123
+          b7   11/42  workplace_location     12s
+block 5 of 16 done in 131.0 s, 3.61 GB peak; the other blocks need about 4m
+```
+
+`--heartbeat SECONDS` (or `heartbeat: SECONDS` in project.yaml; the command line wins) changes the 120 seconds; 0 turns
+those lines off. `--verbose` prints a line for every step of every block. Either way the whole table of every block, with
+rows, peak, engine and chunks, is in `run.log` in the run's folder: `grep "block 1 |" runs/base/run.log` is one block's.
 
 ## Cores: `--cores`
 
