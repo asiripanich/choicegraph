@@ -160,7 +160,13 @@ def record(project: Project) -> dict:
 
 
 def _shown(project: Project, path: Path) -> str:
-    """A file as the messages and the record name it: relative to the project folder when it is in it."""
+    """A file as the messages and the record name it: relative to the project folder when it is in it. A coefficients
+    file with rows changed by project.yaml's coefficients: is named as the package file it stands for, which it is in a
+    saved run's config/."""
+    for pkg in project.declarations.packages.values():
+        for rel, file in pkg.changed.items():
+            if file == path:
+                return f"packages/{pkg.name}/{rel.as_posix()}"
     try:
         return str(path.relative_to(project.decl.config.resolve()))
     except ValueError:
@@ -180,9 +186,12 @@ def check(project: Project, saved: dict, folder: Path) -> None:
             "Run from the start, or put the steps back"
         )
     problems: dict[str, list[tuple[str, str]]] = {}
+    changed_rows = {_shown(project, f): f for p in project.declarations.packages.values() for f in p.changed.values()}
     for step_key, files in saved["reads"].items():
         for shown, digest in files.items():
-            path = Path(shown) if Path(shown).is_absolute() else project.decl.config.resolve() / shown
+            path = changed_rows.get(shown) or (
+                Path(shown) if Path(shown).is_absolute() else project.decl.config.resolve() / shown
+            )
             if not path.exists():
                 problems.setdefault(shown, []).append((step_key, "is gone"))
             elif _digest(path) != digest:

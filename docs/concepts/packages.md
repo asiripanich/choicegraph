@@ -108,7 +108,8 @@ folders named on the command line. Three things come from the parents:
 - **project.yaml.** A key the child writes replaces the parent's whole, except `options:`
   and `inputs:`, which merge by key (the child's entry wins, and a new entry loads after the
   parent's), and `steps:` (below), where the child's change of a step applies after the parent's.
-  There is no other deep merge, and a key no loader reads is still an error.
+  `coefficients:` (below) adds up in the same way. There is no other deep merge, and a key no loader reads is
+  still an error.
 - **Package files.** A file is looked up in the project's `packages/<name>/`, then in each
   parent's, then in the installed extension, and the first match is used. A child that writes
   `packages/activitysim/package.yaml` replaces that one file and keeps the parent's models.
@@ -156,6 +157,35 @@ models this way.
 - Takes out, moves and adds apply in the order `steps:` writes them. A name that is no step and adds none
   is an error that `lint` reports with the closest names. Along `extends:`, a child's place replaces its
   parent's, and a child that changes a step its parent took out brings it back.
+
+#### Changing a few coefficients
+
+To change some values of a model, a project doesn't copy its coefficients CSV. It names a CSV with only the changed
+rows, in the format of a [scenario's](../scenarios.md#write-one):
+
+```yaml
+extends: activitysim/mtc
+coefficients:
+  tour_mode_choice: coefficients/tour_mode.csv    # a path in this project's folder
+```
+
+```
+name,index,value
+walk_ferry_ASC,eatout/WALK_LRF,1.2
+coef_age010_trn_multiplier,eatout,0.1
+```
+
+- **`index` is the row's whole index**, with the alternative last when the coefficient differs by alternative.
+- **Every step that reads the CSV gets the rows**, so tour mode choice and the logsum that work location takes from it
+  stay the same model. The model that draws a location model's sample is reached as `sample.<name>`, when it has a CSV
+  of its own.
+- **Along `extends:`** the parent's rows apply first and the child's over them, cell by cell;
+  `tour_mode_choice: null` drops the parent's.
+- A name the CSV does not have is an error, at the line of `project.yaml`, with the nearest name.
+- A saved run's `config/` holds the whole CSV with the changes in.
+
+A calibrated project is such a project. For a policy to compare with a base run, use a
+[scenario](../scenarios.md): it changes coefficients the same way and keeps the base's households and seed.
 
 Nothing is replaced silently. `lint` and the first lines of a run list the chain, each file
 the project replaces and the files it adds and the steps it changes, and say when a file is the same as the one it

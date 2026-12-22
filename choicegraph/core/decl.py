@@ -141,6 +141,8 @@ class PackageDecl:
     publishes: dict[str, MeasureDecl] = field(default_factory=dict)
     description: str = ""
     summaries: dict[str, Summary] = field(default_factory=dict)  # models/summaries.yaml, by name
+    # a coefficients file, by its path in the package -> the file read in its place (core.coefficient_rows)
+    changed: dict[Path, Path] = field(default_factory=dict)
 
     @property
     def stage_ids(self) -> dict[str, list[int]]:

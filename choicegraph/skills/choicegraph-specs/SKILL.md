@@ -72,6 +72,9 @@ Read a reference page when you need its rules, not all of them first:
 - **Fixed numbers are constants, not coefficients.** Write `c.cost_per_mile` and give the number in
   `constants.yaml`. A coefficient is an estimated value (calibration changes it); a constant never changes.
 - **Values never go in the spec.** A `p.` name needs a `coefficients:` CSV with a row for it.
+- **Changing a few values of a parent's or a starter's CSV:** don't copy the CSV. Write `coefficients: {MODEL: rows.csv}`
+  in `project.yaml`, a CSV (`name,index,value`) with only the changed rows; `index` ends in the alternative when the
+  value differs by alternative (`work/WALK`).
 - **Never invent an estimated value.** A new coefficient has no right value until the model is estimated
   or calibrated. Ask the user for it, or write `0` (the model is then unchanged), and tell the user that it
   is a placeholder. A value that was in the file before and went missing may be in `runs/` or git.

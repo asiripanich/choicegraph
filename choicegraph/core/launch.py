@@ -833,7 +833,7 @@ def say_local(root) -> None:
 
 def say_extends(decl) -> None:
     """The first lines of a run or lint about extends: the chain, and every file the project replaces or adds."""
-    from . import extends
+    from . import coefficient_rows, extends
 
-    for line in extends.report(decl.chain, decl.packages, decl.step_changes):
+    for line in extends.report(decl.chain, decl.packages, decl.step_changes) + coefficient_rows.said(decl.changed_rows):
         print(line)

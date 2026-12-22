@@ -81,6 +81,10 @@ First release on PyPI. A run is one year: one state of every table, no history.
   alternative's own duration, as ActivitySim does. `activitysim.write_trip_matrices` takes `periods: {AM: am}` for
   how the file names spell a period and `named: "{table}"` for matrix names without it.
 
+- A project changes single coefficient rows with `coefficients: {tour_mode_choice: my_rows.csv}` in project.yaml, in the
+  format of a scenario's CSV, and no longer needs a copy of the whole file. Every step, logsum and sample that reads
+  the file gets the rows. They add up along `extends:`, the child's over the parent's.
+
 ### Known limits
 
 - Early release: not yet a production model.

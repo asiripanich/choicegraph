@@ -126,8 +126,8 @@ KINDS = ("micro", "fractional")
 
 def _overlay_coefficients(model: ChoiceModel | EntityChoice | ExtensionModel, pkg: PackageDecl, spec_path: str) -> None:
     """A project may replace only an extension's coefficients: the file with the
-    same relative path in an earlier folder of the package wins."""
-    if len(pkg.roots) < 2:
+    same relative path in an earlier folder of the package wins, or some of its rows (core.coefficient_rows)."""
+    if len(pkg.roots) < 2 and not pkg.changed:
         return
     specs: list
     if isinstance(model, ExtensionModel):
@@ -137,7 +137,8 @@ def _overlay_coefficients(model: ChoiceModel | EntityChoice | ExtensionModel, pk
     for spec in specs:
         if not spec.coefficients:
             continue
-        found = pkg.find(pkg.relative(spec_path).parent / Path(spec.coefficients).name)
+        rel = pkg.relative(spec_path).parent / Path(spec.coefficients).name
+        found = pkg.changed.get(rel) or pkg.find(rel)
         if found is not None:
             object.__setattr__(spec, "coefficients", str(found.resolve()))
 
