@@ -209,6 +209,7 @@ def test_switched_off_and_blank(ran):
 
     class Bound:
         n = 4
+        drawn = None
         avail = np.ones((4, 3), bool)
 
         @staticmethod
@@ -260,6 +261,8 @@ def test_the_column_the_model_writes_is_the_default(lint):
         ("  tour_mode: {observed: tours.purpose, wieght: tours.w}\n", "did you mean 'weight'"),
         ("  accessibility:\n", "accessibility is no model"),
         ("  tour_mode: {observed: said}\n", "<table>.<column>"),
+        ("  tour_mode: {observed: tours.purpose, sample: 0}\n", "how many zones each chooser draws"),
+        ("  tour_mode: {observed: tours.purpose, sample: 30}\n", "sample= is for a destination model"),
         ("", "models: lists the models"),
     ],
 )

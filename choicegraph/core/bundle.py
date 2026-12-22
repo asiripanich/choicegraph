@@ -27,6 +27,12 @@ is in neither `fixed` nor a column: `sizes` in bundle.json says of what it is ma
 value inside a term (a Box-Cox lambda) and the coefficients of a model whose logsum this one reads are held at what they
 were: `held` and `logsums_of` in bundle.json name them.
 
+A destination model can be written with a sample of zones for each chooser, for a table of too many zones to have a row
+for each (`sample` in bundle.json). `sample_correction` is then a column too: log(times the zone is in the sample /
+its probability in the sample model), which `fixed` includes. With it a plain logit fitted to the samples finds the
+coefficients of the choice among all the zones (McFadden 1978). The chosen zone is in the sample once more than it was
+drawn (`BoundModel._with_observed`).
+
 An alternative the chooser cannot take has no row. Nor has one whose utility is 900 or more below the chooser's best:
 that is how a term of -999 switches an alternative off, and its probability is 0 in any case.
 """
@@ -60,9 +66,13 @@ NO_WEIGHT = "no weight, or one that is not above 0"
 NOT_AN_ALTERNATIVE = "the observed choice is not an alternative of the model"
 BLANK = "a utility is blank: a value the model reads is missing"
 NONE_AVAILABLE = "no alternative is available to them"
+NEVER_DRAWN = "the sample model gives the observed alternative no chance"
 NOT_AVAILABLE = "the observed alternative is not available to them"
 SWITCHED_OFF = "the observed alternative is switched off (its utility is -infinity, or 900 below their best)"
-REASONS = (NOT_OBSERVED, NO_WEIGHT, NOT_AN_ALTERNATIVE, BLANK, NONE_AVAILABLE, NOT_AVAILABLE, SWITCHED_OFF)
+REASONS = (
+    NOT_OBSERVED, NO_WEIGHT, NOT_AN_ALTERNATIVE, BLANK, NONE_AVAILABLE, NEVER_DRAWN, NOT_AVAILABLE, SWITCHED_OFF
+)  # fmt: skip
+CORRECTION = "sample_correction"  # a column of utilities/ of a model written with a sample
 
 
 @dataclass
@@ -77,9 +87,15 @@ class Written:
     examples: dict[str, str] = field(default_factory=dict)  # reason -> what they chose, most first
     never: list[str] = field(default_factory=list)  # alternatives nobody in the bundle chose
     blank: str | None = None  # what the engine says of the blank utilities
+    sample: tuple[int, float] | None = None  # the draws a chooser made, and how many alternatives they have in the mean
 
     def lines(self) -> list[str]:
         out = [f"{self.model}: {self.written:,} of {self.choosers:,} choosers written"]
+        if self.sample is not None:
+            draws, have = self.sample
+            out.append(
+                f"  a sample of {draws:,} draws each: {have:,.0f} different zones on average, with the chosen one"
+            )
         for reason, n in self.left_out.items():
             what = f": {self.examples[reason]}" if self.examples.get(reason) else ""
             out.append(f"  left out {n:,}: {reason}{what}")
@@ -106,6 +122,8 @@ class Size:
 
     def of_alternatives(self, bound: BoundModel) -> dict[str, np.ndarray]:
         """`base` and what each weight multiplies, for every alternative of the table."""
+        if bound.drawn is not None:  # it holds each chooser's sample alone
+            bound = BoundModel(bound.compiled, bound.ctx, bound.choosers[:1], build=False, unit=bound.unit)
 
         def value(node: ast.AST) -> np.ndarray:
             return np.broadcast_to(np.asarray(bound._eval(node, True), float), (1, bound.J))[0]
@@ -179,16 +197,19 @@ def write(folder: Path, call: ModelCall, observed: pl.DataFrame, flag: str | Non
     zones: list[dict[str, np.ndarray]] = []  # of each size term
     values: list[dict[str, np.ndarray]] = []
     offered = np.zeros(len(names), np.int64)  # to how many choosers each alternative is there
-    done, blank = 0, None
-    for k, bound in enumerate(call.design(prepared[todo]) if len(todo) else ()):
+    done, held_rows, blank = 0, 0, None
+    for k, bound in enumerate(call.design(prepared[todo], at[todo]) if len(todo) else ()):
         rows = todo[done : done + bound.n]
         done += bound.n
         r, c, found = _alternatives(bound, at[rows])
+        held_rows += len(r)
         for reason, hit in found.items():
             leave_out(reason, rows[hit])
         if found[BLANK].any() and blank is None:
             blank = str(bound.stranded_error).splitlines()[0] if bound.stranded_error else None
         fixed, X = bound.fixed[r, c], {n: bound.X[r, c, m] for m, n in enumerate(compiled.coef_names) if n in multiply}
+        correction = {} if bound.drawn is None else {CORRECTION: bound.sample_correction()[r, c]}
+        c = bound._table_rows(r, c)
         at_values = bound.value_rows(weights.values())
         zones = zones or [s.of_alternatives(bound) for s in sizes]
         for s, has in zip(sizes, zones):  # the size is the fit's to work out
@@ -205,6 +226,7 @@ def write(folder: Path, call: ModelCall, observed: pl.DataFrame, flag: str | Non
                 "alternative": pl.Series(names, dtype=_dtype(names)).gather(c),
                 "chosen": c == at[rows][r],
                 "fixed": fixed,
+                **correction,
                 **X,
             }
         ).write_parquet(folder / "utilities" / f"{k:05d}.parquet")
@@ -249,6 +271,7 @@ def write(folder: Path, call: ModelCall, observed: pl.DataFrame, flag: str | Non
     shutil.copyfile(call.step.target, folder / "spec.yaml")
 
     chosen = np.bincount(at[kept], minlength=len(names))
+    draws = None if spec.sample is None else min(spec.sample.size, len(names))
     listed = not spec.alternatives_from
     result = Written(
         spec.name,
@@ -259,10 +282,12 @@ def write(folder: Path, call: ModelCall, observed: pl.DataFrame, flag: str | Non
         {r: _most(left.filter(pl.col("reason") == r)["observed"]) for r in REASONS},
         [str(names[j]) for j in np.flatnonzero((chosen == 0) & (offered > 0))] if listed and len(kept) else [],
         blank,
+        None if draws is None or not len(kept) else (draws, held_rows / len(kept)),
     )
     held = {_param_text(n) for a in spec.alternatives for t in a.terms for n in _param_nodes_in(t.expr.tree)}
     held |= {_param_text(n) for a in spec.alternatives if a.available for n in _param_nodes_in(a.available.tree)}
     held -= {_param_text(n) for n in weights.values()}
+    drawn = None if spec.sample is None else {"draws": draws, "model": Path(spec.sample.spec).name}
     says = {
         **about,
         "model": spec.name,
@@ -281,6 +306,7 @@ def write(folder: Path, call: ModelCall, observed: pl.DataFrame, flag: str | Non
             }
             for i, s in enumerate(sizes if zones else [])
         ],
+        "sample": drawn,
         "nests": [{"name": n.name, "scale": n.scale, "members": list(n.members)} for n in spec.nests],
         "held": sorted(held),
         "logsums_of": sorted(compiled.submodels),
@@ -294,8 +320,13 @@ def write(folder: Path, call: ModelCall, observed: pl.DataFrame, flag: str | Non
 
 
 def _alternatives(bound: BoundModel, at: np.ndarray) -> tuple[np.ndarray, np.ndarray, dict[str, np.ndarray]]:
-    """(chooser, alternative) of every row of utilities/ for one chunk of choosers, and reason -> which of the
-    choosers are left out for it. at: the place of the alternative each chose."""
+    """(chooser, column of `bound`) of every row of utilities/ for one chunk of choosers, and reason -> which of the
+    choosers are left out for it. at: the place in the table of the alternative each chose."""
+    never = np.zeros(bound.n, bool)
+    if bound.drawn is not None:
+        assert bound.picks is not None
+        here = (bound.drawn == at[:, None]) & (bound.picks > 0)
+        at, never = here.argmax(axis=1), ~here.any(axis=1)
     U = bound.utilities()
     finite = np.isfinite(U)
     best = np.where(finite, U, -np.inf).max(axis=1, initial=-np.inf)
@@ -304,6 +335,7 @@ def _alternatives(bound: BoundModel, at: np.ndarray) -> tuple[np.ndarray, np.nda
     found = {
         BLANK: (np.isnan(U) | (U == np.inf)).any(axis=1),
         NONE_AVAILABLE: ~finite.any(axis=1),
+        NEVER_DRAWN: never,
         NOT_AVAILABLE: ~bound.avail[me, at],
         SWITCHED_OFF: ~can[me, at],
     }
@@ -391,7 +423,7 @@ class Bundle:
         for part in self.parts():
             at = part.join(place, on=self.key, how="left", maintain_order="left")["_at"].to_numpy()
             total = part["fixed"].to_numpy().copy()
-            for name in part.columns[4:]:
+            for name in (c for c in part.columns[4:] if c != CORRECTION):
                 total += part[name].to_numpy() * effective[name][at]
             if self.alternatives is not None:
                 has = part.select("alternative").join(

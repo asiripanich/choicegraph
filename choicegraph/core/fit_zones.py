@@ -30,7 +30,7 @@ import polars as pl
 
 from .. import _cores
 from ..data import DataError
-from .bundle import Bundle
+from .bundle import CORRECTION, Bundle
 from .fit import ROUNDING, Choosers, Data, Point, Support
 
 BLOCK = 1 << 17  # rows worked on at a time, so that they stay near the processor
@@ -108,6 +108,7 @@ class Zones(Choosers):
         self.files: list[_File] = []
         self.columns: list[int] = []  # the coefficients that multiply something
         self.sizes = bundle.sizes
+        self.sampled = bundle.about.get("sample")
         if bundle.alternatives is not None:
             self.alternatives = bundle.alternatives.sort("alternative")
             self._ids = self.alternatives["alternative"].to_numpy()
@@ -269,7 +270,15 @@ class Zones(Choosers):
         return float(w @ logp), gradient, by_parameter(H), bent, residual, (self.households[who], here, score)
 
     def equal_shares(self) -> float:
-        return float(-(self.weight @ np.log(np.concatenate([np.diff(f.starts) for f in self.files]))))
+        if self.sampled is None:
+            return float(-(self.weight @ np.log(np.concatenate([np.diff(f.starts) for f in self.files]))))
+
+        def one(file: _File) -> float:  # every zone alike, of which the sample has some more often than others
+            times = np.exp(pl.read_parquet(file.path, columns=[CORRECTION])[CORRECTION].to_numpy())
+            share = times[file.chosen] / np.add.reduceat(times, file.starts[:-1])
+            return float(self.weight[file.first : file.first + len(share)] @ np.log(share))
+
+        return sum(self._over(one))
 
     def support(self, x: np.ndarray) -> Support:
         N = self.n_parameters

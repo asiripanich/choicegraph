@@ -401,6 +401,72 @@ def test_the_weights_of_a_size_from_the_file_to_the_project(people, city, capsys
     np.testing.assert_allclose(both["utility"], both["utility_engine"], rtol=0, atol=1e-12)
 
 
+SAMPLER = (
+    DEST.replace("model: tour_destination", "model: tour_destination_sample")
+    .replace("logsums: {tour_mode: tour_mode.yaml}\n", "")
+    .replace("  - p.b_ls * logsum.tour_mode\n", "")
+)
+
+
+def sampled(city: Path, more: str = "") -> None:
+    """Give the destination a sample model, and fit it to a sample of its zones."""
+    models = city / "packages/travel/models"
+    (models / "tour_destination_sample.yaml").write_text(SAMPLER)
+    (models / "tour_destination.yaml").write_text(
+        DEST + f"sample: {{size: 2, spec: tour_destination_sample.yaml{more}}}\n"
+    )
+
+
+def test_a_sample_of_zones(city, capsys):
+    path = city / "packages/travel/models/tour_destination.csv"
+    path.write_text(path.read_text().replace("size_homes,mid,1.0", "size_homes,mid,0.3"))
+    alone = body("tour_destination").replace("  - {rows: {tour_mode: b_cost}}\n", "")
+    alone += "  - {rows: {tour_destination: [size_jobs, size_homes]}, group: each}\n"
+    alone = alone.replace("tours.went}", "tours.went, sample: 6}")
+    ask(city, alone)
+    assert main(["lint", str(city), "--estimation", "modes"]) == 1
+    assert "needs the spec's sample: model to draw from" in capsys.readouterr().out
+    sampled(city, ", correction: false")
+    assert main(["estimate", "modes", str(city)]) == 0, capsys.readouterr()
+    said = capsys.readouterr().out
+    assert "a sample of 6 zones each" in said and "a sample of 6 draws each" in said and "correction: false" in said
+    folder = city / "runs/modes/estimation"
+    b = Bundle(folder / "tour_destination")
+    assert b.about["sample"] == {"draws": 6, "model": "tour_destination_sample.yaml"}
+    rows = pl.concat(b.parts())
+    per = rows.group_by(b.key).agg(n=pl.len(), chosen=pl.col("chosen").sum())
+    zones = len(cg.Project(estimation.survey(city, "modes").decl).model("tour_destination").alternatives)
+    assert per["chosen"].to_list() == [1] * b.choosers.height and per["n"].max() <= 7 < zones
+    # the utilities are those of every zone, and the correction
+    survey = cg.Project(estimation.survey(city, "modes").decl).model("tour_destination").utilities()
+    mine = b.utilities().rename({b.key: "key"}).with_columns(correction=rows["sample_correction"])
+    both = mine.join(survey, on=["key", "alternative"], how="inner", validate="1:1", suffix="_engine")
+    assert both.height == mine.height
+    np.testing.assert_allclose(both["utility"] - both["correction"], both["utility_engine"], rtol=0, atol=1e-12)
+    got = {r["coefficient"]: r for r in pl.read_csv(folder / "estimates.csv").iter_rows(named=True)}
+    homes = got["size_homes[mid]"]
+    assert abs(np.log(homes["value"] / 1.0)) < 3 * homes["standard_error"] / homes["value"]
+    assert abs(got["b_cbd"]["value"] - 0.3) < 3 * got["b_cbd"]["standard_error"]
+    lot = json.loads((folder / "fit.json").read_text())["fits"][0]["log_likelihood"]
+    assert lot["equal_shares"] < lot["now"] < lot["fitted"] < 0
+    assert (
+        "tour_destination is fitted to a sample of its zones: 6 draws a chooser" in (folder / "report.md").read_text()
+    )
+
+
+def test_a_zone_the_sample_model_never_draws(city, capsys):
+    sampled(city)
+    sampler = city / "packages/travel/models/tour_destination_sample.yaml"
+    sampler.write_text(SAMPLER + "availability: {zone: dest.is_cbd == 0}\n")
+    alone = body("tour_destination").replace("  - {rows: {tour_mode: b_cost}}\n", "")
+    ask(city, alone.replace("tours.went}", "tours.went, sample: 6}"))
+    assert main(["estimate", "modes", str(city), "--bundle-only"]) == 0
+    b = Bundle(city / "runs/modes/estimation/tour_destination")
+    out = pl.read_parquet(b.folder / "left_out.parquet")
+    assert out["reason"].unique().to_list() == [bundle.NEVER_DRAWN] and out.height > 10
+    assert not pl.concat(b.parts())["alternative"].is_in(out["observed"].cast(pl.Int64).unique().implode()).any()
+
+
 def test_a_size_whose_unit_is_not_held(city, capsys):
     sizes = "  - {rows: {tour_destination: size_jobs}, group: each}\n"
     alone = body("tour_destination").replace("  - {rows: {tour_mode: b_cost}}\n", "")

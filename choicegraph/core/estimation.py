@@ -8,6 +8,8 @@
       trip_mode_choice:
         observed: trips.survey_mode         # or another column of the table that chooses
         weight: trips.survey_weight         # an expansion weight; every chooser counts once without it
+      workplace_location:
+        sample: 200                         # fit to a sample of the zones, not to them all: 200 draws a chooser
 
 The survey is a project that `extends:` this one, with its own tables under `inputs:` (households, persons, tours and
 trips as the models read them) and a package.yaml of its own, which lists only the steps that make a column the
@@ -64,7 +66,9 @@ if TYPE_CHECKING:
 FOLDER = "estimations"
 FILE = "estimation.yaml"
 KEYS = ("description", "survey", "models", "parameters", "fixed", "min_choosers", "hold_size_unit")
-MODEL_KEYS = ("observed", "weight")
+COLUMN_KEYS = ("observed", "weight")
+MODEL_KEYS = (*COLUMN_KEYS, "sample")
+MANY_ROWS = 100_000_000  # choosers x zones, over which a sample is worth naming
 OUT = "estimation"  # runs/<name>/estimation/<model>/
 _NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*$")
 _COLUMN = re.compile(r"^(\w+)\.(\w+)$")
@@ -77,6 +81,7 @@ class Wanted:
     model: str  # the step's name, or <package>.<step>
     observed: str | None = None  # <table>.<column>
     weight: str | None = None
+    sample: int | None = None  # the draws each chooser makes of a destination model's zones, None: every zone
 
 
 @dataclass(frozen=True)
@@ -166,13 +171,18 @@ def _wanted(model: object, body: object, where: str) -> Wanted:
     if body is None:
         return Wanted(str(model))
     if not isinstance(body, dict):
-        raise SpecError(f"{at}: is a mapping of {' and '.join(MODEL_KEYS)}, or nothing")
+        raise SpecError(f"{at}: is a mapping of {', '.join(MODEL_KEYS)}, or nothing")
     for key, value in body.items():
         if key not in MODEL_KEYS:
             raise SpecError(f"{at}: no key {key!r}" + near(key, MODEL_KEYS, f"; it holds {', '.join(MODEL_KEYS)}"))
-        if not isinstance(value, str) or not _COLUMN.fullmatch(value):
+        if key == "sample":
+            if not isinstance(value, int) or isinstance(value, bool) or value < 1:
+                raise SpecError(
+                    f"{at}.sample: is how many zones each chooser draws, a whole number from 1; got {value!r}"
+                )
+        elif not isinstance(value, str) or not _COLUMN.fullmatch(value):
             raise SpecError(f"{at}.{key}: names a column as <table>.<column>, such as tours.survey_mode")
-    return Wanted(str(model), body.get("observed"), body.get("weight"))
+    return Wanted(str(model), body.get("observed"), body.get("weight"), body.get("sample"))
 
 
 # ---------------------------------------------------------------- the survey project
@@ -188,6 +198,7 @@ class Listed:
     observed: str  # the column of the choosers
     flag: str | None = None  # the alternative that True stands for in it
     weight: str | None = None
+    sample: int | None = None
 
     @property
     def node(self) -> str:
@@ -221,6 +232,7 @@ class Survey:
         for m in self.models:
             what = f"{m.choosers}.{m.observed}" + (f" (true: {m.flag})" if m.flag else "")
             weighted = f", weighted by {m.choosers}.{m.weight}" if m.weight else ""
+            weighted += f", a sample of {m.sample:,} zones each" if m.sample else ""
             out.append(f"  {m.model:<{width}}  observed: {what}{weighted}")
         if self.plan is not None:
             out += [
@@ -309,7 +321,7 @@ def _check(found: Survey, where: dict[str, tuple[str, str]]) -> None:
         package, label = where[w.model]
         try:
             m = _listed(project, w, package, label)
-            spec = project.model(f"{package}.{label}", shadow=None).spec
+            spec = project.model(f"{package}.{label}", sample=w.sample, shadow=None).spec
             if spec.sequence is not None:
                 raise SpecError(
                     f"{label} chooses in rounds, each seeing what the rounds before chose, and the bundle of such a "
@@ -323,6 +335,12 @@ def _check(found: Survey, where: dict[str, tuple[str, str]]) -> None:
                 found.notes.append(
                     f"{label}: its shadow prices are left out, so the fit takes each zone to have room for all who "
                     f"want it"
+                )
+            own = getattr(project.compiled(m.step)[0], "sample", None)
+            if own is not None and not own.correction:
+                found.notes.append(
+                    f"{label}: its sample: has correction: false, so a run counts what the sample model likes a second "
+                    f"time, which the fit does not: a run with the fitted values will not give the survey's zones"
                 )
             if spec.prepare is not None and spec.prepare.python:
                 found.notes.append(
@@ -392,7 +410,7 @@ def _listed(project: Project, w: Wanted, package: str, label: str) -> Listed:
             f"observed: {choosers}.<column>"
         )
     columns = {"observed": str(writes), "weight": None}
-    for key in MODEL_KEYS:
+    for key in COLUMN_KEYS:
         text = getattr(w, key)
         if text is None:
             continue
@@ -404,7 +422,7 @@ def _listed(project: Project, w: Wanted, package: str, label: str) -> Listed:
     assert observed is not None
     return Listed(
         label, package, step, pkg.steps.index(step), choosers, observed, flag if observed == writes else None,
-        columns["weight"],
+        columns["weight"], w.sample,
     )  # fmt: skip
 
 
@@ -446,7 +464,7 @@ def _columns_there(found: Survey, m: Listed, made: set[tuple[str, str]], project
 
 def _keys(est: Estimation, m: Listed) -> set[str]:
     w = next(w for w in est.models if w.model.rpartition(".")[2] == m.model)
-    return {k for k in MODEL_KEYS if getattr(w, k) is not None}
+    return {k for k in COLUMN_KEYS if getattr(w, k) is not None}
 
 
 def _columns(decl: ProjectDecl, table: str) -> set[str] | None:
@@ -586,7 +604,13 @@ def _write(
         "weight": f"{m.choosers}.{m.weight}" if m.weight else None,
         "logsums_with_fitted": after,
     }
-    call = project.model(f"{m.package}.{m.model}", shadow=None)
+    call = project.model(f"{m.package}.{m.model}", sample=m.sample, shadow=None)
+    own = getattr(project.compiled(m.step)[0], "sample", None)  # whether the model has one to draw from
+    if m.sample is None and own and (rows := call.choosers.height * len(call.alternatives)) > MANY_ROWS:
+        say(
+            f"{m.model}: {call.choosers.height:,} choosers over {len(call.alternatives):,} zones are {rows / 1e6:,.0f} "
+            f"million rows to write and to read at each step of the fit; sample: 200 under it fits it to a sample"
+        )
     written = replace(bundle.write(folder / m.model, call, _observed(project, m), m.flag, says), model=m.model)
     for line in written.lines():
         say(line)

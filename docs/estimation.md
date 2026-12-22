@@ -135,7 +135,7 @@ models:
 
 ### Destinations
 
-A destination model is fitted over every zone, whatever its `sample:` says, so no correction for a sample is needed. The
+A destination model is fitted over every zone, whatever its `sample:` says. The
 rows are read from the bundle's files at each step, so memory does not grow with the survey. With 1,454 zones, on 4 cores:
 
 | Tours | Bundle | Fit of 17 coefficients | Own memory of the command | Disk |
@@ -144,6 +144,49 @@ rows are read from the bundle's files at each step, so memory does not grow with
 | 29,824 | 37 s | 15 s | 1.1 GB | 352 MB |
 
 With 10 weights of the size among 29 coefficients, the fit of 7,312 tours takes 8 s.
+
+#### A sample of zones
+
+With tens of thousands of zones, every zone for every chooser is too much to write and read. Fit to a sample:
+
+```yaml
+models:
+  workplace_location:
+    sample: 200                     # draws for each chooser
+```
+
+Each chooser draws that many zones from the model's own [`sample:` model](models/spec.md#sampling-alternatives), and the
+zone they chose is put in. The utilities are corrected for the draws, so the coefficients are those of the choice among
+all the zones, not among the sample.
+
+Two simulated surveys, fitted on 4 cores (of a slower machine than the table above). The errors are the coefficients' standard errors, as a multiple of those with
+every zone (the median, and the largest):
+
+| Survey | Draws | Different zones | Bundle | Fit | Disk | Errors |
+| --- | --- | --- | --- | --- | --- | --- |
+| Bay Area: 1,454 zones, 7,312 tours, 17 coefficients | 30 | 24 | 5 s | 0.4 s | 5 MB | 1.02 (1.06) |
+| | 200 | 98 | 4 s | 0.9 s | 18 MB | 1.00 (1.01) |
+| | every zone | 1,454 | 22 s | 6 s | 80 MB | 1 |
+| San Diego's small example: 874 zones, 11,937 tours, 13 coefficients | 30 | 25 | 16 s | 1.5 s | 19 MB | 1.15 (1.48) |
+| | 200 | 109 | 62 s | 3.6 s | 62 MB | 1.03 (1.12) |
+| | every zone | 874 | 386 s | 9 s | 110 MB | 1 |
+| The same with 26 copies of each zone: 22,724 zones | 30 | 31 | 35 s | 2 s | 21 MB | |
+| | 200 | 186 | 160 s | 6 s | 91 MB | |
+
+All of them gave back the values the choices were simulated with, within about two standard errors. None took more than 1.2 GB of its
+own memory. In San Diego most of the time is the tour mode logsum, which is computed for the sampled zones only.
+
+- **The number is yours to pick**, and need not be the `size:` a run draws. More draws give smaller standard errors, up to
+  those of every zone; the standard errors in the report count what the sample leaves out.
+- **Draws are with replacement**, whatever `method:` the spec has. The likely zones are drawn several times, so 200 draws
+  give fewer than 200 zones.
+- **Log-likelihoods are of the choice among the sampled zones.** Compare them only between fits of the same sample. The same
+  survey and number of draws give the same sample, as long as the sample model's coefficients are the same.
+- **A run that draws few zones does not quite follow the model.** With 30 draws, 76% of San Diego's tours went to a zone
+  within a mile; by the same coefficients over every zone it is 80%. If a run misses the survey's distances though the fit
+  matches them, raise `size:` in the spec's `sample:`.
+- A chooser whose zone the sample model gives no chance is left out, and counted.
+- The spec needs a `sample:` model to draw from.
 
 **Shadow prices are left out**: a school or work location model is fitted as if each zone had room for all who want it.
 
@@ -213,6 +256,7 @@ A chooser is left out, and counted, when the model could not have made its choic
 | no alternative is available to them | |
 | the observed alternative is not available to them | the survey and the model disagree: a transit trip where the skims have no transit |
 | the observed alternative is switched off | the same, where the spec uses a -999 term |
+| the sample model gives the observed alternative no chance | the same, with [a sample of zones](#a-sample-of-zones) |
 
 `left_out.parquet` in each bundle names them. Many of one kind point at the spec, the skims or the coding.
 
@@ -232,7 +276,7 @@ your own:
 
 | File | A row per | Holds |
 | --- | --- | --- |
-| `utilities/*.parquet` | chooser and alternative it can choose | `chosen`, `fixed`, and a column per coefficient: what it multiplies |
+| `utilities/*.parquet` | chooser and alternative it can choose | `chosen`, `fixed`, and a column per coefficient: what it multiplies. With a sample of zones, `sample_correction` too, which `fixed` includes |
 | `choosers.parquet` | chooser | `observed`, `weight`, `household` and the columns the model reads |
 | `coefficients.csv` | value | the model's coefficients and constants, as they are now |
 | `parameters.parquet` | chooser | which row of `coefficients.csv` each coefficient reads (they may differ by purpose or income) |
@@ -262,4 +306,3 @@ of `logsums_with_fitted`, which were fitted before.
   bundle: they cannot be [called on their own](models/call.md) as a plain choice.
 - **Free hours.** Joint tour frequency and composition and non-mandatory tour frequency read the hours left free by the tours
   scheduled so far. The survey has every tour of the day, so these hours can come out shorter than in a run. Lint says so.
-- **A sample of zones** for a destination model, which systems of tens of thousands of zones need.

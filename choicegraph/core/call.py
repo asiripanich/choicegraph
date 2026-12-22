@@ -281,17 +281,29 @@ class ModelCall:
                 n = chunk_rows(self.compiled, self._prepared[0], rows, mb, **self._bind_kw)
         return cut(rows, n, None) or [rows]
 
-    def design(self, rows: pl.DataFrame) -> Iterator[BoundModel]:
+    def design(self, rows: pl.DataFrame, observed: np.ndarray) -> Iterator[BoundModel]:
         """The model on these of its chooser rows, bound with every term, a chunk at a time, for core.estimation: a
         chunk fits the step's chunk_mb with its design array (`BoundModel.X`) and the table made of it. A chooser with
-        no available alternative or a blank utility does not stop it (`BoundModel.stranded_error` says why)."""
+        no available alternative or a blank utility does not stop it (`BoundModel.stranded_error` says why).
+
+        observed: the place in `alternatives` of what each of them chose. A call with a sample of zones has it in each
+        chooser's sample (`BoundModel._with_observed`). The sample is not the one a run draws: choices made
+        in a run would be told by the same draws as the sample they are fitted to."""
         data, kw = self._prepared[0], {**self._bind_kw, "skip_stranded": True}
+        sampled = self.spec.sample is not None
+        if sampled:
+            kw["draws"] = self.project.streams.step(f"{self.spec.name}.estimation_sample")
         mb = self.project.step_chunk_mb(self.step) or DEFAULT_CHUNK_MB
         n = rows.height
         if n > 1:
             with self._skims_as_read(), opened():
-                n = chunk_rows(self.compiled, data, rows, mb, copies=3 * len(self.compiled.coef_names), **kw)
+                two = {"observed": observed[:2]} if sampled else {}  # chunk_rows binds the first two
+                n = chunk_rows(self.compiled, data, rows, mb, copies=3 * len(self.compiled.coef_names), **kw, **two)
+        done = 0
         for part in cut(rows, n, None):
+            if sampled:
+                kw["observed"] = observed[done : done + part.height]
+            done += part.height
             with self._skims_as_read(), opened():
                 bound = self.compiled.bind(data, part, **kw)
                 bound.utilities()
@@ -353,7 +365,7 @@ class ModelCall:
         table, name = self.spec.alternatives_table, self.spec.alternatives_from
         if name is None:
             return list(self.spec.alternative_names)
-        if self._replayed or self._streamed:
+        if self.entity is None:
             data, _, _ = self._prepared
             if table is not None:
                 return list(table[name])

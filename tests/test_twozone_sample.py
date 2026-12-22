@@ -133,6 +133,14 @@ def test_a_zone_worth_minus_infinity_counts_as_available(skims):
     assert (two.picks.sum(axis=1) == 23).all()
 
 
+def test_a_sample_to_fit_coefficients_to(skims):
+    """Draws with replacement whatever the spec says, and the zone each chooser chose once more."""
+    chosen = np.random.default_rng(1).integers(0, 24, 80)
+    two, full = both(place(cap=True), skims, observed=chosen)
+    same(two, full)
+    assert (two.picks.sum(axis=1) == 6).all() and (spread(two, two.picks)[np.arange(80), chosen] >= 1).all()
+
+
 def test_shadow_prices_are_drawn_with(skims):
     values = np.random.default_rng(6).normal(0, 1, (2, 24))
     values[0, 3] = values[1, 9:10] = -np.inf  # closed; zone 9 is alone in its large zone

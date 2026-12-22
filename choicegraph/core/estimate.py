@@ -774,6 +774,14 @@ def _report(found: Survey, lots: list[Lot], at: Plan, scenario: Path | None, fol
                 f"The logsum it reads has the new values of {', '.join(lot.after)}, fitted before it, also in the "
                 f"log-likelihood now. The standard errors take that logsum as known: its own error is not in them."
             ]
+        for m, drawn in ((m, says[m].get("sample")) for m in lot.models):
+            if drawn:
+                lines += [
+                    f"{m} is fitted to a sample of its zones: {drawn['draws']:,} draws a chooser from {drawn['model']}, and "
+                    f"the zone they chose. The utilities are corrected for the draws, and the standard errors "
+                    f"count what the sample leaves out. The log-likelihoods are of the choice among the sampled zones: "
+                    f"compare them only with those of the same sample."
+                ]
         spec = {n for m in lot.models for n in says[m]["logsums_of"]}
         if spec and not lot.after:
             lines += [f"The logsum of {', '.join(sorted(spec))} has the project's values."]

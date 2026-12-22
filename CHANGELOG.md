@@ -13,7 +13,8 @@ can change between releases, and no compatibility shims are kept.
   report with household-robust standard errors and a scenario; `--accept` makes it the project's own. `--bundle-only`
   writes the data and fits nothing. `choicegraph lint --estimation NAME` checks the files without data. Models are fitted
   in the order listed, a destination with the logsum of the tour mode values fitted before it. Destinations are fitted over
-  every zone, in memory that does not grow with the survey.
+  every zone, in memory that does not grow with the survey, or to a sample of zones for each chooser (`sample: 200`),
+  corrected for the draws, for regions with tens of thousands of zones.
 
 ### Changed
 
