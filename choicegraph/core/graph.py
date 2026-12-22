@@ -328,6 +328,7 @@ def _describe(
     flow: str | None = None,
     scenario: str | None = None,
 ) -> SystemGraph:
+    from .options import problems as option_problems
     from .project import check_scenario  # here to avoid an import cycle
     from .project_decl import ProjectDecl
 
@@ -335,6 +336,7 @@ def _describe(
     names = packages or pdecl.packages
     title = pdecl.name if set(names) == set(pdecl.packages) else f"{pdecl.name}: {', '.join(names)}"
     g = SystemGraph(title, [], list(names))
+    g.problems += option_problems(options or {}, pdecl)
     g.constants = pdecl.constants
     decl = Declarations(constants=pdecl.constants)
     for name in names:

@@ -112,7 +112,9 @@ from .reasons import (
 from .store import HOUSEHOLDS, World
 from .team import ALONE, OD_SUM, Team
 from .summaries import Summary, compute_all
-from .project_decl import KERNELS_OPTION, ProjectDecl, parse_kernels
+from .options import KERNELS_OPTION, REASONS_OPTION, SAVED_RUN_OPTION
+from .options import check as check_options
+from .project_decl import ProjectDecl, parse_kernels
 from .step_context import StepContext, _Prepare, handed, weighted
 
 if TYPE_CHECKING:
@@ -120,8 +122,6 @@ if TYPE_CHECKING:
     from .graph import SystemGraph
 
 KINDS = ("micro", "fractional")
-SAVED_RUN_OPTION = "outputs.saved_run"  # the run option that sets outputs: saved_run: for one run
-REASONS_OPTION = "log.reasons"  # the run option that sets log: reasons: for one run
 
 
 def _overlay_coefficients(model: ChoiceModel | EntityChoice | ExtensionModel, pkg: PackageDecl, spec_path: str) -> None:
@@ -245,6 +245,8 @@ class Project:
         graph: "SystemGraph | None" = None,  # describe() of this project when the caller has it: not made again
         **data_options,
     ):
+        if build:  # a saved run's options were checked when it ran
+            check_options(data_options, decl)
         self.decl = decl
         self.team = team  # the block this run is (core.team); ALONE for a run of every household in one process
         # where the run writes files while it runs (skim versions); runs/<run_id> by default (run_id: the run's name)
@@ -353,7 +355,14 @@ class Project:
         if self._graph is None:
             from .graph import describe  # here to avoid an import cycle
 
-            self._graph = describe(self.decl.root, self.packages, self.options, config=self.decl.config)
+            self._graph = describe(
+                self.decl.root,
+                self.packages,
+                {k: v for k, v in self.options.items() if k in self.data_options},
+                config=self.decl.config,
+                flow=self.decl.flow,
+                scenario=self.decl.scenario.name if self.decl.scenario else None,
+            )
         return self._graph
 
     @graph.setter
@@ -1674,11 +1683,16 @@ class Project:
 
 
 def open(  # noqa: A001
-    root: str | Path, packages: list[str] | None = None, scenario: str | None = None, **options
+    root: str | Path,
+    packages: list[str] | None = None,
+    scenario: str | None = None,
+    flow: str | None = None,
+    **options,
 ) -> Project:
     """Load a project folder: its packages, its data and an empty log. scenario: a file of scenarios/ to apply
-    (core.scenarios), as `run --scenario` does."""
-    return Project(ProjectDecl.load(root, scenario=scenario), packages, **options)
+    (core.scenarios), as `run --scenario` does. flow: which flow of run: to take, as `run --flow` does.
+    options: the project's own, as `run --option` gives them; one the project does not take is an error."""
+    return Project(ProjectDecl.load(root, flow=flow, scenario=scenario), packages, **options)
 
 
 class _LoopState:

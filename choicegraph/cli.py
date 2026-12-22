@@ -7,7 +7,7 @@ choicegraph lint    examples/mtc_small
 choicegraph config  examples/mtc_small                  # what project.yaml resolves to, and which file each value came from
 choicegraph compile examples/mtc_small                  # build the kernels the models need, before the runs
 choicegraph run     examples/mtc_small              # the run order in project.yaml; saved to examples/mtc_small/runs/base
-choicegraph run     examples/mtc_small --mode fractional --option segment_size=50
+choicegraph run     examples/mtc_small --mode fractional
 choicegraph new     my_project --from mtc              # a copy of the MTC starter (--extends: only your changes)
 choicegraph runs                                       # the saved runs of the project this folder is in
 choicegraph explain base tour_mode_choice --where household=72220
@@ -290,10 +290,13 @@ def cmd_lint(args) -> int:
 def cmd_config(args) -> int:
     """Print what project.yaml resolves to, and which file each value came from. Nothing is run or loaded."""
     from .core import extends
+    from .core.options import check as check_options
     from .core.project_decl import ProjectDecl
 
     decl = ProjectDecl.load(args.project, scenario=args.scenario)
-    rows = extends.config_rows(decl, option_pairs(args.option, "--option"))
+    options = option_pairs(args.option, "--option")
+    check_options(options, decl, "--option")
+    rows = extends.config_rows(decl, options)
     print(f"{decl.name}: {decl.root}" + (f" with {decl.scenario.label}" if decl.scenario else ""))
     for layer in decl.chain[1:]:
         print(f"extends {layer.label}: {layer.folder}")
@@ -518,7 +521,13 @@ def cmd_run(args) -> int:
         problems = describe(folder, None, flow=flow, scenario=scenario).problems
         graph = None
     else:
-        graph = describe(args.project, package_list(args.packages), flow=flow, scenario=args.scenario)
+        graph = describe(
+            args.project,
+            package_list(args.packages),
+            option_pairs(args.option, "--option"),
+            flow=flow,
+            scenario=args.scenario,
+        )
         problems = graph.problems
     if problems:
         print("lint found problems, so nothing was run:", *problems, sep="\n  - ")
