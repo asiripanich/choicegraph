@@ -7,7 +7,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from choicegraph.extend import ExtensionStep, SpecError, load_yaml
+from choicegraph.extend import ExtensionStep, SpecError, read_yaml
 
 from .roads import _check, assign_roads, transit_skim_names
 from .transit import assign_transit
@@ -23,7 +23,7 @@ def _classes(opts: dict, find: Callable[[str], Path | None], where: str) -> dict
     path = find(file)
     if path is None or not key:
         raise SpecError(f"{where}: classes: {classes!r} should name file.yaml#key in the package")
-    found = (load_yaml(path.read_text()) or {}).get(key)
+    found = (read_yaml(path) or {}).get(key)
     if found is None:
         raise SpecError(f"{where}: classes: {file} has no {key}:")
     return {**opts, "classes": found}

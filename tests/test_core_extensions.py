@@ -109,7 +109,7 @@ def test_use_step_checks_the_choosers_and_the_projects_keys(ext_project):
         _use_tour_mode(proj, ext, "models:\n  tour_mode: {choosers: tours}\n", extra),
     )
     for extra, says in (
-        ("    as: mode\n", "the extension's model says the rest"),
+        ("    as: mode\n", "as: unknown key 'as'; steps["),
         ("    with: {sample: 3}\n", "has no kind"),
     ):
         _use_tour_mode_again(extra)

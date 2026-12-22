@@ -1590,7 +1590,8 @@ class Project:
             if project._upto is None:
                 raise SpecError(
                     f"cannot resume {folder}: it is a finished run, with nothing left to run. "
-                    f"run_until(name, save=folder) saves a checkpoint to resume"
+                    f"Run the project with --checkpoint all to save checkpoints that a later run can start --from "
+                    f"(in Python, run_until(name, save=folder) saves one)"
                 )
             if project._upto[1]:
                 raise SpecError(

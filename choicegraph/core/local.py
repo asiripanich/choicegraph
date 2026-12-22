@@ -12,7 +12,7 @@ import difflib
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .._yaml import load_yaml
+from .._yaml import read_yaml
 from ..spec import SpecError
 
 FILE = "local.yaml"
@@ -32,7 +32,7 @@ def read(root: str | Path, known: dict | None = None) -> Local:
     path = root / FILE
     if not path.exists():
         return Local()
-    raw = load_yaml(path.read_text()) or {}
+    raw = read_yaml(path) or {}
     if not isinstance(raw, dict) or set(raw) - set(KEYS):
         extra = sorted(set(raw) - set(KEYS)) if isinstance(raw, dict) else [raw]
         raise SpecError(

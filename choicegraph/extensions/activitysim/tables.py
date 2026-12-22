@@ -15,7 +15,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from choicegraph.extend import ExtensionStep, Layout, SpecError, load_yaml, outputs
+from choicegraph.extend import ExtensionStep, Layout, SpecError, read_yaml, outputs
 
 TABLES = "models/write_tables.yaml"  # the step's file, as a model's spec is models/<model>.yaml
 
@@ -33,7 +33,7 @@ def _options(given: dict, find: Callable[[str], Path | None], where: str) -> dic
         path = find(raw)
         if path is None:
             raise SpecError(f"{where}: tables: {raw!r} is not a file of the package")
-        raw = load_yaml(path.read_text())
+        raw = read_yaml(path)
     form = given.get("format", outputs.FORMATS[0])
     if form not in outputs.FORMATS:
         raise SpecError(f"{where}: format: is {' or '.join(outputs.FORMATS)}, not {form!r}")

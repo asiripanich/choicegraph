@@ -50,6 +50,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, cast
 
+from ._near import near
 from .expressions import function_names
 
 if TYPE_CHECKING:
@@ -605,9 +606,9 @@ def take_kept(path: str | Path) -> int:
 
 
 def _load_spec(path: Path, filter: str | None, name: str | None) -> ChoiceModel:
-    from ._yaml import load_yaml
+    from ._yaml import read_yaml
 
-    raw = load_yaml(path.read_text())
+    raw = read_yaml(path)
     if filter is not None:
         own = raw.get("filter")
         raw = {**raw, "filter": f"({own}) and ({filter})" if own is not None else filter}
@@ -1872,7 +1873,9 @@ def _check_expr(body: ast.AST, where: str, text: str, nodes: list[ast.AST] | Non
             raise SpecError(f"{where}: a list of values is only allowed after 'in' and 'not in': {text!r}")
         if isinstance(node, ast.Call):
             if not isinstance(node.func, ast.Name) or node.func.id not in FUNCTIONS:
-                raise SpecError(f"{where}: unknown function in {text!r}; allowed: {sorted(FUNCTIONS)}")
+                name = ast.unparse(node.func)
+                hint = near(name, FUNCTIONS, f"; allowed: {sorted(FUNCTIONS)}")
+                raise SpecError(f"{where}: unknown function {name} in {text!r}{hint}")
             if node.keywords:
                 raise SpecError(f"{where}: keyword arguments are not allowed: {text!r}")
             allowed_names.add(id(node.func))

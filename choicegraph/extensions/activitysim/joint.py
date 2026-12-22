@@ -102,7 +102,7 @@ from choicegraph.extend import (
     compile_model,
     described,
     load_spec,
-    load_yaml,
+    read_yaml,
     logsumexp,
     obj,
     pick,
@@ -248,7 +248,7 @@ def _parse_option(raw, alts, where: str) -> GroupOption | None:
 
 def load_joint_spec(path: str | Path) -> JointSpec:
     path = Path(path)
-    spec = parse_joint_spec(load_yaml(path.read_text()))
+    spec = parse_joint_spec(read_yaml(path))
     if spec.coefficients:
         object.__setattr__(spec, "coefficients", str((path.parent / spec.coefficients).resolve()))
     return spec
