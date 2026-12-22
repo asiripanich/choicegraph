@@ -172,6 +172,8 @@ def test_the_report_sets_each_phase_against_its_estimate_and_names_the_figure_to
     said = "\n".join(lines)
     assert "shared 0.90 GB (" in said and "set by shared" in said
     assert "busiest block took 0.70 GB for 20,000 households" in said and "12.5 KB per household" in said
+    small = budget.report(pick, {"blocks": 0.3}, [0.3], [70])  # less than the figure for an empty process
+    assert "busiest block took 0.30 GB for 70 households" in small[-1] and "KB per household" not in small[-1]
     assert budget.report(None, {"shared": None, "blocks": None}, [], []) == []
 
 

@@ -24,16 +24,18 @@ process that started them) stops the run when they differ.
 
 from __future__ import annotations
 
+import logging
 import multiprocessing as mp
 import os
-import pickle
 import tempfile
-import traceback
+from collections.abc import Iterator
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field
 from multiprocessing.connection import Connection, wait
 from pathlib import Path
 
 from .. import _cores
+from . import failure
 from typing import Any, Callable
 
 
@@ -206,6 +208,43 @@ def take_specs(job: Job) -> None:
 
 
 # --------------------------------------------------------------------------- starting processes
+PLACE = "place"  # job.extra: the phase the processes run (shared phase; pass 2, shared phase), for the log and errors
+LOG = "log"  # job.extra: the run's run.log (core.runlog); None when the run is not saved
+
+
+def place_of(job: Job, rank: int = 0, size: int = 1) -> str:
+    """What the log and an error call process `rank` of `size` of a phase."""
+    name = job.extra.get(PLACE, "")
+    return name if size == 1 else f"{name}, process {rank + 1} of {size}".lstrip(", ")
+
+
+@contextmanager
+def reporting(conn: Connection, job: Job, place: str, show: logging.Logger | None) -> Iterator[None]:
+    """In a new process, around its work: its prints and steps go to the run's log, it tells the hub each step it
+    starts, and its error goes to the hub, with what is known of where it was raised, in place of being raised.
+    show: the logger of the steps' lines this process prints (progress.logger, the table; progress.console, a short line
+    a step); None: another process says them."""
+    from .progress import rows_to
+    from .runlog import logged, phase, terminal
+
+    path = job.extra.get(LOG)
+
+    def tell(at: tuple[str, int, int] | None) -> None:
+        conn.send(("at", "", at))
+
+    try:
+        with logged(path), phase(place, path, tell):
+            with rows_to(terminal(), log=show) if show is not None and not job.quiet else nullcontext():
+                yield
+    except BaseException as exc:  # noqa: BLE001 - reported to the hub, which raises it
+        try:
+            conn.send(("failed", *failure.packed(exc)))
+        except (OSError, BrokenPipeError):
+            pass
+    finally:
+        conn.close()
+
+
 THREAD_VARIABLES = ("POLARS_MAX_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")
 
 
@@ -236,14 +275,19 @@ def run_alone(job: Job, work: Callable[[int, int, Job, Team], Any], env: dict[st
             os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
     theirs.close()
     try:
-        try:
-            op, trace, value = mine.recv()
-        except EOFError:
-            proc.join(timeout=10)
-            raise TeamError(f"the process died (exit code {proc.exitcode}); it may have run out of memory") from None
-        if op == "failed":
-            raise value
-        return value
+        at = None  # the step the process is in
+        while True:
+            try:
+                op, what, value = mine.recv()
+            except EOFError:
+                proc.join(timeout=10)
+                raise failure.died("the process", proc.exitcode, place_of(job) or None, at) from None
+            if op == "at":
+                at = value
+            elif op == "failed":
+                raise failure.unpacked(what, value)
+            else:
+                return value
     finally:
         if proc.is_alive():
             proc.terminate()
@@ -252,20 +296,10 @@ def run_alone(job: Job, work: Callable[[int, int, Job, Team], Any], env: dict[st
 
 
 def _main(conn: Connection, job: Job, work) -> None:
-    try:
+    from .progress import logger
+
+    with reporting(conn, job, place_of(job), logger):
         conn.send(("done", "", work(0, 1, job, ALONE)))
-    except BaseException as exc:  # noqa: BLE001 - reported to the parent, which raises it
-        try:
-            pickle.loads(pickle.dumps(exc))
-            reported: BaseException = exc
-        except Exception:  # an error that cannot cross the pipe
-            reported = TeamError(f"{type(exc).__name__}: {exc}")
-        try:
-            conn.send(("failed", traceback.format_exc(), reported))
-        except (OSError, BrokenPipeError):
-            pass
-    finally:
-        conn.close()
 
 
 def run_team(
@@ -290,7 +324,7 @@ def run_team(
             procs.append(p)
         for k, v in before.items():
             os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
-        return _serve(conns, procs)
+        return _serve(conns, procs, [place_of(job, rank, size) for rank in range(size)])
     finally:
         for k, v in before.items():
             os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
@@ -304,25 +338,16 @@ def run_team(
 
 
 def _member_main(rank: int, size: int, conn: Connection, skipped, job: Job, work) -> None:
-    team = _Member(rank, size, conn, skipped)
-    try:
-        conn.send(("done", "", work(rank, size, job, team)))
-    except BaseException as exc:  # noqa: BLE001 - reported to the hub, which raises it
-        try:
-            pickle.loads(pickle.dumps(exc))
-            reported: BaseException = exc
-        except Exception:  # an error that cannot cross the pipe
-            reported = TeamError(f"{type(exc).__name__}: {exc}")
-        try:
-            conn.send(("failed", traceback.format_exc(), reported))
-        except (OSError, BrokenPipeError):
-            pass
-    finally:
-        conn.close()
+    from .progress import logger
+
+    # one process says its steps on the console: they are every process's steps
+    with reporting(conn, job, place_of(job, rank, size), logger if rank == 0 else None):
+        conn.send(("done", "", work(rank, size, job, _Member(rank, size, conn, skipped))))
 
 
-def _serve(conns: list[Connection], procs) -> list:
+def _serve(conns: list[Connection], procs, places: list[str]) -> list:
     size = len(conns)
+    at: dict[int, tuple[str, int, int] | None] = {}  # the step each process is in
     results: dict[int, Any] = {}
     waiting: dict[int, tuple[str, str, Any]] = {}
     alive = set(range(size))
@@ -343,12 +368,15 @@ def _serve(conns: list[Connection], procs) -> list:
             if op == "done":
                 results[rank] = value
                 alive.discard(rank)
+            elif op == "at":
+                at[rank] = value
             elif op == "failed":
                 _stop_all(conns, alive - {rank}, f"process {rank} stopped")
-                raise value
+                raise failure.unpacked(what, value)
             elif op == "died":
                 _stop_all(conns, alive - {rank}, f"process {rank} died")
-                raise TeamError(f"process {rank} died (exit code {proc.exitcode}); it may have run out of memory")
+                proc.join(timeout=10)
+                raise failure.died(f"process {rank}", proc.exitcode, places[rank], at.get(rank))
             else:
                 waiting[rank] = (op, what, value)
         if waiting and len(waiting) == len(alive) and len(alive) == size:
