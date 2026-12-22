@@ -22,6 +22,8 @@ can change between releases, and no compatibility shims are kept.
 - A run stops when a missing value decides whether an alternative is available (`not (x > 0)` counted a blank as available),
   and names the rule and the value. `isnull()` or a guard settles it; an empty link in a comparison means "none".
 - Poisson samples (explicit error terms) and samples with shadow prices are drawn in the compiled sample kernel.
+- `examples/mtc_region/build.py --shadow-pricing [METHOD]` runs the region loop with shadow prices for school and work
+  places, found with `expected` (the default), `simulation` or `daysim`.
 
 ## 0.1.0 (2026-12-18)
 

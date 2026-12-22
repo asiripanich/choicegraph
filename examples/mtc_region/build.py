@@ -1,6 +1,6 @@
 """Build the full-region MTC example: its data, its road network and its project folder.
 
-    python examples/mtc_region/build.py WORK [--households 50000] [--transit] [--cache DIR]
+    python examples/mtc_region/build.py WORK [--households 50000] [--transit] [--shadow-pricing [METHOD]] [--cache DIR]
     choicegraph run WORK/project --out WORK/run
 
 The data are ActivitySim's prototype_mtc_full example (1,454 zones, 2.8 million households,
@@ -12,6 +12,8 @@ one sampled household to explain, and a limit on the loop's passes. Its run: is 
 (a project's run: replaces its parent's whole), and its one package file is the loop's aequilibrae package with the scale set,
 so that the models and the loop stay the ones mtc_small has. Transit is opt-in (--transit): without it the
 road assignments skim no transit lines (the models read the input transit skims) and no riders are put on the lines.
+Shadow pricing is opt-in too (--shadow-pricing, or --shadow-pricing METHOD): without it school and work place location
+send people to zones whatever their school places and jobs, as mtc_small does.
 """
 
 from __future__ import annotations
@@ -29,6 +31,15 @@ ROOT = HERE.parents[1]
 LOOP = ROOT / "examples" / "mtc_small"
 BENCH = ROOT / "benchmarks" / "aequilibrae"
 DEFAULT_HOUSEHOLDS = 50_000
+LOCATIONS = ("activitysim.school_location", "activitysim.workplace_location")
+# How school and work place location find their shadow prices, by method: what each says of the MTC starter's
+# settings, which stay where it says nothing (null takes one out: expected has no fail_threshold, and rounds of its
+# own). ctramp is left out: it needs size terms of log(1 + supply), which the MTC models do not have
+SHADOW_PRICING: dict[str, dict] = {
+    "expected": {"method": "expected", "max_iterations": None, "fail_threshold": None},
+    "simulation": {"method": "simulation"},
+    "daysim": {"method": "daysim"},
+}
 DEFAULT_PASSES = 10  # the loop example's own limit: it stops sooner when the car trips settle
 
 
@@ -44,6 +55,7 @@ def make_project(
     chunk_mb: int = 256,
     explain: int | None = None,
     transit: bool = False,
+    shadow_pricing: str | None = None,
 ) -> Path:
     """A project in `out` that extends the loop example: its one file, project.yaml, sets the data, links
     and skims folders, scales the trips the roads take by `scale` (steps:), and has the loop's run:, stopping at
@@ -52,7 +64,8 @@ def make_project(
     The loop stops at `passes` if under 1% of the car trips haven't moved by then. `explain` is a household
     whose reasons the run keeps for `choicegraph explain` (none by default). Transit is left out unless
     `transit`: the skims of the lines each pass add close to 4 minutes a pass on 4 cores, so by default the
-    models read the input transit skims and no riders are put on the lines."""
+    models read the input transit skims and no riders are put on the lines. `shadow_pricing` is the method (one of
+    SHADOW_PRICING) that school and work place location find their prices with; None runs them without."""
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
     top = {
@@ -70,6 +83,9 @@ def make_project(
         "log": {"reasons": {"households": [explain]} if explain is not None else "none"},
         "chunk_mb": chunk_mb,  # 1,454 zones need smaller parts than 25
     }
+    if shadow_pricing is not None:
+        if shadow_pricing not in SHADOW_PRICING:
+            raise SystemExit(f"shadow pricing method {shadow_pricing!r}: choose one of {', '.join(SHADOW_PRICING)}")
     run = yaml.safe_load((loop / "project.yaml").read_text())["run"]
     loops = [e["loop"] for e in run if isinstance(e, dict) and "loop" in e]
     if len(loops) != 1:
@@ -88,6 +104,8 @@ def make_project(
             "aequilibrae.od_matrices.transit_trips": None,
             "aequilibrae.transit_assign": None,
         }
+    if shadow_pricing is not None:  # the loop example's own steps: turns the starter's off for these two
+        top["steps"].update({step: {"shadow_pricing": dict(SHADOW_PRICING[shadow_pricing])} for step in LOCATIONS})
     (out / "project.yaml").write_text(yaml.safe_dump(top, sort_keys=False))
     return out
 
@@ -121,6 +139,15 @@ def main() -> None:
         help="skim the transit lines each pass and assign the riders after the loop "
         "(close to 4 minutes more a pass on 4 cores; without it the models read the input transit skims)",
     )
+    cli.add_argument(
+        "--shadow-pricing",
+        nargs="?",
+        const="expected",
+        choices=list(SHADOW_PRICING),
+        metavar="METHOD",
+        help="hold each zone's pupils and workers to its school places and jobs, with this method: "
+        f"{', '.join(SHADOW_PRICING)} (default expected; README.md compares them)",
+    )
     cli.add_argument("--cache", type=Path, help="where the downloads go and stay (default WORK/cache)")
     args = cli.parse_args()
     work = args.work.resolve()
@@ -145,7 +172,15 @@ def main() -> None:
     scale = everyone / n_households  # each household's trips stand for this many households'
     explain = args.explain if args.explain is not None else example_household(data)
     project = make_project(
-        work / "project", data, links, work / "skims", scale, passes=args.passes, explain=explain, transit=args.transit
+        work / "project",
+        data,
+        links,
+        work / "skims",
+        scale,
+        passes=args.passes,
+        explain=explain,
+        transit=args.transit,
+        shadow_pricing=args.shadow_pricing,
     )
     print(f"{n_households:,} households with {n_persons:,} people; their trips are scaled by {scale:.4g}")
     print(f"the run keeps the reasons of household {explain} (`choicegraph explain`)")

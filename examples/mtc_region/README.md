@@ -15,6 +15,9 @@ Transit is opt-in: add `--transit` to `build.py` to skim the transit lines each 
 and put the riders on the lines after the loop, as `mtc_small` does. It adds close to 4 minutes a pass on 4 cores,
 so without it the models read the input transit skims and no riders are assigned.
 
+Shadow pricing is opt-in too: add `--shadow-pricing` to hold each zone's workers and pupils to its jobs and school
+places ([figures below](#with-shadow-pricing)). Without it the loop is `mtc_small`'s.
+
 `build.py` downloads and checks the data (a download that stops goes on from where it
 stopped), draws the sample, builds the road and transit network tables and writes `WORK/project`: a project
 that `extends:` `examples/mtc_small` and holds only the changes below (all in its project.yaml). The first run also turns the 733 MB skims
@@ -42,6 +45,29 @@ Nothing bigger than 50,000 households was run with the loop: with `--households 
 with the population, so that run belongs on a machine with much more than 16 GB. [docs/mtc-loop.md](../../docs/mtc-loop.md)
 walks through this run with its output, and `docs/capture_mtc_loop.py WORK OUT_DIR` captures it again.
 
+## With shadow pricing
+
+`--shadow-pricing` runs school and work place location with the [`expected`](../../docs/models/shadow-pricing.md) method,
+which balances the chances of the choices, not the choices made. `--shadow-pricing simulation` and
+`--shadow-pricing daysim` run ActivitySim's methods with the starter's settings (`ctramp` needs size terms the MTC models
+do not have). Measured on a 4-core cloud machine, 2026-12-22, 50,000 households, at most 10 passes, one run each:
+
+| shadow pricing | passes | car trips moved in the last pass | run time | workers in the wrong zone | fullest zone |
+| --- | --- | --- | --- | --- | --- |
+| none (default) | 4 | 0.66% | 470 s | 10.1% | 1.9 times its jobs |
+| `expected` | 4 | 0.89% | 440 s | 4.9% | 1.6 times |
+| `simulation` | 10, not settled | 3.59% | 1,708 s | 2.3% | 9.3 times |
+| `daysim` | 10, not settled | 5.55% | 1,235 s | 2.1% | 1.6 times |
+
+"Workers in the wrong zone" is the share who would have to move for every zone to have its share of the jobs, and
+"fullest zone" compares a zone's workers with that share, among the zones due 20 workers or more. Chance alone puts 4.8%
+of these 69,795 workers in the wrong zone, so `expected` leaves about what chance leaves.
+
+`simulation` and `daysim` fit the workers drawn, chance included, so they come closer to the totals. In the loop that
+costs the convergence: 4 to 6% of the car trips still moved after every pass from the seventh on, against the loop's rule
+of 1%. `simulation` also closes zones as they fill, and the zones left open on a sample take the rest, here up to 9 times
+their share, with 18% more vehicle hours on the roads than without prices.
+
 ## What differs from mtc_small
 
 `build.py` writes a project that extends `examples/mtc_small` and changes only these (so the models, the loop and
@@ -51,12 +77,12 @@ anything done to them there carry over; `choicegraph lint WORK/project` lists th
 | --- | --- |
 | `project.yaml` | the `data_dir`, `links`, `transit_segments`, `walk_links` and `skim_store` options point into `WORK` (the defaults are `inputs/`, `inputs/network/` and `inputs/skims/base`); `log:` keeps the reasons of one sampled household (`--explain` picks it; household 72220 is the 25-zone example's) |
 | `project.yaml` | `steps:`: the road and transit assignments' `scale:` is every household of the region over the sample (2.87 million over 50,000 is 57.5, no invented traffic); without `--transit`, the road assignments' `transit:` and the `transit` stage are left out |
+| `project.yaml` | with `--shadow-pricing` only: `steps:` gives the two location models the method |
 | `project.yaml` | `run:` is the loop example's, with the loop's `max_iterations` set to `--passes` (and, without `--transit`, no `aequilibrae.transit`) |
 
 The 25-zone example scales its traffic by 120 to fill its roads. Here the sample stands for
 the whole region, so nothing is invented. Trucks, commercial vehicles and trips from outside
 the region are still missing (`benchmarks/aequilibrae/README.md`).
 
-The location models run without shadow pricing, as in mtc_small: on a sample, the simulation
-method closes most zones and the last open ones fill (30,000 households put 10 to 15 times
-their share of jobs in two zones near Gilroy).
+The location models run without shadow pricing, as in mtc_small, unless you ask for it
+([With shadow pricing](#with-shadow-pricing)).

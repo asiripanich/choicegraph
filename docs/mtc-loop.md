@@ -334,8 +334,10 @@ seconds); the pages of the guide that show its YAML say so.
   have run on all 2.9 million in under 12 GB, in blocks
   ([figures](performance.md#less-memory-say-how-much-you-have)); `--memory` keeps a run of this example inside a budget
   the same way, pass by pass. Scenarios on one machine read the one skim store, so each adds only its own few GB.
-- **School and workplace location run without shadow pricing.** On a sample the method closes most zones for good, and
-  the last open ones fill: 30,000 households put 10 to 15 times their share of jobs in two zones near Gilroy.
+- **School and workplace location run without shadow pricing** unless `build.py` is given `--shadow-pricing`. With it the
+  loop still settles in four passes, and zones get the workers and pupils they have room for. ActivitySim's methods can be
+  named instead, but on a sample the loop does not settle with them
+  ([figures](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_region#with-shadow-pricing)).
 - **Trucks, commercial vehicles and trips from outside the region are left out**, and the roads use MTC's 2015
   network with one `bpr` delay curve (MTC uses Akcelik's off the freeways).
 
