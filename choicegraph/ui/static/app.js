@@ -670,7 +670,7 @@ function RunScreen({ project, order, open }) {
       ${!data ? html`<p class="muted">Reading…</p>` : data.runs.length ? html`<ul class="saved">${data.runs.map((r) => html`<li>
         <div><span class="mono">${r.name}</span> <span class=${`chip small ${r.status === "finished" ? "good" : r.status === "running" ? "" : "bad"}`}>${r.status}</span></div>
         <div class="muted small">${[r.started && r.started.replace("T", " ").slice(0, 16), r.seconds != null && `${fmtSeconds(r.seconds)}`,
-          r.peak_gb != null && `${r.peak_gb} GB peak`, `${r.mb} MB`].filter(Boolean).join(" · ")}</div>
+          r.peak_gb != null && `${r.peak_gb} GB peak`, r.mb != null && `${r.mb} MB`].filter(Boolean).join(" · ")}</div>
         ${r.message ? html`<div class="muted small">${r.message}</div>` : null}
       </li>`)}</ul>` : html`<p class="muted">No saved runs yet.</p>`}
       <p class="muted">These are the folders under <span class="mono">runs/</span>, as <span class="mono">choicegraph runs</span> lists them. Open one on the Results screen, or compare two.</p>

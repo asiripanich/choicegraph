@@ -60,6 +60,7 @@ def test_runs_with_different_seeds_are_compared_only_when_asked_anyway(two):
     assert v["anyway"] and "seed 8" in v["told"][0] and v["summaries"]
 
 
+@pytest.mark.slow  # a process for each seed
 def test_a_run_of_several_seeds_lists_each_seeds_run(two):
     assert main(["run", str(two.root), "--name", "often", "--seeds", "2", *OPT]) == 0
     rows = {r["name"]: r for r in two.runs()["runs"]}
