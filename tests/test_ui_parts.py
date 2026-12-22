@@ -114,8 +114,9 @@ def test_a_prepared_column_of_the_same_name_reads_the_tables_own(tmp_path):
     declared = Declarations(entities={"persons": EntityDecl("persons", "person_id", {}, {"age": "2020 - born"})})
 
     def ask(given):
-        view.explain(Names(view.raw, view.parts, tokens, declared, {}, {}, {}, "persons", given))
-        return view.names
+        names = Names(view.raw, view.parts, tokens, declared, {}, {}, {}, "persons", given)
+        view.explain(names)
+        return names.json()
 
     names = ask(None)
     old = next(p for p in view.parts if p.name == "old")

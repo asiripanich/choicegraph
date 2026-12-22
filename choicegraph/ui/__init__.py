@@ -6,9 +6,17 @@ is a face on it, and nothing can be done only in the app.
 
     server.py     the HTTP server on 127.0.0.1: a token on every request, JSON in and out, the static files
     workspace.py  what the screens show: the run order, a step, its model, whether it fits
-    model.py      a model spec read for the editor: its terms with their lines and tokens, its coefficient rows
-    edits.py      the edits to a spec's terms and a CSV's rows, the copy of a starter's file, undo
+    model.py      a model spec read for the page: its terms with their lines and tokens, its coefficient rows
+    parts.py      the rest of a spec (attributes, availability, nests, prepared columns), and what a name in it is
+    sheet.py      the model as one table: its columns, its rows, and which number stands in each cell
+    hours.py      which hours a term of a schedule holds for
+    page.py       a step's sentence, what it reads and writes, its settings
+    words.py      plain words for names: words.yaml of an extension, else made from the name
+    edits.py      the edits to a spec's terms and a CSV's rows, the copy of a starter's file, what the app wrote
     step_edits.py a step's settings and place: a line of steps: in project.yaml, or its own package.yaml in place
+    files.py      files as they are written: line ends, marks, and lines that others changed since
+    changes.py    what differs between two versions of a file, one number or entry at a time, and taking it back
+    history.py    what the project changes in each step: undo one, revert a model or all, bring it back
     runner.py     starting, watching and stopping `choicegraph run` from the app (progress.jsonl, run.json)
     results.py    one saved run (steps, summaries, what is stale), or two side by side as `choicegraph compare`
     static/       the page: plain ES modules and vendored Preact + htm, no build step

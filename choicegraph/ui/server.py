@@ -6,12 +6,12 @@
     GET /api/steps           the run order
     GET /api/step?id=&file=  one step and its model (file: another spec the step reads)
     GET /api/signature       changes when a file of the project changes; the page asks every two seconds
-    GET /api/changes         every file the app has written since it started, as -/+ lines
+    GET /api/changes         what the project changes in its models and steps, one change at a time (history.py)
     GET /api/runs            the saved runs, the scenarios, and the run the app started (runner.py)
     GET /api/run?name=       one saved run: its steps, its summaries, what an edit made stale (results.py)
     GET /api/compare?base=&scenario=   (&anyway=1 for runs of different households or seeds) two saved runs side by side, as `choicegraph compare` (POST: also save them)
     POST /api/edit           one edit of a model's files: {step, file, op, ...} (edits.py); answers the step again
-    POST /api/undo           take the last edit back ({"all": true}: every edit); changes made outside the app stay
+    POST /api/undo           take changes back: {items: [ids]}, {step}, {all: true}, {bring_back: true}
     POST /api/run            start `choicegraph run` ({name, flow, scenario, memory, workers}; replace: the name of a
                              saved run it may replace); POST /api/stop stops it
 
@@ -170,7 +170,7 @@ class Handler(BaseHTTPRequestHandler):
                     ws.edit(str(body.get("step", "")), body.get("file") or None, str(body.get("op")), args)
                 )
             if route == "/api/undo":
-                return self._json(ws.undo(everything=bool(body.get("all"))))
+                return self._json(ws.undo(body))
             if route == "/api/run":
                 return self._json(ws.runner.start(body))
             if route == "/api/stop":

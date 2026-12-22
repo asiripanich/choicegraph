@@ -23,7 +23,12 @@ def ws(tmp_path):
 
 def set_cost(ws: Workspace, value: str) -> dict:
     row = next(r for r in ws.step(STEP)["model"]["rows"] if r["name"] == "b_cost")
-    return ws.edit(STEP, None, "set_cell", {"line": row["line"], "expect": "b_cost", "values": {"value": value}})
+    return ws.edit(
+        STEP,
+        None,
+        "set_cells",
+        {"cells": [{"line": row["line"], "expect": "b_cost", "column": "value", "value": value}]},
+    )
 
 
 @pytest.mark.parametrize("mark", ["", files.MARK])
@@ -36,10 +41,10 @@ def test_an_edit_changes_one_line_of_the_file_whatever_its_line_ends_and_mark(ws
     now = path.read_bytes()
     assert [a != b for a, b in zip(was.split(b"\n"), now.split(b"\n"), strict=True)].count(True) == 1
     assert now.count(b"\r\n") == was.count(b"\r\n") and now.startswith(mark.encode())
-    assert [d["sign"] for d in got["changes"][0]["lines"]] == ["-", "+"]
+    assert got["changes"]["total"] == 1
     assert all(r["name"] for r in got["step"]["model"]["rows"])  # the mark is not part of the first column's name
     assert not any(t["missing"] for t in got["step"]["model"]["terms"])
-    ws.undo()
+    ws.undo({"all": True})
     assert path.read_bytes() == was
 
 
@@ -65,8 +70,8 @@ def test_a_bracket_inside_quoted_text_is_text():
 
 def test_a_rows_other_cells_stay_as_they_were_written():
     text = 'name,index,value,a,note\nx,"",1,"","a, b"\n'
-    assert edit_rows(text, "set_cell", 2, "x", {"value": "2"}) == 'name,index,value,a,note\nx,"",2,"","a, b"\n'
-    assert edit_rows(text, "set_cell", 2, "x", {"b": "3"}) == 'name,index,value,a,b,note\nx,"",1,"",3,"a, b"\n'
+    assert edit_rows(text, "set_cells", 2, "x", {"value": "2"}) == 'name,index,value,a,note\nx,"",2,"","a, b"\n'
+    assert edit_rows(text, "set_cells", 2, "x", {"b": "3"}) == 'name,index,value,a,b,note\nx,"",1,"",3,"a, b"\n'
 
 
 def test_undo_takes_back_the_apps_lines_and_keeps_a_row_added_by_hand(ws):
@@ -74,28 +79,29 @@ def test_undo_takes_back_the_apps_lines_and_keeps_a_row_added_by_hand(ws):
     was = path.read_text()
     set_cost(ws, "-9")
     path.write_text(path.read_text() + "b_hand,,1,,,\n")
-    assert ws.undo()["changes"] == []  # what is left is the person's, not the app's
+    assert ws.undo({"all": True})["changes"]["total"] == 0  # what is left is the person's, not the app's
     assert path.read_text() == was + "b_hand,,1,,,\n"
 
     set_cost(ws, "-9")
     set_cost(ws, "-8")
     path.write_text(path.read_text() + "b_hand2,,1,,,\n")
-    got = ws.undo(everything=True)
-    assert path.read_text() == was + "b_hand,,1,,,\nb_hand2,,1,,,\n" and got["kept"] == []
+    ws.undo({"all": True})
+    assert path.read_text() == was + "b_hand,,1,,,\nb_hand2,,1,,,\n"
 
 
-def test_undo_is_refused_when_the_same_line_was_changed_by_hand(ws):
+def test_a_change_undone_from_an_old_list_is_refused_and_a_number_changed_again_by_hand_goes_back_too(ws):
     path = ws.root / CSV
+    was = path.read_text()
+    (item,) = set_cost(ws, "-9")["changes"]["groups"][0]["items"]
+    path.write_text(was)
+    with pytest.raises(EditError, match="not there any more"):
+        ws.undo({"items": [item["id"]]})
     set_cost(ws, "-9")
-    text = path.read_text().replace("-9", "-7")
-    path.write_text(text)
-    with pytest.raises(EditError, match="changed outside the app since this edit"):
-        ws.undo()
-    got = ws.undo(everything=True)
-    assert path.read_text() == text and len(got["kept"]) == 1 and got["undone"] == []
-    path.unlink()
-    with pytest.raises(EditError, match="deleted outside the app"):
-        ws.undo()
+    path.write_text(path.read_text().replace("-9", "-7"))
+    (item,) = ws.changes()["groups"][0]["items"]
+    assert (item["was"], item["now"]) == ("-0.35", "-7")  # what the file held before the app wrote it
+    ws.undo({"items": [item["id"]]})
+    assert path.read_text() == was
 
 
 def test_an_undo_that_would_leave_a_yaml_line_without_its_parent_is_refused():
@@ -114,7 +120,7 @@ def test_a_copy_edited_by_hand_stays_when_the_edit_that_made_it_is_undone(tmp_pa
     set_cost(ws, "-9")
     copy = child / CSV
     copy.write_text(copy.read_text() + "b_hand,,1,,,\n")
-    ws.undo()
+    ws.undo({"all": True, "made_here": True})
     assert copy.read_text() == (tmp_path / "city" / CSV).read_text() + "b_hand,,1,,,\n"
 
 
@@ -123,9 +129,8 @@ def test_edits_sent_at_once_are_all_kept(ws):
     assert len(rows) > 1
 
     def one(k: int) -> None:
-        ws.edit(
-            STEP, None, "set_cell", {"line": rows[k]["line"], "expect": rows[k]["key"], "values": {"value": f"{k}.5"}}
-        )
+        cell = {"line": rows[k]["line"], "expect": rows[k]["key"], "column": "value", "value": f"{k}.5"}
+        ws.edit(STEP, None, "set_cells", {"cells": [cell]})
 
     threads = [threading.Thread(target=one, args=(k,)) for k in range(len(rows))]
     for t in threads:

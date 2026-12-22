@@ -419,3 +419,99 @@ def set_file_with(text: str, new: dict | None) -> str:
         tail = _comment(lines[first - 1], old) if first == last else ""
         lines[first - 1 : last] = [f"with: {flow(new)}{tail}\n"] if new else []
     return _check(_join(lines, text), raw, "with", new or None)
+
+
+# ---------------------------------------------------------------------- one entry of a spec
+BODY = ("attributes", "availability", "utilities", "utility", "probabilities", "interactions", "classes", "nests")
+
+
+def set_value(text: str, path: tuple[str, ...], value: object) -> str:
+    """A spec's text with the entry at `path` set to value, or taken out (None). Only the lines of the entry change;
+    one inside a mapping written on one line changes that line. A key above it that is not there is added, before the
+    spec's body."""
+    raw = load_yaml(text) or {}
+    if not isinstance(raw, dict) or not path:
+        raise EditError("the file is not a mapping")
+    want = with_value(raw, path, value)
+    if want == raw:
+        return text
+    lines = _lines(text)
+    node: Any = yaml.compose(text)
+    depth, held, new = 0, raw, want  # down to the last mapping written as a block
+    while True:
+        found = next((v for k, v in node.value if str(k.value) == path[depth]), None)
+        inside = isinstance(found, yaml.MappingNode) and not found.flow_style and depth + 1 < len(path)
+        if not inside or path[depth] not in new:
+            break
+        node, held, new, depth = found, held[path[depth]], new[path[depth]], depth + 1
+    key = path[depth]
+    kids = _children(text, path[:depth])
+    indent = " " * node.value[0][0].start_mark.column if node.value else ""
+    if key in new:
+        line = f"{indent}{key}: {flow(new[key])}"
+        if isinstance(new[key], dict) and key not in held:  # a new key above it: as a block
+            line = "\n".join(f"{indent}{s}" for s in _block({key: new[key]}))
+        if key in kids:
+            first, last = kids[key]
+            tail = _comment(lines[first - 1], held[key], f"{key}:") if first == last else ""
+            lines[first - 1 : last] = [f"{line}{tail}\n"]
+        else:
+            body = [first for name, (first, _) in kids.items() if name in BODY] if depth == 0 else []
+            at = min(body) - 1 if body else max((last for _, last in kids.values()), default=len(lines))
+            while body and at and lines[at - 1].lstrip().startswith("#"):  # its comment stays with the body
+                at -= 1
+            if at and not lines[at - 1].endswith("\n"):
+                lines[at - 1] += "\n"
+            lines[at:at] = [f"{line}\n"]
+    else:
+        first, last = kids[key]
+        del lines[first - 1 : last]
+    out = _join(lines, text)
+    try:
+        got = load_yaml(out) or {}
+    except yaml.YAMLError:
+        got = None
+    if got != want:
+        raise EditError("the edit did not read back as meant; nothing was written")
+    return out
+
+
+def entry_value(text: str, words: bool) -> object:
+    """What an entry is set to: None to take it out, the YAML the text reads as, or, for a formula (words), the text
+    itself unless it is a number or a truth value."""
+    if not text.strip():
+        return None
+    if words:
+        try:
+            value = yaml.safe_load(text)
+        except yaml.YAMLError:
+            return text.strip()
+        return value if isinstance(value, (bool, int, float)) else " ".join(text.split())
+    return parse_value(text)
+
+
+def _block(value: dict) -> list[str]:
+    out: list[str] = []
+    for k, v in value.items():
+        if isinstance(v, dict) and v:
+            out += [f"{k}:", *(f"  {s}" for s in _block(v))]
+        else:
+            out.append(f"{k}: {flow(v)}")
+    return out
+
+
+def with_value(raw: Any, path: tuple[str, ...], value: object) -> dict:
+    """raw with the entry at path set, or taken out with the mappings it leaves empty."""
+    out = dict(raw) if isinstance(raw, dict) else {}
+    key = next((k for k in out if str(k) == path[0]), path[0])
+    if len(path) > 1:
+        below = with_value(out.get(key), path[1:], value)
+        if below or value is not None:
+            out[key] = below
+        else:
+            out.pop(key, None)
+    elif value is None:
+        out.pop(key, None)
+    else:
+        out[key] = value
+    return out

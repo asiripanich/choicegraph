@@ -8,36 +8,60 @@ choicegraph ui: /home/you/choicegraph/examples/mtc_small
 open http://127.0.0.1:52817/?token=...
 ```
 
-`choicegraph ui` opens the project in your browser: every step in run order on the left, the open model's
-utilities and coefficients in the middle, and whether the step fits and what your edits wrote on the right.
+`choicegraph ui` opens the project in your browser: every step in run order on the left, and the open step on the
+rest of the page.
 
-![choicegraph ui with auto_ownership open: a coefficient picked in the utilities lights up its row](ui.png)
+![choicegraph ui with tour_mode_choice open: a row for each term, a column for each mode, and one term open](ui.png)
 
-- **Utilities** are coloured: coefficients, data columns, constants, functions, numbers and text.
-- **Click a coefficient**, in a term or in the coefficients list, and its rows and every term that uses it
-  light up. A term that names a coefficient with no row, and a row no term uses, say so.
-- **Click any other name** to see what it is, under the line you clicked: see [What a name is](#what-a-name-is).
-- **Filter the terms** by any word, a data column or a coefficient's name.
-- **Does it fit** is what [`choicegraph lint`](cli.md#lint) says about the step, and the steps it reads from
-  and the steps that read it are links.
-- A step that reads more than one spec (a location choice's sample spec and its mode choice logsum, the members'
-  models of a joint pattern) has a tab for each.
+## Reading a model
 
-## The whole model
+- **One table is the model.** A row is a term of the utility, a column is an option, and a cell is the coefficient:
+  blue makes the option more likely, orange less. Click a number to change it.
+- **Click a term** to read its whole expression, with what each name in it means. **Find** keeps the rows with a word.
+- **A key of the coefficients is a row of buttons** over the table (Work, School, University): the table shows the
+  numbers of the one you pick.
+- **A nest is one column** until you open it with ▸, and a row that holds one number for every column shows it once.
+- **Fits** or **Does not fit** is what [`choicegraph lint`](cli.md#lint) says about the step; click it to see why.
+  **Reads 14 steps, read by 7** opens the links to them.
 
-The tabs over the utilities show the rest of the spec, as written, with the line of each entry:
+What the columns are depends on the model:
 
-| Tab | What it shows |
+| Model | Columns |
 |---|---|
-| **Attributes** | the values the utilities name, for every alternative, a set of them or one |
-| **Alternatives** | each alternative, and when it is on offer |
-| **Nests** | the tree of nests, each with its scale from the coefficients |
-| **Prepared columns** | the columns `prepare:` makes for the choosers |
-| **Settings** | everything else: filter, `od:`, keys, sets, sampling, probabilities |
+| a choice between a few options (mode, cars owned) | the options |
+| a choice of a zone | the groups the coefficients differ by, such as income or purpose |
+| a schedule | the hours, in three parts: when it leaves, when it gets back, how long it is away |
+| a household's joint day pattern | the options, with a tab each for a person alone, the people together, and the sixth person on |
+| a table of shares | the options, after the keys a row is matched by |
 
-These parts are to read: change them in the spec, and the page follows.
+![A work tour's schedule: a column for each hour, with the chance the first row of each part gives on its own](ui-hours.png)
+
+### Match by
+
+A table of shares, such as `trip_purpose`, is looked up by keys. The **Match by** strip has one item for each key.
+Click one to see what it is, the steps that write it, and to take its value from another column. That writes one line under
+`prepare: derived:` of the model, such as `primary_purpose: tour.tour_type`.
+
+![trip_purpose with depart_range_start open in the Match by strip](ui-match.png)
+
+### Nests
+
+**Nests** draws the tree, with each scale in its box to change. A scale of 0 or less, or above its parent's, says so.
+
+![The nests of tour_mode_choice as a tree, a scale in each nest](ui-nests.png)
+
+### The rest of the spec
+
+**Availability**, **Prepared columns** and **Attributes** show those parts of the spec as written, with their lines. They are to
+read: change them in the spec, and the page follows. A step that reads another step's spec for its logsums links to
+it at the right of the tabs.
+
+A step without a table, such as the trip matrices or your own Python, shows what it **reads** and **writes**, column by
+column, with the step that makes each, and its **settings**.
 
 ### What a name is
+
+Click a name in an open term, or in one of the tabs:
 
 ![Tour mode choice's ivt clicked: its definition for each mode under the term](ui-names.png)
 
@@ -51,44 +75,61 @@ These parts are to read: change them in the spec, and the page follows.
 
 A name inside a definition opens too, and the trail at the top (`ivt / ivot / chooser.value_of_time`) leads back.
 
+### Plain names
+
+*Lives alone* and *Each tour chooses how to travel* come from `words.yaml` in the extension's folder: plain words for
+its steps, alternatives, codes, coefficients and columns. A name that is not in it shows as words made from the name
+(`coef_age_16_plus` as *Age 16 plus*). To name a term of your own, put a comment at the end of its line; that comes first:
+
+```yaml
+utilities:
+  - p.b_rain[alt] * dest.rain_days   # Rainy days at the destination
+```
+
+Nothing in a run reads these words.
+
 ## Editing a model
 
-![Term 1 of auto_ownership being edited in a project that extends activitysim/mtc: the coefficient's values sit under the term, and the value edit shows as a copied CSV with one changed line](ui-edit.png)
+![Four numbers changed in two models: the changed cells are outlined, and the list at the bottom has the old and new value of each with Undo](ui-edit.png)
 
-- **Edit, Copy or Delete a term** with the buttons that show when you point at it, or **Add a term**. While you
-  type, the coefficients and data columns that match show as chips, brackets are checked, and the values of the
-  coefficients the term names sit under it, so a new term and its coefficient are made in one place.
-- **A term that names a coefficient with no row** is underlined red with **Add the row**.
-- **Change a value** in the coefficients list, add a column for an alternative, **Add a coefficient**, or
-  **Delete** a row.
-- **What this writes** shows every change since the app started as the -/+ lines of each file, with
-  **Undo the last edit** and **Undo all**.
+- **Change a number**: click it, type, and press Enter to go to the one below. Leave it empty for a blank cell.
+- **Add a term**, or **Edit**, **Copy** or **Delete** an open one. While you type, the coefficients and columns that fit show under the
+  box, and brackets are checked. A term that names a coefficient without a number has **Add it**, which adds its rows at 0.
+- A number that several terms or models use says so, because an edit changes them all.
+
+The bar at the bottom counts what the project changes, and so does the badge of each step. **Show changes** lists each one,
+the old value and the new, with:
+
+- **Undo** for one change,
+- **Revert this model** for all of a step's,
+- **Revert all** for every model's,
+- **Bring my changes back** (or **Undo the last revert**), if that was not what you meant.
+
+In a project that [extends](concepts/packages.md#extending-another-project) a starter, a change is any difference from the
+starter, also one made by hand or before the app started; a revert asks before it takes those. In
+a project that owns its files, it is any difference from what the file held before the app first wrote it, for as long as the app runs.
 
 Each edit changes only its own lines: a term is the lines from its `- ` to the next item, a coefficient row is
 one line of the CSV, and comments, line ends and every other line stay as they were. An edit that would not read back as
-meant, a term that is two terms, or a value that is not a number is refused and nothing is written.
+meant, a term that is two terms, or a value that is not a number is refused and nothing is written. An edit shows at once, and lint checks
+the project again when you pause.
 
-When the project [extends](concepts/packages.md#extending-another-project) a starter, the starter's files are
-never written. The first edit copies the one file it needs into the project's own package folder, at the same
-place, where the run finds it first: a coefficient edit copies only the CSV, a term edit only the spec. The
-model then says **this project's own copy**, and the starter's later changes to that file no longer reach the
-project. Undo all takes the copies away again. (`choicegraph copy STEP` makes both copies from the command line.)
-
-An undo takes back the lines the edit changed, and no others: what you, or an agent, changed in the same file
-since stays. When the same lines were changed since, the undo is refused and says which file to look at. Undo
-lasts while the app runs; after a restart, use git or put the file back by hand.
+A starter's files are never written. The first edit copies the one file it needs into the project's own package folder, at the same
+place, where the run finds it first: a number copies only the CSV, a term only the spec. The foot of the
+table then says **this project's own copy**, and the starter's later changes to that file no longer reach the
+project. When a revert leaves the copy the same as the starter's file, the copy is taken away.
+(`choicegraph copy STEP` makes both copies from the command line.)
 
 ## Settings and run order
 
-![school_location in a project that extends activitysim/mtc, moved after workplace_location and its shadow pricing changed: one entry of steps: in project.yaml, a step taken out listed below the run order](ui-steps.png)
+![school_location with its shadow pricing changed and its menu open; free_parking, moved before the step it needs, has a mark in the run order](ui-steps.png)
 
-- **Settings** are the step's `with:`, and `shadow_pricing` for a step that finds shadow prices. Change a value (written as YAML: `10`, `[1, 2]`, `{method: simulation}`),
-  **Take out** a setting, **Add a setting**, or **Put back the starter's** value. Settings the extension fills
-  in are shown greyed, with **Set it here**. A setting the step does not take, or a misspelt one, shows under
-  **Does it fit** at once, as in `choicegraph lint`.
-- **Move up**, **Move down**, or drag a step in the run order to another place in its package. **Take out of the
-  run** takes it out; the steps the project took out are listed under the run order, each with **Put back**.
-  Lint answers at once: a step that now reads a column before it is written does not fit.
+- **Settings** are the step's `with:`, and `shadow_pricing` for a step that finds shadow prices. Change a value (written as YAML: `10`, `[1, 2]`),
+  empty it to take it out, or **Add a setting**. One the extension fills in says **standard value**. A setting the step does not
+  take, or a misspelt one, shows under **Does not fit**, as in `choicegraph lint`.
+- **Drag a step** to another place in its package, or use **Move up**, **Move down** and **Take out** in its **⋯** menu.
+  The steps the project took out are listed under the run order, each with **Put back**.
+  A step that now reads a column before it is written does not fit.
 
 Where it writes:
 

@@ -58,6 +58,7 @@ class Term:
     tokens: list[Token]
     coefficients: list[str]  # the coefficient rows it reads, in the order it names them
     missing: list[str] = field(default_factory=list)  # coefficients it names that have no row
+    comment: str = ""  # what a comment at its end says
 
 
 @dataclass
@@ -88,6 +89,7 @@ class ModelView:
     parts: list[Part] = field(default_factory=list)  # the spec's other entries
     nests: dict | None = None  # {name, children} from the root
     names: dict = field(default_factory=dict)  # what the names in the terms and parts mean, by a token's ref
+    roles: dict[str, str] = field(default_factory=dict)  # the related ones -> the setting that names each
     borrowed: list[str] = field(default_factory=list)  # the related ones that read this one's prepared columns
     raw: dict = field(default_factory=dict, repr=False)  # the spec as YAML reads it; not sent
 
@@ -99,10 +101,21 @@ class ModelView:
         for part in self.parts:
             for t in part.tokens:
                 t.ref = names.ask(t, part)
-        self.names = {k: asdict(v) for k, v in names.found.items()}
 
     def to_json(self) -> dict:
         return asdict(replace(self, raw={}))
+
+
+def _roles(raw: dict) -> dict[str, str]:
+    """The other specs this one names -> the key it names each under: member_model, sample, a logsum's name."""
+    out: dict[str, str] = {}
+    for key, value in raw.items():
+        if isinstance(value, str) and value.endswith(".yaml"):
+            out.setdefault(value, str(key))
+        for name, inner in value.items() if isinstance(value, dict) else ():
+            if isinstance(inner, str) and inner.endswith(".yaml"):
+                out.setdefault(inner, str(key) if name in ("spec", "member_model") else str(name))
+    return out
 
 
 def tokens(text: str) -> list[Token]:
@@ -148,6 +161,21 @@ def _term_spans(text: str, key: str, count: int) -> list[tuple[int, int]]:
     return spans
 
 
+def item_comment(lines: list[str], value: object) -> str:
+    """The comment at the end of a list item's text (`- text  # why`, or on the `>-` line of a block), with the
+    space before it; "" when there is none."""
+    block = re.match(r"\s*-\s+[>|][-+0-9]*(\s+#.*)", lines[0])
+    if block:
+        return block.group(1).rstrip()
+    for m in re.finditer(r"\s+#", lines[-1]):
+        try:
+            if yaml.safe_load("".join(lines[:-1]) + lines[-1][: m.start()]) == [value]:
+                return lines[-1][m.start() :].rstrip()
+        except yaml.YAMLError:
+            continue
+    return ""
+
+
 def read_rows(path: Path) -> tuple[list[str], list[Row]]:
     """The CSV's value columns (value, then alternatives) and its rows as written."""
     text = plain(read(path))
@@ -191,11 +219,14 @@ def read_model(spec: Path, find_coefficients, shown: str) -> ModelView:
     terms: list[Term] = []
     if key is not None:
         items = raw[key]
+        file_lines = text.splitlines(keepends=True)
         for i, (item, span) in enumerate(zip(items, _term_spans(text, key, len(items)))):
             words = " ".join(str(item).split())
             toks = tokens(words)
             coefs = list(dict.fromkeys(t.name for t in toks if t.kind == "coefficient" and t.name))
-            terms.append(Term(i, words, span, toks, coefs))
+            written = file_lines[span[0] - 1 : span[1]]
+            said = item_comment(written, item) if any("#" in s for s in written) else ""
+            terms.append(Term(i, words, span, toks, coefs, comment=said.strip().lstrip("# ")))
     # a sample or logsum spec computes utilities for this one's choosers; the others are models a kind reads (cdap's)
     related, others = [], [v for v in raw.values() if isinstance(v, str) and v.endswith(".yaml")]
     if isinstance(raw.get("group_option"), dict) and isinstance(raw["group_option"].get("member_model"), str):
@@ -230,6 +261,7 @@ def read_model(spec: Path, find_coefficients, shown: str) -> ModelView:
         columns=columns,
         rows=rows,
         related=list(dict.fromkeys([*related, *others])),
+        roles=_roles(raw),
         borrowed=list(dict.fromkeys(related)),
         alternatives=alternatives_of(raw),
         alternatives_from=raw["alternatives_from"] if isinstance(raw.get("alternatives_from"), str) else None,

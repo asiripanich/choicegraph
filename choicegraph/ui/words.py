@@ -1,0 +1,85 @@
+"""Plain words for the names in a project's models: what a step does, what an alternative, a key's value or a term is.
+
+An extension may ship them in `words.yaml`, beside its package.yaml (activitysim's says what its models' names mean).
+A name without words shows as it is written, tidied (`plain_name`), so nothing depends on the file. In a spec, a
+comment at the end of a term's line names the term and wins.
+"""
+
+from __future__ import annotations
+
+import functools
+import re
+from collections.abc import Iterable
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+FILE = "words.yaml"
+_JARGON = re.compile(r"\b(coef|shift effects?|interaction|constants?)\b", re.IGNORECASE)
+
+
+@dataclass(frozen=True)
+class Words:
+    steps: dict[str, str] = field(default_factory=dict)  # a step -> one sentence
+    names: dict[str, str] = field(default_factory=dict)  # an alternative, nest or key's value
+    codes: dict[str, dict] = field(default_factory=dict)  # a key or a model -> its values
+    short: dict[str, str] = field(default_factory=dict)  # an alternative under its nest's name
+    only: dict[str, dict] = field(default_factory=dict)  # a step -> key -> the values its choosers have
+    terms: dict[str, str] = field(default_factory=dict)  # a term, by its coefficient or model.coefficient
+    parts: dict[str, str] = field(default_factory=dict)  # a coefficient of a term that has several
+    who: dict[str, str] = field(default_factory=dict)  # a condition that rows of a schedule share
+    data: dict[str, str] = field(default_factory=dict)  # a name in an expression
+    columns: dict[str, str] = field(default_factory=dict)  # table.column
+    settings: dict[str, dict] = field(default_factory=dict)  # a step -> setting -> what it does
+    match: dict[str, dict] = field(default_factory=dict)  # a step -> a key of its table -> {says, options, warn}
+
+    def name(self, value: str, *under: str) -> str:
+        """An alternative's or a value's plain name; under: the key it is a value of, or its model."""
+        for key in under:
+            said = self.codes.get(key.rpartition(".")[2], {})
+            if value in said:
+                return str(said[value])
+        return self.names.get(value) or (value if value.isdigit() else plain_name(value))
+
+    def place(self, value: str, *under: str) -> int | None:
+        """Where the words list a value, to show values in that order."""
+        for key in under:
+            said = list(self.codes.get(key.rpartition(".")[2], {}))
+            if value in said:
+                return said.index(value)
+        return list(self.names).index(value) if value in self.names else None
+
+
+def plain_name(name: str) -> str:
+    """A name as words: `coef_age_16_plus_asc` as `Age 16 plus constant`."""
+    said = re.sub(r"([a-z])([A-Z])", r"\1 \2", name).replace("_", " ")
+    said = re.sub(r"\basc\b", "CONSTANT", _JARGON.sub(" ", said), flags=re.IGNORECASE)
+    said = re.sub(r"\bhh\b", "household", said.replace("CONSTANT", "constant"))
+    said = " ".join(said.split())
+    if not said:
+        return name
+    return said[0].upper() + (said[1:].lower() if not said.isupper() else said[1:])
+
+
+def words_for(folders: Iterable[Path]) -> Words:
+    """The words of the extensions in `folders`, the first one's where two say the same name."""
+    said: dict[str, dict] = {}
+    for folder in folders:
+        path = folder / FILE
+        if path.is_file():
+            for key, words in _read(path, path.stat().st_mtime_ns).items():
+                said[key] = {**words, **said.get(key, {})}
+    return Words(**said)
+
+
+@functools.lru_cache(maxsize=8)
+def _read(path: Path, stamp: int) -> dict[str, dict]:
+    raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    return {key: _by_text(raw[key]) for key in Words.__dataclass_fields__ if isinstance(raw.get(key), dict)}
+
+
+def _by_text(raw: Any) -> Any:
+    """A mapping with its keys as text: a code is 1 in YAML and "1" in a CSV."""
+    return {str(k): _by_text(v) for k, v in raw.items()} if isinstance(raw, dict) else raw

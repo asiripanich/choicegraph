@@ -74,16 +74,16 @@ def test_an_edit_to_a_term_that_changed_since_the_page_read_it_is_refused():
 
 
 def test_row_edits_change_one_line():
-    out = edit_rows(CSV, "set_cell", 4, "b_cost", {"value": "-0.75"})
+    out = edit_rows(CSV, "set_cells", 4, "b_cost", {"value": "-0.75"})
     assert out == CSV.replace("b_cost,,-0.5,", "b_cost,,-0.75,")
-    out = edit_rows(CSV, "add_row", None, None, {"name": "b_time", "value": "-0.02"})
+    out = edit_rows(CSV, "add_rows", None, None, {"name": "b_time", "value": "-0.02"})
     assert out == CSV + "b_time,,-0.02,,,\n"
     out = edit_rows(CSV, "delete_row", 3, "asc", {})
     assert out == CSV.replace("asc,,,,1.0,\n", "")
 
 
 def test_a_value_for_a_column_the_csv_lacks_adds_it_before_note_and_keeps_comment_rows():
-    out = edit_rows(CSV, "set_cell", 3, "asc", {"c": "2"})
+    out = edit_rows(CSV, "set_cells", 3, "asc", {"c": "2"})
     assert out.splitlines() == [
         "name,index,value,a,b,c,note", "# a comment", "asc,,,,1.0,2,", "b_cost,,-0.5,,,,per dollar",
     ]  # fmt: skip
@@ -92,12 +92,12 @@ def test_a_value_for_a_column_the_csv_lacks_adds_it_before_note_and_keeps_commen
 @pytest.mark.parametrize(
     ("op", "line", "expect", "values", "match"),
     [
-        ("set_cell", 4, "b_cost", {"value": "cheap"}, "not a number"),
-        ("set_cell", 4, "b_cost", {"value": "inf"}, "finite"),
-        ("set_cell", 4, "asc", {"value": "1"}, "changed since"),
-        ("set_cell", 4, "b_cost", {"name": "b_price"}, "rename"),
-        ("add_row", None, None, {"name": "asc"}, "already has a row asc"),
-        ("add_row", None, None, {"name": "2x"}, "not a coefficient name"),
+        ("set_cells", 4, "b_cost", {"value": "cheap"}, "not a number"),
+        ("set_cells", 4, "b_cost", {"value": "inf"}, "finite"),
+        ("set_cells", 4, "asc", {"value": "1"}, "changed since"),
+        ("set_cells", 4, "b_cost", {"name": "b_price"}, "rename"),
+        ("add_rows", None, None, {"name": "asc"}, "already has a row asc"),
+        ("add_rows", None, None, {"name": "2x"}, "not a coefficient name"),
         ("delete_row", 9, None, {}, "no row on line 9"),
     ],
 )
@@ -124,25 +124,25 @@ def test_a_starters_file_is_copied_on_its_first_edit_and_undo_all_takes_the_copi
     assert not model["owned"]
     row = next(r for r in model["rows"] if r["name"] == "b_cost")
 
-    got = ws.edit(
-        "travel:tour_mode", None, "set_cell", {"line": row["line"], "expect": "b_cost", "values": {"value": "-9"}}
-    )
+    cell = {"line": row["line"], "expect": "b_cost", "column": "value", "value": "-9"}
+    got = ws.edit("travel:tour_mode", None, "set_cells", {"cells": [cell]})
     assert sorted(p.name for p in own.iterdir()) == ["tour_mode.csv"]  # only the CSV
     assert got["step"]["model"]["coefficients_owned"] and not got["step"]["model"]["owned"]
-    (change,) = got["changes"]
-    assert change["file"].endswith("tour_mode.csv") and change["copied_from"].endswith("tour_mode.csv")
-    assert [(d["sign"], "-9" in d["text"]) for d in change["lines"]] == [("-", False), ("+", True)]
+    (group,) = got["changes"]["groups"]
+    assert group["files"] == ["packages/travel/models/tour_mode.csv"]
+    assert [(c["kind"], c["name"], c["now"]) for c in group["items"]] == [("number", "b_cost", "-9")]
 
     term = got["step"]["model"]["terms"][0]["text"]
     got = ws.edit("travel:tour_mode", None, "set_term", {"index": 0, "expect": term, "text": term + " * 2"})
     assert sorted(p.name for p in own.iterdir()) == ["tour_mode.csv", "tour_mode.yaml"]
-    assert got["step"]["model"]["owned"] and got["step"]["problems"] == []
+    assert got["step"]["model"]["owned"] and ws.step("travel:tour_mode")["problems"] == []
     assert {p.name: p.read_text() for p in starter.iterdir()} == before  # the starter is never written
 
-    ws.undo()  # the term edit: the spec copy goes, the CSV copy stays
+    (term,) = [c["id"] for g in ws.changes()["groups"] for c in g["items"] if c["kind"] == "term"]
+    ws.undo({"items": [term]})  # the spec copy goes, the CSV copy stays
     assert sorted(p.name for p in own.iterdir()) == ["tour_mode.csv"]
-    ws.undo(everything=True)
-    assert not (child / "child" / "packages").exists() and ws.changes() == []
+    ws.undo({"all": True})
+    assert not (child / "child" / "packages").exists() and ws.changes()["total"] == 0
 
 
 def test_an_edit_in_a_project_that_owns_the_file_writes_it_in_place(tmp_path):
@@ -152,7 +152,7 @@ def test_an_edit_in_a_project_that_owns_the_file_writes_it_in_place(tmp_path):
     before = spec.read_text()
     ws.edit("travel:tour_mode", None, "delete_term", {"index": 5})
     assert spec.read_text() != before and len(ws.step("travel:tour_mode")["model"]["terms"]) == 5
-    ws.undo()
+    ws.undo({"all": True})
     assert spec.read_text() == before
 
 
@@ -185,8 +185,9 @@ def test_edits_over_http_need_the_token_and_json_and_a_bad_edit_is_a_conflict(ap
     assert status == 409 and "no term 100" in body
     status, body = post(app, "/api/edit", edit)
     assert status == 200 and len(body["step"]["model"]["terms"]) == 5 and body["changes"]
-    status, body = post(app, "/api/undo", {})
-    assert status == 200 and body["changes"] == []
+    assert post(app, "/api/undo", {})[0] == 409  # it says which
+    status, body = post(app, "/api/undo", {"all": True})
+    assert status == 200 and body["changes"]["total"] == 0
 
 
 @pytest.mark.slow  # reads the whole MTC starter

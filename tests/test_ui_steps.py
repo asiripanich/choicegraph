@@ -102,8 +102,8 @@ def test_in_a_project_that_extends_a_setting_goes_to_project_yaml(child):
 
     out = ws.edit("travel:accessibility", None, "set_setting", {"key": "purposes", "value": "[work]"})
     assert project.read_text().endswith("steps:\n  accessibility:\n    with: {purposes: [work]}\n")
-    (row,) = out["step"]["settings"]["rows"]
-    assert row["value"] == "[work]" and row["changed"] and row["restorable"]
+    (row,) = rows(out["step"]).values()
+    assert row["value"] == "[work]" and row["was"] == ""
     ws.edit("travel:accessibility", None, "restore_setting", {"key": "purposes"})
     assert project.read_text() == "name: child\nextends: ../city\n"
 
@@ -134,7 +134,7 @@ def test_in_a_project_that_extends_a_move_is_one_line_of_steps_and_the_starter_i
     ws.edit("travel:make_tours", None, "set_setting", {"key": "x", "value": "1"})
     ws.edit("travel:make_tours", None, "move_step", {"to": 1})  # a move keeps the step's settings
     assert project.read_text() == top + ("steps:\n  make_tours:\n    with: {x: 1}\n    after: tour_mode\n")
-    ws.undo(everything=True)
+    ws.undo({"all": True})
     assert project.read_text() == top
 
 
@@ -197,7 +197,7 @@ def test_in_a_project_that_owns_its_package_a_setting_is_written_there(tmp_path)
     ws.edit("travel:accessibility", None, "take_out_step", {"index": 2})
     assert [s["label"] for s in ws.steps()["steps"]] == ["make_tours", "tour_mode"]
     assert (root / "project.yaml").read_text().count("steps:") == 0  # its own list is edited in place
-    ws.undo(everything=True)
+    ws.undo({"all": True})
     assert package.read_text() == before
 
 
@@ -217,7 +217,7 @@ def test_a_step_moved_again_after_others_moved_still_takes_one_line(tmp_path):
         .read_text()
         .endswith("steps:\n  tour_mode: {after: make_tours}\n  make_tours: {after: tour_mode}\n")
     )
-    ws.undo(everything=True)
+    ws.undo({"all": True})
     assert (child / "project.yaml").read_text() == "name: child\nextends: ../city\n"
 
 
@@ -265,7 +265,10 @@ def test_a_setting_in_the_steps_own_file_changes_one_line():
 
 
 def rows(step) -> dict[str, dict]:
-    return {r["key"]: r for r in step["settings"]["rows"]}
+    """The settings on the page, by name (one entry of a mapping as shadow_pricing.max_iterations): what the box holds
+    and what it was before the project changed it."""
+    cells = [c for g in step["settings"]["groups"] for r in g["rows"] for c in r["cells"] if "key" in c]
+    return {".".join([c["key"], *c["path"]]): c for c in cells}
 
 
 @pytest.mark.slow
@@ -275,21 +278,24 @@ def test_in_a_project_that_extends_mtc_shadow_prices_and_settings_go_to_project_
     project.write_text(start)
     ws = Workspace(tmp_path)
     school = "activitysim:school_location"
-    row = rows(ws.step(school))["shadow_pricing"]
-    assert row["value"] == "{method: simulation, max_iterations: 10, fail_threshold: 1}" and not row["changed"]
+    said = {k.rpartition(".")[2]: c["value"] for k, c in rows(ws.step(school)).items()}
+    assert said == {"method": "simulation", "max_iterations": "10", "fail_threshold": "1"}
+    ws.edit(school, None, "set_setting", {"key": "shadow_pricing", "path": ["max_iterations"], "value": "4"})
+    assert project.read_text() == start + "steps:\n  school_location:\n    shadow_pricing: {max_iterations: 4}\n"
+    (change,) = ws.changes()["groups"][0]["items"]
+    assert (change["name"], change["was"], change["now"]) == ("shadow_pricing.max_iterations", "10", "4")
 
     ws.edit(school, None, "set_setting", {"key": "shadow_pricing", "value": "{method: simulation, max_iterations: 4}"})
     assert project.read_text() == start + (
         "steps:\n  school_location:\n    shadow_pricing: {fail_threshold: null, max_iterations: 4}\n"
     )
     out = ws.edit(school, None, "unset_setting", {"key": "shadow_pricing"})
-    row = rows(out["step"])["shadow_pricing"]
-    assert row["value"] is None and row["restorable"] and "shadow_pricing: null" in project.read_text()
+    assert rows(out["step"])["shadow_pricing"]["value"] == "" and "shadow_pricing: null" in project.read_text()
     ws.edit(school, None, "restore_setting", {"key": "shadow_pricing"})
     assert project.read_text() == start
 
     out = ws.edit("activitysim:trip_scheduling", None, "set_setting", {"key": "max_iterations", "value": "50"})
-    assert rows(out["step"])["max_iterations"]["starter"] == "100"
+    assert rows(out["step"])["max_iterations"]["was"] == "100"
     ws.edit("activitysim:cdap", None, "move_step", {"index": 8, "to": 9})
     ws.edit("activitysim:renumber_tours", None, "take_out_step", {})
     assert project.read_text() == start + (
@@ -297,7 +303,7 @@ def test_in_a_project_that_extends_mtc_shadow_prices_and_settings_go_to_project_
         "  cdap: {after: mandatory_tour_frequency}\n  renumber_tours: null\n"
     )
     tables = ws.step("activitysim:write_tables")["settings"]
-    assert "tables" not in [r["key"] for r in tables["rows"]] and tables["in_file"].endswith("models/write_tables.yaml")
+    assert tables["groups"][1]["file"].endswith("models/write_tables.yaml")  # its tables are in its own file
 
 
 @pytest.mark.slow
@@ -319,5 +325,5 @@ def test_in_a_project_that_owns_steps_listed_by_name_their_own_files_change(tmp_
     assert listed.read_text() == order.replace("auto_ownership, free_parking]", "free_parking, auto_ownership]")
     ws.edit("activitysim:auto_ownership", None, "take_out_step", {})
     assert listed.read_text() == order.replace("auto_ownership, free_parking]", "free_parking]")
-    ws.undo(everything=True)
+    ws.undo({"all": True})
     assert (step.read_text(), listed.read_text()) == (before, order)

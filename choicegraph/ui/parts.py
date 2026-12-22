@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable, Iterator
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from typing import TYPE_CHECKING, Any
 
 import yaml
@@ -68,6 +68,7 @@ class Meaning:
     steps: list[str] = field(default_factory=list)  # the steps that write the column, by id
     rows: list[str] = field(default_factory=list)  # for a column no step writes by name, those that make its rows
     file: str | None = None  # the spec behind a logsum, as this step lists it
+    column: tuple[str, str] | None = None  # the table and column it is
 
 
 def covers(under: str, alternatives: list[str], sets: dict[str, list[str]]) -> list[str]:
@@ -254,6 +255,40 @@ class Names:
             return self._keep(token.text, lambda: Meaning(token.text, "timetable", says))
         return self._column(token.text, [head, *rest], None)
 
+    def json(self) -> dict:
+        return {k: asdict(v) for k, v in self.found.items()}
+
+    def sources(self, key: str, formula: str) -> tuple[list[str], list[str]]:
+        """Where a prepared column's value comes from: (the steps that write what its formula reads, by id; the
+        columns of the inputs it reads). A column that is itself a formula is followed to what that reads."""
+        steps: dict[str, None] = {}
+        inputs: dict[str, None] = {}
+
+        def follow(formula: str, table: str | None, made: set[str], depth: int) -> None:
+            for t in self.tokens(formula):
+                if t.kind not in ("name", "data") or depth > 5:
+                    continue
+                path = [n for n in t.text.split(".") if n != "chooser"]
+                mine = self._at.get((PREPARE, path[0])) if len(path) == 1 and path[0] not in made else None
+                if mine and depth == 0:
+                    follow(self.parts[mine[0]].text, table, {*made, path[0]}, depth)
+                    continue
+                found = self._table_column(t.text, table, path, "")
+                if found.formula and found.column:
+                    follow("".join(f.text for f in found.formula), found.column[0], made, depth + 1)
+                steps.update(dict.fromkeys(found.steps or found.rows))
+                if found.column and not (found.steps or found.rows or found.formula):
+                    inputs[".".join(found.column)] = None
+
+        follow(formula, self.home, {key}, 0)
+        return list(steps), list(inputs)
+
+    def standard(self, key: str) -> str:
+        """What the choosers' own column of this name is, when that is a column of another table: tour.tour_type."""
+        found = self._table_column(key, self.home, [key], "")
+        formula = "".join(t.text for t in found.formula)
+        return formula if re.fullmatch(r"\w+\.\w+", formula) else key
+
     def _keep(self, key: str, make: Callable[[], Meaning]) -> str:
         if key not in self.found:
             self.found[key] = make()
@@ -375,6 +410,7 @@ class Names:
             label,
             "column",
             " ".join(t for t in [says, *known] if t),
+            column=(table, column),
             value={str(k): v for k, v in declared.codes.items() if v} or None if declared is not None else None,
             formula=self.tokens(str(formula)) if formula else [],
             steps=steps,
