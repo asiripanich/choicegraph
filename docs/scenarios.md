@@ -66,7 +66,8 @@ The run is saved to `runs/<scenario>/` unless `--name` gives another name. Its `
 CSVs, so the run reads back with the changes that made it. A step is stale when a scenario's coefficient rows for
 it change, as when its own CSV changes.
 
-In Python, `choicegraph.open(folder, scenario="dearer_driving")` opens the project with the scenario applied.
+In Python, `choicegraph.run(folder, scenario="dearer_driving")` runs it the same way, and
+`choicegraph.open(folder, scenario="dearer_driving")` opens the project with the scenario applied.
 
 ## Compare it with the base
 

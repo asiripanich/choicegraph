@@ -14,6 +14,7 @@ from .skimstore import SkimStore, convert_omx, export_omx
 from .spec import SpecError
 from .core.store import World
 from .core.log import ChoiceLog
+from .core.launch import RunResult, run
 from .core.project import Project, load, open, resume  # noqa: A004  cg = choicegraph.open(folder)
 
 __all__ = [
@@ -25,7 +26,9 @@ __all__ = [
     "World",
     "ChoiceLog",
     "Project",
+    "RunResult",
     "open",
     "load",
     "resume",
+    "run",
 ]
