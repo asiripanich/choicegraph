@@ -1,0 +1,521 @@
+"""Estimations: `estimations/<name>/estimation.yaml`, which models a survey can estimate, and what its people chose.
+
+    # estimations/mode_2023/estimation.yaml
+    description: tour and trip modes from the 2023 household survey
+    survey: ../../survey_2023               # the project folder that holds the survey's tables
+    models:
+      tour_mode_choice:                     # what was observed is the column the model writes, tours.tour_mode
+      trip_mode_choice:
+        observed: trips.survey_mode         # or another column of the table that chooses
+        weight: trips.survey_weight         # an expansion weight; every chooser counts once without it
+
+The survey is a project that `extends:` this one, with its own tables under `inputs:` (households, persons, tours and
+trips as the models read them) and a package.yaml of its own, which lists only the steps that make a column the
+survey lacks (accessibility, say). Its inputs/ may hold another file for every table; its skims are this project's when
+its local.yaml, or `skims:`, says where they are.
+
+`choicegraph estimate mode_2023 --bundle-only` runs those steps, then computes the utilities of each listed model on the
+survey's tables as they stand and writes them beside the observed choices (core.bundle). Nothing is drawn for a listed
+model and nothing it chose is written, so every model sees what the survey saw: trip mode choice reads the
+tour mode people reported. It does not matter whether the survey's package.yaml lists the models.
+
+`choicegraph lint --estimation mode_2023` finds what would stop it from the files alone.
+"""
+
+from __future__ import annotations
+
+import re
+import shutil
+import time
+from collections.abc import Callable
+from dataclasses import dataclass, field, replace
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+import polars as pl
+
+from .._near import near
+from .._yaml import read_yaml
+from ..data import DataError
+from ..spec import SpecError
+from ..yaml_lines import key_lines
+from . import bundle, extends, runs
+from .decl import step_names
+from .depends import ALL, Need, stored
+from .extensions import find_kind, package_roots
+from .graph import SystemGraph, describe
+from .inputs import file_columns, need_problems, table_file
+from .model_files import model_files, read_model_files
+from .problems import Problem
+from .project_decl import ProjectDecl
+from .step_checks import step_id
+from .step_changes import Names
+from .steps import ModelStep
+from .unread import missing_files
+
+if TYPE_CHECKING:
+    from .extends import Layer
+    from .project import Project
+
+FOLDER = "estimations"
+FILE = "estimation.yaml"
+KEYS = ("description", "survey", "models")
+MODEL_KEYS = ("observed", "weight")
+OUT = "estimation"  # runs/<name>/estimation/<model>/
+_NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*$")
+_COLUMN = re.compile(r"^(\w+)\.(\w+)$")
+
+
+@dataclass(frozen=True)
+class Wanted:
+    """One entry of models:, as written."""
+
+    model: str  # the step's name, or <package>.<step>
+    observed: str | None = None  # <table>.<column>
+    weight: str | None = None
+
+
+@dataclass(frozen=True)
+class Estimation:
+    """One estimation file, read and checked but for the projects it is for."""
+
+    name: str
+    file: Path
+    survey: Path
+    models: tuple[Wanted, ...]
+    description: str | None = None
+
+    @property
+    def label(self) -> str:
+        return f"{FOLDER}/{self.name}/{FILE}"
+
+    def at(self, *path: str) -> str:
+        """The file and the line of a key, for a problem."""
+        return f"{self.label}:{key_lines(self.file.read_text()).get(path, 1)}"
+
+
+def names(chain: list[Layer]) -> list[str]:
+    """The estimations a project has, its own and the projects' it extends."""
+    return sorted({p.parent.name for layer in chain for p in (layer.folder / FOLDER).glob(f"*/{FILE}")})
+
+
+def read(chain: list[Layer], name: str) -> Estimation:
+    """The estimation called `name`, from the first project of the chain that has estimations/<name>/estimation.yaml."""
+    if not _NAME.fullmatch(name) or name.endswith((".yaml", ".yml")):
+        raise SpecError(f"{name!r}: name a folder of {FOLDER}/ (letters, digits, '-', '_' and '.')")
+    rel = Path(FOLDER) / name / FILE
+    path = extends.find(chain, rel)
+    if path is None:
+        have = names(chain)
+        raise SpecError(
+            f"the project has no {rel}"
+            + near(name, have, f"; it has {', '.join(have)}" if have else "; write it: survey: and models:")
+        )
+    where = str(rel)
+    raw = read_yaml(path)
+    if not isinstance(raw, dict) or not raw:
+        raise SpecError(f"{where}: an estimation is a mapping of {', '.join(KEYS)}")
+    for key in raw:
+        if key not in KEYS:
+            raise SpecError(f"{where}: no key {key!r}" + near(key, KEYS, f"; an estimation holds {', '.join(KEYS)}"))
+    description, survey, models = raw.get("description"), raw.get("survey"), raw.get("models")
+    if description is not None and not isinstance(description, str):
+        raise SpecError(f"{where}: description: is text")
+    if not isinstance(survey, str):
+        raise SpecError(
+            f"{where}: survey: names the project folder that holds the survey's tables, from this file's folder, "
+            f"such as ../../survey_2023"
+        )
+    folder = (path.parent / Path(survey).expanduser()).resolve()
+    if not (folder / "project.yaml").is_file():
+        raise SpecError(f"{where}: survey: {survey} is no project folder (there is no {folder / 'project.yaml'})")
+    if not isinstance(models, dict) or not models:
+        raise SpecError(
+            f"{where}: models: lists the models to estimate, such as tour_mode_choice: {{observed: tours.tour_mode}}"
+        )
+    return Estimation(name, path, folder, tuple(_wanted(m, body, where) for m, body in models.items()), description)
+
+
+def _wanted(model: object, body: object, where: str) -> Wanted:
+    at = f"{where}: models.{model}"
+    if body is None:
+        return Wanted(str(model))
+    if not isinstance(body, dict):
+        raise SpecError(f"{at}: is a mapping of {' and '.join(MODEL_KEYS)}, or nothing")
+    for key, value in body.items():
+        if key not in MODEL_KEYS:
+            raise SpecError(f"{at}: no key {key!r}" + near(key, MODEL_KEYS, f"; it holds {', '.join(MODEL_KEYS)}"))
+        if not isinstance(value, str) or not _COLUMN.fullmatch(value):
+            raise SpecError(f"{at}.{key}: names a column as <table>.<column>, such as tours.survey_mode")
+    return Wanted(str(model), body.get("observed"), body.get("weight"))
+
+
+# ---------------------------------------------------------------- the survey project
+@dataclass(frozen=True)
+class Listed:
+    """A model of the estimation, found in the survey project."""
+
+    model: str  # the step's label
+    package: str
+    step: ModelStep
+    index: int
+    choosers: str
+    observed: str  # the column of the choosers
+    flag: str | None = None  # the alternative that True stands for in it
+    weight: str | None = None
+
+    @property
+    def node(self) -> str:
+        return step_id(self.package, self.index)
+
+
+@dataclass
+class Survey:
+    """The survey project of an estimation, read without data, and what is wrong with it."""
+
+    estimation: Estimation
+    project: ProjectDecl  # whose models they are
+    decl: ProjectDecl  # the survey's
+    graph: SystemGraph
+    models: list[Listed] = field(default_factory=list)
+    problems: list[Problem] = field(default_factory=list)
+    runs: list[str] = field(default_factory=list)  # the steps that run first, in order
+    draws: list[str] = field(default_factory=list)  # those of them that choose something
+    notes: list[str] = field(default_factory=list)  # what the bundles may get wrong
+    missing: list[str] = field(default_factory=list)  # files of inputs: and skims: that are not there
+
+    def lines(self) -> list[str]:
+        """What it would do, for people."""
+        n = len(self.models)
+        out = [f"{self.estimation.name}: {n} model{'s' if n > 1 else ''} on the tables of {self.decl.root}"]
+        out.append(f"  runs first: {', '.join(self.runs) or 'nothing'}")
+        if self.draws:
+            out.append(f"  drawn, not observed: what {', '.join(self.draws)} choose")
+        width = max((len(m.model) for m in self.models), default=0)
+        for m in self.models:
+            what = f"{m.choosers}.{m.observed}" + (f" (true: {m.flag})" if m.flag else "")
+            weighted = f", weighted by {m.choosers}.{m.weight}" if m.weight else ""
+            out.append(f"  {m.model:<{width}}  observed: {what}{weighted}")
+        out += [f"  note: {n}" for n in self.notes]
+        return out
+
+
+def survey(root: str | Path, name: str) -> Survey:
+    """Read the estimation `name` of the project at `root` and its survey project, and check them without data."""
+    here = ProjectDecl.load(root)
+    est = read(here.chain, name)
+    base = Path(root).resolve()
+    decl = ProjectDecl.load(est.survey)
+    wrong: list[Problem] = []
+    if base not in (layer.folder.resolve() for layer in decl.chain):
+        wrong.append(
+            Problem(
+                f"{est.at('survey')}: {est.survey} does not extend this project, so its models may not be this "
+                f"project's; give its project.yaml extends: with the way to {base}"
+            )
+        )
+    packages: dict[str, tuple[str, ...]] = {}
+    where: dict[str, tuple[str, str]] = {}  # model as written -> (package, step)
+    names = {p: step_names(p, package_roots(decl.folders, p)) for p in decl.packages}
+    listed = {p: {*n.listed, *(ours.listed if (ours := _names(here, p)) else ())} for p, n in names.items()}
+    for w in est.models:
+        package, _, label = w.model.rpartition(".")
+        have = [p for p in names if package in ("", p)]
+        owners = [p for p in have if label in listed[p]] or [p for p in have if names[p].ready(label)]
+        if len(owners) != 1:
+            wrong.append(
+                Problem(
+                    f"{est.at('models', w.model)}: "
+                    + (
+                        f"packages {' and '.join(owners)} both have a step {label!r}; write <package>.{label}"
+                        if owners
+                        else f"no package of the survey project has a model {w.model!r}"
+                        + near(label, [s for p in have for s in listed[p]])
+                    )
+                )
+            )
+        elif label in packages.get(owners[0], ()):
+            wrong.append(Problem(f"{est.at('models', w.model)}: {label} is there twice"))
+        else:
+            packages[owners[0]] = (*packages.get(owners[0], ()), label)
+            where[w.model] = owners[0], label
+    decl = replace(decl, estimated=packages)
+    wrong += [
+        Problem(f"{est.at('models', w)}: {label} is no model but a step that computes")
+        for w, (package, label) in where.items()
+        if not _is_model(decl, package, label)
+    ]
+    graph = describe(decl.root, decl=decl)
+    found = Survey(est, here, decl, graph, problems=wrong or list(graph.problems))
+    found.missing = missing_files(decl.inputs, decl.skims, decl.root, decl.options)
+    if not found.problems:
+        _check(found, where)
+    return found
+
+
+def _is_model(decl: ProjectDecl, package: str, label: str) -> bool:
+    try:
+        return any(s.label == label and isinstance(s, ModelStep) for s in decl.load_package(package).steps)
+    except (SpecError, OSError):  # describe() says what is wrong with the package
+        return True
+
+
+def _names(decl: ProjectDecl, package: str) -> Names | None:
+    return step_names(package, package_roots(decl.folders, package)) if package in decl.packages else None
+
+
+def _check(found: Survey, where: dict[str, tuple[str, str]]) -> None:
+    """What only an estimation asks of its survey project: each model can be computed alone, its observed column is
+    there, and no step that runs overwrites what the survey observed."""
+    from .project import Project
+
+    est, decl, graph = found.estimation, found.decl, found.graph
+    project = Project(decl, build=False, graph=graph)
+    for w in est.models:
+        package, label = where[w.model]
+        try:
+            m = _listed(project, w, package, label)
+            spec = project.model(f"{package}.{label}", shadow=None).spec
+            if spec.sequence is not None:
+                raise SpecError(
+                    f"{label} chooses in rounds, each seeing what the rounds before chose, and the bundle of such a "
+                    f"model is not built yet"
+                )
+        except (SpecError, DataError) as exc:
+            found.problems.append(Problem(f"{est.at('models', w.model)}: {exc}"))
+        else:
+            found.models.append(m)
+            if spec.prepare is not None and spec.prepare.python:
+                found.notes.append(
+                    f"{label} takes {', '.join(spec.prepare.adds)} from {spec.prepare.python}, a function that reads the "
+                    f"survey's tables whole; in a run it sees only what earlier steps made (the tours scheduled so "
+                    f"far), so what it gives can differ from a run's"
+                )
+    running = [t for t in graph.touched if t.in_plan]
+    steps = {step_id(p, i): project.declarations.packages[p].steps[i] for p, i in project.plan.steps}
+    for t in running:
+        found.runs.append(steps[t.step].label)
+        step = steps[t.step]
+        if isinstance(step, ModelStep) and ("kind" not in step.options or find_kind(step.options["kind"]).chooses):
+            found.draws.append(step.label)
+    made = {pair for t in running for pair in t.writes}
+    files = {table: _columns(decl, table) for table in decl.inputs}
+    for m in found.models:
+        found.problems += _columns_there(found, m, made, project)
+    if found.problems:
+        return
+    for t in running:
+        for table, column in sorted(t.writes):
+            if why := _overwrites(table, column, files):
+                found.problems.append(
+                    Problem(
+                        f"{decl.root / 'project.yaml'}: the survey project runs {steps[t.step].label}, which {why}; "
+                        f"take it out of the survey project's package.yaml"
+                    )
+                )
+                break
+    # what a listed model writes in a run and another one reads: undeclared, no survey file can fill it
+    writes = {w: m.model for m in found.models for w in graph.nodes[m.node].writes}
+    for m in found.models:
+        touched = next(t for t in graph.touched if t.step == m.node)
+        for table, column in sorted(stored(project.declarations, touched.reads)):
+            by = writes.get(f"{table}.{column}")
+            if by in (None, m.model) or (table, column) in made or _declared(project, table, column):
+                continue
+            found.problems.append(
+                Problem(
+                    f"{est.at('models')}: {m.model} reads {table}.{column}, which {by} makes in a run and the survey "
+                    f"must hold; declare it under {table} in the survey project's packages/{m.package}/entities.yaml"
+                )
+            )
+
+
+def _listed(project: Project, w: Wanted, package: str, label: str) -> Listed:
+    """The model of one entry, with the column it is observed in and its weight."""
+    pkg, step = project.step(f"{package}.{label}")
+    assert isinstance(step, ModelStep)  # the steps Project.step looks among
+    model = project.compiled(step)[0]
+    choosers = getattr(model, "chooser", None) or model.choosers
+    writes, flag = step.options.get("as") or step.options.get("link"), None
+    if isinstance(writes, dict):  # as: {free_parking_at_work: free} makes a yes or no
+        writes, flag = next(iter(writes.items()))
+        flag = str(flag)
+    if w.observed is None and writes is None:
+        raise SpecError(
+            f"{label} makes no column of its own, so say which one holds what was observed: "
+            f"observed: {choosers}.<column>"
+        )
+    columns = {"observed": str(writes), "weight": None}
+    for key in MODEL_KEYS:
+        text = getattr(w, key)
+        if text is None:
+            continue
+        table, _, column = text.partition(".")
+        if table != choosers:
+            raise SpecError(f"{key}: {text}: {label} is a choice of {choosers}, so name a column of {choosers}")
+        columns[key] = column
+    observed = columns["observed"]
+    assert observed is not None
+    return Listed(
+        label, package, step, pkg.steps.index(step), choosers, observed, flag if observed == writes else None,
+        columns["weight"],
+    )  # fmt: skip
+
+
+def _declared(project: Project, table: str, column: str) -> bool:
+    e = project.declarations.entities.get(table)
+    return (
+        e is None or column in e.columns or column in e.derived or project.declarations.link(table, column) is not None
+    )
+
+
+def _columns_there(found: Survey, m: Listed, made: set[tuple[str, str]], project: Project) -> list[Problem]:
+    """The problems of the observed and the weight column of one model: not declared, or not in the survey's file."""
+    out: list[Problem] = []
+    decl, est = found.decl, found.estimation
+    e = project.declarations.entities[m.choosers]
+    by_data = bool(decl.data) and m.choosers not in decl.inputs  # a data: function makes what lint cannot see
+    for key, column in (("observed", m.observed), ("weight", m.weight)):
+        if column is None or (m.choosers, column) in made:
+            continue
+        link = project.declarations.link(m.choosers, column)
+        at = est.at("models", m.model, key) if key in _keys(est, m) else est.at("models", m.model)
+        if not _declared(project, m.choosers, column):
+            out.append(
+                Problem(
+                    f"{at}: {key}: {m.choosers} has no column {column!r}{near(column, [*e.columns, *e.derived])}; "
+                    f"declare it under {m.choosers} in the survey project's packages/{m.package}/entities.yaml"
+                )
+            )
+        elif column not in e.derived:
+            need = [Need(m.choosers, column, link is not None, m.node)]
+            out += [
+                Problem(f"{at}: {key}: {text}")
+                for text in need_problems(
+                    need, found.graph.nodes, decl.inputs, project.declarations, decl.root, decl.options, by_data
+                )
+            ]
+    return out
+
+
+def _keys(est: Estimation, m: Listed) -> set[str]:
+    w = next(w for w in est.models if w.model.rpartition(".")[2] == m.model)
+    return {k for k in MODEL_KEYS if getattr(w, k) is not None}
+
+
+def _columns(decl: ProjectDecl, table: str) -> set[str] | None:
+    """The columns an inputs: entry fills, by the table's names; None when only reading it would tell."""
+    d = decl.inputs[table]
+    if d.python is not None or d.file is None:
+        return None
+    try:
+        path = table_file(d, decl.root, decl.options)
+    except SpecError:
+        return None
+    columns = file_columns(path, d.comment) if path.exists() else None
+    return None if columns is None else {d.rename.get(c, c) for c in columns} | set(d.links)
+
+
+def _overwrites(table: str, column: str, files: dict[str, set[str] | None]) -> str | None:
+    """What a running step does to the survey's own data by writing this column, None when nothing."""
+    if table == "skims":
+        return "writes skims: a survey's few trips are not the traffic the roads carry"
+    if table not in files:
+        return None
+    if column == ALL:
+        return f"makes rows of {table}, whose rows are the survey's"
+    have = files[table] or set()
+    if column in have or f"{column}_id" in have:
+        return f"writes {table}.{column}, which the survey's own file fills"
+    return None
+
+
+# ---------------------------------------------------------------- the bundles
+def write_bundles(found: Survey, root: str | Path, say: Callable[[str], None] = print) -> tuple[Path, list[Any]]:
+    """Run the steps the survey project needs, then write each model's bundle to runs/<name>/estimation/<model>/ of the
+    project at `root`: (that folder, what each holds). The folder is replaced once every bundle is written."""
+    from .project import Project
+
+    est, decl = found.estimation, found.decl
+    folder = runs.run_folder(root, est.name)
+    if any((folder / marker).exists() for marker in runs.MARKERS):
+        raise SpecError(f"{folder} is a saved run; give the estimation another name, or remove that run")
+    out, partial = folder / OUT, folder / f"{OUT}.partial"
+    shutil.rmtree(partial, ignore_errors=True)
+    partial.mkdir(parents=True)
+    about = {
+        "choicegraph": runs.version(),
+        "written_at": runs.now(),
+        "estimation": est.name,
+        "project": str(Path(root).resolve()),
+        "git": runs.git_state(root),
+        "survey": str(decl.root.resolve()),
+    }
+    done = []
+    try:
+        project = Project(decl, run_id=est.name, run_dir=partial / "state", graph=found.graph)
+        _alternatives_files(found.project, project)
+        read = {(m.package, m.index) for m in found.models}
+        for k, at in enumerate(project.plan.steps):
+            if at not in read:
+                project.run_range(k, k + 1)
+        for m in found.models:
+            t0 = time.perf_counter()
+            call = project.model(f"{m.package}.{m.model}", shadow=None)
+            says = {
+                **about,
+                "step": f"{m.package}.{m.model}",
+                "observed": f"{m.choosers}.{m.observed}",
+                "weight": f"{m.choosers}.{m.weight}" if m.weight else None,
+            }
+            written = bundle.write(partial / m.model, call, _observed(project, m), m.flag, says)
+            written = replace(written, model=m.model)
+            for line in written.lines():
+                say(line)
+            say(f"  {time.perf_counter() - t0:.1f} s")
+            done.append(written)
+        (partial / "report.md").write_text(_report(found, done), encoding="utf-8")
+        shutil.rmtree(partial / "state", ignore_errors=True)
+        shutil.rmtree(out, ignore_errors=True)
+        partial.rename(out)
+    finally:
+        shutil.rmtree(partial, ignore_errors=True)
+        if not any(folder.iterdir()):
+            folder.rmdir()
+    return out, done
+
+
+def _alternatives_files(ours: ProjectDecl, survey: Project) -> None:
+    """Fill the tables that specs of our project name under files: (the start and end hours of tours) and no step of
+    the survey does: a model reads such a table without naming its file when an earlier step of a run does."""
+    from .project import Project
+
+    named = model_files(Project(ours, build=False)._specs())
+    read_model_files(survey.world, {t: f for t, f in named.items() if t not in survey.world._rows}, whole=False)
+
+
+def _observed(project: Project, m: Listed) -> pl.DataFrame:
+    """key, observed and weight of every row of the choosers."""
+    columns = frozenset(c for c in (m.observed, m.weight) if c is not None)
+    e = project.declarations.entities[m.choosers]
+    df = project.view(m.choosers, derived={c for c in columns if c in e.derived}, columns=columns)
+    if missing := columns - set(df.columns):
+        raise DataError(f"{m.model}: the survey's {m.choosers} have no {', '.join(sorted(missing))}")
+    return df.select(
+        pl.col(e.key).alias("key"),
+        pl.col(m.observed).alias("observed"),
+        (pl.lit(1.0) if m.weight is None else pl.col(m.weight)).cast(pl.Float64).alias("weight"),
+    )
+
+
+def _report(found: Survey, done: list[bundle.Written]) -> str:
+    est = found.estimation
+    lines = [f"# Bundles of {est.name}", ""]
+    if est.description:
+        lines += [est.description, ""]
+    lines += ["```text", *found.lines(), "", *(line for w in done for line in w.lines()), "```", ""]
+    lines += [
+        "Each folder beside this file is one model's bundle; `left_out.parquet` in it names every chooser left out and why.",
+        "",
+    ]
+    return "\n".join(lines)

@@ -679,12 +679,13 @@ def gated(step: str) -> Iterator[None]:
         BIND_GATE.reset(token)
 
 
-def chunk_rows(compiled: CompiledModel, ctx, choosers: pl.DataFrame, mb: float, **bind) -> int:
+def chunk_rows(compiled: CompiledModel, ctx, choosers: pl.DataFrame, mb: float, copies: int = 0, **bind) -> int:
     """How many choosers fit in `mb` megabytes: what one chooser holds (its data and terms,
     and a few numbers per alternative) is measured on two choosers, because on one every term
     array broadcasts (stride 0) and would pass for a constant. Logsum models compute utilities
     for their pairs in blocks of their own (engine.LOGSUM_ROWS). The choosers are the prepared
-    ones, and a prepared row's own columns are counted too."""
+    ones, and a prepared row's own columns are counted too. copies: the numbers per alternative that the
+    caller makes of the bound model, over the few a choice makes."""
     k = min(2, choosers.height)
     head = choosers.head(k)
     probe = compiled.bind(
@@ -694,7 +695,7 @@ def chunk_rows(compiled: CompiledModel, ctx, choosers: pl.DataFrame, mb: float, 
         sum(v.size for v in probe._cache.values() if isinstance(v, np.ndarray) and v.shape[:1] == (k,) and v.strides[0])
         / k
     )
-    per = 8 * (held + probe.J * WORKING_COPIES) + head.estimated_size() / k
+    per = 8 * (held + probe.J * (WORKING_COPIES + copies)) + head.estimated_size() / k
     return max(int(mb * 2**20 // per), 1)
 
 

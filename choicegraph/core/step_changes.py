@@ -276,6 +276,36 @@ def arrange(
     return items, settings
 
 
+def for_estimation(
+    items: list[Item], changes: dict[str, dict | None], read: Iterable[str]
+) -> tuple[dict[str, dict | None], list[str]]:
+    """The changes that fit a survey project (core.estimation), whose package.yaml lists few of the steps its parent's
+    `steps:` changes, and the steps of `read` (those whose models are read) to add to the list. A change of a step that
+    is not there, or that puts one beside a step that is not, is left out; a step of `read` keeps its settings and
+    is never taken out."""
+    read, listed = list(read), [it.label for it in items]
+    there, stages = {*listed, *read}, {it.stage for it in items}
+    out: dict[str, dict | None] = {}
+    added: set[str] = set()
+    for label, change in changes.items():
+        if change is None:
+            if label in listed and label not in read:
+                out[label] = None
+            continue
+        adds = bool(set(change) & set(KINDS))
+        refs = {k: str(change[k]).rpartition(".")[2] for k in PLACES if k in change}
+        fits = all(ref in (stages if k == "first_in" else {*listed, *added}) for k, ref in refs.items())
+        if not fits:
+            change = {k: v for k, v in change.items() if k not in PLACES}
+            if adds and label in read and listed:
+                change["after"] = listed[-1]
+        if change and (label in there or (fits and refs)) and (not adds or set(change) & set(PLACES)):
+            out[label] = change
+            if refs and fits or adds:
+                added.add(label)
+    return out, [label for label in read if label not in listed and label not in added]
+
+
 def kind_of(change: dict | None) -> str:
     """What a change does to its step, for lint and config: takes out, adds, places (moves it, or adds it by its
     name) or changes."""

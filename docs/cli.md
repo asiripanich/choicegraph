@@ -19,6 +19,7 @@ $ choicegraph --help
 | [`runs`](#runs) | each run's run.json | lists the project's saved runs |
 | [`status`](#status) | a saved run and the YAML | says which steps of a saved run an edit made stale |
 | [`compare`](#compare) | two saved runs | puts a scenario's results beside its base run's |
+| [`estimate`](#estimate) | a survey project | experimental: writes the data each model is estimated from |
 | [`trace`](#trace) | YAML only | says where a column comes from and which steps use it |
 | [`compile`](#compile) | YAML only | builds the kernels the project's models need, so that runs start warm |
 | [`explain`](#explain) | a saved run | says why choosers chose what they chose |
@@ -47,7 +48,7 @@ Checks each YAML file against its [schema](#schema) (a key that no loader reads,
 such as a misspelt `nestz:`, is a problem), then entity and link declarations, model specs, chooser and alternative
 attributes, links named by `link:`, measures read and published, and Python steps
 (read from their source, not run). It exits with 1 and lists each problem when it
-finds any. `--packages activitysim` checks a subset, and `--flow NAME` one flow of `run:`. A note names the coefficients the specs use that are
+finds any. `--packages activitysim` checks a subset, `--estimation NAME` an [estimation](estimation.md) and its survey project, and `--flow NAME` one flow of `run:`. A note names the coefficients the specs use that are
 -999 or lower, which `availability:` says better (see [the spec](models/spec.md)).
 
 `--verbose` adds what is rarely needed: the files the project replaces and adds, how many columns the inputs must
@@ -170,6 +171,18 @@ It writes them as CSV to `runs/NAME/compare/` and prints the run lines and the s
 Households that either run skipped are left out of both. It loads no model; it exits with 2 when a run is
 missing or did not finish, and when the runs are of different household samples or seeds (`--anyway` compares
 those too). A `note:` line names each other thing the runs were told differently, such as an option.
+
+## estimate
+
+```console
+$ choicegraph estimate modes my_project --bundle-only
+```
+
+Experimental. Computes the utilities of each model that `estimations/modes/estimation.yaml` lists on a survey's
+tables and writes them beside what the survey's people chose, to `runs/modes/estimation/`
+([estimation bundles](estimation.md)). It exits with 1 when the check finds a problem or a model has no chooser it can use.
+Fitting the coefficients is not built yet, so `--bundle-only` must be given. `choicegraph lint my_project --estimation modes`
+checks the same without data.
 
 ## runs
 

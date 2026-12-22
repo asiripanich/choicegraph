@@ -11,6 +11,7 @@ choicegraph run     examples/mtc_small --mode fractional
 choicegraph new     my_project --from mtc              # a project that extends the MTC starter (--copy: with all its files)
 choicegraph copy    tour_mode_choice                   # one step's files, into the project this folder is in
 choicegraph runs                                       # the saved runs of the project this folder is in
+choicegraph estimate mode_2023 --bundle-only            # what a survey's people chose, beside each model's utilities
 choicegraph explain base tour_mode_choice --where household=72220
 choicegraph explain runs/base tour_mode_choice --shares
 choicegraph explain runs/base tour_mode_choice --shares --analytic   # against the model's probabilities
@@ -21,6 +22,7 @@ choicegraph schema  examples/mtc_small --vscode         # JSON Schemas for edito
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import os
 import sys
@@ -229,6 +231,8 @@ def cmd_lint(args) -> int:
 
     say_local(args.project)
     _say_skills(args.project)
+    if args.estimation:
+        return _lint_estimation(args)
     g = describe(
         args.project,
         package_list(args.packages),
@@ -280,6 +284,60 @@ def cmd_lint(args) -> int:
     for p in g.problems:
         print(f"  - {p}")
     return 1
+
+
+def _lint_estimation(args) -> int:
+    """Whether the estimation can write its bundles, from the survey project's files alone."""
+    from .core import estimation
+
+    found = estimation.survey(args.project, args.estimation)
+    for n in [*found.graph.notes, *found.graph.details] if args.verbose else found.missing:
+        print(f"  - {n}")
+    if found.problems:
+        return _say_problems(found)
+    for line in found.lines():
+        print(line)
+    print(
+        f"{args.estimation}: no problems (names, links and columns checked; data is not loaded). "
+        f"`choicegraph estimate {args.estimation} --bundle-only` checks each observed choice"
+    )
+    return 0
+
+
+def _say_problems(found) -> int:
+    n = len(found.problems)
+    print(f"{found.estimation.name}: {n} problem{'s' if n > 1 else ''}")
+    for p in found.problems:
+        print(f"  - {p}")
+    return 1
+
+
+def cmd_estimate(args) -> int:
+    """Write the bundle of every model of an estimation."""
+    from .core import estimation
+    from .data import DataError
+
+    if not args.bundle_only:
+        raise SpecError(
+            "estimating coefficients is not built yet; --bundle-only writes what the models compute from the survey, "
+            "beside what its people chose"
+        )
+    say_local(args.project)
+    found = estimation.survey(args.project, args.name)
+    if found.problems:
+        return _say_problems(found)
+    for line in found.lines():
+        print(line, flush=True)
+    try:
+        out, written = estimation.write_bundles(found, args.project, say=functools.partial(print, flush=True))
+    except DataError as exc:
+        print(f"choicegraph estimate: {exc}", file=sys.stderr)
+        return 1
+    print(f"wrote {out}")
+    empty = [w.model for w in written if not w.written]
+    if empty:
+        print(f"no chooser could be used for {', '.join(empty)}; the reasons are above and in left_out.parquet")
+    return 1 if empty else 0
 
 
 def cmd_config(args) -> int:
@@ -699,7 +757,23 @@ def build_parser() -> argparse.ArgumentParser:
         help="also list the files the project replaces and adds, what the kernels are given from NumPy, and what the "
         "inputs must hold",
     )
+    lint.add_argument(
+        "--estimation",
+        metavar="NAME",
+        help="check estimations/NAME/estimation.yaml and its survey project instead: that each model can be computed "
+        "alone, and that the survey's files hold what was observed",
+    )
     lint.set_defaults(fn=cmd_lint)
+
+    es = sub.add_parser("estimate", help="experimental: write what each model computes from a survey (--bundle-only)")
+    es.add_argument("name", help="the estimation: estimations/NAME/estimation.yaml")
+    es.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
+    es.add_argument(
+        "--bundle-only",
+        action="store_true",
+        help="write the bundles to runs/NAME/estimation/ and stop; fitting the coefficients is not built yet",
+    )
+    es.set_defaults(fn=cmd_estimate)
 
     cfg = sub.add_parser(
         "config", help="print what project.yaml resolves to, each value with the file it came from (no run)"
