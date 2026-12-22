@@ -202,7 +202,7 @@ def test_a_choice_among_entities_gives_what_the_run_logged():
     assert np.allclose(got.group_by("key").agg(pl.col("prob").sum())["prob"], 1.0)
     firms = choicegraph.open(CITY, households=150, firms=60)
     firms.run_until("firm_location")
-    f = firms.model("firm_location")  # shadow prices as a price
+    f = firms.model("firm_location")  # shadow prices holding demand to the floorspace
     P = f.probabilities()
     firms.run_until("household_move")
     logged = firms.log.choices("firm_location")

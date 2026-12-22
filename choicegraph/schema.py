@@ -503,7 +503,7 @@ ENTITY_SPEC = obj(
         "utility": _UTILITY,
         "available": EXPR,
         "shadow_pricing": obj(
-            {"supply": STR, "demand": STR, "balance": {"enum": ["match", "ceiling", "price"]}, "price": {}},
+            {"supply": STR, "demand": STR, "balance": {"enum": ["match", "ceiling"]}},
             ("supply",),
         ),
         "coefficients": STR,
