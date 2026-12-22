@@ -159,11 +159,11 @@ def test_project_yaml_sets_the_checkpoints_and_a_bad_one_is_refused(city, tmp_pa
     assert parse({"steps": "all", "keep": "latest"}, "x") == Checkpoint("all", "latest")
     assert parse("a,b", "x").steps == ("a", "b") and not parse(None, "x").on
     for bad in (3, {"steps": "all", "keep": "some"}, {"every": 1}, []):
-        with pytest.raises(SpecError, match="checkpoint"):
-            parse(bad, "project.yaml")
+        with pytest.raises(SpecError, match="save: checkpoints:"):
+            parse(bad, "project.yaml: save: checkpoints:")
     yaml = city / "project.yaml"
-    yaml.write_text(yaml.read_text() + "checkpoint: {steps: [tour_mode], keep: latest}\n")
-    assert choicegraph.open(city, households=20).decl.checkpoint == Checkpoint(("tour_mode",), "latest")
+    yaml.write_text(yaml.read_text().replace("save:\n", "save:\n  checkpoints: {steps: [tour_mode], keep: latest}\n"))
+    assert choicegraph.open(city, households=20).decl.save.checkpoints == Checkpoint(("tour_mode",), "latest")
 
 
 def test_a_run_folder_without_that_checkpoint_says_what_it_has(city, tmp_path):

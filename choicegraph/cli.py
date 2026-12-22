@@ -589,7 +589,7 @@ CORES_HELP = (
     "the cores the run may use in all: every thread pool (Numba, BLAS, OpenMP, Polars) and every process "
     "(--workers, blocks at once, the shared phase, kernel compiling) is held to N; --cores 1 is one process on one "
     "thread, on macOS too. --workers above N is cut to N, and each of W workers gets N//W threads. The command "
-    "starts itself again once with the pools sized, a second or two. Default: cores: in project.yaml, else every core"
+    "starts itself again once with the pools sized, a second or two. Default: cores: in local.yaml, else every core"
 )
 
 
@@ -838,7 +838,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--checkpoint",
         metavar="STEPS",
         help="save a checkpoint to the run's checkpoints/ folder after these steps as the run goes: all, none "
-        "or step names a,b (default: checkpoint: in project.yaml, else none)",
+        "or step names a,b (default: checkpoints: under save: in project.yaml, else none)",
     )
     r.add_argument(
         "--checkpoint-keep",
@@ -876,7 +876,7 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="GB|PERCENT",
         help="the memory the run may use, in GB (16 or 16GB) or as a percent of the machine's memory (80%%), of its own (the skims, which every process shares, are not "
         "counted); the one option most runs need. choicegraph picks how many blocks of households to run, and how many at once, to stay "
-        "under it. Default: project.yaml's memory:, else the memory available at start less 10%% of the machine's. --workers and --blocks override",
+        "under it. Default: local.yaml's memory:, else the memory available at start less 10%% of the machine's. --workers and --blocks override",
     )
     r.add_argument(
         "--at-once",
@@ -890,7 +890,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--heartbeat",
         metavar="SECONDS",
         help="the seconds between the lines a run in blocks says how far it is (0: none). "
-        "Default: heartbeat: in project.yaml, else 120",
+        "Default: heartbeat: in local.yaml, else 120",
     )
     r.add_argument("-q", "--quiet", action="store_true", help="print no row per step")
     r.add_argument(
@@ -966,7 +966,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _wanted_cores(args) -> int | None:
-    """The cores a run or compile may use: `--cores`, else `cores:` in project.yaml (None: not asked for)."""
+    """The cores a run or compile may use: `--cores`, else `cores:` in local.yaml (None: not asked for)."""
     from . import _cores
     from .core.project_decl import ProjectDecl
     from .data import DataError

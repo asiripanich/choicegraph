@@ -66,7 +66,7 @@ def test_in_two_blocks_the_starter_makes_the_same_tables(whole, data, tmp_path, 
 
     project = copy_starter(tmp_path / "mtc")
     with (project / "project.yaml").open("a") as f:
-        f.write("outputs: {saved_run: true}\n")  # keeps the tables, to work the summaries out again below
+        f.write("save: {state: true}\n")  # keeps the tables, to work the summaries out again below
     loaded = []
     needed = combine.needed
     monkeypatch.setattr(combine, "needed", lambda *a: loaded.append(needed(*a)) or loaded[-1])

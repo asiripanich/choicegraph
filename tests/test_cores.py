@@ -107,17 +107,17 @@ def test_one_core_picks_one_block_at_a_time_whatever_the_memory(capped, uncapped
     assert budget._several_at_once(2_875_192, 16.0, budget.cores_at_once(), None) is None
 
 
-def test_cores_in_project_yaml(tmp_path):
+def test_cores_in_local_yaml(tmp_path):
     project = city_project(tmp_path)
     assert ProjectDecl.load(project).cores is None
-    (project / "project.yaml").write_text((project / "project.yaml").read_text() + "cores: 2\n")
+    (project / "local.yaml").write_text("cores: 2\n")
     assert ProjectDecl.load(project).cores == 2
-    (project / "project.yaml").write_text((project / "project.yaml").read_text() + "cores: 0\n")
+    (project / "local.yaml").write_text("cores: 0\n")
     with pytest.raises(SpecError, match="cores is the number of cores"):
         ProjectDecl.load(project)
 
 
-def test_heartbeat_in_project_yaml_and_the_command_line_wins(tmp_path):
+def test_heartbeat_in_local_yaml_and_the_command_line_wins(tmp_path):
     import argparse
 
     from choicegraph.core.launch import heartbeat
@@ -125,23 +125,23 @@ def test_heartbeat_in_project_yaml_and_the_command_line_wins(tmp_path):
     project = city_project(tmp_path)
     decl = ProjectDecl.load(project)
     assert decl.heartbeat is None and heartbeat(argparse.Namespace(heartbeat=None), decl) is None
-    (project / "project.yaml").write_text((project / "project.yaml").read_text() + "heartbeat: 30\n")
+    (project / "local.yaml").write_text("heartbeat: 30\n")
     decl = ProjectDecl.load(project)
     assert decl.heartbeat == 30.0
     assert heartbeat(argparse.Namespace(heartbeat=None), decl) == 30.0
     assert heartbeat(argparse.Namespace(heartbeat="0"), decl) == 0.0
     with pytest.raises(SpecError, match="--heartbeat"):
         heartbeat(argparse.Namespace(heartbeat="-5"), decl)
-    (project / "project.yaml").write_text((project / "project.yaml").read_text() + "heartbeat: -1\n")
+    (project / "local.yaml").write_text("heartbeat: -1\n")
     with pytest.raises(SpecError, match="heartbeat"):
         ProjectDecl.load(project)
 
 
-def test_the_command_line_wins_over_project_yaml(tmp_path):
+def test_the_command_line_wins_over_local_yaml(tmp_path):
     from choicegraph.cli import _wanted_cores, build_parser
 
     project = city_project(tmp_path)
-    (project / "project.yaml").write_text((project / "project.yaml").read_text() + "cores: 2\n")
+    (project / "local.yaml").write_text("cores: 2\n")
     parse = build_parser().parse_args
     assert _wanted_cores(parse(["run", str(project)])) == 2
     assert _wanted_cores(parse(["run", str(project), "--cores", "1"])) == 1

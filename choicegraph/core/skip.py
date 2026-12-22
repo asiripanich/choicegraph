@@ -152,7 +152,7 @@ class Skipper:
                     "unit": error.unit,
                     "chooser": int(cid),
                     "diagnosis": lines,
-                    "rerun": f'choicegraph run {root} --sample "[{h}]" --option log.reasons="{{households: [{h}]}}"',
+                    "rerun": f'choicegraph run {root} --sample "[{h}]" --option save.reasons="{{households: [{h}]}}"',
                 }
             )
 

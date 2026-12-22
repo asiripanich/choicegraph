@@ -262,7 +262,7 @@ options:
                         kernel compiling) is held to N; --cores 1 is one process on one thread, on
                         macOS too. --workers above N is cut to N, and each of W workers gets N//W
                         threads. The command starts itself again once with the pools sized, a
-                        second or two. Default: cores: in project.yaml, else every core
+                        second or two. Default: cores: in local.yaml, else every core
 ```
 
 ### choicegraph run
@@ -316,8 +316,8 @@ options:
   --until STEP          stop before this step and save a checkpoint to the run's folder, to carry
                         on from with --from
   --checkpoint STEPS    save a checkpoint to the run's checkpoints/ folder after these steps as
-                        the run goes: all, none or step names a,b (default: checkpoint: in
-                        project.yaml, else none)
+                        the run goes: all, none or step names a,b (default: checkpoints: under
+                        save: in project.yaml, else none)
   --checkpoint-keep {all,latest}
                         latest leaves only the newest checkpoint folder, for tight disks
   --resume-after STEP   with --from a run's folder: carry on from the checkpoint made after this
@@ -337,8 +337,8 @@ options:
                         machine's memory (80%), of its own (the skims, which every process shares,
                         are not counted); the one option most runs need. choicegraph picks how
                         many blocks of households to run, and how many at once, to stay under it.
-                        Default: project.yaml's memory:, else the memory available at start less
-                        10% of the machine's. --workers and --blocks override
+                        Default: local.yaml's memory:, else the memory available at start less 10%
+                        of the machine's. --workers and --blocks override
   --at-once N           with --seeds or several scenarios: how many runs go at the same time.
                         Default: as many as the memory (--memory) and the cores allow, else one
                         after another
@@ -347,9 +347,9 @@ options:
                         kernel compiling) is held to N; --cores 1 is one process on one thread, on
                         macOS too. --workers above N is cut to N, and each of W workers gets N//W
                         threads. The command starts itself again once with the pools sized, a
-                        second or two. Default: cores: in project.yaml, else every core
+                        second or two. Default: cores: in local.yaml, else every core
   --heartbeat SECONDS   the seconds between the lines a run in blocks says how far it is (0:
-                        none). Default: heartbeat: in project.yaml, else 120
+                        none). Default: heartbeat: in local.yaml, else 120
   -q, --quiet           print no row per step
   --verbose             print what otherwise only goes to the run's run.log: a line for every step
                         of every block, what the project replaces of the extensions, and the plan

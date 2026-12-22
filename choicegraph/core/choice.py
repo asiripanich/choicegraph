@@ -387,7 +387,7 @@ class ChoiceResult:
     kind: str
     labels: list | None = None
     alternatives: str | None = None
-    reasons: pl.DataFrame | None = None  # None: this kind of model records none; empty: log: reasons: kept none
+    reasons: pl.DataFrame | None = None  # None: this kind of model records none; empty: save: reasons: kept none
     capacity: CapacityResult | None = None
     alt_ids: np.ndarray | None = None
     groups: pl.DataFrame | None = None  # a model that chooses for groups: each group's pick
@@ -620,7 +620,7 @@ def _finish(
         weight = w[rows] * P[rows, j]
     else:
         raise ValueError("mode must be 'micro' or 'fractional'")
-    keep = keep_mask(chooser, bound_ids[rows])  # whose reasons the log keeps (log: reasons:)
+    keep = keep_mask(chooser, bound_ids[rows])  # whose reasons the log keeps (save: reasons:)
     rr, jr = (rows, j) if keep is None else (rows[keep], j[keep])
     # (choosers, columns) when each chooser holds alternatives of their own (two zone levels)
     value = lambda r, c: option_values[c] if option_values.ndim == 1 else option_values[r, c]
