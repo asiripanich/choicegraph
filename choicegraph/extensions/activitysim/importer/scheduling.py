@@ -50,7 +50,7 @@ def tdd_columns(cfgs: Configs, parts: list[str]) -> dict[str, str]:
     for column, hour in (("out_period", "start"), ("in_period", "end")):
         out[column] = _chain(hour, [(hi, repr(label)) for hi, label in periods], "<=")
     path = cfgs.path(SEGMENTS_FILE)
-    if path is None:  # a spec that reads no mode choice logsum (ARC's) has no such file; one that does fails lint
+    if path is None:  # ARC's: each alternative's own duration is read (logsum below)
         return out
     rows = pl.read_csv(path, comment_prefix="#", infer_schema=False).filter(pl.col("tour_purpose").is_not_null())
     for part in parts:
@@ -66,9 +66,10 @@ def tdd_columns(cfgs: Configs, parts: list[str]) -> dict[str, str]:
     return out
 
 
-def logsum(got: imp.Imported, yml: dict, part: str, *, stem_file: str | None = None) -> bool:
+def logsum(got: imp.Imported, yml: dict, part: str, *, segments: bool = True, stem_file: str | None = None) -> bool:
     """Rewrite the spec's `mode_choice_logsum` as the engine's logsum of the tour mode choice, computed
-    for each alternative's periods. False when the spec has no such row."""
+    for each alternative's periods, and for the periods' representative duration where the configs give one (segments),
+    else the alternative's own, as ActivitySim does. False when the spec has no such row."""
     file = str(stem_file or yml.get("LOGSUM_SETTINGS") or "tour_mode_choice.yaml")
     stem = Path(file).stem
     util = [u.replace("chooser.mode_choice_logsum", f"logsum.{stem}") for u in got.yaml["utilities"]]
@@ -76,8 +77,9 @@ def logsum(got: imp.Imported, yml: dict, part: str, *, stem_file: str | None = N
         return False
     got.yaml["utilities"] = util
     got.yaml["logsums"] = {stem: file}
+    duration = f"alt.ls_duration_{part}" if segments else "alt.duration"
     got.yaml["logsum_inputs"] = {
-        stem: {"out_period": "alt.out_period", "in_period": "alt.in_period", "duration": f"alt.ls_duration_{part}"}
+        stem: {"out_period": "alt.out_period", "in_period": "alt.in_period", "duration": duration}
     }
     return True
 
