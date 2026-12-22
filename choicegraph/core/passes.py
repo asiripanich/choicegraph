@@ -290,6 +290,7 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
     done, k = False, 0
     while k < lp.max_iterations and not done:
         k += 1
+        board.loop_pass(f"pass {k}")
         began = time.perf_counter()
         pass_base = folder / "passes" / str(k)
         here = {"k": k, "loop": lp.name, "versions": looped.versions}
@@ -394,11 +395,11 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
         record["seconds"] = round(time.perf_counter() - began, 1)
         looped.passes.append(record)
         change = got["row"]["demand_change"]
-        board.say(
-            f"pass {k} done in {record['seconds']} s"
-            + ("" if change is None else f", demand changed {change:.2%}")
-            + (", the demand has settled" if done else "")
+        said = ([] if change is None else [f"demand changed {change:.2%}"]) + (
+            ["the demand has settled"] if done else []
         )
+        board.say(", ".join([f"pass {k} done in {record['seconds']} s", *said]))
+        board.loop_pass(f"pass {k}", ", ".join(said))
     looped.averages = {n: m.average for n, m in msa.items() if m.average is not None}
     last = folder / "passes" / str(k)
     before = [shared] + (shared_folders(last, procs, "shared_steps") if shared_steps else [])

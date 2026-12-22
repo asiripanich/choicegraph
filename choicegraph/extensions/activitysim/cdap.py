@@ -84,21 +84,18 @@ def _store_option(step, model, groups, where: str) -> None:
         step.attach("households", out)
 
 
-def writes(model, options) -> dict[str, list[str]]:
+def writes(model, options) -> list[str]:
     """households.has_joint_tour, when the spec has ActivitySim's joint tour option."""
-    return (
-        {"households": [OPTION_COLUMN]}
-        if getattr(model, "spec", None) is not None and getattr(model.spec, "option", None)
-        else {}
-    )
+    makes = getattr(getattr(model, "spec", None), "option", None)
+    return [f"households.{OPTION_COLUMN}"] if makes else []
 
 
-def reads(model, options) -> dict[str, list[str]]:
+def reads(model, options) -> list[str]:
     """The columns that rank the members: their household, person type and age."""
     sp = getattr(model, "spec", None)
     if sp is None or not (sp.group and sp.member_type):
-        return {}
-    return {model.choosers: [sp.group, sp.member_type, "age"]}
+        return []
+    return [f"{model.choosers}.{c}" for c in (sp.group, sp.member_type, "age")]
 
 
 def check(model, options) -> None:

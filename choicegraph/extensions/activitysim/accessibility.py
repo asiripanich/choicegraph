@@ -54,9 +54,9 @@ def accessibility(step, model, compiled):
     return None
 
 
-def writes(model, options) -> dict[str, list[str]]:
+def writes(model, options) -> list[str]:
     """The columns the step makes, for lint and the graph."""
-    return {model.choosers: [a.name for a in model.alternatives]}
+    return [f"{model.choosers}.{a.name}" for a in model.alternatives]
 
 
 def check(model, options) -> None:

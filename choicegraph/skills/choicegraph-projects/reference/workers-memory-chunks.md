@@ -43,8 +43,9 @@ do not fit the budget, fewer run at once and the run says so. Each extra process
 
 ## What a run in blocks prints: `--verbose`, `--heartbeat`
 
-A run in blocks prints a line for each phase and each block, and one for a step that took over 10 seconds. Every 120
-seconds it says how far it is: the blocks done, and for each block that runs its step and the chunk it is in.
+On a terminal a run in blocks draws [one screen](https://cg.amarin.dev/cli.html#run). In a file or a pipe it prints a line for each phase and
+each block, and one for a step that took over 10 seconds. Every 120 seconds it says how far it is: the blocks done, and
+for each block that runs its step and the chunk it is in.
 
 ```text
 -> blocks
@@ -56,7 +57,7 @@ block 5 of 16 done in 131.0 s, 3.61 GB peak; the other blocks need about 4m
 ```
 
 `--heartbeat SECONDS` (or `heartbeat: SECONDS` in project.yaml; the command line wins) changes the 120 seconds; 0 turns
-those lines off. `--verbose` prints a line for every step of every block. Either way the whole table of every block, with
+those lines off. `--verbose` prints a line for every step of every block, on a terminal too. Either way the whole table of every block, with
 rows, peak, engine and chunks, is in `run.log` in the run's folder: `grep "block 1 |" runs/base/run.log` is one block's.
 
 ## Cores: `--cores`

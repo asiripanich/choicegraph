@@ -137,6 +137,10 @@ class StepDecl:
         """The constants the step reads, {name: a hash of its value}."""
         return {}
 
+    def adds(self, decl: Declarations) -> frozenset[str]:
+        """The tables it may add rows to."""
+        return frozenset()
+
     def joins(self) -> bool:
         """Whether each block of a run in blocks writes a part of the step's files, which the combine phase joins."""
         return False

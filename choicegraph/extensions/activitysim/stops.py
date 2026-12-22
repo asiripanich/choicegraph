@@ -224,14 +224,14 @@ def stops(step, model, compiled):
     return combine(out.parts, model, alternatives=p.entity)
 
 
-def writes(model, options) -> dict[str, list[str]]:
+def writes(model, options) -> list[str]:
     """Where the next trip starts and which stops found no zone, for lint and the graph."""
-    return {model.choosers: [options["next"], "failed"]}
+    return [f"{model.choosers}.{options['next']}", f"{model.choosers}.failed"]
 
 
-def reads(model, options) -> dict[str, list[str]]:
+def reads(model, options) -> list[str]:
     leg = options["leg"]
-    return {model.choosers: [options["round"], *(leg if isinstance(leg, list) else [leg])]}
+    return [f"{model.choosers}.{c}" for c in (options["round"], *(leg if isinstance(leg, list) else [leg]))]
 
 
 def check(model, options) -> None:

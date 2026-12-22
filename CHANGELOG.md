@@ -25,6 +25,7 @@ can change between releases, and no compatibility shims are kept.
   no longer as `draw:` in its `inputs:` entry.
 - `choicegraph lint` reports a folder in `packages/` that `run:` does not name.
 - A project's files load about three times as fast.
+- A model kind's `reads` and `writes` return the names a python step lists under `reads:` and `writes:` (`["trips", "tours.stops"]`), not `{"trips": ["*"], "tours": ["stops"]}`, and lint checks them the same way: a table the project does not have is a problem. The graph draws what a step writes to a table as one line, links included.
 - A problem lint finds is still its text, and also says which step it is about and the file and line to mend it in (`.step`, `.file`, `.line`), for tools that show problems beside the steps.
 - `choicegraph.run(folder, ...)` runs a project from Python as `choicegraph run` does: the memory budget picks one piece or blocks, and the run is saved with `run.json` and `run.log`. Before, Python ran every household in one piece.
 - A run that fails says where: the block or phase, the step and its number, and the file and line of the project's own
@@ -35,6 +36,9 @@ can change between releases, and no compatibility shims are kept.
 - A run in blocks prints a line for each phase and block and for a step over 10 seconds, not one for every step of every
   block. Every `--heartbeat` seconds it says the blocks done, and the step and chunk each block is in; when a block ends,
   about how long the others need. `--verbose` prints every step, and the plan. `run.log` has everything.
+- On a terminal a run draws one screen in place of its lines: the phases, the step and chunk each process is in, the
+  memory it holds and about how long is left. A file or a pipe gets lines as before, and so does `--verbose`. This adds
+  Rich to the dependencies.
 - The table of the steps and `steps.csv` have `chunks`, how many chunks of rows a step worked through.
 - Ctrl-C ends a run with one line and exit code 130, also when it lands inside a Polars call, which could lose it and
   leave run.json saying `running`.

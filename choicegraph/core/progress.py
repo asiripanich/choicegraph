@@ -246,6 +246,7 @@ class At(NamedTuple):
     began: float  # time.time()
     chunk: int | None = None  # None: the step works on all its rows at once
     chunks: int | None = None
+    pid: int | None = None  # the process
 
     @property
     def step(self) -> str:
@@ -257,16 +258,20 @@ class At(NamedTuple):
 
 
 Tell = Callable[[At | None], None]
-_working: dict = {"place": None, "tell": None, "lines": None}  # what `working` set
+LoopPass = Callable[[str, "str | None"], None]
+_working: dict = {"place": None, "tell": None, "lines": None, "loop_pass": None}  # what `working` set
 TOLD = 0.25  # seconds between two words on the chunk a step is in
 
 
 @contextmanager
-def working(place: str | None, tell: Tell | None = None, lines: Lines | None = None) -> Iterator[None]:
+def working(
+    place: str | None, tell: Tell | None = None, lines: Lines | None = None, loop_pass: LoopPass | None = None
+) -> Iterator[None]:
     """This process now runs the steps of `place` (block 2, the shared phase): an error raised inside says so. `tell` is
-    called with each step as it starts and its chunks as they go, and with None as it ends. lines: what prints them."""
+    called with each step as it starts and its chunks as they go, and with None as it ends. lines: what prints them.
+    loop_pass: called with the name of a pass of a loop as it starts (and None) and as it ends (and what to say of it)."""
     before = dict(_working)
-    _working.update(place=place, tell=tell, lines=lines)
+    _working.update(place=place, tell=tell, lines=lines, loop_pass=loop_pass)
     try:
         yield
     except Exception as exc:
@@ -426,12 +431,16 @@ class Progress:
         notes: list[str] = []
         logger.info("  %s, pass %d of at most %d", loop.name, k, loop.max_iterations)
         start, self._at = time.perf_counter(), (loop.name, k)
+        if _working["loop_pass"] is not None:
+            _working["loop_pass"](f"pass {k}", None)
         try:
             yield notes
         finally:
             self._at = (None, None)
         said = "".join(f", {n}" for n in notes)
         logger.info("  pass %d done in %.1f s%s", k, time.perf_counter() - start, said)
+        if _working["loop_pass"] is not None:
+            _working["loop_pass"](f"pass {k}", said.removeprefix(", "))
 
     @contextmanager
     def step(self, pkg: "PackageDecl", i: int) -> Iterator[dict]:
@@ -448,7 +457,7 @@ class Progress:
         which = {"package": pkg.name, "step": i + 1, "name": name, "loop": loop, "iteration": k}
         beat: Heartbeat | None = None
         try:  # from the start line on: a run stopped before the step does anything still says it stopped
-            _enter(At(pkg.name, name, i + 1, len(pkg.steps), time.time()))
+            _enter(At(pkg.name, name, i + 1, len(pkg.steps), time.time(), pid=os.getpid()))
             self.note("start", **which)
             beat = (
                 Heartbeat(BEAT, lambda: self.note("beat", **which, memory_gb=_gb(memory().own), **_chunk_now()))

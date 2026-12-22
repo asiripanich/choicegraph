@@ -64,18 +64,17 @@ def mode(step, model, compiled):
     return _Capacity(step, model, compiled, prepared, pnr, where).run()
 
 
-def writes(model, options) -> dict[str, list[str]]:
+def writes(model, options) -> list[str]:
     """The tours' lot, when full lots send tours to another, for lint and the graph."""
-    return {model.choosers: [extension_model(LOT_MODEL)["link"]]} if "pnr" in options else {}
+    return [f"{model.choosers}.{extension_model(LOT_MODEL)['link']}"] if "pnr" in options else []
 
 
-def reads(model, options) -> dict[str, list[str]]:
+def reads(model, options) -> list[str]:
     if "pnr" not in options:
-        return {}
-    return {
-        model.choosers: [extension_model(LOT_MODEL)["link"], "start"],
-        "zones": [options["pnr"]["spaces"], options["pnr"]["full"]],
-    }
+        return []
+    lots = options["pnr"]
+    choosers = (f"{model.choosers}.{c}" for c in (extension_model(LOT_MODEL)["link"], "start"))
+    return [*choosers, f"zones.{lots['spaces']}", f"zones.{lots['full']}"]
 
 
 def call_inputs(call, shadow) -> dict:

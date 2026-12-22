@@ -264,23 +264,17 @@ class Workspace:
         if step.kind != "model":
             return out
         spec = Path(step.target)
-        files = [spec]
-        wanted = spec
-        if file:
-            wanted = (spec.parent / file).resolve()
-        view = read_model(wanted, lambda name: _coefficients(pkg, wanted, name), self._shown(wanted))
         own = read_model(spec, lambda name: _coefficients(pkg, spec, name), self._shown(spec))
-        files += [(spec.parent / r).resolve() for r in own.related]
-        if wanted not in files:
+        files = {spec.name: spec, **{name: _named(pkg, spec, name) for name in own.related}}
+        if (file or spec.name) not in files:
             return {**out, "error": f"{step_id} reads no spec {file}"}
+        wanted = files[file or spec.name]
+        view = (
+            own if wanted == spec else read_model(wanted, lambda n: _coefficients(pkg, wanted, n), self._shown(wanted))
+        )
         out["files"] = [
-            {
-                "file": str(Path(f).relative_to(spec.parent)) if Path(f).is_relative_to(spec.parent) else str(f),
-                "shown": self._shown(f),
-                "owned": self.owned(f),
-                "open": f == wanted,
-            }
-            for f in files
+            {"file": name, "shown": self._shown(f), "owned": self.owned(f), "open": f == wanted}
+            for name, f in files.items()
         ]
         model = view.to_json()
         model["owned"] = self.owned(wanted)
@@ -322,14 +316,13 @@ class Workspace:
         step = pkg.steps[index]
         if step.kind != "model":
             raise EditError(f"{step_id} has no model spec to edit")
-        own = Path(step.target)
-        spec = (own.parent / file).resolve() if file else own
-        if spec != own:
+        own = spec = Path(step.target)
+        if file and file != own.name:
             from .model import read_model
 
-            related = read_model(own, lambda name: None, "").related
-            if spec not in {(own.parent / r).resolve() for r in related}:
+            if file not in read_model(own, lambda name: None, "").related:
                 raise EditError(f"{step_id} reads no spec {file}")
+            spec = _named(pkg, own, file)
         raw = yaml.safe_load(plain(read(spec))) or {}
         name = raw.get("coefficients") if isinstance(raw, dict) else None
         return pkg, spec, (_coefficients(pkg, spec, name) if isinstance(name, str) else None)
@@ -830,6 +823,16 @@ def _changed_rows(pkg, spec: Path, name: str) -> Path | None:
     except SpecError:
         return None
     return None if found is None else Path(found)
+
+
+def _named(pkg, spec: Path, name: str) -> Path:
+    """The spec that `spec` names under sample: or logsums:, as a run finds it: in the nearest of the package's
+    folders that has it, so a project may hold its own copy of one of them and read the others from its starter."""
+    try:
+        found = pkg.find(pkg.relative(spec).parent / name)
+    except SpecError:
+        found = None
+    return (spec.parent / name if found is None else Path(found)).resolve()
 
 
 def _coefficients(pkg, spec: Path, name: str) -> Path | None:

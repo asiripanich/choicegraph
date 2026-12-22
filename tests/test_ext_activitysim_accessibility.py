@@ -55,4 +55,4 @@ def test_graph_shows_the_columns_it_writes(project):
     g = describe(project)
     assert not g.problems, g.problems
     node = next(n for n in g.nodes.values() if n.label == "access")
-    assert "writes zones.parking_access, zones.near_parking" in node.detail
+    assert "writes zones.near_parking, zones.parking_access" in node.detail

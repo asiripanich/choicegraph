@@ -37,8 +37,8 @@ from .choice import (
     load_model,
     run_entity,
 )
-from .contract import Contract
-from .decl import OD_MATRICES, WEIGHT, StepDecl
+from .contract import Contract, contract, parse
+from .decl import OD_MATRICES, WEIGHT, Declarations, StepDecl
 from .extensions import ExtensionStep, find_kind, find_step, kind_options
 from .log import choice_column
 from .matrices import sum_trips
@@ -105,6 +105,17 @@ class ModelStep(StepDecl):
                 names |= cexpr.constants_read(cexpr.parse(src))
         have = project.decl.constants
         return {n: have.digest(n) for n in sorted(names) if n in have}
+
+    def adds(self, decl: Declarations) -> frozenset[str]:
+        own = self.of_kind(decl)[0].rows if "kind" in self.options else frozenset()
+        return own | (contract(decl, self, "")[0].rows if "then" in self.options else frozenset())
+
+    def of_kind(self, decl: Declarations, where: str = "") -> tuple[Contract, list[str]]:
+        """What its kind says the step touches besides its spec and its choice, and the problems with the names."""
+        kind, model, settings = find_kind(self.options["kind"]), self.load(), self.options.get("with") or {}
+        label = f"{where} {self.label}: kind {self.options['kind']}"
+        reads, writes = (kind.touches(side, model, settings) for side in ("reads", "writes"))
+        return parse(decl, self.package, label, reads, writes)
 
     def run(self, ctx: StepContext) -> ChoiceResult | None:
         """Choose, log the choices, and do with them what as:, link: and then: say."""
@@ -263,19 +274,22 @@ class PythonStep(StepDecl):
     def files(self, project: Project) -> list[Path]:
         return _resolved([self.module(project, self.target), *super().files(project)])
 
+    def adds(self, decl: Declarations) -> frozenset[str]:
+        return contract(decl, self, "")[0].rows
+
     def function(self, ctx: StepContext) -> Callable:
         return ctx.package.function(self.target)
 
     def run(self, ctx: StepContext) -> None:
-        contract = ctx.project.contract(self)
-        ctx = replace(ctx, contract=contract)
+        c = ctx.project.contract(self)
+        ctx = replace(ctx, contract=c)
         try:
-            if ctx.project.team.alone or not self._after_every_block(contract):
+            if ctx.project.team.alone or not self._after_every_block(c):
                 self.call(ctx)
             else:
                 ctx.project.team.once(f"step {ctx.package.name}.{self.label}", lambda: self.call(ctx))
         except (DataError, pl.exceptions.ColumnNotFoundError) as exc:
-            raise ctx.project._left_out_python(self, contract, exc) from exc
+            raise ctx.project._left_out_python(self, c, exc) from exc
 
     def _after_every_block(self, c: Contract) -> bool:
         """Whether a block of a run in blocks puts the step off until every block has finished: one that writes skims

@@ -178,28 +178,26 @@ class _Scan:
     log_records: bool = False  # step.log.record
 
 
-def _kind(g: SystemGraph, where: str, step: ModelStep) -> dict[str, dict[str, list[str]]]:
-    """What a model kind reads and writes besides its spec and its choice (side -> entity ->
-    columns and links, or ALL for new rows), when the kind says: its `reads` and `writes`,
-    given the spec and the step's with: options. A kind that fails is a problem of the graph,
-    so lint shows it; a spec that does not load is reported where the step is drawn."""
-    says: dict[str, dict[str, list[str]]] = {"reads": {}, "writes": {}}
+def _kind(g: SystemGraph, decl: Declarations, where: str, step: ModelStep) -> Contract:
+    """What the step's kind says it reads and writes besides its spec and its choice. A kind that fails is a
+    problem of the graph, so lint shows it; an unknown kind, or a spec that does not load, is reported where the
+    step is drawn."""
     try:
-        kind = find_kind(step.options["kind"])
-        model = step.load()
+        kind, model = find_kind(step.options["kind"]), step.load()
     except (SpecError, OSError, KeyError, TypeError, ValueError):
-        return says  # an unknown kind or a spec that does not load: reported where the step is drawn
+        return Contract(where)
     try:  # its settings first: with a bad one, what it touches would only say the same less plainly
         kind.refuse(step.options["kind"], model, kind_options(step.options))
     except SpecError as exc:
         g.report(f"{where} {step.label}: {exc}")
-        return says
-    for side in says:
-        try:
-            says[side] = kind.touches(side, model, step.options.get("with") or {})
-        except SpecError as exc:
-            g.report(f"{where}: kind {step.options['kind']}: {exc}")
-    return says
+        return Contract(where)
+    try:
+        c, problems = step.of_kind(decl, where)
+    except SpecError as exc:
+        g.report(f"{where}: kind {step.options['kind']}: {exc}")
+        return Contract(where)
+    g.report(*problems)
+    return c
 
 
 def _note_constants(g: SystemGraph, where: str, model, parts: list) -> None:
@@ -449,7 +447,7 @@ def _describe(
     aliases = {e.alias: e.name for e in decl.entities.values() if e.alias}
     made: dict[str, set[str]] = {}  # columns earlier steps make: entity -> names (as:, attach)
     scans: dict[tuple[str, str], _Scan] = {}
-    kinds: dict[tuple[str, int], dict[str, dict[str, list[str]]]] = {}  # what each model kind says it touches
+    kinds: dict[tuple[str, int], Contract] = {}  # what each model kind says it touches
     for name in names:
         pkg = decl.packages.get(name)
         if pkg is None:
@@ -483,9 +481,9 @@ def _describe(
                 made.setdefault("*", set()).add(column)
             if isinstance(step, ModelStep) and "kind" in step.options:  # columns a kind writes
                 with g.about(_sid(name, i)):
-                    kinds[(name, i)] = _kind(g, f"{name}.steps[{i}]", step)
-                for ent, cols in kinds[(name, i)]["writes"].items():
-                    made.setdefault(ent, set()).update(c for c in cols if c != ALL)
+                    c = kinds[(name, i)] = _kind(g, decl, f"{name}.steps[{i}]", step)
+                for ent, cols in c.columns.items():
+                    made.setdefault(ent, set()).update(cols)
 
     touched: dict[str, Touched] = {}
     for name in names:
@@ -919,12 +917,9 @@ def _add_step(
         if not _chooses(step):
             detail[0] = f"works out {chooser} columns; nothing is chosen"
             t.writes.discard(("log", spec.name))
-        for ent, cols in kinds.get((pkg.name, i), {}).get("reads", {}).items():
-            t.read(ent, cols)
-        for ent, cols in kinds.get((pkg.name, i), {}).get("writes", {}).items():
-            t.write(ent, cols)
-            detail.append("writes " + ", ".join(label(ent, c) for c in cols))
-            g.edge(sid, _eid(ent), "writes", ", ".join("rows" if c == ALL else c for c in cols), dashed=True)
+        c = kinds[(pkg.name, i)]
+        _touch(t, decl, c)
+        detail += [f"writes {names}" for names in _write_edges(g, decl, sid, c)]
     if "link" in opts:
         link = decl.link(chooser, opts["link"])
         if link is None:
@@ -1031,7 +1026,9 @@ def _python_edges(
     names it reads, for the step's box."""
     c, problems = contract(decl, step, where)
     g.report(*problems)
-    _python_touches(t, decl, step, c, s, made)
+    # a step that reads the choice log reads the models its code or its with: options name
+    named = {str(v) for v in _leaves(step.options.get("with"))} | s.strings
+    _touch(t, decl, c, named & made.get(MODELS, set()))
     for name in sorted(c.reads):
         if name in decl.entities:
             g.edge(_eid(name), sid, "uses", "reads")
@@ -1045,19 +1042,7 @@ def _python_edges(
         known = _known(decl, ent) | made.get(ent, set()) | made.get("*", set())
         for col in sorted(cols - known):
             g.report(f"{c.where}: reads {ent}.{col}, which {ent} does not declare and no earlier step makes")
-    for ent in sorted(c.rows):
-        g.edge(sid, _eid(ent), "writes", "rows", dashed=True)
-    for ent, cols in sorted(c.columns.items()):
-        g.edge(sid, _eid(ent), "writes", ", ".join(sorted(cols)), dashed=True)
-    for name in sorted(c.links):
-        link = decl.links[name]
-        g.edge(sid, _eid(link.source), "writes", link.name, dashed=True)
-    for m in sorted(c.measures):
-        g.edge(sid, f"m:{m}", "publishes", "publishes")
-    if c.skims:  # a skim version: the models after it read these
-        if "skims" not in g.nodes:
-            g.add(Node("skims", "skims", "skims", detail=["level of service by origin, destination and period"]))
-        g.edge(sid, "skims", "writes", ", ".join(sorted(c.skims)), dashed=True)
+    _write_edges(g, decl, sid, c)
 
     # what the code touches (read with ast), against what the step names
     def miss(what: str) -> None:
@@ -1091,9 +1076,28 @@ def _python_edges(
     return sorted(c.reads)
 
 
-def _python_touches(t: Touched, decl: Declarations, step: StepDecl, c: Contract, s: _Scan, made: dict) -> None:
-    """What a contract says the step reads and writes. A step that reads the choice log
-    reads the models its code or its with: options name, or every one when they name none."""
+def _write_edges(g: SystemGraph, decl: Declarations, sid: str, c: Contract) -> list[str]:
+    """Edges for what a step says it writes; the names it writes, a table's together, for the step's box."""
+    held: dict[str, set[str]] = {ent: set(cols) for ent, cols in c.columns.items()}  # table -> columns and links
+    for name in c.links:
+        held.setdefault(decl.links[name].source, set()).add(decl.links[name].name)
+    names = []
+    for ent in sorted({*c.rows, *held}):
+        what = [ALL] * (ent in c.rows) + sorted(held.get(ent, ()))
+        g.edge(sid, _eid(ent), "writes", ", ".join("rows" if w == ALL else w for w in what), dashed=True)
+        names.append(", ".join(label(ent, w) for w in what))
+    for m in sorted(c.measures):
+        g.edge(sid, f"m:{m}", "publishes", "publishes")
+    if c.skims:  # a skim version: the models after it read these
+        if "skims" not in g.nodes:
+            g.add(Node("skims", "skims", "skims", detail=["level of service by origin, destination and period"]))
+        g.edge(sid, "skims", "writes", ", ".join(sorted(c.skims)), dashed=True)
+    return names
+
+
+def _touch(t: Touched, decl: Declarations, c: Contract, models: set[str] | None = None) -> None:
+    """Note what a step says it reads and writes. models: those whose choices it reads from the log (none: every
+    one)."""
     for name in c.reads:
         head, _, rest = name.partition(".")
         if name in decl.entities:
@@ -1103,8 +1107,7 @@ def _python_touches(t: Touched, decl: Declarations, step: StepDecl, c: Contract,
         elif head == OD_MATRICES:
             t.read(OD_MATRICES, [rest])
         elif name == LOG:
-            named = {str(v) for v in _leaves(step.options.get("with"))} | s.strings
-            t.read("log", named & made.get(MODELS, set()) or [ALL])
+            t.read("log", models or [ALL])
     for ent in c.rows:
         t.write(ent, [ALL])
     for ent, cols in c.columns.items():
