@@ -8,7 +8,8 @@ alternatives: [telecommuting, commuting]
 # against the days commuted. SANDAG has 1, 2, 3 or 4 days; MWCOG's telecommute frequency
 # has 1_day_week, 2_3_days_week and 4_days_week, so 2_3_days_week counts as 2.5 days.
 availability:
-  telecommuting: not (chooser.telecommute_frequency == 'No_Telecommute')
+  # who works at home has no telecommute frequency, and may telecommute
+  telecommuting: chooser.work_from_home or chooser.telecommute_frequency != 'No_Telecommute'
   commuting: not chooser.work_from_home
 attributes:
   telecommuting:
