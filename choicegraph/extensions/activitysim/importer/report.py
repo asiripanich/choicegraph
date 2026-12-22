@@ -32,6 +32,7 @@ class Report:
     models: list[ModelLine] = field(default_factory=list)
     rows: list[Row] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
+    outputs: list[str] = field(default_factory=list)  # what the run writes at its end, and what it leaves out
     unavailable: list[tuple] = field(default_factory=list)  # (model, file, label, alternative, coefficient, segments)
     constants: Summary = field(default_factory=Summary)  # the named constants made, renamed and inlined
 
@@ -64,6 +65,9 @@ class Report:
         ]
         for m in self.models:
             out.append(f"| {m.model} | {m.step or '-'} | {m.rows} | {m.unconverted} | {m.note} |")
+        if self.outputs:
+            out += ["", "## What a run writes", "", "The last steps of `package.yaml`, made from the configs:", ""]
+            out += [f"- {n}" for n in self.outputs]
         out += self.constants.markdown()
         if self.notes:
             out += ["", "## Notes", ""] + [f"- {n}" for n in self.notes]

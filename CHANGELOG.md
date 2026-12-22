@@ -75,6 +75,12 @@ First release on PyPI. A run is one year: one state of every table, no history.
   instead of a traceback; a package that does not load without the complaints that follow from it. The list of
   files a project replaces and the notes about kernels moved behind `lint --verbose`.
 
+- `choicegraph import activitysim` ends the project's run order with a stage `outputs`: the final tables of settings.yaml's
+  `output_tables:`, the OMX files of `write_trip_matrices.yaml` and summaries for `choicegraph compare`. The report
+  lists them under "What a run writes". A tour scheduling logsum of configs with no representative hours (ARC's) reads each
+  alternative's own duration, as ActivitySim does. `activitysim.write_trip_matrices` takes `periods: {AM: am}` for
+  how the file names spell a period and `named: "{table}"` for matrix names without it.
+
 ### Known limits
 
 - Early release: not yet a production model.
