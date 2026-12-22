@@ -8,13 +8,13 @@ Each command with its options, as `choicegraph COMMAND --help` prints them.
 
 ```text
 usage: choicegraph [-h] [--version]
-                   {graph,lint,estimate,config,runs,compare,new,import,trace,status,compile,run,explain,coefficients,spec,tables,schema,skills}
+                   {graph,lint,estimate,config,runs,compare,new,copy,import,trace,status,compile,run,explain,coefficients,spec,tables,schema,skills}
                    ...
 
 Declare, check, draw, run and explain choice models.
 
 positional arguments:
-  {graph,lint,estimate,config,runs,compare,new,import,trace,status,compile,run,explain,coefficients,spec,tables,schema,skills}
+  {graph,lint,estimate,config,runs,compare,new,copy,import,trace,status,compile,run,explain,coefficients,spec,tables,schema,skills}
     graph               draw the model system: entities, links, models, inputs and run order
     lint                check declarations, models, links and measures without loading data
     estimate            experimental: write what each model computes from a survey (--bundle-only)
@@ -24,8 +24,10 @@ positional arguments:
                         disk
     compare             a scenario's run beside its base run: summaries, trips, roads, time and
                         memory
-    new                 make a project folder from a starter: a copy of its files, or with
-                        --extends only your changes
+    new                 make a project folder that extends a starter and holds only your changes
+                        (--copy: all its files)
+    copy                copy one step's files (its spec, coefficients) from the project's parent
+                        into it, to edit them
     import              turn another tool's configs into a project: import activitysim CONFIGS OUT
     trace               where a column comes from and which steps use it: trace PROJECT tours.cars
     status              which steps of a saved run an edit made stale; no data is loaded
@@ -174,7 +176,7 @@ options:
 ### choicegraph new
 
 ```text
-usage: choicegraph new [-h] [--from SOURCE] [--extends] name
+usage: choicegraph new [-h] [--from SOURCE] [--copy] name
 
 positional arguments:
   name           the new project's folder
@@ -182,7 +184,20 @@ positional arguments:
 options:
   -h, --help     show this help message and exit
   --from SOURCE  a starter (mtc, mwcog, sandag) or a project folder (default mtc)
-  --extends      extend the starter instead of copying its files: fixes to it reach you
+  --copy         copy every file of the starter instead: later fixes to it don't reach you
+```
+
+### choicegraph copy
+
+```text
+usage: choicegraph copy [-h] [--project PROJECT] STEP [STEP ...]
+
+positional arguments:
+  STEP               a step's name, such as tour_mode_choice
+
+options:
+  -h, --help         show this help message and exit
+  --project PROJECT  the project folder (default: the one this folder is in)
 ```
 
 ### choicegraph import

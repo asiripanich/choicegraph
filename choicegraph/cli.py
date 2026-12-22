@@ -8,7 +8,8 @@ choicegraph config  examples/mtc_small                  # what project.yaml reso
 choicegraph compile examples/mtc_small                  # build the kernels the models need, before the runs
 choicegraph run     examples/mtc_small              # the run order in project.yaml; saved to examples/mtc_small/runs/base
 choicegraph run     examples/mtc_small --mode fractional
-choicegraph new     my_project --from mtc              # a copy of the MTC starter (--extends: only your changes)
+choicegraph new     my_project --from mtc              # a project that extends the MTC starter (--copy: with all its files)
+choicegraph copy    tour_mode_choice                   # one step's files, into the project this folder is in
 choicegraph runs                                       # the saved runs of the project this folder is in
 choicegraph estimate mode_2023 --bundle-only            # what a survey's people chose, beside each model's utilities
 choicegraph explain base tour_mode_choice --where household=72220
@@ -121,8 +122,8 @@ def cmd_runs(args) -> int:
 def cmd_new(args) -> int:
     from .core import new
 
-    folder = new.make(args.name, args.source, args.extends)
-    print(f"made {folder}: {'extends' if args.extends else 'a copy of'} {args.source}")
+    folder = new.make(args.name, args.source, args.copy)
+    print(f"made {folder}: {'a copy of' if args.copy else 'extends'} {args.source}")
     print(
         f"next: put the input files in {folder / 'inputs'} (see its README.md), then cd {folder} and run choicegraph lint"
     )
@@ -130,6 +131,24 @@ def cmd_new(args) -> int:
         f"agent skills (for writing specs and projects): choicegraph skills install {folder} copies them to match this version"
     )
     return 0
+
+
+def cmd_copy(args) -> int:
+    from .core import own_files
+
+    for name in args.steps:
+        got = own_files.copy(args.project, name)
+        for path in got.made:
+            others = got.shared.get(path)
+            print(f"copied {path}" + (f" (also read by {_few(others)})" if others else ""))
+        for path in got.had:
+            print(f"already here: {path}")
+    return 0
+
+
+def _few(names: list[str], most: int = 3) -> str:
+    """The first few names, and how many more there are."""
+    return ", ".join(names[:most]) + (f" and {len(names) - most} more" if len(names) > most else "")
 
 
 def cmd_skills(args) -> int:
@@ -789,16 +808,23 @@ def build_parser() -> argparse.ArgumentParser:
     cm.set_defaults(fn=cmd_compare)
 
     nw = sub.add_parser(
-        "new", help="make a project folder from a starter: a copy of its files, or with --extends only your changes"
+        "new", help="make a project folder that extends a starter and holds only your changes (--copy: all its files)"
     )
     nw.add_argument("name", help="the new project's folder")
     nw.add_argument(
         "--from", dest="source", default="mtc", help="a starter (mtc, mwcog, sandag) or a project folder (default mtc)"
     )
     nw.add_argument(
-        "--extends", action="store_true", help="extend the starter instead of copying its files: fixes to it reach you"
+        "--copy", action="store_true", help="copy every file of the starter instead: later fixes to it don't reach you"
     )
     nw.set_defaults(fn=cmd_new)
+
+    cy = sub.add_parser(
+        "copy", help="copy one step's files (its spec, coefficients) from the project's parent into it, to edit them"
+    )
+    cy.add_argument("steps", nargs="+", metavar="STEP", help="a step's name, such as tour_mode_choice")
+    cy.add_argument("--project", help="the project folder (default: the one this folder is in)")
+    cy.set_defaults(fn=cmd_copy)
 
     im = sub.add_parser("import", help="turn another tool's configs into a project: import activitysim CONFIGS OUT")
     im_sub = im.add_subparsers(dest="tool", required=True)
