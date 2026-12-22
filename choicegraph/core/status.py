@@ -181,21 +181,12 @@ def _digest_of(root: Path, shown: str) -> str | None:
 
 
 def _diff(saved: dict[str, str], now: dict[str, str]) -> str:
-    """Why a step's files are not those it ran with; empty when they are. A file that is read from another folder now,
-    as after `choicegraph copy`, is compared with the one of its name that the step no longer reads."""
-    new = [f for f in now if f not in saved]
-    for f, digest in saved.items():
-        at = f
-        if f not in now:
-            moved = sorted((g for g in new if _name(g) == _name(f)), key=lambda g: now[g] != digest)  # the same first
-            if not moved:
-                return f"file gone: {_name(f)}"
-            at = moved[0]
-            new.remove(at)
-        if now[at] != digest:
-            kind = "spec" if f.endswith((".yaml", ".yml")) else "coefficients" if f.endswith(".csv") else "code"
-            return f"{kind} changed: {_name(f)}"
-    return f"new file read: {_name(new[0])}" if new else ""
+    """Why a step's files are not those it ran with; empty when they are."""
+    f, what = resume.files_changed(saved, now)
+    if what != resume.CHANGED:
+        return f"{'file gone' if what == resume.GONE else 'new file read'}: {_name(f)}" if what else ""
+    kind = "spec" if f.endswith((".yaml", ".yml")) else "coefficients" if f.endswith(".csv") else "code"
+    return f"{kind} changed: {_name(f)}"
 
 
 def format_text(s: Status) -> str:
