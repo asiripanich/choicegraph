@@ -345,7 +345,6 @@ def _describe(
 ) -> SystemGraph:
     from . import coefficient_rows
     from .options import problems as option_problems
-    from .project import check_scenario  # here to avoid an import cycle
     from .project_decl import ProjectDecl
 
     pdecl = ProjectDecl.load(root, config, flow, scenario)
@@ -362,7 +361,7 @@ def _describe(
         except (SpecError, OSError) as exc:
             failed[name] = str(exc)
     if set(decl.packages) == set(pdecl.packages):
-        g.problems += coefficient_rows.unknown(pdecl.changed_rows, decl.packages)
+        g.problems += coefficient_rows.unknown(pdecl.coefficient_rows, decl.packages)
     wrong = _schema_problems(pdecl.folders, decl, names)
     for name, why in failed.items():  # the schema and the loader find the same slip: keep the one that says more
         file = _LOCATED.match(why)
@@ -373,7 +372,6 @@ def _describe(
     g.problems += wrong
     first = list(g.problems)
     g.problems += decl.check(pdecl.constants)
-    g.problems += check_scenario(pdecl, decl, list(names))
     g.constants_read |= decl.constants_read
     try:
         plan = make_run_plan(decl, pdecl.run, names, packages=pdecl.packages)

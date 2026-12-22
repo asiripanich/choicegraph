@@ -49,6 +49,10 @@ coefficients:
   tour_mode_choice: dearer_driving.csv
 ```
 
+The rows change the model's CSV itself, so every step that reads it gets them: with a new `coef_ivt` in tour mode
+choice, the logsum that work location takes from tour mode choice changes too. They go over the rows that
+`coefficients:` in project.yaml changes.
+
 Settings are read in this order, each over the one before: `project.yaml`, `local.yaml`, the scenario file,
 `--option`. A project that `extends:` another can run its parent's scenarios.
 

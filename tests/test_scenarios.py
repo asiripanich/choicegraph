@@ -147,10 +147,12 @@ def test_a_scenario_keeps_the_base_household_sample(tmp_path):
 def test_lint_checks_the_coefficient_rows_a_scenario_changes(city, capsys):
     write(city, "typo", {"coefficients": {"tour_mode": "typo.csv"}}, "name,index,value\nb_cots,,-0.7\n")
     g = describe(city, scenario="typo")
-    assert any("scenarios/typo.yaml: coefficients.tour_mode" in p and "b_cost" in p for p in g.problems)
+    assert any(
+        p.startswith("scenarios/typo.yaml:") and "coefficients.tour_mode" in p and "b_cost" in p for p in g.problems
+    )
     write(city, "other", {"coefficients": {"tour_mod": "other.csv"}}, "name,index,value\nb_cost,,-0.7\n")
     assert any(
-        "the run has no model tour_mod; closest: tour_mode" in p for p in describe(city, scenario="other").problems
+        "the project has no model tour_mod; closest: tour_mode" in p for p in describe(city, scenario="other").problems
     )
     assert main(["lint", str(city), "--scenario", "typo"]) == 1
     assert "b_cots" in capsys.readouterr().out

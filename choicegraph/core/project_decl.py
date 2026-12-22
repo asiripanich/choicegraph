@@ -201,10 +201,19 @@ class ProjectDecl:
         """One of the project's packages, its files looked up along the chain and its steps changed as
         project.yaml's steps: says."""
         changes = self.step_changes.get(name)
+        rows = self.coefficient_rows
         pkg = load_package(package_roots(self.folders, name), changes, self._added(name, changes or {}))
-        if self.changed_rows:
-            pkg.changed = coefficient_rows.apply(self.changed_rows, pkg)
+        if rows:
+            pkg.changed = coefficient_rows.apply(rows, pkg)
         return pkg
+
+    @property
+    def coefficient_rows(self) -> coefficient_rows.Rows:
+        """The coefficient rows changed over the packages' CSVs: project.yaml's, and the scenario's over them."""
+        out = dict(self.changed_rows)
+        for model, file in (self.scenario.rows if self.scenario is not None else {}).items():
+            out[model] = [*out.get(model, []), file]
+        return out
 
     def _added(self, package: str, changes: dict) -> dict[str, tuple[str, int | None]]:
         """{label: (file, line)} of each step that project.yaml's steps: adds to `package`, for the graph and lint."""
@@ -225,7 +234,7 @@ class ProjectDecl:
         for name in packages or self.packages:
             decl.add(self.load_package(name))
         if set(decl.packages) == set(self.packages):
-            for problem in coefficient_rows.unknown(self.changed_rows, decl.packages):
+            for problem in coefficient_rows.unknown(self.coefficient_rows, decl.packages):
                 raise SpecError(problem)
         return decl
 
