@@ -8,6 +8,7 @@ from choicegraph.engine import compile_model
 from choicegraph.spec import parse_spec
 from choicegraph.extensions.activitysim.importer import segments as asim_segments
 from choicegraph.extensions.activitysim.importer import spec as imp
+from choicegraph.extensions.activitysim.importer import ties
 
 SPEC = """Label,Description,Expression,car,bus,walk
 util_ivt,time,time,coef_ivt,coef_ivt,coef_ivt
@@ -53,7 +54,7 @@ def test_segments_share_a_term_and_get_a_row_each(tmp_path, segments):
     for seg, ivt in zip(segments, (-0.1, -0.2), strict=True):
         got = _import(tmp_path, {**COEFS, "coef_ivt": ivt})
         specs[seg], tables[seg] = got.yaml, got.coefficients
-    utilities, table = asim_segments.merge(specs, tables, "chooser.purpose")
+    utilities, table, _ = asim_segments.merge(specs, tables, "chooser.purpose")
     assert utilities[:2] == ["p.coef_ivt[purpose] * chooser.time", "p.asc[purpose, alt]"]
     ivt = table.filter(pl.col("name") == "coef_ivt")
     assert ivt["index"].to_list() == list(segments) and ivt["value"].to_list() == [-0.1, -0.2]
@@ -192,7 +193,7 @@ def test_a_number_coefficient_is_a_coefficient_of_its_own_when_segments_merge(tm
         got = imp.import_spec(tmp_path / f"{seg}.csv", COEFS, model="m", unit="tours")
         specs[seg], tables[seg] = got.yaml, got.coefficients
     specs["a"]["utilities"].append("0.5 * (chooser.age > 3)")
-    utilities, table = asim_segments.merge(specs, tables, "chooser.purpose")
+    utilities, table, _ = asim_segments.merge(specs, tables, "chooser.purpose")
     fixed = table.filter(pl.col("name") == "fixed_0_5")
     assert fixed["index"].to_list() == ["a", "b"] and fixed["value"].to_list() == [0.5, 0.0]
     assert any(u.startswith("p.fixed_0_5[purpose]") for u in utilities)
@@ -227,3 +228,64 @@ def test_a_preprocessor_identity_row_is_not_a_column(tmp_path):
     (tmp_path / "p.csv").write_text("Description,Target,Expression\nsame,ptype,df.ptype\nnew,old,df.age >= 65\n")
     derived, skipped = imp.import_preprocessor(tmp_path / "p.csv", constants={})
     assert "ptype" not in derived and "old" in derived and skipped == []
+
+
+# ---------------------------------------------------------------- shared and fixed coefficients (ties.py)
+def test_the_cells_of_one_coefficient_are_one_entry_and_numbers_and_constrained_are_fixed(tmp_path):
+    coefs = ties.Coefficients(COEFS)
+    coefs.held = frozenset({"coef_asc_walk"})  # `constrain T` in the coefficients file
+    got = _import(tmp_path, coefs)
+    found = ties.block("m", got.coefficients, got.sources)
+    tied = {e["name"]: e["rows"]["m"] for e in found.entries}
+    # coef_ivt is read by util_ivt (all alternatives) and util_cars (car): two rows of the CSV, one number
+    assert tied["coef_ivt"] == ["coef_ivt", "coef_ivt_2"]
+    assert tied["coef_asc_bus"] == ["asc[bus]"] and tied["coef_cars"] == ["coef_cars"]
+    assert "coef_asc_walk" not in tied
+    assert set(found.fixed) == {"asc[walk]", "young"}  # constrained, and the number -0.5 the spec writes
+    assert all(e["group"] == "one" for e in found.entries)
+    assert (found.names, found.free, found.held) == (3, 4, 3)
+    assert ties.check("m", got.coefficients, found) == []
+
+
+def test_a_segment_that_leaves_a_term_out_has_a_fixed_zero_and_segments_share_names(tmp_path):
+    specs, tables, sources = {}, {}, {}
+    for seg, extra in (("a", "\nutil_cars,cars,cars,coef_cars,,"), ("b", "")):
+        (tmp_path / f"{seg}.csv").write_text(SPEC.splitlines()[0] + "\n" + SPEC.splitlines()[1] + extra + "\n")
+        got = imp.import_spec(tmp_path / f"{seg}.csv", COEFS, model="m", unit="tours")
+        specs[seg], tables[seg], sources[seg] = got.yaml, got.coefficients, got.sources
+    _, table, merged = asim_segments.merge(specs, tables, "chooser.purpose", sources)
+    found = ties.block("m", table, merged)
+    tied = {e["name"]: e["rows"]["m"] for e in found.entries}
+    assert tied["coef_ivt"] == ["coef_ivt"]  # both segments: one number
+    assert tied["coef_cars"] == ["coef_cars[a/car]"]
+    assert found.fixed == ["coef_cars[b/car]"]  # segment b has no such term
+
+
+def test_a_nest_scale_is_one_number_for_every_nest_with_the_same_path_of_coefficients(tmp_path):
+    (tmp_path / "s.csv").write_text(SPEC)
+    nests = {
+        "name": "root",
+        "coefficient": "coef_root",
+        "alternatives": [
+            {"name": "motor", "coefficient": "coef_m", "alternatives": ["car", "bus"]},
+            {"name": "slow", "coefficient": "coef_m", "alternatives": ["walk"]},
+        ],
+    }
+    coefs = ties.Coefficients({**COEFS, "coef_root": 1.0, "coef_m": 0.5})
+    coefs.held = frozenset({"coef_root"})
+    got = imp.import_spec(tmp_path / "s.csv", coefs, model="m", unit="tours", nests=nests)
+    found = ties.block("m", got.coefficients, got.sources)
+    tied = {e["name"]: e["rows"]["m"] for e in found.entries}
+    assert tied["nest coef_root x coef_m"] == ["mu"]  # both nests, as every cell of mu
+    assert found.names == len(found.entries)
+
+
+def test_a_pattern_that_would_pick_another_cell_is_found(tmp_path):
+    frame = pl.DataFrame({"name": ["x", "x"], "index": ["a|b", "a"], "value": [1.0, 2.0]})
+    sources = ties.records([("x", "a|b", "", "first", False), ("x", "a", "", "second", False)])
+    found = ties.block("m", frame, sources)
+    assert ties.check("m", frame, found)  # x[a|b] reads as "a or b" and picks the second cell too
+    folder = tmp_path / "out"
+    folder.mkdir()
+    written, notes = ties.write(folder, "m", "m.csv", frame, sources)
+    assert written is None and "no parameters file" in notes[0] and not list(folder.iterdir())

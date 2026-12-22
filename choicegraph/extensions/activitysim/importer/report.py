@@ -35,6 +35,9 @@ class Report:
     outputs: list[str] = field(default_factory=list)  # what the run writes at its end, and what it leaves out
     unavailable: list[tuple] = field(default_factory=list)  # (model, file, label, alternative, coefficient, segments)
     constants: Summary = field(default_factory=Summary)  # the named constants made, renamed and inlined
+    ties: list[tuple] = field(
+        default_factory=list
+    )  # (model, coefficients, free cells, fixed cells) of each <model>.parameters.yaml
 
     @property
     def not_imported(self) -> list[str]:
@@ -69,6 +72,19 @@ class Report:
             out += ["", "## What a run writes", "", "The last steps of `package.yaml`, made from the configs:", ""]
             out += [f"- {n}" for n in self.outputs]
         out += self.constants.markdown()
+        if self.ties:
+            out += [
+                "",
+                "## Shared and fixed coefficients",
+                "",
+                "ActivitySim reads one coefficient in many cells and holds some fixed (`constrain`). The import copies",
+                "a value into each cell, so each model also gets `<model>.parameters.yaml`: a `parameters:` entry that",
+                "ties the cells of each free coefficient, and a `fixed:` list. An estimation reads it.",
+                "",
+                "| model | free coefficients | cells they fill | cells fixed |",
+                "|---|---|---|---|",
+            ]
+            out += [f"| {m} | {n} | {free} | {held} |" for m, n, free, held in self.ties]
         if self.notes:
             out += ["", "## Notes", ""] + [f"- {n}" for n in self.notes]
         if self.unavailable:

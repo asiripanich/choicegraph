@@ -113,7 +113,13 @@ utilities:
 A row whose cells all name one coefficient, in every alternative, reads it without
 `[alt]` and fills `value`. Otherwise the cells fill the alternatives' columns. A
 coefficient that the sheet repeats across alternatives or rows is then copied into
-each cell, so changing it, or estimating it, treats the copies as separate.
+each cell, so the CSV alone cannot say which cells are one number. The import therefore writes
+`<model>.parameters.yaml` beside each spec: a `parameters:` entry for each
+ActivitySim coefficient, named as ActivitySim names it, whose `rows:` are the cells it fills (with
+`group: one`, so they are one number), and a `fixed:` list of the cells ActivitySim holds (`constrain` is
+`T`) or writes as numbers in the spec. A coefficient in a segment's own coefficients file is a
+coefficient of that file. The import checks that each pattern picks exactly its cells, and the report
+lists how many coefficients and cells each model has.
 
 ## Alternatives tables
 

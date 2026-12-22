@@ -75,7 +75,7 @@ Agent skills (`choicegraph/skills/<name>/SKILL.md`, in the wheel) are for the ag
 the docs pages they read, copied as plain Markdown, and the help of every command: never edit it, change `docs/` or the parser and run `python scripts/update_skills.py`
 (`tests/test_skills.py` fails while it is stale and checks that each spec example lints and each `choicegraph ...` a skill names exists). `.claude/skills/<name>` links to the
 package copy, so this repo's agents use the same skills.
-Importing ActivitySim configs: `choicegraph import activitysim CONFIGS_DIR OUT_DIR` (`extensions/activitysim/importer/`: `spec.py` converts one spec, `project.py` a whole folder, `annotate.py` annotate and preprocessor CSVs,
+Importing ActivitySim configs: `choicegraph import activitysim CONFIGS_DIR OUT_DIR` (`extensions/activitysim/importer/`: `spec.py` converts one spec, `project.py` a whole folder, `annotate.py` annotate and preprocessor CSVs, `ties.py` which cells are one ActivitySim coefficient and which it holds fixed (`<model>.parameters.yaml`),
 `wiring.yaml` holds what ActivitySim's names and configs don't say). Porting one ActivitySim model: `benchmarks/activitysim/scripts/asim_spec.py` turns a spec
 CSV and its coefficients into a choicegraph spec and CSV (one term per row, one CSV
 column per alternative), and
@@ -145,6 +145,7 @@ package only to carry columns. A project changes one step's settings with `steps
 An estimation (`estimations/NAME/estimation.yaml`, `core/estimation.py`) calls each listed model on a survey project's tables with `project.model`: nothing is drawn, and
 the models need not be in the survey's package.yaml (`ProjectDecl.estimated`). A bundle (`core/bundle.py`) must give the engine's utilities from its files alone (`tests/test_estimation.py`).
 Named numbers are `constants.yaml` at a project's root (`core/constants.py`), merged along `extends:` (nearest wins per name), read as `c.name` / `c.name[code or alt]` in specs and entity expressions.
+`parameters:` in a settings file (calibration, estimation) says which coefficients may change: `core/parameters.py` parses the block (row patterns, `group:`, `move:`, `bounds:`, `keep_sign:`), picks the cells of the models' coefficient tables into groups (one number each: a shift to add, or a tie to set) and writes them as `coefficients:` rows. Read it there; do not write a second parser.
 `c.x` is rewritten to a parameter leaf `p.c.x` so constants ride the parameter-slot path (changing one never recompiles a kernel); they are not coefficients (`CompiledModel.constants`, never calibrated). Call `with_constants`, not `with_coefficients`.
 
 ## Locked rules
