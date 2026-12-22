@@ -47,7 +47,7 @@ merge and record the results in the PR.
 
 `.github/workflows/tests.yml` runs on a self-hosted Docker runner (`scripts/ci_runner/`, see its README),
 so CI jobs wait in the queue while that runner is off.
-Every run, PR or main, runs every test (`pytest -q --runslow`). Without that runner, run only the quick relevant tests.
+Every run, PR or main, runs every test (`pytest -q --runslow`): a PR on Python 3.11, main and a run started by hand on 3.11 to 3.14. Without that runner, run only the quick relevant tests.
 
 uv manages the environment: change dependencies with `uv add`/`uv remove` (or edit
 `pyproject.toml` and run `uv lock`) and commit `uv.lock`. Run the checks listed above
@@ -204,7 +204,7 @@ calling `world.sample("households", ...)`; a household and everything linked to 
 zone counts; each saves to `shared/<rank>/` and a block loads the one that holds its households, so N divides the blocks:
 `Plan.shared_processes`, `Plan.shared_alone` says when the shared phase stays one process),
 and saves a checkpoint; the blocks phase starts B blocks, K at a time, each `Project.resume(shared, team=BlockTeam)`: it loads only its
-share of the save (`World.load(slice=)`, `core/share.py`), runs the rest, streams its log, saves its own files and exits;
+share of the save (`World.load(slice=)`, `core/share.py`), runs the rest, streams its log, saves its own files and exits (every process adds its steps to `run.log`, `core/runlog.py`, and sends the hub its error marked with the step and the line, `core/failure.py`);
 the combine phase stacks the blocks' saves file by file (`merge.stack_files`), adds up what blocks left for the whole (`od_matrices` sums,
 `BlockTeam.sum` writes each block's share to `<save>/sums/`), runs the python steps put off (`team.once` does nothing in a
 block) and works out summaries and `outputs:` tables from only the tables and columns they read (`combine.needed`);

@@ -5,12 +5,15 @@
         21:24:20   3  school_location             1.4      1,633   0.13 GB   0.71 GB  kernel
 
 The rows go to the standard library's logger "choicegraph.run" at level INFO, so a script
-sees nothing until it asks. `choicegraph run` shows them; a script does the same with
+sees nothing until it asks. `choicegraph run` shows them (`rows_to`); a script does the same with
 
     logging.basicConfig(level=logging.INFO, format="%(message)s")
 
 engine says what computed the step's sub-models, a compiled kernel or NumPy, and steps.csv adds
 the rows each took and why a kernel was refused (kernel_report.py).
+
+A step that raises marks its error with the step and the line of the project's own Python (core.failure), and a
+process of a run in blocks tells the hub which step it is in (`working`), so that the hub can say where a process died.
 
 A step still going after WAIT seconds says so once. Every row is also kept, printed or not:
 Progress.frame(), which Project.save writes as steps.csv.
@@ -32,12 +35,14 @@ import os
 import sys
 import threading
 import time
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import datetime
-from typing import TYPE_CHECKING, NamedTuple
+from typing import TYPE_CHECKING, NamedTuple, TextIO
 
 import polars as pl
+
+from . import failure
 
 if TYPE_CHECKING:
     from .decl import PackageDecl
@@ -213,12 +218,41 @@ def parse_heartbeat(value, where: str) -> float | None:
     return seconds
 
 
-def console_handler() -> logging.Handler:
-    """A handler that prints to the standard output, a line at a time, flushed as it goes (so a log file or a pipe gets
-    each line when it is said)."""
-    import sys
+At = tuple[str, int, int]  # a step running now: package.step, its number, the package's steps
+_working: dict = {"place": None, "tell": None}  # what `working` set
 
-    return logging.StreamHandler(sys.stdout)
+
+@contextmanager
+def working(place: str | None, tell: Callable[[At | None], None] | None = None) -> Iterator[None]:
+    """This process now runs the steps of `place` (block 2, the shared phase): an error raised inside says so. `tell` is
+    called with each step as it starts, and with None as it ends."""
+    before = dict(_working)
+    _working.update(place=place, tell=tell)
+    try:
+        yield
+    except Exception as exc:
+        failure.mark(exc, place=place)
+        raise
+    finally:
+        _working.update(before)
+
+
+@contextmanager
+def rows_to(stream: TextIO, prefix: str = "", log: logging.Logger = logger) -> Iterator[None]:
+    """Print the rows of the steps run inside to `stream`, each as it comes and headed by `prefix`. log: the table's
+    logger, or `console` for a block's short lines."""
+    handler = logging.StreamHandler(stream)
+    handler.setFormatter(logging.Formatter(prefix.replace("%", "%%") + "%(message)s"))
+    before = log.level, log.propagate
+    log.addHandler(handler)
+    log.setLevel(logging.INFO)
+    log.propagate = False
+    try:
+        yield
+    finally:
+        log.removeHandler(handler)
+        log.setLevel(before[0])
+        log.propagate = before[1]
 
 
 def _span(seconds: float) -> str:
@@ -230,7 +264,7 @@ def _span(seconds: float) -> str:
 class Compact:
     """How a block says its steps on the console: a line when a step ends, `b2  12/45  trip_destination  96.3 s  3.55 GB
     block 4m 12s`, and one every HEARTBEAT seconds while a step runs. The block's whole table (rows, peak, engine) is
-    kept by the logger "choicegraph.run" in the block's steps-b<n>.log. `expected` is how long a block that has ended took:
+    kept by the logger "choicegraph.run" in the run's run.log (core.runlog). `expected` is how long a block that has ended took:
     it adds an estimate of the time left."""
 
     def __init__(self, label: str, expected: float | None = None, heartbeat: float | None = None) -> None:
@@ -350,9 +384,15 @@ class Progress:
             waiting = threading.Timer(WAIT, lambda: logger.info("    %s  %s  running", _clock(), where))
             waiting.daemon = True
             waiting.start()
+        here = (f"{pkg.name}.{name}", i + 1, len(pkg.steps))
+        tell = _working["tell"] or (lambda _: None)
+        tell(here)
         try:
             yield row
-        except BaseException:
+        except BaseException as exc:
+            if isinstance(exc, Exception):
+                place = _working["place"] or (None if self._at[1] is None else f"pass {self._at[1]}")
+                failure.mark(exc, step=here[0], number=here[1], total=here[2], place=place)
             logger.info("    %s  %s  stopped after %.1f s", _clock(), where, time.perf_counter() - start)
             if self.compact is not None:
                 console.info(self.compact.stopped(pkg, i, time.perf_counter() - start))
@@ -360,6 +400,7 @@ class Progress:
         finally:
             if waiting is not None:
                 waiting.cancel()
+        tell(None)
         seconds, held, (loop, k) = time.perf_counter() - start, memory(), self._at
         row = {
             **{"package": pkg.name, "step": i + 1, "name": name, "loop": loop, "iteration": k},
