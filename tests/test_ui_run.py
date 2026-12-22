@@ -103,6 +103,9 @@ def test_a_run_started_from_the_app_is_saved_and_a_stopped_one_says_so(tmp_path)
             time.sleep(0.25)
         raise AssertionError(st)
 
+    def asleep(st):  # in the step that sleeps, not in a quick one before it that ends by the next look
+        return any(x["name"] == "accessibility" and x["status"] == "running" for x in st["progress"]["steps"])
+
     ws.runner.start({"name": "one"})
     st = wait(lambda s: not s["running"])
     assert st["status"] == "finished" and [s["status"] for s in st["progress"]["steps"]] == ["done"] * 3
@@ -115,7 +118,7 @@ def test_a_run_started_from_the_app_is_saved_and_a_stopped_one_says_so(tmp_path)
         )
     )
     ws.runner.start({"name": "two"})
-    wait(lambda s: any(x["status"] == "running" for x in s["progress"]["steps"]))
+    wait(asleep)
     again = Workspace(root).runner  # the app started again: it follows the run, and can stop it
     st = again.status()
     assert (
@@ -133,7 +136,7 @@ def test_a_run_started_from_the_app_is_saved_and_a_stopped_one_says_so(tmp_path)
     assert wait(lambda s: not s["running"])["status"] == "failed"
 
     ws.runner.start({"name": "three"})  # killed: it writes no end, and the app says it stopped all the same
-    wait(lambda s: any(x["status"] == "running" for x in s["progress"]["steps"]))
+    wait(asleep)
     ws.runner.proc.kill()
     st = wait(lambda s: not s["running"])
     assert st["status"] == "stopped" and st["progress"]["steps"][-1]["status"] == "stopped"
