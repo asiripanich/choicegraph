@@ -89,8 +89,8 @@ Leave out what has its default (`seed: 0`, `method: eet`, `chunk_mb: 256`). This
   (`model: rows.csv`, a CSV beside the file with only the changed rows: name, index, value), `inputs:`,
   `skims:`, `options:`. `choicegraph run . --scenario NAME` saves to `runs/NAME/` with the base's seed;
   `lint`, `config` and `status` take `--scenario` too. A scenario cannot change the seed, method, steps,
-  specs or household sample: that is a project that `extends:` the base. `--scenario a,b` runs them one
-  after another, a process each. **Before you report a change, check that it is not chance:** run the base and the
+  specs or household sample: that is a project that `extends:` the base. `--scenario a,b` runs them a
+  process each, as many at once as fit `--memory` (`--at-once 1`: in turn). **Before you report a change, check that it is not chance:** run the base and the
   scenario with the same `--seeds 5` (`choicegraph run . --seeds 5`, then `choicegraph run . --scenario NAME --seeds 5`;
   saved to `runs/NAME/seed_K/`), and `compare NAME` prints the mean change with its 95% range; a `?` marks a change
   that may be zero. `--seed K` runs one other seed. `compare` stops when two runs are of different household samples

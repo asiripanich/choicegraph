@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any, TextIO
 
 from ..spec import SpecError
 from . import interrupt, runlog
+from .runplan import LoopEntry
 
 if TYPE_CHECKING:
     from . import blocks, budget
@@ -49,12 +50,13 @@ def option_pairs(items: list[str] | None, flag: str) -> dict:
 
 
 def run_each(args) -> int:
-    """`run --scenario a,b` and `run --seeds N`: each scenario with each seed in a process of its own, one after
-    another, so that each has the whole memory budget and every core and gives all of it back when it ends. A run
-    that fails is reported and the next one still runs; the exit code is 1 when any failed."""
+    """`run --scenario a,b` and `run --seeds N`: each scenario with each seed in a process of its own, as many at
+    once as fit the memory budget, else one after another (core.side_by_side). A run that fails is reported and the
+    others still run; the exit code is 1 when any failed."""
     from . import runs, seeds
     from .graph import describe
     from .project_decl import ProjectDecl
+    from .side_by_side import Run, run_all
     from .warm import base_name
 
     names: list[str | None] = [n.strip() for n in args.scenario.split(",")] if args.scenario else [None]
@@ -71,6 +73,9 @@ def run_each(args) -> int:
             f"so run them one by one to {'name them' if '--name' in given else 'do that'}"
         )
         return 1
+    if args.at_once is not None and args.at_once < 1:
+        print("stopped: --at-once is at least 1")
+        return 1
     if args.seeds is not None and (args.seeds < 1 or args.no_save):
         why = "is at least 1" if args.seeds < 1 else "needs the runs saved, so it cannot go with --no-save"
         print(f"stopped: --seeds {args.seeds}: --seeds {why}")
@@ -78,7 +83,7 @@ def run_each(args) -> int:
     try:  # a misspelt name stops the lot before anything runs
         decls = {n: ProjectDecl.load(args.project, flow=args.flow, scenario=n, seed=args.seed) for n in names}
         folders = {n: runs.run_folder(d.root, args.name or runs.default_name(d)) for n, d in decls.items()}
-        own = _without(args.argv, "--scenario", "--seeds", "--seed", "--name")
+        own = _without(args.argv, "--scenario", "--seeds", "--seed", "--name", "--at-once")
         todo: list[tuple[str, str | None, int | None, list[str]]] = []  # what it is, scenario, seed, command
         for n, folder in folders.items():
             chosen = [*own, "--scenario", n] if n else own
@@ -101,31 +106,37 @@ def run_each(args) -> int:
     except SpecError as exc:
         print(f"stopped: {exc}")
         return 1
+    each = {}  # Run -> its scenario and seed
+    todo_runs = []
+    for what, n, k, argv in todo:
+        saved_to = None if args.no_save else folders[n] if k is None else seeds.folder_of(folders[n], k)
+        todo_runs.append(Run(what, argv, saved_to))
+        each[id(todo_runs[-1])] = (n, k)
     records: dict[str | None, seeds.Record] = {}
-    outcome: list[tuple[str, int, float, Path]] = []
+
+    def began(run: Run) -> None:
+        n, k = each[id(run)]
+        if k is not None and n not in records:
+            ks = [seed for _, m, seed, _ in todo if m == n and seed is not None]
+            records[n] = seeds.Record(folders[n], decls[n].root, folders[n].name, n, ks)
+
+    def ended(run: Run) -> None:
+        n, k = each[id(run)]
+        if k is not None:
+            records[n].add(k, "finished" if run.code == 0 else "failed")
+
+    t = time.perf_counter()
     try:
-        for i, (what, n, k, argv) in enumerate(todo, 1):
-            print(f"== run {i} of {len(todo)}: {what}", flush=True)
-            folder = folders[n]
-            if k is not None:
-                if n not in records:
-                    ks = [seed for _, m, seed, _ in todo if m == n and seed is not None]
-                    records[n] = seeds.Record(folder, decls[n].root, folder.name, n, ks)
-                folder = seeds.folder_of(folder, k)
-            t = time.perf_counter()
-            code = _run_child(argv)
-            outcome.append((what, code, time.perf_counter() - t, folder))
-            if k is not None:
-                records[n].add(k, "finished" if code == 0 else "failed")
+        run_all(todo_runs, _machine(args, list(decls.values())), began=began, ended=ended)
     except KeyboardInterrupt:
         for record in records.values():
             if "pid" in record.meta:
                 record.end("stopped")
         raise
-    print(f"== {len(outcome)} runs:")
-    for what, code, seconds, folder in outcome:
-        where = "not saved" if args.no_save else str(folder)
-        print(f"  {what}: {'finished' if code == 0 else f'failed (exit code {code})'} in {seconds:.0f} s, {where}")
+    print(f"== {len(todo_runs)} runs in {time.perf_counter() - t:.0f} s:")
+    for run in todo_runs:
+        ok = "finished" if run.code == 0 else f"failed (exit code {run.code})"
+        print(f"  {run.what}: {ok} in {run.seconds:.0f} s, {run.folder or 'not saved'}")
     if args.seeds is not None and args.scenario:
         base = runs.run_folder(decls[names[0]].root, base_name(decls[names[0]]))
         have = set(seeds.finished(base)) if seeds.is_seeds(base) else set()
@@ -133,7 +144,31 @@ def run_each(args) -> int:
             print(
                 f"{base} was not run with these seeds; choicegraph compare needs it: run the same --seeds without --scenario"
             )
-    return 0 if all(code == 0 for _, code, _, _ in outcome) else 1
+    return 0 if all(run.code == 0 for run in todo_runs) else 1
+
+
+def _machine(args, decls: list):
+    """The memory and the cores that several runs share (core.side_by_side), and what one of them is estimated to
+    take. A run that is given its own blocks or workers has the machine to itself."""
+    from .. import _cores
+    from . import budget
+    from .side_by_side import Machine
+
+    asked = budget.parse_memory(args.memory, "--memory")
+    if asked is None:
+        asked = decls[0].memory_gb
+    budget_gb = asked if asked is not None else budget.default_budget_gb()
+    if args.at_once is None and (args.blocks is not None or args.workers is not None):
+        return Machine(budget_gb, _cores.available(), None, 1)
+    options = option_pairs(args.option, "--option")
+    counts = [budget.count_households(d, options) for d in decls]
+    known = [budget.one_piece_gb(n, loop=has_loop(d)) for n, d in zip(counts, decls) if n is not None]
+    return Machine(budget_gb, _cores.available(), max(known) if len(known) == len(decls) else None, args.at_once)
+
+
+def has_loop(decl) -> bool:
+    """Whether the flow the project runs has a loop of demand and supply."""
+    return any(isinstance(entry, LoopEntry) for entry in decl.run or ())
 
 
 def _seed(seed: int | None) -> list[str]:
@@ -151,13 +186,6 @@ def _without(argv: list[str], *flags: str) -> list[str]:
         elif not a.startswith(tuple(f"{f}=" for f in flags)):
             out.append(a)
     return out
-
-
-def _run_child(argv: list[str]) -> int:
-    """`choicegraph ARGV` in a new process, its output this one's; its exit code."""
-    import subprocess
-
-    return subprocess.run([sys.executable, "-m", "choicegraph", *argv]).returncode
 
 
 class NotRun(SpecError):
@@ -570,10 +598,11 @@ def _split(request: RunRequest, memory: float | None, workers: int | str | None)
                     flush=True,
                 )
             return None
-        if budget.one_piece_gb(households) <= budget_gb:
+        one_piece = budget.one_piece_gb(households, loop=has_loop(decl))
+        if one_piece <= budget_gb:
             runlog.say(
                 f"memory: {budget_gb:.1f} GB ({how}); {households:,} households fit in one piece "
-                f"(about {budget.one_piece_gb(households):.1f} GB)"
+                f"(about {one_piece:.1f} GB)"
             )
             return None
     return _divide(request, decl, workers, households, budget_gb, asked is not None)

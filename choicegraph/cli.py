@@ -389,6 +389,8 @@ def cmd_run(args) -> int:
             _say_skills(args.project)
         if args.seeds is not None or (args.scenario and "," in args.scenario):
             return run_each(args)
+        if args.at_once is not None:
+            raise NotRun("--at-once goes with --seeds or several scenarios (--workers N runs one run on N processes)")
         return 0 if execute(request).error is None else 1
     except NotRun as exc:
         print(exc if exc.problems else f"stopped: {exc}")
@@ -867,6 +869,13 @@ def build_parser() -> argparse.ArgumentParser:
         help="the memory the run may use, in GB (16 or 16GB) or as a percent of the machine's memory (80%%), of its own (the skims, which every process shares, are not "
         "counted); the one option most runs need. choicegraph picks how many blocks of households to run, and how many at once, to stay "
         "under it. Default: project.yaml's memory:, else the memory available at start less 10%% of the machine's. --workers and --blocks override",
+    )
+    r.add_argument(
+        "--at-once",
+        type=int,
+        metavar="N",
+        help="with --seeds or several scenarios: how many runs go at the same time. Default: as many as the memory "
+        "(--memory) and the cores allow, else one after another",
     )
     r.add_argument("--cores", metavar="N", help=CORES_HELP)
     r.add_argument(
