@@ -23,8 +23,11 @@ d_c - l_c mu' takes the place of d_c, so that d_q is still the derivative of IV_
 nests on the way to the choice, (D_c mu' + mu' D_c') / mu^2 more. A scale lies between 0 and that of the nest around
 its own, which a step takes as a limit like any other (`_step`).
 
-A step solves the expected information, which never points down: for a plain logit it is Newton's step. The standard
-errors come from the second derivatives at the solution. Both are exact.
+A step solves the expected information, which never points down: for a plain logit it is Newton's step. Where few choices
+tell a number (the scale of a nest that hardly anyone chooses in) the choices that were made can bend the likelihood up to
+twice as much as is expected of them, or half, and such steps go to and fro for ever. So near the top, when a step gives
+not about half of what its slope promised, the next ones solve the second derivatives. The standard errors come from those
+at the solution. Both are exact.
 
 The scores are added up by household before their products are, so the tours of one household do not count as
 independent, and weights are allowed for ("robust", "sandwich" or clustered errors).
@@ -51,6 +54,7 @@ FLAT = 1e-9  # what is left of a coefficient's information once the others' is t
 NEARLY_FLAT = 1e-6
 ROUNDING = 1e-10  # a difference of derivatives this small, relative to their size, is none
 DONE = 1e-8  # the log-likelihood a step still promises, in choosers of average weight, at which the fit stops
+NEAR = 1.0  # the same promise, below which the fit is near the top
 LEAST_SCALE = 0.01  # a nest's scale stops here: below it only the best of the nest counts
 ROOT = -1
 _LEAF = (ast.Attribute, ast.Subscript)  # p.name, p.name[...]
@@ -647,6 +651,13 @@ def _step(
     return _within(x + move, lo, hi, pairs) - x
 
 
+def _bends_down(curvature: np.ndarray, free: np.ndarray) -> bool:
+    """Whether the likelihood bends down in every direction of the parameters of `free`."""
+    H = curvature[np.ix_(free, free)]
+    d = np.diag(H)
+    return bool(d.min() > 0) and bool(np.linalg.eigvalsh(H / np.sqrt(np.outer(d, d)))[0] > FLAT)
+
+
 def _within(x: np.ndarray, lo: np.ndarray, hi: np.ndarray, pairs: Sequence) -> np.ndarray:
     """x on the limits it is at but for rounding."""
 
@@ -693,15 +704,16 @@ def fit(
     now = look(x)
     start, damp, converged, steps = now.value, 0.0, False, 0
     average = sum(float(d.weight.sum()) for d in data) / sum(d.n for d in data)
+    H, newton = now.information, False
     while steps < max_steps:
-        move = _step(now.information, now.gradient, x, low, high, 0.0, pairs)
+        move = _step(H, now.gradient, x, low, high, 0.0, pairs)
         promised = float(now.gradient @ move) / average
         if promised < DONE:
             converged = True
             break
         while True:
-            move = move if damp == 0 else _step(now.information, now.gradient, x, low, high, damp, pairs)
-            then = look(_within(x + move, low, high, pairs))
+            move = move if damp == 0 else _step(H, now.gradient, x, low, high, damp, pairs)
+            then = look(_within(x + move, low, high, pairs), newton)
             if then.value > now.value:
                 break
             damp = max(10 * damp, 1e-3)
@@ -712,8 +724,13 @@ def fit(
             break
         steps += 1
         say(f"step {steps}: log-likelihood {then.value:,.2f}, up {then.value - now.value:.3g}")
+        gave = (then.value - now.value) / average
         x, now = _within(x + move, low, high, pairs), then
         damp = damp / 10 if damp > 1e-6 else 0.0
+        if not newton and promised < NEAR and not 0.4 < gave / promised < 0.6:
+            newton, now = True, look(x, second=True)
+        bends = now.curvature if newton else None
+        H = now.information if bends is None or not _bends_down(bends, low < high) else bends
     end = look(x, second=True)
     assert end.curvature is not None
     N = len(x)

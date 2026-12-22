@@ -577,7 +577,7 @@ def _against_parents(data: list[Choosers], done: Fitted, rows: list[Row]) -> Non
         row, cov = rows[c], done.cov
         below = (value if p < 0 else done.x[p]) - done.x[c]
         if below < 1e-9:
-            row.why = "at its limit, the scale of the nest around its own: the nest changes nothing"
+            row.why, row.se = "at its limit, the scale of the nest around its own: the nest changes nothing", None
         elif row.se:
             variance = cov[c, c] if p < 0 else cov[c, c] + cov[p, p] - 2 * cov[c, p]
             row.t = float(below / np.sqrt(variance)) if variance > 0 else None

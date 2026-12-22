@@ -16,6 +16,7 @@ from choicegraph.core import bundle, estimate, estimation, fit, fit_zones, param
 from choicegraph.core.bundle import Bundle
 from choicegraph.core.project_decl import ProjectDecl
 from choicegraph.data import DataError
+from choicegraph.spec import parse_spec
 from test_estimate import COEFFICIENTS, CSV, ask
 from test_estimation import make_city, make_survey
 
@@ -174,7 +175,7 @@ def by_the_rows(b: Bundle, x: np.ndarray) -> float:
     return float((u["weight"] * (u["utility"] - u["all"])).sum())
 
 
-@pytest.mark.parametrize("block", [fit_zones.BLOCK, 100])
+@pytest.mark.parametrize("block", [fit_zones.BLOCK, 500])
 def test_the_likelihood_with_sizes_and_its_derivatives(tmp_path, monkeypatch, block):
     monkeypatch.setattr(fit_zones, "BLOCK", block)
     b = write(tmp_path / "b", sizes=True)
@@ -397,6 +398,37 @@ def test_a_size_whose_unit_is_not_held(city, capsys):
     assert main(["estimate", "modes", str(city)]) == 0
     got = pl.read_csv(city / "runs/modes/estimation/estimates.csv")
     assert estimate.UNIT not in got["why"].to_list()
+
+
+def test_a_weight_that_goes_to_zero(city, capsys):
+    """Of the centre itself, whose constant draws more people already than went there."""
+    path = city / "packages/travel/models/tour_destination.csv"
+    path.write_text(path.read_text().replace("size_cbd,,0.0", "size_cbd,,0.5").replace("b_cbd,,0.3", "b_cbd,,2.0"))
+    models = body("tour_destination").removesuffix(PARAMETERS)
+    ask(city, models + "parameters: [{rows: {tour_destination: [b_ls, size_cbd]}, group: name}]\n")
+    assert main(["estimate", "modes", str(city)]) == 0, capsys.readouterr()
+    got = pl.read_csv(city / "runs/modes/estimation/estimates.csv").row(
+        by_predicate=pl.col("coefficient") == "size_cbd", named=True
+    )
+    assert got["value"] == pytest.approx(0.0005) and got["standard_error"] is None and "goes to zero" in got["why"]
+
+
+@pytest.mark.parametrize(
+    "terms, found",
+    [
+        (["log(p.a * dest.jobs + p.b[g] * dest.homes + dest.area)"], [["a", "b[chooser.g]"]]),
+        (["p.k * log(1 + p.a * dest.jobs)", "log(p.b * dest.homes)"], [["a"], ["b"]]),
+        (["log(p.a * dest.jobs)", "p.a * dest.homes"], []),  # its weight is used outside it too
+        (["log(p.a * dest.jobs)", "log(p.a * dest.homes)"], []),
+        (["log(p.a * dest.jobs + p.b * chooser.income)"], []),  # it is not the same for every chooser
+        (["log(p.a ** 2 * dest.jobs)"], []),
+        (["log(1 + dest.jobs)"], []),
+    ],
+)
+def test_the_terms_whose_weights_are_fitted(terms, found):
+    raw = {"model": "m", "unit": "persons", "alternatives": ["zone"], "alternatives_from": "zones"}
+    spec = parse_spec(raw | {"keys": {"g": "chooser.g"}, "utilities": terms, "coefficients": "m.csv"})
+    assert [list(s.weights) for s in bundle.size_terms(spec)] == found
 
 
 def test_the_order_is_the_files_and_a_wrong_one_is_refused(city, capsys):

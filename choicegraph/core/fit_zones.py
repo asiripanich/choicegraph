@@ -223,7 +223,7 @@ class Zones(Choosers):
             out.information += information
             if (
                 out.curvature is not None
-            ):  # without sizes the information is minus the second derivatives by the coefficients
+            ):  # without sizes the coefficients' second derivatives are minus the information
                 out.curvature += information if bends is None else information + bends
             residual[fitted] += by_pattern
             out.scores.append(scores)

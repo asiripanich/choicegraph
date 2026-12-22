@@ -294,6 +294,13 @@ def test_a_scale_stops_at_that_of_the_nest_around_it():
     assert apart[8] > 0 > apart[7] and apart[7] + apart[8] == pytest.approx(0, abs=0.01)  # each wants to pass the other
 
 
+def test_a_scale_that_few_choices_tell():
+    """Six choices of the train: steps by the expected information alone still go to and fro after 100."""
+    b = bundle(1500, seed=3, household=1, mu_motor=0.8, asc_train_a=-2.0, asc_train_b=-2.0)
+    found = with_scales(b)
+    assert (b.dense[3] == 2).sum() == 6 and found.converged and found.steps < 30
+
+
 def test_a_scale_that_keeps_its_value_limits_the_others():
     b = bundle(3000, household=1, mu_motor=0.5, mu_pt=0.5)
     held = b.coefficients

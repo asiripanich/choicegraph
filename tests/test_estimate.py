@@ -3,6 +3,7 @@
 
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import polars as pl
@@ -11,7 +12,7 @@ import pytest
 import choicegraph as cg
 from choicegraph.cli import main
 from choicegraph.core import estimate, estimation, parameters
-from choicegraph.core.fit import Fitted
+from choicegraph.core.fit import Fitted, ScaleOrder
 from choicegraph.core.project_decl import ProjectDecl
 from choicegraph.engine import _normalise_coefs
 from choicegraph.spec import SpecError
@@ -77,10 +78,14 @@ def test_an_estimation_from_the_file_to_the_project(city, capsys):
     assert got["asc[*/bus]"]["status"] == "fitted" and "asc[*/ferry]" not in got
     assert got["wtp_time"]["cells"] == 4  # one number for the rides and the wait
     assert got["wtp_time"]["before"] == pytest.approx(np.mean([0.20, 0.16, 0.12, 0.45]))
-    assert got["lambda_walk"]["why"] == estimate.INSIDE and got["mu[auto]"]["why"] == estimate.SCALE
+    assert got["lambda_walk"]["why"] == estimate.INSIDE
+    for nest, true in {"mu[auto]": 0.7, "mu[pt]": 0.6}.items():
+        assert (
+            got[nest]["status"] == "fitted" and abs(got[nest]["value"] - true) < 3 * got[nest]["standard_error"] < 0.6
+        )
     assert got["asc[low/bus]"]["why"] == estimate.TOO_FEW and got["asc[low/bus]"]["value"] == 0.3
     report = (city / "runs/modes/estimation/report.md").read_text()
-    assert "Nest scales are held" in report and "estimations/modes/estimation.yaml" in report
+    assert "The t of a nest's scale" in report and "estimations/modes/estimation.yaml" in report
     assert "# Bundles of modes" in report
 
     cells = table(city, "cells.csv")
@@ -155,7 +160,21 @@ def test_weights_count(city, tours):
     p = tours[1].join(p, left_on=["tour_id", "said"], right_on=["tour_id", "alternative"], how="left")
     assert says["weighted"] and says["choosers"] == tours[1].height
     assert says["log_likelihood"]["now"] == pytest.approx(float((p["size"] * p["prob"].log()).sum()), rel=1e-9)
-    assert "Choosers are weighted" in (city / "runs/modes/estimation/report.md").read_text()
+    w = tours[1]["size"].to_numpy()
+    said = f"they say as much as {w.sum() ** 2 / (w**2).sum():,.0f} of equal weight"
+    assert said in (city / "runs/modes/estimation/report.md").read_text()
+
+
+def test_scales_that_start_in_the_wrong_order(city, monkeypatch, capsys):
+    """Those of the project are in order, the mean of one number for several need not be."""
+
+    def wrong(*a, **kw):
+        raise ScaleOrder(0)
+
+    monkeypatch.setattr(estimate, "fit", wrong)
+    ask(city, HEAD + "parameters: [{rows: {tour_mode: mu}, group: each}]\n")
+    assert main(["estimate", "modes", str(city)]) == 1
+    assert "not fitted: mu[auto] starts at 0.7, and a nest's scale lies between 0 and" in capsys.readouterr().out
 
 
 def test_the_parameters_beside_a_spec_are_the_default(city, capsys):
@@ -261,6 +280,20 @@ def test_models_that_share_a_number_are_a_lot():
     assert [m for m, _ in estimate.Plan(apart, home, {}).together()] == [["m"], ["n"]]
     shared = [*apart, *groups({"rows": {"m": "b", "n": "b"}})]
     assert [(m, len(g)) for m, g in estimate.Plan(shared, home, {}).together()] == [(["m", "n"], 3)]
+
+
+def test_the_t_of_a_scale_is_against_the_nest_around_its_own():
+    """b in a, a in the root, c in a held scale of 0.9, d at the limit a sets it; the values are 0 to 3."""
+    found = groups(*[{"rows": {"m": name}} for name in "abc"]) + groups({"rows": {"m": "b"}})
+    x, se = np.array([0.8, 0.5, 0.7, 0.8]), np.array([0.05, 0.1, 0.1, 0.05])
+    rows = [estimate.Row(g, 1.0, v, e, kind=estimate.NEST) for g, v, e in zip(found, x, se)]
+    cov = np.diag(se**2)
+    cov[0, 1] = cov[1, 0] = 0.003
+    scales = [(0, 0.8, -1, 1.0), (1, 0.5, 0, 0.8), (2, 0.7, -1, 0.9), (3, 0.8, 0, 0.8)]
+    data = [SimpleNamespace(scales=lambda: scales)]
+    estimate._against_parents(data, Fitted(x, 0.0, 0.0, True, 1, se, se < 0, cov=cov), rows)
+    assert [r.t for r in rows[:3]] == pytest.approx([0.2 / 0.05, 0.3 / np.sqrt(0.0125 - 0.006), 0.2 / 0.1])
+    assert rows[3].t is None and rows[3].se is None and "the nest changes nothing" in rows[3].why
 
 
 def test_what_the_fit_warns_of():
