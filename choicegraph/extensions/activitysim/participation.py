@@ -30,7 +30,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.core.extensions import Kind
+from choicegraph.core.extensions import Kind, never
 from choicegraph.spec import SpecError
 
 TABLE = "joint_tour_participants"
@@ -83,7 +83,7 @@ def reads(model, options) -> dict[str, list[str]]:
     return {"tours": ["tour_category", "composition", "person"], "persons": ["adult", "PNUM", "household"]}
 
 
-KIND = Kind(run=participation, writes=writes, reads=reads)
+KIND = Kind(run=participation, writes=writes, reads=reads, meets=never)
 
 
 def candidates(step) -> pl.DataFrame:

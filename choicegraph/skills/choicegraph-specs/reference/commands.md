@@ -117,7 +117,7 @@ options:
 ### choicegraph compare
 
 ```text
-usage: choicegraph compare [-h] [--base RUN] run [project]
+usage: choicegraph compare [-h] [--base RUN] [--anyway] run [project]
 
 positional arguments:
   run         the scenario's run: its folder or its name, such as dearer_driving
@@ -126,6 +126,8 @@ positional arguments:
 options:
   -h, --help  show this help message and exit
   --base RUN  the run to compare it with (default: the run of its flow without a scenario, base)
+  --anyway    compare runs of different households or seeds too; much of the change is then the
+              sample or the random draws
 ```
 
 ### choicegraph new

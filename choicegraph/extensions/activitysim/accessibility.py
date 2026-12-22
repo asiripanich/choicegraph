@@ -28,7 +28,7 @@ from dataclasses import replace
 import numpy as np
 import polars as pl
 
-from ...core.extensions import Kind
+from ...core.extensions import Kind, never
 from ...engine import CompiledModel
 from ...spec import SpecError
 
@@ -59,4 +59,4 @@ def writes(model, options) -> dict[str, list[str]]:
     return {model.choosers: [a.name for a in model.alternatives]}
 
 
-KIND = Kind(run=accessibility, writes=writes, chooses=False)
+KIND = Kind(run=accessibility, writes=writes, chooses=False, meets=never)

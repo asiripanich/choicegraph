@@ -210,8 +210,8 @@ the combine phase stacks the blocks' saves file by file (`merge.stack_files`), a
 block) and works out summaries and `outputs:` tables from only the tables and columns they read (`combine.needed`);
 a table `outputs:` keeps with `all` is copied from the saved files. `blocks.make_plan` decides the phase of every
 step from the declarations and refuses, before anything runs, what a block cannot do (a step that reads what the combine phase
-adds up or what the shared phase chose, a step that writes skims, a block step after a once-a-pass step in a loop, two loops after the shared phase). A new kind that couples households must say
-so with `Kind.meets`, or it is wrong in blocks.
+adds up or what the shared phase chose, a step that writes skims, a block step after a once-a-pass step in a loop, two loops after the shared phase). Every kind says whether
+households meet in it (`Kind.meets`, `never` when they do not; leaving it out is an error).
 
 A loop that reaches past the shared phase runs in passes (`core/passes.py`, the hub: `run_passes`): steps before the loop in one child
 (`_shared` with `loop_first`); each pass is the shared phase in a child (`passes._shared_pass`, loop steps up to the last meeting step, saved to
