@@ -129,10 +129,10 @@ def test_a_local_option_the_merged_project_lacks_names_the_closest(child):
 
 def test_config_prints_each_value_with_the_file_it_came_from(child, parent, capsys):
     (child / "local.yaml").write_text("options:\n  firms: 9\n")
-    assert main(["config", str(child), "--option", "extra=1"]) == 0
+    assert main(["config", str(child), "--option", "segment_size=2"]) == 0
     rows = {line.split()[0]: line.split()[-1] for line in capsys.readouterr().out.splitlines() if line.startswith("  ")}
     assert rows["options.households"] == "project.yaml" and rows["options.firms"] == "local.yaml"
-    assert rows["options.extra"] == "--option" and rows["seed"] == str(parent) and rows["method"] == "(default)"
+    assert rows["options.segment_size"] == "--option" and rows["seed"] == str(parent) and rows["method"] == "(default)"
 
 
 def test_a_run_keeps_the_resolved_config_and_opens_without_the_parent(child, parent, tmp_path):
