@@ -11,7 +11,7 @@ before it starts. The app keeps no record of its own: what it shows of a run com
 
 The run's output goes to a file in the temporary folder, not a pipe, so a run goes on when the app is stopped.
 One run at a time from one app (one person, one machine). Stop sends Ctrl-C, so the run writes `stopped` to its
-run.json as it does when stopped in a shell; a run that does not end within STOP_WAIT seconds is terminated.
+run.json as it does when stopped in a shell; a run that goes on is asked again, and terminated after STOP_WAIT seconds.
 
 A run is never replaced by accident: with no name given it takes a free one (`free_name`), and a name that a saved
 run has is refused unless the request says it replaces that run by name.
@@ -31,11 +31,13 @@ import sys
 import tempfile
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 from ..spec import SpecError
 
 STOP_WAIT = 20.0
+ASK_AGAIN = 3.0  # seconds before a run that goes on is interrupted again: Polars can lose an interrupt inside a query
 TAIL = 120  # console lines shown
 TAIL_BYTES = 64_000
 NAME_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-")
@@ -213,19 +215,40 @@ class Runner:
         if proc is None or proc.poll() is not None:
             return self._stop_followed()
         self.told_to_stop = True
-        try:
-            os.killpg(proc.pid, signal.SIGINT)
-        except (ProcessLookupError, PermissionError, AttributeError):
-            proc.send_signal(signal.SIGINT)
 
-        def finish() -> None:
+        def send(sign: int) -> None:
             try:
-                proc.wait(STOP_WAIT)
-            except subprocess.TimeoutExpired:
-                proc.terminate()
+                os.killpg(proc.pid, sign)
+            except (ProcessLookupError, PermissionError, AttributeError):
+                proc.send_signal(sign)
 
-        threading.Thread(target=finish, name="choicegraph-ui-stop", daemon=True).start()
+        send(signal.SIGINT)
+        self._insist(self.name, lambda: proc.poll() is None, send)
         return self.status()
+
+    def _insist(self, name: str, going: Callable[[], bool], send: Callable[[int], None]) -> None:
+        """See, in the background, that the interrupted run ends: ask again while its run.json does not say that it
+        is stopping, and terminate it after STOP_WAIT seconds."""
+        from ..core import runs
+
+        folder = runs.run_folder(self.root, name)
+
+        def watch() -> None:
+            asked = first = time.monotonic()
+            while going():
+                now = time.monotonic()
+                try:
+                    if now - first > STOP_WAIT:
+                        send(signal.SIGTERM)
+                        return
+                    if now - asked > ASK_AGAIN and _meta(folder).get("status") == "running":
+                        send(signal.SIGINT)
+                        asked = now
+                except OSError:
+                    return  # it ended in between
+                time.sleep(0.25)
+
+        threading.Thread(target=watch, name="choicegraph-ui-stop", daemon=True).start()
 
     def _going(self) -> tuple[str, int] | None:
         """(name, process) of the newest run of the project that is going, whoever started it."""
@@ -243,14 +266,19 @@ class Runner:
         now = self._going()
         if self.followed is None or now != self.followed:
             raise SpecError("no run is going")
-        pid = now[1]
-        try:
+        name, pid = now
+
+        def send(sign: int) -> None:
             if os.getpgid(pid) == pid:  # a run an app started has a group of its own: its processes with it
-                os.killpg(pid, signal.SIGINT)
+                os.killpg(pid, sign)
             else:
-                os.kill(pid, signal.SIGINT)
+                os.kill(pid, sign)
+
+        try:
+            send(signal.SIGINT)
         except OSError as exc:
             raise SpecError(f"process {pid} could not be stopped: {exc}") from None
+        self._insist(name, lambda: self._going() == now, send)
         return self.status()
 
     def _follow(self) -> dict | None:

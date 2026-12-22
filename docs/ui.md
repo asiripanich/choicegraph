@@ -88,7 +88,8 @@ default. Type the name of a saved run to replace it: the button then asks once m
 While it runs, the run order marks each step done, running or stopped, and a table gives each step's seconds,
 rows and peak memory, with the memory the run holds now. All of it comes from the run folder's
 `progress.jsonl`, which every process of the run writes to, so steps that run in blocks show which blocks are in
-them. **Stop it** stops the run as Ctrl-C would, and its run.json says stopped. A run goes on if you stop the
+them. **Stop it** stops the run as Ctrl-C would, and its run.json says stopped. A run that goes on all the same
+is asked again, and ended after 20 seconds. A run goes on if you stop the
 app, and the app follows a run that is going when it opens, whether an earlier app or a shell started it. On the
 right are the project's saved runs, as `choicegraph runs` lists them.
 
