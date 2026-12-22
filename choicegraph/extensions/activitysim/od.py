@@ -141,16 +141,16 @@ def od(step, model, compiled):
     )
 
 
-def writes(model, options) -> dict[str, list[str]]:
+def writes(model, options) -> list[str]:
     """The tours' ends and, with home:, the households' home zone, for lint and the graph."""
     opts = {**_OPTS, **options}
-    tours = {"tours": [opts["origin"], opts["destination"]]}
-    return {**tours, "households": [opts["home"]]} if opts["home"] else tours
+    home = [f"households.{opts['home']}"] if opts["home"] else []
+    return [f"tours.{opts['origin']}", f"tours.{opts['destination']}", *home]
 
 
-def reads(model, options) -> dict[str, list[str]]:
-    home = {"tours": ["person"], "persons": ["household"]} if options.get("home") else {}
-    return {"zones": [options["origins"]], **home}
+def reads(model, options) -> list[str]:
+    home = ["tours.person", "persons.household"] if options.get("home") else []
+    return [f"zones.{options['origins']}", *home]
 
 
 KIND = Kind(run=od, writes=writes, reads=reads, meets=never)

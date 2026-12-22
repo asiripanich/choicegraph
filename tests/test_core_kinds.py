@@ -32,21 +32,26 @@ def flag(step, model, compiled):
 
 
 def flag_writes(model, options):
-    return {model.choosers: ["even"]}
+    return [f"{model.choosers}.even"]
 
 
 def broken_writes(model, options):
-    return {model.choosers: [options["column"]]}  # a KeyError unless the step gives column:
+    return [f"{model.choosers}.{options['column']}"]  # a KeyError unless the step gives column:
+
+
+def strange_writes(model, options):
+    return ["cars.colour", "skims.time"]
 
 
 def odd_shape(model, options):
-    return [model.choosers]
+    return {model.choosers: ["even"]}
 
 
 KINDS = {
     "plain": Kind(run=plain, meets=never),
     "flag": Kind(run=flag, writes=flag_writes, chooses=False, meets=never),
     "broken": Kind(run=plain, writes=broken_writes, meets=never),
+    "strange": Kind(run=plain, writes=strange_writes, meets=never),
     "odd": Kind(run=plain, reads=odd_shape, meets=never),
     "bare": plain,
 }
@@ -130,9 +135,16 @@ def test_a_kind_that_fails_is_a_lint_problem_not_silence(project):
     )
     pkg.write_text(pkg.read_text().replace("fakeext.broken", "fakeext.odd"))
     problems = describe(proj).problems
-    assert any("kind fakeext.odd" in p and "returns" in p and "{entity: [column, ...]}" in p for p in problems), (
-        problems
-    )
+    assert any("kind fakeext.odd" in p and "returns" in p and "a list of names" in p for p in problems), problems
+
+
+def test_the_names_a_kind_gives_are_checked_as_a_steps_are(project):
+    proj, pkg = project
+    pkg.write_text(pkg.read_text().replace("fakeext.plain", "fakeext.strange"))
+    problems = [p for p in describe(proj).problems if "kind fakeext.strange" in p]
+    assert any("writes 'cars.colour', which is not a table" in p for p in problems), problems
+    assert any("writes skims.time, but only a python step writes skims" in p for p in problems), problems
+    assert all(p.step and p.file for p in problems)
 
 
 def test_a_kind_that_fails_is_an_error_when_keys_are_numbered(project):
@@ -141,7 +153,7 @@ def test_a_kind_that_fails_is_an_error_when_keys_are_numbered(project):
     cg = choicegraph.open(proj, households=50)
     step = next(st for st in cg.declarations.packages["travel"].steps if st.options.get("kind") == "fakeext.broken")
     with pytest.raises(SpecError, match="writes.. of kind 'plain' failed: KeyError"):
-        cg._adds(step, "tours")
+        step.adds(cg.declarations)
 
 
 def test_a_kind_must_be_a_kind(project):

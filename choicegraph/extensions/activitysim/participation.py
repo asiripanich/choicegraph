@@ -73,13 +73,14 @@ def participation(step, model, compiled):
     return result
 
 
-def writes(model, options) -> dict[str, list[str]]:
+def writes(model, options) -> list[str]:
     """The participants and what it sets on their tours, for lint and the graph."""
-    return {TABLE: ["*"], "tours": ["number_of_participants", "person", "participants"]}
+    return [TABLE, "tours.number_of_participants", "tours.person", "tours.participants"]
 
 
-def reads(model, options) -> dict[str, list[str]]:
-    return {"tours": ["tour_category", "composition", "person"], "persons": ["adult", "PNUM", "household"]}
+def reads(model, options) -> list[str]:
+    tours, persons = ("tour_category", "composition", "person"), ("adult", "PNUM", "household")
+    return [*(f"tours.{c}" for c in tours), *(f"persons.{c}" for c in persons)]
 
 
 KIND = Kind(run=participation, writes=writes, reads=reads, meets=never)
