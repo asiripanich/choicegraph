@@ -565,7 +565,7 @@ availability:
 - `sample:` has each worker choose among 30 zones drawn from a simpler model
   ([Sampling alternatives](#sampling-alternatives)).
 - `shadow_pricing:` balances the workers each zone gets against its jobs
-  ([shadow pricing](https://cg.amarin.dev/stable/models/shadow-pricing.html)); the income segments share the jobs. It says what each zone
+  ([shadow pricing](shadow-pricing.md)); the income segments share the jobs. It says what each zone
   supplies, how to balance it (`balance: match`, the default, gives each zone its
   share of the workers; `balance: ceiling` treats the supply as a cap) and, with `method:`,
   how to find the prices: `simulation` or another of ActivitySim's methods in its location
@@ -600,7 +600,7 @@ coefficients: residential_location.csv
 ```
 
 Such a model takes a `shadow_pricing:` block too
-([shadow pricing](https://cg.amarin.dev/stable/models/shadow-pricing.html#choices-among-other-entities)).
+([shadow pricing](shadow-pricing.md#choices-among-other-entities)).
 
 `available:` keeps only the alternatives a chooser can take, in the same words as
 the utility: `available: zone != chooser.home_zone`.

@@ -325,7 +325,7 @@ same numbers every iteration and its choices move only when its utilities move.
 A loop whose skims stop moving therefore stops on the next iteration.
 
 How choices are drawn matters as much. With explicit error terms, the default
-[`method:`](https://cg.amarin.dev/stable/concepts/packages.html), a chooser moves only to an alternative that gained.
+[`method:`](packages.md), a chooser moves only to an alternative that gained.
 With `method: monte_carlo`, one draw against the running probabilities, a small change in
 any alternative's share can move a chooser to an unrelated one, so a large model keeps
 reshuffling: on the 50,000 MTC households about 1% of car trips moved every pass even when

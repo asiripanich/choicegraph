@@ -97,7 +97,7 @@ Inside every process a step computes utilities for its choosers a chunk at a tim
 within `chunk_mb` (default 256 MB). Chunks do not split the run across processes and do not change a choice. Set
 `chunk_mb:` in local.yaml or on a step to use more or less; `chunk_mb: null` runs all choosers at once. A step that
 must bind every row at once says why in the `all_at_once` column of steps.csv.
-[Detail](https://cg.amarin.dev/stable/concepts/packages.html).
+[Detail](packages.md).
 
 ## Why the choices do not change
 
