@@ -260,7 +260,7 @@ def cmd_lint(args) -> int:
         return _lint_blocks(args, g) if args.blocks else 0
     for name, problems in others.items():
         for p in problems:
-            g.problems.append(f"flow {name}: {p}")
+            g.problems.append(p.of(f"flow {name}: {p}"))
     print(f"{g.name}: {len(g.problems)} problem{'s' if len(g.problems) > 1 else ''}")
     for p in g.problems:
         print(f"  - {p}")
