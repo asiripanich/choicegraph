@@ -215,11 +215,13 @@ class Workspace:
     @staticmethod
     def _kind(step: "StepDecl") -> str:
         """What the page calls the step: a choice model, a step of an extension's code, or the project's own code."""
-        if step.kind == "model":
+        from ..core.steps import PythonStep, ShippedStep
+
+        if _is_model(step):
             return "model"
-        if step.kind == "python":
-            return "code" if "use" in step.options else "own code"
-        return "matrices"
+        if isinstance(step, ShippedStep):
+            return "code"
+        return "own code" if isinstance(step, PythonStep) else "matrices"
 
     def step(self, step_id: str, file: str | None = None) -> dict:
         """One step: where it runs, what it reads and writes, whether it fits, its settings, and its model (the
@@ -261,7 +263,7 @@ class Workspace:
             "model": None,
             "files": [],
         }
-        if step.kind != "model":
+        if not _is_model(step):
             return out
         spec = Path(step.target)
         own = read_model(spec, lambda name: _coefficients(pkg, spec, name), self._shown(spec))
@@ -314,7 +316,7 @@ class Workspace:
         package, index = loaded.ids[step_id]
         pkg = loaded.declarations.packages[package]
         step = pkg.steps[index]
-        if step.kind != "model":
+        if not _is_model(step):
             raise EditError(f"{step_id} has no model spec to edit")
         own = spec = Path(step.target)
         if file and file != own.name:
@@ -425,7 +427,7 @@ class Workspace:
         from ..core.decl import AS_WRITTEN, solve_settings
 
         theirs = self._parent_changes(loaded, package).get(step.label) or {}
-        file = solve_settings(Path(step.target), AS_WRITTEN, step.label) if step.kind == "model" else {}
+        file = solve_settings(Path(step.target), AS_WRITTEN, step.label) if _is_model(step) else {}
         if "shadow_pricing" not in theirs:
             return file or None, file, file
         base = solve_settings(Path(step.target), theirs["shadow_pricing"], step.label)
@@ -476,7 +478,7 @@ class Workspace:
         for k, v in (step.options.get("with") or {}).items():  # what the extension fills in
             if k not in written and k not in base:
                 rows.append({"key": k, "value": flow(v), "starter": None, "changed": False, "restorable": False,
-                             "filled": True, "fixed": step.kind == "model"})  # fmt: skip
+                             "filled": True, "fixed": _is_model(step)})  # fmt: skip
         starter, file, _ = self._prices(loaded, package, step)
         now = step.options.get("shadow_pricing")
         if now is not None or starter is not None or file:
@@ -783,10 +785,17 @@ def _at(raw: Any, path: tuple) -> Any:
     return raw
 
 
+def _is_model(step: "StepDecl") -> bool:
+    """Whether the step has a spec to show and change."""
+    from ..core.steps import ModelStep
+
+    return isinstance(step, ModelStep)
+
+
 def _problems(graph: "SystemGraph", step: "StepDecl") -> list[str]:
     """Lint's problems that name this step: its label, or its spec's file name."""
     names = {step.label}
-    if step.kind == "model":
+    if _is_model(step):
         names.add(Path(step.target).name)
     elif step.folder and step.file:
         names.add(Path(step.file).name)

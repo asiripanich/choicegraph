@@ -37,7 +37,6 @@ from .board import Board
 from .blocks import (
     BLOCKS,
     COMBINE,
-    OD_WHY,
     ONCE,
     SHARED,
     Outcome,
@@ -50,7 +49,6 @@ from .blocks import (
     shared_folders,
     shared_label,
 )
-from .decl import OD_MATRICES
 from .matrices import OdMatrices
 from .merge import merge_steps, read_steps
 from .progress import memory
@@ -155,12 +153,8 @@ def _once(rank: int, size: int, job: Job, team) -> dict:
     project.progress.where = "once"
     project._mode = job.mode
     packages = project.declarations.packages
-    for name, i in (plan.steps[k] for k in range(lp.first, lp.last + 1)):
-        step = packages[name].steps[i]
-        if step.kind != OD_MATRICES or (name, i) not in inside["od"]:
-            continue
-        shares = [OdMatrices.load(Path(p) / "sums" / f"{step.target}.npz") for p in inside["saves"]]
-        project.keep_matrices(step, shares[0].added(shares[1:]))
+    for name, i in inside["blocks"]:
+        packages[name].steps[i].sum_blocks(project, [Path(p) for p in inside["saves"]])
     for name, i in inside["once"]:
         pkg = packages[name]
         if name not in project._ran:
@@ -247,7 +241,6 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
     once = plan.steps_in(ONCE, "in")
     tail = plan.steps_in(BLOCKS, "after")
     stop_in = lp.first + len(shared_steps)  # the shared phase of a pass runs the loop's steps before this position
-    od_in = {(s.package, s.index) for s in inside if s.why.startswith(OD_WHY)}
     job = replace(
         job,
         folder=str(folder),
@@ -373,7 +366,7 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
             "base": str(shared),
             "msa": msa,
             "saves": [str(p) for p in saves] if inside else [],
-            "od": od_in,
+            "blocks": [(s.package, s.index) for s in inside],
             "once": [(s.package, s.index) for s in once],
         }
         with PeakWatch() as watch:
@@ -490,12 +483,11 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
 def _tables_read(job: Job, once: list) -> dict[str, set[str] | None]:
     """The tables the steps that run once a pass read, every column of each: what the process that runs them loads
     of the save (a household table is never one of them: the plan refuses it)."""
-    from .contract import contract
     from .project_decl import ProjectDecl
 
     declarations = ProjectDecl.load(job.project).declarations(job.packages)
     only: dict[str, set[str] | None] = {}
     for name, i in once:
-        found, _ = contract(declarations, declarations.packages[name].steps[i], "")
+        found, _ = declarations.packages[name].steps[i].contract(declarations)
         only.update({t: None for t in found.reads if t in declarations.entities})
     return only
