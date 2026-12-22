@@ -11,8 +11,8 @@ then `uv sync`), because the example folders are not in the pip package.
 | [`own_code`](#own_code) | the MTC models plus a Python step, a summary and an extension kind of the project's own | [Write your own step](models/write-your-own-step.md), [Writing an extension](develop/extensions.md) |
 
 To start a project of your own, not run an example, use a starter:
-`choicegraph new NAME --from mtc` (or `sandag`, `mwcog`) copies a starter's `project.yaml` and packages
-([`new`](cli.md#new)). A starter is a starting point; an example is a finished project that shows one idea.
+`choicegraph new NAME --from mtc` (or `sandag`, `mwcog`) makes one that extends the starter and holds only
+what you change ([`new`](cli.md#new)). A starter is a starting point; an example is a finished project that shows one idea.
 
 ## mtc_small
 

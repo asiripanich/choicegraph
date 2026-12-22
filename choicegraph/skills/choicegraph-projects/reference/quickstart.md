@@ -17,9 +17,8 @@ $ choicegraph new myregion --from mtc
 $ cd myregion
 ```
 
-`myregion` is a copy of the MTC starter, yours to edit: its `project.yaml`, and the specs
-and coefficients of its 33 models in `packages/activitysim/models/`. To keep only what you
-change and take later fixes to the starter, add `--extends` ([new](https://cg.amarin.dev/cli.html#new)).
+`myregion` is a project that extends the MTC starter and its 33 models. Its `project.yaml` has one setting,
+`extends: activitysim/mtc`, and from there on holds only [what you change](#5-make-it-yours).
 
 ## 2. Bring the data
 
@@ -68,6 +67,19 @@ print(trips.group_by("trip_mode").len().sort("len", descending=True))
 ```
 
 A rerun replaces `runs/base`; `--name other` keeps both.
+
+## 5. Make it yours
+
+Start small, and go down the table only when you need to:
+
+| to change | do | your project then holds |
+| --- | --- | --- |
+| a setting of a step | [`steps:`](https://cg.amarin.dev/concepts/packages.html#changing-one-step) in `project.yaml` | one line |
+| a few coefficients | [`coefficients:`](https://cg.amarin.dev/concepts/packages.html#changing-a-few-coefficients) in `project.yaml` | a CSV of the changed rows |
+| a model | `choicegraph copy tour_mode_choice`, then edit the [spec](https://cg.amarin.dev/models/) | that model's files |
+| most of it | start again with `choicegraph new myregion --copy` | every file |
+
+`choicegraph config` shows every setting and the file it comes from.
 
 ## Bigger runs
 
