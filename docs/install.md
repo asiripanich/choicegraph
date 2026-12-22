@@ -25,10 +25,10 @@ AequilibraE has no macOS wheels, so on a Mac it is compiled while installing: fi
 ## Make a project
 
 ```console
-$ choicegraph new myregion --from mtc        # or sandag, or mwcog
+$ choicegraph new myregion --from mtc
 ```
 
-This makes a project that extends the starter and holds only what you change; its `inputs/README.md` says which data files to bring. [Quickstart](quickstart.md)
+The other starters are `sandag` and `mwcog`. This makes a project that extends the starter and holds only what you change; its `inputs/README.md` says which data files to bring. [Quickstart](quickstart.md)
 walks through the whole run.
 
 ## Compiled kernels
@@ -65,9 +65,11 @@ installs the locked versions and the development tools. The
 ```console
 $ git clone https://github.com/asiripanich/choicegraph.git
 $ cd choicegraph
-$ uv sync                          # add --extra aequilibrae for the loop example
+$ uv sync
 $ uv run choicegraph --help
 ```
+
+For the loop example, use `uv sync --extra aequilibrae`.
 
 ## Building these docs
 

@@ -33,7 +33,8 @@ To edit a spec or a coefficients file, use the `choicegraph-specs` skill.
    under git before you edit, and import into a scratch folder to see the report again.
 2. **Read `OUT/import_report.md`.** It can be tens of KB, mostly the -999 table at its end: read its first line
    (rows converted, models not imported) and the Models, Rows not converted and Notes sections, and skim the rest.
-   The step count it prints ("28 steps") counts Python steps too, so it can exceed the "27 models" that `lint` counts.
+   The step count it prints ("31 steps") counts the steps that write the outputs too, so it can exceed the "27 models"
+   that `lint` counts.
    - *Models*: a note `no choicegraph step` or `not imported` means the model is still to do.
    - *Rows not converted*: each row with the reason. A step with rows here has `not_imported:` in its
      spec, so `choicegraph lint` fails until you write them as terms and delete the key.
@@ -59,7 +60,7 @@ To edit a spec or a coefficients file, use the `choicegraph-specs` skill.
    write `inputs: FOLDER` in `OUT/local.yaml` (`--inputs FOLDER` for one run).
    `choicegraph lint OUT` lists the columns the steps read that the input files lack (without data files
    it prints only the general note that N columns must come from the inputs). The page on `inputs:` is
-   https://cg.amarin.dev/models/inputs.html (renames, links, draws).
+   https://cg.amarin.dev/stable/models/inputs.html (renames, links, draws).
 5. **Run it small.** `choicegraph run OUT --sample 5000` (`--no-compile` skips
    compiling the kernels first, for a few hundred households; a first run otherwise spends about a minute on it). If it fails, read
    the message: it names the file and line. A column that no table has means an annotate or

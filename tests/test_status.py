@@ -54,6 +54,27 @@ def test_an_edited_coefficient_file_and_entities_are_seen(run):
     assert stale(proj, folder)["make_tours"].startswith("declarations changed")
 
 
+def test_a_copy_of_a_parents_file_is_stale_only_once_edited(tmp_path, capsys):
+    """`choicegraph copy` moves where a step's files are read from; the step is as it was until the copy is edited."""
+    copy_city(tmp_path / "city")
+    child = tmp_path / "child"
+    child.mkdir()
+    (child / "project.yaml").write_text("extends: ../city\n")
+    p = choicegraph.open(child, households=30)
+    p.simulate()
+    folder = tmp_path / "run"
+    p.save(folder)
+    assert cli.main(["copy", "tour_mode", "--project", str(child)]) == 0
+    models = child / "packages" / "travel" / "models"
+    assert (models / "tour_mode.yaml").is_file() and (models / "tour_mode.csv").is_file()
+    assert stale(child, folder) == {}
+    csv = models / "tour_mode.csv"
+    csv.write_text(csv.read_text().replace("-1.5", "-1.6", 1))
+    assert stale(child, folder)["tour_mode"] == "coefficients changed: tour_mode.csv"
+    (models / "tour_mode.yaml").write_text((models / "tour_mode.yaml").read_text() + "\n# edited\n")
+    assert stale(child, folder)["tour_mode"] == "spec changed: tour_mode.yaml"
+
+
 def test_a_changed_run_order_makes_every_step_from_there_stale(tmp_path):
     proj = copy_city(tmp_path / "city", "travel", "landuse", "housing")
     p = choicegraph.open(proj, households=30)
