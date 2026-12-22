@@ -23,9 +23,14 @@ VALUES = np.array([-0.8, -0.5, -0.2, -0.1, -0.3, 0.6, 0.7])  # dist by group, fa
 TAKES = np.array([0, 1, 0, 2, 3, 4, -1])  # far of the first group has the value of its dist; the logsum's is held
 AT = np.array([-0.6, -0.3, -0.15, -0.4, 0.9])
 ZONES = 40
+# with sizes: b_size * log(1 + w_jobs[g] * jobs + w_shops * shops) + log(w_homes * homes + w_parks * parks), whose
+# weights and b_size are the rows after those above
+SIZES = {"b_size": "p.b_size", "w_jobs[g]": "p.w_jobs[g]", "w_shops": "p.w_shops"}
+SIZES |= {"w_homes": "p.w_homes", "w_parks": "p.w_parks"}
+SIZE_VALUES = np.array([0.8, 0.3, 0.6, 1.0, 0.5, 2.0])  # b_size, w_jobs by group, w_shops, w_homes, w_parks
 
 
-def write(folder: Path, n: int = 150, parts: int = 4, seed: int = 0) -> Bundle:
+def write(folder: Path, n: int = 150, parts: int = 4, seed: int = 0, sizes: bool = False) -> Bundle:
     """A destination model's bundle on disk: two groups of choosers, some of the zones for each."""
     rng = np.random.default_rng(seed)
     group = rng.integers(0, 2, n)
@@ -35,6 +40,11 @@ def write(folder: Path, n: int = 150, parts: int = 4, seed: int = 0) -> Bundle:
     fixed = rng.normal(size=len(r))
     beta = np.stack([VALUES[group], VALUES[2 + group], np.full(n, VALUES[4] * VALUES[5]), np.full(n, VALUES[6])], 1)
     G = fixed + sum(x[name] * beta[r, k] for k, name in enumerate(FORMULAS)) + rng.gumbel(size=len(r))
+    has = {name: np.round(rng.gamma(0.7, 40, ZONES)) + 1 for name in ("jobs", "shops", "homes", "parks")}
+    if sizes:
+        b_size, jobs, other, shops, homes, parks = SIZE_VALUES
+        G += b_size * np.log(1 + np.where(group, other, jobs)[r] * has["jobs"][c] + shops * has["shops"][c])
+        G += np.log(homes * has["homes"] + parks * has["parks"])[c]
     best = np.full(n, -np.inf)
     np.maximum.at(best, r, G)
     key = 1000 - np.arange(n)  # not sorted, as a table's keys need not be
@@ -47,8 +57,49 @@ def write(folder: Path, n: int = 150, parts: int = 4, seed: int = 0) -> Bundle:
     )
     reads = {"p.dist[g]": group, "p.far[g]": 2 + group}
     pl.DataFrame({"id": key, **reads, **{f"p.{v}": np.full(n, 4 + i) for i, v in enumerate(("cost", "vot", "logsum"))}}).write_parquet(folder / "parameters.parquet")  # fmt: skip
-    pl.DataFrame({"index": [""] * 7, "alt": [""] * 7, "value": VALUES}).write_csv(folder / "coefficients.csv")
+    values = np.concatenate([VALUES, SIZE_VALUES]) if sizes else VALUES
+    names = [
+        "dist",
+        "dist",
+        "far",
+        "far",
+        "cost",
+        "vot",
+        "logsum",
+        "b_size",
+        "w_jobs",
+        "w_jobs",
+        "w_shops",
+        "w_homes",
+        "w_parks",
+    ]
+    rows = {"name": names[: len(values)], "index": [""] * len(values), "alt": [""] * len(values), "value": values}
+    pl.DataFrame({**rows, "constant": [False] * len(values)}).write_csv(folder / "coefficients.csv")
     about = {"key": "id", "coefficients": FORMULAS, "alternatives": {"table": "zones", "count": ZONES}, "nests": []}
+    about |= {"held": [], "weight": None, "logsums_of": []}
+    if sizes:
+        more = {"p.b_size": np.full(n, 7), "p.w_jobs[g]": 8 + group}
+        more |= {f"p.w_{name}": np.full(n, 10 + i) for i, name in enumerate(("shops", "homes", "parks"))}
+        pl.read_parquet(folder / "parameters.parquet").with_columns(
+            **{k: pl.Series(v) for k, v in more.items()}
+        ).write_parquet(folder / "parameters.parquet")
+        zones = {
+            "alternative": np.arange(ZONES) + 1,
+            "base": 1.0,
+            "base (2)": 0.0,
+            "w_jobs[g]": has["jobs"],
+            "w_shops": has["shops"],
+        }
+        zones |= {"w_homes (2)": has["homes"], "w_parks (2)": has["parks"]}
+        pl.DataFrame(zones).sample(fraction=1, shuffle=True, seed=1).write_parquet(folder / "alternatives.parquet")
+        about["coefficients"] = FORMULAS | SIZES
+        about["sizes"] = [
+            {"coefficient": "b_size", "base": "base", "weights": {n: n for n in ("w_jobs[g]", "w_shops")}},
+            {"coefficient": None, "base": "base (2)", "weights": {n: f"{n} (2)" for n in ("w_homes", "w_parks")}},
+        ]
+        # what a term of b_size has beside the log
+        for file in sorted((folder / "utilities").glob("*.parquet")):
+            pl.read_parquet(file).with_columns(b_size=pl.lit(0.0)).write_parquet(file)
     (folder / bundle.FILE).write_text(json.dumps(about))
     return Bundle(folder)
 
@@ -108,6 +159,62 @@ def test_files_that_do_not_fit_together_are_refused(tmp_path):
         fit_zones.open_data(b, TAKES, 5)
 
 
+# ---------------------------------------------------------------- the size of a zone
+ALL_TAKES = np.array([*TAKES[:-1], 5, 6, 7, 8, 9, 10, 11])  # as TAKES, the logsum and what the sizes read
+HERE = np.array([*AT, 0.9, 0.7, 0.4, 0.5, 1.3, 0.8, 1.5])
+
+
+def by_the_rows(b: Bundle, x: np.ndarray) -> float:
+    """The log-likelihood from the bundle's own utilities."""
+    values = np.asarray(x)[ALL_TAKES]
+    u = b.utilities(values).with_columns(all=pl.col("utility").exp().sum().over("id").log()).filter("chosen")
+    u = u.join(b.choosers, on="id")
+    return float((u["weight"] * (u["utility"] - u["all"])).sum())
+
+
+@pytest.mark.parametrize("block", [fit_zones.BLOCK, 100])
+def test_the_likelihood_with_sizes_and_its_derivatives(tmp_path, monkeypatch, block):
+    monkeypatch.setattr(fit_zones, "BLOCK", block)
+    b = write(tmp_path / "b", sizes=True)
+    data = fit_zones.open_data(b, ALL_TAKES, len(HERE))
+    at = data.evaluate(HERE, second=True)
+    assert at.value == pytest.approx(by_the_rows(b, HERE), rel=1e-12)
+    steps = 1e-5 * np.eye(len(HERE))
+    slopes = [(by_the_rows(b, HERE + h) - by_the_rows(b, HERE - h)) / 2e-5 for h in steps]
+    np.testing.assert_allclose(at.gradient, slopes, rtol=1e-5, atol=1e-5)
+    second = np.stack([(data.evaluate(HERE + h).gradient - data.evaluate(HERE - h).gradient) / 2e-5 for h in steps])
+    np.testing.assert_allclose(at.curvature, -second, rtol=1e-5, atol=1e-4)
+    # the units: those that make up most of the size of the zones chosen, by each group's size and by the other
+    of = [[(7, 0.3), (9, 1.0)], [(8, 0.6), (9, 1.0)], [(10, 0.5), (11, 2.0)]]
+    assert data.size_weights() == of
+    part = np.array([0] * 7 + [5, 1, 3, 2, 2])
+    held: list = [None] * len(HERE)
+    estimate._units([data], part, held)
+    assert [g for g, why in enumerate(held) if why == estimate.UNIT] == [7, 9, 10]  # of two alike the first
+    held = [None] * 9 + [estimate.UNIT, None, None]  # shops: in both of the first two
+    estimate._units([data], part, held)
+    assert [g for g, why in enumerate(held) if why] == [9, 10]
+    data.take(np.where(ALL_TAKES >= 9, -1, ALL_TAKES))  # those that keep their values are the units
+    held = [None] * len(HERE)
+    estimate._units([data], part, held)
+    assert not any(held)
+
+
+def test_weights_of_a_size_are_found(tmp_path):
+    """By their logs, w_shops and w_homes held as the units."""
+    b = write(tmp_path / "b", n=6000, sizes=True)
+    truth = np.concatenate([VALUES, SIZE_VALUES])
+    weights = np.arange(len(truth)) >= 8
+    free = ~np.isin(np.arange(len(truth)), [5, 10, 11])  # of the cost and its value only the product counts
+    start = np.where(free, np.where(weights, 1.0, 0.5 * truth), truth)
+    data = fit_zones.open_data(b, np.arange(len(truth)), len(truth))
+    lo = np.where(weights, 1e-3, -np.inf)
+    found = fit.fit([data], start, lo, np.full(len(truth), np.inf), free, weights)
+    assert found.converged and not found.at_limit.any() and found.x[[10, 11]].tolist() == [1.0, 0.5]
+    z = np.where(weights, found.x * np.log(found.x / truth), found.x - truth)[free] / found.se[free]
+    assert np.abs(z).max() < 3 and (found.se / found.x)[weights & free].max() < 0.2
+
+
 # ---------------------------------------------------------------- the order of the models
 def the_plan(models: list[str], reads: dict[str, set], *entries: dict) -> estimate.Plan:
     parsed = parameters.parse(list(entries), "here", move=estimate.NO_LIMIT)
@@ -142,12 +249,21 @@ DEST = """model: tour_destination
 unit: tours
 alternatives: [zone]
 alternatives_from: zones
+keys: {income_group: chooser.income_group}
 logsums: {tour_mode: tour_mode.yaml}
 utilities:
   - p.b_ls * logsum.tour_mode
   - p.b_cbd * dest.is_cbd
+  - log(1 + p.size_jobs[income_group] * dest.jobs + p.size_homes[income_group] * dest.dwellings + p.size_cbd * dest.is_cbd)
 coefficients: tour_destination.csv
 """
+SIZE_ROWS = {("size_jobs", "low"): 0.5, ("size_jobs", "mid"): 0.2, ("size_jobs", "high"): 1.0}
+SIZE_ROWS |= {
+    ("size_homes", "low"): 1.0,
+    ("size_homes", "mid"): 1.0,
+    ("size_homes", "high"): 0.0,
+    ("size_cbd", ""): 0.0,
+}
 MODELS = {"tour_mode": "tours.said", "tour_destination": "tours.went"}
 PARAMETERS = """parameters:
   - {rows: {tour_mode: b_cost}}
@@ -164,7 +280,14 @@ def make(at: Path) -> Path:
     city = make_city(at, 800)
     models = city / "packages/travel/models"
     (models / "tour_destination.yaml").write_text(DEST)
-    (models / "tour_destination.csv").write_text("name,index,value\nb_ls,,1.0\nb_cbd,,0.3\n")
+    (models / "tour_destination.csv").write_text(
+        "name,index,value\nb_ls,,1.0\nb_cbd,,0.3\n" + "".join(f"{n},{i},{v}\n" for (n, i), v in SIZE_ROWS.items())
+    )
+    entities = city / "packages/travel/entities.yaml"
+    assert "attrs: [parking_cost, is_cbd]" in entities.read_text()
+    entities.write_text(
+        entities.read_text().replace("[parking_cost, is_cbd]", "[parking_cost, is_cbd, jobs, dwellings]")
+    )
     package = city / "packages/travel/package.yaml"
     before = "  - model: models/tour_mode.yaml\n"
     assert before in package.read_text()
@@ -221,6 +344,47 @@ def test_a_destination_reads_the_logsum_of_the_mode_fitted_before_it(city, capsy
     assert main(["estimate", "modes", str(city), "--accept"]) == 0
     assert main(["estimate", "modes", str(city), "--bundle-only"]) == 0
     np.testing.assert_array_equal(logsum(city)[0], new)
+
+
+def test_the_weights_of_a_size_from_the_file_to_the_project(people, city, capsys):
+    """Those the people chose by, asked back from a project where the weight of homes is another."""
+    path = city / "packages/travel/models/tour_destination.csv"
+    path.write_text(path.read_text().replace("size_homes,mid,1.0", "size_homes,mid,0.3"))
+    sizes = "  - {rows: {tour_destination: [size_jobs, size_homes, size_cbd]}, group: each}\n"
+    alone = body("tour_destination").replace("  - {rows: {tour_mode: b_cost}}\n", "")
+    ask(city, alone + sizes)
+    assert main(["estimate", "modes", str(city)]) == 0, capsys.readouterr()
+    folder = city / "runs/modes/estimation"
+    b = Bundle(folder / "tour_destination")
+    assert b.about["held"] == [] and [s["coefficient"] for s in b.sizes] == [None]
+    got = {r["coefficient"]: r for r in pl.read_csv(folder / "estimates.csv").iter_rows(named=True)}
+    homes = got["size_homes[mid]"]
+    assert homes["before"] == 0.3 and homes["t"] is None
+    assert abs(np.log(homes["value"] / 1.0)) < 3 * homes["standard_error"] / homes["value"] < 3
+    why = {name: r["why"] for name, r in got.items() if r["status"] == "held"}
+    assert why["size_homes[high]"] == why["size_cbd"] == estimate.ZERO
+    # one of each income group, and the only one of the high incomes'
+    assert why["size_jobs[high]"] == estimate.UNIT and list(why.values()).count(estimate.UNIT) == 3
+    report = (folder / "report.md").read_text()
+    assert "Held as the unit of a zone's size" in report and "`size_jobs[high]`" in report
+    # the utilities are the engine's, with the size put in again
+    survey = cg.Project(estimation.survey(city, "modes").decl).model("tour_destination").utilities()
+    mine = b.utilities().rename({b.key: "key"})
+    both = mine.join(survey, on=["key", "alternative"], how="inner", validate="1:1", suffix="_engine")
+    assert both.height == mine.height == survey.filter(pl.col("utility").is_finite()).height
+    np.testing.assert_allclose(both["utility"], both["utility_engine"], rtol=0, atol=1e-12)
+
+
+def test_a_size_whose_unit_is_not_held(city, capsys):
+    sizes = "  - {rows: {tour_destination: size_jobs}, group: each}\n"
+    alone = body("tour_destination").replace("  - {rows: {tour_mode: b_cost}}\n", "")
+    ask(city, alone + sizes + "hold_size_unit: 1\n")
+    assert main(["estimate", "modes", str(city)]) == 2
+    assert "hold_size_unit: is true or false; got 1" in capsys.readouterr().err
+    ask(city, alone + sizes + "hold_size_unit: false\n")
+    assert main(["estimate", "modes", str(city)]) == 0
+    got = pl.read_csv(city / "runs/modes/estimation/estimates.csv")
+    assert estimate.UNIT not in got["why"].to_list()
 
 
 def test_the_order_is_the_files_and_a_wrong_one_is_refused(city, capsys):

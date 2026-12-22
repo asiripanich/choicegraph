@@ -18,18 +18,26 @@ deviations D_c = d_c - d_q:
     expected information     sum over nests of P_q / mu^2 * sum over c of p(c|q) D_c D_c'
     second derivatives       sum over nests of a_q / mu * sum over c of p(c|q) D_c D_c' + the residuals times V''
 
-(a_q is the derivative of log P(chosen) by IV_q.) A step solves the expected information, which never points down: for a
-plain logit it is Newton's step. The standard errors come from the second derivatives at the solution. Both are exact.
+(a_q is the derivative of log P(chosen) by IV_q.) A scale that is fitted changes little of this: with l_c = log p(c|q),
+d_c - l_c mu' takes the place of d_c, so that d_q is still the derivative of IV_q, and the second derivatives get, for the
+nests on the way to the choice, (D_c mu' + mu' D_c') / mu^2 more. A scale lies between 0 and that of the nest around
+its own, which a step takes as a limit like any other (`_step`).
+
+A step solves the expected information, which never points down: for a plain logit it is Newton's step. The standard
+errors come from the second derivatives at the solution. Both are exact.
 
 The scores are added up by household before their products are, so the tours of one household do not count as
 independent, and weights are allowed for ("robust", "sandwich" or clustered errors).
+
+The weights of a size term (core.fit_zones) are above 0, so `fit` looks for their logs (`logs`): every value it takes and
+gives is the weight itself, and its error that of the log times the weight.
 """
 
 from __future__ import annotations
 
 import ast
 from collections.abc import Callable, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 
 import numpy as np
 import polars as pl
@@ -43,6 +51,7 @@ FLAT = 1e-9  # what is left of a coefficient's information once the others' is t
 NEARLY_FLAT = 1e-6
 ROUNDING = 1e-10  # a difference of derivatives this small, relative to their size, is none
 DONE = 1e-8  # the log-likelihood a step still promises, in choosers of average weight, at which the fit stops
+LEAST_SCALE = 0.01  # a nest's scale stops here: below it only the best of the nest counts
 ROOT = -1
 _LEAF = (ast.Attribute, ast.Subscript)  # p.name, p.name[...]
 
@@ -96,6 +105,17 @@ class Choosers:
     def support(self, x: np.ndarray) -> Support:
         """How many choosers each parameter can be told from, with the parameters at x."""
         raise NotImplementedError
+
+    def scales(self) -> list[tuple[int, float, int, float]]:
+        """(parameter, value) of each nest's scale and of that of the nest around it, which it cannot pass; the
+        parameter is -1 for one that keeps its value, and for the root, whose scale is 1."""
+        return []
+
+    def size_weights(self) -> list[list[tuple[int, float]]]:
+        """(parameter, value) of the weights of each size term, for every set of them that choosers read together; the
+        parameter is -1 for one that keeps its value. Without those terms whose size has a part no weight multiplies and
+        that differs by zone: that part is the unit the weights are told in."""
+        return []
 
     # ------------------------------------------------------------ the coefficients and their derivatives
     def take(self, takes: np.ndarray) -> None:
@@ -246,6 +266,19 @@ class Data(Choosers):
         for q, nest in enumerate(self.nests):
             self.nest_of[nest.members], self.at_in_nest[nest.members] = q, np.arange(len(nest.members))
 
+    def _scale(self, q: int) -> tuple[int, float]:
+        """The parameter of a nest's scale, -1 when it keeps its value, and that value. A scale is p.mu[<the nest>]: one
+        number for every chooser."""
+        k = self.nests[q].scale
+        if k is None:
+            return -1, 1.0
+        value = self.values[self.patterns[0, self._column[self._text[id(self._trees[k])]]]]
+        return next((int(which[0]) for of, _, which in self.reads if of == k), -1), float(value)
+
+    def scales(self) -> list[tuple[int, float, int, float]]:
+        inner = [(q, nest.parent) for q, nest in enumerate(self.nests) if nest.parent != ROOT and self.n]
+        return [(*self._scale(q), *self._scale(parent)) for q, parent in inner]
+
     # ------------------------------------------------------------ the likelihood
     def _chunks(self, x: np.ndarray, second: bool = False):
         """(first, last, the parameters its choosers read, V, dV) a chunk of choosers at a time: the utilities, minus
@@ -308,6 +341,7 @@ class Data(Choosers):
         N = self.n_parameters
         out = Point(0.0, np.zeros(N), np.zeros((N, N)), np.zeros((N, N)) if second else None, [])
         residual = np.zeros((len(self.names), len(self.patterns)))  # d log-likelihood / d coefficient
+        moving = [self._scale(q)[0] for q in range(len(self.nests))] if self.n else []
         for first, last, here, V, dV, scales in self._chunks(x):
             w = self.weight[first:last]
             iv: list[np.ndarray] = [np.empty(0)] * len(self.nests)
@@ -327,6 +361,9 @@ class Data(Choosers):
                 total = e.sum(axis=1)
                 p[q] = e / np.where(some, total, 1.0)[:, None]
                 iv[q] = np.where(some, mu[q] * (top + np.log(np.where(some, total, 1.0))), -np.inf)
+                if moving[q] >= 0:  # a scale that is fitted: d_c - l_c mu'
+                    log_p = np.subtract(A, (iv[q] / mu[q])[:, None], out=np.zeros_like(A), where=np.isfinite(A))
+                    d[:, :, np.searchsorted(here, moving[q])] -= log_p
                 slope[q] = np.matmul(p[q][:, None, :], d)[:, 0]
                 dev[q] = np.subtract(d, slope[q][:, None], out=None if whole else d)
             # down the path from the choice to the root
@@ -340,7 +377,12 @@ class Data(Choosers):
                 r = np.flatnonzero(nest_of == q)
                 on[q, r] = True
                 logp[r] += (value[q][r, at[r]] - iv[q][r]) / mu[q][r]
-                score[r] += dev[q][r, at[r]] / mu[q][r][:, None]
+                D = dev[q][r, at[r]] / mu[q][r][:, None]
+                score[r] += D
+                if out.curvature is not None and moving[q] >= 0:
+                    bends = (w[r] / mu[q][r]) @ D
+                    out.curvature[moving[q], here] += bends
+                    out.curvature[here, moving[q]] += bends
                 into[q][r, at[r]] += 1 / mu[q][r]
                 step[q, r] -= 1 / mu[q][r]
                 nest_of[r], at[r] = nest.parent, nest.at
@@ -379,8 +421,7 @@ class Data(Choosers):
         return float(-(self.weight @ np.log(np.bincount(self.cell // self.J, minlength=self.n))))
 
     def support(self, x: np.ndarray) -> Support:
-        N = self.n_parameters
-        out = Support(np.zeros(N, np.int64), np.zeros(N, np.int64), np.zeros(N, np.int64), np.zeros(N))
+        out = Support.none(self.n_parameters)
         for first, last, here, V, dV, _ in self._chunks(x):
             if not len(here):
                 continue
@@ -392,7 +433,17 @@ class Data(Choosers):
             out.up[here] += (mine - low > least).sum(axis=0)
             out.down[here] += (top - mine > least).sum(axis=0)
             out.reached[here] += (top - low > least).sum(axis=0)
-            out.spread[here] += ((top - low) ** 2 * self.weight[first:last, None]).sum(axis=0)
+            w = self.weight[first:last, None]
+            out.spread[here] += ((top - low) ** 2 * w).sum(axis=0)
+            out.chosen[here] += (mine * w).sum(axis=0)
+        # a scale adds nothing to a utility: its choosers are told by which way it would make their choice likelier
+        scales = [j for j in {self._scale(q)[0] for q in range(len(self.nests))} if j >= 0] if self.n else []
+        for _, here, score in self.evaluate(x).scores if scales else ():
+            for j in np.intersect1d(scales, here):
+                says = score[:, np.searchsorted(here, j)]
+                out.up[j] += (says > ROUNDING).sum()
+                out.down[j] += (says < -ROUNDING).sum()
+                out.reached[j] += (np.abs(says) > ROUNDING).sum()
         return out
 
 
@@ -439,11 +490,15 @@ class Support:
     down: np.ndarray
     reached: np.ndarray  # choosers whose choice depends on it
     spread: np.ndarray  # the sum of (the most it adds - the least)^2 over choosers
+    chosen: np.ndarray  # the sum of what it adds to the alternatives chosen
+
+    @staticmethod
+    def none(n: int) -> Support:
+        """Of n parameters and no choosers."""
+        return Support(np.zeros(n, np.int64), np.zeros(n, np.int64), np.zeros(n, np.int64), np.zeros(n), np.zeros(n))
 
     def __add__(self, other: Support) -> Support:
-        return Support(
-            self.up + other.up, self.down + other.down, self.reached + other.reached, self.spread + other.spread
-        )
+        return Support(*(getattr(self, f.name) + getattr(other, f.name) for f in fields(self)))
 
 
 def evaluate(data: Sequence[Choosers], x: np.ndarray, second: bool = False) -> Point:
@@ -492,35 +547,118 @@ class Fitted:
     converged: bool
     steps: int
     se: np.ndarray  # nan for a parameter that is held, at a limit or flat
-    at_limit: np.ndarray
+    at_limit: np.ndarray  # also of a scale that ended at that of the nest around its own, whose error it has
     households: int = 0
+    cov: np.ndarray = field(default_factory=lambda: np.zeros((0, 0)))  # of the errors, 0 for a parameter without one
     flat: dict[int, list[int]] = field(default_factory=dict)  # at the solution: which -> those it moves with
     weak: list[int] = field(default_factory=list)  # parameters that nearly only move together
     loose: list[int] = field(default_factory=list)  # parameters the solution says next to nothing of: they run away
 
 
-def _step(H: np.ndarray, g: np.ndarray, x: np.ndarray, lo: np.ndarray, hi: np.ndarray, damp: float) -> np.ndarray:
-    """The damped step from x within the limits: a parameter the step would take past a limit stops there, and the
-    others are solved again for what is left."""
+class ScaleOrder(ValueError):
+    """The scales a fit would start from are not in order: `parameter` is larger than that of the nest around it, or not
+    above 0."""
+
+    def __init__(self, parameter: int):
+        super().__init__(f"parameter {parameter} is no scale to start from")
+        self.parameter = parameter
+
+
+def _in_order(data: Sequence[Choosers], x: np.ndarray, lo: np.ndarray, hi: np.ndarray, free: np.ndarray):
+    """The limits with those of the nests' scales put in, and the pairs (inner, outer) of scales that are both fitted,
+    the outermost first."""
+    lo, hi = lo.copy(), hi.copy()
+    pairs: dict[tuple[int, int], None] = {}
+    for d in data:
+        for c, c_value, p, p_value in reversed(d.scales()):
+            if c >= 0 and not free[c]:
+                c, c_value = -1, float(x[c])
+            if p >= 0 and not free[p]:
+                p, p_value = -1, float(x[p])
+            if c == p:
+                continue
+            if c >= 0:
+                lo[c] = max(lo[c], min(LEAST_SCALE, x[c]))
+                if not 0 < x[c] <= (x[p] if p >= 0 else p_value):
+                    raise ScaleOrder(c)
+                if p >= 0:
+                    pairs[c, p] = None
+                else:
+                    hi[c] = min(hi[c], p_value)
+            else:
+                lo[p] = max(lo[p], c_value)
+                if x[p] < c_value:
+                    raise ScaleOrder(p)
+    return lo, hi, list(pairs)
+
+
+def _step(
+    H: np.ndarray, g: np.ndarray, x: np.ndarray, lo: np.ndarray, hi: np.ndarray, damp: float, pairs: Sequence = ()
+) -> np.ndarray:
+    """The damped step from x that promises most, g m - m H m / 2, within [lo, hi] and with x[a] <= x[b] for each of
+    the pairs (a, b). It goes from x to the best of the limits it is at now (none at first), stops at the first other
+    limit in the way, and leaves a limit that holds it back from better: the active set method."""
     d = np.sqrt(np.maximum(np.diag(H), 0.0))
     d[d == 0] = 1.0
-    A = H / np.outer(d, d) + damp * np.eye(len(x))
-    b = g / d
-    step = np.zeros(len(x))
-    free = ~(((x <= lo) & (g < 0)) | ((x >= hi) & (g > 0))) & (lo < hi)
-    while free.any():
-        rest = b[free] - A[np.ix_(free, ~free)] @ step[~free]
+    free = np.flatnonzero(lo < hi)
+    place = {int(j): i for i, j in enumerate(free)}
+    n = len(free)
+    A = (H / np.outer(d, d) + damp * np.eye(len(x)))[np.ix_(free, free)]
+    b = (g / d)[free]
+    rows, room = [], []  # row @ y <= room, with y the step times d
+    for i, j in enumerate(free):
+        for limit, sign in ((hi[j], 1.0), (lo[j], -1.0)):
+            if np.isfinite(limit):
+                rows.append(sign * np.eye(1, n, i)[0])
+                room.append(max(sign * (limit - x[j]), 0.0) * d[j])
+    for inner, outer in pairs:
+        if inner in place and outer in place:
+            row = np.zeros(n)
+            row[place[inner]], row[place[outer]] = 1 / d[inner], -1 / d[outer]
+            size = np.linalg.norm(row)
+            rows.append(row / size)
+            room.append(max(x[outer] - x[inner], 0.0) / size)
+    C, r = np.array(rows).reshape(-1, n), np.array(room)
+    y = np.zeros(n)
+    at: list[int] = []  # the rows it is at
+    for _ in range(20 + 5 * len(C)):
+        k = len(at)
+        whole = np.block([[A, C[at].T], [C[at], np.zeros((k, k))]])
+        right = np.concatenate([b, r[at]])
         try:
-            step[free] = np.linalg.solve(A[np.ix_(free, free)], rest)
+            best = np.linalg.solve(whole, right)
         except np.linalg.LinAlgError:
-            step[free] = np.linalg.lstsq(A[np.ix_(free, free)], rest, rcond=None)[0]
-        to = x + step / d
-        out = free & ((to < lo) | (to > hi))
-        if not out.any():
+            best = np.linalg.lstsq(whole, right, rcond=None)[0]
+        way, pull = best[:n] - y, best[n:]
+        rate = C @ way
+        rate[at] = 0.0
+        ahead = np.flatnonzero(rate > 1e-12 * max(1.0, float(np.abs(way).max(initial=0.0))))
+        reach: np.ndarray = np.maximum(r[ahead] - C[ahead] @ y, 0.0) / rate[ahead]
+        if len(ahead) and np.min(reach) < 1:
+            y = y + np.min(reach) * way
+            at.append(int(ahead[np.argmin(reach)]))
+            continue
+        y = y + way
+        if not k or np.min(pull) >= -1e-12 * max(1.0, float(np.abs(b).max())):
             break
-        step[out] = ((np.clip(to, lo, hi) - x) * d)[out]
-        free &= ~out
-    return np.clip(x + step / d, lo, hi) - x
+        at.pop(int(np.argmin(pull)))
+    move = np.zeros(len(x))
+    move[free] = y / d[free]
+    return _within(x + move, lo, hi, pairs) - x
+
+
+def _within(x: np.ndarray, lo: np.ndarray, hi: np.ndarray, pairs: Sequence) -> np.ndarray:
+    """x on the limits it is at but for rounding."""
+
+    def near(limit: np.ndarray) -> np.ndarray:
+        with np.errstate(invalid="ignore"):
+            return np.isfinite(limit) & (np.abs(x - limit) <= 1e-12 * np.maximum(1.0, np.abs(limit)))
+
+    x = np.clip(np.where(near(hi), hi, np.where(near(lo), lo, x)), lo, hi)
+    for inner, outer in pairs:
+        if x[inner] > x[outer] - 1e-12:
+            x[inner] = x[outer]
+    return x
 
 
 def fit(
@@ -529,25 +667,41 @@ def fit(
     lo: np.ndarray,
     hi: np.ndarray,
     free: np.ndarray,
+    logs: np.ndarray | None = None,
     max_steps: int = 100,
     say: Callable[[str], None] = lambda text: None,
 ) -> Fitted:
     """The values of the parameters of `free`, from x and within [lo, hi], that make the choices of the bundles most
-    likely. The others stay at x."""
+    likely. The others stay at x. logs: those above 0 that are looked for by their logs. Raises ScaleOrder when the
+    nests' scales are not in order at x."""
     x, free = np.asarray(x, float).copy(), np.asarray(free, bool)
-    low, high = np.where(free, lo, x), np.where(free, hi, x)
-    now = evaluate(data, x)
+    logs = np.zeros(len(x), bool) if logs is None else np.asarray(logs, bool) & free
+    low, high, pairs = _in_order(data, x, np.where(free, lo, x), np.where(free, hi, x), free)
+
+    def log(v: np.ndarray) -> np.ndarray:
+        with np.errstate(divide="ignore"):
+            return np.where(logs, np.log(np.where(logs, np.maximum(v, 0.0), 1.0)), v)
+
+    def value(z: np.ndarray) -> np.ndarray:
+        return np.where(logs, np.exp(np.where(logs, np.minimum(z, 100.0), 0.0)), z)
+
+    def look(z: np.ndarray, second: bool = False) -> Point:
+        v = value(z)
+        return _by_logs(evaluate(data, v, second), v, logs) if logs.any() else evaluate(data, v, second)
+
+    x, low, high = log(x), log(low), log(high)
+    now = look(x)
     start, damp, converged, steps = now.value, 0.0, False, 0
     average = sum(float(d.weight.sum()) for d in data) / sum(d.n for d in data)
     while steps < max_steps:
-        move = _step(now.information, now.gradient, x, low, high, 0.0)
+        move = _step(now.information, now.gradient, x, low, high, 0.0, pairs)
         promised = float(now.gradient @ move) / average
         if promised < DONE:
             converged = True
             break
         while True:
-            move = move if damp == 0 else _step(now.information, now.gradient, x, low, high, damp)
-            then = evaluate(data, x + move)
+            move = move if damp == 0 else _step(now.information, now.gradient, x, low, high, damp, pairs)
+            then = look(_within(x + move, low, high, pairs))
             if then.value > now.value:
                 break
             damp = max(10 * damp, 1e-3)
@@ -558,28 +712,55 @@ def fit(
             break
         steps += 1
         say(f"step {steps}: log-likelihood {then.value:,.2f}, up {then.value - now.value:.3g}")
-        x, now = x + move, then
+        x, now = _within(x + move, low, high, pairs), then
         damp = damp / 10 if damp > 1e-6 else 0.0
-    end = evaluate(data, x, second=True)
+    end = look(x, second=True)
     assert end.curvature is not None
+    N = len(x)
     limit = free & ((x <= low) | (x >= high))
-    inside = free & ~limit
-    out = Fitted(x, end.value, start, converged, steps, np.full(len(x), np.nan), limit)
-    out.flat = dependent(end.curvature, inside)
-    told = np.flatnonzero(inside & ~np.isin(np.arange(len(x)), list(out.flat)))
+    # a scale at that of the nest around its own moves with it: one of them stands for both
+    stands = np.arange(N)
+    for inner, outer in pairs:  # the outermost first
+        if x[inner] == x[outer]:
+            stands[stands == inner] = stands[outer]
+    stuck = np.isin(stands, stands[limit])
+    out = Fitted(value(x), end.value, start, converged, steps, np.full(N, np.nan), stuck)
+    out.cov = np.zeros((N, N))
+    out.at_limit = stuck | (stands != np.arange(N))
+    alone = np.unique(stands[free & ~stuck])
+    T = (stands[:, None] == alone).astype(float)
+    H = T.T @ end.curvature @ T
+    out.flat = {
+        int(alone[j]): [int(alone[i]) for i in those] for j, those in dependent(H, np.ones(len(alone), bool)).items()
+    }
+    told = np.flatnonzero(~np.isin(alone, list(out.flat)))
     middle, out.households = end.grouped()
     if len(told):
-        H = end.curvature[np.ix_(told, told)]
+        T, H = T[:, told], H[np.ix_(told, told)]
         d = np.sqrt(np.diag(H))
         C = H / np.outer(d, d)
         size, vectors = np.linalg.eigh(C)
         if size[0] < NEARLY_FLAT:
-            out.weak = [int(told[i]) for i in np.argsort(-np.abs(vectors[:, 0])) if abs(vectors[i, 0]) > 0.1]
-        half = np.linalg.solve(C, (middle[np.ix_(told, told)] / np.outer(d, d)))
-        cov = np.linalg.solve(C, half.T)
+            out.weak = [int(alone[told[i]]) for i in np.argsort(-np.abs(vectors[:, 0])) if abs(vectors[i, 0]) > 0.1]
+        half = np.linalg.solve(C, (T.T @ middle @ T) / np.outer(d, d))
+        cov = np.linalg.solve(C, half.T) / np.outer(d, d)
         groups = out.households
-        out.se[told] = np.sqrt(np.maximum(np.diag(cov), 0.0) * groups / max(groups - 1, 1)) / d
-        support = sum((s.support(x) for s in data[1:]), data[0].support(x))
-        mean = support.spread[told] / np.maximum(support.reached[told], 1)
-        out.loose = [int(j) for j, h, m in zip(told, np.diag(H), mean) if 4 * h < m]
+        stretch = np.where(logs, out.x, 1.0)
+        out.cov = (T @ cov @ T.T) * (groups / max(groups - 1, 1)) * np.outer(stretch, stretch)
+        known = T.any(axis=1)
+        out.se[known] = np.sqrt(np.maximum(np.diag(out.cov)[known], 0.0))
+        support = sum((s.support(out.x) for s in data[1:]), data[0].support(out.x))
+        mean = support.spread * stretch**2 / np.maximum(support.reached, 1)
+        out.loose = [int(j) for j, h in zip(alone[told], np.diag(H)) if 4 * h < mean[j]]
     return out
+
+
+def _by_logs(p: Point, v: np.ndarray, logs: np.ndarray) -> Point:
+    """The derivatives by the logs of the parameters `logs` marks, whose values are v."""
+    by = np.where(logs, v, 1.0)
+    p.scores = [(h, here, score * by[here]) for h, here, score in p.scores]
+    p.information = p.information * np.outer(by, by)
+    p.gradient = p.gradient * by
+    if p.curvature is not None:
+        p.curvature = p.curvature * np.outer(by, by) - np.diag(np.where(logs, p.gradient, 0.0))
+    return p

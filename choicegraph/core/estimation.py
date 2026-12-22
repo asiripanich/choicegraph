@@ -63,7 +63,7 @@ if TYPE_CHECKING:
 
 FOLDER = "estimations"
 FILE = "estimation.yaml"
-KEYS = ("description", "survey", "models", "parameters", "fixed", "min_choosers")
+KEYS = ("description", "survey", "models", "parameters", "fixed", "min_choosers", "hold_size_unit")
 MODEL_KEYS = ("observed", "weight")
 OUT = "estimation"  # runs/<name>/estimation/<model>/
 _NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*$")
@@ -91,6 +91,8 @@ class Estimation:
     parameters: tuple[Parameter, ...] = ()  # what is fitted (core.estimate)
     fixed: dict[str, tuple[Pattern, ...]] = field(default_factory=dict)  # model -> the cells that stay
     min_choosers: int = estimate.MIN_CHOOSERS  # the choices that must ask for more of a number, and for less of it
+
+    hold_size_unit: bool = True  # one weight of each size term is held as the unit of the others
 
     @property
     def label(self) -> str:
@@ -153,7 +155,10 @@ def read(chain: list[Layer], name: str) -> Estimation:
     least = raw.get("min_choosers", estimate.MIN_CHOOSERS)
     if not isinstance(least, int) or isinstance(least, bool) or least < 1:
         raise SpecError(f"{where}: min_choosers: is a whole number from 1; got {least!r}")
-    return Estimation(name, path, folder, wanted, description, entries, fixed, least)
+    unit = raw.get("hold_size_unit", True)
+    if not isinstance(unit, bool):
+        raise SpecError(f"{where}: hold_size_unit: is true or false; got {unit!r}")
+    return Estimation(name, path, folder, wanted, description, entries, fixed, least, unit)
 
 
 def _wanted(model: object, body: object, where: str) -> Wanted:
@@ -528,7 +533,7 @@ def run(found: Survey, root: str | Path, say: Callable[[str], None] = print, fit
 def _fit_in_order(found: Survey, project: Project, folder: Path, done: Done, say: Callable[[str], None]) -> None:
     """Write the bundles of a lot of models and fit them, then those of the next, with what was fitted before in the
     logsums they read. A lot that reads a model whose fit failed is not fitted."""
-    plan = found.plan
+    plan, est = found.plan, found.estimation
     assert plan is not None
     listed = {m.model: m for m in found.models}
     budget_gb = found.project.memory_gb or budget.default_budget_gb()
@@ -545,7 +550,9 @@ def _fit_in_order(found: Survey, project: Project, folder: Path, done: Done, say
             after = [n for n in needs if n in moved]
             done.written += [_write(found, project, listed[m], folder, after, say) for m in models]
             bundles = {m: bundle.Bundle(folder / m) for m in models}
-            lot = estimate.fit_lot(bundles, plan.home, groups, found.estimation.min_choosers, budget_gb=budget_gb)
+            lot = estimate.fit_lot(
+                bundles, plan.home, groups, est.min_choosers, budget_gb=budget_gb, hold_unit=est.hold_size_unit
+            )
             lot.after = after
         for line in lot.lines():
             say(line)

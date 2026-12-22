@@ -6,6 +6,7 @@
                              the columns the model reads
         utilities/*.parquet  a row per chooser and alternative it can choose: `chosen`, `fixed` (the utility that no
                              coefficient multiplies) and a column per coefficient, what it multiplies
+        alternatives.parquet a row per alternative of a model with size terms (below): what each weight multiplies
         parameters.parquet   a row per chooser: which row of coefficients.csv gives it each value
         coefficients.csv     every value the model has, its rows numbered (`row`)
         left_out.parquet     the choosers that are not in the bundle, and why
@@ -17,8 +18,14 @@ values, `p.b_cost * p.wtp_wait`. The utilities are linear in them, so
     utility = fixed + the sum over the coefficients of column x coefficient
 
 is what the engine computed, to rounding, and any other values can be tried without the model or the skims
-(`Bundle.utilities`). A value inside a term (a Box-Cox lambda, a zone's size) and the coefficients of a model whose
-logsum this one reads are held at what they were: `held` and `logsums_of` in bundle.json name them.
+(`Bundle.utilities`). The size of a zone,
+
+    [a coefficient *] log(base + the sum over the weights of weight x what the zone has)
+
+is in neither `fixed` nor a column: `sizes` in bundle.json says of what it is made, and it is added to the utility
+(`size_terms`, for a model whose alternatives are the rows of a table, when all the term reads is theirs). Any other
+value inside a term (a Box-Cox lambda) and the coefficients of a model whose logsum this one reads are held at what they
+were: `held` and `logsums_of` in bundle.json name them.
 
 An alternative the chooser cannot take has no row. Nor has one whose utility is 900 or more below the chooser's best:
 that is how a term of -999 switches an alternative off, and its probability is 0 in any case.
@@ -39,6 +46,7 @@ import polars as pl
 
 from ..engine import BoundModel, _param_nodes_in, _param_text
 from ..expressions import apply_numpy
+from ..spec import ChoiceModel, _coef_key, _is_param_leaf, _linearise, _refs, is_constant_name
 from .reasons import households_of
 
 if TYPE_CHECKING:
@@ -86,6 +94,64 @@ class Written:
         return out
 
 
+@dataclass(frozen=True)
+class Size:
+    """A size term of a spec: [coefficient *] log(base + the sum of weight x data)."""
+
+    source: str  # as the spec writes it
+    coefficient: str | None  # what multiplies the log
+    base: tuple[ast.AST, ...]  # what no weight multiplies, to add up
+    weights: dict[str, ast.AST]  # the weight, named as the spec names a coefficient -> p.name or p.name[...]
+    data: dict[str, ast.AST]  # and what it multiplies
+
+    def of_alternatives(self, bound: BoundModel) -> dict[str, np.ndarray]:
+        """`base` and what each weight multiplies, for every alternative of the table."""
+
+        def value(node: ast.AST) -> np.ndarray:
+            return np.broadcast_to(np.asarray(bound._eval(node, True), float), (1, bound.J))[0]
+
+        return {"base": sum(map(value, self.base), np.zeros(bound.J)), **{k: value(n) for k, n in self.data.items()}}
+
+
+def size_terms(spec: ChoiceModel) -> list[Size]:
+    """The size terms whose weights can be fitted: those of a model without nests over a table of alternatives, which
+    read nothing but that table, and whose weights are used nowhere else."""
+    if not spec.alternatives_from or spec.nests:
+        return []
+    out: list[Size] = []
+    for term in (t for a in spec.alternatives for t in a.terms):
+        tree = term.expr.tree
+        if not (isinstance(tree, ast.Call) and isinstance(tree.func, ast.Name) and tree.func.id == "log"):
+            continue
+        base: list[ast.AST] = []
+        weights: dict[str, ast.AST] = {}
+        data: dict[str, Any] = {}
+        for weight, what in _linearise(tree.args[0]):
+            if weight is None:
+                base.append(what)
+            else:
+                key = _coef_key(weight)
+                weights[key] = weight
+                data[key] = ast.BinOp(data[key], ast.Add(), what) if key in data else what
+        simple = all(map(_is_param_leaf, weights.values())) and not any(
+            True for n in (*base, *data.values()) for _ in _param_nodes_in(n)
+        )
+        if weights and simple and all(r.ns in ("dest", "alt") for n in (*base, *data.values()) for r in _refs(n)):
+            out.append(Size(term.source, term.coef, tuple(base), weights, data))
+    named = [{name for n in s.weights if not is_constant_name(name := n.partition("[")[0])} for s in out]
+    others = _names_outside(spec, {s.source for s in out})
+    twice = {n for i, a in enumerate(named) for b in named[:i] for n in a & b}
+    return [s for s, names in zip(out, named) if not names & (others | twice)]
+
+
+def _names_outside(spec: ChoiceModel, sizes: set[str]) -> set[str]:
+    """The names of the parameters the spec reads outside these terms."""
+    trees = [e.tree for e in spec.effective.values()]
+    trees += [t.expr.tree for a in spec.alternatives for t in a.terms if t.source not in sizes]
+    trees += [a.available.tree for a in spec.alternatives if a.available]
+    return {_param_text(n).removeprefix("p.").partition("[")[0] for tree in trees for n in _param_nodes_in(tree)}
+
+
 def write(folder: Path, call: ModelCall, observed: pl.DataFrame, flag: str | None, about: dict[str, Any]) -> Written:
     """Write the bundle of one model into `folder`. observed: `key`, `observed` and `weight` of every row of the
     chooser table. flag: the alternative that True stands for when what was observed is a yes or no. about: what
@@ -108,6 +174,9 @@ def write(folder: Path, call: ModelCall, observed: pl.DataFrame, flag: str | Non
     leave_out(NOT_AN_ALTERNATIVE, np.flatnonzero(at < 0))
     todo = np.flatnonzero(why < 0)
     multiply = {t.coef for a in spec.alternatives for t in a.terms}  # a nest's scale multiplies no term
+    sizes = size_terms(spec)
+    weights = {name: node for s in sizes for name, node in s.weights.items()}
+    zones: list[dict[str, np.ndarray]] = []  # of each size term
     values: list[dict[str, np.ndarray]] = []
     offered = np.zeros(len(names), np.int64)  # to how many choosers each alternative is there
     done, blank = 0, None
@@ -119,18 +188,29 @@ def write(folder: Path, call: ModelCall, observed: pl.DataFrame, flag: str | Non
             leave_out(reason, rows[hit])
         if found[BLANK].any() and blank is None:
             blank = str(bound.stranded_error).splitlines()[0] if bound.stranded_error else None
+        fixed, X = bound.fixed[r, c], {n: bound.X[r, c, m] for m, n in enumerate(compiled.coef_names) if n in multiply}
+        at_values = bound.value_rows(weights.values())
+        zones = zones or [s.of_alternatives(bound) for s in sizes]
+        for s, has in zip(sizes, zones):  # the size is the fit's to work out
+            total = has["base"][c]
+            for name, node in s.weights.items():
+                total += compiled.values["value"].to_numpy()[at_values[_param_text(node)]][r] * has[name][c]
+            if s.coefficient is None:
+                fixed -= np.log(total)
+            else:
+                X[s.coefficient] -= np.log(total)
         pl.DataFrame(
             {
                 key: bound.ids[r],
                 "alternative": pl.Series(names, dtype=_dtype(names)).gather(c),
                 "chosen": c == at[rows][r],
-                "fixed": bound.fixed[r, c],
-                **{name: bound.X[r, c, m] for m, name in enumerate(compiled.coef_names) if name in multiply},
+                "fixed": fixed,
+                **X,
             }
         ).write_parquet(folder / "utilities" / f"{k:05d}.parquet")
         offered += np.bincount(c, minlength=len(names))
         good = why[rows] < 0
-        values.append({text: v[good] for text, v in bound.value_rows().items()})
+        values.append({text: v[good] for text, v in at_values.items()})
     kept = np.flatnonzero(why < 0)
     households = households_of(project.world, spec.choosers, seen["key"].to_numpy()) or {}
     own = [c for c in prepared.columns if c not in (key, "observed", "weight", "household")]
@@ -152,6 +232,11 @@ def write(folder: Path, call: ModelCall, observed: pl.DataFrame, flag: str | Non
     table.with_columns(
         constant=pl.Series([i >= compiled.coefficients.height for i in range(table.height)], dtype=pl.Boolean)
     ).with_row_index("row").write_csv(folder / "coefficients.csv")
+    if zones:
+        pl.DataFrame(
+            {"alternative": pl.Series(names, dtype=_dtype(names))}
+            | {_column(i, name): v for i, has in enumerate(zones) for name, v in has.items()}
+        ).write_parquet(folder / "alternatives.parquet")
     out = np.flatnonzero(why >= 0)
     left = pl.DataFrame(
         {
@@ -177,6 +262,7 @@ def write(folder: Path, call: ModelCall, observed: pl.DataFrame, flag: str | Non
     )
     held = {_param_text(n) for a in spec.alternatives for t in a.terms for n in _param_nodes_in(t.expr.tree)}
     held |= {_param_text(n) for a in spec.alternatives if a.available for n in _param_nodes_in(a.available.tree)}
+    held -= {_param_text(n) for n in weights.values()}
     says = {
         **about,
         "model": spec.name,
@@ -184,7 +270,17 @@ def write(folder: Path, call: ModelCall, observed: pl.DataFrame, flag: str | Non
         "key": key,
         "alternatives": list(names) if listed else {"table": spec.alternatives_from, "count": len(names)},
         "chosen": dict(zip(map(str, names), chosen.tolist())) if listed else None,
-        "coefficients": {c: ast.unparse(spec.effective[c].tree) for c in compiled.coef_names},
+        "coefficients": {c: ast.unparse(spec.effective[c].tree) for c in compiled.coef_names}
+        | {name: _param_text(node) for name, node in weights.items()},
+        "sizes": [
+            {
+                "term": s.source,
+                "coefficient": s.coefficient,
+                "base": _column(i, "base"),  # a column of alternatives.parquet, as those of the weights are
+                "weights": {name: _column(i, name) for name in s.weights},
+            }
+            for i, s in enumerate(sizes if zones else [])
+        ],
         "nests": [{"name": n.name, "scale": n.scale, "members": list(n.members)} for n in spec.nests],
         "held": sorted(held),
         "logsums_of": sorted(compiled.submodels),
@@ -213,6 +309,11 @@ def _alternatives(bound: BoundModel, at: np.ndarray) -> tuple[np.ndarray, np.nda
     }
     rows, cols = np.nonzero(can & ~np.any(list(found.values()), axis=0)[:, None])
     return rows, cols, found
+
+
+def _column(i: int, name: str) -> str:
+    """What alternatives.parquet calls a column of the i-th size term."""
+    return name if not i else f"{name} ({i + 1})"
 
 
 def _dtype(names: list) -> Any:
@@ -253,6 +354,8 @@ class Bundle:
             self.folder / "coefficients.csv", schema_overrides={"index": pl.String, "alt": pl.String}
         )
         self.parameters = pl.read_parquet(self.folder / "parameters.parquet")
+        self.sizes: list[dict[str, Any]] = self.about.get("sizes", [])
+        self.alternatives = pl.read_parquet(self.folder / "alternatives.parquet") if self.sizes else None
 
     def files(self) -> list[Path]:
         """The files of utilities/, each a chunk of choosers, in the order of `choosers`."""
@@ -290,5 +393,15 @@ class Bundle:
             total = part["fixed"].to_numpy().copy()
             for name in part.columns[4:]:
                 total += part[name].to_numpy() * effective[name][at]
+            if self.alternatives is not None:
+                has = part.select("alternative").join(
+                    self.alternatives, on="alternative", how="left", maintain_order="left"
+                )
+                for s in self.sizes:
+                    size = has[s["base"]].to_numpy().copy()
+                    for name, column in s["weights"].items():
+                        size += has[column].to_numpy() * effective[name][at]
+                    times = 1.0 if s["coefficient"] is None else effective[s["coefficient"]][at]
+                    total += times * np.log(size)
             out.append(part.select(self.key, "alternative", "chosen").with_columns(utility=pl.Series(total)))
         return pl.concat(out)

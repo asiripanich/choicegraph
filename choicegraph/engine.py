@@ -26,7 +26,7 @@ from contextvars import ContextVar
 import warnings
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import Any
 
 import numpy as np
@@ -2013,10 +2013,11 @@ class BoundModel:
         values = self._cache[cache_key]
         return values[:, None] if template else values
 
-    def value_rows(self) -> dict[str, np.ndarray]:
+    def value_rows(self, more: Iterable[ast.AST] = ()) -> dict[str, np.ndarray]:
         """For estimation: each parameter the effective coefficients read, as the spec writes it, and the row of
-        `CompiledModel.values` that gives each chooser its value."""
+        `CompiledModel.values` that gives each chooser its value. more: other parameters of the spec to say it of."""
         nodes = [n for key in self.compiled.coef_names for n in _param_nodes_in(self.spec.effective[key].tree)]
+        nodes += more
         found = {_param_text(n): n for n in nodes}
         return {text: self._per_key(n, self.compiled.value_row, np.int64) for text, n in found.items()}
 

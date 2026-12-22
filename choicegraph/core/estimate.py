@@ -14,6 +14,10 @@ there, `<spec>.parameters.yaml` beside its spec, as `choicegraph import activity
 The cells of a group get one value (a tie). A cell belongs to a coefficients file and not to a model, so models that read
 one file, or that one entry names together, are fitted together, their likelihoods added up (`Plan.together`).
 
+The weights of a zone's size are fitted by their logs. Only their ratios say much, so one of each size term is held as
+the unit the others are told in (`_units`); a weight of 0 stays 0. A nest's scale is fitted between 0 and the scale of
+the nest around its own.
+
 A number the survey cannot tell is held at its value and the report names it and why. Which are held is settled
 once, at the values the fit starts from. The bundles are fitted by core.fit.
 
@@ -51,7 +55,7 @@ from ..yaml_lines import key_lines
 from . import coefficient_rows, parameters, scenarios
 from .bundle import Bundle
 from .choice import EntityChoice
-from .fit import Fitted, Support, dependent, evaluate, fit
+from .fit import Choosers, Fitted, ScaleOrder, Support, dependent, evaluate, fit
 from .fit_zones import open_data
 from .steps import ModelStep, StepDecl
 
@@ -69,11 +73,16 @@ FIT = "fit.json"
 # why a number is held
 UNREAD = "no chooser of the survey reads it"
 INSIDE = "inside a term, not multiplying one"
-SCALE = "a nest's scale: not fitted yet"
+UNIT = "the unit of its size: the other weights are relative to it"
+ZERO = "0 in its size, which leaves its column out"
+MIXED = "the weight of a size and something else too"
 NOTHING = "changes no one's choice"
 TOO_FEW = "too few choices tell"
 TOGETHER = "only moves together with others"
 NOT_FITTED = "its model was not fitted"
+# what a number is, besides one that multiplies a term
+SIZE, NEST = "size", "nest"
+LEAST_WEIGHT = 1e-3  # of what it starts from: a weight of a size that falls to this goes to 0
 
 
 # ---------------------------------------------------------------- what is fitted
@@ -343,6 +352,8 @@ class Row:
     se: float | None = None
     support: tuple[int, int] = (0, 0)  # choosers that ask for a higher value, and for a lower one
     why: str | None = None  # why it is held, or what to know of the estimate
+    kind: str = ""  # SIZE, NEST or neither
+    t: float | None = None  # of a nest's scale: how far it is below that of the nest around its own
 
     @property
     def name(self) -> str:
@@ -350,10 +361,6 @@ class Row:
         if len(self.group.cells) == 1 and (entry is None or entry.name is None or entry.group):
             return self.group.cells[0].written
         return self.group.name
-
-    @property
-    def t(self) -> float | None:
-        return self.estimate / self.se if self.estimate is not None and self.se else None
 
 
 @dataclass
@@ -371,6 +378,7 @@ class Lot:
     seconds: float = 0.0
     skipped: str | None = None  # why it was not fitted at all
     after: list[str] = field(default_factory=list)  # the models fitted before, whose new values its logsums have
+    worth: float = 0.0  # the choosers of equal weight that would say as much
 
     @property
     def converged(self) -> bool:
@@ -414,9 +422,10 @@ def fit_lot(
     least: int,
     say: Callable[[str], None] = lambda text: None,
     budget_gb: float | None = None,
+    hold_unit: bool = True,
 ) -> Lot:
     """Fit the groups to the bundles (by model). least: the choosers a number needs either way. budget_gb: the memory
-    the fit may use."""
+    the fit may use. hold_unit: whether one weight of each size term is held."""
     t0 = time.perf_counter()
     models, N = list(bundles), len(groups)
     if empty := [m for m, b in bundles.items() if b.choosers.is_empty()]:
@@ -424,7 +433,9 @@ def fit_lot(
     of = {(c.model, c.name, c.index, c.alt): g for g, group in enumerate(groups) for c in group.cells}
     takes = {m: _takes(b, home[m], of) for m, b in bundles.items()}
     x, lo, hi = _limits(groups)
-    why = _never(bundles, takes, N)
+    kinds, why = _kinds(bundles, takes, x)
+    sizes = np.array([k == SIZE for k in kinds], bool)
+    lo = np.where(sizes, np.maximum(lo, LEAST_WEIGHT * x), lo)
     data = [open_data(b, np.full(b.coefficients.height, -1), N, budget_gb) for b in bundles.values()]
     equal = sum(d.equal_shares() for d in data)
     now = evaluate(data, x).value
@@ -440,6 +451,9 @@ def fit_lot(
     support = data[0].support(x)
     for d in data[1:]:
         support += d.support(x)
+    if hold_unit:
+        _units(data, support.chosen * x, why)
+        free()
     for g in range(N):
         why[g] = why[g] or _too_few(support, g, least)
     left = free()
@@ -449,18 +463,32 @@ def fit_lot(
             why[g] = f"{TOGETHER}: {_names(groups, those)}" if those else f"{NOTHING}, where the fit starts"
         left = free()
     rows = [
-        Row(g, float(b), None, None, (int(u), int(d)), w)
-        for g, b, u, d, w in zip(groups, x, support.up, support.down, why)
+        Row(g, float(b), None, None, (int(u), int(d)), w, k)
+        for g, b, u, d, w, k in zip(groups, x, support.up, support.down, why, kinds)
     ]
     weighted = any(b.about["weight"] for b in bundles.values())
     lot = Lot(models, sum(d.n for d in data), rows, weighted, equal, now, None, [])
+    weight = np.concatenate([d.weight for d in data])
+    lot.worth = float(weight.sum() ** 2 / (weight**2).sum())
     if left.any():
-        lot.fitted = done = fit(data, x, lo, hi, left, say=say)
+        try:
+            lot.fitted = done = fit(data, x, lo, hi, left, sizes, say=say)
+        except ScaleOrder as exc:
+            why_not = (
+                f"{rows[exc.parameter].name} starts at {x[exc.parameter]:g}, and a nest's scale lies between 0 and that "
+                f"of the nest around its own: give the scales one entry each, or hold them with fixed:"
+            )
+            return skipped(models, groups, why_not)
         for g in np.flatnonzero(left).tolist():
-            rows[g].estimate = float(done.x[g])
-            rows[g].se = float(done.se[g]) if np.isfinite(done.se[g]) else None
+            row = rows[g]
+            row.estimate = float(done.x[g])
+            row.se = float(done.se[g]) if np.isfinite(done.se[g]) and done.se[g] > 0 else None
             if done.at_limit[g]:
-                rows[g].why = "at its limit"
+                gone = kinds[g] == SIZE and row.estimate <= 1.001 * LEAST_WEIGHT * x[g]
+                row.why = "it goes to zero: its column adds nothing to the size" if gone else "at its limit"
+            if not kinds[g] and row.se:
+                row.t = row.estimate / row.se
+        _against_parents(data, done, rows)
         lot.warnings = _warnings(rows, done)
     lot.seconds = time.perf_counter() - t0
     return lot
@@ -503,9 +531,13 @@ def _limits(groups: list[parameters.Group]) -> tuple[np.ndarray, np.ndarray, np.
     return x, lo, hi
 
 
-def _never(bundles: dict[str, Bundle], takes: dict[str, np.ndarray], n: int) -> list[str | None]:
-    """Why each of the n groups cannot be fitted whatever the survey's people chose; None for one that can."""
-    out: list[str | None] = [UNREAD] * n
+def _kinds(
+    bundles: dict[str, Bundle], takes: dict[str, np.ndarray], x: np.ndarray
+) -> tuple[list[str], list[str | None]]:
+    """What each group is (SIZE, NEST or ""), and why it cannot be fitted whatever the survey's people chose: None for
+    one that can. x: where they start."""
+    out: list[str | None] = [UNREAD] * len(x)
+    kinds: list[set[str]] = [set() for _ in x]
     for m, b in bundles.items():
         for text in b.parameters.columns:
             for row in b.parameters[text].unique().to_list() if text != b.key else ():
@@ -513,11 +545,42 @@ def _never(bundles: dict[str, Bundle], takes: dict[str, np.ndarray], n: int) -> 
                     out[g] = None
     for m, b in bundles.items():
         inside = {_name_of(t) for t in b.about["held"]}
-        scales = {_name_of(t) for n in b.about["nests"] for t in _parameters_in(b.about["coefficients"][n["scale"]])}
+        formulas = b.about["coefficients"]
+        of: dict[str, str] = {k: NEST for k in (n["scale"] for n in b.about["nests"])}
+        of |= {k: SIZE for s in b.sizes for k in s["weights"]}
+        kind = {_name_of(t): of.get(k, "") for k, text in formulas.items() for t in _parameters_in(text)}
         for name, g in zip(b.coefficients["name"], takes[m]):
-            if g >= 0 and (name in inside or name in scales):
-                out[g] = INSIDE if name in inside else SCALE
-    return out
+            if g >= 0 and name in inside:
+                out[g] = INSIDE
+            elif g >= 0 and name in kind:
+                kinds[g].add(kind[name])
+    for g, those in enumerate(kinds):
+        if SIZE in those and out[g] is None:
+            out[g] = MIXED if len(those) > 1 else ZERO if x[g] <= 0 else None
+    return [min(those) if len(those) == 1 else "" for those in kinds], out
+
+
+def _units(data: list[Choosers], part: np.ndarray, why: list[str | None]) -> None:
+    """Hold one weight of each size term as the unit of the others, if none of it keeps its value: the one that makes up
+    most of the size of the zones that were chosen (part)."""
+    for weights in (w for d in data for w in d.size_weights()):
+        moving = [g for g, _ in weights if g >= 0]
+        if moving and not any(g < 0 and value > 0 for g, value in weights) and not any(why[g] for g in moving):
+            why[max(moving, key=lambda g: part[g])] = UNIT
+
+
+def _against_parents(data: list[Choosers], done: Fitted, rows: list[Row]) -> None:
+    """The t of each nest's scale: how far below the scale of the nest around its own, in standard errors."""
+    for c, _, p, value in (s for d in data for s in d.scales()):
+        if c < 0:
+            continue
+        row, cov = rows[c], done.cov
+        below = (value if p < 0 else done.x[p]) - done.x[c]
+        if below < 1e-9:
+            row.why = "at its limit, the scale of the nest around its own: the nest changes nothing"
+        elif row.se:
+            variance = cov[c, c] if p < 0 else cov[c, c] + cov[p, p] - 2 * cov[c, p]
+            row.t = float(below / np.sqrt(variance)) if variance > 0 else None
 
 
 def _parameters_in(formula: str) -> list[str]:
@@ -681,9 +744,11 @@ def _report(found: Survey, lots: list[Lot], at: Plan, scenario: Path | None, fol
     lines += ["What was not fitted:", ""]
     says = {f.parent.name: json.loads(f.read_text()) for f in sorted(folder.glob("*/bundle.json"))}
     nested = any(b.get("nests") for b in says.values())
-    lines += ["- Nest scales are held at their values; the standard errors take them as known."] if nested else []
+    scales = any(r.kind == NEST for lot in lots for r in lot.told)
+    if nested and not scales:
+        lines += ["- Nest scales are held at their values; the standard errors take them as known."]
     lines += [
-        "- Values inside a term (a power, the size of a zone) are held at theirs.",
+        "- Values inside a term (a power) are held at theirs.",
         *[f"- {n}." for n in [*at.notes, *found.notes]],
         "",
     ]
@@ -698,7 +763,12 @@ def _report(found: Survey, lots: list[Lot], at: Plan, scenario: Path | None, fol
         errors = "robust, with the choices of a household taken together"
         if lot.fitted is not None:
             errors += f" ({lot.fitted.households:,} households)"
-        lines += ["" if not lot.weighted else "Choosers are weighted.", f"Standard errors are {errors}."]
+        if lot.weighted:
+            lines += [
+                f"Choosers are weighted: they say as much as {lot.worth:,.0f} of equal weight. The log-likelihoods are "
+                f"weighted sums, so their differences are no test of one model against another."
+            ]
+        lines += ["", f"Standard errors are {errors}."]
         if lot.after:
             lines += [
                 f"The logsum it reads has the new values of {', '.join(lot.after)}, fitted before it, also in the "
@@ -709,6 +779,18 @@ def _report(found: Survey, lots: list[Lot], at: Plan, scenario: Path | None, fol
             lines += [f"The logsum of {', '.join(sorted(spec))} has the project's values."]
         lines.append("")
         lines += [f"- {w}" for w in lot.warnings] + ([""] if lot.warnings else [])
+        if units := [r.name for r in lot.rows if r.why == UNIT]:
+            lines += [
+                f"Held as the unit of a zone's size, in which the other weights are told: "
+                f"{', '.join(f'`{u}`' for u in units)}. `fixed:` picks another. A weight is above 0, so it has no t.",
+                "",
+            ]
+        if any(r.kind == NEST for r in lot.told):
+            lines += [
+                "The t of a nest's scale is how far it is below the scale of the nest around its own (1 for the "
+                "outermost), where the nest would change nothing.",
+                "",
+            ]
         if lot.told:
             lines += [
                 "| Coefficient | Before | Fitted | Standard error | t | |",
