@@ -36,6 +36,7 @@ from .._yaml import read_yaml
 from ..spec import SpecError
 from . import constants as constants_file
 from . import entity_files, extends, scenarios
+from .options import SAMPLE_OPTION
 from .runplan import DEFAULT_FLOW
 
 DEFAULT_NAME = "base"
@@ -134,7 +135,7 @@ def format_runs(rows: list[dict]) -> str:
             x /= 1000
         return ""
 
-    table = [["name", "status", "started", "seconds", "peak GB", "households", "scenario", "seed", "disk"]]
+    table = [["name", "status", "started", "seconds", "peak GB", "sample", "scenario", "seed", "disk"]]
     for r in rows:
         m = r["meta"]
         opts = m.get("options") or {}
@@ -148,7 +149,7 @@ def format_runs(rows: list[dict]) -> str:
                 (m.get("started") or "")[:16].replace("T", " ") or "-",
                 "-" if m.get("seconds") is None else f"{m['seconds']:g}",
                 "-" if m.get("peak_gb") is None else f"{m['peak_gb']:g}",
-                str(opts.get("households", "-")),
+                str(opts.get(SAMPLE_OPTION, "all")),
                 str(m.get("scenario") or "-"),
                 str(m.get("seed", "-")),
                 size(r["bytes"]),

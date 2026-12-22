@@ -60,7 +60,7 @@ def build(world, **_):
 def make(tmp_path):
     pkg = tmp_path / "packages" / "trips"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("packages: [trips]\nseed: 1\ndata: data.py:build\nrun: [trips]\n")
+    (tmp_path / "project.yaml").write_text("seed: 1\ndata: data.py:build\nrun: [trips]\n")
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
     for f in SPEC.iterdir():

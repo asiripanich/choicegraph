@@ -75,7 +75,7 @@ STEPS = """
 def make(tmp_path, tries=8, steps=STEPS, seed=1):
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text(f"packages: [travel]\nseed: {seed}\ndata: data.py:build\nrun: [travel]\n")
+    (tmp_path / "project.yaml").write_text(f"seed: {seed}\ndata: data.py:build\nrun: [travel]\n")
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
     (pkg / "models" / "purpose.yaml").write_text(PURPOSE)

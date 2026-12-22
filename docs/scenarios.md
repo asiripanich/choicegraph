@@ -50,7 +50,7 @@ coefficients:
 ```
 
 Settings are read in this order, each over the one before: `project.yaml`, `local.yaml`, the scenario file,
-`--option`. A project that `extends:` another can run its parent's scenarios.
+the command's own flags. A project that `extends:` another can run its parent's scenarios.
 
 ## Run it
 
@@ -123,8 +123,8 @@ between the runs is then the scenario's doing and not the noise of another draw.
 That is why a scenario can't change what would change the draws or the households:
 
 - `seed:` and `method:`, which set the draws.
-- `run:`, `packages:`, steps and specs, which set what is drawn.
-- the household sample, whether as an `inputs:` entry's `sample:` or the option it reads.
+- `run:`, steps and specs, which set what is drawn.
+- `sample:`, the households a run uses.
 
 `choicegraph lint` names the key and says why.
 

@@ -17,7 +17,7 @@ def test_a_package_no_flow_runs_is_a_problem(tmp_path):
     city = copy_city(tmp_path / "city", "travel", "landuse", "housing")
     _edit(city / "project.yaml", "run: [travel, landuse, housing]", "run: [travel, housing]")
     (problem,) = describe(city).problems
-    assert problem.startswith("project.yaml: run: nothing runs package landuse, which has 3 steps; add landuse to run:")
+    assert problem.startswith("project.yaml: run: names no package landuse, so nothing runs packages/landuse")
     _edit(
         city / "project.yaml", "run: [travel, housing]", "run:\n  short: [travel, housing]\n  long: [travel, landuse]"
     )
@@ -50,14 +50,13 @@ def test_input_files_and_a_skim_store_that_are_not_there_are_notes(tmp_path):
     _edit(
         city / "project.yaml",
         "data: data.py:build\n",
-        "data: data.py:build\nskims: '{folder}/skims'\n"
-        "inputs:\n  households: {file: '{folder}/households'}\n  persons: {file: '{folder}/persons.csv'}\n",
+        "data: data.py:build\nskims: skims\ninputs:\n  households: {file: households}\n"
+        "  persons: {file: persons.csv}\n",
     )
-    _edit(city / "project.yaml", "options:\n", "options:\n  folder: inputs\n")
     (city / "inputs").mkdir()
     pl.DataFrame({"hh_id": [1]}).write_csv(city / "inputs" / "households.csv")
     g = describe(city)
     assert "inputs: not there, so their columns were not checked: inputs/persons.csv (persons)" in g.notes
     assert "skims: there is no skim store at inputs/skims yet, so skim names were not checked" in g.notes
-    elsewhere = describe(city, options={"folder": str(tmp_path)})  # the run's own options say where to look
+    elsewhere = describe(city, options={"inputs": str(tmp_path)})  # the run's own options say where to look
     assert any(f"{tmp_path}/households.csv (households)" in n for n in elsewhere.notes)

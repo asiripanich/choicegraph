@@ -161,6 +161,7 @@ def test_bad_settings_are_refused(changes, error):
 
 RUN_ORDER = """run:
   - travel
+  - roads
   - loop:
       name: demand_supply
       max_iterations: 8
@@ -203,7 +204,6 @@ def project(tmp_path, capacity: float, loop: str = LOOP) -> Path:
         "entities:\n  links:\n    key: link_id\n    attrs: [minutes, capacity, toll_AM, toll_IP]\n"
     )
     y = (proj / "project.yaml").read_text()
-    y = y.replace("packages: [travel]", "packages: [travel, aequilibrae, roads]")
     (proj / "project.yaml").write_text(re.sub(r"^run: .*\n", RUN_ORDER, y, flags=re.M))
     zones = choicegraph.open(proj, households=1).world.skim_catalog.base().zone_ids
     n = len(zones)

@@ -65,7 +65,7 @@ def make(tmp_path: Path, extra_project: str = "", loop: bool = False, blank: boo
     (pkg / "models").mkdir(parents=True)
     # both steps in a loop of two iterations: each one starts from the tables as they were before it
     run = "run:\n  - loop: {name: l, max_iterations: 2, steps: [t]}\n" if loop else "run: [t]\n"
-    (tmp_path / "project.yaml").write_text("packages: [t]\nseed: 1\ndata: data.py:build\n" + run + extra_project)
+    (tmp_path / "project.yaml").write_text("run: [t]\nseed: 1\ndata: data.py:build\n" + run + extra_project)
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
     steps = ""

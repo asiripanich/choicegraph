@@ -803,7 +803,7 @@ def run(
 ) -> RunResult:
     """Run a project as `choicegraph run` does and save it: `name`, `out`, `flow`, `scenario`, `packages`, `mode`,
     `memory`, `workers`, `blocks`, `cold`, `quiet` and `verbose` are that command's flags (`compile=False` is `--no-compile`), and
-    `options` the project's own options (`households=1000`). The memory budget decides between one piece and blocks.
+    `options` the project's own options (`sample=1000`, `inputs=folder`). The memory budget decides between one piece and blocks.
 
     Returns a RunResult: `folder`, `seconds`, `peak_gb`, and `load()` for the saved run opened as a Project. Raises
     what stopped the run, or NotRun when it was refused before it started.

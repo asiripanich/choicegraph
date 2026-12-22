@@ -1,31 +1,21 @@
-# ActivitySim's prototype_mwcog example on choicegraph: the demo and parity check for
-# the models MWCOG has and prototype_mtc doesn't (work from home, transit pass subsidy
-# and ownership, telecommute frequency). Get the data with
-# `activitysim create -e prototype_mwcog -d <folder>` and point data_dir at its data folder.
-name: activitysim_mwcog
-packages: [activitysim]
-seed: 0
-method: monte_carlo   # draws as ActivitySim does, so runs compare with its own; leave out for explicit error terms
-inputs:                          # which file fills which table
-  zones: {file: "{data_dir}/LU_taz3722_rnd91a_2018_adj_enrollment.csv", rename: {TAZ: zone_id}}
+# ActivitySim's prototype_mwcog example: the models MWCOG has and prototype_mtc doesn't (work from home, transit pass
+# subsidy and ownership, telecommute frequency). Get the data with `activitysim create -e prototype_mwcog -d FOLDER`
+# and put the files of its data folder in inputs/.
+run: [activitysim]
+method: monte_carlo              # draws as ActivitySim does, to compare with it; leave out for explicit error terms
+skims: skims.omx
+inputs:                          # each table's file in inputs/, and the columns that have another name there
+  zones: {file: LU_taz3722_rnd91a_2018_adj_enrollment.csv, rename: {TAZ: zone_id}}
   households:
-    file: "{data_dir}/combined_synthetic_hh_2018.csv"
+    file: combined_synthetic_hh_2018.csv
     rename: {NP: hhsize, VEH: auto_ownership_input, TAZ: home_zone_id, hhincadj: income}
-    sample: "{households}"
   persons:
-    file: "{data_dir}/combined_synthetic_per_2018.csv"
+    file: combined_synthetic_per_2018.csv
     rename: {AGEP: age}
-    links: {household: household_id}
     python: adapters.py:add_workplaces
     args: {workplaces: "{workplaces}"}
-skims: {store: "{skim_store}", omx: "{data_dir}/skims.omx"}
 options:
-  data_dir: inputs                # LU_taz3722_rnd91a_2018_adj_enrollment.csv, combined_synthetic_*.csv, skims.omx
-  skim_store: inputs/skims/base    # float32 skim store, made from skims.omx on first run
-  households: null                 # null: all; or a random 1000 or 10%, or ids: [12, 15]
-  workplaces: null                 # REQUIRED until workplace location is ported (a run without it stops
-                                   # at work_from_home: blank utilities): a CSV or parquet file with
-                                   # person_id, workplace_zone_id (a TAZ, -1 for none)
-                                   # and workplace_location_logsum, such as the persons table of an
-                                   # ActivitySim run's workplace_location checkpoint
-run: [activitysim]
+  workplaces: null               # REQUIRED until workplace location is ported (a run without it stops
+                                 # at work_from_home: blank utilities): a CSV or parquet file in inputs/ with
+                                 # person_id, workplace_zone_id (a TAZ, -1 for none) and workplace_location_logsum,
+                                 # such as the persons table of an ActivitySim run's workplace_location checkpoint

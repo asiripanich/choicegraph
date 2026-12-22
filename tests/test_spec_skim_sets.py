@@ -92,15 +92,15 @@ def test_lint_checks_skim_names_against_the_stores(tmp_path, capsys):
     root = tmp_path / "city"
     shutil.copytree(CITY, root, ignore=shutil.ignore_patterns("__pycache__"))
     with (root / "project.yaml").open("a") as f:
-        f.write("skims: '{store}'\n")
-    assert not describe(root, options={"store": "nowhere"}).problems  # no store to ask
-    with SkimStoreWriter(root / "full", [1, 2]) as w:
+        f.write("skims: base\n")
+    assert not describe(root).problems  # no store to ask
+    with SkimStoreWriter(root / "full" / "base", [1, 2]) as w:
         for name in sorted({n for n in _city_skims(root)}):
             w.add(name, "AM", np.zeros((2, 2)))
-    assert not describe(root, options={"store": "full"}).problems
-    with SkimStoreWriter(root / "short", [1, 2]) as w:
+    assert not describe(root, options={"skims": "full"}).problems
+    with SkimStoreWriter(root / "short" / "base", [1, 2]) as w:
         w.add("dist", "AM", np.zeros((2, 2)))
-    assert main(["lint", str(root), "--option", "store=short"]) == 1
+    assert main(["lint", str(root), "--skims", str(root / "short")]) == 1
     assert "reads skims that no store holds" in capsys.readouterr().out
 
 

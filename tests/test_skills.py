@@ -103,13 +103,13 @@ def test_a_literalinclude_becomes_the_code_it_quotes():
         "```{literalinclude} ../examples/own_code/packages/mysteps/steps.py\n:pyobject: cars_per_worker\n"
         ":caption: steps.py\n```\n\n"
         '```{literalinclude} ../examples/own_code/packages/mysteps/package.yaml\n:start-at: "  av:"\n```\n\n'
-        '```{literalinclude} ../examples/own_code/project.yaml\n:start-at: "packages:"\n:end-before: "run:"\n```\n\n'
+        '```{literalinclude} ../examples/own_code/project.yaml\n:start-at: "extends:"\n:end-before: "# mysteps"\n```\n\n'
         "```{raw} html\n:file: picture.html\n```\n\n(label)=\nafter\n\n:::{important}\nCare.\n:::\n"
     )
     out = convert(page, "page.md", {})
     assert "`steps.py`:\n\n```python\ndef cars_per_worker(households: pl.DataFrame)" in out
     assert "```yaml\n  av: [av_ownership]\n  cars: [cars_per_worker]" in out
-    assert "```yaml\npackages: [activitysim, mysteps]" in out and "run:" not in out.split("```yaml")[2].split("```")[0]
+    assert "```yaml\nextends: activitysim/mtc\n```" in out
     assert "picture.html" not in out and "(label)=" not in out and "> Care." in out
     with pytest.raises(SystemExit):
         convert(

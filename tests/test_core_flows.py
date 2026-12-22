@@ -17,9 +17,10 @@ def with_flows(city, text):
     return city
 
 
-def test_a_list_is_one_default_flow_and_left_out_runs_every_package():
+def test_a_list_is_one_default_flow_and_run_cannot_be_left_out():
     assert parse_flows(["travel", "landuse.assign"]) == {DEFAULT_FLOW: [Ref("travel"), Ref("landuse", "assign")]}
-    assert parse_flows(None) == {DEFAULT_FLOW: None}
+    with pytest.raises(SpecError, match="run: names the packages to run, in order"):
+        parse_flows(None)
 
 
 def test_a_mapping_names_flows_in_order_and_the_first_is_the_default():
@@ -67,8 +68,9 @@ def test_every_flow_must_name_packages_of_the_project(tmp_path):
     city = with_flows(
         copy_city(tmp_path / "city", "travel", "landuse", "housing"), "run:\n  peak: [travel]\n  odd: [nowhere]"
     )
-    with pytest.raises(SpecError, match="run: names package 'nowhere'"):
-        ProjectDecl.load(city)
+    assert any("package 'nowhere'" in p for p in describe(city).problems)
+    with pytest.raises(SpecError, match="package 'nowhere': no folder packages/nowhere"):
+        ProjectDecl.load(city).declarations()
 
 
 def test_the_graph_draws_the_flow_it_is_given(tmp_path):
@@ -95,7 +97,8 @@ def test_lint_checks_every_flow_and_names_the_broken_one(tmp_path, capsys):
     from choicegraph.cli import main
 
     city = with_flows(
-        copy_city(tmp_path / "city", "travel", "landuse", "housing"), "run:\n  peak: [travel]\n  full: [travel, travel]"
+        copy_city(tmp_path / "city", "travel", "landuse", "housing"),
+        "run:\n  peak: [travel, landuse, housing]\n  full: [travel, travel]",
     )
     assert main(["lint", str(city)]) == 1
     assert "flow full: run: travel is named twice" in capsys.readouterr().out

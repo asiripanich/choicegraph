@@ -48,7 +48,7 @@ def test_a_child_holds_only_project_yaml_and_gets_the_parents_packages_and_adapt
 
 
 def test_a_key_the_child_sets_replaces_the_parents_whole_except_options_and_inputs(tmp_path, parent):
-    child = child_of(parent, tmp_path / "c", log={"reasons": "none"}, packages=["travel"])
+    child = child_of(parent, tmp_path / "c", log={"reasons": "none"})
     decl = ProjectDecl.load(child)
     assert decl.reasons == NONE and decl.origins["log"] == "project.yaml"
     assert decl.options["households"] == 3000 and decl.origins["options.households"] == str(parent)
@@ -57,7 +57,7 @@ def test_a_key_the_child_sets_replaces_the_parents_whole_except_options_and_inpu
 def test_inputs_merge_by_key_in_the_parents_order_with_new_entries_after(tmp_path):
     top = tmp_path / "top"
     top.mkdir()
-    (top / "project.yaml").write_text("packages: [travel]\ninputs:\n  zones: {file: a}\n  persons: {file: b}\n")
+    (top / "project.yaml").write_text("run: [travel]\ninputs:\n  zones: {file: a}\n  persons: {file: b}\n")
     mid = child_of(top, tmp_path / "mid", inputs={"persons": {"file": "c"}, "links": {"file": "d"}})
     got = extends.resolve(mid).raw["inputs"]
     assert list(got) == ["zones", "persons", "links"] and got["persons"] == {"file": "c"}
@@ -84,7 +84,7 @@ def test_a_replaced_file_is_listed_and_one_identical_to_the_parents_is_a_note(tm
 def test_a_project_that_replaces_an_extensions_file_is_told_so(tmp_path):
     project = tmp_path / "p"
     (project / "packages" / "activitysim").mkdir(parents=True)
-    (project / "project.yaml").write_text("packages: [activitysim]\n")
+    (project / "project.yaml").write_text("run: [activitysim]\n")
     (project / "packages" / "activitysim" / "package.yaml").write_text("steps: []\n")
     decl = ProjectDecl.load(project)
     (line,) = extends.report(decl.chain, decl.packages)

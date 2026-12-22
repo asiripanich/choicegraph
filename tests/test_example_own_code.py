@@ -47,9 +47,7 @@ def test_holds_only_the_steps_the_summaries_the_av_spec_and_the_run_order():
     ]
     top = yaml.safe_load((EXAMPLE / "project.yaml").read_text())
     assert top == {
-        "name": "own_code",
         "extends": "activitysim/mtc",
-        "packages": ["activitysim", "mysteps"],
         "run": [
             "activitysim.accessibility",
             "mysteps.av",
@@ -104,9 +102,9 @@ def test_the_step_changes_no_choice_and_the_summary_counts_every_household(tmp_p
     pl.read_csv(data / "households.csv").sort("HHID").head(500).write_csv(kids / "households.csv")
     skims = tmp_path / "skims"
 
-    own = Project(ProjectDecl.load(EXAMPLE), data_dir=str(kids), skim_store=str(skims))
+    own = Project(ProjectDecl.load(EXAMPLE), inputs=str(kids), skims=str(skims))
     own.simulate()
-    starter = Project(ProjectDecl.load(STARTER), data_dir=str(kids), skim_store=str(skims))
+    starter = Project(ProjectDecl.load(STARTER), inputs=str(kids), skims=str(skims))
     starter.simulate()
 
     for table in ("persons", "tours", "trips"):

@@ -10,8 +10,8 @@ import yaml
 
 import choicegraph
 from choicegraph.cli import main
-from choicegraph.core import launch, scenarios
-from choicegraph.core.extends import Layer, config_rows
+from choicegraph.core import launch
+from choicegraph.core.extends import config_rows
 from choicegraph.core.graph import describe
 from choicegraph.core.project_decl import ProjectDecl
 from choicegraph.core.status import status
@@ -130,18 +130,11 @@ def test_an_unknown_scenario_names_the_closest(city):
         ProjectDecl.load(city, scenario="short_walks")
 
 
-def test_a_scenario_keeps_the_base_household_sample(tmp_path):
-    (tmp_path / "scenarios").mkdir()
-    chain = [Layer(tmp_path)]
-    inputs = {"households": {"file": "hh.csv", "sample": "{households}"}}
-    (tmp_path / "scenarios" / "s.yaml").write_text("options: {households: 10}\n")
-    with pytest.raises(SpecError, match="options.households: cannot change.*inputs.households samples by it"):
-        scenarios.check_options(scenarios.read(chain, "s"), inputs)
-    (tmp_path / "scenarios" / "s.yaml").write_text("inputs: {households: {file: hh2.csv, sample: 50}}\n")
-    with pytest.raises(SpecError, match="inputs.households.sample: cannot change"):
-        scenarios.check_options(scenarios.read(chain, "s"), inputs)
-    (tmp_path / "scenarios" / "s.yaml").write_text("inputs: {households: {file: hh2.csv, sample: '{households}'}}\n")
-    scenarios.check_options(scenarios.read(chain, "s"), inputs)  # another file, the same sample: fine
+@pytest.mark.parametrize("body", [{"sample": 10}, {"options": {"sample": 10}}])
+def test_a_scenario_keeps_the_base_household_sample(city, body):
+    write(city, "few", body)
+    with pytest.raises(SpecError, match="sample: "):
+        ProjectDecl.load(city, scenario="few")
 
 
 def test_lint_checks_the_coefficient_rows_a_scenario_changes(city, capsys):

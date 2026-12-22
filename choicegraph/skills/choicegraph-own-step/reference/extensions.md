@@ -41,8 +41,8 @@ packages = ["cg_av"]
 The search is `core/extensions.find_kind` and `find_step`: entry points first, then the built-ins.
 A name that nothing registers is an error that lists what is installed.
 
-A project does not list the extension under `packages:` to use a kind or a step of it. A package that an
-extension ships, with its own `package.yaml` and models, is named under `packages:` like any other.
+A project does not name the extension in `run:` to use a kind or a step of it. A package that an
+extension ships, with its own `package.yaml` and models, is named in `run:` like any other.
 
 ## A kind: `KINDS`
 

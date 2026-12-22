@@ -8,6 +8,7 @@
         cdap_activity: {codes: [M, N, H], missing: ok}   # filled in by a model
         worker: bool                                     # short for {type: bool}
         region:                                          # no type: not checked
+        vot_draw: {type: float, draw: {normal: vot}}     # a random draw per row, when the input has no such column
       checks:
         - {that: ptype != 5 or age >= 65, level: warn, says: retirees are 65 or older}
 
@@ -27,7 +28,8 @@ if TYPE_CHECKING:
     from .decl import Declarations
 
 TYPES = ("int", "float", "bool", "str")
-COLUMN_KEYS = ("type", "min", "max", "codes", "missing", "unit", "description")
+COLUMN_KEYS = ("type", "min", "max", "codes", "missing", "unit", "description", "draw")
+DRAWS = ("normal", "uniform")
 LEVELS = ("error", "warn")
 
 
@@ -40,6 +42,7 @@ class ColumnDecl:
     missing: bool = False  # True: rows may have no value
     unit: str = ""
     description: str = ""
+    draw: tuple[str, str] | None = None  # (normal or uniform, name): a keyed random draw fills the column
 
     @property
     def range(self) -> str:
@@ -110,8 +113,24 @@ def _column(body: object, where: str) -> ColumnDecl:
     if "missing" in body and kind is None:
         raise SpecError(f"{where}: missing: ok needs a type: or codes:; a column without them is not checked")
     return ColumnDecl(
-        kind, low, high, codes, "missing" in body, str(body.get("unit") or ""), str(body.get("description") or "")
+        kind,
+        low,
+        high,
+        codes,
+        "missing" in body,
+        str(body.get("unit") or ""),
+        str(body.get("description") or ""),
+        _draw(body["draw"], kind, where) if "draw" in body else None,
     )
+
+
+def _draw(raw: object, kind: str | None, where: str) -> tuple[str, str]:
+    if not isinstance(raw, dict) or len(raw) != 1 or next(iter(raw)) not in DRAWS:
+        raise SpecError(f"{where}: draw: is {{normal: name}} or {{uniform: name}}, not {raw!r}")
+    if kind not in (None, "float"):
+        raise SpecError(f"{where}: draw: fills a column of type float, not {kind}")
+    how, name = next(iter(raw.items()))
+    return how, str(name)
 
 
 def _codes(raw: object, where: str) -> dict:
