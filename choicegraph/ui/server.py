@@ -188,7 +188,12 @@ class Handler(BaseHTTPRequestHandler):
 def serve(project: str | Path, port: int = 0, open_browser: bool = True, flow: str | None = None) -> int:
     """Run the app until Ctrl-C. Prints the address with its token."""
     workspace = Workspace(project, flow=flow)
-    app = App(workspace, port)
+    try:
+        app = App(workspace, port)
+    except OSError as exc:  # most often another app that still runs there
+        raise SpecError(
+            f"port {port} of {HOST} can't be used ({exc.strerror}); leave --port out for a free one"
+        ) from None
     print(f"choicegraph ui: {workspace.root}", flush=True)
     print(f"open {app.url}", flush=True)
     print("Ctrl-C stops it. The files stay the truth: edit them by hand and the page follows.", flush=True)
