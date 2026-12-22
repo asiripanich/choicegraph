@@ -6,7 +6,7 @@
   <rect class="cg-cmd" x="40" y="112" width="680" height="72" rx="10"/>
   <text class="cg-name" x="54" y="137">Project: core/project.py</text>
   <text class="cg-sub" x="54" y="157">reads project.yaml and packages (project_decl.py, decl.py), runs steps in order (runplan.py, steps.py),</text>
-  <text class="cg-sub" x="54" y="173">loops demand and supply, writes checkpoints (core/checkpoints.py), reports each step</text>
+  <text class="cg-sub" x="54" y="173">draws and lints them (graph.py, step_checks.py), loops demand and supply, writes checkpoints</text>
   <rect class="cg-box" x="40" y="220" width="216" height="136" rx="10"/>
   <text class="cg-name" x="54" y="245">Specs to kernels</text>
   <text class="cg-sub" x="54" y="265">spec.py: YAML to model IR</text>
