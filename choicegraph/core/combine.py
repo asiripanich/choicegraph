@@ -27,10 +27,11 @@ from .decl import Declarations, OD_MATRICES, StepDecl
 from .extensions import find_step, joins_blocks
 from .layout import Layout
 from .matrices import OdMatrices
-from .merge import merge, merge_skipped, merge_steps
+from .merge import merge, merge_skipped, merge_steps, read_steps
 from .reasons import partitioned_entities
 from .store import World
 from .summaries import Summary, merged, partial, whole_region
+from .progress import Tell
 from .team import LOG, Job
 
 if TYPE_CHECKING:
@@ -143,14 +144,16 @@ def finish(
     before: list[Path] | None = None,
     saves: list[Path] | None = None,
     looped=None,
+    tell: Tell | None = None,
 ) -> dict:
     """Put the saves together in `folder` (the saved run when --out gave one), then do what blocks left for
     the whole. Returns the memory this process held at its peak.
     before, saves: the saves whose choices were made before the blocks began, and the blocks' own saves; a run
-    in blocks has the shared phase's save and the blocks' saves. looped: what a loop that ran in passes left (core.passes)."""
+    in blocks has the shared phase's save and the blocks' saves. looped: what a loop that ran in passes left (core.passes).
+    tell: called with the steps run here as they go (core.board)."""
     from .runlog import phase
 
-    with phase("combine phase", job.extra.get(LOG)):
+    with phase("combine phase", job.extra.get(LOG), tell):
         return _finish(folder, job, plan, first, results, saving, before=before, saves=saves, looped=looped)
 
 
@@ -283,8 +286,6 @@ def _steps(firsts: list[Path], saves: list[Path], out: Path) -> None:
         merge_steps(firsts, firsts[0])  # the shared phase's rows, in the first save
     first, rest = firsts[0] / "steps.csv", out / "steps.csv"
     if first.exists() and rest.exists():
-        pl.concat(
-            [pl.read_csv(first, try_parse_dates=True), pl.read_csv(rest, try_parse_dates=True)], how="diagonal_relaxed"
-        ).write_csv(rest)
+        pl.concat([read_steps(first), read_steps(rest)], how="diagonal_relaxed").write_csv(rest)
     elif first.exists():
         shutil.copy2(first, rest)

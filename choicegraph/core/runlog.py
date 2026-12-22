@@ -14,12 +14,15 @@ time. A step's own prints and warnings go to both, and the traceback of a run th
 from __future__ import annotations
 
 import sys
-from collections.abc import Callable, Iterator
+from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import TextIO
+from typing import TYPE_CHECKING, TextIO
 
-from .progress import rows_to, working
+from .progress import Tell, rows_to, working
+
+if TYPE_CHECKING:
+    from .board import Lines
 
 FILE = "run.log"
 
@@ -28,14 +31,14 @@ class Tee:
     """A stream (sys.stdout or sys.stderr) whose text also goes to the run's log."""
 
     def __init__(self, stream: TextIO, log: TextIO):
-        self.stream, self._log = stream, log
+        self.stream, self.log = stream, log
 
     def write(self, text: str) -> int:
-        self._log.write(text)
+        self.log.write(text)
         return self.stream.write(text)
 
     def flush(self) -> None:
-        self._log.flush()
+        self.log.flush()
         self.stream.flush()
 
     def __getattr__(self, name: str):
@@ -46,6 +49,25 @@ def terminal() -> TextIO:
     """The standard output itself, past the log: for a line the log has in another form."""
     out = sys.stdout
     return out.stream if isinstance(out, Tee) else out
+
+
+_early: list[str] = []  # what `say` was given before the log was open
+
+
+def say(line: str, show: bool = True) -> None:
+    """Print the line and add it to the log, or only add it: a user who looks for it finds it there."""
+    out = sys.stdout
+    if show:
+        print(line, flush=True)
+    elif isinstance(out, Tee):
+        out.log.write(f"{line}\n")
+    if not isinstance(out, Tee):
+        _early.append(line)
+
+
+def forget() -> None:
+    """A new run begins: drop what one that never opened its log left."""
+    _early.clear()
 
 
 def open_log(path: str | Path) -> TextIO:
@@ -62,6 +84,8 @@ def logged(path: str | Path | None) -> Iterator[TextIO | None]:
         return
     before = sys.stdout, sys.stderr
     with open_log(path) as log:
+        log.writelines(f"{line}\n" for line in _early)
+        _early.clear()
         sys.stdout, sys.stderr = Tee(sys.stdout, log), Tee(sys.stderr, log)
         try:
             yield log
@@ -70,9 +94,10 @@ def logged(path: str | Path | None) -> Iterator[TextIO | None]:
 
 
 @contextmanager
-def phase(place: str, path: str | Path | None, tell: Callable | None = None) -> Iterator[None]:
-    """The steps run inside are `place`'s: their rows in the log and their errors say so (core.failure)."""
-    with working(place, tell):
+def phase(place: str, path: str | Path | None, tell: Tell | None = None, lines: Lines | None = None) -> Iterator[None]:
+    """The steps run inside are `place`'s: their rows in the log and their errors say so (core.failure). tell, lines: as
+    `progress.working`."""
+    with working(place, tell, lines):
         if path is None:
             yield
             return

@@ -24,19 +24,22 @@ process that started them) stops the run when they differ.
 
 from __future__ import annotations
 
-import logging
 import multiprocessing as mp
 import os
 import tempfile
 from collections.abc import Iterator
-from contextlib import contextmanager, nullcontext
-from dataclasses import dataclass, field
+from contextlib import contextmanager
+from dataclasses import dataclass, field, replace
 from multiprocessing.connection import Connection, wait
 from pathlib import Path
 
 from .. import _cores
 from . import failure
-from typing import Any, Callable
+from typing import TYPE_CHECKING, Any, Callable
+
+if TYPE_CHECKING:
+    from .board import Board
+    from .progress import At
 
 
 class TeamError(RuntimeError):
@@ -210,6 +213,8 @@ def take_specs(job: Job) -> None:
 # --------------------------------------------------------------------------- starting processes
 PLACE = "place"  # job.extra: the phase the processes run (shared phase; pass 2, shared phase), for the log and errors
 LOG = "log"  # job.extra: the run's run.log (core.runlog); None when the run is not saved
+STEPS = "steps"  # job.extra: the steps each process of the phase runs
+VERBOSE = "verbose"  # job.extra: a line for every step on the console
 
 
 def place_of(job: Job, rank: int = 0, size: int = 1) -> str:
@@ -218,24 +223,33 @@ def place_of(job: Job, rank: int = 0, size: int = 1) -> str:
     return name if size == 1 else f"{name}, process {rank + 1} of {size}".lstrip(", ")
 
 
+def _short(job: Job) -> str:
+    return str(job.extra.get(PLACE, "")).removesuffix(" phase")
+
+
+def for_board(job: Job, board: Board, **extra: Any) -> Job:
+    """The job as the processes of the board's phase get it."""
+    return replace(job, extra={**job.extra, STEPS: board.steps, VERBOSE: board.verbose, **extra})
+
+
 @contextmanager
-def reporting(conn: Connection, job: Job, place: str, show: logging.Logger | None) -> Iterator[None]:
+def reporting(conn: Connection, job: Job, place: str, who: str | None) -> Iterator[None]:
     """In a new process, around its work: its prints and steps go to the run's log, it tells the hub each step it
     starts, and its error goes to the hub, with what is known of where it was raised, in place of being raised.
-    show: the logger of the steps' lines this process prints (progress.logger, the table; progress.console, a short line
-    a step); None: another process says them."""
-    from .progress import rows_to
+    who: what heads the lines this process prints of its steps (board.Lines); None: another process says them."""
+    from .board import Lines
     from .runlog import logged, phase, terminal
 
     path = job.extra.get(LOG)
+    verbose = bool(job.extra.get(VERBOSE))
+    lines = None if who is None or job.quiet else Lines(terminal(), who, job.extra.get(STEPS), verbose)
 
-    def tell(at: tuple[str, int, int] | None) -> None:
+    def tell(at: At | None) -> None:
         conn.send(("at", "", at))
 
     try:
-        with logged(path), phase(place, path, tell):
-            with rows_to(terminal(), log=show) if show is not None and not job.quiet else nullcontext():
-                yield
+        with logged(path), phase(place, path, tell, lines):
+            yield
     except BaseException as exc:  # noqa: BLE001 - reported to the hub, which raises it
         try:
             conn.send(("failed", *failure.packed(exc)))
@@ -258,11 +272,15 @@ def threads_for(size: int, cores: int | None = None) -> dict[str, str]:
     return {v: each for v in THREAD_VARIABLES if v not in os.environ or _cores.capped()}
 
 
-def run_alone(job: Job, work: Callable[[int, int, Job, Team], Any], env: dict[str, str] | None = None) -> Any:
+def run_alone(
+    job: Job, work: Callable[[int, int, Job, Team], Any], env: dict[str, str] | None = None, board: Board | None = None
+) -> Any:
     """Run `work(0, 1, job, ALONE)` in one new process (spawned, never forked: the Numba and Polars thread pools do
     not survive a fork) and return what it returns, or raise its error. A phase that holds every household runs this
     way, so that what it held is given back to the system when it ends.
-    env: environment variables the process starts with (this process keeps its own)."""
+    env: environment variables the process starts with (this process keeps its own). board: what is told how far it is."""
+    if board is not None:
+        job = for_board(job, board)
     ctx = mp.get_context("spawn")
     mine, theirs = ctx.Pipe()
     before = {k: os.environ.get(k) for k in env or {}}
@@ -284,6 +302,8 @@ def run_alone(job: Job, work: Callable[[int, int, Job, Team], Any], env: dict[st
                 raise failure.died("the process", proc.exitcode, place_of(job) or None, at) from None
             if op == "at":
                 at = value
+                if board is not None:
+                    board.tell("", at)
             elif op == "failed":
                 raise failure.unpacked(what, value)
             else:
@@ -296,18 +316,23 @@ def run_alone(job: Job, work: Callable[[int, int, Job, Team], Any], env: dict[st
 
 
 def _main(conn: Connection, job: Job, work) -> None:
-    from .progress import logger
-
-    with reporting(conn, job, place_of(job), logger):
+    with reporting(conn, job, place_of(job), _short(job)):
         conn.send(("done", "", work(0, 1, job, ALONE)))
 
 
 def run_team(
-    size: int, job: Job, work: Callable[[int, int, Job, Team], Any], env: dict[str, str] | None = None
+    size: int,
+    job: Job,
+    work: Callable[[int, int, Job, Team], Any],
+    env: dict[str, str] | None = None,
+    board: Board | None = None,
 ) -> list:
     """Run `work(rank, size, job, team)` in `size` processes (spawned, never forked) and answer their calls to the team.
     Returns what each returned. The first to fail stops the others, and its error is raised here.
-    env: environment variables the processes start with (this process keeps its own)."""
+    env: environment variables the processes start with (this process keeps its own). board: what is told how far they
+    are."""
+    if board is not None:
+        job = for_board(job, board)
     ctx = mp.get_context("spawn")
     skipped = ctx.Value("q", int(job.extra.get("skipped", 0)))  # households skipped before: by the passes before
     conns: list[Connection] = []
@@ -324,7 +349,7 @@ def run_team(
             procs.append(p)
         for k, v in before.items():
             os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
-        return _serve(conns, procs, [place_of(job, rank, size) for rank in range(size)])
+        return _serve(conns, procs, [place_of(job, rank, size) for rank in range(size)], board)
     finally:
         for k, v in before.items():
             os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
@@ -338,16 +363,14 @@ def run_team(
 
 
 def _member_main(rank: int, size: int, conn: Connection, skipped, job: Job, work) -> None:
-    from .progress import logger
-
     # one process says its steps on the console: they are every process's steps
-    with reporting(conn, job, place_of(job, rank, size), logger if rank == 0 else None):
+    with reporting(conn, job, place_of(job, rank, size), _short(job) if rank == 0 else None):
         conn.send(("done", "", work(rank, size, job, _Member(rank, size, conn, skipped))))
 
 
-def _serve(conns: list[Connection], procs, places: list[str]) -> list:
+def _serve(conns: list[Connection], procs, places: list[str], board: Board | None) -> list:
     size = len(conns)
-    at: dict[int, tuple[str, int, int] | None] = {}  # the step each process is in
+    at: dict[int, At | None] = {}  # the step each process is in
     results: dict[int, Any] = {}
     waiting: dict[int, tuple[str, str, Any]] = {}
     alive = set(range(size))
@@ -370,6 +393,8 @@ def _serve(conns: list[Connection], procs, places: list[str]) -> list:
                 alive.discard(rank)
             elif op == "at":
                 at[rank] = value
+                if board is not None:
+                    board.tell(f"process {rank + 1}", value)
             elif op == "failed":
                 _stop_all(conns, alive - {rank}, f"process {rank} stopped")
                 raise failure.unpacked(what, value)
