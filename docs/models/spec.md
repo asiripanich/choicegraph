@@ -658,7 +658,5 @@ A model with `alternatives_from:` has one utility for every alternative, so its
 values per chooser and alternative.
 
 :::{note}
-**Planned for the grammar: `bands()` and `cut()`,
-aggregates over related rows such as `count(members, worker)`, and errors
-that name the alternative and line with a "did you mean" suggestion.
+**Planned for the grammar:** `bands()` and `cut()`, and aggregates over related rows such as `count(members, worker)`.
 :::

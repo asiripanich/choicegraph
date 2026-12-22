@@ -16,7 +16,7 @@
   <text class="cg-name" x="534" y="45">Skims in</text>
   <text class="cg-sub" x="534" y="65">OMX from any assignment</text>
   <text class="cg-sub" x="534" y="81">converted once to the store</text>
-  <text class="cg-sub" x="534" y="97">float32, a file per matrix</text>
+  <text class="cg-sub" x="534" y="97">float32, one mapped file</text>
   <rect class="cg-box" x="40" y="180" width="200" height="88" rx="10"/>
   <text class="cg-name" x="54" y="205">World store</text>
   <text class="cg-sub" x="54" y="225">households, persons, tours,</text>
