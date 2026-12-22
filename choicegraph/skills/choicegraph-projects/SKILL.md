@@ -12,7 +12,9 @@ state: there is no year anywhere.
 Read a reference page when you need its rules, not all of them first:
 
 - `reference/quickstart.md`: install, make a project, bring data, run, read the results (the MTC example, end to end).
+- `reference/packages.md`: every key of `project.yaml`, `extends:`, changing one step or a few coefficients, what a run keeps, `package.yaml` and step files.
 - `reference/inputs.md`: `inputs:`, adapters, random draws, runs on a sample, constants, input checks.
+- `reference/scenarios.md`: write a scenario, run it with several seeds, compare it with the base, warm starts.
 - `reference/loops.md`: the run order in `project.yaml`, and demand and supply loops.
 - `reference/workers-memory-chunks.md`: `--memory`, `--workers`, `--cores`, `--blocks`, `chunk_mb`: which one when.
 - `reference/commands.md`: every `choicegraph` command with its options.
@@ -21,30 +23,22 @@ Read a reference page when you need its rules, not all of them first:
 
 1. **Make the project.** `choicegraph new NAME --from mtc` (or `mwcog`, `sandag`, or the folder of another
    project). It extends the starter, holds only what you change and takes later fixes to the starter; `--copy`
-   gives it every file instead. The starter's `README.md` says where to get its data; the
-   command's last line says the next step. To change a few coefficients, write `coefficients: {STEP: my_rows.csv}` in
-   `project.yaml`. To change a model, `choicegraph copy STEP` puts its files into the project's own
-   `packages/NAME/models/`, where they replace the parent's (the `choicegraph-specs` skill, if installed, says how to
-   edit a spec). To change one step's settings
-   (its `with:`, say), take a step out, move it or add one, never copy `package.yaml`: write `steps:` in
-   `project.yaml`, by the step's name, for example
-   `steps: {school_location: {shadow_pricing: null}}` (null takes a setting out),
-   `free_parking: null` (takes the step out), `cdap: {after: auto_ownership}`
-   (moves it; also `before:`, `first_in: <stage>`; write `<package>.<step>` when two packages have a step of that
-   name), or the name of a step that has a
-   file in the package's `models/` and is not listed, with a place (adds it).
+   gives it every file instead. The starter's `README.md` says where to get its data, and the command prints the
+   next step. Then change as little as will do ("Change a starter" below).
 2. **Bring the data.** Put the files in `inputs/`, or name their folder with `inputs: FOLDER` in `local.yaml`
    (`--inputs FOLDER` for one run). `inputs:` in `project.yaml` says which file fills which table
    and how its columns are renamed (`reference/inputs.md`). Never invent a table or column name:
    `choicegraph tables PROJECT` lists what exists.
 3. **Check without running.** `choicegraph lint PROJECT` checks every spec, link and file header without
    loading data, and lists each column a step reads that no input file holds, with the nearest name.
-   Fix every line it prints before a run. `choicegraph config PROJECT` prints each `project.yaml` value
+   Fix every problem before a run; its notes don't stop one, but read them: one says when an input file or the skim
+   store is not there yet, so that its names were not checked. `choicegraph config PROJECT` prints each `project.yaml` value
    with the file it came from, and `choicegraph graph PROJECT` draws the steps in their run order.
 4. **Run it small first.** `choicegraph run PROJECT --sample 1000`. The first run builds the skim
    store and compiles kernels, so it is slower; `choicegraph compile PROJECT` does that without a run.
-   In a file or a pipe each step prints its time and memory as it ends; a terminal shows one screen, and
-   `run.log` in the run's folder has the rows. `choicegraph runs PROJECT` lists every saved run with its
+   In a file or a pipe each step prints its time and memory as it ends (a run in blocks prints only its phases, its
+   blocks and the steps over 10 seconds, unless you give `--verbose`); a terminal shows one screen. `run.log` in the
+   run's folder has every row either way. `choicegraph runs PROJECT` lists every saved run with its
    time, peak memory, households and disk, so quote those from it.
 5. **Run it all.** Leave `--sample` out. A big run needs one option:
    `--memory GB`. See "A big run" below.
@@ -52,7 +46,8 @@ Read a reference page when you need its rules, not all of them first:
    name replaces it). `choicegraph runs PROJECT` lists the saved runs. The files to open are in
    `runs/NAME/outputs/PACKAGE/` (Parquet and CSV; the starter README names them). `choicegraph explain RUN MODEL
    --shares` says how a model's choices split; without `--shares`, and with `--where option=WALK` or `--where
-   key=ID`, it says why, from the saved run (no rerun needed).
+   key=ID`, it says why, from the saved run (no rerun needed). Two models need a rerun with
+   `--option save.reasons=all` first, joint tour participation and trip destination; `cdap`, trip scheduling and vehicle allocation record none.
 7. **After an edit,** `choicegraph status RUN PROJECT` says which steps of a saved run are stale. It loads no
    data. To rerun only the stale steps, the run needs checkpoints from before them: save them in the first run
    (`--checkpoint all`, or `save: {checkpoints: all}` in `project.yaml`; the default is none). Then
@@ -63,7 +58,7 @@ Read a reference page when you need its rules, not all of them first:
 
 ## The files you edit most
 
-`project.yaml` (a small one; the starters hold more):
+`project.yaml` of a project that extends nothing (one that extends a starter needs only `extends:` and what it changes):
 
 ```yaml
 run: [activitysim]              # the packages to run, in order
@@ -73,8 +68,35 @@ inputs:                         # which file of inputs/ fills which table
 sample: 10%                     # only when not all households: 5000, 10%, a list of ids or a file of them
 ```
 
-Leave out what has its default (`seed: 0`, `method: eet`). This machine's settings go in `local.yaml`, which is
-not in Git: its folders (`inputs:`, `skims:`, `runs:`), `memory:` and `cores:`.
+Leave out what has its default (`seed: 0`, `method: eet`; the ActivitySim starters set `method: monte_carlo`, to draw as
+ActivitySim does). This machine's settings go in `local.yaml`, which is not in Git, and nowhere else: its folders
+(`inputs:`, `skims:`, `runs:`), `memory:`, `cores:`, `chunk_mb:` and `heartbeat:`. A key from an older version stops `lint`
+with a message that says what to write instead: do that, as no old name still works.
+
+### Change a starter
+
+Take the first of these that does it, all in the project's own folder:
+
+| to change | write | the parent's fixes still arrive |
+|---|---|---|
+| a named number | the one line in `constants.yaml` | yes |
+| a few coefficients | `coefficients: {STEP: my_rows.csv}` in `project.yaml`, a CSV of only the changed rows (`name,index,value`) | yes |
+| a step's settings, or which steps run | `steps:` in `project.yaml` (below); never copy `package.yaml` | yes |
+| a model's terms | `choicegraph copy STEP`, then edit the copies in `packages/NAME/models/` (the `choicegraph-specs` skill, if installed, says how) | not to that step's files |
+
+```yaml
+steps:
+  school_location: {shadow_pricing: null}         # null takes a setting out
+  trip_scheduling: {with: {max_iterations: 50}}   # the step's other settings stay
+  free_parking: null                              # takes the step out; lint names the steps that read what it made
+  cdap: {after: vehicle_type_choice}              # moves it; also before: STEP, first_in: STAGE
+  my_step: {after: auto_ownership}                # adds a step that has a file in the package's models/
+```
+
+Write `PACKAGE.STEP` when two packages have a step of that name. A copied file that you did not edit does nothing: `lint`
+says to delete it.
+
+### The other keys
 
 - **The run order is `run:` in `project.yaml`** (packages, `package.stage`, `loop:`), never in a
   `package.yaml`. It is the only list of packages: one it does not name does **not run**, and `choicegraph lint` says
@@ -83,27 +105,38 @@ not in Git: its folders (`inputs:`, `skims:`, `runs:`), `memory:` and `cores:`.
   `--flow NAME` picks another (`reference/loops.md` and `choicegraph run --help`).
 - **A demand and supply loop** is an entry of `run:` (`- loop: {name, max_iterations, until, steps}`);
   `reference/loops.md` has every key.
+- **What a run keeps** is `save:`, such as `save: {reasons: 1%, checkpoints: all}` (default: neither). `state: false`
+  there saves most of the disk, but that run can't be explained, resumed or loaded again.
 - **Named numbers** (costs per mile, a walk speed) go in `constants.yaml`, read as `c.name` in a spec; a
-  project that extends another overrides one value by listing it alone. Coefficients are what calibration
-  changes; constants never change.
+  project that extends another overrides one value by listing it alone. A
+  coefficient is an estimated value; a constant is not.
 - **Options** of the project's own are `options:` of `project.yaml`, each changed for one run with `--option name=value`
   (repeat the flag). They fill `{name}` in `inputs:` and reach a `data:` function.
-- **A scenario** is `scenarios/<name>.yaml` holding only what changes: `constants:`, `coefficients:`
-  (`model: rows.csv`, a CSV beside the file with only the changed rows: name, index, value), `inputs:`,
-  `skims:`, `options:`. `choicegraph run . --scenario NAME` saves to `runs/NAME/` with the base's seed;
-  `lint`, `config` and `status` take `--scenario` too. A scenario cannot change the seed, method, steps,
-  specs or household sample: that is a project that `extends:` the base. `--scenario a,b` runs them a
-  process each, as many at once as fit `--memory` (`--at-once 1`: in turn). **Before you report a change, check that it is not chance:** run the base and the
-  scenario with the same `--seeds 5` (`choicegraph run . --seeds 5`, then `choicegraph run . --scenario NAME --seeds 5`;
-  saved to `runs/NAME/seed_K/`), and `compare NAME` prints the mean change with its 95% range; a `?` marks a change
-  that may be zero. `--seed K` runs one other seed. `compare` stops when two runs are of different household samples
-  or seeds (`--anyway` goes on). A scenario's loop starts from `runs/base`'s final road times when that run
-  finished with the same seed, flow, packages, mode and options, and its shadow prices from the base's, zone
-  by zone where the target is unchanged (`--cold`: from the project's skims and fresh prices).
-  `choicegraph compare NAME` (`--base RUN`) writes `runs/NAME/compare/`: every summary as
-  `<value>_base`, `<value>_scenario`, `<value>_change`, trip matrix totals, VMT/VHT from links.parquet
-  (VMT needs `distance:` in the assignment's `links:`), time, peak memory and loop passes; households
-  either run skipped are left out of both.
+
+## A scenario
+
+A scenario is the project with a few things changed, in `scenarios/NAME.yaml` (`reference/scenarios.md`):
+
+```yaml
+description: driving costs 25 cents a mile
+constants: {costPerMile: 25}
+coefficients: {tour_mode_choice: dearer.csv}   # only the changed rows: name,index,value; the CSV is beside this file
+```
+
+It may also hold `inputs:`, `skims:` and `options:`. It cannot change the seed, method, steps, specs or household
+sample: that is another project, which `extends:` the base.
+
+1. `choicegraph lint . --scenario NAME`.
+2. Run the base and the scenario with the same sample and the same seeds: `choicegraph run . --seeds 5`, then
+   `choicegraph run . --scenario NAME --seeds 5` (saved to `runs/base/seed_K/` and `runs/NAME/seed_K/`; `--scenario a,b`
+   runs several). Runs go at the same time when they fit in memory. One seed each is enough to see that it works, not
+   to report a change.
+3. `choicegraph compare NAME` prints the change of every total and summary, and with 3 seeds or more its 95% range.
+   **A line marked `?` may be chance: never report it as an effect of the scenario.** The tables are in
+   `runs/NAME/compare/`. It stops when the two runs are of different households or seeds.
+
+A scenario's loop and shadow prices start from those of `runs/base` when that run matches, and the run says so;
+`--cold` starts afresh.
 
 ## A big run
 
@@ -112,19 +145,23 @@ not in Git: its folders (`inputs:`, `skims:`, `runs:`), `memory:` and `cores:`.
 | the run to stay inside some memory | `--memory 16` (GB or `80%`); choicegraph picks the blocks of households |
 | the run to use more cores | `--workers 4` (or `auto`): four blocks at once |
 | the run to use fewer cores (shared machine, a fair timing) | `--cores 2` |
-| a step to use less working memory | `chunk_mb:` (default 256) |
+| a step to use less working memory | `chunk_mb:` in `local.yaml` (default 256) |
 
 With nothing set, the run uses the memory available at start less 10% of the machine's, and runs in one
-piece if that fits. `choicegraph lint PROJECT --blocks` prints the plan without running; read it before you
-promise a memory bound, because a project with a step where households meet (capacity, shadow prices) or no
-household count in `inputs:` runs in one piece whatever `--memory` or `--blocks` says, and the run prints why. The choices are
-the same in one piece, in blocks or on several workers, so you can change these without redoing a
-calibration. `--from`, `--until` and `--checkpoint` do not go with blocks.
+piece if that fits. `choicegraph lint PROJECT --blocks` prints the plan without running: the phase of each step, the
+memory it should take, and each step that blocks cannot run, with the reason. Read it before you promise a memory bound:
+
+- Steps where households meet (shadow prices, lot capacity) and all before them run once on everyone, in the shared phase.
+  The steps after them go in blocks. Only a project whose last step is such a step stays in one piece.
+- When `inputs:` names no households file (an adapter makes them), `--memory` cannot count them: give `--blocks B`.
+- `--from`, `--until` and `--checkpoint` do not go with blocks, and a run in blocks makes none of the checkpoints `save:` asks for.
+
+The choices are the same in one piece, in blocks or on several workers.
 
 ## When a run fails
 
-- **Run `choicegraph lint PROJECT` first**, then read the error. `lint` loads no data, so it cannot see a
-  misspelt skim name (`od.car_cst`), or a wrong threshold; those stop only the run.
+- **Run `choicegraph lint PROJECT` first**, then read the error. `lint` loads no data, so it cannot see a wrong value or
+  threshold, and it checks skim names only once the skim store is there (the first run or `choicegraph compile` makes it).
   The error names the step, and the file and line of a spec problem. A run stops before
   any model runs when an input is wrong (a missing column, a code that is not declared, a link to a row that
   does not exist): fix the data or `inputs:` (`rename:`), not the model.
@@ -136,7 +173,8 @@ calibration. `--from`, `--until` and `--checkpoint` do not go with blocks.
 - **Out of memory** (`died (exit code -9)`). Run with `--memory` below what the machine has; look at the peak printed per step, and
   `reference/workers-memory-chunks.md`.
 - **A model that does not move when a coefficient changes** is usually read from a different file than
-  the one edited: `choicegraph config PROJECT` says which file each value came from.
+  the one edited: `choicegraph lint PROJECT --verbose` lists the files the project replaces, and `choicegraph config PROJECT`
+  the coefficient rows, constants and settings it changes.
 - **Last resort:** `skip_failed_households` in `project.yaml` (or `--option skip_failed_households=0.01%`; a
   count such as `10` also works) lets a run go on without the households whose chooser has no alternative or
   blank utilities, up to that limit. Use it only when the user agrees. The run says how many it left out, and

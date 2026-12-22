@@ -110,7 +110,7 @@ def read_synthpop(world, table, above):
 The function gets the table as read and renamed, and returns the table to
 use, which is checked like any other. A function that reads files of its own takes an argument named `inputs`, `skims`
 or `project`, and gets that folder. With no `file:`, `table` is `None` and the function
-makes the table. The project's [`data:`](https://cg.amarin.dev/stable/concepts/packages.html#projects) function, if it
+makes the table. The project's [`data:`](packages.md#projects) function, if it
 has one, runs after `inputs:`.
 
 Some inputs are random draws, such as ActivitySim's value of time, drawn per
@@ -177,7 +177,7 @@ A constant is not an estimate. Calibration changes coefficients, never a constan
 name of a number to calibrate. A constant is read at run time from the same array as the coefficients, so a
 model with a new value does not compile its kernels again.
 
-A project that [extends](https://cg.amarin.dev/stable/concepts/packages.html) another uses every `constants.yaml` of the chain, and for a name
+A project that [extends](packages.md) another uses every `constants.yaml` of the chain, and for a name
 given twice the nearest project wins. A project that holds only `costPerMile: 25` is a variant of its parent.
 
 `choicegraph config` lists every constant with the file it came from, and a saved run keeps the resolved
@@ -206,5 +206,5 @@ $ choicegraph run . --scenario free_bus
 writes `runs/free_bus/` with the base's seed. Because random draws are keyed to each chooser, a
 chooser whose options didn't change makes the same choice in every scenario. A scenario key that
 names no constant, model or coefficient is an error, because it would change nothing, and so is a
-key that would change the seed, the steps or the household sample. [Scenarios](https://cg.amarin.dev/stable/scenarios.html)
+key that would change the seed, the steps or the household sample. [Scenarios](scenarios.md)
 has the whole page.

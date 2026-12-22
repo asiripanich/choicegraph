@@ -47,6 +47,7 @@ PAGES: dict[str, dict[str, str]] = {
         "spec.md": "models/spec.md",
         "coefficients.md": "models/coefficients.md",
         "prepare.md": "models/prepare.md",
+        "shadow-pricing.md": "models/shadow-pricing.md",
     },
     "choicegraph-import-activitysim": {
         "activitysim.md": "extensions/activitysim/index.md",
@@ -55,7 +56,9 @@ PAGES: dict[str, dict[str, str]] = {
     },
     "choicegraph-projects": {
         "quickstart.md": "quickstart.md",
+        "packages.md": "concepts/packages.md",
         "inputs.md": "models/inputs.md",
+        "scenarios.md": "scenarios.md",
         "loops.md": "models/loops.md",
         "workers-memory-chunks.md": "workers-memory-chunks.md",
     },
