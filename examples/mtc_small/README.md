@@ -24,7 +24,7 @@ skims and 25 s to the transit assignment), and peaks near 1 GB. The
 loop stops after three passes, when under 1% of the car trips moved. Every pass chooses the long-term choices
 again (accessibility, school and work location, car ownership, vehicles) on the latest
 skims, as MTC's Travel Model One does in each feedback pass; on this small sample almost no
-one changes (docs/quickstart.md has the counts).
+one changes ([the walkthrough](../../docs/mtc-loop.md#6-see-the-loop-settle) shows a run of the region).
 
 ## What differs from the MTC starter project
 

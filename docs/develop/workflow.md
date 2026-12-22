@@ -19,7 +19,7 @@ you work; CI is the gate before merge.
 <details>
 <summary>Test tiers</summary>
 
-An unmarked test must finish its setup and call in 2 seconds, or it fails: speed it up or
+An unmarked test must do its setup and call in 3 seconds of CPU time, or it fails: speed it up or
 mark it `slow`. `benchmark` tests need data from outside the repository, such as the
 ActivitySim parity check and the memory ceiling test. `tests/conftest.py` explains the
 tiers.

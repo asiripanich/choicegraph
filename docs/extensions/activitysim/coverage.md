@@ -78,5 +78,5 @@ project's README and `benchmarks/activitysim/results/mtc_full_parity.json`).
   no more often than the zones with size. With few such zones, such as two high
   schools, the few draws move the result: MTC's mean distance to high school is 0.94
   miles sampled and 0.965 choosing among every zone, in both.
-- Trip scheduling ports only the `choose_most_initial` departure mode, not
-  `drop_and_cleanup`, the stop duration and relative modes or logic version 2.
+- Trip scheduling ports the departure mode with `choose_most_initial` (logic version 1, as MTC runs it) and the relative
+  mode (logic version 2, as SANDAG's ABM3 runs it), not `drop_and_cleanup` or the stop duration mode.

@@ -141,4 +141,5 @@ if __name__ == "__main__":
     raw = read_dbf(files["freeflow_links.dbf"])
     links = links_table(raw)
     print(f"{links.height:,} links between {read_dbf(files['freeflow_nodes.dbf']).height:,} nodes")
+    out.parent.mkdir(parents=True, exist_ok=True)
     links.write_parquet(out)

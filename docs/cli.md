@@ -26,6 +26,7 @@ $ choicegraph --help
 | [`spec show`](#spec-show) | one spec | prints the joined terms and attributes |
 | [`tables`](#tables) | YAML only | describes every table: its columns, units, ranges, codes and links |
 | [`schema`](#schema) | nothing | writes JSON Schemas so editors check and complete the YAML |
+| [`skills`](#skills) | nothing | puts the agent skills choicegraph ships into a folder an AI agent reads |
 
 ```{raw} html
 :file: _generated/showcase/workflow.html
@@ -157,9 +158,9 @@ those too). A `note:` line names each other thing the runs were told differently
 
 ```console
 $ choicegraph runs
-name     status    started           seconds  peak GB  households  scenario  seed  disk
-base     finished  2026-12-16 09:12  612      6.4      50000       -         0     1.8 GB
-base2    finished  2026-12-16 10:30  598      6.4      50000       -         0     1.8 GB
+name            status    started           seconds  peak GB  sample  scenario        seed  disk
+base            finished  2026-12-16 09:12  612.0    6.4      50000   -               0     1.8 GB
+dearer_driving  finished  2026-12-16 10:30  598.0    6.4      50000   dearer_driving  0     1.8 GB
 ```
 
 One line per run folder of the project (`runs/*/run.json`; a study is one line with its count of runs).
@@ -346,7 +347,7 @@ and load it.
 | `--blocks B` | the number of blocks of households, instead of the one `--workers` or `--memory` picks. Each block loads its share, runs to the end, saves its own files and leaves, after the steps where households meet (shadow pricing, lot capacity) and the steps that touch no household table have run once on everyone. The peak memory is set by the size of a block, not of the region; the choices are the same as in one piece. Without `--workers` one block runs at a time (or as many as `--memory` allows). A [demand and supply loop](models/loops.md) runs the shared and blocks phases again in every pass. [Which option when](workers-memory-chunks.md) |
 | `--option kernels=require` | a model that is asked for a compiled kernel and has none stops the run with an error naming the model and why, instead of falling back to NumPy; for tests and benchmarks |
 | `--option outputs.saved_run=false` | leave the world and the choice log out of the saved run, to save disk |
-| `-q` | no row per step, only the start and the result |
+| `-q`, `--quiet` | no row per step, only the start and the result |
 | `--no-compile` | do not compile the kernels the cache lacks before the steps start; they compile when a step first needs them. For tests and quick runs on small data. Not with `--from`, which never compiles ahead |
 
 The run's folder (`runs/NAME`, or `--out`) holds `run.json`, `run.log` (what the run printed, every step of every block, and the traceback when it failed), the world, the choice log and each package's
@@ -571,8 +572,9 @@ $ choicegraph skills install --user             # into ~/.claude/skills, for eve
 $ choicegraph skills list my_city
 ```
 
-Copies the agent skills this version of choicegraph ships (the skill for writing specs, and any later ones)
-into a folder an agent reads them from. The folder is `.claude/skills` of the project given (default: the
+Copies the agent skills this version of choicegraph ships into a folder an agent reads them from: `choicegraph-projects`
+(set up and run a project), `choicegraph-specs` (write or change a model), `choicegraph-own-step` (add a step, a summary
+or a kind of your own) and `choicegraph-import-activitysim` (bring ActivitySim configs over). The folder is `.claude/skills` of the project given (default: the
 current folder), of your user (`--user`), or any folder (`--dir DIR`). Each copy is stamped in its SKILL.md
 with the version that wrote it, and replaces an older copy of the same name; other skills in the folder stay.
 
