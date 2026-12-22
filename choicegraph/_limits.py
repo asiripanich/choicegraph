@@ -25,11 +25,11 @@ def raise_open_file_limit() -> int | None:
     """Raise the soft open-file limit toward the hard limit and return the soft limit in force.
 
     Never lowers the limit. Returns None where the platform has no such limit."""
-    import resource
-
     limits = _limits()
     if limits is None:
         return None
+    import resource  # after the check: Windows has no such module
+
     soft, hard = limits
     inf = resource.RLIM_INFINITY
     if soft == inf or (hard != inf and soft >= hard):

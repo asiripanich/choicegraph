@@ -15,7 +15,7 @@ myregion/
     steps.py                   your Python
 ```
 
-The files below are the ones in [`examples/own_code`](https://cg.amarin.dev/examples.html#own_code), a project that runs
+The files below are the ones in [`examples/own_code`](https://cg.amarin.dev/stable/examples.html#own_code), a project that runs
 the MTC models and adds its own code to them. The page quotes them from the example, so what you read is what
 is tested.
 
@@ -182,7 +182,7 @@ KINDS = {
 On the MTC starter with 500 households, the run prints the kind's line: the constant moved from 0 to 1.6820,
 so the probabilities add up to an expected share of 10.00%, and then 55 of the 500 households (11.0%) chose
 to own one. The share drawn is the share expected, give or take the noise of drawing: about 1.3 points at
-500 households. [The example](https://cg.amarin.dev/examples.html#own_code) shows the whole output.
+500 households. [The example](https://cg.amarin.dev/stable/examples.html#own_code) shows the whole output.
 
 <details>
 <summary>Why the step sits before the long-term models</summary>
@@ -234,4 +234,4 @@ describes both.
 
 ## Try it
 
-[Examples](https://cg.amarin.dev/examples.html#own_code) says how to run `examples/own_code` and what you should see.
+[Examples](https://cg.amarin.dev/stable/examples.html#own_code) says how to run `examples/own_code` and what you should see.

@@ -39,7 +39,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
 SKILLS = ROOT / "choicegraph" / "skills"
-SITE = "https://cg.amarin.dev/"
+SITE = "https://cg.amarin.dev/stable/"
 
 # skill -> {its reference page: the docs page it is copied from}
 PAGES: dict[str, dict[str, str]] = {
@@ -81,7 +81,7 @@ ADMONITIONS = ("note", "important")
 
 
 def _site_url(docs_path: str, anchor: str) -> str:
-    """The address of a docs page or picture on the site: models/spec.md -> https://cg.amarin.dev/models/spec.html."""
+    """The address of a docs page or picture on the site: models/spec.md -> https://cg.amarin.dev/stable/models/spec.html."""
     if not (DOCS / docs_path).is_file():
         raise SystemExit(f"a docs link points at {docs_path}, which is not a page under docs/")
     if not docs_path.endswith(".md"):  # a picture: Sphinx copies it to _images/ under its own name
