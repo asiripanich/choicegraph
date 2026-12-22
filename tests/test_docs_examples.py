@@ -34,7 +34,7 @@ def test_docs_spec_loads(path: Path, raw: dict) -> None:
         parse_entity_choice(raw)
     else:
         try:
-            parse_spec(raw, base=path.parent)
+            parse_spec(raw, find=lambda name: path.parent / name)
         except SpecError as error:
             # the CSV of a probabilities: table is not beside the docs page
             if not ("probabilities.table" in str(error) and str(error).endswith("not found")):

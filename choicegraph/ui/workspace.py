@@ -21,7 +21,7 @@ from typing import TYPE_CHECKING, Any
 import yaml
 
 from .._yaml import NOT_YAML, load_yaml
-from ..spec import SpecError
+from ..spec import SpecError, named_file
 from ..yaml_lines import key_lines
 from .edits import Change, EditError, Session, change
 from .files import plain, read
@@ -267,7 +267,8 @@ class Workspace:
             return out
         spec = Path(step.target)
         own = read_model(spec, lambda name: _coefficients(pkg, spec, name), self._shown(spec))
-        files = {spec.name: spec, **{name: _named(pkg, spec, name) for name in own.related}}
+        folders = tuple(pkg.roots)  # a run looks in all of them, so a project may hold its own copy of one spec only
+        files = {spec.name: spec, **{name: named_file(spec, name, folders) for name in own.related}}
         if (file or spec.name) not in files:
             return {**out, "error": f"{step_id} reads no spec {file}"}
         wanted = files[file or spec.name]
@@ -324,7 +325,7 @@ class Workspace:
 
             if file not in read_model(own, lambda name: None, "").related:
                 raise EditError(f"{step_id} reads no spec {file}")
-            spec = _named(pkg, own, file)
+            spec = named_file(own, file, tuple(pkg.roots))
         raw = yaml.safe_load(plain(read(spec))) or {}
         name = raw.get("coefficients") if isinstance(raw, dict) else None
         return pkg, spec, (_coefficients(pkg, spec, name) if isinstance(name, str) else None)
@@ -834,27 +835,11 @@ def _changed_rows(pkg, spec: Path, name: str) -> Path | None:
     return None if found is None else Path(found)
 
 
-def _named(pkg, spec: Path, name: str) -> Path:
-    """The spec that `spec` names under sample: or logsums:, as a run finds it: in the nearest of the package's
-    folders that has it, so a project may hold its own copy of one of them and read the others from its starter."""
-    try:
-        found = pkg.find(pkg.relative(spec).parent / name)
-    except SpecError:
-        found = None
-    return (spec.parent / name if found is None else Path(found)).resolve()
-
-
 def _coefficients(pkg, spec: Path, name: str) -> Path | None:
-    """The coefficients CSV a run reads for the spec: the nearest folder of the package with the same relative
-    path (core.project._overlay_coefficients), else the one beside the spec."""
-    try:
-        found = pkg.find(pkg.relative(spec).parent / Path(name).name)
-    except SpecError:
-        found = None
-    if found is not None:
-        return _changed_rows(pkg, spec, name) or Path(found)
-    beside = spec.parent / name
-    return beside if beside.exists() else None
+    """The coefficients CSV a run reads for the spec: the one with the rows project.yaml changes, else the nearest
+    folder's of the package."""
+    found = _changed_rows(pkg, spec, name) or named_file(spec, name, tuple(pkg.roots))
+    return found if found.exists() else None
 
 
 def _feeds(graph, node_id: str, names: dict[str, str]) -> dict:

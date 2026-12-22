@@ -458,19 +458,25 @@ def cmd_explain(args) -> int:
 
 
 def _load_spec_in_project(path):
-    """The spec at path, reading the constants (c.name) of the project it sits in: the nearest folder above it with a
-    project.yaml. A spec outside any project loads on its own."""
+    """The spec at path, reading the constants (c.name) of the project it sits in, the nearest folder above it with a
+    project.yaml, and the files it names from the folders of its package, as a run does. A spec outside any project
+    loads on its own."""
     from pathlib import Path
 
     from .core.choice import overlay_constants
+    from .core.extensions import package_roots
     from .core.project_decl import ProjectDecl
     from .spec import load_spec
 
-    spec = load_spec(path)
-    for folder in Path(path).resolve().parents:
-        if (folder / "project.yaml").exists():
-            overlay_constants(spec, ProjectDecl.load(folder).constants)
-            break
+    path = Path(path).resolve()
+    home = next((f for f in path.parents if (f / "project.yaml").exists()), None)
+    if home is None:
+        return load_spec(path)
+    project = ProjectDecl.load(home)
+    inside = path.relative_to(home).parts
+    in_package = len(inside) > 2 and inside[0] == "packages"
+    spec = load_spec(path, folders=tuple(package_roots(project.folders, inside[1])) if in_package else ())
+    overlay_constants(spec, project.constants)
     return spec
 
 

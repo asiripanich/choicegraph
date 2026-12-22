@@ -83,6 +83,15 @@ can change between releases, and no compatibility shims are kept.
 - `cg.model(...)` works on `non_mandatory_tour_scheduling` of a finished run that has joint tours, and `terms()` on a
   model with many terms: both stopped with an error from Polars.
 
+### Fixed
+
+- A project that extends another can copy one spec: the files it names (`coefficients:`, `sample:`, `logsums:`, `files:`, a
+  probabilities table) are looked up in the project's folder, then in its parents'. They were looked for beside the copy
+  only, so the step did not load; and a project's own copy of a sample or logsum spec was left unread when the spec that
+  names it was the parent's. `choicegraph spec show` and `coefficients` look them up too.
+- `choicegraph lint` reports a column read through a link the choosers do not have (`hh.cars` where the link is `household`)
+  and names the one to write. Lint passed it, and the run stopped at that step.
+
 ## 0.1.0 (2026-12-18)
 
 First release on PyPI. A run is one year: one state of every table, no history.
