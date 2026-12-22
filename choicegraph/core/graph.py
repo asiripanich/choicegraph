@@ -190,7 +190,7 @@ def _kind(g: SystemGraph, where: str, step: StepDecl) -> dict[str, dict[str, lis
     try:  # its settings first: with a bad one, what it touches would only say the same less plainly
         kind.refuse(step.options["kind"], model, kind_options(step.options))
     except SpecError as exc:
-        g.problems.append(f"{where} {step.label}: {exc}")
+        g.report(f"{where} {step.label}: {exc}")
         return says
     for side in says:
         try:
@@ -768,7 +768,7 @@ def _add_step(
             elif isinstance(model, ChoiceModel):
                 Solve.of_model_step(step.options, model)
         except SpecError as exc:
-            g.problems.append(f"{where} {step.label}: {exc}")
+            g.report(f"{where} {step.label}: {exc}")
 
     parts = [model, getattr(model, "spec", None)]
     parts += model.parts() if isinstance(model, ExtensionModel) else []
