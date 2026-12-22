@@ -36,7 +36,7 @@ and `inputs:` in `project.yaml` names the file (Parquet or CSV):
 
 ```yaml
 inputs:
-  links: {file: inputs/network/links.parquet}
+  links: {file: network/links}
 ```
 
 A run on some of a network's zones adds an adapter that calls `clip_links(table, zones=,
@@ -47,35 +47,40 @@ through a zone (`examples/mtc_small/adapters.py`).
 ## The assignment step
 
 The project has a package of its own for the roads, `packages/aequilibrae/`, and lists the
-extension's steps in it with `use:`. The extension's `aequilibrae.assign` loads a matrices step
+extension's steps in it by name. The extension's `aequilibrae.assign` loads a matrices step
 onto the links, and `aequilibrae.free_flow` is the same step with no trips, for the skims of
 the empty roads. There is no Python to write, and no `reads:` or `writes:`: the step reads
 `links` and `od_matrices.<matrices>`, and writes one skim for each name a class gives under `skims:`.
 
 ```yaml
 # packages/aequilibrae/package.yaml
-package: aequilibrae
 steps:
-  - stage: assign
-    od_matrices:                         # the trips of the classes that drive, summed in the loop
-      name: demand
-      from: tours
-      mode: tour_mode
-      origin: home_zone
-      destination: dest_zone
-      period: period
-      classes: models/classes.yaml#classes
-  - use: aequilibrae.assign
-    with:
-      matrices: demand
-      periods: {AM: 2, PM: 3}              # the skims' periods, and how many hours each lasts
-      links: {time: free_flow_time, capacity: capacity, distance: distance}   # minutes, vehicles an hour; distance optional
-      bpr: {alpha: 0.15, beta: 4}          # numbers, or columns of links
-      classes: models/classes.yaml#classes        # or the classes written out here
-      algorithm: bfw
-      gap: 1.0e-4
-      max_iterations: 500
-      cores: 4
+  assign: [demand, assign]
+```
+
+```yaml
+# packages/aequilibrae/models/demand.yaml: the trips of the classes that drive, summed in the loop
+od_matrices:
+  from: tours
+  mode: tour_mode
+  origin: home_zone
+  destination: dest_zone
+  period: period
+  classes: classes.yaml#classes
+```
+
+```yaml
+# packages/aequilibrae/models/assign.yaml: the assignment
+with:
+  matrices: demand
+  periods: {AM: 2, PM: 3}              # the skims' periods, and how many hours each lasts
+  links: {time: free_flow_time, capacity: capacity, distance: distance}   # minutes, vehicles an hour; distance optional
+  bpr: {alpha: 0.15, beta: 4}          # numbers, or columns of links
+  classes: classes.yaml#classes        # or the classes written out here
+  algorithm: bfw
+  gap: 1.0e-4
+  max_iterations: 500
+  cores: 4
 ```
 
 ```yaml
@@ -88,7 +93,8 @@ classes:
 ```
 
 and project.yaml puts the step where it belongs in the loop (`steps: [travel, aequilibrae.assign]`,
-[loops](../models/loops.md)). `aequilibrae.free_flow` takes the same `with:` but no `matrices:` or `scale:`.
+[loops](../models/loops.md)). `aequilibrae.free_flow` takes the same `with:` but no `matrices:` or `scale:`,
+so a package with both steps writes the settings once and has the other step start from them, `like: free_flow`.
 
 | setting | what it is |
 | --- | --- |
@@ -122,21 +128,21 @@ roads as it just assigned them, and writes the transit skims into the same skim 
 read one version at a time, so the two always come from the same pass):
 
 ```yaml
-  - use: aequilibrae.assign
-    with:
-      # ... the road settings
-      transit:
-        classes: models/classes.yaml#transit   # each class: the line types it rides, and its skims
-        walk:
-          speed: 3
-          access: 0.75     # miles to a stop
-          transfer: 0.75
-          access_by_type: {heavy_rail: 1.1}   # farther to a stop of these line types
-        wait: 0.5          # the share of the headway a rider waits on average
-        per_minute: 100    # the skims' units a minute (MTC's are hundredths); boardings are counts
-        ride_share: 0.4    # an `in_vehicle on` time counts where this many boardings a rider are on those lines
-        key_within: 3      # or where riding a class's key lines alone feels at most 3 minutes slower
-        perceived: {walk: 2, wait: 2, transfer: 5}   # how minutes feel when riders pick a strategy
+# packages/aequilibrae/models/assign.yaml
+with:
+  # ... the road settings
+  transit:
+    classes: classes.yaml#transit   # each class: the line types it rides, and its skims
+    walk:
+      speed: 3
+      access: 0.75     # miles to a stop
+      transfer: 0.75
+      access_by_type: {heavy_rail: 1.1}   # farther to a stop of these line types
+    wait: 0.5          # the share of the headway a rider waits on average
+    per_minute: 100    # the skims' units a minute (MTC's are hundredths); boardings are counts
+    ride_share: 0.4    # an `in_vehicle on` time counts where this many boardings a rider are on those lines
+    key_within: 3      # or where riding a class's key lines alone feels at most 3 minutes slower
+    perceived: {walk: 2, wait: 2, transfer: 5}   # how minutes feel when riders pick a strategy
 ```
 
 ```yaml
@@ -190,25 +196,33 @@ writes no skims and needs to run only once, after the loop, on its last trips. W
 streets take the times of the package's last road assignment (its `links.parquet`), as the skims did:
 
 ```yaml
-# packages/aequilibrae/package.yaml, after the road steps
-  - stage: transit
-    od_matrices:                         # the trips of the classes that ride, summed after the loop
-      name: transit_trips
-      from: trips
-      mode_column: trip_mode
-      origin: origin
-      destination: destination
-      period: depart_period
-      classes: models/classes.yaml#transit
-  - use: aequilibrae.transit_assign
-    with:
-      matrices: transit_trips
-      periods: [AM, MD, PM]                # a line runs in a period when its headway_<period> is above 0
-      classes: models/classes.yaml#transit
-      walk: {speed: 3, access: 0.75, transfer: 0.75}   # miles an hour; the farthest walks to a stop and between stops
-      wait: 0.5                            # the share of the headway a rider waits on average
-      buses: assigned                      # buses on streets: the last road assignment's times
-      cores: 4
+# packages/aequilibrae/package.yaml
+steps:
+  assign: [demand, assign]
+  transit: [transit_trips, transit_assign]
+```
+
+```yaml
+# packages/aequilibrae/models/transit_trips.yaml: the trips of the classes that ride, summed after the loop
+od_matrices:
+  from: trips
+  mode_column: trip_mode
+  origin: origin
+  destination: destination
+  period: depart_period
+  classes: classes.yaml#transit
+```
+
+```yaml
+# packages/aequilibrae/models/transit_assign.yaml
+with:
+  matrices: transit_trips
+  periods: [AM, MD, PM]                # a line runs in a period when its headway_<period> is above 0
+  classes: classes.yaml#transit
+  walk: {speed: 3, access: 0.75, transfer: 0.75}   # miles an hour; the farthest walks to a stop and between stops
+  wait: 0.5                            # the share of the headway a rider waits on average
+  buses: assigned                      # buses on streets: the last road assignment's times
+  cores: 4
 ```
 
 ```yaml

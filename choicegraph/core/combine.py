@@ -24,7 +24,7 @@ from . import runs
 from .blocks import BLOCKS, COMBINE, Plan, block_folder, shared_folders
 from .contract import contract
 from .decl import Declarations, OD_MATRICES, StepDecl
-from .extensions import find_step, joins_blocks
+from .steps import ShippedStep
 from .layout import Layout
 from .matrices import OdMatrices
 from .merge import merge, merge_skipped, merge_steps, read_steps
@@ -173,7 +173,7 @@ def _finish(
     from .project import Project
     from .project_decl import ProjectDecl
 
-    decl = ProjectDecl.load(job.project, flow=job.flow, scenario=job.scenario)
+    decl = ProjectDecl.load(job.project, flow=job.flow, scenario=job.scenario, seed=job.seed)
     declarations = decl.declarations(job.packages)
     user = job.extra["options"]
     outputs = Project(decl, job.packages, build=False, **user).outputs  # as the user set them, not as the blocks ran
@@ -237,9 +237,10 @@ def _finish(
     if saving:
         for planned in plan.in_phase(BLOCKS):
             step = loaded.packages[planned.package].steps[planned.index]
-            joiner = find_step(step.options["use"]).join if joins_blocks(step) else None  # type: ignore[union-attr]
-            if joiner is not None:
-                joiner(step.options["with"], saves, folder, partitioned_entities(declarations), planned.package)
+            if isinstance(step, ShippedStep) and step.shipped.join is not None:
+                step.shipped.join(
+                    step.options["with"], saves, folder, partitioned_entities(declarations), planned.package
+                )
         project.write_results(folder, sums)
         meta["saved_run"] = outputs.saved_run
         (folder / "run.json").write_text(json.dumps(meta, indent=1, default=str))

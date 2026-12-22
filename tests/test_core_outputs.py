@@ -1,5 +1,5 @@
 """outputs: in project.yaml (whether a run keeps the world and the choice log), and the tables a run writes, a step of
-the run (`use: activitysim.write_tables`): chunked, in ActivitySim's names, and joined from the blocks of a run in blocks."""
+the run (`write_tables`): chunked, in ActivitySim's names, and joined from the blocks of a run in blocks."""
 
 from pathlib import Path
 
@@ -401,8 +401,8 @@ def test_the_starters_write_their_output_tables_as_a_step(starter, files):
     )
     assert {t["file"] for t in tables.values()} == {f"final_{name}" for name in files}
     assert describe(start).problems == [], describe(start).problems
-    package = (start / "packages" / "activitysim" / "package.yaml").read_text()
-    assert "use: activitysim.write_tables" in package
+    package = load_yaml((start / "packages" / "activitysim" / "package.yaml").read_text())
+    assert package["steps"]["outputs"][-1] == "write_tables"
 
 
 @pytest.mark.slow

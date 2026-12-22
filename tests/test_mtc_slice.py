@@ -23,7 +23,7 @@ FINAL = ("final_households", "final_persons", "final_tours", "final_trips")
 
 
 def _run(project: Path, data: Path, *args: str) -> None:
-    assert cli(["run", str(project), "--option", f"data_dir={data}", "--no-compile", *args]) in (0, None)
+    assert cli(["run", str(project), "--inputs", str(data), "--no-compile", *args]) in (0, None)
 
 
 def _final(project: Path, name: str) -> pl.DataFrame:
@@ -113,22 +113,12 @@ def test_the_loop_runs_a_pass_on_the_slice(data, tmp_path, blocks):
     text = (project / "project.yaml").read_text()
     assert "max_iterations: 10" in text
     (project / "project.yaml").write_text(text.replace("max_iterations: 10", "max_iterations: 1"))
-    links = tmp_path / "links.parquet"
-    toy_roads().write_parquet(links)
+    network = data / "network"
+    network.mkdir(exist_ok=True)
     segments, walks = toy_transit()
-    segments.write_parquet(tmp_path / "transit_segments.parquet")
-    walks.write_parquet(tmp_path / "walk_links.parquet")
-    _run(
-        project,
-        data,
-        "--option",
-        f"links={links}",
-        "--option",
-        f"transit_segments={tmp_path / 'transit_segments.parquet'}",
-        "--option",
-        f"walk_links={tmp_path / 'walk_links.parquet'}",
-        *(("--blocks", str(blocks)) if blocks > 1 else ()),
-    )
+    for name, table in (("links", toy_roads()), ("transit_segments", segments), ("walk_links", walks)):
+        table.write_parquet(network / f"{name}.parquet")
+    _run(project, data, *(("--blocks", str(blocks)) if blocks > 1 else ()))
     bins = project / "runs/base/outputs/activitysim/summaries/non_motorized_trip_distance_bins.csv"
     on_foot = _final(project, "final_trips").filter(pl.col("major_trip_mode") == "Non-Motorized")
     assert on_foot.height and pl.read_csv(bins)["count"].sum() == on_foot.height

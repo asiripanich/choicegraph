@@ -60,22 +60,28 @@ SAMPLE = SAMPLE.replace("model: workplace_location\n", "model: workplace_locatio
 )
 
 
+def solved(spec, solve):
+    """The spec with how its shadow prices are found, "method: ctramp, max_iterations: 8", in its shadow_pricing: block."""
+    lines = "".join(f"  {line}\n" for line in solve.split(", "))
+    return spec.replace("shadow_pricing:\n", "shadow_pricing:\n" + lines)
+
+
 def shadow_project(tmp_path, method):
     pkg = tmp_path / "packages" / "work"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("packages: [work]\nseed: 3\ndata: data.py:build\nrun: [work]\n")
+    (tmp_path / "project.yaml").write_text("seed: 3\ndata: data.py:build\nrun: [work]\n")
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
-    (pkg / "models" / "workplace_location.yaml").write_text(SPEC)
     (pkg / "models" / "workplace_location_sample.yaml").write_text(SAMPLE)
     (pkg / "models" / "workplace_location.csv").write_text("name,index,value\npull,,1.5\n")
     if method == "expected":  # the core's method, on a step of the core's
         step = "  - model: models/workplace_location.yaml\n    link: workplace_zone_id\n"
-        step += "    with: {shadow_pricing: {method: expected}}\n"
+        solve = "method: expected"
     else:
         step = "  - use: activitysim.workplace_location\n    spec: models/workplace_location.yaml\n"
-        step += f"    with: {{shadow_pricing: {{method: {method}, max_iterations: 8, target_threshold: 0}}}}\n"
+        solve = f"method: {method}, max_iterations: 8, target_threshold: 0"
     (pkg / "package.yaml").write_text(f"package: work\nsteps:\n{step}")
+    (pkg / "models" / "workplace_location.yaml").write_text(solved(SPEC, solve))
     return tmp_path
 
 

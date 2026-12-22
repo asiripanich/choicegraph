@@ -9,20 +9,19 @@ models themselves come from the activitysim extension.
 
 | File | What it holds |
 |---|---|
-| `project.yaml` | Packages, seed, where the input data is and which skims to use |
-| `project.yaml` `inputs:` | Which of the land use, household and person CSV files fills which table |
+| `project.yaml` | What runs, the two skim stores, and under `inputs:` which of the land use, household and person CSV files fills which table |
 | `constants.yaml` | The taxi and ride-hail fares the mode choice specs read as `c.name` |
-| `adapters.py` | Writes the skims between large zones and between pairs of small zones, picks the households a run uses, and makes the NAICS code |
+| `adapters.py` | Writes the skims between large zones and between pairs of small zones, and makes the NAICS code |
 | `packages/activitysim/entities.yaml` | SANDAG's columns, and its annotate steps as derived columns; it adds to the extension's tables (keys and links) |
-| `packages/activitysim/package.yaml` | The models to run, in order |
-| `packages/activitysim/models/` | One YAML spec and one coefficients CSV per model |
+| `packages/activitysim/package.yaml` | The names of the models to run, in order |
+| `packages/activitysim/models/` | One YAML file (the step's settings and the spec) and one coefficients CSV per model |
 
 ## Run it
 
 ```
 git clone https://github.com/ActivitySim/sandag-abm3-example /tmp/sandag
 git -C /tmp/sandag checkout 68b23d4
-choicegraph run choicegraph/extensions/activitysim/projects/sandag --option data_dir=/tmp/sandag/data
+choicegraph run choicegraph/extensions/activitysim/projects/sandag --inputs /tmp/sandag/data
 ```
 
 ## Two zone systems
@@ -114,7 +113,7 @@ trip mode choice and the matrices both read.
 The matrices count the households the run has. ABM3 divides by `sample_rate`, the share its run drew of the
 sample; `households: <n>` here takes the first n households and does not expand them.
 
-On the first 50,000 households of the sample (`households=50000`; 4 vCPU, 16 GB cloud machine, skims already built) the
+On the first 50,000 households of the sample (`--sample 50000`; 4 vCPU, 16 GB cloud machine, skims already built) the
 project runs every model, through parking location and the trip matrices, in about 4.3 minutes with a peak of 2.4 GB
 (318,000 trips). Trip destination takes the longest (65 s). Summing the trips into matrices and writing the 25 files takes 1.5 seconds and
 adds nothing to the peak. ABM3 has no summarize step, so this is the whole resident model.

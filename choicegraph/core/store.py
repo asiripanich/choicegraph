@@ -43,7 +43,7 @@ from ..rng import RandomStreams
 from ..spec import NAMESPACES, PARAM
 from . import expr as cexpr
 from .catalog import SkimCatalog, SkimSource
-from .decl import WEIGHT, Declarations
+from .decl import WEIGHT, Declarations, EntityDecl
 
 HOUSEHOLDS = "households"  # the entity a run in blocks divides, and a skipped household ends
 
@@ -269,7 +269,7 @@ class World:
         raise DataError(
             "skims are not read through the world: a model reads them through od./do. terms in "
             "its spec, and a python step through step.skims, after naming them under skims: "
-            "in package.yaml"
+            "in its settings"
         )
 
     # ---------------------------------------------------------------- random inputs
@@ -278,6 +278,11 @@ class World:
         time drawn per household). Each key's draw depends only on the project's seed,
         the name and the key, so dropping or adding rows changes no one else's draw."""
         return self._streams.step(f"input.{name}").uniform(np.asarray(keys, np.int64))[:, 0]
+
+    def normal(self, name: str, keys) -> np.ndarray:
+        """Keyed standard normal draws, from two uniform ones (Box-Muller)."""
+        u1, u2 = self.draw(f"{name}_a", keys), self.draw(f"{name}_b", keys)
+        return np.sqrt(-2 * np.log(u1)) * np.cos(2 * np.pi * u2)
 
     def in_slice(self, keys) -> np.ndarray:
         """Which of these household keys belong to this world's share of the households (all of them
@@ -294,7 +299,7 @@ class World:
         only this block's share of the households (`sample` of households first, so the
         households a run uses do not depend on the number of blocks):
 
-            hh = world.sample("households", hh, households)   # the project's option
+            hh = world.sample("households", hh, sample)   # the run's sample:
 
         which: None or all (every row); a number (that many rows at random); a share such
         as 10%; or a list of keys (those rows). The rows drawn depend on the project's
@@ -438,13 +443,24 @@ class World:
     def _link_columns(self, name: str) -> list[str]:
         return [link.name for link in self.decl.one_links(name)]
 
+    def _drawn(self, e: EntityDecl, df: pl.DataFrame) -> pl.DataFrame:
+        """`df` with the columns declared with draw: that it lacks: a uniform or standard normal draw per row."""
+        lacks = {a: c.draw for a, c in e.attrs.items() if c.draw is not None and a not in df.columns}
+        if not lacks or e.key not in df.columns:
+            return df
+        keys = df[e.key].cast(pl.Int64)
+        return df.with_columns(
+            pl.Series(a, self.normal(name, keys) if how == "normal" else self.draw(name, keys))
+            for a, (how, name) in lacks.items()
+        )
+
     def add(self, name: str, df: pl.DataFrame) -> None:
         """New entities. Rows added again replace the earlier ones, with their links (the
         links to them from other tables go too): a step that runs again (a loop's next
         iteration, a re-run) makes the same rows with the same keys. The new rows go last,
         and their one-target links are null until `link` sets them."""
         e = self._entity(name)
-        df = self._conform(name, df, partial=False)
+        df = self._conform(name, self._drawn(e, df), partial=False)
         df = df.with_columns([pl.lit(None, pl.Int64).alias(c) for c in self._link_columns(name)])
         current = self._rows.get(name)
         current, df = _same_weight(current, df)

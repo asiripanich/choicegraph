@@ -1,4 +1,4 @@
-"""inputs: in project.yaml: which file fills which table, renames, draws, samples, links and adapters."""
+"""inputs: in project.yaml: which file fills which table, renames, links and adapters; draws and the sample."""
 
 import numpy as np
 import polars as pl
@@ -14,7 +14,7 @@ entities:
   zones: {key: zone_id, attrs: [area]}
   households:
     key: household_id
-    attrs: [income, noise, choice]
+    attrs: {income: , noise: {type: float, draw: {normal: noise}}, choice: }
     links: {home_zone: {to: zones}}
   persons:
     key: person_id
@@ -24,17 +24,14 @@ entities:
 """
 INPUTS = """
 inputs:
-  zones: {file: "{data}/zones", rename: {TAZ: zone_id}}
+  zones: {file: zones, rename: {TAZ: zone_id}}
   households:
-    file: "{data}/households"
+    file: households
     rename: {HHID: household_id, TAZ: home_zone, INC: income}
-    draw: {noise: {normal: noise}}
-    sample: "{households}"
   persons:
-    file: "{data}/persons"
+    file: persons
     rename: {PERID: person_id}
-    links: {household: household_id}
-  alts: {file: "{data}/alts.csv", comment: "#", number_rows: true}
+  alts: {file: alts.csv, comment: "#", number_rows: true}
 """
 N = 200
 
@@ -51,12 +48,12 @@ steps:
 STEPS_PY = "def use(step):\n    pass\n\n\ndef after(step):\n    pass\n"
 
 
-def project(tmp_path, inputs=INPUTS, options="data: inputs\n  households: null", steps=STEPS):
+def project(tmp_path, inputs=INPUTS, more="", steps=STEPS):
     (tmp_path / "packages" / "base").mkdir(parents=True, exist_ok=True)
     (tmp_path / "packages" / "base" / "entities.yaml").write_text(ENTITIES)
     (tmp_path / "packages" / "base" / "package.yaml").write_text(steps)
     (tmp_path / "packages" / "base" / "steps.py").write_text(STEPS_PY)
-    (tmp_path / "project.yaml").write_text(f"packages: [base]\nseed: 3\n{inputs}options:\n  {options}\n")
+    (tmp_path / "project.yaml").write_text(f"run: [base]\nseed: 3\n{inputs}{more}")
     folder = tmp_path / "inputs"
     folder.mkdir(exist_ok=True)
     pl.DataFrame({"TAZ": [1, 2, 3], "area": [1.0, 2.0, 3.0], "extra": [0, 0, 0]}).write_csv(folder / "zones.csv")
@@ -90,28 +87,58 @@ def test_tables_links_renames_draws_and_numbered_rows(tmp_path):
 
 
 def test_a_sample_of_households_takes_its_persons_along(tmp_path):
-    cg = choicegraph.open(project(tmp_path), households=20)
+    cg = choicegraph.open(project(tmp_path), sample=20)
     hh, per = rows(cg, "households"), rows(cg, "persons")
     assert hh.height == 20 and per.height == 40
     assert set(per["household"].to_list()) == set(hh["household_id"].to_list())
     assert cg.sample_rate("persons") == 0.1
-    again = choicegraph.open(tmp_path, households=20)
+    again = choicegraph.open(tmp_path, sample=20)
     assert rows(again, "households")["household_id"].to_list() == hh["household_id"].to_list()
+
+
+def test_a_sample_is_a_key_of_project_yaml_and_may_be_a_file_of_ids(tmp_path):
+    project(tmp_path, more="sample: 10%\n")
+    drawn = rows(choicegraph.open(tmp_path), "households")["household_id"].to_list()
+    assert 0 < len(drawn) < N / 4
+    assert rows(choicegraph.open(tmp_path, sample=None), "households").height == N  # the run's own word wins
+    pl.DataFrame({"household_id": [4, 9]}).write_csv(tmp_path / "inputs" / "mine.csv")
+    project(tmp_path, more="sample: mine.csv\n")
+    cg = choicegraph.open(tmp_path)
+    assert rows(cg, "households")["household_id"].to_list() == [4, 9] and rows(cg, "persons").height == 4
+    pl.DataFrame({"id": [4]}).write_csv(tmp_path / "inputs" / "mine.csv")
+    with pytest.raises(DataError, match="mine.csv has no column 'household_id'; it has id"):
+        choicegraph.open(tmp_path)
+
+
+def test_the_files_may_be_in_another_folder(tmp_path):
+    project(tmp_path)
+    (tmp_path / "inputs").rename(tmp_path / "elsewhere")
+    assert rows(choicegraph.open(tmp_path, inputs=str(tmp_path / "elsewhere")), "households").height == N
+
+
+@pytest.mark.parametrize(
+    "key, says",
+    [("sample: 5", "set once, at the top of project.yaml"), ("draw: {noise: {normal: n}}", "in entities.yaml")],
+)
+def test_keys_that_moved_say_where(tmp_path, key, says):
+    bad = INPUTS.replace("    file: households\n", f"    file: households\n    {key}\n")
+    with pytest.raises(SpecError, match=says):
+        choicegraph.open(project(tmp_path, bad))
 
 
 def test_a_draw_does_not_depend_on_the_sample(tmp_path):
     whole = rows(choicegraph.open(project(tmp_path)), "households")
-    some = rows(choicegraph.open(tmp_path, households=20), "households")
+    some = rows(choicegraph.open(tmp_path, sample=20), "households")
     both = some.join(whole, on="household_id", suffix="_all")
     assert both["noise"].to_list() == both["noise_all"].to_list()
 
 
 def test_an_adapter_makes_the_table(tmp_path):
     adapted = INPUTS.replace(
-        "    links: {household: household_id}\n",
-        '    links: {household: household_id}\n    python: adapters.py:adults\n    args: {above: "{limit}"}\n',
+        "    rename: {PERID: person_id}\n",
+        '    rename: {PERID: person_id}\n    python: adapters.py:adults\n    args: {above: "{limit}"}\n',
     )
-    project(tmp_path, adapted, "data: inputs\n  households: null\n  limit: 30")
+    project(tmp_path, adapted, "options: {limit: 30}\n")
     (tmp_path / "adapters.py").write_text(
         "def adults(world, table, above, project):\n"
         "    assert (project / 'project.yaml').exists()\n"
@@ -123,7 +150,7 @@ def test_an_adapter_makes_the_table(tmp_path):
 
 
 def test_lint_reports_names_that_cannot_be_right(tmp_path):
-    bad = INPUTS.replace("links: {household: household_id}", "links: {housewhold: household_id}").replace(
+    bad = INPUTS.replace("rename: {PERID: person_id}", "links: {housewhold: household_id}").replace(
         "households:\n", "housholds:\n", 1
     )
     problems = describe(project(tmp_path, bad), None, None).problems
@@ -138,7 +165,7 @@ def test_a_mistyped_key_is_named(tmp_path):
 
 def test_a_missing_option_or_file_or_column_says_so(tmp_path):
     with pytest.raises(SpecError, match="options \\['data'\\]"):
-        choicegraph.open(project(tmp_path, options="households: null"))
+        choicegraph.open(project(tmp_path, INPUTS.replace("file: zones", "file: '{data}/zones'")))
     with pytest.raises(DataError, match="no columns \\['NOPE'\\] to rename"):
         choicegraph.open(project(tmp_path, INPUTS.replace("TAZ: zone_id", "NOPE: zone_id")))
     (tmp_path / "inputs" / "zones.csv").unlink()

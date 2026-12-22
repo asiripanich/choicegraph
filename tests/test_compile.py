@@ -307,7 +307,7 @@ def test_a_run_compiles_the_missing_kernels_before_its_steps(monkeypatch, capsys
 
     asked = []
     monkeypatch.setattr(compile_kernels, "start", lambda project, processes=None: asked.append(project) or _Ahead())
-    options = ["--option", "households=20", "--option", "firms=10", "-q"]
+    options = ["--option", "households=20", "--option", "firms=10", "-q", "--no-save"]  # other tests copy the city
     assert cli(["run", str(CITY), *options]) == 0
     out = capsys.readouterr().out
     assert len(asked) == 1  # one project, made to plan from
@@ -323,7 +323,7 @@ def test_a_run_goes_on_when_it_cannot_tell_which_kernels_are_missing(monkeypatch
         raise OSError("no cache folder")
 
     monkeypatch.setattr(compile_kernels, "start", broken)
-    assert cli(["run", str(CITY), "--option", "households=20", "--option", "firms=10", "-q"]) == 0
+    assert cli(["run", str(CITY), "--option", "households=20", "--option", "firms=10", "-q", "--no-save"]) == 0
     out = capsys.readouterr().out
     assert "not compiled ahead of the run (OSError: no cache folder)" in out and "running " in out
 

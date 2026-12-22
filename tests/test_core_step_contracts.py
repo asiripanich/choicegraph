@@ -6,8 +6,9 @@ import pytest
 import choicegraph
 from citydata import CITY, copy_city
 from choicegraph.core.contract import contract
-from choicegraph.core.decl import StepDecl, load_package
+from choicegraph.core.decl import load_package
 from choicegraph.core.graph import describe
+from choicegraph.core.steps import PythonStep
 from choicegraph.spec import SpecError
 
 
@@ -102,7 +103,7 @@ def test_names_must_fit_the_declarations(tmp_path):
 
 def test_a_measure_of_another_package_is_not_written(tmp_path):
     decl = choicegraph.open(project(tmp_path, "renumber", "[tours]", "[tours.period]"), households=10).declarations
-    step = StepDecl("landuse", "python", "steps.f", {"reads": [], "writes": ["travel.logsum"]})
+    step = PythonStep("landuse", "steps.f", {"reads": [], "writes": ["travel.logsum"]})
     _, problems = contract(decl, step, "x")
     assert any("publishes only its own" in p for p in problems)
 

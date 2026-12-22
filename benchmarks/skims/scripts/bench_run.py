@@ -102,7 +102,7 @@ def available() -> tuple[int, int, int]:
 if __name__ == "__main__":
     cli = argparse.ArgumentParser()
     cli.add_argument("projects", nargs="+", type=Path)
-    cli.add_argument("--store", type=Path, required=True)
+    cli.add_argument("--store", type=Path, required=True, help="the skim store: a folder named skims")
     cli.add_argument("--data", type=Path, required=True)
     cli.add_argument("--cache", type=Path, required=True)
     cli.add_argument("--out", type=Path, required=True)
@@ -121,13 +121,13 @@ if __name__ == "__main__":
     for k, project in enumerate(a.projects):
         out = a.out if k == 0 else a.out.with_name(f"{a.out.name}_{k + 1}")
         cmd = [
-            "choicegraph", "run", str(project), "--option", f"data_dir={a.data}", "--option", f"skim_store={a.store}",
+            "choicegraph", "run", str(project), "--inputs", str(a.data), "--skims", str(a.store.parent),
             "--option", "log.reasons=none", "--out", str(out),
         ]  # fmt: skip
         if a.until:
             cmd += ["--until", a.until]
         if a.households:
-            cmd += ["--option", f"households={a.households}"]
+            cmd += ["--sample", str(a.households)]
         log = open(f"{out}.log", "w")
         procs.append((subprocess.Popen(cmd, stdout=log, stderr=subprocess.STDOUT, env=env), out))
     start = time.perf_counter()

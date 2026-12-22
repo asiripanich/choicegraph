@@ -176,6 +176,7 @@ class Job:
     quiet: bool = False
     flow: str | None = None  # the flow of run: the project runs (None: the first one written)
     scenario: str | None = None  # --scenario: the scenario the run applies (core.scenarios)
+    seed: int | None = None  # the seed of the run's draws (None: project.yaml's)
     extra: dict = field(default_factory=dict)
 
 

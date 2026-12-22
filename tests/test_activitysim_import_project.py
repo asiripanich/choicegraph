@@ -83,21 +83,17 @@ def test_the_project_has_inputs_run_order_and_specs(tmp_path):
     out = tmp_path / "out"
     report = import_project([make_configs(tmp_path / "configs")], out, name="small")
     project = yaml.safe_load((out / "project.yaml").read_text())
-    assert project["packages"] == ["activitysim"]
+    assert project["run"] == ["activitysim"]
     assert project["inputs"]["households"]["rename"] == {
         "HHID": "household_id",
         "VEHICL": "auto_ownership_input",  # a model writes auto_ownership, so the file's is its input
         "TAZ": "home_zone_id",
     }
-    assert project["inputs"]["persons"]["links"] == {"household": "household_id"}
+    assert "links" not in project["inputs"]["persons"]  # household_id fills the link household by its name
     assert project["inputs"]["zones"]["rename"] == {"TAZ": "zone_id"}
-    assert project["skims"]["omx"] == "{data_dir}/skims.omx"
+    assert project["skims"] == "skims.omx"
     steps = yaml.safe_load((out / "packages/activitysim/package.yaml").read_text())["steps"]
-    assert steps == [
-        {"use": "activitysim.auto_ownership", "spec": "models/auto_ownership.yaml"},
-        {"use": "activitysim.free_parking", "spec": "models/free_parking.yaml"},
-        {"stage": "outputs", "use": "activitysim.write_tables"},
-    ]
+    assert steps == {"models": ["auto_ownership", "free_parking"], "outputs": ["write_tables"]}
     auto = yaml.safe_load((out / "packages/activitysim/models/auto_ownership.yaml").read_text())
     assert auto["alternatives"] == [0, 1, 2]  # cars0, cars1, cars2: the number of cars
     assert auto["od"] == {"orig": "chooser.home_zone_id"}
@@ -153,7 +149,7 @@ def test_the_first_configs_folder_wins_and_settings_inherit(tmp_path):
     report = import_project([mp, base], out, name="small")
     assert report.rows == []  # the first folder's spec has only the row that converts
     project = yaml.safe_load((out / "project.yaml").read_text())
-    assert project["options"]["households"] is None and project["inputs"]["households"]["sample"] == "{households}"
+    assert "sample" not in project and "options" not in project  # every household
 
 
 def test_the_import_command(tmp_path, capsys):
@@ -254,8 +250,9 @@ def test_output_tables_become_the_write_tables_step(tmp_path):
     report = import_project([configs], out)
     package = out / "packages/activitysim"
     steps = yaml.safe_load((package / "package.yaml").read_text())["steps"]
-    assert steps[-1] == {"stage": "outputs", "use": "activitysim.write_tables", "with": {"format": "csv"}}
+    assert steps["outputs"] == ["write_tables"]
     tables = yaml.safe_load((package / "models/write_tables.yaml").read_text())
+    assert tables.pop("with") == {"format": "csv"}
     assert list(tables) == ["land_use", "households"]
     assert tables["land_use"]["file"] == "out_land_use"
     # ActivitySim's names and order for the columns it knows, then the project's own
@@ -275,16 +272,17 @@ def test_trip_matrices_are_read_from_the_preprocessors_rows(tmp_path):
     out = tmp_path / "out"
     import_project([_with_matrices(tmp_path / "configs")], out)
     package = out / "packages/activitysim"
-    classes = yaml.safe_load((package / "models/trip_matrices.yaml").read_text())["classes"]
-    assert classes == {
+    od = yaml.safe_load((package / "models/trip_matrices.yaml").read_text())
+    assert od["od_matrices"]["period"] == "depart_period"
+    assert od["classes"] == {
         "POOL": {"modes": ["HOV", "TNC"], "occupancy": {"HOV": 3.5, "TNC": 3.5}},
         "RIDE": {"modes": ["PNR"], "where": "outbound"},
         "BACK": {"modes": ["PNR"], "where": "inbound"},
     }
-    od, write, _ = yaml.safe_load((package / "package.yaml").read_text())["steps"][-3:]
-    assert od["stage"] == "outputs" and od["od_matrices"]["period"] == "depart_period"
+    steps = yaml.safe_load((package / "package.yaml").read_text())["steps"]
+    assert steps["outputs"] == ["trip_matrices", "write_trip_matrices", "write_tables"]
+    write = yaml.safe_load((package / "models/write_trip_matrices.yaml").read_text())
     assert write["with"] == {
-        "matrices": "trip_matrices",
         "tables": {"car_{period}.omx": {"POOL": "POOL"}, "bus_{period}.omx": {"RIDE": "RIDE", "BACK": "BACK"}},
         "periods": {"AM": "am", "MD": "md", "NT": "nt"},
         "named": "{table}",

@@ -5,11 +5,11 @@ order, and every spec, coefficients file and constant in it is this project's ow
 
 | File | What it holds |
 |---|---|
-| `project.yaml` | Packages, seed, where the input data is (`inputs:` says which of ActivitySim's land_use, households and persons files) and the skims |
+| `project.yaml` | What runs, the skims, and under `inputs:` which of ActivitySim's land_use, households and persons files fills which table |
 | `constants.yaml` | The fixed numbers the mode choice specs read as `c.name`, with ActivitySim's names: cost per mile, the cost share of shared rides, the walk speed. Change one here (or in a project that `extends:` this one) and no kernel compiles again |
 | `packages/activitysim/entities.yaml` | MTC's columns, and ActivitySim's annotate steps as derived columns; it adds to the extension's tables (keys and links) |
-| `packages/activitysim/package.yaml` | The models to run, in order |
-| `packages/activitysim/models/` | One YAML spec and one coefficients CSV per model, with the alternatives files they use, each named under `files:` in the specs that read it (as ActivitySim keeps them beside its configs). Also the files of the output steps: the final tables, the trip matrices and the summaries |
+| `packages/activitysim/package.yaml` | The names of the models to run, in order |
+| `packages/activitysim/models/` | One YAML file (the step's settings and the spec) and one coefficients CSV per model, with the alternatives files they use, each named under `files:` in the specs that read it (as ActivitySim keeps them beside its configs). Also the files of the output steps: the final tables, the trip matrices and the summaries |
 
 The tables and links (zones, households, persons, tours, `home_zone_id`, `workplace_zone_id` and
 so on) come from the activitysim extension itself.
@@ -24,10 +24,10 @@ cd myregion/inputs
 B=https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data
 curl -fsSLO $B/land_use.csv -O $B/households.csv -O $B/persons.csv -O $B/skims.omx
 cd ..
-choicegraph run . --option households=1000
+choicegraph run . --sample 1000
 ```
 
-The first run makes a float32 skim store from `skims.omx` in `inputs/skims/base/`. The data goes in `inputs/` of your project (the default `data_dir`), or name its folder with `--option data_dir=`.
+The first run makes a float32 skim store from `skims.omx` in `inputs/skims/`. The data goes in `inputs/` of your project, or name its folder with `--inputs FOLDER` (`inputs:` in `local.yaml` keeps it).
 
 Two steps are ActivitySim's write_trip_matrices: trips by mode and
 period in `matrices/trips_<period>.omx` under the run's folder (`choicegraph run

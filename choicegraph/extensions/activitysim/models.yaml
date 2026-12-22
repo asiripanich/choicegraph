@@ -1,8 +1,8 @@
 # ActivitySim's models: what each one is, who chooses and where the choice goes.
-# A project's step uses one by name and gives its own spec and coefficients:
+# A project's package lists one by name and gives its own spec and coefficients:
 #
-#   - use: activitysim.auto_ownership
-#     spec: models/auto_ownership.yaml
+#   steps:
+#     long_term: [auto_ownership]      # models/auto_ownership.yaml and .csv
 #
 # Models are added here as they are ported and checked against ActivitySim 1.6.0;
 # see docs/extensions/activitysim.md for the coverage list.
@@ -17,9 +17,9 @@ models:
   school_location:
     description: >
       Each student's school zone (ActivitySim's school_location), using the tour mode
-      choice logsum of each zone. Sets the school_zone_id link. The step's
-      with: {shadow_pricing: {method: ctramp | daysim | simulation, ...}} runs ActivitySim's
-      shadow pricing against the spec's shadow_pricing block (see location.py).
+      choice logsum of each zone. Sets the school_zone_id link. A
+      method: (ctramp, daysim or simulation) in the spec's shadow_pricing: block runs ActivitySim's
+      shadow pricing (see location.py).
     choosers: persons
     kind: location
     link: school_zone_id
@@ -323,6 +323,7 @@ models:
       timetable (inside: its start and end) and keeps start, end and duration on the tours.
     choosers: tours
   atwork_subtour_mode_choice:
+    spec: tour_mode_choice
     description: >
       Each at-work subtour's main mode (ActivitySim's atwork_subtour_mode_choice), with the
       tour mode choice spec, from the workplace, knowing the work tour's mode.

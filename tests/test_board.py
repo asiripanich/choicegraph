@@ -12,10 +12,11 @@ from choicegraph.core import board as boards
 from choicegraph.core import runlog
 from choicegraph.core.blocks import _left
 from choicegraph.core.board import Board, Lines
-from choicegraph.core.decl import PackageDecl, StepDecl
+from choicegraph.core.decl import PackageDecl
 from choicegraph.core.progress import At
+from choicegraph.core.steps import PythonStep
 
-STEPS = [StepDecl("p", "python", f"steps.{n}") for n in ("a", "slow_one")]
+STEPS = [PythonStep("p", f"steps.{n}") for n in ("a", "slow_one")]
 PKG = PackageDecl("p", [], {}, {}, STEPS)
 
 

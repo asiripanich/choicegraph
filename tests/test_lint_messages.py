@@ -74,7 +74,7 @@ def test_a_misspelt_skim_is_one_problem_that_names_the_steps(city, tmp_path):
     names = ["car_cost", "car_time", "dist"]
     omx = tmp_path / "skims.omx"
     write_omx(omx, np.array([1, 2]), [(n, np.ones((2, 2))) for n in names])
-    convert_omx([omx], city / "store")
+    convert_omx([omx], city / "inputs" / "store")
     _edit(city / "project.yaml", "data: data.py:build\n", "data: data.py:build\nskims: store\n")
     before = [p for p in describe(city).problems if "no store holds" in p]
     line = _edit(spec, f"od.{names[0]}", f"od.{names[0]}x")

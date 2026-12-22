@@ -4,10 +4,11 @@ trip_destination (the stops kind) leaves a stop with no zone available in trips.
 This step gives each leg with a failed stop (the trips of the same tour and direction)
 another go: it draws the leg's purposes again with the project's trip_purpose step, then
 its stops' zones with the trip_destination step, up to `max_iterations` times, each try
-with its own random numbers. The step's with: names the two steps:
+with its own random numbers. The step's with: names the two steps (left out,
+trip_purpose and trip_destination):
 
-    - use: activitysim.trip_purpose_and_destination
-      with: {purpose: trip_purpose, destination: trip_destination, max_iterations: 5}
+    # models/trip_purpose_and_destination.yaml
+    with: {purpose: trip_purpose, destination: trip_destination, max_iterations: 5}
 
 What still fails after the last try is dropped as in ActivitySim (cleanup_failed_trips):
 the failed trips end, the rest of their leg is numbered again (trip_num, trip_count), and
@@ -21,13 +22,9 @@ from dataclasses import dataclass, field
 
 import polars as pl
 
-from choicegraph.core.choice import ChoiceResult
-from choicegraph.core.step_context import StepContext
-from choicegraph.core.rounds import combine
-from choicegraph.narrow import widen
+from choicegraph.extend import ChoiceResult, SpecError, StepContext, combine, widen
 from choicegraph.extensions.activitysim.stops import choose as stops_choose
 from choicegraph.extensions.activitysim.stops import plan as stops_plan
-from choicegraph.spec import SpecError
 
 TRIPS = "trips"
 KEYS = ("purpose", "destination", "max_iterations")  # its with:
@@ -40,7 +37,7 @@ def trip_purpose_and_destination(ctx) -> None:
         raise SpecError(f"{where}: runs in micro mode only, like the stops it tries again")
     tries = int(opts["max_iterations"])
     project, decl = ctx.project, ctx.project.declarations
-    steps = {s.label: s for p in project.packages for s in decl.packages[p].steps if s.kind == "model"}
+    steps = {s.label: s for p in project.packages for s in decl.packages[p].models}
     purpose, destination = (steps.get(str(opts[k])) for k in ("purpose", "destination"))
     for name, s in (("purpose", purpose), ("destination", destination)):
         if s is None:

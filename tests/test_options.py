@@ -72,11 +72,11 @@ def test_a_scenario_refuses_a_misspelt_option_and_names_its_file(city):
 def test_a_starter_takes_its_options_the_names_in_braces_and_every_projects_options(tmp_path):
     mtc = copy_starter(tmp_path / "mtc")
     path = mtc / "project.yaml"
-    path.write_text(path.read_text().replace("{data_dir}/land_use", "{data_dir}/{plan}"))
+    path.write_text(path.read_text().replace("file: land_use", "file: '{plan}'"))
     decl = ProjectDecl.load(mtc)
-    assert {"data_dir", "households", "skim_store", "plan", *options.RUN_OPTIONS} <= options.taken(decl)
+    assert {"sample", "inputs", "skims", "plan", *options.RUN_OPTIONS} <= options.taken(decl)
     assert not options.problems(["log.reasons", "kernels", "plan"], decl)
-    assert options.problems(["household"], decl)[0].endswith("did you mean 'households'?")
+    assert options.problems(["sampel"], decl)[0].endswith("did you mean 'sample'?")
 
 
 @pytest.mark.parametrize(

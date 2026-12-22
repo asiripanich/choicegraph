@@ -10,11 +10,13 @@ so the models, specs and coefficients are the starter's: the project `extends: a
 files below that differ (`choicegraph lint examples/mtc_small` lists them, `choicegraph config examples/mtc_small` says which file each setting comes from).
 
 ```bash
-uv sync --extra aequilibrae                       # Linux or Windows; AequilibraE has no macOS wheels
-activitysim create -e prototype_mtc -d /tmp/asim  # the example's data (ActivitySim's own installer)
+uv sync --extra aequilibrae        # on a Mac, first: brew install libomp
+B=https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data
+(mkdir -p examples/mtc_small/inputs && cd examples/mtc_small/inputs &&
+  curl -fsSLO $B/land_use.csv -O $B/households.csv -O $B/persons.csv -O $B/skims.omx)   # the example's data, 4.7 MB
 uv run python benchmarks/aequilibrae/network.py /tmp/cache examples/mtc_small/inputs/network/links.parquet   # 11 MB, once
 uv run python benchmarks/aequilibrae/transit.py /tmp/cache examples/mtc_small/inputs/network                  # 3 MB more, once
-uv run choicegraph run examples/mtc_small --option data_dir=/tmp/asim/prototype_mtc/data --name mtc_small
+uv run choicegraph run examples/mtc_small --name mtc_small
 ```
 
 It takes about three minutes on 4 cores once its kernels are compiled (about 30 s a pass go to the transit
@@ -28,14 +30,14 @@ one changes (docs/quickstart.md has the counts).
 
 | File | Change |
 | --- | --- |
-| `project.yaml` | adds the `aequilibrae` package, the `links` input and option, and `chunk_mb`, keeps the reasons of household 72220 for `choicegraph explain`, and draws with explicit error terms (the default) where the starter sets `method: monte_carlo` to compare with ActivitySim |
+| `project.yaml` | adds the `aequilibrae` package to `run:` and the road network to `inputs:`, keeps the reasons of household 72220 for `choicegraph explain`, and draws with explicit error terms (the default) where the starter sets `method: monte_carlo` to compare with ActivitySim |
 | `packages/aequilibrae/entities.yaml` | adds the road network's columns to the extension's `links` table |
 | `adapters.py` | cuts the road network (one more entry under `inputs:`) to the zones a run has |
-| `packages/aequilibrae/package.yaml` | the road assignment, as the extension's two steps: `free_flow` (the skims of the empty roads), then the road trips (`od_matrices`, the drivers' trips summed inside the loop) and `assign`. Its settings (periods, delay function, algorithm, the scale) are here |
+| `packages/aequilibrae/package.yaml` and the steps' files in `models/` | the road assignment, as the extension's two steps: `free_flow` (the skims of the empty roads), then the road trips (`od_matrices`, the drivers' trips summed inside the loop) and `assign`. Its settings (periods, delay function, algorithm) are in `free_flow.yaml`, from which `assign.yaml` starts, adding the scale |
 | `packages/aequilibrae/models/classes.yaml` | the classes that drive: the modes each sums (for the road trips) and the costs, closed links and skims each is assigned with; under `transit:`, the classes that ride: one for each walk to transit mode, the line types each may ride and the MTC skims each writes |
-| `packages/aequilibrae/package.yaml` | `transit:` on the road steps (the transit skims, on the roads each assigned); the transit assignment, stage `transit`: the transit trips (`od_matrices`, summed once the loop is over) and `transit_assign`, with the walks' limits and the scale |
+| `free_flow.yaml`, `transit_trips.yaml`, `transit_assign.yaml` | `transit:` on the road steps (the transit skims, on the roads each assigned); the transit assignment, stage `transit`: the transit trips (`od_matrices`, summed once the loop is over) and `transit_assign`, with the walks' limits and the scale |
 | `packages/aequilibrae/entities.yaml` | adds the transit lines' minutes between vehicles in each period (`headway_EA` to `headway_EV`), and a bus's street and delay (`road_link`, `delay`), to the extension's `transit_segments` table |
-| `project.yaml` | `run:`: the empty roads, then a `loop:` over every stage of activitysim but its outputs, then the assignment; after the loop the transit assignment, then the outputs. `inputs:` and `options:` add the two transit tables |
+| `project.yaml` | `run:`: the empty roads, then a `loop:` over every stage of activitysim but its outputs, then the assignment; after the loop the transit assignment, then the outputs. `inputs:` adds the two transit tables |
 | `project.yaml` | `steps:` takes the shadow pricing out of the two location models (it needs more choosers per zone than a sample has); every other step is the starter's, with no copy of its `package.yaml` |
 | `scenarios/dearer_driving.yaml` | a [scenario](../../docs/scenarios.md): driving at 25 cents a mile instead of 18.29; run it with `--scenario dearer_driving` |
 

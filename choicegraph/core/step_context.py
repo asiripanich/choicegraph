@@ -320,6 +320,10 @@ class StepContext:
     def snapshot(self):
         return self.world.snapshot()
 
+    def file(self, rel: str) -> Path | None:
+        """A file the step's settings name, from the folder of the file they are in; None when the package has none."""
+        return self.package.find(f"{self.step.folder}{rel}")
+
     @property
     def loop(self) -> str | None:
         """The name of the loop this step is running in; None outside one."""
@@ -450,7 +454,7 @@ class StepContext:
 
     @property
     def skims(self) -> "DeclaredSkims":
-        """The skims this step names under skims: in package.yaml, and no others."""
+        """The skims this step names under skims:, and no others."""
         return DeclaredSkims(
             self.project.world.current_skims(),
             self.step.options.get("skims") or [],
@@ -524,6 +528,11 @@ class StepContext:
         if self.contract is not None:
             self.contract.columns_of(entity, df, self.project.declarations.entities[entity].key, "attaches")
         self.project.attach(entity, df)
+
+    def keep_columns(self, model: ChoiceModel, keys, values: dict) -> None:
+        """Keep columns of the choosers of `model` that a kind computed with its choice (a logsum), for the rows
+        `keys`: a column the table declares is stored in it, any other is kept for the run."""
+        self.project._keep(model, keys, values)
 
     def timetable(self, owner: str, alternatives: str) -> Timetable:
         """The time windows of `owner` (e.g. persons) over the start-end table
@@ -708,7 +717,7 @@ class DeclaredSkims:
         if name not in self._declared:
             raise DataError(
                 f"{self._where}: reads skim {name!r} without declaring it; add it under skims: "
-                f"for this step in package.yaml (declared: {self._declared or 'none'})"
+                f"in this step's settings (declared: {self._declared or 'none'})"
             )
         if self._s is None:
             raise DataError(f"{self._where}: the project has no skims")

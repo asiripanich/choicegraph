@@ -1,0 +1,4 @@
+like: free_flow        # the same roads, classes and method
+with:
+  matrices: road_trips
+  scale: 1169.83       # 9.7486 x 120 (see README.md)

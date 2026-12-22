@@ -7,11 +7,10 @@ this project's own; the models themselves come from the activitysim extension.
 
 | File | What it holds |
 |---|---|
-| `project.yaml` | Packages, seed and where the input data is |
-| `project.yaml` `inputs:` | Which of MWCOG's land use, synthetic households and persons CSV files fills which table; `adapters.py` joins the workplaces file |
+| `project.yaml` | What runs, and under `inputs:` which of MWCOG's land use, synthetic households and persons CSV files fills which table; `adapters.py` joins the workplaces file |
 | `packages/activitysim/entities.yaml` | MWCOG's columns, and its annotate steps as derived columns; it adds to the extension's tables (keys and links) |
-| `packages/activitysim/package.yaml` | The models to run, in order |
-| `packages/activitysim/models/` | One YAML spec and one coefficients CSV per model |
+| `packages/activitysim/package.yaml` | The names of the models to run, in order |
+| `packages/activitysim/models/` | One YAML file (the step's settings and the spec) and one coefficients CSV per model |
 
 Zones keep their TAZ numbers (1, 2, 7 ... 60), as `skims.omx` and ActivitySim's
 output tables number them.
@@ -20,7 +19,7 @@ output tables number them.
 
 ```
 activitysim create -e prototype_mwcog -d /tmp/asim
-choicegraph run choicegraph/extensions/activitysim/projects/mwcog --option data_dir=/tmp/asim/prototype_mwcog/data \
+choicegraph run choicegraph/extensions/activitysim/projects/mwcog --inputs /tmp/asim/prototype_mwcog/data \
   --option workplaces=<persons table of an ActivitySim run's workplace_location checkpoint>
 ```
 

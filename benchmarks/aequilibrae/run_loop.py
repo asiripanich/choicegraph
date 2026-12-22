@@ -70,6 +70,15 @@ def make_project(work: Path, links: Path, scale: float, iterations: int, *, samp
     ]
     top["inputs"]["links"] = {"file": str(links), "python": "adapters.py:region_links"}
     top["chunk_mb"] = 256  # a model step takes its choosers in parts this large: 1,454 zones need it
+    top["steps"] = {"aequilibrae.assign": {"with": {"scale": scale}}}
+    if sample:
+        # The simulation method closes a zone for good once its share of the workers or students
+        # passes its share of the target. A sample has a handful of choosers per zone, so most zones
+        # close and the last open ones fill: on 30,000 households two zones near Gilroy drew 10 to 15
+        # times their share of jobs, and their one-lane roads kept the peak assignments from settling.
+        top["steps"] |= {
+            f"activitysim.{m}": {"shadow_pricing": None} for m in ("school_location", "workplace_location")
+        }
     (proj / "project.yaml").write_text(yaml.safe_dump(top, sort_keys=False))
 
     entities = proj / "packages" / "mtc" / "entities.yaml"
@@ -78,23 +87,7 @@ def make_project(work: Path, links: Path, scale: float, iterations: int, *, samp
     doc["entities"]["links"] = {"key": key, "attrs": columns}
     entities.write_text(yaml.safe_dump(doc, sort_keys=False))
 
-    package = proj / "packages" / "aequilibrae"
-    shutil.copytree(LOOP / "packages" / "aequilibrae", package)
-    doc = yaml.safe_load((package / "package.yaml").read_text())
-    assign = next(s for s in doc["steps"] if s.get("use") == "aequilibrae.assign")
-    assign["with"]["scale"] = scale
-    (package / "package.yaml").write_text(yaml.safe_dump(doc, sort_keys=False))
-    if sample:
-        # The simulation method closes a zone for good once its share of the workers or students
-        # passes its share of the target. A sample has a handful of choosers per zone, so most zones
-        # close and the last open ones fill: on 30,000 households two zones near Gilroy drew 10 to 15
-        # times their share of jobs, and their one-lane roads kept the peak assignments from settling.
-        path = proj / "packages" / "activitysim" / "package.yaml"
-        doc = yaml.safe_load(path.read_text())
-        for s in doc["steps"]:
-            if s.get("use") in ("activitysim.school_location", "activitysim.workplace_location"):
-                s.pop("with", None)
-        path.write_text(yaml.safe_dump(doc, sort_keys=False))
+    shutil.copytree(LOOP / "packages" / "aequilibrae", proj / "packages" / "aequilibrae")
     return proj
 
 
@@ -143,9 +136,7 @@ def main() -> None:
     if problems:
         raise SystemExit("\n".join(problems))
     shutil.rmtree(work / "run", ignore_errors=True)
-    cg = choicegraph.open(
-        proj, data_dir=str(data), skim_store=str(work / "skims"), households=households, run_dir=work / "run"
-    )
+    cg = choicegraph.open(proj, inputs=str(data), skims=str(work), sample=households, run_dir=work / "run")
     catalog = cg.world.skim_catalog
     start = time.perf_counter()
     cg.simulate()

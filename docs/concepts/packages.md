@@ -2,28 +2,51 @@
 
 ## Projects
 
-A project folder holds `project.yaml` and one folder per package:
+A project folder holds `project.yaml`, its data in `inputs/` and one folder per package. `project.yaml` says which
+packages run and which files the data is in:
 
 ```yaml
-name: mtc_small
-packages: [aequilibrae, activitysim]
-seed: 0
+run: [activitysim]
+skims: skims.omx
 inputs:
-  households: {file: inputs/households, rename: {HHID: household_id}}   # which file fills which table
-run:                                   # how the packages' steps fit together
+  zones:      {file: land_use, rename: {TAZ: zone_id}}
+  households: {file: households, rename: {HHID: household_id}}
+  persons:    {file: persons, rename: {PERID: person_id}}
+```
+
+That is a whole project. The other keys are there when you need them:
+
+| you want | write |
+| --- | --- |
+| to run on some of the households | [`sample: 10%`](../models/inputs.md#run-on-a-sample) |
+| other random draws | `seed: 7` (0 when left out) |
+| draws as ActivitySim makes them | [`method: monte_carlo`](#how-choices-are-drawn) |
+| demand and supply to repeat until they settle | [`loop:` in `run:`](#the-order-of-the-run) |
+| to change one step | [`steps:`](#changing-one-step) |
+| to change a few coefficients | [`coefficients:`](#changing-a-few-coefficients) |
+| to start from another project | [`extends:`](#extending-another-project) |
+| to explain choices after the run | [`log: {reasons: 1%}`](choice-log.md#whose-reasons-are-kept) |
+| this machine's folders | [local.yaml](../cli.md#local-yaml), not project.yaml |
+
+### The order of the run
+
+`run:` names the packages, in order, and it is the only list of them: a package it does not name is not part of the
+project. A demand and supply loop names stages of several packages:
+
+```yaml
+run:
   - aequilibrae.free_flow
   - loop: {name: demand_supply, max_iterations: 10, until: {demand_change: 0.01}, steps: [activitysim, aequilibrae.assign]}
   - activitysim.outputs
 ```
 
-`run:` arranges the packages' stages, in order. An entry is a package (all its steps), a
+`run:` arranges the packages' stages. An entry is a package (all its steps), a
 `package.stage` (the steps from that [stage](../models/steps.md#stages) to the next), or a
 `loop:` that repeats the entries under `steps:` ([loops](../models/loops.md)). So `run: [activitysim]`
 runs one package, `run: [aequilibrae.free_flow, activitysim]` several, and a loop can hold stages of several
 packages. A package named beside some of its stages stands for the stages no other entry
-names, in the package's order. Each stage runs at one place in the run, and a package that
-has no steps (it only declares entities or models) is listed under `packages:` alone.
-Leave `run:` out to run every package that has steps, in the order of `packages:`.
+names, in the package's order. Each stage runs at one place in the run. A package that
+has no steps (it only declares entities or models) is named too, anywhere in the list.
 `choicegraph lint` and the first lines of a run print the order this makes. A run has no years;
 `base:`, `years:` and `each_year:` are refused.
 
@@ -34,8 +57,11 @@ unless `--flow` names one. A saved run
 keeps the name of its flow when that is not the default, so `runs/demand`, and it records the flow
 so that `--from` and `status` carry on with the same one.
 
+### How choices are drawn
+
 `seed` sets the keyed random streams, so the same project and seed give the same
-choices.
+choices. `run --seed K` runs with another, and `run --seeds N` with N of them
+([is the change real, or chance?](../scenarios.md#is-the-change-real-or-chance)).
 
 `method:` says how micro choices are drawn ([a picture of the two ways](micro-fractional.md#how-a-micro-choice-is-drawn)). The default, `eet`, draws them with explicit
 error terms: each chooser takes the alternative with the highest utility plus a random
@@ -62,6 +88,8 @@ until the party fits do draw new errors each time, since the same ones would giv
 same party. These still draw one draw against the probabilities, and log no margin: a choice drawn from a table of probabilities (trip scheduling, the
 extra tours of a tour frequency) and a python step that runs a model
 itself.
+
+### Memory, reasons and what is kept
 
 Each model step works within a memory budget of 256 MB: it runs its choosers in chunks
 that fit, measured from one chooser's alternatives and terms. `chunk_mb: 500` sets
@@ -91,14 +119,14 @@ A project that differs from another in a few files names it as its parent and ho
 those files:
 
 ```yaml
-name: mtc_small
 extends: activitysim/mtc        # <extension>/<starter>, or a path to a project folder, such as ../base
-packages: [aequilibrae, activitysim]
-options: {links: inputs/network/links.parquet}   # the starter's options stay; this one is added
+run: [aequilibrae, activitysim]
+inputs:                         # the starter's entries stay; this one is added
+  links: {file: network/links}
 ```
 
 A parent may extend another, a cycle is an error, and there is one parent, not a stack of
-folders named on the command line. Three things come from the parents:
+folders named on the command line. Without a `name:`, a project is named like its folder. Three things come from the parents:
 
 ```{raw} html
 :file: ../_generated/showcase/file-lookup.html
@@ -108,7 +136,8 @@ folders named on the command line. Three things come from the parents:
 - **project.yaml.** A key the child writes replaces the parent's whole, except `options:`
   and `inputs:`, which merge by key (the child's entry wins, and a new entry loads after the
   parent's), and `steps:` (below), where the child's change of a step applies after the parent's.
-  There is no other deep merge, and a key no loader reads is still an error.
+  `coefficients:` (below) adds up in the same way. There is no other deep merge, and a key no loader reads is
+  still an error.
 - **Package files.** A file is looked up in the project's `packages/<name>/`, then in each
   parent's, then in the installed extension, and the first match is used. A child that writes
   `packages/activitysim/package.yaml` replaces that one file and keeps the parent's models.
@@ -124,38 +153,67 @@ folders named on the command line. Three things come from the parents:
 #### Changing one step
 
 To change a step, take it out, move it or add one, a project doesn't copy the package's `package.yaml`. It
-names the step under `steps:` in `project.yaml`, as `<package>.<step>` (the step's label, as `choicegraph graph`
-and a saved run name it: a model's spec file without `.yaml`, an extension step's name), with what changes:
+names the step under `steps:` in `project.yaml`, as `package.yaml` lists it, with what changes:
 
 ```yaml
 extends: activitysim/mtc
 steps:
-  activitysim.school_location:
-    with: {shadow_pricing: null}      # null takes a setting out
-  activitysim.trip_scheduling:
-    with: {max_iterations: 50}        # the step's other settings stay
-  activitysim.free_parking: null      # take the step out of the run
-  activitysim.cdap: {after: activitysim.vehicle_type_choice}   # move it
-  activitysim.my_tour_purpose:        # no such step: this adds one
-    model: models/my_tour_purpose.yaml
-    after: activitysim.mandatory_tour_frequency
+  school_location: {shadow_pricing: null}          # null takes a setting out: no shadow prices
+  trip_scheduling: {with: {max_iterations: 50}}    # the step's other settings stay
+  free_parking: null                               # take the step out of the run
+  cdap: {after: vehicle_type_choice}               # move it
+  my_tour_purpose: {after: mandatory_tour_frequency}   # not in package.yaml: this adds it
 ```
 
-The change is merged into the step as `package.yaml` writes it: a mapping merges key by key, a list or a
-value replaces, and `null` deletes the key (JSON merge patch). The step is then checked as if
-`package.yaml` had said so. `examples/mtc_small` takes shadow pricing out of the starter's two location
+When two packages have a step of the same name, write the package too: `activitysim.school_location`. The long name is
+always right, and it is the one `choicegraph config` and error messages give.
+
+The change is merged into the step's settings, which its [file](#packages) holds: a mapping merges key by
+key, a list or a value replaces, and `null` deletes the key (JSON merge patch). The step is then checked
+as if its file had said so. `shadow_pricing:` changes how the spec's prices are found (`method:`,
+`max_iterations:` and the [other settings](../models/shadow-pricing.md)); what they fit, and the rest of
+the spec, a project changes in its own copy of the file. `examples/mtc_small` takes shadow pricing out of the starter's two location
 models this way.
 
 - **Take a step out:** `null` instead of a mapping. A step that others read is then a `lint` problem
   ("nothing writes ..."), not a refusal, so you can take it out and add your own.
-- **Move a step:** `after:` or `before:` another step of the same package, or `first_in: <package>.<stage>`.
+- **Move a step:** `after:` or `before:` another step of the same package, or `first_in: <stage>`.
   It runs in the stage of where it lands. A step moves only within its package; `run:` orders the packages
   and stages, and `stage:` stays `package.yaml`'s.
-- **Add a step:** a name that is no step of the package, with what it is (`use:`, `python:` or `model:`, as
-  in `package.yaml`) and a place. Its name must be the label it goes by.
+- **Add a step:** a name `package.yaml` doesn't list, and a place. What the step is comes from its file
+  `models/<step>.yaml` (or from the extension's step of that name), as for a step `package.yaml` lists.
 - Takes out, moves and adds apply in the order `steps:` writes them. A name that is no step and adds none
   is an error that `lint` reports with the closest names. Along `extends:`, a child's place replaces its
   parent's, and a child that changes a step its parent took out brings it back.
+
+#### Changing a few coefficients
+
+To change some values of a model, a project doesn't copy its coefficients CSV. It names a CSV with only the changed
+rows, in the format of a [scenario's](../scenarios.md#write-one):
+
+```yaml
+extends: activitysim/mtc
+coefficients:
+  tour_mode_choice: coefficients/tour_mode.csv    # a path in this project's folder
+```
+
+```
+name,index,value
+walk_ferry_ASC,eatout/WALK_LRF,1.2
+coef_age010_trn_multiplier,eatout,0.1
+```
+
+- **`index` is the row's whole index**, with the alternative last when the coefficient differs by alternative.
+- **Every step that reads the CSV gets the rows**, so tour mode choice and the logsum that work location takes from it
+  stay the same model. The model that draws a location model's sample is reached as `sample.<name>`, when it has a CSV
+  of its own.
+- **Along `extends:`** the parent's rows apply first and the child's over them, cell by cell;
+  `tour_mode_choice: null` drops the parent's.
+- A name the CSV does not have is an error, at the line of `project.yaml`, with the nearest name.
+- A saved run's `config/` holds the whole CSV with the changes in.
+
+A calibrated project is such a project. For a policy to compare with a base run, use a
+[scenario](../scenarios.md): it changes coefficients the same way and keeps the base's households and seed.
 
 Nothing is replaced silently. `lint` and the first lines of a run list the chain, each file
 the project replaces and the files it adds and the steps it changes, and say when a file is the same as the one it
@@ -163,7 +221,7 @@ replaces ("delete it"). `choicegraph config PROJECT` prints every resolved value
 project.yaml (or local.yaml, or `--option`) it came from, without running anything. A saved
 run's `config/` holds the resolved project.yaml (no `extends:`), the resolved constants.yaml and each package file as it
 was used, and run.json lists the chain, so a run opens without its parents. Data and inputs are
-the child's own: `inputs/` and the options' paths are relative to the child.
+the child's own: `inputs/` and `runs/` are the child's folders.
 
 ### What a run keeps
 
@@ -176,7 +234,7 @@ outputs:
   saved_run: false       # default: true
 ```
 
-The tables are the step `use: activitysim.write_tables`, which an ActivitySim starter lists in
+The tables are the step `write_tables`, which an ActivitySim starter lists in
 its `outputs` stage. It reads the package's `models/write_tables.yaml`, in ActivitySim's names, with the id columns first
 (see [Final tables](../extensions/activitysim/final-tables.md)); a project that drops the step
 writes none, and one that replaces the file writes its own.
@@ -195,30 +253,61 @@ A package is a part of the model system with its own entities, models and steps:
 
 ```
 packages/travel/
-  package.yaml        steps in run order, and the measures it publishes
-  entities.yaml       entities and links the package uses
-  models/tour_mode.yaml + tour_mode.csv
-  steps.py            the package's Python steps
+  package.yaml          which steps run, in order
+  entities.yaml         entities and links the package uses
+  models/
+    make_tours.yaml     one file for each step: its settings, and a model's spec
+    tour_mode.yaml      + tour_mode.csv, its coefficients
+    accessibility.yaml
+  steps.py              the package's Python steps
 ```
 
-`package.yaml` lists the steps in order:
+`package.yaml` is the run order and nothing else, the steps by name under each
+[stage](../models/steps.md#stages):
 
 ```yaml
-package: travel
-description: Workers make a work tour and choose its mode.
-publishes:
-  logsum: {key: zones, by: [purpose]}
 steps:
-  - python: steps.make_tours
-    reads: [persons]
-    writes: [tours]
-  - model: models/tour_mode.yaml
-  - python: steps.accessibility
-    reads: [log, tours, zones]
-    writes: [travel.logsum]
+  tours: [make_tours, tour_mode]
+  measures: [accessibility]
 ```
 
-A python step names what it reads and writes; see [python steps](../models/steps.md).
+Everything about a step is in the one file of its name, `models/<step>.yaml`. For a model that is its spec, with
+the step's few settings as keys at the top; most models need none:
+
+```yaml
+# models/tour_mode.yaml
+as: mode                # a setting of the step: the choice becomes the column tours.mode
+
+# from here on, the model's spec: model:, unit:, alternatives:, utilities: ...
+```
+
+For any other step the file is only its settings:
+
+```yaml
+# models/make_tours.yaml
+python: steps.make_tours
+reads: [persons]
+writes: [tours]
+```
+
+So `package.yaml` says what runs, a step's file says how, and nothing is said twice. A file name in a step's
+settings starts from the file itself (`classes: classes.yaml#classes` is `models/classes.yaml`). `lint` stops at
+a key it doesn't know.
+
+What a step is comes from the first of these that fits: `python:`, `od_matrices:` or `use:` in its file;
+the model or step of that name in the extension the package is named after; the spec in its file. So a package
+called `activitysim` lists `school_location` and gets [the extension's model](#extensions).
+
+| Setting | For | Is |
+|---|---|---|
+| `use:` | any | the extension's model or step, when the step's name is not its name |
+| `python:`, `reads:`, `writes:`, `skims:` | a Python step | the function, and what it touches ([python steps](../models/steps.md)) |
+| `od_matrices:` | trip matrices | how trips are summed ([matrices](../models/loops.md)) |
+| `kind:`, `with:` | a model step, an extension's step | a kind and its options |
+| `like:` | the same | start from the `with:` of another step of the package |
+| `spec:` | an extension's model | another model's file, when this one shares its spec |
+| `as:`, `link:`, `then:`, `chunk_mb:` | a model step | what happens to the choice (below) |
+| `description:` | any | what the step is for, which `choicegraph graph` shows |
 
 A model step logs its choices and can then:
 
@@ -234,6 +323,11 @@ A model step logs its choices and can then:
 A `loop:` of `run:` repeats the stages it names until the demand they sum with an
 `od_matrices` step stops changing; see [demand and supply loops](../models/loops.md).
 
+`package.yaml` can also say `description:`, the entities it has (instead of `entities.yaml`) and the measures it
+publishes, `publishes: {logsum: {key: zones, by: [purpose]}}`. A step can be written out in full there too, as
+`- {python: steps.make_tours, reads: [persons], writes: [tours]}` in a list of steps; its file names then start from
+the package folder. That suits a package of two or three small steps.
+
 Packages share entities through the world. A region package and the activitysim
 extension can both declare `zones`, each listing the attributes it reads.
 
@@ -247,14 +341,19 @@ and spec format as your own packages, so the code a reviewer reads stays small.
 An extension defines its models in `models.yaml`: what each one is, who chooses,
 where the choice goes and which of the extension's kinds runs it. A project's step
 uses one by name. Its spec is `models/<model>.yaml` of the package, which the project owns
-with its coefficients; `spec:` names a file of another name, and the bare form
-`- activitysim.auto_ownership` is the same step with the default spec:
+with its coefficients. A step with another name says which model it is:
 
 ```yaml
+# packages/activitysim/package.yaml
 steps:
-  - use: activitysim.auto_ownership       # models/auto_ownership.yaml
-  - use: activitysim.accessibility
-    spec: models/accessibility_peak.yaml  # the file is not named after the model
+  accessibility: [accessibility_peak, accessibility_offpeak]
+  long_term: [auto_ownership]             # the extension's model of that name
+```
+
+```yaml
+# packages/activitysim/models/accessibility_peak.yaml
+use: accessibility                        # the extension's model, under a name of its own
+# and the spec: model: accessibility_peak, ...
 ```
 
 The step runs as a model step with the extension's `as:`, `link:`, `kind:` and
@@ -271,7 +370,7 @@ steps can read them.
 [Writing an extension](../develop/extensions.md) covers the entry point and every field of a kind and a step;
 [Write your own step](../models/write-your-own-step.md) has a worked kind.
 
-An extension lists its kinds in its module's `KINDS`, each a `choicegraph.core.extensions.Kind`.
+An extension lists its kinds in its module's `KINDS`, each a `choicegraph.extend.Kind`.
 `run(step, model, compiled)` runs the step. A kind that reads or writes more than its spec
 says tells `graph` and `lint` so, with functions of the step's parsed spec and `with:` options:
 
@@ -285,7 +384,7 @@ says tells `graph` and `lint` so, with functions of the step's parsed spec and `
 | `meets` | `(model, options)` to the reason households meet inside the step ("shadow pricing"), or `None`: a run in [blocks](../workers-memory-chunks.md) runs such a step on every household together, before the blocks start. A step that calls `team.sum` or `team.gather` must say so here. Every kind gives it: `meets=never` when they never do |
 
 ```python
-from choicegraph.core.extensions import Kind, never
+from choicegraph.extend import Kind, never
 
 
 def run(step, model, compiled): ...
@@ -304,6 +403,6 @@ A `writes` or `reads` that raises, or returns anything but `{table: [names]}`, i
 An extension can also add a type of spec that the core does not run. The module lists
 the classes in `SPEC_TYPES`, and a spec names one with `type: <extension>.<type>`, as
 the activitysim extension's `type: activitysim.joint` (a household's members choosing
-together) does. The class, a subclass of `core.choice.ExtensionModel`, loads and
+together) does. The class, a subclass of `choicegraph.extend.ExtensionModel`, loads and
 compiles the spec and tells `lint` and `graph` what it reads; the step runs it through
 a model kind, so `kind:` is required. The core names no extension's types.

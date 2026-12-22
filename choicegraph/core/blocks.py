@@ -30,10 +30,11 @@ from multiprocessing.connection import Connection, wait
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from .choice import EntityChoice, load_model
-from .decl import OD_MATRICES, StepDecl, step_model
+from .choice import EntityChoice
+from .decl import OD_MATRICES, StepDecl
+from .steps import ModelStep
 from .summaries import whole_region
-from .extensions import find_kind, joins_blocks
+from .extensions import find_kind
 from .progress import PeakWatch
 from .runs import DEFAULT_NAME
 from .. import _cores
@@ -254,7 +255,7 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
     writes_od: dict[str, Planned] = {}  # od_matrices NAME -> the step that sums it
     for k, ((pkg, i), planned) in enumerate(zip(order, plan.steps)):
         step = pkg.steps[i]
-        if (joins := joins_blocks(step)) and planned.phase == SHARED:
+        if (joins := step.joins()) and planned.phase == SHARED:
             plan.problems.append(
                 f"--blocks: {planned} writes each household's rows, but households meet in {plan.steps[last]} after it, "
                 "so it would run once on every household together and leave nothing for the blocks; put it last"
@@ -410,18 +411,19 @@ def _leading(run, order, touched, partitioned: frozenset[str]) -> int:
 
 def _meets(project: Project, step: StepDecl, partitioned: frozenset[str]) -> str:
     """Why households meet inside this step ('' when they do not): the kind says so, or the model has capacity."""
-    if step.kind != "model":
+    if not isinstance(step, ModelStep):
         return ""
-    model = load_model(step.target, *step_model(step.options))
+    model = step.load()
     name = step.options.get("kind")
     if name:
-        said = find_kind(name).why_meet(model, step.options.get("with") or {})
+        prices = {"shadow_pricing": step.options["shadow_pricing"]} if "shadow_pricing" in step.options else {}
+        said = find_kind(name).why_meet(model, {**(step.options.get("with") or {}), **prices})
         if said:
             return said
     if isinstance(model, EntityChoice) and model.chooser in partitioned:
         if model.shadow_pricing is not None:
             return "capacity"
-    elif not name and "shadow_pricing" in (step.options.get("with") or {}):
+    elif not name and "shadow_pricing" in step.options:
         return "shadow pricing"  # the expected method adds up every chooser's demand (summed across a team)
     return ""
 
@@ -512,6 +514,7 @@ def run(
     board: Board | None = None,
     flow: str | None = None,
     scenario: str | None = None,
+    seed: int | None = None,
     warm=None,
     warm_prices: Path | None = None,
 ) -> Outcome:
@@ -528,6 +531,7 @@ def run(
         mode=mode,
         flow=flow,
         scenario=scenario,
+        seed=seed,
         options={**(options or {}), SAVED_RUN: True},
         folder=str(folder),
         run_dir=str(folder / "shared" / "run"),
@@ -631,7 +635,7 @@ def _shared(rank: int, size: int, job: Job, team) -> dict:
     cut_threads(size)
     where = shared_folders(job.folder, size)[rank]
     project = Project(
-        ProjectDecl.load(job.project, flow=job.flow, scenario=job.scenario),
+        ProjectDecl.load(job.project, flow=job.flow, scenario=job.scenario, seed=job.seed),
         job.packages,
         run_id=job.run_id,
         run_dir=Path(job.run_dir or job.folder) if size == 1 else where / "run",

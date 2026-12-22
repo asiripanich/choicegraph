@@ -7,6 +7,25 @@ can change between releases, and no compatibility shims are kept.
 
 ### Changed
 
+- A scenario's coefficient rows reach every step that reads the model's CSV, as an edit of the CSV would. They changed
+  only the model named: the logsums and samples of other steps kept the base's values. An extension's own kinds of model
+  take them too.
+- `package.yaml` is the run order alone: step names under each stage. A step's settings are keys at the top of
+  `models/<step>.yaml`, beside its spec, and how shadow prices are found is in the spec's `shadow_pricing:` block
+  (`method: simulation`), no longer under the step's `with:`. In project.yaml's `steps:`, change it with
+  `shadow_pricing:`, not `with: {shadow_pricing: ...}`. Steps written out in full in package.yaml still load.
+- `project.yaml` needs only `run:` and `inputs:`. `run:` is the only list of packages (`packages:` is gone), `name:` is the
+  folder's name when left out, and `steps:` takes a step's name alone (`school_location`) when one package has it.
+- Input files are looked up in the project's `inputs/` folder: `file: households`, `skims: skims.omx` (converted to the store
+  `inputs/skims/`). `inputs:` and `skims:` in `local.yaml`, or `--inputs` and `--skims`, name other folders, in place of the
+  starters' options `data_dir` and `skim_store`.
+- `sample: 10%` at the top of `project.yaml` or `local.yaml`, or `--sample`, says how many households a run uses, in place of
+  `sample:` in an `inputs:` entry and the option `households`. It may name a file of ids.
+- A column of random draws is declared where the column is, in `entities.yaml`: `vot_draw: {type: float, draw: {normal: vot}}`,
+  no longer as `draw:` in its `inputs:` entry.
+- `choicegraph lint` reports a folder in `packages/` that `run:` does not name.
+- A project's files load about three times as fast.
+- A problem lint finds is still its text, and also says which step it is about and the file and line to mend it in (`.step`, `.file`, `.line`), for tools that show problems beside the steps.
 - `choicegraph.run(folder, ...)` runs a project from Python as `choicegraph run` does: the memory budget picks one piece or blocks, and the run is saved with `run.json` and `run.log`. Before, Python ran every household in one piece.
 - A run that fails says where: the block or phase, the step and its number, and the file and line of the project's own
   Python. A run in blocks lost the line, and a `KeyError` in a step printed only its key. A block that dies, as when
@@ -27,6 +46,40 @@ can change between releases, and no compatibility shims are kept.
 - Poisson samples (explicit error terms) and samples with shadow prices are drawn in the compiled sample kernel.
 - `examples/mtc_region/build.py --shadow-pricing [METHOD]` runs the region loop with shadow prices for school and work
   places, found with `expected` (the default), `simulation` or `daysim`.
+- `compare` stops when the two runs are of different household samples or seeds, since most of the change would then
+  not be the scenario's; `--anyway` compares them. It prints a `note:` for each option, flow or package the runs do
+  not share.
+- `lint` names more mistakes that quietly did nothing: a package with steps that no flow of `run:` runs (a problem), and
+  as notes the coefficient rows that no term reads, the input files that are not there and a missing skim store. A
+  coefficient the CSV lacks is reported with the row it may be.
+- `lint` says each mistake in one line, once, at the file and line to change and with the nearest name: a misspelt column or
+  skim at the spec's line, not one problem per step at package.yaml; a file that is not valid YAML, for every command,
+  instead of a traceback; a package that does not load without the complaints that follow from it. The list of
+  files a project replaces and the notes about kernels moved behind `lint --verbose`.
+- `choicegraph import activitysim` ends the project's run order with a stage `outputs`: the final tables of settings.yaml's
+  `output_tables:`, the OMX files of `write_trip_matrices.yaml` and summaries for `choicegraph compare`. The report
+  lists them under "What a run writes". A tour scheduling logsum of configs with no representative hours (ARC's) reads each
+  alternative's own duration, as ActivitySim does. `activitysim.write_trip_matrices` takes `periods: {AM: am}` for
+  how the file names spell a period and `named: "{table}"` for matrix names without it.
+- A project changes single coefficient rows with `coefficients: {tour_mode_choice: my_rows.csv}` in project.yaml, in the
+  format of a scenario's CSV, and no longer needs a copy of the whole file. Every step, logsum and sample that reads
+  the file gets the rows. They add up along `extends:`, the child's over the parent's.
+- The MTC starter says what each of its zone, household, person, tour, trip and vehicle columns holds, with units and
+  codes from MTC's data dictionary: `choicegraph tables` shows them, and a run checks its zones and households against them.
+- `choicegraph run . --seeds N` runs the project, or each scenario, with N seeds, saved to
+  `runs/NAME/seed_K/`; `--seed K` runs with another seed than project.yaml's, as does `choicegraph.open(seed=K)`.
+  `choicegraph compare NAME` pairs the seeds and prints the mean of each change with its 95% range, and marks a
+  change that may be zero.
+- `choicegraph compare` prints the totals and the trips by mode first. It no longer leads with the single zone that
+  moved most.
+- Several seeds or scenarios run at the same time, as many as fit `--memory` and the cores; they ran one after
+  another before. The first run's real peak replaces the estimate. `--at-once N` sets the number. The estimate of a
+  run in one piece now counts what a loop's road assignment holds.
+- `choicegraph explain` gives the reasons of a run that kept none, worked out from the saved run's tables, with no
+  rerun; `project.explain(model, **where)` does so in Python. A note names each column that a later step wrote. A
+  model that cannot be called on its own still needs `--option log.reasons=...`.
+- `cg.model(...)` works on `non_mandatory_tour_scheduling` of a finished run that has joint tours, and `terms()` on a
+  model with many terms: both stopped with an error from Polars.
 
 ## 0.1.0 (2026-12-18)
 
@@ -60,6 +113,7 @@ First release on PyPI. A run is one year: one state of every table, no history.
 
 ### Changed
 
+- An extension imports what it needs from one module, `choicegraph.extend`; the other modules may change without notice.
 - Every model kind says whether households meet inside its step: `Kind(meets=never)`, or a function that returns the reason. A kind that leaves it out is an error; it used to run block by block. `meets` is given the step's `with:` settings, as `reads` and `writes` are.
 - An option the project does not take (`--option household=1000`, `choicegraph.open(..., household=1000)`, a scenario's `options:`) is an error that names the closest one, and nothing is run; it was ignored before. An option only a step's own Python reads is listed under `options:` in project.yaml.
 - `choicegraph.open` takes `flow=`, as `run --flow` does.
@@ -74,25 +128,8 @@ First release on PyPI. A run is one year: one state of every table, no history.
   prototype_mtc takes about 16 s instead of 39 s; the MTC starter 5.5 s instead of 8.5 s. Lint's messages are
   unchanged.
 
-- `compare` stops when the two runs are of different household samples or seeds, since most of the change would then
-  not be the scenario's; `--anyway` compares them. It prints a `note:` for each option, flow or package the runs do
-  not share.
-- `lint` names more mistakes that quietly did nothing: a package with steps that no flow of `run:` runs (a problem), and
-  as notes the coefficient rows that no term reads, the input files that are not there and a missing skim store. A
-  coefficient the CSV lacks is reported with the row it may be.
-- `lint` says each mistake in one line, once, at the file and line to change and with the nearest name: a misspelt column or
-  skim at the spec's line, not one problem per step at package.yaml; a file that is not valid YAML, for every command,
-  instead of a traceback; a package that does not load without the complaints that follow from it. The list of
-  files a project replaces and the notes about kernels moved behind `lint --verbose`.
-
-- `choicegraph import activitysim` ends the project's run order with a stage `outputs`: the final tables of settings.yaml's
-  `output_tables:`, the OMX files of `write_trip_matrices.yaml` and summaries for `choicegraph compare`. The report
-  lists them under "What a run writes". A tour scheduling logsum of configs with no representative hours (ARC's) reads each
-  alternative's own duration, as ActivitySim does. `activitysim.write_trip_matrices` takes `periods: {AM: am}` for
-  how the file names spell a period and `named: "{table}"` for matrix names without it.
-
 ### Known limits
 
 - Early release: not yet a production model.
-- Road assignment needs AequilibraE, which has no macOS wheels; install it with the
-  `aequilibrae` extra on Linux or Windows.
+- Road assignment needs AequilibraE, the `aequilibrae` extra. It has no macOS wheels, so on a Mac it is compiled while
+  installing, after `brew install libomp`.

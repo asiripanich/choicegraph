@@ -1,11 +1,12 @@
 """ActivitySim's write_tables as a step: `use: activitysim.write_tables`, in the stage that ends a run.
 
-    - use: activitysim.write_tables
+    steps:
+      outputs: [write_tables]
 
 The run writes ActivitySim's final tables (final_households.parquet and the rest) to outputs/<package>, only when
 its `run:` includes this step. The package's models/write_tables.yaml says which tables and columns, in ActivitySim's
-names and order (core.outputs describes it). `with:` is only for what differs: `tables:` another file or the same
-mapping inline, `format: csv` (default parquet) and `chunk_mb:`. In a run in blocks each block
+names and order (core.outputs describes it). `with:`, at the top of that file, is only for what differs:
+`format: csv` (default parquet), `chunk_mb:`, or `tables:` another file. In a run in blocks each block
 runs the step on its own households and the combine phase puts the blocks' files one after another.
 """
 
@@ -15,12 +16,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from choicegraph._yaml import read_yaml
-from choicegraph.core import outputs
-from choicegraph.core.extensions import ExtensionStep
-from choicegraph.core.layout import Layout
-from choicegraph.spec import SpecError
-
+from choicegraph.extend import ExtensionStep, Layout, SpecError, read_yaml, outputs
 
 TABLES = "models/write_tables.yaml"  # the step's file, as a model's spec is models/<model>.yaml
 
@@ -82,4 +78,5 @@ WRITE_TABLES = ExtensionStep(
     "write ActivitySim's final tables (households, persons, tours, trips, ...) to the package's folder in the run's outputs",
     join=_join,
     check=lambda options, decl, known, models: outputs.problems_of(options["tables"], decl, known, models),
+    rest="tables",
 )

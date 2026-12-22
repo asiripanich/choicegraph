@@ -1,3 +1,5 @@
+with: {levels: [1, 2, 3.5], keep: [auto_operating_cost]}   # what a mile costs, for mode choice
+
 # Run once per occupancy level (chooser.occup). Vehicle codes: Car 1, Motorcycle 2, Pickup 3, SUV 4, Van 5,
 # self-driving ones as their own body; BEV 1, Diesel 2, Gas 3, Hybrid 4, PEV 5. Kept from ABM3: the terms its
 # labels call "vehicles < drivers" for vans and the rest read vehicles > drivers.

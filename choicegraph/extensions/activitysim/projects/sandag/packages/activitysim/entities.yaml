@@ -69,12 +69,12 @@ entities:
       stop_wait_MIX: where(nev_egress_MIX or microtransit_egress_MIX, 12, 0)
   households:
     key: household_id
-    attrs: [income, hhsize, HHT, auto_ownership_input, num_workers, bldgsz, unittype, poverty, ebike_draw,
+    attrs: {income, hhsize, HHT, auto_ownership_input, num_workers, bldgsz, unittype, poverty, ebike_draw: {draw: {uniform: ebike}},
             auto_ownership, av_ownership, transponder_ownership, has_joint_tour,           # models' choices
             # activitysim.disaggregate_accessibility: the logsums of a household with 0, 1 and 2 cars
             workplace_location_accessibility_0, workplace_location_accessibility_1, workplace_location_accessibility_2,
             shopping_accessibility_0, shopping_accessibility_1, shopping_accessibility_2,
-            othdiscr_accessibility_0, othdiscr_accessibility_1, othdiscr_accessibility_2]
+            othdiscr_accessibility_0, othdiscr_accessibility_1, othdiscr_accessibility_2}
     derived:
       income_in_thousands: clip(income / 1000, 0, 1e30)
       income_segment: where(income_in_thousands <= 30, 1, where(income_in_thousands <= 60, 2, where(income_in_thousands <= 100, 3, 4)))
@@ -168,9 +168,10 @@ entities:
       n_driving_kid_with_mandatory: count(members, ptype == 6 and num_mand > 0)
   persons:
     key: person_id
-    attrs: [age, PNUM, sex, pemploy, pstudent_input, ptype, educ, naics_code, soc2, time_factor_work_draw, time_factor_nonwork_draw,
+    attrs: {age, PNUM, sex, pemploy, pstudent_input, ptype, educ, naics_code, soc2,
+            time_factor_work_draw: {draw: {normal: time_factor_work}}, time_factor_nonwork_draw: {draw: {normal: time_factor_nonwork}},
             work_from_home, is_external_worker, transit_pass_subsidy, transit_pass_ownership, free_parking_at_work, telecommute_frequency, is_telecommuting, cdap_activity, mandatory_tour_frequency,   # models' choices
-            workplace_modechoice_logsum]   # workplace_location: the mode choice logsum to the work zone
+            workplace_modechoice_logsum}   # workplace_location: the mode choice logsum to the work zone
     derived:
       age_16_to_19: 16 <= age <= 19
       age_16_p: age >= 16

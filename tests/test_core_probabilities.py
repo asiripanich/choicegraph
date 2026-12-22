@@ -51,7 +51,7 @@ def build(world, **_):
 def make(tmp_path, model=MODEL, table=TABLE, step="  - model: models/purpose.yaml\n    as: purpose\n"):
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("packages: [travel]\ndata: data.py:build\nrun: [travel]\n")
+    (tmp_path / "project.yaml").write_text("data: data.py:build\nrun: [travel]\n")
     (tmp_path / "data.py").write_text(DATA)
     (pkg / "entities.yaml").write_text(ENTITIES)
     (pkg / "package.yaml").write_text("package: travel\nsteps:\n" + step)

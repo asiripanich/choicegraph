@@ -67,12 +67,19 @@ build can't run it, because it needs the data, the download and about ten minute
 ## 1. The setting files
 
 `build.py` writes `WORK/project`, a project that `extends:` `examples/mtc_small` and holds only what the region
-changes: its `project.yaml` and one `package.yaml`. The models, the loop and the road assignment are the loop
+changes. The models, the loop and the road assignment are the loop
 example's, which in turn is the [MTC starter project](extensions/activitysim/index.md) (33 models, with their specs and
 coefficients) plus a few files. Everything that makes it a loop is in plain YAML, with one small Python file for the
 assignment.
 
-**`WORK/project/project.yaml`** points at the data, the road network and the skim store, keeps the reasons of one
+**`WORK/project/local.yaml`** says where this machine has the data and the skim store:
+
+```{literalinclude} mtc_loop_output/region-local.yaml
+:language: yaml
+:caption: WORK/project/local.yaml
+```
+
+**`WORK/project/project.yaml`** points at the road network, keeps the reasons of one
 household (the first of 3 or more people with a worker, `--explain` picks another) for `choicegraph explain`, and gives
 the loop its limit of passes. Its `run:` is the loop example's:
 
@@ -82,7 +89,7 @@ the loop its limit of passes. Its `run:` is the loop example's:
 ```
 
 **`examples/mtc_small/project.yaml`** is what it extends: the packages (`aequilibrae` is the road assignment's
-extension), which file fills which table under `inputs:`, the road network among them, and the order of the run:
+extension), the road network's files under `inputs:`, beside the starter's tables, and the order of the run:
 
 ```{literalinclude} ../examples/mtc_small/project.yaml
 :language: yaml
@@ -108,19 +115,30 @@ study, how many cars they own and what type). It knows nothing of roads.
 
 **`packages/aequilibrae/package.yaml`** is the supply side, a package of its own. Its first step
 puts the empty roads' times and distances into the skims, so that every model reads skims of
-one network (its stage, `free_flow`). Its `with:` is the assignment's settings, which the loop's
-assignment step reuses (`&roads`): the periods and how many hours each lasts, which links columns
+one network (its stage, `free_flow`). Its file has the assignment's settings, from which the loop's
+assignment step starts (`like: free_flow`): the periods and how many hours each lasts, which links columns
 are the time and the capacity, the delay curve, the six classes of driver, and when AequilibraE
-stops. The steps are the extension's own (`use: aequilibrae.free_flow` and `aequilibrae.assign`), so the
-package lists no reads, writes or Python: the step reads `links` and the road trips, and
+stops. The steps are the extension's own (the package has its name), so they
+need no reads, writes or Python: the step reads `links` and the road trips, and
 writes one skim for each name a class gives. Between the two, in the `assign` stage, an
-`od_matrices` step sums the drivers' trips. The region's copy of this file differs in one
-number, the assignment's `scale:`:
+`od_matrices` step (`road_trips`) sums the drivers' trips:
 
 ```{literalinclude} ../examples/mtc_small/packages/aequilibrae/package.yaml
 :language: yaml
 :caption: examples/mtc_small/packages/aequilibrae/package.yaml
 ```
+
+```{literalinclude} ../examples/mtc_small/packages/aequilibrae/models/free_flow.yaml
+:language: yaml
+:caption: examples/mtc_small/packages/aequilibrae/models/free_flow.yaml
+```
+
+```{literalinclude} ../examples/mtc_small/packages/aequilibrae/models/assign.yaml
+:language: yaml
+:caption: examples/mtc_small/packages/aequilibrae/models/assign.yaml
+```
+
+The region differs from this in one number, the assignment's `scale:`, which its project.yaml sets under `steps:`.
 
 `classes.yaml` is the one file of classes. Each class names the modes it sums (the six that
 drive, so that the loop stops when the *car* trips settle; walking and transit trips are left out) and what the

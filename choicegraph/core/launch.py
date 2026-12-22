@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any, TextIO
 
 from ..spec import SpecError
 from . import interrupt, runlog
+from .runplan import LoopEntry
 
 if TYPE_CHECKING:
     from . import blocks, budget
@@ -49,64 +50,143 @@ def option_pairs(items: list[str] | None, flag: str) -> dict:
     return out
 
 
-def run_scenarios(args) -> int:
-    """`run --scenario a,b`: each scenario in a process of its own, one after another, so that each has the whole
-    memory budget and every core and gives all of it back when it ends. A scenario that fails is reported and the
-    next one still runs; the exit code is 1 when any failed."""
-    from . import runs
+def run_each(args) -> int:
+    """`run --scenario a,b` and `run --seeds N`: each scenario with each seed in a process of its own, as many at
+    once as fit the memory budget, else one after another (core.side_by_side). A run that fails is reported and the
+    others still run; the exit code is 1 when any failed."""
+    from . import runs, seeds
+    from .graph import describe
     from .project_decl import ProjectDecl
+    from .side_by_side import Run, run_all
+    from .warm import base_name
 
-    names = [n.strip() for n in args.scenario.split(",")]
-    if any(not n for n in names) or len(set(names)) < len(names):
+    names: list[str | None] = [n.strip() for n in args.scenario.split(",")] if args.scenario else [None]
+    if args.scenario and (any(not n for n in names) or len(set(names)) < len(names)):
         print(f"stopped: --scenario {args.scenario}: name each scenario once, separated by commas (a,b)")
         return 1
-    given = [flag for flag, value in [("--name", args.name), ("--out", args.out), ("--until", args.until)] if value]
+    several = "several scenarios" if len(names) > 1 else "--seeds"
+    wrong = [("--out", args.out), ("--until", args.until), ("--name", args.name if len(names) > 1 else None)]
+    given = [flag for flag, value in wrong if value]
     if given:
+        where = "runs/<its name>" if len(names) > 1 else "runs/NAME/seed_K"
         print(
-            f"stopped: {', '.join(given)} cannot go with several scenarios: each is saved to runs/<its name>, "
-            f"so run them one by one to name them"
+            f"stopped: {', '.join(given)} cannot go with {several}: each is saved to {where}, "
+            f"so run them one by one to {'name them' if '--name' in given else 'do that'}"
         )
         return 1
+    if args.at_once is not None and args.at_once < 1:
+        print("stopped: --at-once is at least 1")
+        return 1
+    if args.seeds is not None and (args.seeds < 1 or args.no_save):
+        why = "is at least 1" if args.seeds < 1 else "needs the runs saved, so it cannot go with --no-save"
+        print(f"stopped: --seeds {args.seeds}: --seeds {why}")
+        return 1
     try:  # a misspelt name stops the lot before anything runs
-        folders = {
-            name: runs.run_folder(decl.root, runs.default_name(decl))
-            for name in names
-            for decl in [ProjectDecl.load(args.project, flow=args.flow, scenario=name)]
-        }
+        decls = {n: ProjectDecl.load(args.project, flow=args.flow, scenario=n, seed=args.seed) for n in names}
+        folders = {n: runs.run_folder(d.root, args.name or runs.default_name(d)) for n, d in decls.items()}
+        own = _without(args.argv, "--scenario", "--seeds", "--seed", "--name", "--at-once")
+        todo: list[tuple[str, str | None, int | None, list[str]]] = []  # what it is, scenario, seed, command
+        for n, folder in folders.items():
+            chosen = [*own, "--scenario", n] if n else own
+            if args.seeds is None:
+                todo.append((f"scenario {n}", n, None, [*chosen, *_seed(args.seed)]))
+                continue
+            for seed in range(decls[n].seed, decls[n].seed + args.seeds):
+                out = ["--out", str(seeds.folder_of(folder, seed))]
+                todo.append((f"{folder.name}, seed {seed}", n, seed, [*chosen, *_seed(seed), *out]))
+        for n in names if args.seeds is not None else []:  # checked before the runs they replace are cleared
+            options = option_pairs(args.option, "--option")
+            problems = describe(args.project, package_list(args.packages), options, flow=args.flow, scenario=n).problems
+            if problems:
+                print("lint found problems, so nothing was run:", *problems, sep="\n  - ")
+                return 1
+        for n in names if args.seeds is not None else []:
+            note = runs.prepare(folders[n])
+            if note:
+                print(note, flush=True)
     except SpecError as exc:
         print(f"stopped: {exc}")
         return 1
-    outcome: list[tuple[str, int, float]] = []
-    for k, name in enumerate(names, 1):
-        print(f"== scenario {k} of {len(names)}: {name}", flush=True)
-        t = time.perf_counter()
-        code = _run_child([*_without_scenario(args.argv), "--scenario", name])
-        outcome.append((name, code, time.perf_counter() - t))
-    print(f"== {len(names)} scenarios:")
-    for name, code, seconds in outcome:
-        where = "not saved" if args.no_save else str(folders[name])
-        print(f"  {name}: {'finished' if code == 0 else f'failed (exit code {code})'} in {seconds:.0f} s, {where}")
-    return 0 if all(code == 0 for _, code, _ in outcome) else 1
+    each = {}  # Run -> its scenario and seed
+    todo_runs = []
+    for what, n, k, argv in todo:
+        saved_to = None if args.no_save else folders[n] if k is None else seeds.folder_of(folders[n], k)
+        todo_runs.append(Run(what, argv, saved_to))
+        each[id(todo_runs[-1])] = (n, k)
+    records: dict[str | None, seeds.Record] = {}
+
+    def began(run: Run) -> None:
+        n, k = each[id(run)]
+        if k is not None and n not in records:
+            ks = [seed for _, m, seed, _ in todo if m == n and seed is not None]
+            records[n] = seeds.Record(folders[n], decls[n].root, folders[n].name, n, ks)
+
+    def ended(run: Run) -> None:
+        n, k = each[id(run)]
+        if k is not None:
+            records[n].add(k, "finished" if run.code == 0 else "failed")
+
+    t = time.perf_counter()
+    try:
+        run_all(todo_runs, _machine(args, list(decls.values())), began=began, ended=ended)
+    except KeyboardInterrupt:
+        for record in records.values():
+            if "pid" in record.meta:
+                record.end("stopped")
+        raise
+    print(f"== {len(todo_runs)} runs in {time.perf_counter() - t:.0f} s:")
+    for run in todo_runs:
+        ok = "finished" if run.code == 0 else f"failed (exit code {run.code})"
+        print(f"  {run.what}: {ok} in {run.seconds:.0f} s, {run.folder or 'not saved'}")
+    if args.seeds is not None and args.scenario:
+        base = runs.run_folder(decls[names[0]].root, base_name(decls[names[0]]))
+        have = set(seeds.finished(base)) if seeds.is_seeds(base) else set()
+        if not {k for _, _, k, _ in todo} <= have:
+            print(
+                f"{base} was not run with these seeds; choicegraph compare needs it: run the same --seeds without --scenario"
+            )
+    return 0 if all(run.code == 0 for run in todo_runs) else 1
 
 
-def _without_scenario(argv: list[str]) -> list[str]:
-    """The command line without its --scenario."""
+def _machine(args, decls: list):
+    """The memory and the cores that several runs share (core.side_by_side), and what one of them is estimated to
+    take. A run that is given its own blocks or workers has the machine to itself."""
+    from .. import _cores
+    from . import budget
+    from .side_by_side import Machine
+
+    asked = budget.parse_memory(args.memory, "--memory")
+    if asked is None:
+        asked = decls[0].memory_gb
+    budget_gb = asked if asked is not None else budget.default_budget_gb()
+    if args.at_once is None and (args.blocks is not None or args.workers is not None):
+        return Machine(budget_gb, _cores.available(), None, 1)
+    options = option_pairs(args.option, "--option")
+    counts = [budget.count_households(d, options) for d in decls]
+    known = [budget.one_piece_gb(n, loop=has_loop(d)) for n, d in zip(counts, decls) if n is not None]
+    return Machine(budget_gb, _cores.available(), max(known) if len(known) == len(decls) else None, args.at_once)
+
+
+def has_loop(decl) -> bool:
+    """Whether the flow the project runs has a loop of demand and supply."""
+    return any(isinstance(entry, LoopEntry) for entry in decl.run or ())
+
+
+def _seed(seed: int | None) -> list[str]:
+    return [] if seed is None else ["--seed", str(seed)]
+
+
+def _without(argv: list[str], *flags: str) -> list[str]:
+    """The command line without these flags and their values."""
     out, skip = [], False
     for a in argv:
         if skip:
             skip = False
-        elif a == "--scenario":
+        elif a in flags:
             skip = True
-        elif not a.startswith("--scenario="):
+        elif not a.startswith(tuple(f"{f}=" for f in flags)):
             out.append(a)
     return out
-
-
-def _run_child(argv: list[str]) -> int:
-    """`choicegraph ARGV` in a new process, its output this one's; its exit code."""
-    import subprocess
-
-    return subprocess.run([sys.executable, "-m", "choicegraph", *argv]).returncode
 
 
 class NotRun(SpecError):
@@ -127,6 +207,7 @@ class RunRequest:
     options: dict[str, Any] = field(default_factory=dict)
     flow: str | None = None
     scenario: str | None = None
+    seed: int | None = None  # instead of project.yaml's
     mode: str | None = None  # micro
     name: str | None = None
     out: str | Path | None = None  # exactly this folder, instead of PROJECT/runs/NAME
@@ -161,23 +242,23 @@ class RunRequest:
         from .project_decl import ProjectDecl
 
         assert self.project is not None
-        return ProjectDecl.load(self.project, flow=self.flow, scenario=self.scenario)
+        return ProjectDecl.load(self.project, flow=self.flow, scenario=self.scenario, seed=self.seed)
 
     def given(self, *names: str) -> list[str]:
         """Which of these the request sets, as flags."""
         flags = {"resume_from": "--from", "options": "--option"}
-        return [flags.get(n, f"--{n.replace('_', '-')}") for n in names if getattr(self, n)]
+        return [flags.get(n, f"--{n.replace('_', '-')}") for n in names if getattr(self, n) not in (None, False, {})]
 
     def check(self) -> None:
         """Refuse what cannot go together, before anything is read."""
         if bool(self.project) == bool(self.resume_from):
             raise NotRun("give the project to run, or --from a checkpoint (which knows its project), not both")
         if self.resume_from:
-            given = self.given("packages", "options", "mode", "until", "flow", "scenario")
+            given = self.given("packages", "options", "mode", "until", "flow", "scenario", "seed")
             if given:
                 raise NotRun(
                     f"{', '.join(given)} cannot go with --from: "
-                    "the checkpoint holds the packages, flow, scenario, options and mode it ran with"
+                    "the checkpoint holds the packages, flow, scenario, options, mode and seed it ran with"
                 )
             if not (self.name or self.out or not self.save):
                 raise NotRun(
@@ -415,7 +496,9 @@ def _checkpoint(request: RunRequest) -> tuple[RunRequest, Path] | None:
         project = runs.project_of(found)
     except (ValueError, SpecError) as exc:
         raise NotRun(str(exc)) from None
-    request = replace(request, project=project, flow=ran.get("flow"), scenario=ran.get("scenario"))
+    request = replace(
+        request, project=project, flow=ran.get("flow"), scenario=ran.get("scenario"), seed=ran.get("seed")
+    )
     _lint(request)
     return request, found
 
@@ -519,10 +602,11 @@ def _split(request: RunRequest, memory: float | None, workers: int | str | None)
                     flush=True,
                 )
             return None
-        if budget.one_piece_gb(households) <= budget_gb:
+        one_piece = budget.one_piece_gb(households, loop=has_loop(decl))
+        if one_piece <= budget_gb:
             runlog.say(
                 f"memory: {budget_gb:.1f} GB ({how}); {households:,} households fit in one piece "
-                f"(about {budget.one_piece_gb(households):.1f} GB)"
+                f"(about {one_piece:.1f} GB)"
             )
             return None
     return _divide(request, decl, workers, households, budget_gb, asked is not None)
@@ -640,6 +724,7 @@ def _in_blocks(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_rea
             board=board,
             flow=request.flow,
             scenario=request.scenario,
+            seed=request.seed,
             warm=warm,
             warm_prices=probe.warm_prices,
         )
@@ -714,7 +799,7 @@ class Saved:
     then finished, failed or stopped (core.runs). No folder when the run is not saved (--no-save)."""
 
     def __init__(self, request: RunRequest, decl: ProjectDecl, protect: tuple[Path, ...] = ()):
-        from . import runs
+        from . import runs, seeds
 
         if request.name:
             runs.check_name(request.name)
@@ -727,6 +812,8 @@ class Saved:
             else runs.run_folder(decl.root, request.name or default)
         )
         self.name = request.name or (self.folder.name if request.out and self.folder else default)
+        if request.out and self.folder and seeds.set_of(self.folder):  # one seed of runs/NAME: NAME/seed_K
+            self.name = f"{self.folder.parent.name}/{self.name}"
         self.decl, self.root, self.seed, self.protect = decl, decl.root, decl.seed, protect
         self.quiet, self.verbose, self.heartbeat = request.quiet, request.verbose, heartbeat(request, decl)
         self.checkpoint = bool(request.until)  # --until saves a checkpoint, which is read against the live project
@@ -828,7 +915,7 @@ def run(
 ) -> RunResult:
     """Run a project as `choicegraph run` does and save it: `name`, `out`, `flow`, `scenario`, `packages`, `mode`,
     `memory`, `workers`, `blocks`, `cold`, `quiet` and `verbose` are that command's flags (`compile=False` is `--no-compile`), and
-    `options` the project's own options (`households=1000`). The memory budget decides between one piece and blocks.
+    `options` the project's own options (`sample=1000`, `inputs=folder`). The memory budget decides between one piece and blocks.
 
     Returns a RunResult: `folder`, `seconds`, `peak_gb`, and `load()` for the saved run opened as a Project. Raises
     what stopped the run, or NotRun when it was refused before it started.
@@ -877,7 +964,7 @@ def say_local(root) -> None:
 
 def say_extends(decl, say: Callable[[str], None] = print) -> None:
     """The first lines of a run or lint about extends: the chain, and every file the project replaces or adds."""
-    from . import extends
+    from . import coefficient_rows, extends
 
-    for line in extends.report(decl.chain, decl.packages, decl.step_changes):
+    for line in extends.report(decl.chain, decl.packages, decl.step_changes) + coefficient_rows.said(decl.changed_rows):
         say(line)

@@ -21,17 +21,17 @@ choices). A project owns only its specs, coefficients, preprocessors (each spec'
 ```yaml
 # packages/activitysim/package.yaml in a project
 steps:
-  - use: activitysim.auto_ownership
-    spec: models/auto_ownership.yaml       # the project's spec; coefficients beside it
+  long_term: [auto_ownership, free_parking]   # specs: models/auto_ownership.yaml, models/free_parking.yaml
+  vehicles: [initialize_vehicles]
 ```
 
-ActivitySim's code between its models ships whole too, as steps that need no spec. A package lists one by
-name with only its settings; the step says what it reads and writes, and `lint` checks its settings:
+ActivitySim's code between its models ships whole too, as steps that need no spec, such as `initialize_vehicles`
+above. A package lists one by its name like any other; the step says what it reads and writes. One that has
+settings takes them from its own file, and `lint` checks them:
 
 ```yaml
-  - use: activitysim.initialize_vehicles               # after auto_ownership
-  - use: activitysim.school_escort_tours
-    with: {order: time_home_to_school}
+# models/school_escort_tours.yaml
+with: {order: time_home_to_school}
 ```
 
 | step | what it does |

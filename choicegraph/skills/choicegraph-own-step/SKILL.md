@@ -28,15 +28,16 @@ Read a reference page when you need its rules, not all of them first:
    `choicegraph trace PROJECT tours.cars` says where a column comes from and who uses it. Never
    invent a column.
 3. **Write the function** in `packages/NAME/steps.py` (a new package folder, or a file in an existing
-   one), then list it in `packages/NAME/package.yaml` with `reads:` and `writes:` (see below).
-4. **Name the package in two places** in `project.yaml`: `packages:` **and** `run:`. A package missing
-   from `run:` silently does not run.
+   one), say what it `reads:` and `writes:` in `packages/NAME/models/STEP.yaml`, and list STEP in
+   `packages/NAME/package.yaml` (see below).
+4. **Name the package in `run:`** of `project.yaml`. A package that `run:` does not name does not run, and
+   `choicegraph lint` says so.
 5. **Lint until clean.** `choicegraph lint PROJECT`. It reads the function's code and flags a `step.table(...)`
    that the step did not list under `reads:`. `choicegraph graph PROJECT` draws what the step reads and writes.
    A table step that reads one table and writes columns of another (`reads: [tours.home_zone, zones.zone_id]`,
    `writes: [zones.tours_out]`) takes both tables as arguments and returns the written table's key and
    columns, here `zone_id` and `tours_out`; give it every zone key it should fill (join, then fill nulls).
-6. **Run it small** (`choicegraph run PROJECT --option households=500`) and look at the column or table it made.
+6. **Run it small** (`choicegraph run PROJECT --sample 500`) and look at the column or table it made.
 7. **Try it in blocks** when the project will run large: `choicegraph lint PROJECT --blocks` shows the phase of each step, and
    a short run with `--blocks 2` should give the same counts as one piece (see "Blocks" below). `lint --blocks`
    prints each refused step after its "no problems" line, and a run with `--blocks` stops on the same lines. A project that cannot be
@@ -44,16 +45,20 @@ Read a reference page when you need its rules, not all of them first:
 
 ## A Python step
 
-`package.yaml`:
+`package.yaml` lists the steps by name, under stages:
 
 ```yaml
-package: mysteps
 steps:
-  - stage: cars                          # a name, so run: can place it
-    python: steps.cars_per_worker        # file steps.py, function cars_per_worker
-    description: cars each household owns per worker
-    reads: [households.auto_ownership, households.num_workers]
-    writes: [households.cars_per_worker]
+  cars: [cars_per_worker]              # cars is a stage, a name so that run: can place it
+```
+
+`models/cars_per_worker.yaml` is the step, named after its function:
+
+```yaml
+python: steps.cars_per_worker          # file steps.py, function cars_per_worker
+description: cars each household owns per worker
+reads: [households.auto_ownership, households.num_workers]
+writes: [households.cars_per_worker]
 ```
 
 `steps.py`, a table step: the tables named under `reads:` are the function's arguments (Polars frames),
@@ -74,8 +79,7 @@ def cars_per_worker(households: pl.DataFrame) -> pl.DataFrame:
 `project.yaml`:
 
 ```yaml
-packages: [activitysim, mysteps]
-run: [activitysim, mysteps]              # the new package is named here too
+run: [activitysim, mysteps]              # the new package is named here
 ```
 
 A step that makes or removes rows, adds links, draws random numbers or publishes a measure takes `step`
@@ -149,11 +153,13 @@ Only when a Python step cannot do it, such as a choice that must come out at a t
 pip package:
 
 - `pyproject.toml` registers it under the entry point group `choicegraph.packages` (`av = "cg_av"`).
+- It imports from `choicegraph.extend` alone (`Kind`, `never`, `ExtensionStep`, `ChoiceResult`, `SpecError`, ...).
 - Its module lists `KINDS = {...}`, `STEPS = {...}` or `SPEC_TYPES = {...}`.
-- A project uses it as `kind: av.target_share` on a model step, or `use: ext.step`, with settings under `with:`.
-  It does not list the extension under `packages:`.
-- A kind says `meets` when households meet inside it (a share of all of them): a run in blocks then runs
-  that step in the shared phase, with everything before it in the run order.
+- A project uses it as `kind: av.target_share` at the top of a model's file, or `use: ext.step` in a step's own
+  `models/STEP.yaml`, with settings under `with:`.
+  It does not name the extension in `run:`.
+- Every kind gives `meets`: `never`, or a function that returns why households meet inside it (a share of all
+  of them). A run in blocks then runs that step in the shared phase, with everything before it in the run order.
 - Test the pieces without a run, and call `choicegraph.testing.assert_chunking(project)` on a small project.
 
 `reference/extensions.md` has every field and quotes the working example `examples/own_code/cg_av`.

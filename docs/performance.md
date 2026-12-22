@@ -246,7 +246,7 @@ little high, and a project whose steps are bigger or smaller than MTC's will see
 
 `--workers N` sets how many blocks run at once and `--blocks B` sets how many there are, whatever the budget picks:
 `choicegraph run --blocks 4 --workers 2` runs in four blocks, two at a time. `choicegraph run --blocks 4` prints the plan first: which steps run together,
-which in blocks and which once. A step where households meet (`with: shadow_pricing`, `with: pnr`) ends the shared phase; if the shared phase makes tour or trip rows, the plan says that blocks will not bound the peak and which
+which in blocks and which once. A step where households meet (shadow pricing, `with: pnr`) ends the shared phase; if the shared phase makes tour or trip rows, the plan says that blocks will not bound the peak and which
 step does it, and the picker keeps the run in one piece.
 
 The choices are the same as in one process whatever B and K (on 50,000 MTC households, with shadow pricing on and
@@ -257,7 +257,7 @@ keeps the columns it reads whole in the combine phase: have it take other summar
 [Summaries](models/summaries.md)), or name the columns it needs (`reads: [trips.auto_distance]`) so that the combine
 phase loads only those. Blocks do not go with `--from`, `--until` or `--checkpoint`.
 
-The households are counted before the run from the file `inputs:` names for `households` and its `sample:`. A project
+The households are counted before the run from the file `inputs:` names for `households` and `sample:`. A project
 whose households come from a python adapter or a `data:` function cannot be counted, so a budget picks nothing for
 it: give `--blocks`.
 
