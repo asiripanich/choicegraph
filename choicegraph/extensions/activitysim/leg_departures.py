@@ -22,7 +22,7 @@ import numpy as np
 import polars as pl
 
 from choicegraph.core.choice import METHOD, ChoiceResult
-from choicegraph.core.extensions import Kind
+from choicegraph.core.extensions import Kind, never
 from choicegraph.rng import StepStream, alt_keys, pick_with_errors
 from choicegraph.spec import SpecError
 
@@ -208,4 +208,4 @@ def check(model, options) -> None:
     settings.takes(options, (), "")
 
 
-KIND = Kind(run=leg_departures, reads=reads, check=check)
+KIND = Kind(run=leg_departures, reads=reads, meets=never, check=check)

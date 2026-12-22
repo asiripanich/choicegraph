@@ -59,7 +59,7 @@ def test_a_true_false_or_null_column_is_named_too():
 
 def test_blank_in_an_unavailable_alternative_is_not_blank():
     data = tours([1.0, None, 2.0])
-    # b reads x, which is blank for tour 2, but b is not available there (a comparison with blank is false)
+    # b reads x, which is blank for tour 2, but b is not available there
     spec = parse_spec(
         {
             "model": "m",
@@ -67,7 +67,7 @@ def test_blank_in_an_unavailable_alternative_is_not_blank():
             "alternatives": ["a", "b"],
             "attributes": {"a": {"is_a": 1}, "b": {"is_b": 1}},
             "utilities": ["is_b * p.k * chooser.x"],
-            "availability": {"a": "chooser.ok", "b": "chooser.x >= 0"},
+            "availability": {"a": "chooser.ok", "b": "not isnull(chooser.x) and chooser.x >= 0"},
         }
     )
     bound = compile_model(spec, {"k": 1.0}).bind(data)

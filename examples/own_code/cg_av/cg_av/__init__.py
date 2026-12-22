@@ -154,9 +154,9 @@ def target_share(step: Any, model: Any, compiled: Any) -> ChoiceResult:
     return result
 
 
-def meets(model: Any, step_options: dict[str, Any]) -> str:
-    """The share is of all the choosers together (`step_options` is the whole step, `with:` in it)."""
-    _options(model, step_options.get("with"))
+def meets(model: Any, options: dict[str, Any]) -> str:
+    """The share is of all the choosers together."""
+    _options(model, options)
     return f"a target share of all {model.choosers}"
 
 

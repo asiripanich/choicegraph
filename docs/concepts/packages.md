@@ -283,10 +283,10 @@ says tells `graph` and `lint` so, with functions of the step's parsed spec and `
 | `chooses` | `False` for a kind that works out columns and chooses nothing (default `True`) |
 | `plain` | `True` for a kind that makes one plain choice per chooser, so `cg.model` can compute utilities for it alone |
 | `check` | `(model, options)`: raises `SpecError` when the step's `with:` settings are not ones the kind takes. `lint` calls it, and a run calls it before the step, so a misspelt setting never waits until the step runs |
-| `meets` | `(model, options)` to the reason households meet inside the step ("shadow pricing"), or `None`: a run in [blocks](../workers-memory-chunks.md) runs such a step on every household together, before the blocks start. A step that calls `team.sum` or `team.gather` must say so here |
+| `meets` | `(model, options)` to the reason households meet inside the step ("shadow pricing"), or `None`: a run in [blocks](../workers-memory-chunks.md) runs such a step on every household together, before the blocks start. A step that calls `team.sum` or `team.gather` must say so here. Every kind gives it: `meets=never` when they never do |
 
 ```python
-from choicegraph.core.extensions import Kind
+from choicegraph.core.extensions import Kind, never
 
 
 def run(step, model, compiled): ...
@@ -296,10 +296,10 @@ def writes(model, options):
     return {"tours": ["*"]}
 
 
-KINDS = {"my_kind": Kind(run=run, writes=writes)}
+KINDS = {"my_kind": Kind(run=run, writes=writes, meets=never)}
 ```
 
-A `writes` or `reads` that raises, or returns anything but `{table: [names]}`, is an error:
+A `writes` or `reads` that raises, or returns anything but `{table: [names]}`, is an error, and so is a kind without `meets`:
 `lint` reports it against the step, and a run stops with it.
 
 An extension can also add a type of spec that the core does not run. The module lists

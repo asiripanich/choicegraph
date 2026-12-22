@@ -41,10 +41,10 @@ A kind runs a model step whose spec and coefficients the project owns. It is a `
 | `chooses` | `False` for a kind that works out columns and chooses nothing (default `True`) |
 | `plain` | `True` when the kind makes one plain choice for each chooser, so `cg.model` can compute utilities for it alone |
 | `check(model, options)` | raises `SpecError` when the step's `with:` settings are not ones the kind takes ("with: takes target and constant; unknown: tolerence"); lint calls it, and a run calls it before the step |
-| `meets(model, step_options)` | the reason households meet inside the step (`"a target share of all households"`), or `None`. A run in blocks runs such a step in the shared phase, on every household together, and everything before it |
+| `meets(model, options)` | required: the reason households meet inside the step (`"a target share of all households"`), or `None`; `meets=never` (from the same module) for a kind where they never do. A run in blocks runs such a step in the shared phase, on every household together, and everything before it |
 | `call_inputs(call, shadow)` | extra arguments `cg.model` binds the model with, for a kind that adds terms of its own, such as shadow prices |
 
-`writes` and `reads` get the step's `with:` settings; `meets` gets the whole step's options, with `with:` inside.
+`writes`, `reads` and `meets` get the step's `with:` settings.
 A hook that raises, or returns the wrong shape, is an error naming the kind. The AV ownership kind:
 
 ```{literalinclude} ../../examples/own_code/cg_av/cg_av/__init__.py
@@ -62,7 +62,7 @@ A hook that raises, or returns the wrong shape, is an error naming the kind. The
   `prepared.run(compiled.with_coefficients(...))` to choose once.
 - **Choose with the run's draws.** `prepared.run` draws with the run's own seed and the chooser's key, so the
   same households choose the same way in one piece and in blocks.
-- **Say what meets.** A kind that adds up over all households (`team.sum`, a share, capacity) must give `meets`.
+- **Say what meets.** A kind that adds up over all households (`team.sum`, a share, capacity) gives a `meets` that returns the reason. Leaving `meets` out is an error, because a run in blocks would choose wrongly.
 - **Refuse a bad setting with `SpecError`**, naming the step. `target_share` checks `with:` and the spec in
   `_options`, and lint calls it through `reads` and `writes`, so a mistake shows before a run.
 

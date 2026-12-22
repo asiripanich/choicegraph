@@ -73,7 +73,7 @@ def build(world, **_):
 
 KINDS = """
 import polars as pl
-from choicegraph.core.extensions import Kind
+from choicegraph.core.extensions import Kind, never
 
 SEEN = []
 
@@ -103,7 +103,7 @@ def handle(step, model, compiled):
     return whole
 
 
-KINDS = {"keeping": Kind(run=keeping), "binding": Kind(run=binding), "handle": Kind(run=handle)}
+KINDS = {n: Kind(run=f, meets=never) for n, f in (("keeping", keeping), ("binding", binding), ("handle", handle))}
 """
 
 

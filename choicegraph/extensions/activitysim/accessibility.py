@@ -28,7 +28,7 @@ from dataclasses import replace
 import numpy as np
 import polars as pl
 
-from ...core.extensions import Kind
+from ...core.extensions import Kind, never
 from ...engine import CompiledModel
 from ...spec import SpecError
 from . import settings
@@ -65,4 +65,4 @@ def check(model, options) -> None:
     settings.takes(options, (), "")
 
 
-KIND = Kind(run=accessibility, writes=writes, chooses=False, check=check)
+KIND = Kind(run=accessibility, writes=writes, chooses=False, meets=never, check=check)

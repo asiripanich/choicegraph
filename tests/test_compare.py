@@ -40,6 +40,7 @@ def test_compare_puts_every_summary_beside_the_base(city, capsys):
         "base": "base",
         "scenario": "short_walks",
         "left_out_households": {"base": 0, "short_walks": 0},
+        "told_differently": [],
     }
     periods = pl.read_csv(folder / "summaries" / "tour_periods.csv")
     assert periods.columns == [
@@ -145,3 +146,30 @@ def test_compare_needs_a_finished_base(city):
         compare(city / "runs" / "short_walks", city / "runs" / "short_walks")
     (city / "runs" / "base" / "run.json").unlink()
     assert main(["compare", "short_walks", str(city)]) == 2  # no base run to compare with
+
+
+def test_compare_stops_when_the_runs_are_of_different_people(city, capsys):
+    base, scen = city / "runs" / "base", city / "runs" / "short_walks"
+    meta = scen / "run.json"
+    was = json.loads(meta.read_text())
+    meta.write_text(json.dumps({**was, "sample_rates": {"households": 0.2}}))
+    with pytest.raises(SpecError, match="base ran all households and short_walks 20% of households, .*--anyway"):
+        compare(scen, base)
+    meta.write_text(json.dumps({**was, "seed": 7, "options": {**was["options"], "households": 60}}))
+    assert main(["compare", "short_walks", str(city)]) == 2
+    capsys.readouterr()
+    assert main(["compare", "short_walks", str(city), "--anyway"]) == 0
+    out = capsys.readouterr().out
+    assert "note: base ran with seed 42 and short_walks with seed 7" in out
+    assert "note: option households: base 30, short_walks 60" in out
+    assert len(json.loads((scen / "compare" / "compare.json").read_text())["told_differently"]) == 2
+
+
+def test_compare_does_not_name_an_option_the_scenario_sets(city):
+    base, scen = city / "runs" / "base", city / "runs" / "short_walks"
+    was = json.loads((scen / "run.json").read_text())
+    source = {**was["option_sources"], "fare": "scenarios/short_walks.yaml"}
+    (scen / "run.json").write_text(
+        json.dumps({**was, "options": {**was["options"], "fare": 3}, "option_sources": source})
+    )
+    assert compare(scen, base).told == []

@@ -53,6 +53,9 @@ model whose logsum another model reads and that has no
 before a run that NumPy will compute its utilities, and for each coefficient the specs use that is
 -999 or lower, which `availability:` says better (see [the spec](models/spec.md)).
 
+Some mistakes look fine and quietly do nothing, so lint names them too: a package with steps that no flow of `run:`
+runs is a problem, and a coefficient row that no term reads is a note.
+
 A project that `extends:` another starts with the chain and the files it replaces and adds
 (`packages/activitysim: replaces 1 file of activitysim/mtc: package.yaml; adds 2 files: ...`). An `entities.yaml` replaces nothing: it adds
 columns to the tables of the one below it, and lint lists them by table (`adds columns to activitysim extension's tables: zones +25 (...)`).
@@ -78,6 +81,8 @@ already there, it also reads their manifests and reports skims a step reads that
 store holds; `--option skim_store=...` says where the stores are, as for `run`. It also reads the
 header of each file that `inputs:` names (never its rows) and reports the columns the steps read
 that a file lacks, and the tables with no entry ([what the models need from inputs](models/inputs.md#what-the-models-need-from-inputs)).
+A note names each input file and skim store that is not there, since lint could not check their columns and names;
+the exit code stays 0, so a project can be checked before its data arrives.
 
 Notes are printed first and don't fail the check: an [attribute](models/spec.md#attributes)
 that is never used, that only one alternative has, or that an alternative's own entry
@@ -136,13 +141,15 @@ says what becomes what.
 ```console
 $ choicegraph compare dearer_driving            # runs/dearer_driving beside runs/base
 $ choicegraph compare dearer_driving --base b2  # beside runs/b2
+$ choicegraph compare seed7 --anyway            # two runs of different households or seeds
 ```
 
 Puts a [scenario](scenarios.md#compare-it-with-the-base)'s saved run beside its base run: every summary, the
 trip matrix totals, vehicle distance and hours on the roads, and each run's time, peak memory and loop passes.
 It writes them as CSV to `runs/NAME/compare/` and prints the run lines and the summaries that changed most.
 Households that either run skipped are left out of both. It loads no model; it exits with 2 when a run is
-missing or did not finish.
+missing or did not finish, and when the runs are of different household samples or seeds (`--anyway` compares
+those too). A `note:` line names each other thing the runs were told differently, such as an option.
 
 ## runs
 

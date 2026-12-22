@@ -30,7 +30,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.core.extensions import Kind
+from choicegraph.core.extensions import Kind, never
 from choicegraph.spec import SpecError
 
 from . import settings
@@ -89,7 +89,7 @@ def check(model, options) -> None:
     settings.yes_no(options, "force")
 
 
-KIND = Kind(run=participation, writes=writes, reads=reads, check=check)
+KIND = Kind(run=participation, writes=writes, reads=reads, meets=never, check=check)
 
 
 def candidates(step) -> pl.DataFrame:

@@ -32,7 +32,7 @@ whose spec the project owns, for choices YAML alone cannot run (sampled
 destination choice with size terms, choices that make rows). The extension
 module lists them in ``KINDS``, each a ``Kind``::
 
-    KINDS = {"location": Kind(run=location, plain=True)}
+    KINDS = {"location": Kind(run=location, plain=True, meets=meets)}
 
 and a project's step names one as ``<extension>.<kind>``::
 
@@ -131,6 +131,12 @@ _BUILTIN = Path(__file__).resolve().parent.parent / "extensions"
 
 
 Touches = Callable[[Any, dict[str, Any]], dict[str, list[str]]]
+Meets = Callable[[Any, dict[str, Any]], str | None]
+
+
+def never(model: Any, options: dict[str, Any]) -> None:
+    """`Kind(meets=never)`: what one household chooses in the step depends on no other household's choice in it."""
+    return None
 
 
 @dataclass(frozen=True)
@@ -150,9 +156,10 @@ class Kind:
     "run" (the prices the run settled on), None (none) or the prices themselves. A kind with
     a hook has its utilities computed alone like a plain one.
 
-    `meets(model, options)` says whether households meet inside the step, so that a run in blocks
-    (core.blocks) must run it on every household together: it returns the reason (a short text,
-    "shadow pricing") or None. Left out, the kind has households that never wait for one another.
+    `meets(model, options)` says whether households meet inside the step (they share a target, a capacity or a
+    price), so that a run in blocks (core.blocks) must run it on every household together: it returns the reason
+    (a short text, "shadow pricing") or None, given what `writes` is given. Every kind says it, with `meets=never`
+    when they never do: a kind that left it out would run block by block, and choose wrongly if they did meet.
 
     `check(model, options)` raises SpecError when the step's `with:` settings are not ones the kind takes ("with:
     takes first_hour, max_iterations and relative; unknown: max_iteration"). Lint calls it, and a run calls it
@@ -164,8 +171,35 @@ class Kind:
     chooses: bool = True
     plain: bool = False
     call_inputs: Callable[..., dict[str, Any]] | None = None
-    meets: Callable[[Any, dict[str, Any]], str | None] | None = None
+    meets: Meets | None = None
     check: Callable[[Any, dict[str, Any]], None] | None = None
+
+    def __post_init__(self) -> None:
+        if self.meets is None:
+            raise SpecError(
+                f"kind {self._name!r}: say whether households meet inside the step, which a run in blocks must know: "
+                "Kind(meets=never) when no household's choice depends on another's in it, or a function that returns "
+                'why they meet ("shadow pricing")'
+            )
+
+    @property
+    def _name(self) -> str:
+        return str(getattr(self.run, "__name__", self.run))
+
+    def why_meet(self, model: Any, options: dict[str, Any]) -> str:
+        """Why households meet inside the step with this model and these `with:` options ("" when they do not).
+        A `meets` that fails, or answers in the wrong shape, is a spec error naming the kind."""
+        assert self.meets is not None
+        what = f"meets() of kind {self._name!r}"
+        try:
+            why = self.meets(model, options)
+        except SpecError:
+            raise
+        except Exception as exc:  # a kind is the extension's code: report whatever it raised
+            raise SpecError(f"{what} failed: {type(exc).__name__}: {exc}") from exc
+        if why is not None and not isinstance(why, str):
+            raise SpecError(f"{what} returned {why!r}; it returns the reason households meet, or None")
+        return why or ""
 
     def refuse(self, name: str, model: Any, options: dict[str, Any]) -> None:
         """Raise SpecError, naming the kind, when `check` refuses the step's settings (or fails)."""
@@ -185,7 +219,7 @@ class Kind:
         says = getattr(self, side)
         if says is None:
             return {}
-        what = f"{side}() of kind {getattr(self.run, '__name__', self.run)!r}"
+        what = f"{side}() of kind {self._name!r}"
         try:
             found = says(model, options)
         except SpecError:
