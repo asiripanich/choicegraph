@@ -135,6 +135,7 @@ def _utilities(parts: Split, sampler, main, rows, first, order, prices, segment)
             U += x
         ok = np.ones(U.shape, dtype=bool)
         if available is not None:
+            bound._check_availability()
             ok &= np.asarray(bound._eval(available.tree, True), dtype=bool)
         return np.where(ok, U, -np.inf), ok
 

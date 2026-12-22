@@ -14,6 +14,8 @@ can change between releases, and no compatibility shims are kept.
 - `run.log` in the run's folder replaces `console.txt` and the `steps-b<n>.log` files: what the run printed, every step of
   every block and pass, and the traceback of a run that failed.
 - Ctrl-C ends a run with one line and exit code 130.
+- A run stops when a missing value decides whether an alternative is available (`not (x > 0)` counted a blank as available),
+  and names the rule and the value. `isnull()` or a guard settles it; an empty link in a comparison means "none".
 
 ## 0.1.0 (2026-12-18)
 
