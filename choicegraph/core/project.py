@@ -102,6 +102,7 @@ from .step_context import StepContext, _Prepare, handed, weighted
 if TYPE_CHECKING:
     from .call import ModelCall
     from .graph import SystemGraph
+    from .log import Explanation
 
 KINDS = ("micro", "fractional")
 
@@ -499,6 +500,14 @@ class Project:
         from .call import open_call  # here to avoid an import cycle
 
         return open_call(self, name, sample, shadow)
+
+    def explain(self, model: str, top: int = 2, **where) -> "Explanation":
+        """Why the choosers of a model chose what they chose: `project.explain("tour_mode_choice", option="BIKE")`.
+        where filters as `project.log.where` does. Reasons the run did not keep (`log: reasons:`) are worked out
+        now, from its tables (core.why)."""
+        from .why import explain
+
+        return explain(self, self.log.where(model=model, **where), top)
 
     # ---------------------------------------------------------------- running
     def simulate(self, mode: str = "micro") -> None:
@@ -1293,6 +1302,7 @@ class Project:
                 use,
                 flow=meta.get("flow"),
                 scenario=meta.get("scenario"),
+                seed=meta.get("seed"),  # the run may have been given --seed
             ),
             meta["packages"],
             meta["run_id"],
@@ -1345,12 +1355,14 @@ def open(  # noqa: A001
     packages: list[str] | None = None,
     scenario: str | None = None,
     flow: str | None = None,
+    seed: int | None = None,
     **options,
 ) -> Project:
     """Load a project folder: its packages, its data and an empty log. scenario: a file of scenarios/ to apply
     (core.scenarios), as `run --scenario` does. flow: which flow of run: to take, as `run --flow` does.
+    seed: the seed of the random draws, instead of project.yaml's, as `run --seed` does.
     options: the project's own, as `run --option` gives them; one the project does not take is an error."""
-    return Project(ProjectDecl.load(root, flow=flow, scenario=scenario), packages, **options)
+    return Project(ProjectDecl.load(root, flow=flow, scenario=scenario, seed=seed), packages, **options)
 
 
 class _LoopState:

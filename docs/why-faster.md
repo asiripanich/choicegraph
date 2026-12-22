@@ -214,9 +214,8 @@ mapped from one file, a block, a worker, or a second scenario all read the same 
 each costs only its own households (about 0.5 GB beyond that for the process itself). That is
 what makes running several scenarios on one machine affordable.
 
-A run of several scenarios as one command is designed and not built yet
-([issue 276](https://github.com/asiripanich/choicegraph/issues/276)). Separate runs on
-one machine already share the skims as described.
+`choicegraph run . --scenario a,b --seeds 5` makes such a set of runs with one command, as many at once
+as fit in memory ([Scenarios](scenarios.md#memory-and-time)).
 
 </details>
 

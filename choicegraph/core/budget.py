@@ -285,8 +285,10 @@ class Pick:
         return out
 
 
-def one_piece_gb(households: float) -> float:
-    return FIGURES["one piece"].gb(households)
+def one_piece_gb(households: float, loop: bool = False) -> float:
+    """A run in one piece; with a loop, the process holds what the loop's once-steps hold too."""
+    gb = FIGURES["one piece"].gb(households)
+    return gb + FIGURES["loop once-steps"].gb(households) - PROCESS_GB if loop else gb
 
 
 def block_gb(households: float, blocks: int) -> float:
@@ -314,7 +316,7 @@ def pick(
     refuses, means one piece. blocks / at_once: what the user fixed. A fixed `blocks` is used as it is and
     `at_once` is picked beside it (1 when no budget was asked for)."""
     cores = cores or _cores.available()
-    whole = one_piece_gb(households)
+    whole = one_piece_gb(households, loop=plan is not None and plan.loop is not None)
     out = Pick(households, budget_gb, given, None, 1, {}, whole)
     can_split = plan is not None and plan.split is not None and not plan.problems
     if not can_split:

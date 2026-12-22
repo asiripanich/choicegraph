@@ -49,7 +49,8 @@ Read a reference page when you need its rules, not all of them first:
 6. **Read the results.** A run is saved to `runs/NAME/` (`--name NAME`, default `base`; a rerun under the same
    name replaces it). `choicegraph runs PROJECT` lists the saved runs. The files to open are in
    `runs/NAME/outputs/PACKAGE/` (Parquet and CSV; the starter README names them). `choicegraph explain RUN MODEL
-   --shares` says how a model's choices split, and why, from the run.
+   --shares` says how a model's choices split; without `--shares`, and with `--where option=WALK` or `--where
+   key=ID`, it says why, from the saved run (no rerun needed).
 7. **After an edit,** `choicegraph status RUN PROJECT` says which steps of a saved run are stale. It loads no
    data. To rerun only the stale steps, the run needs checkpoints from before them: save them in the first run
    (`--checkpoint all`, or `checkpoint: all` in `project.yaml`; the default is none). Then
@@ -89,12 +90,12 @@ Leave out what has its default (`seed: 0`, `method: eet`, `chunk_mb: 256`). This
   (`model: rows.csv`, a CSV beside the file with only the changed rows: name, index, value), `inputs:`,
   `skims:`, `options:`. `choicegraph run . --scenario NAME` saves to `runs/NAME/` with the base's seed;
   `lint`, `config` and `status` take `--scenario` too. A scenario cannot change the seed, method, steps,
-  specs or household sample: that is a project that `extends:` the base. `--scenario a,b` runs them one
-  after another, a process each. For another seed or sample, make a project beside the base that extends it:
-  `choicegraph new ../seed7 --from . --extends`, then set `seed:` or `sample:` in its `project.yaml` and run
-  it with `--name seed7`. A run of another project compares by path:
-  `choicegraph compare ../seed7/runs/seed7 ../seed7 --base runs/base --anyway` (without `--anyway`, `compare`
-  stops when the runs are of different household samples or seeds). A scenario's loop starts from `runs/base`'s final road times when that run
+  specs or household sample: that is a project that `extends:` the base. `--scenario a,b` runs them a
+  process each, as many at once as fit `--memory` (`--at-once 1`: in turn). **Before you report a change, check that it is not chance:** run the base and the
+  scenario with the same `--seeds 5` (`choicegraph run . --seeds 5`, then `choicegraph run . --scenario NAME --seeds 5`;
+  saved to `runs/NAME/seed_K/`), and `compare NAME` prints the mean change with its 95% range; a `?` marks a change
+  that may be zero. `--seed K` runs one other seed. `compare` stops when two runs are of different household samples
+  or seeds (`--anyway` goes on). A scenario's loop starts from `runs/base`'s final road times when that run
   finished with the same seed, flow, packages, mode and options, and its shadow prices from the base's, zone
   by zone where the target is unchanged (`--cold`: from the project's skims and fresh prices).
   `choicegraph compare NAME` (`--base RUN`) writes `runs/NAME/compare/`: every summary as

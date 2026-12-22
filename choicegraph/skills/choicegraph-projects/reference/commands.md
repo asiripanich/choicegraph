@@ -268,13 +268,13 @@ options:
 ### choicegraph run
 
 ```text
-usage: choicegraph run [-h] [--packages PACKAGES] [--flow FLOW] [--scenario NAME] [--cold]
-                       [--mode {micro,fractional}] [--sample N|PERCENT|IDS] [--inputs FOLDER]
-                       [--skims FOLDER] [--option OPTION] [--name NAME] [--out OUT] [--no-save]
-                       [--until STEP] [--checkpoint STEPS] [--checkpoint-keep {all,latest}]
-                       [--resume-after STEP] [--from FOLDER] [--workers N] [--blocks B]
-                       [--memory GB|PERCENT] [--cores N] [--heartbeat SECONDS] [-q] [--verbose]
-                       [--no-compile]
+usage: choicegraph run [-h] [--packages PACKAGES] [--flow FLOW] [--scenario NAME] [--seed K]
+                       [--seeds N] [--cold] [--mode {micro,fractional}] [--sample N|PERCENT|IDS]
+                       [--inputs FOLDER] [--skims FOLDER] [--option OPTION] [--name NAME]
+                       [--out OUT] [--no-save] [--until STEP] [--checkpoint STEPS]
+                       [--checkpoint-keep {all,latest}] [--resume-after STEP] [--from FOLDER]
+                       [--workers N] [--blocks B] [--memory GB|PERCENT] [--at-once N] [--cores N]
+                       [--heartbeat SECONDS] [-q] [--verbose] [--no-compile]
                        [project]
 
 positional arguments:
@@ -290,6 +290,10 @@ options:
   --scenario NAME       run the project with scenarios/NAME.yaml applied: the constants,
                         coefficient rows, inputs, skims and options it changes. The run is saved
                         to runs/NAME unless --name is given, and keeps the base's seed
+  --seed K              the seed of the random draws, instead of project.yaml's seed:
+  --seeds N             run the project, or each scenario of --scenario, N times, with the seed
+                        and the ones after it, each saved to runs/NAME/seed_K. Run the base and a
+                        scenario with the same --seeds, and compare gives the range of each change
   --cold                start a scenario's loop from the project's skims and its shadow prices
                         afresh, as the base run did, instead of from the base run's final road
                         times and prices
@@ -335,6 +339,9 @@ options:
                         many blocks of households to run, and how many at once, to stay under it.
                         Default: project.yaml's memory:, else the memory available at start less
                         10% of the machine's. --workers and --blocks override
+  --at-once N           with --seeds or several scenarios: how many runs go at the same time.
+                        Default: as many as the memory (--memory) and the cores allow, else one
+                        after another
   --cores N             the cores the run may use in all: every thread pool (Numba, BLAS, OpenMP,
                         Polars) and every process (--workers, blocks at once, the shared phase,
                         kernel compiling) is held to N; --cores 1 is one process on one thread, on
