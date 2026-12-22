@@ -44,7 +44,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from .._yaml import load_yaml
+from .._yaml import read_yaml
 from ..spec import SpecError
 from ..yaml_lines import at_file, key_lines, shown
 from . import expr as cexpr
@@ -307,11 +307,11 @@ def _load_package(
     added: dict[str, tuple[str, int | None]],
 ) -> PackageDecl:
     text = path.read_text()
-    raw = load_yaml(text) or {}
+    raw = read_yaml(path, text) or {}
     lines = key_lines(text)
     name = raw.get("package") or path.parent.name
     decl_raw = dict(raw)
-    loaded = [load_yaml(p.read_text()) or {} for p in entity_files]
+    loaded = [read_yaml(p) or {} for p in entity_files]
     if entity_files:
         extra = merge_files([f.get("entities") or {} for f in loaded], name)
         clash = set(extra) & set(decl_raw.get("entities") or {})
@@ -456,7 +456,7 @@ def _load_package(
     path = find("models/summaries.yaml")
     if path is not None:
         with at_file(path):
-            summaries = parse_summaries(load_yaml(path.read_text()) or {}, f"{name}/models/summaries.yaml")
+            summaries = parse_summaries(read_yaml(path) or {}, f"{name}/models/summaries.yaml")
     return PackageDecl(
         name,
         roots,
@@ -527,7 +527,7 @@ def _od_step(package: str, s: dict, where: str, find) -> StepDecl:
         path = find(file)
         if path is None or not key:
             raise SpecError(f"{where}: od_matrices classes: {classes!r} should name file.yaml#key in the package")
-        classes = (load_yaml(path.read_text()) or {}).get(key)
+        classes = (read_yaml(path) or {}).get(key)
         if classes is None:
             raise SpecError(f"{where}: od_matrices classes: {file} has no {key}:")
     if not isinstance(classes, dict) or not classes:
@@ -620,7 +620,10 @@ def _use_step(s: dict, where: str, find) -> dict:
             f"{where}: unknown keys {sorted(unknown)}; a use: step takes spec:, with:, "
             f"description: and chunk_mb:, and the extension's model says the rest"
         )
-    model = extension_model(s["use"])
+    try:
+        model = extension_model(s["use"])
+    except SpecError as exc:
+        raise SpecError(f"{where}: {exc}") from None
     spec = s.get("spec")
     if spec is None:
         spec = f"models/{str(s['use']).partition('.')[2]}.yaml"

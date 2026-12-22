@@ -32,7 +32,7 @@ from pathlib import Path
 
 import yaml
 
-from .._yaml import load_yaml
+from .._yaml import read_yaml
 from ..spec import SpecError
 from . import constants as constants_file
 from . import entity_files, extends, scenarios
@@ -350,7 +350,7 @@ def _unite_entities(decl, name: str, folder: Path) -> None:
     ]
     if len(files) < 2:
         return
-    united = entity_files.merge_files([(load_yaml(f.read_text()) or {}).get("entities") or {} for f in files], name)
+    united = entity_files.merge_files([(read_yaml(f) or {}).get("entities") or {} for f in files], name)
     text = yaml.safe_dump({"entities": united}, sort_keys=False, width=120)
     (folder / "entities.yaml").write_text(
         f"# the entities.yaml files of the project and the projects it extends, united\n{text}"

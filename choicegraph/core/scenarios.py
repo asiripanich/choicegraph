@@ -35,7 +35,7 @@ from typing import TYPE_CHECKING
 
 import polars as pl
 
-from .._yaml import load_yaml
+from .._yaml import read_yaml
 from ..spec import SpecError
 from . import extends
 
@@ -112,7 +112,7 @@ def read(chain: list[Layer], name: str) -> Scenario:
             )
         )
     where = f"{FOLDER}/{name}.yaml"
-    raw = load_yaml(path.read_text())
+    raw = read_yaml(path)
     if not isinstance(raw, dict) or not raw:
         raise SpecError(f"{where}: a scenario is a mapping of what it changes: {', '.join(KEYS[1:])}")
     for key in raw:
