@@ -25,6 +25,7 @@ from __future__ import annotations
 import ast
 import inspect
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 import numpy as np
 import polars as pl
@@ -32,6 +33,9 @@ import polars as pl
 from ..data import DataError
 from ..spec import SpecError
 from . import expr as cexpr
+
+if TYPE_CHECKING:
+    from .constants import Constants
 
 STATS = ("count", "sum", "mean", "min", "max")
 # the keys of each kind, beside description:
@@ -218,7 +222,14 @@ def _number(v) -> bool:
     return isinstance(v, (int, float)) and not isinstance(v, bool)
 
 
-def compute(s: Summary, package, table, skims=None, done: dict[str, pl.DataFrame] | None = None) -> pl.DataFrame:
+def compute(
+    s: Summary,
+    package,
+    table,
+    skims=None,
+    done: dict[str, pl.DataFrame] | None = None,
+    constants: "Constants | None" = None,
+) -> pl.DataFrame:
     """One summary. `table(s, name)` gives table `name` as `s` reads it; `done` holds the package's summaries worked out before it, which
     a python summary's summaries: names (compute_all orders them)."""
     where = f"{package.name}.summaries.{s.name}"
@@ -233,7 +244,7 @@ def compute(s: Summary, package, table, skims=None, done: dict[str, pl.DataFrame
         if not isinstance(out, pl.DataFrame):
             raise SpecError(f"{where}: {s.function} must return one table (a polars DataFrame)")
         return out
-    df, by = _rows(s, table(s, s.table), skims, where)
+    df, by = _rows(s, table(s, s.table), skims, where, constants)
     if s.kind == "share_of":
         keys = [*by, str(s.share_of)]
         return _shares(df.group_by(keys).agg(count=pl.col("__w").sum()), keys, by)
@@ -242,7 +253,13 @@ def compute(s: Summary, package, table, skims=None, done: dict[str, pl.DataFrame
     return _histogram(s, _binned(s, df, by, where), by)
 
 
-def compute_all(package, table, skims=None, merged: dict[str, pl.DataFrame] | None = None) -> dict[str, pl.DataFrame]:
+def compute_all(
+    package,
+    table,
+    skims=None,
+    merged: dict[str, pl.DataFrame] | None = None,
+    constants: "Constants | None" = None,
+) -> dict[str, pl.DataFrame]:
     """Every summary of the package, in its file's order, each python summary after the summaries it takes.
     merged: summaries already worked out (from the blocks' sums, core.combine), which are not worked out again."""
     done: dict[str, pl.DataFrame] = dict(merged or {})
@@ -260,7 +277,7 @@ def compute_all(package, table, skims=None, merged: dict[str, pl.DataFrame] | No
             )
         for other in s.summaries:
             one(other, (*path, name))
-        done[name] = compute(s, package, table, skims, done)
+        done[name] = compute(s, package, table, skims, done, constants)
         return done[name]
 
     for name in summaries:
@@ -268,11 +285,13 @@ def compute_all(package, table, skims=None, merged: dict[str, pl.DataFrame] | No
     return {name: done[name] for name in summaries}
 
 
-def partial(s: Summary, df: pl.DataFrame, skims=None, where: str = "") -> pl.DataFrame:
+def partial(
+    s: Summary, df: pl.DataFrame, skims=None, where: str = "", constants: "Constants | None" = None
+) -> pl.DataFrame:
     """What one block adds to a summary of the first three kinds, from its own rows of `from:`: weighted counts and sums
     by group (a mean as its sum and count, a histogram's values by bin, its largest value beside them). `merged` puts
     the blocks' tables together into what compute gives for all the rows."""
-    rows, by = _rows(s, df, skims, where or s.name)
+    rows, by = _rows(s, df, skims, where or s.name, constants)
     if s.kind == "share_of":
         return rows.group_by([*by, s.share_of]).agg(count=pl.col("__w").sum())
     if s.kind == "stat":
@@ -298,7 +317,9 @@ def merged(s: Summary, parts: list[pl.DataFrame]) -> pl.DataFrame:
     return _histogram(s, df, by)
 
 
-def _rows(s: Summary, df: pl.DataFrame, skims, where: str) -> tuple[pl.DataFrame, list[str]]:
+def _rows(
+    s: Summary, df: pl.DataFrame, skims, where: str, constants: "Constants | None"
+) -> tuple[pl.DataFrame, list[str]]:
     """The rows of `from:` the summary counts: `__w` their weight, `__v` the value (where it is a number)."""
     missing = [c for c in s.columns() if c not in df.columns]
     if missing:
@@ -306,9 +327,9 @@ def _rows(s: Summary, df: pl.DataFrame, skims, where: str) -> tuple[pl.DataFrame
     weight = pl.col("weight").cast(pl.Float64) if "weight" in df.columns else pl.lit(1.0)
     df = df.with_columns(weight.alias("__w"))
     if s.where is not None:
-        df = df.filter(cexpr.to_polars(cexpr.parse(s.where), skims, df.schema))
+        df = df.filter(cexpr.to_polars(cexpr.parse(s.where), skims, df.schema, constants))
     if s.value is not None:
-        value = cexpr.to_polars(cexpr.parse(s.value), skims, df.schema).cast(pl.Float64)
+        value = cexpr.to_polars(cexpr.parse(s.value), skims, df.schema, constants).cast(pl.Float64)
         df = df.with_columns(value.alias("__v")).filter(pl.col("__v").is_not_null() & pl.col("__v").is_not_nan())
     return df, list(s.by)
 
