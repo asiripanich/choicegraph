@@ -8,7 +8,7 @@
                   from the columns they read
 
 No household table is held whole: the saved run is read with only the tables and columns that the steps put off and
-the summaries that the blocks could not add up name (`needed`), most often none.
+the summaries that the blocks could not add up read (`needed`).
 """
 
 from __future__ import annotations
@@ -16,13 +16,14 @@ from __future__ import annotations
 import json
 import shutil
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Sequence
 
 import polars as pl
 
 from . import runs
 from .blocks import BLOCKS, COMBINE, Plan, block_folder, shared_folders
-from .decl import Declarations, OD_MATRICES
+from .contract import contract
+from .decl import Declarations, OD_MATRICES, StepDecl
 from .extensions import find_step, joins_blocks
 from .layout import Layout
 from .matrices import OdMatrices
@@ -75,12 +76,15 @@ def _sums_file(save: Path, package: str, name: str) -> Path:
 
 
 def needed(
-    decl: Declarations, packages: list[str], done: dict[str, dict[str, pl.DataFrame]] | None = None
+    decl: Declarations,
+    packages: list[str],
+    done: dict[str, dict[str, pl.DataFrame]] | None = None,
+    steps: Sequence[StepDecl] = (),
 ) -> dict[str, set[str] | None]:
     """The tables and columns the combine phase reads. A summary names the columns it reads (and, of a derived column, the
     columns that is worked out from); a python summary that names a table alone reads it whole, with the columns every
     derived column of it is worked out from. done: the summaries the blocks added up
-    (`read_sums`), which read nothing here."""
+    (`read_sums`), which read nothing here. steps: those put off to this phase, which read each of their tables whole."""
     world = World(decl)
     want: dict[str, set[str] | None] = {}
 
@@ -112,6 +116,10 @@ def needed(
             else:
                 have.add(c)
 
+    for step in steps:
+        for t in contract(decl, step, "")[0].reads:
+            if t in decl.entities:
+                add(t, None)
     for name in packages:
         for s in decl.packages[name].summaries.values():
             if s.name in (done or {}).get(name, {}):
@@ -196,7 +204,8 @@ def _finish(
         (folder / "run.json").write_text(json.dumps(meta, indent=1, default=str))
         base = folder
         sums = read_sums(declarations, job.packages or decl.packages, saves)
-        only = needed(declarations, job.packages or decl.packages, sums)
+        later = [declarations.packages[p.package].steps[p.index] for p in plan.in_phase(COMBINE)]
+        only = needed(declarations, job.packages or decl.packages, sums, later)
     else:
         base, only, sums = shared, {}, {}
     project = Project.load(base, only=only, run_dir=run_dir)

@@ -48,7 +48,7 @@ merge and record the results in the PR.
 
 `.github/workflows/tests.yml` runs on a self-hosted Docker runner (`scripts/ci_runner/`, see its README),
 so CI jobs wait in the queue while that runner is off.
-Every run, PR or main, runs every test (`pytest -q --runslow`). Without that runner, run only the quick relevant tests.
+Every run, PR or main, runs every test (`pytest -q --runslow`): a PR on Python 3.11, main and a run started by hand on 3.11 to 3.14. Without that runner, run only the quick relevant tests.
 
 uv manages the environment: change dependencies with `uv add`/`uv remove` (or edit
 `pyproject.toml` and run `uv lock`) and commit `uv.lock`. Run the checks listed above
@@ -107,7 +107,7 @@ of prototype_mtc (`tests/data/mtc`, helpers in `tests/mtcdata.py`, `tests/test_m
 ```
 benchmarks/                                          # activitysim, aequilibrae and skims comparisons, and kernels (step timing, parity), with results
 choicegraph/                                         # package root: spec compiler, engines (NumPy reference, generated Numba logsum kernels), skim store, CLI
-choicegraph/core/                                    # general core: declarations (project_decl), store, choice log, capacity, project (step_context: what a step sees), graph (lint), render (graph drawings), launch (how `run` is routed: one piece, blocks, workers, scenarios), rounds
+choicegraph/core/                                    # general core: declarations (project_decl), store, choice log, capacity, project (step_context: what a step sees), graph (lint), render (graph drawings), launch (`execute`: the one way a run starts, from `choicegraph run` and `choicegraph.run`), rounds
 choicegraph/core/graph_page/                         # the interactive page of `choicegraph graph -o page.html`; holds vis-network, not ours to edit
 choicegraph/extensions/                              # extensions that ship with choicegraph, one folder each
 choicegraph/extensions/activitysim/                  # the activitysim extension: models.yaml (every ActivitySim model) and its kinds
@@ -226,7 +226,7 @@ merged `steps.csv` and the skim versions. Tests: `tests/test_blocks.py` (the run
 process, and the refusals); `benchmarks/memory/blocks.py` measures memory over all live processes and the DIGEST.
 
 The user does not choose B and K: `memory: 16` in project.yaml or `--memory 16` (GB of own memory, skims not counted; default
-the memory available at start less 10% of the machine's) is the budget, and `core/budget.py` picks (`core/launch.py` `route`): one piece when its estimate fits, else the
+the memory available at start less 10% of the machine's) is the budget, and `core/budget.py` picks (`core/launch.py` `_split`): one piece when its estimate fits, else the
 fewest blocks that fit, then K up while K blocks fit, counting the shared phase and the combine phase too. Its estimates are the numbers in
 `budget.FIGURES`, the only place they live: re-fit them from `benchmarks/memory/blocks.py` runs when steps change; `run`
 prints each phase's real peak beside its estimate to show when they have drifted. `--workers N` runs N blocks at once, in blocks even when one piece fits (`budget.for_workers`: the fewest blocks, at least N, that fit; `--workers auto` is what `budget.pick` gives), and `--blocks` overrides the count. In

@@ -29,7 +29,8 @@ tiers.
 <details>
 <summary>CI</summary>
 
-GitHub Actions runs lint on Python 3.11 and the tests on Python 3.11, 3.12, 3.13 and 3.14 for every pull request.
+GitHub Actions runs lint and the tests on Python 3.11 for every pull request, and the tests on 3.11, 3.12, 3.13 and 3.14 on `main`.
+Before a release is uploaded to PyPI, its wheel is installed in a new environment and makes and lints a starter project.
 `scripts/container_checks.sh` runs the same lint and test jobs on your own machine.
 
 </details>

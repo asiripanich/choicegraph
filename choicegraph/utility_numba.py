@@ -190,7 +190,7 @@ def sample(first, last, rows, R, A, alt_pos, ends, group, B, S, TB, tcode, mstar
 
 # what follows the loop over the zones of one chooser: the engine's logsumexp, probabilities and
 # running shares, then each of the chooser's like choosers draws from them (rng.sample_rows)
-_SAMPLE_TAIL = """navail[i] = n_ok if top == top else -1
+_SAMPLE_TAIL = """navail[i] = -1 if not top < np.inf else (n_ok if top > -np.inf else 0)
 safe = top if np.isfinite(top) else 0.0
 for c in range(Z):
     cum[c] = np.exp(u[c] - safe)

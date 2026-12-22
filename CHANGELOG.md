@@ -7,6 +7,7 @@ can change between releases, and no compatibility shims are kept.
 
 ### Changed
 
+- `choicegraph.run(folder, ...)` runs a project from Python as `choicegraph run` does: the memory budget picks one piece or blocks, and the run is saved with `run.json` and `run.log`. Before, Python ran every household in one piece.
 - A run that fails says where: the block or phase, the step and its number, and the file and line of the project's own
   Python. A run in blocks lost the line, and a `KeyError` in a step printed only its key. A block that dies, as when
   memory runs out, names the step it was in.

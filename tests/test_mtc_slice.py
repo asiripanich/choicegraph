@@ -100,9 +100,11 @@ def test_in_two_blocks_the_starter_makes_the_same_tables(whole, data, tmp_path, 
     assert a.equals(b)
 
 
-def test_the_loop_runs_a_pass_on_the_slice(data, tmp_path):
+@pytest.mark.parametrize("blocks", [1, 2])
+def test_the_loop_runs_a_pass_on_the_slice(data, tmp_path, blocks):
     """examples/mtc_small, one pass, on the slice and a small invented road network: the empty roads give the skims,
-    the demand models run on them, the car trips are assigned, and the final tables come out."""
+    the demand models run on them, the car trips are assigned, and the final tables come out. In one piece, and in two
+    blocks, where the step after the loop makes a column that a summary reads."""
     pytest.importorskip("aequilibrae")
     project = tmp_path / "mtc_small"
     shutil.copytree(
@@ -125,7 +127,11 @@ def test_the_loop_runs_a_pass_on_the_slice(data, tmp_path):
         f"transit_segments={tmp_path / 'transit_segments.parquet'}",
         "--option",
         f"walk_links={tmp_path / 'walk_links.parquet'}",
+        *(("--blocks", str(blocks)) if blocks > 1 else ()),
     )
+    bins = project / "runs/base/outputs/activitysim/summaries/non_motorized_trip_distance_bins.csv"
+    on_foot = _final(project, "final_trips").filter(pl.col("major_trip_mode") == "Non-Motorized")
+    assert on_foot.height and pl.read_csv(bins)["count"].sum() == on_foot.height
     steps = pl.read_csv(project / "runs/base/steps.csv")
     assert {"assign", "free_flow", "transit_assign"} <= set(steps["name"])
     assert steps["iteration"].drop_nulls().n_unique() == 1
