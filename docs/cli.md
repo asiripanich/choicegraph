@@ -311,7 +311,7 @@ and load it.
 
 ## run
 
-```{literalinclude} mtc_loop_output/run-short.txt
+```{literalinclude} mtc_loop_output/run-table.txt
 :language: console
 :class: cg-tall
 ```
@@ -333,7 +333,8 @@ and load it.
 | `--checkpoint-keep latest` | keep only the newest checkpoint folder |
 | `--resume-after STEP` | with `--from` a run's folder: carry on from the checkpoint made after that step (default: the latest checkpoint before the first step [`status`](#status) calls stale) |
 | `--from folder` | carry on from a checkpoint, through the rest of the run; leave the project out, the checkpoint knows it. `--name` (or `--out`) is required and names the new run, which is written beside the old one: the checkpoint's own run is left as it was, and giving its name is refused (`run --from runs/base --name base2`). From a run's folder with no `--resume-after` it runs `status` first, starts at the latest checkpoint before the first stale step, and does nothing when no step is stale; it stops when no checkpoint is early enough (make them with `--checkpoint all`). Refused when a file a saved step read changed |
-| `--heartbeat SECONDS` | in a run in blocks, how often (default `heartbeat:` in project.yaml, else 120; 0: never) a block says it is still running while one step takes long. A block says one short line when each step ends, `10:32:41  b1  13/45  trip_mode_choice  214.0 s  3.61 GB  block 7m 46s`; the full table of every block (rows, peak, engine) is in `run.log` in the run's folder |
+| `--heartbeat SECONDS` | in a run in blocks, how often (default `heartbeat:` in project.yaml, else 120; 0: never) the run says how far it is: the blocks done, and the step and the chunk each running block is in. [What a run in blocks prints](workers-memory-chunks.md#what-a-run-in-blocks-prints-verbose-heartbeat) |
+| `--verbose` | print what otherwise only goes to `run.log`: a line for every step of every block, what the project replaces of the extensions, and the plan of the phases |
 | `--cores N` | the cores the whole run may use, threads and processes (default: `cores:` in project.yaml, else every core). Every thread pool (Numba, BLAS, OpenMP, Polars) and every count of processes (`--workers`, blocks at once, the shared phase, kernel compiling) is held to N, so `--cores 1` is one process on one thread, on macOS too, which cannot pin cores. `--workers` above N is cut to N with a note, and each of W workers gets N//W threads. The command starts itself again once with the pools sized (about a second). [Which option when](workers-memory-chunks.md#cores-cores) |
 | `--workers N` | run N blocks of households at the same time, in blocks even when one piece would fit (a number, or `auto`: what the memory budget picks). The choices are the same as in one piece. The steps where households meet (the shared phase) run on N processes too when shadow prices are the only place they meet; with `shadow_pricing:` on a choice among entities, or `with: pnr`, they run on one. Not with `--from`, `--until` or `--checkpoint`. [Which option when](workers-memory-chunks.md) |
 | `--blocks B` | the number of blocks of households, instead of the one `--workers` or `--memory` picks. Each block loads its share, runs to the end, saves its own files and leaves, after the steps where households meet (shadow pricing, lot capacity) and the steps that touch no household table have run once on everyone. The peak memory is set by the size of a block, not of the region; the choices are the same as in one piece. Without `--workers` one block runs at a time (or as many as `--memory` allows). A [demand and supply loop](models/loops.md) runs the shared and blocks phases again in every pass. [Which option when](workers-memory-chunks.md) |
@@ -373,8 +374,9 @@ full traceback: runs/base/run.log
 Each step prints one row when it ends: the time of day, its number in the package, how long
 it took, the choice rows it logged, the memory held, and `engine`: what computed the
 step's sub-models, `kernel` (compiled), `numpy` or `mixed`, and empty for a step that
-computes none. A step that is still going after
-10 seconds prints `running`. In a [loop](models/loops.md), each pass has a heading and ends
+computes none. `chunks` is how many chunks of rows the step worked through
+([`chunk_mb`](workers-memory-chunks.md#chunks-chunk_mb)), blank when it took all its rows at once. A step that is still
+going after 10 seconds prints `running`, and the chunk it is in. In a [loop](models/loops.md), each pass has a heading and ends
 with how far demand moved.
 
 - `memory` is the run's own. It leaves out the parts of files that are in memory, which are

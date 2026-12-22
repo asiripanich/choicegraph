@@ -22,7 +22,7 @@ import os
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, ClassVar
 
 from .. import _cores
 from ..data import DataError
@@ -234,6 +234,8 @@ def count_households(decl: ProjectDecl, options: dict) -> int | None:
 class Pick:
     """What a run does with its memory: one piece, or `blocks` blocks `at_once` at a time."""
 
+    ESTIMATE: ClassVar[str] = "  estimated peak by phase: "  # starts the one of `lines` that is a detail
+
     households: int
     budget_gb: float
     given: bool  # the budget was asked for (--memory, memory:), not the default from the available memory
@@ -272,7 +274,7 @@ class Pick:
                 + (", so the run" if self.one_piece_gb > self.budget_gb else "; the run")
                 + f" is in {self.blocks} blocks of about {self.block_households:,.0f} households, "
                 f"{self.at_once} at once",
-                "  estimated peak by phase: " + ", ".join(f"{k} {v:.1f} GB" for k, v in self.phases.items()),
+                self.ESTIMATE + ", ".join(f"{k} {v:.1f} GB" for k, v in self.phases.items()),
             ]
         out += [f"  {n}" for n in self.notes]
         if not self.fits:
