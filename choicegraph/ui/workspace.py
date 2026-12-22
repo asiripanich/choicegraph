@@ -94,9 +94,18 @@ class Workspace:
 
     def _watched(self) -> Iterator[Path]:
         """Every config file of the project and of the projects it extends."""
+        from ..core.runs import run_folder
+
+        try:  # runs: of local.yaml may name another folder of the project, whose runs hold copies of the config
+            runs = run_folder(self.root, None).parent.resolve()
+        except (SpecError, OSError):  # local.yaml does not read; loading the project says so
+            runs = None
         for folder in self._folders:
             for dirpath, dirnames, filenames in os.walk(folder):
-                dirnames[:] = sorted(d for d in dirnames if d not in SKIP and not d.startswith("."))
+                here = Path(dirpath)
+                dirnames[:] = sorted(
+                    d for d in dirnames if d not in SKIP and not d.startswith(".") and (here / d).resolve() != runs
+                )
                 yield from (Path(dirpath) / name for name in sorted(filenames) if Path(name).suffix in WATCHED)
 
     def state(self) -> _State:

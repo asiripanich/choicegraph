@@ -38,6 +38,7 @@ from .runs import DEFAULT_NAME
 from .. import _cores
 from . import failure, runlog
 from .board import Board
+from .options import STATE_OPTION
 from .progress import At
 from .team import LOG, PLACE, BlockTeam, Job, for_board, hand_over_specs, reporting, take_specs, threads_for
 
@@ -45,8 +46,6 @@ if TYPE_CHECKING:
     from .graph import SystemGraph
     from .project import Project
     from .runplan import PlanLoop
-
-SAVED_RUN = "outputs.saved_run"  # the run option that makes a phase keep its world and log (core.project)
 
 
 # ===================================================================== the plan
@@ -450,7 +449,7 @@ def run(
         flow=flow,
         scenario=scenario,
         seed=seed,
-        options={**(options or {}), SAVED_RUN: True},
+        options={**(options or {}), STATE_OPTION: True},
         folder=str(folder),
         run_dir=str(folder / "shared" / "run"),
         save=True,

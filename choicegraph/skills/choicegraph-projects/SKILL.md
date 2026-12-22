@@ -54,7 +54,7 @@ Read a reference page when you need its rules, not all of them first:
    key=ID`, it says why, from the saved run (no rerun needed).
 7. **After an edit,** `choicegraph status RUN PROJECT` says which steps of a saved run are stale. It loads no
    data. To rerun only the stale steps, the run needs checkpoints from before them: save them in the first run
-   (`--checkpoint all`, or `checkpoint: all` in `project.yaml`; the default is none). Then
+   (`--checkpoint all`, or `save: {checkpoints: all}` in `project.yaml`; the default is none). Then
    `choicegraph run --from runs/NAME --name NEW` starts at the latest checkpoint before the first stale step and
    writes the finished run beside the old one (`--resume-after STEP` picks another; the project is left out).
    A run saved without checkpoints fails with "a finished run, with nothing left to run": rerun it whole with
@@ -72,8 +72,8 @@ inputs:                         # which file of inputs/ fills which table
 sample: 10%                     # only when not all households: 5000, 10%, a list of ids or a file of them
 ```
 
-Leave out what has its default (`seed: 0`, `method: eet`, `chunk_mb: 256`). This machine's folders go in `local.yaml`
-(`inputs:`, `skims:`, `runs:`), which is not in Git.
+Leave out what has its default (`seed: 0`, `method: eet`). This machine's settings go in `local.yaml`, which is
+not in Git: its folders (`inputs:`, `skims:`, `runs:`), `memory:` and `cores:`.
 
 - **The run order is `run:` in `project.yaml`** (packages, `package.stage`, `loop:`), never in a
   `package.yaml`. It is the only list of packages: one it does not name does **not run**, and `choicegraph lint` says

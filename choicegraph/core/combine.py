@@ -173,7 +173,9 @@ def _finish(
     decl = ProjectDecl.load(job.project, flow=job.flow, scenario=job.scenario, seed=job.seed)
     declarations = decl.declarations(job.packages)
     user = job.extra["options"]
-    outputs = Project(decl, job.packages, build=False, **user).outputs  # as the user set them, not as the blocks ran
+    save_state = Project(
+        decl, job.packages, build=False, **user
+    ).save_state  # as the user set them, not as the blocks ran
     firsts = shared_folders(folder, int(job.extra.get("shared_procs", 1)))  # the shared phase's saves: one, or one each
     shared = firsts[0]
     if saves is None:
@@ -209,7 +211,7 @@ def _finish(
     else:
         base, only, sums = shared, {}, {}
     project = Project.load(base, only=only, run_dir=run_dir)
-    project.outputs = outputs
+    project.save_state = save_state
     if not saving:  # the shared phase's save was a checkpoint: it has run nothing of what is left
         project._upto = None
     loaded = project.declarations  # the steps of the project that runs them (a step is found by identity)
@@ -233,14 +235,14 @@ def _finish(
             step = loaded.packages[planned.package].steps[planned.index]
             step.join_blocks(saves, folder, partitioned_entities(declarations))
         project.write_results(folder, sums)
-        meta["saved_run"] = outputs.saved_run
+        meta["saved_run"] = save_state
         (folder / "run.json").write_text(json.dumps(meta, indent=1, default=str))
     peak = memory().peak
     del project
     if saving:
         for name in ("blocks", "shared", "passes", "tail"):
             shutil.rmtree(folder / name, ignore_errors=True)
-        if not outputs.saved_run:  # as a run on one process leaves it: the small tables only
+        if not save_state:  # as a run on one process leaves it: the small tables only
             here = Layout(folder)
             shutil.rmtree(here.world, ignore_errors=True)
             for kind in ("choices", "reasons"):

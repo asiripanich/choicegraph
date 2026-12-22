@@ -137,3 +137,22 @@ def test_a_run_started_from_the_app_is_saved_and_a_stopped_one_says_so(tmp_path)
     ws.runner.proc.kill()
     st = wait(lambda s: not s["running"])
     assert st["status"] == "stopped" and st["progress"]["steps"][-1]["status"] == "stopped"
+
+
+def test_runs_are_where_local_yaml_puts_them_and_are_not_watched(tmp_path):
+    city = tmp_path / "city"
+    copy_city(city)
+    (city / "local.yaml").write_text("runs: kept\n")
+    ws = Workspace(city)
+    (city / "kept").mkdir()
+    before = ws.signature()
+    config = city / "kept" / "base" / "config"
+    config.mkdir(parents=True)
+    (config / "project.yaml").write_text("name: city\n")
+    (config.parent / "run.json").write_text('{"status": "finished"}')
+    assert ws.signature() == before  # a run's copy of the config is not a change of the project
+    seen = ws.runs()
+    assert [r["name"] for r in seen["runs"]] == ["base"] and seen["free_name"] == "run-2"
+
+    (city / "local.yaml").write_text("runs: [\n")
+    assert "local.yaml" in ws.project()["error"]

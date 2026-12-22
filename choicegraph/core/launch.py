@@ -389,7 +389,7 @@ def _in_one_piece(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_
             graph=graph,  # the one lint made: the run's cache keeps the columns it says later steps read
             **request.options,
         )
-        if saved.folder is not None and project.outputs.saved_run:
+        if saved.folder is not None and project.save_state:
             saving = Layout(saved.folder, flat=bool(request.until))  # --until saves a checkpoint
             project.log.stream_to(saving.log, None if saving.flat else saving.record)
         else:
@@ -425,7 +425,9 @@ def _walk(request: RunRequest, project: Project, saved: Saved, mode: str, go: Ca
     project.name = saved.name
     project.config_kept = None if saved.folder is None or saved.checkpoint else saved.folder
     project.warm = warm_start(request, project, mode, saved.folder)
-    every = parse_checkpoint(request.checkpoint, "--checkpoint") if request.checkpoint else project.decl.checkpoint
+    every = (
+        parse_checkpoint(request.checkpoint, "--checkpoint") if request.checkpoint else project.decl.save.checkpoints
+    )
     if request.checkpoint_keep:
         every = replace(every, keep=request.checkpoint_keep)
     if every.on and not request.until:
@@ -454,7 +456,7 @@ def _walk(request: RunRequest, project: Project, saved: Saved, mode: str, go: Ca
             print(f"stopped before {request.until}; checkpoint saved to {saved.folder}")
             print(f"carry on with: choicegraph run --from {saved.folder} --name NAME")
         else:
-            kept = ["the world and the choice log"] if project.outputs.saved_run else []
+            kept = ["the world and the choice log"] if project.save_state else []
             written = len(list(Layout(saved.folder).tables()))
             kept += [f"{written} tables"] if written else []
             print(f"saved {' and '.join(kept) or 'the summaries'}, with steps.csv, to {saved.folder}")
@@ -519,7 +521,7 @@ def _before_stale(run: Path) -> Path | None:
     if found is None:
         raise SpecError(
             f"no checkpoint of {run} is before {first.step}, the first stale step. Run the project again "
-            f"from its start, with --checkpoint all (or checkpoint: in project.yaml) so a later edit has one to start from"
+            f"from its start, with --checkpoint all (or save: {{checkpoints: all}} in project.yaml) so a later edit has one to start from"
         )
     print(f"carrying on from {found.name}, the latest checkpoint before {first.step}")
     return found
@@ -701,7 +703,7 @@ def _in_blocks(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_rea
         print(f"every step of every block: {saved.folder / runlog.FILE}", flush=True)
     probe = Project(decl, request.packages, build=False, **request.options)
     warm = warm_start(request, probe, mode, saved.folder)
-    if decl.checkpoint.on:
+    if decl.save.checkpoints.on:
         print("project.yaml asks for checkpoints, which a run in blocks does not make")
     assert request.project is not None
     board = saved.board(
@@ -789,7 +791,7 @@ def compile_ahead(request: RunRequest):
 
 
 def heartbeat(request: RunRequest, decl: ProjectDecl) -> float | None:
-    """`--heartbeat`, else `heartbeat:` in project.yaml (None: the default, 120 s). A wrong value raises SpecError."""
+    """`--heartbeat`, else `heartbeat:` in local.yaml (None: the default, 120 s). A wrong value raises SpecError."""
     from .progress import parse_heartbeat
 
     return decl.heartbeat if request.heartbeat is None else parse_heartbeat(request.heartbeat, "--heartbeat")
@@ -962,8 +964,8 @@ def say_local(root) -> None:
     from . import local
 
     here = local.read(root)
-    if here.options:
-        print(f"local.yaml sets {', '.join(f'{k}={v}' for k, v in here.options.items())}")
+    if sets := {**here.options, **here.given}:
+        print(f"local.yaml sets {', '.join(f'{k}={v}' for k, v in sets.items())}")
     if here.runs:
         print(f"local.yaml puts the runs in {here.runs}")
 

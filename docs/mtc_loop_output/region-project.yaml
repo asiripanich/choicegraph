@@ -8,11 +8,10 @@ inputs:
     file: WORK/transit_segments.parquet
   walk_links:
     file: WORK/walk_links.parquet
-log:
+save:
   reasons:
     households:
     - 332073
-chunk_mb: 256
 run:
 - aequilibrae.free_flow
 - loop:
