@@ -22,11 +22,8 @@ import polars as pl
 
 from . import runs
 from .blocks import BLOCKS, COMBINE, Plan, block_folder, shared_folders
-from .contract import contract
-from .decl import Declarations, OD_MATRICES, StepDecl
-from .steps import ShippedStep
+from .decl import Declarations, StepDecl
 from .layout import Layout
-from .matrices import OdMatrices
 from .merge import merge, merge_skipped, merge_steps, read_steps
 from .reasons import partitioned_entities
 from .store import World
@@ -118,7 +115,7 @@ def needed(
                 have.add(c)
 
     for step in steps:
-        for t in contract(decl, step, "")[0].reads:
+        for t in step.contract(decl)[0].reads:
             if t in decl.entities:
                 add(t, None)
     for name in packages:
@@ -226,10 +223,7 @@ def _finish(
     for planned in plan.in_phase(BLOCKS):
         if plan.loop is not None and plan.loop.holds(planned.position):
             continue  # the loop's sums were added up, pass by pass, by the process that ran its once-steps
-        step = loaded.packages[planned.package].steps[planned.index]
-        if step.kind == OD_MATRICES:
-            shares = [OdMatrices.load(p / "sums" / f"{step.target}.npz") for p in saves]
-            project.keep_matrices(step, shares[0].added(shares[1:]))
+        loaded.packages[planned.package].steps[planned.index].sum_blocks(project, saves)
     for planned in plan.in_phase(COMBINE):
         pkg = loaded.packages[planned.package]
         with project.progress.step(pkg, planned.index):
@@ -237,10 +231,7 @@ def _finish(
     if saving:
         for planned in plan.in_phase(BLOCKS):
             step = loaded.packages[planned.package].steps[planned.index]
-            if isinstance(step, ShippedStep) and step.shipped.join is not None:
-                step.shipped.join(
-                    step.options["with"], saves, folder, partitioned_entities(declarations), planned.package
-                )
+            step.join_blocks(saves, folder, partitioned_entities(declarations))
         project.write_results(folder, sums)
         meta["saved_run"] = outputs.saved_run
         (folder / "run.json").write_text(json.dumps(meta, indent=1, default=str))

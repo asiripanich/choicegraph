@@ -50,7 +50,7 @@ import importlib.util
 import sys
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import TYPE_CHECKING, ClassVar, cast
+from typing import TYPE_CHECKING, ClassVar
 
 from .._yaml import SOLVE_KEYS, STEP_KEYS, read_yaml, split_step
 from ..spec import SpecError
@@ -60,12 +60,14 @@ from .columns import CheckDecl, ColumnDecl, merge, parse_attrs, parse_checks
 from .entity_files import merge_files
 from . import step_changes
 from .extensions import extension_model, find_step, installed, offers
+from .phases import InBlocks
 from .runplan import STAGE_ID, check_labels
 from .summaries import Summary, parse_summaries
 
 if TYPE_CHECKING:
     from .choice import ChoiceResult
     from .constants import Constants
+    from .contract import Contract
     from .project import Project
     from .step_checks import StepChecks
     from .step_context import StepContext
@@ -109,7 +111,7 @@ class LinkDecl:
 class StepDecl:
     """A step a package lists: what its types (core.steps) have in common."""
 
-    kind: ClassVar[str] = ""  # "model" | "python" | "od_matrices"
+    writes_skims: ClassVar[bool] = False  # whether skims.NAME may be under its writes:
 
     package: str
     target: str  # spec path (model), module.function (python) or the matrices' name (od_matrices)
@@ -142,9 +144,42 @@ class StepDecl:
         """The tables it may add rows to."""
         return frozenset()
 
+    # a run in blocks (core.blocks)
+    def meets(self, partitioned: frozenset[str]) -> str:
+        """Why households meet inside the step, so that every one of them has to be there; "" when they do not."""
+        return ""
+
+    def in_blocks(self, project: Project, partitioned: frozenset[str], loop: bool) -> InBlocks:
+        """What the step does when it comes after the last where households meet. partitioned: the tables that blocks
+        divide between them. loop: it is in the loop that runs in passes."""
+        return InBlocks()
+
+    def alone(self, project: Project, partitioned: frozenset[str]) -> str:
+        """Why the step cannot run on several processes that each hold a share of the households ("reads x, which ...");
+        "" when it can."""
+        return ""
+
     def joins(self) -> bool:
-        """Whether each block of a run in blocks writes a part of the step's files, which the combine phase joins."""
+        """Whether each block writes a part of the step's files, which the combine phase joins (join_blocks)."""
         return False
+
+    def sum_blocks(self, project: Project, saves: list[Path]) -> None:
+        """Add up what the blocks left in their saves, for the steps after them."""
+
+    def join_blocks(self, saves: list[Path], folder: Path, partitioned: frozenset[str]) -> None:
+        """Make the run's files of the parts that each block wrote."""
+
+    def contract(self, decl: Declarations, where: str = "") -> tuple[Contract, list[str]]:
+        """What its reads: and writes: name, and the problems with the names (empty when they all fit)."""
+        from .contract import parse  # here to avoid an import cycle
+
+        reads, writes = (self.options.get(side) or [] for side in ("reads", "writes"))
+        return parse(decl, self.package, f"{where} {self.title}", reads, writes, skims=self.writes_skims)
+
+    @property
+    def title(self) -> str:
+        """The step in a message about what it names."""
+        return self.label
 
     def before(self, checks: StepChecks) -> None:
         """Note the columns the step makes, before any step is described: the others may read them."""
@@ -204,7 +239,16 @@ class PackageDecl:
     @property
     def models(self) -> list[ModelStep]:
         """Its model steps, in order."""
-        return [cast("ModelStep", s) for s in self.steps if s.kind == "model"]
+        from .steps import ModelStep  # here to avoid an import cycle
+
+        return [s for s in self.steps if isinstance(s, ModelStep)]
+
+    @property
+    def matrices(self) -> dict[str, StepDecl]:
+        """Its od_matrices steps, by the name of the matrices each sums."""
+        from .steps import MatricesStep  # here to avoid an import cycle
+
+        return {s.target: s for s in self.steps if isinstance(s, MatricesStep)}
 
     @property
     def stage_ids(self) -> dict[str, list[int]]:
@@ -753,8 +797,10 @@ def _with_like(other: object, mine: object, seen: tuple[str, ...], where: str, f
 
 def _check_read(package: str, steps: list[StepDecl], own: set[Path], find) -> None:
     """A step written out in package.yaml has its settings there: settings in its models/ file would be read by nothing."""
+    from .steps import ModelStep  # here to avoid an import cycle
+
     for st in steps:
-        for path in (Path(st.target) if st.kind == "model" else None, find(f"{MODELS}{st.label}.yaml")):
+        for path in (Path(st.target) if isinstance(st, ModelStep) else None, find(f"{MODELS}{st.label}.yaml")):
             if path is None or path.resolve() in own:
                 continue
             unread = sorted(_model_file(path)[0])
