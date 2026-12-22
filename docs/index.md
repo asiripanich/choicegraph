@@ -69,6 +69,7 @@ which, and the columns between them). Every saved run holds this page as `graph.
 | add Python or an extension of your own | [Write your own step](models/write-your-own-step.md) |
 | know what works today | [Status](status.md) |
 | write or change a model | [Writing a model](models/index.md) |
+| read and edit a project in the browser (experimental) | [The browser app](ui.md) |
 | understand the ideas | [Concepts](concepts/index.md) |
 | see why it is faster than ActivitySim | [Why choicegraph is faster](why-faster.md) |
 | change choicegraph's own code | [Developer guide](develop/index.md) |

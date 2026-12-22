@@ -57,6 +57,7 @@ choicegraph graph . -o model.html                         # draw the model syste
 | run a demand and supply loop | [Run the MTC loop example](https://cg.amarin.dev/mtc-loop.html) |
 | run a whole region in a fixed amount of memory | [Workers, memory and chunks](https://cg.amarin.dev/workers-memory-chunks.html): `--memory 16`, `--workers 4` |
 | write or change a model | [Writing a model](https://cg.amarin.dev/models/) |
+| read and edit a project in the browser (experimental) | [The browser app](https://cg.amarin.dev/ui.html): `choicegraph ui` |
 | change choicegraph's own code | [Developer guide](https://cg.amarin.dev/develop/) |
 
 Starters for ActivitySim's MTC, SANDAG and MWCOG examples ship with the package
