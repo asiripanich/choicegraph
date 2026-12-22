@@ -28,12 +28,7 @@ import re
 
 import numpy as np
 
-from choicegraph.core.layout import Layout
-from choicegraph.core.step_context import StepContext
-from choicegraph.data import DataError
-from choicegraph.skimstore import write_omx
-from choicegraph.spec import SpecError
-
+from choicegraph.extend import DataError, Layout, SpecError, StepContext, write_omx
 
 KEYS = ("matrices", "files", "tables", "periods", "mapping", "named")  # its with:
 _FIELD = re.compile(r"\{(\w*)\}")

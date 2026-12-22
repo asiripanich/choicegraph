@@ -48,7 +48,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from choicegraph.spec import SpecError
+from choicegraph.extend import SpecError
 
 KEYS = ("templates", "origins", "destinations", "columns", "merge_on", "nearest")  # its with:
 NEEDS = ("templates", "origins", "columns", "nearest")

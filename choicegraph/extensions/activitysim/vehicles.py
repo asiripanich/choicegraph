@@ -25,7 +25,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.spec import SpecError
+from choicegraph.extend import SpecError
 
 CARS = "auto_ownership"  # the households column auto_ownership's as: makes
 

@@ -343,7 +343,7 @@ steps can read them.
 [Writing an extension](../develop/extensions.md) covers the entry point and every field of a kind and a step;
 [Write your own step](../models/write-your-own-step.md) has a worked kind.
 
-An extension lists its kinds in its module's `KINDS`, each a `choicegraph.core.extensions.Kind`.
+An extension lists its kinds in its module's `KINDS`, each a `choicegraph.extend.Kind`.
 `run(step, model, compiled)` runs the step. A kind that reads or writes more than its spec
 says tells `graph` and `lint` so, with functions of the step's parsed spec and `with:` options:
 
@@ -357,7 +357,7 @@ says tells `graph` and `lint` so, with functions of the step's parsed spec and `
 | `meets` | `(model, options)` to the reason households meet inside the step ("shadow pricing"), or `None`: a run in [blocks](../workers-memory-chunks.md) runs such a step on every household together, before the blocks start. A step that calls `team.sum` or `team.gather` must say so here. Every kind gives it: `meets=never` when they never do |
 
 ```python
-from choicegraph.core.extensions import Kind, never
+from choicegraph.extend import Kind, never
 
 
 def run(step, model, compiled): ...
@@ -376,6 +376,6 @@ A `writes` or `reads` that raises, or returns anything but `{table: [names]}`, i
 An extension can also add a type of spec that the core does not run. The module lists
 the classes in `SPEC_TYPES`, and a spec names one with `type: <extension>.<type>`, as
 the activitysim extension's `type: activitysim.joint` (a household's members choosing
-together) does. The class, a subclass of `core.choice.ExtensionModel`, loads and
+together) does. The class, a subclass of `choicegraph.extend.ExtensionModel`, loads and
 compiles the spec and tells `lint` and `graph` what it reads; the step runs it through
 a model kind, so `kind:` is required. The core names no extension's types.

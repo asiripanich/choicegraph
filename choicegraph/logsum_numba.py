@@ -193,7 +193,7 @@ def _sum(terms: list[str]) -> str:
 
 
 def _logsumexp(values: list[str], into: str) -> list[str]:
-    """engine._logsumexp for one row: `into` = log(sum(exp(values)))."""
+    """engine.logsumexp for one row: `into` = log(sum(exp(values)))."""
     top = f"m{into}_0"
     lines = [f"{top} = {values[0]}"]
     for k, v in enumerate(values[1:], 1):  # the largest so far, a new name each time
