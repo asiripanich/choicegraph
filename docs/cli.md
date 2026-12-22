@@ -55,7 +55,7 @@ before a run that NumPy will compute its utilities, and for each coefficient the
 A project that `extends:` another starts with the chain and the files it replaces and adds
 (`packages/activitysim: replaces 1 file of activitysim/mtc: package.yaml; adds 2 files: ...`). An `entities.yaml` replaces nothing: it adds
 columns to the tables of the one below it, and lint lists them by table (`adds columns to activitysim extension's tables: zones +25 (...)`).
-The steps that `steps:` in project.yaml changes are listed too (`packages/activitysim: steps: changes school_location, workplace_location`).
+The steps that `steps:` in project.yaml adds, moves, takes out or changes are listed too (`packages/activitysim: steps: moves cdap; takes out free_parking; changes school_location, workplace_location`).
 
 Each problem starts with the file and line it points at, so an editor or terminal
 can jump there:
@@ -314,7 +314,7 @@ and load it.
 | `--scenario NAME` or `--scenario a,b` | run the project with [`scenarios/NAME.yaml`](scenarios.md) applied, saved to `runs/NAME`. Several names run one after another, each in a process of its own with the whole memory budget and every core; one that fails is reported and the next still runs. A loop starts from the base run's final road times when `runs/base` finished with the same seed, flow, packages, mode and options |
 | `--cold` | start a scenario's loop from the project's own skims, as the base run did |
 | `--mode micro` or `--mode fractional` | individuals, or weighted segments (a project whose steps use `as:` to make a column needs micro) |
-| `--option name=value` | a data option, repeatable; `--option log.reasons=1%` sets whose reasons are kept for this run (`all`, `none`, a percent, or `"{households: [1001]}"`; none by default) |
+| `--option name=value` | an option of the project, repeatable: a name under `options:` in project.yaml, one in braces in its `inputs:` or `skims:`, or an argument of its `data:` function. Any other name is an error that names the closest one, and nothing is run. `--option log.reasons=1%` sets whose reasons are kept for this run (`all`, `none`, a percent, or `"{households: [1001]}"`; none by default) |
 | `--name NAME` | the run's name: it is saved to `PROJECT/runs/NAME` (default `base`; letters, digits, `-`, `_`, `.`). A rerun under the same name replaces that run, and says so on its first line; another name keeps both. Only a folder that holds a `run.json` is ever cleared, and a run still being written is refused |
 | `--out folder` | save the run to exactly this folder instead of `PROJECT/runs/NAME` (the same replace rule applies). It saves the world and the choice log for `explain` and later queries, and the tables the run's [`write_tables`](extensions/activitysim/final-tables.md) step writes; skim versions a run writes go here too |
 | `--no-save` | keep nothing: the choice log, skim versions and matrices go to a temporary folder that is removed when the run ends, so nothing is left in `runs/` |
@@ -323,7 +323,7 @@ and load it.
 | `--checkpoint-keep latest` | keep only the newest checkpoint folder |
 | `--resume-after STEP` | with `--from` a run's folder: carry on from the checkpoint made after that step (default: the latest checkpoint before the first step [`status`](#status) calls stale) |
 | `--from folder` | carry on from a checkpoint, through the rest of the run; leave the project out, the checkpoint knows it. `--name` (or `--out`) is required and names the new run, which is written beside the old one: the checkpoint's own run is left as it was, and giving its name is refused (`run --from runs/base --name base2`). From a run's folder with no `--resume-after` it runs `status` first, starts at the latest checkpoint before the first stale step, and does nothing when no step is stale; it stops when no checkpoint is early enough (make them with `--checkpoint all`). Refused when a file a saved step read changed |
-| `--heartbeat SECONDS` | in a run in blocks, how often (default `heartbeat:` in project.yaml, else 120; 0: never) a block says it is still running while one step takes long. A block says one short line when each step ends, `10:32:41  b1  13/45  trip_mode_choice  214.0 s  3.61 GB  block 7m 46s`; its full table (rows, peak, engine) is in `steps-b1.log` in the run's folder |
+| `--heartbeat SECONDS` | in a run in blocks, how often (default `heartbeat:` in project.yaml, else 120; 0: never) a block says it is still running while one step takes long. A block says one short line when each step ends, `10:32:41  b1  13/45  trip_mode_choice  214.0 s  3.61 GB  block 7m 46s`; the full table of every block (rows, peak, engine) is in `run.log` in the run's folder |
 | `--cores N` | the cores the whole run may use, threads and processes (default: `cores:` in project.yaml, else every core). Every thread pool (Numba, BLAS, OpenMP, Polars) and every count of processes (`--workers`, blocks at once, the shared phase, kernel compiling) is held to N, so `--cores 1` is one process on one thread, on macOS too, which cannot pin cores. `--workers` above N is cut to N with a note, and each of W workers gets N//W threads. The command starts itself again once with the pools sized (about a second). [Which option when](workers-memory-chunks.md#cores-cores) |
 | `--workers N` | run N blocks of households at the same time, in blocks even when one piece would fit (a number, or `auto`: what the memory budget picks). The choices are the same as in one piece. The steps where households meet (the shared phase) run on N processes too when shadow prices are the only place they meet; with `shadow_pricing:` on a choice among entities, or `with: pnr`, they run on one. Not with `--from`, `--until` or `--checkpoint`. [Which option when](workers-memory-chunks.md) |
 | `--blocks B` | the number of blocks of households, instead of the one `--workers` or `--memory` picks. Each block loads its share, runs to the end, saves its own files and leaves, after the steps where households meet (shadow pricing, lot capacity) and the steps that touch no household table have run once on everyone. The peak memory is set by the size of a block, not of the region; the choices are the same as in one piece. Without `--workers` one block runs at a time (or as many as `--memory` allows). A [demand and supply loop](models/loops.md) runs the shared and blocks phases again in every pass. [Which option when](workers-memory-chunks.md) |
@@ -332,7 +332,7 @@ and load it.
 | `-q` | no row per step, only the start and the result |
 | `--no-compile` | do not compile the kernels the cache lacks before the steps start; they compile when a step first needs them. For tests and quick runs on small data. Not with `--from`, which never compiles ahead |
 
-The run's folder (`runs/NAME`, or `--out`) holds `run.json`, `console.txt` (what the run printed), `progress.jsonl` (a JSON line as each step starts and ends, written while the run goes, for programs that follow it: `core/progress.py` lists the fields), the world, the choice log and each package's
+The run's folder (`runs/NAME`, or `--out`) holds `run.json`, `run.log` (what the run printed, every step of every block, and the traceback when it failed), `progress.jsonl` (a JSON line as each step starts and ends, written while the run goes, for programs that follow it: `core/progress.py` lists the fields), the world, the choice log and each package's
 [summaries](models/summaries.md), in two folders by who reads them (a few folders are shown collapsed):
 
 ```{literalinclude} mtc_loop_output/run-folder.txt
@@ -348,6 +348,17 @@ The run's folder (`runs/NAME`, or `--out`) holds `run.json`, `console.txt` (what
 `finished`, `failed` (with the message) or `stopped` (Ctrl-C), with the time it took, its peak memory, the seed,
 choicegraph's version and the project's git commit. The project and the skim versions the run wrote are recorded
 relative to the run's folder, so a run folder can be moved and opened from anywhere.
+
+A run that fails says where, and exits with code 1: the step, the block or phase it ran in, and the line of the project's own Python
+when there is one. `run.json` has the same message, and the whole traceback is at the end of `run.log` (printed instead with `--no-save`):
+
+```text
+FAILED in block 1, step 28 of 46: activitysim.cost_per_mile
+  packages/activitysim/mine.py, line 2, in cost_per_mile
+    return households.select("household_id", cost_per_mile=households["no_such_column"])
+  ColumnNotFoundError: "no_such_column" not found
+full traceback: runs/base/run.log
+```
 
 Each step prints one row when it ends: the time of day, its number in the package, how long
 it took, the choice rows it logged, the memory held, and `engine`: what computed the

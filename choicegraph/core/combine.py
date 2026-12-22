@@ -30,7 +30,7 @@ from .merge import merge, merge_skipped, merge_steps
 from .reasons import partitioned_entities
 from .store import World
 from .summaries import Summary, merged, partial, whole_region
-from .team import Job
+from .team import LOG, Job
 
 if TYPE_CHECKING:
     from .project import Project
@@ -54,7 +54,7 @@ def write_sums(project: Project, folder: Path) -> None:
                 out = _sums_file(folder, name, s.name)
                 out.parent.mkdir(parents=True, exist_ok=True)
                 rows = project.summary_table(s, s.table)
-                partial(s, rows, skims, f"{name}.summaries.{s.name}").write_parquet(out)
+                partial(s, rows, skims, f"{name}.summaries.{s.name}", decl.constants).write_parquet(out)
 
 
 def read_sums(decl: Declarations, packages: list[str], saves: list[Path]) -> dict[str, dict[str, pl.DataFrame]]:
@@ -140,6 +140,24 @@ def finish(
     the whole. Returns the memory this process held at its peak.
     before, saves: the saves whose choices were made before the blocks began, and the blocks' own saves; a run
     in blocks has the shared phase's save and the blocks' saves. looped: what a loop that ran in passes left (core.passes)."""
+    from .runlog import phase
+
+    with phase("combine phase", job.extra.get(LOG)):
+        return _finish(folder, job, plan, first, results, saving, before=before, saves=saves, looped=looped)
+
+
+def _finish(
+    folder: Path,
+    job: Job,
+    plan: Plan,
+    first: dict,
+    results: list[dict],
+    saving: bool,
+    *,
+    before: list[Path] | None,
+    saves: list[Path] | None,
+    looped,
+) -> dict:
     from .progress import memory
     from .project import Project
     from .project_decl import ProjectDecl
@@ -202,7 +220,8 @@ def finish(
             project.keep_matrices(step, shares[0].added(shares[1:]))
     for planned in plan.in_phase(COMBINE):
         pkg = loaded.packages[planned.package]
-        project.run_once(pkg, pkg.steps[planned.index], job.mode)
+        with project.progress.step(pkg, planned.index):
+            project.run_once(pkg, pkg.steps[planned.index], job.mode)
     if saving:
         for planned in plan.in_phase(BLOCKS):
             step = loaded.packages[planned.package].steps[planned.index]

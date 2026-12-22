@@ -13,10 +13,15 @@ step says **how** to find the prices:
 ```yaml
 # models/workplace_location.yaml (the spec)
 shadow_pricing:
-  segment: chooser.income_segment   # optional: each segment gets its own prices
-  supply: dest.TOTEMP * 0.9         # what each zone can take, per segment
+  segment: chooser.income_segment   # optional: a segment with a supply of its own gets its own prices
+  supply: dest.TOTEMP * 0.9         # what each zone can take; may differ by segment
   balance: match                    # match (default) or ceiling
 ```
+
+Segments whose supply is the same in every zone, as here, compete for the same jobs. The
+`simulation` and `expected` methods count them together: a zone's jobs are held to the sum
+of the segments, and each segment's own pattern stays what the model says it is. Segments
+with supplies of their own (school places by grade) are balanced one by one.
 
 ```yaml
 # package.yaml (the step): ActivitySim's simulation method, as the MTC example runs it
@@ -61,7 +66,7 @@ The expected method computes the utilities once and then works on numbers alone:
    `damping × ln(target / demand)`. With `balance: match` the target is the zone's
    share of the segment's choosers (the supply scaled to the number choosing); with
    `balance: ceiling` the target is the supply as written, and only a zone over it
-   gets a price.
+   gets a price. Segments that share a supply share the target and the price.
 4. It repeats 2 and 3 on the held utilities until every zone is within `tolerance` of
    its target, then runs the model once with the prices and makes the choices.
 
@@ -114,7 +119,8 @@ Every method gives the step's result a `shadow` table with one row per segment a
 `converged`. A saved run keeps it in `state/shadow_prices/<model>.parquet`, and a later
 call of the model adds the saved prices as its `shadow_price` term. Each round's fit goes
 to the run log as `log.shadow_rounds` (`zones_off`, `worst_gap`, `converged` by round), so
-you can see whether the prices settled or ran out of rounds.
+you can see whether the prices settled or ran out of rounds. To check the fit of segments
+that share a supply, add up their `modelled` first: one segment alone is not held to a target.
 
 The expected, ctramp and daysim methods start from prices already found: inside a
 [loop](loops.md) from the iteration before, else from an earlier run named with
@@ -128,6 +134,4 @@ before.
 
 A model that chooses among the rows of another entity (`alternatives: zones[...]`,
 households choosing dwellings, firms choosing sites) takes the same `shadow_pricing:`
-block and the expected method. It also takes `balance: price`, which turns each shadow
-price into a change in price through the price coefficient, so a later step can post
-the new prices.
+block and the expected method, with `balance: match` or `balance: ceiling`.

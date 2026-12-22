@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import difflib
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -28,11 +28,13 @@ from .decl import (
 )
 from . import constants as constants_file
 from . import extends, scenarios, step_changes
+from . import options as project_options
+from .options import KERNELS_OPTION
 from .constants import Constants
 from .scenarios import Scenario
 from .extends import Layer
 from .extensions import package_roots
-from ..yaml_lines import at_file
+from ..yaml_lines import at_file, key_lines
 from .inputs import InputDecl, parse_inputs
 from .outputs import Outputs, parse_outputs
 from .runplan import DEFAULT_FLOW, LoopEntry, RunEntry, parse_flows
@@ -45,8 +47,6 @@ from .reasons import (
 
 if TYPE_CHECKING:
     pass
-
-KERNELS_OPTION = "kernels"  # the run option kernels=require: a model with no kernel is an error, not NumPy
 
 
 @dataclass
@@ -83,8 +83,8 @@ class ProjectDecl:
     cores: int | None = None  # cores: the cores the run may use, threads and processes (_cores), None: every core
     constants: Constants = field(default_factory=Constants)  # constants.yaml of the project and its parents: c.name
     scenario: Scenario | None = None  # --scenario: scenarios/<name>.yaml, already applied to the fields above
-    # steps: of project.yaml, {package: {step label: change}}, merged into those steps of the packages (core.step_changes)
-    step_changes: dict[str, dict[str, dict]] = field(default_factory=dict)
+    # steps: of project.yaml, {package: {step label: change}} (None takes the step out), applied to the packages (core.step_changes)
+    step_changes: dict[str, dict[str, dict | None]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if self.config is None:
@@ -136,6 +136,7 @@ class ProjectDecl:
             if "base_year" in raw:
                 raise SpecError("base_year: a run is one year and has no year; delete base_year:")
             options = dict(raw.get("options") or {})
+            declared = set(options)
             sources = {k: resolved.origins.get(f"options.{k}", "project.yaml") for k in options}
             here = local.read(config, options)  # this machine's options win over project.yaml's
             options.update(here.options)
@@ -159,7 +160,7 @@ class ProjectDecl:
                                 f"project.yaml: run: names package {ref.package!r}, which is not under packages:"
                                 + (f"; closest: {', '.join(near)}" if near else f"; packages: {', '.join(packages)}")
                             )
-            return cls(
+            decl = cls(
                 raw.get("name", root.name),
                 root,
                 packages,
@@ -188,14 +189,33 @@ class ProjectDecl:
                 scenario=chosen,
                 step_changes=step_changes.parse(raw.get(step_changes.KEY), packages),
             )
+        if chosen is not None and chosen.options:
+            base = replace(decl, options={k: v for k, v in options.items() if k in declared})
+            project_options.check(chosen.options, base, f"{chosen.label}: options:")
+        return decl
 
     def load_package(self, name: str) -> PackageDecl:
         """One of the project's packages, its files looked up along the chain and its steps changed as
         project.yaml's steps: says."""
-        return load_package(package_roots(self.folders, name), self.step_changes.get(name))
+        changes = self.step_changes.get(name)
+        return load_package(package_roots(self.folders, name), changes, self._added(name, changes or {}))
+
+    def _added(self, package: str, changes: dict) -> dict[str, tuple[str, int | None]]:
+        """{label: (file, line)} of each step that project.yaml's steps: adds to `package`, for the graph and lint."""
+        files = {layer.label: layer.folder / "project.yaml" for layer in self.chain}
+        out: dict[str, tuple[str, int | None]] = {}
+        for label, change in changes.items():
+            if not isinstance(change, dict) or not set(change) & set(step_changes.KINDS):
+                continue
+            file = files.get(
+                self.origins.get(f"{step_changes.KEY}.{package}.{label}", ""), self.chain[0].folder / "project.yaml"
+            )
+            line = key_lines(file.read_text()).get((step_changes.KEY, f"{package}.{label}")) if file.exists() else None
+            out[label] = (str(file), line)
+        return out
 
     def declarations(self, packages: list[str] | None = None) -> Declarations:
-        decl = Declarations()
+        decl = Declarations(constants=self.constants)
         for name in packages or self.packages:
             decl.add(self.load_package(name))
         return decl

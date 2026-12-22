@@ -13,7 +13,7 @@ Two kinds of model run here:
       utility:
         - p.access * travel.logsum(zone, purpose=work)
         - p.rent   * price
-      shadow_pricing: {supply: vacant_floorspace, demand: space_need, balance: price}
+      shadow_pricing: {supply: vacant_floorspace, demand: space_need, balance: ceiling}
 
   Bare names are attributes of the alternative (price is the building's
   price), chooser.x is the chooser's, and package.measure(attr, by=value)
@@ -1070,9 +1070,13 @@ def run_entity(
     decl = world.decl
     akey = decl.entities[model.alternatives].key
     if model.chooser_filter:
-        choosers = choosers.filter(cexpr.to_polars(cexpr.parse(model.chooser_filter), schema=choosers.schema))
+        choosers = choosers.filter(
+            cexpr.to_polars(cexpr.parse(model.chooser_filter), schema=choosers.schema, constants=decl.constants)
+        )
     if model.alt_filter:
-        alternatives = alternatives.filter(cexpr.to_polars(cexpr.parse(model.alt_filter), schema=alternatives.schema))
+        alternatives = alternatives.filter(
+            cexpr.to_polars(cexpr.parse(model.alt_filter), schema=alternatives.schema, constants=decl.constants)
+        )
     if not alternatives.height:
         raise DataError(f"{model.name}: no {model.alternatives} pass the filter {model.alt_filter!r}")
     alternatives = _with_measures(model.name, model.measures, alternatives, model.alternatives, world)
@@ -1118,7 +1122,6 @@ def _entity_part(
     alt_ids = bound.alt_ids.astype(np.int64)
     w = bound.choosers["weight"].to_numpy().astype(float)
     cap_result, extra = None, None
-    names = _term_names(compiled)
     if model.shadow_pricing is not None:
         cap, how = model.shadow_pricing, solve or Solve()
         size = bound.choosers[cap.demand].to_numpy().astype(float) if cap.demand else np.ones(bound.n)
@@ -1138,12 +1141,7 @@ def _entity_part(
             start=begin,
         )
         c = np.where(np.isfinite(cap_result.constants), cap_result.constants, 0.0)
-        if cap.balance == "price":
-            cap_result.price_coef = _price_coef(model, compiled, bound, cap.price)
-            k = names.index(_strip(_price_key(model, cap.price)))
-            extra = {names[k]: (c, True)}  # the premium counts as part of the price term
-        else:
-            extra = {"shadow_price": (c, True)}
+        extra = {"shadow_price": (c, True)}
         U = U0 + cap_result.constants[None, :]
     else:
         U = U0
@@ -1177,24 +1175,3 @@ def _entity_part(
 
 def _strip(k: str) -> str:
     return k[len(PARAM) + 1 :] if k.startswith(PARAM + ".") else k
-
-
-def _price_key(model: EntityChoice, price: str) -> str:
-    for t in model.spec.alternatives[0].terms:
-        if t.coef is not None and t.expr.source == f"dest.{price}":
-            return t.coef
-    raise SpecError(f"{model.name}: balance: price needs a term p.<name> * {price} in the utility")
-
-
-def _price_coef(model: EntityChoice, compiled: CompiledModel, bound, price: str) -> float:
-    key = _price_key(model, price)
-    b = bound.beta[:, compiled.coef_names.index(key)]
-    if b.size and not np.allclose(b, b[0]):
-        raise SpecError(
-            f"{model.name}: the price coefficient varies by chooser, so one market price per "
-            f"alternative cannot be found; use balance: ceiling"
-        )
-    b0 = float(b[0]) if b.size else -1.0
-    if b0 >= 0:
-        raise SpecError(f"{model.name}: the price coefficient {key} must be negative for balance: price")
-    return b0

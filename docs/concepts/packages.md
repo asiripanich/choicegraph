@@ -123,8 +123,8 @@ folders named on the command line. Three things come from the parents:
 
 #### Changing one step
 
-To change the settings of one step, a project doesn't copy the package's `package.yaml`. It names
-the step under `steps:` in `project.yaml`, as `<package>.<step>` (the step's label, as `choicegraph graph`
+To change a step, take it out, move it or add one, a project doesn't copy the package's `package.yaml`. It
+names the step under `steps:` in `project.yaml`, as `<package>.<step>` (the step's label, as `choicegraph graph`
 and a saved run name it: a model's spec file without `.yaml`, an extension step's name), with what changes:
 
 ```yaml
@@ -134,14 +134,28 @@ steps:
     with: {shadow_pricing: null}      # null takes a setting out
   activitysim.trip_scheduling:
     with: {max_iterations: 50}        # the step's other settings stay
+  activitysim.free_parking: null      # take the step out of the run
+  activitysim.cdap: {after: activitysim.vehicle_type_choice}   # move it
+  activitysim.my_tour_purpose:        # no such step: this adds one
+    model: models/my_tour_purpose.yaml
+    after: activitysim.mandatory_tour_frequency
 ```
 
 The change is merged into the step as `package.yaml` writes it: a mapping merges key by key, a list or a
 value replaces, and `null` deletes the key (JSON merge patch). The step is then checked as if
-`package.yaml` had said so, and a name that is no step of the package is an error that `lint` reports with
-the closest names. A change can't say which step it is (`use:`, `python:`, `model:`) or move it to another
-stage; a different step list is the project's own `packages/<name>/package.yaml`. `examples/mtc_small`
-takes shadow pricing out of the starter's two location models this way.
+`package.yaml` had said so. `examples/mtc_small` takes shadow pricing out of the starter's two location
+models this way.
+
+- **Take a step out:** `null` instead of a mapping. A step that others read is then a `lint` problem
+  ("nothing writes ..."), not a refusal, so you can take it out and add your own.
+- **Move a step:** `after:` or `before:` another step of the same package, or `first_in: <package>.<stage>`.
+  It runs in the stage of where it lands. A step moves only within its package; `run:` orders the packages
+  and stages, and `stage:` stays `package.yaml`'s.
+- **Add a step:** a name that is no step of the package, with what it is (`use:`, `python:` or `model:`, as
+  in `package.yaml`) and a place. Its name must be the label it goes by.
+- Takes out, moves and adds apply in the order `steps:` writes them. A name that is no step and adds none
+  is an error that `lint` reports with the closest names. Along `extends:`, a child's place replaces its
+  parent's, and a child that changes a step its parent took out brings it back.
 
 Nothing is replaced silently. `lint` and the first lines of a run list the chain, each file
 the project replaces and the files it adds and the steps it changes, and say when a file is the same as the one it

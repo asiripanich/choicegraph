@@ -25,8 +25,12 @@ Read a reference page when you need its rules, not all of them first:
    command's last line says the next step. To change one model of an extending project, copy that model's
    `.yaml` and `.csv` into the project's own `packages/NAME/models/` (a file there replaces the parent's;
    the `choicegraph-specs` skill, if installed, says how to edit a spec). To change one step's settings
-   (its `with:`, say), never copy `package.yaml`: write `steps:` in `project.yaml`, by `<package>.<step>`,
-   for example `steps: {activitysim.school_location: {with: {shadow_pricing: null}}}` (null takes a setting out).
+   (its `with:`, say), take a step out, move it or add one, never copy `package.yaml`: write `steps:` in
+   `project.yaml`, by `<package>.<step>`, for example
+   `steps: {activitysim.school_location: {with: {shadow_pricing: null}}}` (null takes a setting out),
+   `activitysim.free_parking: null` (takes the step out), `activitysim.cdap: {after: activitysim.auto_ownership}`
+   (moves it; also `before:`, `first_in: <package>.<stage>`), or a new name with `use:`/`python:`/`model:` and a
+   place (adds a step).
 2. **Bring the data.** Put the files in `inputs/` (the default `data_dir` option), or name their folder
    with `--option data_dir=FOLDER`. `inputs:` in `project.yaml` says which file fills which table
    and how its columns are renamed (`reference/inputs.md`). Never invent a table or column name:
@@ -126,7 +130,9 @@ calibration. `--from`, `--until` and `--checkpoint` do not go with blocks.
 - **A chooser with no available alternative, or a blank utility,** stops the run and names the model and the
   chooser (blank terms are also written to `blank_utilities/MODEL.parquet` in the run folder). Fix the
   `availability:` rule or the missing data. Do not add a large negative constant to make it go away.
-- **Out of memory.** Run with `--memory` below what the machine has; look at the peak printed per step, and
+- **`FAILED in block 1, step 28 of 46: ...`** names the step and, when the project's own Python raised it, the file and
+  line. `run.log` in the run's folder ends with the whole traceback and holds every step of every block.
+- **Out of memory** (`died (exit code -9)`). Run with `--memory` below what the machine has; look at the peak printed per step, and
   `reference/workers-memory-chunks.md`.
 - **A model that does not move when a coefficient changes** is usually read from a different file than
   the one edited: `choicegraph config PROJECT` says which file each value came from.

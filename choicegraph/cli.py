@@ -7,7 +7,7 @@ choicegraph lint    examples/mtc_small
 choicegraph config  examples/mtc_small                  # what project.yaml resolves to, and which file each value came from
 choicegraph compile examples/mtc_small                  # build the kernels the models need, before the runs
 choicegraph run     examples/mtc_small              # the run order in project.yaml; saved to examples/mtc_small/runs/base
-choicegraph run     examples/mtc_small --mode fractional --option segment_size=50
+choicegraph run     examples/mtc_small --mode fractional
 choicegraph new     my_project --from mtc              # a copy of the MTC starter (--extends: only your changes)
 choicegraph runs                                       # the saved runs of the project this folder is in
 choicegraph explain base tour_mode_choice --where household=72220
@@ -22,7 +22,6 @@ from __future__ import annotations
 import argparse
 import contextlib
 import json
-import logging
 import os
 import shutil
 import sys
@@ -290,10 +289,13 @@ def cmd_lint(args) -> int:
 def cmd_config(args) -> int:
     """Print what project.yaml resolves to, and which file each value came from. Nothing is run or loaded."""
     from .core import extends
+    from .core.options import check as check_options
     from .core.project_decl import ProjectDecl
 
     decl = ProjectDecl.load(args.project, scenario=args.scenario)
-    rows = extends.config_rows(decl, option_pairs(args.option, "--option"))
+    options = option_pairs(args.option, "--option")
+    check_options(options, decl, "--option")
+    rows = extends.config_rows(decl, options)
     print(f"{decl.name}: {decl.root}" + (f" with {decl.scenario.label}" if decl.scenario else ""))
     for layer in decl.chain[1:]:
         print(f"extends {layer.label}: {layer.folder}")
@@ -400,24 +402,6 @@ def cmd_compile(args) -> int:
     return failed
 
 
-@contextlib.contextmanager
-def _show_steps():
-    """Print the rows of core.progress, each as it comes."""
-    from .core.progress import logger
-
-    handler = logging.StreamHandler(sys.stdout)
-    before = logger.level, logger.propagate
-    logger.addHandler(handler)
-    logger.setLevel(logging.INFO)
-    logger.propagate = False
-    try:
-        yield
-    finally:
-        logger.removeHandler(handler)
-        logger.setLevel(before[0])
-        logger.propagate = before[1]
-
-
 def _refuse_same_run(args) -> None:
     """`run --from RUN` writes a new run and leaves RUN as it was: the new run cannot be named like it."""
     from .core import runs
@@ -448,10 +432,10 @@ def cmd_run(args) -> int:
     from .core.layout import Layout
     from .core.checkpoints import find as find_checkpoint
     from .core.checkpoints import parse as parse_checkpoint
-    from .core.progress import memory
+    from .core.progress import memory, rows_to
     from .core.project import Project
     from .core.project_decl import ProjectDecl
-    from .data import DataError
+    from .core.runlog import terminal
     from .core.graph import describe
 
     if bool(args.project) == bool(args.resume_from):
@@ -518,7 +502,13 @@ def cmd_run(args) -> int:
         problems = describe(folder, None, flow=flow, scenario=scenario).problems
         graph = None
     else:
-        graph = describe(args.project, package_list(args.packages), flow=flow, scenario=args.scenario)
+        graph = describe(
+            args.project,
+            package_list(args.packages),
+            option_pairs(args.option, "--option"),
+            flow=flow,
+            scenario=args.scenario,
+        )
         problems = graph.problems
     if problems:
         print("lint found problems, so nothing was run:", *problems, sep="\n  - ")
@@ -584,7 +574,10 @@ def cmd_run(args) -> int:
                 project.checkpoint_to(Layout(folder_out).checkpoints, every.steps, every.keep)
             else:
                 print("project.yaml asks for checkpoints, which a run with --no-save does not make")
-        with contextlib.nullcontext() if args.quiet else _show_steps():
+        with (
+            contextlib.nullcontext() if args.quiet else rows_to(terminal()),
+            contextlib.nullcontext() if saved.log is None else rows_to(saved.log),  # -q too
+        ):
             if args.until:
                 project.run_until(args.until, mode=mode)
             elif args.resume_from:
@@ -615,16 +608,12 @@ def cmd_run(args) -> int:
                 kept += [f"{written} tables"] if written else []
                 print(f"saved {' and '.join(kept) or 'the summaries'}, with steps.csv, to {folder_out}")
             saved.end("checkpoint" if args.until else "finished", peak=peak)
-    except (SpecError, DataError, KeyError, ValueError) as exc:
-        print(f"stopped: {exc}")
-        saved.end("failed", str(exc.args[0] if exc.args else exc))
-        return 1
     except KeyboardInterrupt:
         saved.end("stopped", "interrupted")
         raise
-    except Exception as exc:
-        saved.end("failed", f"{type(exc).__name__}: {exc}")
-        raise
+    except Exception as exc:  # noqa: BLE001 - whatever stopped the run is said, and kept in run.json and run.log
+        saved.failed(exc)
+        return 1
     finally:
         if background is not None:  # the run stopped before it needed them: leave them whole in the cache
             background.wait()
@@ -1154,6 +1143,9 @@ def main(argv: list[str] | None = None) -> int:
     except (SpecError, FileNotFoundError) as exc:
         print(f"choicegraph {args.command}: {exc}", file=sys.stderr)
         return 2
+    except KeyboardInterrupt:
+        print(f"choicegraph {args.command}: interrupted", file=sys.stderr)
+        return 130  # as a shell says of a command stopped by Ctrl-C
 
 
 if __name__ == "__main__":

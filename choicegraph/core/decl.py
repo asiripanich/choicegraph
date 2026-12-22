@@ -42,6 +42,7 @@ import importlib.util
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from .._yaml import load_yaml
 from ..spec import SpecError
@@ -52,6 +53,9 @@ from .entity_files import merge_files
 from . import step_changes
 from .runplan import STAGE_ID, check_labels
 from .summaries import Summary, parse_summaries
+
+if TYPE_CHECKING:
+    from .constants import Constants
 
 WEIGHT = "weight"
 
@@ -269,11 +273,16 @@ def _links(entity: str, body: dict, pkg: str) -> list[LinkDecl]:
     return out
 
 
-def load_package(roots: str | Path | list, changes: dict[str, dict] | None = None) -> PackageDecl:
+def load_package(
+    roots: str | Path | list,
+    changes: dict[str, dict | None] | None = None,
+    added: dict[str, tuple[str, int | None]] | None = None,
+) -> PackageDecl:
     """A package from one folder, or from several where the first folder that
     has a file wins (a project's files over an installed extension). A spec error
     names the file and line it points at. changes: {step label: change} from project.yaml's
-    steps: (core.step_changes), merged into those steps before they are read."""
+    steps: (core.step_changes), which take steps out, move and add them and change their settings
+    before they are read. added: {label: (file, line)} of the project.yaml that adds a step."""
     roots = [Path(r) for r in (roots if isinstance(roots, (list, tuple)) else [roots])]
 
     def find(rel):
@@ -286,11 +295,16 @@ def load_package(roots: str | Path | list, changes: dict[str, dict] | None = Non
     # (core/entity_files.py), so a project adds its region's columns without repeating the extension's file
     entity_files = [r / "entities.yaml" for r in roots if (r / "entities.yaml").exists()]
     with at_file(path, *entity_files):
-        return _load_package(roots, path, find, entity_files, dict(changes or {}))
+        return _load_package(roots, path, find, entity_files, dict(changes or {}), added or {})
 
 
 def _load_package(
-    roots: list[Path], path: Path, find, entity_files: list[Path], changes: dict[str, dict]
+    roots: list[Path],
+    path: Path,
+    find,
+    entity_files: list[Path],
+    changes: dict[str, dict | None],
+    added: dict[str, tuple[str, int | None]],
 ) -> PackageDecl:
     text = path.read_text()
     raw = load_yaml(text) or {}
@@ -382,7 +396,7 @@ def _load_package(
             )
         return StepDecl(name, kind, target, {k: v for k, v in s.items() if k != kind})
 
-    steps: list[StepDecl] = []
+    items: list[step_changes.Item] = []
     stage = name  # steps before the first stage: go by the package's name
     stages: set[str] = set()
 
@@ -409,14 +423,28 @@ def _load_package(
             s = {k: v for k, v in s.items() if k != "stage"}
         elif stage not in stages:
             start(stage, where)
-        st = parse(s, where)
-        change = changes.pop(st.label, None)
-        if change is not None:  # project.yaml's steps: changes this step; read it as changed
-            st = parse(step_changes.apply(s, change), f"{where} (with project.yaml steps: {name}.{st.label})")
-        st.file, st.line, st.stage = str(path), lines.get(("steps", i)), stage
+        items.append(step_changes.Item(parse(s, where).label, stage, s, i))
+    # project.yaml's steps: takes steps out, moves and adds them, then changes their settings
+    items, settings = step_changes.arrange(name, items, changes) if changes else (items, {})
+    steps: list[StepDecl] = []
+    for item in items:
+        if item.index is None:  # added by project.yaml's steps:
+            where = f"project.yaml: steps: {name}.{item.label}"
+            st = parse(item.raw, where)
+            if st.label != item.label:
+                raise SpecError(f"{where}: the step it adds goes by {st.label!r}; name it {name}.{st.label}")
+            st.file, st.line = added.get(item.label, (None, None))
+        else:
+            where = f"{name}.steps[{item.index}]"
+            st = parse(item.raw, where)
+            if item.label in settings:  # project.yaml's steps: changes this step; read it as changed
+                st = parse(
+                    step_changes.apply(item.raw, settings[item.label]),
+                    f"{where} (with project.yaml steps: {name}.{item.label})",
+                )
+            st.file, st.line = str(path), lines.get(("steps", item.index))
+        st.stage = item.stage
         steps.append(st)
-    if changes:
-        raise step_changes.unknown(name, changes, [st.label for st in steps])
     check_labels(name, steps)
     publishes = {}
     for m, body in (raw.get("publishes") or {}).items():
@@ -626,6 +654,7 @@ class Declarations:
     entities: dict[str, EntityDecl] = field(default_factory=dict)
     links: dict[str, LinkDecl] = field(default_factory=dict)  # by id: persons.household
     measures: dict[str, MeasureDecl] = field(default_factory=dict)
+    constants: "Constants | None" = None  # the project's (constants.yaml), which c.name reads in every formula
     constants_read: set[str] = field(
         default_factory=set
     )  # names of the constants (c.name) the formulas read, after `check`

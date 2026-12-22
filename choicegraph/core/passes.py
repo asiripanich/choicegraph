@@ -51,9 +51,9 @@ from .blocks import (
 from .decl import OD_MATRICES
 from .matrices import OdMatrices
 from .merge import merge_steps
-from .progress import logger, memory
+from .progress import memory
 from .progress import PeakWatch
-from .team import Job, run_alone, run_team, threads_for
+from .team import PLACE, Job, run_alone, run_team, threads_for
 
 if TYPE_CHECKING:
     from .project import Project
@@ -102,20 +102,11 @@ def _versions_gone(before: list[dict], after: list[dict]) -> list[Path]:
 def _shared_pass(rank: int, size: int, job: Job, team) -> dict:
     """The shared phase of a pass: every household (on one process, or a keyed share on each of several that add up
     where households meet), the loop's steps up to the last where households meet."""
-    import logging
-    import sys
-
     from .project import Project
 
     inside = job.extra["inside"]
     where = shared_folders(inside["dest"], size, "")[rank] if size > 1 else Path(inside["dest"])
     cut_threads(size)
-    handler = None
-    if rank == 0 and not job.quiet:
-        handler = logging.StreamHandler(sys.stdout)
-        logger.addHandler(handler)
-        logger.setLevel(logging.INFO)
-        logger.propagate = False
     # each process of the shared phase holds a keyed share of the households (the team gives it its slice)
     project = Project.resume(inside["source"], where, shared=True, team=team, skims=inside["versions"])
     project.progress.where = shared_label(rank, size)
@@ -129,8 +120,6 @@ def _shared_pass(rank: int, size: int, job: Job, team) -> dict:
     project.run_range(project._upto[0] if project._upto else 0, stop, job.mode)
     project._upto = (stop, False)
     project.save(where, final=False)
-    if handler is not None:
-        logger.removeHandler(handler)
     return {
         "rows": project.log.count(),
         "peak": memory().peak,
@@ -144,18 +133,9 @@ def _shared_pass(rank: int, size: int, job: Job, team) -> dict:
 def _once(rank: int, size: int, job: Job, team) -> dict:
     """What a pass does once for the whole region: add up the blocks' shares of the loop's matrices, average them
     over the passes, run the steps that need them (the road assignment), and say how far the demand moved."""
-    import logging
-    import sys
-
     from .project import Project, _LoopState
 
     inside = job.extra["inside"]
-    handler = None
-    if not job.quiet:
-        handler = logging.StreamHandler(sys.stdout)
-        logger.addHandler(handler)
-        logger.setLevel(logging.INFO)
-        logger.propagate = False
     project = Project.load(
         inside["base"], only=_tables_read(job, inside["once"]), run_dir=job.run_dir, skims=inside["versions"]
     )
@@ -194,8 +174,6 @@ def _once(rank: int, size: int, job: Job, team) -> dict:
         "converged": done,
         "reported": dict(state.reported),
     }
-    if handler is not None:
-        logger.removeHandler(handler)
     return {
         "row": row,
         "done": done,
@@ -287,7 +265,7 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
     say("-> before the loop, together")
     t = time.perf_counter()
     with PeakWatch() as watch:
-        first = run_alone(job, _shared)
+        first = run_alone(replace(job, extra={**job.extra, PLACE: "before the loop"}), _shared)
     seconds["before the loop"] = round(time.perf_counter() - t, 1)
     keep("shared", watch.peak)
     say(f"before the loop done in {seconds['before the loop']} s ({first['steps']} steps)")
@@ -328,6 +306,7 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
                     **job.extra,
                     "inside": {**inner, "stop": stop_in, "shadow": shadow},
                     "skipped": len(looped.skipped_ids),
+                    PLACE: f"pass {k}, shared phase",
                 },
             )
             with PeakWatch() as watch:
@@ -392,7 +371,7 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
             "once": [(s.package, s.index) for s in once],
         }
         with PeakWatch() as watch:
-            got = run_alone(replace(job, extra={**job.extra, "inside": inner}), _once)
+            got = run_alone(replace(job, extra={**job.extra, "inside": inner, PLACE: f"pass {k}, once"}), _once)
         msa = got["msa"]
         record["once a pass"] = (round(time.perf_counter() - t, 1), watch.peak)
         seconds["once a pass"] += record["once a pass"][0]

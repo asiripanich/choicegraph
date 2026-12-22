@@ -9,10 +9,6 @@ alternative and adjusted until demand fits supply. The spec says what to fit
     ceiling : demand <= supply. Constants are <= 0 and only bite where an
               alternative is over-subscribed (vacant floorspace, dwellings):
                  c = min(0, c + damping * ln(S / D))
-    price   : the same constraint, reported as a price. With utility linear in
-              price, a constant c is the same as raising the price by c / b_price,
-              so the balanced prices are written back to the alternatives and
-              a later run starts from the market price.
 
 The step says how to solve it (`with: {shadow_pricing: {...}}`, `Solve`): the
 method, its rounds, its tolerance and its damping.
@@ -33,7 +29,7 @@ import polars as pl
 from ..data import DataError
 from ..spec import SpecError
 
-MODES = ("match", "ceiling", "price")
+MODES = ("match", "ceiling")
 METHODS = ("expected",)  # the methods the core solves with; extensions add their own
 
 
@@ -51,14 +47,13 @@ class EntityShadowPrice:
     supply: str  # attribute of the alternatives
     demand: str | None = None  # attribute of the chooser (None: each chooser counts 1)
     balance: str = "match"
-    price: str = "price"  # attribute adjusted when balance is price
 
     @classmethod
     def parse(cls, raw: dict, where: str) -> "EntityShadowPrice":
         where = f"{where}.shadow_pricing"
         if not isinstance(raw, dict) or "supply" not in raw:
             raise SpecError(f"{where}: needs at least 'supply'")
-        unknown = set(raw) - {"supply", "demand", "balance", "price"}
+        unknown = set(raw) - {"supply", "demand", "balance"}
         if unknown:
             raise SpecError(f"{where}: unknown keys {sorted(unknown)}")
         out = cls(**{k: raw[k] for k in raw})
@@ -116,17 +111,9 @@ class CapacityResult:
     converged: bool
     history: list
     balance: str
-    price_coef: float | None = None
-
-    @property
-    def price_change(self) -> np.ndarray | None:
-        """Price rise per alternative that the constants stand for (balance: price)."""
-        if self.price_coef is None:
-            return None
-        return np.where(np.isfinite(self.constants), self.constants / self.price_coef, np.nan)
 
     def report(self, alt_ids) -> pl.DataFrame:
-        df = pl.DataFrame(
+        return pl.DataFrame(
             {
                 "alternative": np.asarray(alt_ids),
                 "supply": self.supply,
@@ -134,9 +121,6 @@ class CapacityResult:
                 "constant": self.constants,
             }
         )
-        if self.price_coef is not None:
-            df = df.with_columns(price_change=pl.Series(self.price_change))
-        return df
 
 
 def _softmax(U: np.ndarray) -> np.ndarray:

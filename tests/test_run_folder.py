@@ -35,7 +35,8 @@ def test_a_run_is_saved_to_runs_base_and_says_what_it_is(city):
     assert m["status"] == "finished" and m["name"] == "base" and m["project"] == "../.."
     assert "seed" in m and m["seconds"] >= 0 and m["started"] < m["ended"] + "~" and "pid" not in m
     assert (folder / "steps.csv").exists() and (folder / "state" / "world").exists()
-    assert "saved" in (folder / "console.txt").read_text()
+    log = (folder / "run.log").read_text()
+    assert "saved" in log and "  accessibility " in log  # the steps too, though -q prints none
     assert choicegraph.load(folder).log.count() > 0
 
 
@@ -69,8 +70,7 @@ def test_a_run_interrupted_as_a_step_starts_still_says_the_step_stopped(city, mo
         raise KeyboardInterrupt
 
     monkeypatch.setattr(progress, "_Heartbeat", interrupt)
-    with pytest.raises(KeyboardInterrupt):
-        main(["run", str(city), *OPT])
+    assert main(["run", str(city), *OPT]) == 130
     folder = city / "runs" / "base"
     assert meta(folder)["status"] == "stopped"
     assert [line["event"] for line in progress_lines(folder)] == ["start", "stopped"]
@@ -129,7 +129,7 @@ def test_a_run_that_stops_says_so_and_is_never_left_as_running(city, capsys):
     assert main(["run", str(city), "--until", "no_such_step", *OPT]) == 1
     m = meta(city / "runs" / "base")
     assert m["status"] == "failed" and "no_such_step" in m["message"] and "pid" not in m
-    assert "stopped:" in (city / "runs" / "base" / "console.txt").read_text()
+    assert "stopped:" in (city / "runs" / "base" / "run.log").read_text()
 
 
 def test_from_needs_a_name_and_cannot_replace_what_it_reads(city, capsys):
@@ -192,11 +192,11 @@ def test_a_run_keeps_what_you_open_in_outputs_and_what_choicegraph_reads_in_stat
     folder = loop / "runs" / "base"
     assert tree(folder) == [
         "config",
-        "console.txt",
         "graph.html",
         "outputs",
         "progress.jsonl",
         "run.json",
+        "run.log",
         "state",
         "steps.csv",
     ]

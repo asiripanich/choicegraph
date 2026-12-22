@@ -79,6 +79,39 @@ def test_the_location_kind_runs_the_expected_method_too(tmp_path):
     assert set(cg.results["workplace_location"].shadow["method"]) == {"expected"}
 
 
+@pytest.mark.parametrize("balance", ["match", "ceiling"])
+def test_segments_with_the_same_supply_share_one_price_per_zone(tmp_path, balance):
+    """Both segments compete for the same jobs and only the first is pulled to zone 5: the zones' totals are held
+    to the jobs, and the first segment still has more of zone 5 than the second."""
+    from test_ext_activitysim_shadow import TARGET
+
+    jobs = np.array([200.0, 300.0, 400.0, 100.0, 100.0])
+    scale = 1 if balance == "match" else 1000 / jobs.sum() * 1.2  # as a cap: a little more room than workers
+
+    def shared(proj):
+        spec = proj / "packages" / "work" / "models" / "workplace_location.yaml"
+        for path in (spec, spec.with_name("workplace_location_sample.yaml")):
+            text = path.read_text().replace(TARGET, "(dest.jobs1 * 2 - dest.jobs1 * dest.pull)")
+            path.write_text(text.replace("p.pull * dest.pull", "p.pull * dest.pull * (chooser.seg == 1)"))
+        text = spec.read_text().replace("  supply: ", f"  supply: {scale} * ")
+        spec.write_text(text.replace("shadow_pricing:\n", f"shadow_pricing:\n  balance: {balance}\n"))
+        return proj
+
+    got, cg = counts(shared(core(tmp_path, sample=False)))
+    zones = got.sum(axis=0)
+    if balance == "match":
+        assert np.all(np.abs(zones / 1000 - jobs / jobs.sum()) <= 0.04), zones
+    else:
+        cap = scale * jobs
+        assert np.all(zones <= cap + 3 * np.sqrt(cap)), (zones, cap)
+    by = shares(got)
+    assert by[0, 4] > 2 * by[1, 4], by
+    table = cg.results["workplace_location"].shadow
+    assert table["converged"].all() and table.height == 10
+    one, two = (table.filter(pl.col("segment") == s)["value"].to_numpy() for s in ("1", "2"))
+    assert np.array_equal(one, two) and one[4] < 0
+
+
 def test_words_that_say_what_to_do(tmp_path):
     with pytest.raises(SpecError, match="name kind: activitysim.location"):
         counts(core(tmp_path / "a", with_="{shadow_pricing: {method: ctramp}}"))
