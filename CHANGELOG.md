@@ -128,7 +128,7 @@ First release on PyPI. A run is one year: one state of every table, no history.
   only for what differs.
 - `choicegraph import activitysim CONFIGS_DIR OUT_DIR`: a project and `import_report.md` from an ActivitySim configs folder (in progress).
 - `steps:` in project.yaml changes one step of a package by `<package>.<step>` (merged key by key, `null` deletes), so a project that extends a starter no longer copies its `package.yaml` to change a step's settings.
-- `choicegraph ui PROJECT` (experimental): the project in your browser, to read and edit models, settings and the run order, start and follow runs, and compare them.
+- `choicegraph ui PROJECT` (experimental): the project in your browser, to read whole models (attributes, availability and nests too, and what any name in them is), edit utilities, coefficients, settings and the run order, start and follow runs, and compare them.
 - `lint` checks a model step's `with:` settings, by the kind's own `check`, so a misspelt setting is found before a run; `status` and `run --from` notice a changed setting or filter.
 
 ### Changed

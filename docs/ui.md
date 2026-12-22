@@ -16,11 +16,40 @@ utilities and coefficients in the middle, and whether the step fits and what you
 - **Utilities** are coloured: coefficients, data columns, constants, functions, numbers and text.
 - **Click a coefficient**, in a term or in the coefficients list, and its rows and every term that uses it
   light up. A term that names a coefficient with no row, and a row no term uses, say so.
+- **Click any other name** to see what it is, under the line you clicked: see [What a name is](#what-a-name-is).
 - **Filter the terms** by any word, a data column or a coefficient's name.
 - **Does it fit** is what [`choicegraph lint`](cli.md#lint) says about the step, and the steps it reads from
   and the steps that read it are links.
-- A step that reads more than one spec (a location choice's sample spec and its mode choice logsum) has a tab
-  for each.
+- A step that reads more than one spec (a location choice's sample spec and its mode choice logsum, the members'
+  models of a joint pattern) has a tab for each.
+
+## The whole model
+
+The tabs over the utilities show the rest of the spec, as written, with the line of each entry:
+
+| Tab | What it shows |
+|---|---|
+| **Attributes** | the values the utilities name, for every alternative, a set of them or one |
+| **Alternatives** | each alternative, and when it is on offer |
+| **Nests** | the tree of nests, each with its scale from the coefficients |
+| **Prepared columns** | the columns `prepare:` makes for the choosers |
+| **Settings** | everything else: filter, `od:`, keys, sets, sampling, probabilities |
+
+These parts are to read: change them in the spec, and the page follows.
+
+### What a name is
+
+![Tour mode choice's ivt clicked: its definition for each mode under the term](ui-names.png)
+
+| Click | You see |
+|---|---|
+| an attribute, `ivt` | its definition, one for each alternative that has its own |
+| a constant, `c.costPerMile` | its value, and which project gives it |
+| a column, `chooser.ptype` | its table, the step that writes it or its formula, what its codes mean |
+| level of service, `od.SOV_TIME` | from where to where, and in which period |
+| a logsum | what the step gives it, and a link to its spec |
+
+A name inside a definition opens too, and the trail at the top (`ivt / ivot / chooser.value_of_time`) leads back.
 
 ## Editing a model
 

@@ -5,7 +5,8 @@ A term is one item of `utilities:` (or `utility:` in a choice among entities). I
 line before the next item (or the next key), so a long term written over several lines with `>-` is one term.
 Its text is split into tokens the page colours: coefficients (`p.name`), constants (`c.name`), data (`chooser.x`,
 `od.DIST`), functions, numbers, text and the rest. A coefficient row is one line of the CSV the spec names under
-`coefficients:`, found in the package's folders nearest first, as a run finds it.
+`coefficients:`, found in the package's folders nearest first, as a run finds it. Everything else in the spec is in
+`parts` and `nests` (parts.py).
 """
 
 from __future__ import annotations
@@ -13,14 +14,15 @@ from __future__ import annotations
 import csv
 import io
 import re
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 
 import yaml
 
-from ..spec import CONSTANT, FUNCTIONS, PARAM
+from ..spec import CONSTANT, PARAM
 from ..yaml_lines import key_lines
 from .files import plain, read
+from .parts import Names, Part, alternatives_of, nest_tree, read_parts
 
 TERM_KEYS = ("utilities", "utility")
 KEYWORDS = frozenset({"and", "or", "not", "in", "if", "else", "True", "False", "None", "alt"})
@@ -45,6 +47,7 @@ class Token:
     kind: str  # coefficient, constant, data, function, keyword, name, number, text, op, space
     text: str
     name: str | None = None  # a coefficient's or constant's name, without p. or c.
+    ref: str | None = None  # its entry in the model's `names`, when there is something to say about it
 
 
 @dataclass
@@ -78,11 +81,28 @@ class ModelView:
     coefficients_path: str | None
     columns: list[str]  # the CSV's value columns: value, then the alternatives
     rows: list[Row]
-    related: list[str]  # other specs this one reads: its sample spec and logsum specs, beside it
+    related: list[str]  # other specs this one reads, beside it: its sample spec and logsum specs, a group's members'
     problem: str | None = None  # why the spec could not be read
+    alternatives: list[str] = field(default_factory=list)
+    alternatives_from: str | None = None  # the table the alternatives are rows of
+    parts: list[Part] = field(default_factory=list)  # the spec's other entries
+    nests: dict | None = None  # {name, children} from the root
+    names: dict = field(default_factory=dict)  # what the names in the terms and parts mean, by a token's ref
+    borrowed: list[str] = field(default_factory=list)  # the related ones that read this one's prepared columns
+    raw: dict = field(default_factory=dict, repr=False)  # the spec as YAML reads it; not sent
+
+    def explain(self, names: Names) -> None:
+        """Say what each name in the terms and parts means, and in what that names, until nothing new turns up."""
+        for term in self.terms:
+            for t in term.tokens:
+                t.ref = names.ask(t)
+        for part in self.parts:
+            for t in part.tokens:
+                t.ref = names.ask(t, part)
+        self.names = {k: asdict(v) for k, v in names.found.items()}
 
     def to_json(self) -> dict:
-        return asdict(self)
+        return asdict(replace(self, raw={}))
 
 
 def tokens(text: str) -> list[Token]:
@@ -100,11 +120,10 @@ def tokens(text: str) -> list[Token]:
                 out.append(Token("data", value))
             continue
         if kind == "name":
-            after = text[m.end() :].lstrip()
-            if after.startswith("(") and value in FUNCTIONS:
-                kind = "function"
-            elif value in KEYWORDS:
+            if value in KEYWORDS:
                 kind = "keyword"
+            elif text[m.end() :].lstrip().startswith("("):  # skim(...) in a prepare: formula is one too
+                kind = "function"
         out.append(Token(kind, value))
     return out
 
@@ -177,7 +196,10 @@ def read_model(spec: Path, find_coefficients, shown: str) -> ModelView:
             toks = tokens(words)
             coefs = list(dict.fromkeys(t.name for t in toks if t.kind == "coefficient" and t.name))
             terms.append(Term(i, words, span, toks, coefs))
-    related = []
+    # a sample or logsum spec computes utilities for this one's choosers; the others are models a kind reads (cdap's)
+    related, others = [], [v for v in raw.values() if isinstance(v, str) and v.endswith(".yaml")]
+    if isinstance(raw.get("group_option"), dict) and isinstance(raw["group_option"].get("member_model"), str):
+        others.append(raw["group_option"]["member_model"])
     sample = raw.get("sample")
     if isinstance(sample, dict) and isinstance(sample.get("spec"), str):
         related.append(sample["spec"])
@@ -207,5 +229,11 @@ def read_model(spec: Path, find_coefficients, shown: str) -> ModelView:
         coefficients_path=None if csv_path is None else str(csv_path),
         columns=columns,
         rows=rows,
-        related=list(dict.fromkeys(related)),
+        related=list(dict.fromkeys([*related, *others])),
+        borrowed=list(dict.fromkeys(related)),
+        alternatives=alternatives_of(raw),
+        alternatives_from=raw["alternatives_from"] if isinstance(raw.get("alternatives_from"), str) else None,
+        parts=read_parts(text, raw, key, tokens),
+        nests=nest_tree(raw),
+        raw=raw,
     )

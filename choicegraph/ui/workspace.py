@@ -22,7 +22,7 @@ import yaml
 
 from .._yaml import NOT_YAML, load_yaml
 from ..spec import SpecError, named_file
-from ..yaml_lines import key_lines
+from ..yaml_lines import key_lines, shown
 from .edits import Change, EditError, Session, change
 from .files import plain, read
 
@@ -205,7 +205,7 @@ class Workspace:
                     "kind": self._kind(step),
                     "stage": plan.stages[k],
                     "loop": None if loop is None else loop.name,
-                    "problems": len(_problems(loaded.graph, step)),
+                    "problems": len(_problems(loaded.graph, step, index)),
                     "scope": scopes[package],
                     "list": {"owned": scopes[package] == "stage"} if step.file else None,
                 }
@@ -235,7 +235,8 @@ class Workspace:
     def step(self, step_id: str, file: str | None = None) -> dict:
         """One step: where it runs, what it reads and writes, whether it fits, its settings, and its model (the
         spec `file`, a path relative to the step's own spec, else the step's own spec)."""
-        from .model import read_model
+        from .model import read_model, tokens
+        from .parts import Names, choosers, given_by
 
         state = self.state()
         loaded = state.loaded
@@ -266,7 +267,7 @@ class Workspace:
             "writes": list(node.writes) if node else [],
             "reads_from": feeds["from"],
             "read_by": feeds["to"],
-            "problems": [shorter(p, self.root) for p in _problems(graph, step)],
+            "problems": [shorter(p, self.root) for p in _problems(graph, step, index)],
             "settings": self._settings_json(loaded, package, step),
             "list": self._list_json(loaded, package, index, step) if step.file else None,
             "model": None,
@@ -288,6 +289,24 @@ class Workspace:
             {"file": name, "shown": self._shown(f), "owned": self.owned(f), "open": f == wanted}
             for name, f in files.items()
         ]
+        written: dict[str, list[str]] = {}
+        for d in feeds["from"]:
+            for column in d["columns"] if d["step"] else ():
+                written.setdefault(column, []).append(d["step"])
+        constants = loaded.decl.constants
+        view.explain(
+            Names(
+                view.raw,
+                view.parts,
+                tokens,
+                loaded.declarations,
+                constants.values,
+                constants.origins,
+                written,
+                (choosers(view.raw) if str(file) not in own.borrowed else None) or choosers(own.raw),
+                given_by(own.raw, str(file)) if str(file) in own.borrowed else None,
+            )
+        )
         model = view.to_json()
         model["owned"] = self.owned(wanted)
         model["overrides"] = self._overrides(pkg, wanted)
@@ -802,14 +821,11 @@ def _is_model(step: "StepDecl") -> bool:
     return isinstance(step, ModelStep)
 
 
-def _problems(graph: "SystemGraph", step: "StepDecl") -> list[str]:
-    """Lint's problems that name this step: its label, or its spec's file name."""
-    names = {step.label}
-    if _is_model(step):
-        names.add(Path(step.target).name)
-    elif step.folder and step.file:
-        names.add(Path(step.file).name)
-    return [p for p in graph.problems if any(_names(p, n) for n in names)]
+def _problems(graph: "SystemGraph", step: "StepDecl", index: int) -> list[str]:
+    """Lint's problems with a step: those about it or in a spec it reads, and those in the file of its settings."""
+    found = graph.problems_of(f"s:{step.package}:{index}")
+    own = shown(step.file) if step.folder and step.file else None
+    return [*found, *(p for p in graph.problems if own and p.file == own and p not in found)]
 
 
 def _run_row(name: str, meta: dict, size: int | None) -> dict:
@@ -826,13 +842,6 @@ def _run_row(name: str, meta: dict, size: int | None) -> dict:
 def shorter(message: str, root: Path) -> str:
     """A lint message with the project's own paths relative to it."""
     return message.replace(f"{root}/", "")
-
-
-def _names(message: str, name: str) -> bool:
-    """Whether a lint message names `name` as a whole word (a file or a step label)."""
-    import re
-
-    return re.search(rf"(?<![\w.]){re.escape(name)}(?![\w])", message) is not None
 
 
 def _changed_rows(pkg, spec: Path, name: str) -> Path | None:
