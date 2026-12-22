@@ -3,6 +3,17 @@
 All notable changes to choicegraph are listed here. This is an early release: interfaces
 can change between releases, and no compatibility shims are kept.
 
+## Unreleased
+
+### Changed
+
+- A run that fails says where: the block or phase, the step and its number, and the file and line of the project's own
+  Python. A run in blocks lost the line, and a `KeyError` in a step printed only its key. A block that dies, as when
+  memory runs out, names the step it was in.
+- `run.log` in the run's folder replaces `console.txt` and the `steps-b<n>.log` files: what the run printed, every step of
+  every block and pass, and the traceback of a run that failed.
+- Ctrl-C ends a run with one line and exit code 130.
+
 ## 0.1.0 (2026-12-18)
 
 First release on PyPI. A run is one year: one state of every table, no history.

@@ -126,7 +126,9 @@ calibration. `--from`, `--until` and `--checkpoint` do not go with blocks.
 - **A chooser with no available alternative, or a blank utility,** stops the run and names the model and the
   chooser (blank terms are also written to `blank_utilities/MODEL.parquet` in the run folder). Fix the
   `availability:` rule or the missing data. Do not add a large negative constant to make it go away.
-- **Out of memory.** Run with `--memory` below what the machine has; look at the peak printed per step, and
+- **`FAILED in block 1, step 28 of 46: ...`** names the step and, when the project's own Python raised it, the file and
+  line. `run.log` in the run's folder ends with the whole traceback and holds every step of every block.
+- **Out of memory** (`died (exit code -9)`). Run with `--memory` below what the machine has; look at the peak printed per step, and
   `reference/workers-memory-chunks.md`.
 - **A model that does not move when a coefficient changes** is usually read from a different file than
   the one edited: `choicegraph config PROJECT` says which file each value came from.
