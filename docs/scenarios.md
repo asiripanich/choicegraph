@@ -103,6 +103,11 @@ group columns (`by:`, `within:`, `share_of:`, or a histogram's `lo` and `hi`); a
 in the other. Vehicle distance needs `distance:` among the [road assignment's](extensions/aequilibrae.md)
 `links:` settings; it is in the unit of that column (miles on MTC's roads).
 
+`compare` stops when the runs drew different households or ran with different seeds, because most of the change
+would then be the sample's or the random draws', not the scenario's. `--anyway` compares them all the same, which
+is how to see how much two seeds differ. When the runs differ in an option, a flow or their packages, `compare`
+goes on and says so in a `note:` line.
+
 Households that either run [skipped](models/spec.md#utilities) (`skip_failed_households`) are left out of both: each run is loaded again without them and
 its summaries are worked out afresh, so a skipped household is not counted as a change. The trip matrices, the
 road volumes and the transit riders stay as the runs wrote them.

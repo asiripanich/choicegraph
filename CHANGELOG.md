@@ -45,6 +45,13 @@ First release on PyPI. A run is one year: one state of every table, no history.
   prototype_mtc takes about 16 s instead of 39 s; the MTC starter 5.5 s instead of 8.5 s. Lint's messages are
   unchanged.
 
+- `compare` stops when the two runs are of different household samples or seeds, since most of the change would then
+  not be the scenario's; `--anyway` compares them. It prints a `note:` for each option, flow or package the runs do
+  not share.
+- `lint` names more mistakes that quietly did nothing: a package with steps that no flow of `run:` runs (a problem), and
+  as notes the coefficient rows that no term reads, the input files that are not there and a missing skim store. A
+  coefficient the CSV lacks is reported with the row it may be.
+
 ### Known limits
 
 - Early release: not yet a production model.

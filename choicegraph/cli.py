@@ -116,9 +116,11 @@ def cmd_compare(args) -> int:
         base = scenario.parent / base_name(decl)
         if not (base / "run.json").exists():
             raise SpecError(f"there is no base run at {base} to compare {scenario.name} with: run it, or give --base")
-    result = compare(scenario, base)
+    result = compare(scenario, base, anyway=args.anyway)
     folder = result.write(scenario / FOLDER)
     print(f"{scenario.name} beside {result.base.name} ({base}); the tables are in {folder}")
+    for line in result.told:
+        print(f"note: {line}")
     if any(result.left_out.values()):
         counts = ", ".join(f"{n} by {name}" for name, n in result.left_out.items() if n)
         print(
@@ -888,6 +890,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--base",
         metavar="RUN",
         help="the run to compare it with (default: the run of its flow without a scenario, base)",
+    )
+    cm.add_argument(
+        "--anyway",
+        action="store_true",
+        help="compare runs of different households or seeds too; much of the change is then the sample or the random draws",
     )
     cm.set_defaults(fn=cmd_compare)
 

@@ -18,6 +18,7 @@ from __future__ import annotations
 
 import ast
 import contextlib
+import difflib
 import functools
 import itertools
 import copy
@@ -742,7 +743,7 @@ def _compile_model(
     have = set(table["name"].to_list())
     missing = sorted(needed - have)
     if missing:
-        raise SpecError(f"{spec.name}: coefficients missing from file: {missing}")
+        raise SpecError(f"{spec.name}: coefficients missing from file: {missing}{_near_rows(missing, have, needed)}")
     constants = _constant_table(spec, names - needed)
     declared = spec
     spec = prune(spec, _blank_cells(spec, table, needed))
@@ -752,6 +753,22 @@ def _compile_model(
     model = CompiledModel(spec, table, dict(submodels or {}), warnings, declared=declared, constants=constants)
     check_nest_scales(spec, {n.scale: np.array([model.parameter(SCALE, (n.name,))]) for n in spec.nests})
     return model
+
+
+def _near_rows(missing: list[str], have: set[str], needed: set[str]) -> str:
+    """`; did you mean ...?` for coefficients the file lacks: a row that no term reads is the likelier slip."""
+    near = {}
+    for name in missing:
+        for rows in (have - needed, have):
+            close = difflib.get_close_matches(name, sorted(rows), n=1, cutoff=0.8)
+            if close:
+                near[name] = close[0] + (", a row that no term reads" if close[0] not in needed else "")
+                break
+    if not near:
+        return ""
+    if len(missing) == 1:
+        return f"; did you mean {near[missing[0]]}?"
+    return "; did you mean " + "; ".join(f"for {name}: {row}" for name, row in near.items()) + "?"
 
 
 def _constant_table(spec: ChoiceModel, wanted: set[str]) -> pl.DataFrame:

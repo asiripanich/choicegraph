@@ -96,7 +96,8 @@ run: [activitysim]              # the run order
   after another, a process each. For another seed or sample, make a project beside the base that extends it:
   `choicegraph new ../seed7 --from . --extends`, then set `seed:` and `options:` in its `project.yaml` and run
   it with `--name seed7`. A run of another project compares by path:
-  `choicegraph compare ../seed7/runs/seed7 ../seed7 --base runs/base`. A scenario's loop starts from `runs/base`'s final road times when that run
+  `choicegraph compare ../seed7/runs/seed7 ../seed7 --base runs/base --anyway` (without `--anyway`, `compare`
+  stops when the runs are of different household samples or seeds). A scenario's loop starts from `runs/base`'s final road times when that run
   finished with the same seed, flow, packages, mode and options, and its shadow prices from the base's, zone
   by zone where the target is unchanged (`--cold`: from the project's skims and fresh prices).
   `choicegraph compare NAME` (`--base RUN`) writes `runs/NAME/compare/`: every summary as
