@@ -37,7 +37,7 @@ def trip_purpose_and_destination(ctx) -> None:
         raise SpecError(f"{where}: runs in micro mode only, like the stops it tries again")
     tries = int(opts["max_iterations"])
     project, decl = ctx.project, ctx.project.declarations
-    steps = {s.label: s for p in project.packages for s in decl.packages[p].steps if s.kind == "model"}
+    steps = {s.label: s for p in project.packages for s in decl.packages[p].models}
     purpose, destination = (steps.get(str(opts[k])) for k in ("purpose", "destination"))
     for name, s in (("purpose", purpose), ("destination", destination)):
         if s is None:

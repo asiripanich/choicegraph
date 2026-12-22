@@ -34,9 +34,8 @@ import json
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from ..spec import CONSTANT_PREFIX, ChoiceModel, SpecError, is_constant_name
+from ..spec import CONSTANT_PREFIX, SpecError
 from . import expr as cexpr
-from .choice import EntityChoice
 from . import runplan
 from .decl import PackageDecl, StepDecl
 
@@ -46,68 +45,6 @@ if TYPE_CHECKING:
 
 def _digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def reads_of(project: Project, step: StepDecl) -> list[Path]:
-    """The files a step read to be what it is, as absolute paths."""
-    pkg = project.declarations.packages[step.package]
-    files: dict[Path, None] = {}
-
-    def add(path) -> None:
-        if path:
-            files[Path(path).resolve()] = None
-
-    def module(dotted: str | None) -> None:
-        mod = (dotted or "").rpartition(".")[0]
-        found = pkg.find(f"{mod}.py") if mod else None
-        add(found)
-
-    if step.kind == "model":
-        add(step.target)
-        model, compiled = project.compiled(step)
-        spec = model.spec if isinstance(model, EntityChoice) else model
-        specs = model.specs() if hasattr(model, "specs") else [spec]
-        for s in specs:
-            add(getattr(s, "coefficients", None))
-            for path in (getattr(s, "logsums", None) or {}).values():
-                add(path)
-            sample, prepare = getattr(s, "sample", None), getattr(s, "prepare", None)
-            if sample is not None:
-                add(sample.spec)
-            if prepare is not None:
-                module(prepare.python)
-        for sub in getattr(compiled, "submodels", {}).values():
-            add(sub.spec.coefficients)
-    elif step.kind == "python":
-        module(step.target)
-    module(step.options.get("then"))
-    if step.folder:  # listed by name: its settings are in its own file
-        add(step.file)
-    return list(files)
-
-
-def constants_of(project: Project, step: StepDecl) -> dict[str, str]:
-    """The constants a model step reads, {name: a hash of its value}: those of its specs and of the models it
-    reads (logsums:, sample:), and of its formulas (prepare:, filters)."""
-    if step.kind != "model":
-        return {}
-    model, compiled = project.compiled(step)
-    names: set[str] = set()
-    formulas: list[str] = (
-        [f for f in (model.chooser_filter, model.alt_filter) if f] if isinstance(model, EntityChoice) else []
-    )
-    specs = model.specs() if hasattr(model, "specs") else [model.spec if isinstance(model, EntityChoice) else model]
-    for spec in [*specs, *(c.spec for c in getattr(compiled, "submodels", {}).values())]:
-        if not isinstance(spec, ChoiceModel):  # an extension's own spec (a joint model's) holds its parts' specs
-            continue
-        names |= {n[len(CONSTANT_PREFIX) :] for n in spec.parameter_names() if is_constant_name(n)}
-        if spec.prepare is not None:
-            formulas += [str(src) for src in spec.prepare.derived.values()]
-    for src in formulas:
-        if src:
-            names |= cexpr.constants_read(cexpr.parse(src))
-    have = project.decl.constants
-    return {n: have.digest(n) for n in sorted(names) if n in have}
 
 
 def declared_constants(project: Project) -> dict[str, str]:
@@ -181,8 +118,8 @@ def record(project: Project) -> dict:
     """What a checkpoint keeps of the files its steps read (see the module's note)."""
     reads, read_constants, told = {}, {}, {}
     for name, step in _steps_run(project):
-        reads[f"{name}:{step.label}"] = {_shown(project, p): _digest(p) for p in reads_of(project, step) if p.exists()}
-        read_constants[f"{name}:{step.label}"] = constants_of(project, step)
+        reads[f"{name}:{step.label}"] = {_shown(project, p): _digest(p) for p in step.files(project) if p.exists()}
+        read_constants[f"{name}:{step.label}"] = step.constants(project)
         told[f"{name}:{step.label}"] = settings_of(step)
     declared = {}
     for name in project.declarations.packages:
@@ -260,7 +197,7 @@ def check(project: Project, saved: dict, folder: Path) -> None:
     for step_key, was in (saved.get("constants") or {}).get("steps", {}).items() if not problems else ():
         # (only when the files are as they were: a changed file may no longer compile)
         step = _step(project, step_key)
-        changed = "" if step is None else constants_changed(was, constants_of(project, step))
+        changed = "" if step is None else constants_changed(was, step.constants(project))
         if changed:
             problems.setdefault(f"constants.yaml {changed}", []).append((step_key, "changed"))
     for step_key, had in (saved.get("settings") or {}).items():

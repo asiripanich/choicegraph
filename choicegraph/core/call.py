@@ -38,8 +38,9 @@ from . import expected
 from . import expr as cexpr
 from .capacity import Solve, balance
 from .choice import EntityChoice, _with_measures, chunk_rows, cut, opened
-from .decl import PackageDecl, StepDecl
+from .decl import PackageDecl
 from .extensions import find_kind
+from .steps import ModelStep
 
 if TYPE_CHECKING:
     from .project import Project
@@ -58,7 +59,7 @@ class ModelCall:
         self,
         project: Project,
         pkg: PackageDecl,
-        step: StepDecl,
+        step: ModelStep,
         model: ChoiceModel,
         compiled: CompiledModel,
         entity: EntityChoice | None = None,
@@ -614,6 +615,7 @@ class ModelCall:
 def open_call(project: Project, name: str, sample: int | str | None, shadow: Any = "run") -> ModelCall:
     """`Project.model`: find the step, check the model can have its utilities computed alone, and bind nothing yet."""
     pkg, step = project.step(name)
+    assert isinstance(step, ModelStep)  # the steps it looks among
     model, compiled = project.compiled(step)
     kind = step.options.get("kind")
     plain_kind = kind is None or find_kind(kind).plain

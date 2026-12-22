@@ -237,3 +237,15 @@ def test_a_finished_run_records_the_files_every_step_read(city, tmp_path):
     plan = project.plan
     ids = [f"{p}:{project.declarations.packages[p].steps[i].label}" for p, i in plan.steps]
     assert state["plan"] == {"steps": ids, "stages": list(plan.stages), "loops": {}}
+
+
+def test_the_settings_file_of_a_matrices_step_is_one_of_its_files(loop):
+    travel = loop / "packages" / "travel"
+    package = (travel / "package.yaml").read_text()
+    start, end = package.index("  - od_matrices:"), package.index("  - python: steps.assign")
+    settings = [line[4:] for line in package[start:end].splitlines()]
+    (travel / "models" / "demand.yaml").write_text("\n".join(settings).replace("supply.yaml", "../supply.yaml") + "\n")
+    (travel / "package.yaml").write_text(package[:start] + "  - demand\n" + package[end:])
+    project = choicegraph.open(loop, households=10)
+    (step,) = [s for s in project.declarations.packages["travel"].steps if s.label == "od_matrices.demand"]
+    assert [f.name for f in step.files(project)] == ["demand.yaml"]
