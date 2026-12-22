@@ -28,6 +28,7 @@ from typing import TYPE_CHECKING, NamedTuple, cast
 import numpy as np
 import polars as pl
 
+from .._near import near
 from ..expressions import apply_polars, function_names
 from ..narrow import wide_type
 from ..spec import CONSTANT, SpecError, child_nodes
@@ -51,7 +52,9 @@ def parse(source: str, where: str = "") -> ast.AST:
     for node in ast.walk(tree):
         if isinstance(node, ast.Call):
             if not isinstance(node.func, ast.Name) or node.func.id not in _FUNCS | AGGREGATES or node.keywords:
-                raise SpecError(f"{where}: unknown function in {text!r}; allowed: {sorted(_FUNCS | AGGREGATES)}")
+                name = ast.unparse(node.func)
+                hint = near(name, _FUNCS | AGGREGATES, f"; allowed: {sorted(_FUNCS | AGGREGATES)}")
+                raise SpecError(f"{where}: unknown function {name} in {text!r}{hint}")
             if node.func.id in AGGREGATES:
                 n_args = (1, 2) if node.func.id == "count" else (2,)
                 if len(node.args) not in n_args or not isinstance(node.args[0], ast.Name):

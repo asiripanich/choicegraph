@@ -80,7 +80,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from ..._yaml import load_yaml
+from ..._yaml import read_yaml
 from ...core.choice import METHOD, _WORKING_COPIES, ChoiceModel, ChoiceResult, ExtensionModel, row_chunks
 from ...data import DataContext, DataError
 from ...engine import CompiledModel, _as_coef_table, _logsumexp, check_bind, compile_model
@@ -227,7 +227,7 @@ def _parse_option(raw, alts, where: str) -> GroupOption | None:
 
 def load_joint_spec(path: str | Path) -> JointSpec:
     path = Path(path)
-    spec = parse_joint_spec(load_yaml(path.read_text()))
+    spec = parse_joint_spec(read_yaml(path))
     if spec.coefficients:
         object.__setattr__(spec, "coefficients", str((path.parent / spec.coefficients).resolve()))
     return spec

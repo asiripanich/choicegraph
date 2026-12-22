@@ -26,6 +26,7 @@ import sys
 import time
 from pathlib import Path
 
+from ._near import near
 from .core import interrupt
 from .core.launch import (
     NotRun,
@@ -34,7 +35,6 @@ from .core.launch import (
     option_pairs,
     package_list,
     run_scenarios,
-    say_extends,
     say_local,
 )
 from .spec import SpecError
@@ -71,6 +71,10 @@ def cmd_compare(args) -> int:
     from .core.project_decl import ProjectDecl
     from .core.warm import base_name
 
+    if args.project and not args.base and not (Path(args.project) / "project.yaml").exists():
+        root = runs.find_project()  # compare A B: B is a run, not a project
+        if root is not None and runs.run_folder(root, args.project).exists():
+            raise SpecError(f"to compare two runs, use choicegraph compare {args.run} --base {args.project}")
     scenario = runs.resolve_run(args.run, args.project)
     if args.base:
         base = runs.resolve_run(args.base, args.project)
@@ -198,6 +202,7 @@ def _say_skills(project) -> None:
 
 
 def cmd_lint(args) -> int:
+    from .core import extends
     from .core.graph import describe
     from .core.project_decl import ProjectDecl
 
@@ -211,15 +216,18 @@ def cmd_lint(args) -> int:
         scenario=args.scenario,
     )
     decl = ProjectDecl.load(args.project, flow=args.flow, scenario=args.scenario)
-    say_extends(decl)
+    for line in extends.report(decl.chain, decl.packages, decl.step_changes):
+        if args.verbose or line.startswith(("extends ", "note: ")):
+            print(line)
     n_models = sum(n.kind == "model" for n in g.nodes.values())
     if len(decl.flows) > 1:
         print(f"{g.name}: flows {', '.join(decl.flows)}; this checks {decl.flow} (--flow NAME checks another)")
     if g.order_text:
         print(f"{g.name}: runs {g.order_text}")
-    if g.notes:
-        print(f"{g.name}: {len(g.notes)} notes")
-        for n in g.notes:
+    notes = [*g.notes, *g.details] if args.verbose else g.notes
+    if notes:
+        print(f"{g.name}: {len(notes)} note{'s' if len(notes) > 1 else ''}")
+        for n in notes:
             print(f"  - {n}")
     # the other flows of run: are checked too, unless --flow names one: a broken flow shows up at lint, not when chosen
     others = (
@@ -247,7 +255,7 @@ def cmd_lint(args) -> int:
     for name, problems in others.items():
         for p in problems:
             g.problems.append(f"flow {name}: {p}")
-    print(f"{g.name}: {len(g.problems)} problems")
+    print(f"{g.name}: {len(g.problems)} problem{'s' if len(g.problems) > 1 else ''}")
     for p in g.problems:
         print(f"  - {p}")
     return 1
@@ -406,7 +414,8 @@ def cmd_explain(args) -> int:
     filters = {"model": args.model, **option_pairs(args.where, "--where")}
     models = project.log.models
     if filters["model"] not in models:
-        print(f"{args.run} has no model {filters['model']!r}; its models: {', '.join(models)}", file=sys.stderr)
+        hint = near(filters["model"], models, f"; its models: {', '.join(models)}")
+        print(f"{args.run} has no model {filters['model']!r}{hint}", file=sys.stderr)
         return 1
     try:
         q = project.log.where(**filters)
@@ -611,6 +620,13 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="also show the phase each step would run in under `run --blocks`: where the blocks start, which steps "
         "are put off, and what a run in blocks cannot do",
+    )
+    lint.add_argument(
+        "-v",
+        "--verbose",
+        action="store_true",
+        help="also list the files the project replaces and adds, what the kernels are given from NumPy, and what the "
+        "inputs must hold",
     )
     lint.set_defaults(fn=cmd_lint)
 

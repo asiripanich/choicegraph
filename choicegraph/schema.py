@@ -20,11 +20,11 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-import yaml
-
-from ._yaml import load_yaml
+from ._near import near
+from ._yaml import read_yaml
 from .spec import SpecError
 
+NO_FORM = "is not one of the forms this key takes"
 DRAFT = "http://json-schema.org/draft-07/schema#"
 KINDS = ("project", "package", "entities", "model", "extension_models", "summaries", "constants")
 
@@ -633,7 +633,7 @@ def _problems(value, s: dict, path: tuple) -> list[tuple[tuple, str]]:
         fits = [t for b, t in zip(s["anyOf"], tries, strict=True) if _fits(value, b)]
         if len(fits) == 1:
             return fits[0]
-        return [(path, s.get("description") or f"{_kind_of(value)} is not one of the forms this key takes")]
+        return [(path, s.get("description") or f"{_kind_of(value)} {NO_FORM}")]
     out: list[tuple[tuple, str]] = []
     if "const" in s and value != s["const"]:
         return [(path, f"must be {s['const']!r}")]
@@ -667,8 +667,8 @@ def _problems(value, s: dict, path: tuple) -> list[tuple[tuple, str]]:
             if k in props:
                 out += _problems(v, props[k], (*path, k))
             elif extra is False:
-                allowed = ", ".join(sorted(props))
-                out.append(((*path, k), f"unknown key {k!r}; {_path(path) or 'the file'} takes {allowed}"))
+                allowed = f"; {_path(path) or 'the file'} takes {', '.join(sorted(props))}"
+                out.append(((*path, k), f"unknown key {k!r}{near(k, props, allowed)}"))
             elif isinstance(extra, dict):
                 out += _problems(v, extra, (*path, k))
     if isinstance(value, list) and len(value) < s.get("minItems", 0):
@@ -704,11 +704,9 @@ def check(path: str | Path, kind: str) -> list[str]:
 
     path = Path(path)
     try:
-        data = load_yaml(path.read_text())
-    except yaml.YAMLError as exc:
-        mark = getattr(exc, "problem_mark", None)
-        where = f"{path}:{mark.line + 1}" if mark is not None else str(path)
-        return [f"{where}: not valid YAML: {getattr(exc, 'problem', exc)}"]
+        data = read_yaml(path)
+    except SpecError as exc:  # not valid YAML
+        return [str(exc)]
     return [str(located(SpecError(p), [path])) for p in problems(data, kind)]
 
 

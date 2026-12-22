@@ -1242,4 +1242,5 @@ class Snapshot:
             self.world.current_skims(),
             zones,
             _pos_cache={} if positions is None else positions,
+            links=frozenset(link.name for entity in decl.entities for link in decl.one_links(entity)),
         )

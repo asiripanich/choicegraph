@@ -127,6 +127,7 @@ stops the run and says why. `choicegraph lint` notes each used coefficient at or
 |---|---|---|
 | no available alternative, or every one left has a utility of minus infinity | the run stops and lists the clauses and terms that left nothing | `no_alternative/<model>.parquet` |
 | a blank (NaN) utility on an available alternative | the run stops and names the first blank term | `blank_utilities/<model>.parquet` |
+| a blank value that decides an `availability:` rule | the run stops and names the clause and the column | `blank_availability/<model>.parquet` |
 | a utility of plus infinity on an available alternative | the run stops and names the first infinite term | `infinite_utilities/<model>.parquet` |
 | the spec says `allow_zero_probs: true` | choosers with no available alternative get no choice; the rest choose as before | |
 | `skip_failed_households:` is set | the household is left out from then on, up to the limit | `outputs/skipped_households.parquet` |
@@ -154,6 +155,13 @@ A blank term of an unavailable alternative is not an error. The file holds every
 chooser and term. A division by 0 gives a utility of plus infinity, which has no
 probability, and stops the run the same way.
 
+**Blank values in `availability:`.** A rule that needs a value the chooser (or the zone)
+doesn't have can't say yes or no, so it stops the run. Say what a blank means and it
+doesn't: `isnull(chooser.x) or chooser.x > 0`, or `chooser.has_x and chooser.x > 0`,
+where the first half settles it. An empty link is not a blank in a comparison:
+`chooser.workplace_zone_id > 0` is false for a person with no workplace. A blank in a
+skim matrix is not looked for here; it does stop the run in a utility.
+
 **`allow_zero_probs: true`** does what ActivitySim's does: a trip with no parking zone
 within walking distance parks nowhere. Those choosers are left out of that model's
 choice, and no link or column is set for them. Blank utilities still stop the run.
@@ -163,7 +171,7 @@ skip_failed_households=0.01%` for one run.
 
 - Values: `none` (stop, the default), a number of households (`10`), or a share of the
   households by weight (`0.01%`). On a small test a share rounds to 0, so use a count.
-- A household with a chooser that has no available alternative, or blank or infinite utilities, is
+- A household with a chooser that has no available alternative, or blank or infinite values, is
   left out of that step and of every table from then on (its persons, tours, trips and
   the rest).
 - The file holds the household, the model and chooser, the clauses that left nothing,
@@ -369,6 +377,7 @@ instead). For each group of like choosers it computes the utilities over every z
 their softmax and each chooser's draws in one pass, and keeps only the zones drawn. So
 nothing of size choosers by zones is held, only a few arrays of one chooser's zones per
 core. Each draw is the engine's own, so the sample is the one NumPy would draw.
+This holds for draws with replacement and for a Poisson sample, with shadow prices or without.
 
 - A size term or availability rule that reads only the chooser's segment and the zone
   (`log(1 + p.size_X[purpose] * dest.X + ...)`) is computed once per segment and zone,

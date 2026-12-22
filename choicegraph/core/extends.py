@@ -28,7 +28,7 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .._yaml import load_yaml
+from .._yaml import read_yaml
 from ..spec import SpecError
 from . import entity_files, extensions, step_changes
 
@@ -85,7 +85,7 @@ def _read(folder: Path) -> dict:
     path = folder / OWN
     if not path.exists():
         raise SpecError(f"{folder}: no project.yaml")
-    raw = load_yaml(path.read_text()) or {}
+    raw = read_yaml(path) or {}
     if not isinstance(raw, dict):
         raise SpecError(f"{path}: project.yaml is a mapping of keys, such as name: and packages:")
     return raw
@@ -224,7 +224,7 @@ def report(chain: list[Layer], packages: list[str], changes: dict[str, dict] | N
 
 def _columns_added(path: Path, most: int = 4) -> str:
     """What an entities.yaml adds, by table: `zones +37 (DISTRICT, SD, ... and 33 more), households +60 (...)`."""
-    entities = (load_yaml(path.read_text()) or {}).get("entities") or {}
+    entities = (read_yaml(path) or {}).get("entities") or {}
     return ", ".join(
         f"{table} +{len(names)} ({_shown(names, most)})"
         for table, names in entity_files.columns(entities).items()

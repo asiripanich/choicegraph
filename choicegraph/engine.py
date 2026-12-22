@@ -33,7 +33,15 @@ import numpy as np
 import polars as pl
 
 from .data import PeriodGroups, DataContext, DataError, Skims
-from .no_alternative import BlankUtilities, NoAlternative, closed_by_prices, diagnose, diagnose_blank
+from .no_alternative import (
+    BlankUtilities,
+    NoAlternative,
+    blank_availability,
+    blank_refs,
+    closed_by_prices,
+    diagnose,
+    diagnose_blank,
+)
 from .rng import (
     PARALLEL_PICK_MIN,
     NestKeys,
@@ -163,10 +171,13 @@ def _normalise_coefs(df: pl.DataFrame, where: str = "coefficients") -> pl.DataFr
                 for c in cells
             )
         except pl.exceptions.InvalidOperationError as exc:
-            raise SpecError(f"{where}: every value and alternative cell is a number or blank: {exc}") from None
+            raise _in_file(where, _not_numbers(df, cells) or str(exc).splitlines()[0]) from None
         dupes = df.filter(df.select("name", "index").is_duplicated())
         if dupes.height:
-            raise SpecError(f"{where}: duplicate coefficients {dupes['name'].to_list()}; one row each")
+            twice = ", ".join(
+                sorted({r[0] + (f" [{r[1]}]" if r[1] else "") for r in dupes.select("name", "index").rows()})
+            )
+            raise _in_file(where, f"duplicate coefficients: {twice}; one row each")
         long = []
         for i, row in enumerate(df.iter_rows(named=True)):
             shown = f"{row['name']},{row['index']}"
@@ -188,6 +199,31 @@ def _normalise_coefs(df: pl.DataFrame, where: str = "coefficients") -> pl.DataFr
     if dupes.height:
         raise SpecError(f"{where}: duplicate coefficients {dupes['name'].to_list()}")
     return out
+
+
+def _in_file(where: str, what: str) -> SpecError:
+    """An error in a coefficients CSV, which is then the file its message points at, not the spec that names it."""
+    error = SpecError(f"{where}: {what}")
+    if where.endswith(".csv"):
+        error.file, error.line = where, None  # type: ignore[attr-defined]
+    return error
+
+
+def _not_numbers(df: pl.DataFrame, cells: list[str]) -> str:
+    """The cells of a coefficients CSV that are not numbers, by row and column."""
+    bad = []
+    for c in cells:
+        if df[c].dtype == pl.String:
+            text = df[c].str.strip_chars().replace("", None)
+            wrong = df.with_columns(text.alias(c)).filter(
+                text.is_not_null() & text.cast(pl.Float64, strict=False).is_null()
+            )
+            bad += [
+                f"{name}{f' [{index}]' if index else ''} has {value!r} under {c}"
+                for name, index, value in wrong.select("name", "index", c).iter_rows()
+            ]
+    more = f" and {len(bad) - 3} more" if len(bad) > 3 else ""
+    return f"{', '.join(bad[:3])}{more}; every value and alternative cell is a number or blank" if bad else ""
 
 
 def _as_coef_table(coefficients) -> pl.DataFrame:
@@ -668,6 +704,7 @@ class CompiledModel:
             refused(self.spec.name, kernels[varies])
             return None
         plan, run = kernels[varies]
+        self._check_pairs(ctx, choosers, row, zone_ids, zone, unit, varies)
         try:
             parts = inputs(plan, self, ctx, choosers, row, zone_ids, zone, unit)
         except NotPlanned as exc:
@@ -688,6 +725,23 @@ class CompiledModel:
                 raise self._blank_pairs(ctx, choosers, row, zone_ids, zone, unit, varies, blank)
         computed(self.spec.name, len(row), kernel=True)
         return out
+
+    def _check_pairs(self, ctx, choosers, row, zone_ids, zone, unit, varies) -> None:
+        """Stop when a missing value decides an availability of one of these pairs (see blank_availability). The pairs
+        are looked at only when a column that the availability reads has a missing value."""
+        key = self.spec.od.get(varies)
+        if not BLANK_STOPS or all(a.available is None for a in self.spec.alternatives):
+            return
+        if not (isinstance(key, Ref) and key.ns == "chooser"):
+            return
+        # a relation is read through the chooser's own columns, and a zone's columns by the pairs' zones
+        refs = blank_refs(BoundModel(self, ctx, choosers, build=False, unit=unit))
+        for lo in range(0, len(row) if refs else 0, KERNEL_ROWS):
+            at = slice(lo, lo + KERNEL_ROWS)
+            frame = choosers[row[at]].with_columns(pl.Series(key.name, zone_ids[zone[at]]))
+            error = blank_availability(BoundModel(self, ctx, frame, build=False, unit=unit), refs)
+            if error is not None:
+                raise error
 
     def _blank_pairs(self, ctx, choosers, row, zone_ids, zone, unit, varies, blank: np.ndarray) -> DataError:
         """The stop for the pairs of a logsum kernel that came out NaN or +inf: NumPy computes utilities for the first
@@ -1031,7 +1085,16 @@ class BoundModel:
             elif self.spec.sample:
                 self._draw_sample(draws, unit, shadow if shadow is None or shadow.in_sample else None)
             self._warm_skims()
+            self._check_availability()
             self._compute_utilities()
+
+    def _check_availability(self) -> None:
+        """Stop when a missing value decides whether an alternative is available."""
+        if BLANK_STOPS and any(a.available is not None for a in self.spec.alternatives):
+            # a bind that keeps no terms keeps no columns either: a view has a cache of its own
+            error = blank_availability(self if self.terms else self._rows(0, self.n))
+            if error is not None:
+                self._stop(error)
 
     def _compute_utilities(self) -> None:
         """Sum the terms into utilities (fixed, avail, and the linear part utilities() adds)."""
@@ -1164,8 +1227,16 @@ class BoundModel:
         seg = None if shadow is None else shadow.segment_codes(self.shadow_segments())
         size, cap = min(self.J, self.spec.sample.size), self.spec.sample.cap_at_available
         step = max(int(SAMPLE_BLOCK_MB * 2**20 // (8 * 10 * self.J)), 1)
-        fused = (
-            None if poisson or shadow is not None else self._fused_sample(sampler, draws, unit, first, order, ends, cap)
+        fused = self._fused_sample(
+            sampler,
+            draws,
+            unit,
+            first,
+            order,
+            ends,
+            cap,
+            poisson,
+            None if prices is None or seg is None else (prices, seg[first]),
         )
         blocks: list[tuple[np.ndarray, ...]] = [] if fused is None else fused
         for lo in range(0, len(first) if fused is None else 0, step):
@@ -1237,11 +1308,14 @@ class BoundModel:
         order: np.ndarray,
         ends: np.ndarray,
         cap: bool,
+        poisson: bool,
+        prices: tuple[np.ndarray, np.ndarray] | None,
     ) -> list[tuple[np.ndarray, ...]] | None:
         """The sample, from the compiled kernel that computes the sample model over every zone and
         draws in the same pass (utility_numba.sample_kernel): for each block of groups of like
         choosers, (their rows, the zones drawn, how many times each and its probability), which is
-        what `sample_rows` gives for the probabilities of the same zones. Nothing of size
+        what `sample_rows` (or `_poisson_sample`) gives for the probabilities of the same zones.
+        `prices` is the shadow prices, (segments, zones), and each group's segment. Nothing of size
         (choosers, zones) is held, and a group's utilities are worked out once for all its choosers.
         None when the sample model has no such kernel, there are too few cells to pay, or the data
         has none (the caller computes it as before, which tells the run why)."""
@@ -1252,6 +1326,7 @@ class BoundModel:
         if problems:
             raise DataError(f"{sampler.spec.name}: data does not meet the spec:\n  " + "\n  ".join(problems))
         size = min(self.J, self.spec.sample.size)
+        keys = alt_keys(self.alt_ids)
         blocks: list[tuple[np.ndarray, ...]] = []
         for lo in range(0, len(first), SAMPLE_FUSED_ROWS):
             reps = first[lo : lo + SAMPLE_FUSED_ROWS]
@@ -1259,17 +1334,21 @@ class BoundModel:
             if len(sb.alt_ids) != self.J or (sb.alt_ids != self.alt_ids).any():
                 raise DataError(f"{self.spec.name}: the sample model's alternatives differ from the model's")
             sb._warm_skims()
+            sb._check_availability()
             found = sb._kernel_inputs(sampler.sample_kernel, report=False)
             if found is None:
                 return None
+            from .utility_numba import PoissonDraws  # only now: Numba is loaded for a kernel alone
+
             _, run, inputs = found
             rows = order[ends[lo] : ends[lo + len(reps)]]
             navail, at, counts, prob = run(
                 inputs,
                 ends[lo : lo + len(reps) + 1] - ends[lo],
-                draws.uniform(self.ids[rows], size),
+                PoissonDraws(self.ids[rows], keys, draws.key) if poisson else draws.uniform(self.ids[rows], size),
                 cap,
                 self.spec.sample.size,
+                None if prices is None else (prices[0], prices[1][lo : lo + len(reps)]),
             )
             blank = navail < 0  # the kernel counts -1 for a chooser with a blank or infinite utility
             if BLANK_STOPS and blank.any():  # NumPy computes the first of them, and names the term

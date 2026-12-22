@@ -1,18 +1,4 @@
 $ choicegraph lint WORK/project
 extends examples/mtc_small -> activitysim/mtc
-packages/aequilibrae: replaces 1 file of examples/mtc_small: package.yaml
 mtc_region: runs aequilibrae.free_flow → loop demand_supply [activitysim: accessibility .. trips, aequilibrae.assign] → activitysim.outputs
-mtc_region: 12 notes
-  - activitysim.steps[2] school_location: its kernel is given from NumPy: logsum.tour_mode_choice
-  - activitysim.steps[3] workplace_location: its kernel is given from NumPy: logsum.tour_mode_choice
-  - activitysim.steps[10] mandatory_tour_scheduling_work: its kernel is given from NumPy: logsum.tour_mode_choice, tt.ends_at_start, tt.begins_at_end, tt.adjacent_before, tt.adjacent_after, tt.remaining, tt.fits
-  - activitysim.steps[11] mandatory_tour_scheduling_school: its kernel is given from NumPy: logsum.tour_mode_choice, tt.ends_at_start, tt.begins_at_end, tt.adjacent_before, tt.adjacent_after, tt.remaining, tt.fits
-  - activitysim.steps[20] joint_tour_destination: its kernel is given from NumPy: logsum.tour_mode_choice
-  - activitysim.steps[21] joint_tour_scheduling: its kernel is given from NumPy: tt.ends_at_start, tt.begins_at_end, tt.adjacent_before, tt.adjacent_after, tt.fits
-  - activitysim.steps[24] non_mandatory_tour_destination: its kernel is given from NumPy: logsum.tour_mode_choice
-  - activitysim.steps[25] non_mandatory_tour_scheduling: its kernel is given from NumPy: tt.ends_at_start, tt.begins_at_end, tt.adjacent_before, tt.adjacent_after, tt.remaining, tt.fits
-  - activitysim.steps[30] atwork_subtour_destination: its kernel is given from NumPy: logsum.tour_mode_choice
-  - activitysim.steps[31] atwork_subtour_scheduling: its kernel is given from NumPy: tt.fits
-  - activitysim.steps[36] trip_destination: its kernel is given from NumPy: logsum.trip_mode_out, logsum.trip_mode_back
-  - inputs: 68 columns and links in 7 tables are read before any step writes them, so an input must fill them (zones, households, persons, vehicle_types, tdd_alts, escort_alts, nmtf_alts); `choicegraph tables` lists them
 mtc_region: no problems in 2 packages and 33 models (names and links checked; data is not loaded)

@@ -153,18 +153,18 @@ def test_kernels_require_leaves_a_small_step_alone(tmp_path, monkeypatch, plain)
 
 def test_lint_names_the_expressions_a_kernel_is_given(tmp_path):
     g = describe(project(tmp_path / "ok"))
-    (note,) = [n for n in g.notes if "given from NumPy" in n]
+    (note,) = [n for n in g.details if "given from NumPy" in n]
     assert "tour_destination: its kernel is given from NumPy: logsum.tour_mode" in note
 
 
 def test_lint_names_the_sub_models_with_no_plan(tmp_path):
     g = describe(project(tmp_path / "ok"))
-    assert not g.problems and not [n for n in g.notes if "kernel plan" in n]
+    assert not g.problems and not [n for n in g.details if "kernel plan" in n]
     # a mode model whose destination is not a chooser column has no logsum kernel
     proj = project(tmp_path / "bad")
     mode = proj / "packages" / "travel" / "models" / "tour_mode.yaml"
     mode.write_text(mode.read_text().replace("dest: chooser.dest_zone", "dest: hh.home_zone"))
     g = describe(proj)
-    (note,) = [n for n in g.notes if "kernel plan" in n]
+    (note,) = [n for n in g.details if "kernel plan" in n]
     assert "tour_destination: logsum.tour_mode has no kernel plan" in note
     assert "od.dest is not a chooser column" in note
