@@ -37,6 +37,7 @@ import polars as pl
 
 from .._yaml import read_yaml
 from ..spec import SpecError
+from ..yaml_lines import key_lines
 from . import extends
 from .options import refuse_settings
 
@@ -79,6 +80,12 @@ class Scenario:
     def label(self) -> str:
         """How messages and `choicegraph config` name the file."""
         return f"{FOLDER}/{self.name}.yaml"
+
+    @property
+    def rows(self) -> dict[str, tuple[Path, str]]:
+        """model -> the CSV of its changed rows, and the line that names it (core.coefficient_rows)."""
+        lines = key_lines(self.file.read_text())
+        return {m: (f, f"{self.label}:{lines.get(('coefficients', m), 1)}") for m, f in self.coefficients.items()}
 
     def coefficient_changes(self, model: str) -> pl.DataFrame:
         """The changed coefficient rows of one model: columns name, index and value."""

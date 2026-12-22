@@ -27,6 +27,7 @@ import re
 import shutil
 import subprocess
 import time
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
@@ -329,7 +330,8 @@ def write_config(decl, folder: str | Path) -> Path:
                     target.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy2(src / rel, target)
         _unite_entities(decl, name, dest / "packages" / name)
-        for rel, file in decl.load_package(name).changed.items() if decl.changed_rows else ():
+        own = replace(decl, scenario=None)  # the scenario's rows stay in its CSV, below
+        for rel, file in own.load_package(name).changed.items() if own.changed_rows else ():
             (dest / "packages" / name / rel).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(file, dest / "packages" / name / rel)
     scenario = getattr(decl, "scenario", None)

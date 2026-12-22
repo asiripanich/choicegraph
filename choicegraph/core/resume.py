@@ -72,9 +72,6 @@ def reads_of(project: Project, step: StepDecl) -> list[Path]:
                 module(prepare.python)
         for sub in getattr(compiled, "submodels", {}).values():
             add(sub.spec.coefficients)
-        scenario = getattr(project.decl, "scenario", None)
-        if scenario is not None and step.label in scenario.coefficients:  # the rows the scenario changes
-            add(scenario.coefficients[step.label])
     elif step.kind == "python":
         module(step.target)
     module(step.options.get("then"))

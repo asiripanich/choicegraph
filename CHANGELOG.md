@@ -7,6 +7,9 @@ can change between releases, and no compatibility shims are kept.
 
 ### Changed
 
+- A scenario's coefficient rows reach every step that reads the model's CSV, as an edit of the CSV would. They changed
+  only the model named: the logsums and samples of other steps kept the base's values. An extension's own kinds of model
+  take them too.
 - `package.yaml` is the run order alone: step names under each stage. A step's settings are keys at the top of
   `models/<step>.yaml`, beside its spec, and how shadow prices are found is in the spec's `shadow_pricing:` block
   (`method: simulation`), no longer under the step's `with:`. In project.yaml's `steps:`, change it with
