@@ -1227,8 +1227,16 @@ class BoundModel:
         seg = None if shadow is None else shadow.segment_codes(self.shadow_segments())
         size, cap = min(self.J, self.spec.sample.size), self.spec.sample.cap_at_available
         step = max(int(SAMPLE_BLOCK_MB * 2**20 // (8 * 10 * self.J)), 1)
-        fused = (
-            None if poisson or shadow is not None else self._fused_sample(sampler, draws, unit, first, order, ends, cap)
+        fused = self._fused_sample(
+            sampler,
+            draws,
+            unit,
+            first,
+            order,
+            ends,
+            cap,
+            poisson,
+            None if prices is None or seg is None else (prices, seg[first]),
         )
         blocks: list[tuple[np.ndarray, ...]] = [] if fused is None else fused
         for lo in range(0, len(first) if fused is None else 0, step):
@@ -1300,11 +1308,14 @@ class BoundModel:
         order: np.ndarray,
         ends: np.ndarray,
         cap: bool,
+        poisson: bool,
+        prices: tuple[np.ndarray, np.ndarray] | None,
     ) -> list[tuple[np.ndarray, ...]] | None:
         """The sample, from the compiled kernel that computes the sample model over every zone and
         draws in the same pass (utility_numba.sample_kernel): for each block of groups of like
         choosers, (their rows, the zones drawn, how many times each and its probability), which is
-        what `sample_rows` gives for the probabilities of the same zones. Nothing of size
+        what `sample_rows` (or `_poisson_sample`) gives for the probabilities of the same zones.
+        `prices` is the shadow prices, (segments, zones), and each group's segment. Nothing of size
         (choosers, zones) is held, and a group's utilities are worked out once for all its choosers.
         None when the sample model has no such kernel, there are too few cells to pay, or the data
         has none (the caller computes it as before, which tells the run why)."""
@@ -1315,6 +1326,7 @@ class BoundModel:
         if problems:
             raise DataError(f"{sampler.spec.name}: data does not meet the spec:\n  " + "\n  ".join(problems))
         size = min(self.J, self.spec.sample.size)
+        keys = alt_keys(self.alt_ids)
         blocks: list[tuple[np.ndarray, ...]] = []
         for lo in range(0, len(first), SAMPLE_FUSED_ROWS):
             reps = first[lo : lo + SAMPLE_FUSED_ROWS]
@@ -1326,14 +1338,17 @@ class BoundModel:
             found = sb._kernel_inputs(sampler.sample_kernel, report=False)
             if found is None:
                 return None
+            from .utility_numba import PoissonDraws  # only now: Numba is loaded for a kernel alone
+
             _, run, inputs = found
             rows = order[ends[lo] : ends[lo + len(reps)]]
             navail, at, counts, prob = run(
                 inputs,
                 ends[lo : lo + len(reps) + 1] - ends[lo],
-                draws.uniform(self.ids[rows], size),
+                PoissonDraws(self.ids[rows], keys, draws.key) if poisson else draws.uniform(self.ids[rows], size),
                 cap,
                 self.spec.sample.size,
+                None if prices is None else (prices[0], prices[1][lo : lo + len(reps)]),
             )
             blank = navail < 0  # the kernel counts -1 for a chooser with a blank or infinite utility
             if BLANK_STOPS and blank.any():  # NumPy computes the first of them, and names the term

@@ -27,6 +27,8 @@ from choicegraph.core.extensions import find_step
 from . import accessibility, annotate, cdap, location, scheduling, segments
 from . import spec as imp
 from .configs import Configs
+from .outputs import STEPS as OUTPUTS
+from .outputs import add_outputs
 from .report import ModelLine, Report
 from .tables import TABLES, Tables, identity_targets, read_tables, self_reads, targets
 
@@ -63,6 +65,8 @@ def import_project(config_dirs: list, out: str | Path, name: str | None = None) 
 
     plan: list[tuple[str, str]] = []  # (ActivitySim's name, the extension's model)
     for asim in settings.get("models") or []:
+        if asim in OUTPUTS:  # made last (add_outputs)
+            continue
         if asim in wiring["covered"]:
             report.models.append(ModelLine(asim, "", 0, 0, f"covered: {wiring['covered'][asim]}"))
             continue
@@ -139,6 +143,7 @@ def import_project(config_dirs: list, out: str | Path, name: str | None = None) 
             steps.append({**step, **(over.get("step") or {})})
     _write_project(out, name, tables, written, steps, cfgs, notes, report)
     report.constants = cfgs.constants.finish(out)  # constants.yaml: the numbers the written files read as c.name
+    add_outputs(out, cfgs, settings, tables, written, report)
     report.write(out)
     return report
 
@@ -493,7 +498,7 @@ def import_model(
                 (folder / f"{model}_sample.yaml").write_text(imp.dump_yaml(sample.yaml))
         if over.get("logsum") is not None and part:  # a mandatory tour's logsum, computed for each tdd
             tables.alt_derived.setdefault("tdd_alts", {}).update(scheduling.tdd_columns(cfgs, list(over["parts"])))
-            if scheduling.logsum(got, yml, part):
+            if scheduling.logsum(got, yml, part, segments=cfgs.path(scheduling.SEGMENTS_FILE) is not None):
                 spec = over["logsum"]
                 extra = _logsum_columns(spec, tables, "person.household", unit)
                 block, _ = location.chooser_block(yml, cfgs, spec.get("chooser") or {}, extra, None, {}, unit=unit)

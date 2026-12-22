@@ -18,34 +18,45 @@ gives tables: in place of files:
         periods: [EA, AM, MD, PM, EV]
 A file is written for each period, with {period} in its name filled in, and holds a matrix a table
 named <table>_<period>, from the class named. A class in no table is not written.
+periods: {AM: am, PM: pm} says how the file names spell each period.
+
+named: "{table}" names the matrices without the period (default "{table}_{period}").
 """
 
 from __future__ import annotations
+
+import re
 
 import numpy as np
 
 from choicegraph.extend import DataError, Layout, SpecError, StepContext, write_omx
 
-KEYS = ("matrices", "files", "tables", "periods", "mapping")  # its with:
+KEYS = ("matrices", "files", "tables", "periods", "mapping", "named")  # its with:
+_FIELD = re.compile(r"\{(\w*)\}")
+NAMED = "{table}_{period}"  # a matrix's name in its file
 
 
 def options(given: dict, find, where: str) -> dict:
-    """write_trip_matrices' with:, checked: matrices: (default demand), mapping: (default zone_number), and files:
+    """write_trip_matrices' with:, checked: matrices: (default demand), mapping: (default zone_number), named:, and files:
     or tables: with periods:."""
     where = f"{where}: activitysim.write_trip_matrices"
     unknown = sorted(set(given) - set(KEYS))
     by_period = isinstance(given.get("files"), dict) and bool(given["files"]) and "tables" not in given
     by_table = isinstance(given.get("tables"), dict) and bool(given["tables"]) and "files" not in given
-    if unknown or by_period == by_table or (by_table and not isinstance(given.get("periods"), list)):
+    if unknown or by_period == by_table or (by_table and not isinstance(given.get("periods"), (list, dict))):
         raise SpecError(
-            f"{where}: with: takes matrices:, mapping:, and either files: (period: file name) or "
+            f"{where}: with: takes matrices:, mapping:, named:, and either files: (period: file name) or "
             f"tables: (file name with {{period}}: {{table: class}}) with periods:; unknown: {unknown}"
         )
     for file, tables in (given.get("tables") or {}).items():
         if "{period}" not in str(file) or not isinstance(tables, dict) or not tables:
             raise SpecError(f"{where}: tables: {file!r} needs {{period}} in the file name and {{table: class}}")
+    named = given.get("named", NAMED)
+    if not isinstance(named, str) or "{table}" not in named or set(_FIELD.findall(named)) - {"table", "period"}:
+        raise SpecError(f'{where}: named: is a matrix\'s name with {{table}} in it, such as "{NAMED}", not {named!r}')
     return {
         **given,
+        "named": named,
         "matrices": str(given.get("matrices", "demand")),
         "mapping": str(given.get("mapping", "zone_number")),
     }
@@ -89,7 +100,9 @@ def write_trip_matrices(step: StepContext) -> None:
         periods = [str(p) for p in opts["files"]]
         jobs = [(str(file), str(p), {c: c for c in classes}) for p, file in opts["files"].items()]
     else:  # a file a period and group of tables
-        periods = [str(p) for p in opts["periods"]]
+        given = opts["periods"]
+        spelt = {str(p): str(given[p] if isinstance(given, dict) else p) for p in given}
+        periods = list(spelt)
         jobs = []
         for file, tables in opts["tables"].items():
             unknown_classes = sorted({str(c) for c in tables.values()} - set(classes))
@@ -97,7 +110,9 @@ def write_trip_matrices(step: StepContext) -> None:
                 raise SpecError(
                     f"{where}: tables: {file!r} names classes the od_matrices step lacks: {unknown_classes}"
                 )
-            jobs += [(str(file).format(period=p), p, {str(t): str(c) for t, c in tables.items()}) for p in periods]
+            jobs += [
+                (str(file).format(period=spelt[p]), p, {str(t): str(c) for t, c in tables.items()}) for p in periods
+            ]
     missing = sorted({period for _, period in od.keys()} - set(periods))
     if missing:
         raise DataError(f"{where}: od_matrices.{name} holds periods {missing} that the files: or periods: leave out")
@@ -119,6 +134,6 @@ def write_trip_matrices(step: StepContext) -> None:
                 m = np.zeros((n, n)) if m is None else np.asarray(m, dtype=np.float64)
                 if m.shape != (n, n):
                     raise DataError(f"{where}: {cls} for {period} has shape {m.shape}, expected {(n, n)}")
-                yield f"{table}_{period}", m
+                yield opts["named"].format(table=table, period=period), m
 
         write_omx(folder / file, zones, named(), mapping=mapping)

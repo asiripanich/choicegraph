@@ -16,9 +16,6 @@ covered:
   initialize_households: "the input tables (inputs: in project.yaml, annotate_households and annotate_persons in the package's entities.yaml)"
   write_data_dictionary: "nothing to run (choicegraph tables describes every table)"
   track_skim_usage: "nothing to run"
-  write_tables: "use activitysim.write_tables in the run order, as the starters do"
-  write_trip_matrices: "the od_matrices step and use: activitysim.write_trip_matrices of the starters"
-  summarize: "summaries.yaml of the starters"
 
 # Models that are a step the extension ships whole (steps.py), not a spec: the step as the package lists it
 extension_steps:
