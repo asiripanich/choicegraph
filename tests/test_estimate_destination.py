@@ -2,6 +2,7 @@
 fit before (estimation.run)."""
 
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -9,6 +10,7 @@ import polars as pl
 import pytest
 
 import choicegraph as cg
+from choicegraph import engine
 from choicegraph.cli import main
 from choicegraph.core import bundle, estimate, estimation, fit, fit_zones, parameters
 from choicegraph.core.bundle import Bundle
@@ -296,8 +298,12 @@ def make(at: Path) -> Path:
 
 
 @pytest.fixture(scope="module")
-def people(tmp_path_factory) -> tuple[cg.Project, pl.DataFrame]:
+def people(request, tmp_path_factory) -> tuple[cg.Project, pl.DataFrame]:
     """The tours of a city whose people chose a mode for their tour, and named a zone they would go to."""
+    # no kernel is compiled, as in every quick test: conftest's fixture for that comes after those of a module
+    patch = pytest.MonkeyPatch()
+    request.addfinalizer(patch.undo)
+    patch.setattr(engine, "KERNEL_MIN_PAIRS", sys.maxsize)
     project = cg.Project(ProjectDecl.load(make(tmp_path_factory.mktemp("people") / "city")))
     project.run_until("tour_destination")
     rng = np.random.default_rng(3)
@@ -340,7 +346,13 @@ def test_a_destination_reads_the_logsum_of_the_mode_fitted_before_it(city, capsy
     assert "The logsum it reads has the new values of tour_mode" in report
     fits = json.loads((city / "runs/modes/estimation/fit.json").read_text())["fits"]
     assert [f["logsums_with_fitted"] for f in fits] == [[], ["tour_mode"]]
-    # it is the logsum of the project once it has the new values, to the last bit
+
+
+def test_the_logsum_is_that_of_the_project_with_the_new_values(city):
+    """To the last bit, once they are accepted."""
+    ask(city, body("tour_mode", "tour_destination"))
+    assert main(["estimate", "modes", str(city)]) == 0
+    new, _ = logsum(city)
     assert main(["estimate", "modes", str(city), "--accept"]) == 0
     assert main(["estimate", "modes", str(city), "--bundle-only"]) == 0
     np.testing.assert_array_equal(logsum(city)[0], new)
