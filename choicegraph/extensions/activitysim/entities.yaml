@@ -27,25 +27,39 @@ entities:
       school_zone_id: {to: zones}
   vehicles:                                   # one per car a household owns (initialize_vehicles)
     key: vehicle_id
-    attrs: [vehicle_num]
+    attrs: {vehicle_num: {description: the car's number in the household}}
     links: {household: {to: households, back: vehicles}}
   # alternatives tables, one per ActivitySim alternatives file (named under files: in the specs that read it)
   vehicle_types:   {key: vehicle_type_id, attrs: []}   # vehicle_type_choice's alternatives
-  tdd_alts:        {key: tdd, attrs: [start, end]}     # tour scheduling's start-end alternatives
+  tdd_alts:        {key: tdd, attrs: {start: {unit: hour}, end: {unit: hour}}}  # tour scheduling's start-end alternatives
   nmtf_alts:                                  # non-mandatory tour frequency's alternatives: tours by type
     key: alt
     attrs: [escort, shopping, othmaint, othdiscr, eatout, social, tot_tours]
-  # joint tour frequency with composition's alternatives: up to two tours, each a purpose
-  # code (5 shopping, 6 othmaint, 7 eatout, 8 social, 9 othdiscr, 0 none) and a party code
-  # (1 adults, 2 children, 3 mixed, 0 none)
-  jtfc_alts:
+  jtfc_alts:                                  # joint tour frequency with composition's alternatives: up to two tours
     key: alt
-    attrs: [purpose1, purpose2, party1, party2]
+    attrs:
+      purpose1: {description: "the first tour: 5 shopping, 6 othmaint, 7 eatout, 8 social, 9 othdiscr, 0 none"}
+      purpose2: {description: "the second tour, with the same codes"}
+      party1:   {description: "who goes on the first tour: 1 adults, 2 children, 3 both, 0 no tour"}
+      party2:   {description: "who goes on the second tour, with the same codes"}
   # school escorting's alternatives: which children go together (bundle1..3) and who takes
   # each (chauf1..3: 0 nobody, 1 and 3 ride share with chauffeur 1 and 2, 2 and 4 pure escort)
   escort_alts:
     key: Alt                                  # the file's own numbers (1 is no escorting)
-    attrs: [bundle1, bundle2, bundle3, chauf1, chauf2, chauf3, nbund1, nbund2, nbundles, nrs1, npe1, nrs2, npe2]
+    attrs:
+      bundle1:  {description: "the car the first child rides in, 0 for none"}
+      bundle2:  {description: the car the second child rides in}
+      bundle3:  {description: the car the third child rides in}
+      chauf1:   {description: "who drives the first child: 0 nobody, 1 and 3 on the way of chauffeur 1 and 2, 2 and 4 on a tour made for it"}
+      chauf2:   {description: "who drives the second child, with the same codes"}
+      chauf3:   {description: "who drives the third child, with the same codes"}
+      nbund1:   {description: how many cars chauffeur 1 drives}
+      nbund2:   {description: how many cars chauffeur 2 drives}
+      nbundles: {description: how many cars in all}
+      nrs1:     {description: "how many of chauffeur 1's cars are on the way to work or school"}
+      npe1:     {description: "how many of chauffeur 1's cars are a tour made for it"}
+      nrs2:     {description: "how many of chauffeur 2's cars are on the way to work or school"}
+      npe2:     {description: "how many of chauffeur 2's cars are a tour made for it"}
   # trip_scheduling_choice's alternatives: the hours a tour spends on its stops out and back
   # (its main leg, between the last stop out and the first stop back, takes the rest)
   schedule_alts: {key: alt, attrs: [outbound_duration, inbound_duration]}
@@ -56,12 +70,26 @@ entities:
   stop_alts:    {key: row, attrs: [alt, out, in]}                                     # stop frequency
   tours:
     key: tour_id
-    # the last five are school escorting's (activitysim.school_escort_tours): how each half tour escorts
-    # children (ride_share or pure_escort, null for none), how many ride in the chauffeur's
-    # car, and a pure escort tour's direction (outbound or inbound) and the start of the
-    # chauffeur's next pure escort tour (0 for none)
-    attrs: [tour_type, tour_category, tour_num, tour_count, tour_type_num, tour_type_count, start, end, duration, composition, number_of_participants, tour_mode, atwork_subtour_frequency, stop_frequency,
-            school_esc_outbound, school_esc_inbound, num_escortees, school_escort_direction, next_pure_escort_start]
+    attrs:
+      tour_type:                {description: "the purpose, such as work, school, shopping or escort"}
+      tour_category:            {description: "mandatory, joint, non_mandatory or atwork (a tour from the workplace)"}
+      tour_num:                 {description: "1, 2, ... among the person's tours"}
+      tour_count:               {description: how many tours the person makes}
+      tour_type_num:            {description: "1, 2, ... among the person's tours of the type"}
+      tour_type_count:          {description: how many tours of the type the person makes}
+      start:                    {description: the hour it leaves}
+      end:                      {description: the hour it is back}
+      duration:                 {unit: hours, description: end less start}
+      composition:              {description: "a joint tour's party: adults, children or mixed"}
+      number_of_participants:   {unit: persons, description: how many go on the tour}
+      tour_mode:                {description: "the main mode, as tour_mode_choice picked it"}
+      atwork_subtour_frequency: {description: "a work tour's subtours, such as no_subtours or eat"}
+      stop_frequency:           {description: "the stops out and back, such as 1out_0in"}
+      school_esc_outbound:      {description: "how it takes children to school: ride_share or pure_escort, empty for none"}
+      school_esc_inbound:       {description: "how it brings children home: ride_share or pure_escort, empty for none"}
+      num_escortees:            {unit: persons, description: how many children ride along}
+      school_escort_direction:  {description: "for a tour made only to escort: outbound or inbound"}
+      next_pure_escort_start:   {description: "the hour the chauffeur's next such tour starts, 0 for none"}
     links:
       person:       {to: persons, back: tours} # a joint tour's point person
       participants: {to: persons, many: true}  # joint tours
@@ -71,18 +99,25 @@ entities:
       leg_schedule: {to: schedule_alts}  # trip_scheduling_choice: the hours out and back with stops
   joint_tour_participants:                          # who goes on each joint tour (joint_tour_participation)
     key: participant_id
-    attrs: [participant_num]
+    attrs: {participant_num: {description: "1, 2, ... among those on the tour"}}
     links:
       tour:   {to: tours}
       person: {to: persons, back: joint_tours}
   trips:                                      # each leg of a tour, one per stop and one more (stop_frequency)
     key: trip_id
-    # outbound: true on the way out, false on the way back; failed: trip_destination found no zone; depart: hour;
-    # school_escort: made by activitysim.school_escort_trips, which gives its purpose, zones and hour;
-    # escort_participants: the children in the car on it, by person id joined with _
-    # ('' for none); num_escortees: how many; earliest, latest: the window a trip may leave
-    # in, which activitysim.departures gives its choosers in relative mode (empty in the table)
-    attrs: [outbound, trip_num, trip_count, purpose, failed, depart, trip_mode, school_escort, escort_participants, num_escortees, earliest, latest]
+    attrs:
+      outbound:            {description: "true on the way out, false on the way back"}
+      trip_num:            {description: "1, 2, ... along the way out, and again along the way back"}
+      trip_count:          {description: how many trips the way out (or back) has}
+      purpose:             {description: "what the trip is for: its destination's purpose, or home"}
+      failed:              {description: true when trip_destination found no zone for it}
+      depart:              {description: the hour it leaves}
+      trip_mode:           {description: "the mode, as trip_mode_choice picked it"}
+      school_escort:       {description: true on a trip that activitysim.school_escort_trips made}
+      escort_participants: {description: "the children in the car, by person id joined with _, empty for none"}
+      num_escortees:       {unit: persons, description: how many children are in the car}
+      earliest:            {description: "the first hour the trip may leave, only while activitysim.departures draws"}
+      latest:              {description: "the last hour the trip may leave, only while activitysim.departures draws"}
     links:
       tour:        {to: tours, back: trips}
       person:      {to: persons, back: trips}
@@ -90,14 +125,20 @@ entities:
       destination: {to: zones}
       bundle:      {to: escort_bundles}         # a school escort trip's bundle
       parking_zone: {to: zones}                # parking_location_choice: where a drive trip parks
-  # school escorting's bundles (activitysim.school_escort_tours, ActivitySim's escort_bundles): children
-  # a chauffeur takes to school (outbound) or home (inbound) together, for the run. The
-  # lists are in drop-off or pick-up order, joined with _: escortees (person ids),
-  # school_destinations (zones), school_starts and school_ends (hours, as chosen by
-  # mandatory tour scheduling) and school_tour_ids (each child's first school tour).
+  # school escorting's bundles (activitysim.school_escort_tours, ActivitySim's escort_bundles): the children a
+  # chauffeur takes to school or home together. The lists are in drop-off or pick-up order, joined with _
   escort_bundles:
     key: bundle_id
-    attrs: [direction, bundle_num, escort_type, num_escortees, escortees, school_destinations, school_starts, school_ends, school_tour_ids]
+    attrs:
+      direction:           {description: outbound (to school) or inbound (home)}
+      bundle_num:          {description: "1, 2, ... among the household's bundles that way"}
+      escort_type:         {description: ride_share (on the way to work) or pure_escort (a tour made for it)}
+      num_escortees:       {unit: persons, description: how many children ride together}
+      escortees:           {description: "the children's person ids"}
+      school_destinations: {description: the zones of their schools}
+      school_starts:       {description: the hours their school tours start}
+      school_ends:         {description: the hours their school tours end}
+      school_tour_ids:     {description: "each child's first school tour"}
     links:
       household:      {to: households}
       chauffeur:      {to: persons}

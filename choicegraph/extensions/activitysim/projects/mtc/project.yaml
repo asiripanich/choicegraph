@@ -1,6 +1,6 @@
 # ActivitySim's prototype_mtc example on choicegraph: a starter project to copy.
-# Get ActivitySim's example data (land_use, households, persons .csv and skims.omx) from its prototype_mtc/data folder
-# and point data_dir at its data folder.
+# Put ActivitySim's example data (land_use.csv, households.csv, persons.csv and skims.omx) in inputs/; README.md has the
+# command that fetches it. Data kept elsewhere is named with data_dir under options:, or --option data_dir=FOLDER.
 name: activitysim_mtc
 packages: [activitysim]
 seed: 0

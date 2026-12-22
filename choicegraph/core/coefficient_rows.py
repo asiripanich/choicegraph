@@ -8,7 +8,7 @@ The file has the columns of a scenario's coefficient CSV (core.scenarios): the i
 the coefficient differs by alternative. A name may start with `sample.` or `logsum.<name>.`, for the model that draws the
 sample or gives the logsum. The rows change the model's coefficients file itself, so every step, logsum and sample that
 reads the file gets them. Along `extends:` a parent's rows apply first and the child's over them;
-`tour_mode_choice: null` drops the parent's.
+`tour_mode_choice: null` drops the parent's. The rows of a scenario's `coefficients:` go over all of them.
 
 The changed file is written whole to choicegraph's cache folder, named by its contents, and a package reads it in place
 of its own (`PackageDecl.changed`). A saved run's config/ holds it as a package file, and no `coefficients:`.

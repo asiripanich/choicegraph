@@ -33,10 +33,12 @@ scaled up by 120 to load the sample's roads, so the run shows that the parts fit
 
 ```console
 $ uv sync --extra aequilibrae                       # on a Mac, first: brew install libomp
-$ activitysim create -e prototype_mtc -d /tmp/asim  # the example's data
+$ B=https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data
+$ (mkdir -p examples/mtc_small/inputs && cd examples/mtc_small/inputs &&
+    curl -fsSLO $B/land_use.csv -O $B/households.csv -O $B/persons.csv -O $B/skims.omx)   # the example's data
 $ uv run python benchmarks/aequilibrae/network.py /tmp/cache examples/mtc_small/inputs/network/links.parquet
 $ uv run python benchmarks/aequilibrae/transit.py /tmp/cache examples/mtc_small/inputs/network
-$ uv run choicegraph run examples/mtc_small --option data_dir=/tmp/asim/prototype_mtc/data --out runs/mtc_small
+$ uv run choicegraph run examples/mtc_small --name mtc_small
 ```
 
 **Expected output.** Three passes, about 3 minutes on a 4-core cloud machine, `done in 169.0 s: 162,011 choice
