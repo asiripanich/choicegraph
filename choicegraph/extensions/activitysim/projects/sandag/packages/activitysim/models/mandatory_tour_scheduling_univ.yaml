@@ -1,3 +1,5 @@
+use: mandatory_tour_scheduling
+
 # Half hours: the usual start is 11 (8:00 to 8:30), the usual length 8, up to a limit. ABM3's terms for a first
 # school tour with a work tour after it never apply (work comes first when a person makes both); left out.
 model: mandatory_tour_scheduling_univ

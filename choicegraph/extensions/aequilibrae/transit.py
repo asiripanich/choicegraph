@@ -1,22 +1,22 @@
 """Transit assignment: a loop's transit trip matrices onto the lines, by optimal strategies
 (Spiess and Florian, AequilibraE's hyperpaths).
 
-    - use: aequilibrae.transit_assign
-      with:
-        matrices: transit_trips            # the od_matrices step it loads
-        periods: [AM, MD]                  # the periods of the matrices; a line runs in a period when
-                                           #   its headway_<period> (minutes between vehicles) is above 0
-        classes:                           # classes of the matrices
-          local: {lines: [local]}          # the line types the class may ride; every type when left out
-          rail: {lines: [local, heavy_rail]}
-        walk:
-          speed: 3                         # miles an hour
-          access: 0.75                     # the farthest walk, in miles, from a zone to a stop and back
-          transfer: 0.75                   # the farthest walk between two stops
-        wait: 0.5                          # the share of the headway a rider waits on average
-        buses: assigned                    # optional: buses on streets take the last road assignment's times
-        cores: 4
-        scale: 1                           # times the trips, for a run on a sample of households
+    # models/transit_assign.yaml
+    with:
+      matrices: transit_trips            # the od_matrices step it loads
+      periods: [AM, MD]                  # the periods of the matrices; a line runs in a period when
+                                         #   its headway_<period> (minutes between vehicles) is above 0
+      classes:                           # classes of the matrices
+        local: {lines: [local]}          # the line types the class may ride; every type when left out
+        rail: {lines: [local, heavy_rail]}
+      walk:
+        speed: 3                         # miles an hour
+        access: 0.75                     # the farthest walk, in miles, from a zone to a stop and back
+        transfer: 0.75                   # the farthest walk between two stops
+      wait: 0.5                          # the share of the headway a rider waits on average
+      buses: assigned                    # optional: buses on streets take the last road assignment's times
+      cores: 4
+      scale: 1                           # times the trips, for a run on a sample of households
 
 The step reads two tables the project's inputs fill: transit_segments, one row for each piece of a
 line between two nodes (line, type, seq, from_node, to_node, board, alight, minutes, headway_<period>),

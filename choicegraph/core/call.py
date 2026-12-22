@@ -216,7 +216,7 @@ class ModelCall:
         """What the step's kind binds besides the spec (its call_inputs hook): shadow prices."""
         kind = self.step.options.get("kind")
         hook = find_kind(kind).call_inputs if kind else None
-        if not kind and "shadow_pricing" in (self.step.options.get("with") or {}) and self.entity is None:
+        if not kind and "shadow_pricing" in self.step.options and self.entity is None:
             hook = expected.call_inputs  # the core's own shadow prices on a zone model
         if hook is None:
             if not (self.shadow is None or (isinstance(self.shadow, str) and self.shadow == "run")):

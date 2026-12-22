@@ -1,22 +1,24 @@
 # Python steps
 
-A step is Python that a package's `package.yaml` names, for work a model can't do:
+A step is Python that a package runs for work a model can't do:
 making tour rows from frequencies, numbering tours, publishing a measure. Steps
 use Polars. [Write your own step](write-your-own-step.md) walks through a tested example,
 from the `.py` file to the run, and shows what a run in blocks allows.
 
+`package.yaml` lists the step by its name, and `models/<step>.yaml` holds its settings: the
+function, and what it touches.
+
 ```yaml
+# package.yaml
 steps:
-  - python: steps.make_tours
-    reads: [persons]
-    writes: [tours]
-  - python: steps.number_tours
-    reads: [tours]
-    writes: [tours.tour_num, tours.tour_count]
-  - model: models/tour_mode.yaml
-  - python: steps.accessibility
-    reads: [log, tours, zones]
-    writes: [travel.logsum]
+  tours: [make_tours, number_tours, tour_mode]
+```
+
+```yaml
+# models/number_tours.yaml
+python: steps.number_tours       # the function number_tours of steps.py
+reads: [tours]
+writes: [tours.tour_num, tours.tour_count]
 ```
 
 `reads:` and `writes:` say what a step may touch, and every python step has both
@@ -53,33 +55,32 @@ A model step with a `then:` hook names the hook's reads and writes the same way;
 the model's own reads come from its spec:
 
 ```yaml
-  - model: models/residential_location.yaml
-    then: steps.post_vacancies
-    reads: [zones]
-    writes: [zones.vacant_dwellings]
+# models/residential_location.yaml
+then: steps.post_vacancies
+reads: [zones]
+writes: [zones.vacant_dwellings]
+
+# and the model's spec: model:, unit:, alternatives:, ...
 ```
 
-A step that an extension ships whole, with no spec of the project's, is written the same way:
-`use: aequilibrae.assign` with its settings under `with:`. Its reads and writes come from its
+A step that an extension ships whole, with no spec of the project's, has a file of settings too:
+`with:`, and `use: aequilibrae.assign` when the package or the step has another name. Its reads and writes come from its
 settings (the extension's page says how), so the step names none; it takes `with:` and
-`description:` and nothing else.
+nothing else.
 
 ## Stages
 
-A long run order reads better in named parts. `stage:` on a step of any kind starts
-one, and it runs until the next `stage:`:
+A package's steps are listed in named parts, its stages:
 
 ```yaml
 steps:
-  - stage: long_term
-    use: activitysim.school_location      # models/school_location.yaml
-  - activitysim.workplace_location        # the bare form of the same step
-  - stage: vehicles
-    use: activitysim.auto_ownership
+  long_term: [school_location, workplace_location]
+  vehicles: [auto_ownership]
 ```
 
 A stage name is an id: lowercase letters, digits and underscores, starting with a letter,
-once in a package. Steps before the first `stage:` form a stage named after the package.
+once in a package. A short package can give a plain list, `steps: [make_tours, tour_mode]`, which is
+one stage named after the package.
 Project.yaml's `run:` names stages to arrange them: `run: [activitysim.long_term,
 activitysim.vehicles]`, or a [loop](loops.md) over some of them. A package that lists no
 stage in `run:` runs whole, in its own order.
@@ -158,24 +159,25 @@ that compute utilities for made-up rows, not for reading or writing this world.
 
 ## Options
 
-A step's settings go under `with:` in package.yaml, and the function reads them from
+A step's settings go under `with:` in its file, and the function reads them from
 `step.step.options["with"]`. Names of skims, columns and other steps belong there,
 not in the Python:
 
 ```yaml
-  - python: steps.station_distance
-    reads: [zones]
-    writes: [zones.station_distance]
-    skims: [DIST]
-    with:
-      nearest: {skim: DIST, period: MD}
+# models/station_distance.yaml
+python: steps.station_distance
+reads: [zones]
+writes: [zones.station_distance]
+skims: [DIST]
+with:
+  nearest: {skim: DIST, period: MD}
 ```
 
 A step that many projects share belongs in an extension, as one of its `STEPS` (`ExtensionStep`,
 `core/extensions.py`): its settings are checked when the project is linted, it says what it reads and
-writes from them, and a package lists it as `use: <extension>.<step>` with only its `with:`. The
-activitysim extension's steps between its models (`use: activitysim.initialize_vehicles`, the school
-escorting steps, `activitysim.write_trip_matrices` and the others) are such steps.
+writes from them, and a package lists it by name, with only its `with:`. The
+activitysim extension's steps between its models (`initialize_vehicles`, the school
+escorting steps, `write_trip_matrices` and the others) are such steps.
 
 Two more calls on the project serve steps that compute utilities for made-up rows:
 

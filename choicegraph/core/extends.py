@@ -177,7 +177,7 @@ def report(chain: list[Layer], packages: list[str], changes: dict[str, dict] | N
                 "steps: "
                 + "; ".join(
                     f"{kind} {_shown(by_kind[kind])}"
-                    for kind in ("adds", "moves", "takes out", "changes")
+                    for kind in ("adds", "places", "takes out", "changes")
                     if kind in by_kind
                 )
             ]

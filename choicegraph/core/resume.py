@@ -7,7 +7,7 @@ the project would make. So a checkpoint records, for each step it holds the resu
 the files that step read, and a resume refuses a change to one, naming the file and the step.
 Steps still to run are free to change: editing downstream specs and carrying on is the use of it.
 
-Recorded for a model step: its spec, the coefficient CSV of it and of every model it reads (logsums:,
+Recorded for every step that package.yaml lists by name: models/<step>.yaml. For a model step: its spec, the coefficient CSV of it and of every model it reads (logsums:,
 sample:), and the Python modules it names (prepare: python, then:). For a python step: its module.
 Recorded apart, in state.declared: each package's entities.yaml. Not recorded: the input data; changed
 skims are warned about when the state is read (core.state).
@@ -84,6 +84,8 @@ def reads_of(project: Project, step: StepDecl) -> list[Path]:
     elif step.kind == "python":
         module(step.target)
     module(step.options.get("then"))
+    if step.folder:  # listed by name: its settings are in its own file
+        add(step.file)
     return list(files)
 
 
