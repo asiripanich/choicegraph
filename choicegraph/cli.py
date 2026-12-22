@@ -26,6 +26,7 @@ import sys
 import time
 from pathlib import Path
 
+from .core import interrupt
 from .core.launch import (
     NotRun,
     RunRequest,
@@ -792,10 +793,16 @@ def build_parser() -> argparse.ArgumentParser:
     r.add_argument(
         "--heartbeat",
         metavar="SECONDS",
-        help="in a run in blocks, the seconds between the lines a block says while a step runs long (0: none). "
+        help="the seconds between the lines a run in blocks says how far it is (0: none). "
         "Default: heartbeat: in project.yaml, else 120",
     )
     r.add_argument("-q", "--quiet", action="store_true", help="print no row per step")
+    r.add_argument(
+        "--verbose",
+        action="store_true",
+        help="print what otherwise only goes to the run's run.log: a line for every step of every block, what the "
+        "project replaces of the extensions, and the plan of the phases",
+    )
     r.add_argument(
         "--no-compile",
         action="store_true",
@@ -896,7 +903,8 @@ def main(argv: list[str] | None = None) -> int:
                 return code
             if note:
                 print(note, flush=True)
-        return args.fn(args)
+        with interrupt.noted():
+            return args.fn(args)
     except (SpecError, FileNotFoundError) as exc:
         print(f"choicegraph {args.command}: {exc}", file=sys.stderr)
         return 2

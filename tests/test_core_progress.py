@@ -109,30 +109,6 @@ def test_mapped_files_are_not_own_memory(tmp_path):
     assert after.own - before.own < 0.2 * size
 
 
-def test_a_block_says_a_short_line_a_step_and_aheartbeat(caplog, monkeypatch):
-    """A block's console: one line when a step ends (block label, step n of N, seconds, memory, time in the block), one
-    every HEARTBEAT seconds while it runs; the table of the step stays with the logger of the run."""
-    from choicegraph.core.blocks import block_label
-
-    assert [block_label(r, 12) for r in (0, 1, 11)] == ["b1 ", "b2 ", "b12"]
-    monkeypatch.setattr(progress, "HEARTBEAT", 0.01)
-    p = Progress()
-    p.compact = progress.Compact("b2", expected=600)
-    with (
-        caplog.at_level(logging.INFO, logger="choicegraph.console"),
-        caplog.at_level(logging.INFO, logger="choicegraph.run"),
-        p.step(package(), 0),
-    ):
-        until = time.perf_counter() + 1
-        while not caplog.records and time.perf_counter() < until:
-            time.sleep(0.005)
-    beat, done = [r.getMessage() for r in caplog.records if r.name == "choicegraph.console"][-2:] or ["", ""]
-    assert re.fullmatch(r"\d\d:\d\d:\d\d  b2  1/1  slow  \.\.\.running \d+s  block +\d+s   eta ~10m", beat)
-    assert re.fullmatch(r"\d\d:\d\d:\d\d  b2  1/1  slow +\d+\.\d s  +(\d+\.\d\d GB)?  block +\d+s   eta ~10m", done)
-    assert [r for r in caplog.records if r.name == "choicegraph.run"]  # the table row is still logged for steps.log
-    assert progress.Compact("b1").expected is None and progress._span(252) == "4m 12s" and progress._span(41) == "41s"
-
-
 def test_the_heartbeat_is_seconds_from_zero():
     from choicegraph.spec import SpecError
 
@@ -143,10 +119,30 @@ def test_the_heartbeat_is_seconds_from_zero():
             progress.parse_heartbeat(bad, "project.yaml")
 
 
-def test_a_heartbeat_of_zero_says_nothing_while_a_step_runs(caplog, monkeypatch):
-    monkeypatch.setattr(progress, "HEARTBEAT", 0.01)
+def test_a_step_says_the_chunk_it_is_in_and_how_many_it_took(capsys):
+    """Chunks inside a chunk are not counted, and a step with one chunk has none."""
+    told = []
     p = Progress()
-    p.compact = progress.Compact("b1", heartbeat=0)
-    with caplog.at_level(logging.INFO, logger="choicegraph.console"), p.step(package(), 0):
-        time.sleep(0.1)
-    assert [r.getMessage() for r in caplog.records if "running" in r.getMessage()] == []
+    with rows_to(sys.stdout), progress.working("block 1", told.append):
+        progress._now["told"] = 0.0
+        with p.step(package(), 0):
+            for _ in progress.counted(range(3)):
+                progress._now["told"] = 0.0  # as if a while passed: the chunks after are told too
+                assert list(progress.counted(range(5))) == [0, 1, 2, 3, 4]
+        with p.step(package(), 0):
+            assert list(progress.counted("a")) == ["a"]
+    assert [at and at.chunked for at in told] == ["", *(f"chunk {k} of 3" for k in (1, 2, 3)), "", None, "", None]
+    assert [row["chunks"] for row in p.rows] == [3, None]
+    first, second = capsys.readouterr().out.splitlines()
+    assert first.endswith(" 3") and not second.endswith(" 3")
+    assert list(progress.counted(range(2))) == [0, 1]  # outside a step
+
+
+def test_a_long_step_says_its_chunk(caplog, monkeypatch):
+    monkeypatch.setattr(progress, "WAIT", 0.01)
+    with caplog.at_level(logging.INFO, logger="choicegraph.run"), Progress().step(package(), 0):
+        for _ in progress.counted(range(2)):
+            until = time.perf_counter() + 1
+            while not caplog.records and time.perf_counter() < until:
+                time.sleep(0.005)
+    assert messages(caplog)[0].endswith("running, chunk 1 of 2")

@@ -107,7 +107,7 @@ def test_a_run_shows_the_engine_of_each_step(tmp_path, plain, caplog, monkeypatc
     assert mode["kernel_note"] is None
     assert steps.filter(name="make_tours")["engine"].to_list() == [None]
     table = [r.getMessage() for r in caplog.records if r.getMessage().startswith("    ")]
-    assert table[0].rstrip().endswith("engine")
+    assert table[0].rstrip().endswith("engine  chunks")
     assert any(re.search(r"tour_destination .* kernel\s*$", line) for line in table)
     assert len({len(line) for line in table}) == 1
     out = cg.save(tmp_path / "out")
