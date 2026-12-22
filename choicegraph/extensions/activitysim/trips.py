@@ -21,13 +21,9 @@ from dataclasses import dataclass, field
 
 import polars as pl
 
-from choicegraph.core.choice import ChoiceResult
-from choicegraph.core.step_context import StepContext
-from choicegraph.core.rounds import combine
-from choicegraph.narrow import widen
+from choicegraph.extend import ChoiceResult, SpecError, StepContext, combine, widen
 from choicegraph.extensions.activitysim.stops import choose as stops_choose
 from choicegraph.extensions.activitysim.stops import plan as stops_plan
-from choicegraph.spec import SpecError
 
 TRIPS = "trips"
 KEYS = ("purpose", "destination", "max_iterations")  # its with:

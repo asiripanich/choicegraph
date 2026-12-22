@@ -73,15 +73,19 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from choicegraph.core import expected
-from choicegraph.core.capacity import Solve
-from choicegraph.core.choice import _WORKING_COPIES, ChoiceResult
-from choicegraph.core.extensions import Kind
-from choicegraph.core.layout import Layout
-from choicegraph.data import DataError
-from choicegraph.engine import BoundModel
-from choicegraph.shadow import ShadowPrices, same_targets
-from choicegraph.spec import SpecError
+from choicegraph.extend import (
+    WORKING_COPIES,
+    BoundModel,
+    ChoiceResult,
+    DataError,
+    Kind,
+    Layout,
+    ShadowPrices,
+    Solve,
+    SpecError,
+    expected,
+    same_targets,
+)
 
 CLOSED = -999.0  # the simulation method's adjustment for a closed zone
 METHODS = ("ctramp", "daysim", "simulation")  # ActivitySim's; the core's expected method runs here too
@@ -122,7 +126,7 @@ def location(step, model, compiled):
     if as_column and len(final.keys):  # ActivitySim's DEST_CHOICE_LOGSUM_COLUMN_NAME: the model's own logsum
         values[str(as_column)] = final.logsum
     if values:
-        step.project._keep(model, final.keys, values)
+        step.keep_columns(model, final.keys, values)
     return final
 
 
@@ -156,7 +160,7 @@ def _logsum_at(step, compiled, prepared, final: ChoiceResult, name: str) -> np.n
     chosen = pl.DataFrame({key: final.keys, to.name: final.options})
     rows = chosen.select(key).join(prepared.rows, on=key, how="left", maintain_order="left")
     # a chooser's logsum is one row of the sub-model's alternatives and its terms: in chunks of the step's chunk_mb
-    per_row = 8 * len(compiled.submodels[name].spec.alternative_names) * (2 * _WORKING_COPIES)
+    per_row = 8 * len(compiled.submodels[name].spec.alternative_names) * (2 * WORKING_COPIES)
     return np.concatenate(
         [
             BoundModel(compiled, data, part, build=False)._submodel_logsum(name, False)

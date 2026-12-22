@@ -26,9 +26,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.core.choice import METHOD
-from choicegraph.core.extensions import Kind, never
-from choicegraph.spec import SpecError
+from choicegraph.extend import METHOD, Kind, SpecError, never
 
 _OPTS = {"levels": None, "prefix": "vehicle_occup", "column": "occup", "keep": ()}
 _OTHER = "non_hh_veh"

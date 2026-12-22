@@ -31,7 +31,7 @@ extension ships, with its own `package.yaml` and models, is named under `package
 ## A kind: `KINDS`
 
 A kind runs a model step whose spec and coefficients the project owns. It is a `Kind` (from
-`choicegraph.core.extensions`):
+`choicegraph.extend`):
 
 | field | is |
 |---|---|
@@ -93,7 +93,7 @@ A project uses it as `- use: aequilibrae.assign` with its settings under `with:`
 ## A spec type: `SPEC_TYPES`
 
 A model that a spec cannot list alternatives for, a household's whole day, is a class of
-`core.choice.ExtensionModel`. The module lists them in `SPEC_TYPES`, a spec names one with
+`choicegraph.extend.ExtensionModel`. The module lists them in `SPEC_TYPES`, a spec names one with
 `type: <extension>.<type>`, and a kind runs it (so `kind:` is required). The class loads and compiles the
 spec and tells lint and the graph what it reads. The activitysim extension's `type: activitysim.joint` is the
 example, in `choicegraph/extensions/activitysim/joint.py`.

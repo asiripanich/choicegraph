@@ -62,10 +62,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from ...core.extensions import Kind, never
-from ...core.store import KEY_ROWS
-from ...data import DataError
-from ...spec import SpecError
+from choicegraph.extend import KEY_ROWS, DataError, Kind, SpecError, never
 
 _KEYS = {
     "makes",

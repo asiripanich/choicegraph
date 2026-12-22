@@ -149,11 +149,12 @@ Only when a Python step cannot do it, such as a choice that must come out at a t
 pip package:
 
 - `pyproject.toml` registers it under the entry point group `choicegraph.packages` (`av = "cg_av"`).
+- It imports from `choicegraph.extend` alone (`Kind`, `never`, `ExtensionStep`, `ChoiceResult`, `SpecError`, ...).
 - Its module lists `KINDS = {...}`, `STEPS = {...}` or `SPEC_TYPES = {...}`.
 - A project uses it as `kind: av.target_share` on a model step, or `use: ext.step`, with settings under `with:`.
   It does not list the extension under `packages:`.
-- A kind says `meets` when households meet inside it (a share of all of them): a run in blocks then runs
-  that step in the shared phase, with everything before it in the run order.
+- Every kind gives `meets`: `never`, or a function that returns why households meet inside it (a share of all
+  of them). A run in blocks then runs that step in the shared phase, with everything before it in the run order.
 - Test the pieces without a run, and call `choicegraph.testing.assert_chunking(project)` on a small project.
 
 `reference/extensions.md` has every field and quotes the working example `examples/own_code/cg_av`.

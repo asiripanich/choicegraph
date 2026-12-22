@@ -54,10 +54,7 @@ from dataclasses import dataclass, field
 import numpy as np
 import polars as pl
 
-from choicegraph.core.layout import Layout
-from choicegraph.core.step_context import StepContext
-from choicegraph.data import DataError
-from choicegraph.spec import SpecError
+from choicegraph.extend import DataError, Layout, SpecError, StepContext
 
 from .transit import check_skims, lines_and_walks, skim_names, skim_transit, with_road_times
 

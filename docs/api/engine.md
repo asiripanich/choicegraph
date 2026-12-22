@@ -1,6 +1,6 @@
 # Engine
 
-For tools that compile and run a spec without a project. Projects do this for you.
+For tools that compile and run a spec without a project. Projects do this for you, and an extension imports from [`choicegraph.extend`](extend.md).
 
 This page is internal: it changes without notice. Import these from their modules (`choicegraph.engine`, `choicegraph.spec`, `choicegraph.data`, `choicegraph.rng`, `choicegraph.shadow`), not from the top-level `choicegraph`.
 

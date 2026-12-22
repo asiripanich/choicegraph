@@ -7,9 +7,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from choicegraph._yaml import load_yaml
-from choicegraph.core.extensions import ExtensionStep
-from choicegraph.spec import SpecError
+from choicegraph.extend import ExtensionStep, SpecError, load_yaml
 
 from .roads import _check, assign_roads, transit_skim_names
 from .transit import assign_transit

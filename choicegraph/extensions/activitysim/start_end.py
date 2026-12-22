@@ -15,8 +15,7 @@ import re
 import numpy as np
 import polars as pl
 
-from choicegraph.core.extensions import Kind, never
-from choicegraph.spec import SpecError
+from choicegraph.extend import Kind, SpecError, never
 
 _NAME = re.compile(r"^(\d+)_(\d+)$")
 

@@ -47,6 +47,7 @@ First release on PyPI. A run is one year: one state of every table, no history.
 
 ### Changed
 
+- An extension imports what it needs from one module, `choicegraph.extend`; the other modules may change without notice.
 - Every model kind says whether households meet inside its step: `Kind(meets=never)`, or a function that returns the reason. A kind that leaves it out is an error; it used to run block by block. `meets` is given the step's `with:` settings, as `reads` and `writes` are.
 - An option the project does not take (`--option household=1000`, `choicegraph.open(..., household=1000)`, a scenario's `options:`) is an error that names the closest one, and nothing is run; it was ignored before. An option only a step's own Python reads is listed under `options:` in project.yaml.
 - `choicegraph.open` takes `flow=`, as `run --flow` does.
