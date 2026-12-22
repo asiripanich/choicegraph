@@ -88,11 +88,15 @@ trips, which leave at their tour's hour). Trips draw out in trip number order an
 reverse, each within the hours its tour and the trip before it leave open; a direction
 with a failed trip draws again, up to `max_iterations` times. It runs in micro mode only.
 
+With `relative: true` (ActivitySim's relative mode, which SANDAG's ABM3 uses) a trip draws how many periods it leaves
+after the trip before it, not its hour, and `first_hour` is the periods the first column stands for. Both directions go in
+trip number order, no trip fails, and the spec can read the trip's window as the chooser columns `earliest` and `latest`.
+
 ```yaml
 trip_scheduling:                     # the extension's models.yaml
   choosers: trips
   filter: >
-    tour.tour_category != 'atwork'
+    tour.tour_category != 'atwork' and not chooser.school_escort
     and ((chooser.outbound and chooser.trip_num > 1)
          or (not chooser.outbound and chooser.trip_num < chooser.trip_count))
   kind: departures
@@ -101,7 +105,7 @@ trip_scheduling:                     # the extension's models.yaml
 
 ```yaml
 # models/trip_scheduling.yaml, at its top
-with: {first_hour: 5, max_iterations: 100}
+with: {first_hour: 5, max_iterations: 100}      # SANDAG's: {first_hour: 0, relative: true}
 ```
 
 ## generation

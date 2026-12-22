@@ -4,7 +4,7 @@
   <rect class="cg-cmd" x="10" y="20" width="170" height="70" rx="10"/>
   <text class="cg-name" x="95" y="46" text-anchor="middle">1  MTC models</text>
   <text class="cg-sub" x="95" y="64" text-anchor="middle">accessibility … trips</text>
-  <text class="cg-sub" x="95" y="80" text-anchor="middle">43 steps, on the skims</text>
+  <text class="cg-sub" x="95" y="80" text-anchor="middle">41 steps, on the skims</text>
 
   <rect class="cg-box" x="240" y="20" width="170" height="70" rx="10"/>
   <text class="cg-name" x="325" y="46" text-anchor="middle">2  Trip matrices</text>
@@ -13,7 +13,7 @@
 
   <rect class="cg-cmd" x="470" y="20" width="170" height="70" rx="10"/>
   <text class="cg-name" x="555" y="46" text-anchor="middle">3  AequilibraE</text>
-  <text class="cg-mono" x="555" y="64" text-anchor="middle">supply.assign</text>
+  <text class="cg-mono" x="555" y="64" text-anchor="middle">aequilibrae.assign</text>
   <text class="cg-sub" x="555" y="80" text-anchor="middle">5 periods, to a gap of 1e-4</text>
 
   <rect class="cg-box" x="700" y="20" width="150" height="70" rx="10"/>
