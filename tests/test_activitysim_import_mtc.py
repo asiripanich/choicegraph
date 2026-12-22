@@ -345,3 +345,12 @@ def test_a_mode_choice_coefficient_is_one_entry_over_its_alternatives_and_nests_
     assert "mu" in block["fixed"]["tour_mode_choice"]  # every nest coefficient has constrain T
     names = [e["name"] for e in block["parameters"]]
     assert len(names) == len(set(names)) and not any(n.startswith("nest ") for n in names)
+
+
+def test_the_weights_of_a_size_are_entries_and_its_zeros_are_held(imported):
+    folder = imported / "packages/activitysim/models"
+    for model, free, held in (("workplace_location", "size_RETEMPN[1]", None), ("trip_destination", "size_TOTHH[escort]", "size_FPSEMPN[shopping]")):  # fmt: skip
+        block = yaml.safe_load((folder / f"{model}.parameters.yaml").read_text())
+        entry = next(e for e in block["parameters"] if e["name"] == free)
+        assert entry == {"name": free, "rows": {model: [free]}, "group": "one"}
+        assert held is None or held in block["fixed"][model]

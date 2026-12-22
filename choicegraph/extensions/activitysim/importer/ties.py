@@ -59,13 +59,22 @@ def records(rows: Iterable[tuple[str, str, str, str, bool]]) -> pl.DataFrame:
 
 def held_cells(frame: pl.DataFrame) -> pl.DataFrame:
     """Every cell of a coefficients frame as a held cell with no source (rows the import adds that ActivitySim does
-    not estimate: size terms, numbers a spec carries)."""
+    not estimate: numbers a spec carries)."""
     out = []
     for r in frame.iter_rows(named=True):
         for column, value in r.items():
             if column not in ("name", "index") and value is not None:
                 out.append((r["name"], r.get("index") or "", "" if column == "value" else column, "", True))
     return records(out)
+
+
+def size_cells(frame: pl.DataFrame) -> pl.DataFrame:
+    """The weights of a size term, a row for each segment and column of ActivitySim's destination_choice_size_terms.csv.
+    That file holds none back, so each is a coefficient of its own, but for a 0: it says the column does not count."""
+    rows = []
+    for name, index, value in frame.select("name", pl.col("index").fill_null(""), "value").iter_rows():
+        rows.append((name, index, "", _written(name, index, "") if index else name, value <= 0))
+    return records([(n, i, a, "" if held else source, held) for n, i, a, source, held in rows])
 
 
 def to_long(sources: pl.DataFrame, index_of: dict[str, str]) -> pl.DataFrame:
@@ -196,7 +205,8 @@ def text(model: str, source: str, found: Block) -> str:
         f"# Which coefficients of {model} are one number, read from ActivitySim's {source}.",
         "# parameters: one entry for each ActivitySim coefficient; its rows are the cells that coefficient fills, so they",
         "#   are one number (group: one). A coefficient that fills one cell is an entry of one cell.",
-        "# fixed: cells ActivitySim holds (constrain T), numbers its spec writes, and terms a segment leaves out.",
+        "# fixed: cells ActivitySim holds (constrain T), numbers its spec writes, terms a segment leaves out, and the 0s",
+        "#   of a size term.",
         f"# {found.names} free coefficients fill {found.free} cells; {found.held} more cells are fixed.",
     ]
     body: dict = {"parameters": found.entries}

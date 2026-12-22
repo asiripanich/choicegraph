@@ -110,7 +110,7 @@ def destination(
             for c in columns
         ]
         got.coefficients = pl.concat([got.coefficients, pl.DataFrame(rows, schema=got.coefficients.schema)])
-        got.sources = pl.concat([got.sources, ties.held_cells(pl.DataFrame(rows, schema=got.coefficients.schema))])
+        got.sources = pl.concat([got.sources, ties.size_cells(pl.DataFrame(rows, schema=got.coefficients.schema))])
         got.yaml["availability"] = {"zone": _available(sizes, index_of, segment_col, selector_expr != "")}
     else:
         got.yaml.pop("availability", None)
@@ -147,7 +147,7 @@ def trip_destination(got: imp.Imported, yml: dict, cfgs: Configs, *, model: str,
         rows = [{"name": f"size_{c}", "index": n, "value": w.get(c, 0.0)} for n, w in sizes.items() for c in columns]
         size_rows = pl.DataFrame(rows, schema=got.coefficients.schema)
         got.coefficients = pl.concat([got.coefficients.with_columns(pl.col("index").fill_null("")), size_rows])
-        got.sources = pl.concat([got.sources, ties.held_cells(size_rows)])
+        got.sources = pl.concat([got.sources, ties.size_cells(size_rows)])
     # the one availability every purpose shares: a size term above zero, and what the rows say
     rest = [v for v in dict.fromkeys((got.yaml.get("availability") or {}).values())]
     attractions = _available(sizes, {n: n for n in purposes}, "purpose", True) if columns else None
