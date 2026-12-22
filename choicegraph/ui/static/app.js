@@ -13,6 +13,11 @@ const LEGEND = [
   ["text", "text"],
 ];
 
+// a term being written and not saved yet: leaving the step or the page asks first
+const draft = { text: null };
+const leave = () => draft.text === null || confirm("The term you are writing is not saved. Leave it?");
+addEventListener("beforeunload", (e) => { if (draft.text !== null) e.preventDefault(); });
+
 async function api(path, body) {
   const init = { headers: { "X-Token": TOKEN } };
   if (body !== undefined) {
@@ -41,7 +46,8 @@ function App() {
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState(null);
   const [signature, setSignature] = useState(null);
-  const [screen, setScreen] = useState("models");
+  const [screen, showScreen] = useState("models");
+  const setScreen = (s) => { if (s === screen || leave()) { if (s !== screen) draft.text = null; showScreen(s); } };
 
   const loadAll = useCallback(async () => {
     try {
@@ -58,7 +64,7 @@ function App() {
 
   useEffect(() => { loadAll(); }, []);
   useEffect(() => {
-    const on = () => setWhere(stepFromHash());
+    const on = () => { draft.text = null; setWhere(stepFromHash()); };
     addEventListener("hashchange", on);
     return () => removeEventListener("hashchange", on);
   }, []);
@@ -71,7 +77,8 @@ function App() {
   useEffect(() => {
     if (!where.id) return;
     const q = `step?id=${encodeURIComponent(where.id)}` + (where.file ? `&file=${encodeURIComponent(where.file)}` : "");
-    api(q).then(setStep, (e) => setStep({ error: String(e.message || e) }));
+    // while a file does not read (it is being edited by hand) the step stays as it was, with any term being written
+    api(q).then((s) => setStep((old) => s.unread && old && !old.error ? old : s), (e) => setStep({ error: String(e.message || e) }));
   }, [where.id, where.file, signature]);
   useEffect(() => {  // the files are the truth: when one changes, read again
     const timer = setInterval(async () => {
@@ -122,7 +129,7 @@ function App() {
     try {
       const out = await api("undo", { all });
       setChanges(out.changes);
-      setNotice(out.undone.length ? null : "Nothing to undo.");
+      setNotice(out.kept.length ? out.kept.join(" ") : out.undone.length ? null : "Nothing to undo.");
       await loadAll();
     } catch (e) {
       setNotice(String(e.message || e));
@@ -131,7 +138,10 @@ function App() {
 
   if (error) return html`<div class="card" style="margin:24px"><h2>Could not read the project</h2><p class="error">${error}</p></div>`;
   if (!project || !order) return html`<p class="loading">Reading the project…</p>`;
-  const open = (id, file) => { location.hash = encodeURIComponent(file ? `${id}|${file}` : id); };
+  const open = (id, file) => {
+    const to = encodeURIComponent(file ? `${id}|${file}` : id);
+    if (location.hash.slice(1) !== to && leave()) location.hash = to;
+  };
   if (screen === "results") return html`<div class="app">
     <${Top} project=${project} screen=${screen} setScreen=${setScreen} />
     <${ResultsScreen} open=${(id) => { setScreen("models"); open(id); }} />
@@ -145,10 +155,11 @@ function App() {
     <div class="cols">
       <${RunOrder} order=${order} current=${where.id} open=${open} stepEdit=${stepEdit} />
       <main class="main">
-        ${notice ? html`<div class="notice" role="alert"><span>${notice}</span>
+        ${notice ? html`<div class="notice toast" role="alert"><span>${notice}</span>
           <button class="ghost" onClick=${() => setNotice(null)}>Close</button></div>` : null}
-        ${project.error ? html`<div class="card"><h2>project.yaml could not be read</h2><p class="error">${project.error}</p></div>` :
-          step ? html`<${StepView} step=${step} open=${open} edit=${edit} stepEdit=${stepEdit} />` : html`<p class="loading">Reading the step…</p>`}
+        ${project.error ? html`<div class="card" role="alert"><h2>The project could not be read</h2><p class="error">${project.error}</p>
+          <p class="muted">${step && !step.error ? "The step below is as it was before. " : ""}The page follows once the file reads again.</p></div>` : null}
+        ${step && step.error && project.error ? null : step ? html`<${StepView} step=${step} open=${open} edit=${edit} stepEdit=${stepEdit} />` : html`<p class="loading">Reading the step…</p>`}
       </main>
       <${Side} step=${step} project=${project} open=${open} changes=${changes} undo=${undo} />
     </div>
@@ -167,7 +178,7 @@ function Top({ project, screen, setScreen }) {
       <button class="tab" aria-current=${screen === "results" ? "page" : "false"} onClick=${() => setScreen("results")}>Results</button>
     </nav>
     <span class="spacer"></span>
-    ${project.error ? html`<span class="chip bad">project.yaml has an error</span>` :
+    ${project.error ? html`<span class="chip bad">a file does not read</span>` :
       n ? html`<span class="chip bad" title=${project.problems.join("\n")}>${n} problem${n === 1 ? "" : "s"} lint found</span>` :
       html`<span class="chip good">Every step fits</span>`}
   </header>`;
@@ -404,7 +415,7 @@ function newRow(name, text) {
 
 function brackets(text) {
   let depth = 0;
-  for (const ch of text) {
+  for (const ch of text.replace(/'[^']*'|"[^"]*"/g, "")) {  // a bracket inside quoted text is text
     if (ch === "(" || ch === "[") depth++;
     else if (ch === ")" || ch === "]") depth--;
     if (depth < 0) return "a bracket closes before it opens";
@@ -417,6 +428,8 @@ function TermEditor({ model, start, number, save, close, edit }) {
   const [caret, setCaret] = useState(start.length);
   const box = useRef(null);
   useEffect(() => { if (box.current) { box.current.focus(); box.current.setSelectionRange(start.length, start.length); } }, []);
+  useEffect(() => { draft.text = text.trim() && text !== start ? text : null; }, [text]);
+  useEffect(() => () => { draft.text = null; }, []);
   const word = (text.slice(0, caret).match(/[\w.]+$/) || [""])[0];
   const vocab = vocabulary(model);
   const hints = word.length >= 2 ? vocab.filter((w) => w !== word && w.toLowerCase().includes(word.toLowerCase())).slice(0, 8) : [];
@@ -585,10 +598,13 @@ function Side({ step, project, open, changes, undo }) {
 // It starts `choicegraph run` (the command is shown) and follows the run's progress.jsonl: one row per step.
 function RunScreen({ project, order, open }) {
   const [data, setData] = useState(null);
-  const [form, setForm] = useState({ name: "base", flow: "", scenario: "", memory: "", workers: "" });
+  const [form, setForm] = useState({ name: null, flow: "", scenario: "", memory: "", workers: "" });  // name null: a free one
+  const [asking, setAsking] = useState(null);  // the saved run that a second click replaces
   const [error, setError] = useState(null);
   const active = data && data.active;
   const going = active && active.running;
+  const names = data ? data.runs.map((r) => r.name) : [];
+  const free = !data ? "" : form.scenario && !names.includes(form.scenario) ? form.scenario : data.free_name;
   useEffect(() => {
     let stop = false;
     const tick = async () => {
@@ -600,12 +616,18 @@ function RunScreen({ project, order, open }) {
   }, [going]);
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
   const start = async () => {
-    try { setError(null); await api("run", form); setData(await api("runs")); } catch (e) { setError(String(e.message || e)); }
+    if (replaces && asking !== name) { setAsking(name); return; }
+    setAsking(null);
+    try {
+      setError(null);
+      await api("run", { ...form, name, replace: replaces ? name : null });
+      setData(await api("runs"));
+    } catch (e) { setError(String(e.message || e)); }
   };
   const stopRun = async () => { try { await api("stop", {}); } catch (e) { setError(String(e.message || e)); } };
   const problems = project.problems || [];
-  const name = form.name.trim() || "base";
-  const replaces = data && data.runs.find((r) => r.name === name);
+  const name = (form.name || "").trim() || free;
+  const replaces = names.includes(name);
   const cmd = ["choicegraph run .", `--name ${name}`, form.flow && `--flow ${form.flow}`, form.scenario && `--scenario ${form.scenario}`,
     form.memory.trim() && `--memory ${form.memory.trim()}`, form.workers.trim() && `--workers ${form.workers.trim()}`].filter(Boolean).join(" ");
   return html`<div class="cols run-cols">
@@ -618,7 +640,8 @@ function RunScreen({ project, order, open }) {
       <section class="card">
         <h2>Start a run</h2>
         <div class="run-form">
-          <label>Name <input class="mono" value=${form.name} onInput=${set("name")} /></label>
+          <label>Name <input class="mono" value=${form.name === null ? free : form.name} placeholder=${free}
+            onInput=${(e) => { setAsking(null); set("name")(e); }} /></label>
           ${data && data.flows.length > 1 ? html`<label>Flow <select value=${form.flow} onChange=${set("flow")}>
             <option value="">${data.flows[0]} (the first)</option>${data.flows.slice(1).map((f) => html`<option value=${f}>${f}</option>`)}</select></label>` : null}
           ${data && data.scenarios.length ? html`<label>Scenario <select value=${form.scenario} onChange=${set("scenario")}>
@@ -627,10 +650,13 @@ function RunScreen({ project, order, open }) {
           <label>Workers <input class="mono" value=${form.workers} placeholder="default" onInput=${set("workers")} title="a number, or auto" /></label>
         </div>
         <p class="muted">Runs <span class="mono">${cmd}</span>, the same as from a shell. It saves to <span class="mono">runs/${name}</span>${replaces && !(going && active.name === name) ? html`, <strong>replacing the run saved there</strong>` : ""}.</p>
+        ${asking && asking === name && replaces ? html`<div class="notice" role="alert"><span>This deletes the results saved in
+          <span class="mono">runs/${name}</span>. To keep them, give the new run another name, such as <span class="mono">${data.free_name}</span>.</span>
+          <button class="ghost" onClick=${() => setAsking(null)}>Keep them</button></div>` : null}
         ${problems.length ? html`<div class="fit bad">Lint found ${problems.length} problem${problems.length === 1 ? "" : "s"}, so a run would stop before it starts. Fix ${problems.length === 1 ? "it" : "them"} on the Models screen first.</div>` : null}
         ${error ? html`<div class="notice" role="alert"><span>${error}</span><button class="ghost" onClick=${() => setError(null)}>Close</button></div>` : null}
         <div class="run-tools">
-          <button class="mini primary big" disabled=${going || problems.length > 0} onClick=${start}>Start the run</button>
+          <button class="mini primary big" disabled=${going || problems.length > 0} onClick=${start}>${asking && asking === name && replaces ? `Replace runs/${name}` : "Start the run"}</button>
           ${going ? html`<button class="ghost" onClick=${stopRun}>Stop it</button>` : null}
         </div>
       </section>
@@ -685,11 +711,12 @@ function RunNow({ run }) {
   useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight; }, [run.console.length, run.console[run.console.length - 1]]);
   const steps = (run.progress && run.progress.steps) || [];
   const now = steps.filter((s) => s.status === "running");
-  const state = run.running ? "running" : run.status || (run.returncode === 0 ? "finished" : "stopped");
+  const state = run.running ? "running" : run.status || "stopped";
   return html`<section class="card">
     <div class="run-head"><h2>runs/${run.name}</h2>
       <span class=${`chip ${state === "finished" ? "good" : state === "running" ? "" : "bad"}`}>${state}</span>
       <span class="muted">${fmtSeconds(run.seconds)}${run.running && run.progress.memory_gb != null ? ` · ${run.progress.memory_gb} GB in use now` : ""}${run.running && run.progress.processes > 1 ? ` · ${run.progress.processes} processes` : ""}</span></div>
+    ${run.followed ? html`<p class="muted">This page did not start this run: it was started from a shell, or before the app was last started.</p>` : null}
     ${now.length ? html`<p>Now: ${now.map((s) => html`<span class="chip">${s.name}${s.iteration ? `, pass ${s.iteration}` : ""}${s.where.filter(Boolean).length ? ` in ${s.where.filter(Boolean).join(", ")}` : ""}</span> `)}</p>` : null}
     ${steps.length ? html`<table class="run-table"><thead><tr><th>step</th><th>status</th><th class="r">seconds</th><th class="r">rows</th><th class="r">peak</th></tr></thead>
       <tbody>${steps.map((s) => html`<tr class=${`run-${s.status}`}><td class="mono">${s.name}${s.iteration ? html` <span class="muted">pass ${s.iteration}</span>` : null}</td>
@@ -794,8 +821,8 @@ function OneRun({ v, open }) {
         <ul class="links">${v.stale.map((s) => html`<li><button onClick=${() => open(`${s.package}:${s.step}`)}>${s.step}</button>
           <span class=${s.own ? "" : "muted"}> ${s.reason}</span></li>`)}
           ${v.gone.map((g) => html`<li class="muted">${g}: no longer in the project</li>`)}</ul>` :
-        html`<div class="fit good">Nothing changed since: the files every step read are as they were.</div>`}
-      <p class="muted small">From <span class="mono">choicegraph status</span>: the specs, coefficients, code and constants each step read. The inputs and skims are not checked.</p>
+        html`<div class="fit good">Nothing changed since: the files and settings of every step are as they were.</div>`}
+      <p class="muted small">From <span class="mono">choicegraph status</span>: the specs, coefficients, code, constants and settings each step ran with. The inputs and skims are not checked.</p>
     </section>
     <section class="card">
       <h2>Summaries</h2>

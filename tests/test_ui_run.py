@@ -7,7 +7,7 @@ import time
 import pytest
 
 from choicegraph.spec import SpecError
-from choicegraph.ui.runner import command, summarise
+from choicegraph.ui.runner import Runner, command, free_name, summarise
 from choicegraph.ui.workspace import Workspace
 from citydata import copy_city
 
@@ -19,6 +19,18 @@ def test_the_command_is_the_one_a_person_would_type(tmp_path):
     for bad in ({"name": "../x"}, {"name": "-x"}, {"memory": "--out /etc"}, {"workers": "2 --no-save"}):
         with pytest.raises(SpecError):
             command(tmp_path, bad)
+
+
+def test_a_saved_run_is_replaced_only_when_the_request_names_it(tmp_path):
+    assert free_name(tmp_path) == "base"
+    for name in ("base", "run-2"):
+        (tmp_path / "runs" / name).mkdir(parents=True)
+    assert free_name(tmp_path) == "run-3" and command(tmp_path, {})[-1] == "run-3"
+    runner = Runner(tmp_path)
+    for args in ({"name": "base"}, {"name": "base", "replace": "run-2"}, {"name": "base", "replace": True}):
+        with pytest.raises(SpecError, match="runs/base holds a saved run"):
+            runner.start(args)
+    assert runner.proc is None
 
 
 def test_progress_lines_from_several_processes_become_one_row_per_step(tmp_path):
@@ -69,9 +81,21 @@ def test_a_run_started_from_the_app_is_saved_and_a_stopped_one_says_so(tmp_path)
     )
     ws.runner.start({"name": "two"})
     wait(lambda s: any(x["status"] == "running" for x in s["progress"]["steps"]))
-    ws.runner.stop()
+    again = Workspace(root).runner  # the app started again: it follows the run, and can stop it
+    st = again.status()
+    assert (
+        st["followed"] and st["running"] and st["name"] == "two" and st["progress"]["steps"][-1]["status"] == "running"
+    )
+    again.stop()
     st = wait(lambda s: not s["running"])
     assert st["status"] == "stopped" and st["progress"]["steps"][-1]["status"] == "stopped"
+    st = again.status()
+    assert st["followed"] and not st["running"] and st["status"] == "stopped"
+    with pytest.raises(SpecError, match="no run is going"):
+        again.stop()
+
+    ws.runner.start({"name": "four", "memory": "lots"})  # refused by the command before it had a folder
+    assert wait(lambda s: not s["running"])["status"] == "failed"
 
     ws.runner.start({"name": "three"})  # killed: it writes no end, and the app says it stopped all the same
     wait(lambda s: any(x["status"] == "running" for x in s["progress"]["steps"]))

@@ -11,8 +11,9 @@
     GET /api/run?name=       one saved run: its steps, its summaries, what an edit made stale (results.py)
     GET /api/compare?base=&scenario=   two saved runs side by side, as `choicegraph compare` (POST: also save them)
     POST /api/edit           one edit of a model's files: {step, file, op, ...} (edits.py); answers the step again
-    POST /api/undo           put back the files of the last edit ({"all": true}: of every edit)
-    POST /api/run            start `choicegraph run` ({name, flow, scenario, memory, workers}); POST /api/stop stops it
+    POST /api/undo           take the last edit back ({"all": true}: every edit); changes made outside the app stay
+    POST /api/run            start `choicegraph run` ({name, flow, scenario, memory, workers}; replace: the name of a
+                             saved run it may replace); POST /api/stop stops it
 
 Every /api request carries the token the command printed (the X-Token header), and its Host header must be this
 server's own address, so another page in the browser can neither read the project nor reach the server through a
@@ -80,6 +81,9 @@ class Handler(BaseHTTPRequestHandler):
     def _json(self, value: object, status: int = HTTPStatus.OK) -> None:
         self._send(status, json.dumps(value, default=str).encode(), "application/json")
 
+    def _knows(self, token: str) -> bool:
+        return secrets.compare_digest(token.encode(errors="replace"), self.server.token.encode())
+
     def _refuse(self, status: int, why: str) -> None:
         self._json({"error": why}, status)
 
@@ -89,7 +93,7 @@ class Handler(BaseHTTPRequestHandler):
         url = urlparse(self.path)
         query = {k: v[-1] for k, v in parse_qs(url.query).items()}
         if url.path == "/":
-            if not secrets.compare_digest(query.get("token", ""), self.server.token):
+            if not self._knows(query.get("token", "")):
                 return self._send(
                     HTTPStatus.FORBIDDEN,
                     b"Open the address choicegraph ui printed: it holds the token.",
@@ -99,7 +103,7 @@ class Handler(BaseHTTPRequestHandler):
         if url.path.startswith("/static/"):
             return self._file(STATIC / url.path[len("/static/") :])
         if url.path.startswith("/api/"):
-            if not secrets.compare_digest(self.headers.get("X-Token", ""), self.server.token):
+            if not self._knows(self.headers.get("X-Token", "")):
                 return self._refuse(HTTPStatus.FORBIDDEN, "no token")
             return self._api(url.path[len("/api/") :], query)
         return self._refuse(HTTPStatus.NOT_FOUND, "not found")
@@ -143,7 +147,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self) -> None:  # noqa: N802 - the base class names it so
         if self.headers.get("Host", "") not in self.server.hosts():
             return self._refuse(HTTPStatus.FORBIDDEN, "unknown host")
-        if not secrets.compare_digest(self.headers.get("X-Token", ""), self.server.token):
+        if not self._knows(self.headers.get("X-Token", "")):
             return self._refuse(HTTPStatus.FORBIDDEN, "no token")
         if self.headers.get("Content-Type", "").split(";")[0].strip() != "application/json":
             return self._refuse(HTTPStatus.UNSUPPORTED_MEDIA_TYPE, "send JSON")

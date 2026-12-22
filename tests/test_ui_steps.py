@@ -179,3 +179,25 @@ def test_in_a_project_that_owns_its_package_a_setting_is_written_there(tmp_path)
     assert (root / "project.yaml").read_text().count("steps:") == 0  # its own list is edited in place
     ws.undo(everything=True)
     assert package.read_text() == before
+
+
+def test_a_step_moved_again_after_others_moved_still_takes_one_line(tmp_path):
+    copy_city(tmp_path / "city")
+    child = tmp_path / "child"
+    child.mkdir()
+    (child / "project.yaml").write_text("name: child\nextends: ../city\n")
+    ws = Workspace(child)
+    for _ in range(3):  # the first step down one place each time: the third move needs its line after the second's
+        want = [s["label"] for s in ws.steps()["steps"]]
+        ws.edit(f"travel:{want[0]}", None, "move_step", {"index": 0, "to": 1})
+        want[0], want[1] = want[1], want[0]
+        assert [s["label"] for s in ws.steps()["steps"]] == want
+    assert (
+        (child / "project.yaml")
+        .read_text()
+        .endswith(
+            "steps:\n  travel.tour_mode: {after: travel.make_tours}\n  travel.make_tours: {after: travel.tour_mode}\n"
+        )
+    )
+    ws.undo(everything=True)
+    assert (child / "project.yaml").read_text() == "name: child\nextends: ../city\n"

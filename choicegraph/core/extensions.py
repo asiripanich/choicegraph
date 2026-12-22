@@ -111,8 +111,10 @@ tour_mode_choice.yaml::
 
 from __future__ import annotations
 
+import functools
 import importlib
 import importlib.metadata
+import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -229,10 +231,17 @@ def joins_blocks(step: Any) -> bool:
     return found is not None and found.join is not None
 
 
+@functools.lru_cache(maxsize=4)
+def _entry_points(path: tuple[str, ...]) -> tuple[importlib.metadata.EntryPoint, ...]:
+    """The packages that installed distributions register. Looking them up reads the metadata of every distribution
+    on sys.path, and reading one project asks for them hundreds of times."""
+    return tuple(importlib.metadata.entry_points(group=GROUP))
+
+
 def installed() -> dict[str, Path]:
     """name -> folder of every installed extension."""
     found: dict[str, Path] = {}
-    for ep in importlib.metadata.entry_points(group=GROUP):
+    for ep in _entry_points(tuple(sys.path)):
         if ep.name in found:
             continue
         try:
@@ -253,7 +262,7 @@ def installed() -> dict[str, Path]:
 def modules() -> dict[str, str]:
     """name -> importable module of every installed extension (entry points, then built-ins)."""
     found: dict[str, str] = {}
-    for ep in importlib.metadata.entry_points(group=GROUP):
+    for ep in _entry_points(tuple(sys.path)):
         found.setdefault(ep.name, ep.value.split(":")[0])
     if _BUILTIN.is_dir():
         for p in sorted(_BUILTIN.iterdir()):

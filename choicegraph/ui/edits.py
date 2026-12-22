@@ -18,7 +18,8 @@ copies only the CSV, a term edit only the spec. From then on the starter's later
 reach the project, and "What this writes" says the file was copied.
 
 `Session` keeps, for each file it has written, what the file held before its first edit, so the app can show every
-change since it started as -/+ lines, undo the last edit, and put every file back.
+change since it started as -/+ lines, undo the last edit, and undo them all. An undo takes back the lines the edit
+changed and no others, so a change made since by hand, or by an agent, stays (files.py).
 """
 
 from __future__ import annotations
@@ -27,12 +28,15 @@ import csv
 import difflib
 import io
 import math
+import re
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import yaml
 
 from ..spec import SpecError, split_terms
+from . import files
 from .model import NOTE, TERM_KEYS, _term_spans
 
 
@@ -48,66 +52,111 @@ class Change:
     copied_from: Path | None = None
 
 
+def change(path: Path, edit: Callable[[str], str]) -> Change:
+    """The change of a file that `edit` makes to its plain text (files.py), with the file's own line ends kept."""
+    text = files.read(path)
+    return Change(path, text, files.as_was(text, edit(files.plain(text))))
+
+
 @dataclass
 class Session:
     """The edits of one app session: what each file held before the first edit, and the undo stack."""
 
     originals: dict[Path, tuple[str | None, Path | None]] = field(default_factory=dict)  # path -> (text, copied from)
-    undo: list[list[tuple[Path, str | None]]] = field(default_factory=list)
+    undo: list[list[Change]] = field(default_factory=list)
     made: dict[Path, list[Path]] = field(default_factory=dict)  # a copy -> the folders made for it, deepest first
 
     def write(self, changes: list[Change]) -> None:
         step = []
         for c in changes:
+            if c.after == c.before:
+                continue
             if c.path not in self.originals:
                 self.originals[c.path] = (c.before, c.copied_from)
-            step.append((c.path, c.before))
             missing = [d for d in c.path.parents if not d.exists()]
             if missing:
                 self.made[c.path] = missing
             c.path.parent.mkdir(parents=True, exist_ok=True)
-            c.path.write_text(c.after, encoding="utf-8")
-        self.undo.append(step)
+            files.write(c.path, c.after)
+            step.append(c)
+        if step:
+            self.undo.append(step)
 
-    def _put_back(self, path: Path, before: str | None) -> None:
-        if before is not None:
-            path.write_text(before, encoding="utf-8")
-            return
-        path.unlink(missing_ok=True)  # a copy this session made, and the folders made for it
-        for folder in self.made.pop(path, []):
+    def _taken_back(self, c: Change) -> str | None:
+        """What the file holds once this edit is out of it: a change made since outside the app stays. None: the
+        file goes (a copy the edit made, with no change of anyone's in it). EditError when the lines the edit wrote
+        were changed since."""
+        now = files.read(c.path) if c.path.exists() else None
+        if now is None and c.before is None:
+            return None
+        start = c.before if c.before is not None else _source(c.copied_from)
+        got = None if now is None else files.put_back(start, c.after, now, apart=c.path.suffix != ".csv")
+        if got is not None and c.path.suffix in (".yaml", ".yml"):
             try:
-                folder.rmdir()
-            except OSError:  # something else is in it now
-                break
+                yaml.safe_load(got)
+            except yaml.YAMLError:
+                got = None
+        if got is None:
+            raise EditError(
+                f"{c.path.name} was {'deleted' if now is None else 'changed'} outside the app since this edit, on the "
+                f"same lines; nothing was undone. Put {c.path} right by hand"
+            )
+        return None if c.before is None and got == start else got
+
+    def _undo(self, step: list[Change]) -> list[Path]:
+        back = [(c, self._taken_back(c)) for c in reversed(step)]  # all of them, before one is written
+        for c, text in back:
+            if text is not None:
+                files.write(c.path, text)
+                continue
+            c.path.unlink(missing_ok=True)  # a copy this session made, and the folders made for it
+            for folder in self.made.pop(c.path, []):
+                try:
+                    folder.rmdir()
+                except OSError:  # something else is in it now
+                    break
+        return [c.path for c in step]
+
+    def _forget(self) -> None:
+        """Files with no edit left to undo are no longer the app's: what they hold now is the person's."""
+        left = {c.path for step in self.undo for c in step}
+        self.originals = {p: v for p, v in self.originals.items() if p in left}
 
     def undo_last(self) -> list[Path]:
         if not self.undo:
             return []
-        step = self.undo.pop()
-        for path, before in reversed(step):
-            self._put_back(path, before)
-        return [p for p, _ in step]
-
-    def undo_all(self) -> list[Path]:
-        for path, (before, _) in self.originals.items():
-            self._put_back(path, before)
-        done = list(self.originals)
-        self.originals.clear()
-        self.undo.clear()
+        done = self._undo(self.undo[-1])
+        self.undo.pop()
+        self._forget()
         return done
+
+    def undo_all(self) -> tuple[list[Path], list[str]]:
+        """Every edit undone, last first: (the files, why any edit could not be). One that could not stays."""
+        done: list[Path] = []
+        kept, why = [], []
+        for step in reversed(self.undo):
+            try:
+                done += self._undo(step)
+            except EditError as exc:
+                kept.append(step)
+                why.append(str(exc))
+        self.undo = kept[::-1]
+        self._forget()
+        return list(dict.fromkeys(done)), list(dict.fromkeys(why))
 
     def changes(self, shown) -> list[dict]:
         """Every file written since the session started, as the lines that changed. shown(path) names a file."""
         out = []
         for path, (before, copied) in self.originals.items():
-            now = path.read_text(encoding="utf-8") if path.exists() else None
+            now = files.read(path) if path.exists() else None
             if now == before:
                 continue
+            start = before if before is not None else _source(copied)
             out.append(
                 {
                     "file": shown(path),
                     "copied_from": None if copied is None else shown(copied),
-                    "lines": diff_lines(before if before is not None else _source(copied), now or ""),
+                    "lines": diff_lines(files.plain(start), files.plain(now or "")),
                     "gone": now is None,
                 }
             )
@@ -116,7 +165,7 @@ class Session:
 
 def _source(copied: Path | None) -> str:
     """What a copy started as: the file it was copied from, so the diff shows only what the edit changed."""
-    return copied.read_text(encoding="utf-8") if copied is not None and copied.exists() else ""
+    return files.read(copied) if copied is not None and copied.exists() else ""
 
 
 def diff_lines(before: str, after: str) -> list[dict]:
@@ -145,7 +194,7 @@ def _check_term(text: str) -> str:
     if not words:
         raise EditError("a term cannot be empty")
     depth = 0
-    for ch in words:
+    for ch in re.sub(r"'[^']*'|\"[^\"]*\"", "", words):  # a bracket inside quoted text is text
         if ch in "([":
             depth += 1
         elif ch in ")]":
@@ -160,16 +209,31 @@ def _check_term(text: str) -> str:
     return words
 
 
-def _item(indent: str, text: str) -> list[str]:
+def _item(indent: str, text: str, comment: str = "") -> list[str]:
     """A list item holding text, at the indent of the list's dashes: `- text`, or a `>-` block when plain YAML would
-    read the text as something else."""
+    read the text as something else. comment: what follows on its first line (`  # why`)."""
     try:
         plain = yaml.safe_load(f"- {text}") == [text]
     except yaml.YAMLError:
         plain = False
     if plain:
-        return [f"{indent}- {text}"]
-    return [f"{indent}- >-", f"{indent}  {text}"]
+        return [f"{indent}- {text}{comment}"]
+    return [f"{indent}- >-{comment}", f"{indent}  {text}"]
+
+
+def _item_comment(lines: list[str], value: object) -> str:
+    """The comment at the end of a list item's text (`- text  # why`, or on the `>-` line of a block), with the
+    space before it; "" when there is none."""
+    block = re.match(r"\s*-\s+[>|][-+0-9]*(\s+#.*)", lines[0])
+    if block:
+        return block.group(1).rstrip()
+    for m in re.finditer(r"\s+#", lines[-1]):
+        try:
+            if yaml.safe_load("".join(lines[:-1]) + lines[-1][: m.start()]) == [value]:
+                return lines[-1][m.start() :].rstrip()
+        except yaml.YAMLError:
+            continue
+    return ""
 
 
 def _indent(line: str) -> str:
@@ -190,7 +254,8 @@ def edit_terms(text: str, op: str, index: int | None, new: str | None, expect: s
         assert index is not None and new is not None
         words = _check_term(new)
         first, last = spans[index]
-        body = [s + "\n" for s in _item(_indent(lines[first - 1]), words)]
+        comment = _item_comment(lines[first - 1 : last], items[index])
+        body = [s + "\n" for s in _item(_indent(lines[first - 1]), words, comment)]
         lines[first - 1 : last] = body
         want[index] = words
     elif op == "add_term":
@@ -235,6 +300,17 @@ def _line(cells: list[str], end: str) -> str:
     return buf.getvalue() + end
 
 
+def _written(line: str, width: int) -> list[str]:
+    """The line's cells as the file writes them, quotes and all, with blank ones up to `width`: joined with commas
+    they are the line again, so changing one cell leaves the others as they were written."""
+    text = line.rstrip("\r\n")
+    cells = next(csv.reader([text]))
+    raw = [m.group(1) for m in re.finditer(r'(?:^|,)("(?:[^"]|"")*"|[^,]*)', text)]
+    if next(csv.reader([",".join(raw)])) != cells or len(raw) != len(cells):  # quotes in odd places
+        raw = [_line([c], "") if c else "" for c in cells]
+    return raw + [""] * (width - len(raw))
+
+
 def _number(value: str) -> str:
     value = value.strip()
     if value == "":
@@ -257,10 +333,9 @@ def _with_column(lines: list[str], header: list[str], column: str) -> tuple[list
         if n > 0 and (not line.strip() or line.lstrip().startswith("#")):
             out.append(line)
             continue
-        cells = next(csv.reader([line.rstrip("\r\n")]))
-        cells += [""] * (len(header) - len(cells))
+        cells = _written(line, len(header))
         cells.insert(at, column if n == 0 else "")
-        out.append(_line(cells, end))
+        out.append(",".join(cells) + end)
     return out, [*header[:at], column, *header[at:]]
 
 
@@ -300,11 +375,10 @@ def edit_rows(text: str, op: str, line: int | None, expect: str | None, values: 
             assert line is not None
             if set(clean) & {"name", "index"}:
                 raise EditError("change a row's values here; to rename it, add a new row and take this one out")
-            cells = next(csv.reader([lines[line - 1].rstrip("\r\n")]))
-            cells += [""] * (len(header) - len(cells))
+            written = _written(lines[line - 1], len(header))
             for c, v in clean.items():
-                cells[header.index(c)] = v
-            lines[line - 1] = _line(cells, end)
+                written[header.index(c)] = _line([v], "") if v else ""
+            lines[line - 1] = ",".join(written) + end
         else:
             name = clean.get("name", "")
             if not name or not name.replace("_", "a").isalnum() or name[0].isdigit():
@@ -341,21 +415,26 @@ def plan_edit(op: str, spec: Path, csv_path: Path | None, pkg, project_root: Pat
     not own it)."""
     if op in TERM_OPS:
         target = spec
-        text = spec.read_text(encoding="utf-8")
-        new = edit_terms(text, op, args.get("index"), args.get("text"), args.get("expect"))
+
+        def edit(text: str) -> str:
+            return edit_terms(text, op, args.get("index"), args.get("text"), args.get("expect"))
+
     elif op in ROW_OPS:
         if csv_path is None:
             raise EditError("the spec names no coefficients file that exists")
         target = csv_path
-        text = csv_path.read_text(encoding="utf-8")
         values = {str(k): str(v) for k, v in (args.get("values") or {}).items()}
-        new = edit_rows(text, op, args.get("line"), args.get("expect"), values)
+
+        def edit(text: str) -> str:
+            return edit_rows(text, op, args.get("line"), args.get("expect"), values)
+
     else:
         raise EditError(f"no edit {op}")
+    made = change(target, edit)
     root = project_root.resolve()
     if target.resolve().is_relative_to(root):
-        return [Change(target, text, new)]
+        return [made]
     copy = own_copy(target, pkg, root)
     if copy.exists():
         raise EditError(f"{copy} exists but the run does not read it; check the package's folders")
-    return [Change(copy, None, new, copied_from=target)]
+    return [Change(copy, None, made.after, copied_from=target)]

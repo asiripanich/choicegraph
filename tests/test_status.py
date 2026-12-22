@@ -66,7 +66,9 @@ def test_a_changed_setting_or_filter_makes_its_step_stale_and_is_named(tmp_path)
     assert stale(proj, folder) == {}  # words do not change what a step does
     package.write_text(text.replace("mode: tour_mode\n", "mode: tour_mode\n      expand: false\n"))
     got = status(folder, proj).stale
-    assert [(s.step, s.reason) for s in got if s.own] == [("od_matrices.demand", "setting changed: expand (true, now false)")]
+    assert [(s.step, s.reason) for s in got if s.own] == [
+        ("od_matrices.demand", "setting changed: expand (true, now false)")
+    ]
 
 
 def test_a_projects_own_copy_of_a_starters_file_is_the_same_file(tmp_path):

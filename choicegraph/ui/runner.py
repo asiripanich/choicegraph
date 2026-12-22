@@ -12,10 +12,17 @@ before it starts. The app keeps no record of its own: what it shows of a run com
 The run's output goes to a file in the temporary folder, not a pipe, so a run goes on when the app is stopped.
 One run at a time from one app (one person, one machine). Stop sends Ctrl-C, so the run writes `stopped` to its
 run.json as it does when stopped in a shell; a run that does not end within STOP_WAIT seconds is terminated.
+
+A run is never replaced by accident: with no name given it takes a free one (`free_name`), and a name that a saved
+run has is refused unless the request says it replaces that run by name.
+
+When the app has no run of its own going, it follows one that is: a run an earlier app started, or a shell. The run's
+run.json holds its process, so the page can show it and stop it.
 """
 
 from __future__ import annotations
 
+import itertools
 import json
 import os
 import signal
@@ -34,10 +41,18 @@ TAIL_BYTES = 64_000
 NAME_CHARS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-")
 
 
+def free_name(root: Path) -> str:
+    """A name no run folder has: base for the first run, then run-2, run-3 ..."""
+    from ..core import runs
+
+    names = itertools.chain(["base"], (f"run-{n}" for n in itertools.count(2)))
+    return next(n for n in names if not runs.run_folder(root, n).exists())
+
+
 def command(root: Path, args: dict) -> list[str]:
     """The `choicegraph run` command for the page's form."""
     cmd = [sys.executable, "-m", "choicegraph", "run", str(root)]
-    name = str(args.get("name") or "").strip() or "base"
+    name = str(args.get("name") or "").strip() or free_name(root)
     if not set(name) <= NAME_CHARS or name[0] in ".-":
         raise SpecError(f"{name!r} is not a run name: letters, digits, _ . and -, not starting with . or -")
     cmd += ["--name", name]  # always named, so the app knows the folder it watches
@@ -111,8 +126,27 @@ def _since(started: object, t: float) -> bool:
         return False
 
 
+def _meta(folder: Path) -> dict:
+    try:
+        meta = json.loads((folder / "run.json").read_text())
+    except (OSError, ValueError):
+        return {}
+    return meta if isinstance(meta, dict) else {}
+
+
+def _is_run(pid: int) -> bool:
+    """Whether the process is a choicegraph run: a number in an old run.json may be another program's by now."""
+    try:
+        out = subprocess.run(  # noqa: S603
+            ["ps", "-p", str(pid), "-o", "command="], capture_output=True, text=True, check=False, timeout=5
+        )
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return "choicegraph" in out.stdout
+
+
 class Runner:
-    """The one run the app started, if any."""
+    """The one run the app started, if any; else one that something else started and still goes."""
 
     def __init__(self, root: Path) -> None:
         self.root = root
@@ -122,6 +156,8 @@ class Runner:
         self.started = 0.0
         self.ended: float | None = None
         self.output: Path | None = None  # what the run prints, until its folder's console.txt is there
+        self.told_to_stop = False
+        self.followed: tuple[str, int] | None = None  # (name, process) of a run the app did not start
         self._lock = threading.Lock()
 
     def running(self) -> bool:
@@ -134,7 +170,12 @@ class Runner:
             if self.running():
                 raise SpecError(f"run {self.name} is still going; stop it first")
             cmd = command(self.root, args)
-            self.name = runs.run_folder(self.root, cmd[cmd.index("--name") + 1]).name
+            folder = runs.run_folder(self.root, cmd[cmd.index("--name") + 1])
+            if folder.exists() and args.get("replace") != folder.name:
+                raise SpecError(
+                    f"runs/{folder.name} holds a saved run; give this one another name, or say it replaces it"
+                )
+            self.name = folder.name
             out = tempfile.NamedTemporaryFile(prefix="choicegraph-ui-run-", suffix=".txt", delete=False)  # noqa: SIM115
             self.output = Path(out.name)
             env = {**os.environ, "PYTHONUNBUFFERED": "1"}
@@ -149,14 +190,17 @@ class Runner:
                     start_new_session=True,  # Ctrl-C in the app's terminal stops the app, not the run
                 )
             self.cmd, self.started, self.ended = cmd, time.time(), None
+            self.told_to_stop, self.followed = False, None
         return self.status()
 
     def console(self) -> list[str]:
         """The last lines the run printed."""
-        if self.output is None:
-            return []
+        return [] if self.output is None else self._tail(self.output)
+
+    @staticmethod
+    def _tail(path: Path) -> list[str]:
         try:
-            with open(self.output, "rb") as f:
+            with open(path, "rb") as f:
                 f.seek(0, os.SEEK_END)
                 f.seek(max(0, f.tell() - TAIL_BYTES))
                 text = f.read().decode("utf-8", errors="replace")
@@ -167,7 +211,8 @@ class Runner:
     def stop(self) -> dict:
         proc = self.proc
         if proc is None or proc.poll() is not None:
-            raise SpecError("no run is going")
+            return self._stop_followed()
+        self.told_to_stop = True
         try:
             os.killpg(proc.pid, signal.SIGINT)
         except (ProcessLookupError, PermissionError, AttributeError):
@@ -182,32 +227,96 @@ class Runner:
         threading.Thread(target=finish, name="choicegraph-ui-stop", daemon=True).start()
         return self.status()
 
-    def status(self) -> dict:
-        """The run the app started: its command, whether it goes, its output, and its steps so far."""
+    def _going(self) -> tuple[str, int] | None:
+        """(name, process) of the newest run of the project that is going, whoever started it."""
         from ..core import runs
 
+        found = []
+        for path in runs.run_folder(self.root, "base").parent.glob("*/run.json"):
+            meta = _meta(path.parent)
+            pid = meta.get("pid")
+            if meta.get("status") == "running" and isinstance(pid, int) and _is_run(pid):
+                found.append((str(meta.get("started")), path.parent.name, pid))
+        return max(found)[1:] if found else None
+
+    def _stop_followed(self) -> dict:
+        now = self._going()
+        if self.followed is None or now != self.followed:
+            raise SpecError("no run is going")
+        pid = now[1]
+        try:
+            if os.getpgid(pid) == pid:  # a run an app started has a group of its own: its processes with it
+                os.killpg(pid, signal.SIGINT)
+            else:
+                os.kill(pid, signal.SIGINT)
+        except OSError as exc:
+            raise SpecError(f"process {pid} could not be stopped: {exc}") from None
+        return self.status()
+
+    def _follow(self) -> dict | None:
+        """The run the app follows without having started it, or None."""
+        from datetime import datetime
+
+        from ..core import runs
+
+        now = self._going()
+        self.followed = now or self.followed  # one that ended stays shown, as the app's own does
+        if self.followed is None:
+            return None
+        name = self.followed[0]
+        folder = runs.run_folder(self.root, name)
+        meta = _meta(folder)
+        seconds = meta.get("seconds")
+        if seconds is None:
+            try:
+                seconds = round(time.time() - datetime.fromisoformat(str(meta.get("started"))).timestamp(), 1)
+            except ValueError:
+                seconds = 0.0
+        status = meta.get("status")
+        return {
+            "started": True,
+            "followed": True,
+            "name": name,
+            "command": None,
+            "running": now is not None,
+            "returncode": None,
+            "seconds": seconds,
+            "status": "stopped" if status == "running" and now is None else status,
+            "console": self._tail(folder / "console.txt"),
+            "progress": summarise(folder / "progress.jsonl", now is not None),
+        }
+
+    def status(self) -> dict:
+        """The run the app started (or follows): its command, whether it goes, its output, and its steps so far."""
+        from ..core import runs
+
+        if not self.running():
+            followed = self._follow()
+            if followed is not None:
+                return followed
         if self.proc is None:
             return {"started": False}
         folder = runs.run_folder(self.root, self.name)
         going = self.running()  # asked before the files are read: what an ended run left there is final
-        meta: dict = {}
-        try:
-            meta = json.loads((folder / "run.json").read_text())
-        except (OSError, ValueError):
-            pass
+        meta = _meta(folder)
         if meta.get("status") == "running" and not going:
             meta["status"] = "stopped"  # the process is gone and wrote no end, as core.runs.list_runs says it
         if self.ended is None and not going:
             self.ended = time.time()
         ours = meta.get("pid") == self.proc.pid or _since(meta.get("started"), self.started)  # not the run it replaces
+        code = None if going else self.proc.poll()
+        status = meta.get("status") if ours else None
+        if status is None and code is not None:  # it ended before it had a folder: refused, or failed as it started
+            status = "finished" if code == 0 else "stopped" if self.told_to_stop or code < 0 else "failed"
         return {
             "started": True,
+            "followed": False,
             "name": folder.name,
             "command": " ".join(["choicegraph", *self.cmd[3:]]),
             "running": going,
-            "returncode": None if going else self.proc.poll(),
+            "returncode": code,
             "seconds": round((self.ended or time.time()) - self.started, 1),
-            "status": meta.get("status") if ours else None,
+            "status": status,
             "console": self.console(),
             "progress": summarise(folder / "progress.jsonl", going) if ours else summarise(Path("")),
         }

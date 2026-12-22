@@ -20,6 +20,7 @@ import yaml
 
 from ..spec import CONSTANT, FUNCTIONS, PARAM
 from ..yaml_lines import key_lines
+from .files import plain, read
 
 TERM_KEYS = ("utilities", "utility")
 KEYWORDS = frozenset({"and", "or", "not", "in", "if", "else", "True", "False", "None", "alt"})
@@ -130,7 +131,7 @@ def _term_spans(text: str, key: str, count: int) -> list[tuple[int, int]]:
 
 def read_rows(path: Path) -> tuple[list[str], list[Row]]:
     """The CSV's value columns (value, then alternatives) and its rows as written."""
-    text = path.read_text(encoding="utf-8")
+    text = plain(read(path))
     reader = csv.reader(io.StringIO(text))
     header = next(reader, [])
     columns = [c for c in header if c not in ("name", "index", NOTE)]
@@ -158,7 +159,7 @@ def read_model(spec: Path, find_coefficients, shown: str) -> ModelView:
     """The spec at `spec` for the editor. find_coefficients(file name) gives the CSV a run reads for it (the
     nearest folder of the package that has it), or None."""
     try:
-        text = spec.read_text(encoding="utf-8")
+        text = plain(read(spec))
         raw = yaml.safe_load(text) or {}
     except (OSError, yaml.YAMLError) as exc:
         return ModelView(shown, str(spec), None, [], None, None, [], [], [], problem=str(exc))
