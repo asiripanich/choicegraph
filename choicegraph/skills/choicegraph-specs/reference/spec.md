@@ -125,8 +125,9 @@ stops the run and says why. `choicegraph lint` notes each used coefficient at or
 
 | case | what happens | written to `<run folder>/` |
 |---|---|---|
-| no available alternative | the run stops and lists the clauses that left nothing | `no_alternative/<model>.parquet` |
+| no available alternative, or every one left has a utility of minus infinity | the run stops and lists the clauses and terms that left nothing | `no_alternative/<model>.parquet` |
 | a blank (NaN) utility on an available alternative | the run stops and names the first blank term | `blank_utilities/<model>.parquet` |
+| a utility of plus infinity on an available alternative | the run stops and names the first infinite term | `infinite_utilities/<model>.parquet` |
 | the spec says `allow_zero_probs: true` | choosers with no available alternative get no choice; the rest choose as before | |
 | `skip_failed_households:` is set | the household is left out from then on, up to the limit | `outputs/skipped_households.parquet` |
 
@@ -139,13 +140,19 @@ clauses that matter most, for example `tt.fits leaves 0 of 190; the other clause
 together leave 6`, with up to five chooser ids and their households. The file holds
 every stranded chooser and clause.
 
+**Minus infinity.** `log(dest.size)` of a size of 0 is minus infinity, which closes that
+zone to the chooser and leaves the others: it works like an availability clause. When it
+closes every zone, the run stops as above and the error names the term. A shadow price
+closes a zone with no supply the same way.
+
 **Blank utilities.** A term that reads a column with no value for a chooser (a null, or
 the log of a negative number) would otherwise become probability 0 and the first
 alternative would be picked. So the error names the model, up to five chooser ids and
 the first term that is blank for them, for example
 `coef_access_to_workplaces * chooser.workplace_location_logsum reads persons.workplace_location_logsum, empty for 434`.
 A blank term of an unavailable alternative is not an error. The file holds every blank
-chooser and term.
+chooser and term. A division by 0 gives a utility of plus infinity, which has no
+probability, and stops the run the same way.
 
 **`allow_zero_probs: true`** does what ActivitySim's does: a trip with no parking zone
 within walking distance parks nowhere. Those choosers are left out of that model's
@@ -156,7 +163,7 @@ skip_failed_households=0.01%` for one run.
 
 - Values: `none` (stop, the default), a number of households (`10`), or a share of the
   households by weight (`0.01%`). On a small test a share rounds to 0, so use a count.
-- A household with a chooser that has no available alternative or blank utilities is
+- A household with a chooser that has no available alternative, or blank or infinite utilities, is
   left out of that step and of every table from then on (its persons, tours, trips and
   the rest).
 - The file holds the household, the model and chooser, the clauses that left nothing,

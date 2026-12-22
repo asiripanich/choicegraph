@@ -5,12 +5,14 @@ chooser fails at least one, the run stops (or skips the household, see skip_fail
 `diagnose` takes the stranded rows only, evaluates each top level `and` clause on its own, and
 counts per row how many alternatives the clause leaves, and how many the other clauses leave
 together, so the clause that does the damage shows: `tt.fits leaves 0 of 190; the other
-clauses together leave 6`.
+clauses together leave 6`. A term that is minus infinity (the log of a size of 0) rules an alternative
+out as a clause does, and is counted as one.
 """
 
 from __future__ import annotations
 
 import ast
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 import numpy as np
@@ -21,6 +23,7 @@ from .spec import AT
 
 if TYPE_CHECKING:
     from .engine import BoundModel
+    from .spec import Term
 
 SHOWN = 5  # clauses in an error message, ids in an error message
 CLAUSE_CHARS = 110
@@ -79,8 +82,8 @@ def clauses(tree: ast.AST) -> list[ast.AST]:
     return [tree]
 
 
-def clause_text(node: ast.AST) -> str:
-    text = ast.unparse(node)
+def clause_text(node: ast.AST | str) -> str:
+    text = node if isinstance(node, str) else ast.unparse(node)
     return text if len(text) <= CLAUSE_CHARS else text[: CLAUSE_CHARS - 3] + "..."
 
 
@@ -112,14 +115,11 @@ def clause_lines(rows: pl.DataFrame) -> str:
 
 
 def diagnose(bound: "BoundModel", stranded: np.ndarray) -> NoAlternative:
-    """The error for the rows of bound that have no available alternative (a boolean mask over
-    its choosers). Only those rows are evaluated again, clause by clause."""
-    from .engine import BoundModel  # the engine imports this module
-
+    """The error for the rows of bound that have no available alternative with a utility above minus
+    infinity (a boolean mask over its choosers). Only those rows are evaluated again, clause by clause."""
     spec = bound.spec
-    unit = bound.unit or spec.choosers
     rows = np.flatnonzero(stranded)
-    sub = BoundModel(bound.compiled, bound.ctx, bound.choosers[rows], build=False, unit=bound.unit)
+    sub = bound._take(rows)
     template = bool(spec.alternatives_from)
     n, J = len(rows), bound.J
     # one (n, J) mask per clause: a named alternative's clause concerns its column only
@@ -137,6 +137,40 @@ def diagnose(bound: "BoundModel", stranded: np.ndarray) -> NoAlternative:
                 mask[:, j] = np.broadcast_to(value, (n,))
             masks.append(mask)
             labels.append((clause_text(node), "" if template else str(alt.name)))
+    if bound.picks is not None:
+        drawn = bound.picks[rows] > 0
+        if not drawn.any(axis=1).all():  # else the sample left something, and its spare places would read as closed
+            masks.append(drawn)
+            labels.append(("the sample drawn", ""))
+    for j, alt in enumerate(spec.alternatives):
+        for term in alt.terms:
+            closed = np.isneginf(_term_value(sub, term, template))
+            if closed.any():
+                mask = np.ones((n, J), dtype=bool)
+                mask[:, slice(None) if template else j] = ~closed
+                masks.append(mask)
+                labels.append(
+                    (f"{clause_text(term.source.split(AT)[0])} above minus infinity", "" if template else str(alt.name))
+                )
+    return _no_alternative(bound, rows, labels, masks)
+
+
+def closed_by_prices(bound: "BoundModel", stranded: np.ndarray, prices: np.ndarray) -> NoAlternative:
+    """The error for the rows of bound whose every alternative with a utility has a shadow price of minus
+    infinity, the price of one with no supply. `prices`: (choosers, alternatives), or one row for all choosers."""
+    assert bound._U0 is not None
+    rows = np.flatnonzero(stranded)
+    price = np.broadcast_to(prices, bound._U0.shape)[rows]
+    masks = [~np.isneginf(price), ~np.isneginf(bound._U0[rows])]
+    labels = [("the shadow price (minus infinity where there is no supply)", ""), ("the utility before it", "")]
+    return _no_alternative(bound, rows, labels, masks)
+
+
+def _no_alternative(
+    bound: "BoundModel", rows: np.ndarray, labels: list[tuple[str, str]], masks: list[np.ndarray]
+) -> NoAlternative:
+    """The error for these rows, from what each clause (its text and its alternative) leaves of the alternatives."""
+    n, J = len(rows), bound.J
     failures = np.zeros((n, J), dtype=np.int16)
     for mask in masks:
         failures += ~mask
@@ -166,7 +200,19 @@ def diagnose(bound: "BoundModel", stranded: np.ndarray) -> NoAlternative:
             )
         )
     table = pl.concat(parts) if parts else pl.DataFrame(schema=parts_schema)
-    return NoAlternative(spec.name, unit, ids, table)
+    return NoAlternative(bound.spec.name, bound.unit or bound.spec.choosers, ids, table)
+
+
+def _term_value(view: "BoundModel", term: "Term", template: bool) -> np.ndarray:
+    """What a term adds to the utilities, its coefficient included: (choosers, alternatives) of a template,
+    (choosers,) of a named alternative."""
+    shape = (view.n, view.J) if template else (view.n,)
+    with np.errstate(all="ignore"):
+        value = np.broadcast_to(np.asarray(view._eval(term.expr.tree, template), dtype=float), shape)
+        if term.coef is None:
+            return value
+        beta = view._coef(term.coef)
+        return value * (beta[:, None] if template else beta)
 
 
 class BlankUtilities(NoAlternative):
@@ -179,6 +225,7 @@ class BlankUtilities(NoAlternative):
 
     folder = "blank_utilities"
     what = "have blank utilities (NaN)"
+    says = "is NaN for {}, though no column it reads is empty"
 
     def lines(self, chooser: int | None = None) -> str:
         rows = self.rows if chooser is None else self.rows.filter(pl.col("id") == chooser)
@@ -195,8 +242,17 @@ class BlankUtilities(NoAlternative):
             if r["reads"]:
                 out.append(f"\n  {r['term']}{who} reads {r['reads']}, empty for {r['rows']}")
             else:
-                out.append(f"\n  {r['term']}{who} is NaN for {r['rows']}, though no column it reads is empty")
+                out.append(f"\n  {r['term']}{who} {self.says.format(r['rows'])}")
         return "".join(out)
+
+
+class InfiniteUtilities(BlankUtilities):
+    """Choosers with a utility of plus infinity (a division by 0, or minus the log of 0) for an available alternative:
+    it has no probability, so it stops a run as a blank utility does."""
+
+    folder = "infinite_utilities"
+    what = "have infinite utilities"
+    says = "is plus infinity for {}"
 
 
 DIAGNOSE_CELLS = 4_000_000  # chooser x alternative cells of one block of the diagnosis
@@ -204,10 +260,13 @@ DIAGNOSE_CELLS = 4_000_000  # chooser x alternative cells of one block of the di
 _BLANK_SCHEMA = {"id": pl.Int64, "term": pl.String, "alternative": pl.String, "reads": pl.String}
 
 
-def diagnose_blank(bound: "BoundModel", blank: np.ndarray) -> BlankUtilities:
-    """The error for the choosers of bound with a blank (NaN) utility (blank: a boolean (choosers,
-    alternatives) mask of the available alternatives whose utility is NaN). Terms are evaluated
-    again, a block of choosers at a time, to find the first term that is blank for each."""
+def diagnose_blank(bound: "BoundModel", blank: np.ndarray, infinite: np.ndarray) -> BlankUtilities:
+    """The error for the choosers of bound with a blank (NaN) utility, or when there are none, with one of
+    plus infinity (boolean (choosers, alternatives) masks of the available alternatives whose utility
+    is NaN, and +inf). Terms are evaluated again, a block of choosers at a time, to find the first term
+    that is blank (or infinite) for each."""
+    error, bad = (BlankUtilities, np.isnan) if blank.any() else (InfiniteUtilities, np.isposinf)
+    blank = blank if error is BlankUtilities else infinite
     spec = bound.spec
     unit = bound.unit or spec.choosers
     n, J = blank.shape
@@ -217,13 +276,17 @@ def diagnose_blank(bound: "BoundModel", blank: np.ndarray) -> BlankUtilities:
         part = blank[lo : lo + block]
         if part.any():
             hi = lo + len(part)
-            parts.append(_blank_terms(bound._rows(lo, hi), part, bound.ids[lo:hi], bool(spec.alternatives_from), unit))
+            view = bound._rows(lo, hi)
+            parts.append(_blank_terms(view, part, bound.ids[lo:hi], bool(spec.alternatives_from), unit, bad))
     table = pl.concat(parts) if parts else pl.DataFrame(schema=_BLANK_SCHEMA)
-    return BlankUtilities(spec.name, unit, bound.ids[blank.any(axis=1)], table)
+    return error(spec.name, unit, bound.ids[blank.any(axis=1)], table)
 
 
-def _blank_terms(view: "BoundModel", blank: np.ndarray, ids: np.ndarray, template: bool, unit: str) -> pl.DataFrame:
-    """The first blank term of each chooser in a block (view: the block's choosers; blank: their cells)."""
+def _blank_terms(
+    view: "BoundModel", blank: np.ndarray, ids: np.ndarray, template: bool, unit: str, bad: Callable
+) -> pl.DataFrame:
+    """The first bad term (np.isnan: blank, np.isposinf: infinite) of each chooser in a block (view: the block's
+    choosers; blank: their cells)."""
     m, J = blank.shape
     shape = (m, J) if template else (m,)
     todo = blank.any(axis=1)
@@ -233,13 +296,8 @@ def _blank_terms(view: "BoundModel", blank: np.ndarray, ids: np.ndarray, templat
         for term in alt.terms:
             if not todo.any():
                 break
-            value = np.broadcast_to(np.asarray(view._eval(term.expr.tree, template), dtype=float), shape)
-            empty = np.isnan(value)
-            beta_bad = None
-            if term.coef is not None:
-                beta_bad = np.isnan(view._coef(term.coef))
-                empty = empty | (beta_bad[:, None] if template else beta_bad)
-            hit = empty & cells
+            beta_bad = None if term.coef is None else np.isnan(view._coef(term.coef))
+            hit = bad(_term_value(view, term, template)) & cells
             hit = (hit.any(axis=1) if template else hit) & todo
             if not hit.any():
                 continue
