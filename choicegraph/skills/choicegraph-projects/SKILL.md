@@ -26,8 +26,12 @@ Read a reference page when you need its rules, not all of them first:
    command's last line says the next step. To change one model of an extending project, copy that model's
    `.yaml` and `.csv` into the project's own `packages/NAME/models/` (a file there replaces the parent's;
    the `choicegraph-specs` skill, if installed, says how to edit a spec). To change one step's settings
-   (its `with:`, say), never copy `package.yaml`: write `steps:` in `project.yaml`, by `<package>.<step>`,
-   for example `steps: {activitysim.school_location: {with: {shadow_pricing: null}}}` (null takes a setting out).
+   (its `with:`, say), take a step out, move it or add one, never copy `package.yaml`: write `steps:` in
+   `project.yaml`, by `<package>.<step>`, for example
+   `steps: {activitysim.school_location: {with: {shadow_pricing: null}}}` (null takes a setting out),
+   `activitysim.free_parking: null` (takes the step out), `activitysim.cdap: {after: activitysim.auto_ownership}`
+   (moves it; also `before:`, `first_in: <package>.<stage>`), or a new name with `use:`/`python:`/`model:` and a
+   place (adds a step).
 2. **Bring the data.** Put the files in `inputs/` (the default `data_dir` option), or name their folder
    with `--option data_dir=FOLDER`. `inputs:` in `project.yaml` says which file fills which table
    and how its columns are renamed (`reference/inputs.md`). Never invent a table or column name:

@@ -140,6 +140,9 @@ the shifts are the scenario work_modes (scenarios/work_modes.yaml): `choicegraph
 
 A gap is counted in tolerances: 1.00 is the edge, and under 1 is inside.
 
+The files are checked before anything is replaced: a mistake in one of them leaves the result of an earlier
+calibration of the same name as it was.
+
 ### 4. Look at what it did
 
 `runs/work_modes/` is an ordinary saved run, a full run with the shifts that were kept.
@@ -151,7 +154,7 @@ A gap is counted in tolerances: 1.00 is the edge, and under 1 is inside.
 | `shifts.csv` | each shift: its value, its limits, whether it ended at a limit, how many cells it moves |
 | `cells.csv` | each cell: model, file, name, index, alternative, value before and after |
 | `parameters.csv` | the parameter table lint writes: each cell with its bounds, group, linked targets and `link:` rows |
-| `targets.csv` | each target row: target, tolerance, value and gap before and after, inside or not, fitted or only reported |
+| `targets.csv` | each target row: target, tolerance, value and gap before and after, inside or not, fitted or only reported, and the value the saved run drew |
 | `passes.csv` | each pass: rows inside, the furthest gap, seconds, and the model calls of its solve |
 | `sensitivity.csv` | what one unit of each shift does to each target row, as the solve last had it (`newton` only) |
 | `watch/<summary>.csv` | each watched summary before and after, as the full runs drew it |
@@ -173,7 +176,8 @@ scenarios/work_modes.yaml taken away: the project itself is calibrated now
 ```
 
 `--accept` runs nothing. It edits each cell where it stands in the CSV and leaves every other character of
-the file as it was. It refuses when a cell no longer holds the value the calibration started from. A file
+the file as it was, its line ends and comments too. It refuses when a cell no longer holds the value the
+calibration started from, and when `--name` gives another run than the one the scenario came from. A file
 that belongs to an extension or to a project this one `extends:` is first copied into the project, where a
 project's own files go, so the parent is never edited.
 
@@ -512,13 +516,33 @@ also `atwork_subtour_mode_choice`).
 ### Where a pass stops
 
 A pass starts at the first step that reads a coefficients file the shifts change. It stops after the last
-model a fitted target is worked out from, and the steps after that are not run. `run: {through: MODEL}` names
-a later step to stop after instead; a step before the last model a target needs is an error.
+step a fitted target needs, and the steps after that are not run. That step is the last model the target is
+worked out from, or a [later step that changes its choice](#when-a-later-step-changes-the-choice).
+`run: {through: MODEL}` names a later step to stop after instead; an earlier one is an error.
 
 When the passes are done, the pass that is kept runs on to the end of the run, and that full run is the one
 saved. So the steps after the stop run once, however many passes there were. Two things make the first pass
 run to the end too, because they are read from a full run of the project as it was: `watch:`, and a target
 with `objective: false`.
+
+### When a later step changes the choice
+
+School escorting runs after tour mode choice and gives an escorted child the mode of the parent's tour. A
+target of school tour modes is about the modes the run ends with, not about the ones the model chose. So a
+pass runs on past such a step, and lint says so:
+
+```text
+note: school_modes: school_escort_tour_modes changes tours.tour_mode after tour_mode_choice. A pass runs past it, what it changed is counted in, and the rows it changed answer no shift
+```
+
+The value fitted is then the expected one of the model's probabilities, plus what the step changed in the pass.
+
+choicegraph finds these steps by the columns each step says it writes. When a step may change more of what the
+summary reads than the choice (it writes the whole table, or a column of the summary's `where:`), the rows it
+changed cannot be told apart. The target then follows the run: the drawn values are fitted, as they are for
+[shadow pricing by simulation](#limitations). A Python step that changes a column it does not list under
+`writes:` is found at the end, when the saved run is further from the fitted values than drawing noise
+explains: the calibration prints a warning that names the rows.
 
 ### Methods
 
@@ -547,7 +571,7 @@ A file can keep a block for each method and switch `use:`. An option of a block 
 
 | `newton:` option | unless given | what it says |
 | --- | --- | --- |
-| `max_calls` | 60 | model calls a solve may make |
+| `max_calls` | 60 | model calls the moves of a solve may take, after the one call for each shift that measures what it does |
 
 | `log_ratio:` option | unless given | what it says |
 | --- | --- | --- |
@@ -698,6 +722,8 @@ tours' modes, took 116 s before and 122 s now. A calibration that needs more pas
   needs more passes and ends less exactly: the joint example with it on took 6 passes and ended with 25 of 26
   rows inside (165 s). The other methods are computed with the prices the run settled on; they have not been
   measured.
+- **A choice that a later step changes** needs more passes, and may have rows no shift can reach: the rows the
+  step changed keep the value it gave them. On 5,000 households, school tour modes with escorting took 5 passes.
 - **Expected, not drawn.** The calibration brings the expected summaries to the targets. The saved run's drawn
   values differ by drawing noise, which is large on a small sample; the `noise` column of
   `outputs/<package>/targets/` says how large for a share.

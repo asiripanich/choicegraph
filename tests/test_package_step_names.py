@@ -181,7 +181,9 @@ def test_a_project_that_replaces_a_spec_keeps_its_parents_step_settings(tmp_path
 )
 def test_a_step_block_nothing_reads_is_an_error(tmp_path, step, file):
     text = "step: {with: {shadow_pricing: {method: simulation}}}\nmodel: m\n"
-    with pytest.raises(SpecError, match=rf"models/{file}.yaml: its step: block is read only for a step listed by"):
+    with pytest.raises(
+        SpecError, match=rf"models/{file}.yaml: its step: block is read only for a step package.yaml lists by its name"
+    ):
         load_package(_package(tmp_path, step, {file: text}))
 
 
