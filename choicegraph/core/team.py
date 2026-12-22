@@ -28,13 +28,13 @@ import multiprocessing as mp
 import os
 import tempfile
 from collections.abc import Iterator
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field, replace
 from multiprocessing.connection import Connection, wait
 from pathlib import Path
 
 from .. import _cores
-from . import failure
+from . import failure, runlog
 from typing import TYPE_CHECKING, Any, Callable
 
 if TYPE_CHECKING:
@@ -216,6 +216,7 @@ PLACE = "place"  # job.extra: the phase the processes run (shared phase; pass 2,
 LOG = "log"  # job.extra: the run's run.log (core.runlog); None when the run is not saved
 STEPS = "steps"  # job.extra: the steps each process of the phase runs
 VERBOSE = "verbose"  # job.extra: a line for every step on the console
+LIVE = "live"  # job.extra: the hub draws a screen, so what a process prints goes to it, to put above
 
 
 def place_of(job: Job, rank: int = 0, size: int = 1) -> str:
@@ -230,7 +231,7 @@ def _short(job: Job) -> str:
 
 def for_board(job: Job, board: Board, **extra: Any) -> Job:
     """The job as the processes of the board's phase get it."""
-    return replace(job, extra={**job.extra, STEPS: board.steps, VERBOSE: board.verbose, **extra})
+    return replace(job, extra={**job.extra, STEPS: board.steps, VERBOSE: board.verbose, LIVE: board.live, **extra})
 
 
 @contextmanager
@@ -239,17 +240,19 @@ def reporting(conn: Connection, job: Job, place: str, who: str | None) -> Iterat
     starts, and its error goes to the hub, with what is known of where it was raised, in place of being raised.
     who: what heads the lines this process prints of its steps (board.Lines); None: another process says them."""
     from .board import Lines
-    from .runlog import logged, phase, terminal
+    from .runlog import Sent, logged, phase, terminal
 
     path = job.extra.get(LOG)
-    verbose = bool(job.extra.get(VERBOSE))
-    lines = None if who is None or job.quiet else Lines(terminal(), who, job.extra.get(STEPS), verbose)
+    verbose, live = bool(job.extra.get(VERBOSE)), bool(job.extra.get(LIVE))
+    lines = None if who is None or job.quiet or live else Lines(terminal(), who, job.extra.get(STEPS), verbose)
+    sent = Sent(lambda text: conn.send(("print", "", text)))
 
     def tell(at: At | None) -> None:
+        sent.flush()
         conn.send(("at", "", at))
 
     try:
-        with logged(path), phase(place, path, tell, lines):
+        with sent if live else nullcontext(), logged(path), phase(place, path, tell, lines):
             yield
     except BaseException as exc:  # noqa: BLE001 - reported to the hub, which raises it
         try:
@@ -305,6 +308,8 @@ def run_alone(
                 at = value
                 if board is not None:
                     board.tell("", at)
+            elif op == "print":
+                runlog.above(value)
             elif op == "failed":
                 raise failure.unpacked(what, value)
             else:
@@ -396,6 +401,8 @@ def _serve(conns: list[Connection], procs, places: list[str], board: Board | Non
                 at[rank] = value
                 if board is not None:
                     board.tell(f"process {rank + 1}", value)
+            elif op == "print":
+                runlog.above(value)
             elif op == "failed":
                 _stop_all(conns, alive - {rank}, f"process {rank} stopped")
                 raise failure.unpacked(what, value)

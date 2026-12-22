@@ -37,7 +37,7 @@ def test_a_process_says_a_long_step_and_with_verbose_every_step():
 def test_the_heartbeat_says_the_blocks_done_and_the_step_and_chunk_of_each_that_runs(capsys):
     board = Board()
     board.phase("blocks", 42)
-    board.blocks = (4, 16)
+    board.phase_now.blocks = (4, 16)
     at = At("p", "trip_mode_choice", 30, 46, time.time() - 93)
     board.tell("b10", at._replace(name="a", began=time.time()))
     for _ in range(23):
@@ -60,9 +60,10 @@ def test_the_heartbeat_says_the_blocks_done_and_the_step_and_chunk_of_each_that_
 def test_the_heartbeat_comes_every_so_many_seconds_and_never_with_zero_or_quiet(capsys):
     for show, every, said in ((True, 0.02, True), (True, 0, False), (False, 0.02, False)):
         board = Board(show=show, every=every)
-        board.start()
-        time.sleep(0.15)
-        board.stop()
+        with board:
+            board.phase("blocks")
+            capsys.readouterr()
+            time.sleep(0.15)
         assert bool(capsys.readouterr().out) == said
 
 
@@ -78,13 +79,9 @@ def test_a_detail_goes_to_the_log_alone_also_before_the_log_is_open(tmp_path, ca
 
 
 def test_the_time_left_counts_the_blocks_that_wait_and_what_is_left_of_those_that_run():
-    assert (
-        _left([120.0], 4, [60.0, 60.0], 2) == "; the other blocks need about 5m"
-    )  # 4 x 2 min and 2 x 1 min, over 2 at once
-    assert (
-        _left([120.0], 0, [0.0, 110.0], 4) == "; the other blocks need about 2m"
-    )  # no sooner than the slowest that runs
-    assert _left([120.0], 0, [115.0], 2) == "" and _left([120.0], 0, [], 2) == ""
+    assert _left([120.0], 4, [60.0, 60.0], 2) == 300  # 4 x 2 min and 2 x 1 min, over 2 at once
+    assert _left([120.0], 0, [0.0, 110.0], 4) == 120  # no sooner than the slowest that runs
+    assert _left([120.0], 0, [130.0], 2) == 0 and _left([120.0], 0, [], 2) == 0
 
 
 @pytest.mark.slow

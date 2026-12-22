@@ -2,10 +2,10 @@
   <defs><marker id="cg-codehead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
   <rect class="cg-box" x="40" y="20" width="680" height="56" rx="10"/>
   <text class="cg-name" x="54" y="45">Command line and Python API</text>
-  <text class="cg-sub" x="54" y="65">cli.py: lint, graph, compile, run, explain   ·   cg.open, cg.model, cg.resume</text>
+  <text class="cg-sub" x="54" y="65">cli.py: lint, graph, compile, run, explain   ·   cg.run, cg.open, cg.model, cg.resume</text>
   <rect class="cg-cmd" x="40" y="112" width="680" height="72" rx="10"/>
   <text class="cg-name" x="54" y="137">Project: core/project.py</text>
-  <text class="cg-sub" x="54" y="157">reads project.yaml and packages (core/decl.py, extensions.py), runs steps in order,</text>
+  <text class="cg-sub" x="54" y="157">reads project.yaml and packages (project_decl.py, decl.py), runs steps in order (runplan.py, steps.py),</text>
   <text class="cg-sub" x="54" y="173">loops demand and supply, writes checkpoints (core/checkpoints.py), reports each step</text>
   <rect class="cg-box" x="40" y="220" width="216" height="136" rx="10"/>
   <text class="cg-name" x="54" y="245">Specs to kernels</text>
@@ -40,7 +40,7 @@
   <text class="cg-sub" x="286" y="469">core/matrices.py: OD trips</text>
   <rect class="cg-box" x="504" y="392" width="216" height="104" rx="10"/>
   <text class="cg-name" x="518" y="417">Skim store</text>
-  <text class="cg-sub" x="518" y="437">skimstore.py: mapped .npy</text>
+  <text class="cg-sub" x="518" y="437">skimstore.py: mapped skims.bin</text>
   <text class="cg-sub" x="518" y="453">core/catalog.py: which version</text>
   <text class="cg-sub" x="518" y="469">twozone.py: small zones</text>
   <path class="cg-arrow" d="M380,76 L380,110" marker-end="url(#cg-codehead)"/>

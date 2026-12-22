@@ -108,10 +108,11 @@ names cuts the network to the zones the run has (all 1,454 here, so it keeps all
 :start-at: "def region_links"
 ```
 
-**`packages/activitysim/package.yaml`** is the starter project's but for the shadow pricing of the two
-location models (see the end of this page): every model from accessibility to trip mode
-choice, 45 steps in their stages, the long-term choices among them (where people work and
-study, how many cars they own and what type). It knows nothing of roads.
+**The demand models** are the `activitysim` package of the starter project `activitysim/mtc`, which `examples/mtc_small`
+extends, so this example has no file of its own for them: 41 steps from accessibility to trip mode choice, the long-term
+choices among them (where people work and study, how many cars they own and what type), and 4 that write the outputs.
+`steps:` in `project.yaml` takes the shadow pricing out of the two location models (see the end of this page). The
+package knows nothing of roads.
 
 **`packages/aequilibrae/package.yaml`** is the supply side, a package of its own. Its first step
 puts the empty roads' times and distances into the skims, so that every model reads skims of
@@ -209,8 +210,8 @@ $ uv run choicegraph run WORK/project --out WORK/run
 :class: cg-tall
 ```
 
-Each step prints its time and memory as it ends (the middle passes are left out
-here; [more on these rows](cli.md#run)). `run` lints first and stops if lint finds a problem. `--out` saves the run
+This is what a file or a pipe gets: each step's time and memory as it ends (the middle passes are left out
+here). On a terminal you see [one screen](cli.md#run) instead, and these rows go to `run.log`. `run` lints first and stops if lint finds a problem. `--out` saves the run
 to that folder (`--name` saves it to `runs/NAME` in the project instead, `--no-save` keeps nothing): the world, the
 choice log and the project's [summaries](models/summaries.md), so you can query them later.
 
@@ -317,6 +318,7 @@ choices with its probability, and the terms of the utility that pulled hardest:
 :language: console
 ```
 
+Another household can be asked about too: `explain` then works its reasons out from the saved run and says so.
 [The choice log](concepts/choice-log.md#explain) says how to read the reasons.
 
 ## The same in Python
@@ -351,9 +353,10 @@ seconds); the pages of the guide that show its YAML say so.
 ## The small version
 
 `examples/mtc_small` is the same project on ActivitySim's prototype_mtc example: 25 zones of downtown San Francisco and
-5,000 households, with the traffic scaled up by 120 to load its roads. It needs no download beyond ActivitySim's own
-4.7 MB of data, takes under a minute on 4 cores and peaks under 1 GB, and settles in three passes. It shows that the
-parts fit and that times and trips answer each other; it says nothing about San Francisco. Its
+5,000 households, with the traffic scaled up by 120 to load its roads. It downloads ActivitySim's own
+4.7 MB of data and 14 MB for the roads and transit lines, takes about three minutes on 4 cores once its kernels are
+compiled, peaks just over 1 GB, and settles in three passes. Unlike the region's run it also assigns transit riders. It
+shows that the parts fit and that times and trips answer each other; it says nothing about San Francisco. Its
 [README](https://github.com/asiripanich/choicegraph/tree/main/examples/mtc_small) has the commands, and
 [Examples](examples.md#mtc_small) its expected output. `examples/mtc_region` extends it, so a change to the loop
 example is a change to this one.

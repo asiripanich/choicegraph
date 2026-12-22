@@ -136,9 +136,10 @@ times inside a demand and supply loop. It names each skim under `writes:` and
 writes them into a **skim version**:
 
 ```yaml
-  - python: assign.roads
-    reads: [links]
-    writes: [skims.CAR_TIME, skims.CAR_DIST]
+# packages/travel/models/roads.yaml, the settings of the step `roads`
+python: assign.roads
+reads: [links]
+writes: [skims.CAR_TIME, skims.CAR_DIST]
 ```
 
 ```python

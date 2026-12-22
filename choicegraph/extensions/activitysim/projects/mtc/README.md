@@ -29,18 +29,19 @@ choicegraph run . --sample 1000
 
 The first run makes a float32 skim store from `skims.omx` in `inputs/skims/`. The data goes in `inputs/` of your project, or name its folder with `--inputs FOLDER` (`inputs:` in `local.yaml` keeps it).
 
-Two steps are ActivitySim's write_trip_matrices: trips by mode and
-period in `matrices/trips_<period>.omx` under the run's folder (`choicegraph run
-... --out runs/base` keeps it), with `models/trip_matrices.yaml` naming the matrices.
+What the run makes is in `runs/base/outputs/activitysim/` (`--name` names another run).
 
-The last step is ActivitySim's write_tables (`use: activitysim.write_tables`): `final_households`, `final_persons`,
-`final_tours`, `final_trips`, `final_joint_tour_participants`, `final_land_use` and `final_accessibility` in
-`outputs/activitysim/`, with ActivitySim's column names and order (`models/write_tables.yaml`; links are written `<link>_id`).
-Left out: `sample_rate`, `tdd`, `destination_logsum` and the tours' `origin`. The run writes them only because the step is
-in its `run:`: drop the step to write none. docs/extensions/activitysim/final-tables.md has the rest.
+Two steps are ActivitySim's write_trip_matrices: trips by mode and
+period in `trips_<period>.omx` there, with `models/trip_matrices.yaml` naming the matrices.
+
+The last step, `write_tables`, is ActivitySim's: `final_households`, `final_persons`, `final_vehicles`,
+`final_tours`, `final_trips`, `final_joint_tour_participants`, `final_escort_bundles`, `final_land_use` and
+`final_accessibility`, with ActivitySim's column names and order (`models/write_tables.yaml`; links are written `<link>_id`).
+Left out: `sample_rate`, `tdd`, `destination_logsum` and the tours' `origin`. `steps: {write_tables: null}` in
+project.yaml writes none. docs/extensions/activitysim/final-tables.md has the rest.
 
 `models/summaries.yaml` is ActivitySim's summarize: the same 24 outputs, under the same
-names, in `summaries/<name>.csv` under the run's folder. ActivitySim's own
+names, in `summaries/<name>.csv` beside them. ActivitySim's own
 expressions, applied to one run's trips, give the same numbers.
 
 ## Checked against ActivitySim 1.6.0

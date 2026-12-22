@@ -28,6 +28,7 @@ lasts the run (step.attach).
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 
 import polars as pl
@@ -110,48 +111,57 @@ class Contract:
 
 def contract(decl: Declarations, step: StepDecl, where: str) -> tuple[Contract, list[str]]:
     """The step's contract and the problems with its names (empty when they all fit)."""
-    problems: list[str] = []
     label = f"{where} {step.label}" + (f" then {step.options['then']}" if step.kind == "model" else "")
-    reads: set[str] = set()
+    named = (step.options.get("reads") or [], step.options.get("writes") or [])
+    return parse(decl, step.package, label, *named, skims=step.kind == "python")
+
+
+def parse(
+    decl: Declarations, package: str, label: str, reads: Sequence[str], writes: Sequence[str], skims: bool = False
+) -> tuple[Contract, list[str]]:
+    """What names under reads: and writes: stand for, and the problems with them (label: whose names they are).
+    skims: whether it may write skims, as a python step may."""
+    problems: list[str] = []
+    whole: set[str] = set()  # tables, measures, log and matrices
     named: dict[str, set[str]] = {}  # table -> the columns named under reads:
-    for name in step.options.get("reads") or []:
+    for name in reads:
         head, _, rest = name.partition(".")
         if name == LOG or name in decl.entities or name in decl.measures:
-            reads.add(name)
+            whole.add(name)
         elif head in decl.entities and rest and "." not in rest:
             named.setdefault(head, set()).add(rest)
         elif head == OD_MATRICES:
             if not any(st.kind == OD_MATRICES and st.target == rest for p in decl.packages.values() for st in p.steps):
                 problems.append(f"{label}: reads {name}, but no od_matrices step is named {rest!r}")
-            reads.add(name)
+            whole.add(name)
         else:
             problems.append(
                 f"{label}: reads {name!r}, which is not a table, a table.column, a declared measure, "
                 f"od_matrices.NAME or log"
             )
     # a table named whole is read whole, whatever columns are named besides
-    read_columns = {t: frozenset(c) for t, c in named.items() if t not in reads}
-    reads |= named.keys()
+    read_columns = {t: frozenset(c) for t, c in named.items() if t not in whole}
+    whole |= named.keys()
     rows: set[str] = set()
     columns: dict[str, set[str]] = {}
     links: set[str] = set()
     measures: set[str] = set()
     log = False
-    skims: set[str] = set()
-    for name in step.options.get("writes") or []:
+    made: set[str] = set()  # skims
+    for name in writes:
         head, dot, rest = name.partition(".")
         if name == LOG:
             log = True
         elif head == SKIMS:
             if not rest or "." in rest:
                 problems.append(f"{label}: writes {name!r}; a skim is written as skims.NAME")
-            elif step.kind != "python":
+            elif not skims:
                 problems.append(f"{label}: writes {name}, but only a python step writes skims")
-            skims.add(rest)
+            made.add(rest)
         elif not dot and name in decl.entities:
             rows.add(name)
         elif name in decl.measures:
-            if head != step.package:
+            if head != package:
                 problems.append(f"{label}: writes measure {name}, but a package publishes only its own measures")
             measures.add(name)
         elif name in decl.links:
@@ -167,14 +177,14 @@ def contract(decl: Declarations, step: StepDecl, where: str) -> tuple[Contract, 
     return (
         Contract(
             label,
-            frozenset(reads),
+            frozenset(whole),
             read_columns,
             frozenset(rows),
             {t: frozenset(c) for t, c in columns.items()},
             frozenset(links),
             frozenset(measures),
             log,
-            frozenset(skims),
+            frozenset(made),
         ),
         problems,
     )

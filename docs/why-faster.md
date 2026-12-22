@@ -283,8 +283,6 @@ settle. Nothing is held for earlier states. This has not been measured on its ow
   skims, and it takes ActivitySim's specs unchanged, which is its strength. choicegraph
   designed its specs and kernels together, which is why it can compile faster, and it pays for
   that by being a new format. `choicegraph import activitysim` converts a spec folder.
-- **Not measured yet:** ActivitySim on the whole MTC region; a run with the road assignment
-  loop on the whole region; the whole-region figures once the change to writing the final
-  tables is in; how much of each gain belongs to which choice (the rows above measure one
-  change against the version before it, and the totals come from all of them together); and a
-  release benchmark on a laptop.
+- **Not measured yet:** a run with the road assignment loop on the whole region, ActivitySim on the whole region with
+  shadow pricing on, and how much of each gain belongs to which choice (the rows above measure one change against the
+  version before it, and the totals come from all of them together).

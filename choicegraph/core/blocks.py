@@ -511,9 +511,8 @@ def run(
     name: str | None = None,
     options: dict | None = None,
     quiet: bool = False,
-    verbose: bool = False,
+    board: Board | None = None,
     flow: str | None = None,
-    heartbeat: float | None = None,
     scenario: str | None = None,
     seed: int | None = None,
     warm=None,
@@ -549,12 +548,11 @@ def run(
             "warm_prices": warm_prices,  # and its shadow prices from the base run's (core.warm.base_prices)
         },
     )
-    board = Board(show=not quiet, verbose=verbose, every=heartbeat)
+    board = board or Board(show=not quiet)
     t0 = time.perf_counter()
     seconds: dict = {}
     peaks: dict = {}
     specs = hand_over_specs(job)  # every block starts with what this process parsed and compiled
-    board.start()
     try:
         if plan.loop is not None:  # the loop runs in passes
             from .passes import run_passes
@@ -609,7 +607,6 @@ def run(
             shared_procs=procs,
         )
     finally:
-        board.stop()
         if specs is not None:
             specs.unlink(missing_ok=True)
         if scratch:
@@ -707,7 +704,8 @@ def run_blocks(blocks: int, at_once: int, job: Job, board: Board, label: str = "
     alive: dict[int, tuple[Any, Connection, float]] = {}
     at: dict[int, At | None] = {}  # the step each block is in
     job = for_board(job, board, **{PLACE: label})
-    board.blocks = (0, blocks)
+    assert board.phase_now is not None
+    board.phase_now.blocks = (0, blocks)
     took: list[float] = []  # seconds, of the blocks that ended
     results: dict[int, dict] = {}
     try:
@@ -739,6 +737,9 @@ def run_blocks(blocks: int, at_once: int, job: Job, board: Board, label: str = "
                     at[rank] = value
                     board.tell(f"b{rank + 1}", value)
                     continue
+                if op == "print":
+                    runlog.above(value)
+                    continue
                 if op == "done":
                     results[rank] = value
                     del alive[rank]
@@ -746,12 +747,14 @@ def run_blocks(blocks: int, at_once: int, job: Job, board: Board, label: str = "
                     peak = value["peak"]
                     took.append(time.perf_counter() - began)
                     board.gone(f"b{rank + 1}")
-                    board.blocks = (len(results), blocks)
+                    board.phase_now.blocks = (len(results), blocks)
                     running = [time.perf_counter() - b for _, _, b in alive.values()]
+                    left = _left(took, len(waiting), running, at_once)
+                    board.phase_now.due = time.perf_counter() + left
                     board.say(
                         f"{label}block {rank + 1} of {blocks} done in {took[-1]:.1f} s"
                         + ("" if peak is None else f", {peak / 1e9:.2f} GB peak")
-                        + _left(took, len(waiting), running, at_once)
+                        + (f"; the other blocks need about {round(left / 60)}m" if left >= 60 else "")
                     )
                 elif op == "failed":
                     _stop_blocks(alive, rank)
@@ -772,13 +775,13 @@ def run_blocks(blocks: int, at_once: int, job: Job, board: Board, label: str = "
     return [results[r] for r in range(blocks)]
 
 
-def _left(took: list[float], waiting: int, running: list[float], at_once: int) -> str:
-    """; the other blocks need about 4m: what the blocks that ended took, for those that wait and what is left of those that run."""
+def _left(took: list[float], waiting: int, running: list[float], at_once: int) -> float:
+    """The seconds until every block is done: what the blocks that ended took, for those that wait and what is left of
+    those that run."""
     if not waiting and not running:
-        return ""
+        return 0.0
     each = sum(took) / len(took)
-    seconds = max((waiting * each + sum(max(each - r, 0) for r in running)) / at_once, *(each - r for r in running), 0)
-    return f"; the other blocks need about {round(seconds / 60)}m" if seconds >= 60 else ""
+    return max((waiting * each + sum(max(each - r, 0) for r in running)) / at_once, *(each - r for r in running), 0)
 
 
 def _stop_blocks(alive: dict, failed: int) -> None:

@@ -55,7 +55,6 @@ from .choice import (
     ExtensionModel,
     compile_any,
     overlay_constants,
-    load_model,
     noting_all_at_once,
 )
 from . import resume as saved_resume
@@ -73,7 +72,6 @@ from .decl import (
 )
 from .constants import Constants
 from .warm import WarmStart
-from .extensions import find_kind
 from ..yaml_lines import at_file
 from .checks import check_inputs, check_needed
 from .inputs import load_inputs
@@ -877,26 +875,18 @@ class Project:
         makers = self._key_makers.get(entity)
         if makers is None:
             makers = self._key_makers[entity] = [
-                st for name in self.packages for st in self.declarations.packages[name].steps if self._adds(st, entity)
+                st
+                for name in self.packages
+                for st in self.declarations.packages[name].steps
+                if entity in st.adds(self.declarations)
             ]
         for digit, st in enumerate(makers):
             if st is step:
                 return digit
         raise SpecError(
             f"{step.package}.{step.label}: makes keys for {entity!r}, but does not say it adds its rows: a python "
-            f"step names {entity} under writes:, and a model kind's writes() returns {{{entity!r}: ['*']}}"
+            f"step names {entity} under writes:, and a model kind in what its writes() returns"
         )
-
-    def _adds(self, step: StepDecl, entity: str) -> bool:
-        """Whether the step may add rows of the entity, from its writes: or its kind."""
-        if isinstance(step, PythonStep) or "then" in step.options:
-            if entity in contract(self.declarations, step, "")[0].rows:
-                return True
-        if isinstance(step, ModelStep) and "kind" in step.options:
-            kind = find_kind(step.options["kind"])  # a kind that fails is an error here, not "adds nothing"
-            wrote = kind.touches("writes", load_model(step.target), step.options.get("with") or {})
-            return "*" in (wrote.get(entity) or [])
-        return False
 
     def contract(self, step: StepDecl) -> Contract:
         """What a python step or a then: hook may touch, from its reads: and writes:."""

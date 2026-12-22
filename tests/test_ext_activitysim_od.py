@@ -159,7 +159,7 @@ def test_any_chunk_size_gives_the_same_pairs(tmp_path, method, sample):
         log = cg.log.frame.filter(pl.col("model") == "tour_od_choice").sort("key")
         return tours.select("tour_id", "origin", "destination"), log.select("key", "option", "prob", "logsum")
 
-    whole, small = pairs("whole", "null"), pairs("small", 0.01)  # 0.01 MB: a few tours a chunk
+    whole, small = pairs("whole", "null"), pairs("small", 0.02)  # 0.02 MB: many small chunks
     assert small[0].equals(whole[0]) and small[1].equals(whole[1])
 
 

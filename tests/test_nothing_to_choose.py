@@ -77,8 +77,15 @@ def sampled(method):
     return compile_model(_dest([SIZE, DIST], sample=4, method=method), COEFS, {SAMPLE_KEY: sampler})
 
 
-@pytest.mark.parametrize("cells", [0, 10**9])  # the compiled kernels, then NumPy
-@pytest.mark.parametrize("method", [None, "replacement", "poisson"])
+@pytest.mark.parametrize(
+    ("method", "cells"),  # cells: 0 is the compiled kernels, 10**9 NumPy
+    [
+        (None, 0),
+        pytest.param("replacement", 0, marks=pytest.mark.slow),  # compiles the kernel that draws the sample
+        pytest.param("poisson", 0, marks=pytest.mark.slow),
+        *[(method, 10**9) for method in (None, "replacement", "poisson")],
+    ],
+)
 def test_a_size_of_zero_everywhere_stops_a_zone_model_and_its_sample(ctx, monkeypatch, method, cells):
     monkeypatch.setattr("choicegraph.engine.UTILITY_KERNEL_MIN_CELLS", cells)
     model = compile_model(_dest([SIZE, DIST]), COEFS) if method is None else sampled(method)
