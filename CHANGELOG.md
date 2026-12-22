@@ -63,12 +63,20 @@ can change between releases, and no compatibility shims are kept.
   the file gets the rows. They add up along `extends:`, the child's over the parent's.
 - The MTC starter says what each of its zone, household, person, tour, trip and vehicle columns holds, with units and
   codes from MTC's data dictionary: `choicegraph tables` shows them, and a run checks its zones and households against them.
-- `choicegraph run . --seeds N` runs the project, or each scenario, with N seeds, one after another, saved to
+- `choicegraph run . --seeds N` runs the project, or each scenario, with N seeds, saved to
   `runs/NAME/seed_K/`; `--seed K` runs with another seed than project.yaml's, as does `choicegraph.open(seed=K)`.
   `choicegraph compare NAME` pairs the seeds and prints the mean of each change with its 95% range, and marks a
   change that may be zero.
 - `choicegraph compare` prints the totals and the trips by mode first. It no longer leads with the single zone that
   moved most.
+- Several seeds or scenarios run at the same time, as many as fit `--memory` and the cores; they ran one after
+  another before. The first run's real peak replaces the estimate. `--at-once N` sets the number. The estimate of a
+  run in one piece now counts what a loop's road assignment holds.
+- `choicegraph explain` gives the reasons of a run that kept none, worked out from the saved run's tables, with no
+  rerun; `project.explain(model, **where)` does so in Python. A note names each column that a later step wrote. A
+  model that cannot be called on its own still needs `--option log.reasons=...`.
+- `cg.model(...)` works on `non_mandatory_tour_scheduling` of a finished run that has joint tours, and `terms()` on a
+  model with many terms: both stopped with an error from Polars.
 
 ## 0.1.0 (2026-12-18)
 

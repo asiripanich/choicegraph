@@ -2320,7 +2320,17 @@ class BoundModel:
                             "probability": None,
                         }
                     )
-        return pl.DataFrame(rows)
+        schema = {  # given: the first rows leave some columns empty
+            "alternative": pl.String,
+            "term": pl.String,
+            "coefficient": pl.String,
+            "beta": pl.Float64,
+            "x": pl.Float64,
+            "contribution": pl.Float64,
+            "available": pl.Boolean,
+            "probability": pl.Float64,
+        }
+        return pl.DataFrame(rows, schema=schema)
 
 
 def logsumexp(a: np.ndarray) -> np.ndarray:

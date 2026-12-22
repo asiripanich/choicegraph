@@ -176,16 +176,23 @@ That is why a scenario can't change what would change the draws or the household
 
 ## Memory and time
 
-A scenario run is an ordinary run: it takes the full `--memory` budget and every core. Run scenarios one after
-another, not side by side, so each run has the machine's memory to itself:
+Several scenarios, or several seeds, run at the same time when they fit in memory:
 
 ```console
-$ choicegraph run . --scenario dearer_driving,free_transit   # runs/dearer_driving, then runs/free_transit
+$ choicegraph run . --scenario dearer_driving,free_transit --seeds 5 --memory 24
 ```
 
-Each scenario runs in a process of its own, which gives all of its memory back when it ends. A scenario that fails
-is reported and the next one still runs. A misspelt name stops them all before any runs. `--seeds` runs its seeds the
-same way.
+1. One run's memory is estimated. If two or more fit `--memory`, as many start as fit, sharing the cores evenly.
+2. When the first run ends, the memory it really took replaces the estimate, and the next runs start to fit that.
+3. If two don't fit, the runs go one after another, each with all the memory and every core.
+
+Without `--memory` the budget is the memory available when the command starts, less 10% of the machine's. A tenth of
+the budget stays spare. Runs at once map the same skim files, so the skims are in memory once. `--at-once N` sets the
+number yourself, and `--at-once 1` runs them in turn. A run given `--blocks` or `--workers` has the machine to itself.
+Four seeds of a 200-household city took 19 seconds at once on 4 cores, and 53 seconds in turn.
+
+Each run is a process of its own and keeps what it prints in `run.log` in its folder. A run that fails is reported
+and the others still run. A misspelt scenario stops them all before any runs.
 
 A [loop](models/loops.md) between demand and supply costs the most. A scenario's loop starts from the base run's final
 road times, which fit its demand better than the project's own skims do. Passes on `examples/mtc_small` (5,000
