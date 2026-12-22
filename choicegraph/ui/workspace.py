@@ -209,7 +209,8 @@ class Workspace:
     def step(self, step_id: str, file: str | None = None) -> dict:
         """One step: where it runs, what it reads and writes, whether it fits, its settings, and its model (the
         spec `file`, a path relative to the step's own spec, else the step's own spec)."""
-        from .model import read_model
+        from .model import read_model, tokens
+        from .parts import Names, choosers, given_by
 
         state = self.state()
         loaded = state.loaded
@@ -267,6 +268,24 @@ class Workspace:
             }
             for f in files
         ]
+        written: dict[str, list[str]] = {}
+        for d in feeds["from"]:
+            for column in d["columns"] if d["step"] else ():
+                written.setdefault(column, []).append(d["step"])
+        constants = loaded.decl.constants
+        view.explain(
+            Names(
+                view.raw,
+                view.parts,
+                tokens,
+                loaded.declarations,
+                constants.values,
+                constants.origins,
+                written,
+                (choosers(view.raw) if str(file) not in own.borrowed else None) or choosers(own.raw),
+                given_by(own.raw, str(file)) if str(file) in own.borrowed else None,
+            )
+        )
         model = view.to_json()
         model["owned"] = self.owned(wanted)
         model["overrides"] = self._overrides(pkg, wanted)

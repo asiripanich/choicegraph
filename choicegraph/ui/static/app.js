@@ -310,7 +310,7 @@ function StepView({ step, open, edit, stepEdit }) {
           onClick=${() => open(step.id, i === 0 ? null : f.file)}>${f.file}</button>`)}
       </div>` : null}
       <${Model} key=${step.id + "|" + step.model.file} model=${step.model} lit=${lit} setLit=${setLit}
-        filter=${filter} setFilter=${setFilter} edit=${edit} />` :
+        filter=${filter} setFilter=${setFilter} edit=${edit} open=${open} step=${step.id} />` :
       html`<${CodeStep} step=${step} />`}
   </div>`;
 }
@@ -322,8 +322,31 @@ function scrollTo(selector) {
   });
 }
 
-function Model({ model, lit, setLit, filter, setFilter, edit }) {
+// The tabs of a spec: its terms, then what they are made of. Only the terms are edited here; the rest shows as
+// written, with its line, and is edited in the file.
+function tabsOf(model) {
+  const count = (section) => model.parts.filter((p) => p.section === section).length;
+  return [
+    ["terms", "Utilities", model.terms.length],
+    ["attributes", "Attributes", count("attributes")],
+    ["alternatives", "Alternatives", Math.max(model.alternatives.length, count("availability"))],
+    ["nests", "Nests", model.nests ? nestsIn(model.nests) : 0],
+    ["prepare", "Prepared columns", count("prepare")],
+    ["settings", "Settings", count("settings")],
+  ].filter(([k, , n]) => n || k === "terms" && model.key);
+}
+
+function Model({ model, lit, setLit, filter, setFilter, edit, open, step }) {
   const [editing, setEditing] = useState(null);  // a term's index, or "new"
+  const [tab, setTab] = useState(model.key ? "terms" : "settings");
+  const [asked, setAsked] = useState(null);  // {at: the line clicked in, trail: [name, a name in its definition, ...]}
+  const ask = (at, ref) => setAsked((a) => a && a.at === at && a.trail.length === 1 && a.trail[0] === ref ? null : { at, trail: [ref] });
+  const answer = (at) => asked && asked.at === at ? html`<${Answer} model=${model} trail=${asked.trail} open=${open} step=${step}
+    follow=${(ref) => setAsked({ at, trail: [...asked.trail, ref] })} back=${(n) => setAsked({ at, trail: asked.trail.slice(0, n) })}
+    close=${() => setAsked(null)} />` : null;
+  const on = (at) => asked && asked.at === at ? asked.trail[0] : null;
+  const show = (k) => { if (k !== tab && leave()) { draft.text = null; setEditing(null); setAsked(null); setFilter(""); setTab(k); if (pane.current) pane.current.scrollTop = 0; } };
+  const pane = useRef(null);
   const pick = (name) => {
     const next = lit === name ? null : name;
     setLit(next);
@@ -337,11 +360,14 @@ function Model({ model, lit, setLit, filter, setFilter, edit }) {
   const words = filter.trim().toLowerCase();
   const shown = words ? model.terms.filter((t) => t.text.toLowerCase().includes(words)) : model.terms;
   const addRow = (name, text) => edit("add_row", { values: newRow(name, text) });
+  const tabs = tabsOf(model);
   return html`<div class="two">
-    ${model.key ? html`<section class="pane" aria-label="Utilities">
-      <div class="pane-head"><h2>Utilities</h2><span class="file">${model.file}</span>
-        <span class="badge">${model.terms.length} term${model.terms.length === 1 ? "" : "s"}</span>
-        <${Owner} owned=${model.owned} overrides=${model.overrides} what="spec" /></div>
+    <section class=${`pane${tab === "nests" ? " wide" : ""}`} aria-label="The model" ref=${pane}>
+      <div class="pane-head"><span class="file">${model.file}</span>
+        <${Owner} owned=${model.owned} overrides=${model.overrides} what="spec" />
+        <div class="part-tabs" role="tablist" aria-label="Parts of the spec">${tabs.map(([k, label, n]) => html`<button role="tab"
+          class="part-tab" aria-selected=${k === tab ? "true" : "false"} onClick=${() => show(k)}>${label} <span>${n}</span></button>`)}</div></div>
+      ${tab !== "terms" ? html`<${Parts} model=${model} tab=${tab} ask=${ask} on=${on} answer=${answer} filter=${filter} setFilter=${setFilter} />` : html`
       <div class="code">
         <div class="legend" aria-hidden="true">${LEGEND.map(([k, label]) => html`<span class=${`t-${k}`} style=${k === "coefficient" ? "color:var(--tok-coefficient)" : ""}>${label}</span>`)}</div>
         <div class="filter"><input aria-label="Filter the terms" placeholder="Filter the terms, for example income" spellcheck="false"
@@ -351,6 +377,7 @@ function Model({ model, lit, setLit, filter, setFilter, edit }) {
           html`<${TermEditor} key=${"e" + t.index} model=${model} start=${t.text} number=${t.index + 1} edit=${edit}
             save=${(text) => edit("set_term", { index: t.index, text, expect: t.text })} close=${() => setEditing(null)} />` :
           html`<${TermRow} key=${t.index} term=${t} lit=${lit} pick=${pick} addRow=${addRow}
+            ask=${(ref) => ask(`t${t.index}`, ref)} on=${on(`t${t.index}`)} answer=${answer(`t${t.index}`)}
             onEdit=${() => setEditing(t.index)}
             onCopy=${() => edit("add_term", { index: t.index, text: t.text })}
             onDelete=${() => edit("delete_term", { index: t.index, expect: t.text })} />`)}
@@ -358,11 +385,10 @@ function Model({ model, lit, setLit, filter, setFilter, edit }) {
             save=${(text) => edit("add_term", { text })} close=${() => setEditing(null)} />` :
           html`<div class="add-term"><button class="mini" onClick=${() => setEditing("new")}>Add a term</button></div>`}
       </div>
-      <p class="muted help">Click a coefficient to see its rows and every term that uses it. Edit, Copy and Delete change
-        lines of the spec; each change shows on the right as the lines it writes, and can be undone.</p>
-    </section>` : html`<section class="pane"><div class="card"><h2>No utilities</h2>
-      <p class="muted">${model.file} has no utilities: list. A probability table or an extension's own kind of model
-      has its settings in the spec itself.</p></div></section>`}
+      <p class="muted help">Click a coefficient to see its rows and every term that uses it, or any other name to see
+        what it is. Edit, Copy and Delete change lines of the spec; each change shows on the right as the lines it
+        writes, and can be undone.</p>`}
+    </section>
     <${Coefficients} model=${model} lit=${lit} pick=${pick} edit=${edit} />
   </div>`;
 }
@@ -373,18 +399,116 @@ function Owner({ owned, overrides, what }) {
   return html`<span class="badge" title=${`Read from a project this one extends, or from the extension. The first edit copies the ${what} into this project.`}>from the starter: an edit copies it here</span>`;
 }
 
-function Tokens({ term, lit, pick }) {
-  return term.tokens.map((k) => k.kind === "coefficient" ?
+// ask(ref) opens the answer to "what is this name"; without it the names are plain text
+function Tokens({ term, lit, pick, ask, on }) {
+  return term.tokens.map((k) => k.ref && ask ?
+    html`<button class=${`nm t-${k.kind}${k.ref === on ? " on" : ""}`} aria-expanded=${k.ref === on ? "true" : "false"}
+      aria-label=${`${k.text}: show what it is`} onClick=${() => ask(k.ref)}>${k.text}</button>` :
+    k.kind === "coefficient" && pick ?
     html`<button class=${`tk${k.name === lit ? " on" : ""}${term.missing.includes(k.name) ? " gone" : ""}`}
       aria-label=${`coefficient ${k.name}: show its rows and every term that uses it`} onClick=${() => pick(k.name)}>${k.text}</button>` :
     k.kind === "space" ? " " : html`<span class=${`t-${k.kind}`}>${k.text}</span>`);
 }
 
-function TermRow({ term, lit, pick, addRow, onEdit, onCopy, onDelete }) {
+// What a name is: its definition, value or place in the tables. A name in the definition opens in its place, and the
+// trail at the top leads back.
+function Answer({ model, trail, open, step, follow, back, close }) {
+  const box = useRef(null);
+  useEffect(() => { if (box.current) box.current.scrollIntoView({ block: "nearest", behavior: "smooth" }); }, [trail.length]);
+  const m = model.names[trail[trail.length - 1]];
+  if (!m) return null;
+  const parts = m.parts.map((i) => model.parts[i]);
+  const table = m.value !== null && typeof m.value === "object" ? Object.entries(m.value) : null;
+  return html`<div class="answer" ref=${box} role="region" aria-label=${`What ${m.label} is`}>
+    <div class="answer-head">
+      ${trail.slice(0, -1).map((ref, i) => html`<button class="crumb mono" onClick=${() => back(i + 1)}>${(model.names[ref] || {}).label || ref}</button><span aria-hidden="true">/</span>`)}
+      <strong class="mono">${m.label}</strong><span class="kind">${m.kind}</span>
+      <button class="mini" aria-label="Close" onClick=${close}>Close</button></div>
+    ${m.says ? html`<div class="says">${m.says}</div>` : null}
+    ${m.value !== null && !table ? html`<div class="mono value">${String(m.value)}</div>` : null}
+    ${table ? html`<div class="codes">${table.map(([k, v]) => html`<span><b class="mono">${k}</b> ${String(v)}</span>`)}</div>` : null}
+    ${m.formula.length ? html`<div class="def"><span class="defs"><${Tokens} term=${{ tokens: m.formula }} /></span></div>` : null}
+    ${parts.length ? html`<div class="def-list">${parts.map((p) => html`<${PartRow} key=${p.index} part=${p} name=${p.under || (p.section === "settings" ? p.name : "")} ask=${follow} />`)}</div>` : null}
+    ${[["Written by", m.steps], ["Its rows are made by", m.rows]].map(([how, steps]) => steps.length ? html`<div class="says">${how} ${
+      steps.map((s, i) => html`${i ? ", " : ""}<button class="go" onClick=${() => open(s)}>${s.split(":")[1]}</button>`)}.</div>` : null)}
+    ${m.file ? html`<div class="says"><button class="go" onClick=${() => open(step, m.file)}>Open ${m.file}</button></div>` : null}
+  </div>`;
+}
+
+// one entry of the spec as written: what it is for, its expression, its line in the file
+function PartRow({ part, name, ask, on, children }) {
+  return html`<div class="def" data-part=${part.index}>
+    ${name ? html`<span class="def-name">${name}</span>` : null}
+    <span class="defs">${part.tokens.length ? html`<${Tokens} term=${part} ask=${ask} on=${on} />` : part.text}${children}</span>
+    <span class="def-line" title="Its line in the spec">line ${part.line}</span>
+  </div>`;
+}
+
+const PART_HELP = {
+  attributes: "Values the utilities and availability name. An entry under an alternative, or under a set of them, holds for those only; elsewhere it is 0.",
+  alternatives: "What the chooser picks from, and when each one is on offer.",
+  nests: "Alternatives in one nest are closer substitutes. A nest's scale is its mu row in the coefficients.",
+  prepare: "Columns made for the choosers before this step runs. They are not kept in the tables.",
+  settings: "Everything else the spec says.",
+};
+
+function Parts({ model, tab, ask, on, answer, filter, setFilter }) {
+  const words = filter.trim().toLowerCase();
+  const fits = (...text) => !words || text.join(" ").toLowerCase().includes(words);
+  const row = (p, name) => html`<${PartRow} key=${p.index} part=${p} name=${name} ask=${(ref) => ask(`p${p.index}`, ref)} on=${on(`p${p.index}`)} />
+    ${answer(`p${p.index}`)}`;
+  let body;
+  let none = false;
+  if (tab === "nests") body = html`<div class="tree"><${Nest} node=${model.nests} model=${model} top /></div>`;
+  else if (tab === "alternatives") {
+    const when = model.parts.filter((p) => p.section === "availability");
+    const held = new Set();
+    const rows = model.alternatives.filter((a) => fits(a, ...when.filter((p) => p.alternatives.includes(a)).map((p) => p.text))).map((a) => {
+      const mine = when.filter((p) => p.alternatives.includes(a));
+      mine.forEach((p) => held.add(p.index));
+      return html`<div class="alt"><div class="alt-name mono">${a}</div>
+        ${mine.length ? mine.map((p) => html`<div data-alt=${a}><${PartRow} part=${p} name=${p.under === a ? "" : p.under}
+            ask=${(ref) => ask(`p${p.index}:${a}`, ref)} on=${on(`p${p.index}:${a}`)} />${answer(`p${p.index}:${a}`)}</div>`) :
+          html`<div class="always">Always on offer</div>`}</div>`;
+    });
+    none = !rows.length;
+    body = html`${model.alternatives_from ? html`<div class="says pad">Each row of ${model.alternatives_from} is an alternative.</div>` : null}
+      ${rows}${words ? null : when.filter((p) => !held.has(p.index)).map((p) => row(p, p.under))}`;
+  } else {
+    const mine = model.parts.filter((p) => p.section === tab && fits(p.under, p.name, p.text));
+    let under = "";
+    none = !mine.length;
+    body = mine.map((p) => {
+      const head = p.under && p.under !== under ? html`<div class="alt-name mono under">${p.under}</div>` : null;
+      under = p.under;
+      return html`${head}${row(p, p.name)}`;
+    });
+  }
+  return html`<div class="code parts">
+      ${tab !== "nests" ? html`<div class="filter"><input aria-label="Filter these entries" placeholder="Filter, for example a name or an alternative" spellcheck="false"
+        value=${filter} onInput=${(e) => setFilter(e.target.value)} /></div>` : null}
+      ${body}${words && none ? html`<div class="always">Nothing here has “${filter.trim()}”.</div>` : null}</div>
+    <p class="muted help">${PART_HELP[tab]} ${tab === "nests" ? "" : "Click a name to see what it is."} To change this part, edit ${model.file}: the page follows.</p>`;
+}
+
+function nestsIn(node) {  // how many nests are below a node of the tree
+  return node.children.reduce((n, c) => n + (c.children.length ? 1 + nestsIn(c) : 0), 0);
+}
+
+function Nest({ node, model, top }) {
+  const mu = model.rows.filter((r) => r.name === "mu" && r.index === node.name).map((r) => r.values.value).join(", ");
+  const at = node.children.length > 0;
+  return html`<div class=${`nest${at ? "" : " leaf"}`}>
+    <span class=${`nest-name mono${at ? " in" : ""}`}>${top ? "all alternatives" : node.name}${at && !top ? html`<span class="mu">${mu ? `scale ${mu}` : "no mu row"}</span>` : null}</span>
+    ${at ? html`<div class="nest-in">${node.children.map((c) => html`<${Nest} node=${c} model=${model} />`)}</div>` : null}
+  </div>`;
+}
+
+function TermRow({ term, lit, pick, addRow, onEdit, onCopy, onDelete, ask, on: open, answer }) {
   const on = lit && term.coefficients.includes(lit);
   return html`<div class=${`term${on ? " lit" : ""}`} data-term=${term.index}>
     <span class="n" aria-hidden="true">${term.index + 1}</span>
-    <div class="body"><${Tokens} term=${term} lit=${lit} pick=${pick} />
+    <div class="body"><${Tokens} term=${term} lit=${lit} pick=${pick} ask=${ask} on=${open} />${answer}
       ${term.missing.map((m) => html`<div class="lack"><span class="warn">p.${m} has no row in the coefficients file</span>
         <button class="mini" onClick=${() => addRow(m, term.text)}>Add the row</button></div>`)}
     </div>
@@ -400,6 +524,10 @@ function TermRow({ term, lit, pick, addRow, onEdit, onCopy, onDelete }) {
 function vocabulary(model) {
   const words = new Set();
   for (const r of model.rows) words.add(`p.${r.name}`);
+  for (const p of model.parts) {
+    if (p.section === "attributes") words.add(p.name);
+    if (p.section === "prepare" && !p.name.endsWith(":")) words.add(`chooser.${p.name}`);
+  }
   for (const t of model.terms) for (const k of t.tokens) {
     if (k.kind === "coefficient" || k.kind === "data" || k.kind === "constant" || k.kind === "name") words.add(k.text);
   }
@@ -524,7 +652,7 @@ function Coefficients({ model, lit, pick, edit }) {
         ${rows.map((r) => html`<div class="sub"><${Cells} model=${model} row=${r} edit=${edit} />
           ${r.note ? html`<span class="note">${r.note}</span>` : null}
           <button class="del" aria-label=${`Delete row ${r.key}`} onClick=${() => edit("delete_row", { line: r.line, expect: r.key })}>Delete</button></div>`)}
-        ${use ? html`<div class="use">${use}</div>` : html`<div class="use none">no term uses this row</div>`}
+        ${use ? html`<div class="use">${use}</div>` : html`<div class="use none">no term of this spec uses it</div>`}
       </div>`;
     })}</div>
     ${adding ? html`<div class="row add-row">

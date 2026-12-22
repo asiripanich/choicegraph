@@ -1,0 +1,128 @@
+"""The parts of a spec beside its terms, and what the app says a name in an expression is."""
+
+import pytest
+import yaml
+
+from choicegraph.ui.model import read_model, tokens
+from choicegraph.ui.parts import given_by, nest_tree, read_parts
+from choicegraph.ui.workspace import Workspace
+from citydata import copy_city
+
+SPEC = """\
+model: m
+unit: persons
+alternatives: [car, bus, train]
+sets: {pt: [bus, train]}
+od: {orig: chooser.home, dest: chooser.work, period: AM}
+sample:
+  size: 30
+prepare:
+  derived:
+    old: age >= 65
+    age: age
+  python: code.windows
+  adds: [window]
+attributes:
+  cost: 0
+  for alt in pt:
+    time: >-
+      od[alt].ivt
+      + 1
+  car: {time: od.car_time}
+utilities:
+  - p.b * time
+availability:
+  car: chooser.old and chooser.window > 0
+  for alt in pt: od[alt].ivt < 999
+nests:
+  pt: pt
+"""
+
+
+@pytest.fixture(scope="module")
+def ws(tmp_path_factory):
+    return Workspace(copy_city(tmp_path_factory.mktemp("parts") / "city", "travel", "landuse", "housing"))
+
+
+@pytest.fixture(scope="module")
+def tour_mode(ws):
+    return next(s for s in ws.steps()["steps"] if s["label"] == "tour_mode")["id"]
+
+
+def test_every_entry_is_read_as_written_with_its_line_and_the_alternatives_it_holds_for():
+    parts = read_parts(SPEC, yaml.safe_load(SPEC), "utilities", tokens)
+    got = {(p.section, p.name, p.under): p for p in parts}
+    time = got["attributes", "time", "for alt in pt"]
+    assert time.text == "od[alt].ivt + 1" and time.alternatives == ["bus", "train"]
+    assert SPEC.splitlines()[time.line - 1].strip() == "time: >-"
+    assert got["attributes", "time", "car"].alternatives == ["car"] and got["attributes", "cost", ""].text == "0"
+    assert got["availability", "", "for alt in pt"].text == "od[alt].ivt < 999"
+    assert got["prepare", "old", ""].text == "age >= 65" and got["prepare", "adds:", ""].text == "[window]"
+    assert got["settings", "sample.size", ""].text == "30"
+    assert not [p for p in parts if p.name.startswith(("utilities", "nests"))]
+
+
+def test_nests_are_a_tree_from_the_root_with_the_alternatives_in_no_nest():
+    tree = nest_tree(yaml.safe_load(SPEC))
+    assert [c["name"] for c in tree["children"]] == ["pt", "car"]
+    assert [c["name"] for c in tree["children"][0]["children"]] == ["bus", "train"]
+    loop = nest_tree({"alternatives": ["a"], "nests": {"root": ["x"], "x": ["y"], "y": ["x", "a"]}})
+    assert loop["children"][0]["children"][0]["children"][0] == {"name": "x", "children": []}  # it ends
+    assert nest_tree({"alternatives": ["a"]}) is None
+
+
+def test_a_logsum_spec_is_given_the_steps_prepared_columns_and_its_logsum_inputs():
+    own = {
+        "prepare": {"derived": {"purpose": "'work'", "duration": 9}},
+        "logsums": {"mode": "mode.yaml", "other": "other.yaml"},
+        "logsum_inputs": {"mode": {"duration": 0}, "other": {"purpose": "x"}},
+    }
+    assert given_by(own, "mode.yaml") == {"purpose": "'work'", "duration": "0"}
+
+
+def test_a_click_on_a_name_answers_with_its_definition(ws, tour_mode):
+    model = ws.step(tour_mode)["model"]
+    names, parts = model["names"], model["parts"]
+    term = next(t for t in model["terms"] if "wtp_ivt" in t["coefficients"])
+    refs = {t["text"]: t["ref"] for t in term["tokens"]}
+    assert refs["ivt"] == "ivt" and refs["p.wtp_ivt"] is None  # a coefficient has its rows beside the terms
+    ivt = names["ivt"]
+    assert ivt["kind"] == "attribute" and "0 for drive_alone" in ivt["says"]
+    assert [parts[i]["text"] for i in ivt["parts"]] == ["od[alt].ivt"]
+    assert parts[ivt["parts"][0]]["alternatives"] == ["train", "bus", "ferry"]
+    assert [parts[i]["text"] for i in names["income_group"]["parts"]] == ["hh.income_group"]
+    assert "from chooser.home_zone to chooser.dest_zone, in period chooser.period" in names["od.dist"]["says"]
+    assert "of households" in names["hh.cars"]["says"]
+
+
+def test_a_column_answers_with_the_step_that_writes_it_or_its_formula(ws):
+    names: dict = {}
+    for s in ws.steps()["steps"]:
+        names |= (ws.step(s["id"]).get("model") or {"names": {}})["names"]
+    assert all(n["says"] or n["parts"] for n in names.values())  # every name that can be clicked has an answer
+    assert names["travel.logsum"]["kind"] == "measure" and names["travel.logsum"]["steps"] == ["travel:accessibility"]
+    assert names["chooser.period"]["rows"] == ["travel:make_tours"] and not names["chooser.period"]["steps"]
+    assert "".join(t["text"] for t in names["hh.income_k"]["formula"]) == "clip(income / 1000, 10, 250)"
+
+
+def test_a_prepared_column_of_the_same_name_reads_the_tables_own(tmp_path):
+    from choicegraph.core.decl import Declarations, EntityDecl
+    from choicegraph.ui.parts import Names
+
+    (tmp_path / "m.yaml").write_text(SPEC)
+    view = read_model(tmp_path / "m.yaml", lambda name: None, "m.yaml")
+    declared = Declarations(entities={"persons": EntityDecl("persons", "person_id", {}, {"age": "2020 - born"})})
+
+    def ask(given):
+        view.explain(Names(view.raw, view.parts, tokens, declared, {}, {}, {}, "persons", given))
+        return view.names
+
+    names = ask(None)
+    old = next(p for p in view.parts if p.name == "old")
+    age = next(p for p in view.parts if p.name == "age")
+    assert names["chooser.old"]["parts"] == [old.index] and names["chooser.window"]["says"] == "Made by python code."
+    assert old.tokens[0].ref == "chooser.age" and names["chooser.age"]["parts"] == [age.index]
+    assert "".join(t["text"] for t in names[age.tokens[0].ref]["formula"]) == "2020 - born"
+    # as another step's logsum spec, its own prepare: is not used
+    names = ask({"old": "False"})
+    assert not names["chooser.old"]["parts"] and names["chooser.old"]["formula"][0]["text"] == "False"

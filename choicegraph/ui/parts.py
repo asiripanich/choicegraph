@@ -1,0 +1,400 @@
+"""The rest of a spec, beside its terms: attributes, availability, nests, prepare: and settings, each entry with its
+line, and what every name in them and in the terms means.
+
+`read_parts` gives the entries as written. `Names` answers "what is this?" for a name in an expression: an
+attribute's definitions (one per alternative, if they differ), a constant's value, a column's place in the tables
+(the step that writes it, its formula in entities.yaml, what its codes mean), or where a level of service value
+runs from and to. The page shows the answer under the line the name was clicked in; nothing here writes a file.
+"""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Callable, Iterator
+from dataclasses import dataclass, field
+from typing import TYPE_CHECKING, Any
+
+import yaml
+
+from ..spec import ALT, ROOT, SKIM_NS
+
+if TYPE_CHECKING:
+    from ..core.columns import ColumnDecl
+    from ..core.decl import Declarations
+    from .model import Token
+
+ATTRIBUTES, AVAILABILITY, PREPARE, NESTS = "attributes", "availability", "prepare", "nests"
+SETTINGS = "settings"  # every other key of the spec
+FORMULAS = frozenset({"filter", "keys", "od", "shadow_pricing", "sequence", "logsum_inputs", "group_option"})
+_FOR = re.compile(r"for\s+(\w+)\s+in\s+(\w+)")
+_TYPES = {"int": "whole number", "float": "number", "bool": "yes or no", "str": "text"}
+_LEGS = {  # docs/models/spec.md: from, to and the period of each level of service name
+    "od": ("orig", "dest", "period"),
+    "do": ("dest", "orig", "back_period"),
+    "od_back": ("orig", "dest", "back_period"),
+    "do_out": ("dest", "orig", "period"),
+    "dp": ("dest", "primary", "period"),
+    "ov": ("orig", "via", "period"),
+    "vd": ("via", "dest", "period"),
+    "dv": ("dest", "via", "back_period"),
+    "vo": ("via", "orig", "back_period"),
+}
+
+
+@dataclass
+class Part:
+    """One entry of the spec outside its terms, as written."""
+
+    index: int
+    section: str  # attributes, availability, prepare or settings
+    name: str  # ivt; for a setting its keys: od.orig
+    under: str  # the entry it sits in: an alternative, `for alt in transit`; "" when it holds for all
+    text: str
+    line: int
+    alternatives: list[str]  # the alternatives it holds for, when it sits under some
+    tokens: list["Token"] = field(default_factory=list)
+
+
+@dataclass
+class Meaning:
+    """What a name stands for."""
+
+    label: str
+    kind: str
+    says: str = ""
+    parts: list[int] = field(default_factory=list)  # the entries of this spec that define it
+    value: Any = None  # a constant's number or table; what a column's codes mean
+    formula: list["Token"] = field(default_factory=list)  # a column's formula in entities.yaml
+    steps: list[str] = field(default_factory=list)  # the steps that write the column, by id
+    rows: list[str] = field(default_factory=list)  # for a column no step writes by name, those that make its rows
+    file: str | None = None  # the spec behind a logsum, as this step lists it
+
+
+def covers(under: str, alternatives: list[str], sets: dict[str, list[str]]) -> list[str]:
+    """The alternatives an entry holds for: one, or a set's for `for alt in set`."""
+    loop = _FOR.fullmatch(under.strip())
+    if loop:
+        return sets.get(loop.group(2), [])
+    return [under] if under in alternatives else []
+
+
+def sets_of(raw: dict) -> dict[str, list[str]]:
+    sets = raw.get("sets")
+    return (
+        {str(k): [str(m) for m in v] for k, v in sets.items() if isinstance(v, list)} if isinstance(sets, dict) else {}
+    )
+
+
+def alternatives_of(raw: dict) -> list[str]:
+    alts = raw.get("alternatives")
+    return [str(a) for a in alts] if isinstance(alts, list) else []
+
+
+def choosers(raw: dict) -> str | None:
+    """The table whose rows choose: unit:, or chooser: with its filter in a choice among entities."""
+    said = raw.get("unit") or raw.get("chooser")
+    return str(said).split()[0] if said else None
+
+
+def read_parts(text: str, raw: dict, terms_key: str | None, tokens: Callable[[str], list["Token"]]) -> list[Part]:
+    """Every entry of the spec but its terms and its nests, in the order of the file."""
+    root = yaml.compose(text)
+    if not isinstance(root, yaml.MappingNode):
+        return []
+    alternatives, sets = alternatives_of(raw), sets_of(raw)
+    out: list[Part] = []
+
+    def add(section: str, name: str, under: str, node: yaml.Node, line: int, expression: bool) -> None:
+        words = _written(text, node)
+        toks = tokens(words) if expression else []
+        out.append(Part(len(out), section, name, under, words, line, covers(under, alternatives, sets), toks))
+
+    for key, node in root.value:
+        top, line = str(key.value), key.start_mark.line + 1
+        if top in (terms_key, NESTS):
+            continue
+        if top in (ATTRIBUTES, AVAILABILITY) and isinstance(node, yaml.MappingNode):
+            for k, v in node.value:
+                name, at = str(k.value), k.start_mark.line + 1
+                if top == AVAILABILITY:
+                    add(top, "", name, v, at, True)
+                elif isinstance(v, yaml.MappingNode):
+                    for k2, v2 in v.value:
+                        add(top, str(k2.value), name, v2, k2.start_mark.line + 1, True)
+                else:
+                    add(top, name, "", v, at, True)
+        elif top == PREPARE and isinstance(node, yaml.MappingNode):
+            for k, v in node.value:
+                if k.value == "derived" and isinstance(v, yaml.MappingNode):
+                    for k2, v2 in v.value:
+                        add(top, str(k2.value), "", v2, k2.start_mark.line + 1, True)
+                else:
+                    add(top, f"{k.value}:", "", v, k.start_mark.line + 1, False)
+        else:
+            for name, v, at in _leaves(node, top, line):
+                add(SETTINGS, name, "", v, at, top in FORMULAS)
+    return out
+
+
+def _leaves(node: yaml.Node, name: str, line: int) -> Iterator[tuple[str, yaml.Node, int]]:
+    """The entries under a key: a mapping or list written over several lines gives one for each item."""
+    if isinstance(node, yaml.MappingNode) and not node.flow_style:
+        for k, v in node.value:
+            yield from _leaves(v, f"{name}.{k.value}", k.start_mark.line + 1)
+    elif isinstance(node, yaml.SequenceNode) and not node.flow_style:
+        if all(isinstance(v, yaml.ScalarNode) for v in node.value):
+            yield name, node, line
+            return
+        for i, v in enumerate(node.value):
+            yield from _leaves(v, f"{name}[{i + 1}]", v.start_mark.line + 1)
+    else:
+        yield name, node, line
+
+
+def _written(text: str, node: yaml.Node) -> str:
+    if isinstance(node, yaml.ScalarNode):
+        return " ".join(node.value.split())
+    if isinstance(node, yaml.SequenceNode) and not node.flow_style:
+        return ", ".join(str(v.value) for v in node.value)
+    return " ".join(text[node.start_mark.index : node.end_mark.index].split())
+
+
+def nest_tree(raw: dict) -> dict | None:
+    """The nests as a tree of {name, children}, from the root; an alternative has no children. None: no nests."""
+    nests = raw.get(NESTS)
+    if not isinstance(nests, dict) or not nests:
+        return None
+    sets = sets_of(raw)
+    members = {
+        str(k): sets.get(v, []) if isinstance(v, str) else [str(m) for m in v] if isinstance(v, list) else []
+        for k, v in nests.items()
+    }
+    top = members.pop(ROOT, None)
+    if top is None:
+        inside = {m for ms in members.values() for m in ms}
+        top = [n for n in [*members, *alternatives_of(raw)] if n not in inside]
+
+    def grow(name: str, above: tuple[str, ...]) -> dict:
+        if name in above:  # a nest inside itself: lint says so
+            return {"name": name, "children": []}
+        # a nest may have the name of the set it holds, as `auto: auto`
+        return {"name": name, "children": [grow(m, (*above, name)) for m in members.get(name, [])]}
+
+    return {"name": ROOT, "children": [grow(m, ()) for m in top]}
+
+
+def given_by(own: dict, file: str) -> dict[str, str]:
+    """The columns a step's own spec gives the sample or logsum spec in `file`: its prepare: formulas, and the
+    values under logsum_inputs: for that logsum."""
+    prepare, inputs, logsums = own.get(PREPARE), own.get("logsum_inputs"), own.get("logsums")
+    out = dict(prepare.get("derived") or {}) if isinstance(prepare, dict) else {}
+    if isinstance(inputs, dict) and isinstance(logsums, dict):
+        for name, spec in logsums.items():
+            if spec == file and isinstance(inputs.get(name), dict):
+                out.update(inputs[name])
+    return {str(k): " ".join(str(v).split()) for k, v in out.items()}
+
+
+class Names:
+    """What the names in one step's spec mean. `ask` answers for a token and keeps the answer in `found`."""
+
+    def __init__(
+        self,
+        raw: dict,
+        parts: list[Part],
+        tokens: Callable[[str], list["Token"]],
+        declared: "Declarations",
+        constants: dict[str, Any],
+        origins: dict[str, str],
+        written: dict[str, list[str]],
+        chooser: str | None,
+        given: dict[str, str] | None,
+    ) -> None:
+        """written: `table.column`, or `table rows` -> the steps before this one that write it. chooser: the choosers' table.
+        given: for a sample or logsum spec, the columns the step's own spec makes for it (`given_by`), and its own
+        prepare: is not used."""
+        self.raw, self.parts, self.tokens = raw, parts, tokens
+        self.declared, self.constants, self.origins, self.written = declared, constants, origins, written
+        self.chooser, self.given = chooser, given
+        self.home = choosers(raw) or chooser  # whose columns this spec's own prepare: reads
+        carry = raw["sequence"].get("carry") if isinstance(raw.get("sequence"), dict) else None
+        self._previous = {f"{c}_previous" for c in carry} if isinstance(carry, list) else set()
+        self.found: dict[str, Meaning] = {}
+        self._at: dict[tuple[str, str], list[int]] = {}
+        for p in parts:
+            self._at.setdefault((p.section, p.name), []).append(p.index)
+        adds = raw.get(PREPARE, {}).get("adds") if isinstance(raw.get(PREPARE), dict) else None
+        self._adds = {str(a) for a in adds} if isinstance(adds, list) else set()
+
+    def ask(self, token: "Token", part: Part | None = None) -> str | None:
+        """The key in `found` of what the token means, or None for one that explains itself."""
+        if token.kind == "constant" and token.name:
+            return self._keep(token.text, lambda: self._constant(token.name or ""))
+        inside = part is not None and part.section == PREPARE  # its names are the choosers' own columns
+        if token.kind == "name":
+            return self._bare(token.text, part, inside)
+        if token.kind != "data":
+            return None
+        head, *rest = token.text.split(".")
+        if head == "chooser":
+            return self._column(token.text, rest, None)
+        if inside:
+            return self._column(token.text, [head, *rest], part)
+        if head in SKIM_NS:
+            return self._keep(token.text, lambda: self._leg(head, token.text, rest[0]))
+        if head in ("orig", "dest"):
+            return self._keep(token.text, lambda: self._zone(head, token.text, rest))
+        if head == "logsum":
+            return self._keep(token.text, lambda: self._logsum(rest[0]))
+        if head == ALT:
+            says = f"A column of the alternatives table, {self.raw.get('alternatives_from')}."
+            return self._keep(token.text, lambda: Meaning(token.text, "alternative's column", says))
+        if head == "tt":
+            says = "How the alternative meets the time the chooser has left in the day."
+            return self._keep(token.text, lambda: Meaning(token.text, "timetable", says))
+        return self._column(token.text, [head, *rest], None)
+
+    def _keep(self, key: str, make: Callable[[], Meaning]) -> str:
+        if key not in self.found:
+            self.found[key] = make()
+        return key
+
+    def _bare(self, name: str, part: Part | None, inside: bool) -> str | None:
+        if inside:
+            return self._column(f"chooser.{name}", [name], part)
+        if name in SKIM_NS:  # od[alt].TOTIVT: the leg, and what each alternative reads there
+            return self._keep(name, lambda: self._leg(name, name, None))
+        at = self._at.get((ATTRIBUTES, name))
+        if at:
+            return self._keep(name, lambda: self._attribute(name, at))
+        key = [p.index for p in self.parts if p.section == SETTINGS and _under(p.name, f"keys.{name}")]
+        if not key and isinstance(self.raw.get("keys"), dict) and name in self.raw["keys"]:
+            key = [p.index for p in self.parts if p.section == SETTINGS and p.name == "keys"]  # on one line
+        if key:
+            says = "A key: it picks the coefficient's row for the chooser."
+            return self._keep(name, lambda: Meaning(name, "key", says, key))
+        return None
+
+    def _attribute(self, name: str, at: list[int]) -> Meaning:
+        for_all = any(not self.parts[i].under for i in at)
+        has = {a for i in at for a in self.parts[i].alternatives}
+        without = [a for a in alternatives_of(self.raw) if a not in has]
+        if for_all:
+            says = "The same for every alternative." if not has else "Some alternatives have their own."
+        else:
+            says = "Differs by alternative." + (f" 0 for {', '.join(without)}." if without else "")
+        return Meaning(name, "attribute", says, at)
+
+    def _constant(self, name: str) -> Meaning:
+        name = name.split(".")[0]
+        if name not in self.constants:
+            return Meaning(f"c.{name}", "constant", "constants.yaml has no such name.")
+        return Meaning(
+            f"c.{name}", "constant", f"From {self.origins.get(name, 'constants.yaml')}.", value=self.constants[name]
+        )
+
+    def _leg(self, leg: str, label: str, skim: str | None) -> Meaning:
+        start, end, period = _LEGS[leg]
+        od = self.raw.get("od") if isinstance(self.raw.get("od"), dict) else {}
+        assert isinstance(od, dict)
+
+        def place(role: str) -> str:
+            if role == "dest" and role not in od and self.raw.get("alternatives_from"):
+                return "each zone"
+            return str(od.get(role, role))
+
+        when = od.get(period, od.get("period"))
+        what = f"Level of service {skim}" if skim else "Level of service, by alternative"
+        says = f"{what}, from {place(start)} to {place(end)}" + (f", in period {when}." if when is not None else ".")
+        sets = [] if skim else [p.index for p in self.parts if _under(p.name, "skim_sets")]
+        return Meaning(label, "level of service", says, sets)
+
+    def _zone(self, role: str, label: str, rest: list[str]) -> Meaning:
+        od = self.raw.get("od") if isinstance(self.raw.get("od"), dict) else {}
+        assert isinstance(od, dict)
+        at = od.get(role)
+        says = f"Of the zone {at}." if at else "Of each zone the chooser may pick." if role == "dest" else ""
+        return self._table_column(label, "zones" if "zones" in self.declared.entities else None, rest, says)
+
+    def _logsum(self, name: str) -> Meaning:
+        files = self.raw.get("logsums")
+        file = files.get(name) if isinstance(files, dict) else None
+        inputs = [p.index for p in self.parts if _under(p.name, f"logsum_inputs.{name}") or p.name == "logsum_inputs"]
+        return Meaning(f"logsum.{name}", "logsum", f"The logsum of {name}, for this alternative.", inputs, file=file)
+
+    def _column(self, label: str, path: list[str], part: Part | None) -> str:
+        """chooser.x, a relation's column (hh.cars), or a name in a prepare: formula (`part`), which may be another
+        name of prepare:."""
+        name = path[0]
+        table = self.chooser if part is None else self.home
+        if len(path) == 1 and name in self._previous:
+            says = f"The {name.removesuffix('_previous')} this chooser's round before chose (sequence: carry)."
+            return self._keep(label, lambda: Meaning(label, "column made for this step", says))
+        if part is None and self.given is not None:  # a sample or logsum spec reads the step's columns
+            if len(path) == 1 and name in self.given:
+                formula = self.tokens(self.given[name])
+                says = "The step's own spec makes it for this one:"
+                return self._keep(label, lambda: Meaning(label, "column made for this step", says, formula=formula))
+            return self._keep(label, lambda: self._table_column(label, table, path, ""))
+        if len(path) == 1 and part is not None and part.name == name:  # `origin: origin` reads the table's own
+            return self._keep(f"{label} (table)", lambda: self._table_column(label, table, path, ""))
+        if len(path) == 1 and (PREPARE, name) in self._at:
+            at = self._at[PREPARE, name]
+            return self._keep(label, lambda: Meaning(label, "column made for this step", "", at))
+        if len(path) == 1 and name in self._adds:
+            at = self._at.get((PREPARE, "python:"), [])
+            return self._keep(label, lambda: Meaning(label, "column made for this step", "Made by python code.", at))
+        return self._keep(label, lambda: self._table_column(label, table, path, ""))
+
+    def _table_column(self, label: str, table: str | None, path: list[str], says: str) -> Meaning:
+        *links, column = path
+        for step in links:
+            table = self._follow(table, step)
+        entity = self.declared.entities.get(table) if table else None
+        if entity is None or table is None:
+            full = ".".join(path)
+            if full in self.declared.measures:
+                return Meaning(
+                    label, "measure", "A value one package makes for others.", steps=self.written.get(full, [])
+                )
+            return Meaning(label, "column", says or "Nothing the project declares has this name.")
+        full = f"{table}.{column}"
+        formula = entity.derived.get(column)
+        steps = self.written.get(full, [])
+        known = [f"Column {column} of {table}." if column in entity.columns or formula or steps else ""]
+        if f"{table}.{column}" in self.declared.links:
+            known = [f"Link from {table} to {self.declared.links[full].target}."]
+        elif formula:
+            known = [f"Column {column} of {table}, worked out in entities.yaml:"]
+        elif not known[0]:
+            known = [f"Column {column} of {table}, which no entities.yaml lists."]
+        declared = entity.attrs.get(column)
+        if declared is not None:
+            known.append(_holds(declared))
+        return Meaning(
+            label,
+            "column",
+            " ".join(t for t in [says, *known] if t),
+            value={str(k): v for k, v in declared.codes.items() if v} or None if declared is not None else None,
+            formula=self.tokens(str(formula)) if formula else [],
+            steps=steps,
+            rows=[] if steps or formula else self.written.get(f"{table} rows", []),
+        )
+
+    def _follow(self, table: str | None, step: str) -> str | None:
+        """The table a link's name, or a table's name in specs (person, hh), leads to."""
+        link = self.declared.links.get(f"{table}.{step}")
+        if link is not None:
+            return link.target
+        return next((n for n, e in self.declared.entities.items() if step in (e.alias, n)), None)
+
+
+def _under(name: str, key: str) -> bool:
+    return name == key or name.startswith((f"{key}.", f"{key}["))
+
+
+def _holds(c: "ColumnDecl") -> str:
+    """A declared column's type, range, unit and description in a few words."""
+    words = [w for w in (_TYPES.get(c.type or "", ""), c.range, c.unit) if w]
+    said = ", ".join(words)
+    return " ".join(t for t in [f"{said[0].upper()}{said[1:]}." if said else "", c.description] if t)
