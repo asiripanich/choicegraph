@@ -76,7 +76,7 @@ mysteps, 2 steps
     11:34:11    1  av_ownership         0.0        500   0.20 GB   0.20 GB  numpy
     ...
     11:34:17    2  cars_per_worker      0.0              0.27 GB   0.27 GB
-done in 10.2 s: 16,179 choice rows, 0.28 GB peak
+done in 10.2 s: 16,175 choice rows, 0.28 GB peak
 ```
 
 The line above the step's row is the kind's: the constant moved from 0 to 1.6820, so that the probabilities of owning an AV
@@ -98,5 +98,5 @@ the 500 of `av_ownership`.
 | enough cars | 126 |
 
 `runs/own/outputs/activitysim/final_households.parquet` has the extra columns `cars_per_worker` and `av_ownership`. Run the starter on the same
-households and seed, and the final persons (806), tours (971), trips (2,302) and joint tour participants (40) are identical:
+households and seed, and the final persons (806), tours (971), trips (2,301) and joint tour participants (40) are identical:
 neither step changes a choice. The same holds in 2 blocks, and the 55 owners are the same households.
