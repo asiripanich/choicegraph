@@ -51,6 +51,9 @@ can change between releases, and no compatibility shims are kept.
 - A project changes single coefficient rows with `coefficients: {tour_mode_choice: my_rows.csv}` in project.yaml, in the
   format of a scenario's CSV, and no longer needs a copy of the whole file. Every step, logsum and sample that reads
   the file gets the rows. They add up along `extends:`, the child's over the parent's.
+- Ctrl-C ends a run with one line and exit code 130.
+- The MTC starter says what each of its zone, household, person, tour, trip and vehicle columns holds, with units and
+  codes from MTC's data dictionary: `choicegraph tables` shows them, and a run checks its zones and households against them.
 
 ## 0.1.0 (2026-12-18)
 
@@ -102,5 +105,5 @@ First release on PyPI. A run is one year: one state of every table, no history.
 ### Known limits
 
 - Early release: not yet a production model.
-- Road assignment needs AequilibraE, which has no macOS wheels; install it with the
-  `aequilibrae` extra on Linux or Windows.
+- Road assignment needs AequilibraE, the `aequilibrae` extra. It has no macOS wheels, so on a Mac it is compiled while
+  installing, after `brew install libomp`.
