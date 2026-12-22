@@ -20,6 +20,7 @@ from . import interrupt, runlog
 
 if TYPE_CHECKING:
     from . import blocks, budget
+    from .board import Board
     from .graph import SystemGraph
     from .project import Project
     from .project_decl import ProjectDecl
@@ -337,7 +338,7 @@ def _walk(request: RunRequest, project: Project, saved: Saved, mode: str, go: Ca
     """Run a project that is ready, in this process, say how it went and save it."""
     from .checkpoints import parse as parse_checkpoint
     from .layout import Layout
-    from .progress import memory, rows_to
+    from .progress import memory, rows_to, working
 
     project.name = saved.name
     project.config_kept = None if saved.folder is None or saved.checkpoint else saved.folder
@@ -350,9 +351,12 @@ def _walk(request: RunRequest, project: Project, saved: Saved, mode: str, go: Ca
             project.checkpoint_to(Layout(saved.folder).checkpoints, every.steps, every.keep)
         else:
             print("project.yaml asks for checkpoints, which a run with --no-save does not make")
+    board = saved.board()
     with (
-        contextlib.nullcontext() if request.quiet else rows_to(runlog.terminal()),
+        contextlib.nullcontext() if request.quiet or board.live else rows_to(runlog.terminal()),
         contextlib.nullcontext() if saved.log is None else rows_to(saved.log),  # -q too
+        board if board.live else contextlib.nullcontext(),
+        working(None, board.tell_alone, loop_pass=board.loop_pass) if board.live else contextlib.nullcontext(),
     ):
         go()
     peak = memory().peak
@@ -615,25 +619,30 @@ def _in_blocks(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_rea
     if decl.checkpoint.on:
         print("project.yaml asks for checkpoints, which a run in blocks does not make")
     assert request.project is not None
-    outcome = blocks.run(
-        request.project,
-        request.packages,
-        split.plan,
-        split.blocks,
-        split.at_once,
-        mode=mode,
-        run_id=request.name or runs.default_name(decl),
-        out=saved.folder,
-        name=saved.name,
-        options=request.options,
-        quiet=request.quiet,
-        verbose=request.verbose,
-        flow=request.flow,
-        scenario=request.scenario,
-        heartbeat=heartbeat(request, decl),
-        warm=warm,
-        warm_prices=probe.warm_prices,
+    board = saved.board(
+        f"{split.blocks} blocks, {split.at_once} at once",
+        budget=None if split.picked is None else split.picked.budget_gb,
+        ahead=() if split.plan.loop is not None else ("shared", "blocks", "combine"),
     )
+    with board:
+        outcome = blocks.run(
+            request.project,
+            request.packages,
+            split.plan,
+            split.blocks,
+            split.at_once,
+            mode=mode,
+            run_id=request.name or runs.default_name(decl),
+            out=saved.folder,
+            name=saved.name,
+            options=request.options,
+            quiet=request.quiet,
+            board=board,
+            flow=request.flow,
+            scenario=request.scenario,
+            warm=warm,
+            warm_prices=probe.warm_prices,
+        )
     print(f"done in {saved.seconds():.1f} s: {blocks.describe(outcome)}")
     report = budget.report(split.picked, outcome.phase_peaks_gb, outcome.block_peaks_gb, outcome.block_households)
     for k, line in enumerate(report):  # the first line has each phase's peak
@@ -719,7 +728,7 @@ class Saved:
         )
         self.name = request.name or (self.folder.name if request.out and self.folder else default)
         self.decl, self.root, self.seed, self.protect = decl, decl.root, decl.seed, protect
-        self.verbose = request.verbose
+        self.quiet, self.verbose, self.heartbeat = request.quiet, request.verbose, heartbeat(request, decl)
         self.checkpoint = bool(request.until)  # --until saves a checkpoint, which is read against the live project
         self.record: runs.Record | None = None
         self.log: TextIO | None = None  # run.log, while the run goes
@@ -747,6 +756,22 @@ class Saved:
             runs.write_config(self.decl, self.folder)
         self._logging = runlog.logged(self.folder / runlog.FILE)
         self.log = self._logging.__enter__()
+
+    def board(self, how: str = "", budget: float | None = None, ahead: Sequence[str] = ()) -> Board:
+        """What says how far the run is: a screen on a terminal, else lines. how: the way it runs."""
+        from .board import Board
+        from .screen import wanted
+
+        return Board(
+            show=not self.quiet,
+            verbose=self.verbose,
+            every=self.heartbeat,
+            live=wanted(),
+            title=self.decl.name,
+            about=", ".join(x for x in (self.name, how) if x),
+            budget=budget,
+            ahead=ahead,
+        )
 
     def end(self, status: str, message: str | None = None, peak: float | None = None) -> None:
         if self.record is not None:
