@@ -661,13 +661,15 @@ class LogQuery:
             .sort("model", "weight", descending=[False, True])
         )
 
-    def explain(self, top: int = 2) -> Explanation:
+    def explain(self, top: int = 2, reasons: pl.DataFrame | None = None) -> Explanation:
         """Why these choices were made: each utility term's mean pull toward the
         chosen option (its value there minus its expected value over all
-        options), weighted by the rows' weights."""
+        options), weighted by the rows' weights. reasons: worked out afterwards (Project.explain),
+        instead of those the log kept."""
         df = self.frame
         n = self.count()
-        held = [self.log.reasons_for(m) for m in df["model"].unique()]
+        kept = reasons is None
+        held = [self.log.reasons_for(m) for m in df["model"].unique()] if reasons is None else [reasons]
         on = ["run", "model", "key", "option"]
         # a choice made in several iterations (keep_iterations) has one row here, of their total weight
         choices = df.group_by(on).agg(pl.col("weight").mean(), over=pl.col("weight").sum(), rows=pl.len())
@@ -705,7 +707,9 @@ class LogQuery:
         if terms.height:
             text += "; top reasons: " + ", ".join(f"{_short(t)} {_signed(v)}" for t, v in terms.head(top).iter_rows())
             if (n_explained := int(explained["rows"].sum())) < df.height:  # save: reasons: kept a sample or households
-                text += f" (from the {n_explained:,} of {df.height:,} choices whose reasons were kept)"
+                text += (
+                    f" (from the {n_explained:,} of {df.height:,} choices{' whose reasons were kept' if kept else ''})"
+                )
         elif n and not any(self.log.models[m].reasons for m in models):
             text += f" ({', '.join(models)} {'does' if len(models) == 1 else 'do'} not record reasons)"
         elif n:

@@ -515,6 +515,7 @@ def run(
     flow: str | None = None,
     heartbeat: float | None = None,
     scenario: str | None = None,
+    seed: int | None = None,
     warm=None,
     warm_prices: Path | None = None,
 ) -> Outcome:
@@ -531,6 +532,7 @@ def run(
         mode=mode,
         flow=flow,
         scenario=scenario,
+        seed=seed,
         options={**(options or {}), STATE_OPTION: True},
         folder=str(folder),
         run_dir=str(folder / "shared" / "run"),
@@ -636,7 +638,7 @@ def _shared(rank: int, size: int, job: Job, team) -> dict:
     cut_threads(size)
     where = shared_folders(job.folder, size)[rank]
     project = Project(
-        ProjectDecl.load(job.project, flow=job.flow, scenario=job.scenario),
+        ProjectDecl.load(job.project, flow=job.flow, scenario=job.scenario, seed=job.seed),
         job.packages,
         run_id=job.run_id,
         run_dir=Path(job.run_dir or job.folder) if size == 1 else where / "run",

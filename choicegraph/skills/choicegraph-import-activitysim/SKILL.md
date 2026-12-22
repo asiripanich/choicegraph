@@ -87,7 +87,7 @@ stop at the first one that fails.
    choicegraph draws like ActivitySim; with `eet` it does not. Draws are not shared between the two
    tools, so every count differs a little by chance.
 3. **Several seeds on each side.** Run 3 or more seeds of each: ActivitySim's `rng_base_seed` in
-   settings.yaml, choicegraph's `seed:` in project.yaml, a run for each (`--name seed1`). A gap between
+   settings.yaml, choicegraph's `--seeds 3` (a run for each, `runs/base/seed_K/`). A gap between
    one run of each is not a finding.
 4. **Compare the counts.** Both sides write `final_*` tables (ActivitySim with `output_tables` in its
    settings.yaml). Save the script at the end of this page as `compare.py` and run

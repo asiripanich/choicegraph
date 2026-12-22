@@ -1,4 +1,4 @@
-"""outputs: in project.yaml (whether a run keeps the world and the choice log), and the tables a run writes, a step of
+"""save: {state: ...} in project.yaml (whether a run keeps the world and the choice log), and the tables a run writes, a step of
 the run (`write_tables`): chunked, in ActivitySim's names, and joined from the blocks of a run in blocks."""
 
 from pathlib import Path

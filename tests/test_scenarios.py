@@ -10,13 +10,13 @@ import yaml
 
 import choicegraph
 from choicegraph.cli import main
-from choicegraph.core import launch
+from choicegraph.core import side_by_side
 from choicegraph.core.extends import config_rows
 from choicegraph.core.graph import describe
 from choicegraph.core.project_decl import ProjectDecl
 from choicegraph.core.status import status
 from choicegraph.spec import SpecError
-from citydata import copy_city, copy_loop
+from citydata import Ended, copy_city, copy_loop
 
 TESTS = Path(__file__).resolve().parent
 OPT = ["--option", "households=30", "-q", "--no-compile"]
@@ -222,11 +222,13 @@ def test_a_scenario_starts_cold_when_the_base_ran_otherwise(loop, capsys):
     assert "this run is saved over the base run, runs/base" in capsys.readouterr().out
 
 
-def test_several_scenarios_run_one_after_another(loop, capsys, monkeypatch):
+def test_several_scenarios_run_each_in_a_process(loop, capsys, monkeypatch):
 
     ran: list[list[str]] = []
-    monkeypatch.setattr(launch, "_run_child", lambda argv: ran.append(argv) or (3 if "dear" in argv else 0))
-    assert main(["run", str(loop), "--scenario", "dear,cheap", "-q", "--no-compile"]) == 1  # one of them failed
+    done = lambda argv, console: ran.append(argv) or Ended(3 if "dear" in argv else 0)  # noqa: E731
+    monkeypatch.setattr(side_by_side, "start", done)
+    one = ["--at-once", "1"]
+    assert main(["run", str(loop), "--scenario", "dear,cheap", "-q", "--no-compile", *one]) == 1  # one of them failed
     assert ran == [["run", str(loop), "-q", "--no-compile", "--scenario", n] for n in ("dear", "cheap")]
     out = capsys.readouterr().out
     assert "dear: failed (exit code 3)" in out and "cheap: finished" in out and str(loop / "runs" / "cheap") in out

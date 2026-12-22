@@ -492,6 +492,21 @@ def test_files_stack_with_one_type_per_column_and_a_weight_in_all_or_none(tmp_pa
         stack_files([tmp_path / "a.parquet", tmp_path / "c.parquet"], tmp_path / "out" / "ac.parquet")
 
 
+def test_a_table_that_only_some_blocks_made_is_stacked_from_those(tmp_path):
+    from choicegraph.core.decl import Declarations
+    from choicegraph.core.merge import _world
+
+    saves = [tmp_path / "0", tmp_path / "1"]
+    for k, save in enumerate(saves):
+        (save / "entity").mkdir(parents=True)
+        (save / "keys.json").write_text("{}")
+        pl.DataFrame({"household_id": [k]}).write_parquet(save / "entity" / "household.parquet")
+    pl.DataFrame({"tour_id": [7]}).write_parquet(saves[1] / "entity" / "joint_tour.parquet")  # block 0 has none
+    _world(saves, tmp_path / "out", Declarations(), frozenset({"household", "joint_tour"}))
+    assert pl.read_parquet(tmp_path / "out/entity/joint_tour.parquet")["tour_id"].to_list() == [7]
+    assert pl.read_parquet(tmp_path / "out/entity/household.parquet")["household_id"].to_list() == [0, 1]
+
+
 def test_matrices_save_and_load(tmp_path):
     from choicegraph.core.matrices import Cells, OdMatrices
 

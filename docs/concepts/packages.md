@@ -61,7 +61,8 @@ so that `--from` and `status` carry on with the same one.
 ### How choices are drawn
 
 `seed` sets the keyed random streams, so the same project and seed give the same
-choices.
+choices. `run --seed K` runs with another, and `run --seeds N` with N of them
+([is the change real, or chance?](../scenarios.md#is-the-change-real-or-chance)).
 
 `method:` says how micro choices are drawn ([a picture of the two ways](micro-fractional.md#how-a-micro-choice-is-drawn)). The default, `eet`, draws them with explicit
 error terms: each chooser takes the alternative with the highest utility plus a random
