@@ -104,6 +104,7 @@ from .step_context import StepContext, _Prepare, handed, weighted
 if TYPE_CHECKING:
     from .call import ModelCall
     from .graph import SystemGraph
+    from .log import Explanation
 
 KINDS = ("micro", "fractional")
 
@@ -501,6 +502,14 @@ class Project:
         from .call import open_call  # here to avoid an import cycle
 
         return open_call(self, name, sample, shadow)
+
+    def explain(self, model: str, top: int = 2, **where) -> "Explanation":
+        """Why the choosers of a model chose what they chose: `project.explain("tour_mode_choice", option="BIKE")`.
+        where filters as `project.log.where` does. Reasons the run did not keep (`log: reasons:`) are worked out
+        now, from its tables (core.why)."""
+        from .why import explain
+
+        return explain(self, self.log.where(model=model, **where), top)
 
     # ---------------------------------------------------------------- running
     def simulate(self, mode: str = "micro") -> None:

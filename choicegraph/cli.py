@@ -401,6 +401,7 @@ def cmd_explain(args) -> int:
     import polars as pl
 
     from .core.project import Project
+    from .core.why import explain
     from .data import DataError
 
     try:
@@ -445,7 +446,7 @@ def cmd_explain(args) -> int:
         with pl.Config(tbl_rows=-1):  # every option, however many
             print(q.shares())
         return 0
-    print(q.explain(top=args.top))
+    print(explain(project, q, top=args.top))
     return 0
 
 

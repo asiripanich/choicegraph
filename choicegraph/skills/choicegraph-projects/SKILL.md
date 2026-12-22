@@ -49,7 +49,8 @@ Read a reference page when you need its rules, not all of them first:
 6. **Read the results.** A run is saved to `runs/NAME/` (`--name NAME`, default `base`; a rerun under the same
    name replaces it). `choicegraph runs PROJECT` lists the saved runs. The files to open are in
    `runs/NAME/outputs/PACKAGE/` (Parquet and CSV; the starter README names them). `choicegraph explain RUN MODEL
-   --shares` says how a model's choices split, and why, from the run.
+   --shares` says how a model's choices split; without `--shares`, and with `--where option=WALK` or `--where
+   key=ID`, it says why, from the saved run (no rerun needed).
 7. **After an edit,** `choicegraph status RUN PROJECT` says which steps of a saved run are stale. It loads no
    data. To rerun only the stale steps, the run needs checkpoints from before them: save them in the first run
    (`--checkpoint all`, or `checkpoint: all` in `project.yaml`; the default is none). Then
