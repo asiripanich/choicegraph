@@ -147,3 +147,14 @@ def test_a_file_that_is_not_yaml_is_named_with_its_line_and_the_project_reads_ag
     assert got["error"] == said and got["unread"]
     path.write_text(text)
     assert ws.project()["error"] is None and ws.step(STEP)["error"] is None
+
+
+def test_rows_that_project_yaml_changes_are_shown_as_the_run_reads_them_and_not_edited(ws):
+    (ws.root / "rows.csv").write_text("name,value\nb_cost,-0.7\n")
+    project = ws.root / "project.yaml"
+    project.write_text(project.read_text() + "coefficients: {tour_mode: rows.csv}\n")
+    model = ws.step(STEP)["model"]
+    assert [r["values"]["value"] for r in model["rows"] if r["name"] == "b_cost"] == ["-0.7"]
+    assert model["coefficients_changed"] and model["coefficients_shown"] == CSV and model["coefficients_owned"]
+    with pytest.raises(EditError, match="coefficients: in project.yaml"):
+        set_cost(ws, "-9")

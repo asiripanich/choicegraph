@@ -13,5 +13,6 @@ attributes:
 utilities:
 - p.coef_one * log_days
 availability:
-  telecommuting: chooser.telecommute_frequency != 'No_Telecommute'
+  # who works at home has no telecommute frequency, and may telecommute
+  telecommuting: chooser.work_from_home or chooser.telecommute_frequency != 'No_Telecommute'
   commuting: not chooser.work_from_home
