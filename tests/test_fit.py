@@ -229,6 +229,16 @@ def test_a_limit_stops_a_coefficient_and_the_others_carry_on():
     np.testing.assert_allclose(held.x, found.x, atol=1e-5)
 
 
+@pytest.mark.parametrize("start", [-300.0, -71.9, -20.0, 60.0])
+def test_a_constant_that_starts_far_away_comes_back(start):
+    """No one, or everyone, is expected to walk there, so the expected information is next to nothing."""
+    b = bundle(1500, household=1)
+    constants = np.arange(FREE) < 5
+    near = solve(b, constants, np.where(constants, 0.0, TRUTH))
+    far = solve(b, constants, np.where(constants, [0.0] * 4 + [start] + [0.0] * 2, TRUTH))
+    assert far.converged and far.value == pytest.approx(near.value, abs=1e-6)
+
+
 def test_what_the_survey_cannot_tell():
     b = bundle(400)
     data = fit.Data(b, takes(), FREE)

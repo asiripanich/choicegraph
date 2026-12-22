@@ -54,6 +54,10 @@ FLAT = 1e-9  # what is left of a coefficient's information once the others' is t
 NEARLY_FLAT = 1e-6
 ROUNDING = 1e-10  # a difference of derivatives this small, relative to their size, is none
 DONE = 1e-8  # the log-likelihood a step still promises, in choosers of average weight, at which the fit stops
+# the least unit, one over the error expected of a parameter, a step is damped in: where the choices tell next to nothing
+# of one (a constant of -70 no one is expected to take) its own unit would be too small for any damping to hold the step
+LEAST_UNIT = 1e-3
+LOG_STEP = 2.0  # the furthest the log of a weight goes in one step
 NEAR = 1.0  # the same promise, below which the fit is near the top
 LEAST_SCALE = 0.01  # a nest's scale stops here: below it only the best of the nest counts
 ROOT = -1
@@ -602,12 +606,11 @@ def _step(
     """The damped step from x that promises most, g m - m H m / 2, within [lo, hi] and with x[a] <= x[b] for each of
     the pairs (a, b). It goes from x to the best of the limits it is at now (none at first), stops at the first other
     limit in the way, and leaves a limit that holds it back from better: the active set method."""
-    d = np.sqrt(np.maximum(np.diag(H), 0.0))
-    d[d == 0] = 1.0
+    d = np.maximum(np.sqrt(np.maximum(np.diag(H), 0.0)), LEAST_UNIT)
     free = np.flatnonzero(lo < hi)
     place = {int(j): i for i, j in enumerate(free)}
     n = len(free)
-    A = (H / np.outer(d, d) + damp * np.eye(len(x)))[np.ix_(free, free)]
+    A = (H / np.outer(d, d) + max(damp, 1e-12) * np.eye(len(x)))[np.ix_(free, free)]  # never singular
     b = (g / d)[free]
     rows, room = [], []  # row @ y <= room, with y the step times d
     for i, j in enumerate(free):
@@ -706,13 +709,16 @@ def fit(
     average = sum(float(d.weight.sum()) for d in data) / sum(d.n for d in data)
     H, newton = now.information, False
     while steps < max_steps:
-        move = _step(H, now.gradient, x, low, high, 0.0, pairs)
+        # a weight far from its best says little of where that is: one step further it may no longer count at all
+        near_low = np.where(logs, np.maximum(low, x - LOG_STEP), low)
+        near_high = np.where(logs, np.minimum(high, x + LOG_STEP), high)
+        move = _step(H, now.gradient, x, near_low, near_high, 0.0, pairs)
         promised = float(now.gradient @ move) / average
-        if promised < DONE:
+        if abs(promised) < DONE:  # a promise well below 0 is a step lost in rounding, which damping mends
             converged = True
             break
         while True:
-            move = move if damp == 0 else _step(H, now.gradient, x, low, high, damp, pairs)
+            move = move if damp == 0 else _step(H, now.gradient, x, near_low, near_high, damp, pairs)
             then = look(_within(x + move, low, high, pairs), newton)
             if then.value > now.value:
                 break
@@ -720,7 +726,7 @@ def fit(
             if damp > 1e8:
                 break
         if damp > 1e8:  # no step is better: the top, to rounding, or a fit that failed
-            converged = promised < 1e-5
+            converged = abs(promised) < 1e-5
             break
         steps += 1
         say(f"step {steps}: log-likelihood {then.value:,.2f}, up {then.value - now.value:.3g}")

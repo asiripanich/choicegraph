@@ -218,6 +218,19 @@ def test_weights_of_a_size_are_found(tmp_path):
     assert np.abs(z).max() < 3 and (found.se / found.x)[weights & free].max() < 0.2
 
 
+@pytest.mark.parametrize("start", [1e-8, 0.001, 0.01, 1e4])
+def test_weights_that_start_far_away_come_back(tmp_path, start):
+    """A whole step of their logs would go where they count for nothing, or for all, and look like the top there."""
+    b = write(tmp_path / "b", n=600, sizes=True)
+    truth = np.concatenate([VALUES, SIZE_VALUES])
+    weights = np.arange(len(truth)) >= 8
+    free = ~np.isin(np.arange(len(truth)), [5, 10, 11])
+    data = fit_zones.open_data(b, np.arange(len(truth)), len(truth))
+    lo, hi = np.where(weights, 0.0, -np.inf), np.full(len(truth), np.inf)
+    near, far = (fit.fit([data], np.where(free & weights, w, truth), lo, hi, free, weights) for w in (1.0, start))
+    assert far.converged and far.value == pytest.approx(near.value, abs=1e-6)
+
+
 # ---------------------------------------------------------------- the order of the models
 def the_plan(models: list[str], reads: dict[str, set], *entries: dict) -> estimate.Plan:
     parsed = parameters.parse(list(entries), "here", move=estimate.NO_LIMIT)
