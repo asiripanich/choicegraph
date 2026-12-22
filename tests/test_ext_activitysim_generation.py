@@ -207,7 +207,7 @@ def test_lints_clean(tmp_path):
 @pytest.mark.parametrize(
     "with_, msg",
     [
-        ("{makes: tours}", "needs"),
+        ("{makes: tours}", "missing: link, columns"),
         (WITH.replace("link: person", "link: nobody"), "link must name"),
         (WITH.replace("counts: mtf_alts", "counts: nmtf_alts"), "not declared"),
         (WITH.replace("[work, school]", "[work, escort]"), "lacks columns"),

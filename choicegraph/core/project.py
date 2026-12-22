@@ -992,7 +992,12 @@ class Project:
         model, compiled = self.compiled(step)
         snap = self.world.snapshot()
         if "kind" in step.options:  # an extension's model kind runs the project's spec
-            result = find_kind(step.options["kind"]).run(ctx, model, compiled)
+            kind = find_kind(step.options["kind"])
+            try:
+                kind.refuse(step.options["kind"], model, step.options.get("with") or {})
+            except SpecError as exc:
+                raise SpecError(f"{model.name}: {exc}") from None
+            result = kind.run(ctx, model, compiled)
             if result is None:  # the kind wrote columns; nothing was chosen
                 return None
         elif isinstance(model, ExtensionModel):
@@ -1012,16 +1017,7 @@ class Project:
                 start=_entity_start(ctx.iteration_before(model.name)) if model.shadow_pricing is not None else None,
             )
         elif "shadow_pricing" in (step.options.get("with") or {}):
-            if model.alternatives_from is None or model.sequence is not None:
-                raise SpecError(
-                    f"{model.name}: with: shadow_pricing: is for a destination model (alternatives_from: zones)"
-                )
-            if ((step.options.get("with") or {}).get("shadow_pricing") or {}).get("method") is None:
-                raise SpecError(
-                    f"{model.name}: with: shadow_pricing: on a model step runs the core's expected method, which is "
-                    f"opt-in: say method: expected. ActivitySim's methods run with kind: activitysim.location"
-                )
-            result = expected.solve(ctx, model, compiled, Solve.of_step(step.options, model.name))
+            result = expected.solve(ctx, model, compiled, Solve.of_model_step(step.options, model))
         elif model.sequence is not None and model.sequence.timetable is None:
             result = self._run_plain_rounds(model, compiled, ctx)
         else:

@@ -125,6 +125,17 @@ def test_a_changed_file_a_saved_step_read_is_refused_naming_the_file_and_the_ste
     assert "tour_mode.csv changed, read by travel.tour_mode" in text and "Run from an earlier checkpoint" in text
 
 
+def test_a_changed_setting_of_a_saved_step_is_refused_naming_it(city, tmp_path):
+    package = city / "packages" / "travel" / "package.yaml"
+    ck = checkpoint(city, tmp_path, "accessibility")
+    text = package.read_text()
+    line = "  - model: models/tour_mode.yaml\n"
+    assert line in text
+    package.write_text(text.replace(line, line + "    as: tour_mode\n"))
+    with pytest.raises(SpecError, match=r"setting as \(new\) changed, read by travel.tour_mode"):
+        choicegraph.resume(ck, into=tmp_path / "rest")
+
+
 def test_a_changed_python_module_is_refused_too(city, tmp_path):
     ck = checkpoint(city, tmp_path, "tour_mode")  # make_tours ran
     steps = city / "packages" / "travel" / "steps.py"

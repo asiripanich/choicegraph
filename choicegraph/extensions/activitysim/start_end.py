@@ -18,13 +18,13 @@ import polars as pl
 from choicegraph.core.extensions import Kind
 from choicegraph.spec import SpecError
 
+from . import settings
+
 _NAME = re.compile(r"^(\d+)_(\d+)$")
 
 
 def start_end(step, model, compiled):
     where = f"{model.name} (kind activitysim.start_end)"
-    if step.step.options.get("with"):
-        raise SpecError(f"{where}: takes no with:")
     if step.mode != "micro":
         raise SpecError(f"{where}: each tour gets one start and end, so it runs in micro mode only")
     names = [str(a) for a in model.alternative_names]
@@ -54,4 +54,9 @@ def writes(model, options) -> dict[str, list[str]]:
     return {"tours": ["start", "end", "duration"]}
 
 
-KIND = Kind(run=start_end, writes=writes, plain=True)
+def check(model, options) -> None:
+    """The kind has no settings."""
+    settings.takes(options, (), "")
+
+
+KIND = Kind(run=start_end, writes=writes, plain=True, check=check)

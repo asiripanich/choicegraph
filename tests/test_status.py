@@ -7,7 +7,7 @@ import pytest
 import choicegraph
 from choicegraph import cli
 from choicegraph.core.status import status
-from citydata import copy_city
+from citydata import copy_city, copy_loop
 
 
 @pytest.fixture()
@@ -52,6 +52,38 @@ def test_an_edited_coefficient_file_and_entities_are_seen(run):
     ent = proj / "packages" / "travel" / "entities.yaml"
     ent.write_text(ent.read_text() + "\n# edited\n")
     assert stale(proj, folder)["make_tours"].startswith("declarations changed")
+
+
+def test_a_changed_setting_or_filter_makes_its_step_stale_and_is_named(tmp_path):
+    proj = copy_loop(tmp_path / "city")
+    package = proj / "packages" / "travel" / "package.yaml"
+    text = package.read_text()
+    p = choicegraph.open(proj, households=30)
+    p.simulate()
+    p.save(tmp_path / "run")
+    folder = tmp_path / "run"
+    package.write_text(text.replace("description: one work tour per worker", "description: other words"))
+    assert stale(proj, folder) == {}  # words do not change what a step does
+    package.write_text(text.replace("mode: tour_mode\n", "mode: tour_mode\n      expand: false\n"))
+    got = status(folder, proj).stale
+    assert [(s.step, s.reason) for s in got if s.own] == [("od_matrices.demand", "setting changed: expand (true, now false)")]
+
+
+def test_a_projects_own_copy_of_a_starters_file_is_the_same_file(tmp_path):
+    parent = copy_city(tmp_path / "parent")
+    child = tmp_path / "child"
+    child.mkdir()
+    (child / "project.yaml").write_text(f"extends: {parent}\n")
+    p = choicegraph.open(child, households=30)
+    p.simulate()
+    p.save(tmp_path / "run")
+    rel = "packages/travel/models/tour_mode.csv"
+    copy = child / rel
+    copy.parent.mkdir(parents=True)
+    copy.write_text((parent / rel).read_text())
+    assert stale(child, tmp_path / "run") == {}  # a copy with nothing changed
+    copy.write_text(copy.read_text().replace("-1.5", "-1.6", 1))
+    assert stale(child, tmp_path / "run")["tour_mode"] == "coefficients changed: tour_mode.csv"
 
 
 def test_a_changed_run_order_makes_every_step_from_there_stale(tmp_path):

@@ -31,6 +31,8 @@ from choicegraph.core.extensions import Kind
 from choicegraph.core.rounds import combine
 from choicegraph.spec import SpecError
 
+from . import settings
+
 _KEYS = {"round", "leg", "next"}
 
 
@@ -66,11 +68,6 @@ def plan(step, model, compiled) -> Plan:
     """Check the step's with: and links; ready the compiled model for stops that find no zone."""
     where = f"{model.name} (kind activitysim.stops)"
     opts = step.step.options.get("with") or {}
-    if set(opts) != _KEYS:
-        raise SpecError(
-            f"{where}: with: takes round (the column that orders the stops), leg (the columns "
-            f"a trip shares with the next one) and next (the next trip's link that starts at the stop)"
-        )
     if step.mode != "micro":
         raise SpecError(f"{where}: each stop starts where the one before ended, so it runs in micro mode only")
     link_name = step.step.options.get("link")
@@ -239,7 +236,16 @@ def reads(model, options) -> dict[str, list[str]]:
     return {model.choosers: [options["round"], *(leg if isinstance(leg, list) else [leg])]}
 
 
-KIND = Kind(run=stops, writes=writes, reads=reads)
+def check(model, options) -> None:
+    """The step's with:, for lint and before the step runs."""
+    says = (
+        "round (the column that orders the stops), leg (the columns a trip shares with the next one) "
+        "and next (the next trip's link that starts at the stop)"
+    )
+    settings.takes(options, _KEYS, says, needs=("round", "leg", "next"))
+
+
+KIND = Kind(run=stops, writes=writes, reads=reads, check=check)
 
 
 def _subset(res: ChoiceResult, keep: np.ndarray) -> ChoiceResult:

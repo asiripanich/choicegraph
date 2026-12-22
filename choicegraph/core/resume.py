@@ -16,15 +16,21 @@ Constants (constants.yaml, c.name) are recorded by value, not by file: for each 
 (a hash of each), and apart the constants the tables' formulas read (entities.yaml derived columns and checks),
 which every step may depend on. So an edit to a constant marks only the steps that read it.
 
+What package.yaml, project.yaml's steps: and an extension's models.yaml say of a step (its settings under with:, its
+filter:, what it writes) is recorded by value too, as the step ran with it, so a changed setting is named.
+
     run.json state.reads    {"<package>:<step label>": {"<file>": "<sha256>"}}  (every step the run ran)
     run.json state.declared {"<entities.yaml>": "<sha256>"}  (not checked on resume; read by status)
     run.json state.constants {"steps": {"<package>:<step label>": {"<name>": "<sha256>"}}, "declared": {"<name>": "<sha256>"}}
+    run.json state.settings {"<package>:<step label>": {"with.<setting>": "<its value, as JSON>", "filter": ...}}
     run.json state.plan     the run plan: the step ids (package:label) in order, and each loop's first and last step
 """
 
 from __future__ import annotations
 
+import dataclasses
 import hashlib
+import json
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -32,7 +38,7 @@ from ..spec import CONSTANT_PREFIX, ChoiceModel, SpecError, is_constant_name
 from . import expr as cexpr
 from .choice import EntityChoice
 from . import runplan
-from .decl import StepDecl
+from .decl import PackageDecl, StepDecl
 
 if TYPE_CHECKING:
     from .project import Project
@@ -124,6 +130,39 @@ def constants_changed(saved: dict[str, str], now: dict[str, str]) -> str:
     return ""
 
 
+_NOT_SETTINGS = frozenset({"description", "chunk_mb", "reads", "writes", "skims"})  # a change leaves the step's result
+_SHORT = 30  # characters of a value a message shows
+
+
+def settings_of(step: StepDecl) -> dict[str, str]:
+    """What the step was told besides its files, as JSON texts: each of its settings (`with.<name>`) and its other
+    keys (filter, as, link, kind ...)."""
+
+    def plain(value: object) -> object:
+        if dataclasses.is_dataclass(value) and not isinstance(value, type):
+            return dataclasses.asdict(value)
+        return value.name if isinstance(value, Path) else type(value).__name__
+
+    told = {k: v for k, v in step.options.items() if k != "with" and k not in _NOT_SETTINGS and v is not None}
+    told |= {f"with.{k}": v for k, v in (step.options.get("with") or {}).items()}
+    return {k: json.dumps(v, default=plain) for k, v in told.items()}
+
+
+def settings_changed(saved: dict[str, str], now: dict[str, str]) -> str:
+    """The first setting that is not what a step ran with, as "max_iterations (100, now 50)"; empty when none is."""
+    for key in [*saved, *(k for k in now if k not in saved)]:
+        was, has = saved.get(key), now.get(key)
+        if was == has:
+            continue
+        name = key.removeprefix("with.")
+        if has is None:
+            return f"{name} (taken out)"
+        if was is None:
+            return f"{name} (new)"
+        return f"{name} ({was}, now {has})" if max(len(was), len(has)) <= _SHORT else name
+    return ""
+
+
 def _steps_run(project: Project) -> list[tuple[str, StepDecl]]:
     """(package, step) for every step the project has run before its stop, each once.
     A project that is not stopped (a finished run) has run every step of the packages it ran."""
@@ -141,10 +180,11 @@ def _steps_run(project: Project) -> list[tuple[str, StepDecl]]:
 
 def record(project: Project) -> dict:
     """What a checkpoint keeps of the files its steps read (see the module's note)."""
-    reads, read_constants = {}, {}
+    reads, read_constants, told = {}, {}, {}
     for name, step in _steps_run(project):
         reads[f"{name}:{step.label}"] = {_shown(project, p): _digest(p) for p in reads_of(project, step) if p.exists()}
         read_constants[f"{name}:{step.label}"] = constants_of(project, step)
+        told[f"{name}:{step.label}"] = settings_of(step)
     declared = {}
     for name in project.declarations.packages:
         for path in project.declarations.packages[name].entity_files():
@@ -155,6 +195,7 @@ def record(project: Project) -> dict:
         "reads": reads,
         "declared": declared,
         "constants": {"steps": read_constants, "declared": declared_constants(project)},
+        "settings": told,
         "plan": runplan.saved(project.declarations, project.plan),
     }
 
@@ -165,6 +206,23 @@ def _shown(project: Project, path: Path) -> str:
         return str(path.relative_to(project.decl.config.resolve()))
     except ValueError:
         return str(path)
+
+
+def _step(project: Project, key: str) -> StepDecl | None:
+    """The project's step named `<package>:<label>`, or None."""
+    package, _, label = key.partition(":")
+    pkg = project.declarations.packages.get(package)
+    return next((s for s in pkg.steps if s.label == label), None) if pkg is not None else None
+
+
+def in_package(shown: str, root: Path, pkg: PackageDecl) -> str:
+    """A file of a package by its place in it, whichever of its folders holds it, so a project's own copy of a
+    starter's file is the same file edited, not another one; any other file as it is shown."""
+    path = Path(shown) if Path(shown).is_absolute() else root.resolve() / shown
+    try:
+        return str(pkg.relative(path))
+    except SpecError:
+        return shown
 
 
 def check(project: Project, saved: dict, folder: Path) -> None:
@@ -181,20 +239,27 @@ def check(project: Project, saved: dict, folder: Path) -> None:
         )
     problems: dict[str, list[tuple[str, str]]] = {}
     for step_key, files in saved["reads"].items():
+        pkg = project.declarations.packages.get(step_key.partition(":")[0])
         for shown, digest in files.items():
-            path = Path(shown) if Path(shown).is_absolute() else project.decl.config.resolve() / shown
+            root = project.decl.config.resolve()
+            path = Path(shown) if Path(shown).is_absolute() else root / shown
+            nearest = pkg.find(in_package(shown, root, pkg)) if pkg is not None else None
+            path = nearest or path  # a copy in the project stands in for the starter's file the step read
             if not path.exists():
                 problems.setdefault(shown, []).append((step_key, "is gone"))
             elif _digest(path) != digest:
                 problems.setdefault(shown, []).append((step_key, "changed"))
     for step_key, was in (saved.get("constants") or {}).get("steps", {}).items() if not problems else ():
         # (only when the files are as they were: a changed file may no longer compile)
-        package, _, label = step_key.partition(":")
-        pkg = project.declarations.packages.get(package)
-        step = next((s for s in pkg.steps if s.label == label), None) if pkg is not None else None
+        step = _step(project, step_key)
         changed = "" if step is None else constants_changed(was, constants_of(project, step))
         if changed:
             problems.setdefault(f"constants.yaml {changed}", []).append((step_key, "changed"))
+    for step_key, had in (saved.get("settings") or {}).items():
+        step = _step(project, step_key)
+        changed = "" if step is None else settings_changed(had, settings_of(step))
+        if changed:
+            problems.setdefault(f"setting {changed}", []).append((step_key, "changed"))
     if problems:
         lines = []
         for shown, hits in problems.items():

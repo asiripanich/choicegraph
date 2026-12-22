@@ -31,6 +31,7 @@ import polars as pl
 from ...core.extensions import Kind
 from ...engine import CompiledModel
 from ...spec import SpecError
+from . import settings
 
 
 def accessibility(step, model, compiled):
@@ -59,4 +60,9 @@ def writes(model, options) -> dict[str, list[str]]:
     return {model.choosers: [a.name for a in model.alternatives]}
 
 
-KIND = Kind(run=accessibility, writes=writes, chooses=False)
+def check(model, options) -> None:
+    """The kind has no settings."""
+    settings.takes(options, (), "")
+
+
+KIND = Kind(run=accessibility, writes=writes, chooses=False, check=check)

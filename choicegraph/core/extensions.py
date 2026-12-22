@@ -150,7 +150,11 @@ class Kind:
 
     `meets(model, options)` says whether households meet inside the step, so that a run in blocks
     (core.blocks) must run it on every household together: it returns the reason (a short text,
-    "shadow pricing") or None. Left out, the kind has households that never wait for one another."""
+    "shadow pricing") or None. Left out, the kind has households that never wait for one another.
+
+    `check(model, options)` raises SpecError when the step's `with:` settings are not ones the kind takes ("with:
+    takes first_hour, max_iterations and relative; unknown: max_iteration"). Lint calls it, and a run calls it
+    before `run`, so the kind need not. Left out, lint says nothing about the settings."""
 
     run: Callable[..., Any]
     writes: Touches | None = None
@@ -159,6 +163,18 @@ class Kind:
     plain: bool = False
     call_inputs: Callable[..., dict[str, Any]] | None = None
     meets: Callable[[Any, dict[str, Any]], str | None] | None = None
+    check: Callable[[Any, dict[str, Any]], None] | None = None
+
+    def refuse(self, name: str, model: Any, options: dict[str, Any]) -> None:
+        """Raise SpecError, naming the kind, when `check` refuses the step's settings (or fails)."""
+        if self.check is None:
+            return
+        try:
+            self.check(model, options)
+        except SpecError as exc:
+            raise SpecError(f"kind {name}: {exc}") from None
+        except Exception as exc:  # a kind is the extension's code: report whatever it raised
+            raise SpecError(f"check() of kind {name} failed: {type(exc).__name__}: {exc}") from exc
 
     def touches(self, side: str, model: Any, options: dict[str, Any]) -> dict[str, list[str]]:
         """What the kind says it `reads` or `writes` for this model and these options, or {}

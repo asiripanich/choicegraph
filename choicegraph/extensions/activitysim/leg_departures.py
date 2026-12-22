@@ -26,14 +26,14 @@ from choicegraph.core.extensions import Kind
 from choicegraph.rng import StepStream, alt_keys, pick_with_errors
 from choicegraph.spec import SpecError
 
+from . import settings
+
 COLUMN = "stop_time_duration"
 _KEPT = ("tour", "outbound", "trip_num", "trip_count", "leg_duration")
 
 
 def leg_departures(step, model, compiled):
     where = f"{model.name} (kind activitysim.leg_departures)"
-    if step.step.options.get("with"):
-        raise SpecError(f"{where}: takes no with: options")
     if step.mode != "micro":
         raise SpecError(f"{where}: each leg draws one split of its hours, so it runs in micro mode only")
     table = model.alternatives_table
@@ -203,4 +203,9 @@ def reads(model, options) -> dict[str, list[str]]:
     return {"tours": ["start", "end"], "trips": ["tour", "outbound", "trip_num", "trip_count"]}
 
 
-KIND = Kind(run=leg_departures, reads=reads)
+def check(model, options) -> None:
+    """The kind has no settings."""
+    settings.takes(options, (), "")
+
+
+KIND = Kind(run=leg_departures, reads=reads, check=check)

@@ -38,17 +38,14 @@ from choicegraph.core.choice import ChoiceResult
 from choicegraph.core.extensions import Kind
 from choicegraph.spec import SpecError
 
+from . import settings
+
 _OPTS = {"first_hour": 5, "max_iterations": 1, "relative": False}
 
 
 def departures(step, model, compiled):
     where = f"{model.name} (kind activitysim.departures)"
     opts = {**_OPTS, **(step.step.options.get("with") or {})}
-    unknown = sorted(set(opts) - set(_OPTS))
-    if unknown:
-        raise SpecError(
-            f"{where}: with: takes first_hour (the hour of the table's first column), max_iterations and relative"
-        )
     if step.mode != "micro":
         raise SpecError(f"{where}: each trip leaves after the one before, so it runs in micro mode only")
     if model.prepare is None or model.prepare.lookup is None:
@@ -163,7 +160,16 @@ def reads(model, options) -> dict[str, list[str]]:
     }
 
 
-KIND = Kind(run=departures, reads=reads)
+def check(model, options) -> None:
+    """The step's with:, for lint and before the step runs."""
+    says = "first_hour (the hour of the table's first column), max_iterations and relative"
+    settings.takes(options, _OPTS, says)
+    settings.whole(options, "first_hour")
+    settings.whole(options, "max_iterations", 1)
+    settings.yes_no(options, "relative")
+
+
+KIND = Kind(run=departures, reads=reads, check=check)
 
 
 def legs(step) -> pl.DataFrame:

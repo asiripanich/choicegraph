@@ -83,6 +83,8 @@ from choicegraph.engine import BoundModel
 from choicegraph.shadow import ShadowPrices, same_targets
 from choicegraph.spec import SpecError
 
+from . import settings
+
 CLOSED = -999.0  # the simulation method's adjustment for a closed zone
 METHODS = ("ctramp", "daysim", "simulation")  # ActivitySim's; the core's expected method runs here too
 _SP = {
@@ -103,14 +105,7 @@ _SP = {
 def location(step, model, compiled):
     where = f"{model.name} (kind activitysim.location)"
     opts = step.step.options.get("with") or {}
-    if set(opts) - {"shadow_pricing", "keep", "logsum_as"}:
-        raise SpecError(f"{where}: with: takes shadow_pricing:, keep: and logsum_as: only")
     keep = opts.get("keep") or {}
-    for name in keep.values():
-        if name not in compiled.spec.logsums:
-            raise SpecError(
-                f"{where}: keep: {name!r} is not one of the spec's logsums: {sorted(compiled.spec.logsums)}"
-            )
     as_column = opts.get("logsum_as")
     if (keep or as_column) and step.mode != "micro":
         raise SpecError(f"{where}: keep: and logsum_as: store a value for each chooser, so they run in micro mode")
@@ -147,7 +142,41 @@ def meets(model, options: dict) -> str | None:
     return "shadow pricing" if "shadow_pricing" in (options.get("with") or {}) else None
 
 
-KIND = Kind(run=location, writes=writes, plain=True, call_inputs=call_inputs, meets=meets)
+def check(model, options) -> None:
+    """The step's with:, for lint and before the step runs."""
+    settings.takes(options, ("shadow_pricing", "keep", "logsum_as"), "shadow_pricing:, keep: and logsum_as: only")
+    for name in (options.get("keep") or {}).values():
+        if name not in model.logsums:
+            raise SpecError(f"with: keep: {name!r} is not one of the spec's logsums: {sorted(model.logsums)}")
+    if "shadow_pricing" not in options:
+        return
+    given = options["shadow_pricing"] or {}
+    if not isinstance(given, dict):
+        raise SpecError("with: shadow_pricing: is a mapping, e.g. {method: simulation}")
+    if model.shadow_pricing is None:
+        raise SpecError("with: shadow_pricing: needs a shadow_pricing block (supply:, segment:) in the spec")
+    if given.get("method") == expected.METHOD:  # the core's method, with the core's options
+        Solve.parse(given, model.name)
+        return
+    if model.shadow_pricing.balance != "match":
+        raise SpecError(
+            f"with: shadow_pricing: ActivitySim's methods match each zone's share (balance: match); "
+            f"balance: {model.shadow_pricing.balance} needs method: expected"
+        )
+    sp = {**_SP, **given}
+    unknown = sorted(set(sp) - set(_SP))
+    if unknown:
+        raise SpecError(f"with: shadow_pricing: takes {sorted(_SP)}; unknown: {unknown}")
+    if sp["method"] not in METHODS:
+        raise SpecError(f"with: shadow_pricing: method is one of {(*METHODS, expected.METHOD)}, not {sp['method']!r}")
+    damping = sp["damping"]
+    if isinstance(damping, bool) or not isinstance(damping, int | float) or not 0 < damping <= 1:
+        raise SpecError(f"with: shadow_pricing: damping is above 0 and at most 1, not {damping!r}")
+    if not isinstance(sp["scale_targets"], bool):
+        raise SpecError(f"with: shadow_pricing: scale_targets is true or false, not {sp['scale_targets']!r}")
+
+
+KIND = Kind(run=location, writes=writes, plain=True, call_inputs=call_inputs, meets=meets, check=check)
 
 
 def _logsum_at(step, compiled, prepared, final: ChoiceResult, name: str) -> np.ndarray:
@@ -169,25 +198,9 @@ def _simulate(step, model, compiled, prepared, opts, where) -> ChoiceResult:
     zones = model.alternatives_from
     if "shadow_pricing" not in opts:
         return _choose(compiled, prepared, zones)
-    if compiled.spec.shadow_pricing is None:
-        raise SpecError(f"{where}: with: shadow_pricing: needs a shadow_pricing block (supply:, segment:) in the spec")
     if (opts["shadow_pricing"] or {}).get("method") == expected.METHOD:  # the core's method, with the core's options
         return expected.solve(step, model, compiled, Solve.parse(opts["shadow_pricing"], model.name), prepared)
-    if compiled.spec.shadow_pricing.balance != "match":
-        raise SpecError(
-            f"{where}: ActivitySim's methods match each zone's share (balance: match); "
-            f"balance: {compiled.spec.shadow_pricing.balance} needs method: expected"
-        )
     sp = {**_SP, **(opts["shadow_pricing"] or {})}
-    unknown = sorted(set(sp) - set(_SP))
-    if unknown:
-        raise SpecError(f"{where}: shadow_pricing: takes {sorted(_SP)}; unknown: {unknown}")
-    if sp["method"] not in METHODS:
-        raise SpecError(f"{where}: shadow_pricing.method is one of {(*METHODS, expected.METHOD)}, not {sp['method']!r}")
-    if not 0 < float(sp["damping"]) <= 1:
-        raise SpecError(f"{where}: shadow_pricing.damping must be above 0 and at most 1")
-    if not isinstance(sp["scale_targets"], bool):
-        raise SpecError(f"{where}: shadow_pricing.scale_targets is true or false, not {sp['scale_targets']!r}")
     if sp["method"] == "simulation" and step.mode != "micro":
         raise SpecError(f"{where}: the simulation method chooses again for some choosers, so it runs in micro mode")
     return _ShadowPricing(step, compiled, prepared, zones, sp).run()

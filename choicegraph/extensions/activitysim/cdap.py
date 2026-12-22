@@ -28,6 +28,7 @@ import polars as pl
 
 from ...core.extensions import Kind
 from ...spec import SpecError
+from . import settings
 from .joint import run_joint
 
 _KEYS = {"workers", "children"}
@@ -37,8 +38,6 @@ OPTION_COLUMN = "has_joint_tour"  # ActivitySim's households column for the J pi
 def cdap(step, model, compiled):
     where = f"{model.name} (kind activitysim.cdap)"
     opts = step.step.options.get("with") or {}
-    if set(opts) != _KEYS:
-        raise SpecError(f"{where}: with: names the person types, {{workers: [1, 2], children: [6, 7, 8]}}")
     sp = model.spec
     if not (sp.order and sp.member_type and sp.max_members):
         raise SpecError(
@@ -103,7 +102,13 @@ def reads(model, options) -> dict[str, list[str]]:
     return {model.choosers: [sp.group, sp.member_type, "age"]}
 
 
-KIND = Kind(run=cdap, writes=writes, reads=reads)
+def check(model, options) -> None:
+    """The step's with:, for lint and before the step runs."""
+    says = "the person types, {workers: [1, 2], children: [6, 7, 8]}"
+    settings.takes(options, _KEYS, says, needs=("workers", "children"))
+
+
+KIND = Kind(run=cdap, writes=writes, reads=reads, check=check)
 
 
 def cdap_rank(group, ptype, age, u, workers, children, max_members: int) -> np.ndarray:

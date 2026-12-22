@@ -33,6 +33,8 @@ import polars as pl
 from choicegraph.core.extensions import Kind
 from choicegraph.spec import SpecError
 
+from . import settings
+
 TABLE = "joint_tour_participants"
 MAX_PNUM = 100  # ActivitySim's MAX_PARTICIPANT_PNUM
 
@@ -40,11 +42,6 @@ MAX_PNUM = 100  # ActivitySim's MAX_PARTICIPANT_PNUM
 def participation(step, model, compiled):
     where = f"{model.name} (kind activitysim.participation)"
     opts = step.step.options.get("with") or {}
-    if set(opts) - {"force"} != {"participate", "max_iterations"}:
-        raise SpecError(
-            f"{where}: with: takes participate (the alternative that means taking part), max_iterations "
-            f"and, if wanted, force"
-        )
     if model.choosers != TABLE:
         raise SpecError(f"{where}: the spec's unit is {TABLE}, the candidates this kind makes")
     if step.mode != "micro":
@@ -83,7 +80,16 @@ def reads(model, options) -> dict[str, list[str]]:
     return {"tours": ["tour_category", "composition", "person"], "persons": ["adult", "PNUM", "household"]}
 
 
-KIND = Kind(run=participation, writes=writes, reads=reads)
+def check(model, options) -> None:
+    """The step's with:, for lint and before the step runs."""
+    says = "participate (the alternative that means taking part), max_iterations and, if wanted, force"
+    needs = ("participate", "max_iterations")
+    settings.takes(options, (*needs, "force"), says, needs=needs)
+    settings.whole(options, "max_iterations", 1)
+    settings.yes_no(options, "force")
+
+
+KIND = Kind(run=participation, writes=writes, reads=reads, check=check)
 
 
 def candidates(step) -> pl.DataFrame:

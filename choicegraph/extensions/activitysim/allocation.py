@@ -30,6 +30,8 @@ from choicegraph.core.choice import METHOD
 from choicegraph.core.extensions import Kind
 from choicegraph.spec import SpecError
 
+from . import settings
+
 _OPTS = {"levels": None, "prefix": "vehicle_occup", "column": "occup", "keep": ()}
 _OTHER = "non_hh_veh"
 
@@ -37,8 +39,6 @@ _OTHER = "non_hh_veh"
 def allocation(step, model, compiled):
     where = f"{model.name} (kind activitysim.allocation)"
     opts = {**_OPTS, **(step.step.options.get("with") or {})}
-    if set(opts) - set(_OPTS) or not opts["levels"]:
-        raise SpecError(f"{where}: with: takes levels (the occupancy levels to run, e.g. [1, 2, 3.5]), prefix and keep")
     if step.mode != "micro":
         raise SpecError(f"{where}: each tour takes one vehicle per level, so it runs in micro mode only")
     names = list(model.alternative_names)
@@ -108,7 +108,13 @@ def reads(model, options) -> dict[str, list[str]]:
     return {"vehicles": vehicles, model.choosers: ["person"], "persons": ["household"]}
 
 
-KIND = Kind(run=allocation, writes=writes, reads=reads)
+def check(model, options) -> None:
+    """The step's with:, for lint and before the step runs."""
+    says = "levels (the occupancy levels to run, e.g. [1, 2, 3.5]), prefix, column and keep"
+    settings.takes(options, _OPTS, says, needs=("levels",))
+
+
+KIND = Kind(run=allocation, writes=writes, reads=reads, check=check)
 
 
 def _vehicle_types(step, n: int, keep=()) -> pl.DataFrame:

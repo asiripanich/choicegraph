@@ -32,17 +32,14 @@ from choicegraph.engine import SAMPLE_KEY
 from choicegraph.rng import pick, pick_counts, pick_with_errors
 from choicegraph.spec import SpecError
 
+from . import settings
+
 _OPTS = {"origins": None, "origin": "origin", "destination": "destination", "home": None}
 
 
 def od(step, model, compiled):
     where = f"{model.name} (kind activitysim.od)"
     opts = {**_OPTS, **(step.step.options.get("with") or {})}
-    if set(opts) - set(_OPTS) or not opts["origins"]:
-        raise SpecError(
-            f"{where}: with: takes origins (a zones column, true or above 0 where a tour may start), "
-            f"origin and destination (the tours links to set) and home (a households link)"
-        )
     if step.mode != "micro":
         raise SpecError(f"{where}: each tour moves to one origin and destination, so it runs in micro mode only")
     spec = compiled.spec
@@ -146,7 +143,16 @@ def reads(model, options) -> dict[str, list[str]]:
     return {"zones": [options["origins"]], **home}
 
 
-KIND = Kind(run=od, writes=writes, reads=reads)
+def check(model, options) -> None:
+    """The step's with:, for lint and before the step runs."""
+    says = (
+        "origins (a zones column, true or above 0 where a tour may start), origin and destination "
+        "(the tours links to set) and home (a households link)"
+    )
+    settings.takes(options, _OPTS, says, needs=("origins",))
+
+
+KIND = Kind(run=od, writes=writes, reads=reads, check=check)
 
 
 def _choose(compiled, data, choosers, origins, column, dtype, J, spec, sample_draws, draws, pair_keys) -> tuple:

@@ -40,6 +40,7 @@ from ..spec import (
 from ..yaml_lines import at_file
 from . import expr as cexpr
 from .constants import Constants
+from .capacity import Solve
 from .choice import EntityChoice, ExtensionModel, compile_any, load_model, overlay_constants
 from .contract import LOG, Contract, contract
 from .decl import OD_MATRICES, Declarations, PackageDecl, StepDecl, step_model
@@ -154,6 +155,11 @@ def _kind(g: SystemGraph, where: str, step: StepDecl) -> dict[str, dict[str, lis
         model = load_model(step.target, *step_model(step.options))
     except (SpecError, OSError, KeyError, TypeError, ValueError):
         return says  # an unknown kind or a spec that does not load: reported where the step is drawn
+    try:  # its settings first: with a bad one, what it touches would only say the same less plainly
+        kind.refuse(step.options["kind"], model, step.options.get("with") or {})
+    except SpecError as exc:
+        g.problems.append(f"{where} {step.label}: {exc}")
+        return says
     for side in says:
         try:
             says[side] = kind.touches(side, model, step.options.get("with") or {})
@@ -639,6 +645,15 @@ def _add_step(
             compile_any(model)
     except (SpecError, OSError, KeyError, ValueError) as exc:
         g.problems.append(f"{where} {step.label}: {exc}")
+
+    if "kind" not in step.options and "shadow_pricing" in (step.options.get("with") or {}):
+        try:
+            if isinstance(model, EntityChoice):
+                Solve.of_step(step.options, model.name)
+            elif isinstance(model, ChoiceModel):
+                Solve.of_model_step(step.options, model)
+        except SpecError as exc:
+            g.problems.append(f"{where} {step.label}: {exc}")
 
     parts = [model, getattr(model, "spec", None)]
     parts += model.parts() if isinstance(model, ExtensionModel) else []

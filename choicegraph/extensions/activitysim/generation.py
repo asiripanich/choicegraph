@@ -66,6 +66,7 @@ from ...core.extensions import Kind
 from ...core.store import KEY_ROWS
 from ...data import DataError
 from ...spec import SpecError
+from . import settings
 
 _KEYS = {
     "makes",
@@ -172,9 +173,6 @@ def reads(model, options) -> dict[str, list[str]]:
     if table is not None:  # the counts of each type per alternative: a small table, read whole
         out[table] = [*out.get(table, []), "*"]
     return out
-
-
-KIND = Kind(run=generation, writes=writes, reads=reads, plain=True)
 
 
 def _link(opts) -> tuple[str, str | None]:
@@ -324,26 +322,43 @@ def make_slot_rows(result, slots: dict[str, np.ndarray], opts: dict) -> pl.DataF
     return df
 
 
+def check(model, options) -> None:
+    """The step's with:, for lint and before the step runs; what it says of the project's tables is checked as the
+    step starts (`_options`)."""
+    says = ", ".join(sorted(_KEYS))
+    settings.takes(options, _KEYS, says, needs=("makes", "link", "columns"))
+    if "types" not in options and "slots" not in options:
+        raise SpecError("with: needs types: (count columns) or slots:")
+    if "types" in options and "slots" in options:
+        raise SpecError("with: takes types: (count columns) or slots:, not both")
+    if not isinstance(options["link"], str) and not (isinstance(options["link"], dict) and len(options["link"]) == 1):
+        raise SpecError(f"with: link: is a link to {model.choosers}, or one {{link: chooser column}}")
+    cols = options["columns"]
+    if not isinstance(cols, dict) or "type" not in cols or set(cols) - _COLUMNS:
+        raise SpecError("with: columns: maps type (required), num, count, type_num, type_count to column names")
+    settings.whole(options, "add")  # rows each type gets more than its count
+    types = _slot_types(options) if "slots" in options else options["types"]
+    if not isinstance(types, list) or not types or not all(isinstance(t, str) for t in types):
+        raise SpecError("with: types: lists the count columns, e.g. [work, school]")
+    if "type_values" in options and (
+        "slots" in options or not isinstance(options["type_values"], dict) or set(options["type_values"]) != set(types)
+    ):
+        raise SpecError(
+            f"with: type_values: gives a value for every one of types: {types}, and works with types:, not slots:"
+        )
+    if "order" in options and ("slots" in options or sorted(map(str, _listed(options["order"]))) != sorted(types)):
+        raise SpecError(f"with: order: lists every one of types: once, {types}")
+
+
 def _options(step, model) -> dict:
+    """The step's with:, already checked (`check`), with its types listed in the order their rows are made."""
     where = f"{model.name} (kind activitysim.generation)"
     opts = step.step.options.get("with") or {}
-    unknown = set(opts) - _KEYS
-    if unknown:
-        raise SpecError(f"{where}: unknown with: keys {sorted(unknown)}; use {sorted(_KEYS)}")
-    missing = [k for k in ("makes", "link", "columns") if k not in opts]
-    if "types" not in opts and "slots" not in opts:
-        missing.append("types (or slots)")
-    if missing:
-        raise SpecError(f"{where}: with: needs {missing}")
-    if "types" in opts and "slots" in opts:
-        raise SpecError(f"{where}: with: takes types: (count columns) or slots:, not both")
     if "slots" in opts:
-        opts = {**opts, "types": _slot_types(where, opts)}
+        opts = {**opts, "types": _slot_types(opts)}
     decl = step.project.declarations
     if opts["makes"] not in decl.entities:
         raise SpecError(f"{where}: makes {opts['makes']!r}, which is not a declared entity")
-    if not isinstance(opts["link"], str) and not (isinstance(opts["link"], dict) and len(opts["link"]) == 1):
-        raise SpecError(f"{where}: link: is a link to {model.choosers}, or one {{link: chooser column}}")
     name, column = _link(opts)
     link = decl.link(opts["makes"], name)
     if link is None or link.many or (column is None and link.target != model.choosers):
@@ -352,44 +367,27 @@ def _options(step, model) -> dict:
             f"a link of {opts['makes']} to one row to a column of {model.choosers}; "
             f"{opts['link']!r} is neither"
         )
-    cols = opts["columns"]
-    if not isinstance(cols, dict) or "type" not in cols or set(cols) - _COLUMNS:
-        raise SpecError(f"{where}: columns: maps type (required), num, count, type_num, type_count to column names")
-    if not isinstance(opts.get("add", 0), int) or opts.get("add", 0) < 0:
-        raise SpecError(f"{where}: add: is a whole number of rows each type gets more than its count")
-    if not opts["types"] or not all(isinstance(t, str) for t in opts["types"]):
-        raise SpecError(f"{where}: types: lists the count columns, e.g. [work, school]")
-    if "type_values" in opts and (
-        "slots" in opts or not isinstance(opts["type_values"], dict) or set(opts["type_values"]) != set(opts["types"])
-    ):
-        raise SpecError(
-            f"{where}: type_values: gives a value for every one of types: {opts['types']}, and works with types:, not slots:"
-        )
-    if "order" in opts:
-        if "slots" in opts or sorted(map(str, _listed(opts["order"]))) != sorted(opts["types"]):
-            raise SpecError(f"{where}: order: lists every one of types: once, {opts['types']}")
-        opts = {**opts, "types": list(opts["order"])}
-    return opts
+    return {**opts, "types": list(opts["order"])} if "order" in opts else opts
 
 
 def _listed(v) -> list:
     return v if isinstance(v, list) else [v]
 
 
-def _slot_types(where, opts) -> list[str]:
+def _slot_types(opts) -> list[str]:
     """Check slots: and return the row types its type slot can make, in code order."""
     slots, cols = opts["slots"], opts["columns"]
     if not isinstance(slots, dict) or cols.get("type") not in slots:
-        raise SpecError(f"{where}: slots: maps column names to {{columns:, values:}}, one of them {cols.get('type')!r}")
+        raise SpecError(f"with: slots: maps column names to {{columns:, values:}}, one of them {cols.get('type')!r}")
     width = None
     for name, slot in slots.items():
         if not isinstance(slot, dict) or set(slot) != {"columns", "values"} or not isinstance(slot["values"], dict):
-            raise SpecError(f"{where}: slots: {name}: needs columns: (one per slot) and values: (code: value)")
+            raise SpecError(f"with: slots: {name}: needs columns: (one per slot) and values: (code: value)")
         if width is not None and len(slot["columns"]) != width:
-            raise SpecError(f"{where}: slots: every entry lists the same number of columns")
+            raise SpecError("with: slots: every entry lists the same number of columns")
         width = len(slot["columns"])
     if opts.get("extend") or opts.get("add"):
-        raise SpecError(f"{where}: extend: and add: work with types:, not slots:")
+        raise SpecError("with: extend: and add: work with types:, not slots:")
     values = slots[cols["type"]]["values"]
     return list(dict.fromkeys(str(values[k]) for k in sorted(values)))
 
@@ -485,3 +483,6 @@ def _extend(step, model, opts, choosers, result, per, most) -> np.ndarray:
         u = step.project.streams.step(f"{model.name}.extend.{typ}").uniform(result.keys[rows])[:, 0]
         per[rows, i] += (u[:, None] >= cum[:, :2]).sum(axis=1)
     return per
+
+
+KIND = Kind(run=generation, writes=writes, reads=reads, plain=True, check=check)

@@ -15,6 +15,7 @@ from choicegraph.spec import SpecError
 KIND = """
 from choicegraph.core.choice import run_named
 from choicegraph.core.extensions import Kind
+from choicegraph.spec import SpecError
 
 CALLS = []
 
@@ -43,8 +44,15 @@ def odd_shape(model, options):
     return [model.choosers]
 
 
+def takes_sample(model, options):
+    if set(options) - {"sample"}:
+        raise SpecError(f"with: takes sample; unknown: {', '.join(sorted(set(options) - {'sample'}))}")
+
+
 KINDS = {
     "plain": Kind(run=plain),
+    "checked": Kind(run=plain, check=takes_sample),
+    "faulty": Kind(run=plain, check=lambda model, options: options["nope"]),
     "flag": Kind(run=flag, writes=flag_writes, chooses=False),
     "broken": Kind(run=plain, writes=broken_writes),
     "odd": Kind(run=plain, reads=odd_shape),
@@ -133,6 +141,20 @@ def test_a_kind_that_fails_is_a_lint_problem_not_silence(project):
     assert any("kind fakeext.odd" in p and "returns" in p and "{entity: [column, ...]}" in p for p in problems), (
         problems
     )
+
+
+def test_settings_a_kind_does_not_take_are_a_lint_problem_and_stop_the_step(project):
+    proj, pkg = project
+    pkg.write_text(pkg.read_text().replace("fakeext.plain", "fakeext.checked"))
+    assert not describe(proj).problems
+    pkg.write_text(pkg.read_text().replace("{sample: 30}", "{sampel: 30}"))
+    says = "tour_mode: kind fakeext.checked: with: takes sample; unknown: sampel"
+    problems = describe(proj).problems
+    assert [says in p for p in problems] == [True], problems  # said once, at the step
+    with pytest.raises(SpecError, match=says):
+        choicegraph.open(proj, households=50).run("travel")
+    pkg.write_text(pkg.read_text().replace("fakeext.checked", "fakeext.faulty"))
+    assert any("check() of kind fakeext.faulty failed: KeyError" in p for p in describe(proj).problems)
 
 
 def test_a_kind_that_fails_is_an_error_when_keys_are_numbered(project):

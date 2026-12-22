@@ -4,6 +4,7 @@ A run records, for every step it ran, a hash of the files the step read (core.re
 state.reads). Status hashes those files again, without loading any data, and marks a step stale when
 
     - one of its own files changed, appeared or is gone (spec, coefficient CSV, Python module),
+    - what it was told changed: a setting under with:, its filter: (the run kept each step's by value),
     - its package's entities.yaml changed,
     - a constant it reads changed (constants.yaml, c.name; the run kept each step's constants by value),
     - it is new, or
@@ -101,6 +102,7 @@ def status(
     g = describe(root, packages, flow=flow, scenario=scenario)
 
     reads: dict[str, dict[str, str]] = saved["reads"]
+    told = saved.get("settings") or {}  # what each step was told, by value
     kept = saved.get("constants") or {}  # the constants each step read, by value (a run from before this has none)
     moved = resume.constants_changed(kept.get("declared") or {}, resume.declared_constants(light)) if kept else ""
     now: dict[str, tuple[str, int, str]] = {}  # "pkg:label" -> (package, index, label)
@@ -126,7 +128,10 @@ def status(
                 own[sid] = f"constant changed: {moved}"
                 continue
             have = {resume._shown(light, p): resume._digest(p) for p in resume.reads_of(light, step) if p.exists()}
-            diff = _diff(reads[key], have)
+            diff = _diff(_by_place(reads[key], root, pkg), _by_place(have, root, pkg))
+            if not diff and key in told:
+                setting = resume.settings_changed(told[key], resume.settings_of(step))
+                diff = f"setting changed: {setting}" if setting else ""
             if not diff and key in kept.get("steps", {}):
                 moved_now = resume.constants_changed(kept["steps"][key], resume.constants_of(light, step))
                 diff = f"constant changed: {moved_now}" if moved_now else ""
@@ -185,6 +190,11 @@ def _belongs(root: Path, shown: str, pkg) -> bool:
 def _digest_of(root: Path, shown: str) -> str | None:
     path = Path(shown) if Path(shown).is_absolute() else root.resolve() / shown
     return resume._digest(path) if path.exists() else None
+
+
+def _by_place(files: dict[str, str], root: Path, pkg) -> dict[str, str]:
+    """{file: hash} with each file named by its place in the package (resume.in_package)."""
+    return {resume.in_package(f, root, pkg): digest for f, digest in files.items()}
 
 
 def _diff(saved: dict[str, str], now: dict[str, str]) -> str:

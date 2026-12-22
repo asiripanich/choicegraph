@@ -41,6 +41,8 @@ from choicegraph.core.extensions import Kind, extension_model
 from choicegraph.extensions.activitysim.location import merge_results
 from choicegraph.spec import SpecError
 
+from . import settings
+
 LOT_MODEL = "activitysim.park_and_ride_lot_choice"
 _PNR = {
     "modes": None,
@@ -56,20 +58,10 @@ _PNR = {
 def mode(step, model, compiled):
     where = f"{model.name} (kind activitysim.mode)"
     opts = step.step.options.get("with") or {}
-    if set(opts) - {"pnr"}:
-        raise SpecError(f"{where}: with: takes pnr: (park and ride lot capacity) only")
     prepared = step.prepare(model)
     if "pnr" not in opts:
         return prepared.run(compiled)
-    pnr = {**_PNR, **(opts["pnr"] or {})}
-    unknown = sorted(set(pnr) - set(_PNR))
-    if unknown or not (pnr["modes"] and pnr["spaces"] and pnr["full"]):
-        raise SpecError(
-            f"{where}: pnr: needs modes, spaces and full, and takes max_iterations, tolerance, "
-            f"resample and sample_rate" + (f"; unknown: {unknown}" if unknown else "")
-        )
-    if pnr["resample"] not in ("latest", "random"):
-        raise SpecError(f"{where}: pnr.resample is latest or random, not {pnr['resample']!r}")
+    pnr = {**_PNR, **opts["pnr"]}
     if step.mode != "micro":
         raise SpecError(f"{where}: lot capacity counts each tour at one lot, so it runs in micro mode only")
     return _Capacity(step, model, compiled, prepared, pnr, where).run()
@@ -105,7 +97,23 @@ def meets(model, options: dict) -> str | None:
     return "park and ride lot capacity" if "pnr" in (options.get("with") or {}) else None
 
 
-KIND = Kind(run=mode, writes=writes, reads=reads, plain=True, call_inputs=call_inputs, meets=meets)
+def check(model, options) -> None:
+    """The step's with:, for lint and before the step runs."""
+    settings.takes(options, ("pnr",), "pnr: (park and ride lot capacity) only")
+    if "pnr" not in options:
+        return
+    given = options["pnr"] or {}
+    unknown = sorted(set(given) - set(_PNR)) if isinstance(given, dict) else [given]
+    if unknown or not all(given.get(k) for k in ("modes", "spaces", "full")):
+        raise SpecError(
+            "with: pnr: needs modes, spaces and full, and takes max_iterations, tolerance, resample and sample_rate"
+            + (f"; unknown: {', '.join(map(str, unknown))}" if unknown else "")
+        )
+    if given.get("resample", "latest") not in ("latest", "random"):
+        raise SpecError(f"with: pnr: resample is latest or random, not {given['resample']!r}")
+
+
+KIND = Kind(run=mode, writes=writes, reads=reads, plain=True, call_inputs=call_inputs, meets=meets, check=check)
 
 
 class _Capacity:

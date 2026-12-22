@@ -101,6 +101,25 @@ class Solve:
     def of_step(cls, options: dict, where: str) -> "Solve":
         return cls.parse((options.get("with") or {}).get("shadow_pricing"), where)
 
+    @classmethod
+    def of_model_step(cls, options: dict, model) -> "Solve":
+        """The settings of a model step with no kind whose with: has shadow_pricing: (a choice among a model's
+        alternatives, not among entities): refused when the spec or the settings do not give one the core solves."""
+        name = model.name
+        if model.alternatives_from is None or model.sequence is not None:
+            raise SpecError(f"{name}: with: shadow_pricing: is for a destination model (alternatives_from: zones)")
+        given = (options.get("with") or {}).get("shadow_pricing") or {}
+        if isinstance(given, dict) and given.get("method") is None:
+            raise SpecError(
+                f"{name}: with: shadow_pricing: on a model step runs the core's expected method, which is "
+                f"opt-in: say method: expected. ActivitySim's methods run with kind: activitysim.location"
+            )
+        if model.shadow_pricing is None:
+            raise SpecError(
+                f"{name}: with: shadow_pricing: needs a shadow_pricing block (supply:, segment:) in the spec"
+            )
+        return cls.of_step(options, name)
+
 
 @dataclass
 class CapacityResult:
