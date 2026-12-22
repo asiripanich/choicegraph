@@ -53,7 +53,7 @@ lasts while the app runs; after a restart, use git or put the file back by hand.
 
 ![school_location in a project that extends activitysim/mtc, moved after workplace_location and its shadow pricing changed: one entry of steps: in project.yaml, a step taken out listed below the run order](ui-steps.png)
 
-- **Settings** are the step's `with:`. Change a value (written as YAML: `10`, `[1, 2]`, `{method: simulation}`),
+- **Settings** are the step's `with:`, and `shadow_pricing` for a step that finds shadow prices. Change a value (written as YAML: `10`, `[1, 2]`, `{method: simulation}`),
   **Take out** a setting, **Add a setting**, or **Put back the starter's** value. Settings the extension fills
   in are shown greyed, with **Set it here**. A setting the step does not take, or a misspelt one, shows under
   **Does it fit** at once, as in `choicegraph lint`.
@@ -64,15 +64,15 @@ lasts while the app runs; after a restart, use git or put the file back by hand.
 Where it writes:
 
 - A setting of a starter's step goes to `steps:` in project.yaml, as the smallest change that gives the value
-  you asked for (the starter's file is not copied).
-- In a package.yaml the project owns, a setting is written on the step's own `with:` line, and a comment at its
-  end stays.
+  you asked for (the starter's file is not copied). How shadow prices are found always goes there.
+- A setting of a step whose `models/<step>.yaml` the project owns is changed in that file: one line of its
+  `with:`, and a comment at its end stays. The same goes for a step written out in the project's own package.yaml.
 - A move or a take out in a starter's package is one line of `steps:` in project.yaml
   ([changing one step](concepts/packages.md#extending-another-project)): `after:` the step before it, `first_in:` its stage when it is
   first, or `null` to take it out. The starter's `package.yaml` is not copied, so its later changes still reach
   the project. A step moved back to where the starter has it loses its line.
 - In a package.yaml the project owns (and whose steps project.yaml does not move), a move or take out edits
-  that file in place. Such moves stay inside a stage; a stage's name moves with its first step.
+  that file in place: the step's name moves in its stage's list. Such moves stay inside a stage.
 
 ## Running
 

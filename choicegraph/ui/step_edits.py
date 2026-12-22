@@ -9,18 +9,20 @@
 
 Where a change goes:
 
-- A setting of a step in a package.yaml the project owns: that file, in place: the `with:` line of the step's
-  item is rewritten as one flow mapping (a comment at its end is kept), every other line stays.
-- A setting of a step in a starter's package.yaml: `steps:` in project.yaml (core/step_changes.py), the smallest
+- A setting of a step whose models/<step>.yaml the project owns: that file, in place (`set_file_with`): the line of
+  the setting in a `with:` written as a block, else the `with:` line. Of a step written out in a package.yaml the
+  project owns: the `with:` line of its item is rewritten as one flow mapping (a comment at its end is kept).
+- A setting of a starter's step: `steps:` in project.yaml (core/step_changes.py), the smallest
   change the grammar has, written as the merge patch from the starter's settings to the ones asked for. The
-  starter's file is never copied for a setting.
+  starter's file is never copied for a setting. How a spec's shadow prices are found (`shadow_pricing:`) always goes
+  there, since the rest of that block says what the prices must fit.
 - A move or a take out of a step in a starter's package: one line in `steps:` of project.yaml, `null` to take it
   out, `after:` or `before:` another step or `first_in:` a stage to move it (core/step_changes.py). The starter's
   package.yaml is never copied, so its later changes to the step list still reach the project. A move that puts
   the step back where the starter has it drops the line instead.
 - A move or a take out in a package.yaml the project owns, whose steps project.yaml does not rearrange: that
-  file, in place (`reorder`). Such moves stay inside a stage: a stage is named on its first step
-  (`- stage: long_term`), so when the first step moves or goes, its `stage:` line moves to the step that is first
+  file, in place. Such moves stay inside a stage. In a list by stage (`steps: {long_term: [a, b]}`) the names change
+  places (`reorder_stage`). In one list (`reorder`) a stage is named on its first step (`- stage: long_term`), so when the first step moves or goes, its `stage:` line moves to the step that is first
   now. Comments between items stay where they are.
 
 Like edits.py, every edit is read back: the file must load as exactly what the edit meant.
@@ -29,10 +31,11 @@ Like edits.py, every edit is read back: the file must load as exactly what the e
 from __future__ import annotations
 
 import re
+from typing import Any
 
 import yaml
 
-from .._yaml import load_yaml
+from .._yaml import STEP_KEYS, load_yaml
 from ..core import step_changes
 from ..yaml_lines import key_lines
 from .edits import EditError
@@ -226,11 +229,11 @@ def set_step_with(text: str, index: int, new: dict | None) -> str:
     return _check(_join(lines, text), raw, "steps", want)
 
 
-def _comment(line: str, value: object) -> str:
+def _comment(line: str, value: object, key: str = "with:") -> str:
     """The comment at the end of a one-line `with: {...}  # ...`, kept when the line is rewritten."""
     for m in re.finditer(r"\s+#", line):
         try:
-            if yaml.safe_load(line[: m.start()].split("with:", 1)[1]) == value:
+            if yaml.safe_load(line[: m.start()].split(key, 1)[1]) == value:
                 return line[m.start() :].rstrip("\r\n")
         except yaml.YAMLError:
             continue
@@ -305,23 +308,7 @@ def reorder(text: str, index: int, to: int | None) -> str:
     if _starts(items[lo]) and order[0] != lo:  # the stage line goes to the step that is first now
         stage, chunks[0] = _strip_stage(chunks[0])
         chunks[order[0] - lo] = _add_stage(chunks[order[0] - lo], stage)
-    slots = [chunks[k - lo] for k in order]
-    lead: list[str] = []
-    trail: list[str] = []
-    if to is None:  # one gap fewer, and no comment lost
-        p = index - lo
-        if p == 0:
-            lead, gaps = gaps[0], gaps[1:]
-        elif p == len(gaps):
-            gaps, trail = gaps[:-1], gaps[-1]
-        else:
-            gaps = [*gaps[: p - 1], gaps[p - 1] + gaps[p], *gaps[p + 1 :]]
-    body = list(lead)
-    for n, chunk in enumerate(slots):
-        body += chunk
-        if n < len(gaps):
-            body += gaps[n]
-    body += trail
+    body = _laid_out([chunks[k - lo] for k in order], gaps, index - lo if to is None else None)
     lines[spans[lo][0] - 1 : spans[hi][1]] = body
     want_items = [dict(it) if isinstance(it, dict) else it for it in items]
     if stage is not None:
@@ -330,3 +317,105 @@ def reorder(text: str, index: int, to: int | None) -> str:
         want_items[order[0]] = {"stage": name, **(moved if isinstance(moved, dict) else {"use": moved})}
     want = want_items[:lo] + [want_items[k] for k in order] + want_items[hi + 1 :]
     return _check(_join(lines, text), raw, "steps", want)
+
+
+def _laid_out(chunks: list[list[str]], gaps: list[list[str]], gone: int | None) -> list[str]:
+    """The items' lines (`chunks`, in their new order) with the comments between them (`gaps`) where they were.
+    gone: the place an item was taken out of, so that there is one gap fewer, and no comment lost."""
+    lead: list[str] = []
+    trail: list[str] = []
+    if gone == 0 and gaps:
+        lead, gaps = gaps[0], gaps[1:]
+    elif gone is not None and gaps and gone == len(gaps):
+        gaps, trail = gaps[:-1], gaps[-1]
+    elif gone is not None and gaps:
+        gaps = [*gaps[: gone - 1], gaps[gone - 1] + gaps[gone], *gaps[gone + 1 :]]
+    body = list(lead)
+    for n, chunk in enumerate(chunks):
+        body += chunk
+        if n < len(gaps):
+            body += gaps[n]
+    return body + trail
+
+
+def reorder_stage(text: str, stage: str, index: int, to: int | None) -> str:
+    """package.yaml's text, whose steps: is by stage, with step `index` of the stage moved to place `to` of it
+    (None: taken out)."""
+    raw = load_yaml(text) or {}
+    items = raw["steps"][stage]
+    if to is not None and not 0 <= to < len(items):
+        raise EditError("a step moves inside its stage; to move it to another stage, edit package.yaml")
+    if to is None and len(items) == 1:
+        raise EditError("it is the only step of its stage; take the stage out in package.yaml")
+    order = list(range(len(items)))
+    order.remove(index)
+    if to is not None:
+        order.insert(to, index)
+    root: Any = yaml.compose(text)
+    steps = next(v for k, v in root.value if k.value == "steps")
+    listed = next(v for k, v in steps.value if k.value == stage)
+    at = [(n.start_mark.index, n.end_mark.index) for n in listed.value]
+    if listed.flow_style:  # [a, b, c]: the names change places, whatever is between them stays
+        words = [text[a:b] for a, b in at]
+        out = text
+        if to is None:
+            first, last = (at[index][0], at[index + 1][0]) if index + 1 < len(at) else (at[index - 1][1], at[index][1])
+            out = text[:first] + text[last:]
+        else:
+            for (a, b), k in reversed(list(zip(at, order))):
+                out = out[:a] + words[k] + out[b:]
+    else:
+        lines = _lines(text)
+        last = max(v for k, v in key_lines(text).items() if k[:3] == ("steps", stage, len(items) - 1))
+        starts = [n.start_mark.line for n in listed.value]
+        spans = []
+        for k, first in enumerate(starts):
+            end = starts[k + 1] if k + 1 < len(starts) else last
+            while end - 1 > first and (not lines[end - 1].strip() or lines[end - 1].lstrip().startswith("#")):
+                end -= 1
+            spans.append((first, end))
+        if not lines[spans[-1][1] - 1].endswith("\n"):
+            lines[spans[-1][1] - 1] += "\n"
+        chunks = [lines[a:b] for a, b in spans]
+        gaps = [lines[spans[k][1] : spans[k + 1][0]] for k in range(len(spans) - 1)]
+        lines[spans[0][0] : spans[-1][1]] = _laid_out([chunks[k] for k in order], gaps, index if to is None else None)
+        out = _join(lines, text)
+    return _check(out, raw, "steps", {**raw["steps"], stage: [items[k] for k in order]})
+
+
+# ---------------------------------------------------------------------- models/<step>.yaml
+def set_file_with(text: str, new: dict | None) -> str:
+    """The text of a step's own file with its with: set to new (None or {}: taken out). A with: written as a block
+    changes only at the settings that differ, so its comments stay."""
+    raw = load_yaml(text) or {}
+    old = raw.get("with") or {}
+    lines = _lines(text)
+    keys = _children(text, ())
+    if "with" not in keys:
+        if not new:
+            return text
+        settings = [last for key, (_, last) in keys.items() if key in STEP_KEYS]
+        at = settings[-1] if settings else min(first for first, _ in keys.values()) - 1 if keys else len(lines)
+        if at and not lines[at - 1].endswith("\n"):
+            lines[at - 1] += "\n"
+        lines[at:at] = [f"with: {flow(new)}\n"]
+        return _check(_join(lines, text), raw, "with", new)
+    first, last = keys["with"]
+    kids = _children(text, ("with",))
+    if new and kids and min(a for a, _ in kids.values()) > first and len(kids) == len(old):
+        indent = _indent(lines[next(iter(kids.values()))[0] - 1])
+        if any(k not in old for k in new):
+            end = max(b for _, b in kids.values())
+            if not lines[end - 1].endswith("\n"):
+                lines[end - 1] += "\n"
+            lines[end:end] = [f"{indent}{k}: {flow(v)}\n" for k, v in new.items() if k not in old]
+        for k, (a, b) in sorted(kids.items(), key=lambda kid: -kid[1][0]):
+            if k not in new:
+                del lines[a - 1 : b]
+            elif new[k] != old[k]:
+                tail = _comment(lines[a - 1], old[k], f"{k}:") if a == b else ""
+                lines[a - 1 : b] = [f"{indent}{k}: {flow(new[k])}{tail}\n"]
+    else:
+        tail = _comment(lines[first - 1], old) if first == last else ""
+        lines[first - 1 : last] = [f"with: {flow(new)}{tail}\n"] if new else []
+    return _check(_join(lines, text), raw, "with", new or None)

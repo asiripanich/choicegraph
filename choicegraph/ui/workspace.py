@@ -16,20 +16,21 @@ import threading
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import yaml
 
-from .._yaml import NOT_YAML
+from .._yaml import NOT_YAML, load_yaml
 from ..spec import SpecError
 from ..yaml_lines import key_lines
 from .edits import Change, EditError, Session, change
 from .files import plain, read
 
+PRICES = "shadow_pricing"  # the setting of a step that says how its spec's shadow prices are found
 _GONE = object()  # Workspace._order: the project's own steps: has no entry for the step
 
 if TYPE_CHECKING:
-    from ..core.decl import Declarations, StepDecl
+    from ..core.decl import Declarations, PackageDecl, StepDecl
     from ..core.graph import SystemGraph
     from ..core.project_decl import ProjectDecl
 
@@ -244,7 +245,7 @@ class Workspace:
             "reads_from": feeds["from"],
             "read_by": feeds["to"],
             "problems": [shorter(p, self.root) for p in _problems(graph, step)],
-            "settings": self._settings_json(loaded, package, index, step),
+            "settings": self._settings_json(loaded, package, step),
             "list": self._list_json(loaded, package, index, step) if step.file else None,
             "model": None,
             "files": [],
@@ -344,8 +345,6 @@ class Workspace:
 
     def _own_changes(self) -> dict:
         """steps: of the project's own project.yaml, as written."""
-        from .._yaml import load_yaml
-
         raw = load_yaml(plain(read(self.root / "project.yaml"))) or {}
         steps = raw.get("steps") if isinstance(raw, dict) else None
         return steps if isinstance(steps, dict) else {}
@@ -360,64 +359,138 @@ class Workspace:
         raw = extends.resolve(chain[1].folder).raw
         return step_changes.parse(raw.get(step_changes.KEY), loaded.decl.packages).get(package, {})
 
-    def _with(self, loaded: _Loaded, package: str, index: int, step: "StepDecl") -> tuple[dict, dict, dict, dict]:
-        """(the step's item's with: as package.yaml writes it, with: as the project reads it, with: as the starter
-        gives it, the project's own steps: change of the step)."""
-        from .._yaml import load_yaml
+    def _with(self, loaded: _Loaded, package: str, step: "StepDecl") -> tuple[dict, dict, dict]:
+        """(with: as the project reads it, with: as the starter gives it, the project's own steps: change of the
+        step), each before what the extension fills in."""
         from ..core import step_changes
 
-        at = self._item_index(step)
-        item = {} if at is None else (load_yaml(plain(read(Path(str(step.file))))) or {})["steps"][at]
-        item = {"use": item} if isinstance(item, str) else dict(item or {})
+        item = self._item(loaded, package, step)
         mine = loaded.decl.step_changes.get(package, {}).get(step.label) or {}
         theirs = self._parent_changes(loaded, package).get(step.label) or {}
         written = dict(step_changes.merge(item, mine)).get("with") or {}  # type: ignore[call-overload]
         base = dict(step_changes.merge(item, theirs)).get("with") or {}  # type: ignore[call-overload]
         own = self._own_changes().get(f"{package}.{step.label}") or {}
-        return item.get("with") or {}, written, base, own
+        return written, base, own
 
-    def _settings_json(self, loaded: _Loaded, package: str, index: int, step: "StepDecl") -> dict:
+    def _item(self, loaded: _Loaded, package: str, step: "StepDecl") -> dict:
+        """The step as its files write it, before project.yaml's steps: changes it: the settings of models/<step>.yaml
+        for a step listed by its name, else its item in package.yaml ({} for one that steps: writes out)."""
+        from ..core.decl import named_step
+
+        pkg = loaded.declarations.packages[package]
+        if step.folder:
+            return named_step(step.label.removeprefix("od_matrices."), package, step.label, pkg.find)[0]
+        at = self._listed_at(pkg, step)
+        if at is None:
+            return {}
+        item = _at(load_yaml(plain(read(self._list_file(pkg)))), at)
+        return {"use": item} if isinstance(item, str) else dict(item)
+
+    def _prices(self, loaded: _Loaded, package: str, step: "StepDecl") -> tuple[dict | None, dict, dict]:
+        """How the step's shadow prices are found: (as the starter has them, None when it takes them out; as the
+        step's file has them; what a change in project.yaml merges into)."""
+        from ..core.decl import AS_WRITTEN, solve_settings
+
+        theirs = self._parent_changes(loaded, package).get(step.label) or {}
+        file = solve_settings(Path(step.target), AS_WRITTEN, step.label) if step.kind == "model" else {}
+        if "shadow_pricing" not in theirs:
+            return file or None, file, file
+        base = solve_settings(Path(step.target), theirs["shadow_pricing"], step.label)
+        return base or None, file, base or file
+
+    def _own_file(self, loaded: _Loaded, package: str, step: "StepDecl") -> tuple[Path, tuple] | None:
+        """The file of the project's own where the step's with: is changed in place, and where in it the step is: its
+        models/<step>.yaml (()), or a package.yaml that writes it out as an item of a list. None: a change goes to
+        steps: in project.yaml."""
+        file = Path(str(step.file))
+        if not step.file or not self.owned(file):
+            return None
+        pkg = loaded.declarations.packages[package]
+        if (
+            step.folder
+        ):  # one that starts from another step's settings (like:) or has no file of its own changes in steps:
+            raw = {} if file == self._list_file(pkg) else load_yaml(plain(read(file))) or {}
+            return (file, ()) if raw and "like" not in raw else None
+        at = self._listed_at(pkg, step)
+        return (file, at) if at is not None and len(at) == 2 else None
+
+    def _settings_json(self, loaded: _Loaded, package: str, step: "StepDecl") -> dict:
+        from ..core.extensions import find_step
         from .step_edits import flow
 
         if not step.file:
             return {"rows": [], "goes_to": None}
-        _, written, base, own = self._with(loaded, package, index, step)
+        written, base, own = self._with(loaded, package, step)
+        ext_step = find_step(step.options["use"]) if "use" in step.options else None
+        in_file = ext_step.rest if ext_step is not None and step.folder else ""  # write_tables' tables: the whole file
         gone = object()
-        rows = [
-            {
-                "key": k,
-                "value": flow(written[k]) if k in written else None,
-                "starter": flow(base[k]) if k in base else None,
-                "changed": written.get(k, gone) != base.get(k, gone),
-                "restorable": k in (own.get("with") or {}),
+
+        def row(key: str, now: object, starter: object, restorable: bool) -> dict:
+            return {
+                "key": key,
+                "value": None if now is gone else flow(now),
+                "starter": None if starter is gone else flow(starter),
+                "changed": now != starter,
+                "restorable": restorable,
                 "filled": False,
             }
+
+        rows = [
+            row(k, written.get(k, gone), base.get(k, gone), k in (own.get("with") or {}))
             for k in dict.fromkeys([*base, *written])
+            if k != in_file
         ]
         for k, v in (step.options.get("with") or {}).items():  # what the extension fills in
             if k not in written and k not in base:
                 rows.append({"key": k, "value": flow(v), "starter": None, "changed": False, "restorable": False,
                              "filled": True, "fixed": step.kind == "model"})  # fmt: skip
-        listed = Path(step.file)
-        return {"rows": rows, "goes_to": self._shown(listed) if self.owned(listed) else "project.yaml"}
+        starter, file, _ = self._prices(loaded, package, step)
+        now = step.options.get("shadow_pricing")
+        if now is not None or starter is not None or file:
+            prices = row(PRICES, now or gone, starter or gone, PRICES in own)
+            rows.append({**prices, "goes_to": "project.yaml"})
+        mine = self._own_file(loaded, package, step)
+        return {
+            "rows": rows,
+            "goes_to": self._shown(mine[0]) if mine else "project.yaml",
+            "in_file": self._shown(step.file) if in_file and in_file in written else None,
+            "in_file_owned": self.owned(step.file),
+        }
 
     @staticmethod
-    def _item_index(step: "StepDecl") -> int | None:
-        """The step's place in the steps: of the package.yaml that lists it (None: project.yaml's steps: adds it)."""
-        if not step.file or Path(step.file).name != "package.yaml":
-            return None
-        lines = key_lines(plain(read(Path(step.file))))
-        return next((k[1] for k, v in lines.items() if len(k) == 2 and k[0] == "steps" and v == step.line), None)
+    def _list_file(pkg: "PackageDecl") -> Path:
+        """The package.yaml that lists the package's steps."""
+        found = pkg.find("package.yaml")
+        assert found is not None  # the package loaded from it
+        return found
+
+    def _listed_at(self, pkg: "PackageDecl", step: "StepDecl") -> tuple | None:
+        """Where package.yaml lists the step: ("steps", i), or ("steps", stage, i) when the list is by stage; None
+        when project.yaml's steps: adds it."""
+        text = plain(read(self._list_file(pkg)))
+        steps = (load_yaml(text) or {}).get("steps") or []
+        places = (
+            [("steps", str(stage), i) for stage, items in steps.items() for i in range(len(items))]
+            if isinstance(steps, dict)
+            else [("steps", i) for i in range(len(steps))]
+        )
+        raw = {"steps": steps}
+        if step.folder:  # listed by its name alone
+            names = (step.label, step.label.removeprefix("od_matrices."))
+            return next((at for at in places if _at(raw, at) in names), None)
+        lines = key_lines(text)
+        here = [at for at in places if lines.get(at) == step.line and Path(str(step.file)) == self._list_file(pkg)]
+        if len(here) > 1:  # several on one line: `[activitysim.cdap, activitysim.free_parking]`
+            here = [at for at in here if str(_at(raw, at)).rpartition(".")[2] == step.label]
+        return here[0] if len(here) == 1 else None
 
     def _in_place(self, loaded: _Loaded, package: str) -> bool:
         """Whether a move in the package edits its package.yaml in place: the project owns that file and no
         steps: entry takes out, moves or adds one of its steps. Otherwise a move is a line of steps:."""
         from ..core import step_changes
 
-        steps = loaded.declarations.packages[package].steps
-        if not steps or not all(s.file and Path(s.file).name == "package.yaml" for s in steps):
-            return False
-        if not self.owned(str(steps[0].file)):
+        pkg = loaded.declarations.packages[package]
+        if not pkg.steps or not self.owned(self._list_file(pkg)):
             return False
         changes = loaded.decl.step_changes.get(package, {})
         return all(step_changes.kind_of(c) == "changes" for c in changes.values())
@@ -430,7 +503,7 @@ class Workspace:
                 lo -= 1
             while hi + 1 < len(steps) and steps[hi + 1].stage == step.stage:
                 hi += 1
-            listed = Path(str(step.file))
+            listed = self._list_file(loaded.declarations.packages[package])
             return {"file": self._shown(listed), "owned": True, "scope": "stage", "index": index,
                     "first": lo, "last": hi}  # fmt: skip
         return {"file": "project.yaml", "owned": False, "scope": "package", "index": index, "first": 0,
@@ -508,21 +581,30 @@ class Workspace:
         return {"step": self.step(step_id) if there else None, "changes": self.changes()}
 
     def _plan_step_edit(self, step_id: str, op: str, args: dict) -> Change:
-        from .step_edits import merge_patch, parse_value, reorder, set_step_change, set_step_with
+        from .step_edits import (
+            merge_patch,
+            parse_value,
+            reorder,
+            reorder_stage,
+            set_file_with,
+            set_step_change,
+            set_step_with,
+        )
 
         loaded, package, index, pkg, step = self._find(step_id)
         if not step.file:
             raise EditError(f"{step_id} is not listed in a package.yaml or in project.yaml")
-        listed = Path(step.file)
-        at = self._item_index(step)
         project = self.root / "project.yaml"
         name = f"{package}.{step.label}"
         if op in ("set_setting", "unset_setting", "restore_setting"):
             key = str(args.get("key") or "").strip()
             if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", key):
                 raise EditError(f"{key!r} is not a setting's name: letters, digits and _")
-            item_with, written, base, own = self._with(loaded, package, index, step)
             value = parse_value(str(args.get("value", ""))) if op == "set_setting" else None
+            if key == PRICES:
+                entry = self._prices_change(loaded, package, step, op, value)
+                return change(project, lambda text: set_step_change(text, name, entry or None))
+            written, base, own = self._with(loaded, package, step)
             desired = dict(written)
             if op == "set_setting":
                 desired[key] = value
@@ -531,13 +613,20 @@ class Workspace:
             else:
                 desired[key] = base[key]
             changed_here = key in (own.get("with") or {})
-            if at is not None and self.owned(listed) and not changed_here and op != "restore_setting":
-                new_with = dict(item_with)
-                if op == "set_setting":
-                    new_with[key] = value
-                else:
-                    new_with.pop(key, None)
-                made = change(listed, lambda text: set_step_with(text, at, new_with or None))
+            mine = self._own_file(loaded, package, step)
+            if mine is not None and not changed_here and op != "restore_setting":
+                file, item = mine
+
+                def put_with(text: str) -> str:
+                    now = _at(load_yaml(text), item)
+                    new = dict(now.get("with") or {}) if isinstance(now, dict) else {}
+                    if op == "set_setting":
+                        new[key] = value
+                    else:
+                        new.pop(key, None)
+                    return set_step_with(text, item[1], new or None) if item else set_file_with(text, new or None)
+
+                made = change(file, put_with)
             else:
                 patch = merge_patch(base, desired)
                 entry = {k: v for k, v in own.items() if k != "with"}
@@ -548,9 +637,15 @@ class Workspace:
             if op == "take_out_step" and len(pkg.steps) == 1:
                 raise EditError(f"it is the only step of package {package}; take the package out of run: instead")
             if self._in_place(loaded, package):
+                at = self._listed_at(pkg, step)
                 assert at is not None
                 to = None if op == "take_out_step" else int(args.get("to", index))
-                made = change(listed, lambda text: reorder(text, at, to))
+                if len(at) == 3:  # by stage: the place in the stage's own list
+                    _, stage, k = at
+                    to = None if to is None else k + to - index
+                    made = change(self._list_file(pkg), lambda text: reorder_stage(text, stage, k, to))
+                else:
+                    made = change(self._list_file(pkg), lambda text: reorder(text, at[1], to))
             else:
                 place, last = self._place_change(loaded, package, index, step, op, args)
 
@@ -561,6 +656,24 @@ class Workspace:
         else:
             raise EditError(f"no step edit {op}")
         return made
+
+    def _prices_change(self, loaded: _Loaded, package: str, step: "StepDecl", op: str, value: object) -> dict:
+        """The project's own steps: entry of the step once how its shadow prices are found is set to value, taken out
+        (`shadow_pricing: null`, no shadow prices) or put back. It goes there whoever owns the step's file: what the
+        prices must fit stays in the spec."""
+        from .step_edits import merge_patch
+
+        own = self._own_changes().get(f"{package}.{step.label}") or {}
+        entry = {k: v for k, v in own.items() if k != PRICES}
+        starter, file, below = self._prices(loaded, package, step)
+        if op == "set_setting":
+            if not isinstance(value, dict):
+                raise EditError("shadow_pricing is a mapping, such as {method: simulation, max_iterations: 10}")
+            if value != (starter or {}):
+                entry[PRICES] = merge_patch(below, value)
+        elif op == "unset_setting" and starter is not None:
+            entry[PRICES] = None
+        return entry
 
     def _put_back(self, step_id: str) -> Change:
         """Drop the project's own `null` of a step in steps:, so the step runs again where its files put it."""
@@ -635,11 +748,20 @@ class Workspace:
         return self.session.changes(self._shown)
 
 
+def _at(raw: Any, path: tuple) -> Any:
+    """What a YAML document holds at a path of keys and places."""
+    for key in path:
+        raw = raw[key]
+    return raw
+
+
 def _problems(graph: "SystemGraph", step: "StepDecl") -> list[str]:
     """Lint's problems that name this step: its label, or its spec's file name."""
     names = {step.label}
     if step.kind == "model":
         names.add(Path(step.target).name)
+    elif step.folder and step.file:
+        names.add(Path(step.file).name)
     return [p for p in graph.problems if any(_names(p, n) for n in names)]
 
 

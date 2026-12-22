@@ -90,7 +90,7 @@ What runs, and in which order, is `Project.plan` (`core/runplan.py`): one flat l
 from `run:` (entries `package`, `package.stage`, `loop:`; a loop is declared only there, never in a package.yaml; `run:` may name several flows, and `--flow` takes one). Walk it;
 never read `run:` or a package's loops directly, and never name a saved step by its index (`package:label`).
 A package.yaml holds the run order alone: step names under stages (`steps: {tours: [make_tours, tour_mode]}`). A step's settings are top-level keys
-of `models/<step>.yaml`, beside its spec (`_yaml.STEP_KEYS`, `decl._named_step`), and its file names start from that file: read them with `StepContext.file`.
+of `models/<step>.yaml`, beside its spec (`_yaml.STEP_KEYS`, `decl.named_step`), and its file names start from that file: read them with `StepContext.file`.
 Read a spec with `_yaml.read_spec_yaml`, which drops those keys. How shadow prices are found (`method:` ...) is in the spec's `shadow_pricing:` block and reaches the
 step as `options["shadow_pricing"]`. A step written out in package.yaml still loads (the test city uses it), but starters, examples and docs use names.
 An extension ships whole steps that need no spec in `STEPS` (`ExtensionStep`, `core/extensions.py`); a package named after the extension lists one by

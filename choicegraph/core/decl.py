@@ -337,7 +337,7 @@ def _load_package(
     entities = {n: _entity(n, b, name) for n, b in raw_entities.items()}
     links = {link.id: link for n, b in raw_entities.items() for link in _links(n, b, name)}
 
-    def parse(s, where: str, folder: str = "", solve: object = _AS_WRITTEN) -> StepDecl:
+    def parse(s, where: str, folder: str = "", solve: object = AS_WRITTEN) -> StepDecl:
         """A step as written (a mapping) checked and read. folder: where its file names start from in the package.
         solve: what project.yaml's steps: changes in how the spec's shadow prices are found (None: no shadow prices)."""
 
@@ -349,7 +349,7 @@ def _load_package(
         if not isinstance(s, dict) or len({"model", "python", "use", OD_MATRICES} & set(s)) != 1:
             raise SpecError(f"{where}: each step needs exactly one of 'model', 'python', 'use', or 'od_matrices'")
         if OD_MATRICES in s:
-            if solve is not _AS_WRITTEN:
+            if solve is not AS_WRITTEN:
                 raise SpecError(f"{where}: shadow_pricing: is for a model step")
             return _od_step(name, s, where, beside)
         if "use" in s:
@@ -361,8 +361,8 @@ def _load_package(
             if found is None:
                 raise SpecError(f"{where}: model spec {s['model']!r} not found")
             target = str(found.resolve())
-            prices = _solve(found, solve, where)
-        elif solve is not _AS_WRITTEN:
+            prices = solve_settings(found, solve, where)
+        elif solve is not AS_WRITTEN:
             raise SpecError(f"{where}: shadow_pricing: is for a model step")
         unknown = set(s) - {
             kind,
@@ -426,7 +426,7 @@ def _load_package(
 
     def named(label: str, where: str, stage: str = "", *, added: bool = False) -> step_changes.Item:
         """The step package.yaml lists by its name, as the step it stands for."""
-        s, file, line = _named_step(label, name, where, find)
+        s, file, line = named_step(label, name, where, find)
         got = parse(s, where, MODELS).label
         if got not in (label, f"{OD_MATRICES}.{label}"):
             raise SpecError(
@@ -490,7 +490,7 @@ def _load_package(
             raise SpecError(f"{item.where}: the step it adds goes by {st.label!r}; name it {name}.{st.label}")
         if item.label in settings:  # project.yaml's steps: changes this step; read it as changed
             change = dict(settings[item.label])
-            solve = change.pop("shadow_pricing", _AS_WRITTEN)
+            solve = change.pop("shadow_pricing", AS_WRITTEN)
             where = item.where if item.added else f"{item.where} (with project.yaml steps: {name}.{item.label})"
             if isinstance(change.get("spec"), str):  # a file name, from the step's own folder as its with: has them
                 change["spec"] = item.folder + change["spec"]
@@ -525,7 +525,7 @@ def _load_package(
 
 
 MODELS = "models/"  # the folder of a package's specs and of the files of the steps it lists by name
-_AS_WRITTEN = object()  # project.yaml's steps: says nothing of the step's shadow prices
+AS_WRITTEN = object()  # project.yaml's steps: says nothing of the step's shadow prices
 
 
 def _listed(raw: object, name: str, lines: dict[tuple, int]):
@@ -561,13 +561,13 @@ def _model_file(path: Path) -> tuple[dict, dict, dict]:
     return _parts(path, (stat.st_mtime_ns, stat.st_size))
 
 
-def _solve(path: Path, change: object, where: str) -> dict:
+def solve_settings(path: Path, change: object, where: str) -> dict:
     """How a model step finds its spec's shadow prices: the method and its settings, which the spec's shadow_pricing:
     block holds beside what the prices fit, with project.yaml's change merged in. Empty: the step has none to find
     (a choice among entities then takes the core's defaults)."""
     _, spec, solve = _model_file(path)
     block = spec.get("shadow_pricing")
-    if change is not _AS_WRITTEN:
+    if change is not AS_WRITTEN:
         if not isinstance(block, dict):
             raise SpecError(f"{where}: shadow_pricing: {path.name} has no shadow_pricing: block to change")
         if change is None:
@@ -595,7 +595,7 @@ def _solve(path: Path, change: object, where: str) -> dict:
     return dict(solve)
 
 
-def _named_step(label: str, package: str, where: str, find) -> tuple[dict, Path | None, int | None]:
+def named_step(label: str, package: str, where: str, find) -> tuple[dict, Path | None, int | None]:
     """A step listed by its name alone, as the step it stands for, with the file and line that hold its settings.
     models/<name>.yaml holds the settings as top-level keys, beside the model's spec. What the step is, in this order:
     what the file says (use:, python: or od_matrices:); the model or step of that name in the extension the package is
