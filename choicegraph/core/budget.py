@@ -457,8 +457,11 @@ def report(
         n = block_households[worst]
         if n:
             kb = (block_peaks_gb[worst] - PROCESS_GB) * 1e6 / n
-            out.append(
+            line = (
                 f"  the busiest block took {block_peaks_gb[worst]:.2f} GB for {n:,} households (estimate "
-                f"{FIGURES['block'].gb(n):.2f}): about {kb:.1f} KB per household beyond {PROCESS_GB} GB a process"
+                f"{FIGURES['block'].gb(n):.2f})"
             )
+            if kb > 0:  # a small block can hold less than the figure for an empty process
+                line += f": about {kb:.1f} KB per household beyond {PROCESS_GB} GB a process"
+            out.append(line)
     return out

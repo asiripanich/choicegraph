@@ -3,11 +3,12 @@ before and around Project.run)."""
 
 from __future__ import annotations
 
+import contextlib
 import os
 import sys
 import time
 from pathlib import Path
-
+from typing import TextIO
 
 from ..spec import SpecError
 
@@ -250,7 +251,7 @@ def _run_in_blocks(
 ) -> int | None:
     """`run --blocks B`, `run --workers N`, or a run whose memory budget asks for blocks: the project in three phases
     (core.blocks). None: the plan cannot split (or blocks would not help), so the run goes on in one piece."""
-    from . import blocks, budget, runs
+    from . import blocks, budget, runlog, runs
     from .graph import describe
     from .layout import Layout
     from .project import Project
@@ -342,6 +343,8 @@ def _run_in_blocks(
             background = None
         mode = args.mode or "micro"
         print(f"running {decl.name} ({mode}) in {args.blocks} blocks, {at_once} at once", flush=True)
+        if saved.folder:
+            print(f"every step of every block: {saved.folder / runlog.FILE}", flush=True)
         probe = Project(decl, packages, build=False, **options)
         warm = warm_start(args, probe, mode, saved.folder)
         if decl.checkpoint.on:
@@ -381,16 +384,12 @@ def _run_in_blocks(
             print(f"saved the run to {saved.folder}")
             peaks = [v for v in outcome.phase_peaks_gb.values() if v is not None]
             saved.end("finished", peak=max(peaks) * 1e9 if peaks else None)
-    except (SpecError, DataError, KeyError, ValueError) as exc:
-        print(f"stopped: {exc}")
-        saved.end("failed", str(exc.args[0] if exc.args else exc))
-        return 1
     except KeyboardInterrupt:
         saved.end("stopped", "interrupted")
         raise
-    except Exception as exc:
-        saved.end("failed", f"{type(exc).__name__}: {exc}")
-        raise
+    except Exception as exc:  # noqa: BLE001 - whatever stopped the run is said, and kept in run.json and run.log
+        saved.failed(exc)
+        return 1
     finally:
         if background is not None:
             background.wait()
@@ -455,13 +454,13 @@ class Saved:
         self.decl, self.root, self.seed, self.protect = decl, decl.root, decl.seed, protect
         self.checkpoint = bool(args.until)  # --until saves a checkpoint, which is read against the live project
         self.record: runs.Record | None = None
-        self.tee: runs.Tee | None = None
-        self._stdout = sys.stdout
+        self.log: TextIO | None = None  # run.log, while the run goes
+        self._logging: contextlib.AbstractContextManager | None = None
 
     def begin(self) -> None:
-        """Clear the run this one replaces, say so, and write run.json as running. console.txt keeps what
-        is printed from here."""
-        from . import progress, runs
+        """Clear the run this one replaces, say so, and write run.json as running. run.log keeps what
+        is printed from here (core.runlog)."""
+        from . import progress, runlog, runs
 
         if self.folder is None:
             return
@@ -473,8 +472,8 @@ class Saved:
         self.record = runs.Record.start(self.folder, self.root, self.name, self.seed)
         if not self.checkpoint:  # what the run is made from, kept before anything can fail
             runs.write_config(self.decl, self.folder)
-        self.tee = runs.Tee(self.folder / "console.txt")
-        sys.stdout = self.tee
+        self._logging = runlog.logged(self.folder / runlog.FILE)
+        self.log = self._logging.__enter__()
         (self.folder / progress.FILE).write_text("")  # each process of the run appends its steps' lines
         os.environ[progress.PROGRESS_ENV] = str(self.folder / progress.FILE)
 
@@ -483,14 +482,28 @@ class Saved:
             self.record.end(status, message, peak)
             self.record = None
 
+    def failed(self, exc: Exception) -> None:
+        """Say where the run stopped and why (core.failure), mark it failed, and keep the traceback in run.log. A run
+        that is not saved prints it, unless the error's text says all."""
+        from . import failure, runlog
+
+        print(failure.report(exc, self.root), flush=True)
+        trace, offered = failure.trace(exc), not failure.of(exc).expected
+        if self.log is not None and self.folder is not None:
+            if offered:
+                print(f"full traceback: {self.folder / runlog.FILE}", flush=True)
+            self.log.write(trace)
+        elif offered:
+            print(trace, file=sys.stderr, end="")
+        self.end("failed", failure.summary(exc))
+
     def close(self) -> None:
         from .progress import PROGRESS_ENV
 
         os.environ.pop(PROGRESS_ENV, None)
-        if self.tee is not None:
-            sys.stdout = self._stdout
-            self.tee.close()
-            self.tee = None
+        if self._logging is not None:
+            self._logging.__exit__(None, None, None)
+            self._logging = self.log = None
 
 
 def say_local(root) -> None:

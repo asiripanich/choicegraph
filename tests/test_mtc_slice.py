@@ -3,6 +3,7 @@
 tests/data/mtc holds 25 zones and 200 households (see its README.md), so CI runs every step of the starter and the
 loop of examples/mtc_small with no download. The loop runs on a small invented road network, not MTC's."""
 
+import re
 import shutil
 from pathlib import Path
 
@@ -81,7 +82,14 @@ def test_in_two_blocks_the_starter_makes_the_same_tables(whole, data, tmp_path, 
                 assert blocks[column].to_list() == pytest.approx(df[column].to_list(), rel=1e-9, nan_ok=True), name
             else:
                 assert blocks[column].to_list() == df[column].to_list(), (name, column)
-    assert (project / "runs/base/steps-b1.log").exists() and (project / "runs/base/steps-b2.log").exists()
+    log = (project / "runs/base/run.log").read_text()  # every step of every process, once
+    for place, step in (
+        ("shared phase", "workplace_location"),
+        ("block 1", "trip_mode_choice"),
+        ("block 2", "trip_mode_choice"),
+    ):
+        assert len(re.findall(rf"^{place} \|.* {step} ", log, re.M)) == 1, place
+    assert re.search(r"^combine phase \|.* write_trip_matrices ", log, re.M)
     for name in FINAL:
         a, b = _final(whole, name), _final(project, name)
         assert a.height == b.height, name

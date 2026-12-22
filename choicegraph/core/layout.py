@@ -1,7 +1,7 @@
 """Where the parts of a saved run are, inside its folder.
 
-A run's folder holds `run.json`, `steps.csv`, `console.txt`, `progress.jsonl` and `graph.html` at the top, and two folders
-by who reads them:
+A run's folder holds `run.json`, `steps.csv`, `run.log` (core.runlog), `progress.jsonl` (core.progress) and
+`graph.html` at the top, and two folders by who reads them:
 
     outputs/    files you open in other tools, always kept, one folder for each package that writes some:
                 outputs/<package>/final_*.parquet, *.omx, summaries/*.csv (flat: no tables/ or matrices/),

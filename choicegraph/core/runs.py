@@ -26,7 +26,6 @@ import os
 import re
 import shutil
 import subprocess
-import sys
 import time
 from datetime import datetime
 from pathlib import Path
@@ -398,25 +397,3 @@ def prepare(folder: str | Path, *, protect: tuple[Path, ...] = ()) -> str | None
     when = (meta.get("started") or "")[:16].replace("T", " ")
     state = meta.get("status") or "unfinished"
     return f"replacing the run in {folder}" + (f" from {when}" if when else "") + f" ({state})"
-
-
-class Tee:
-    """sys.stdout that also writes what is printed to a file: the run's console.txt."""
-
-    def __init__(self, path: Path):
-        self._file = open(path, "w", encoding="utf-8")  # noqa: SIM115 -- closed in close()
-        self._out = sys.stdout
-
-    def write(self, text: str) -> int:
-        self._file.write(text)
-        return self._out.write(text)
-
-    def flush(self) -> None:
-        self._file.flush()
-        self._out.flush()
-
-    def __getattr__(self, name: str):
-        return getattr(self._out, name)
-
-    def close(self) -> None:
-        self._file.close()
