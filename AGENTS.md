@@ -73,7 +73,7 @@ Agent skills (`choicegraph/skills/<name>/SKILL.md`, in the wheel) are for the ag
 the docs pages they read, copied as plain Markdown, and the help of every command: never edit it, change `docs/` or the parser and run `python scripts/update_skills.py`
 (`tests/test_skills.py` fails while it is stale and checks that each spec example lints and each `choicegraph ...` a skill names exists). `.claude/skills/<name>` links to the
 package copy, so this repo's agents use the same skills.
-Importing ActivitySim configs: `choicegraph import activitysim CONFIGS_DIR OUT_DIR` (`extensions/activitysim/importer/`: `spec.py` converts one spec, `project.py` a whole folder, `annotate.py` annotate and preprocessor CSVs,
+Importing ActivitySim configs: `choicegraph import activitysim CONFIGS_DIR OUT_DIR` (`extensions/activitysim/importer/`: `spec.py` converts one spec, `project.py` a whole folder, `annotate.py` annotate and preprocessor CSVs, `ties.py` which cells are one ActivitySim coefficient and which it holds fixed (`<model>.parameters.yaml`),
 `wiring.yaml` holds what ActivitySim's names and configs don't say). Porting one ActivitySim model: `benchmarks/activitysim/scripts/asim_spec.py` turns a spec
 CSV and its coefficients into a choicegraph spec and CSV (one term per row, one CSV
 column per alternative), and

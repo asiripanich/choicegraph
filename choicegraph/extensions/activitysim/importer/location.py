@@ -16,6 +16,7 @@ from pathlib import Path
 import polars as pl
 
 from . import spec as imp
+from . import ties
 from .configs import Configs
 
 SKIP = ("shadow_price_utility_adjustment", "shadow_price_size_term_adjustment", "chooser.size_term", "pick_count")
@@ -77,10 +78,12 @@ def destination(
         raise imp.ImportError_("a destination spec with a column per segment needs CHOOSER_SEGMENT_COLUMN_NAME")
     if by_segment and key:  # one spec column per segment: the coefficient is indexed by it
         got.coefficients = to_long(got.coefficients, index_of)
+        got.sources = ties.to_long(got.sources, index_of)
         got.yaml["utilities"] = [_by_key(u, str(segment_col)) for u in got.yaml["utilities"]]
         got.yaml["keys"] = {segment_col: {**key, "values": [_number(i) for i in index_of.values()]}}
     elif one_column:
         got.coefficients = to_long(got.coefficients, {alts[0]: ""})
+        got.sources = ties.to_long(got.sources, {alts[0]: ""})
         got.yaml["utilities"] = [u.replace("[alt]", "") for u in got.yaml["utilities"]]
     elif len(names) > 1 and key:
         got.yaml["keys"] = {segment_col: {**key, "values": [_number(i) for i in index_of.values()]}}
@@ -107,6 +110,7 @@ def destination(
             for c in columns
         ]
         got.coefficients = pl.concat([got.coefficients, pl.DataFrame(rows, schema=got.coefficients.schema)])
+        got.sources = pl.concat([got.sources, ties.held_cells(pl.DataFrame(rows, schema=got.coefficients.schema))])
         got.yaml["availability"] = {"zone": _available(sizes, index_of, segment_col, selector_expr != "")}
     else:
         got.yaml.pop("availability", None)
@@ -133,6 +137,7 @@ def trip_destination(got: imp.Imported, yml: dict, cfgs: Configs, *, model: str,
         "purpose": {"from": "chooser.purpose", "values": purposes},
     }
     got.coefficients = to_long(got.coefficients, {a: a for a in alts})  # a column per primary purpose -> rows by it
+    got.sources = ties.to_long(got.sources, {a: a for a in alts})
     util = [u.replace("[alt]", "[primary_purpose]") for u in got.yaml["utilities"] if not any(s in u for s in SKIP)]
     columns = sorted({c for s in sizes.values() for c in s})
     if columns:  # in place of ActivitySim's util_size_term row
@@ -140,12 +145,9 @@ def trip_destination(got: imp.Imported, yml: dict, cfgs: Configs, *, model: str,
         at = next((i for i, u in enumerate(util) if "logsum." in u), len(util))
         util.insert(at, "log(1 + " + " + ".join(terms) + ")")
         rows = [{"name": f"size_{c}", "index": n, "value": w.get(c, 0.0)} for n, w in sizes.items() for c in columns]
-        got.coefficients = pl.concat(
-            [
-                got.coefficients.with_columns(pl.col("index").fill_null("")),
-                pl.DataFrame(rows, schema=got.coefficients.schema),
-            ]
-        )
+        size_rows = pl.DataFrame(rows, schema=got.coefficients.schema)
+        got.coefficients = pl.concat([got.coefficients.with_columns(pl.col("index").fill_null("")), size_rows])
+        got.sources = pl.concat([got.sources, ties.held_cells(size_rows)])
     # the one availability every purpose shares: a size term above zero, and what the rows say
     rest = [v for v in dict.fromkeys((got.yaml.get("availability") or {}).values())]
     attractions = _available(sizes, {n: n for n in purposes}, "purpose", True) if columns else None
