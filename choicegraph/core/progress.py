@@ -375,23 +375,24 @@ class Progress:
         start = time.perf_counter()
         loop, k = self._at
         which = {"package": pkg.name, "step": i + 1, "name": name, "loop": loop, "iteration": k}
-        self.note("start", **which)
-        beat = (
-            _Heartbeat(BEAT, lambda: self.note("beat", **which, memory_gb=_gb(memory().own)))
-            if os.environ.get(PROGRESS_ENV)
-            else None
-        )
-        if self.compact is not None:
-            if self.compact.heartbeat > 0 and console.isEnabledFor(logging.INFO):
-                waiting = _Heartbeat(
-                    self.compact.heartbeat,
-                    lambda: console.info(self.compact.running(pkg, i, time.perf_counter() - start)),
-                )
-        elif logger.isEnabledFor(logging.INFO):
-            waiting = threading.Timer(WAIT, lambda: logger.info("    %s  %s  running", _clock(), where))
-            waiting.daemon = True
-            waiting.start()
-        try:
+        beat: _Heartbeat | None = None
+        try:  # from the start line on: a run stopped before the step does anything still says it stopped
+            self.note("start", **which)
+            beat = (
+                _Heartbeat(BEAT, lambda: self.note("beat", **which, memory_gb=_gb(memory().own)))
+                if os.environ.get(PROGRESS_ENV)
+                else None
+            )
+            if self.compact is not None:
+                if self.compact.heartbeat > 0 and console.isEnabledFor(logging.INFO):
+                    waiting = _Heartbeat(
+                        self.compact.heartbeat,
+                        lambda: console.info(self.compact.running(pkg, i, time.perf_counter() - start)),
+                    )
+            elif logger.isEnabledFor(logging.INFO):
+                waiting = threading.Timer(WAIT, lambda: logger.info("    %s  %s  running", _clock(), where))
+                waiting.daemon = True
+                waiting.start()
             yield row
         except BaseException:
             logger.info("    %s  %s  stopped after %.1f s", _clock(), where, time.perf_counter() - start)
