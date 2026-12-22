@@ -9,7 +9,7 @@ project, and each scenario its own file under `scenarios/`. Options are passed w
 ## Input checks
 
 A run checks its tables once they are loaded, before any model runs, against
-[what `entities.yaml` says each column holds](https://cg.amarin.dev/concepts/entities.html#what-a-column-holds).
+[what `entities.yaml` says each column holds](https://cg.amarin.dev/stable/concepts/entities.html#what-a-column-holds).
 One report lists every problem:
 
 ```text
@@ -39,7 +39,7 @@ inputs:
 ```
 
 The files are in the project's `inputs/` folder. Data that lies elsewhere stays there: name its folder once, in
-[local.yaml](https://cg.amarin.dev/cli.html#local-yaml) (`inputs: ~/data/mtc`) or for one run (`--inputs ~/data/mtc`).
+[local.yaml](https://cg.amarin.dev/stable/cli.html#local-yaml) (`inputs: ~/data/mtc`) or for one run (`--inputs ~/data/mtc`).
 
 Most entries need only `file` and `rename`. All the keys:
 
@@ -58,7 +58,7 @@ table doesn't declare is left out. A declared column the file lacks starts empty
 columns models choose).
 
 Skims are not inputs here: `skims:` in `project.yaml` names the run's store
-(see [the skims catalog](https://cg.amarin.dev/skims.html)).
+(see [the skims catalog](https://cg.amarin.dev/stable/skims.html)).
 
 ### What the models need from inputs
 
@@ -110,7 +110,7 @@ def read_synthpop(world, table, above):
 The function gets the table as read and renamed, and returns the table to
 use, which is checked like any other. A function that reads files of its own takes an argument named `inputs`, `skims`
 or `project`, and gets that folder. With no `file:`, `table` is `None` and the function
-makes the table. The project's [`data:`](https://cg.amarin.dev/concepts/packages.html#projects) function, if it
+makes the table. The project's [`data:`](https://cg.amarin.dev/stable/concepts/packages.html#projects) function, if it
 has one, runs after `inputs:`.
 
 Some inputs are random draws, such as ActivitySim's value of time, drawn per
@@ -177,7 +177,7 @@ A constant is not an estimate. Calibration changes coefficients, never a constan
 name of a number to calibrate. A constant is read at run time from the same array as the coefficients, so a
 model with a new value does not compile its kernels again.
 
-A project that [extends](https://cg.amarin.dev/concepts/packages.html) another uses every `constants.yaml` of the chain, and for a name
+A project that [extends](https://cg.amarin.dev/stable/concepts/packages.html) another uses every `constants.yaml` of the chain, and for a name
 given twice the nearest project wins. A project that holds only `costPerMile: 25` is a variant of its parent.
 
 `choicegraph config` lists every constant with the file it came from, and a saved run keeps the resolved
@@ -206,5 +206,5 @@ $ choicegraph run . --scenario free_bus
 writes `runs/free_bus/` with the base's seed. Because random draws are keyed to each chooser, a
 chooser whose options didn't change makes the same choice in every scenario. A scenario key that
 names no constant, model or coefficient is an error, because it would change nothing, and so is a
-key that would change the seed, the steps or the household sample. [Scenarios](https://cg.amarin.dev/scenarios.html)
+key that would change the seed, the steps or the household sample. [Scenarios](https://cg.amarin.dev/stable/scenarios.html)
 has the whole page.

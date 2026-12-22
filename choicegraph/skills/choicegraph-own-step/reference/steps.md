@@ -33,7 +33,7 @@ writes: [tours.tour_num, tours.tour_count]
 | a link, `tours.person` | | that link |
 | a measure, `travel.logsum` | the measure | publishing it (the step's own package only) |
 | `log` | the choice log | recording choices in the log |
-| a skim, `skims.CAR_TIME` | | writing it into a skim version with `step.write_skims()` (see [skim versions](https://cg.amarin.dev/skims.html#skim-versions)) |
+| a skim, `skims.CAR_TIME` | | writing it into a skim version with `step.write_skims()` (see [skim versions](https://cg.amarin.dev/stable/skims.html#skim-versions)) |
 
 A column needs no declaration: a column the entity declares is stored, any other
 lasts the run, like `step.attach`.
@@ -84,7 +84,7 @@ A stage name is an id: lowercase letters, digits and underscores, starting with 
 once in a package. A short package can give a plain list, `steps: [make_tours, tour_mode]`, which is
 one stage named after the package.
 Project.yaml's `run:` names stages to arrange them: `run: [activitysim.long_term,
-activitysim.vehicles]`, or a [loop](https://cg.amarin.dev/models/loops.html) over some of them. A package that lists no
+activitysim.vehicles]`, or a [loop](https://cg.amarin.dev/stable/models/loops.html) over some of them. A package that lists no
 stage in `run:` runs whole, in its own order.
 
 ## Table steps
@@ -186,4 +186,4 @@ Two more calls on the project serve steps that compute utilities for made-up row
 | on `step.project` | what it does |
 |---|---|
 | `sandbox()` | a project with the same packages, seed and skims and an empty world, to add made-up rows to and run steps on, leaving this world and its log alone |
-| `model(model_step, sample=None)` | a call on a model step (see [calling a model](https://cg.amarin.dev/models/call.html)): `.logsums()` gives each chooser's logsum over the step's alternatives (`key`, `logsum`), with nothing chosen or logged; `sample` sets a destination model's sample size for the call ("all" for every zone) |
+| `model(model_step, sample=None)` | a call on a model step (see [calling a model](https://cg.amarin.dev/stable/models/call.html)): `.logsums()` gives each chooser's logsum over the step's alternatives (`key`, `logsum`), with nothing chosen or logged; `sample` sets a destination model's sample size for the call ("all" for every zone) |

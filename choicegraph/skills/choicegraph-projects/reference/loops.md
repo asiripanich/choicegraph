@@ -12,13 +12,13 @@ A loop runs its steps in order, again and again. Each iteration:
 3. averages those matrices with the earlier iterations' average (MSA; see
    [averaging](#averaging)),
 4. runs a step that assigns the averaged matrices and writes congested skims as a
-   new [skim version](https://cg.amarin.dev/skims.html#skim-versions),
+   new [skim version](https://cg.amarin.dev/stable/skims.html#skim-versions),
 5. measures how far demand moved, and stops when it moved less than `until:` or
    after `max_iterations`.
 
 
 `examples/mtc_small`, the MTC example, is built around one (here run on the whole region with 50,000
-households, as [Run an example](https://cg.amarin.dev/mtc-loop.html) does). It stops when under 1% of its car trips moved,
+households, as [Run an example](https://cg.amarin.dev/stable/mtc-loop.html) does). It stops when under 1% of its car trips moved,
 after four passes:
 
 ```console
@@ -159,7 +159,7 @@ shape: (4, 6)
 └───────────┴───────────────┴───────────────┴─────────────┴──────────┴───────────┘
 ```
 
-[Run an example](https://cg.amarin.dev/mtc-loop.html) goes through it step by step.
+[Run an example](https://cg.amarin.dev/stable/mtc-loop.html) goes through it step by step.
 
 Every iteration starts from the tables as they stood before the loop. The tours,
 trips, links, columns and time windows that the loop's steps made are dropped, and the
@@ -325,7 +325,7 @@ same numbers every iteration and its choices move only when its utilities move.
 A loop whose skims stop moving therefore stops on the next iteration.
 
 How choices are drawn matters as much. With explicit error terms, the default
-[`method:`](https://cg.amarin.dev/concepts/packages.html), a chooser moves only to an alternative that gained.
+[`method:`](https://cg.amarin.dev/stable/concepts/packages.html), a chooser moves only to an alternative that gained.
 With `method: monte_carlo`, one draw against the running probabilities, a small change in
 any alternative's share can move a chooser to an unrelated one, so a large model keeps
 reshuffling: on the 50,000 MTC households about 1% of car trips moved every pass even when

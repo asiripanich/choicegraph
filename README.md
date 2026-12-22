@@ -11,10 +11,11 @@ repeats until trips settle. In the v0.1.0 benchmark it ran 100,000 MTC household
 ActivitySim with sharrow (72 s against 437 s on one core) and the whole MTC region (2.9 million
 households) in 33 min on one core and 7 min on eight. On the whole region without shadow pricing it took
 6.4 min on eight cores against ActivitySim's 2 hours
-([details](https://cg.amarin.dev/performance.html#v0-1-0-benchmark)).
+([details](https://cg.amarin.dev/stable/performance.html#v0-1-0-benchmark)). These figures were measured on
+17 and 18 December 2026, before the last changes in 0.1.0.
 
 > **Early release.** Names and file formats may still change, with no backward compatibility.
-> [What works today](https://cg.amarin.dev/status.html).
+> [What works today](https://cg.amarin.dev/stable/status.html).
 
 > **Written with AI.** Much of the code and documentation was written with Claude, an AI model, and
 > not all of it has been reviewed by a person. Tests and benchmarks were run, but check the results
@@ -27,38 +28,38 @@ San Francisco, 1,000 of its 5,000 households) on choicegraph's models.
 
 ```
 pip install choicegraph
-choicegraph new myregion --from mtc          # extends the MTC starter; holds what you change
+choicegraph new myregion --from mtc
 cd myregion/inputs
 B=https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data
-curl -fsSLO $B/land_use.csv -O $B/households.csv -O $B/persons.csv -O $B/skims.omx   # 4.7 MB
+curl -fsSLO $B/land_use.csv -O $B/households.csv -O $B/persons.csv -O $B/skims.omx
 cd ..
-choicegraph run . --sample 1000   # about a minute; the first run compiles its kernels
+choicegraph run . --sample 1000
 ```
 
-The first run is slower because it compiles the models'
-kernels (Numba); they are cached on disk, so later runs start warm.
+`myregion` extends the MTC starter and holds only what you change. The download is 4.7 MB. The first run takes
+about a minute, most of it compiling the models' kernels (Numba); they are cached on disk, so later runs start warm.
 
 The run is saved under `runs/base/`: ActivitySim's final tables, its summaries, trip matrices, a
-graph of the steps and the time and memory of each step. [Quickstart](https://cg.amarin.dev/quickstart.html)
-says where to find them. To look around:
+graph of the steps and the time and memory of each step. [Quickstart](https://cg.amarin.dev/stable/quickstart.html)
+says where to find them. To list the saved runs, see the tour mode shares and draw the model system:
 
 ```
-choicegraph runs                                          # list the project's saved runs
-choicegraph explain runs/base tour_mode_choice --shares   # tour mode shares from the choice log
-choicegraph graph . -o model.html                         # draw the model system
+choicegraph runs
+choicegraph explain runs/base tour_mode_choice --shares
+choicegraph graph . -o model.html
 ```
 
 ## What next
 
 | You want to | Start at |
 | --- | --- |
-| a slower, step-by-step first run | [Quickstart](https://cg.amarin.dev/quickstart.html) |
-| install, or get the road assignment (AequilibraE) | [Install](https://cg.amarin.dev/install.html) |
-| run a demand and supply loop | [Run the MTC loop example](https://cg.amarin.dev/mtc-loop.html) |
-| run a whole region in a fixed amount of memory | [Workers, memory and chunks](https://cg.amarin.dev/workers-memory-chunks.html): `--memory 16`, `--workers 4` |
-| change a setting, a coefficient or a model of the starter | [Make it yours](https://cg.amarin.dev/quickstart.html#make-it-yours) |
-| write a model | [Writing a model](https://cg.amarin.dev/models/) |
-| change choicegraph's own code | [Developer guide](https://cg.amarin.dev/develop/) |
+| a slower, step-by-step first run | [Quickstart](https://cg.amarin.dev/stable/quickstart.html) |
+| install, or get the road assignment (AequilibraE) | [Install](https://cg.amarin.dev/stable/install.html) |
+| run a demand and supply loop | [Run the MTC loop example](https://cg.amarin.dev/stable/mtc-loop.html) |
+| run a whole region in a fixed amount of memory | [Workers, memory and chunks](https://cg.amarin.dev/stable/workers-memory-chunks.html): `--memory 16`, `--workers 4` |
+| change a setting, a coefficient or a model of the starter | [Make it yours](https://cg.amarin.dev/stable/quickstart.html#make-it-yours) |
+| write a model | [Writing a model](https://cg.amarin.dev/stable/models/) |
+| change choicegraph's own code | [Developer guide](https://cg.amarin.dev/stable/develop/) |
 
 Starters for ActivitySim's MTC, SANDAG and MWCOG examples ship with the package
 (`choicegraph new myregion --from sandag`). The documentation is at <https://cg.amarin.dev>, built from `docs/` with Sphinx.
