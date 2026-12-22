@@ -47,7 +47,7 @@ merge and record the results in the PR.
 
 `.github/workflows/tests.yml` runs on a self-hosted Docker runner (`scripts/ci_runner/`, see its README),
 so CI jobs wait in the queue while that runner is off.
-Every run, PR or main, runs every test (`pytest -q --runslow`). Without that runner, run only the quick relevant tests.
+Every run, PR or main, runs every test (`pytest -q --runslow`): a PR on Python 3.11, main and a run started by hand on 3.11 to 3.14. Without that runner, run only the quick relevant tests.
 
 uv manages the environment: change dependencies with `uv add`/`uv remove` (or edit
 `pyproject.toml` and run `uv lock`) and commit `uv.lock`. Run the checks listed above
