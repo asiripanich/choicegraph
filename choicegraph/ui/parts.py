@@ -130,7 +130,7 @@ def read_parts(text: str, raw: dict, terms_key: str | None, tokens: Callable[[st
                         add(top, str(k2.value), "", v2, k2.start_mark.line + 1, True)
                 else:
                     add(top, f"{k.value}:", "", v, k.start_mark.line + 1, False)
-        else:
+        elif top != "with":  # the step's own settings, which the page shows and edits above the model
             for name, v, at in _leaves(node, top, line):
                 add(SETTINGS, name, "", v, at, top in FORMULAS)
     return out
