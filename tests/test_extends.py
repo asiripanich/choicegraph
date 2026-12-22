@@ -48,9 +48,9 @@ def test_a_child_holds_only_project_yaml_and_gets_the_parents_packages_and_adapt
 
 
 def test_a_key_the_child_sets_replaces_the_parents_whole_except_options_and_inputs(tmp_path, parent):
-    child = child_of(parent, tmp_path / "c", log={"reasons": "none"})
+    child = child_of(parent, tmp_path / "c", save={"reasons": "none"})
     decl = ProjectDecl.load(child)
-    assert decl.reasons == NONE and decl.origins["log"] == "project.yaml"
+    assert decl.save.reasons == NONE and decl.origins["save"] == "project.yaml"
     assert decl.options["households"] == 3000 and decl.origins["options.households"] == str(parent)
 
 

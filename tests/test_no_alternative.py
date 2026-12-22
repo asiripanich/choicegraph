@@ -142,7 +142,7 @@ def test_skipped_households_leave_every_table_and_are_written_out(tmp_path):
     assert out["household"].to_list() == [3, 7] and set(out["model"]) == {"choose"}
     assert out["chooser"].to_list() == [3, 7]
     assert "chooser.bad == 0" in out["diagnosis"][0]
-    assert '--sample "[3]"' in out["rerun"][0] and "log.reasons" in out["rerun"][0]
+    assert '--sample "[3]"' in out["rerun"][0] and "save.reasons" in out["rerun"][0]
     assert cg.skip.summary() == {"households": 2, "share": 0.2}
 
 
@@ -186,11 +186,14 @@ def test_chunks_and_loops_keep_the_households_out(tmp_path):
     from no_alt_project import make
 
     # one chooser to a chunk: the second bad household is found in a later chunk
-    cg = choicegraph.open(make(tmp_path / "a", "skip_failed_households: 2\nchunk_mb: 0.0001\n"))
+    for name in ("a", "b"):
+        (tmp_path / name).mkdir()
+        (tmp_path / name / "local.yaml").write_text("chunk_mb: 0.0001\n")
+    cg = choicegraph.open(make(tmp_path / "a", "skip_failed_households: 2\n"))
     cg.simulate()
     assert cg.skip.skipped == 2 and cg.view("tours").height == 8
     with pytest.raises(NoAlternative, match="over skip_failed_households: 1"):
-        choicegraph.open(make(tmp_path / "b", "skip_failed_households: 1\nchunk_mb: 0.0001\n")).simulate()
+        choicegraph.open(make(tmp_path / "b", "skip_failed_households: 1\n")).simulate()
     # a loop starts its second iteration from the tables before the loop: the households stay out
     cg = choicegraph.open(make(tmp_path / "c", "skip_failed_households: 2\n", loop=True))
     cg.simulate()

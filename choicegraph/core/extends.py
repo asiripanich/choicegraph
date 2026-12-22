@@ -32,7 +32,7 @@ from pathlib import Path
 
 from .._yaml import read_yaml
 from ..spec import SpecError
-from . import coefficient_rows, entity_files, extensions, step_changes
+from . import coefficient_rows, entity_files, extensions, local, step_changes
 from .options import FLAGS
 from .runplan import packages_of, parse_flows
 
@@ -259,7 +259,7 @@ def _shown(files: list[str], most: int = 6) -> str:
 
 
 # --------------------------------------------------------------------------- choicegraph config
-_DEFAULTS = {"seed": 0, "method": "eet", "chunk_mb": 256, "memory": "available memory less 10%", "cores": "every core"}
+_DEFAULTS = {"seed": 0, "method": "eet", "memory": "available memory less 10%", "cores": "every core", "chunk_mb": 256}
 
 
 def _value(value: object, width: int = 60) -> str:
@@ -330,6 +330,7 @@ def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str
             )
             for model, csv in scenario.coefficients.items()
         ]
+    rows += [(k, _value(v), local.FILE) for k, v in local.read(decl.config).given.items()]  # how this machine runs it
     present = {r[0] for r in rows}
     rows += [(k, _value(v), "(default)") for k, v in _DEFAULTS.items() if k not in present]
     return rows

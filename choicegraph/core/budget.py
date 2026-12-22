@@ -1,6 +1,6 @@
 """The memory budget of a run: how many blocks of households, and how many at once, fit in the memory the user gave.
 
-    memory: 16          in project.yaml, or `choicegraph run --memory 16`: GB of own memory for the run (or 16GB, or
+    memory: 16          in local.yaml, or `choicegraph run --memory 16`: GB of own memory for the run (or 16GB, or
                         80% of the machine's memory); the skims, which every process maps from the same files, are not counted
 
 With no budget the run is given the memory available when it starts, less a margin of 10% of the machine's memory. `pick` prefers one piece when its estimate fits.
@@ -166,7 +166,7 @@ def default_budget_gb() -> float | None:
 
 
 def parse_memory(value, where: str) -> float | None:
-    """`memory:` of project.yaml, or `--memory`, as GB of own memory: a number above 0 (`16`), `16GB`, or a percent
+    """`memory:` of local.yaml, or `--memory`, as GB of own memory: a number above 0 (`16`), `16GB`, or a percent
     of the machine's memory (`80%`). None when not given."""
     if value is None:
         return None

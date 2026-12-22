@@ -21,6 +21,10 @@ can change between releases, and no compatibility shims are kept.
   starters' options `data_dir` and `skim_store`.
 - `sample: 10%` at the top of `project.yaml` or `local.yaml`, or `--sample`, says how many households a run uses, in place of
   `sample:` in an `inputs:` entry and the option `households`. It may name a file of ids.
+- What a run keeps is under one key of `project.yaml`, `save: {reasons: 1%, checkpoints: all, state: false}`, in place of
+  `log:`, `checkpoint:` and `outputs:`. The run options `log.reasons` and `outputs.saved_run` are `save.reasons` and `save.state`.
+- `memory:`, `cores:`, `chunk_mb:` and `heartbeat:` are about the machine and never change a choice, so they are set in
+  `local.yaml`, no longer in `project.yaml`. A step's own `chunk_mb:` stays with the step.
 - A column of random draws is declared where the column is, in `entities.yaml`: `vot_draw: {type: float, draw: {normal: vot}}`,
   no longer as `draw:` in its `inputs:` entry.
 - `choicegraph lint` reports a folder in `packages/` that `run:` does not name.

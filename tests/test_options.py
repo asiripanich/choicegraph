@@ -75,7 +75,7 @@ def test_a_starter_takes_its_options_the_names_in_braces_and_every_projects_opti
     path.write_text(path.read_text().replace("file: land_use", "file: '{plan}'"))
     decl = ProjectDecl.load(mtc)
     assert {"sample", "inputs", "skims", "plan", *options.RUN_OPTIONS} <= options.taken(decl)
-    assert not options.problems(["log.reasons", "kernels", "plan"], decl)
+    assert not options.problems(["save.reasons", "kernels", "plan"], decl)
     assert options.problems(["sampel"], decl)[0].endswith("did you mean 'sample'?")
 
 

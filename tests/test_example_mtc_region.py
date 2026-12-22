@@ -41,7 +41,7 @@ def _project(tmp_path: Path, scale: float = 57.5) -> Path:
 def test_project_reads_the_given_folders_and_scales_the_trips(tmp_path):
     project = _project(tmp_path)
     top = yaml.safe_load((project / "project.yaml").read_text())
-    assert top["name"] == "mtc_region" and top["chunk_mb"] == 256 and top["log"] == {"reasons": "none"}
+    assert top["name"] == "mtc_region" and top["save"] == {"reasons": "none"}
     assert top["extends"] == str(ROOT / "examples" / "mtc_small")
     here = yaml.safe_load((project / "local.yaml").read_text())
     assert here == {"inputs": str(tmp_path / "data"), "skims": str(tmp_path)}  # skims.omx's store is skims/ there
@@ -111,7 +111,7 @@ def test_the_run_keeps_the_reasons_of_the_household_to_explain(tmp_path):
     project = build.make_project(
         tmp_path / "project", tmp_path / "data", tmp_path / "links.parquet", tmp_path / "skims", 57.5, explain=41
     )
-    assert yaml.safe_load((project / "project.yaml").read_text())["log"] == {"reasons": {"households": [41]}}
+    assert yaml.safe_load((project / "project.yaml").read_text())["save"] == {"reasons": {"households": [41]}}
     data = tmp_path / "data"
     data.mkdir()
     pl.DataFrame({"HHID": [3, 7, 9, 12], "PERSONS": [2, 3, 4, 3], "workers": [1, 0, 2, 1]}).write_parquet(

@@ -148,7 +148,7 @@ def test_explain_tells_a_model_without_reasons_from_reasons_not_kept(world, tmp_
         name = "tour_id" if held is log else "key"  # a log read alone has no world to name the key
         assert text == f"{name} 1 chose a (p 0.5) (cdap does not record reasons)"
         assert (
-            "no reasons were kept for these choices; rerun with --option log.reasons=all"
+            "no reasons were kept for these choices; rerun with --option save.reasons=all"
             in held.where(model="mode").explain().text
         )
 

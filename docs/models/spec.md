@@ -59,7 +59,7 @@ nests:
 | `files` | tables the model reads from files beside the spec, each read into its table before the run: `files: {tdd_alts: tour_departure_and_duration_alternatives.csv}`; models that read one table name the same file |
 | `sample` | in a model with `alternatives_from:`, choose among a sample of alternatives: `sample: {size: 30, spec: work_sample.yaml}` (see below) |
 | `probabilities` | draw from a table of probabilities in place of `utilities:` (see below) |
-| `reasons` | whose reasons this model's choice log keeps, over `log: reasons:` in `project.yaml`: `all`, `none`, a percent such as `1%`, or `{households: [1001]}` (see [the choice log](../concepts/choice-log.md#whose-reasons-are-kept)) |
+| `reasons` | whose reasons this model's choice log keeps, over `save: reasons:` in `project.yaml`: `all`, `none`, a percent such as `1%`, or `{households: [1001]}` (see [the choice log](../concepts/choice-log.md#whose-reasons-are-kept)) |
 
 ## Utilities
 

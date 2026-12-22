@@ -17,5 +17,5 @@ inputs:                          # beside the starter's
   links: {file: network/links, python: adapters.py:region_links}
   transit_segments: {file: network/transit_segments}
   walk_links: {file: network/walk_links}
-log:
+save:
   reasons: {households: [72220]}   # for the docs' `choicegraph explain` example

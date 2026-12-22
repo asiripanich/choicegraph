@@ -36,7 +36,7 @@ LOOPS = 'cg.load("WORK/run").log.loops.select("iteration", "demand_change", "tri
 def main(work: Path, out: Path, keep: Path | None = None) -> None:
     out.mkdir(parents=True, exist_ok=True)
     project, links, cache = work / "project", work / "links.parquet", work / "cache"
-    household = yaml.safe_load((project / "project.yaml").read_text())["log"]["reasons"]["households"][0]
+    household = yaml.safe_load((project / "project.yaml").read_text())["save"]["reasons"]["households"][0]
     with tempfile.TemporaryDirectory() as tmp:
 
         def shell(name: str, shown: str, argv: list[str], watch: bool = False) -> str:

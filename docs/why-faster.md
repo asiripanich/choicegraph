@@ -109,7 +109,7 @@ frequency fell from 2.66 s to 2.13 s (20% less) and trip mode choice from 3.65 s
 **choicegraph.** Every choice and its probability go into one log. The *reasons* (what each
 term of the utility added to the option that won) come to about five rows per choice, so
 20 million trips would keep about 600 million of them. A run keeps none unless
-`log: reasons:` names whose to keep (everyone, a sample, or certain households), and
+`save: reasons:` names whose to keep (everyone, a sample, or certain households), and
 `choicegraph explain` reads them back.
 
 **What it was worth.** On 50,000 households, making "keep none" the default took a run from

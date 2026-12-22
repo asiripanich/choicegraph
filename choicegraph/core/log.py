@@ -704,7 +704,7 @@ class LogQuery:
             text = f"{count} {chooser} made the {', '.join(models) or 'model'} choice"
         if terms.height:
             text += "; top reasons: " + ", ".join(f"{_short(t)} {_signed(v)}" for t, v in terms.head(top).iter_rows())
-            if (n_explained := int(explained["rows"].sum())) < df.height:  # log: reasons: kept a sample or households
+            if (n_explained := int(explained["rows"].sum())) < df.height:  # save: reasons: kept a sample or households
                 text += f" (from the {n_explained:,} of {df.height:,} choices whose reasons were kept)"
         elif n and not any(self.log.models[m].reasons for m in models):
             text += f" ({', '.join(models)} {'does' if len(models) == 1 else 'do'} not record reasons)"
@@ -719,8 +719,8 @@ class LogQuery:
         choosers are households, else all of them (reasons are off unless a run asks)."""
         keys = df["key"].unique().sort().to_list()
         if chooser == "households" and 0 < len(keys) <= 5:
-            return f'--option log.reasons="{{households: {keys}}}"'
-        return "--option log.reasons=all (or a percent such as 1%, or {households: [ids]})"
+            return f'--option save.reasons="{{households: {keys}}}"'
+        return "--option save.reasons=all (or a percent such as 1%, or {households: [ids]})"
 
     def _each(self, df: pl.DataFrame) -> list[str]:
         """One line per choice: tour_id 584 chose shared_ride (p 0.489). A choice made with

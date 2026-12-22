@@ -25,8 +25,9 @@ That is a whole project. The other keys are there when you need them:
 | to change one step | [`steps:`](#changing-one-step) |
 | to change a few coefficients | [`coefficients:`](#changing-a-few-coefficients) |
 | to start from another project | [`extends:`](#extending-another-project) |
-| to explain choices after the run | [`log: {reasons: 1%}`](choice-log.md#whose-reasons-are-kept) |
-| this machine's folders | [local.yaml](../cli.md#local-yaml), not project.yaml |
+| to explain choices after the run | [`save: {reasons: 1%}`](choice-log.md#whose-reasons-are-kept) |
+| to carry a long run on from a step | [`save: {checkpoints: all}`](../models/call.md#checkpoints-as-the-run-goes) |
+| this machine's folders, memory and cores | [local.yaml](../cli.md#local-yaml), not project.yaml |
 
 ### The order of the run
 
@@ -88,27 +89,18 @@ same party. These still draw one draw against the probabilities, and log no marg
 extra tours of a tour frequency) and a python step that runs a model
 itself.
 
-### Memory, reasons and what is kept
+### Memory
 
 Each model step works within a memory budget of 256 MB: it runs its choosers in chunks
-that fit, measured from one chooser's alternatives and terms. `chunk_mb: 500` sets
-another budget, and `chunk_mb: null` runs all the choosers at once. A model step can set
+that fit, measured from one chooser's alternatives and terms. `chunk_mb: 500` in
+[local.yaml](../cli.md#local-yaml) sets another budget, and `chunk_mb: null` runs all the choosers at once. A model step can set
 its own `chunk_mb:` in the same way. Every draw is keyed by chooser, so the choices are
 the same for any chunk size. The budget covers a step's working arrays, not the tables,
 the skims or the results, and choosers that must be drawn together, such as a joint
 tour's party, stay in one chunk even when they go over it. The memory of the whole run is `memory:` in
-project.yaml (see [performance](../performance.md)). Choices among entities run in
+local.yaml too (see [performance](../performance.md)). Choices among entities run in
 chunks too, except with `shadow_pricing:` on a choice among entities, which balances every chooser at once. A step that binds every row at once says why in the `all_at_once`
 column of steps.csv.
-
-`log: reasons:` chooses whose reasons the choice log keeps for `explain`: `all`, a
-sample such as `1%` drawn by household, `{households: [1001, 1002]}`, or `none` (see
-[the choice log](choice-log.md#whose-reasons-are-kept)).
-
-`outputs:` chooses what a saved run (`choicegraph run`) keeps (see [below](#what-a-run-keeps)).
-
-`checkpoint:` saves the run as it goes, so a long run can be carried on from a step
-(`all`, `none` or a list of steps; see [checkpoints](../models/call.md#checkpoints-as-the-run-goes)).
 
 `skims:` names the run's skim store (see [the skims catalog](../skims.md)).
 
@@ -225,13 +217,22 @@ the child's own: `inputs/` and `runs/` are the child's folders.
 ### What a run keeps
 
 A run's results, such as the tables other tools open, are written by steps of the run, so a
-run writes only what its `run:` lists. `outputs:` in `project.yaml` decides one thing, whether a
-saved run keeps the world and the choice log:
+run writes only what its `run:` lists. `save:` in `project.yaml` says what a run keeps beside them:
 
 ```yaml
-outputs:
-  saved_run: false       # default: true
+save:
+  reasons: 1%            # whose reasons to keep, for `choicegraph explain`; default: none
+  checkpoints: all       # save the run after each step, to carry on from; default: none
+  state: false           # leave out the tables and the choices of every step; default: true
 ```
+
+| key | takes | more |
+| --- | --- | --- |
+| `reasons` | `none`, `all`, a share of the households such as `1%`, or `{households: [1001, 1002]}` | [the choice log](choice-log.md#whose-reasons-are-kept) |
+| `checkpoints` | `none`, `all`, a list of steps, or `{steps:, keep: latest}` | [checkpoints](../models/call.md#checkpoints-as-the-run-goes) |
+| `state` | `true` or `false` | below |
+
+Leave `save:` out and a run keeps its state, no reasons and no checkpoints.
 
 The tables are the step `write_tables`, which an ActivitySim starter lists in
 its `outputs` stage. It reads the package's `models/write_tables.yaml`, in ActivitySim's names, with the id columns first
@@ -241,9 +242,9 @@ writes none, and one that replaces the file writes its own.
 A run's folder has two parts. `outputs/` is what you open in other tools and is always kept, a folder for each package that writes some (`outputs/activitysim/`: the tables above, trip matrices and summaries; `outputs/aequilibrae/`: the road assignment), with the record of each loop and the skipped households at its top. `state/` is what choicegraph reads back: the world and the choice log (`state/world`, `state/log`), the loop's last skim versions, shadow prices and checkpoints. Delete `state/` and every output stays.
 
 By default a run also keeps the world and the choice log, which `choicegraph explain`
-reads and which take most of the disk. `saved_run: false` leaves them out, and that run
+reads and which take most of the disk. `state: false` leaves them out, and that run
 can't be explained or loaded again. To decide for one run, use
-`--option outputs.saved_run=false`. A study can then keep its base run whole and only the
+`--option save.state=false`. A study can then keep its base run whole and only the
 tables of its scenarios. Everything in `outputs/` is always kept.
 
 ## Packages

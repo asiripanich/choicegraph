@@ -183,21 +183,6 @@ PROJECT = obj(
             "what a run runs, in order: a package, package.stage, or a loop over several of them; "
             "or named flows, run: {name: [...]}, the first one the default. The packages it names are the project's",
         ),
-        "chunk_mb": CHUNK_MB,
-        "memory": described(
-            {"type": "number", "exclusiveMinimum": 0},
-            "GB of memory the run may use (its own; the shared skims are not counted): choicegraph picks how many "
-            "blocks of households to run, and how many at once, to stay under it; default: the memory available at start less 10% of the machine's",
-        ),
-        "cores": described(
-            {"type": "integer", "minimum": 1},
-            "the cores the run may use, in threads and in processes (blocks at once, --workers); default: every core. "
-            "`--cores` on the command line wins",
-        ),
-        "heartbeat": described(
-            {"type": "number", "minimum": 0},
-            "seconds between the lines a run in blocks says how far it is (default 120; 0: none). `--heartbeat` on the command line wins",
-        ),
         "skip_failed_households": described(
             {"type": ["string", "integer"]},
             "go on without households whose choosers have no available alternative: none (stop, the default), "
@@ -211,34 +196,28 @@ PROJECT = obj(
             **_SKIM_ENTRY,
             "description": "the run's skims, in the inputs folder: an OMX file, a store folder, or store: and omx: (and small_zones:)",
         },
-        "log": obj({"reasons": REASONS}),
-        "checkpoint": {
-            "anyOf": [
-                {"enum": ["all", "none"]},
-                {"type": "array", "items": STR},
-                obj(
-                    {
-                        "steps": {"anyOf": [{"enum": ["all", "none"]}, {"type": "array", "items": STR}]},
-                        "keep": {"enum": ["all", "latest"]},
-                    }
-                ),
-            ],
-            "description": "checkpoints a run writes as it goes (to --out/checkpoints): all, none or the steps; "
-            "keep: latest leaves the newest",
-        },
-        "outputs": obj(
+        "save": obj(
             {
-                "tables": described(
-                    {
-                        "type": "object",
-                        "additionalProperties": {"anyOf": [{"enum": ["all"]}, {"type": "array", "items": STR}]},
-                    },
-                    "tables to write to tables/: all, or a list of columns",
+                "reasons": REASONS,
+                "state": described(
+                    BOOL, "false leaves out the tables and the choices, which explain and resume read (default true)"
                 ),
-                "format": {"enum": ["parquet", "csv"]},
-                "saved_run": described(BOOL, "false leaves out the world and the choice log, which explain reads"),
+                "checkpoints": {
+                    "anyOf": [
+                        {"enum": ["all", "none"]},
+                        {"type": "array", "items": STR},
+                        obj(
+                            {
+                                "steps": {"anyOf": [{"enum": ["all", "none"]}, {"type": "array", "items": STR}]},
+                                "keep": {"enum": ["all", "latest"]},
+                            }
+                        ),
+                    ],
+                    "description": "checkpoints a run writes as it goes, to carry on from: all, none (the default) or "
+                    "the steps; keep: latest leaves the newest",
+                },
             },
-            description="what a run keeps on disk",
+            description="what a run keeps on disk beside its results",
         ),
     }
 )

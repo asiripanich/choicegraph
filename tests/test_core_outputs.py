@@ -14,7 +14,7 @@ from choicegraph import DataError, SpecError
 from choicegraph.cli import main as cli
 from choicegraph.core import blocks
 from choicegraph.core.graph import describe
-from choicegraph.core.outputs import parse_outputs, parse_tables
+from choicegraph.core.outputs import parse_tables
 from choicegraph.core.project_decl import ProjectDecl
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
@@ -215,7 +215,7 @@ def test_a_run_without_the_world_and_the_choices(tmp_path, capsys):
     proj = loop_project(tmp_path, TABLES.replace("    - mode_logsum: logsum(tour_mode)\n", ""))
     run(proj, out)  # a whole run, which the next one replaces
     assert (out / "state" / "world").exists() and (out / "state" / "log" / "choices").exists()
-    run(proj, out, **{"outputs.saved_run": False})
+    run(proj, out, **{"save.state": False})
     assert not (out / "state" / "world").exists()
     assert {p.name for p in (out / "state" / "log").iterdir()} == {"skims.parquet", "demand.parquet"}
     assert (
@@ -223,10 +223,10 @@ def test_a_run_without_the_world_and_the_choices(tmp_path, capsys):
         and (out / "state" / "log" / "demand.parquet").exists()
     )
     assert read(out, "tours").height > 0 and (out / "outputs" / "travel" / "summaries").exists()
-    with pytest.raises(DataError, match="saved_run: false"):
+    with pytest.raises(DataError, match="state: false"):
         choicegraph.load(out)
     assert cli(["explain", str(out), "tour_mode"]) == 1
-    assert "saved_run: false" in capsys.readouterr().err
+    assert "state: false" in capsys.readouterr().err
 
 
 def test_the_command_line_says_how_many_tables_it_saved(tmp_path, capsys):
@@ -280,11 +280,6 @@ def test_the_step_reads_its_own_file_and_writes_parquet_with_no_with(tmp_path):
 def test_bad_settings_are_refused(raw, says):
     with pytest.raises(SpecError, match=says):
         parse_tables(raw, "tables")
-
-
-def test_saved_run_must_be_true_or_false():
-    with pytest.raises(SpecError, match="true or false"):
-        parse_outputs({"saved_run": "no"}, "project.yaml")
 
 
 # ------------------------------------------------------------------ the MTC starter's final tables

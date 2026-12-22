@@ -122,7 +122,7 @@ if __name__ == "__main__":
         out = a.out if k == 0 else a.out.with_name(f"{a.out.name}_{k + 1}")
         cmd = [
             "choicegraph", "run", str(project), "--inputs", str(a.data), "--skims", str(a.store.parent),
-            "--option", "log.reasons=none", "--out", str(out),
+            "--option", "save.reasons=none", "--out", str(out),
         ]  # fmt: skip
         if a.until:
             cmd += ["--until", a.until]
