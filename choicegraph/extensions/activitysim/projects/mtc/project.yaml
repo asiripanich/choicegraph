@@ -1,5 +1,5 @@
 # ActivitySim's prototype_mtc example: a starter to extend.
-# Put land_use, households, persons (.parquet or .csv) and skims.omx, from its data folder, in inputs/.
+# Put its data (land_use, households, persons and skims.omx) in inputs/; README.md has the command that fetches it.
 run: [activitysim]
 method: monte_carlo              # draws as ActivitySim does, to compare with it; leave out for explicit error terms
 skims: skims.omx
