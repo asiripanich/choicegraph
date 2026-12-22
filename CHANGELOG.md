@@ -58,7 +58,9 @@ First release on PyPI. A run is one year: one state of every table, no history.
   the logsums other models take from it, its other steps), not only the step named.
 - `models/summaries.yaml` of a project and of the package or project it extends merge by name (a summary of the
   same name replaces the parent's, `name: null` removes it); a project's file no longer replaces the parent's whole.
-
+- An option the project does not take (`--option household=1000`, `choicegraph.open(..., household=1000)`, a scenario's `options:`) is an error that names the closest one, and nothing is run; it was ignored before. An option only a step's own Python reads is listed under `options:` in project.yaml.
+- `choicegraph.open` takes `flow=`, as `run --flow` does.
+- Projects open at once in one Python process each read their own `constants.yaml`; the last one opened no longer changes the others.
 - ActivitySim's code between its models ships as steps of the activitysim extension: `use: activitysim.initialize_vehicles`, `scale_operating_cost`, `school_escort_participants`, `school_escort_tours`, `renumber_tours`, `school_escort_trips`, `school_escort_tour_modes`, `school_escort_trip_modes`, `trip_purpose_and_destination`, `write_trip_matrices`, `trip_distances`, `disaggregate_accessibility` and `nearest_external_station`. Each says what it reads and writes and lint checks its `with:`, so the starters no longer hand-write `python:` steps with `reads:`/`writes:` lists (the `python: escorting.tours` form and the others are gone).
 
 - The top-level `choicegraph` exports only the project API (`open`, `load`, `resume`, `Project`, `World`, `ChoiceLog`, `SkimStore`, `convert_omx`, `export_omx`, `SpecError`, `DataError`). Engine pieces such as `compile_model`, `parse_spec` and `RandomStreams` are imported from `choicegraph.engine`, `choicegraph.spec` and the other modules, and are internal.

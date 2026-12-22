@@ -643,6 +643,17 @@ def test_a_target_whose_column_a_later_step_changes_is_fitted_as_the_run_ends_wi
     assert "would stop before lifts, which the target mode_shares is changed by" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("writes", ["tours.tour_mode", "tours"])
+def test_a_fitted_summary_reads_the_projects_constants(city, writes):
+    _with_lifts(city, writes)
+    (city / "constants.yaml").write_text("first_tour: 1\n")
+    file = city / "packages" / "travel" / "models" / "summaries.yaml"
+    body = "mode_shares: {from: tours, "
+    assert body in file.read_text()
+    file.write_text(file.read_text().replace(body, body + "where: tour_id >= c.first_tour, "))
+    assert main(["calibrate", "modes", str(city), *OPT, "--passes", "2"]) == 0
+
+
 def test_a_change_no_step_declares_is_found_in_the_run_saved(city, capsys):
     _with_lifts(city, writes="tours.lifted")
     assert main(["calibrate", "modes", str(city), *OPT]) == 0

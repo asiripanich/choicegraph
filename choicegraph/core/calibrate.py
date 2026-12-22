@@ -246,7 +246,7 @@ class View:
         self.summary, self.where = s, f"{package}.summaries.{s.name}"
         entity = project.declarations.entities[str(s.table)]
         key, wanted = entity.key, set(s.columns())
-        skims = project.world.current_skims()
+        skims, constants = project.world.current_skims(), project.declarations.constants
 
         def table() -> pl.DataFrame:
             return project.view(entity.name, derived=wanted & set(entity.derived), columns=frozenset(wanted | {key}))
@@ -272,7 +272,7 @@ class View:
                         continue
                     at = np.flatnonzero(live)
                     _write(project, driver, call, at, j)
-                    rows = summaries._rows(s, table(), skims, self.where)[0]
+                    rows = summaries._rows(s, table(), skims, self.where, constants)[0]
                     rows = rows.join(pl.DataFrame({key: ids[at], "__cell": at * bound.J + j}), on=key, how="inner")
                     if s.kind == "bins":
                         index = summaries.bin_index(s, rows["__v"].to_numpy(), self.where)
@@ -302,7 +302,7 @@ class View:
             self.parts.append(_Part(driver.name, cell, group, weight, amount, groups, top, still))
 
         def as_is(rows: pl.DataFrame) -> pl.DataFrame:
-            return summaries.partial(s, rows, skims, self.where)
+            return summaries.partial(s, rows, skims, self.where, constants)
 
         self.rest = as_is(table().filter(~pl.col(key).is_in(covered)))  # the rows no model here chose for
         self.held = bool(held.size)
@@ -973,10 +973,14 @@ class Pass:
         if self._drawn is None:
             project = self.project
             skims = project.world.current_skims()
-            packages = project.declarations.packages
+            decl = project.declarations
             self._drawn = np.concatenate(
                 [
-                    m.values(summaries.compute(m.summary, packages[m.package], project.summary_table, skims))
+                    m.values(
+                        summaries.compute(
+                            m.summary, decl.packages[m.package], project.summary_table, skims, constants=decl.constants
+                        )
+                    )
                     for m in self.plan.matched
                 ]
             )

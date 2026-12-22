@@ -54,7 +54,7 @@ def write_sums(project: Project, folder: Path) -> None:
                 out = _sums_file(folder, name, s.name)
                 out.parent.mkdir(parents=True, exist_ok=True)
                 rows = project.summary_table(s, s.table)
-                partial(s, rows, skims, f"{name}.summaries.{s.name}").write_parquet(out)
+                partial(s, rows, skims, f"{name}.summaries.{s.name}", decl.constants).write_parquet(out)
 
 
 def read_sums(decl: Declarations, packages: list[str], saves: list[Path]) -> dict[str, dict[str, pl.DataFrame]]:

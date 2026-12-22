@@ -892,7 +892,10 @@ class Snapshot:
                 df = df.with_columns([v.alias(k) for k, v in extra.items()])
             skims = world.current_skims()
             values = df.with_columns(  # not select: a column that is a constant has the table's height
-                [cexpr.to_polars(cexpr.parse(e.derived[d], name), skims, df.schema).alias(d) for d in ready]
+                [
+                    cexpr.to_polars(cexpr.parse(e.derived[d], name), skims, df.schema, world.decl.constants).alias(d)
+                    for d in ready
+                ]
             ).select(ready)
             made = [narrow(v) if narrowable(v.dtype) else v for v in values.get_columns()]
             self._partial[name] = self._partial[name].with_columns(made)
@@ -948,7 +951,7 @@ class Snapshot:
         df = self._partial[name]
         if extra:
             df = df.with_columns([v.alias(k) for k, v in extra.items()])
-        value = cexpr.to_polars(tree, self.world.current_skims(), df.schema)
+        value = cexpr.to_polars(tree, self.world.current_skims(), df.schema, self.world.decl.constants)
         return df.with_columns(value.alias("_value"))["_value"]
 
     def _count_together(self, name: str, ready: list[str]) -> None:
@@ -1033,7 +1036,9 @@ class Snapshot:
             rows = rows.with_columns(self.path_values(related, rows, p, own=True).alias(p))
         skims = self.world.current_skims()
         values = [
-            (pl.lit(True) if inner is None else cexpr.to_polars(inner, skims, rows.schema)).alias(f"_v{i}")
+            (pl.lit(True) if inner is None else cexpr.to_polars(inner, skims, rows.schema, decl.constants)).alias(
+                f"_v{i}"
+            )
             for i, inner in enumerate(inners)
         ]
         if link.many:

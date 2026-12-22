@@ -43,6 +43,7 @@ import sys
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from .._yaml import load_yaml
 from ..spec import SpecError
@@ -54,6 +55,9 @@ from . import step_changes
 from .runplan import STAGE_ID, check_labels
 from .summaries import Summary, merge_files as merge_summaries, parse_summaries
 from .targets import Target, parse_targets
+
+if TYPE_CHECKING:
+    from .constants import Constants
 
 WEIGHT = "weight"
 
@@ -776,6 +780,7 @@ class Declarations:
     entities: dict[str, EntityDecl] = field(default_factory=dict)
     links: dict[str, LinkDecl] = field(default_factory=dict)  # by id: persons.household
     measures: dict[str, MeasureDecl] = field(default_factory=dict)
+    constants: "Constants | None" = None  # the project's (constants.yaml), which c.name reads in every formula
     constants_read: set[str] = field(
         default_factory=set
     )  # names of the constants (c.name) the formulas read, after `check`

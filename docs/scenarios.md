@@ -28,7 +28,7 @@ A scenario file holds any of these keys, and only what it changes:
 | `coefficients:` | rows of a model's coefficients file | `model: file.csv`: a CSV beside the scenario file with only the changed rows |
 | `inputs:` | an input file | an `inputs:` entry, which replaces the base's entry for that table whole |
 | `skims:` | the skims | a `skims:` block, which replaces the base's whole |
-| `options:` | a data option | the new value |
+| `options:` | an option the project has (any other name is an error) | the new value |
 | `description:` | nothing | one line saying what the scenario is |
 
 A coefficient CSV has the columns `name`, `index` and `value`, and names a row the way the model's own CSV does,
