@@ -100,7 +100,7 @@ class ProjectDecl:
         return extends.find(self.chain, rel)
 
     def adapter_root(self, ref: str) -> Path:
-        """The folder of the chain that holds the file of `file.py:function`, for _load_function."""
+        """The folder of the chain that holds the file of `file.py:function`."""
         file = ref.partition(":")[0]
         return next((f for f in self.folders if (f / file).exists()), self.config)
 

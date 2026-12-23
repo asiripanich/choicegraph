@@ -24,7 +24,6 @@ process that started them) stops the run when they differ.
 
 from __future__ import annotations
 
-import multiprocessing as mp
 import os
 import tempfile
 from collections.abc import Iterator
@@ -34,6 +33,7 @@ from multiprocessing.connection import Connection, wait
 from pathlib import Path
 
 from .. import _cores
+from .._spawn import SPAWN
 from . import failure, runlog
 from typing import TYPE_CHECKING, Any, Callable
 
@@ -285,12 +285,11 @@ def run_alone(
     env: environment variables the process starts with (this process keeps its own). board: what is told how far it is."""
     if board is not None:
         job = for_board(job, board)
-    ctx = mp.get_context("spawn")
-    mine, theirs = ctx.Pipe()
+    mine, theirs = SPAWN.Pipe()
     before = {k: os.environ.get(k) for k in env or {}}
     try:
         os.environ.update(env or {})  # a spawned process starts with this process's environment
-        proc = ctx.Process(target=_main, args=(theirs, job, work), name="phase")
+        proc = SPAWN.Process(target=_main, args=(theirs, job, work), name="phase")
         proc.start()
     finally:
         for k, v in before.items():
@@ -339,16 +338,15 @@ def run_team(
     are."""
     if board is not None:
         job = for_board(job, board)
-    ctx = mp.get_context("spawn")
-    skipped = ctx.Value("q", int(job.extra.get("skipped", 0)))  # households skipped before: by the passes before
+    skipped = SPAWN.Value("q", int(job.extra.get("skipped", 0)))  # households skipped before: by the passes before
     conns: list[Connection] = []
     procs = []
     before = {k: os.environ.get(k) for k in env or {}}
     try:
         os.environ.update(env or {})  # a spawned process starts with this process's environment
         for rank in range(size):
-            mine, theirs = ctx.Pipe()
-            p = ctx.Process(target=_member_main, args=(rank, size, theirs, skipped, job, work), name=f"part-{rank}")
+            mine, theirs = SPAWN.Pipe()
+            p = SPAWN.Process(target=_member_main, args=(rank, size, theirs, skipped, job, work), name=f"part-{rank}")
             p.start()
             theirs.close()
             conns.append(mine)

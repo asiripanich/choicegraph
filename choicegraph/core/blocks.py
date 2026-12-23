@@ -20,7 +20,6 @@ from the declarations, before anything runs, and refuses what a block cannot do,
 
 from __future__ import annotations
 
-import multiprocessing as mp
 import os
 import shutil
 import tempfile
@@ -36,6 +35,7 @@ from .phases import BLOCKS, COMBINE, ONCE, SHARED
 from .progress import PeakWatch
 from .runs import DEFAULT_NAME
 from .. import _cores
+from .._spawn import SPAWN
 from . import failure, runlog
 from .board import Board
 from .options import STATE_OPTION
@@ -613,8 +613,7 @@ def _together(firsts: list[dict]) -> dict:
 def run_blocks(blocks: int, at_once: int, job: Job, board: Board, label: str = "") -> list[dict]:
     """The blocks, `at_once` alive at a time (a spawned process each, so its memory goes back when it ends).
     The first to fail stops the others and its error is raised here. Returns what each block returned, by block."""
-    ctx = mp.get_context("spawn")
-    skipped = ctx.Value("q", int(job.extra.get("skipped", 0)))
+    skipped = SPAWN.Value("q", int(job.extra.get("skipped", 0)))
     env = threads_for(at_once)
     before = {k: os.environ.get(k) for k in env}
     waiting = list(range(blocks))
@@ -630,8 +629,8 @@ def run_blocks(blocks: int, at_once: int, job: Job, board: Board, label: str = "
         while waiting or alive:
             while waiting and len(alive) < at_once:
                 rank = waiting.pop(0)
-                mine, theirs = ctx.Pipe()
-                p = ctx.Process(
+                mine, theirs = SPAWN.Pipe()
+                p = SPAWN.Process(
                     target=_block_main, args=(rank, blocks, at_once, theirs, skipped, job), name=f"block-{rank}"
                 )
                 p.start()

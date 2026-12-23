@@ -46,11 +46,10 @@ from __future__ import annotations
 import ast
 import functools
 import hashlib
-import importlib.util
 import json
-import sys
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+from types import ModuleType
 from typing import TYPE_CHECKING, ClassVar
 
 from .._near import near
@@ -62,6 +61,7 @@ from .columns import CheckDecl, ColumnDecl, merge, parse_attrs, parse_checks
 from .entity_files import merge_files
 from . import step_changes
 from .extensions import extension_model, find_step, installed, offers
+from .own_code import load_file
 from .phases import InBlocks
 from .runplan import STAGE_ID, check_labels
 from .summaries import Summary, parse_summaries
@@ -245,6 +245,7 @@ class PackageDecl:
     summaries: dict[str, Summary] = field(default_factory=dict)  # models/summaries.yaml, by name
     # a coefficients file, by its path in the package -> the file read in its place (core.coefficient_rows)
     changed: dict[Path, Path] = field(default_factory=dict)
+    modules: dict[str, ModuleType] = field(default_factory=dict, repr=False)  # its Python files read so far, by name
 
     @property
     def models(self) -> list[ModelStep]:
@@ -295,31 +296,24 @@ class PackageDecl:
                 continue
         raise SpecError(f"package {self.name}: {path} is not in any of its folders")
 
-    def module(self, name: str):
-        """Import a Python module that sits in the package folder."""
-        path = self.find(f"{name}.py")
-        if path is None:
-            raise SpecError(f"package {self.name}: no module {name}.py")
-        # keyed by file, so two projects with a package of the same name never share a module
-        tag = hashlib.sha1(str(path.resolve()).encode()).hexdigest()[:10]
-        qual = f"choicegraph_pkg_{self.name}_{name}_{tag}"
-        if qual in sys.modules:
-            return sys.modules[qual]
-        spec = importlib.util.spec_from_file_location(qual, path)
-        assert spec is not None and spec.loader is not None
-        mod = importlib.util.module_from_spec(spec)
-        sys.modules[qual] = mod
-        spec.loader.exec_module(mod)
-        return mod
+    def module(self, name: str) -> ModuleType:
+        """The Python module of that name in the package's folder. A project keeps the one it read first, so that an edit
+        while it runs changes the next run and not half of this one."""
+        if name not in self.modules:
+            path = self.find(f"{name}.py")
+            if path is None:
+                raise SpecError(f"package {self.name}: no module {name}.py")
+            self.modules[name] = load_file(path, f"{self.name}_{name}")
+        return self.modules[name]
 
     def function(self, dotted: str):
         mod, _, fn = dotted.rpartition(".")
         if not mod:
             raise SpecError(f"package {self.name}: python step {dotted!r} must be module.function")
-        try:
-            return getattr(self.module(mod), fn)
-        except AttributeError:
-            raise SpecError(f"package {self.name}: {mod}.py has no function {fn!r}") from None
+        module = self.module(mod)
+        if not hasattr(module, fn):
+            raise SpecError(f"package {self.name}: {mod}.py has no function {fn!r}")
+        return getattr(module, fn)
 
 
 DEFAULT_CHUNK_MB = 256.0  # the memory budget of a model step where project.yaml gives none

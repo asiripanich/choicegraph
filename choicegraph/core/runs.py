@@ -419,9 +419,8 @@ def prepare(folder: str | Path, *, protect: tuple[Path, ...] = ()) -> Replaced |
     before = _replaceable(kept, protect)
     finished = _finished(meta)
     if before is not None and _finished(before) and not finished:
-        finished = (
-            True  # the last run of this name failed or was stopped: the finished one before it stays the one kept
-        )
+        # the last run of this name failed or was stopped: the finished one before it stays the one kept
+        finished = True
         shutil.rmtree(folder)
     else:
         if before is not None:
