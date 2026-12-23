@@ -19,8 +19,8 @@ model you trust before relying on them. [More](status.md#about-this-project).
 
 In the v0.1.0 benchmark choicegraph ran 3 to 7 times faster than ActivitySim 1.6.0 with
 sharrow, with a half to a fifth of its peak memory on the smaller tests. The whole MTC region (2.9 million
-households) ran in **6 minutes on 8 cores**, against 2 hours for ActivitySim 1.6.0 (which could
-not run it in one go) and the 2.7 hours ActivitySim publishes for its own
+households) ran in **6.5 minutes on 8 cores** with shadow pricing off, against 2 hours for ActivitySim 1.6.0 on the same
+setting (which could not run it in one go). With shadow pricing on it took 6.3 minutes, against the 2.7 hours ActivitySim publishes for its own
 full-region run ([its benchmark page](https://activitysim.github.io/activitysim/v1.6.0/users-guide/example_performance.html)).
 Our figures were measured on 23 December 2026 (ActivitySim's on 17 and 18 December).
 

@@ -1,7 +1,7 @@
 # Status
 
 In v0.1.0 every ActivitySim 1.6 model of prototype_mtc runs, matches ActivitySim
-statistically, and runs 3 to 7 times faster. The models alone have run on the whole MTC
+statistically, and runs about 7 times faster than ActivitySim with sharrow (6.7 times on 1 core and 6.9 on 4 cores, on 100,000 households). The models alone have run on the whole MTC
 region (2.9 million households) in 6 minutes on 8 cores, and inside 12 GB when run in blocks. Several scenarios
 run side by side on one machine when they fit in memory. What is left before the platform meets its goal is the whole
 region with the road assignment loop.
