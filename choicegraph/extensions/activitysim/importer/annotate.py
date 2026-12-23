@@ -66,15 +66,17 @@ class Annotated:
 class _Annot(imp._Translate):
     """Translates one expression in the context of one table."""
 
+    BLANK = ast.Constant(None)
+
     def __init__(self, table: str, state: "State", flags=None):
         super().__init__(state.constants, {}, {}, "", flags or {}, set())
         self.table, self.state = table, state
 
     # ---- names
-    def _data(self, name: str) -> ast.AST:
+    def _data(self, name: str, column: bool = False) -> ast.AST:
         if name in self.state.temps:
             return copy.deepcopy(self.state.temps[name])
-        if name in self.state.constants:
+        if not column and name in self.state.constants:
             v = self.state.constants[name]
             if isinstance(v, (list, tuple)):
                 return ast.List([ast.Constant(x) for x in v], ast.Load())
@@ -201,8 +203,8 @@ class _Annot(imp._Translate):
     def visit_Call(self, node):
         f = node.func
         text = ast.unparse(node)
-        if isinstance(f, ast.Attribute) and f.attr in ("astype",):
-            return self.visit(f.value)
+        if isinstance(f, ast.Attribute) and f.attr == "astype":
+            return imp._as_type(self.visit(f.value), node)
         if isinstance(f, ast.Attribute) and f.attr == "isin" and self._zones_where(node.args[0]) is not None:
             return self.in_zones(f.value, self._zones_where(node.args[0]))
         if isinstance(f, ast.Name) and f.id == "other_than":
@@ -257,7 +259,7 @@ class _Annot(imp._Translate):
             return ast.Constant(0 if f.attr == "zeros" else 1)
         if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id == "np":
             if (
-                f.attr in ("log1p", "log10", "int8", "int16", "int32", "int64", "float32", "float64")
+                f.attr in ("log1p", "log10", "fmin", "fmax", "int8", "int16", "int32", "int64", "float32", "float64")
                 or f.attr in imp.NP_FUNCS
             ):
                 return super().visit_Call(node)
@@ -571,12 +573,7 @@ class _Annot(imp._Translate):
         bins = [_value(b, self.state) for b in kw["bins"].elts]
         labels = [_value(b, self.state) for b in kw["labels"].elts]
         x = self.visit(node.args[0])
-        out: ast.AST = ast.Constant(labels[-1])
-        for b, lab in reversed(list(zip(bins[1:-1], labels[:-1], strict=True))):  # right-closed bins
-            out = imp._call(
-                "where", ast.Compare(copy.deepcopy(x), [ast.LtE()], [ast.Constant(b)]), ast.Constant(lab), out
-            )
-        return out
+        return imp._cut(x, bins, labels, kw)
 
     def mapped(self, node):
         """x.map({k: v for k, v in setting('name').items()}) or x.map(CONSTANT)."""
@@ -596,11 +593,7 @@ class _Annot(imp._Translate):
         x = self.visit(node.func.value)
         if isinstance(mapping, NamedTable) and (found := self._lookup(mapping, x)) is not None:
             return found
-        items = list(mapping.items())
-        out: ast.AST = ast.Constant(items[-1][1])
-        for k, v in reversed(items[:-1]):
-            out = imp._call("where", ast.Compare(copy.deepcopy(x), [ast.Eq()], [ast.Constant(k)]), ast.Constant(v), out)
-        return out
+        return imp._mapped(x, mapping, self.BLANK)
 
 
 def source_name(node) -> str | None:
@@ -760,6 +753,23 @@ def _slug(text: str) -> str:
     return re.sub(r"_+", "_", re.sub(r"\W+", "_", text)).strip("_")[:40]
 
 
+def _write_out(name: str, old: ast.AST, table: str, state: State, result: Annotated) -> None:
+    """The rows that read `name` before the file gives it again, with what it was then written out."""
+
+    def reads(tree: ast.AST) -> bool:
+        return any(isinstance(n, ast.Name) and n.id == name for n in ast.walk(tree))
+
+    for trees in (state.temps, state.defs):
+        for key, tree in trees.items():
+            if key != name and reads(tree):
+                trees[key] = imp.inlined(copy.deepcopy(tree), name, old)
+    parents = [parent for parent, (child, _) in CHILDREN.items() if child == table]  # what they count of this table
+    for texts in (result.derived, *(state.aggregates.get(parent, {}) for parent in parents)):
+        for key, text in texts.items():
+            if key != name and reads(tree := ast.parse(text, mode="eval").body):
+                texts[key] = ast.unparse(imp.inlined(tree, name, old))
+
+
 def translate_file(
     csv: str,
     table: str,
@@ -824,6 +834,8 @@ def translate_file(
         if target.startswith("_"):
             state.temps[target] = tree
             continue
+        if again:  # the rows so far read the earlier definition
+            _write_out(target, ast.parse(result.derived[target], mode="eval").body, table, state, result)
         text = ast.unparse(tree)
         if isinstance(tree, ast.Name) and tree.id.endswith("_zone_id"):
             state.aliases[(table, target)] = tree.id

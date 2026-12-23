@@ -66,7 +66,8 @@ def test_a_table_read_by_a_column_is_indexed_and_one_read_by_a_computed_value_is
     assert _text(constants, "df.area.map(WAIT)") == "c.WAIT[chooser.area]"
     assert _text(constants, "WAIT[df.area]") == "c.WAIT[chooser.area]"
     computed = _text(constants, "(df.area + 1).map({k: v for k, v in WAIT.items()})")
-    assert computed == "where(chooser.area + 1 == 1, 5.5, where(chooser.area + 1 == 2, 9.5, 13.3))"
+    third = "where(chooser.area + 1 == 3, 13.3, 0 / 0)"  # blank for a key the table does not have
+    assert computed == f"where(chooser.area + 1 == 1, 5.5, where(chooser.area + 1 == 2, 9.5, {third}))"
     assert "WAIT" in cfgs.constants.read
 
 

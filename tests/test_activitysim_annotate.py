@@ -354,3 +354,33 @@ def test_a_query_reads_and_as_pandas_does(tmp_path):
         columns=columns,
     )
     assert got.derived["kids"] == "count(members, agep >= 6 and agep <= 15)"
+
+
+def test_a_row_reads_a_column_as_it_was_when_the_row_ran(tmp_path):
+    """A target that the file gives twice: a row between the two, and a count of the household's persons, read the first."""
+    rows = [
+        ",old,persons.age * 2",
+        ",one_more,old + 1",
+        ',others,"other_than(persons.household_id, old > 9)"',
+        ",old,7",
+    ]
+    got = run(tmp_path, "persons", rows)
+    assert got.skipped == []
+    assert got.derived["one_more"] == "age * 2 + 1" and got.derived["old"] == "7"
+    assert list(got.aggregates["households"].values()) == ["count(members, age * 2 > 9)"]
+    assert got.derived["others"].endswith("- (age * 2 > 9) > 0")
+
+
+def test_blanks_and_types_are_kept(tmp_path):
+    """PUMS leaves the school grade of someone at no school blank: fillna(0) makes it 0, not blank."""
+    rows = [
+        ",grade,persons.pstudent.fillna(0)",
+        ",tens,(persons.age / 10).astype(int)",
+        ",works,persons.pemploy.astype(bool)",
+    ]
+    got = run(tmp_path, "persons", rows)
+    assert got.derived == {
+        "grade": "where(isnull(pstudent), 0, pstudent)",
+        "tens": "where(age / 10 >= 0, age / 10 // 1, -(-(age / 10) // 1))",
+        "works": "pemploy != 0",
+    }

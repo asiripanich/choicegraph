@@ -21,7 +21,8 @@ NOT_SPECS = (
     "preprocessor",
     "write_trip",
 )  # annotate and preprocessor files are read by the annotate translator
-# what is still refused: accessibility.csv is a python-defined model, and size_terms.get is trip_destination's
+# refused one row at a time: accessibility.csv is a python-defined model, and trip_destination's rows with a name of their
+# own (_x@...) are read with the rest of their file
 NOT_YET = {"accessibility.csv", "trip_destination.csv", "trip_destination_sample.csv"}
 
 
@@ -86,6 +87,18 @@ def test_arc_trip_scheduling_choice_and_trip_departure_choice_are_imported(tmp_p
     assert _by_coefficient(models / "trip_departure_choice.csv") == _by_coefficient(
         starter / "trip_departure_choice.csv"
     )
+
+
+def test_arcs_at_work_destination_keeps_its_size_terms(tmp_path):
+    """ARC gives the size its own coefficient for each type of at-work subtour, where MTC has one row with 1."""
+    from choicegraph.extensions.activitysim.importer.project import import_project
+
+    out = tmp_path / "arc"
+    import_project([_configs()], out)
+    spec = yaml.safe_load((out / "packages/activitysim/models/atwork_subtour_destination.yaml").read_text())
+    size = [u for u in spec["utilities"] if "p.size_N4445 * dest.N4445" in u]
+    assert [u.split(" * ")[0] for u in size] == ["0.461", "0.6904", "0.6166"]
+    assert spec["availability"] == {"zone": "dest.N4445 + dest.N54 + dest.N62 + dest.N72 + dest.N81 > 0"}
 
 
 def _by_coefficient(path: Path) -> list:
