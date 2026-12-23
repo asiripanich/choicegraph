@@ -62,11 +62,14 @@ the command's own flags. A project that `extends:` another can run its parent's 
 ## Run it
 
 ```console
-$ choicegraph lint . --scenario dearer_driving      # the changes checked, the coefficient rows too
-$ choicegraph config . --scenario dearer_driving    # every setting with the file it came from
-$ choicegraph run . --scenario dearer_driving       # saved to runs/dearer_driving/
-$ choicegraph status dearer_driving                 # which steps an edit to the scenario made stale
+$ choicegraph lint . --scenario dearer_driving
+$ choicegraph config . --scenario dearer_driving
+$ choicegraph run . --scenario dearer_driving
+$ choicegraph status dearer_driving
 ```
+
+`lint` checks the changes, the coefficient rows too. `config` shows every setting with the file it came from. `status`
+says which steps an edit to the scenario made stale.
 
 The run is saved to `runs/<scenario>/` unless `--name` gives another name. Its `run.json` names the scenario,
 `choicegraph runs` lists it in the scenario column, and its `config/` keeps a copy of the scenario file and its
@@ -132,10 +135,12 @@ One run is one set of random draws. A small change, such as walking up 0.1%, may
 and the scenario with several seeds, and `compare` gives the range each change lies in:
 
 ```console
-$ choicegraph run . --seeds 5                             # runs/base/seed_0 ... seed_4
-$ choicegraph run . --scenario dearer_driving --seeds 5   # runs/dearer_driving/seed_0 ... seed_4
+$ choicegraph run . --seeds 5
+$ choicegraph run . --scenario dearer_driving --seeds 5
 $ choicegraph compare dearer_driving
 ```
+
+The runs are saved to `runs/base/seed_0` to `seed_4`, and the same under `runs/dearer_driving/`.
 
 This is the MTC starter on a made-up city of 200 households with driving twice as dear, over 4 seeds:
 
