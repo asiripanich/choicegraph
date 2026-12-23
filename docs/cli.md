@@ -172,7 +172,8 @@ trip matrix totals, vehicle distance and hours on the roads, and each run's time
 It writes them as CSV to `runs/NAME/compare/` and prints the run lines and the summaries that changed most.
 Households that either run skipped are left out of both. It loads no model; it exits with 2 when a run is
 missing or did not finish, and when the runs are of different household samples or seeds (`--anyway` compares
-those too). A `note:` line names each other thing the runs were told differently, such as an option.
+those too). A `note:` line names each other thing the runs were told differently, such as an option, a file edited
+between the two runs that the scenario does not change itself, or another version of choicegraph.
 
 ## runs
 
@@ -205,14 +206,24 @@ runs/base: 2 of 3 steps stale against /work/city
 ```
 
 Says which steps of a saved run an edit made stale (`choicegraph status base` does the same). A run records a hash of the files each step
-read (its spec, coefficient CSVs and Python modules) and of each package's `entities.yaml`; status
-hashes them again, loads no data, and lists a step when its own files changed or a step it depends
-on is stale (the arrows of [`graph`](#graph)). A stale step in a loop makes the whole loop stale, and a run order that differs from the saved one makes every step from the first difference stale.
+read and of its settings; status works them out again, loads no data, and lists a step when they changed or a step it
+depends on is stale (the arrows of [`graph`](#graph)):
+
+| An edit to | makes stale |
+|---|---|
+| a step's spec, a CSV or another spec that it names (coefficients, probabilities, alternatives, logsums, a sample), its Python, its settings | the step, and what depends on it |
+| a constant | the steps that read it |
+| a package's `entities.yaml` | the package's steps |
+| project.yaml's `seed:`, `method:`, `sample:`, `options:`, `skip_failed_households:`, `inputs:`, `skims:`, or the Python that reads the data | every step, unless the command gave the seed or the option |
+| the input data, the skims, `summaries.yaml` | nothing: status does not look at them |
+| choicegraph itself | nothing: status names the version that made the run when it is another |
+
+A stale step in a loop makes the whole loop stale, and a run order that differs from the saved one makes every step
+from the first difference stale.
 It exits with 1 when anything is stale, and `--json` prints the list. The project defaults to the
 one the run was made from; pass another folder after the run to compare against it.
 
-Input data and skims are not hashed, so a change to them is not seen. A finished run also holds
-`graph.html`, the [interactive graph page](#the-interactive-page) of the project it ran.
+A finished run also holds `graph.html`, the [interactive graph page](#the-interactive-page) of the project it ran.
 
 ## trace
 
@@ -369,7 +380,7 @@ and with `--verbose`, a run in one piece prints that table instead:
 | `--checkpoint all` or `--checkpoint a,b` | save a checkpoint to the run's `state/checkpoints/` folder after every step, or after the steps named, as the run goes (`save: {checkpoints: all}` in `project.yaml` sets it for every run; default none) |
 | `--checkpoint-keep latest` | keep only the newest checkpoint folder |
 | `--resume-after STEP` | with `--from` a run's folder: carry on from the checkpoint made after that step (default: the latest checkpoint before the first step [`status`](#status) calls stale) |
-| `--from folder` | carry on from a checkpoint, through the rest of the run; leave the project out, the checkpoint knows it. `--name` (or `--out`) is required and names the new run, which is written beside the old one: the checkpoint's own run is left as it was, and giving its name is refused (`run --from runs/base --name base2`). From a run's folder with no `--resume-after` it runs `status` first, starts at the latest checkpoint before the first stale step, and does nothing when no step is stale; it stops when no checkpoint is early enough (make them with `--checkpoint all`). Refused when a file a saved step read changed |
+| `--from folder` | carry on from a checkpoint, through the rest of the run; leave the project out, the checkpoint knows it. `--name` (or `--out`) is required and names the new run, which is written beside the old one: the checkpoint's own run is left as it was, and giving its name is refused (`run --from runs/base --name base2`). From a run's folder with no `--resume-after` it runs `status` first, starts at the latest checkpoint before the first stale step, and does nothing when no step is stale; it stops when no checkpoint is early enough (make them with `--checkpoint all`). Refused when a file or a setting changed that a step of the checkpoint ran with |
 | `--heartbeat SECONDS` | in a run in blocks, how often (default `heartbeat:` in local.yaml, else 120; 0: never) the run says how far it is: the blocks done, and the step and the chunk each running block is in. [What a run in blocks prints](workers-memory-chunks.md#what-a-run-in-blocks-prints-verbose-heartbeat) |
 | `--verbose` | print what otherwise only goes to `run.log`: a line for every step of every block, what the project replaces of the extensions, and the plan of the phases. On a terminal, lines take the place of the screen |
 | `--cores N` | the cores the whole run may use, threads and processes (default: `cores:` in local.yaml, else every core). Every thread pool (Numba, BLAS, OpenMP, Polars) and every count of processes (`--workers`, blocks at once, the shared phase, kernel compiling) is held to N, so `--cores 1` is one process on one thread, on macOS too, which cannot pin cores. `--workers` above N is cut to N with a note, and each of W workers gets N//W threads. The command starts itself again once with the pools sized (about a second). [Which option when](workers-memory-chunks.md#cores-cores) |

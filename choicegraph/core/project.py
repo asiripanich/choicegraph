@@ -178,6 +178,10 @@ class Project:
     ):
         if build:  # a saved run's options were checked when it ran
             check_options(data_options, decl)
+        # what the project's files say for the whole run; a saved run keeps what they said when it ran (_open)
+        self.settings = saved_resume.settings_of(
+            decl, [*data_options, *(["seed"] if decl.origins.get("seed") == "--seed" else [])]
+        )
         self.decl = decl
         self.team = team  # the block this run is (core.team); ALONE for a run of every household in one process
         # where the run writes files while it runs (skim versions); runs/<run_id> by default (run_id: the run's name)
@@ -1313,6 +1317,7 @@ class Project:
             team=team,
             graph=None,  # nothing is built here, so nothing asks for it; the caller hands one over when it has it
         )
+        project.settings = (meta.get("state") or {}).get("project", project.settings)
         catalog, zones = project.world.skim_catalog, project.world.zones  # from project.yaml's skims:
         here = Layout.of(folder)
         share = project.world.slice  # a block's share of the households, as the team made it

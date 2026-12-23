@@ -7,6 +7,7 @@ import pytest
 
 import choicegraph
 from citydata import copy_city, copy_loop
+from choicegraph.core.status import status
 from choicegraph.spec import SpecError
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
@@ -152,6 +153,23 @@ def test_a_projects_own_copy_or_changed_rows_of_a_parents_file_are_refused(city,
     (child / "project.yaml").write_text("extends: ../city\ncoefficients: {tour_mode: rows.csv}\n")
     with pytest.raises(SpecError, match=r"tour_mode.csv changed, read by travel.tour_mode"):
         choicegraph.resume(ck, into=tmp_path / "rows")
+
+
+def test_a_changed_setting_is_refused_and_not_passed_over(city, tmp_path):
+    """A resumed run keeps the checkpoint's seed and options, so an edit to one would do nothing."""
+    ck = checkpoint(city, tmp_path, "accessibility")  # make_tours and tour_mode ran
+    project = city / "project.yaml"
+    was = project.read_text()
+    project.write_text(was.replace("seed: 42", "seed: 7\nmethod: monte_carlo"))
+    with pytest.raises(SpecError, match="for the whole run: method eet, now monte_carlo\n.*seed 42, now 7"):
+        choicegraph.resume(ck, into=tmp_path / "rest")
+    project.write_text(was + "steps: {tour_mode: {as: mode_2}}\n")
+    with pytest.raises(SpecError, match=r"steps: tour_mode \(its settings\) changed, read by travel.tour_mode"):
+        choicegraph.resume(ck, into=tmp_path / "rest")
+    project.write_text(was)
+    choicegraph.resume(ck, into=tmp_path / "rest").finish().save(tmp_path / "whole")
+    project.write_text(was.replace("seed: 42", "seed: 7"))
+    assert "seed 42, now 7" in status(tmp_path / "whole", city).stale[0].reason  # the run keeps what was compared
 
 
 def test_a_file_only_later_steps_read_may_change(city, tmp_path):

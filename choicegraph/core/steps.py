@@ -32,7 +32,16 @@ import polars as pl
 
 from ..data import DataError
 from ..no_alternative import NoAlternative
-from ..spec import CONSTANT_PREFIX, SKIM_NS, ChoiceModel, Ref, SpecError, is_constant_name, with_named_specs
+from ..spec import (
+    CONSTANT_PREFIX,
+    SKIM_NS,
+    ChoiceModel,
+    Ref,
+    SpecError,
+    files_of_spec,
+    is_constant_name,
+    with_named_specs,
+)
 from ..twozone import TwoZoneSkims
 from ..yaml_lines import at_file
 from . import expected
@@ -96,17 +105,14 @@ class ModelStep(StepDecl):
         return load_model(*self.spec_key, folders=self.folders)
 
     def files(self, project: Project) -> list[Path]:
-        model, compiled = project.compiled(self)
-        found: list[str | Path | None] = [self.target]
-        for s in _specs(model):
-            found.append(getattr(s, "coefficients", None))
-            found += (getattr(s, "logsums", None) or {}).values()
-            sample, prepare = getattr(s, "sample", None), getattr(s, "prepare", None)
-            if sample is not None:
-                found.append(sample.spec)
+        pkg = project.declarations.packages[self.package]
+        named = _resolved(files_of_spec(self.target, self.folders))
+        changed = {_resolved([pkg.find(rel)])[0]: file for rel, file in pkg.changed.items()}  # with the project's rows
+        found: list[str | Path | None] = [changed.get(f, f) for f in named]
+        for s in _specs(project.compiled(self)[0]):
+            prepare = getattr(s, "prepare", None)
             if prepare is not None:
                 found.append(self.module(project, prepare.python))
-        found += [sub.spec.coefficients for sub in getattr(compiled, "submodels", {}).values()]
         return _resolved([*found, *super().files(project)])
 
     def constants(self, project: Project) -> dict[str, str]:

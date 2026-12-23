@@ -47,6 +47,7 @@ import ast
 import functools
 import hashlib
 import importlib.util
+import json
 import sys
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -54,7 +55,7 @@ from typing import TYPE_CHECKING, ClassVar
 
 from .._near import near
 from .._yaml import SOLVE_KEYS, STEP_KEYS, read_yaml, split_step
-from ..spec import SpecError
+from ..spec import SpecError, file_names
 from ..yaml_lines import at_file, key_lines, shown
 from . import expr as cexpr
 from .columns import CheckDecl, ColumnDecl, merge, parse_attrs, parse_checks
@@ -136,7 +137,14 @@ class StepDecl:
     def files(self, project: Project) -> list[Path]:
         """The files that make the step what it is, as absolute paths: a change to one makes its results stale."""
         own = Path(self.file) if self.folder and self.file else None  # listed by name: its settings are in its own file
-        return [f.resolve() for f in (self.module(project, self.options.get("then")), own) if f]
+        find = project.declarations.packages[self.package].find
+        named = [find(f"{self.folder}{name}") for name in file_names(self.options)]
+        return [f.resolve() for f in (self.module(project, self.options.get("then")), own, *named) if f]
+
+    def settings(self) -> str:
+        """A hash of what the step is told besides its files: its settings, with the changes project.yaml makes."""
+        told = {k: v for k, v in self.options.items() if k not in ("description", "chunk_mb")}
+        return hashlib.sha256(json.dumps(told, sort_keys=True, default=str).encode()).hexdigest()
 
     def constants(self, project: Project) -> dict[str, str]:
         """The constants the step reads, {name: a hash of its value}."""

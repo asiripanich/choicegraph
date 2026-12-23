@@ -551,17 +551,36 @@ def with_named_specs(path: str | Path, folders: tuple[Path, ...] = ()) -> list[P
             raw = None  # reported where the spec is loaded
         if not out or (isinstance(raw, dict) and "model" in raw):
             out.append(f)
-            named = [named_file(f, name, folders) for name in _yaml_names(raw)]
+            named = [named_file(f, name, folders) for name in file_names(raw) if name.endswith(".yaml")]
             left += [n for n in dict.fromkeys(named) if n not in out and n not in left and n.exists()]
     return out
 
 
-def _yaml_names(value: Any) -> Iterator[str]:
-    if isinstance(value, str) and value.endswith(".yaml") and " " not in value:
-        yield value
+def files_of_spec(path: str | Path, folders: tuple[Path, ...] = ()) -> list[Path]:
+    """Every file the choices of a spec come from: the spec, the specs it names, and the other files that each of them
+    names (coefficients, a table of probabilities or of alternatives)."""
+    from ._yaml import read_spec_yaml
+
+    out: list[Path] = []
+    for f in with_named_specs(path, folders):
+        try:
+            raw = read_spec_yaml(f)
+        except (SpecError, OSError):
+            raw = None
+        out += [f, *(p for name in file_names(raw) if (p := named_file(f, name, folders)).is_file())]
+    return list(dict.fromkeys(out))
+
+
+_FILE_NAME = re.compile(r"[\w./-]+\.(csv|yaml|yml|parquet|json)(?=#|$)")
+
+
+def file_names(value: Any) -> Iterator[str]:
+    """The values in YAML that are written as a file's name: probs.csv, classes.yaml#classes."""
+    if isinstance(value, str) and (found := _FILE_NAME.match(value)):
+        yield found[0]
     elif isinstance(value, (dict, list)):
         for v in value.values() if isinstance(value, dict) else value:
-            yield from _yaml_names(v)
+            yield from file_names(v)
 
 
 def load_spec(
