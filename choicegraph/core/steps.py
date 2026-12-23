@@ -32,7 +32,7 @@ import polars as pl
 
 from ..data import DataError
 from ..no_alternative import NoAlternative
-from ..spec import CONSTANT_PREFIX, SKIM_NS, ChoiceModel, Ref, SpecError, is_constant_name
+from ..spec import CONSTANT_PREFIX, SKIM_NS, ChoiceModel, Ref, SpecError, is_constant_name, with_named_specs
 from ..twozone import TwoZoneSkims
 from ..yaml_lines import at_file
 from . import expected
@@ -58,7 +58,7 @@ from .matrices import OdMatrices, sum_trips
 from .phases import COMBINE, ONCE, InBlocks
 from .reasons import logging_reasons
 from .skip import skipping
-from .step_checks import MODELS, spec_paths, table_id
+from .step_checks import MODELS, table_id
 from .team import OD_SUM
 
 # the way out for a python step that reads a divided table and changes nothing or writes a whole table
@@ -193,7 +193,7 @@ class ModelStep(StepDecl):
             g.not_loaded.append(self.label)
             checks.report(f"{where}: {exc}")
             return
-        g.spec_files[checks.sid] = spec_paths(model, self.target)
+        g.spec_files[checks.sid] = with_named_specs(self.target, self.folders)
         name = getattr(model, "name", None) or model.spec.name
         checks.made.setdefault(MODELS, set()).add(name)  # for od_matrices mode:
         overlay_constants(model, g.constants)

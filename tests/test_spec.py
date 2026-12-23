@@ -83,6 +83,18 @@ def test_structure_errors(extra, message):
         make_spec(["p.ka", "p.b * od.dist"], **extra)
 
 
+@pytest.mark.parametrize("name", ["../../notes", "a/b", ".hidden", "", "two words"])
+def test_a_models_name_is_the_name_of_a_folder_of_the_choice_log(name):
+    raw = {"model": name, "unit": "t", "alternatives": ["a", "b"], "utilities": ["p.k"]}
+    with pytest.raises(SpecError, match="a model's name is letters, digits"):
+        parse_spec(raw)
+
+
+def test_an_alternatives_name_has_no_line_break():
+    with pytest.raises(SpecError, match="alternative 'a.nimport os': a name is on one line"):
+        parse_spec({"model": "m", "unit": "t", "alternatives": ["a\nimport os", "b"], "utilities": ["p.k"]})
+
+
 def test_template_errors():
     with pytest.raises(SpecError, match="unknown set 'rail'"):
         make_spec(["p.k"], availability={"for m in rail": "od.dist < 1"})

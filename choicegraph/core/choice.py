@@ -48,11 +48,11 @@ from ..rng import RandomStreams, alt_keys, pick, pick_with_errors
 from ..yaml_lines import at_file
 from ..spec import (
     AT,
-    FUNCTIONS,
-    PARAM,
     Alternative,
     ChoiceModel,
     Expr,
+    FUNCTIONS,
+    PARAM,
     SpecError,
     Term,
     _is_one,
@@ -60,6 +60,7 @@ from ..spec import (
     _param_key,
     _parse_expr,
     load_spec,
+    model_name,
     named_file,
     reused,
     utility_terms,
@@ -237,7 +238,7 @@ def _entity_spec(
 
 
 def parse_entity_choice(raw: dict, source: str = "") -> EntityChoice:
-    name = raw["model"]
+    name = model_name(raw)
     unknown = set(raw) - {
         "model",
         "chooser",
@@ -320,6 +321,8 @@ def _load_model(path: Path, filter: str | None, name: str | None, folders: tuple
     if (filter is not None or name is not None) and (own or ("chooser" in raw and "utility" in raw)):
         raise SpecError(f"{path.name}: filter: from the extension's model needs a spec with named alternatives")
     if own:
+        if "model" in raw:
+            model_name(raw)
         return find_spec_type(raw["type"]).load(path, folders)
     if "chooser" in raw and "utility" in raw:
         model = parse_entity_choice(raw, str(path))

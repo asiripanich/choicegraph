@@ -361,6 +361,17 @@ def test_classes_come_from_a_file_and_skip_other_tables(tmp_path):
     }
 
 
+def test_a_shared_classes_file_may_hold_an_assignments_keys_but_no_misspelt_one(tmp_path):
+    steps = "  - od_matrices: {from: tours, mode: m, origin: o, destination: d, classes: supply.yaml#classes}\n"
+    pkg = package(tmp_path, steps)
+    supply = pkg / "supply.yaml"
+    supply.write_text("classes: {car: {modes: [drive], cost: toll, skims: {time: CAR_TIME}}}\n")
+    assert load_package(pkg).steps[0].options["classes"] == {"car": {"modes": ["drive"], "occupancy": {}}}
+    supply.write_text("classes: {car: {mode: [drive], cost: toll}}\n")
+    with pytest.raises(SpecError, match="class car has an unknown key 'mode'; did you mean 'modes'"):
+        load_package(pkg)
+
+
 def test_the_grammar_rejects_bad_settings(tmp_path):
     cases = {
         "average: {matrices: flows}": "average: takes",
@@ -380,6 +391,8 @@ def test_the_grammar_rejects_bad_settings(tmp_path):
         "classes: nofile.yaml#c": "should name file.yaml#key",
         "classes: supply.yaml#flows": "supply.yaml has no flows:",
         "classes: {all: x}": "class all: must be a mapping",
+        "classes: {bike: {mode: [BIKE]}}, mode: m": "class bike has an unknown key 'mode'; did you mean 'modes'",
+        "classes: {bike: {modes: [BIKE], colour: red}}, mode: m": "unknown key 'colour'; it takes",
         "classes: []": "maps each class to its modes",
     }
     for setting, error in od.items():

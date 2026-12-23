@@ -151,25 +151,6 @@ def known(decl: Declarations, made: dict[str, set[str]], entity: str) -> set[str
     )
 
 
-def spec_paths(model, path: str | Path) -> list[Path]:
-    """The spec file of a step's model, and the files of the sub-models whose logsums it reads and of its sample."""
-    out = [Path(path)]
-    for sub, file in _sub_specs(model):
-        out += [p for p in spec_paths(sub, file) if p not in out]
-    return out
-
-
-def _sub_specs(model) -> list[tuple[ChoiceModel, str]]:
-    spec = model.spec if isinstance(model, EntityChoice) else model
-    if not isinstance(spec, ChoiceModel):
-        return []
-    try:
-        subs = [(load_logsum_spec(spec, name), str(path)) for name, path in spec.logsums.items()]
-        return subs + ([(load_sample_spec(spec), str(spec.sample.spec))] if spec.sample else [])
-    except (SpecError, OSError, KeyError, TypeError, ValueError):
-        return []  # reported where the model is checked
-
-
 def read_at(text: str, files) -> str:
     """`file:line` of the first line of the spec files that names `text` (chooser.age; od.TIME, also as od.TIME__MD),
     or '' when none does."""
