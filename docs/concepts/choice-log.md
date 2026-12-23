@@ -75,7 +75,7 @@ asked about again and gives the same reasons, with no rerun:
 $ choicegraph explain dearer/seed_1 tour_mode_choice --where key=26599317
 tour_id 26599317 chose BIKE (p 0.0664); top reasons: ...
 note: reasons worked out now, from the run's saved tables
-note: tour_mode_choice has its utilities computed on the tables as the run ended, and steps after it wrote what it reads: tours.destination (written by activitysim:atwork_subtour_destination); ...
+note: tour_mode_choice has its utilities computed on the tables as the run ended, and steps after it wrote what it reads: tours.destination (written by activitysim.atwork_subtour_destination); ...
 ```
 
 The second note matters when it appears: a later step wrote a column that the model reads, so for some choosers the
@@ -83,7 +83,8 @@ reasons may not be the ones the model had. For the others they are the same as t
 worked out this way, and `explain` says so and names the option to rerun with, such as
 `--option save.reasons="{households: [1001]}"`:
 
-- steps that can't be [called on their own](../models/call.md): `cdap`, joint tour participation, trip destination;
+- steps that can't be [called on their own](../models/call.md): joint tour participation and trip destination (and `cdap`,
+  which records no reasons in a rerun either);
 - a run saved with `save: {state: false}`, which has no tables.
 
 Above 2,000 choices, the mean is over an even sample of them. In Python it is `project.explain("tour_mode_choice", option="BIKE")`.

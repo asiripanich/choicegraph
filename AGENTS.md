@@ -164,10 +164,6 @@ These were decided by the project owner. Don't change them without being asked.
   run on 1 or 2 seeds. The full 10-seed comparison with ActivitySim runs once, across
   all ported models together, before the coverage table.
 - **Alpha:** no backward compatibility, no aliases, no shims. Rename and delete freely.
-  One stated exception (decided by the owner): the rename-error helpers in `spec.py`
-  (`OLD_NAMESPACES`, `_old_name_error`, `_reject_old_names`) stay. They don't accept the old
-  `skim.`/`skim_back.` names; they reject them with an error that names `od.`/`do.`, so a
-  spec written for the old names fails with a fix instead of "unknown name".
 - **Specs are YAML only; coefficients are CSV.** The Python spec builder is retired.
 - **Python only in four places a YAML file names:** steps with `reads`/`writes`,
   `prepare` functions, input adapters, summary functions.
