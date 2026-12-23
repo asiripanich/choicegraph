@@ -201,7 +201,7 @@ def test_the_return_leg_reads_the_other_direction(two, copied):
 def test_the_catalog_lays_versions_over_the_large_zones(folders, tmp_path):
     large, small = folders
     spec = parse_catalog({"store": "large", "small_zones": "small"}, "p")
-    cat = build_catalog(spec, tmp_path, {"skims": str(large.parent)})
+    cat = build_catalog(spec, tmp_path, {"skims_dir": str(large.parent)})
     before = cat.current()
     assert isinstance(before, TwoZoneSkims) and before.whole.zone_ids.tolist() == LARGE.tolist()
     assert cat.record()["digest"] == f"{store_digest(large)}+{store_digest(small)}"
@@ -259,7 +259,7 @@ def test_a_project_reads_writes_and_lints_two_zone_levels(folders, tmp_path):
     )
     assert not describe(tmp_path).problems
     cg = choicegraph.open(tmp_path, run_dir=tmp_path / "run")
-    cg.run("travel")
+    cg.run_package("travel")
     now = cg.world.current_skims()
     assert isinstance(now, TwoZoneSkims) and now.whole.version.shape == (4, 4)
     assert (now.lookup("TIME", SMALL, SMALL[::-1], "AM") == 7).all()

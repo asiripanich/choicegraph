@@ -62,7 +62,7 @@ class Stops:
 def plan(step, model, compiled) -> Plan:
     """Check the step's with: and links; ready the compiled model for stops that find no zone."""
     where = f"{model.name} (kind activitysim.stops)"
-    opts = step.step.options.get("with") or {}
+    opts = step.options
     if set(opts) != _KEYS:
         raise SpecError(
             f"{where}: with: takes round (the column that orders the stops), leg (the columns "

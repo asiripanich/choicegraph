@@ -276,10 +276,10 @@ def edited_between(a: Side, b: Side) -> list[str]:
     for step in [k for k in was["reads"] if k in now["reads"]]:
         # by name: the scenario's project may read its own copy of a file
         x, y = ({Path(f).name: digest for f, digest in side["reads"][step].items()} for side in (was, now))
-        by_scenario = step.partition(":")[2] in rows  # its coefficients, and those of the models it reads
+        by_scenario = step.partition(".")[2] in rows  # its coefficients, and those of the models it reads
         out += [f for f in _unlike(x, y) if not (by_scenario and f.endswith(".csv"))]
         if was["settings"].get(step) != now["settings"].get(step):
-            out.append(f"the settings of {step.replace(':', '.')}")
+            out.append(f"the settings of {step}")
     out += ["/".join(Path(f).parts[-2:]) for f in _unlike(was["declared"], now["declared"])]
     mine = {name for s in own for name in s.constants}
     x, y = (_constants(side) for side in (was, now))
@@ -492,9 +492,9 @@ def _recomputed(side: Side, households: set[int]) -> dict[str, pl.DataFrame]:
     only = needed(declarations, side.meta["packages"])
     for entity in partitioned_entities(declarations):  # their keys and links, to find what belongs to a household
         only.setdefault(entity, set())
-    project = Project.load(side.folder, only=only)
+    project = Project._load(side.folder, only=only)
     end_households(project.world, households)
-    return {name: df for tables in project.summaries_by_package().values() for name, df in tables.items()}
+    return {name: df for tables in project._summaries_by_package().values() for name, df in tables.items()}
 
 
 def _keys(summary, base: pl.DataFrame, scenario: pl.DataFrame) -> list[str]:

@@ -62,6 +62,37 @@ def test_children_youngest_first_and_chauffeurs_by_type_sex_and_age():
     assert w.links["households.chauf2"] == {1: 6}
 
 
+def test_a_chauffeur_is_over_18():
+    aged = lambda age: PERSONS.with_columns(age=pl.when(pl.col("person_id") == 8).then(age).otherwise("age"))  # noqa: E731
+    assert run(aged(18)).links["households.chauf1"] == {1: 6}  # the next adult
+    assert run(aged(19)).links["households.chauf1"] == {1: 8}
+
+
+def test_children_are_dropped_off_nearest_school_first_and_picked_up_farthest_first():
+    """One chauffeur takes three children both ways, 5, 20 and 10 minutes from home to school."""
+    tables = {
+        "households": pl.DataFrame({"hh": [1], "chauf1": [6], "chauf2": [7]}).with_columns(
+            pl.Series(f"child{i}", [i]) for i in (1, 2, 3)
+        ),
+        "escort_alts": pl.DataFrame({"Alt": [9], "nbundles": [1]}).with_columns(
+            pl.Series(name, [value]) for i in (1, 2, 3) for name, value in ((f"bundle{i}", 1), (f"chauf{i}", 2))
+        ),
+    }
+    tables["households"] = tables["households"].with_columns(pl.lit(9).alias(link) for _, link in escorting.STAGES)
+    keys = {"households": "hh", "tours": "tour", "escort_alts": "Alt"}
+    entities = {name: types.SimpleNamespace(key=key) for name, key in keys.items()}
+    ctx = types.SimpleNamespace(
+        table=tables.__getitem__,
+        project=types.SimpleNamespace(declarations=types.SimpleNamespace(entities=entities)),
+    )
+    tours = pl.DataFrame({"tour": [11, 12, 13], "person": [1, 2, 3], "destination": [21, 22, 23]}).with_columns(
+        tour_type=pl.lit("school"), tour_category=pl.lit("mandatory"), tour_num=1, start=8, end=15
+    )
+    time = pl.DataFrame({"child": [1, 2, 3], "_time": [5.0, 20.0, 10.0]})
+    b = escorting._bundles(ctx, time, tours)
+    assert dict(b.select("direction", "escortees").iter_rows()) == {"outbound": [1, 3, 2], "inbound": [2, 3, 1]}
+
+
 def test_missing_person_columns_are_named():
     with pytest.raises(SpecError, match="sex"):
         run(PERSONS.drop("sex"))

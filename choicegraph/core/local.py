@@ -1,8 +1,8 @@
 """local.yaml: this machine's settings, at the project root and not in Git.
 
-    inputs: ~/data/mtc         # the folder of the input files, instead of inputs/ in the project
-    skims: /fast/skims         # the folder of the skim stores, instead of the inputs folder
-    runs: /scratch/runs        # the folder of the runs, instead of runs/ in the project
+    inputs_dir: ~/data/mtc     # the folder of the input files, instead of inputs/ in the project
+    skims_dir: /fast/skims     # the folder of the skim stores, instead of the inputs folder
+    runs_dir: /scratch/runs    # the folder of the runs, instead of runs/ in the project
     memory: 16                 # GB the run may use, or a percent of the machine's (core.budget)
     cores: 4                   # the cores it may use, in threads and processes (_cores)
     chunk_mb: 256              # the memory budget of each model step, in MB (null: every chooser at once)
@@ -32,12 +32,14 @@ from .progress import parse_heartbeat
 
 FILE = "local.yaml"
 MACHINE = ("memory", "cores", "chunk_mb", "heartbeat")  # how a run is done on this machine, never what it chooses
-KEYS = ("inputs", "skims", "runs", *MACHINE, "sample", "options")
+KEYS = (INPUTS_OPTION, SKIMS_OPTION, "runs_dir", *MACHINE, "sample", "options")
 
 
 @dataclass
 class Local:
-    options: dict = field(default_factory=dict)  # the project's options, and sample, inputs and skims (core.options)
+    options: dict = field(
+        default_factory=dict
+    )  # the project's options, and sample, inputs_dir and skims_dir (core.options)
     runs: Path | None = None  # where runs/ goes, instead of PROJECT/runs
     memory_gb: float | None = None  # the run's own memory in GB, None: the memory available less 10%
     cores: int | None = None  # None: every core
@@ -70,10 +72,10 @@ def read(root: str | Path, known: Collection[str] | None = None) -> Local:
                 close = difflib.get_close_matches(key, list(known), n=1)
                 hint = f"; did you mean {close[0]!r}?" if close else ""
                 raise SpecError(f"{path}: option {key!r} is not one of project.yaml's options{hint}")
-    for key in (INPUTS_OPTION, SKIMS_OPTION, "runs"):
+    for key in (INPUTS_OPTION, SKIMS_OPTION, "runs_dir"):
         if raw.get(key) is not None and not isinstance(raw[key], str):
             raise SpecError(f"{path}: {key}: is a folder, not {raw[key]!r}")
-    runs = raw.get("runs")
+    runs = raw.get("runs_dir")
     return Local(
         {**options, **{k: raw[k] for k in FLAGS if raw.get(k) is not None}},
         (root / str(runs)).expanduser() if runs else None,

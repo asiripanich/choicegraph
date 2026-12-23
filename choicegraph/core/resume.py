@@ -24,7 +24,7 @@ which every step may depend on. So an edit to a constant marks only the steps th
     run.json state.project  {"<setting>": "<value>", or null when the command gave it (--seed, --option)}
     run.json state.declared {"<entities.yaml>": "<sha256>"}  (not checked on resume; read by status)
     run.json state.constants {"steps": {"<package>:<step label>": {"<name>": "<sha256>"}}, "declared": {"<name>": "<sha256>"}}
-    run.json state.plan     the run plan: the step ids (package:label) in order, and each loop's first and last step
+    run.json state.plan     the run plan: the step ids (package.label) in order, and each loop's first and last step
 """
 
 from __future__ import annotations
@@ -147,9 +147,9 @@ def record(project: Project) -> dict:
     """What a checkpoint keeps of the files its steps read (see the module's note)."""
     reads, read_constants, settings = {}, {}, {}
     for name, step in _steps_run(project):
-        reads[f"{name}:{step.label}"] = {_shown(project, p): _digest(p) for p in step.files(project) if p.exists()}
-        read_constants[f"{name}:{step.label}"] = step.constants(project)
-        settings[f"{name}:{step.label}"] = step.settings()
+        reads[f"{name}.{step.label}"] = {_shown(project, p): _digest(p) for p in step.files(project) if p.exists()}
+        read_constants[f"{name}.{step.label}"] = step.constants(project)
+        settings[f"{name}.{step.label}"] = step.settings()
     declared = {}
     for name in project.declarations.packages:
         for path in project.declarations.packages[name].entity_files():
@@ -206,7 +206,7 @@ def check(project: Project, saved: dict, folder: Path) -> None:
     constants = (saved.get("constants") or {}).get("steps", {})
     for step_key, files in saved["reads"].items() if not problems else ():
         # (only when the files are as they were: a changed file may no longer compile)
-        package, _, label = step_key.partition(":")
+        package, _, label = step_key.partition(".")
         pkg = project.declarations.packages.get(package)
         step = next((s for s in pkg.steps if s.label == label), None) if pkg is not None else None
         if step is None:
@@ -227,7 +227,7 @@ def check(project: Project, saved: dict, folder: Path) -> None:
         lines = [f"for the whole run: {told}" for told in settings]
         for shown, hits in problems.items():
             what = hits[0][1]
-            steps = ", ".join(k.replace(":", ".") for k, _ in hits[:3])
+            steps = ", ".join(k for k, _ in hits[:3])
             more = f" and {len(hits) - 3} more" if len(hits) > 3 else ""
             lines.append(f"{shown} {what}, read by {steps}{more}")
         raise SpecError(

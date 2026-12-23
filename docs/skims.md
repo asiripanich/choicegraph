@@ -114,8 +114,8 @@ skims: skims.omx     # inputs/skims.omx, converted on first use to the store inp
 | `{store: base, omx: [am.omx, md.omx]}` | several OMX files made into one store |
 | `{store: large, small_zones: small}` | [two zone levels](two-zone.md) |
 
-- OMX files and stores are in the project's `inputs/` folder. `inputs:` in [local.yaml](cli.md#local-yaml), or
-  `--inputs FOLDER`, names another. `skims:` there, or `--skims FOLDER`, puts the stores alone in another folder, such
+- OMX files and stores are in the project's `inputs/` folder. `inputs_dir:` in [local.yaml](cli.md#local-yaml),
+  or `--inputs-dir FOLDER`, names another. `skims_dir:` there, or `--skims-dir FOLDER`, puts the stores alone in another folder, such
   as a fast disk that every checkout of the region shares.
 - A store opens only when a model first needs it, and is never edited.
 - Put a new `skims.omx` in place of the old one and run: the run says that the file changed and converts it again. A

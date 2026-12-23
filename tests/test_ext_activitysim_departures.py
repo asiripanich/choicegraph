@@ -109,6 +109,50 @@ def test_a_trip_with_no_share_in_its_window_makes_its_direction_draw_again():
     assert one[2] in (5, one[1])  # last try: a failed trip leaves at its earliest hour
 
 
+def _tours(count: int, legs: int = 2, latest_out: int = 10) -> pl.DataFrame:
+    """Tours from 5 to 10, each with `legs` trips out and as many back: the first out and the last back are fixed."""
+    rows = []
+    for tour in range(count):
+        for out in (True, False):
+            for num in range(1, legs + 1):
+                fixed = num == (1 if out else legs)
+                rows.append((len(rows), tour, out, num, legs, 5 if out else 10, 5, latest_out if out else 10, fixed))
+    names = ["trip_id", "tour", "outbound", "trip_num", "trip_count", "tour_hour", "earliest", "latest", "fixed"]
+    return pl.DataFrame(rows, schema=names, orient="row")
+
+
+HOURS = np.arange(5, 11)
+EVEN = np.full(6, 1 / 6)
+
+
+def _hours(trips: pl.DataFrame, P: list, max_iterations: int = 1) -> pl.DataFrame:
+    """The hours of `_tours`: P's first row is for the trips out that draw, its second for the trips back."""
+    rows = np.where(trips["fixed"], -1, np.where(trips["outbound"], 0, 1))
+    drawn = schedule(trips, np.array(P), rows, HOURS, max_iterations, RandomStreams(1), "ts")[0]
+    return trips.select("trip_id", "tour", "outbound", "fixed", hour=pl.Series(drawn))
+
+
+def test_a_trip_back_leaves_no_earlier_than_the_last_trip_out():
+    got = _hours(_tours(300), [[0, 0, 0, 1, 0, 0], EVEN]).filter(~pl.col("fixed"))  # every last trip out leaves at 8
+    assert set(got.filter("outbound")["hour"]) == {8}
+    assert set(got.filter(~pl.col("outbound"))["hour"]) == {8, 9, 10}
+
+
+def test_a_trip_may_leave_in_the_first_and_in_the_last_hour_of_its_window():
+    got = _hours(_tours(300, latest_out=7), [EVEN, EVEN]).filter(~pl.col("fixed"))
+    assert set(got.filter("outbound")["hour"]) == {5, 6, 7}
+    assert set(got.filter(~pl.col("outbound"))["hour"]) == {5, 6, 7, 8, 9, 10}
+
+
+def test_the_hours_of_a_tour_do_not_depend_on_the_others_in_the_run():
+    """So a block of households gives the hours of the whole run. A trip back that fails draws again after its trips
+    out are done, whether or not another tour still has one to place."""
+    trips, shares = _tours(40, legs=3), [EVEN, EVEN]
+    whole = _hours(trips, shares, max_iterations=6)
+    alone = [_hours(trips.filter(pl.col("tour") == tour), shares, max_iterations=6) for tour in range(40)]
+    assert whole.equals(pl.concat(alone))
+
+
 def test_the_filter_must_pick_the_trips_that_draw(tmp_path):
     proj = make(tmp_path)
     spec = proj / "packages" / "travel" / "models" / "ts.yaml"

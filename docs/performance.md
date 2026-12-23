@@ -189,7 +189,8 @@ run inside the memory budget, and if N blocks at once do not fit the budget, few
 Where households meet inside a step, the step runs in the shared phase. With `--workers N`, the shared phase runs on N
 processes, as ActivitySim's multiprocessing does: each process holds the keyed share of the households that a block
 would, chooses for them, and every shadow price round adds up the zone counts of all N (a few small arrays), so each
-process works out the same prices and the choices and the saved shadow prices are those of one process. Each process
+process works out the same prices, and the choices are those of one process (as are the saved shadow prices, but for
+rounding). Each process
 saves its share, and a block loads from the save of the one process that holds its households, so the number of blocks
 is a multiple of N (the run rounds it up when the memory budget picks it; with `--blocks` you give, the shared phase
 uses the most processes up to N that divide your blocks). In a [demand and supply loop](models/loops.md) the shared
@@ -365,7 +366,7 @@ widest:
 
 | Check | Result |
 | --- | --- |
-| **Same random draws**, 10,000 households, every step | 20 of 24 steps give exactly ActivitySim's choices. The other 4 differ in a few choices (9 to 55), all traced to ActivitySim. The check also found two small choicegraph bugs, now fixed |
+| **Same random draws**, 10,000 households, every step | 20 of 24 steps give exactly ActivitySim's choices. The other 4 differ in a few choices (7 to 55): three because of ActivitySim, one not explained yet (55 of 95,634 trips). The check also found two small choicegraph bugs, now fixed |
 | **Whole region**, 2.9 million households, 10 choicegraph runs against 1 ActivitySim run | About 3,780 figures compared. Four causes explain every gap; with them removed, the gaps are no bigger than chance |
 | **40 seeds a side**, 5,000 households | 336 of 377 summaries within two standard errors; the gaps beyond that are small |
 
@@ -381,8 +382,8 @@ scheduling, tour mode and trip mode choices (logsums within 1e-6).
 The check found two real bugs in choicegraph's MTC starter, fixed in
 [PR 437](https://github.com/asiripanich/choicegraph/pull/437): school location computed its
 logsum for the wrong period (3% of school choices moved), and the logsum for at-work
-subtours left drive-to-transit available (19 of 2,954 choices moved). The four steps that still
-differ do so because of ActivitySim:
+subtours left drive-to-transit available (19 of 2,954 choices moved). Four steps still differ. Three do so
+because of ActivitySim, and stop frequency is not explained yet:
 
 | Step | Choices that differ | Why |
 | --- | --- | --- |

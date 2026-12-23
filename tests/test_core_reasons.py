@@ -17,7 +17,7 @@ SMALL = {"households": 200, "firms": 100}
 
 
 def run(root=CITY, **options):
-    cg = choicegraph.open(root, **SMALL, **options)
+    cg = choicegraph.open(root, options={**SMALL, **options})
     cg.simulate()
     return cg
 
@@ -158,4 +158,4 @@ def test_log_block_only_takes_reasons(tmp_path):
         (root / "project.yaml").read_text().replace("  reasons: all ", "  explain: yes ", 1)
     )
     with pytest.raises(SpecError, match="save: takes reasons"):
-        choicegraph.open(root, **SMALL)
+        choicegraph.open(root, options=SMALL)

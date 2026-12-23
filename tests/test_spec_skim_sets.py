@@ -97,10 +97,10 @@ def test_lint_checks_skim_names_against_the_stores(tmp_path, capsys):
     with SkimStoreWriter(root / "full" / "base", [1, 2]) as w:
         for name in sorted({n for n in _city_skims(root)}):
             w.add(name, "AM", np.zeros((2, 2)))
-    assert not describe(root, options={"skims": "full"}).problems
+    assert not describe(root, options={"skims_dir": "full"}).problems
     with SkimStoreWriter(root / "short" / "base", [1, 2]) as w:
         w.add("dist", "AM", np.zeros((2, 2)))
-    assert main(["lint", str(root), "--skims", str(root / "short")]) == 1
+    assert main(["lint", str(root), "--skims-dir", str(root / "short")]) == 1
     assert "reads skims that no store holds" in capsys.readouterr().out
 
 

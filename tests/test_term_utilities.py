@@ -58,7 +58,7 @@ def test_a_run_never_builds_the_design_array(ctx, monkeypatch):
     monkeypatch.setattr(BoundModel, "X", property(refuse))
     mode.simulate(ctx, RandomStreams(3))
     dest.simulate(ctx, RandomStreams(3))
-    cg = choicegraph.open(CITY, households=100, firms=60)
+    cg = choicegraph.open(CITY, options={"households": 100, "firms": 60})
     cg.simulate()
     assert cg.log.reasons.height
 

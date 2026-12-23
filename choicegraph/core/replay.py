@@ -74,7 +74,7 @@ def replay(call: ModelCall, make: Callable[[Any], Any]) -> list:
         _rewind(call, tt, last, members, snap, ctx)
     out: list = []
     tap = Tap(see=lambda b: out.append(make(b)), logged=logged)
-    mb = p.step_chunk_mb(step)
+    mb = p._step_chunk_mb(step)
     with call._skims_as_read(), tapping(tap), choosing(p.decl.method), chunked(mb):
         entity = (
             model.alternatives_from
@@ -102,7 +102,7 @@ def _replay_plain(call: ModelCall, ctx, make: Callable[[Any], Any]) -> list:
     seq = _seq(model)
     out: list = []
     tap = Tap(see=lambda b: out.append(make(b)), logged=_logged(call))
-    mb = p.step_chunk_mb(call.step)
+    mb = p._step_chunk_mb(call.step)
     with p._scratch(), call._skims_as_read(), tapping(tap), choosing(p.decl.method), chunked(mb):
         _unkeep(call, seq.keep)
         p._run_plain_rounds(model, call.compiled, ctx)
@@ -148,7 +148,7 @@ def _earlier(call: ModelCall, same: Callable[[ChoiceModel], bool]) -> list:
             return found
         if not isinstance(step, ModelStep):
             continue
-        model, _ = p.compiled(step)
+        model, _ = p._compiled(step)
         if isinstance(model, ChoiceModel) and model.sequence is not None and same(model):
             if model.name in p.log.models:
                 got = p.log.choices(model.name).filter(pl.col("run") == p.run_id)

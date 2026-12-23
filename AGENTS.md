@@ -23,12 +23,12 @@ uv run pytest -q --runslow --cov                                   # tests with 
 uv run choicegraph graph PROJECT                                   # draw the model system: entities, links, models, inputs and run order
 uv run choicegraph lint PROJECT                                    # check declarations, models, links and measures without loading data
 uv run choicegraph config PROJECT                                  # print what project.yaml resolves to, each value with the file it came from (no run)
-uv run choicegraph runs PROJECT                                    # list the project's saved runs: name, status, time, memory, households, disk
+uv run choicegraph list PROJECT                                    # list the project's saved runs: name, status, time, memory, households, disk
 uv run choicegraph compare RUN PROJECT                             # a scenario's run beside its base run: summaries, trips, roads, time and memory
 uv run choicegraph new NAME                                        # make a project folder that extends a starter and holds only your changes (--copy: all its files)
 uv run choicegraph copy STEPS                                      # copy one step's files (its spec, coefficients) from the project's parent into it, to edit them
 uv run choicegraph import TOOL                                     # turn another tool's configs into a project: import activitysim CONFIGS OUT
-uv run choicegraph trace PROJECT COLUMN                            # where a column comes from and which steps use it: trace PROJECT tours.cars
+uv run choicegraph trace COLUMN PROJECT                            # where a column comes from and which steps use it: trace tours.cars
 uv run choicegraph status RUN PROJECT                              # which steps of a saved run an edit made stale; no data is loaded
 uv run choicegraph compile PROJECT                                 # build the kernels the project's models need, so that runs start warm; no data is loaded
 uv run choicegraph run PROJECT                                     # run the project in its run order
@@ -88,7 +88,7 @@ Try the CLI on `examples/mtc_small` (`lint` and `graph` need no data; `run` need
 To get the MTC region's data (skim store, households, network, ActivitySim env lock) from a prebuilt data pack, run `CHOICEGRAPH_DATA_PACK=<pack folder> scripts/data_pack.sh use ~/data`; its header says how and how to build a pack.
 What runs, and in which order, is `Project.plan` (`core/runplan.py`): one flat list of steps with the loops over them, made
 from `run:` (entries `package`, `package.stage`, `loop:`; a loop is declared only there, never in a package.yaml; `run:` may name several flows, and `--flow` takes one). Walk it;
-never read `run:` or a package's loops directly, and never name a saved step by its index (`package:label`).
+never read `run:` or a package's loops directly, and never name a saved step by its index (`package.label`).
 A package.yaml holds the run order alone: step names under stages (`steps: {tours: [make_tours, tour_mode]}`). A step's settings are top-level keys
 of `models/<step>.yaml`, beside its spec (`_yaml.STEP_KEYS`, `decl._named_step`), and its file names start from that file: read them with `StepContext.file`.
 Read a spec with `_yaml.read_spec_yaml`, which drops those keys. How shadow prices are found (`method:` ...) is in the spec's `shadow_pricing:` block and reaches the
@@ -164,10 +164,6 @@ These were decided by the project owner. Don't change them without being asked.
   run on 1 or 2 seeds. The full 10-seed comparison with ActivitySim runs once, across
   all ported models together, before the coverage table.
 - **Alpha:** no backward compatibility, no aliases, no shims. Rename and delete freely.
-  One stated exception (decided by the owner): the rename-error helpers in `spec.py`
-  (`OLD_NAMESPACES`, `_old_name_error`, `_reject_old_names`) stay. They don't accept the old
-  `skim.`/`skim_back.` names; they reject them with an error that names `od.`/`do.`, so a
-  spec written for the old names fails with a fix instead of "unknown name".
 - **Specs are YAML only; coefficients are CSV.** The Python spec builder is retired.
 - **Python only in four places a YAML file names:** steps with `reads`/`writes`,
   `prepare` functions, input adapters, summary functions.

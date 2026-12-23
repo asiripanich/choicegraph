@@ -17,7 +17,7 @@ EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 @pytest.fixture()
 def run(tmp_path):
     proj = copy_city(tmp_path / "city")
-    p = choicegraph.open(proj, households=30)
+    p = choicegraph.open(proj, options={"households": 30})
     p.simulate()
     p.save(tmp_path / "run")
     return proj, tmp_path / "run"
@@ -44,7 +44,7 @@ def test_an_edited_spec_makes_its_step_and_what_follows_stale(run, capsys):
     assert got["accessibility"] == "after tour_mode"
     assert cli.main(["status", str(folder), "--json"]) == 1
     out = json.loads(capsys.readouterr().out)
-    assert [s["step"] for s in out["stale"]] == ["tour_mode", "accessibility"]
+    assert [s["step"] for s in out["stale"]] == ["travel.tour_mode", "travel.accessibility"]
 
 
 def test_an_edited_coefficient_file_and_entities_are_seen(run):
@@ -125,7 +125,7 @@ def test_a_copy_of_a_parents_file_is_stale_only_once_edited(tmp_path, capsys):
     child = tmp_path / "child"
     child.mkdir()
     (child / "project.yaml").write_text("extends: ../city\n")
-    p = choicegraph.open(child, households=30)
+    p = choicegraph.open(child, options={"households": 30})
     p.simulate()
     folder = tmp_path / "run"
     p.save(folder)
@@ -142,7 +142,7 @@ def test_a_copy_of_a_parents_file_is_stale_only_once_edited(tmp_path, capsys):
 
 def test_a_changed_run_order_makes_every_step_from_there_stale(tmp_path):
     proj = copy_city(tmp_path / "city", "travel", "landuse", "housing")
-    p = choicegraph.open(proj, households=30)
+    p = choicegraph.open(proj, options={"households": 30})
     p.simulate()
     p.save(tmp_path / "run")
     folder = tmp_path / "run"
@@ -177,8 +177,8 @@ def test_run_from_a_run_starts_at_the_latest_checkpoint_before_the_first_stale_s
 
     steps = proj / "packages" / "travel" / "steps.py"
     steps.write_text(steps.read_text() + "\n# edited\n")
-    assert cli.main(["run", "--from", str(run), "--out", str(tmp_path / "early"), "-q"]) == 1
-    out = capsys.readouterr().out
+    assert cli.main(["run", "--from", str(run), "--out", str(tmp_path / "early"), "-q"]) == 2
+    out = capsys.readouterr().err
     assert "no checkpoint" in out and "--checkpoint all" in out
 
 
@@ -187,11 +187,20 @@ def test_a_finished_run_folder_holds_its_step_graph_page(run):
     assert "<html" in (folder / "graph.html").read_text(encoding="utf-8")[:2000].lower()
 
 
-def test_trace_says_which_steps_write_and_read_a_column(tmp_path, capsys):
+def test_trace_says_which_steps_write_and_read_a_column(tmp_path, capsys, monkeypatch):
     proj = copy_city(tmp_path / "city")
-    assert cli.main(["trace", str(proj), "tours.tour_mode"]) == 0
+    assert cli.main(["trace", "tours.tour_mode", str(proj)]) == 0
     out = capsys.readouterr().out
     assert "written by:\n  travel.make_tours (the whole table)\n  travel.tour_mode\n" in out
     assert "travel.accessibility" in out.split("read by:")[1]
-    assert cli.main(["trace", str(proj), "tour.tour_mode"]) == 2
-    assert "did you mean" in capsys.readouterr().err
+    for wrong in ("tour.tour_mode", "tours.tour_mod"):  # a step that takes the whole table does not make it a column
+        assert cli.main(["trace", wrong, str(proj)]) == 2
+        assert "did you mean tours.tour_mode" in capsys.readouterr().err
+    assert cli.main(["trace", str(proj), "tours.tour_mode"]) == 2
+    assert f"choicegraph trace tours.tour_mode {proj}" in capsys.readouterr().err
+    monkeypatch.chdir(proj)
+    assert cli.main(["trace", "tours.tour_mode", "--json"]) == 0
+    assert [use["step"] for use in json.loads(capsys.readouterr().out)["written"]] == [
+        "travel.make_tours",
+        "travel.tour_mode",
+    ]

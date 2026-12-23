@@ -22,7 +22,7 @@ _NAME = re.compile(r"^(\d+)_(\d+)$")
 
 def start_end(step, model, compiled):
     where = f"{model.name} (kind activitysim.start_end)"
-    if step.step.options.get("with"):
+    if step.options:
         raise SpecError(f"{where}: takes no with:")
     if step.mode != "micro":
         raise SpecError(f"{where}: each tour gets one start and end, so it runs in micro mode only")

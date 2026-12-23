@@ -39,7 +39,7 @@ _KEPT = ("tour", "outbound", "trip_num", "trip_count", "leg_duration")
 
 def leg_departures(step, model, compiled):
     where = f"{model.name} (kind activitysim.leg_departures)"
-    if step.step.options.get("with"):
+    if step.options:
         raise SpecError(f"{where}: takes no with: options")
     if step.mode != "micro":
         raise SpecError(f"{where}: each leg draws one split of its hours, so it runs in micro mode only")

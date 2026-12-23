@@ -121,7 +121,7 @@ def test_a_sample_is_a_key_of_project_yaml_and_may_be_a_file_of_ids(tmp_path):
     project(tmp_path, more="sample: 10%\n")
     drawn = rows(choicegraph.open(tmp_path), "households")["household_id"].to_list()
     assert 0 < len(drawn) < N / 4
-    assert rows(choicegraph.open(tmp_path, sample=None), "households").height == N  # the run's own word wins
+    assert rows(choicegraph.open(tmp_path, sample="all"), "households").height == N  # the run's own word wins
     pl.DataFrame({"household_id": [4, 9]}).write_csv(tmp_path / "inputs" / "mine.csv")
     project(tmp_path, more="sample: mine.csv\n")
     cg = choicegraph.open(tmp_path)
@@ -134,7 +134,7 @@ def test_a_sample_is_a_key_of_project_yaml_and_may_be_a_file_of_ids(tmp_path):
 def test_the_files_may_be_in_another_folder(tmp_path):
     project(tmp_path)
     (tmp_path / "inputs").rename(tmp_path / "elsewhere")
-    assert rows(choicegraph.open(tmp_path, inputs=str(tmp_path / "elsewhere")), "households").height == N
+    assert rows(choicegraph.open(tmp_path, inputs_dir=str(tmp_path / "elsewhere")), "households").height == N
 
 
 @pytest.mark.parametrize(
@@ -287,4 +287,4 @@ def test_the_run_command_describes_the_project_once(tmp_path, monkeypatch, capsy
     )
     capsys.readouterr()
     assert main(["run", str(root), "-q", "--no-compile", "--name", "blank"]) != 0  # the check still reads that graph
-    assert "households.income: no row has a value; use reads it" in capsys.readouterr().out
+    assert "households.income: no row has a value; use reads it" in capsys.readouterr().err

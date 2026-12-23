@@ -51,6 +51,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any, cast
 
 from ._near import near
+from .errors import SpecError as SpecError
 from .expressions import function_names
 
 if TYPE_CHECKING:
@@ -148,10 +149,6 @@ _ALLOWED_NODES = (
     ast.List,  # only after in and not in
 )
 _TEMPLATE = re.compile(r"for\s+([A-Za-z_]\w*)\s+in\s+([A-Za-z_]\w*)")
-
-
-class SpecError(ValueError):
-    """Raised when a spec breaks the grammar or is internally inconsistent."""
 
 
 @dataclass(frozen=True)

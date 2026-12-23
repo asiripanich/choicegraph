@@ -16,7 +16,7 @@ $ choicegraph --help
 | [`run`](#run) | everything | lints, then runs the project in its run order |
 | [`new`](#new) | a starter | makes a project folder that extends a starter (or copies it) |
 | [`import`](#import) | another tool's configs | turns an ActivitySim configs folder into a project |
-| [`runs`](#runs) | each run's run.json | lists the project's saved runs |
+| [`list`](#list) | each run's run.json | lists the project's saved runs |
 | [`status`](#status) | a saved run and the YAML | says which steps of a saved run an edit made stale |
 | [`compare`](#compare) | two saved runs | puts a scenario's results beside its base run's |
 | [`trace`](#trace) | YAML only | says where a column comes from and which steps use it |
@@ -31,6 +31,17 @@ $ choicegraph --help
 ```{raw} html
 :file: _generated/showcase/workflow.html
 ```
+
+A script can tell how a command ended from its exit code. Errors go to stderr, and what a command was asked for to stdout.
+
+| exit code | the command |
+|---|---|
+| 0 | did what it was asked |
+| 1 | started a run that failed, or checked something and found a problem (`lint`), a stale step (`status`) or a kernel that does not compile (`compile`) |
+| 2 | was refused, and nothing was done: a misspelt name or flag, options that do not go together, a project with lint problems |
+| 130 | was stopped with Ctrl-C |
+
+A flag is written in full: `--sample`, not `--samp`.
 
 The output on this page is from `examples/mtc_small`, the MTC example, run on the whole region
 with 50,000 households (`examples/mtc_region`, which extends it). What needs no data
@@ -81,7 +92,7 @@ check because of that, rather than complaining of what that file would have decl
 
 Lint loads no data. When every [skim store](skims.md) that `project.yaml` names is
 already there, it also reads their manifests and reports skims a step reads that no
-store holds; `--skims FOLDER` says where the stores are, as for `run`. It also reads the
+store holds; `--skims-dir FOLDER` says where the stores are, as for `run`. It also reads the
 header of each file that `inputs:` names (never its rows) and reports the columns the steps read
 that a file lacks, and the tables with no entry ([what the models need from inputs](models/inputs.md#what-the-models-need-from-inputs)).
 A note names each input file and skim store that is not there, since lint could not check their columns and names;
@@ -176,10 +187,10 @@ missing or did not finish, and when the runs are of different household samples 
 those too). A `note:` line names each other thing the runs were told differently, such as an option, a file edited
 between the two runs that the scenario does not change itself, or another version of choicegraph.
 
-## runs
+## list
 
 ```console
-$ choicegraph runs
+$ choicegraph list
 name            status    started           seconds  peak GB  sample  scenario        seed  disk
 base            finished  2026-12-16 09:12  612.0    6.4      50000   -               0     1.8 GB
 dearer_driving  finished  2026-12-16 10:30  598.0    6.4      50000   dearer_driving  0     1.8 GB
@@ -190,7 +201,7 @@ A run whose process is gone without writing its end shows as `stopped`. Deleting
 
 ### Finding the project and the run
 
-A command that takes a project (`run`, `lint`, `config`, `graph`, `compile`, `tables`, `schema`, `runs`)
+A command that takes a project (`run`, `lint`, `config`, `graph`, `compile`, `tables`, `schema`, `trace`, `list`)
 uses the project this folder is in, the nearest folder at or above it that holds a project.yaml (as git
 finds its root), when none is given. A command that takes a run (`explain`, `status`, `run --from`) takes a
 folder or a name: a path that exists wins, else `runs/NAME` of that project. So
@@ -221,7 +232,7 @@ depends on is stale (the arrows of [`graph`](#graph)):
 
 A stale step in a loop makes the whole loop stale, and a run order that differs from the saved one makes every step
 from the first difference stale.
-It exits with 1 when anything is stale, and `--json` prints the list. The project defaults to the
+It exits with 1 when anything is stale, and `--json` prints the list (a step is `activitysim.tour_mode_choice`). The project defaults to the
 one the run was made from; pass another folder after the run to compare against it.
 
 A finished run also holds `graph.html`, the [interactive graph page](#the-interactive-page) of the project it ran.
@@ -229,13 +240,14 @@ A finished run also holds `graph.html`, the [interactive graph page](#the-intera
 ## trace
 
 ```console
-$ choicegraph trace examples/mtc_small tours.tour_mode
+$ choicegraph trace tours.tour_mode examples/mtc_small
 ```
 
 Says where a column comes from and which steps use it: the steps that write it and the steps that
 read it, in run order, from what each step declares it reads and writes. No data is loaded. A step
 that adds rows to a table or reads all of it is marked "(the whole table)", and a step in a loop says
-so. A model writes its choices to the chooser table's column of its name. `--json` prints the lists.
+so. A model writes its choices to the chooser table's column of its name. A column that no table declares and no step
+names is refused with the nearest names. `--json` prints the lists.
 In the [interactive page](#the-interactive-page), `graph.html#trace=tours.tour_mode` opens on the
 column's table.
 
@@ -371,14 +383,14 @@ and with `--verbose`, a run in one piece prints that table instead:
 | `--cold` | start a scenario's loop from the project's own skims, as the base run did |
 | `--mode micro` or `--mode fractional` | individuals, or weighted segments (a project whose steps use `as:` to make a column needs micro) |
 | `--sample 1000` | the households the run uses: a number or a percent of them at random, ids (`"[12, 15]"`), a CSV or Parquet file of ids, or `all`. Default: [`sample:`](models/inputs.md#run-on-a-sample) in project.yaml, else all |
-| `--inputs FOLDER` | the folder of the input files, instead of the project's `inputs/` |
-| `--skims FOLDER` | the folder of the skim stores, instead of the inputs folder |
+| `--inputs-dir FOLDER` | the folder of the input files, instead of the project's `inputs/` |
+| `--skims-dir FOLDER` | the folder of the skim stores, instead of the inputs folder |
 | `--option name=value` | an option of the project's own, repeatable: a name under `options:` in project.yaml, one in braces in its `inputs:`, or an argument of its `data:` function. Any other name is an error that names the closest one, and nothing is run. `--option save.reasons=1%` sets whose reasons are kept for this run (`all`, `none`, a percent, or `"{households: [1001]}"`; none by default) |
 | `--name NAME` | the run's name: it is saved to `PROJECT/runs/NAME` (default `base`; letters, digits, `-`, `_`, `.`). A rerun under the same name replaces that run once it finishes: until then the old one is `runs/NAME.before`, it goes back in place if the new run stops before its first step (a mistyped option), and it stays there if the new run fails later. Another name keeps both. Only a folder that holds a `run.json` is ever replaced, and a run still being written is refused |
 | `--out folder` | save the run to exactly this folder instead of `PROJECT/runs/NAME` (the same replace rule applies). It saves the world and the choice log for `explain` and later queries, and the tables the run's [`write_tables`](extensions/activitysim/final-tables.md) step writes; skim versions a run writes go here too |
 | `--no-save` | keep nothing: the choice log, skim versions and matrices go to a temporary folder that is removed when the run ends, so nothing is left in `runs/` |
 | `--until STEP` | stop before the step and save a checkpoint to the run's folder ([carrying on](models/call.md#carrying-on-from-a-checkpoint)) |
-| `--checkpoint all` or `--checkpoint a,b` | save a checkpoint to the run's `state/checkpoints/` folder after every step, or after the steps named, as the run goes (`save: {checkpoints: all}` in `project.yaml` sets it for every run; default none) |
+| `--checkpoint all` or `--checkpoint a,b` | save a checkpoint to the run's `state/checkpoints/` folder after every step, or after the steps named (one that the run does not have is refused), as the run goes (`save: {checkpoints: all}` in `project.yaml` sets it for every run; default none) |
 | `--checkpoint-keep latest` | keep only the newest checkpoint folder |
 | `--resume-after STEP` | with `--from` a run's folder: carry on from the checkpoint made after that step (default: the latest checkpoint before the first step [`status`](#status) calls stale) |
 | `--from folder` | carry on from a checkpoint, through the rest of the run; leave the project out, the checkpoint knows it. `--name` (or `--out`) is required and names the new run, which is written beside the old one: the checkpoint's own run is left as it was, and giving its name is refused (`run --from runs/base --name base2`). From a run's folder with no `--resume-after` it runs `status` first, starts at the latest checkpoint before the first stale step, and does nothing when no step is stale; it stops when no checkpoint is early enough (make them with `--checkpoint all`). Refused when a file or a setting changed that a step of the checkpoint ran with |
@@ -409,7 +421,7 @@ The run's folder (`runs/NAME`, or `--out`) holds `run.json`, `run.log` (what the
 choicegraph's version and the project's git commit. The project and the skim versions the run wrote are recorded
 relative to the run's folder, so a run folder can be moved and opened from anywhere.
 
-A run that fails says where, and exits with code 1: the step, the block or phase it ran in, and the line of the project's own Python
+A run that fails says where on stderr, and exits with 1: the step, the block or phase it ran in, and the line of the project's own Python
 when there is one. `run.json` has the same message, and the whole traceback is at the end of `run.log` (printed instead with `--no-save`):
 
 ```text
@@ -447,8 +459,8 @@ memory between scenarios:
 :language: text
 ```
 
-A Python script that calls `cg.run()` prints nothing by default. To see the same rows, turn
-on Python's logging first (`cg.progress.frame()` holds them as a table either way):
+A project that Python opened and runs (`project.simulate()`) prints nothing by default. To see the same rows, turn
+on Python's logging first (`project.progress.frame()` holds them as a table either way):
 
 ```python
 import logging
@@ -465,9 +477,9 @@ choices to disk as it goes, so memory holds one step's choices at a time (see
 A file at the project root that is not in Git and holds this machine's settings. Every key may be left out:
 
 ```yaml
-inputs: ~/data/mtc         # the folder of the input files, instead of the project's inputs/
-skims: /fast/mtc_skims     # the folder of the skim stores, one for every checkout of this region
-runs: /bigdisk/mtc_runs    # the folder of the runs, instead of the project's runs/
+inputs_dir: ~/data/mtc     # the folder of the input files, instead of the project's inputs/
+skims_dir: /fast/mtc_skims # the folder of the skim stores, one for every checkout of this region
+runs_dir: /bigdisk/mtc_runs # the folder of the runs, instead of the project's runs/
 
 memory: 16                 # GB a run may use, or a percent of the machine's: 80%
 cores: 8                   # the most cores a run may use
@@ -539,7 +551,7 @@ has `z` 0, as it logs the probabilities themselves. `--where` does not go with i
 comparison covers every chooser the run logged, and `--by` makes the groups.
 
 A model the run does not have, or a filter that does not apply, is an error: `explain`
-says what it can use (the run's models, or the filters) and exits 1. See
+says what it can use (the run's models, or the filters) and exits with 2. See
 [the choice log](concepts/choice-log.md#explain) for how to read the reasons.
 
 ## coefficients

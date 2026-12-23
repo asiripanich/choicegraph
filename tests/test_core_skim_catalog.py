@@ -78,12 +78,12 @@ def test_stores_and_files_are_in_the_folders_a_run_names_and_omx_converts_on_fir
 
     monkeypatch.setattr("choicegraph.skimstore.convert_omx", fake_convert)
     entry = parse_catalog("skims.omx", "p")
-    cat = build_catalog(entry, tmp_path, {"skims": "fast", "inputs": "in"})
+    cat = build_catalog(entry, tmp_path, {"skims_dir": "fast", "inputs_dir": "in"})
     assert not made  # nothing opens until a model needs it
     assert cat.current().lookup("dist", [1], [2], "AM")[0] == 1.0
     cat.current()
     assert made == [([tmp_path / "in" / "skims.omx"], tmp_path / "fast" / "skims")]
-    assert build_catalog(entry, tmp_path, {"inputs": "in"})._source.store == tmp_path / "in" / "skims"
+    assert build_catalog(entry, tmp_path, {"inputs_dir": "in"})._source.store == tmp_path / "in" / "skims"
     assert build_catalog(entry, tmp_path, {})._source.store == tmp_path / "inputs" / "skims"
 
 
@@ -116,8 +116,8 @@ def project(tmp_path):
 
 def test_the_choice_log_records_the_skims_each_model_read(tmp_path):
     proj = project(tmp_path)
-    cg = choicegraph.open(proj, households=100)
-    cg.run("travel")
+    cg = choicegraph.open(proj, options={"households": 100})
+    cg.run_package("travel")
     early = cg.log.skims
     assert early.height and set(early["store"]) == {"in memory"}  # the skims data.py adds
     # a store with longer distances, named by project.yaml
@@ -127,12 +127,12 @@ def test_the_choice_log_records_the_skims_each_model_read(tmp_path):
             for period in base.periods():
                 w.add(name, period, base.matrix(name, period) * (2.0 if name == "dist" else 1.0))
     (proj / "project.yaml").write_text((proj / "project.yaml").read_text() + "skims: skims/city\n")
-    cg = choicegraph.open(proj, households=100)
-    cg.run("travel")
+    cg = choicegraph.open(proj, options={"households": 100})
+    cg.run_package("travel")
     used = cg.log.skims
     assert used.height and set(used["digest"]) == {store_digest(proj / "inputs" / "skims" / "city")}
     assert set(used["model"]) == set(cg.log.frame["model"])
-    cg.log.save(tmp_path / "out")
+    cg.log._save(tmp_path / "out")
     assert ChoiceLog.load(tmp_path / "out").skims.equals(used)
 
 
@@ -141,7 +141,7 @@ def test_the_mtc_starter_makes_its_store_beside_the_omx_file():
 
     root = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "mtc"
     decl = ProjectDecl.load(root)
-    cat = build_catalog(decl.skims, decl.root, {"inputs": "/data"})
+    cat = build_catalog(decl.skims, decl.root, {"inputs_dir": "/data"})
     source = cat._source
     assert source.store == Path("/data/skims") and source.omx == [Path("/data/skims.omx")]
 
@@ -149,7 +149,7 @@ def test_the_mtc_starter_makes_its_store_beside_the_omx_file():
 def omx_project(tmp_path):
     """The city with its skims in inputs/skims.omx, and a function that writes the file with slower or faster trains."""
     proj = project(tmp_path)
-    built = choicegraph.open(proj, households=10).world.current_skims()
+    built = choicegraph.open(proj, options={"households": 10}).world.current_skims()
     (proj / "inputs").mkdir()
     with (proj / "project.yaml").open("a") as f:
         f.write("skims: skims.omx\n")
@@ -173,13 +173,13 @@ def test_a_run_reads_the_omx_file_that_is_there_when_it_starts(tmp_path):
     pytest.importorskip("h5py")
     proj, write = omx_project(tmp_path)
     write(1.0, 0)
-    result = choicegraph.run(proj, name="before", households=300, compile=False, quiet=True)
+    result = choicegraph.run(proj, name="before", compile=False, quiet=True, options={"households": 300})
     before = trains(result.load())
     write(10.0, 5)
     assert trains(choicegraph.load(proj / "runs" / "before")) == before  # reading a saved run converts nothing
     assert (digest := store_digest(proj / "inputs" / "skims"))
     with pytest.warns(UserWarning, match="skims.omx changed after the skim store"):
-        result = choicegraph.run(proj, name="after", households=300, compile=False, quiet=True)
+        result = choicegraph.run(proj, name="after", compile=False, quiet=True, options={"households": 300})
     assert store_digest(proj / "inputs" / "skims") != digest
     assert trains(result.load()) < before / 2
 
@@ -188,13 +188,13 @@ def test_a_block_refuses_a_store_made_again_since_its_run_started(tmp_path):
     pytest.importorskip("h5py")
     proj, write = omx_project(tmp_path)
     write(1.0, 0)
-    start = choicegraph.open(proj, households=100)
+    start = choicegraph.open(proj, options={"households": 100})
     start.world.skim_catalog.build_stores()
     start.run_until("tour_mode", save=tmp_path / "shared")
     team = BlockTeam(0, 2, tmp_path / "sums", None)
-    Project.resume(tmp_path / "shared", tmp_path / "same", team=team)
+    Project._resume(tmp_path / "shared", tmp_path / "same", team=team)
     write(2.0, 5)
     with pytest.warns(UserWarning, match="converted again"):
-        choicegraph.open(proj, households=10)  # another run of the project starts
+        choicegraph.open(proj, options={"households": 10})  # another run of the project starts
     with pytest.raises(DataError, match="skim store changed while the run was going"):
-        Project.resume(tmp_path / "shared", tmp_path / "other", team=team)
+        Project._resume(tmp_path / "shared", tmp_path / "other", team=team)

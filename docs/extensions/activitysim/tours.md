@@ -155,8 +155,8 @@ indexed by `chooser.ptype` in place of ActivitySim's eight segment files, and th
 `windows.person_windows`: the person's longest run of free hours, counting the joint
 tours they go on. Over 4 seeds the share of choosers with a non-mandatory tour was 48.3%
 here and 47.6% in ActivitySim (about 2 se), and tours per chooser 0.669 and 0.658; the
-spec, coefficients, chooser columns and windows match ActivitySim's, so the full parity run
-at the end rechecks it.
+spec, coefficients, chooser columns and windows match ActivitySim's, so the [40-seed
+comparison](coverage.md) rechecks it.
 
 `activitysim.non_mandatory_tour_destination` then picks each non-mandatory tour's
 destination zone with the same spec, coefficients, sample and `logsum_inputs` as the

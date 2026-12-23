@@ -307,7 +307,9 @@ def test_top_level_exports_only_the_project_api():
 
     assert sorted(choicegraph.__all__) == sorted(
         [
+            "ChoicegraphError",
             "DataError",
+            "NotRun",
             "SpecError",
             "SkimStore",
             "convert_omx",
@@ -316,7 +318,6 @@ def test_top_level_exports_only_the_project_api():
             "ChoiceLog",
             "Project",
             "RunResult",
-            "open",
             "load",
             "resume",
             "run",

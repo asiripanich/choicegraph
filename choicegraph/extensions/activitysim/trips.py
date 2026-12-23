@@ -32,7 +32,7 @@ KEYS = ("purpose", "destination", "max_iterations")  # its with:
 
 def trip_purpose_and_destination(ctx) -> None:
     where = f"{ctx.package.name}.{ctx.step.label}"
-    opts = ctx.step.options["with"]  # checked by the step's options (steps.py)
+    opts = ctx.options  # checked by the step's options (steps.py)
     if ctx.mode != "micro":
         raise SpecError(f"{where}: runs in micro mode only, like the stops it tries again")
     tries = int(opts["max_iterations"])
@@ -150,7 +150,7 @@ def _try(ctx, step, n: int, trips: pl.DataFrame, column: str | None, kept: _Kept
     the stops' destinations, origins and failed flags), and puts what it chose in `kept`."""
     project, key = ctx.project, kept.key
     sub = StepContext(project, project.declarations.packages[step.package], step, ctx.mode)
-    model, compiled = project.compiled(step)
+    model, compiled = project._compiled(step)
     real = project.streams
     project.streams = _Streams(real, n)
     plan = out = None

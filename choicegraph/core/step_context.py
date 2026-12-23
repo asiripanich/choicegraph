@@ -305,6 +305,11 @@ class StepContext:
     _tables: dict = field(default_factory=dict, repr=False, compare=False)  # (entity, whole, columns) -> (stamp, table)
 
     @property
+    def options(self) -> dict[str, Any]:
+        """The step's own settings: what package.yaml gives it under ``with:``."""
+        return self.step.options.get("with") or {}
+
+    @property
     def world(self) -> World:
         if self.contract is not None:
             return DeclaredWorld(self.project.world, self.contract)  # type: ignore[return-value]
@@ -361,8 +366,8 @@ class StepContext:
         ):
             table = found[1]
         else:
-            named = None if whole else p.named_columns(self.package, self.step)
-            read = None if whole else p.named_reads(self.package, self.step)
+            named = None if whole else p._named_columns(self.package, self.step)
+            read = None if whole else p._named_reads(self.package, self.step)
             columns = None if read is None else read.get(entity, frozenset())
             table = p.view(entity, None if named is None else set(named.get(entity, ())), columns, wide=False)
             self._tables[at] = (stamp, table)
@@ -382,7 +387,7 @@ class StepContext:
         in the order given."""
         if self.contract is not None:
             self.contract.rows_of(entity, "makes keys for")
-        maker = self.project.key_maker(self.step, entity)
+        maker = self.project._key_maker(self.step, entity)
         return self.project.world.new_keys(entity, parents=parents, ordinals=ordinals, maker=maker)
 
     # A kind computes utilities in chunks that fit the step's chunk_mb, through run(), model_chunks(),
@@ -505,7 +510,7 @@ class StepContext:
         """A model's shadow pricing rounds for the run log (log.shadow_rounds, shadow_rounds.parquet): one dict per
         round with round, zones_off, worst_gap and converged."""
         state = self.project._loop
-        self.project.log.record_shadow(
+        self.project.log._record_shadow(
             run=self.project.run_id,
             model=model,
             method=method,
@@ -703,7 +708,7 @@ class SkimVersionWriter:
             return
         folder = self._w.close()
         p = self._ctx.project
-        p.world.skim_catalog.add_version(folder, keep=p.keep_versions)
+        p.world.skim_catalog.add_version(folder, keep=p._keep_versions)
 
 
 class DeclaredSkims:

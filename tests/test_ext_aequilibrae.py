@@ -206,7 +206,7 @@ def project(tmp_path, capacity: float, loop: str = LOOP) -> Path:
     )
     y = (proj / "project.yaml").read_text()
     (proj / "project.yaml").write_text(re.sub(r"^run: .*\n", RUN_ORDER, y, flags=re.M))
-    zones = choicegraph.open(proj, households=1).world.skim_catalog.base().zone_ids
+    zones = choicegraph.open(proj, options={"households": 1}).world.skim_catalog.base().zone_ids
     n = len(zones)
     nodes = [1000 + i for i in range(n)]
     ring = [(nodes[i], nodes[(i + 1) % n], 3.0) for i in range(n)]
@@ -244,7 +244,7 @@ def build(world, **options):
 def test_a_loop_with_road_assignment_settles(tmp_path):
     proj = project(tmp_path, capacity=10.0)
     assert not describe(proj).problems
-    cg = choicegraph.open(proj, households=300, run_dir=tmp_path / "run")
+    cg = choicegraph.open(proj, run_dir=tmp_path / "run", options={"households": 300})
     cg.simulate()
     loops = cg.log.loops
     assert loops["converged"][-1] and loops.height > 2
@@ -265,7 +265,7 @@ def test_a_loop_with_road_assignment_settles(tmp_path):
 @pytest.mark.slow
 def test_a_class_the_matrices_do_not_have_is_refused(tmp_path):
     proj = project(tmp_path, capacity=15.0, loop=LOOP.replace("              car: {cost", "              cars: {cost"))
-    cg = choicegraph.open(proj, households=50, run_dir=tmp_path / "run")
+    cg = choicegraph.open(proj, run_dir=tmp_path / "run", options={"households": 50})
     with pytest.raises(DataError, match=r"od_matrices.demand has no classes \['cars'\]; it has \['car'\]"):
         cg.simulate()
 
@@ -275,7 +275,7 @@ def test_a_links_file_without_a_declared_column_is_refused(tmp_path):
     links = pl.read_csv(proj / "links.csv").drop("minutes")
     links.write_csv(proj / "links.csv")
     with pytest.raises(DataError, match=r"the links file has no columns \['minutes'\]"):
-        choicegraph.open(proj, households=1)
+        choicegraph.open(proj, options={"households": 1})
 
 
 # ------------------------------------------------------------------ the extension's steps

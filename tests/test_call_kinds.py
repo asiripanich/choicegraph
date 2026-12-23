@@ -77,7 +77,7 @@ def test_simulation_prices_are_computed_with_a_note(tmp_path):
 
 
 def test_shadow_is_for_a_kind_that_has_prices():
-    cg = choicegraph.open(CITY, households=60, packages=["travel"])
+    cg = choicegraph.open(CITY, packages=["travel"], options={"households": 60})
     cg.run_until("tour_mode")
     with pytest.raises(SpecError, match="kind has shadow prices"):
         cg.model("tour_mode", shadow=ShadowPrices.zeros([1])).probabilities()

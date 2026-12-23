@@ -527,11 +527,6 @@ zone (choosing the lot). With `via: alt`, `od.`, `do.`, `dp.` and `dest.` have n
 alternative to read, so lint stops them; the lot's own columns are `alt.X`. A matrix stored without a period
 serves every period. See [the skim store](https://cg.amarin.dev/stable/skims.html) for how skims are stored.
 
-The earlier names `skim.X` and `skim_back.X` (and `skim[alt]`) are not accepted. A spec
-that still uses one fails with an error that names the replacement (`od.` or `do.`). This
-error is the one exception to the project's "no shims, no aliases" rule: it only
-reports, it never reads the old name.
-
 ## Choosing among entities
 
 When the alternatives are rows of a table, such as zones, the model names the table

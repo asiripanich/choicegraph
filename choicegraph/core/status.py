@@ -40,7 +40,7 @@ class Stale:
     own: bool  # its own files changed, not only something it depends on
 
     def to_json(self) -> dict:
-        return asdict(self)
+        return {"step": f"{self.package}.{self.step}", "reason": self.reason, "own": self.own}
 
 
 @dataclass
@@ -67,10 +67,10 @@ class _Light:
         self.declarations = decl.declarations(packages)
         self._models: dict = {}
 
-    def compiled(self, step):
+    def _compiled(self, step):
         from .project import Project
 
-        return Project.compiled(self, step)
+        return Project._compiled(self, step)
 
 
 def status(
@@ -113,7 +113,7 @@ def status(
             if _digest_of(root, f) != digest and _belongs(root, f, pkg)
         ]
         for i, step in enumerate(pkg.steps):
-            key = f"{name}:{step.label}"
+            key = f"{name}.{step.label}"
             now[key] = (name, i, step.label)
             sid = f"s:{name}:{i}"
             if key not in reads:
@@ -137,7 +137,7 @@ def status(
                 diff = "settings changed"
             if diff:
                 own[sid] = diff
-    gone = sorted(k.replace(":", ".") for k in reads if k not in now)
+    gone = sorted(k for k in reads if k not in now)
 
     label = {f"s:{n}:{i}": lab for n, i, lab in now.values()}
     stale: dict[str, tuple[str, bool]] = {s: (why, True) for s, why in own.items()}

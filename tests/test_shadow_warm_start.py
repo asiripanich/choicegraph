@@ -115,13 +115,13 @@ def test_a_choice_among_entities_in_a_loop_starts_from_the_iteration_before(tmp_
     city = copy_city(tmp_path / "city", *PACKAGES)
     spec = city / "packages" / "housing" / "models" / "residential_location.yaml"
     spec.write_text(spec.read_text().replace("balance: ceiling", "balance: match"))  # a fit that takes rounds
-    first = choicegraph.open(city, households=200, firms=100)
+    first = choicegraph.open(city, options={"households": 200, "firms": 100})
     first.simulate()
     before = first.results["residential_location"]
     cold = before.capacity.iterations
     assert cold >= 1
     monkeypatch.setattr(StepContext, "iteration_before", lambda self, model: first.results.get(model))
-    again = choicegraph.open(city, households=200, firms=100)
+    again = choicegraph.open(city, options={"households": 200, "firms": 100})
     again.simulate()
     warm = again.results["residential_location"].capacity
     assert warm.converged and warm.iterations < cold, (warm.iterations, cold)

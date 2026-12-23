@@ -108,7 +108,7 @@ def test_a_python_summary_names_the_columns_it_reads(tmp_path):
 
 def test_a_run_writes_its_summaries(tmp_path):
     project = choicegraph.open(CITY, packages=["travel"])
-    project.run("travel")
+    project.run_package("travel")
     project.save(tmp_path / "out")
     shares = pl.read_csv(tmp_path / "out" / "outputs" / "travel" / "summaries" / "tour_periods.csv")
     assert shares.columns == ["purpose", "period", "count", "share"]
