@@ -173,9 +173,7 @@ def _finish(
     decl = ProjectDecl.load(job.project, flow=job.flow, scenario=job.scenario, seed=job.seed)
     declarations = decl.declarations(job.packages)
     user = job.extra["options"]
-    save_state = Project(
-        decl, job.packages, build=False, **user
-    )._save_state  # as the user set them, not as the blocks ran
+    save_state = Project(decl, job.packages, user, build=False)._save_state  # as the user set it, not as the blocks ran
     firsts = shared_folders(folder, int(job.extra.get("shared_procs", 1)))  # the shared phase's saves: one, or one each
     shared = firsts[0]
     if saves is None:
