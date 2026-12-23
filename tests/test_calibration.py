@@ -1641,3 +1641,22 @@ def test_an_interrupted_calibration_puts_the_last_result_back(city, capsys, monk
     assert {p.name: p.read_bytes() for p in (city / "scenarios").iterdir()} == scenarios
     assert (city / "runs" / "modes" / "calibration" / "cells.csv").read_bytes() == cells
     assert not [p for p in (city / "runs").iterdir() if p.name.startswith(".")]
+
+    # killed (kill -9) after the last result was set aside: the next calibration puts it back before anything else
+    aside = calibrate.Previous.keep(city, "modes", city / "runs" / "modes")
+    assert aside.kept and not (city / "runs" / "modes").exists()
+    for file, body in scenarios.items():  # a pass's scenario, as the killed run left it
+        (city / "scenarios" / file).write_bytes(body if file.endswith(".yaml") else b"name,index,value\nasc,,9\n")
+    again = calibrate.Previous.keep(city, "modes", city / "runs" / "modes")
+    assert again.recovered and again.kept
+    again.restore()
+    assert {p.name: p.read_bytes() for p in (city / "scenarios").iterdir()} == scenarios
+    assert (city / "runs" / "modes" / "calibration" / "cells.csv").read_bytes() == cells
+
+
+def test_a_summarys_link_path_from_its_own_row_is_not_read_of_other_rows():
+    """tours by destination county (destination.county_id) reads the tour's own destination: a model that chooses
+    it is worked out row by row."""
+    decl = ProjectDecl.load(Path(__file__).parent / "data" / "city").declarations()
+    s = summaries.Summary("t", "stat", table="tours", where="person.age > 30", stat="count")
+    assert calibrate._through_others(decl, s) == {("persons", "age")}  # not tours.person

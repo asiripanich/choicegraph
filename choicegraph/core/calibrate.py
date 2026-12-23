@@ -127,7 +127,8 @@ def _through_others(decl, s: Summary) -> set[tuple[str, str]]:
     while sources:
         tree = cexpr.parse(sources.pop())
         own = cexpr.names(tree)
-        out |= depends.read_by(decl, table, tree) - {(table, n) for n in own}
+        bases = {p.split(".")[0] for p in cexpr.paths(tree)}  # destination of destination.county_id: its own row's
+        out |= depends.read_by(decl, table, tree) - {(table, n) for n in own | bases}
         for n in own:
             if n in entity.derived and n not in seen:
                 seen.add(n)
@@ -2342,13 +2343,19 @@ class Previous:
         self.folder = self.run.parent / f".{self.run.name}.previous"  # no run's name starts with a dot
         self.files: list[str] = []
         self.kept = False  # whether there was a last result to keep
+        self.recovered = False  # whether a run that was killed left one set aside, which was put back first
 
     @classmethod
     def keep(cls, root: Path, name: str, run_folder: Path) -> "Previous":
         import yaml
 
         out = cls(root, name, run_folder)
-        shutil.rmtree(out.folder, ignore_errors=True)
+        if out.folder.is_dir():  # a run killed before it could put the last result back (kill -9): put it back now
+            left = out.folder / "scenarios"
+            out.files = sorted(f.name for f in left.iterdir()) if left.is_dir() else []
+            out.recovered = bool(out.files) or (out.folder / "run").is_dir()
+            out.restore()
+            out.files = []
         scenario = calibration.scenario_file(root, name)
         has_run = (out.run / runs.CALIBRATION / "cells.csv").is_file()
         if not has_run and not calibration.ours(scenario):
