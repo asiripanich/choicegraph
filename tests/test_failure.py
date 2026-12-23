@@ -23,6 +23,14 @@ def city(tmp_path):
     return copy_city(tmp_path / "city")
 
 
+@pytest.fixture()
+def ctrl_c():
+    """Python's own answer to Ctrl-C, which a shell turns off for a command it starts in the background."""
+    before = signal.signal(signal.SIGINT, signal.default_int_handler)
+    yield
+    signal.signal(signal.SIGINT, before)
+
+
 def break_step(project, step, line):
     """Put `line` first in the travel package's `step`; its line number."""
     file = project / "packages" / "travel" / "steps.py"
@@ -67,7 +75,7 @@ def test_ctrl_c_ends_a_run_with_one_line(city, capsys, monkeypatch):
 
 @pytest.mark.parametrize("pressed, code, status", [(True, 130, "stopped"), (False, 1, "failed")])
 def test_a_panic_of_polars_is_a_failure_and_after_ctrl_c_the_interrupt(
-    city, monkeypatch, capsys, pressed, code, status
+    city, ctrl_c, monkeypatch, capsys, pressed, code, status
 ):
     """Polars can raise its PanicException, no Exception, in place of the KeyboardInterrupt."""
 
@@ -83,7 +91,7 @@ def test_a_panic_of_polars_is_a_failure_and_after_ctrl_c_the_interrupt(
     assert ("Python function failed" in capsys.readouterr().err) == (not pressed)
 
 
-def test_a_ctrl_c_that_a_library_loses_stops_the_run_at_the_next_step(city):
+def test_a_ctrl_c_that_a_library_loses_stops_the_run_at_the_next_step(city, ctrl_c):
     break_step(
         city,
         "make_tours",
