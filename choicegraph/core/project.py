@@ -92,7 +92,7 @@ from .reasons import (
 )
 from .store import HOUSEHOLDS, World
 from .team import ALONE, Team
-from .summaries import Summary, compute_all
+from .summaries import Summary, compute_all, leave_out
 from .targets import against, sample_scale
 from .options import FLAGS, KERNELS_OPTION, REASONS_OPTION, SAMPLE_OPTION, STATE_OPTION
 from .options import check as check_options
@@ -283,6 +283,8 @@ class Project:
         self.save_state = decl.save.state if state is None else parse_state(state, f"--option {STATE_OPTION}")
         self.options = {**decl.options, **data_options}
         self.data_options = frozenset(data_options)  # the options this run was given, over the files'
+        if graph is not None:
+            self._leave_out(graph)
         self.world.skim_catalog = build_catalog(decl.skims, decl.root, self.options)
         if build:
             whole = set(self.packages) == set(decl.packages)
@@ -332,11 +334,40 @@ class Project:
                 flow=self.decl.flow,
                 scenario=self.decl.scenario.name if self.decl.scenario else None,
             )
+            self._leave_out(self._graph)
         return self._graph
 
     @graph.setter
     def graph(self, graph: "SystemGraph") -> None:
         self._graph, self._places = graph, None
+        self._leave_out(graph)
+
+    def _leave_out(self, graph: "SystemGraph") -> None:
+        """Leave out of the packages the summaries of the projects this one extends that the run cannot work out,
+        as lint found (core.graph): a project that runs fewer steps than its parent does not stop for them."""
+        dropped = {p: names for p, names in graph.dropped.items() if p in self.declarations.packages}
+        if not dropped or self.decl.dropped == dropped:
+            return
+        self.decl = replace(self.decl, dropped=dropped)
+        for p, names in dropped.items():
+            self.declarations.packages[p] = leave_out(self.declarations.packages[p], names)
+
+    def _parents_summaries_checked(self) -> None:
+        """Before the summaries are worked out: when a summary of a parent project reads a column that no table
+        declares, describe the project (once) to find whether a step makes it, else leave the summary out."""
+        if self._graph is not None or self.decl.dropped:
+            return
+        decl = self.declarations
+        for name in self._ran or self.packages:
+            pkg = decl.packages.get(name)
+            for s in (pkg.summaries[n] for n in pkg.inherited if n in pkg.summaries) if pkg is not None else ():
+                from .step_checks import known  # here to avoid an import cycle
+
+                for t in s.tables() if s.kind == "python" else [str(s.table)]:
+                    wanted = (s.wanted(t) if s.kind == "python" else set(s.columns())) or set()
+                    if t not in decl.entities or not wanted <= known(decl, {}, t):
+                        self.graph  # noqa: B018 - describes, and leaves out what the run cannot work out
+                        return
 
     @property
     def plan(self) -> RunPlan:
@@ -1148,6 +1179,7 @@ class Project:
         """The summaries of each package that ran, which have a package's outputs folder to go to:
         package -> name -> table (a package with none is left out).
         merged: package -> name -> the summaries a run in blocks added up from its blocks' sums (core.combine)."""
+        self._parents_summaries_checked()
         out: dict[str, dict[str, pl.DataFrame]] = {}
         for name in self._ran:
             pkg = self.declarations.packages[name]

@@ -944,10 +944,17 @@ def declare(project: Any, cal: Calibration, homes: dict[str, str] | None = None)
     """Give the project the summaries and targets the calibration file writes itself, so that its runs work them
     out and report them as they do those of models/summaries.yaml. Returns {target: the package it is in}.
     homes: where an earlier call put them (a pass resumed from the checkpoint is the project read afresh)."""
+    project._parents_summaries_checked()  # a parent's summary the run cannot work out is left out (core.graph)
     decl = project.declarations
     found = {name: pkg for pkg in decl.packages.values() if pkg.name in project.packages for name in pkg.summaries}
+    dropped = {name: why for names in project.decl.dropped.values() for name, why in names.items()}
     out: dict[str, str] = {}
     for goal in cal.targets:
+        if goal.file is None and goal.name in dropped:
+            raise SpecError(
+                f"{goal.where}: the summary of that name, from the project this one extends, is left out of the run, "
+                f"which cannot work it out: it {dropped[goal.name]}"
+            )
         if goal.file is None:  # a summary of summaries.yaml, with the target it has there
             if goal.name not in found:
                 raise SpecError(

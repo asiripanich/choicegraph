@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import json
 import shutil
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Sequence
 
@@ -171,6 +172,8 @@ def _finish(
     from .project_decl import ProjectDecl
 
     decl = ProjectDecl.load(job.project, flow=job.flow, scenario=job.scenario, seed=job.seed)
+    if plan.graph is not None and plan.graph.dropped:  # the parents' summaries the run cannot work out (core.graph)
+        decl = replace(decl, dropped=plan.graph.dropped)
     declarations = decl.declarations(job.packages)
     user = job.extra["options"]
     save_state = Project(

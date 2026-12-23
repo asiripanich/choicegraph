@@ -225,11 +225,13 @@ class RunRequest:
     compile: bool = True
     quiet: bool = False
     verbose: bool = False
+    # what lint found the run cannot work out of the summaries of the projects it extends (core.graph)
+    dropped: dict[str, dict[str, str]] = field(default_factory=dict)
 
     @classmethod
     def from_args(cls, args) -> RunRequest:
         """The command line of `choicegraph run`."""
-        same = {f.name for f in fields(cls)} - {"packages", "options", "save", "compile"}
+        same = {f.name for f in fields(cls)} - {"packages", "options", "save", "compile", "dropped"}
         return cls(
             packages=package_list(args.packages),
             options=option_pairs(args.option, "--option"),
@@ -242,7 +244,8 @@ class RunRequest:
         from .project_decl import ProjectDecl
 
         assert self.project is not None
-        return ProjectDecl.load(self.project, flow=self.flow, scenario=self.scenario, seed=self.seed)
+        decl = ProjectDecl.load(self.project, flow=self.flow, scenario=self.scenario, seed=self.seed)
+        return replace(decl, dropped=self.dropped) if self.dropped else decl
 
     def given(self, *names: str) -> list[str]:
         """Which of these the request sets, as flags."""
@@ -309,14 +312,16 @@ def execute(request: RunRequest) -> RunResult:
             return RunResult("nothing to rerun")
         request, checkpoint = found
         return _carry_out(request, partial(_resumed, checkpoint=checkpoint), (Path(source),))
-    split = _split(request, memory, workers)
+    request, graph = _lint(request)
+    split = _split(request, memory, workers, graph)
     if split is not None:
         return _carry_out(request, partial(_in_blocks, split=split))
-    graph = _lint(request)
     return _carry_out(request, partial(_in_one_piece, graph=graph))
 
 
-def _lint(request: RunRequest) -> SystemGraph:
+def _lint(request: RunRequest) -> tuple[RunRequest, SystemGraph]:
+    """The project checked before it runs, and the request with what lint left out of the parents' summaries,
+    which is said (it is in the run's log too)."""
     from .graph import describe
 
     assert request.project is not None
@@ -324,7 +329,10 @@ def _lint(request: RunRequest) -> SystemGraph:
     graph = describe(request.project, request.packages, options, flow=request.flow, scenario=request.scenario)
     if graph.problems:
         raise NotRun("lint found problems, so nothing was run:", graph.problems)
-    return graph
+    for package, names in graph.dropped.items():
+        for name, why in names.items():
+            runlog.say(f"summaries: {package}.{name}, from the project this one extends, is left out: it {why}")
+    return replace(request, dropped=graph.dropped), graph
 
 
 @dataclass
@@ -510,7 +518,7 @@ def _checkpoint(request: RunRequest) -> tuple[RunRequest, Path] | None:
     request = replace(
         request, project=project, flow=ran.get("flow"), scenario=ran.get("scenario"), seed=ran.get("seed")
     )
-    _lint(request)
+    request, _ = _lint(request)
     return request, found
 
 
@@ -577,7 +585,7 @@ def _asked(request: RunRequest) -> tuple[float | None, int | str | None]:
 ONE_PIECE = ("until", "checkpoint", "checkpoint_keep")  # what only a run in one piece does
 
 
-def _split(request: RunRequest, memory: float | None, workers: int | str | None) -> _Split | None:
+def _split(request: RunRequest, memory: float | None, workers: int | str | None, graph: SystemGraph) -> _Split | None:
     """Whether the run goes in blocks, by the memory it may use (core.budget): None to run in one piece. A run in one
     piece that fits the budget is not announced unless the budget was asked for (`--memory`, `memory:`).
     `--workers N` runs N blocks at once, in blocks even when one piece would fit; `--blocks` overrides the number of
@@ -620,7 +628,7 @@ def _split(request: RunRequest, memory: float | None, workers: int | str | None)
                 f"(about {one_piece:.1f} GB)"
             )
             return None
-    return _divide(request, decl, workers, households, budget_gb, asked is not None)
+    return _divide(request, decl, workers, households, budget_gb, asked is not None, graph)
 
 
 def _divide(
@@ -630,6 +638,7 @@ def _divide(
     households: int | None,
     budget_gb: float | None,
     asked: bool,
+    graph: SystemGraph,
 ) -> _Split | None:
     """How many blocks, and how many at once. None: the plan cannot split (or blocks would not help), so the run goes
     on in one piece."""
@@ -645,9 +654,9 @@ def _divide(
         for line in picked.lines():  # what each phase should take is a detail
             runlog.say(line, request.verbose or not line.startswith(picked.ESTIMATE))
 
-    graph = _lint(request)
     try:
-        plan = blocks.make_plan(Project(decl, request.packages, build=False, **request.options), graph)
+        project = Project(decl, request.packages, build=False, graph=graph, **request.options)
+        plan = blocks.make_plan(project, graph)
     except (SpecError, DataError, KeyError, ValueError) as exc:
         raise NotRun(str(exc)) from None
     count = request.blocks

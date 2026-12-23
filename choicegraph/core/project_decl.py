@@ -28,6 +28,7 @@ from .constants import Constants
 from .scenarios import Scenario
 from .extends import Layer
 from .extensions import package_roots
+from .summaries import leave_out
 from ..yaml_lines import at_file, key_lines
 from .inputs import InputDecl, parse_inputs
 from .runplan import DEFAULT_FLOW, RunEntry, packages_of, parse_flows
@@ -82,6 +83,8 @@ class ProjectDecl:
     step_changes: dict[str, dict[str, dict | None]] = field(default_factory=dict)
     # coefficients: of project.yaml and the projects it extends, model -> its CSVs of changed rows (core.coefficient_rows)
     changed_rows: coefficient_rows.Rows = field(default_factory=dict)
+    # a parent's summaries this run cannot work out, left out of the packages: {package: {summary: why}} (core.graph)
+    dropped: dict[str, dict[str, str]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if self.config is None:
@@ -203,10 +206,11 @@ class ProjectDecl:
         project.yaml's steps: says."""
         changes = self.step_changes.get(name)
         rows = self.coefficient_rows
-        pkg = load_package(package_roots(self.folders, name), changes, self._added(name, changes or {}))
+        own = Path(self.folders[0]) / "packages" / name
+        pkg = load_package(package_roots(self.folders, name), changes, self._added(name, changes or {}), own)
         if rows:
             pkg.changed = coefficient_rows.apply(rows, pkg)
-        return pkg
+        return leave_out(pkg, self.dropped.get(name))
 
     @property
     def coefficient_rows(self) -> coefficient_rows.Rows:

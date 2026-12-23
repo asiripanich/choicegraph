@@ -134,6 +134,91 @@ def test_summaries_and_targets_of_a_project_and_its_parent_merge_by_name():
     merged = merge_files([("child", child), ("parent", parent)])
     assert list(merged["summaries"]) == ["a", "c"]  # b: null takes the parent's away, and its target with it
     assert merged["targets"] == {"a": {"file": "mine.csv", "tolerance": 2}}
+    origins: dict = {}
+    none = merge_files([("child", {"summaries": {}}), ("parent", parent)], origins)
+    assert none == {"summaries": {}, "targets": {}} and origins == {}  # written empty: none of the parent's
+    mine = {"summaries": {}, "targets": {}}
+    assert (
+        merge_files([("child", {"summaries": {"c": {"from": "t", "stat": "count"}}, "targets": {}}), ("p", parent)])[
+            "targets"
+        ]
+        == mine["targets"]
+    )
+    assert merge_files([("child", {"summaries": None}), ("parent", parent)])["summaries"].keys() == {"a", "b"}
+
+
+def _child_without_tour_mode(city: Path, tmp_path: Path, summaries: str | None = None) -> Path:
+    """A project that extends the city and keeps its mode choice from writing tours.tour_mode, which three of the
+    city's summaries read."""
+    child = tmp_path / "child"
+    child.mkdir()
+    steps = {"travel.tour_mode": {"as": None}}  # the mode choice runs, and writes no column
+    (child / "project.yaml").write_text(yaml.safe_dump({"extends": str(city), "steps": steps}))
+    if summaries is not None:
+        (child / "packages" / "travel" / "models").mkdir(parents=True)
+        (child / "packages" / "travel" / "models" / "summaries.yaml").write_text(summaries)
+    return child
+
+
+def test_a_parents_summary_a_shorter_child_cannot_work_out_is_left_out_with_a_note(city, tmp_path, capsys):
+    child = _child_without_tour_mode(city, tmp_path)
+    g = describe(child)
+    assert g.problems == []
+    assert set(g.dropped["travel"]) == {"mode_shares", "modes_by_income", "cost_by_mode"}
+    assert any(
+        "summaries.mode_shares, from the project this one extends, is left out of this run" in n for n in g.notes
+    )
+    assert main(["run", str(child), *OPT, "-q", "--no-compile"]) == 0
+    assert "summaries: travel.mode_shares, from the project this one extends, is left out" in capsys.readouterr().out
+    run = child / "runs" / "base"
+    assert sorted(p.stem for p in (run / "outputs" / "travel" / "summaries").glob("*.csv")) == [
+        "household_income",
+        "tour_count",
+        "tour_periods",
+    ]
+    kept = yaml.safe_load((run / "config" / "packages" / "travel" / "models" / "summaries.yaml").read_text())
+    assert "mode_shares" not in kept["summaries"] and not kept.get("targets")  # its target went with it
+    assert describe(city).dropped == {}  # the parent's own summaries are its own: never left out
+
+
+def test_a_childs_own_summary_or_target_the_run_cannot_work_out_still_stops_lint(city, tmp_path):
+    child = _child_without_tour_mode(city, tmp_path, "summaries:\n  my_modes: {from: tours, share_of: tour_mode}\n")
+    assert any("summaries.my_modes: reads tours.tour_mode" in p for p in describe(child).problems)
+    (child / "packages" / "travel" / "models" / "targets").mkdir()
+    (child / "packages" / "travel" / "models" / "targets" / "m.csv").write_text("tour_mode,target\ncar,0.5\n")
+    target = "targets:\n  mode_shares: {file: targets/m.csv, tolerance: 0.1}\n"
+    (child / "packages" / "travel" / "models" / "summaries.yaml").write_text(target)
+    problems = describe(child).problems
+    assert any("targets.mode_shares: its summary, from the project this one extends, cannot be" in p for p in problems)
+
+
+def test_summaries_written_empty_take_none_of_the_parents(city, tmp_path):
+    child = _child_without_tour_mode(city, tmp_path, "summaries: {}\n")
+    g = describe(child)
+    assert g.problems == [] and g.dropped == {}
+    assert ProjectDecl.load(child).load_package("travel").summaries == {}
+
+
+def test_lint_warns_when_a_child_writes_again_a_summary_a_parents_python_summary_takes(city, tmp_path):
+    travel = city / "packages" / "travel"
+    (travel / "summaries.py").write_text("def per(tour_count):\n    return tour_count\n")
+    file = travel / "models" / "summaries.yaml"
+    raw = yaml.safe_load(file.read_text())
+    raw["summaries"]["per"] = {"python": "summaries.per", "summaries": ["tour_count"]}
+    file.write_text(yaml.safe_dump(raw))
+    assert describe(city).problems == [] and not any("writes again" in n for n in describe(city).notes)
+    child = tmp_path / "child"
+    (child / "packages" / "travel" / "models").mkdir(parents=True)
+    (child / "project.yaml").write_text(yaml.safe_dump({"extends": str(city)}))
+    (child / "packages" / "travel" / "models" / "summaries.yaml").write_text(
+        "summaries:\n  tour_count: {from: tours, stat: count, by: [purpose]}\n"
+    )
+    g = describe(child)
+    assert g.problems == []
+    assert any(
+        "summaries.per: this summary, from the project this one extends, takes tour_count, which this project's" in n
+        for n in g.notes
+    )
 
 
 def test_a_child_project_adds_a_target_to_its_parents_summary(city, tmp_path):

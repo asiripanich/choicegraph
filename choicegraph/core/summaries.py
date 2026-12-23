@@ -36,6 +36,7 @@ from . import expr as cexpr
 
 if TYPE_CHECKING:
     from .constants import Constants
+    from .decl import PackageDecl
 
 STATS = ("count", "sum", "mean", "min", "max")
 # the keys of each kind, beside description:
@@ -144,27 +145,52 @@ def whole_region(s: Summary, decl, partitioned: frozenset[str]) -> str | None:
     return None
 
 
-def merge_files(files: list) -> dict:
+def merge_files(files: list, origins: dict | None = None) -> dict:
     """A package's models/summaries.yaml files as one: {"summaries": ..., "targets": ...}. files: (path, what it
     holds) of every folder of the package that has one, nearest first. Entries merge by name, the nearest file's
     winning, and `name: null` takes away an entry of a file below (and a summary's target with it), so a project
-    adds a summary or a target without copying the file it extends."""
+    adds a summary or a target without copying the file it extends. An empty mapping, `summaries: {}`, takes away
+    every summary of the files below (and their targets); `targets: {}` every target.
+    origins: filled with (key, name) -> the files that hold the entry, from the farthest to the one that wins."""
     merged: dict = {"summaries": {}, "targets": {}}
+    found: dict = {} if origins is None else origins
     for path, raw in reversed(files):
         if not isinstance(raw, dict) or set(raw) - set(merged):
             raise SpecError(f"{path}: holds summaries: and, for the summaries that have one, targets:")
         for key in merged:
-            body = raw.get(key) or {}
+            body = raw.get(key)
+            if body == {}:  # written empty, not left out: none of the files below
+                for gone in ("summaries", "targets") if key == "summaries" else (key,):
+                    merged[gone].clear()
+                    for k in [k for k in found if k[0] == gone]:
+                        del found[k]
+            body = body or {}
             if not isinstance(body, dict):
                 raise SpecError(f"{path}: {key}: maps each name to its settings")
             for name, entry in body.items():
                 if entry is None:
                     merged[key].pop(str(name), None)
+                    found.pop((key, str(name)), None)
                     if key == "summaries":
                         merged["targets"].pop(str(name), None)
+                        found.pop(("targets", str(name)), None)
                 else:
                     merged[key][str(name)] = entry
+                    found.setdefault((key, str(name)), []).append(path)
     return merged
+
+
+def leave_out(package: "PackageDecl", names) -> "PackageDecl":
+    """The package without these summaries and their targets (core.graph finds the ones a run cannot work out)."""
+    if not names or not set(names) & set(package.summaries):
+        return package
+    from dataclasses import replace
+
+    return replace(
+        package,
+        summaries={n: s for n, s in package.summaries.items() if n not in names},
+        targets={n: t for n, t in package.targets.items() if n not in names},
+    )
 
 
 def parse_summaries(raw, where: str) -> dict[str, Summary]:

@@ -385,12 +385,17 @@ def _unite_summaries(decl, name: str, folder: Path) -> None:
         for layer in decl.chain
         if (layer.folder / "packages" / name / "models" / "summaries.yaml").is_file()
     ]
-    if len(files) < 2:
+    dropped = getattr(decl, "dropped", {}).get(name, {})  # what this run cannot work out of the parents' (core.graph)
+    if len(files) < 2 and not dropped:
         return
     united = summaries.merge_files([(f, read_yaml(f) or {}) for f in files])
+    for gone in dropped:
+        for key in ("summaries", "targets"):
+            united[key].pop(gone, None)
+    left = f"; left out, as this run cannot work them out: {', '.join(dropped)}" if dropped else ""
     text = yaml.safe_dump({k: v for k, v in united.items() if v}, sort_keys=False, width=120)
     (folder / "models" / "summaries.yaml").write_text(
-        f"# the summaries.yaml files of the project and the projects it extends, united\n{text}"
+        f"# the summaries.yaml files of the project and the projects it extends, united{left}\n{text}"
     )
 
 

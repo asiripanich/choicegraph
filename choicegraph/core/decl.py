@@ -236,6 +236,11 @@ class PackageDecl:
     description: str = ""
     summaries: dict[str, Summary] = field(default_factory=dict)  # models/summaries.yaml, by name
     targets: dict[str, Target] = field(default_factory=dict)  # its targets:, by the summary's name (core.targets)
+    # of those, the ones a project takes from the projects it extends, unchanged (summaries, targets), and its own
+    # summaries that replace one of theirs of the same name (core.graph leaves out a parent's it cannot work out)
+    inherited: frozenset[str] = frozenset()
+    inherited_targets: frozenset[str] = frozenset()
+    redefined: frozenset[str] = frozenset()
     # a coefficients file, by its path in the package -> the file read in its place (core.coefficient_rows)
     changed: dict[Path, Path] = field(default_factory=dict)
 
@@ -388,12 +393,14 @@ def load_package(
     roots: str | Path | list,
     changes: dict[str, dict | None] | None = None,
     added: dict[str, tuple[str, int | None]] | None = None,
+    own: Path | None = None,
 ) -> PackageDecl:
     """A package from one folder, or from several where the first folder that
     has a file wins (a project's files over an installed extension). A spec error
     names the file and line it points at. changes: {step label: change} from project.yaml's
     steps: (core.step_changes), which take steps out, move and add them and change their settings
-    before they are read. added: {label: (file, line)} of the project.yaml that adds a step."""
+    before they are read. added: {label: (file, line)} of the project.yaml that adds a step.
+    own: the project's own folder of the package; a summary in a file outside it is a parent's (inherited)."""
     roots = [Path(r) for r in (roots if isinstance(roots, (list, tuple)) else [roots])]
 
     def find(rel):
@@ -406,7 +413,7 @@ def load_package(
     # (core/entity_files.py), so a project adds its region's columns without repeating the extension's file
     entity_files = [r / "entities.yaml" for r in roots if (r / "entities.yaml").exists()]
     with at_file(path, *entity_files):
-        return _load_package(roots, path, find, entity_files, dict(changes or {}), added or {})
+        return _load_package(roots, path, find, entity_files, dict(changes or {}), added or {}, own)
 
 
 def _load_package(
@@ -416,6 +423,7 @@ def _load_package(
     entity_files: list[Path],
     changes: dict[str, dict | None],
     added: dict[str, tuple[str, int | None]],
+    own_folder: Path | None = None,
 ) -> PackageDecl:
     from .steps import ModelStep, PythonStep, ShippedStep  # here to avoid an import cycle
 
@@ -613,11 +621,21 @@ def _load_package(
         raise SpecError(f"{stray}: summaries.yaml belongs in the package's models/: move it to models/summaries.yaml")
     targets: dict = {}
     files = [r / "models" / "summaries.yaml" for r in roots if (r / "models" / "summaries.yaml").exists()]
+    origins: dict = {}
     if files:  # every folder's file, merged by name: a project adds a summary or a target to the extension's
         with at_file(*files):
-            merged = merge_summaries([(f, read_yaml(f) or {}) for f in files])
+            merged = merge_summaries([(f, read_yaml(f) or {}) for f in files], origins)
             summaries = parse_summaries(merged, f"{name}/models/summaries.yaml")
             targets = parse_targets(merged["targets"], summaries, find, f"{name}/models/summaries.yaml")
+
+    def mine(path: Path) -> bool:
+        return own_folder is None or path.resolve().is_relative_to(own_folder.resolve())
+
+    inherited = frozenset(n for (k, n), at in origins.items() if k == "summaries" and not mine(at[-1]))
+    inherited_targets = frozenset(n for (k, n), at in origins.items() if k == "targets" and not mine(at[-1]))
+    redefined = frozenset(
+        n for (k, n), at in origins.items() if k == "summaries" and mine(at[-1]) and not all(map(mine, at))
+    )
     return PackageDecl(
         name,
         roots,
@@ -629,6 +647,9 @@ def _load_package(
         raw.get("description", ""),
         summaries,
         targets,
+        inherited=inherited,
+        inherited_targets=inherited_targets,
+        redefined=redefined,
     )
 
 

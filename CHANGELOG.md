@@ -26,6 +26,9 @@ can change between releases, and no compatibility shims are kept.
 
 - `models/summaries.yaml` of a project and of the package or project it extends merge by name (a summary of the
   same name replaces the parent's, `name: null` removes it); a project's file no longer replaces the parent's whole.
+  `summaries: {}` takes none of the parent's. A parent's summary that the project's run cannot work out (it reads
+  a column no step of the run makes) is left out, with a note in lint and in the run's output, instead of stopping
+  lint. Lint warns when a project writes again a summary that a parent's Python summary takes.
 
 ## 0.1.0 (2026-12-22)
 

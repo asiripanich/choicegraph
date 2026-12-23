@@ -62,8 +62,23 @@ table every block holds whole, such as zones, is worked out once, in the combine
 `summaries.yaml` sits in the package's `models/`, with the specs. A project's own file adds to the one of
 the extension package or parent project it overlays, by name: a summary of a name the parent has replaces
 that one, a new name is added, and `name: null` takes the parent's away. `targets:` merges the same way, so a
-project can give a target to a summary its parent declares. `choicegraph lint` checks that each table is
-declared and that some step or declaration makes each column.
+project can give a target to a summary its parent declares.
+
+```yaml
+# a project's models/summaries.yaml
+summaries:
+  my_modes: {from: tours, share_of: tour_mode}   # added to the parent's
+  total_vmt: null                                 # the parent's, taken away
+```
+
+Write `summaries: {}` to take none of the parent's summaries (and none of their targets), and
+`targets: {}` to take none of its targets.
+
+`choicegraph lint` checks that each table is declared and that some step or declaration makes each column.
+A summary of your own that the run cannot work out stops lint. One of the parent's does not: a project that
+runs fewer steps than its parent (no trips, say) leaves out each parent summary that reads a column no step
+of its run makes, and lint and the run say which, and why. Lint also warns when your file writes again a
+summary that one of the parent's Python summaries takes, since that summary then gets your table.
 
 ## Targets
 
