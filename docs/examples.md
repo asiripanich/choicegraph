@@ -32,14 +32,17 @@ scaled up by 120 to load the sample's roads, so the run shows that the parts fit
 **How to run it.**
 
 ```console
-$ uv sync --extra aequilibrae                       # on a Mac, first: brew install libomp
+$ uv sync --extra aequilibrae
 $ B=https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data
-$ (mkdir -p examples/mtc_small/inputs && cd examples/mtc_small/inputs &&
-    curl -fsSLO $B/land_use.csv -O $B/households.csv -O $B/persons.csv -O $B/skims.omx)   # the example's data
+$ mkdir -p examples/mtc_small/inputs
+$ (cd examples/mtc_small/inputs && curl -fsSLO $B/land_use.csv -O $B/households.csv -O $B/persons.csv -O $B/skims.omx)
 $ uv run python benchmarks/aequilibrae/network.py /tmp/cache examples/mtc_small/inputs/network/links.parquet
 $ uv run python benchmarks/aequilibrae/transit.py /tmp/cache examples/mtc_small/inputs/network
 $ uv run choicegraph run examples/mtc_small --name mtc_small
 ```
+
+On a Mac, run `brew install libomp` first. The `curl` line downloads the example's data (4.7 MB), and the two scripts
+make its roads and its transit lines.
 
 **Expected output.** Three passes, about 3 minutes on a 4-core cloud machine, `done in 169.0 s: 162,011 choice
 rows, 1.01 GB peak`. `demand_change` (the share of car trips that moved) is 2.23% after pass 2, then 0.29% after
@@ -63,9 +66,11 @@ the methods.
 
 ```console
 $ uv sync --extra aequilibrae
-$ uv run python examples/mtc_region/build.py WORK --households 50000   # downloads 1.0 GB once
+$ uv run python examples/mtc_region/build.py WORK --households 50000
 $ uv run choicegraph run WORK/project --out WORK/run
 ```
+
+`WORK` is a folder of your choosing. The first `build.py` downloads 1.0 GB into it.
 
 **Expected output.** On a Mac laptop in Docker (8 cores, 30 GB) with warm kernels and skim store, the loop settles in
 four passes (4.48%, 1.11% and 0.67% of car trips moved after passes 2, 3 and 4) in 254 seconds, with a 3.5 GB
@@ -98,10 +103,11 @@ $ mkdir -p /tmp/asim_data && cd /tmp/asim_data
 $ B=https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data
 $ curl -fsSLO $B/land_use.csv && curl -fsSLO $B/households.csv && curl -fsSLO $B/persons.csv && curl -fsSLO $B/skims.omx
 $ cd -
-$ uv run choicegraph lint examples/own_code           # no data needed: the run order and what each step touches
+$ uv run choicegraph lint examples/own_code
 $ uv run choicegraph run examples/own_code --inputs /tmp/asim_data --sample 500 --out runs/own
 ```
 
+`lint` needs no data: it prints the run order and what each step touches.
 The first run builds the skim store from `skims.omx` and takes about a minute on 4 cores.
 Add `--blocks 2` to run the households in two blocks: the choices, summaries and final tables come out the same.
 
