@@ -59,7 +59,7 @@ To edit a spec or a coefficients file, use the `choicegraph-specs` skill.
      `availability:` line for those alternatives and delete the row), and mention it.
 4. **Point the inputs at the data.** `inputs:` in project.yaml names a file for each table. Put `households`, `persons`,
    `land_use` (any of `.csv` or `.parquet`) and `skims.omx` in `OUT/inputs/`, or leave them where they are and
-   write `inputs: FOLDER` in `OUT/local.yaml` (`--inputs FOLDER` for one run).
+   write `inputs_dir: FOLDER` in `OUT/local.yaml` (`--inputs-dir FOLDER` for one run).
    `choicegraph lint OUT` lists the columns the steps read that the input files lack (without data files
    it prints only the general note that N columns must come from the inputs). The page on `inputs:` is
    https://cg.amarin.dev/stable/models/inputs.html (renames, links, draws).

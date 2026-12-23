@@ -481,6 +481,14 @@ class Project:
             raise SpecError(f"{what} called {name!r}{close}; have {', '.join(have)}")
         return found[0]
 
+    def _in_run(self, name: str, asked: str) -> tuple[str, int]:
+        """The step called `name` as (package, index), which the run order has to hold. asked: who names it."""
+        pkg, step = self._step(name, models_only=False)
+        at = pkg.steps.index(step)
+        if self.plan.position(pkg.name, at) is None:
+            raise SpecError(f"{asked}: {pkg.name}.{step.label} is not in the run")
+        return pkg.name, at
+
     def _step_chunk_mb(self, step: StepDecl) -> float | None:
         """The memory budget of a step, in MB: its own chunk_mb, else the project's (None: unlimited)."""
         return step.options.get("chunk_mb", self.decl.chunk_mb)
@@ -611,7 +619,7 @@ class Project:
         self, folder: str | Path, steps: str | list[str] | tuple[str, ...] = "all", keep: str = "all"
     ) -> "Project":
         """Save a checkpoint into folder after each step wanted as the run goes: "all", or the
-        labels of some steps. Each is a folder choicegraph.resume reads, and a table the step did
+        names of some steps. Each is a folder choicegraph.resume reads, and a table the step did
         not replace is linked to the checkpoint before's file, not written again (core.checkpoints).
         keep="latest" leaves only the newest folder. "none" stops checkpointing."""
         spec = parse_checkpoint(
@@ -631,8 +639,8 @@ class Project:
 
         save: also write the project as it stands to this folder (Project.save), so that
         choicegraph.load(folder).model(name) later calls the model as it stood: a checkpoint."""
-        pkg, step = self._step(name, models_only=False)
-        return self._run_until_at(pkg, pkg.steps.index(step), mode, save)
+        package, at = self._in_run(name, "run_until")
+        return self._run_until_at(self.declarations.packages[package], at, mode, save)
 
     def _run_until_at(
         self, pkg: PackageDecl, at: int, mode: str = "micro", save: str | Path | None = None
@@ -1426,8 +1434,8 @@ def open(  # noqa: A001
     flow: str | None = None,
     seed: int | None = None,
     sample: int | str | Path | list[int] | None = None,
-    inputs: str | Path | None = None,
-    skims: str | Path | None = None,
+    inputs_dir: str | Path | None = None,
+    skims_dir: str | Path | None = None,
     run_dir: str | Path | None = None,
     options: dict[str, Any] | None = None,
 ) -> Project:
@@ -1438,12 +1446,12 @@ def open(  # noqa: A001
     flow: which flow of run: to take, as `run --flow` does.
     seed: the seed of the random draws, instead of project.yaml's.
     sample: the households to use, as `run --sample` takes them: a number, a share ("10%"), ids or a file of ids.
-    inputs, skims: the folder of the input files and of the skim stores.
+    inputs_dir, skims_dir: the folder of the input files and of the skim stores.
     options: the project's own options, as `run --option` gives them; one the project does not take is an error.
     run_dir: where the steps write their files as they run. Left out, that is a temporary folder: nothing is written to
     the project until `save`, and runs/base stays the run it was."""
     decl = ProjectDecl.load(project, flow=flow, scenario=scenario, seed=seed)
-    opened = Project(decl, packages, given_options(options, sample, inputs, skims), run_dir=run_dir)
+    opened = Project(decl, packages, given_options(options, sample, inputs_dir, skims_dir), run_dir=run_dir)
     if run_dir is None:
         opened._write_to_scratch(Path(tempfile.mkdtemp(prefix="choicegraph-open-")))
     return opened

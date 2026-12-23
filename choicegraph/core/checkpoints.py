@@ -17,7 +17,7 @@ A checkpoint is not made inside a loop, nor once a loop has averaged matrices
 run (that is the finished run). checkpoint.json in each folder says what the step wrote and
 what it linked.
 
-project.yaml:   save: {checkpoints: all}          # or none, or [tour_mode, accessibility]
+project.yaml:   save: {checkpoints: all}          # or none, or [tour_mode, travel.accessibility]
                 save: {checkpoints: {steps: all, keep: latest}}
 """
 
@@ -30,6 +30,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from .._near import near
 from ..spec import SpecError
 from .layout import Layout
 
@@ -41,7 +42,7 @@ KEEP = ("all", "latest")
 
 @dataclass(frozen=True)
 class Checkpoint:
-    """What a run checkpoints: the steps (none, all, or labels) and how many folders are kept."""
+    """What a run checkpoints: the steps (none, all, or their names) and how many folders are kept."""
 
     steps: str | tuple[str, ...] = "none"
     keep: str = "all"
@@ -50,8 +51,10 @@ class Checkpoint:
     def on(self) -> bool:
         return self.steps != "none"
 
-    def wants(self, label: str) -> bool:
-        return self.steps == "all" or (self.steps != "none" and label in self.steps)
+    @property
+    def names(self) -> tuple[str, ...]:
+        """The steps it names, as they were written; all and none name no step."""
+        return self.steps if isinstance(self.steps, tuple) else ()
 
 
 def parse(raw: object, where: str) -> Checkpoint:
@@ -116,6 +119,7 @@ class Writer:
         if not project._save_state:
             raise SpecError("checkpoints need the tables and the choices, so not save: {state: false}")
         self.project, self.root, self.spec = project, Path(root), spec
+        self.steps = {project._in_run(name, "checkpoint") for name in spec.names}  # (package, index); none: every step
         self.reuse = Reuse()
         self.made: list[Path] = []
         self.seq = 0
@@ -131,7 +135,7 @@ class Writer:
         done = at + 1
         plan = project.plan
         label = project.declarations.packages[pkg].steps[index].label
-        if not self.spec.wants(label):
+        if self.steps and (pkg, index) not in self.steps:
             return None
         if done == len(plan):
             return None  # the run is over: that is the finished run, saved as the run is
@@ -185,8 +189,8 @@ def find(folder: str | Path, step: str | None = None) -> Path:
         raise SpecError(f"{folder} has no checkpoints; run with --checkpoint, or save one with --until")
     if step is None:
         return found[-1][0]
-    hits = [(f, m) for f, m in found if m["step"] == step]
+    hits = [(f, m) for f, m in found if step in (m["step"], f"{m['package']}.{m['step']}")]
     if not hits:
-        have = ", ".join(sorted({m["step"] for _, m in found}))
-        raise SpecError(f"{folder} has no checkpoint after {step!r}; it has {have}")
+        have = list(dict.fromkeys(m["step"] for _, m in found))
+        raise SpecError(f"{folder} has no checkpoint after {step!r}{near(step, have)}; it has {', '.join(have)}")
     return hits[-1][0]

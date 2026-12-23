@@ -39,7 +39,7 @@ def test_a_run_from_python_raises_what_stopped_it(tmp_path, capsys):
     steps.write_text(steps.read_text() + "\n\ndef accessibility(step):\n    {}['zone']\n")
     with pytest.raises(KeyError, match="zone"):
         choicegraph.run(city, compile=False, options={"households": 60})
-    assert "FAILED in step" in capsys.readouterr().out
+    assert "FAILED in step" in capsys.readouterr().err
     assert json.loads((city / "runs" / "base" / "run.json").read_text())["status"] == "failed"
 
 

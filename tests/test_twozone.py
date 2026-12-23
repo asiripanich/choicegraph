@@ -201,7 +201,7 @@ def test_the_return_leg_reads_the_other_direction(two, copied):
 def test_the_catalog_lays_versions_over_the_large_zones(folders, tmp_path):
     large, small = folders
     spec = parse_catalog({"store": "large", "small_zones": "small"}, "p")
-    cat = build_catalog(spec, tmp_path, {"skims": str(large.parent)})
+    cat = build_catalog(spec, tmp_path, {"skims_dir": str(large.parent)})
     before = cat.current()
     assert isinstance(before, TwoZoneSkims) and before.whole.zone_ids.tolist() == LARGE.tolist()
     assert cat.record()["digest"] == f"{store_digest(large)}+{store_digest(small)}"

@@ -23,7 +23,7 @@ FINAL = ("final_households", "final_persons", "final_tours", "final_trips")
 
 
 def _run(project: Path, data: Path, *args: str) -> None:
-    assert cli(["run", str(project), "--inputs", str(data), "--no-compile", *args]) in (0, None)
+    assert cli(["run", str(project), "--inputs-dir", str(data), "--no-compile", *args]) in (0, None)
 
 
 def _final(project: Path, name: str) -> pl.DataFrame:

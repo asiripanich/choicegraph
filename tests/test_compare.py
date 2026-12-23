@@ -232,7 +232,7 @@ def test_seeds_run_the_base_and_a_scenario_and_compare_gives_the_range(tmp_path,
         44,
     ]
 
-    assert main(["runs", str(proj)]) == 0
+    assert main(["list", str(proj)]) == 0
     assert "3 seeds finished" in capsys.readouterr().out
     made = (base / "seeds.json").read_bytes()
     assert (
@@ -314,5 +314,5 @@ def test_seeds_goes_with_a_saved_run_and_a_known_project(city, capsys):
         (["--seeds", "2", "--no-save"], "cannot go with --no-save"),
         (["--seeds", "2", "--out", "x"], "--out cannot go with --seeds"),
     ):
-        assert main(["run", str(city), *flags]) == 1
-        assert said in capsys.readouterr().out
+        assert main(["run", str(city), *flags]) == 2
+        assert said in capsys.readouterr().err

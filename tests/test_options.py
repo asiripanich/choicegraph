@@ -45,9 +45,9 @@ def test_run_refuses_a_misspelt_option_and_leaves_the_base_run_alone(city, capsy
     base.mkdir(parents=True)
     (base / "run.json").write_text("{}")
     for more in ([], ["--blocks", "2"]):
-        assert cli.main(["run", str(city), "--no-compile", "--option", "household=50", *more]) == 1
+        assert cli.main(["run", str(city), "--no-compile", "--option", "household=50", *more]) == 2
         assert (
-            "option 'household': the project has no such option; did you mean 'households'?" in capsys.readouterr().out
+            "option 'household': the project has no such option; did you mean 'households'?" in capsys.readouterr().err
         )
         assert (base / "run.json").read_text() == "{}"
 
@@ -74,7 +74,7 @@ def test_a_starter_takes_its_options_the_names_in_braces_and_every_projects_opti
     path = mtc / "project.yaml"
     path.write_text(path.read_text().replace("file: land_use", "file: '{plan}'"))
     decl = ProjectDecl.load(mtc)
-    assert {"sample", "inputs", "skims", "plan", *options.RUN_OPTIONS} <= options.taken(decl)
+    assert {"sample", "inputs_dir", "skims_dir", "plan", *options.RUN_OPTIONS} <= options.taken(decl)
     assert not options.problems(["save.reasons", "kernels", "plan"], decl)
     assert options.problems(["sampel"], decl)[0].endswith("did you mean 'sample'?")
 

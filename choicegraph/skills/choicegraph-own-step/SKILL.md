@@ -25,7 +25,7 @@ Read a reference page when you need its rules, not all of them first:
    extension kind or step (a pip package) only for code that several projects share or a choice that a
    spec alone cannot run. Most of what an ActivitySim `extensions/` folder holds is the first or second.
 2. **Find the names to read and write.** `choicegraph tables PROJECT` lists every table and column;
-   `choicegraph trace PROJECT tours.cars` says where a column comes from and who uses it. Never
+   `choicegraph trace tours.cars PROJECT` says where a column comes from and who uses it. Never
    invent a column.
 3. **Write the function** in `packages/NAME/steps.py` (a new package folder, or a file in an existing
    one), say what it `reads:` and `writes:` in `packages/NAME/models/STEP.yaml`, and list STEP in

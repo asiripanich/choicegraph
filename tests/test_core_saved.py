@@ -96,7 +96,7 @@ def test_steps_after_a_model_that_wrote_what_it_reads_are_named(loop, tmp_path):
     pkg.write_text(pkg.read_text() + "  - python: steps.noop\n    reads: []\n    writes: [persons.age]\n")
     cg = choicegraph.open(loop, options={"households": 60})
     cg.simulate()
-    with pytest.warns(UserWarning, match=r"persons\.age \(written by travel:\w+\)"):
+    with pytest.warns(UserWarning, match=r"persons\.age \(written by travel\.\w+\)"):
         m = cg.model("tour_mode")
         assert m.choosers.height > 0  # the warning comes with the first read of the tables
     assert len(m.warnings) == 1

@@ -28,7 +28,7 @@ Read a reference page when you need its rules, not all of them first:
    project's `packages/NAME/models/`, where they replace the parent's, and says how many other models read them. Leave
    the other files the spec names (its sample, its alternatives) with the parent. Never edit a file of the installed package.
 2. **Find the columns a term can read.** `choicegraph tables PROJECT` lists every table with its
-   columns, units, codes and links. `choicegraph trace PROJECT tours.cars` says where a column comes
+   columns, units, codes and links. `choicegraph trace tours.cars PROJECT` says where a column comes
    from and which steps use it. Never invent a column name: a name that no table has stops `lint`. A
    skim name (`od.X`) is checked too, once the skim store is there (the first run makes it); until then `lint` says in a
    note that skim names were not checked. The chooser's own columns are `chooser.X`; a column of a table it links to takes the link's name, as

@@ -77,11 +77,11 @@ def test_a_step_context_knows_the_loop_that_runs_it(tmp_path):
 def test_the_saved_plan_names_steps_by_label_and_loops_by_name(tmp_path):
     cg = choicegraph.open(copy_loop(tmp_path / "loop"), options={"households": 20})
     saved = runplan.saved(cg.declarations, cg.plan)
-    assert saved["steps"] == ["travel:make_tours", "travel:tour_mode", "travel:od_matrices.demand", "travel:assign"]
+    assert saved["steps"] == ["travel.make_tours", "travel.tour_mode", "travel.od_matrices.demand", "travel.assign"]
     assert len(saved["stages"]) == 4
     (loop,) = saved["loops"].values()
     assert saved["loops"] == {"demand_supply": loop}
-    assert (loop["first"], loop["last"], loop["max_iterations"]) == ("travel:tour_mode", "travel:assign", 12)
+    assert (loop["first"], loop["last"], loop["max_iterations"]) == ("travel.tour_mode", "travel.assign", 12)
 
 
 def _loop(first, last, n=5):
@@ -89,26 +89,26 @@ def _loop(first, last, n=5):
 
 
 def test_compare_says_which_step_differs_and_ignores_what_comes_after_the_stop():
-    was = {"steps": ["p:a", "p:b", "p:c"], "loops": {"l": _loop("p:b", "p:c")}}
-    same = {"steps": ["p:a", "p:b", "p:c"], "loops": {"l": _loop("p:b", "p:c")}}
+    was = {"steps": ["p.a", "p.b", "p.c"], "loops": {"l": _loop("p.b", "p.c")}}
+    same = {"steps": ["p.a", "p.b", "p.c"], "loops": {"l": _loop("p.b", "p.c")}}
     assert runplan.compare(was, same, 3) is None
-    moved = {"steps": ["p:a", "p:x", "p:c"], "loops": {}}
+    moved = {"steps": ["p.a", "p.x", "p.c"], "loops": {}}
     assert runplan.compare(was, moved, 2) == "step 2 was p.b and is p.x"
     assert runplan.compare(was, moved, 1) is None  # after the stop, steps may change
     assert (
-        runplan.compare(was, {"steps": ["p:a"], "loops": {}}, 2)
+        runplan.compare(was, {"steps": ["p.a"], "loops": {}}, 2)
         == "the run now has 1 steps before it, not 2 (p.b is gone)"
     )
-    assert runplan.compare(was, {**same, "loops": {"l": _loop("p:b", "p:b")}}, 3) == "loop l changed"
-    assert runplan.compare(was, {**same, "loops": {"l": _loop("p:b", "p:c", 9)}}, 3) == "loop l changed"
+    assert runplan.compare(was, {**same, "loops": {"l": _loop("p.b", "p.b")}}, 3) == "loop l changed"
+    assert runplan.compare(was, {**same, "loops": {"l": _loop("p.b", "p.c", 9)}}, 3) == "loop l changed"
 
 
 def test_the_first_change_is_where_the_saved_and_live_plans_part():
-    was = {"steps": ["p:a", "p:b", "p:c"], "loops": {"l": _loop("p:b", "p:c")}}
+    was = {"steps": ["p.a", "p.b", "p.c"], "loops": {"l": _loop("p.b", "p.c")}}
     assert runplan.first_change(was, was) is None
-    assert runplan.first_change(was, {"steps": ["p:a", "p:x", "p:c"], "loops": {}}) == 1
-    assert runplan.first_change(was, {**was, "loops": {"l": _loop("p:b", "p:c", 9)}}) == 1  # a loop's settings
-    assert runplan.first_change(was, {**was, "steps": ["p:a", "p:b", "p:c", "p:d"]}) is None  # a step added after
+    assert runplan.first_change(was, {"steps": ["p.a", "p.x", "p.c"], "loops": {}}) == 1
+    assert runplan.first_change(was, {**was, "loops": {"l": _loop("p.b", "p.c", 9)}}) == 1  # a loop's settings
+    assert runplan.first_change(was, {**was, "steps": ["p.a", "p.b", "p.c", "p.d"]}) is None  # a step added after
 
 
 def test_two_steps_of_a_package_may_not_share_a_label(tmp_path):

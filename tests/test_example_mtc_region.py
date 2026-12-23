@@ -44,7 +44,10 @@ def test_project_reads_the_given_folders_and_scales_the_trips(tmp_path):
     assert top["name"] == "mtc_region" and top["save"] == {"reasons": "none"}
     assert top["extends"] == str(ROOT / "examples" / "mtc_small")
     here = yaml.safe_load((project / "local.yaml").read_text())
-    assert here == {"inputs": str(tmp_path / "data"), "skims": str(tmp_path)}  # skims.omx's store is skims/ there
+    assert here == {
+        "inputs_dir": str(tmp_path / "data"),
+        "skims_dir": str(tmp_path),
+    }  # skims.omx's store is skims/ there
     files = {name: entry["file"] for name, entry in top["inputs"].items()}
     assert files == {n: str(tmp_path / f"{n}.parquet") for n in ("links", "transit_segments", "walk_links")}
     assert top["steps"]["aequilibrae.assign"]["with"]["scale"] == 57.5

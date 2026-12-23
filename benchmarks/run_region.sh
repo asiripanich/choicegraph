@@ -170,8 +170,10 @@ tree_of() { [ "$1" = old ] && echo "$WT_OLD" || echo "$WT_NEW"; }
 data_of() { [ "$1" = old ] && echo "$DATA_OLD_DIR" || echo "$DATA_NEW_DIR"; }
 skims_of() { [ "$1" = old ] && echo "$SK_OLD" || echo "$SK_NEW"; }
 
-flags_of() {  # flags_of SIDE: where the data is, one word a line; a ref from before --inputs and --skims takes options
-  if grep -q '"--inputs"' "$(tree_of "$1")/choicegraph/cli.py"; then
+flags_of() {  # flags_of SIDE: where the data is, one word a line; an older ref has other flags, or takes options
+  if grep -q '"--inputs-dir"' "$(tree_of "$1")/choicegraph/cli.py"; then
+    printf '%s\n' --inputs-dir "$(data_of "$1")" --skims-dir "$(dirname "$(skims_of "$1")")"
+  elif grep -q '"--inputs"' "$(tree_of "$1")/choicegraph/cli.py"; then
     printf '%s\n' --inputs "$(data_of "$1")" --skims "$(dirname "$(skims_of "$1")")"
   else
     printf '%s\n' --option "data_dir=$(data_of "$1")" --option "skim_store=$(skims_of "$1")"

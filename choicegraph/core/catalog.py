@@ -9,8 +9,8 @@ project.yaml's `skims:` names one skim store (a run is one year, so there is one
 With zones at two levels (docs/two-zone.md), store: holds the skims between large zones
 and small_zones: the folder with the small zones and the skims between pairs of them.
 
-Files are looked up in the project's inputs/ folder, or in the one that `inputs:` in local.yaml or --inputs
-names. Stores are there too, unless `skims:` in local.yaml or --skims names another folder for them (a
+Files are looked up in the project's inputs/ folder, or in the one that `inputs_dir:` in local.yaml or --inputs-dir
+names. Stores are there too, unless `skims_dir:` in local.yaml or --skims-dir names another folder for them (a
 fast disk). The store is opened once, when a model first needs it, and never edited. A run that starts
 after its OMX files have changed converts them again.
 
@@ -287,12 +287,12 @@ def _entry(entry, where: str) -> Entry:
 
 
 def inputs_folder(root: Path, options: dict) -> Path:
-    """The folder of the project's input files: --inputs, else local.yaml's inputs:, else inputs/ in the project."""
+    """The folder of the project's input files: --inputs-dir, else local.yaml's inputs_dir:, else inputs/ in the project."""
     return Path(root) / Path(str(options.get(INPUTS_OPTION) or "inputs")).expanduser()
 
 
 def skims_folder(root: Path, options: dict) -> Path:
-    """The folder the skim stores are in: --skims, else local.yaml's skims:, else the inputs folder."""
+    """The folder the skim stores are in: --skims-dir, else local.yaml's skims_dir:, else the inputs folder."""
     named = options.get(SKIMS_OPTION)
     return Path(root) / Path(str(named)).expanduser() if named else inputs_folder(root, options)
 

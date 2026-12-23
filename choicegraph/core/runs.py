@@ -133,7 +133,7 @@ def list_runs(root: str | Path) -> list[dict]:
 
 
 def format_runs(rows: list[dict]) -> str:
-    """The table `choicegraph runs` prints."""
+    """The table `choicegraph list` prints."""
 
     def size(n: int) -> str:
         x = float(n)

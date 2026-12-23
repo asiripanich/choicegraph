@@ -26,8 +26,10 @@ def test_run_and_open_take_the_seed_the_sample_and_the_folders_by_name(tmp_path,
     assert json.loads((done.folder / "run.json").read_text())["seed"] == 7
     assert done.load().packages == ["travel"]
     monkeypatch.chdir(tmp_path)  # a folder is found from where Python is, as the command finds it
-    project = choicegraph.open("city", seed=7, options={"households": 30}, inputs="data", run_dir=tmp_path / "files")
-    assert project.options["inputs"] == str(tmp_path / "data") and project.run_dir == tmp_path / "files"
+    project = choicegraph.open(
+        "city", seed=7, options={"households": 30}, inputs_dir="data", run_dir=tmp_path / "files"
+    )
+    assert project.options["inputs_dir"] == str(tmp_path / "data") and project.run_dir == tmp_path / "files"
     assert project.streams.seed == 7
     with pytest.raises(SpecError, match="sample is given twice"):
         choicegraph.open("city", sample=5, options={"sample": 6})
