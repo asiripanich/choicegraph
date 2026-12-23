@@ -20,7 +20,7 @@ from . import interrupt, runlog
 from .runplan import LoopEntry
 
 if TYPE_CHECKING:
-    from . import blocks, budget
+    from . import blocks, budget, runs
     from .board import Board
     from .graph import SystemGraph
     from .project import Project
@@ -100,10 +100,10 @@ def run_each(args) -> int:
             if problems:
                 print("lint found problems, so nothing was run:", *problems, sep="\n  - ")
                 return 1
-        for n in names if args.seeds is not None else []:
-            note = runs.prepare(folders[n])
-            if note:
-                print(note, flush=True)
+        replaced = {n: runs.prepare(folders[n]) for n in names if args.seeds is not None}
+        for old in replaced.values():
+            if old is not None:
+                print(old.note, flush=True)
     except SpecError as exc:
         print(f"stopped: {exc}")
         return 1
@@ -133,7 +133,9 @@ def run_each(args) -> int:
         for record in records.values():
             if "pid" in record.meta:
                 record.end("stopped")
+        _settle_seeds(replaced)
         raise
+    _settle_seeds(replaced)
     print(f"== {len(todo_runs)} runs in {time.perf_counter() - t:.0f} s:")
     for run in todo_runs:
         ok = "finished" if run.code == 0 else f"failed (exit code {run.code})"
@@ -146,6 +148,23 @@ def run_each(args) -> int:
                 f"{base} was not run with these seeds; choicegraph compare needs it: run the same --seeds without --scenario"
             )
     return 0 if all(run.code == 0 for run in todo_runs) else 1
+
+
+def _settle_seeds(replaced: dict[str | None, runs.Replaced | None]) -> None:
+    """`Saved.end`, for the runs of several seeds that the new ones replace."""
+    from . import seeds
+
+    for old in replaced.values():
+        if old is None:
+            continue
+        ended = seeds.run_metas(old.folder).values()
+        if all(m.get("no_step") for m in ended):
+            old.put_back()
+            print(f"no step ran, so {old.folder} is left as it was")
+        elif seeds.read(old.folder)["status"] == "finished":
+            old.delete()
+        elif said := old.after_a_failure():
+            print(said)
 
 
 def _machine(args, decls: list):
@@ -439,7 +458,7 @@ def _walk(request: RunRequest, project: Project, saved: Saved, mode: str, go: Ca
         contextlib.nullcontext() if request.quiet or board.live else rows_to(runlog.terminal()),
         contextlib.nullcontext() if saved.log is None else rows_to(saved.log),  # -q too
         board if board.live else contextlib.nullcontext(),
-        working(None, board.tell_alone, loop_pass=board.loop_pass) if board.live else contextlib.nullcontext(),
+        working(None, board.tell_alone, loop_pass=board.loop_pass),
     ):
         go()
     peak = memory().peak
@@ -821,6 +840,8 @@ class Saved:
         self.quiet, self.verbose, self.heartbeat = request.quiet, request.verbose, heartbeat(request, decl)
         self.checkpoint = bool(request.until)  # --until saves a checkpoint, which is read against the live project
         self.record: runs.Record | None = None
+        self.replaced: runs.Replaced | None = None  # the run that was in the folder, until this one ends
+        self._board: Board | None = None
         self.log: TextIO | None = None  # run.log, while the run goes
         self._logging: contextlib.AbstractContextManager | None = None
         self._t = time.perf_counter()
@@ -830,7 +851,7 @@ class Saved:
         return time.perf_counter() - self._t
 
     def begin(self) -> None:
-        """Clear the run this one replaces, say so, and write run.json as running. run.log keeps what
+        """Set the run this one replaces aside, say so, and write run.json as running. run.log keeps what
         is printed from here (core.runlog)."""
         from . import runs
 
@@ -838,9 +859,9 @@ class Saved:
             return
         say_local(self.root)
         say_extends(self.decl, lambda line: runlog.say(line, self.verbose))
-        note = runs.prepare(self.folder, protect=self.protect)
-        if note:
-            print(note, flush=True)
+        self.replaced = runs.prepare(self.folder, protect=self.protect)
+        if self.replaced is not None:
+            print(self.replaced.note, flush=True)
         self.record = runs.Record.start(self.folder, self.root, self.name, self.seed)
         if not self.checkpoint:  # what the run is made from, kept before anything can fail
             runs.write_config(self.decl, self.folder)
@@ -852,7 +873,7 @@ class Saved:
         from .board import Board
         from .screen import wanted
 
-        return Board(
+        self._board = Board(
             show=not self.quiet,
             verbose=self.verbose,
             every=self.heartbeat,
@@ -862,11 +883,35 @@ class Saved:
             budget=budget,
             ahead=ahead,
         )
+        return self._board
+
+    @property
+    def began(self) -> bool:
+        """Whether a step has started."""
+        return self._board is not None and self._board.began
 
     def end(self, status: str, message: str | None = None, peak: float | None = None) -> None:
-        if self.record is not None:
-            self.record.end(status, message, peak)
-            self.record = None
+        """Write how the run ended, and settle the run it was to replace: deleted when this one finished, back in its
+        place when no step of this one started, and else kept beside it."""
+        if self.record is None:
+            return
+        failed = status in ("failed", "stopped")
+        self.record.end(status, message, peak, no_step=failed and not self.began)
+        self.record = None
+        replaced, self.replaced = self.replaced, None
+        if replaced is None:
+            return
+        if not failed:
+            replaced.delete()
+        elif self.began:
+            said = replaced.after_a_failure()
+            if said:
+                print(said, flush=True)
+        else:
+            print(f"no step ran, so {replaced.folder} is left as it was", flush=True)
+            self.close()  # run.log goes with the folder
+            replaced.put_back()
+            self.folder = None  # it holds another run
 
     def over(self, exc: BaseException) -> None:
         """An error ended the run: say it and keep it. Ctrl-C and an exit go on, raised."""
@@ -884,7 +929,8 @@ class Saved:
 
         print(failure.report(exc, self.root), flush=True)
         trace, offered = failure.trace(exc), not failure.of(exc).expected
-        if self.log is not None and self.folder is not None:
+        kept = self.replaced is None or self.began  # run.log, which `end` deletes when it puts the replaced run back
+        if self.log is not None and self.folder is not None and kept:
             if offered:
                 print(f"full traceback: {self.folder / runlog.FILE}", flush=True)
             self.log.write(trace)

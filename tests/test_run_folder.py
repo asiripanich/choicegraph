@@ -52,6 +52,33 @@ def test_a_name_keeps_runs_side_by_side_and_a_rerun_replaces_its_own(city, capsy
     assert meta(city / "runs" / "second")["name"] == "second"
 
 
+@pytest.mark.parametrize("wrong", [["--option", "households=abc"], ["--until", "no_such_step"]], ids=lambda w: w[1])
+def test_a_run_that_stops_before_its_first_step_leaves_the_last_one_as_it_was(city, capsys, wrong):
+    base = city / "runs" / "base"
+    assert main(["run", str(city), *OPT]) == 0
+    made = {f.relative_to(base): f.stat().st_mtime_ns for f in base.rglob("*") if f.is_file()}
+    assert main(["run", str(city), *OPT, *wrong]) == 1
+    assert f"no step ran, so {base} is left as it was" in capsys.readouterr().out
+    assert {f.relative_to(base): f.stat().st_mtime_ns for f in base.rglob("*") if f.is_file()} == made
+    assert [p.name for p in base.parent.iterdir()] == ["base"]
+
+
+def test_a_run_that_fails_later_keeps_the_last_finished_one_until_one_finishes(city, capsys):
+    base, before = city / "runs" / "base", city / "runs" / "base.before"
+    assert main(["run", str(city), *OPT]) == 0
+    spec = city / "packages" / "travel" / "models" / "tour_mode.yaml"
+    good = spec.read_text()
+    spec.write_text(good.replace("\n\navailability:", "\n  - 0 * od.dist / (0 * od.dist)\n\navailability:"))
+    for _ in range(2):  # the second time, the run that failed goes and the finished one stays
+        assert main(["run", str(city), *OPT]) == 1
+        assert f"kept in {before} until a run of base finishes" in capsys.readouterr().out
+        assert meta(base)["status"] == "failed" and meta(before)["status"] == "finished"
+    assert choicegraph.load(before).log.count() > 0
+    spec.write_text(good)
+    assert main(["run", str(city), *OPT]) == 0
+    assert meta(base)["status"] == "finished" and not before.exists()
+
+
 def test_only_a_saved_run_is_cleared_and_not_one_still_running(city, capsys):
     out = city / "mine"
     out.mkdir()

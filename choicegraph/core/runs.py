@@ -283,9 +283,9 @@ class Record:
     def _write(self) -> None:
         (self.folder / "run.json").write_text(json.dumps(self.meta, indent=1, default=str))
 
-    def end(self, status: str, message: str | None = None, peak: float | None = None) -> None:
+    def end(self, status: str, message: str | None = None, peak: float | None = None, no_step: bool = False) -> None:
         """Mark the run finished, failed (with the message) or stopped, keeping what run.json holds
-        (project.save has written the rest by now when the run finished)."""
+        (project.save has written the rest by now when the run finished). no_step: it stopped before its first step."""
         try:
             current = read(self.folder)
         except SpecError:  # the folder was cleared under us; say nothing more
@@ -295,6 +295,8 @@ class Record:
         meta.pop("pid", None)
         if message:
             meta["message"] = message
+        if no_step:
+            meta["no_step"] = True
         if peak is not None:
             meta["peak_gb"] = round(peak / 1e9, 3)
         self.meta = meta
@@ -378,13 +380,67 @@ def _unite_entities(decl, name: str, folder: Path) -> None:
 
 
 # --------------------------------------------------------------------------- replacing a run
-def prepare(folder: str | Path, *, protect: tuple[Path, ...] = ()) -> str | None:
+BEFORE = ".before"  # runs/base.before: the run that a run of base replaces, until that one finishes
+
+
+class Replaced:
+    """The run a new one replaces, set aside until the new one finishes: deleted then, put back when the new one stops
+    before its first step (a mistyped option), and kept beside it when it stops later."""
+
+    def __init__(self, folder: Path, kept: Path, note: str, finished: bool):
+        self.folder, self.kept, self.note, self.finished = folder, kept, note, finished
+
+    def delete(self) -> None:
+        shutil.rmtree(self.kept)
+
+    def put_back(self) -> None:
+        shutil.rmtree(self.folder, ignore_errors=True)
+        self.kept.rename(self.folder)
+
+    def after_a_failure(self) -> str:
+        """Keep the run beside the one that failed, if it had finished, and say where it is."""
+        if not self.finished:  # another run that failed
+            self.delete()
+            return ""
+        return f"the run it was to replace is kept in {self.kept} until a run of {self.folder.name} finishes"
+
+
+def prepare(folder: str | Path, *, protect: tuple[Path, ...] = ()) -> Replaced | None:
     """Make `folder` ready for a run to be written into it. A folder that does not exist, or is empty,
-    is left as it is. A folder that holds a run.json (or seeds.json) is a run: it is cleared, and
-    the message that says so (with the date it was made) comes back. A run still being written (its
-    process is alive) is refused, and so is any other folder that holds files. `protect` are folders
-    the new run reads from (a checkpoint it carries on from), which must not be inside the one cleared."""
+    is left as it is (None). A folder that holds a run.json (or seeds.json) is a run: it is set aside as
+    NAME.before, and what comes back says so (with the date it was made) and settles it when the new run ends. A run
+    still being written (its process is alive) is refused, and so is any other folder that holds files. `protect` are
+    folders the new run reads from (a checkpoint it carries on from), which must not be inside the one replaced."""
     folder = Path(folder)
+    meta = _replaceable(folder, protect)
+    if meta is None:
+        return None
+    kept = folder.with_name(folder.name + BEFORE)
+    before = _replaceable(kept, protect)
+    finished = _finished(meta)
+    if before is not None and _finished(before) and not finished:
+        finished = (
+            True  # the last run of this name failed or was stopped: the finished one before it stays the one kept
+        )
+        shutil.rmtree(folder)
+    else:
+        if before is not None:
+            shutil.rmtree(kept)
+        folder.rename(kept)
+    when = (meta.get("started") or "")[:16].replace("T", " ")
+    state = meta.get("status") or "unfinished"
+    if "seeds" in meta:
+        state = f"{len(meta['seeds'])} seeds, {state}"
+    note = f"replacing the run in {folder}" + (f" from {when}" if when else "") + f" ({state})"
+    return Replaced(folder, kept, note, finished)
+
+
+def _finished(meta: dict) -> bool:
+    return meta.get("status") in ("finished", "checkpoint")
+
+
+def _replaceable(folder: Path, protect: tuple[Path, ...]) -> dict | None:
+    """The run.json (or seeds.json) of a folder that a new run may replace; None when there is nothing in the way."""
     if not folder.exists():
         return None
     if not folder.is_dir():
@@ -413,9 +469,4 @@ def prepare(folder: str | Path, *, protect: tuple[Path, ...] = ()) -> str | None
                 f"{folder} holds {p}, which this run carries on from, so it cannot replace it: "
                 "give the new run another --name (or --out)"
             )
-    shutil.rmtree(folder)
-    when = (meta.get("started") or "")[:16].replace("T", " ")
-    state = meta.get("status") or "unfinished"
-    if "seeds" in meta:
-        state = f"{len(meta['seeds'])} seeds, {state}"
-    return f"replacing the run in {folder}" + (f" from {when}" if when else "") + f" ({state})"
+    return meta

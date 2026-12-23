@@ -215,6 +215,12 @@ def test_seeds_run_the_base_and_a_scenario_and_compare_gives_the_range(tmp_path,
 
     assert main(["runs", str(proj)]) == 0
     assert "3 seeds finished" in capsys.readouterr().out
+    made = (base / "seeds.json").read_bytes()
+    assert (
+        main(["run", str(proj), "--seeds", "2", *OPT[2:], "--option", "households=abc"]) == 1
+    )  # no seed starts a step
+    assert f"no step ran, so {base} is left as it was" in capsys.readouterr().out
+    assert (base / "seeds.json").read_bytes() == made and not (proj / "runs" / "base.before").exists()
     assert main(["compare", "same/seed_43", str(proj)]) == 0  # one seed, beside the base's run of that seed
     assert capsys.readouterr().out.startswith("same/seed_43 beside base/seed_43")
     assert main(["status", "same", str(proj)]) == 2
