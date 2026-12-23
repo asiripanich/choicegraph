@@ -2,10 +2,10 @@
 
 # Calibration
 
-`choicegraph calibrate` moves the coefficients you name until the [summaries](https://cg.amarin.dev/models/summaries.html) you name meet
+`choicegraph calibrate` moves the coefficients you name until the [summaries](https://cg.amarin.dev/stable/models/summaries.html) you name meet
 their targets, all of them together and across models. Nothing of the project changes until you accept the result.
 
-![How a calibration runs: one checkpoint, passes that stop after the last model a target needs, and a solve between passes that reruns nothing](https://cg.amarin.dev/_images/calibration.svg)
+![How a calibration runs: one checkpoint, passes that stop after the last model a target needs, and a solve between passes that reruns nothing](https://cg.amarin.dev/stable/_images/calibration.svg)
 
 You write one file, `calibrations/NAME/calibration.yaml`, with the target CSVs beside it. Then four commands:
 
@@ -128,7 +128,7 @@ run it on a sample with `--sample 10%`; fit the final one on the households the 
 `runs/work_modes/` is a full saved run with the shifts in. `runs/work_modes/calibration/report.html` is the picture
 below, then the shifts, the cells and the passes. This one is of the [joint calibration](#several-targets-several-models):
 
-![The report of a calibration of work tour modes and distance to work: a dot for each target row shows its gap to the target before (hollow) and after (filled), in tolerances; after, all 26 are inside the band](https://cg.amarin.dev/_images/report.png)
+![The report of a calibration of work tour modes and distance to work: a dot for each target row shows its gap to the target before (hollow) and after (filled), in tolerances; after, all 26 are inside the band](https://cg.amarin.dev/stable/_images/report.png)
 
 <details>
 <summary>Every file of the report</summary>
@@ -152,7 +152,7 @@ The folder stays when the scenario is run again, until the next calibration of t
 
 ### 5. Keep it
 
-The shifts are a [scenario](https://cg.amarin.dev/scenarios.html), `scenarios/work_modes.yaml`, with the moved rows in a CSV beside it. Run it
+The shifts are a [scenario](scenarios.md), `scenarios/work_modes.yaml`, with the moved rows in a CSV beside it. Run it
 and compare it as any scenario:
 
 ```console
@@ -165,7 +165,7 @@ $ choicegraph calibrate work_modes --accept           # make it the project's ow
 
 | the CSV that was calibrated | what `--accept` does |
 | --- | --- |
-| comes from the project this one `extends:`, as after `choicegraph new`, or from an extension | writes only the moved rows to `coefficients/<model>.csv`, and names it under [`coefficients:`](https://cg.amarin.dev/concepts/packages.html#extending-another-project) in `project.yaml`. The parent's file is not copied and not changed |
+| comes from the project this one `extends:`, as after `choicegraph new`, or from an extension | writes only the moved rows to `coefficients/<model>.csv`, and names it under [`coefficients:`](packages.md#extending-another-project) in `project.yaml`. The parent's file is not copied and not changed |
 | is in the project's own folder, as after `choicegraph copy tour_mode_choice` or `choicegraph new --copy` | writes the moved cells where they stand and leaves every other character as it was |
 
 In the example:
@@ -370,7 +370,7 @@ fitted target needs a model whose probabilities it can be worked out from: give 
 run: {flow: NAME}, a flow of project.yaml's run: without the loop
 ```
 
-Give `run:` a second [flow](https://cg.amarin.dev/concepts/packages.html) that runs the demand once on the project's skims, and
+Give `run:` a second [flow](packages.md) that runs the demand once on the project's skims, and
 name it in the calibration:
 
 ```yaml
@@ -425,19 +425,19 @@ A target is a summary with the CSV of what it should be. A summary written here 
 | --- | --- | --- |
 | `NAME: {summary: {...}, file: X.csv, tolerance: 0.01}` | written here, as `summaries.yaml` writes one | beside `calibration.yaml` |
 | `NAME: {file: X.csv, tolerance: 0.01}` | the summary `NAME` of `summaries.yaml` | beside `calibration.yaml` |
-| `NAME:` (nothing more, or only `weight:`, `loss:`, `objective:`) | the summary `NAME` of `summaries.yaml` | the one `summaries.yaml` gives it under [`targets:`](https://cg.amarin.dev/models/summaries.html#targets) |
+| `NAME:` (nothing more, or only `weight:`, `loss:`, `objective:`) | the summary `NAME` of `summaries.yaml` | the one `summaries.yaml` gives it under [`targets:`](https://cg.amarin.dev/stable/models/summaries.html#targets) |
 
 `targets: [work_tour_modes, work_distance]` is short for the third form.
 
 | key | what it says |
 | --- | --- |
-| `summary:` | the summary: `from:`, `where:`, and `share_of:`, `bins:` or `stat:`, as in [summaries](https://cg.amarin.dev/models/summaries.html) |
+| `summary:` | the summary: `from:`, `where:`, and `share_of:`, `bins:` or `stat:`, as in [summaries](https://cg.amarin.dev/stable/models/summaries.html) |
 | `file:` | the target CSV: the summary's group columns, then `target`, and optionally `tolerance`, `n` and `note` |
 | `tolerance:` | how far the model may be from the target: a number in the value's unit, or a share of the target (`5%`) |
 | `loss:` | `squared` unless given, or `absolute` (below) |
 | `objective:` | `true` unless given. `false`: reported against its target before and after, never fitted |
 | `weight:` | how much its rows count beside the other targets' rows, 1 unless given |
-| `value:`, `source:` | as for a target of [summaries.yaml](https://cg.amarin.dev/models/summaries.html#targets) |
+| `value:`, `source:` | as for a target of [summaries.yaml](https://cg.amarin.dev/stable/models/summaries.html#targets) |
 
 A target written in `summaries.yaml` is reported by every run of the project (`targets:` lines, and
 `outputs/<package>/targets/`). One written in the calibration file is reported by the calibration's runs. Use
@@ -708,8 +708,8 @@ $ choicegraph calibrate NAME [PROJECT] --accept [--name RUN]
 $ choicegraph lint [PROJECT] --calibration NAME
 ```
 
-`--sample`, `--inputs`, `--skims` and `--option` are those of [`choicegraph run`](https://cg.amarin.dev/cli.html#run), for the passes and for the
-run that is saved. The project's own settings, in `project.yaml` and `local.yaml`, hold for a calibration too, `cores:` and [`save:`](https://cg.amarin.dev/concepts/packages.html#what-a-run-keeps)
+`--sample`, `--inputs`, `--skims` and `--option` are those of [`choicegraph run`](https://cg.amarin.dev/stable/cli.html#run), for the passes and for the
+run that is saved. The project's own settings, in `project.yaml` and `local.yaml`, hold for a calibration too, `cores:` and [`save:`](packages.md#what-a-run-keeps)
 among them. `memory:` does not: a calibration runs in one piece.
 
 A calibration stops when every fitted target row is inside its tolerance. Otherwise it stops when the solve expects no
@@ -751,7 +751,7 @@ saved run 25 are: one drive alone share was drawn 1.1 points under its target. T
 sample, the larger this noise, and calibrating again does not remove it.
 
 To see how much a summary moves by chance, run the calibrated model with several seeds and compare. `compare` then gives
-[the range each change lies in](https://cg.amarin.dev/scenarios.html#is-the-change-real-or-chance):
+[the range each change lies in](scenarios.md#is-the-change-real-or-chance):
 
 ```console
 $ choicegraph run --seeds 5
@@ -769,7 +769,7 @@ The `noise` column of `outputs/<package>/targets/` says for one run how large th
 1. **A checkpoint.** The project runs to the first step that reads a file the shifts change, and is saved
    there. Every pass starts from it, with the same seed, so the steps before it run once.
 2. **A pass.** The run from the checkpoint to the last model a target needs, with the shifts so far as a
-   scenario. As it goes by each model a target follows, the pass keeps that model's [call](https://cg.amarin.dev/models/call.html):
+   scenario. As it goes by each model a target follows, the pass keeps that model's [call](https://cg.amarin.dev/stable/models/call.html):
    its choosers and the values of its terms.
 3. **Summaries from probabilities.** A fitted target's summary is worked out with every alternative a chooser
    could have chosen in place of the one drawn, weighed by its probability. This is the expected summary: it
