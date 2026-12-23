@@ -118,8 +118,8 @@ in the other. Vehicle distance needs `distance:` among the [road assignment's](h
 `links:` settings; it is in the unit of that column (miles on MTC's roads).
 
 `compare` stops when the runs drew different households or ran with different seeds, because most of the change
-would then be the sample's or the random draws', not the scenario's. `--anyway` compares them all the same. When the runs differ in an option, a flow or their packages, `compare`
-goes on and says so in a `note:` line.
+would then be the sample's or the random draws', not the scenario's. `--anyway` compares them all the same. When the runs differ in an option, a flow or their packages, or the
+project was edited between them, `compare` goes on and says so in a `note:` line.
 
 Households that either run [skipped](https://cg.amarin.dev/stable/models/spec.html#utilities) (`skip_failed_households`) are left out of both: each run is loaded again without them and
 its summaries are worked out afresh, so a skipped household is not counted as a change. The trip matrices, the

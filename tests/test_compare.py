@@ -167,6 +167,25 @@ def test_compare_stops_when_the_runs_are_of_different_people(city, capsys):
     assert len(json.loads((scen / "compare" / "compare.json").read_text())["told_differently"]) == 2
 
 
+def test_compare_names_what_was_edited_between_the_two_runs(city, capsys):
+    """What the scenario changes itself (walk_limit, and here the coefficients of tour_mode) is not among it."""
+    scenario = city / "scenarios" / "short_walks.yaml"
+    (city / "scenarios" / "rows.csv").write_text("name,index,value\nb_cost,,-0.55\n")
+    scenario.write_text("constants: {walk_limit: 0.5}\ncoefficients: {tour_mode: rows.csv}\n")
+    assert main(["run", str(city), "--scenario", "short_walks", *OPT]) == 0
+    base, scen = city / "runs" / "base", city / "runs" / "short_walks"
+    assert compare(scen, base).told == []
+    project, steps = city / "project.yaml", city / "packages" / "travel" / "steps.py"
+    project.write_text(project.read_text() + "method: monte_carlo\n")
+    steps.write_text(steps.read_text() + "\n# edited\n")
+    assert main(["run", str(city), "--scenario", "short_walks", *OPT]) == 0
+    meta = scen / "run.json"
+    meta.write_text(json.dumps({**json.loads(meta.read_text()), "choicegraph": "0.0.9"}))
+    edits, version = compare(scen, base).told
+    assert edits == "the project was edited between the two runs: steps.py, method"
+    assert version.startswith("choicegraph: base ") and version.endswith(", short_walks 0.0.9")
+
+
 def test_compare_does_not_name_an_option_the_scenario_sets(city):
     base, scen = city / "runs" / "base", city / "runs" / "short_walks"
     was = json.loads((scen / "run.json").read_text())
