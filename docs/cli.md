@@ -153,7 +153,8 @@ $ choicegraph import activitysim CONFIGS_DIR OUT_DIR [--configs-dir MORE ...] [-
 ```
 
 Makes a project folder from an ActivitySim configs folder, and writes `OUT_DIR/import_report.md` with
-what it could not convert and why. [Importing a configs folder](extensions/activitysim/index.md#importing-a-configs-folder)
+what it could not convert and why. `OUT_DIR` is a new folder: one that holds files is refused, so an import never writes
+over an edit. [Importing a configs folder](extensions/activitysim/index.md#importing-a-configs-folder)
 says what becomes what.
 
 ## compare
