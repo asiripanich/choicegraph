@@ -164,7 +164,14 @@ class Kind:
     price), so that a run in blocks (core.blocks) must run it on every household together: it returns the reason
     (a short text, "shadow pricing") or None, given what `writes` is given and, when the step
     finds shadow prices, their settings as `shadow_pricing`. Every kind says it, with `meets=never`
-    when they never do: a kind that left it out would run block by block, and choose wrongly if they did meet."""
+    when they never do: a kind that left it out would run block by block, and choose wrongly if they did meet.
+
+    A plain kind that makes new rows from its choice (tours from a tour frequency) may say how, so that a calibration
+    can work out a summary of those rows from the choice's probabilities: `made(model, options)` gives the table the
+    rows go to, their link to the choosers, the columns the step gives them and a frame of the rows it can make
+    (or None), and `remake(step, model, choosers,
+    options, labels)` adds the rows the step makes for these chooser rows at these choices (as `run` logs them),
+    random extras drawn as the run draws them, and returns their keys."""
 
     run: Callable[..., Any]
     writes: Touches | None = None
@@ -173,6 +180,8 @@ class Kind:
     plain: bool = False
     call_inputs: Callable[..., dict[str, Any]] | None = None
     meets: Meets | None = None
+    made: Callable[..., tuple[str, str, set[str], Any]] | None = None
+    remake: Callable[..., Any] | None = None
 
     def __post_init__(self) -> None:
         if self.meets is None:

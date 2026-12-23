@@ -94,6 +94,52 @@ def generation(step, model, compiled):
     wanted = dict.fromkeys(c for c in _chooser_columns(opts) if c in known and c != key)
     result = prepared.run(compiled, keep=list(wanted), entity=entity)
     choosers = result.kept if result.kept is not None else pl.DataFrame({key: result.keys})  # aligned to result.keys
+    _make(step, model, opts, result, choosers)
+    return result
+
+
+def remake(step, model, choosers: pl.DataFrame, options: np.ndarray, labels: list[str]) -> np.ndarray:
+    """The rows the step makes for these choosers (their rows as the step reads them: its prepare: columns made)
+    at these choices (each as the step logs it: the alternative's number, or the key of the alternatives table's
+    row; labels: the alternatives' names, as the step's ChoiceResult has them), added to the tables, extend: drawn
+    from the run's own streams; their keys. A calibration's stand-in for
+    each alternative (core.calibrate), on tables it puts back."""
+    opts = _options(step, model)
+    key = step.project.declarations.entities[model.choosers].key
+    wanted = [c for c in dict.fromkeys(_chooser_columns(opts)) if c in choosers.columns and c != key]
+    keys = choosers[key].to_numpy().astype(np.int64)
+    result = _Chosen(keys, np.ones(keys.size), labels, np.asarray(options))
+    return _make(step, model, opts, result, choosers.select(key, *wanted))
+
+
+class _Chosen:
+    """What _make reads of a ChoiceResult."""
+
+    def __init__(self, keys: np.ndarray, weight: np.ndarray, labels: list[str], options: np.ndarray):
+        self.keys, self.weight, self.labels, self.options = keys, weight, labels, options
+
+
+def made(model, options) -> tuple[str, str, set[str], pl.DataFrame | None]:
+    """(the table the step's rows go to, their link to the choosers, the columns the step gives them: type and
+    numbers, set:, links:, last:; the rows it can make as far as type and set: tell them apart, one per type, or
+    None for slots:)."""
+    cols = options.get("columns") or {}
+    given = {*cols.values(), *(options.get("set") or {}), *(options.get("links") or {}), *(options.get("last") or {})}
+    for slot in (options.get("slots") or {}).values():
+        given |= set(slot.get("columns") or [])
+    link = _link(options)[0]
+    possible = None
+    if options.get("types") and "type" in cols:
+        shown = options.get("type_values") or {}
+        possible = pl.DataFrame({cols["type"]: [shown.get(t, t) for t in options["types"]]})
+        possible = possible.with_columns(pl.lit(v).alias(c) for c, v in (options.get("set") or {}).items())
+    return options["makes"], link, given | {link}, possible
+
+
+def _make(step, model, opts, result, choosers) -> np.ndarray:
+    """The rows of the choices in result, added to the table they belong to; their keys."""
+    entities = step.project.declarations.entities
+    entity = model.alternatives_from if model.alternatives_from in entities else None
     if entity is None:
         labels, chosen = result.labels, result.options
     else:  # the choice is logged as the alternatives table's key
@@ -127,7 +173,8 @@ def generation(step, model, compiled):
             ok = parent.is_not_null().to_numpy()
             step.world.link(link.id, keys[ok], parent.filter(ok).cast(pl.Int64).to_numpy())
         _set_links(step, model, opts, choosers, rows, keys, at)
-    return result
+        return keys
+    return np.empty(0, dtype=np.int64)
 
 
 def _chooser_columns(opts) -> list[str]:
@@ -171,7 +218,7 @@ def reads(model, options) -> list[str]:
     return out
 
 
-KIND = Kind(run=generation, writes=writes, reads=reads, plain=True, meets=never)
+KIND = Kind(run=generation, writes=writes, reads=reads, plain=True, meets=never, made=made, remake=remake)
 
 
 def _table(model, opts) -> str | None:

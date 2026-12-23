@@ -1246,3 +1246,48 @@ def test_a_summary_of_what_rounds_keep_is_worked_out_from_each_rounds_probabilit
     p = p.with_columns(bin=pl.Series(summaries.bin_index(wanted["work_start"], p["start"].to_numpy(), "work_start")))
     expected = p.group_by("bin").agg(pl.col("prob").sum()).sort("bin")["prob"].to_numpy() / 4
     assert np.allclose(got.sort("lo")["share"].to_numpy(), expected)
+
+
+# ------------------------------------------------------------------ rows a model makes from its choice
+def test_summaries_of_the_rows_a_frequency_makes_are_worked_out_from_its_probabilities(tmp_path):
+    from test_ext_activitysim_generation import ENTITIES, make
+
+    root = make(tmp_path)
+    pkg = root / "packages" / "travel"
+    (pkg / "entities.yaml").write_text(
+        ENTITIES.replace(
+            "persons: {key: person_id, attrs: [worker]}",
+            "persons: {key: person_id, attrs: [worker], derived: {work_tours: \"count(tours, tour_type == 'work')\"}}",
+        ).replace("links: {person: {to: persons}}", "links: {person: {to: persons, back: tours}}")
+    )
+    (pkg / "models" / "summaries.yaml").write_text(
+        "summaries:\n"
+        "  per_person: {from: persons, value: work_tours, stat: mean}\n"
+        "  by_type: {from: tours, share_of: tour_type}\n"
+        "  others: {from: persons, value: \"count(tours, tour_category == 'joint')\", stat: mean}\n"
+    )
+    cg = choicegraph.open(root)
+    summaries_ = cg.declarations.packages["travel"].summaries
+    wanted = {name: summaries_[name] for name in ("per_person", "by_type", "others")}
+    found, _ = calibrate.drivers(cg, wanted)
+    assert [(d.name, d.makes) for d in found["per_person"]] == [("mtf", "tours")]
+    assert [d.makes for d in found["by_type"]] == ["tours"]
+    assert found["others"] == []  # it makes no joint tours: their count is not its to answer
+    calls = calibrate._walk(cg, found["per_person"], len(cg.plan))[0]
+    call = calls["mtf"]
+    p = {"mtf": calibrate._bound(call).probabilities()}
+    # alternatives none, work1, work_and_school: 0, 1, 1 work tours and 0, 0, 1 school tours
+    probs = call.probabilities().group_by("alternative").agg(pl.col("prob").sum())
+    share = dict(zip(probs["alternative"], probs["prob"]))
+    view = calibrate.View(cg, "travel", wanted["per_person"], [(found["per_person"][0], call)])
+    work = share["work1"] + share["work_and_school"]
+    assert np.isclose(view.table(p)["mean"][0], work / 4)
+    by = calibrate.View(cg, "travel", wanted["by_type"], [(found["by_type"][0], call)]).table(p).sort("tour_type")
+    assert by["tour_type"].to_list() == ["school", "work"]
+    assert np.allclose(by["count"], [share["work_and_school"], work])
+    before = cg.view("tours")  # the tables are as the run left them
+    assert before.height == len(call.__dict__["_made"]) and np.isclose(
+        calibrate.View(cg, "travel", wanted["per_person"], [(found["per_person"][0], call)]).table(p)["mean"][0],
+        work / 4,
+    )
+    assert cg.view("tours").equals(before)

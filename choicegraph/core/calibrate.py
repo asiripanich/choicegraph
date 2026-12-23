@@ -31,6 +31,7 @@ summary in the pass is added to the expected values; the rows it changed answer 
 
 from __future__ import annotations
 
+import ast
 import codecs
 import csv
 import difflib
@@ -89,6 +90,7 @@ class Driver:
     # a model that chooses in rounds: the columns of its alternatives it writes onto the choosers (start, end), from
     # the alternatives table; column is then the first of them the chooser table stores
     keep: tuple[str, ...] = ()
+    makes: str | None = None  # a kind that makes rows of this table from its choice (tours): the summary reads them
 
 
 def _model_steps(project: Any) -> list[tuple[int, Any, Any]]:
@@ -116,6 +118,53 @@ def _and(names: list[str]) -> str:
     return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
 
 
+def _reads_made(decl, s: Summary, reads: set[tuple[str, str]], choosers: str, made: tuple) -> bool:
+    """Whether a summary is worked out from the rows a kind makes from its choice: it is of the choosers or of the
+    rows, reads of the rows only what the kind gives them, and some row the kind can make passes its filter (a
+    count of tours of another category reads none of them)."""
+    table, link, given, possible = made
+    read = {c for t, c in reads if t == table}
+    to = decl.link(table, link)
+    if to is None or to.target != choosers:  # each row must tell its chooser
+        return False
+    if s.table not in (choosers, table) or not read or not read <= given | {decl.entities[table].key}:
+        return False
+    if possible is None:
+        return True
+    conditions: list = []
+    if s.table == table:
+        conditions = [cexpr.parse(s.where)] if s.where else [None]
+    else:  # the counts of the rows in its expressions, and in the derived columns they read
+        entity = decl.entities[s.table]
+        todo, seen, sources = [x for x in (s.where, s.value) if x], set(), []
+        while todo:
+            source = todo.pop()
+            sources.append(source)
+            for n in cexpr.names(cexpr.parse(source)):
+                if n in entity.derived and n not in seen:
+                    seen.add(n)
+                    todo.append(entity.derived[n])
+        for source in sources:
+            for agg in cexpr.aggregates(cexpr.parse(source)):
+                rows, func = agg.args[0], agg.func
+                if not isinstance(rows, ast.Name) or not isinstance(func, ast.Name):
+                    continue
+                try:
+                    related = decl.rows_of(s.table, rows.id)[1]
+                except SpecError:
+                    continue
+                if related == table:
+                    conditions.append(agg.args[1] if func.id == "count" and len(agg.args) > 1 else None)
+    if not conditions:  # it reads them otherwise than by a count of them: it cannot be told
+        return True
+    for tree in conditions:
+        if tree is None or not cexpr.names(tree) <= set(possible.columns):
+            return True  # every row, or a filter the rows' type cannot settle
+        if possible.select(cexpr.to_polars(tree, schema=possible.schema).alias("ok"))["ok"].any():
+            return True
+    return False
+
+
 def drivers(project: Any, wanted: dict[str, Summary]) -> tuple[dict[str, list[Driver]], list[str]]:
     """({summary: the models it is worked out from, in run order}, notes on models it follows that a call cannot
     stand in for, whose choices stay as the run drew them)."""
@@ -136,9 +185,11 @@ def drivers(project: Any, wanted: dict[str, Summary]) -> tuple[dict[str, list[Dr
         else:
             column, label = "", None  # a model that chooses in rounds may write only its keep: columns (start, end)
         model = project.compiled(step)[0]
-        if not isinstance(model, ChoiceModel) or not (column or model.sequence is not None):
-            continue
         kind = options.get("kind")
+        hook = find_kind(kind) if kind is not None else None
+        makes = hook is not None and hook.made is not None and hook.remake is not None  # rows from its choice
+        if not isinstance(model, ChoiceModel) or not (column or model.sequence is not None or makes):
+            continue
         why = None
         keep: tuple[str, ...] = ()
         if model.sequence is not None:  # a call runs its rounds again on scratch state (core.replay)
@@ -156,9 +207,14 @@ def drivers(project: Any, wanted: dict[str, Summary]) -> tuple[dict[str, list[Dr
             why = "is inside a loop"
         # a model that chooses in rounds also writes its alternatives' keep: columns onto the choosers (start, end)
         written = {column, *(model.sequence.keep if model.sequence is not None else ())} - {""}
+        made = None  # a kind that makes rows from its choice: (their table, link, the columns it gives them, the rows)
+        if why is None and makes:
+            assert hook is not None and hook.made is not None
+            made = hook.made(model, options.get("with") or {})
         for name, s in wanted.items():
             hit = sorted(c for c in written if (model.choosers, c) in reads[name])
-            if s.table != model.choosers or not hit:
+            rows_of = made is not None and _reads_made(decl, s, reads[name], model.choosers, made)
+            if not rows_of and (s.table != model.choosers or not hit):
                 continue
             if why is not None:
                 shut.setdefault((name, f"{model.choosers}.{hit[0]}", why), []).append(step.label)
@@ -178,6 +234,7 @@ def drivers(project: Any, wanted: dict[str, Summary]) -> tuple[dict[str, list[Dr
                     # with them open: the first choice, with no prices, is the nearer stand-in for the run
                     (options.get("shadow_pricing") or {}).get("method") != "simulation",
                     keep,
+                    made[0] if rows_of and made is not None else None,
                 )
             )
     notes = [
@@ -253,6 +310,55 @@ class _Part:
     held: np.ndarray | None  # the entries of rows whose choice a later step changed
 
 
+class _Maker:
+    """The rows a kind makes from a model's choice (tours from a tour frequency), made again for each alternative:
+    the rows it made for these choosers go, and each alternative's rows come and go in turn (Kind.remake)."""
+
+    def __init__(self, project: "Project", driver: Driver, call: "ModelCall", choosers: np.ndarray):
+        from .extensions import find_kind
+        from .step_context import StepContext
+
+        assert driver.makes is not None
+        self.project, self.table, self.call = project, driver.makes, call
+        kind = find_kind(call.step.options["kind"])
+        assert kind.made is not None and kind.remake is not None
+        self.remake = kind.remake
+        self.link = kind.made(call.spec, call.step.options.get("with") or {})[1]
+        self.key = project.declarations.entities[self.table].key
+        self.ctx = StepContext(project, call.package, call.step, "micro")
+        made = call.__dict__.get("_made")  # the keys of the rows the step made in this pass (_walk)
+        if made is None:
+            raise DataError(f"{driver.name}: the rows it made are not known; it must run in the pass")
+        rows = self.parents(made)
+        if rows.height != made.size:
+            raise DataError(
+                f"{driver.name}: a later step changed the {self.table} rows it made before the pass stopped, so they "
+                f"cannot be made again for each alternative; stop the pass after it (run: {{through: {driver.name}}})"
+            )
+        self.gone = rows.filter(pl.col("__parent").is_in(choosers))[self.key].to_numpy()
+        self.entity = call.spec.alternatives_from in project.declarations.entities
+
+    def parents(self, keys: np.ndarray) -> pl.DataFrame:
+        """key, __parent: the chooser of each of these rows."""
+        rows = self.project.view(self.table, derived=set(), columns=frozenset({self.key, self.link}))
+        rows = rows.filter(pl.col(self.key).is_in(keys))
+        return rows.select(pl.col(self.key), pl.col(self.link).cast(pl.Int64).alias("__parent"))
+
+    def clear(self) -> None:
+        self.project.world.remove(self.table, self.gone)
+
+    def make(self, bound: Any, at: np.ndarray, j: int) -> pl.DataFrame:
+        """The rows of alternative j for the choosers at these rows of the call, added: key, __parent."""
+        options = np.asarray(bound._ids_at(at, np.full(at.size, j))) if self.entity else np.full(at.size, j)
+        choosers = bound.choosers[at]
+        labels = [str(a) for a in bound.alt_names]
+        new = self.remake(self.ctx, self.call.spec, choosers, options, labels)
+        return self.parents(np.asarray(new, dtype=np.int64))
+
+    def drop(self, new: pl.DataFrame) -> None:
+        self.project.world.remove(self.table, new[self.key].to_numpy())
+
+
 class View:
     """One summary as the probabilities of its models give it, on the tables as a pass left them. chosen: {model: the
     column it wrote, as it left it}, for a summary whose choice a later step changes. The rows it changed (held) count
@@ -276,6 +382,7 @@ class View:
 
         keys = [*s.by, str(s.share_of)] if s.kind == "share_of" else [*s.by, "__bin"] if s.kind == "bins" else [*s.by]
         covered, held = np.empty(0, np.int64), np.empty(0, np.int64)
+        covered_rows = np.empty(0, np.int64)  # of a summary of rows a model made: the rows it stands in for
         own: list[tuple[Driver, np.ndarray]] = []  # the rows of each model that a later step changed
         self.parts: list[_Part] = []
         for driver, call in reversed(calls):  # where two models chose for a row, the later one's choice stands
@@ -288,15 +395,27 @@ class View:
                 held = np.concatenate([held, own[-1][1]])
             base = bound.probabilities()
             frames = []
+            maker = _Maker(project, driver, call, ids[fresh]) if driver.makes is not None else None
+            if maker is not None and s.table == driver.makes:
+                covered_rows = np.concatenate([covered_rows, maker.gone])
             with project._scratch():
+                if maker is not None:
+                    maker.clear()
                 for j in range(bound.J):
                     live = fresh & (base[:, j] > 0)  # an alternative a chooser cannot take adds nothing
                     if not live.any():
                         continue
                     at = np.flatnonzero(live)
                     _write(project, driver, call, at, j, bound)
+                    cells = pl.DataFrame({key: ids[at], "__cell": at * bound.J + j})
+                    if maker is not None:
+                        new = maker.make(bound, at, j)
+                        if s.table == driver.makes:  # each new row stands for its chooser at alternative j
+                            cells = new.join(cells.rename({key: "__parent"}), on="__parent").drop("__parent")
                     rows = summaries._rows(s, table(), skims, self.where, constants)[0]
-                    rows = rows.join(pl.DataFrame({key: ids[at], "__cell": at * bound.J + j}), on=key, how="inner")
+                    rows = rows.join(cells, on=key, how="inner")
+                    if maker is not None:
+                        maker.drop(new)
                     if s.kind == "bins":
                         index = summaries.bin_index(s, rows["__v"].to_numpy(), self.where)
                         rows = rows.with_columns(pl.Series("__bin", index, dtype=pl.Int64))
@@ -327,7 +446,8 @@ class View:
         def as_is(rows: pl.DataFrame) -> pl.DataFrame:
             return summaries.partial(s, rows, skims, self.where, constants)
 
-        self.rest = as_is(table().filter(~pl.col(key).is_in(covered)))  # the rows no model here chose for
+        stood_in = covered_rows if covered_rows.size else covered
+        self.rest = as_is(table().filter(~pl.col(key).is_in(stood_in)))  # the rows no model here chose for
         self.held = bool(held.size)
         if self.held:
             self.rest_held = as_is(table().filter(~pl.col(key).is_in(covered) | pl.col(key).is_in(held)))
@@ -420,6 +540,8 @@ def _write(project: "Project", driver: Driver, call: "ModelCall", at: np.ndarray
         chosen = chosen.join(table, on="__alt", how="left", maintain_order="left")
         for c in driver.keep:
             _put(project, driver, chosen.select("key", pl.col(c).alias("value")), c)
+        return
+    if not driver.column:  # a kind that keeps its choice only in the rows it makes (_Maker)
         return
     if bound.drawn is None and not call.spec.alternatives_from and not driver.link:
         values = choice_column(ids, np.full(at.size, j), [str(a) for a in bound.alt_names], "value")
@@ -1204,6 +1326,14 @@ class Pass:
         return _drawn(self.project)
 
 
+def _keys(project: "Project", table: str) -> np.ndarray:
+    """The keys of a table's rows as they are now."""
+    key = project.declarations.entities[table].key
+    if table not in project.world._rows:
+        return np.empty(0, np.int64)
+    return project.view(table, derived=set(), columns=frozenset({key}))[key].to_numpy().astype(np.int64)
+
+
 def _drawn(project: "Project") -> dict[str, pl.DataFrame]:
     return {name: t for tables in project.summaries_by_package().values() for name, t in tables.items()}
 
@@ -1230,12 +1360,16 @@ def _walk(
         call = project.model(d.name, sample="run" if d.destination else None, shadow="run" if d.prices else None)
         if not call._replayed:  # rounds are run again once the step has logged its choices (core.replay)
             call._prepared  # noqa: B018  the rows and tables, read now
+        before = _keys(project, d.makes) if d.makes is not None else None
         if d.position + 1 < len(run_plan):
             project.run_to(d.position + 1)  # the model's own step, and no loop that starts after it
         else:
             project.finish()
             finished = True
         _bound(call)
+        if before is not None:
+            assert d.makes is not None
+            call.__dict__["_made"] = np.setdiff1d(_keys(project, d.makes), before)
         calls[d.name] = call
         if d.name in keep:
             chosen[d.name] = _column(project, d)

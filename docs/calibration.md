@@ -805,9 +805,14 @@ The `noise` column of `outputs/<package>/targets/` says for one run how large th
 <summary>The other limitations</summary>
 
 - **Day pattern cannot be fitted yet.** `cdap` is run by `activitysim.cdap`, whose coefficients a calibration
-  cannot shift; lint says so. Other tour frequency (`non_mandatory_tour_frequency`) is fitted against shares
-  of its own choice column; tours per person or tours by purpose cannot be, as the tours are made from the
-  choice by a later step.
+  cannot shift; lint says so.
+- **Tours made from a frequency choice are made again for each alternative.** Tours per person
+  (`value: num_non_mand`, a count of the person's tours) and tours by purpose (`from: tours, share_of:
+  tour_type`) are worked out from the frequency model's probabilities: for each alternative, the tours it makes
+  stand in for the ones the run made, the extra tours of `extend:` drawn as the run drew them. A summary may
+  read only what the frequency step gives its tours (type, numbers, `set:` and `links:` columns), not what
+  later models choose for them; a count of tours of another category (`tour_category == 'joint'`) is left to
+  the model that makes those.
 - **Time of day is fitted round by round.** A summary of what a scheduling model keeps on its tours (`start`,
   `end`) is worked out from each round's probabilities, each round on the hours the run drew for the rounds
   before it, so a later round answers a shift of an earlier one only through the next pass.
