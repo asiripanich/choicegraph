@@ -51,7 +51,8 @@ Most entries need only `file` and `rename`. All the keys:
 
 Tables load in the order written, so list the tables that others link to first. A table
 that links to the households, or to a table with `python:`, keeps only the rows that point to a kept
-row, so a [sample](#run-on-a-sample) of households takes its persons along. A column the file has and the
+row, so a [sample](#run-on-a-sample) of households takes its persons along. A row that points to one
+the file never had, as a person whose household is missing, stops the run. A column the file has and the
 table doesn't declare is left out. A declared column the file lacks starts empty (the
 columns models choose).
 

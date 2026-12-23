@@ -95,13 +95,18 @@ def _pl_reduce(op: Callable[[pl.Expr, pl.Expr], pl.Expr], as_flags: bool = False
     return lambda *values: functools.reduce(op, values)
 
 
-def _pl_min(a: pl.Expr, b: pl.Expr) -> pl.Expr:
-    """numpy's minimum: a NaN on either side gives NaN."""
-    return pl.when(a.is_nan() | b.is_nan()).then(float("nan")).otherwise(pl.min_horizontal(a, b))
+def _pl_extreme(pick: Callable[..., pl.Expr]) -> Callable[[pl.Expr, pl.Expr], pl.Expr]:
+    """numpy's minimum and maximum: a missing value or a NaN on either side gives the same. (Polars' own leave a null
+    out, so the distance to work of someone with no workplace, capped at 50, would be 50.)"""
+
+    def two(a: pl.Expr, b: pl.Expr) -> pl.Expr:
+        both = pl.when(a.is_nan() | b.is_nan()).then(float("nan")).otherwise(pick(a, b))
+        return pl.when(a.is_not_null() & b.is_not_null()).then(both)
+
+    return two
 
 
-def _pl_max(a: pl.Expr, b: pl.Expr) -> pl.Expr:
-    return pl.when(a.is_nan() | b.is_nan()).then(float("nan")).otherwise(pl.max_horizontal(a, b))
+_pl_min, _pl_max = _pl_extreme(pl.min_horizontal), _pl_extreme(pl.max_horizontal)
 
 
 def _pl_in(left: pl.Expr, values: Sequence[Any]) -> pl.Expr:
