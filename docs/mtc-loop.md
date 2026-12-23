@@ -253,6 +253,10 @@ capacity.
 :width: 100%
 ```
 
+The roads are those of the Metropolitan Transportation Commission's
+[2015 base network](https://github.com/BayAreaMetro/TM1_2015_Base_Network) for Travel Model One; the volumes and times
+are this run's.
+
 ### Do the long-term choices move?
 
 Each pass chooses where people work and study and how many cars they own again, on the

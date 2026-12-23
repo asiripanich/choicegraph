@@ -285,11 +285,14 @@ def _iteration(trips, P, rows, hours, u, last) -> tuple[np.ndarray, np.ndarray]:
                 sel = sched[num[sched] == r]
                 draw(sel, r == lo, earliest)
                 pass_on(sel, earliest, num == count)
-        # the trips back leave no earlier than the last trip out (logic version 1)
-        codes, inv = np.unique(t["tour"], return_inverse=True)
-        top = np.full(codes.size, np.nan)
-        np.fmax.at(top, inv[out], hour[out])
-        earliest[~out] = top[inv[~out]]
+    # the trips back leave no earlier than the last trip out (logic version 1). In a later iteration that trip out is
+    # done and no longer here, so the window is empty and the trip fails to the last iteration, which gives it the
+    # latest hour. ActivitySim does so only while some tour still has a trip out to place, so there another household
+    # decides it; here it always is, and a block of households gives the hours of the whole run
+    codes, inv = np.unique(t["tour"], return_inverse=True)
+    top = np.full(codes.size, np.nan)
+    np.fmax.at(top, inv[out], hour[out])
+    earliest[~out] = top[inv[~out]]
     # back: from the trip before the last, backwards, each up to the hour the one after left
     sched = np.flatnonzero(~out & ~fixed)
     if sched.size:

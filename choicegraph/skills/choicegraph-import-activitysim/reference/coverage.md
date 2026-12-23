@@ -2,9 +2,10 @@
 
 # Coverage of ActivitySim 1.6.0
 
-Every step ActivitySim 1.6.0 registers, and where it is here. "Full parity" means the
-40-seed comparison of the starter MTC project with ActivitySim on every model (see the
-project's README and `benchmarks/activitysim/results/mtc_full_parity.json`).
+Every step ActivitySim 1.6.0 registers, and where it is here. "40 seeds" means that the step is in the comparison
+of 40 runs a side of the starter MTC project with ActivitySim, on every model: 336 of 377 summaries are within two
+standard errors, and [Performance](https://cg.amarin.dev/stable/performance.html#parity-with-activitysim) lists those that are not (the raw
+results are in `benchmarks/activitysim/results/mtc_full_parity.json`).
 
 | ActivitySim step | Here | Checked against ActivitySim |
 | --- | --- | --- |
@@ -12,26 +13,26 @@ project's README and `benchmarks/activitysim/results/mtc_full_parity.json`).
 | initialize_landuse, initialize_households | `inputs:` and derived columns in the project's entities | every column on MTC and MWCOG |
 | compute_accessibility | `accessibility` (accessibility kind) | all 10 columns on MTC |
 | initialize_proto_population, compute_disaggregate_accessibility | step `activitysim.disaggregate_accessibility` | MTC (prototype_mtc_extended) |
-| school_location, workplace_location | `school_location`, `workplace_location` (location kind, shadow pricing) | full parity |
+| school_location, workplace_location | `school_location`, `workplace_location` (location kind, shadow pricing) | 40 seeds |
 | work_from_home, transit_pass_subsidy, transit_pass_ownership, telecommute_frequency | plain models | MWCOG, 5 seeds |
 | telecommute_status | plain model | MWCOG with SANDAG ABM3's spec, 3 seeds |
-| auto_ownership_simulate, free_parking | `auto_ownership`, `free_parking` | full parity; also MWCOG |
-| vehicle_type_choice, vehicle_allocation | plain and allocation kind | full parity (allocation through tour mode) |
-| cdap_simulate | `cdap` (cdap kind) | full parity |
-| mandatory_tour_frequency, mandatory_tour_scheduling | generation kind, round runner | full parity |
-| school_escorting | three plain models and the `activitysim.school_escort_*` and `activitysim.renumber_tours` steps | full parity |
-| joint_tour_frequency, joint_tour_composition, joint_tour_participation | generation, plain, participation kind | full parity |
+| auto_ownership_simulate, free_parking | `auto_ownership`, `free_parking` | 40 seeds; also MWCOG |
+| vehicle_type_choice, vehicle_allocation | plain and allocation kind | 40 seeds (allocation through tour mode) |
+| cdap_simulate | `cdap` (cdap kind) | 40 seeds |
+| mandatory_tour_frequency, mandatory_tour_scheduling | generation kind, round runner | 40 seeds |
+| school_escorting | three plain models and the `activitysim.school_escort_*` and `activitysim.renumber_tours` steps | 40 seeds |
+| joint_tour_frequency, joint_tour_composition, joint_tour_participation | generation, plain, participation kind | 40 seeds |
 | joint_tour_frequency_composition | generation kind with `slots:` | utilities to 1e-12 and same tours on MTC with SANDAG ABM3's spec, 3 seeds |
-| joint_tour_destination, joint_tour_scheduling | plain models | full parity |
-| non_mandatory_tour_frequency, non_mandatory_tour_destination, non_mandatory_tour_scheduling | generation kind, plain models | full parity |
-| tour_mode_choice_simulate | `tour_mode_choice` (mode kind) | full parity |
+| joint_tour_destination, joint_tour_scheduling | plain models | 40 seeds |
+| non_mandatory_tour_frequency, non_mandatory_tour_destination, non_mandatory_tour_scheduling | generation kind, plain models | 40 seeds |
+| tour_mode_choice_simulate | `tour_mode_choice` (mode kind) | 40 seeds |
 | park_and_ride_lot_choice | plain model through the lot; lot capacity in the mode kind | ActivitySim's unit test data only |
-| atwork_subtour_frequency, _destination, _scheduling, _mode_choice | generation kind, plain models | full parity |
-| stop_frequency | generation kind | full parity |
-| trip_purpose, trip_destination, trip_purpose_and_destination | plain, stops kind, step `activitysim.trip_purpose_and_destination` | full parity (no trip fails on MTC, so the retries ran only in tests) |
-| trip_scheduling | departures kind | full parity |
+| atwork_subtour_frequency, _destination, _scheduling, _mode_choice | generation kind, plain models | 40 seeds |
+| stop_frequency | generation kind | 40 seeds |
+| trip_purpose, trip_destination, trip_purpose_and_destination | plain, stops kind, step `activitysim.trip_purpose_and_destination` | 40 seeds (no trip fails on MTC, so the retries ran only in tests) |
+| trip_scheduling | departures kind | 40 seeds |
 | trip_scheduling_choice, trip_departure_choice | plain, leg_departures kind | same utilities to 3e-14 on MTC with ARC's specs |
-| trip_mode_choice | plain model | full parity |
+| trip_mode_choice | plain model | 40 seeds |
 | parking_location | plain model through the parking zone | probabilities on prototype_arc to 8.6e-8 |
 | tour_od_choice, tour_scheduling_probabilistic, initialize_tours | od and start_end kinds; the project makes the tours | small project only |
 | summarize | the core's `models/summaries.yaml`, and `summaries.*` python for distances, ratios and quantiles | ActivitySim's own expressions on the same MTC trips: all 24 outputs identical |
