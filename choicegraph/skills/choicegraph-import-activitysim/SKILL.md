@@ -12,7 +12,8 @@ rest by hand and check the project against ActivitySim.
 
 Read a reference page when you need it, not all of them first:
 
-- `reference/activitysim.md`: how the import maps ActivitySim's files, constants, alternatives tables.
+- `reference/import.md`: the import step by step, what becomes what, how specs and constants are converted.
+- `reference/activitysim.md`: the extension's models, its steps that need no spec, the alternatives tables.
 - `reference/coverage.md`: every ActivitySim 1.6.0 step, where it is in choicegraph, how it was checked, known differences.
 - `reference/final-tables.md`: the `write_tables` step that writes ActivitySim's `final_*` tables.
 - `reference/commands.md`: every `choicegraph` command with its options.

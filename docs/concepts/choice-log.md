@@ -3,6 +3,9 @@
 Every model writes every choice to one log. There is no separate output table per
 model: outputs are views of the log.
 
+**Coming from ActivitySim:** in place of each model writing its own columns and of `trace_hh_id` set before a
+run, every choice goes to the log, and `choicegraph explain` gives the reasons behind any choice afterwards.
+
 ```{raw} html
 :file: ../_generated/showcase/choice-log.html
 ```

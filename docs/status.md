@@ -6,29 +6,58 @@ region (2.9 million households) in 7 minutes on 8 cores, and inside 12 GB when r
 run side by side on one machine when they fit in memory. What is left before the platform meets its goal is the whole
 region with the road assignment loop.
 
-| Area | State | Where it stands |
-| --- | --- | --- |
-| Specs and checks | works | YAML specs and CSV coefficients; `lint`, `graph` and `schema` read them without data |
-| ActivitySim models | works | every ActivitySim 1.6 step of prototype_mtc, [full parity](performance.md#parity-with-activitysim) on its 5,000 households |
-| Import ActivitySim configs | in progress | `choicegraph import activitysim` makes a project from a configs folder; its report lists what is not converted yet |
-| Compiled kernels | works | every MTC model step computes its utilities in a Numba kernel; `choicegraph compile` builds them ahead of a run |
-| Demand and supply loop | works | [AequilibraE road assignment](extensions/aequilibrae.md), shown on the [MTC example](mtc-loop.md), a 50,000-household sample of the whole Bay Area; walk to transit skims come from the lines each pass (buses on the congested roads), and transit riders are assigned to the lines after the loop; fares and drive to transit skims stay the input ones |
-| Ask why | works | [`explain`](concepts/choice-log.md#explain) gives the terms behind a choice of any saved run, one that kept no reasons included; CDAP, joint tour participation and trip destination still need the reasons kept during the run |
-| Start a run from Python | works | [`choicegraph.run(folder)`](mtc-loop.md#the-same-in-python) does what `choicegraph run` does |
-| Call one model | works | [`cg.model(name)`](models/call.md) computes one model's utilities on a saved run, and again with new coefficients |
-| Checkpoints and resume | works | off by default; `--checkpoint`, `--from`, `--resume-after` |
-| Choosers with no alternative, or blank utilities | works | the run stops and names the clause or the term; opt-in `skip_failed_households` |
-| Unavailable alternatives | works | `availability:` skips an alternative (no utilities, no skim reads); the shipped specs use it in place of -999 terms, and `lint` notes coefficients at or below -999 |
-| Skims shared across runs | works | the [skim store](skims.md) keeps one copy in RAM for every run on a machine |
-| A run in a fixed amount of memory | works | `--memory 16` runs households in blocks; `--workers N` runs N at once ([workers, memory and chunks](workers-memory-chunks.md)) |
-| Full region, models only | works | 2.9 million households, measured on a Mac (below) |
-| Full region with the loop | not yet | the road assignment loop has run on 50,000 households, not on the whole region |
-| SANDAG ABM3 | works | every resident model through parking location, ActivitySim's final tables and ABM3's trip matrices (it has no summarize step) |
-| Scenarios | works | [`run --scenario NAME`](scenarios.md) runs `scenarios/NAME.yaml` (constants, coefficient rows, inputs, skims, options) with the base's seed, several at once when they fit in memory, a loop started from the base run's road times; `compare NAME` puts its summaries, trips, VMT, VHT, time and memory beside the base's. `--seeds N` runs each with N seeds, and `compare` gives the range of each change. Draws of the coefficients themselves come later |
-| `inputs:` in project.yaml | works | which file fills which table, with Python only as a per-table adapter ([inputs](models/inputs.md#inputs)) |
-| Named constants (`constants.yaml`, `c.name`) | works | numbers and tables of numbers, read in specs and formulas, never in a kernel ([constants](models/inputs.md#constants)); the importer keeps an ActivitySim model yaml's numbers named, and the starters read theirs as `c.name` |
-| Changed coefficients | works | `coefficients:` in project.yaml or a scenario changes rows of a model's CSV without copying it ([how](concepts/packages.md#changing-a-few-coefficients)) |
-| Targets | not yet | designed |
+## Works
+
+- **Specs and checks.** YAML specs and CSV coefficients. `lint`, `graph` and `schema` read them without data.
+- **ActivitySim models.** Every ActivitySim 1.6 step of prototype_mtc, with
+  [full parity](performance.md#parity-with-activitysim) on its 5,000 households.
+- **SANDAG ABM3.** Every resident model through parking location, ActivitySim's final tables and ABM3's trip
+  matrices (it has no summarize step).
+- **Compiled kernels.** Every MTC model step computes its utilities in a Numba kernel. `choicegraph compile`
+  builds them ahead of a run.
+- **Demand and supply loop.** [AequilibraE road assignment](extensions/aequilibrae.md), shown on the
+  [MTC example](mtc-loop.md), a 50,000-household sample of the whole Bay Area. Walk to transit skims come from
+  the lines each pass (buses on the congested roads), and transit riders are assigned to the lines after the
+  loop. Fares and drive to transit skims stay the input ones.
+- **Full region, models only.** 2.9 million households, measured on a Mac (below).
+- **A run in a fixed amount of memory.** `--memory 16` runs households in blocks, and `--workers N` runs N at
+  once ([workers, memory and chunks](workers-memory-chunks.md)).
+- **Skims shared across runs.** The [skim store](skims.md) keeps one copy in RAM for every run on a machine.
+- **Scenarios.** [`run --scenario NAME`](scenarios.md) runs `scenarios/NAME.yaml` (constants, coefficient rows,
+  inputs, skims, options) with the base's seed. Several run at once when they fit in memory, and a loop starts
+  from the base run's road times. `compare NAME` puts its summaries, trips, VMT, VHT, time and memory beside
+  the base's. `--seeds N` runs each with N seeds, and `compare` gives the range of each change. Draws of the
+  coefficients themselves come later.
+- **Changed coefficients.** `coefficients:` in project.yaml or a scenario changes rows of a model's CSV without
+  copying it ([how](concepts/packages.md#changing-a-few-coefficients)).
+- **`inputs:` in project.yaml.** Which file fills which table, with Python only as a per-table adapter
+  ([inputs](models/inputs.md#inputs)).
+- **Named constants** (`constants.yaml`, `c.name`). Numbers and tables of numbers, read in specs and formulas,
+  never in a kernel ([constants](models/inputs.md#constants)). The importer keeps an ActivitySim model yaml's
+  numbers named, and the starters read theirs as `c.name`.
+- **Ask why.** [`explain`](concepts/choice-log.md#explain) gives the terms behind a choice of any saved run,
+  one that kept no reasons included. CDAP, joint tour participation and trip destination still need the
+  reasons kept during the run.
+- **Start a run from Python.** [`choicegraph.run(folder)`](mtc-loop.md#the-same-in-python) does what
+  `choicegraph run` does.
+- **Call one model.** [`cg.model(name)`](models/call.md) computes one model's utilities on a saved run, and
+  again with new coefficients.
+- **Checkpoints and resume.** Off by default: `--checkpoint`, `--from`, `--resume-after`.
+- **Choosers with no alternative, or blank utilities.** The run stops and names the clause or the term.
+  `skip_failed_households` is opt-in.
+- **Unavailable alternatives.** `availability:` skips an alternative (no utilities, no skim reads). The shipped
+  specs use it in place of -999 terms, and `lint` notes coefficients at or below -999.
+
+## In progress
+
+- **Import ActivitySim configs.** [`choicegraph import activitysim`](import-activitysim.md) makes a project from a
+  configs folder. Its report lists what is not converted yet.
+
+## Not yet
+
+- **Full region with the loop.** The road assignment loop has run on 50,000 households, not on the whole
+  region.
+- **Targets.** Designed, not built.
 
 <details>
 <summary>Speed and memory in numbers</summary>

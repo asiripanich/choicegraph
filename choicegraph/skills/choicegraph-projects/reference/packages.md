@@ -1,6 +1,14 @@
 <!-- Copied from docs/concepts/packages.md by scripts/update_skills.py. Edit that page, not this copy. -->
 
-# Packages and extensions
+# Projects and packages
+
+**A project is a folder; `project.yaml` says what runs and which files to read, and packages hold the
+models.** Most projects are a few lines of `project.yaml` that extend a starter and change what they need.
+
+**Coming from ActivitySim:** `project.yaml` does the job of `settings.yaml`, a package does the job of a configs
+folder, and `extends:` does the job of laying several `-c` folders over each other. This machine's folders,
+memory and cores go in [local.yaml](https://cg.amarin.dev/stable/cli.html#local-yaml), not in `project.yaml`, so a project runs the same
+on any machine.
 
 ## Projects
 
@@ -66,44 +74,59 @@ so that `--from` and `status` carry on with the same one.
 choices. `run --seed K` runs with another, and `run --seeds N` with N of them
 ([is the change real, or chance?](scenarios.md#is-the-change-real-or-chance)).
 
-`method:` says how micro choices are drawn ([a picture of the two ways](https://cg.amarin.dev/stable/concepts/micro-fractional.html#how-a-micro-choice-is-drawn)). The default, `eet`, draws them with explicit
-error terms: each chooser takes the alternative with the highest utility plus a random
-error, and the error belongs to the chooser and the alternative. A scenario that improves
-one alternative then moves choosers only to that alternative, and a demand and supply loop
-settles in fewer passes ([loops](loops.md#when-it-stops)). `method: monte_carlo`
-draws as ActivitySim does, one draw against the running probabilities, which also shuffles
-some choosers between the alternatives that did not change; the ActivitySim starter
-projects set it, so their runs compare with ActivitySim's own. The shares are the same
-either way, and so is the run time. A location model step that
-samples its zones then takes a Poisson sample unless its spec names a method (see
-`sample:` in the spec reference). The log's `margin` column
-says how far ahead of the runner-up each choice came. The setting covers every micro choice a model step
-makes from utilities: models with named alternatives or alternatives from a table (mode,
-frequency and location models, sampled and shadow priced ones, models that run in rounds
-with `sequence:`, trip destinations), choices among entities with or without capacity,
-joint models such as CDAP (an error per group and combination of its members'
-alternatives), and the ActivitySim kinds for vehicle allocation, joint tour participation,
-origin and destination pairs and the hours of a leg's stops. A model that runs more than
-once in a run keeps one stream, so only what changed moves a chooser: shadow price
-iterations, and a tour that chooses a lot and a mode again when its park and ride lot is
-full, which then takes the best lot left. A joint tour's candidates who must choose again
-until the party fits do draw new errors each time, since the same ones would give the
-same party. These still draw one draw against the probabilities, and log no margin: a choice drawn from a table of probabilities (trip scheduling, the
-extra tours of a tour frequency) and a python step that runs a model
+`method:` says how micro choices are drawn ([a picture of the two ways](https://cg.amarin.dev/stable/concepts/micro-fractional.html#how-a-micro-choice-is-drawn)):
+
+- **`eet` (the default)** draws with explicit error terms. Each chooser takes the alternative with the highest
+  utility plus a random error, and the error belongs to the chooser and the alternative. A scenario that
+  improves one alternative then moves choosers only to that alternative, and a demand and supply loop settles
+  in fewer passes ([loops](loops.md#when-it-stops)).
+- **`monte_carlo`** draws as ActivitySim does: one draw against the running probabilities. This also shuffles
+  some choosers between the alternatives that did not change. The ActivitySim starter projects set it, so
+  their runs compare with ActivitySim's own.
+
+The shares are the same either way, and so is the run time. The log's `margin` column says how far ahead of
+the runner-up each choice came.
+
+<details>
+<summary>Which choices the method covers, and the exceptions</summary>
+
+The setting covers every micro choice a model step makes from utilities: models with named alternatives or
+alternatives from a table (mode, frequency and location models, sampled and shadow priced ones, models that
+run in rounds with `sequence:`, trip destinations), choices among entities with or without capacity, joint
+models such as CDAP (an error per group and combination of its members' alternatives), and the ActivitySim
+kinds for vehicle allocation, joint tour participation, origin and destination pairs and the hours of a leg's
+stops.
+
+A location model step that samples its zones takes a Poisson sample unless its spec names a method (see
+`sample:` in the spec reference).
+
+A model that runs more than once in a run keeps one stream, so only what changed moves a chooser: shadow
+price iterations, and a tour that chooses a lot and a mode again when its park and ride lot is full, which
+then takes the best lot left. A joint tour's candidates who must choose again until the party fits do draw
+new errors each time, since the same ones would give the same party.
+
+These still draw one draw against the probabilities, and log no margin: a choice drawn from a table of
+probabilities (trip scheduling, the extra tours of a tour frequency) and a python step that runs a model
 itself.
+
+</details>
 
 ### Memory
 
-Each model step works within a memory budget of 256 MB: it runs its choosers in chunks
-that fit, measured from one chooser's alternatives and terms. `chunk_mb: 500` in
-[local.yaml](https://cg.amarin.dev/stable/cli.html#local-yaml) sets another budget, and `chunk_mb: null` runs all the choosers at once. A model step can set
-its own `chunk_mb:` in the same way. Every draw is keyed by chooser, so the choices are
-the same for any chunk size. The budget covers a step's working arrays, not the tables,
-the skims or the results, and choosers that must be drawn together, such as a joint
-tour's party, stay in one chunk even when they go over it. The memory of the whole run is `memory:` in
-local.yaml too (see [performance](https://cg.amarin.dev/stable/performance.html)). Choices among entities run in
-chunks too, except with `shadow_pricing:` on a choice among entities, which balances every chooser at once. A step that binds every row at once says why in the `all_at_once`
-column of steps.csv.
+Each model step works within a memory budget of 256 MB: it runs its choosers in chunks that fit, measured from
+one chooser's alternatives and terms. Every draw is keyed by chooser, so the choices are the same for any
+chunk size.
+
+- `chunk_mb: 500` in [local.yaml](https://cg.amarin.dev/stable/cli.html#local-yaml) sets another budget, and `chunk_mb: null` runs all the
+  choosers at once. A model step can set its own `chunk_mb:` in the same way.
+- The budget covers a step's working arrays, not the tables, the skims or the results.
+- Choosers that must be drawn together, such as a joint tour's party, stay in one chunk even when they go over
+  it.
+- Choices among entities run in chunks too, except with `shadow_pricing:` on a choice among entities, which
+  balances every chooser at once. A step that binds every row at once says why in the `all_at_once` column of
+  steps.csv.
+- The memory of the whole run is `memory:` in local.yaml (see
+  [workers, memory and chunks](workers-memory-chunks.md)).
 
 `skims:` names the run's skim store (see [the skims catalog](https://cg.amarin.dev/stable/skims.html)).
 

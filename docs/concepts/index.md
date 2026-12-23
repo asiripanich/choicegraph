@@ -1,21 +1,22 @@
 # Concepts
 
-Four ideas carry everything else:
+**Three ideas explain how choicegraph works, and each replaces something you know from ActivitySim.**
+Read them when a page uses a word you want to understand better. You don't need them to run a model.
 
-- [Entities and links](entities.md): what the world holds (one state of every table),
-  and how its rows are joined.
-- [The choice log](choice-log.md): one record of every choice, which every output
-  and explanation reads.
-- [Packages and extensions](packages.md): how a model system is split into parts
-  that run in order and share entities.
-- [Micro and fractional runs](micro-fractional.md): individuals, or weighted
-  segments that receive choice shares, with the same specs.
+| Idea | In one line | In ActivitySim |
+| --- | --- | --- |
+| [Entities and links](entities.md) | the tables of a run (households, persons, tours, zones) and the columns that join them | the pipeline's tables and the id columns you join on |
+| [The choice log](choice-log.md) | one record of every choice, which every output and `explain` reads | each model's own output columns, and tracing |
+| [Micro and fractional runs](micro-fractional.md) | the same specs run on single households, or on weighted groups that get choice shares | micro simulation only |
+
+How a project is put together (`project.yaml`, packages and extensions) is on
+[Projects and packages](packages.md). Why the design makes runs faster is on
+[Why choicegraph is faster](../why-faster.md).
 
 ```{toctree}
 :hidden:
 
 entities
 choice-log
-packages
 micro-fractional
 ```
