@@ -949,20 +949,20 @@ def _cores() -> int:
 def _convert_in_processes(tasks: list[tuple[list, dict]], workers: int) -> list[list[tuple[_Entry, dict]]]:
     """Run `_convert_skim` over `tasks` in `workers` new Python processes, each given its share of
     the tasks (the biggest first, to the one with least so far) and returning its results, which
-    come back in the order of `tasks`. Not `multiprocessing`: its "spawn" runs the calling
-    script again (a script with no `if __name__ == "__main__"` guard would start over), and
-    "fork" can hang a child that uses the Polars threads of a parent that has used them."""
+    come back in the order of `tasks`."""
     shares: list[list[int]] = [[] for _ in range(workers)]
     load = [0] * workers
     for at in sorted(range(len(tasks)), key=lambda i: -len(tasks[i][0])):
         i = load.index(min(load))
         shares[i].append(at)
         load[i] += len(tasks[at][0])
-    code = "from choicegraph.skimstore import _convert_worker; _convert_worker()"
+    code = (
+        f"import sys; sys.path[:] = {sys.path!r}; from choicegraph.skimstore import _convert_worker; _convert_worker()"
+    )
 
     def run(share: list[int]) -> list[tuple[int, list[tuple[_Entry, dict]]]]:
         child = subprocess.Popen(
-            [sys.executable, "-c", code], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+            [sys.executable, "-P", "-c", code], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE
         )
         out, err = child.communicate(pickle.dumps([(at, *tasks[at]) for at in share]))
         if child.returncode:

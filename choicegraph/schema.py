@@ -554,7 +554,8 @@ def _model_body(extensions: bool | str = True) -> dict:
 
     body = _with_step(_PLAIN_MODEL)
     if extensions:
-        for name, cls in sorted(spec_types().items(), reverse=True):
+        one = extensions.partition(".")[0] if isinstance(extensions, str) else None
+        for name, cls in sorted(spec_types(one).items(), reverse=True):
             if extensions is True or name == extensions:
                 is_type = {"type": "object", "properties": {"type": {"const": name}}, "required": ["type"]}
                 body = {"if": is_type, "then": _with_step(cls.SCHEMA), "else": body}

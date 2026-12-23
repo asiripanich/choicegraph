@@ -46,6 +46,7 @@ from ..data import DataError
 from ..spec import SpecError
 from .catalog import inputs_folder, skims_folder
 from .options import SAMPLE_OPTION
+from .own_code import load_file
 from .store import HOUSEHOLDS
 
 KEYS = ("file", "rename", "comment", "number_rows", "links", "python", "args")
@@ -183,19 +184,17 @@ def read_sample(options: dict, root: Path, key: str) -> Any:
     return ids[key].to_list()
 
 
-def adapter(folders: Sequence[Path], ref: str):
-    """The function a python: names, `file.py:function`, from the first of the project's folders (the project,
+def adapter(folders: Sequence[Path], ref: str, key: str = "python"):
+    """The function that python: (or `key`, data:) names, `file.py:function`, from the first of the project's folders (the project,
     then the projects it extends) that has the file."""
-    from .project import _load_function  # here to avoid an import cycle
-
     file, _, fn = ref.partition(":")
     root = next((f for f in folders if (f / file).exists()), None)
     if root is None:
-        raise SpecError(f"python: {ref}: no file {Path(folders[0]) / file}")
-    try:
-        return _load_function(root, ref)
-    except AttributeError:
-        raise SpecError(f"python: {ref}: {file} has no function {fn!r}") from None
+        raise SpecError(f"{key}: {ref}: no file {Path(folders[0]) / file}")
+    module = load_file(root / file, Path(file).stem)
+    if not hasattr(module, fn):
+        raise SpecError(f"{key}: {ref}: {file} has no function {fn!r}")
+    return getattr(module, fn)
 
 
 def load_inputs(

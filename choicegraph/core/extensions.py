@@ -117,10 +117,12 @@ import copy
 import functools
 import importlib
 import importlib.metadata
+import importlib.util
 import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from types import ModuleType
 from typing import TYPE_CHECKING, Any
 
 from .._near import near
@@ -258,18 +260,18 @@ def _entry_points_on(path: tuple[str, ...]) -> tuple[importlib.metadata.EntryPoi
 
 
 def installed() -> dict[str, Path]:
-    """name -> folder of every installed extension."""
+    """name -> folder of every installed extension. None of them is imported here: one that no longer works must not stop
+    a project that does not use it (`_module`)."""
     found: dict[str, Path] = {}
     for ep in _entry_points():
         if ep.name in found:
             continue
         try:
-            mod = importlib.import_module(ep.value.split(":")[0])
-        except ImportError as exc:
-            raise SpecError(f"extension {ep.name!r}: cannot import {ep.value!r}: {exc}") from None
-        if mod.__file__ is None:
-            raise SpecError(f"extension {ep.name!r}: {ep.value!r} is not a module with a file")
-        found[ep.name] = Path(mod.__file__).resolve().parent
+            spec = importlib.util.find_spec(ep.value.split(":")[0])
+        except Exception:  # its parent package was imported to look, and may do anything
+            spec = None
+        if spec is not None and spec.origin is not None:
+            found[ep.name] = Path(spec.origin).resolve().parent
     # the extensions that ship with choicegraph have no entry points
     if _BUILTIN.is_dir():
         for p in sorted(_BUILTIN.iterdir()):
@@ -290,6 +292,15 @@ def modules() -> dict[str, str]:
     return found
 
 
+def _module(name: str) -> ModuleType:
+    """The module of the installed extension `name`, which a project names."""
+    module = modules()[name]
+    try:
+        return importlib.import_module(module)
+    except Exception as exc:
+        raise SpecError(f"extension {name!r}: cannot import {module!r}: {type(exc).__name__}: {exc}") from exc
+
+
 def _extension_attr(what: str, name: str, attr: str, example: str) -> tuple[str, dict]:
     """The extension named in `<extension>.<name>` and the dict of its module's `attr`."""
     ext, _, part = str(name).partition(".")
@@ -298,11 +309,7 @@ def _extension_attr(what: str, name: str, attr: str, example: str) -> tuple[str,
     mods = modules()
     if ext not in mods:
         raise SpecError(f"{what} {name!r}: no installed extension {ext!r} (installed: {sorted(mods)})")
-    try:
-        mod = importlib.import_module(mods[ext])
-    except ImportError as exc:
-        raise SpecError(f"{what} {name!r}: cannot import {mods[ext]!r}: {exc}") from None
-    return part, getattr(mod, attr, {}) or {}
+    return part, getattr(_module(ext), attr, {}) or {}
 
 
 def find_kind(name: str) -> Kind:
@@ -324,14 +331,9 @@ def find_step(name: str) -> ExtensionStep | None:
     """The step named `<extension>.<step>` in an installed extension's STEPS, or None when the
     extension (or its STEPS) has no such name: the name may be one of its models."""
     ext, _, part = str(name).partition(".")
-    mods = modules()
-    if not part or ext not in mods:
+    if not part or ext not in modules():
         return None
-    try:
-        steps = getattr(importlib.import_module(mods[ext]), "STEPS", None) or {}
-    except ImportError as exc:
-        raise SpecError(f"use {name!r}: cannot import {mods[ext]!r}: {exc}") from None
-    found = steps.get(part)
+    found = (getattr(_module(ext), "STEPS", None) or {}).get(part)
     if found is not None and not isinstance(found, ExtensionStep):
         raise SpecError(
             f"use {name!r}: STEPS[{part!r}] of extension {ext} is a {type(found).__name__}, not an ExtensionStep"
@@ -341,10 +343,9 @@ def find_step(name: str) -> ExtensionStep | None:
 
 def step_names(ext: str) -> list[str]:
     """The names of the steps an installed extension ships."""
-    mods = modules()
-    if ext not in mods:
+    if ext not in modules():
         return []
-    return sorted(getattr(importlib.import_module(mods[ext]), "STEPS", None) or {})
+    return sorted(getattr(_module(ext), "STEPS", None) or {})
 
 
 def find_spec_type(name: str) -> type[ExtensionModel]:
@@ -357,11 +358,13 @@ def find_spec_type(name: str) -> type[ExtensionModel]:
     return types[kind]
 
 
-def spec_types() -> dict[str, type[ExtensionModel]]:
-    """`<extension>.<type>` -> model class, of every installed extension that has spec types."""
+def spec_types(only: str | None = None) -> dict[str, type[ExtensionModel]]:
+    """`<extension>.<type>` -> model class, of every installed extension that has spec types, or of one alone."""
     out: dict[str, type[ExtensionModel]] = {}
-    for ext, module in modules().items():
-        for kind, cls in (getattr(importlib.import_module(module), "SPEC_TYPES", None) or {}).items():
+    for ext in modules():
+        if only not in (None, ext):
+            continue
+        for kind, cls in (getattr(_module(ext), "SPEC_TYPES", None) or {}).items():
             out[f"{ext}.{kind}"] = cls
     return out
 

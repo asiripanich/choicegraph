@@ -118,6 +118,6 @@ def test_skim_versions_that_are_gone_are_a_warning_not_a_failure(loop, tmp_path)
     ran = choicegraph.open(loop, households=150)
     ran.simulate()
     ran.save(tmp_path / "done")
-    shutil.rmtree(loop / "runs")
+    shutil.rmtree(tmp_path / "done" / "state" / "skims")
     with pytest.warns(UserWarning, match="skim version"):
         choicegraph.load(tmp_path / "done")

@@ -26,13 +26,13 @@ Each package runs its steps in order. A model step logs every choice, then
 from __future__ import annotations
 
 import contextlib
-import importlib.util
 import inspect
 import json
 import re
 import shutil
 import tempfile
 import time
+import weakref
 from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -61,7 +61,7 @@ from . import resume as saved_resume
 from .checkpoints import Writer, link_file
 from .checkpoints import parse as parse_checkpoint
 from . import runs
-from .layout import Layout
+from .layout import OUTPUTS, SKIMS, Layout
 from . import state as saved_state
 from .catalog import build_catalog
 from .contract import Contract
@@ -74,7 +74,7 @@ from .constants import Constants
 from .warm import WarmStart
 from ..yaml_lines import at_file
 from .checks import check_inputs, check_needed
-from .inputs import load_inputs
+from .inputs import adapter, load_inputs
 from .model_files import model_files, read_model_files
 from .log import ChoiceLog
 from .save import parse_state
@@ -153,17 +153,6 @@ def _logsum_models(model, pkg: PackageDecl, constants: Constants, seen: tuple[st
     return out
 
 
-def _load_function(root: Path, ref: str):
-    file, _, fn = ref.partition(":")
-    path = root / file
-    spec = importlib.util.spec_from_file_location(f"choicegraph_project_{root.name}_{path.stem}", path)
-    if spec is None or spec.loader is None:
-        raise SpecError(f"cannot load {path} as a Python module")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return getattr(mod, fn)
-
-
 class Project:
     def __init__(
         self,
@@ -186,8 +175,10 @@ class Project:
         self.team = team  # the block this run is (core.team); ALONE for a run of every household in one process
         # where the run writes files while it runs (skim versions); runs/<run_id> by default (run_id: the run's name)
         self.run_dir = Path(run_dir) if run_dir is not None else runs.run_folder(decl.root, run_id)
+        self._temporary = False  # run_dir is a temporary folder: what is in it goes where the project is saved
         self.keep_versions: int | None = 2  # skim versions kept: the final one and the one before
         self.warm: WarmStart | None = None  # a scenario's loop starts from the base run's final road times (core.warm)
+        self._clean_up: weakref.finalize | None = None  # removes that folder
         self._warmed = False  # the warm start was laid over the skims
         self.warm_prices: Path | None = (
             None  # a scenario's shadow prices start from the base run's (core.warm.base_prices)
@@ -261,7 +252,7 @@ class Project:
             # the tables the models' specs name under files: (alternatives files)
             read_model_files(self.world, model_files(self._specs()), whole=whole)
             if decl.data:
-                function = _load_function(decl.adapter_root(decl.data), decl.data)
+                function = adapter(decl.folders, decl.data, "data")
                 takes = inspect.signature(function).parameters  # sample: and the folders, when it has a place for them
                 given = {k: v for k, v in self.options.items() if k not in FLAGS or k in takes}
                 function(self.world, packages=self.packages, **given)
@@ -513,9 +504,22 @@ class Project:
         return explain(self, self.log.where(model=model, **where), top)
 
     # ---------------------------------------------------------------- running
+    def _write_to_scratch(self, folder: Path) -> None:
+        """What the steps write goes to `folder`, a temporary one that goes with the project; `save` takes it along."""
+        self.run_dir, self._temporary = folder, True
+        self._clean_up = weakref.finalize(self, shutil.rmtree, folder, ignore_errors=True)
+
+    def _not_a_saved_run(self) -> None:
+        if self._saved_run is not None:
+            raise SpecError(
+                f"this project is {self._saved_run} read back, which running it again would write over: open the "
+                "project again to run it, or finish() a checkpoint that choicegraph.resume gave"
+            )
+
     def simulate(self, mode: str = "micro") -> None:
         """The run plan, in order. Packages that are not loaded are skipped, so a travel-only project
-        runs travel alone."""
+        runs travel alone. What it writes is kept by `save`."""
+        self._not_a_saved_run()
         self._walk(self.plan, 0, len(self.plan), mode)
 
     def run(self, package: str, mode: str = "micro") -> list[ChoiceResult]:
@@ -524,6 +528,7 @@ class Project:
         the small part (ChoiceSummary) and the rows are in project.log."""
         if package not in self.declarations.packages:
             raise KeyError(f"package {package!r} is not loaded; loaded: {self.packages}")
+        self._not_a_saved_run()
         plan = self.solo_plan(package)
         self._heading = None  # announce the package, whatever ran before
         if not len(plan):
@@ -738,6 +743,8 @@ class Project:
         if households:
             rows = rows.with_columns(pl.col(exc.unit).replace_strict(households, default=None).alias("household"))
         rows.write_parquet(path)
+        if self._clean_up is not None:
+            self._clean_up.detach()  # the message names a file in it
         return exc.with_households(households or {}, str(path), reason)
 
     def _run_loop(
@@ -1106,10 +1113,32 @@ class Project:
         change are linked to its files and not written again.
         final: False leaves out the summaries, which a run split across
         the blocks' saves put together (core.merge).
-        folder: left out, the run's own folder (run_dir: runs/<name> of the project).
+        folder: left out, runs/<name> of the project. A run that is there is replaced, once this one is written.
         A finished run has the layout of core.layout (outputs/ and state/); a checkpoint, and a part of a
         run in blocks, keep world/, log/ and state/ at the top of their folder."""
-        folder = self.run_dir if folder is None else Path(folder)
+        if not self._temporary:
+            return self._save(self.run_dir if folder is None else Path(folder), reuse, final)
+        folder = runs.run_folder(self.decl.root, self.run_id) if folder is None else Path(folder)
+        whole = final and self._upto is None
+        read_from = () if self._saved_run is None else (self._saved_run,)
+        streamed = self.log.folder is not None and folder.resolve() in self.log.folder.resolve().parents
+        # (log.stream_to: the choices of this run are in the folder already)
+        replaced = runs.prepare(folder, protect=read_from) if whole and not streamed else None
+        self.config_kept = None  # what an earlier save wrote there is set aside
+        try:
+            for part in (OUTPUTS, SKIMS) if whole else (SKIMS,):  # what the steps wrote as they ran
+                if (self.run_dir / part).is_dir():
+                    shutil.copytree(self.run_dir / part, folder / part, dirs_exist_ok=True)
+            self._save(folder, reuse, final)
+        except BaseException:
+            if replaced is not None:
+                replaced.put_back()
+            raise
+        if replaced is not None:
+            replaced.delete()
+        return folder
+
+    def _save(self, folder: Path, reuse: Any, final: bool) -> Path:
         folder.mkdir(parents=True, exist_ok=True)
         where = Layout(folder, flat=not (final and self._upto is None))
         if self.save_state:
@@ -1274,6 +1303,8 @@ class Project:
                 shutil.rmtree(into, ignore_errors=True)
             raise
         project._mode = meta["state"].get("mode", "micro")
+        if temporary:
+            project._write_to_scratch(into)
         shadow = Layout.of(folder).shadow
         project._carried_shadow = shadow if shadow.exists() else None
         return project
@@ -1326,7 +1357,7 @@ class Project:
         if not catalog and project.decl.data:  # skims an input adapter builds in memory: build them again
             scratch = World(project.declarations, streams=project.streams)
             scratch.slice = share
-            _load_function(project.decl.adapter_root(project.decl.data), project.decl.data)(
+            adapter(project.decl.folders, project.decl.data, "data")(
                 scratch, packages=project.packages, **project.options
             )
             project.world.skim_catalog, project.world.zones = scratch.skim_catalog, scratch.zones
@@ -1365,8 +1396,12 @@ def open(  # noqa: A001
     """Load a project folder: its packages, its data and an empty log. scenario: a file of scenarios/ to apply
     (core.scenarios), as `run --scenario` does. flow: which flow of run: to take, as `run --flow` does.
     seed: the seed of the random draws, instead of project.yaml's, as `run --seed` does.
-    options: the project's own, as `run --option` gives them; one the project does not take is an error."""
-    return Project(ProjectDecl.load(root, flow=flow, scenario=scenario, seed=seed), packages, **options)
+    options: the project's own, as `run --option` gives them; one the project does not take is an error.
+    Nothing is written to the project's folder until `save`: runs/base stays the run it was."""
+    project = Project(ProjectDecl.load(root, flow=flow, scenario=scenario, seed=seed), packages, **options)
+    if "run_dir" not in options:
+        project._write_to_scratch(Path(tempfile.mkdtemp(prefix="choicegraph-open-")))
+    return project
 
 
 class _LoopState:

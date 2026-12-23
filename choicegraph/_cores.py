@@ -15,6 +15,7 @@ import os
 import subprocess
 import sys
 
+from ._spawn import python
 from .spec import SpecError
 
 ENV = "CHOICEGRAPH_CORES"  # the cap, for this process and the processes it starts (also settable by hand)
@@ -101,7 +102,7 @@ def apply(wanted: int | None, restart: list[str] | None) -> tuple[int | None, st
             numba.set_num_threads(max(1, min(numba.get_num_threads(), wanted)))
         return None, note
     sys.stdout.flush()
-    argv = [sys.executable, "-m", "choicegraph", *restart]
+    argv = python("-m", "choicegraph", *restart)
     if os.name == "nt":  # no exec: start the command again and carry its exit code back
         return subprocess.call(argv), None
     os.execv(sys.executable, argv)  # the pools of the libraries imported so far are fixed: start over with the cap

@@ -86,7 +86,10 @@ def _versions_in(project: Project, folder: Path) -> list[dict]:
     out = []
     for v in project.world.skim_catalog.version_records():
         where = Path(v["folder"]).resolve()
-        shown = runs.relative_to(where, folder) if where == inside or inside in where.parents else str(where)
+        if project._temporary and inside in where.parents:  # save took it along, to the same place
+            shown = str(where.relative_to(inside))
+        else:
+            shown = runs.relative_to(where, folder) if where == inside or inside in where.parents else str(where)
         out.append({**v, "folder": shown})
     return out
 
