@@ -294,7 +294,7 @@ def test_a_write_keeps_the_derived_columns_that_do_not_read_it(world):
 
 # ===================================================================== a copy-free view
 def _buffer(s: pl.Series) -> int:
-    return s.to_arrow(compat_level=pl.CompatLevel.newest()).buffers()[1].address
+    return s.to_numpy(allow_copy=False).ctypes.data
 
 
 def test_a_view_of_a_table_shares_the_stored_columns(world):
