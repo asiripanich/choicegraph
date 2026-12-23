@@ -152,6 +152,7 @@ class SmallZonesWriter:
         self._entries: list[dict] = []
         self._files: list[str] = []
         self._lists = 0
+        self.source: list[dict] = []  # the files the skims are from (skimstore.file_records)
 
     def _save(self, name: str, array: np.ndarray) -> None:
         np.save(self.folder / name, array)
@@ -182,7 +183,7 @@ class SmallZonesWriter:
     def close(self) -> Path:
         self._save("zones.npy", self.zone_ids)
         self._save("large_zones.npy", self.large_ids)
-        manifest = {"format": FORMAT, "files": self._files, "matrices": self._entries}
+        manifest = {"format": FORMAT, "files": self._files, "matrices": self._entries, "source": self.source}
         tmp = self.folder / "manifest.json.tmp"
         tmp.write_text(json.dumps(manifest, indent=1))
         os.replace(tmp, self.folder / "manifest.json")
@@ -207,7 +208,9 @@ def write_two_zone_store(
     mapping: str | None = None,
     overwrite: bool = False,
 ) -> Path:
-    """The skims at two zone levels, from files as zone systems of this kind come.
+    """The skims at two zone levels, from files as zone systems of this kind come. An input adapter calls it on every
+    run: it does nothing when ``folder`` already holds the skims of these files and zones, and writes them again when a
+    file or the zones changed (``overwrite`` writes them always).
 
     folder/large is a store of the OMX files' skims between the large zones the model has
     zones in (``skimstore.convert_omx``, so each matrix is checked for what float32
@@ -218,25 +221,41 @@ def write_two_zone_store(
     """
     import polars as pl
 
-    from .skimstore import convert_omx
+    from .skimstore import convert_omx, file_records, files_changed, writing
 
     folder = Path(folder)
     zones, large_zones = np.asarray(zones), np.asarray(large_zones)
-    convert_omx(
-        [Path(p) for p in omx],
-        folder / "large",
-        zones=np.unique(large_zones),  # the large zones the model has zones in
-        exclude=ignore,
-        mapping=mapping,
-        overwrite=overwrite,
-    )
-    with SmallZonesWriter(folder / "small", zones, large_zones, overwrite=overwrite) as w:
-        for path, names in pairs.items():
-            df = pl.read_csv(path, columns=["OMAZ", "DMAZ", *names]).with_columns(
-                pl.col("OMAZ", "DMAZ").cast(pl.Int64)  # a file that writes its zone numbers as 22635.0 (SEMCOG's)
-            )
-            df = df.filter(pl.col("OMAZ").is_in(zones.tolist()) & pl.col("DMAZ").is_in(zones.tolist()))
-            w.add_pairs(df["OMAZ"], df["DMAZ"], {n: df[n] for n in names})
+    files = [Path(p) for p in (*omx, *pairs)]
+
+    def current() -> bool:
+        if not all((folder / level / "manifest.json").exists() for level in ("large", "small")):
+            return False
+        made = SmallZones.open(folder / "small")
+        same = np.array_equal(made.zone_ids, zones) and np.array_equal(made.large_ids, large_zones)
+        source = json.loads((folder / "small" / "manifest.json").read_text()).get("source", [])
+        return same and not files_changed(source, files)
+
+    if not overwrite and current():
+        return folder
+    with writing(folder):
+        if not overwrite and current():  # another process wrote it meanwhile
+            return folder
+        convert_omx(
+            [Path(p) for p in omx],
+            folder / "large",
+            zones=np.unique(large_zones),  # the large zones the model has zones in
+            exclude=ignore,
+            mapping=mapping,
+            overwrite=True,
+        )
+        with SmallZonesWriter(folder / "small", zones, large_zones, overwrite=True) as w:
+            w.source = file_records(files)
+            for path, names in pairs.items():
+                df = pl.read_csv(path, columns=["OMAZ", "DMAZ", *names]).with_columns(
+                    pl.col("OMAZ", "DMAZ").cast(pl.Int64)  # a file that writes its zone numbers as 22635.0 (SEMCOG's)
+                )
+                df = df.filter(pl.col("OMAZ").is_in(zones.tolist()) & pl.col("DMAZ").is_in(zones.tolist()))
+                w.add_pairs(df["OMAZ"], df["DMAZ"], {n: df[n] for n in names})
     return folder
 
 

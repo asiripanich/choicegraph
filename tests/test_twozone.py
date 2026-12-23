@@ -320,6 +320,24 @@ def test_each_skim_is_stored_at_its_own_level(omx_files):
     assert np.array_equal(skims.block("WALK", "AM", everywhere), walk)
 
 
+def test_two_zone_skims_are_written_again_only_when_a_file_or_the_zones_changed(omx_files):
+    store, walk = omx_files / "skims", omx_files / "walk.csv"
+
+    def write(large=MODEL_LARGE):
+        write_two_zone_store(store, MODEL_ZONES, large, [omx_files / "road.omx"], {walk: ["WALK"]}, ignore=["BIKE*"])
+        skims = TwoZoneSkims(SkimStore(store / "large"), SmallZones.open(store / "small"))
+        return skims.lookup("WALK", [40], [10], "AM")[0], (store / "large" / "manifest.json").stat().st_mtime_ns
+
+    first = write()
+    assert first[0] == 0.5 and write() == first  # nothing changed, nothing written
+    walk.write_text("i,OMAZ,DMAZ,WALK\n0,40,10,0.75\n")
+    second = write()
+    assert second[0] == 0.75 and second[1] > first[1]
+    assert write([3, 7, 3, 5, 3])[1] > second[1]
+    walk.unlink()  # a file put away: what is there is used
+    assert write([3, 7, 3, 5, 3])[0] == 0.75
+
+
 def test_a_large_zone_the_skims_lack_is_an_error(omx_files):
     with pytest.raises(DataError, match=r"road.omx: no zone \[8\]"):
         write_two_zone_store(omx_files / "skims", MODEL_ZONES, [3, 7, 3, 5, 8], [omx_files / "road.omx"], {})

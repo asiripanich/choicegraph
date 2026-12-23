@@ -927,17 +927,15 @@ from choicegraph.twozone import write_two_zone_store
 
 
 def write_skims(world, table, *, inputs, skims, zone_skims, ignore_skims, pair_skims):
-    """The land use as it is; and, the first run, the skim stores."""
-    store = skims / "skims"
-    if not (store / "small" / "manifest.json").exists():
-        write_two_zone_store(
-            store,
-            table["zone_id"].to_numpy(),
-            table["TAZ"].to_numpy(),
-            sorted(p for pattern in zone_skims for p in inputs.glob(pattern)),
-            {inputs / name: names for name, names in pair_skims.items()},
-            ignore=ignore_skims,
-        )
+    """The land use as it is; and the skim stores, when they are not made yet or a file changed."""
+    write_two_zone_store(
+        skims / "skims",
+        table["zone_id"].to_numpy(),
+        table["TAZ"].to_numpy(),
+        sorted(p for pattern in zone_skims for p in inputs.glob(pattern)),
+        {inputs / name: names for name, names in pair_skims.items()},
+        ignore=ignore_skims,
+    )
     return table
 '''
 

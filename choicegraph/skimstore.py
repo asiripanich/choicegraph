@@ -16,6 +16,7 @@ Layout
     <store>/skims.bin       every matrix, back to back, each starting at a multiple of 16,384 bytes;
                             then every coded matrix's table of values (float32, 64-byte aligned)
     <store>/transposed/<NAME>__<PERIOD>.npy   a matrix with its axes swapped, made when a kernel first asks
+    <store>/.lock           held by the process that is writing the store, so that two never do at once
 
 One data file, so a run holds one file handle for the whole store however many matrices it reads
 (Python's ``mmap`` keeps a handle for each map, and a store used to hold a file, and a handle, per
@@ -49,8 +50,11 @@ import time
 import pickle
 import subprocess
 import sys
+from collections.abc import Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from dataclasses import dataclass
+from datetime import datetime
 from fnmatch import fnmatch
 from pathlib import Path
 from typing import Any
@@ -58,6 +62,7 @@ from typing import Any
 import numpy as np
 
 from . import _cores as _capped
+from ._cache import lock_file
 from ._limits import ensure_open_files
 from .data import CodedMatrix, DataError, PeriodGroups, Skims
 
@@ -457,24 +462,39 @@ def _bad_zones(flat, dense) -> str:
     )
 
 
+@contextmanager
+def writing(folder: str | Path) -> Iterator[None]:
+    """Hold a store's folder while writing it, so that of several processes that want the same store one writes it
+    and the others wait for it. Look again at what is there once inside: another may just have written it."""
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    with lock_file(folder / ".lock", mode=0o666):  # everyone who may write the store may lock it
+        yield
+
+
 def sync_store(src: str | Path, dst: str | Path) -> Path:
     """Copy a store to ``dst`` unless an identical copy is already there
     (same manifest content). Copies the data first and the manifest last, so a
     half-finished copy is never mistaken for a good one."""
     src, dst = Path(src), Path(dst)
     want = (src / "manifest.json").read_bytes()
-    if (dst / "manifest.json").exists() and (dst / "manifest.json").read_bytes() == want:
+
+    def there() -> bool:
+        return (dst / "manifest.json").exists() and (dst / "manifest.json").read_bytes() == want
+
+    if there():
         return dst
-    dst.mkdir(parents=True, exist_ok=True)
-    (dst / "manifest.json").unlink(missing_ok=True)
-    m = json.loads(want)
-    for f in m.get("files") or ["zones.npy", m["data"]["file"]]:  # a small zones folder lists its files
-        s_, d_ = src / f, dst / f
-        if not d_.exists() or d_.stat().st_size != s_.stat().st_size:
-            tmp = d_.with_name(d_.name + ".partial")
-            shutil.copyfile(s_, tmp)
-            os.replace(tmp, d_)  # a copy cut short is never taken for the file
-    (dst / "manifest.json").write_bytes(want)
+    with writing(dst):
+        if there():  # another process copied it meanwhile
+            return dst
+        (dst / "manifest.json").unlink(missing_ok=True)
+        m = json.loads(want)
+        # every file, whatever its size says: a store made again from new values has files as big as the old ones
+        for f in m.get("files") or ["zones.npy", m["data"]["file"]]:  # a small zones folder lists its files
+            tmp = dst / f"{f}.partial"
+            shutil.copyfile(src / f, tmp)
+            os.replace(tmp, dst / f)  # a copy cut short is never taken for the file
+        (dst / "manifest.json").write_bytes(want)
     return dst
 
 
@@ -589,7 +609,8 @@ class SkimStoreWriter:
             "dtype": self.dtype.name,
             "zones": {"file": "zones.npy", "count": len(self.zone_ids), "mapping": self.source.get("mapping")},
             "data": {"file": "skims.bin", "bytes": total, "align": ALIGN},
-            "created": time.strftime("%Y-%m-%dT%H:%M:%S%z"),
+            # to the microsecond: the manifest's digest names the store, so two made one after the other differ
+            "created": datetime.now().astimezone().isoformat(),
             "source": self.source,
             "matrices": [
                 {
@@ -734,6 +755,55 @@ def _write_codes(path: Path, values_path: Path, found: np.ndarray, kind: type) -
 
 
 # ------------------------------------------------------------------ OMX in / out
+def file_records(paths: Sequence[str | Path]) -> list[dict]:
+    """What a manifest keeps of the files a store was made from, for `files_changed`."""
+    return [
+        {
+            "path": str(Path(p).resolve()),
+            "bytes": Path(p).stat().st_size,
+            "modified": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(Path(p).stat().st_mtime)),
+            "mtime": int(Path(p).stat().st_mtime),
+        }
+        for p in paths
+    ]
+
+
+def files_changed(made_from: list[dict], paths: Sequence[str | Path]) -> bool:
+    """Whether these files are others than the ones a store was made from (`file_records`), by name, size and time.
+    False when one of them is not there: a store whose files were put away is used as it is."""
+    if not paths or not all(Path(p).exists() for p in paths):
+        return False
+
+    def known(records: list[dict]) -> list[tuple]:
+        return sorted((Path(r["path"]).name, r["bytes"], r.get("mtime", 0)) for r in records)
+
+    return known(made_from) != known(file_records(paths))
+
+
+def omx_changed(folder: str | Path, omx_paths: Sequence[str | Path]) -> bool:
+    """Whether the store in `folder` was made from other OMX files than these. False when there is no store, and
+    for a store that was not made from OMX files."""
+    try:
+        source = json.loads((Path(folder) / "manifest.json").read_text())["source"]
+    except (FileNotFoundError, KeyError):
+        return False
+    return bool(source.get("omx")) and files_changed(source["omx"], omx_paths)
+
+
+def make_store(folder: str | Path, omx_paths: Sequence[str | Path], *, again: bool = False) -> None:
+    """Convert the OMX files to the store in `folder` if it is not there yet; with `again`, also when it was made
+    from other files than these. One process converts and any other that asks meanwhile waits for it."""
+
+    def wanted() -> bool:
+        return not (Path(folder) / "manifest.json").exists() or (again and omx_changed(folder, omx_paths))
+
+    if not wanted():
+        return
+    with writing(folder):
+        if wanted():  # still, now that no other process is writing it
+            convert_omx(omx_paths, folder, overwrite=True)
+
+
 def convert_omx(
     omx_paths,
     folder: str | Path,
@@ -829,14 +899,7 @@ def convert_omx(
             raise DataError(f"{n}/{per} is in both {seen[(n, per)]} and {p}:{k}")
         seen[(n, per)] = f"{p}:{k}"
     source = {
-        "omx": [
-            {
-                "path": str(p.resolve()),
-                "bytes": p.stat().st_size,
-                "modified": time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime(p.stat().st_mtime)),
-            }
-            for p in omx_paths
-        ],
+        "omx": file_records(omx_paths),
         "mapping": map_name,
         "zones_from": "omx mapping" if map_name else "numbered 1..Z (no mapping)",
         **({} if zones is None else {"zones_kept": len(zones), "of": shape[0]}),

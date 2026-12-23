@@ -249,6 +249,8 @@ class Project:
         self.data_options = frozenset(data_options)  # the options this run was given, over the files'
         self.world.skim_catalog = build_catalog(decl.skims, decl.root, self.options)
         if build:
+            if team.alone:  # a run of its own, starting: its skims are those of the OMX files as they are now
+                self.world.skim_catalog.refresh()
             whole = set(self.packages) == set(decl.packages)
             if decl.inputs:
                 load_inputs(self.world, decl.inputs, decl.root, self.options, whole=whole, folders=decl.folders)
