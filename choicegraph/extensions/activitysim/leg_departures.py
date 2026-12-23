@@ -21,7 +21,17 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.extend import METHOD, ChoiceResult, Kind, SpecError, StepStream, alt_keys, never, pick_with_errors
+from choicegraph.extend import (
+    METHOD,
+    ChoiceResult,
+    DataError,
+    Kind,
+    SpecError,
+    StepStream,
+    alt_keys,
+    never,
+    pick_with_errors,
+)
 
 COLUMN = "stop_time_duration"
 _KEPT = ("tour", "outbound", "trip_num", "trip_count", "leg_duration")
@@ -29,7 +39,7 @@ _KEPT = ("tour", "outbound", "trip_num", "trip_count", "leg_duration")
 
 def leg_departures(step, model, compiled):
     where = f"{model.name} (kind activitysim.leg_departures)"
-    if step.step.options.get("with"):
+    if step.options:
         raise SpecError(f"{where}: takes no with: options")
     if step.mode != "micro":
         raise SpecError(f"{where}: each leg draws one split of its hours, so it runs in micro mode only")
@@ -86,11 +96,11 @@ def leg_departures(step, model, compiled):
 
 
 def _trips(step, kept) -> pl.DataFrame:
-    """trip_id, tour, outbound, trip_num, trip_count, leg_duration, start, end, fixed."""
+    """trip_id, tour, outbound, trip_num, trip_count, leg_duration, start, end, fixed. None of them blank."""
     decl = step.project.declarations
     key = decl.entities["trips"].key
     tours = step.table("tours").select(pl.col(decl.entities["tours"].key).cast(pl.Int64).alias("tour"), "start", "end")
-    return (
+    trips = (
         kept.select(
             pl.col(key).cast(pl.Int64).alias("trip_id"),
             pl.col("tour").cast(pl.Int64),
@@ -103,6 +113,11 @@ def _trips(step, kept) -> pl.DataFrame:
         .with_columns(fixed=(pl.col("trip_num") == 1) | (pl.col("trip_num") == pl.col("trip_count")))
         .sort("trip_id")
     )
+    for col in ("leg_duration", "start", "end"):
+        blank = trips.filter(pl.col(col).is_null())["trip_id"].to_list()
+        if blank:
+            raise DataError(f"{len(blank)} trips have no {col}, so they get no hour, e.g. {key} {blank[:5]}")
+    return trips
 
 
 def _rows(ids: np.ndarray):

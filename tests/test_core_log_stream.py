@@ -14,9 +14,9 @@ CITY = Path(__file__).resolve().parent / "data" / "city"
 
 
 def city(stream=None):
-    cg = choicegraph.open(CITY, households=200, firms=100)
+    cg = choicegraph.open(CITY, options={"households": 200, "firms": 100})
     if stream is not None:
-        cg.log.stream_to(stream)
+        cg.log._stream_to(stream)
     cg.simulate()
     return cg
 
@@ -63,7 +63,7 @@ class Catalog:
 def log_with_iterations(tmp_path, keep):
     catalog = Catalog()
     log = ChoiceLog(SimpleNamespace(skim_catalog=catalog), keep_iterations=keep)  # type: ignore[arg-type]
-    log.stream_to(tmp_path / "log")
+    log._stream_to(tmp_path / "log")
     for i in (0, 1, 2):
         catalog.iteration = i
         log.record(
@@ -110,7 +110,7 @@ def test_save_load_and_a_new_run_in_an_old_folder(tmp_path):
     assert sort(again.log.frame).equals(sort(cg.log.frame))
     assert again.log.where(model="firm_location").explain().count > 0
     log = ChoiceLog()
-    log.stream_to(tmp_path / "run" / "state" / "log")  # a new run there starts with nothing
+    log._stream_to(tmp_path / "run" / "state" / "log")  # a new run there starts with nothing
     assert log.count() == 0
     assert not (tmp_path / "run" / "state" / "log" / "choices").exists()
 
@@ -128,7 +128,7 @@ def test_streaming_writes_what_was_held(tmp_path):
         weight=[1.0] * 3,
         labels=["a", "b"],
     )
-    log.stream_to(tmp_path)
+    log._stream_to(tmp_path)
     assert log._parts == {} and log.count() == 3
     assert log.view("m")["m"].to_list() == ["a", "b", "a"]
 

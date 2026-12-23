@@ -137,7 +137,7 @@ class _Writer(ValueWriter):
                 + "\n"
             )
             args = ", ".join(["i", "z", "o", "d", "g", "R", "Z", "B", *(f"S[{n}]" for n in skims), *tops])
-            alts += [f"# {alt.name}", f"ok{j}, ln{j}, fx{j} = alt{j}({args})"]
+            alts += [f"# alternative {j}", f"ok{j}, ln{j}, fx{j} = alt{j}({args})"]
         lines = self.top + alts
         # utilities wanted: what `_accumulate` returns for chooser i, written for the alternatives that are
         # available only (the arrays are made of zeros, so a cell nobody writes is a page nobody touches)

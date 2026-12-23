@@ -23,7 +23,7 @@ FINAL = ("final_households", "final_persons", "final_tours", "final_trips")
 
 
 def _run(project: Path, data: Path, *args: str) -> None:
-    assert cli(["run", str(project), "--inputs", str(data), "--no-compile", *args]) in (0, None)
+    assert cli(["run", str(project), "--inputs-dir", str(data), "--no-compile", *args]) in (0, None)
 
 
 def _final(project: Path, name: str) -> pl.DataFrame:
@@ -57,8 +57,8 @@ def test_the_starter_runs_every_step_on_the_slice(whole):
 
 
 def test_in_two_blocks_the_starter_makes_the_same_tables(whole, data, tmp_path, monkeypatch):
-    """Households are drawn by their own streams, so the blocks choose what the one piece did, but for the trips'
-    departure times (which a block's own tours shift): the same rows, the same tours. Each block adds up its share of
+    """Households are drawn by their own streams, so the blocks choose what the one piece did: the same rows, the same
+    tours, and trips that leave at the same hours. Each block adds up its share of
     the summaries, so the combine phase loads no household table for them, and what they add up to is what the
     summaries of the saved run's whole tables are."""
     from choicegraph.core import combine
@@ -94,10 +94,12 @@ def test_in_two_blocks_the_starter_makes_the_same_tables(whole, data, tmp_path, 
         a, b = _final(whole, name), _final(project, name)
         assert a.height == b.height, name
         assert a.columns == b.columns, name
-    key = "tour_id"
-    cols = ["tour_category", "tour_type", "destination_id", "tour_mode"]
-    a, b = (_final(p, "final_tours").sort(key).select(key, *cols) for p in (whole, project))
-    assert a.equals(b)
+    for name, key, cols in (
+        ("final_tours", "tour_id", ["tour_category", "tour_type", "destination_id", "tour_mode"]),
+        ("final_trips", "trip_id", ["purpose", "destination_id", "depart", "trip_mode"]),
+    ):
+        a, b = (_final(p, name).sort(key).select(key, *cols) for p in (whole, project))
+        assert a.equals(b), name
 
 
 @pytest.mark.parametrize("blocks", [1, 2])

@@ -63,7 +63,7 @@ def _ranked(step, model):
     """(the members, ranked into the column order: names, as ActivitySim's assign_cdap_rank does; the data
     context they compute utilities in)."""
     where = f"{model.name} (kind activitysim.cdap)"
-    opts = step.step.options.get("with") or {}
+    opts = step.options
     if set(opts) != _KEYS:
         raise SpecError(f"{where}: with: names the person types, {{workers: [1, 2], children: [6, 7, 8]}}")
     sp = model.spec

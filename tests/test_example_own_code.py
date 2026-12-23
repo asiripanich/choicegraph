@@ -102,9 +102,9 @@ def test_the_step_changes_no_choice_and_the_summary_counts_every_household(tmp_p
     pl.read_csv(data / "households.csv").sort("HHID").head(500).write_csv(kids / "households.csv")
     skims = tmp_path / "skims"
 
-    own = Project(ProjectDecl.load(EXAMPLE), inputs=str(kids), skims=str(skims))
+    own = Project(ProjectDecl.load(EXAMPLE), options={"inputs_dir": str(kids), "skims_dir": str(skims)})
     own.simulate()
-    starter = Project(ProjectDecl.load(STARTER), inputs=str(kids), skims=str(skims))
+    starter = Project(ProjectDecl.load(STARTER), options={"inputs_dir": str(kids), "skims_dir": str(skims)})
     starter.simulate()
 
     for table in ("persons", "tours", "trips"):

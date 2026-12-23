@@ -1,2 +1,2 @@
-inputs: WORK/data
-skims: WORK
+inputs_dir: WORK/data
+skims_dir: WORK

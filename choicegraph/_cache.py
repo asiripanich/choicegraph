@@ -26,6 +26,7 @@ this one inherit, and Numba's config when Numba is loaded already).
 
 from __future__ import annotations
 
+import errno
 import os
 import stat
 import sys
@@ -135,6 +136,10 @@ def _try_lock(fd: int, wait: bool) -> bool:
         return True
     except BlockingIOError:
         return False
+    except OSError as error:
+        if error.errno in (errno.ENOLCK, errno.EOPNOTSUPP):  # a network drive without locks: go on as if alone
+            return True
+        raise
 
 
 @contextmanager
@@ -144,8 +149,14 @@ def lock(name: str, waiting=None) -> Iterator[None]:
     others, once they have the lock, load what it saved. The operating system drops the
     lock when its process ends, however it ends, so a killed compile never blocks the
     rest. `waiting()` is called once if the lock is taken already, before the wait."""
-    path = folder() / "kernels" / f"{name}.lock"
-    fd = os.open(path, os.O_RDWR | os.O_CREAT, 0o600)
+    with lock_file(folder() / "kernels" / f"{name}.lock", waiting):
+        yield
+
+
+@contextmanager
+def lock_file(path: Path, waiting=None, mode: int = 0o600) -> Iterator[None]:
+    """`lock`, on any file: it is made if need be and stays when the lock is released."""
+    fd = os.open(path, os.O_RDWR | os.O_CREAT, mode)
     try:
         if not _try_lock(fd, wait=False):
             if waiting is not None:

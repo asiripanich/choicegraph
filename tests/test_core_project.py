@@ -82,7 +82,7 @@ def test_entity_choice_grammar():
 
 @pytest.fixture(scope="module")
 def travel():
-    cg = choicegraph.open(CITY, packages=["travel"], households=600)
+    cg = choicegraph.open(CITY, packages=["travel"], options={"households": 600})
     cg.simulate()
     return cg
 
@@ -97,14 +97,14 @@ def test_travel_runs_on_the_core(travel):
 
 
 def test_runs_are_reproducible(travel):
-    again = choicegraph.open(CITY, packages=["travel"], households=600)
+    again = choicegraph.open(CITY, packages=["travel"], options={"households": 600})
     again.simulate()
     assert again.log.frame.equals(travel.log.frame)
 
 
 def test_fractional_travel_keeps_weights():
-    cg = choicegraph.open(CITY, packages=["travel"], households=600, segment_size=20)
-    cg.run("travel", mode="fractional")
+    cg = choicegraph.open(CITY, packages=["travel"], options={"households": 600, "segment_size": 20})
+    cg.run_package("travel", mode="fractional")
     f = cg.log.frame
     tours = cg.world.snapshot().table("tours")
     assert np.isclose(f["weight"].sum(), tours["weight"].sum())

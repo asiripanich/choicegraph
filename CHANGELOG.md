@@ -22,7 +22,7 @@ can change between releases, and no compatibility shims are kept.
   pattern (CDAP) from each member's own probabilities. A target that reads what two models choose for the same rows
   (hours by mode, distance by mode) is worked out from the last of them, each earlier one counting as drawn and
   weighted by its chance of that choice. `--accept` takes the values the scenario holds, and a calibration that is
-  stopped or fails puts the last result back, and one killed outright has it put back by the next calibration.
+  stopped or fails puts the last result back (its saved run waits in `runs/NAME.before`, as any replaced run's does), one killed outright has its scenario put back by the next calibration, and a calibration of a name still running is refused.
 
 - `models/summaries.yaml` of a project and of the package or project it extends merge by name (a summary of the
   same name replaces the parent's, `name: null` removes it); a project's file no longer replaces the parent's whole.
@@ -67,13 +67,14 @@ First release on PyPI. Python 3.11 and newer, tested on 3.11 to 3.14.
   side when they fit in memory, and share the skims.
 - A run draws one live screen on a terminal, and keeps everything it did in `run.log`. A run that fails names the step,
   the file and the line.
-- `choicegraph.run(folder)` runs a project from Python as the command does, and `choicegraph.load` opens a saved run.
+- `choicegraph.run(folder)` runs a project from Python as the command does, with the project's own options in `options={...}`;
+  `choicegraph.load` opens a saved run. Every error it raises on purpose is a `choicegraph.ChoicegraphError`.
 
 ### Checks and questions
 
 - `lint` checks a project without its data and gives the file and line of each mistake, with the nearest name.
-- `explain` says why choosers chose what they chose, for any saved run.
-- `config`, `trace`, `graph`, `status`, `runs`, `tables` and `spec show` say where a setting or a column comes from, how
+- `explain` says why choosers chose what they chose, from a saved run.
+- `config`, `trace`, `graph`, `status`, `list`, `tables` and `spec show` say where a setting or a column comes from, how
   the steps depend on each other and what an edit made stale.
 - `schema` lets an editor check the YAML, and `choicegraph skills install` gives an AI agent the skills to write it.
 

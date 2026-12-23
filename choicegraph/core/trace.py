@@ -1,9 +1,9 @@
-"""Where a column comes from and which steps use it: `choicegraph trace PROJECT tours.cars`.
+"""Where a column comes from and which steps use it: `choicegraph trace tours.cars`.
 
 Worked out from what each step reads and writes (core.depends), with no data loaded. A step that
 adds rows to a table, or reads the whole table, meets every column of it and is listed as such.
 
-    t = trace(describe("examples/mtc_small"), "tours.tour_mode")
+    t = trace(describe("examples/mtc_small"), "tours.tour_mode", declarations)
     t.written   # the steps that write it, in run order
     t.read      # the steps that read it
 """
@@ -14,15 +14,15 @@ import difflib
 from dataclasses import dataclass, field
 
 from ..spec import SpecError
+from .decl import Declarations
 from .depends import ALL
 from .graph import SystemGraph
+from .step_checks import known
 
 
 @dataclass
 class Use:
-    step: str  # node id
-    package: str
-    name: str  # the step's label
+    step: str  # package.label
     number: int  # its place in its package
     loop: str | None
     whole: bool  # through the whole table (rows added, or all columns read), not this column alone
@@ -44,36 +44,40 @@ class Trace:
 def parse(target: str) -> tuple[str, str]:
     where, dot, name = target.partition(".")
     if not dot or not name:
-        raise SpecError(f"trace: name a column as table.column (such as tours.tour_mode), not {target!r}")
+        raise SpecError(f"name a column as table.column (such as tours.tour_mode), not {target!r}")
     return where, name
 
 
-def trace(g: SystemGraph, target: str, derived: dict[str, dict[str, str]] | None = None) -> Trace:
+def trace(g: SystemGraph, target: str, decl: Declarations) -> Trace:
+    """The steps of the drawn project that write and read the column `target`. decl: the tables it declares."""
     where, name = parse(target)
     out = Trace(target)
-    known: set[str] = set()
     chooser = {e.dst: e.src.removeprefix("e:") for e in g.edges if e.kind == "chooser"}
     # a model's choices are the column of its chooser table that carries the model's name
-    choices = {c for t in g.touched for w, c in t.writes if w == "log" and chooser.get(t.step) == where}
+    chosen = {(chooser[t.step], c) for t in g.touched for w, c in t.writes if w == "log" and t.step in chooser}
+    choices = {c for table, c in chosen if table == where}
+    named = {f"{table}.{c}" for table, c in chosen}
     for t in g.touched:
         n = g.nodes[t.step]
         number = n.order or 0
         for pairs, into in ((t.writes, out.written), (t.reads, out.read)):
             for w, c in pairs:
-                known.add(f"{w}.{c}")
-                if w == "log" and c in choices:
-                    known.add(f"{where}.{c}")
-                    w = where if c == name else w
+                named.add(f"{w}.{c}")
+                if w == "log" and c in choices and c == name:
+                    w = where
                 if w == where and c in (name, ALL):
-                    into.append(Use(t.step, t.package, n.label, number, t.loop, c == ALL))
+                    into.append(Use(f"{t.package}.{n.label}", number, t.loop, c == ALL))
                     break
-    if derived and name in derived.get(where, {}):
-        out.derived = derived[where][name]
-    columns = known | {f"{e}.{c}" for e, cols in (derived or {}).items() for c in cols}
-    if not out.written and not out.read and out.derived is None and target not in columns:
-        near = difflib.get_close_matches(target, sorted(c for c in columns if not c.endswith(f".{ALL}")), n=5)
-        hint = f"; did you mean {', '.join(near)}?" if near else ""
-        raise SpecError(f"trace: no step reads or writes {target}{hint}")
+    if where in decl.entities:
+        out.derived = decl.entities[where].derived.get(name)
+    columns = named | {f"{table}.{c}" for table in decl.entities for c in known(decl, {}, table)}
+    if target not in columns:  # a step that takes the whole table would seem to use any name
+        have = sorted(c for c in columns if not c.endswith(f".{ALL}"))
+        table = difflib.get_close_matches(where, {c.partition(".")[0] for c in have}, n=1)
+        mine = [c for c in have if table and c.startswith(f"{table[0]}.")]
+        near = difflib.get_close_matches(f"{table[0]}.{name}", mine, n=3) if table else []
+        hint = f"; did you mean {' or '.join(near)}?" if near else ""
+        raise SpecError(f"no table declares {target} and no step names it{hint}")
     return out
 
 
@@ -83,7 +87,7 @@ def format_text(t: Trace) -> str:
         for u in uses:
             how = " (the whole table)" if u.whole else ""
             loop = f", in loop {u.loop}" if u.loop else ""
-            lines.append(f"  {u.package}.{u.name}{how}{loop}")
+            lines.append(f"  {u.step}{how}{loop}")
         return lines or ["  no step"]
 
     lines = [t.target]

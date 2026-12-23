@@ -117,7 +117,7 @@ def make(name: str | Path, source: str = "mtc", copy_it: bool = False) -> Path:
         (folder / ".gitignore").write_text(GITIGNORE)
         (folder / "README.md").write_text(
             f"# {label}\n\n{about}\n\n"
-            "```\nchoicegraph lint\nchoicegraph run          # saves to runs/base\nchoicegraph runs         # lists the runs\n```\n\n"
+            "```\nchoicegraph lint\nchoicegraph run          # saves to runs/base\nchoicegraph list         # lists the runs\n```\n\n"
             "Put the input files in `inputs/` (its README.md says which).\n"
         )
     except Exception:

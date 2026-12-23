@@ -26,6 +26,7 @@ class Tables:
     constants: dict = field(default_factory=dict)  # constants.yaml and settings as setting:name, for expressions
     known: dict[str, set[str]] = field(default_factory=dict)  # every table's columns, with the extension's and models'
     renames: dict[str, dict[str, str]] = field(default_factory=dict)  # input columns read as <name>_input
+    assigned: set[tuple[str, str]] = field(default_factory=set)  # (table, column) of the annotate files run so far
     attached: dict[str, set[str]] = field(default_factory=dict)  # columns a step attaches (accessibility), no attrs
     done: dict[str, set[str]] = field(default_factory=dict)  # table -> the columns the models imported so far write
     agg_derived: dict[str, dict[str, str]] = field(default_factory=dict)  # table -> counts a model's preprocessor adds
@@ -147,6 +148,7 @@ def read_tables(cfgs: Configs, settings: dict, report: Report) -> Tables:
                 out.annotate.setdefault(table, []).append((str(spec["SPEC"]), str(csv)))
                 have = out.columns.setdefault(table, [])
                 have += [t for t in targets(str(csv)) if t not in have]
+                out.assigned |= {(table, t) for t in targets(str(csv))}
     acc = cfgs.path(cfgs.yaml("accessibility").get("SPEC", "accessibility"))
     if acc is not None:
         have = out.columns.setdefault("zones", [])

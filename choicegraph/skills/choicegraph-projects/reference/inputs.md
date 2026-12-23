@@ -39,7 +39,7 @@ inputs:
 ```
 
 The files are in the project's `inputs/` folder. Data that lies elsewhere stays there: name its folder once, in
-[local.yaml](https://cg.amarin.dev/stable/cli.html#local-yaml) (`inputs: ~/data/mtc`) or for one run (`--inputs ~/data/mtc`).
+[local.yaml](https://cg.amarin.dev/stable/cli.html#local-yaml) (`inputs_dir: ~/data/mtc`) or for one run (`--inputs-dir ~/data/mtc`).
 
 Most entries need only `file` and `rename`. All the keys:
 
@@ -53,7 +53,8 @@ Most entries need only `file` and `rename`. All the keys:
 
 Tables load in the order written, so list the tables that others link to first. A table
 that links to the households, or to a table with `python:`, keeps only the rows that point to a kept
-row, so a [sample](#run-on-a-sample) of households takes its persons along. A column the file has and the
+row, so a [sample](#run-on-a-sample) of households takes its persons along. A row that points to one
+the file never had, as a person whose household is missing, stops the run. A column the file has and the
 table doesn't declare is left out. A declared column the file lacks starts empty (the
 columns models choose).
 
@@ -108,7 +109,7 @@ def read_synthpop(world, table, above):
 ```
 
 The function gets the table as read and renamed, and returns the table to
-use, which is checked like any other. A function that reads files of its own takes an argument named `inputs`, `skims`
+use, which is checked like any other. A function that reads files of its own takes an argument named `inputs_dir`, `skims_dir`
 or `project`, and gets that folder. With no `file:`, `table` is `None` and the function
 makes the table. The project's [`data:`](packages.md#projects) function, if it
 has one, runs after `inputs:`.

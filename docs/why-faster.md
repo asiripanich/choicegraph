@@ -32,7 +32,8 @@ slice. choicegraph's peak with files is the higher of the two there. ActivitySim
 choicegraph did.
 
 choicegraph is not faster because it does less. Fed ActivitySim's own random draws, it makes the same
-choices in 20 of 24 steps on 10,000 households, and the 4 others differ in 9 to 55 choices, all traced to ActivitySim.
+choices in 20 of 24 steps on 10,000 households, and the 4 others differ in 7 to 55 choices: three because of
+ActivitySim, one not explained yet.
 On the whole region, 10 choicegraph runs against one ActivitySim run, about 3,780 figures agree to within chance once four
 known causes are removed (three are ActivitySim's, one is a school pick-up bug in both, since fixed in choicegraph).
 At 100,000 households the counts agree within 0.5%

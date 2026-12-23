@@ -24,6 +24,7 @@ from pathlib import Path
 
 OUTPUTS = "outputs"
 STATE = "state"
+SKIMS = "state/skims"  # the versions a loop writes
 TABLE_SUFFIXES = (".parquet", ".csv")
 
 
@@ -57,7 +58,7 @@ class Layout:
 
     @property
     def skims(self) -> Path:
-        return self.state / "skims"
+        return self.root / SKIMS
 
     @property
     def checkpoints(self) -> Path:

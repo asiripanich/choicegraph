@@ -10,7 +10,8 @@ choicegraph run     examples/mtc_small              # the run order in project.y
 choicegraph run     examples/mtc_small --mode fractional
 choicegraph new     my_project --from mtc              # a project that extends the MTC starter (--copy: with all its files)
 choicegraph copy    tour_mode_choice                   # one step's files, into the project this folder is in
-choicegraph runs                                       # the saved runs of the project this folder is in
+choicegraph list                                       # the saved runs of the project this folder is in
+choicegraph trace   tours.tour_mode                    # the steps that write and read a column
 choicegraph explain base tour_mode_choice --where household=72220
 choicegraph explain runs/base tour_mode_choice --shares
 choicegraph explain runs/base tour_mode_choice --shares --analytic   # against the model's probabilities
@@ -27,6 +28,7 @@ import shutil
 import sys
 import time
 from pathlib import Path
+from typing import Any
 
 from ._near import near
 from .core import interrupt
@@ -40,7 +42,9 @@ from .core.launch import (
     run_each,
     say_local,
 )
+from .core.options import INPUTS_OPTION, SKIMS_OPTION
 from .core.problems import Problem
+from .errors import ChoicegraphError
 from .spec import SpecError
 
 
@@ -51,7 +55,7 @@ def cmd_graph(args) -> int:
     g = describe(args.project, package_list(args.packages), flow=args.flow)
     fmt = args.format or (SUFFIX.get(Path(args.out).suffix.lower()) if args.out else "mermaid")
     if fmt is None:
-        raise SystemExit(f"cannot tell the format from {args.out!r}; pass --format ({', '.join(FORMATS)})")
+        raise SpecError(f"cannot tell the format from {args.out!r}; pass --format ({', '.join(FORMATS)})")
     text = to_svg(g, io=True) if args.io and fmt == "svg" else FORMATS[fmt](g)
     if args.out and Path(args.out).suffix.lower() == ".md":
         text = f"```mermaid\n{text}```\n"
@@ -106,7 +110,7 @@ def cmd_compare(args) -> int:
     return 0
 
 
-def cmd_runs(args) -> int:
+def cmd_list(args) -> int:
     from .core import runs
 
     root = Path(args.project) if args.project else runs.find_project()
@@ -196,11 +200,10 @@ def cmd_trace(args) -> int:
     from .core.project_decl import ProjectDecl
     from .core.trace import format_text, trace
 
+    if (Path(args.column) / "project.yaml").exists():
+        raise SpecError(f"the column comes first: choicegraph trace tours.tour_mode {args.column}")
     packages = package_list(args.packages)
-    g = describe(args.project, packages)
-    decl = ProjectDecl.load(args.project).declarations(packages)
-    derived = {name: dict(e.derived) for name, e in decl.entities.items()}
-    t = trace(g, args.column, derived)
+    t = trace(describe(args.project, packages), args.column, ProjectDecl.load(args.project).declarations(packages))
     print(json.dumps(t.to_json(), indent=1) if args.json else format_text(t))
     return 0
 
@@ -296,7 +299,7 @@ def _lint_calibration(args, g) -> list[str]:
     try:
         cal = calibration.read(ProjectDecl.load(args.project).chain, args.calibration)
         decl = ProjectDecl.load(args.project, flow=cal.flow or args.flow)
-        light = Project(decl, package_list(args.packages), build=False, **option_pairs(args.option, "--option"))
+        light = Project(decl, package_list(args.packages), option_pairs(args.option, "--option"), build=False)
     except SpecError as exc:
         return [str(exc)]
     if cal.flow == args.flow or cal.flow is None:
@@ -326,54 +329,35 @@ def cmd_calibrate(args) -> int:
     from .core.project import Project
     from .core.project_decl import ProjectDecl
 
-    try:
-        cal = calibration.read(ProjectDecl.load(args.project).chain, args.calibration)
-        decl = ProjectDecl.load(args.project, flow=cal.flow)
-    except SpecError as exc:
-        print(f"stopped: {exc}")
-        return 1
+    # a mistake in what is asked is refused (exit code 2, said on stderr, as every command's: main)
+    cal = calibration.read(ProjectDecl.load(args.project).chain, args.calibration)
+    decl = ProjectDecl.load(args.project, flow=cal.flow)
     name = args.name or cal.name
     if args.accept:
-        try:
-            for line in calibrate.accept(decl, cal, runs.run_folder(decl.root, name)):
-                print(line)
-        except SpecError as exc:
-            print(f"stopped: {exc}")
-            return 1
+        for line in calibrate.accept(decl, cal, runs.run_folder(decl.root, name)):
+            print(line)
         return 0
     options = option_pairs(args.option, "--option")
     # everything the files say is checked first: a mistake in one leaves the earlier calibration's result as it is
-    try:
-        calibration.free_scenario(decl.root, cal.name)
-        graph = describe(args.project, None, options, flow=cal.flow)
-        problems: list = graph.problems
-        if not problems:
-            light = Project(decl, None, build=False, **options)
-            light.graph = graph
-            problems = calibrate.problems(light, cal)[1]
-    except SpecError as exc:
-        print(f"stopped: {exc}")
-        return 1
+    calibration.free_scenario(decl.root, cal.name)
+    graph = describe(args.project, None, options, flow=cal.flow)
+    problems: list = graph.problems
+    if not problems:
+        light = Project(decl, None, options, build=False)
+        light.graph = graph
+        problems = calibrate.problems(light, cal)[1]
     if problems:
-        print("lint found problems, so nothing was run:", *problems, sep="\n  - ")
-        return 1
+        raise NotRun("lint found problems, so nothing was run:", problems)
     saved = Saved(RunRequest(project=args.project, name=name, flow=cal.flow, options=options), decl)
-    # the last result stays until this one is done: put back if this run is stopped or fails
-    try:
-        previous = calibrate.Previous.keep(decl.root, cal.name, runs.run_folder(decl.root, name))
-    except SpecError as exc:
-        print(f"stopped: {exc}")
-        return 1
-    if previous.recovered:
-        print(f"the last result of calibration {cal.name}, left aside by a run that was killed, was put back first")
-    try:
+    try:  # the run this one replaces is set aside; a run of the name that is still going is refused
         saved.begin()
-    except BaseException as exc:
-        previous.restore()
-        if not isinstance(exc, SpecError):
-            raise
-        print(f"stopped: {exc}")
-        return 1
+    except BaseException:
+        saved.end("failed")  # puts the run it was to replace back
+        raise
+    # the last result stays until this one is done: put back if this run is stopped or fails
+    previous = calibrate.Previous.keep(decl.root, cal.name, saved)
+    if previous.recovered:
+        print(f"the scenario of calibration {cal.name}, left aside by a run that was killed, was put back first")
     assert saved.folder is not None
     shutil.rmtree(saved.folder / calibrate.FOLDER, ignore_errors=True)  # an earlier calibration's, now replaced
     work = saved.folder / calibrate.FOLDER / "work"
@@ -381,7 +365,7 @@ def cmd_calibrate(args) -> int:
     try:
         result = calibrate.run(decl, cal, work, passes=args.passes, run_id=name, into=saved.folder, **options)
         project = result.project
-        project.name, project.config_kept = saved.name, None
+        project.name, project._config_kept = saved.name, None
         made = Layout(project.run_dir).outputs  # the files its steps wrote, when a pass that ran whole is the one kept
         if project.run_dir.resolve() != saved.folder.resolve() and made.is_dir():
             shutil.copytree(made, Layout(saved.folder).outputs, dirs_exist_ok=True)
@@ -418,8 +402,9 @@ def cmd_calibrate(args) -> int:
             saved.over(exc)
         finally:
             saved.close()
+            kept = previous.kept
             previous.restore()
-            if previous.kept:
+            if kept:
                 print(f"the last result of calibration {cal.name} is put back as it was", flush=True)
         return 1
     finally:
@@ -457,9 +442,7 @@ def _lint_blocks(args, g) -> int:
 
     packages, options = package_list(args.packages), option_pairs(args.option, "--option")
     plan = blocks.make_plan(
-        Project(
-            ProjectDecl.load(args.project, flow=args.flow, scenario=args.scenario), packages, build=False, **options
-        ),
+        Project(ProjectDecl.load(args.project, flow=args.flow, scenario=args.scenario), packages, options, build=False),
         g,
     )
     print("a run in blocks:")
@@ -485,22 +468,19 @@ def cmd_compile(args) -> int:
     from .core.graph import describe
     from .core.project import Project
     from .core.project_decl import ProjectDecl
-    from .data import DataError
     from . import _cache
 
     options = option_pairs(args.option, "--option")
     problems = describe(args.project, package_list(args.packages), options, flow=args.flow).problems
     if problems:
-        print("lint found problems, so nothing was compiled:", *problems, sep="\n  - ")
-        return 1
+        raise NotRun("lint found problems, so nothing was compiled:", problems)
     try:
         project = Project(
-            ProjectDecl.load(args.project, flow=args.flow), package_list(args.packages), build=False, **options
+            ProjectDecl.load(args.project, flow=args.flow), package_list(args.packages), options, build=False
         )
         kernels, refused = find(compiled_models(project))
-    except (SpecError, DataError, KeyError, ValueError) as exc:
-        print(f"stopped: {exc}")
-        return 1
+    except (KeyError, ValueError) as exc:
+        raise SpecError(str(exc)) from exc
     for model, why in refused.items():
         print(f"  {model}: no kernel plan, so NumPy computes its utilities: {why}")
     if not kernels:
@@ -515,15 +495,13 @@ def cmd_compile(args) -> int:
         return 0
     try:
         coding, unbuilt = built_coding(project)  # as a run does: a kernel is built for the types of its skims
-    except (SpecError, DataError, KeyError, ValueError, OSError) as exc:
-        print(f"stopped: the skim store could not be built: {exc}")
-        return 1
+    except (KeyError, ValueError, OSError) as exc:
+        raise SpecError(f"the skim store could not be built: {exc}") from exc
     if unbuilt:
-        print(
-            f"stopped: the skim store {unbuilt[0]} is not built and there is nothing to build it from. Kernels are"
+        raise SpecError(
+            f"the skim store {unbuilt[0]} is not built and there is nothing to build it from. Kernels are"
             " built for the types of the skims a run reads, and the store keeps them as codes: compile once it exists"
         )
-        return 1
     todo: list[Kernel | Helper] = [*kernels, *helpers(coding)]
     print(f"{project.decl.name}: {len(kernels)} kernels and {len(todo) - len(kernels)} helpers to build", flush=True)
     start, fresh, failed = time.perf_counter(), 0, 0
@@ -535,7 +513,7 @@ def cmd_compile(args) -> int:
             )
             print(f"  {names(done.kernel)}: {how}", flush=True)
     except Exception as exc:  # a compile that fails says why; the run would stop at it as well
-        print(f"stopped: a kernel did not compile: {type(exc).__name__}: {exc}")
+        print(f"stopped: a kernel did not compile: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
         failed = 1
     print(
         f"{fresh} of {len(todo)} kernels compiled in {time.perf_counter() - start:.1f} s, kept in {_cache.folder()}; "
@@ -546,20 +524,16 @@ def cmd_compile(args) -> int:
 
 def cmd_run(args) -> int:
     request = RunRequest.from_args(args)
-    try:
-        request.check()
-        if args.seeds is not None and args.resume_from:
-            raise NotRun("--seeds cannot go with --from: a checkpoint carries on with the seed its run had")
-        if args.project:
-            _say_skills(args.project)
-        if args.seeds is not None or (args.scenario and "," in args.scenario):
-            return run_each(args)
-        if args.at_once is not None:
-            raise NotRun("--at-once goes with --seeds or several scenarios (--workers N runs one run on N processes)")
-        return 0 if execute(request).error is None else 1
-    except NotRun as exc:
-        print(exc if exc.problems else f"stopped: {exc}")
-        return 1
+    request.check()
+    if args.seeds is not None and args.resume_from:
+        raise NotRun("--seeds cannot go with --from: a checkpoint carries on with the seed its run had")
+    if args.project:
+        _say_skills(args.project)
+    if args.seeds is not None or (args.scenario and "," in args.scenario):
+        return run_each(args)
+    if args.at_once is not None:
+        raise NotRun("--at-once goes with --seeds or several scenarios (--workers N runs one run on N processes)")
+    return 0 if execute(request).error is None else 1
 
 
 def cmd_explain(args) -> int:
@@ -567,41 +541,30 @@ def cmd_explain(args) -> int:
 
     from .core.project import Project
     from .core.why import explain
-    from .data import DataError
 
-    try:
-        project = Project.load(args.run)
-    except DataError as exc:
-        print(exc, file=sys.stderr)
-        return 1
+    project = Project.load(args.run)
     if (args.analytic or args.by) and not args.shares:
-        print("--analytic and --by go with --shares", file=sys.stderr)
-        return 1
+        raise SpecError("--analytic and --by go with --shares")
     if args.analytic and args.where:
-        print(
-            "--analytic computes utilities for every chooser the run logged; group them with --by instead of --where",
-            file=sys.stderr,
+        raise SpecError(
+            "--analytic computes utilities for every chooser the run logged; group them with --by instead of --where"
         )
-        return 1
     filters = {"model": args.model, **option_pairs(args.where, "--where")}
     models = project.log.models
     if filters["model"] not in models:
         hint = near(filters["model"], models, f"; its models: {', '.join(models)}")
-        print(f"{args.run} has no model {filters['model']!r}{hint}", file=sys.stderr)
-        return 1
+        raise SpecError(f"{args.run} has no model {filters['model']!r}{hint}")
     try:
         q = project.log.where(**filters)
     except (KeyError, ValueError, pl.exceptions.PolarsError) as exc:
         message = str(exc.args[0] if exc.args else exc).splitlines()[0]  # polars adds the query plan below
-        print(f"cannot filter: {message}", file=sys.stderr)
-        return 1
+        raise SpecError(f"cannot filter: {message}") from exc
     if args.shares and args.analytic:
         try:
             call = project.model(args.model)
             table = call.check(by=args.by)
-        except (SpecError, DataError, KeyError) as exc:
-            print(f"cannot compare: {str(exc.args[0] if exc.args else exc).splitlines()[0]}", file=sys.stderr)
-            return 1
+        except (ChoicegraphError, KeyError) as exc:
+            raise SpecError(f"cannot compare: {str(exc.args[0] if exc.args else exc).splitlines()[0]}") from exc
         for note in call.warnings:
             print(f"note: {note}", file=sys.stderr)
         with pl.Config(tbl_rows=-1):
@@ -735,7 +698,7 @@ def _find_what_was_left_out(args) -> None:
     """A project left out is the one this folder is in; a run given by name is that project's runs/NAME."""
     from .core import runs
 
-    if hasattr(args, "project") and args.project is None and args.command not in ("runs", "status", "skills"):
+    if hasattr(args, "project") and args.project is None and args.command not in ("list", "status", "skills"):
         if not (args.command == "run" and args.resume_from):  # --from knows its project
             found = runs.find_project()
             if found is None:
@@ -758,7 +721,7 @@ CORES_HELP = (
 
 
 def _data_flags(parser: argparse.ArgumentParser) -> None:
-    """--sample, --inputs and --skims: project.yaml's and local.yaml's keys, for one command (options, core.options)."""
+    """--sample, --inputs-dir and --skims-dir: local.yaml's keys, for one command (options, core.options)."""
 
     def folder(name: str):
         return lambda text: f"{name}={Path(text).expanduser().absolute()}"
@@ -777,28 +740,36 @@ def _data_flags(parser: argparse.ArgumentParser) -> None:
         "parquet file of ids, or all (over sample: in project.yaml and local.yaml)",
     )
     parser.add_argument(
-        "--inputs",
+        "--inputs-dir",
         metavar="FOLDER",
         dest="option",
         action="append",
-        type=folder("inputs"),
-        help="the folder of the input files (default: inputs/ in the project; inputs: in local.yaml keeps another)",
+        type=folder(INPUTS_OPTION),
+        help="the folder of the input files (default: inputs/ in the project; inputs_dir: in local.yaml keeps another)",
     )
     parser.add_argument(
-        "--skims",
+        "--skims-dir",
         metavar="FOLDER",
         dest="option",
         action="append",
-        type=folder("skims"),
-        help="the folder of the skim stores (default: the inputs folder; skims: in local.yaml keeps another)",
+        type=folder(SKIMS_OPTION),
+        help="the folder of the skim stores (default: the inputs folder; skims_dir: in local.yaml keeps another)",
     )
+
+
+class _Parser(argparse.ArgumentParser):
+    """A parser that takes a flag only as it is written in full: a short form that works today would stop working once
+    another flag starts the same way. The parsers of the commands are made of this class too."""
+
+    def __init__(self, **kwargs: Any) -> None:
+        super().__init__(**{"allow_abbrev": False, **kwargs})
 
 
 def build_parser() -> argparse.ArgumentParser:
     """The command line's parser, without running anything."""
     from . import __version__
 
-    ap = argparse.ArgumentParser(prog="choicegraph", description="Declare, check, draw, run and explain choice models.")
+    ap = _Parser(prog="choicegraph", description="Declare, check, draw, run and explain choice models.")
     ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = ap.add_subparsers(dest="command", required=True)
 
@@ -864,9 +835,9 @@ def build_parser() -> argparse.ArgumentParser:
     )
     cfg.set_defaults(fn=cmd_config)
 
-    rs = sub.add_parser("runs", help="list the project's saved runs: name, status, time, memory, households, disk")
+    rs = sub.add_parser("list", help="list the project's saved runs: name, status, time, memory, households, disk")
     rs.add_argument("project", nargs="?", help="the project folder (default: the one this folder is in)")
-    rs.set_defaults(fn=cmd_runs)
+    rs.set_defaults(fn=cmd_list)
 
     cm = sub.add_parser(
         "compare", help="a scenario's run beside its base run: summaries, trips, roads, time and memory"
@@ -941,9 +912,9 @@ def build_parser() -> argparse.ArgumentParser:
     ia.add_argument("--name", help="the project's name (default: the configs folder's example)")
     ia.set_defaults(fn=cmd_import)
 
-    tr = sub.add_parser("trace", help="where a column comes from and which steps use it: trace PROJECT tours.cars")
-    tr.add_argument("project")
+    tr = sub.add_parser("trace", help="where a column comes from and which steps use it: trace tours.cars")
     tr.add_argument("column", help="table.column, such as tours.tour_mode")
+    tr.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
     tr.add_argument("--packages")
     tr.add_argument("--json", action="store_true", help="print the steps as JSON")
     tr.set_defaults(fn=cmd_trace)
@@ -1180,6 +1151,8 @@ def _wanted_cores(args) -> int | None:
 
 
 def main(argv: list[str] | None = None) -> int:
+    """Run the command line. The exit code: 0 it did what was asked; 1 the run failed, or a check (lint, status) found
+    something; 2 the command was refused and nothing was done; 130 Ctrl-C. Errors go to stderr."""
     from . import _cores
     from ._limits import raise_open_file_limit
 
@@ -1187,7 +1160,9 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     args.argv = list(sys.argv[1:] if argv is None else argv)  # a run of several scenarios runs each with it
     for stream in (sys.stdout, sys.stderr):  # graph labels use arrows; Windows pipes default to cp1252
-        if getattr(stream, "encoding", "utf-8").lower().replace("-", "") != "utf8" and hasattr(stream, "reconfigure"):
+        if (getattr(stream, "encoding", None) or "utf-8").lower().replace("-", "") != "utf8" and hasattr(
+            stream, "reconfigure"
+        ):
             stream.reconfigure(encoding="utf-8")
     try:
         _find_what_was_left_out(args)
@@ -1199,9 +1174,9 @@ def main(argv: list[str] | None = None) -> int:
                 print(note, flush=True)
         with interrupt.noted():
             return args.fn(args)
-    except (SpecError, FileNotFoundError) as exc:
-        print(f"choicegraph {args.command}: {exc}", file=sys.stderr)
-        return 2
+    except (ChoicegraphError, FileNotFoundError) as exc:
+        print(f"choicegraph {args.command}: {exc}", file=sys.stderr, flush=True)
+        return 2  # refused: nothing was done
     except KeyboardInterrupt:
         print(f"choicegraph {args.command}: interrupted", file=sys.stderr)
         return 130  # as a shell says of a command stopped by Ctrl-C

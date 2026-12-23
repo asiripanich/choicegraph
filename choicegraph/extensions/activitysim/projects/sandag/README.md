@@ -21,7 +21,7 @@ models themselves come from the activitysim extension.
 ```
 git clone https://github.com/ActivitySim/sandag-abm3-example /tmp/sandag
 git -C /tmp/sandag checkout 68b23d4
-choicegraph run choicegraph/extensions/activitysim/projects/sandag --inputs /tmp/sandag/data
+choicegraph run choicegraph/extensions/activitysim/projects/sandag --inputs-dir /tmp/sandag/data
 ```
 
 ## Two zone systems

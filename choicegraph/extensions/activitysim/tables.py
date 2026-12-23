@@ -46,13 +46,13 @@ def _options(given: dict, find: Callable[[str], Path | None], where: str) -> dic
 
 def _folder(project, package: str) -> Path:
     """Where this process writes: the package's folder in the run's outputs, or a block's own save of it."""
-    team = project.team
+    team = project._team
     where = Layout(project.run_dir) if team.alone else Layout(team.save_dir, flat=True)
     return where.of_package(package)
 
 
 def _run(step) -> None:
-    options = step.step.options["with"]
+    options = step.options
     project = step.project
     outputs.write_tables(
         project,
@@ -60,7 +60,7 @@ def _run(step) -> None:
         _folder(project, step.package.name),
         format=options["format"],
         chunk_mb=options["chunk_mb"],
-        joined=project.team.alone,
+        joined=project._team.alone,
     )
 
 

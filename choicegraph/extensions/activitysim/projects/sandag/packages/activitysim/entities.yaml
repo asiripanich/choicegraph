@@ -258,7 +258,6 @@ entities:
       num_add_soc_discr_tours: max(count(tours, tour_type == 'social' or tour_type == 'othdiscr') - 1, 0)
       # a joint tour counts for its first participant
       num_tours: count(tours, tour_num > 0)
-      num_work_tours: count(tours, tour_type == 'work')
       num_non_mand: count(tours, tour_category == 'non_mandatory')
       num_eatout_tours: count(tours, tour_type == 'eatout')
       num_shop_tours: count(tours, tour_type == 'shopping')

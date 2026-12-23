@@ -12,7 +12,7 @@ from choicegraph.spec import SpecError
 
 
 def test_the_plan_lists_each_loaded_package_in_run_order_with_its_loop_span(tmp_path):
-    cg = choicegraph.open(copy_loop(tmp_path / "loop"), households=20)
+    cg = choicegraph.open(copy_loop(tmp_path / "loop"), options={"households": 20})
     plan = cg.plan
     labels = [cg.declarations.packages[p].steps[i].label for p, i in plan.steps]
     assert labels == ["make_tours", "tour_mode", "od_matrices.demand", "assign"]
@@ -29,7 +29,7 @@ def test_a_package_only_another_flow_runs_is_not_in_the_plan_but_the_graph_shows
     flows = "run:\n  short: [travel, housing]\n  whole: [travel, landuse, housing]"
     text = (city / "project.yaml").read_text().replace("run: [travel, landuse, housing]", flows)
     (city / "project.yaml").write_text(text)
-    cg = choicegraph.open(city, households=20)
+    cg = choicegraph.open(city, options={"households": 20})
     assert cg.plan.packages == ["travel", "housing"]
     g = describe(city)
     flags = {t.package: t.in_plan for t in g.touched}
@@ -39,14 +39,14 @@ def test_a_package_only_another_flow_runs_is_not_in_the_plan_but_the_graph_shows
 
 
 def test_run_until_and_finish_walk_positions(tmp_path):
-    whole = choicegraph.open(copy_city(tmp_path / "a"), households=30)
+    whole = choicegraph.open(copy_city(tmp_path / "a"), options={"households": 30})
     whole.simulate()
-    part = choicegraph.open(copy_city(tmp_path / "b"), households=30)
+    part = choicegraph.open(copy_city(tmp_path / "b"), options={"households": 30})
     part.run_until("tour_mode")
     at, in_loop = part._upto
     assert part.plan.steps[at] == (
         "travel",
-        part.declarations.packages["travel"].steps.index(part.step("tour_mode")[1]),
+        part.declarations.packages["travel"].steps.index(part._step("tour_mode")[1]),
     )
     assert not in_loop
     part.finish()
@@ -55,7 +55,7 @@ def test_run_until_and_finish_walk_positions(tmp_path):
 
 
 def test_run_until_inside_a_loop_says_so_and_holds_the_stop(tmp_path):
-    cg = choicegraph.open(copy_loop(tmp_path / "loop"), households=20)
+    cg = choicegraph.open(copy_loop(tmp_path / "loop"), options={"households": 20})
     cg.run_until("assign")
     assert cg._upto == (3, True)
     with pytest.raises(SpecError, match="stopped inside a loop before assign"):
@@ -66,7 +66,7 @@ def test_a_step_context_knows_the_loop_that_runs_it(tmp_path):
     from choicegraph.core.project import _LoopState
     from choicegraph.core.step_context import StepContext
 
-    cg = choicegraph.open(copy_loop(tmp_path / "loop"), households=20)
+    cg = choicegraph.open(copy_loop(tmp_path / "loop"), options={"households": 20})
     pkg = cg.declarations.packages["travel"]
     ctx = StepContext(cg, pkg, pkg.steps[1], "micro")
     assert ctx.loop is None
@@ -75,13 +75,13 @@ def test_a_step_context_knows_the_loop_that_runs_it(tmp_path):
 
 
 def test_the_saved_plan_names_steps_by_label_and_loops_by_name(tmp_path):
-    cg = choicegraph.open(copy_loop(tmp_path / "loop"), households=20)
+    cg = choicegraph.open(copy_loop(tmp_path / "loop"), options={"households": 20})
     saved = runplan.saved(cg.declarations, cg.plan)
-    assert saved["steps"] == ["travel:make_tours", "travel:tour_mode", "travel:od_matrices.demand", "travel:assign"]
+    assert saved["steps"] == ["travel.make_tours", "travel.tour_mode", "travel.od_matrices.demand", "travel.assign"]
     assert len(saved["stages"]) == 4
     (loop,) = saved["loops"].values()
     assert saved["loops"] == {"demand_supply": loop}
-    assert (loop["first"], loop["last"], loop["max_iterations"]) == ("travel:tour_mode", "travel:assign", 12)
+    assert (loop["first"], loop["last"], loop["max_iterations"]) == ("travel.tour_mode", "travel.assign", 12)
 
 
 def _loop(first, last, n=5):
@@ -89,26 +89,26 @@ def _loop(first, last, n=5):
 
 
 def test_compare_says_which_step_differs_and_ignores_what_comes_after_the_stop():
-    was = {"steps": ["p:a", "p:b", "p:c"], "loops": {"l": _loop("p:b", "p:c")}}
-    same = {"steps": ["p:a", "p:b", "p:c"], "loops": {"l": _loop("p:b", "p:c")}}
+    was = {"steps": ["p.a", "p.b", "p.c"], "loops": {"l": _loop("p.b", "p.c")}}
+    same = {"steps": ["p.a", "p.b", "p.c"], "loops": {"l": _loop("p.b", "p.c")}}
     assert runplan.compare(was, same, 3) is None
-    moved = {"steps": ["p:a", "p:x", "p:c"], "loops": {}}
+    moved = {"steps": ["p.a", "p.x", "p.c"], "loops": {}}
     assert runplan.compare(was, moved, 2) == "step 2 was p.b and is p.x"
     assert runplan.compare(was, moved, 1) is None  # after the stop, steps may change
     assert (
-        runplan.compare(was, {"steps": ["p:a"], "loops": {}}, 2)
+        runplan.compare(was, {"steps": ["p.a"], "loops": {}}, 2)
         == "the run now has 1 steps before it, not 2 (p.b is gone)"
     )
-    assert runplan.compare(was, {**same, "loops": {"l": _loop("p:b", "p:b")}}, 3) == "loop l changed"
-    assert runplan.compare(was, {**same, "loops": {"l": _loop("p:b", "p:c", 9)}}, 3) == "loop l changed"
+    assert runplan.compare(was, {**same, "loops": {"l": _loop("p.b", "p.b")}}, 3) == "loop l changed"
+    assert runplan.compare(was, {**same, "loops": {"l": _loop("p.b", "p.c", 9)}}, 3) == "loop l changed"
 
 
 def test_the_first_change_is_where_the_saved_and_live_plans_part():
-    was = {"steps": ["p:a", "p:b", "p:c"], "loops": {"l": _loop("p:b", "p:c")}}
+    was = {"steps": ["p.a", "p.b", "p.c"], "loops": {"l": _loop("p.b", "p.c")}}
     assert runplan.first_change(was, was) is None
-    assert runplan.first_change(was, {"steps": ["p:a", "p:x", "p:c"], "loops": {}}) == 1
-    assert runplan.first_change(was, {**was, "loops": {"l": _loop("p:b", "p:c", 9)}}) == 1  # a loop's settings
-    assert runplan.first_change(was, {**was, "steps": ["p:a", "p:b", "p:c", "p:d"]}) is None  # a step added after
+    assert runplan.first_change(was, {"steps": ["p.a", "p.x", "p.c"], "loops": {}}) == 1
+    assert runplan.first_change(was, {**was, "loops": {"l": _loop("p.b", "p.c", 9)}}) == 1  # a loop's settings
+    assert runplan.first_change(was, {**was, "steps": ["p.a", "p.b", "p.c", "p.d"]}) is None  # a step added after
 
 
 def test_two_steps_of_a_package_may_not_share_a_label(tmp_path):

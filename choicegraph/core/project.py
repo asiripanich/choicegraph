@@ -26,19 +26,20 @@ Each package runs its steps in order. A model step logs every choice, then
 from __future__ import annotations
 
 import contextlib
-import importlib.util
 import inspect
 import json
 import re
 import shutil
 import tempfile
 import time
+import weakref
 from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import polars as pl
 
+from .._near import near
 from ..data import DataError
 from ..no_alternative import NoAlternative
 from ..kernel_report import collecting
@@ -61,7 +62,7 @@ from . import resume as saved_resume
 from .checkpoints import Writer, link_file
 from .checkpoints import parse as parse_checkpoint
 from . import runs
-from .layout import Layout
+from .layout import OUTPUTS, SKIMS, Layout
 from . import state as saved_state
 from .catalog import build_catalog
 from .contract import Contract
@@ -74,7 +75,7 @@ from .constants import Constants
 from .warm import WarmStart
 from ..yaml_lines import at_file
 from .checks import check_inputs, check_needed
-from .inputs import load_inputs
+from .inputs import adapter, load_inputs
 from .model_files import model_files, read_model_files
 from .log import ChoiceLog
 from .save import parse_state
@@ -96,6 +97,7 @@ from .summaries import Summary, compute_all, leave_out
 from .targets import against, sample_scale
 from .options import FLAGS, KERNELS_OPTION, REASONS_OPTION, SAMPLE_OPTION, STATE_OPTION
 from .options import check as check_options
+from .options import given as given_options
 from .project_decl import ProjectDecl, parse_kernels
 from .steps import ModelStep, PythonStep
 from .step_context import StepContext, _Prepare, handed, weighted
@@ -157,7 +159,7 @@ def _logsum_models(model, pkg: PackageDecl, constants: Constants, seen: tuple[st
 def with_rows(project: Project, compiled, rows: dict[Path, tuple[str, pl.DataFrame]]):
     """A compiled model, and the models it reads the logsum of, with rows changed in memory: what a calibration
     computes a model call with at other values of its shifts (core.calibrate). rows: by the package's own coefficients
-    file (`Project.own_file`). The model a destination model draws its sample with keeps its coefficients: the call's
+    file (`Project._own_file`). The model a destination model draws its sample with keeps its coefficients: the call's
     sample of zones stays the one it has, with the correction for how it was drawn, so that the same zones are compared
     at every value."""
     if not rows:
@@ -168,7 +170,7 @@ def with_rows(project: Project, compiled, rows: dict[Path, tuple[str, pl.DataFra
             return compiled
 
         def file_rows(path):
-            hit = rows.get(project.own_file(path))
+            hit = rows.get(project._own_file(path))
             return None if hit is None else hit[1]
 
         return change(lambda part: with_rows(project, part, rows), file_rows)
@@ -178,7 +180,7 @@ def with_rows(project: Project, compiled, rows: dict[Path, tuple[str, pl.DataFra
         name: sub if name == SAMPLE_KEY else with_rows(project, sub, rows) for name, sub in compiled.submodels.items()
     }
     moved = any(subs[name] is not sub for name, sub in compiled.submodels.items())
-    hit = rows.get(project.own_file(compiled.spec.coefficients)) if compiled.spec.coefficients else None
+    hit = rows.get(project._own_file(compiled.spec.coefficients)) if compiled.spec.coefficients else None
     if hit is not None:  # the rows of coefficients it reads: a file read by several models has some it does not
         mine = hit[1].filter(pl.col("name").is_in(list(reads_of(compiled.declared or compiled.spec))))
         hit = (hit[0], mine) if mine.height else None
@@ -188,54 +190,56 @@ def with_rows(project: Project, compiled, rows: dict[Path, tuple[str, pl.DataFra
     return compiled.with_coefficients(table, subs if moved else None)
 
 
-def _load_function(root: Path, ref: str):
-    file, _, fn = ref.partition(":")
-    path = root / file
-    spec = importlib.util.spec_from_file_location(f"choicegraph_project_{root.name}_{path.stem}", path)
-    if spec is None or spec.loader is None:
-        raise SpecError(f"cannot load {path} as a Python module")
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return getattr(mod, fn)
-
-
 class Project:
+    """A project folder with its tables, skims and choices in memory: what `choicegraph.open` and `choicegraph.load` give.
+
+    Run it with `simulate`, or up to a step with `run_until`; read it with `view`, `log`, `summaries` and `explain`; compute one
+    model with `model`; keep it with `save`."""
+
     def __init__(
         self,
         decl: ProjectDecl,
-        packages: list[str] | None = None,
+        packages: str | list[str] | None = None,
+        options: dict[str, Any] | None = None,
+        *,
         run_id: str = "base",
         build: bool = True,
         run_dir: str | Path | None = None,
         team: Team = ALONE,
         graph: "SystemGraph | None" = None,  # describe() of this project when the caller has it: not made again
-        **data_options,
     ):
+        data_options = dict(options or {})
         if build:  # a saved run's options were checked when it ran
             check_options(data_options, decl)
+        # what the project's files say for the whole run; a saved run keeps what they said when it ran (_open)
+        self.settings = saved_resume.settings_of(
+            decl, [*data_options, *(["seed"] if decl.origins.get("seed") == "--seed" else [])]
+        )
         self.decl = decl
-        self.team = team  # the block this run is (core.team); ALONE for a run of every household in one process
+        self._team = team  # the block this run is (core.team); ALONE for a run of every household in one process
         # where the run writes files while it runs (skim versions); runs/<run_id> by default (run_id: the run's name)
         self.run_dir = Path(run_dir) if run_dir is not None else runs.run_folder(decl.root, run_id)
-        self.keep_versions: int | None = 2  # skim versions kept: the final one and the one before
-        self.warm: WarmStart | None = None  # a scenario's loop starts from the base run's final road times (core.warm)
+        self._temporary = False  # run_dir is a temporary folder: what is in it goes where the project is saved
+        self._keep_versions: int | None = 2  # skim versions kept: the final one and the one before
+        self._warm: WarmStart | None = None  # a scenario's loop starts from the base run's final road times (core.warm)
+        self._clean_up: weakref.finalize | None = None  # removes that folder
         self._warmed = False  # the warm start was laid over the skims
-        self.warm_prices: Path | None = (
+        self._warm_prices: Path | None = (
             None  # a scenario's shadow prices start from the base run's (core.warm.base_prices)
         )
-        self.packages = packages or decl.packages
+        self.packages = [packages] if isinstance(packages, str) else packages or decl.packages
         self.declarations = decl.declarations(self.packages)
         self.streams = RandomStreams(decl.seed)
         self.world = World(self.declarations, streams=self.streams)
         if not team.alone:
-            self.world.slice = (team.rank, team.size)
+            self.world._slice = (team.rank, team.size)
         self.log = ChoiceLog(world=self.world)
         self.progress = Progress()  # the steps run so far, with their time and memory
         self.run_id = run_id  # the choice log's "run" column
         self.name = (
             run_id  # what run.json calls the run (a run carried on from a checkpoint is named by its own folder)
         )
-        self.config_kept: Path | None = (
+        self._config_kept: Path | None = (
             None  # the run folder whose config/ is already this project's (the CLI wrote it)
         )
         self.started = runs.now()
@@ -273,27 +277,29 @@ class Project:
         self._solo: dict[str, RunPlan] = {}  # a package's own plan, for one that run: does not name
         # --option save.reasons=all sets whose reasons are kept for this run, over project and models
         override = data_options.pop(REASONS_OPTION, None)
-        self.reasons_override = None if override is None else parse_reasons(override, f"--option {REASONS_OPTION}")
-        self.kernels_required = parse_kernels(data_options.pop(KERNELS_OPTION, None))
+        self._reasons_override = None if override is None else parse_reasons(override, f"--option {REASONS_OPTION}")
+        self._kernels_required = parse_kernels(data_options.pop(KERNELS_OPTION, None))
         skip = data_options.pop(SKIP_OPTION, None)  # --option skip_failed_households=10 or 0.01%
-        self.skip = Skipper(
+        self._skip = Skipper(
             self, decl.skip_failed_households if skip is None else parse_skip_limit(skip, f"--option {SKIP_OPTION}")
         )
         state = data_options.pop(STATE_OPTION, None)  # --option save.state=false
-        self.save_state = decl.save.state if state is None else parse_state(state, f"--option {STATE_OPTION}")
+        self._save_state = decl.save.state if state is None else parse_state(state, f"--option {STATE_OPTION}")
         self.options = {**decl.options, **data_options}
-        self.data_options = frozenset(data_options)  # the options this run was given, over the files'
+        self._data_options = frozenset(data_options)  # the options this run was given, over the files'
         if graph is not None:
             self._leave_out(graph)
         self.world.skim_catalog = build_catalog(decl.skims, decl.root, self.options)
         if build:
+            if team.alone:  # a run of its own, starting: its skims are those of the OMX files as they are now
+                self.world.skim_catalog.refresh()
             whole = set(self.packages) == set(decl.packages)
             if decl.inputs:
                 load_inputs(self.world, decl.inputs, decl.root, self.options, whole=whole, folders=decl.folders)
             # the tables the models' specs name under files: (alternatives files)
             read_model_files(self.world, model_files(self._specs()), whole=whole)
             if decl.data:
-                function = _load_function(decl.adapter_root(decl.data), decl.data)
+                function = adapter(decl.folders, decl.data, "data")
                 takes = inspect.signature(function).parameters  # sample: and the folders, when it has a place for them
                 given = {k: v for k, v in self.options.items() if k not in FLAGS or k in takes}
                 function(self.world, packages=self.packages, **given)
@@ -313,10 +319,10 @@ class Project:
         world = self.world
         if HOUSEHOLDS in world._rows:
             table = world._rows[HOUSEHOLDS]
-            mine = world.in_slice(table[self.declarations.entities[HOUSEHOLDS].key])
+            mine = world._in_slice(table[self.declarations.entities[HOUSEHOLDS].key])
             if not mine.all():
                 end_households(world, table.filter(pl.Series(~mine))[self.declarations.entities[HOUSEHOLDS].key])
-        self.skip.share_total(self.team)
+        self._skip.share_total(self._team)
 
     # ---------------------------------------------------------------- the described system
     @property
@@ -329,7 +335,7 @@ class Project:
             self._graph = describe(
                 self.decl.root,
                 self.packages,
-                {k: v for k, v in self.options.items() if k in self.data_options},
+                {k: v for k, v in self.options.items() if k in self._data_options},
                 config=self.decl.config,
                 flow=self.decl.flow,
                 scenario=self.decl.scenario.name if self.decl.scenario else None,
@@ -378,8 +384,8 @@ class Project:
             )
         return self._plan_made
 
-    def solo_plan(self, package: str) -> RunPlan:
-        """What Project.run(package) runs: the package whole, in the order and the loops of the run when the run
+    def _solo_plan(self, package: str) -> RunPlan:
+        """What run_package(package) runs: the package whole, in the order and the loops of the run when the run
         holds every step of it, else in its own order, with no loop."""
         if package not in self._solo:
             pkg = self.declarations.packages[package]
@@ -419,14 +425,14 @@ class Project:
             return None
         return self._places.get(f"s:{pkg.name}:{i}")
 
-    def named_columns(self, pkg: PackageDecl, step: StepDecl) -> dict[str, frozenset[str]] | None:
+    def _named_columns(self, pkg: PackageDecl, step: StepDecl) -> dict[str, frozenset[str]] | None:
         """The derived columns of each entity that a model step reads by name, the columns
         they are worked out from included (entity -> columns); the tables the step is given
         hold these and no others. None (every column) when the project does not describe cleanly."""
         at = self._place(pkg, step)
         return None if at is None else self._named[at]
 
-    def named_reads(self, pkg: PackageDecl, step: StepDecl) -> dict[str, frozenset[str] | None] | None:
+    def _named_reads(self, pkg: PackageDecl, step: StepDecl) -> dict[str, frozenset[str] | None] | None:
         """Every column of each entity that a model step reads by name, stored and derived (entity ->
         columns; None for a table read whole). The tables the step is given hold these, the key, the
         links and the weight, and no others. None (every column) when the project does not describe cleanly."""
@@ -438,7 +444,7 @@ class Project:
         When it then lacks one, say so, naming the step, the table and the column, instead of a bare
         missing column: a column that describe does not list is a gap in what the spec, kind or hook
         declares."""
-        read = self.named_reads(pkg, step)
+        read = self._named_reads(pkg, step)
         if read is None:
             return exc
         text = str(exc)
@@ -498,7 +504,7 @@ class Project:
         return self._later[at] if after else self._later[at] | self._whole[here]
 
     # ---------------------------------------------------------------- models
-    def compiled(self, step: ModelStep):
+    def _compiled(self, step: ModelStep):
         key = step.spec_key
         if key not in self._models:
             pkg = self.declarations.packages[step.package]
@@ -517,7 +523,7 @@ class Project:
                 with at_file(step.target):
                     yield Path(step.target).name, step.load()
 
-    def own_file(self, path: str | Path) -> Path:
+    def _own_file(self, path: str | Path) -> Path:
         """The package's own coefficients file, for one a model reads: itself, or the file it reads another in place
         of, with the rows changed that `coefficients:` of project.yaml or a scenario gives (core.coefficient_rows)."""
         if self._own_files is None:
@@ -530,8 +536,8 @@ class Project:
         path = Path(path).resolve()
         return self._own_files.get(path, path)
 
-    def coefficient_files(self, compiled) -> list[Path]:
-        """The coefficients files (`own_file`) a compiled model reads: its own and those of the models it reads the
+    def _coefficient_files(self, compiled) -> list[Path]:
+        """The coefficients files (`_own_file`) a compiled model reads: its own and those of the models it reads the
         logsum of or draws its sample with, and theirs."""
         out: dict[Path, None] = {}
         todo = [compiled]
@@ -539,7 +545,7 @@ class Project:
             c = todo.pop()
             if isinstance(c, CompiledModel):
                 if c.spec.coefficients:
-                    out[self.own_file(c.spec.coefficients)] = None
+                    out[self._own_file(c.spec.coefficients)] = None
                 todo += list(c.submodels.values())
             elif hasattr(c, "models"):  # a kind's own model that says which it reads (Kind.marginals)
                 todo += list(c.models())
@@ -549,9 +555,9 @@ class Project:
         """(package, step, model) for every model step, in run order."""
         for name in self.packages:
             for step in self.declarations.packages[name].models:
-                yield name, step, self.compiled(step)[0]
+                yield name, step, self._compiled(step)[0]
 
-    def step(self, name: str, models_only: bool = True) -> tuple[PackageDecl, StepDecl]:
+    def _step(self, name: str, models_only: bool = True) -> tuple[PackageDecl, StepDecl]:
         """The step called `name`: its label (a model's name, a python step's function), or
         package.label when two packages use one. models_only: steps that choose."""
         every = [
@@ -562,17 +568,27 @@ class Project:
         ]
         found = [(pkg, s) for pkg, s in every if name in (s.label, f"{pkg.name}.{s.label}")]
         if not found:  # a model may go by another name than its step's
-            found = [(pkg, s) for pkg, s in every if isinstance(s, ModelStep) and self.compiled(s)[0].name == name]
+            found = [(pkg, s) for pkg, s in every if isinstance(s, ModelStep) and self._compiled(s)[0].name == name]
         if len(found) != 1:
             have = sorted(f"{p.name}.{s.label}" for p, s in (found or every))
-            raise KeyError(f"{'no step' if not found else 'several steps'} called {name!r}; have {have}")
+            what = "no step" if not found else "several steps"
+            close = near(name, [s.label for _, s in every]) if not found else ""
+            raise SpecError(f"{what} called {name!r}{close}; have {', '.join(have)}")
         return found[0]
 
-    def step_chunk_mb(self, step: StepDecl) -> float | None:
+    def _in_run(self, name: str, asked: str) -> tuple[str, int]:
+        """The step called `name` as (package, index), which the run order has to hold. asked: who names it."""
+        pkg, step = self._step(name, models_only=False)
+        at = pkg.steps.index(step)
+        if self.plan.position(pkg.name, at) is None:
+            raise SpecError(f"{asked}: {pkg.name}.{step.label} is not in the run")
+        return pkg.name, at
+
+    def _step_chunk_mb(self, step: StepDecl) -> float | None:
         """The memory budget of a step, in MB: its own chunk_mb, else the project's (None: unlimited)."""
         return step.options.get("chunk_mb", self.decl.chunk_mb)
 
-    def compile_variant(self, model: ChoiceModel, step: ModelStep):
+    def _compile_variant(self, model: ChoiceModel, step: ModelStep):
         """The step's spec changed (a sample of another size), compiled with the step's coefficients."""
         pkg = self.declarations.packages[step.package]
         return compile_any(model, _logsum_models(model, pkg, self.decl.constants))
@@ -602,18 +618,32 @@ class Project:
         return explain(self, self.log.where(model=model, **where), top)
 
     # ---------------------------------------------------------------- running
+    def _write_to_scratch(self, folder: Path) -> None:
+        """What the steps write goes to `folder`, a temporary one that goes with the project; `save` takes it along."""
+        self.run_dir, self._temporary = folder, True
+        self._clean_up = weakref.finalize(self, shutil.rmtree, folder, ignore_errors=True)
+
+    def _not_a_saved_run(self) -> None:
+        if self._saved_run is not None:
+            raise SpecError(
+                f"this project is {self._saved_run} read back, which running it again would write over: open the "
+                "project again to run it, or finish() a checkpoint that choicegraph.resume gave"
+            )
+
     def simulate(self, mode: str = "micro") -> None:
         """The run plan, in order. Packages that are not loaded are skipped, so a travel-only project
-        runs travel alone."""
+        runs travel alone. What it writes is kept by `save`."""
+        self._not_a_saved_run()
         self._walk(self.plan, 0, len(self.plan), mode)
 
-    def run(self, package: str, mode: str = "micro") -> list[ChoiceResult]:
+    def run_package(self, package: str, mode: str = "micro") -> list[ChoiceResult]:
         """Run a package whole, in its own order; the full results of its steps, rows and all, come back as a
         list that the caller holds. simulate() and the CLI do not keep it: project.results keeps
         the small part (ChoiceSummary) and the rows are in project.log."""
         if package not in self.declarations.packages:
-            raise KeyError(f"package {package!r} is not loaded; loaded: {self.packages}")
-        plan = self.solo_plan(package)
+            raise SpecError(f"package {package!r} is not loaded; loaded: {', '.join(self.packages)}")
+        self._not_a_saved_run()
+        plan = self._solo_plan(package)
         self._heading = None  # announce the package, whatever ran before
         if not len(plan):
             self._enter(package, mode)
@@ -684,7 +714,7 @@ class Project:
         self, folder: str | Path, steps: str | list[str] | tuple[str, ...] = "all", keep: str = "all"
     ) -> "Project":
         """Save a checkpoint into folder after each step wanted as the run goes: "all", or the
-        labels of some steps. Each is a folder choicegraph.resume reads, and a table the step did
+        names of some steps. Each is a folder choicegraph.resume reads, and a table the step did
         not replace is linked to the checkpoint before's file, not written again (core.checkpoints).
         keep="latest" leaves only the newest folder. "none" stops checkpointing."""
         spec = parse_checkpoint(
@@ -704,10 +734,12 @@ class Project:
 
         save: also write the project as it stands to this folder (Project.save), so that
         choicegraph.load(folder).model(name) later calls the model as it stood: a checkpoint."""
-        pkg, step = self.step(name, models_only=False)
-        return self.run_until_at(pkg, pkg.steps.index(step), mode, save)
+        package, at = self._in_run(name, "run_until")
+        return self._run_until_at(self.declarations.packages[package], at, mode, save)
 
-    def run_until_at(self, pkg: PackageDecl, at: int, mode: str = "micro", save: str | Path | None = None) -> "Project":
+    def _run_until_at(
+        self, pkg: PackageDecl, at: int, mode: str = "micro", save: str | Path | None = None
+    ) -> "Project":
         """run_until for the step at index `at` of `pkg` (a step with no name of its own to give)."""
         name = pkg.steps[at].label
         self._mode = mode
@@ -736,7 +768,7 @@ class Project:
             self.save(save)
         return self
 
-    def run_to(self, stop: int, mode: str | None = None) -> "Project":
+    def _run_to(self, stop: int, mode: str | None = None) -> "Project":
         """Run on to the place `stop` of the run plan and stop before the step there: the loops before it whole, and
         a loop that starts there not begun (run_until_at would run it, to put the tables back as its last iteration
         found them). finish() carries on from there. For a calibration pass that stops after a model."""
@@ -753,7 +785,7 @@ class Project:
         self._upto = (stop, False)
         return self
 
-    def run_range(self, first: int, stop: int, mode: str | None = None) -> None:
+    def _run_range(self, first: int, stop: int, mode: str | None = None) -> None:
         """The steps of the plan at positions first..stop-1, each once, loops not wrapped: a run in blocks runs the
         loop pass by pass (core.passes) and calls this for the steps of one pass."""
         plan = self.plan
@@ -794,10 +826,10 @@ class Project:
         self._walk(self.plan, at, len(self.plan), mode)
         return self
 
-    def reasons_setting(self, step: ModelStep) -> Reasons:
+    def _reasons_setting(self, step: ModelStep) -> Reasons:
         """Whose reasons a model step logs: --option save.reasons, else the model's own
         reasons:, else project.yaml's save: reasons:, else none."""
-        model = self.compiled(step)[0]
+        model = self._compiled(step)[0]
         own = (
             model.spec.reasons
             if isinstance(model, EntityChoice)
@@ -805,23 +837,23 @@ class Project:
             if isinstance(model, ChoiceModel)
             else None
         )
-        return self.reasons_override or own or self.decl.save.reasons
+        return self._reasons_override or own or self.decl.save.reasons
 
-    def reasons_scope(self, step: ModelStep) -> Scope:
-        return Scope(self.reasons_setting(step), self.world)
+    def _reasons_scope(self, step: ModelStep) -> Scope:
+        return Scope(self._reasons_setting(step), self.world)
 
     def _run_logged(self, pkg: PackageDecl, i: int, mode: str) -> ChoiceResult | None:
         """Run step i of the package, and log its time and memory (core.progress)."""
-        self.world.keep_derived(self._derived_wanted(pkg, i, after=False))
+        self.world._keep_derived(self._derived_wanted(pkg, i, after=False))
         with (
             self.progress.step(pkg, i) as row,
-            collecting(self.kernels_required) as engines,
+            collecting(self._kernels_required) as engines,
             noting_all_at_once() as reasons,
         ):
             try:
                 result = self._run_step(pkg, pkg.steps[i], mode)
             finally:
-                self.world.keep_derived(self._derived_wanted(pkg, i, after=True))
+                self.world._keep_derived(self._derived_wanted(pkg, i, after=True))
             if result is not None:
                 row["rows"] = len(result.keys)
             row.update(engines.row())
@@ -844,6 +876,8 @@ class Project:
         if households:
             rows = rows.with_columns(pl.col(exc.unit).replace_strict(households, default=None).alias("household"))
         rows.write_parquet(path)
+        if self._clean_up is not None:
+            self._clean_up.detach()  # the message names a file in it
         return exc.with_households(households or {}, str(path), reason)
 
     def _run_loop(
@@ -861,13 +895,13 @@ class Project:
         hold: a step of the loop to leave the tables before, as its last iteration found them
         (what run_until stops at): the loop runs on to the end, then the tables, the skim
         versions and the averaged matrices of that iteration come back."""
-        keep, state = self.keep_versions, _LoopState(loop)
-        self.keep_versions, self._loop = loop.keep_versions, state
-        if self.warm is not None and not self._warmed:  # the base run's final road times, over the skims read before
+        keep, state = self._keep_versions, _LoopState(loop)
+        self._keep_versions, self._loop = loop.keep_versions, state
+        if self._warm is not None and not self._warmed:  # the base run's final road times, over the skims read before
             self._warmed = True  # the first loop starts there; a later loop from where the one before ended
             cat = self.world.skim_catalog
             here = Layout(self.run_dir).skims / f"iter_{cat.next_iteration():02d}"
-            cat.add_version(self.warm.copy_to(here), keep=self.keep_versions)
+            cat.add_version(self._warm.copy_to(here), keep=self._keep_versions)
         out: list[ChoiceResult] = []
         start = self._checkpoint()
         held = None
@@ -877,7 +911,7 @@ class Project:
                 if k > 1:
                     self._restore(start)
                 state.begin(k)
-                self.log.logged.clear()
+                self.log._logged.clear()
                 out = []
                 with self.progress.iteration(loop, k) as notes:
                     for k_step in range(loop.first, loop.last + 1):
@@ -891,12 +925,12 @@ class Project:
                     if change is not None:
                         notes.append(f"demand changed {change:.2%}")
                 # a step with no choosers may log nothing: its earlier choices are not this iteration's
-                for model in sorted(logged - self.log.logged):
-                    self.log.forget(self.run_id, model)
+                for model in sorted(logged - self.log._logged):
+                    self.log._forget(self.run_id, model)
                     self.results.pop(model, None)
-                logged = set(self.log.logged)
+                logged = set(self.log._logged)
                 done = loop.demand_change is not None and change is not None and change < loop.demand_change
-                self.log.record_loop(
+                self.log._record_loop(
                     run=self.run_id,
                     loop=loop.name,
                     iteration=k,
@@ -909,10 +943,10 @@ class Project:
                 if done:
                     break
         finally:
-            self.keep_versions, self._loop = keep, None
+            self._keep_versions, self._loop = keep, None
         for name, msa in state.msa.items():
             if msa.average is not None:
-                self.log.record_demand(self.run_id, msa.average)
+                self.log._record_demand(self.run_id, msa.average)
         if held is not None:
             self._restore(held[0])
             self.world.skim_catalog, self._matrices = held[1], held[2]
@@ -922,7 +956,7 @@ class Project:
         """What steps change in the tables: the world's rows and links, the columns made,
         and the time windows and chains that scheduling models fill."""
         return (
-            self.world.checkpoint(),
+            self.world._checkpoint(),
             {k: dict(v) for k, v in self._views.items()},
             dict(self._extra),
             {k: tt.copy() for k, tt in self._timetables.items()},
@@ -932,8 +966,8 @@ class Project:
     def _restore(self, checkpoint: tuple) -> None:
         """Back to a checkpoint, which can be restored again: what steps fill in place is copied."""
         world, views, extra, timetables, chains = checkpoint
-        self.world.restore(world)
-        self.skip.remove()  # households skipped since the checkpoint stay out
+        self.world._restore(world)
+        self._skip.remove()  # households skipped since the checkpoint stay out
         self._views = {k: dict(v) for k, v in views.items()}
         self._extra = dict(extra)
         self._timetables = {k: tt.copy() for k, tt in timetables.items()}
@@ -943,14 +977,14 @@ class Project:
     def _scratch(self):
         """Tables a call may write to (the rounds of a model keep what they chose on the chooser rows);
         put back on exit. Frames are never changed in place, so this copies no data."""
-        world, views, extra = self.world.checkpoint(), dict(self._views), dict(self._extra)
+        world, views, extra = self.world._checkpoint(), dict(self._views), dict(self._extra)
         try:
             yield
         finally:
-            self.world.restore(world)
+            self.world._restore(world)
             self._views, self._extra = views, extra
 
-    def keep_matrices(self, step: StepDecl, raw: OdMatrices) -> None:
+    def _keep_matrices(self, step: StepDecl, raw: OdMatrices) -> None:
         """The matrices of an od_matrices step, once every household's trips are added up: scaled by the share
         of households sampled, averaged over a loop's iterations, and kept for the steps that read them."""
         table = step.options["from"]
@@ -974,15 +1008,15 @@ class Project:
                 return rate
         return 1.0
 
-    def sandbox(self) -> "Project":
+    def _sandbox(self) -> "Project":
         """A project with the same packages, seed and skims and an empty world: a place to
         run this project's steps on made-up rows (ActivitySim's proto population) without
         touching this world or its log."""
-        p = Project(self.decl, self.packages, run_id=f"{self.run_id}.sandbox", build=False, **self.options)
+        p = Project(self.decl, self.packages, self.options, run_id=f"{self.run_id}.sandbox", build=False)
         p.world.skim_catalog, p.world.zones = self.world.skim_catalog.copy(), self.world.zones
         return p
 
-    def key_maker(self, step: StepDecl, entity: str) -> int:
+    def _key_maker(self, step: StepDecl, entity: str) -> int:
         """The step's digit in the keys it makes for `entity` from parent rows: its place
         among the loaded packages' steps that may add rows of the entity, in the order
         package.yaml lists them. It is read from the declarations, not from what has run,
@@ -1003,7 +1037,7 @@ class Project:
             f"step names {entity} under writes:, and a model kind in what its writes() returns"
         )
 
-    def contract(self, step: StepDecl) -> Contract:
+    def _contract(self, step: StepDecl) -> Contract:
         """What a python step or a then: hook may touch, from its reads: and writes:."""
         pkg = self.declarations.packages[step.package]
         where = f"{pkg.name}.steps[{next(i for i, s in enumerate(pkg.steps) if s is step)}]"
@@ -1134,7 +1168,10 @@ class Project:
         columns: the only columns to give besides the key, the links and the weight (None: every column).
         wide: narrow integers as Int64 and labels as text, as a step is handed a table; False: as stored,
         for core's own reads, which widen the rows they compute with (a chunk) and not the whole table."""
-        e = self.declarations.entities[entity]
+        entities = self.declarations.entities
+        if entity not in entities:
+            raise SpecError(f"there is no table {entity!r}{near(entity, entities)}; have {', '.join(sorted(entities))}")
+        e = entities[entity]
         snap = self.world.snapshot()
         df = snap.table(entity) if derived is None else snap.columns(entity, derived)
         extra = self._extra.get(entity)
@@ -1168,12 +1205,12 @@ class Project:
     def summaries(self) -> dict[str, pl.DataFrame]:
         """Each package's models/summaries.yaml, over the packages that ran: name -> table."""
         parts: dict[str, list[pl.DataFrame]] = {}
-        for tables in self.summaries_by_package().values():
+        for tables in self._summaries_by_package().values():
             for name, df in tables.items():
                 parts.setdefault(name, []).append(df)
         return {n: pl.concat(frames, how="diagonal_relaxed") for n, frames in parts.items()}
 
-    def summaries_by_package(
+    def _summaries_by_package(
         self, merged: dict[str, dict[str, pl.DataFrame]] | None = None
     ) -> dict[str, dict[str, pl.DataFrame]]:
         """The summaries of each package that ran, which have a package's outputs folder to go to:
@@ -1186,11 +1223,11 @@ class Project:
             if pkg.summaries:
                 given = (merged or {}).get(name)
                 out[name] = compute_all(
-                    pkg, self.summary_table, self.world.current_skims(), given, self.declarations.constants
+                    pkg, self._summary_table, self.world.current_skims(), given, self.declarations.constants
                 )
         return out
 
-    def summary_table(self, s: Summary, name: str) -> pl.DataFrame:
+    def _summary_table(self, s: Summary, name: str) -> pl.DataFrame:
         """Table `name` as summary `s` is given it: the columns it names, and of the derived ones only those. A python
         summary that names a table alone gets every column."""
         entities = self.declarations.entities
@@ -1199,11 +1236,11 @@ class Project:
             return self.view(name)
         return self.view(name, derived=wanted & set(entities[name].derived), columns=frozenset(wanted))
 
-    def run_once(self, pkg: PackageDecl, step: StepDecl, mode: str = "micro") -> None:
+    def _run_once(self, pkg: PackageDecl, step: StepDecl, mode: str = "micro") -> None:
         """A python step that changes nothing in the world, run on its own: what a run in blocks puts off until
         every block has finished (core.blocks)."""
         assert isinstance(step, PythonStep)
-        step.call(replace(StepContext(self, pkg, step, mode), contract=self.contract(step)))
+        step.call(replace(StepContext(self, pkg, step, mode), contract=self._contract(step)))
 
     # ---------------------------------------------------------------- storage
     def save(self, folder: str | Path | None = None, reuse: Any = None, final: bool = True) -> Path:
@@ -1217,25 +1254,47 @@ class Project:
         change are linked to its files and not written again.
         final: False leaves out the summaries, which a run split across
         the blocks' saves put together (core.merge).
-        folder: left out, the run's own folder (run_dir: runs/<name> of the project).
+        folder: left out, runs/<name> of the project. A run that is there is replaced, once this one is written.
         A finished run has the layout of core.layout (outputs/ and state/); a checkpoint, and a part of a
         run in blocks, keep world/, log/ and state/ at the top of their folder."""
-        folder = self.run_dir if folder is None else Path(folder)
+        if not self._temporary:
+            return self._save(self.run_dir if folder is None else Path(folder), reuse, final)
+        folder = runs.run_folder(self.decl.root, self.run_id) if folder is None else Path(folder)
+        whole = final and self._upto is None
+        read_from = () if self._saved_run is None else (self._saved_run,)
+        streamed = self.log.folder is not None and folder.resolve() in self.log.folder.resolve().parents
+        # (log._stream_to: the choices of this run are in the folder already)
+        replaced = runs.prepare(folder, protect=read_from) if whole and not streamed else None
+        self._config_kept = None  # what an earlier save wrote there is set aside
+        try:
+            for part in (OUTPUTS, SKIMS) if whole else (SKIMS,):  # what the steps wrote as they ran
+                if (self.run_dir / part).is_dir():
+                    shutil.copytree(self.run_dir / part, folder / part, dirs_exist_ok=True)
+            self._save(folder, reuse, final)
+        except BaseException:
+            if replaced is not None:
+                replaced.put_back()
+            raise
+        if replaced is not None:
+            replaced.delete()
+        return folder
+
+    def _save(self, folder: Path, reuse: Any, final: bool) -> Path:
         folder.mkdir(parents=True, exist_ok=True)
         where = Layout(folder, flat=not (final and self._upto is None))
-        if self.save_state:
+        if self._save_state:
             self.world.save(where.world, reuse)
-            self.log.save(where.log, link=reuse is not None, record=where.record)
+            self.log._save(where.log, link=reuse is not None, record=where.record)
         else:
             if where.world.exists():  # an earlier run's, which this one replaces
                 shutil.rmtree(where.world)
-            self.log.save_record(where.log, record=where.record)
+            self.log._save_record(where.log, record=where.record)
         views = [
             {"entity": e, "column": c, "model": m, "label": label}
             for e, cols in self._views.items()
             for c, (m, label) in cols.items()
         ]
-        self.skip.flush(where.outputs)  # skipped_households.parquet
+        self._skip.flush(where.outputs)  # skipped_households.parquet
         (folder / "run.json").write_text(
             json.dumps(
                 {
@@ -1255,17 +1314,19 @@ class Project:
                     "packages": self.packages,
                     "flow": self.decl.flow,  # the flow of run: the run ran (resume and status read it back)
                     "scenario": self.decl.scenario.name if self.decl.scenario else None,  # --scenario
-                    "warm_start": None if self.warm is None else self.warm.record(),  # where the loop started
-                    "warm_prices": None if self.warm_prices is None else str(self.warm_prices),  # where prices started
+                    "warm_start": None if self._warm is None else self._warm.record(),  # where the loop started
+                    "warm_prices": None
+                    if self._warm_prices is None
+                    else str(self._warm_prices),  # where prices started
                     "extends": [layer.label for layer in self.decl.chain[1:]],  # the projects this one extends
-                    "saved_run": self.save_state,
+                    "saved_run": self._save_state,
                     "options": self.options,
                     "option_sources": {
-                        k: "--option" if k in self.data_options else self.decl.option_sources.get(k, "--option")
+                        k: "--option" if k in self._data_options else self.decl.option_sources.get(k, "--option")
                         for k in self.options
                     },
-                    SKIP_OPTION: str(self.skip.limit),
-                    "skipped": self.skip.summary(),
+                    SKIP_OPTION: str(self._skip.limit),
+                    "skipped": self._skip.summary(),
                     "sample_rates": self.world.sample_rates,
                     "views": views,
                     "state": saved_state.write(self, folder),
@@ -1287,20 +1348,20 @@ class Project:
                 result.shadow.write_parquet(where.shadow / f"{model}.parquet")
         if self._upto is not None or not final:  # a checkpoint: summaries need a finished run
             return folder
-        if self.config_kept is None or self.config_kept.resolve() != folder.resolve():
+        if self._config_kept is None or self._config_kept.resolve() != folder.resolve():
             runs.write_config(self.decl, folder)
-            self.config_kept = folder
-        self.write_results(folder)
+            self._config_kept = folder
+        self._write_results(folder)
         return folder
 
-    def write_results(self, folder: Path, merged: dict[str, dict[str, pl.DataFrame]] | None = None) -> None:
+    def _write_results(self, folder: Path, merged: dict[str, dict[str, pl.DataFrame]] | None = None) -> None:
         """The summaries (in outputs/<package>/summaries/) and graph.html (the run's step graph, at the top, to open beside what
         `choicegraph status` says), from the run as it stands. The tables are a step's (core.outputs).
         merged: the summaries a run in blocks added up from its blocks (core.combine)."""
         from .render import to_html  # here to avoid an import cycle
 
         (Path(folder) / "graph.html").write_text(to_html(self.graph), encoding="utf-8")
-        for package, tables in self.summaries_by_package(merged).items():
+        for package, tables in self._summaries_by_package(merged).items():
             summaries = Layout(folder).summaries(package)
             summaries.mkdir(parents=True, exist_ok=True)
             for name, df in tables.items():
@@ -1312,11 +1373,11 @@ class Project:
                 Layout(folder).targets(package).mkdir(parents=True, exist_ok=True)
                 beside.write_csv(Layout(folder).targets(package) / f"{name}.csv")
 
-    def targets(self) -> dict[str, pl.DataFrame]:
+    def _targets(self) -> dict[str, pl.DataFrame]:
         """Each summary that has a target beside it, over the packages that ran: name -> its group columns, model,
         target, gap, tolerance, inside and noise (core.targets)."""
         out = {}
-        for package, tables in self.summaries_by_package().items():
+        for package, tables in self._summaries_by_package().items():
             pkg = self.declarations.packages[package]
             for name, target in pkg.targets.items():
                 s = pkg.summaries[name]
@@ -1324,7 +1385,16 @@ class Project:
         return out
 
     @classmethod
-    def load(
+    def load(cls, folder: str | Path, project: str | Path | None = None) -> "Project":
+        """A saved run, ready to query and to call a model of (cg.model). The tables, the choice
+        log, the columns steps attached, time windows and the skim versions it wrote come back.
+        The specs and coefficients are read from the run's own config/, so editing the project later
+        does not change what the run says; the inputs (the skim store) are read from the project folder
+        run.json names, or `project` when another is given. To carry on from a checkpoint use resume."""
+        return cls._load(folder, project)
+
+    @classmethod
+    def _load(
         cls,
         folder: str | Path,
         project: str | Path | None = None,
@@ -1333,22 +1403,30 @@ class Project:
         run_dir: str | Path | None = None,
         skims: list[dict] | None = None,
     ) -> "Project":
-        """A saved run, ready to query and to call a model of (cg.model). The tables, the choice
-        log, the columns steps attached, time windows and the skim versions it wrote come back.
-        The specs and coefficients are read from the run's own config/, so editing the project later
-        does not change what the run says; the inputs (the skim store) are read from the project folder
-        run.json names, or `project` when another is given. To carry on from a checkpoint use resume.
+        """load, for a run in blocks.
 
         only: the tables to read and the columns of each besides its key and links (None: every column); the
         other tables are left out (what the summaries and tables of a run in blocks read, core.combine).
         run_dir: where the project writes files; the project's runs/<run id> by default.
-        skims: the skim versions to lay over the skims instead of the run's own (a run in blocks, core.passes)."""
+        skims: the skim versions to lay over the skims instead of the run's own (core.passes)."""
         return cls._open(
             Path(folder), None if run_dir is None else Path(run_dir), None, project, only=only, skims=skims
         )[0]
 
     @classmethod
-    def resume(
+    def resume(cls, folder: str | Path, into: str | Path | None = None) -> "Project":
+        """A project that carries on from a checkpoint (run_until(name, save=folder)): finish()
+        runs the rest of it, and the result equals a run that never stopped.
+
+        The checkpoint stays as it was, so it can be resumed again: the choice log is copied to
+        into/log and the run writes there, with its skim versions (into: a new temporary folder when
+        left out), and the skim versions the checkpoint holds are read from where they were written, never deleted.
+        A change to a file that a step the checkpoint holds read (a spec, a coefficient file, a
+        Python module) is refused, naming the file and the step; core.resume says what is covered."""
+        return cls._resume(folder, into)
+
+    @classmethod
+    def _resume(
         cls,
         folder: str | Path,
         into: str | Path | None = None,
@@ -1359,14 +1437,7 @@ class Project:
         skims: list[dict] | None = None,
         scenario: str | None = None,
     ) -> "Project":
-        """A project that carries on from a checkpoint (run_until(name, save=folder)): finish()
-        runs the rest of it, and the result equals a run that never stopped.
-
-        The checkpoint stays as it was, so it can be resumed again: the choice log is copied to
-        into/log and the run writes there, with its skim versions (into: a new temporary folder when
-        left out), and the skim versions the checkpoint holds are read from where they were written, never deleted.
-        A change to a file that a step the checkpoint holds read (a spec, a coefficient file, a
-        Python module) is refused, naming the file and the step; core.resume says what is covered.
+        """resume, for a run in blocks.
 
         team: a block of a run in blocks (core.blocks.BlockTeam): the project then holds the block's share of the
         households only, its log starts empty (the choices before the checkpoint stay in the checkpoint's log),
@@ -1412,6 +1483,8 @@ class Project:
                 shutil.rmtree(into, ignore_errors=True)
             raise
         project._mode = meta["state"].get("mode", "micro")
+        if temporary:
+            project._write_to_scratch(into)
         shadow = Layout.of(folder).shadow
         project._carried_shadow = shadow if shadow.exists() else None
         return project
@@ -1430,7 +1503,10 @@ class Project:
         skims: list[dict] | None = None,
         scenario: str | None = None,
     ) -> "tuple[Project, dict]":
-        meta = json.loads((folder / "run.json").read_text())
+        meta = runs.read(folder)
+        if "saved_run" not in meta:  # written when the run is saved, at its end
+            state = {"failed": "failed", "running": "is still going"}.get(runs.status(meta) or "", "was stopped")
+            raise DataError(f"the run in {folder} {state}, so it cannot be read back (see {folder / 'run.log'})")
         if not meta["saved_run"]:
             raise DataError(
                 f"{folder} was run with save: {{state: false}}, so it has no world or choices to read; "
@@ -1447,24 +1523,27 @@ class Project:
                 seed=meta.get("seed"),  # the run may have been given --seed
             ),
             meta["packages"],
-            meta["run_id"],
+            {
+                **meta["options"],
+                **({SKIP_OPTION: meta[SKIP_OPTION]} if meta.get(SKIP_OPTION, "none") != "none" else {}),
+                **({} if team.alone and not shared else {STATE_OPTION: True}),  # a block is merged from its files
+            },
+            run_id=meta["run_id"],
             build=False,
             run_dir=run_dir,
-            **meta["options"],
-            **({SKIP_OPTION: meta[SKIP_OPTION]} if meta.get(SKIP_OPTION, "none") != "none" else {}),
-            **({} if team.alone and not shared else {STATE_OPTION: True}),  # a block is merged from its files
             team=team,
             graph=None,  # nothing is built here, so nothing asks for it; the caller hands one over when it has it
         )
+        project.settings = (meta.get("state") or {}).get("project", project.settings)
         catalog, zones = project.world.skim_catalog, project.world.zones  # from project.yaml's skims:
         here = Layout.of(folder)
-        share = project.world.slice  # a block's share of the households, as the team made it
+        share = project.world._slice  # a block's share of the households, as the team made it
         project.world = World.load(here.world, project.declarations, slice=share, streams=project.streams, only=only)
         project.world.skim_catalog, project.world.zones = catalog, zones
         if not catalog and project.decl.data:  # skims an input adapter builds in memory: build them again
             scratch = World(project.declarations, streams=project.streams)
-            scratch.slice = share
-            _load_function(project.decl.adapter_root(project.decl.data), project.decl.data)(
+            scratch._slice = share
+            adapter(project.decl.folders, project.decl.data, "data")(
                 scratch, packages=project.packages, **project.options
             )
             project.world.skim_catalog, project.world.zones = scratch.skim_catalog, scratch.zones
@@ -1472,7 +1551,7 @@ class Project:
         record = here.record if here.record != here.log else None
         if (not team.alone or shared) and not keep_log:
             assert log_to is not None, "a phase's log has a folder to stream to"
-            project.log = ChoiceLog.begin_stream(here.log, log_to, record)
+            project.log = ChoiceLog._begin_stream(here.log, log_to, record)
         elif log_to is not None:  # a copy, so the run on from here does not write into the checkpoint
             if log_to.exists():
                 shutil.rmtree(log_to)
@@ -1480,7 +1559,7 @@ class Project:
             project.log = ChoiceLog.load(log_to, record)
             for name in ("loop.parquet", "demand.parquet"):  # loop.parquet goes to outputs/ when this run is saved
                 (log_to / name).unlink(missing_ok=True)
-            project.log.record_to = Layout(run_dir).outputs if run_dir is not None else None
+            project.log._record_to = Layout(run_dir).outputs if run_dir is not None else None
         else:
             project.log = ChoiceLog.load(here.log, record)
         project.log.world = project.world
@@ -1488,23 +1567,39 @@ class Project:
         project._saved_run = folder
         for v in meta["views"]:
             project._views.setdefault(v["entity"], {})[v["column"]] = (v["model"], v["label"])
-        saved_state.read(project, folder, meta, project.world.share, only, skims)
+        saved_state.read(project, folder, meta, project.world._share, only, skims)
         return project, meta
 
 
 def open(  # noqa: A001
-    root: str | Path,
-    packages: list[str] | None = None,
+    project: str | Path,
+    *,
+    packages: str | list[str] | None = None,
     scenario: str | None = None,
     flow: str | None = None,
     seed: int | None = None,
-    **options,
+    sample: int | str | Path | list[int] | None = None,
+    inputs_dir: str | Path | None = None,
+    skims_dir: str | Path | None = None,
+    run_dir: str | Path | None = None,
+    options: dict[str, Any] | None = None,
 ) -> Project:
-    """Load a project folder: its packages, its data and an empty log. scenario: a file of scenarios/ to apply
-    (core.scenarios), as `run --scenario` does. flow: which flow of run: to take, as `run --flow` does.
-    seed: the seed of the random draws, instead of project.yaml's, as `run --seed` does.
-    options: the project's own, as `run --option` gives them; one the project does not take is an error."""
-    return Project(ProjectDecl.load(root, flow=flow, scenario=scenario, seed=seed), packages, **options)
+    """Load a project folder: its packages, its data and an empty log.
+
+    packages: the packages to load; every one by default.
+    scenario: a file of scenarios/ to apply (core.scenarios), as `run --scenario` does.
+    flow: which flow of run: to take, as `run --flow` does.
+    seed: the seed of the random draws, instead of project.yaml's.
+    sample: the households to use, as `run --sample` takes them: a number, a share ("10%"), ids or a file of ids.
+    inputs_dir, skims_dir: the folder of the input files and of the skim stores.
+    options: the project's own options, as `run --option` gives them; one the project does not take is an error.
+    run_dir: where the steps write their files as they run. Left out, that is a temporary folder: nothing is written to
+    the project until `save`, and runs/base stays the run it was."""
+    decl = ProjectDecl.load(project, flow=flow, scenario=scenario, seed=seed)
+    opened = Project(decl, packages, given_options(options, sample, inputs_dir, skims_dir), run_dir=run_dir)
+    if run_dir is None:
+        opened._write_to_scratch(Path(tempfile.mkdtemp(prefix="choicegraph-open-")))
+    return opened
 
 
 class _LoopState:

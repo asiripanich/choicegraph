@@ -96,11 +96,32 @@ def test_a_sample_of_households_takes_its_persons_along(tmp_path):
     assert rows(again, "households")["household_id"].to_list() == hh["household_id"].to_list()
 
 
+@pytest.mark.parametrize("sample", [None, 20])
+def test_a_person_whose_household_is_not_in_the_file_is_an_error(tmp_path, sample):
+    households = project(tmp_path) / "inputs" / "households.parquet"
+    pl.read_parquet(households).head(N // 2).write_parquet(households)  # a file cut short
+    says = rf"persons.household: {N} rows point to households that don't exist \(101, 102"
+    with pytest.raises(DataError, match=says):
+        choicegraph.open(tmp_path, sample=sample)
+
+
+def test_rows_an_adapter_drops_take_the_rows_that_link_to_them(tmp_path):
+    adapters = "def few(world, df):\n    return df.head(50)\n"
+    inputs = INPUTS.replace("INC: income}\n", "INC: income}\n    python: adapters.py:few\n")
+    (tmp_path / "adapters.py").write_text(adapters)
+    cg = choicegraph.open(project(tmp_path, inputs))
+    assert rows(cg, "households").height == 50 and rows(cg, "persons").height == 100
+    persons = tmp_path / "inputs" / "persons.csv"
+    persons.write_text(persons.read_text() + "9999,7777,30,1\n")  # a household that was never there
+    with pytest.raises(DataError, match=r"1 row points to households that don't exist \(7777\)"):
+        choicegraph.open(tmp_path)
+
+
 def test_a_sample_is_a_key_of_project_yaml_and_may_be_a_file_of_ids(tmp_path):
     project(tmp_path, more="sample: 10%\n")
     drawn = rows(choicegraph.open(tmp_path), "households")["household_id"].to_list()
     assert 0 < len(drawn) < N / 4
-    assert rows(choicegraph.open(tmp_path, sample=None), "households").height == N  # the run's own word wins
+    assert rows(choicegraph.open(tmp_path, sample="all"), "households").height == N  # the run's own word wins
     pl.DataFrame({"household_id": [4, 9]}).write_csv(tmp_path / "inputs" / "mine.csv")
     project(tmp_path, more="sample: mine.csv\n")
     cg = choicegraph.open(tmp_path)
@@ -113,7 +134,7 @@ def test_a_sample_is_a_key_of_project_yaml_and_may_be_a_file_of_ids(tmp_path):
 def test_the_files_may_be_in_another_folder(tmp_path):
     project(tmp_path)
     (tmp_path / "inputs").rename(tmp_path / "elsewhere")
-    assert rows(choicegraph.open(tmp_path, inputs=str(tmp_path / "elsewhere")), "households").height == N
+    assert rows(choicegraph.open(tmp_path, inputs_dir=str(tmp_path / "elsewhere")), "households").height == N
 
 
 @pytest.mark.parametrize(
@@ -266,4 +287,4 @@ def test_the_run_command_describes_the_project_once(tmp_path, monkeypatch, capsy
     )
     capsys.readouterr()
     assert main(["run", str(root), "-q", "--no-compile", "--name", "blank"]) != 0  # the check still reads that graph
-    assert "households.income: no row has a value; use reads it" in capsys.readouterr().out
+    assert "households.income: no row has a value; use reads it" in capsys.readouterr().err

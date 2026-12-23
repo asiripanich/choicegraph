@@ -71,7 +71,7 @@ export_omx(store, "skims_2026_out.omx")
   against about 2 minutes on one, and makes the same files byte for byte.
 - `SkimStore.open(share, local_copy=...)` copies the store to a local disk once,
   checked by the manifest's digest, then opens the copy. Every process on that
-  machine shares it.
+  machine shares it. When the store on the share is made again, the next open copies it again.
 - Before a model runs, the engine reads exactly the `od.` and `do.` matrices its
   spec declares, so a cold start doesn't pay for scattered reads. Large lookups run
   on all cores.
@@ -109,15 +109,18 @@ skims: skims.omx     # inputs/skims.omx, converted on first use to the store inp
 
 | `skims:` | what a run reads |
 | --- | --- |
-| `skims.omx` | the store of the same name beside it (`skims/`), made from the OMX file the first time a model needs it |
+| `skims.omx` | the store of the same name beside it (`skims/`), made from the OMX file the first time a model needs it, and made again when the file has changed |
 | `base` | a store that is there already; a missing one is an error |
 | `{store: base, omx: [am.omx, md.omx]}` | several OMX files made into one store |
 | `{store: large, small_zones: small}` | [two zone levels](two-zone.md) |
 
-- OMX files and stores are in the project's `inputs/` folder. `inputs:` in [local.yaml](cli.md#local-yaml), or
-  `--inputs FOLDER`, names another. `skims:` there, or `--skims FOLDER`, puts the stores alone in another folder, such
+- OMX files and stores are in the project's `inputs/` folder. `inputs_dir:` in [local.yaml](cli.md#local-yaml),
+  or `--inputs-dir FOLDER`, names another. `skims_dir:` there, or `--skims-dir FOLDER`, puts the stores alone in another folder, such
   as a fast disk that every checkout of the region shares.
 - A store opens only when a model first needs it, and is never edited.
+- Put a new `skims.omx` in place of the old one and run: the run says that the file changed and converts it again. A
+  store whose OMX files are gone is used as it is, and a saved run reads the store that is there. When several runs
+  or processes need a store that is not made yet, one makes it and the others wait.
 - An input adapter that builds skims in memory adds them with
   `world.use_skims(skims)`; a store named by `skims:` in `project.yaml` wins.
 - The choice log records, for each run and model, the

@@ -1,17 +1,20 @@
 """Skim store: conversion from OMX, lazy float32 access, engine wiring."""
 
+import os
+import time
+from concurrent.futures import ThreadPoolExecutor
+
 import numpy as np
 import polars as pl
 import pytest
 
 from toy_data import SPECS, build_context
 
-from choicegraph import DataError, SkimStore, convert_omx, export_omx
+from choicegraph import DataError, SkimStore, convert_omx, export_omx, skimstore
 from choicegraph.data import DataContext, Skims
 from choicegraph.engine import compile_model
-from choicegraph.skimstore import SkimStoreWriter
+from choicegraph.skimstore import SkimStoreWriter, make_store, omx_changed, store_digest, sync_store
 from choicegraph.spec import load_spec
-from choicegraph.skimstore import store_digest, sync_store
 
 h5py = pytest.importorskip("h5py")
 
@@ -173,6 +176,60 @@ def test_sync_to_local_copy_and_reuse(omx, tmp_path):
     first = (tmp_path / "local" / "skims.bin").stat().st_mtime_ns
     sync_store(src, tmp_path / "local")  # identical: nothing copied
     assert (tmp_path / "local" / "skims.bin").stat().st_mtime_ns == first
+
+
+def test_a_store_made_again_with_other_values_is_copied_again(omx, tmp_path):
+    path, mats, zones = omx
+    share, local = tmp_path / "share", tmp_path / "local"
+    convert_omx(path, share, codes="off")
+    before = SkimStore.open(share, local_copy=local)
+    size = (local / "skims.bin").stat().st_size
+    _write_omx(path, {k: m * 2 for k, m in mats.items()}, zones)
+    convert_omx(path, share, codes="off", overwrite=True)
+    assert (share / "skims.bin").stat().st_size == size  # so the size says nothing
+    after = SkimStore.open(share, local_copy=local)
+    assert np.allclose(after.matrix("DIST", "AM"), 2 * np.asarray(before.matrix("DIST", "AM")))
+
+
+def _touch(path, seconds):
+    os.utime(path, (path.stat().st_atime, path.stat().st_mtime + seconds))
+
+
+def test_a_store_is_made_again_only_when_its_files_changed(omx, tmp_path):
+    path, mats, zones = omx
+    store = tmp_path / "store"
+    make_store(store, [path])
+    first = store_digest(store)
+    make_store(store, [path], again=True)
+    assert store_digest(store) == first  # the same file
+    _write_omx(path, {k: m * 2 for k, m in mats.items()}, zones)
+    _touch(path, 5)
+    make_store(store, [path])
+    assert store_digest(store) == first and omx_changed(store, [path])  # noticed, and left unless asked
+    make_store(store, [path], again=True)
+    assert np.allclose(SkimStore(store).matrix("DIST", "AM"), 2 * mats["DIST"])
+    assert not omx_changed(store, [path])
+    path.unlink()  # put away to save disk: the store is used as it is
+    assert not omx_changed(store, [path])
+    with SkimStoreWriter(tmp_path / "own", zones) as w:
+        w.add("DIST", None, mats["DIST"])
+    assert not omx_changed(tmp_path / "own", [_write_omx(path, mats, zones)])  # not made from OMX files
+
+
+def test_one_of_several_that_want_a_store_makes_it_and_the_others_wait(omx, tmp_path, monkeypatch):
+    path, mats, _ = omx
+    made, convert = [], skimstore.convert_omx
+
+    def slowly(*args, **kwargs):
+        made.append(1)
+        time.sleep(0.1)  # the others ask meanwhile
+        return convert(*args, **kwargs)
+
+    monkeypatch.setattr(skimstore, "convert_omx", slowly)
+    with ThreadPoolExecutor(4) as pool:
+        list(pool.map(lambda _: make_store(tmp_path / "store", [path]), range(4)))
+    assert len(made) == 1
+    assert np.allclose(SkimStore(tmp_path / "store").matrix("DIST", "AM"), mats["DIST"])
 
 
 def test_memory_plan_and_prefetch(omx, tmp_path):

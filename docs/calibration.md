@@ -185,7 +185,9 @@ coefficients:
 A later calibration of the same cells writes into that CSV again. To drop a result instead, delete
 `scenarios/work_modes.yaml` and its CSVs, or calibrate again: it starts over from the project's own coefficients.
 A calibration that is stopped (Ctrl-C) or fails puts the last result, its scenario and its saved run, back as it
-was.
+was. While it runs, the last saved run waits in `runs/NAME.before`, as for any run, with its scenario beside it; one
+killed outright leaves them there, and the next calibration of the name puts the scenario back before it starts. A
+calibration of a name that is still running is refused.
 
 <details>
 <summary>When <code>--accept</code> refuses</summary>
@@ -717,12 +719,12 @@ because it measures what each shift does before it moves.
 
 ```console
 $ choicegraph calibrate NAME [PROJECT] [--passes N] [--name RUN] [--cores N]
-              [--sample 10%] [--inputs FOLDER] [--skims PATH] [--option key=value]
+              [--sample 10%] [--inputs-dir FOLDER] [--skims-dir PATH] [--option key=value]
 $ choicegraph calibrate NAME [PROJECT] --accept [--name RUN]
 $ choicegraph lint [PROJECT] --calibration NAME
 ```
 
-`--sample`, `--inputs`, `--skims` and `--option` are those of [`choicegraph run`](cli.md#run), for the passes and for the
+`--sample`, `--inputs-dir`, `--skims-dir` and `--option` are those of [`choicegraph run`](cli.md#run), for the passes and for the
 run that is saved. The project's own settings, in `project.yaml` and `local.yaml`, hold for a calibration too, `cores:` and [`save:`](concepts/packages.md#what-a-run-keeps)
 among them. `memory:` does not: a calibration runs in one piece.
 

@@ -21,7 +21,7 @@ from choicegraph.extend import SpecError
 
 
 def nearest_station(ctx) -> None:
-    opts = ctx.step.options["with"]  # checked by the step's options (steps.py)
+    opts = ctx.options  # checked by the step's options (steps.py)
     where = f"{ctx.package.name}.{ctx.step.label}"
     key = ctx.project.declarations.entities["zones"].key
     zones = ctx.table("zones").sort(key)

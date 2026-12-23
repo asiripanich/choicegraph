@@ -15,6 +15,7 @@ from choicegraph.cli import main
 from choicegraph.core import calibrate, calibration, coefficient_rows, summaries
 from choicegraph.core.calibration_solve import loss, solve
 from choicegraph.core.graph import describe
+from choicegraph.core.options import INPUTS_OPTION
 from choicegraph.core.project import Project
 from choicegraph.core.project_decl import ProjectDecl
 from choicegraph.core.summaries import merge_files, parse_summaries
@@ -49,7 +50,7 @@ def city(tmp_path):
     package.write_text(package.read_text().replace(step, step + "    as: tour_mode\n"))
     models = proj / "packages" / "travel" / "models"
     (models / "summaries.yaml").write_text((models / "summaries.yaml").read_text() + SUMMARIES)
-    cg = choicegraph.open(proj, households=600)
+    cg = choicegraph.open(proj, options={"households": 600})
     cg.run_until("tour_mode")
     shares = cg.model("tour_mode").with_coefficients(TRUTH).shares()
     (models / "targets").mkdir()
@@ -283,7 +284,7 @@ def _shifts(city, parameters):
         {"targets": ["mode_shares"], "parameters": parameters}, "x", city / "calibrations" / "x" / "calibration.yaml"
     )
     light = Project(ProjectDecl.load(city), None, build=False)
-    table = light.compiled(light.step("tour_mode")[1])[1].coefficients
+    table = light._compiled(light._step("tour_mode")[1])[1].coefficients
     return calibration.shifts(cal, {"tour_mode": table})
 
 
@@ -394,7 +395,7 @@ def test_an_absolute_loss_lets_one_value_that_cannot_be_met_stay_far():
 
 # ------------------------------------------------------------------ summaries from probabilities
 def test_a_summary_worked_out_from_probabilities_is_the_expected_one(city):
-    cg = choicegraph.open(city, households=600)
+    cg = choicegraph.open(city, options={"households": 600})
     wanted = {
         name: cg.declarations.packages["travel"].summaries[name]
         for name in ("mode_shares", "modes_by_income", "cost_by_mode")
@@ -480,8 +481,8 @@ def test_calibrate_recovers_known_shifts_keeps_them_as_a_scenario_and_accept_wri
     assert main(["run", str(city), "--name", "accepted", *OPT, "-q", "--no-compile"]) == 0
     accepted = pl.read_csv(city / "runs" / "accepted" / "outputs" / "travel" / "summaries" / "mode_shares.csv")
     assert np.allclose(accepted["share"], both[0]["share"])
-    assert main(["calibrate", "modes", str(city), "--accept"]) == 1  # nothing left to accept
-    assert "accepted already" in capsys.readouterr().out
+    assert main(["calibrate", "modes", str(city), "--accept"]) == 2  # nothing left to accept
+    assert "accepted already" in capsys.readouterr().err
 
 
 def test_calibrate_says_what_it_cannot_do(city):
@@ -517,7 +518,7 @@ def test_calibrate_says_what_it_cannot_do(city):
     # a scenario someone wrote under the calibration's name is not replaced
     (city / "scenarios").mkdir()
     (city / "scenarios" / "modes.yaml").write_text("description: mine\nconstants: {}\n")
-    assert main(["calibrate", "modes", str(city), *OPT]) == 1
+    assert main(["calibrate", "modes", str(city), *OPT]) == 2
     assert (city / "scenarios" / "modes.yaml").read_text().startswith("description: mine")
 
 
@@ -766,7 +767,7 @@ def test_a_mistake_leaves_the_earlier_calibrations_result_as_it_was(city, capsys
     good = file.read_text()
     for wrong in (good.replace("asc[*/train", "ascc[*/train"), good.replace("[mode_shares]", "[mode_share]")):
         file.write_text(wrong)
-        assert main(["calibrate", "modes", str(city), *OPT]) == 1
+        assert main(["calibrate", "modes", str(city), *OPT]) == 2
         assert sorted(p.name for p in (city / "scenarios").iterdir()) == kept
         assert (city / "runs" / "modes" / "calibration" / "cells.csv").is_file()
 
@@ -779,8 +780,8 @@ def test_accept_takes_the_run_its_scenario_came_from(city, capsys):
     file.write_text(file.read_text().replace("[-2, 2]", "[-0.1, 0.1]"))
     assert main(["calibrate", "modes", str(city), *OPT, "--name", "b"]) == 0
     capsys.readouterr()
-    assert main(["calibrate", "modes", str(city), "--accept", "--name", "a"]) == 1
-    assert "holds the shifts of the run b, not of a; accept that one" in capsys.readouterr().out
+    assert main(["calibrate", "modes", str(city), "--accept", "--name", "a"]) == 2
+    assert "holds the shifts of the run b, not of a; accept that one" in capsys.readouterr().err
     assert csv.read_bytes() == before
     assert main(["calibrate", "modes", str(city), "--accept", "--name", "b"]) == 0
     assert csv.read_bytes() != before
@@ -788,7 +789,7 @@ def test_accept_takes_the_run_its_scenario_came_from(city, capsys):
 
 def test_the_run_saved_keeps_its_state_as_the_project_says(city):
     project = city / "project.yaml"
-    project.write_text(project.read_text() + "\nsave: {state: false}\n")
+    project.write_text(project.read_text().replace("save:\n", "save:\n  state: false\n", 1))
     assert main(["calibrate", "modes", str(city), *OPT]) == 0
     run = city / "runs" / "modes"
     assert (run / "outputs").is_dir()
@@ -852,8 +853,8 @@ def test_accept_gives_a_child_project_the_changed_rows_only(city, tmp_path, caps
     }
 
     def values():
-        light = choicegraph.open(child, households=60)
-        table = light.compiled(light.step("tour_mode")[1])[1].coefficients
+        light = choicegraph.open(child, options={"households": 60})
+        table = light._compiled(light._step("tour_mode")[1])[1].coefficients
         return {(r["name"], r["index"], r["alt"]): r["value"] for r in table.iter_rows(named=True)}
 
     now = values()
@@ -1143,7 +1144,7 @@ def test_tour_mode_and_workplace_are_calibrated_together_on_the_mtc_slice(tmp_pa
     # the targets: what the models' probabilities give at shifts the calibration should find again
     decl = ProjectDecl.load(root)
     cal = calibration.read(decl.chain, "joint")
-    project = Project(decl, None, "first", run_dir=tmp_path / "first", inputs=str(data))
+    project = Project(decl, None, {INPUTS_OPTION: str(data)}, run_id="first", run_dir=tmp_path / "first")
     at = calibrate.plan(project, cal)
     assert [d.name for d in at.listed] == ["workplace_location", "tour_mode_choice", "atwork_subtour_mode_choice"]
     assert project._label_at(at.start) == "school_location"  # it reads tour_mode_choice.csv for its mode logsum
@@ -1157,7 +1158,7 @@ def test_tour_mode_and_workplace_are_calibrated_together_on_the_mtc_slice(tmp_pa
         folder / "work_tour_modes.csv"
     )
     tables["work_distance"].select("lo", "hi", pl.col("share").alias("target")).write_csv(folder / "work_distance.csv")
-    assert main(["calibrate", "joint", str(root), "--inputs", str(data)]) == 0
+    assert main(["calibrate", "joint", str(root), "--inputs-dir", str(data)]) == 0
     out = capsys.readouterr().out
     assert "worked out from the probabilities of workplace_location" in out
     assert "stops after atwork_subtour_mode_choice; the pass kept runs on to the end and is saved" in out
@@ -1266,7 +1267,7 @@ def test_lint_on_the_mtc_slice_fits_other_tour_frequency_time_of_day_and_day_pat
             f"targets:\n  t: {{summary: {summary}, file: t.csv, tolerance: 0.01}}\n"
             f"parameters:\n- rows: {rows}\n  group: name\n"
         )
-        code = main(["lint", str(root), "--calibration", "c", "--inputs", str(data)])
+        code = main(["lint", str(root), "--calibration", "c", "--inputs-dir", str(data)])
         return code, capsys.readouterr().out
 
     # the model's alternatives are a table of its own, not zones: its own choice column is fitted
@@ -1403,7 +1404,7 @@ def test_a_day_pattern_chosen_together_is_fitted_from_each_members_own_probabili
     assert "worked out from the probabilities of cdap" in capsys.readouterr().out
     decl = ProjectDecl.load(tmp_path)
     cal = calibration.read(decl.chain, "days")
-    project = Project(decl, None, "first", run_dir=tmp_path / "first")
+    project = Project(decl, None, run_id="first", run_dir=tmp_path / "first")
     at = calibrate.plan(project, cal)
     first = calibrate.Pass(project, at, np.zeros(2))
     call = first.calls["cdap"]
@@ -1468,7 +1469,7 @@ def _period_then_mode(city: Path, seed: int = 42, low: float = -1.0) -> None:
 def _am_modes(city: Path, low: float | None = None) -> tuple[dict, dict]:
     """({mode: share} as the view works it out with the period's coefficient of low income at low, and as the run
     drew it)."""
-    cg = choicegraph.open(city, households=600)
+    cg = choicegraph.open(city, options={"households": 600})
     s = cg.declarations.packages["travel"].summaries["am_modes"]
     found = calibrate.drivers(cg, {"am_modes": s})[0]["am_modes"]
     assert [d.name for d in found] == ["tour_period", "tour_mode"]
@@ -1610,8 +1611,8 @@ def test_accept_takes_the_values_the_scenario_holds_now(city, capsys):
     good = rows.read_text()
     rows.write_text(good + "b_cost,,-0.3\n")
     capsys.readouterr()
-    assert main(["calibrate", "modes", str(city), "--accept"]) == 1
-    assert "the scenario has rows the calibration did not move (tour_mode: b_cost[])" in capsys.readouterr().out
+    assert main(["calibrate", "modes", str(city), "--accept"]) == 2
+    assert "the scenario has rows the calibration did not move (tour_mode: b_cost[])" in capsys.readouterr().err
     rows.write_text(good)
     assert main(["calibrate", "modes", str(city), "--accept"]) == 0
     out = capsys.readouterr().out
@@ -1640,18 +1641,22 @@ def test_an_interrupted_calibration_puts_the_last_result_back(city, capsys, monk
     assert "the last result of calibration modes is put back as it was" in capsys.readouterr().out
     assert {p.name: p.read_bytes() for p in (city / "scenarios").iterdir()} == scenarios
     assert (city / "runs" / "modes" / "calibration" / "cells.csv").read_bytes() == cells
-    assert not [p for p in (city / "runs").iterdir() if p.name.startswith(".")]
+    assert sorted(p.name for p in (city / "runs").iterdir()) == ["modes"]  # nothing left aside
 
-    # killed (kill -9) after the last result was set aside: the next calibration puts it back before anything else
-    aside = calibrate.Previous.keep(city, "modes", city / "runs" / "modes")
-    assert aside.kept and not (city / "runs" / "modes").exists()
-    for file, body in scenarios.items():  # a pass's scenario, as the killed run left it
-        (city / "scenarios" / file).write_bytes(body if file.endswith(".yaml") else b"name,index,value\nasc,,9\n")
-    again = calibrate.Previous.keep(city, "modes", city / "runs" / "modes")
-    assert again.recovered and again.kept
-    again.restore()
+    # killed (kill -9): nothing puts the last result back, and the next calibration puts its scenario back first
+    monkeypatch.setattr(calibrate.Previous, "restore", lambda self: None)
+    assert main(["calibrate", "modes", str(city), *OPT, "--passes", "3"]) == 130
+    assert (city / "runs" / "modes.before" / "calibration" / "scenario_before").is_dir()
+    assert {p.name: p.read_bytes() for p in (city / "scenarios").iterdir()} != scenarios  # a pass's
+    monkeypatch.undo()
+    monkeypatch.setattr(calibration, "write_scenario", stopped)
+    capsys.readouterr()
+    assert main(["calibrate", "modes", str(city), *OPT, "--passes", "3"]) == 130
+    out = capsys.readouterr().out
+    assert "the scenario of calibration modes, left aside by a run that was killed, was put back first" in out
     assert {p.name: p.read_bytes() for p in (city / "scenarios").iterdir()} == scenarios
     assert (city / "runs" / "modes" / "calibration" / "cells.csv").read_bytes() == cells
+    assert sorted(p.name for p in (city / "runs").iterdir()) == ["modes"]
 
 
 def test_the_same_calibration_started_again_while_it_runs_is_refused_and_changes_nothing(city, capsys):
@@ -1667,17 +1672,9 @@ def test_the_same_calibration_started_again_while_it_runs_is_refused_and_changes
         (run / "run.json").write_text(json.dumps({**meta, "status": "running", "pid": other.pid}))
         before = {p.relative_to(city): p.read_bytes() for p in city.rglob("*") if p.is_file()}
         capsys.readouterr()
-        assert main(["calibrate", "modes", str(city), *OPT, "--passes", "2"]) == 1
-        assert "is being written by a run that is still going" in capsys.readouterr().out
+        assert main(["calibrate", "modes", str(city), *OPT, "--passes", "2"]) == 2
+        assert "is being written by a run that is still going" in capsys.readouterr().err
         assert {p.relative_to(city): p.read_bytes() for p in city.rglob("*") if p.is_file()} == before
-        # between setting the last result aside and writing its run.json: its folder says whose it is
-        (run / "run.json").write_text(json.dumps(meta))
-        aside = city / "runs" / ".modes.previous"
-        aside.mkdir()
-        (aside / "pid").write_text(str(other.pid))
-        assert main(["calibrate", "modes", str(city), *OPT, "--passes", "2"]) == 1
-        assert f"calibration modes is running in another process ({other.pid})" in capsys.readouterr().out
-        assert (aside / "pid").is_file() and (run / "calibration" / "cells.csv").is_file()
     finally:
         other.kill()
         other.wait()

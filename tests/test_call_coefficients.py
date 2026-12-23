@@ -27,7 +27,7 @@ def project(tmp_path):
 
 
 def stopped(folder):
-    cg = choicegraph.open(folder, households=120)
+    cg = choicegraph.open(folder, options={"households": 120})
     cg.run_until("tour_mode")
     return cg.model("tour_mode")
 

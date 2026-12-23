@@ -75,7 +75,7 @@ def test_each_chooser_draws_from_its_row(tmp_path):
 
 def test_fractional_mode_splits_by_the_table(tmp_path):
     cg = choicegraph.open(make(tmp_path, step="  - model: models/purpose.yaml\n"))
-    cg.run("travel", mode="fractional")
+    cg.run_package("travel", mode="fractional")
     f = cg.log.frame
     assert np.allclose(f.group_by("key").agg(pl.col("prob").sum())["prob"], 1.0)
     late = f.filter(pl.col("key") > 4)

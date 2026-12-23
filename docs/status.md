@@ -9,11 +9,11 @@ region with the road assignment loop.
 | Area | State | Where it stands |
 | --- | --- | --- |
 | Specs and checks | works | YAML specs and CSV coefficients; `lint`, `graph` and `schema` read them without data |
-| ActivitySim models | works | every ActivitySim 1.6 step of prototype_mtc, [full parity](performance.md#parity-with-activitysim) on its 5,000 households |
+| ActivitySim models | works | every ActivitySim 1.6 step of prototype_mtc; on its 5,000 households, 336 of 377 summaries are within two standard errors of ActivitySim's over 40 seeds ([parity](performance.md#parity-with-activitysim)) |
 | Import ActivitySim configs | in progress | `choicegraph import activitysim` makes a project from a configs folder; its report lists what is not converted yet |
-| Compiled kernels | works | every MTC model step computes its utilities in a Numba kernel; `choicegraph compile` builds them ahead of a run |
+| Compiled kernels | works | the MTC starter's larger models compute their utilities in 29 Numba kernels, and NumPy computes the rest, such as accessibility; `choicegraph compile --list` says which, and `choicegraph compile` builds them ahead of a run |
 | Demand and supply loop | works | [AequilibraE road assignment](extensions/aequilibrae.md), shown on the [MTC example](mtc-loop.md), a 50,000-household sample of the whole Bay Area; walk to transit skims come from the lines each pass (buses on the congested roads), and transit riders are assigned to the lines after the loop; fares and drive to transit skims stay the input ones |
-| Ask why | works | [`explain`](concepts/choice-log.md#explain) gives the terms behind a choice of any saved run, one that kept no reasons included; CDAP, joint tour participation and trip destination still need the reasons kept during the run |
+| Ask why | works | [`explain`](concepts/choice-log.md#explain) gives the terms behind a choice of any saved run, one that kept no reasons included. Joint tour participation and trip destination need the reasons kept during the run, and CDAP [records none](concepts/choice-log.md#whose-reasons-are-kept) |
 | Start a run from Python | works | [`choicegraph.run(folder)`](mtc-loop.md#the-same-in-python) does what `choicegraph run` does |
 | Call one model | works | [`cg.model(name)`](models/call.md) computes one model's utilities on a saved run, and again with new coefficients |
 | Checkpoints and resume | works | off by default; `--checkpoint`, `--from`, `--resume-after` |

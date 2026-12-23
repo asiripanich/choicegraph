@@ -38,7 +38,6 @@ import difflib
 import functools
 import gc
 import io
-import os
 import shutil
 import time
 from collections.abc import Callable, Collection
@@ -213,7 +212,7 @@ def drivers(project: Any, wanted: dict[str, Summary]) -> tuple[dict[str, list[Dr
             column, label = options["link"], None
         else:
             column, label = "", None  # a model that chooses in rounds may write only its keep: columns (start, end)
-        model = project.compiled(step)[0]
+        model = project._compiled(step)[0]
         kind = options.get("kind")
         hook = find_kind(kind) if kind is not None else None
         makes = hook is not None and hook.made is not None and hook.remake is not None  # rows from its choice
@@ -336,7 +335,7 @@ def later_changes(project: Any, wanted: dict[str, Summary], found: dict[str, lis
         kind = step.options.get("kind")
         hook = find_kind(kind) if kind is not None else None
         if hook is not None and hook.made is not None:
-            makers[position] = hook.made(project.compiled(step)[0], step.options.get("with") or {})[0]
+            makers[position] = hook.made(project._compiled(step)[0], step.options.get("with") or {})[0]
     out: dict[str, list[Later]] = {}
     for name, by in found.items():
         if not by:
@@ -796,7 +795,7 @@ def _together(project: "Project", d: Driver) -> bool:
     """Whether the driver's choosers choose together, through a kind that gives each its own probabilities."""
     from .extensions import find_kind
 
-    kind = project.step(d.name)[1].options.get("kind")
+    kind = project._step(d.name)[1].options.get("kind")
     return kind is not None and find_kind(kind).marginals is not None
 
 
@@ -811,10 +810,10 @@ class _Together:
         from .step_context import StepContext
 
         self.project = project
-        self.package, step = project.step(d.name)
+        self.package, step = project._step(d.name)
         assert isinstance(step, ModelStep)
         self.step = step
-        model, own = project.compiled(step)
+        model, own = project._compiled(step)
         self.spec, self.compiled = model, own if compiled is None else compiled
         marginals = find_kind(self.step.options["kind"]).marginals
         assert marginals is not None
@@ -1148,9 +1147,9 @@ def _coefficients(project: Any, compiled: Any) -> tuple[pl.DataFrame, Path] | No
     if isinstance(compiled, CompiledModel):
         if not compiled.spec.coefficients:
             return None
-        return compiled.coefficients, project.own_file(compiled.spec.coefficients)
+        return compiled.coefficients, project._own_file(compiled.spec.coefficients)
     if getattr(compiled, "coefficients_path", None):
-        return compiled.coefficient_table, project.own_file(compiled.coefficients_path)
+        return compiled.coefficient_table, project._own_file(compiled.coefficients_path)
     return None
 
 
@@ -1162,7 +1161,7 @@ def plan(project: Any, cal: Calibration) -> Plan:
     for model in cal.models:
         if model not in steps:
             continue  # calibration.shifts names the closest
-        compiled = project.compiled(steps[model][2])[1]
+        compiled = project._compiled(steps[model][2])[1]
         own = _coefficients(project, compiled)
         if own is not None:
             tables[model], files[model] = own
@@ -1186,8 +1185,8 @@ def plan(project: Any, cal: Calibration) -> Plan:
     readers = []
     first_read: dict[Path, int] = {}  # each changed file -> the place in the run of the first step that reads it
     for position, pkg, step in _model_steps(project):
-        compiled = project.compiled(step)[1]
-        read = changed & set(project.coefficient_files(compiled))
+        compiled = project._compiled(step)[1]
+        read = changed & set(project._coefficient_files(compiled))
         if read:
             readers.append((position, f"{pkg.name}.{step.label}"))
         for path in read:
@@ -1357,7 +1356,7 @@ def _check_rows(
             continue  # zones, or a column the models do not write as a choice: the run says (left_out)
         names: set[str] = set()
         for d in writers:
-            model = project.compiled(steps[d.name][2])[0]
+            model = project._compiled(steps[d.name][2])[0]
             if not isinstance(model, ChoiceModel) or model.alternatives_from:
                 names = set()
                 break
@@ -1504,8 +1503,8 @@ def _stop(
     if cal.through is not None:
         where = f"{cal.label}: run: through: {cal.through}"
         try:
-            pkg, step = project.step(cal.through, models_only=False)
-        except KeyError:
+            pkg, step = project._step(cal.through, models_only=False)
+        except (KeyError, SpecError):
             labels = [project._label_at(k) for k in range(len(run_plan))]
             near = difflib.get_close_matches(cal.through, labels, n=3)
             raise SpecError(
@@ -1588,7 +1587,7 @@ class Pass:
         self._reach = {
             name: np.array(
                 [
-                    bool({at.files[c.model] for c in shift.cells} & set(project.coefficient_files(call.compiled)))
+                    bool({at.files[c.model] for c in shift.cells} & set(project._coefficient_files(call.compiled)))
                     for shift in at.shifts
                 ]
             )
@@ -1640,7 +1639,7 @@ class Pass:
                 [
                     m.values(
                         summaries.compute(
-                            m.summary, decl.packages[m.package], project.summary_table, skims, constants=decl.constants
+                            m.summary, decl.packages[m.package], project._summary_table, skims, constants=decl.constants
                         )
                     )
                     for m in self.plan.matched
@@ -1701,7 +1700,7 @@ def _keys(project: "Project", table: str) -> np.ndarray:
 
 
 def _drawn(project: "Project") -> dict[str, pl.DataFrame]:
-    return {name: t for tables in project.summaries_by_package().values() for name, t in tables.items()}
+    return {name: t for tables in project._summaries_by_package().values() for name, t in tables.items()}
 
 
 def _with_rows(project, compiled, rows):
@@ -1722,7 +1721,7 @@ def _walk(
     finished = False
     for d in listed:
         pkg = project.declarations.packages[d.package]
-        project.run_until_at(pkg, d.index)
+        project._run_until_at(pkg, d.index)
         call: Any = (
             _Together(project, d)
             if _together(project, d)
@@ -1732,7 +1731,7 @@ def _walk(
             call._prepared  # noqa: B018  the rows and tables, read now
         before = _keys(project, d.makes) if d.makes is not None else None
         if d.position + 1 < len(run_plan):
-            project.run_to(d.position + 1)  # the model's own step, and no loop that starts after it
+            project._run_to(d.position + 1)  # the model's own step, and no loop that starts after it
         else:
             project.finish()
             finished = True
@@ -1747,7 +1746,7 @@ def _walk(
         if stop >= len(run_plan):
             project.finish()
         else:
-            project.run_to(stop)
+            project._run_to(stop)
     return calls, chosen
 
 
@@ -1815,8 +1814,8 @@ def run(
     if work.exists():
         shutil.rmtree(work)
     work.mkdir(parents=True)
-    keep_state = Project(decl, packages, build=False, **options).save_state  # as the user set it, not as a pass runs
-    project = Project(decl, packages, run_name, run_dir=work / "pass1", **{**options, STATE_OPTION: True})
+    keep_state = Project(decl, packages, options, build=False)._save_state  # as the user set it, not as a pass runs
+    project = Project(decl, packages, {**options, STATE_OPTION: True}, run_id=run_name, run_dir=work / "pass1")
     at = plan(project, cal)
     calibration.clear_scenario(root, cal.name)  # the file is checked: this calibration takes the place of the last
     k = len(at.shifts)
@@ -1830,15 +1829,15 @@ def run(
     say(f"calibrating {cal.name}")
     for line in describe(project, at):
         say(f"  {line}")
-    project.log.stream_to(work / "pass1" / "choices")
+    project.log._stream_to(work / "pass1" / "choices")
     name, i = project.plan.steps[at.start]
     checkpoint = work / "checkpoint"
-    project.run_until_at(project.declarations.packages[name], i, save=checkpoint)
+    project._run_until_at(project.declarations.packages[name], i, save=checkpoint)
 
     def again(x: np.ndarray, folder: Path, note: str) -> "Project":
         """The project from the checkpoint, with the scenario of these shifts written and read."""
         file = calibration.write_scenario(root, cal, calibration.rows(at.shifts, x), note, run_name)
-        made = Project.resume(checkpoint, folder, scenario=cal.name if file is not None else None)
+        made = Project._resume(checkpoint, folder, scenario=cal.name if file is not None else None)
         declare(made, cal, at.homes)
         return made
 
@@ -2013,7 +2012,7 @@ def run(
         note = f"run on to the end, the run saved: {seconds:.1f} s"
         rows[best_number - 1].note = "; ".join(n for n in (rows[best_number - 1].note, note) if n)
         say(f"pass {best_number} is kept and run to the end, the run that is saved ({seconds:.1f} s)")
-    project.save_state = keep_state
+    project._save_state = keep_state
     drawn_after = _drawn(project)
     saved, apart = _apart(at, drawn_after, best_values, left_out)
     if apart:
@@ -2276,7 +2275,7 @@ def accept(decl, cal: Calibration, run_folder: Path) -> list[str]:
         model = str(name)
         if model not in steps:
             raise SpecError(f"{said}: the run has no model {model} any more")
-        own_rows = _coefficients(light, light.compiled(steps[model])[1])
+        own_rows = _coefficients(light, light._compiled(steps[model])[1])
         if own_rows is None:
             raise SpecError(f"{said}: {model} reads no coefficients file any more")
         table, path = own_rows
@@ -2335,72 +2334,75 @@ def accept(decl, cal: Calibration, run_folder: Path) -> list[str]:
 
 
 class Previous:
-    """The result of a calibration's last run, set aside while it runs again: its saved run (runs/NAME) and its
-    scenario. Put back when the new run is stopped (Ctrl-C) or fails, so that it is not lost and no pass's scenario is
-    left in its place; dropped once the new run is done."""
+    """The result of a calibration's last run, kept while it runs again, so that it is put back when the new run is
+    stopped (Ctrl-C) or fails, and no pass's scenario is left in its place. Its saved run is set aside as every run's
+    is (runs.prepare: runs/NAME.before, which also refuses a run of the name that is still going), and its scenario
+    goes beside it, in calibration/scenario_before of that folder. Unlike a run's, the calibration puts both back
+    whenever it does not finish, and deletes them when it does. A calibration killed outright (kill -9) leaves them
+    there: the next calibration of the name puts the scenario back before it starts."""
 
-    def __init__(self, root: Path, name: str, run_folder: Path):
-        self.root, self.name, self.run = Path(root), name, Path(run_folder)
-        self.folder = self.run.parent / f".{self.run.name}.previous"  # no run's name starts with a dot
-        self.files: list[str] = []
-        self.kept = False  # whether there was a last result to keep
-        self.recovered = False  # whether a run that was killed left one set aside, which was put back first
+    def __init__(self, root: Path, name: str, replaced: "runs.Replaced | None"):
+        self.root, self.name, self.replaced = Path(root), name, replaced
+        self.files: dict[str, bytes] = {}  # the scenario's files, when there is no run to keep them beside
+        self.recovered = False  # whether a calibration that was killed left a result aside, which was put back first
+
+    @property
+    def kept(self) -> bool:
+        """Whether there was a last result to keep."""
+        return self.replaced is not None or bool(self.files)
+
+    @property
+    def _aside(self) -> Path | None:
+        return None if self.replaced is None else self.replaced.kept / runs.CALIBRATION / runs.SCENARIO_BEFORE
 
     @classmethod
-    def keep(cls, root: Path, name: str, run_folder: Path) -> "Previous":
+    def keep(cls, root: Path, name: str, saved) -> "Previous":
+        """Take over the run that `saved` (a launch.Saved that has begun) set aside, and keep the scenario."""
         import yaml
 
-        out = cls(root, name, run_folder)
-        runs.refuse_running(out.run)  # the same calibration, still going in another process: leave it be
-        if out.folder.is_dir():
-            try:
-                pid = int((out.folder / "pid").read_text())
-            except (OSError, ValueError):
-                pid = None
-            if pid is not None and pid != os.getpid() and runs.alive(pid):  # going, between keep and its run.json
-                raise SpecError(
-                    f"calibration {name} is running in another process ({pid}); wait for it, or give this "
-                    "calibration another name"
-                )
-            # a run killed before it could put the last result back (kill -9): put it back now
-            left = out.folder / "scenarios"
-            out.files = sorted(f.name for f in left.iterdir()) if left.is_dir() else []
-            out.recovered = bool(out.files) or (out.folder / "run").is_dir()
-            out.restore()
-            out.files = []
-        scenario = calibration.scenario_file(root, name)
-        has_run = (out.run / runs.CALIBRATION / "cells.csv").is_file()
-        out.folder.mkdir(parents=True)
-        (out.folder / "pid").write_text(str(os.getpid()))  # whose it is, while this calibration runs
-        if not has_run and not calibration.ours(scenario):
+        out = cls(root, name, saved.replaced)
+        saved.replaced = None  # the calibration settles it, not the run
+        aside, scenario = out._aside, calibration.scenario_file(root, name)
+        if aside is not None and aside.is_dir():  # left by a calibration that was killed: its scenario is the last
+            out.recovered = True
+            out._put_scenario_back({f.name: f.read_bytes() for f in aside.iterdir()})
+            shutil.rmtree(aside)
+        if not calibration.ours(scenario):
             return out
-        out.kept = True
-        if calibration.ours(scenario):
-            named = ((yaml.safe_load(scenario.read_text()) or {}).get("coefficients") or {}).values()
-            out.files = [scenario.name, *(str(f) for f in named if (scenario.parent / str(f)).is_file())]
-            (out.folder / "scenarios").mkdir()
-            for file in out.files:
-                shutil.copy2(scenario.parent / file, out.folder / "scenarios" / file)
-        if has_run:
-            out.run.rename(out.folder / "run")
+        named = ((yaml.safe_load(scenario.read_text()) or {}).get("coefficients") or {}).values()
+        files = [scenario.name, *(str(f) for f in named if (scenario.parent / str(f)).is_file())]
+        if aside is None:
+            out.files = {f: (scenario.parent / f).read_bytes() for f in files}
+            return out
+        aside.mkdir(parents=True)
+        for file in files:
+            shutil.copy2(scenario.parent / file, aside / file)
         return out
+
+    def _put_scenario_back(self, files: dict[str, bytes]) -> None:
+        calibration.clear_scenario(self.root, self.name)
+        there = calibration.scenario_file(self.root, self.name).parent
+        for file, body in files.items():
+            there.mkdir(parents=True, exist_ok=True)
+            (there / file).write_bytes(body)
 
     def restore(self) -> None:
         """Put the last result back in place of what this run left."""
-        calibration.clear_scenario(self.root, self.name)
-        if not self.folder.is_dir():
-            return
-        if (self.folder / "run").is_dir():
-            shutil.rmtree(self.run, ignore_errors=True)
-            (self.folder / "run").rename(self.run)
-        there = calibration.scenario_file(self.root, self.name).parent
-        for file in self.files:
-            there.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(self.folder / "scenarios" / file, there / file)
-        shutil.rmtree(self.folder, ignore_errors=True)
+        aside = self._aside
+        if aside is not None and aside.is_dir():
+            self._put_scenario_back({f.name: f.read_bytes() for f in aside.iterdir()})
+            shutil.rmtree(aside)
+        else:
+            self._put_scenario_back(self.files)
+        if self.replaced is not None and self.replaced.kept.is_dir():
+            self.replaced.put_back()
+        self.replaced = None
 
     def drop(self) -> None:
-        shutil.rmtree(self.folder, ignore_errors=True)
+        """This run finished: the last result is not needed."""
+        if self.replaced is not None and self.replaced.kept.is_dir():
+            self.replaced.delete()
+        self.replaced = None
 
 
 def _as_in_scenario(cells: pl.DataFrame, scenario: Path, said: str) -> tuple[pl.DataFrame, list[str]]:

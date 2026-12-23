@@ -17,7 +17,6 @@ so they are built here for the store's skims, which is why the store is built be
 
 from __future__ import annotations
 
-import multiprocessing
 import threading
 import time
 from collections.abc import Iterable, Iterator
@@ -28,6 +27,7 @@ import numba
 import numpy as np
 
 from . import _cache, _cores
+from ._spawn import SPAWN
 from .core.project import Project
 from .engine import SAMPLE_KEY, CompiledModel
 from .skimstore import SkimStore
@@ -97,7 +97,7 @@ def compiled_models(project: Project) -> Iterator[object]:
     """The compiled model of every model step of the project, in run order."""
     for package in project.packages:
         for step in project.declarations.packages[package].models:
-            yield project.compiled(step)[1]
+            yield project._compiled(step)[1]
 
 
 def find(models: Iterable[object]) -> tuple[list[Kernel], dict[str, str]]:
@@ -265,7 +265,7 @@ def compile_all(
         for kernel in kernels:
             yield _warm(kernel, coding)
         return
-    with ProcessPoolExecutor(n, mp_context=multiprocessing.get_context("spawn")) as pool:
+    with ProcessPoolExecutor(n, mp_context=SPAWN) as pool:
         futures: list[Future[Result]] = [pool.submit(_warm, kernel, coding) for kernel in kernels]
         for done in as_completed(futures):
             yield done.result()

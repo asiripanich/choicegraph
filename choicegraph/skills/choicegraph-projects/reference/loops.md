@@ -24,7 +24,7 @@ after four passes:
 ```console
 $ choicegraph run WORK/project --out WORK/run
 memory: 14.6 GB (16.3 GB available at start, less a 10% margin of 1.7 GB on 16.9 GB); 50,000 households fit in one piece (about 2.0 GB)
-local.yaml sets inputs=WORK/data, skims=WORK
+local.yaml sets inputs_dir=WORK/data, skims_dir=WORK
 running mtc_region (micro)
 run order: aequilibrae.free_flow → loop demand_supply [activitysim: accessibility .. trips, aequilibrae.assign] → activitysim.outputs
 aequilibrae, 3 steps

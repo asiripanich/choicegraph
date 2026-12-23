@@ -121,7 +121,7 @@ def test_two_runs_named_side_by_side_get_the_command_to_use(city, monkeypatch, c
     monkeypatch.chdir(city)
     assert main(["compare", "other", "base"]) == 2
     assert "use choicegraph compare other --base base" in capsys.readouterr().err
-    assert main(["explain", "base", "tour_mode", "--where", "chosen=walk"]) == 1
+    assert main(["explain", "base", "tour_mode", "--where", "chosen=walk"]) == 2
     assert "use option=walk" in capsys.readouterr().err
 
 

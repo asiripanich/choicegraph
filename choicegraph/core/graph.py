@@ -31,6 +31,7 @@ from ..spec import (
     SKIM_NS,
     SpecError,
     reuse_loaded_specs,
+    with_named_specs,
 )
 from .._near import near
 from .._yaml import NOT_YAML
@@ -150,7 +151,8 @@ class SystemGraph:
 # ===================================================================== describe
 def _schema_problems(folders: list[Path], decl: Declarations, names: list[str]) -> list[str]:
     """Unknown keys and wrong shapes in project.yaml and constants.yaml (and those of each project it extends), each
-    package's package.yaml and entities.yaml, and the spec of every model step, by file and line."""
+    package's package.yaml and entities.yaml, and the spec of every model step with the specs it names, by file and
+    line."""
     from ..schema import check
 
     files: list[tuple[Path, str]] = [(Path(f) / "project.yaml", "project") for f in folders]
@@ -169,7 +171,7 @@ def _schema_problems(folders: list[Path], decl: Declarations, names: list[str]) 
             found = [r / fname for r in roots if (r / fname).exists()]
             files += [(f, kind) for f in (found[:1] if kind == "package" else found)]
     for pkg in decl.packages.values():
-        files += [(Path(st.target), "model") for st in pkg.models]
+        files += [(f, "model") for st in pkg.models for f in with_named_specs(st.target, st.folders)]
         # a step listed by name keeps its settings in its own file, which may hold something else than a spec
         files += [(Path(st.file), "step") for st in pkg.steps if st.folder and st.file]
     seen: set[Path] = set()

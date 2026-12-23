@@ -9,13 +9,13 @@ from test_core_step_columns import project
 def watch(cg, monkeypatch) -> list[set[str]]:
     """The derived columns the cache holds when each step ends (the world drops what is not wanted then)."""
     held: list[set[str]] = []
-    keep = World.keep_derived
+    keep = World._keep_derived
 
     def spy(world, wanted):
         keep(world, wanted)
         held.append({d for _, d in world._derived})
 
-    monkeypatch.setattr(World, "keep_derived", spy)
+    monkeypatch.setattr(World, "_keep_derived", spy)
     return held
 
 
@@ -50,9 +50,9 @@ def test_reading_a_whole_table_does_not_keep_its_derived_columns(tmp_path, monke
 def test_a_step_that_reads_a_whole_table_keeps_its_derived_columns_while_it_runs(tmp_path, monkeypatch):
     cg = project(tmp_path, ["*", "senior"])
     wanted: list[set[str]] = []
-    keep = World.keep_derived
+    keep = World._keep_derived
     monkeypatch.setattr(
-        World, "keep_derived", lambda world, w: (wanted.append({d for _, d in w or ()}), keep(world, w))[1]
+        World, "_keep_derived", lambda world, w: (wanted.append({d for _, d in w or ()}), keep(world, w))[1]
     )
     cg.simulate()
     assert wanted[0] == {
@@ -81,7 +81,7 @@ def test_a_world_that_is_given_no_set_keeps_every_derived_column(tmp_path):
     cg = project(tmp_path, ["adult"])
     cg.world.snapshot().table("persons")
     assert {d for _, d in cg.world._derived} == {"adult", "senior", "young", "elder"}
-    cg.world.keep_derived({("persons", "young")})
+    cg.world._keep_derived({("persons", "young")})
     assert {d for _, d in cg.world._derived} == {"young"}
     cg.world._changed()
     cg.world.snapshot().table("persons")  # the others are worked out again, not stored

@@ -46,20 +46,22 @@ from __future__ import annotations
 import ast
 import functools
 import hashlib
-import importlib.util
-import sys
+import json
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+from types import ModuleType
 from typing import TYPE_CHECKING, ClassVar
 
+from .._near import near
 from .._yaml import SOLVE_KEYS, STEP_KEYS, read_yaml, split_step
-from ..spec import SpecError
+from ..spec import SpecError, file_names
 from ..yaml_lines import at_file, key_lines, shown
 from . import expr as cexpr
 from .columns import CheckDecl, ColumnDecl, merge, parse_attrs, parse_checks
 from .entity_files import merge_files
 from . import step_changes
 from .extensions import extension_model, find_step, installed, offers
+from .own_code import load_file
 from .phases import InBlocks
 from .runplan import STAGE_ID, check_labels
 from .summaries import Summary, merge_files as merge_summaries, parse_summaries
@@ -136,7 +138,14 @@ class StepDecl:
     def files(self, project: Project) -> list[Path]:
         """The files that make the step what it is, as absolute paths: a change to one makes its results stale."""
         own = Path(self.file) if self.folder and self.file else None  # listed by name: its settings are in its own file
-        return [f.resolve() for f in (self.module(project, self.options.get("then")), own) if f]
+        find = project.declarations.packages[self.package].find
+        named = [find(f"{self.folder}{name}") for name in file_names(self.options)]
+        return [f.resolve() for f in (self.module(project, self.options.get("then")), own, *named) if f]
+
+    def settings(self) -> str:
+        """A hash of what the step is told besides its files: its settings, with the changes project.yaml makes."""
+        told = {k: v for k, v in self.options.items() if k not in ("description", "chunk_mb")}
+        return hashlib.sha256(json.dumps(told, sort_keys=True, default=str).encode()).hexdigest()
 
     def constants(self, project: Project) -> dict[str, str]:
         """The constants the step reads, {name: a hash of its value}."""
@@ -243,6 +252,7 @@ class PackageDecl:
     redefined: frozenset[str] = frozenset()
     # a coefficients file, by its path in the package -> the file read in its place (core.coefficient_rows)
     changed: dict[Path, Path] = field(default_factory=dict)
+    modules: dict[str, ModuleType] = field(default_factory=dict, repr=False)  # its Python files read so far, by name
 
     @property
     def models(self) -> list[ModelStep]:
@@ -293,31 +303,24 @@ class PackageDecl:
                 continue
         raise SpecError(f"package {self.name}: {path} is not in any of its folders")
 
-    def module(self, name: str):
-        """Import a Python module that sits in the package folder."""
-        path = self.find(f"{name}.py")
-        if path is None:
-            raise SpecError(f"package {self.name}: no module {name}.py")
-        # keyed by file, so two projects with a package of the same name never share a module
-        tag = hashlib.sha1(str(path.resolve()).encode()).hexdigest()[:10]
-        qual = f"choicegraph_pkg_{self.name}_{name}_{tag}"
-        if qual in sys.modules:
-            return sys.modules[qual]
-        spec = importlib.util.spec_from_file_location(qual, path)
-        assert spec is not None and spec.loader is not None
-        mod = importlib.util.module_from_spec(spec)
-        sys.modules[qual] = mod
-        spec.loader.exec_module(mod)
-        return mod
+    def module(self, name: str) -> ModuleType:
+        """The Python module of that name in the package's folder. A project keeps the one it read first, so that an edit
+        while it runs changes the next run and not half of this one."""
+        if name not in self.modules:
+            path = self.find(f"{name}.py")
+            if path is None:
+                raise SpecError(f"package {self.name}: no module {name}.py")
+            self.modules[name] = load_file(path, f"{self.name}_{name}")
+        return self.modules[name]
 
     def function(self, dotted: str):
         mod, _, fn = dotted.rpartition(".")
         if not mod:
             raise SpecError(f"package {self.name}: python step {dotted!r} must be module.function")
-        try:
-            return getattr(self.module(mod), fn)
-        except AttributeError:
-            raise SpecError(f"package {self.name}: {mod}.py has no function {fn!r}") from None
+        module = self.module(mod)
+        if not hasattr(module, fn):
+            raise SpecError(f"package {self.name}: {mod}.py has no function {fn!r}")
+        return getattr(module, fn)
 
 
 DEFAULT_CHUNK_MB = 256.0  # the memory budget of a model step where project.yaml gives none
@@ -854,6 +857,22 @@ OD_KEYS = {
 }
 
 
+CLASS_KEYS = ("modes", "occupancy", "where", "from")
+
+
+def _class_keys(where: str, name: str, c: dict, shared: bool) -> None:
+    """Refuse a key that od_matrices doesn't know. shared: the classes are in a file that an assignment step reads
+    too, with keys of its own (its step refuses the ones it doesn't know), so only a misspelt key is refused here."""
+    for k in c:
+        if k in CLASS_KEYS:
+            continue
+        meant = near(k, CLASS_KEYS)
+        if meant or not shared:
+            raise SpecError(
+                f"{where}: od_matrices class {name} has an unknown key {k!r}{meant or f'; it takes {sorted(CLASS_KEYS)}'}"
+            )
+
+
 def _od_step(package: str, s: dict, where: str, find) -> StepDecl:
     """od_matrices: sums the rows of a table into origin-destination matrices by class and period."""
     from .steps import MatricesStep  # here to avoid an import cycle
@@ -893,6 +912,7 @@ def _od_step(package: str, s: dict, where: str, find) -> StepDecl:
             f"tour's two legs (the return leg runs destination to origin)"
         )
     classes = body["classes"]
+    shared = isinstance(classes, str)
     if isinstance(classes, str):  # supply.yaml#classes
         file, _, key = classes.partition("#")
         path = find(file)
@@ -908,6 +928,7 @@ def _od_step(package: str, s: dict, where: str, find) -> StepDecl:
     for cls, c in classes.items():
         if not isinstance(c, dict):
             raise SpecError(f"{where}: od_matrices class {cls}: must be a mapping (modes, occupancy)")
+        _class_keys(where, cls, c, shared)
         if c.get("from", table) != table:  # summed by the od_matrices step that reads its own table
             continue
         modes = [str(m) for m in _as_list(c.get("modes"))]

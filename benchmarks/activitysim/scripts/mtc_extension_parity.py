@@ -40,7 +40,7 @@ aa = pl.read_csv(RUNS[0] / "final_accessibility.csv", infer_schema_length=None).
 
 def project(seed=0):
     """The starter project with another seed (model draws and the value of time draw)."""
-    return Project(replace(ProjectDecl.load(MTC), seed=seed), inputs=D, skims=S)
+    return Project(replace(ProjectDecl.load(MTC), seed=seed), options={"inputs_dir": D, "skims_dir": S})
 
 
 def check(name, ours, theirs, key, cols, tol=1e-6):

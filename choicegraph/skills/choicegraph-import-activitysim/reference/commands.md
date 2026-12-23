@@ -8,18 +8,18 @@ Each command with its options, as `choicegraph COMMAND --help` prints them.
 
 ```text
 usage: choicegraph [-h] [--version]
-                   {graph,lint,config,runs,compare,calibrate,new,copy,import,trace,status,compile,run,explain,coefficients,spec,tables,schema,skills}
+                   {graph,lint,config,list,compare,calibrate,new,copy,import,trace,status,compile,run,explain,coefficients,spec,tables,schema,skills}
                    ...
 
 Declare, check, draw, run and explain choice models.
 
 positional arguments:
-  {graph,lint,config,runs,compare,calibrate,new,copy,import,trace,status,compile,run,explain,coefficients,spec,tables,schema,skills}
+  {graph,lint,config,list,compare,calibrate,new,copy,import,trace,status,compile,run,explain,coefficients,spec,tables,schema,skills}
     graph               draw the model system: entities, links, models, inputs and run order
     lint                check declarations, models, links and measures without loading data
     config              print what project.yaml resolves to, each value with the file it came from
                         (no run)
-    runs                list the project's saved runs: name, status, time, memory, households,
+    list                list the project's saved runs: name, status, time, memory, households,
                         disk
     compare             a scenario's run beside its base run: summaries, trips, roads, time and
                         memory
@@ -30,7 +30,7 @@ positional arguments:
     copy                copy one step's files (its spec, coefficients) from the project's parent
                         into it, to edit them
     import              turn another tool's configs into a project: import activitysim CONFIGS OUT
-    trace               where a column comes from and which steps use it: trace PROJECT tours.cars
+    trace               where a column comes from and which steps use it: trace tours.cars
     status              which steps of a saved run an edit made stale; no data is loaded
     compile             build the kernels the project's models need, so that runs start warm; no
                         data is loaded
@@ -76,7 +76,7 @@ options:
 ```text
 usage: choicegraph lint [-h] [--packages PACKAGES] [--flow FLOW] [--scenario NAME]
                         [--calibration NAME] [--option OPTION] [--sample N|PERCENT|IDS]
-                        [--inputs FOLDER] [--skims FOLDER] [--blocks] [-v]
+                        [--inputs-dir FOLDER] [--skims-dir FOLDER] [--blocks] [-v]
                         [project]
 
 positional arguments:
@@ -99,9 +99,9 @@ options:
                         the households to use: a number or a share of them at random (1000, 10%),
                         ids ('[12, 15]'), a CSV or parquet file of ids, or all (over sample: in
                         project.yaml and local.yaml)
-  --inputs FOLDER       the folder of the input files (default: inputs/ in the project; inputs: in
-                        local.yaml keeps another)
-  --skims FOLDER        the folder of the skim stores (default: the inputs folder; skims: in
+  --inputs-dir FOLDER   the folder of the input files (default: inputs/ in the project;
+                        inputs_dir: in local.yaml keeps another)
+  --skims-dir FOLDER    the folder of the skim stores (default: the inputs folder; skims_dir: in
                         local.yaml keeps another)
   --blocks              also show the phase each step would run in under `run --blocks`: where the
                         blocks start, which steps are put off, and what a run in blocks cannot do
@@ -112,8 +112,8 @@ options:
 ### choicegraph config
 
 ```text
-usage: choicegraph config [-h] [--option OPTION] [--sample N|PERCENT|IDS] [--inputs FOLDER]
-                          [--skims FOLDER] [--scenario NAME]
+usage: choicegraph config [-h] [--option OPTION] [--sample N|PERCENT|IDS] [--inputs-dir FOLDER]
+                          [--skims-dir FOLDER] [--scenario NAME]
                           [project]
 
 positional arguments:
@@ -126,17 +126,17 @@ options:
                         the households to use: a number or a share of them at random (1000, 10%),
                         ids ('[12, 15]'), a CSV or parquet file of ids, or all (over sample: in
                         project.yaml and local.yaml)
-  --inputs FOLDER       the folder of the input files (default: inputs/ in the project; inputs: in
-                        local.yaml keeps another)
-  --skims FOLDER        the folder of the skim stores (default: the inputs folder; skims: in
+  --inputs-dir FOLDER   the folder of the input files (default: inputs/ in the project;
+                        inputs_dir: in local.yaml keeps another)
+  --skims-dir FOLDER    the folder of the skim stores (default: the inputs folder; skims_dir: in
                         local.yaml keeps another)
   --scenario NAME       show the project with scenarios/NAME.yaml applied, as its run would see it
 ```
 
-### choicegraph runs
+### choicegraph list
 
 ```text
-usage: choicegraph runs [-h] [project]
+usage: choicegraph list [-h] [project]
 
 positional arguments:
   project     the project folder (default: the one this folder is in)
@@ -164,8 +164,9 @@ options:
 ### choicegraph calibrate
 
 ```text
-usage: choicegraph calibrate [-h] [--option OPTION] [--sample N|PERCENT|IDS] [--inputs FOLDER]
-                             [--skims FOLDER] [--passes N] [--name NAME] [--accept] [--cores N]
+usage: choicegraph calibrate [-h] [--option OPTION] [--sample N|PERCENT|IDS] [--inputs-dir FOLDER]
+                             [--skims-dir FOLDER] [--passes N] [--name NAME] [--accept]
+                             [--cores N]
                              NAME [project]
 
 positional arguments:
@@ -179,9 +180,9 @@ options:
                         the households to use: a number or a share of them at random (1000, 10%),
                         ids ('[12, 15]'), a CSV or parquet file of ids, or all (over sample: in
                         project.yaml and local.yaml)
-  --inputs FOLDER       the folder of the input files (default: inputs/ in the project; inputs: in
-                        local.yaml keeps another)
-  --skims FOLDER        the folder of the skim stores (default: the inputs folder; skims: in
+  --inputs-dir FOLDER   the folder of the input files (default: inputs/ in the project;
+                        inputs_dir: in local.yaml keeps another)
+  --skims-dir FOLDER    the folder of the skim stores (default: the inputs folder; skims_dir: in
                         local.yaml keeps another)
   --passes N            runs from the checkpoint at most (default: the file's)
   --name NAME           the run's name: saved to runs/NAME (default: the calibration's name)
@@ -255,11 +256,11 @@ options:
 ### choicegraph trace
 
 ```text
-usage: choicegraph trace [-h] [--packages PACKAGES] [--json] project column
+usage: choicegraph trace [-h] [--packages PACKAGES] [--json] column [project]
 
 positional arguments:
-  project
   column               table.column, such as tours.tour_mode
+  project              project folder (default: the project this folder is in)
 
 options:
   -h, --help           show this help message and exit
@@ -289,7 +290,7 @@ options:
 
 ```text
 usage: choicegraph compile [-h] [--packages PACKAGES] [--flow FLOW] [--option OPTION]
-                           [--sample N|PERCENT|IDS] [--inputs FOLDER] [--skims FOLDER]
+                           [--sample N|PERCENT|IDS] [--inputs-dir FOLDER] [--skims-dir FOLDER]
                            [--processes PROCESSES] [--list] [--cores N]
                            [project]
 
@@ -306,9 +307,9 @@ options:
                         the households to use: a number or a share of them at random (1000, 10%),
                         ids ('[12, 15]'), a CSV or parquet file of ids, or all (over sample: in
                         project.yaml and local.yaml)
-  --inputs FOLDER       the folder of the input files (default: inputs/ in the project; inputs: in
-                        local.yaml keeps another)
-  --skims FOLDER        the folder of the skim stores (default: the inputs folder; skims: in
+  --inputs-dir FOLDER   the folder of the input files (default: inputs/ in the project;
+                        inputs_dir: in local.yaml keeps another)
+  --skims-dir FOLDER    the folder of the skim stores (default: the inputs folder; skims_dir: in
                         local.yaml keeps another)
   --processes PROCESSES
                         kernels to compile at once, in separate processes (default 4 or fewer)
@@ -326,7 +327,7 @@ options:
 ```text
 usage: choicegraph run [-h] [--packages PACKAGES] [--flow FLOW] [--scenario NAME] [--seed K]
                        [--seeds N] [--cold] [--mode {micro,fractional}] [--sample N|PERCENT|IDS]
-                       [--inputs FOLDER] [--skims FOLDER] [--option OPTION] [--name NAME]
+                       [--inputs-dir FOLDER] [--skims-dir FOLDER] [--option OPTION] [--name NAME]
                        [--out OUT] [--no-save] [--until STEP] [--checkpoint STEPS]
                        [--checkpoint-keep {all,latest}] [--resume-after STEP] [--from FOLDER]
                        [--workers N] [--blocks B] [--memory GB|PERCENT] [--at-once N] [--cores N]
@@ -359,9 +360,9 @@ options:
                         the households to use: a number or a share of them at random (1000, 10%),
                         ids ('[12, 15]'), a CSV or parquet file of ids, or all (over sample: in
                         project.yaml and local.yaml)
-  --inputs FOLDER       the folder of the input files (default: inputs/ in the project; inputs: in
-                        local.yaml keeps another)
-  --skims FOLDER        the folder of the skim stores (default: the inputs folder; skims: in
+  --inputs-dir FOLDER   the folder of the input files (default: inputs/ in the project;
+                        inputs_dir: in local.yaml keeps another)
+  --skims-dir FOLDER    the folder of the skim stores (default: the inputs folder; skims_dir: in
                         local.yaml keeps another)
   --option OPTION       one of the project's own options, name=value (repeatable)
   --name NAME           the run's name: it is saved to PROJECT/runs/NAME (default base). A rerun
