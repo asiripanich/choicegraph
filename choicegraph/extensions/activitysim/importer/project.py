@@ -105,6 +105,7 @@ def import_project(config_dirs: list, out: str | Path, name: str | None = None) 
             decl.setdefault("rename", {})[original] = f"{column}_input"
             tables.columns[table] = [c if c != column else f"{column}_input" for c in tables.columns[table]]
 
+    assigns: dict[str, set[tuple[str, str]]] = {}  # model -> the (table, column) pairs its own annotate files give
     for asim, _model in plan:  # annotate_persons: and annotate_households: blocks of a model's yaml
         if not _model:
             continue
@@ -115,12 +116,16 @@ def import_project(config_dirs: list, out: str | Path, name: str | None = None) 
                 tables.annotate.setdefault(table, []).append((str(yml[key]["SPEC"]), str(csv)))
                 have = tables.columns.setdefault(table, [])
                 have += [t for t in targets(str(csv)) if t not in have]
+                assigns.setdefault(asim, set()).update((table, t) for t in targets(str(csv)))
     notes = annotate_tables(cfgs, settings, tables, report, written)
 
     models_dir = out / "packages" / "activitysim" / "models"
     models_dir.mkdir(parents=True, exist_ok=True)
     steps = []
+    before: set[tuple[str, str]] = set()
     for asim, model in plan:
+        tables.assigned |= before  # a model's preprocessor runs before its own annotate files
+        before = assigns.get(asim, set())
         if not model:  # extension_steps: in wiring.yaml; max_iterations is the model's MAX_ITERATIONS setting
             pstep = copy.deepcopy(wiring["extension_steps"][asim])
             tries = (cfgs.yaml(asim) or {}).get("MAX_ITERATIONS")
@@ -265,12 +270,14 @@ def import_model(
     elif yml.get("LEGACY_COEFFICIENTS") and cfgs.path(yml["LEGACY_COEFFICIENTS"]) is not None:
         # ARC's coefficient file: one column of numbers per segment, read by name inside an `@` expression
         template = imp.read_template(cfgs.path(yml["LEGACY_COEFFICIENTS"]))
-    names = {**column_names(unit, tables), **(over.get("names") or {})}
+    links = column_names(unit, tables)
+    names = {**links, **(over.get("names") or {})}
     if yml.get("ALT_DEST_COL_NAME"):  # a destination choice's spec reads the alternative zone by this column name
         names.setdefault(str(yml["ALT_DEST_COL_NAME"]), "alt.zone_id")
     if over.get("mode"):  # a mode choice is also computed for a person's or a trip's chooser, which has no `person`
         # of its own: the columns of the merged tables are the chooser's (the callers' prepare: gives them)
-        names = {k: f"chooser.{k}" if re.match(r"(person|household|tour)\.", v) else v for k, v in names.items()}
+        # Their zone columns are the home zone's: an at-work subtour starts at the workplace, so orig. is not that zone.
+        names = {k: f"chooser.{k}" if re.match(r"(person|household|tour|orig)\.", v) else v for k, v in names.items()}
     alts_pre = yml.get("ALTS_PREPROCESSOR") or {}  # columns of the alternatives (tdd_alts) that the spec reads
     if part in alts_pre:
         alts_pre = alts_pre[part]
@@ -306,6 +313,7 @@ def import_model(
                 aliases=tables.aliases,
                 skim_ends=tuple(over["skim_ends"].values()) if over.get("skim_ends") else None,
                 skim_pairs={k: (v[0], v[1]) for k, v in (over.get("skim_pairs") or {}).items()},
+                assigned=set(tables.assigned),
                 skip=set((over.get("windows") or {}).get("skip", [])) | set(over.get("skip") or []),
                 periods=_periods(cfgs),
                 accessibility=set(targets(str(cfgs.path("accessibility.csv"))))
@@ -316,6 +324,9 @@ def import_model(
             state.columns.setdefault(unit, set()).update((over.get("windows") or {}).get("adds", []))
             annotate.translate_file(str(pre_csv), unit, state, result)
             prepare = {**state.implied.get(unit, {}), **result.derived}
+            for column in result.derived:  # a column that the preprocessor makes hides the person's of the same name
+                if column in links and names.get(column) == links[column]:
+                    del names[column]
             for (
                 parent,
                 aggs,
@@ -348,7 +359,7 @@ def import_model(
             # a mode choice's logsum is also computed for a person's or a trip's chooser, which has no `person` of its
             # own: the columns of the merged tables are the chooser's (the callers' prepare: gives them)
             chooser_names = {
-                k: f"chooser.{k}" if re.match(r"(person|household|tour)\.", v) else v for k, v in names.items()
+                k: f"chooser.{k}" if re.match(r"(person|household|tour|orig)\.", v) else v for k, v in names.items()
             }
             mode_derived, mode_skipped = imp.import_preprocessor(
                 pre_csv,

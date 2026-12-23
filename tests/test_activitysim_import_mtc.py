@@ -6,11 +6,13 @@ model the importer wires, the imported spec has the same choosers, filter, files
 alternatives as the starter's, and the run-order step the same keys.
 """
 
+import re
 from pathlib import Path
 
+import polars as pl
 import pytest
 import yaml
-from mtcdata import asim_configs, copy_slice
+from mtcdata import asim_configs, copy_slice, copy_starter
 
 from choicegraph.core.decl import load_package
 from choicegraph.extensions.activitysim.importer.project import import_project
@@ -229,7 +231,6 @@ def test_accessibility_is_the_asim_csv_with_the_skim_periods_named(imported):
 def test_every_coefficient_a_spec_reads_is_in_its_file(imported):
     """The run compiles each spec with its coefficients file: a name missing there stops the run."""
     import csv
-    import re
 
     folder = imported / "packages/activitysim/models"
     for path in sorted(folder.glob("*.yaml")):
@@ -259,7 +260,6 @@ def test_the_imported_mtc_project_runs_every_step_on_the_slice(tmp_path):
     """The project imported from prototype_mtc's configs runs end to end on the checked-in slice (200 households
     of its 25 zones): every step runs, the tables it fills have rows, and it writes ActivitySim's outputs."""
     import h5py
-    import polars as pl
 
     from choicegraph.cli import main as cli
 
@@ -285,6 +285,65 @@ def test_the_imported_mtc_project_runs_every_step_on_the_slice(tmp_path):
         assert f["data/WALK_AM"][:].sum() == pytest.approx(walked["number_of_participants"].sum() * 2)
     modes = pl.read_csv(made / "summaries/trips_by_mode_count.csv")
     assert modes["sum"].sum() == trips["number_of_participants"].sum()
+
+
+def _as_prototype_mtc(project: Path) -> None:
+    """The starter, less what it takes from prototype_mtc_extended (vehicles, school escorting, shadow pricing), and
+    with the importer's name for the value of time draw, so that both projects draw the same numbers."""
+    folder = project / "packages/activitysim"
+    package = folder / "package.yaml"
+    decl = yaml.safe_load(package.read_text())
+    for group, steps in decl["steps"].items():
+        decl["steps"][group] = [s for s in steps if not re.search("vehicle|escort|renumber_tours", s)]
+    decl["steps"] = {group: steps for group, steps in decl["steps"].items() if steps}
+    package.write_text(yaml.safe_dump(decl, sort_keys=False))
+    for model in ("school_location", "workplace_location"):
+        file = folder / f"models/{model}.yaml"
+        spec = yaml.safe_load(file.read_text())
+        del spec["shadow_pricing"]
+        file.write_text(yaml.safe_dump(spec, sort_keys=False))
+    entities = folder / "entities.yaml"
+    text = entities.read_text()
+    assert text.count("draw: {normal: vot}") == 1
+    entities.write_text(text.replace("draw: {normal: vot}", "draw: {normal: hh_value_of_time}"))
+
+
+def _differ(a: Path, b: Path) -> list[str]:
+    """The columns of the final tables that two runs both have and that are not equal, with how many rows differ."""
+    keys = {"households": "household_id", "persons": "person_id", "tours": "tour_id", "trips": "trip_id"}
+    out = []
+    for table, key in keys.items():
+        one, two = (pl.read_parquet(run / f"outputs/activitysim/final_{table}.parquet").sort(key) for run in (a, b))
+        if not one[key].equals(two[key]):
+            out.append(f"{table}: {one.height} and {two.height} rows, or other ids")
+            continue
+        for name in [c for c in one.columns if c in two.columns]:
+            x, y = one[name], two[name]
+            if x.dtype.is_float() and y.dtype.is_float():
+                same = ((x - y).abs() < 1e-4).fill_null(x.is_null() & y.is_null())
+            elif x.dtype == y.dtype == pl.Boolean:  # workplace_in_cbd of a person with no workplace: blank, or false
+                same = x.fill_null(False) == y.fill_null(False)
+            else:
+                same = x.cast(pl.String).eq_missing(y.cast(pl.String))
+            if not same.all():
+                out.append(f"{table}.{name}: {(~same).sum()} of {len(same)}")
+    return out
+
+
+def test_the_import_and_the_starter_make_the_same_choices(imported, tmp_path):
+    """prototype_mtc's configs as the importer reads them, and as the starter has them, on the same draws: every
+    column that both projects write is equal for every household, person, tour and trip, so a wrong number or formula
+    in either one fails here."""
+    from choicegraph.cli import main as cli
+
+    starter = copy_starter(tmp_path / "starter")
+    _as_prototype_mtc(starter)
+    data = copy_slice(tmp_path / "data")
+    zones = pl.read_csv(data / "land_use.csv")  # the slice is all in county 1: spread it, to reach every county's terms
+    zones.with_columns(COUNTY=pl.col("TAZ") % 9 + 1).write_csv(data / "land_use.csv")
+    for project in (starter, imported):
+        assert cli(["run", str(project), "--inputs-dir", str(data), "--no-compile", "--name", "same"]) in (0, None)
+    assert _differ(starter / "runs/same", imported / "runs/same") == []
 
 
 def test_arc_imports_whole_and_lints_clean(tmp_path):
