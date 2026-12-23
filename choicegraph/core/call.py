@@ -89,9 +89,10 @@ class ModelCall:
     @functools.cached_property
     def _logged(self) -> pl.DataFrame | None:
         """The model's choices of this run when the run is over, else None. A finished
-        run holds the tables as the run ended; the log says which rows chose and which skims they read."""
+        run holds the tables as the run ended; the log says which rows chose and which skims they read.
+        A model that chooses in rounds has them once its step has run, also in a run stopped after it."""
         p = self.project
-        if p._upto is not None or self.spec.name not in p.log.models:
+        if (p._upto is not None and not self._replayed) or self.spec.name not in p.log.models:
             return None
         keys = p.log.choices(self.spec.name).filter(pl.col("run") == p.run_id)["key"]
         if self.only is not None and not self._replayed:  # the rounds need every chooser
@@ -131,6 +132,8 @@ class ModelCall:
         from .depends import later_writes
 
         p = self.project
+        if p._upto is not None:  # a run stopped just after a model that chooses in rounds: what is later has not run
+            return
         g = p.graph
         at = next(
             (

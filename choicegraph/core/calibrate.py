@@ -86,6 +86,9 @@ class Driver:
     label: str | None  # as: {column: label}: the column is whether this alternative was chosen
     destination: bool
     prices: bool = True  # compute with the shadow prices the run settled on (not for prices found by simulation)
+    # a model that chooses in rounds: the columns of its alternatives it writes onto the choosers (start, end), from
+    # the alternatives table; column is then the first of them the chooser table stores
+    keep: tuple[str, ...] = ()
 
 
 def _model_steps(project: Any) -> list[tuple[int, Any, Any]]:
@@ -137,8 +140,14 @@ def drivers(project: Any, wanted: dict[str, Summary]) -> tuple[dict[str, list[Dr
             continue
         kind = options.get("kind")
         why = None
-        if model.sequence is not None:
-            why = "chooses in rounds"
+        keep: tuple[str, ...] = ()
+        if model.sequence is not None:  # a call runs its rounds again on scratch state (core.replay)
+            attrs = project.declarations.entities[model.choosers].attrs
+            keep = tuple(c for c in model.sequence.keep if c in attrs)
+            if not column and keep:
+                column = keep[0]
+        if model.sequence is not None and not keep:
+            why = "chooses in rounds, and keeps none of its alternatives' columns on the chooser table"
         elif model.alternatives_from == project.world.zones and model.sample is None:
             why = "computes utilities for every zone, with no sample"
         elif kind is not None and not find_kind(kind).plain:
@@ -168,6 +177,7 @@ def drivers(project: Any, wanted: dict[str, Summary]) -> tuple[dict[str, list[Dr
                     # prices found by simulation shut the zones that filled up, after most choosers had chosen
                     # with them open: the first choice, with no prices, is the nearer stand-in for the run
                     (options.get("shadow_pricing") or {}).get("method") != "simulation",
+                    keep,
                 )
             )
     notes = [
@@ -269,7 +279,7 @@ class View:
         own: list[tuple[Driver, np.ndarray]] = []  # the rows of each model that a later step changed
         self.parts: list[_Part] = []
         for driver, call in reversed(calls):  # where two models chose for a row, the later one's choice stands
-            bound = call._bound
+            bound = _bound(call)
             ids = bound.ids.astype(np.int64)
             fresh = ~np.isin(ids, covered)
             covered = np.concatenate([covered, ids[fresh]])
@@ -284,7 +294,7 @@ class View:
                     if not live.any():
                         continue
                     at = np.flatnonzero(live)
-                    _write(project, driver, call, at, j)
+                    _write(project, driver, call, at, j, bound)
                     rows = summaries._rows(s, table(), skims, self.where, constants)[0]
                     rows = rows.join(pl.DataFrame({key: ids[at], "__cell": at * bound.J + j}), on=key, how="inner")
                     if s.kind == "bins":
@@ -400,10 +410,17 @@ def _changed(project: "Project", driver: Driver, chosen: pl.DataFrame) -> np.nda
     return both.filter(~pl.col("value").eq_missing(pl.col("now")))["key"].to_numpy()
 
 
-def _write(project: "Project", driver: Driver, call: "ModelCall", at: np.ndarray, j: int) -> None:
-    """Put alternative j in the column the model writes, for the choosers at these rows of the call."""
-    bound = call._bound
+def _write(project: "Project", driver: Driver, call: "ModelCall", at: np.ndarray, j: int, bound: Any) -> None:
+    """Put alternative j in the column the model writes, for the choosers at these rows of the call (bound: its
+    `_bound`). A model that chooses in rounds writes its alternative's keep: columns."""
     ids = bound.ids.astype(np.int64)[at]
+    if driver.keep:
+        table = _alternatives(project, call, driver.keep)
+        chosen = pl.DataFrame({"key": ids, "__alt": np.asarray(bound._ids_at(at, np.full(at.size, j)))})
+        chosen = chosen.join(table, on="__alt", how="left", maintain_order="left")
+        for c in driver.keep:
+            _put(project, driver, chosen.select("key", pl.col(c).alias("value")), c)
+        return
     if bound.drawn is None and not call.spec.alternatives_from and not driver.link:
         values = choice_column(ids, np.full(at.size, j), [str(a) for a in bound.alt_names], "value")
     else:
@@ -414,19 +431,64 @@ def _write(project: "Project", driver: Driver, call: "ModelCall", at: np.ndarray
     _put(project, driver, values)
 
 
-def _put(project: "Project", driver: Driver, values: pl.DataFrame) -> None:
-    """Set the column or link a model writes, for the rows of key, value; the other rows keep theirs."""
-    if driver.link:
+def _alternatives(project: "Project", call: "ModelCall", columns: tuple[str, ...]) -> pl.DataFrame:
+    """__alt, columns: the rows of the call's alternatives table (its own grid, or a table of the run), by key."""
+    name, own = call.spec.alternatives_from, call.spec.alternatives_table
+    assert name is not None
+    if own is not None:
+        key = name if name in own.columns else own.columns[0]
+        return own.select(pl.col(key).alias("__alt"), *columns)
+    entity = project.declarations.entities[name]
+    have = project.view(name, derived=set(columns) & set(entity.derived), columns=frozenset({*columns, entity.key}))
+    return have.select(pl.col(entity.key).alias("__alt"), *columns)
+
+
+def _bound(call: "ModelCall") -> Any:
+    """The call's bound model: one, or for a model that chooses in rounds its rounds (core.replay) as one, each round
+    computed on the choices the run logged for the rounds before it."""
+    if not call._replayed:
+        return call._bound
+    if "_rounds" not in call.__dict__:
+        parts = call._each(lambda b: (b.ids.astype(np.int64), b.probabilities(), b.alt_ids, b.drawn, list(b.alt_names)))
+        call.__dict__["_rounds"] = _Rounds(call.spec.name, parts)
+    return call.__dict__["_rounds"]
+
+
+class _Rounds:
+    """The rounds of a model that chooses in rounds, read as one bound model (ids, J, probabilities, _ids_at)."""
+
+    def __init__(self, model: str, parts: list):
+        if not parts:
+            raise DataError(f"{model}: its rounds chose for nobody")
+        widths = {p[1].shape[1] for p in parts}
+        if len(widths) != 1 or any(p[3] is not None for p in parts):
+            raise SpecError(f"{model}: its rounds choose among different alternatives, which a calibration cannot read")
+        self.ids = np.concatenate([p[0] for p in parts])
+        self._p = np.vstack([p[1] for p in parts])
+        self.J, self.alt_ids, self.alt_names, self.drawn = widths.pop(), parts[0][2], parts[0][4], None
+
+    def probabilities(self) -> np.ndarray:
+        return self._p
+
+    def _ids_at(self, rows: np.ndarray, cols: np.ndarray) -> np.ndarray:
+        return self.alt_ids[cols]
+
+
+def _put(project: "Project", driver: Driver, values: pl.DataFrame, column: str | None = None) -> None:
+    """Set the column or link a model writes (or this column of its chooser table), for the rows of key, value; the
+    other rows keep theirs."""
+    column = column or driver.column
+    if driver.link and column == driver.column:
         link = project.declarations.link(driver.table, driver.column)
         assert link is not None
         project.world.link(link.id, values["key"].to_numpy(), values["value"].to_numpy())
         return
     entity = project.declarations.entities[driver.table]
-    stored = driver.column in entity.attrs
+    stored = column in entity.attrs
     if not stored:  # a column made in the run is replaced whole
         others = _column(project, driver).join(values, on="key", how="anti")
         values = pl.concat([values, others], how="vertical_relaxed")
-    values = values.rename({"key": entity.key, "value": driver.column})
+    values = values.rename({"key": entity.key, "value": column})
     if stored:
         project.world.update(driver.table, values)
     else:
@@ -1051,7 +1113,7 @@ class Pass:
         }
         self._kept: dict[str, dict[tuple, np.ndarray]] = {name: {} for name in self.calls}
         self.evaluations = 0
-        p = {name: call._bound.probabilities() for name, call in self.calls.items()}
+        p = {name: _bound(call).probabilities() for name, call in self.calls.items()}
         # what is added to the values the probabilities give: see View.level, and follow
         self.level = np.concatenate([self.views[m.name].level(p, m.values) for m in at.matched])
         self.offset = self.level.copy()
@@ -1106,7 +1168,7 @@ class Pass:
         for name, call in self.calls.items():
             reach = self._reach[name]
             if np.allclose(x[reach], self.x[reach], atol=1e-12, rtol=0):
-                out[name] = call._bound.probabilities()
+                out[name] = _bound(call).probabilities()
                 continue
             key = tuple(np.round(x[reach], 12))
             kept = self._kept[name]
@@ -1115,7 +1177,7 @@ class Pass:
                 rows = self.plan.rows_by_file(moved, every=True)
                 new = _with_rows(self.project, call.compiled, rows)
                 changed = coef_edit.changed_names(call.compiled.coefficients, new.coefficients)
-                kept[key] = call._again(new, changed)._bound.probabilities()
+                kept[key] = _bound(call._again(new, changed)).probabilities()
                 self.evaluations += 1
                 while len(kept) > KEPT:
                     kept.pop(next(iter(kept)))
@@ -1166,13 +1228,14 @@ def _walk(
         pkg = project.declarations.packages[d.package]
         project.run_until_at(pkg, d.index)
         call = project.model(d.name, sample="run" if d.destination else None, shadow="run" if d.prices else None)
-        call._prepared  # noqa: B018  the rows and tables, read now
+        if not call._replayed:  # rounds are run again once the step has logged its choices (core.replay)
+            call._prepared  # noqa: B018  the rows and tables, read now
         if d.position + 1 < len(run_plan):
             project.run_to(d.position + 1)  # the model's own step, and no loop that starts after it
         else:
             project.finish()
             finished = True
-        call._bound  # noqa: B018
+        _bound(call)
         calls[d.name] = call
         if d.name in keep:
             chosen[d.name] = _column(project, d)

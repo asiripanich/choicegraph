@@ -12,7 +12,7 @@ import yaml
 import choicegraph
 from choicegraph import SpecError
 from choicegraph.cli import main
-from choicegraph.core import calibrate, calibration, coefficient_rows
+from choicegraph.core import calibrate, calibration, coefficient_rows, summaries
 from choicegraph.core.calibration_solve import loss, solve
 from choicegraph.core.graph import describe
 from choicegraph.core.project import Project
@@ -1168,7 +1168,7 @@ def test_a_targets_count_or_sum_is_scaled_by_a_samples_share_and_a_share_is_not(
 
 
 @pytest.mark.slow
-def test_lint_on_the_mtc_slice_fits_other_tour_frequency_and_names_why_day_pattern_and_time_of_day_cannot_be(
+def test_lint_on_the_mtc_slice_fits_other_tour_frequency_and_time_of_day_and_names_why_day_pattern_cannot_be(
     tmp_path, capsys
 ):
     from mtcdata import copy_slice, copy_starter
@@ -1198,9 +1198,51 @@ def test_lint_on_the_mtc_slice_fits_other_tour_frequency_and_names_why_day_patte
         "lo,hi,target\n5,8,0.5\n8,23,0.5\n",
         "{mandatory_tour_scheduling_work: {re: constant}}",
     )
-    assert code == 1 and "reads tours.start, which mandatory_tour_scheduling_work" in out
-    assert "each chooses in rounds" in out
+    assert code == 0 and "worked out from the probabilities of mandatory_tour_scheduling_work" in out  # its rounds
     code, out = lint(
         "{from: persons, share_of: cdap_activity}", "cdap_activity,target\nM,0.5\nN,0.3\nH,0.2\n", "{cdap: '*'}"
     )
     assert code == 1 and "cdap is run by activitysim.cdap, which a calibration cannot shift yet" in out
+
+
+# ------------------------------------------------------------------ models that choose in rounds
+def test_a_summary_of_what_rounds_keep_is_worked_out_from_each_rounds_probabilities(tmp_path):
+    from test_core_sequence import ENTITIES, make
+
+    root = make(tmp_path)
+    pkg = root / "packages" / "travel"
+    (pkg / "entities.yaml").write_text(
+        ENTITIES.replace("attrs: [kind, tour_num]", "attrs: [kind, tour_num, start, end]")
+    )
+    data = (root / "data.py").read_text()  # the hours are empty until the rounds keep them
+    (root / "data.py").write_text(
+        data.replace(
+            '"tour_num": [1, 2, 3, 1, 1, 2, 1]}))',
+            '"tour_num": [1, 2, 3, 1, 1, 2, 1]}).with_columns('
+            "start=pl.lit(None, pl.Int64), end=pl.lit(None, pl.Int64)))",
+        )
+    )
+    for k in ("work", "other"):
+        spec = pkg / "models" / f"{k}_schedule.yaml"
+        spec.write_text(spec.read_text().replace("carry: [start, end]}", "carry: [start, end], keep: [start, end]}"))
+    (pkg / "models" / "summaries.yaml").write_text(
+        "summaries:\n  work_start: {from: tours, where: \"kind == 'work'\", value: start, bins: [8, 10, 12, 15]}\n"
+    )
+    cg = choicegraph.open(root)
+    wanted = {"work_start": cg.declarations.packages["travel"].summaries["work_start"]}
+    found, notes = calibrate.drivers(cg, wanted)
+    assert notes == [] and [(d.name, d.column, d.keep) for d in found["work_start"]] == [
+        ("work_schedule", "start", ("start", "end")),
+        ("other_schedule", "start", ("start", "end")),
+    ]
+    calls = calibrate._walk(cg, found["work_start"], len(cg.plan))[0]
+    view = calibrate.View(cg, "travel", wanted["work_start"], [(d, calls[d.name]) for d in found["work_start"]])
+    got = view.table({name: calibrate._bound(call).probabilities() for name, call in calls.items()})
+    # each work tour's chance of a start in each bin, the second round's on the first round's logged choice
+    call = cg.model("work_schedule")
+    starts = call.spec.alternatives_table.select(pl.col("tdd").cast(pl.String).alias("alternative"), "start")
+    p = call.probabilities().with_columns(pl.col("alternative").cast(pl.String)).join(starts, on="alternative")
+    assert sorted(p["key"].unique().to_list()) == [10, 11, 20, 32]
+    p = p.with_columns(bin=pl.Series(summaries.bin_index(wanted["work_start"], p["start"].to_numpy(), "work_start")))
+    expected = p.group_by("bin").agg(pl.col("prob").sum()).sort("bin")["prob"].to_numpy() / 4
+    assert np.allclose(got.sort("lo")["share"].to_numpy(), expected)
