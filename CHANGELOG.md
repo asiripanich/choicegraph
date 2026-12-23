@@ -17,7 +17,8 @@ can change between releases, and no compatibility shims are kept.
   parent's or an extension's CSV go to `coefficients/<model>.csv`, named under `coefficients:` in project.yaml.
   `choicegraph lint --calibration NAME` says what it will do (docs/calibration.md). A target row no choice can give
   (a misspelt name, a group the data has none of) is named and left out of the fit; a count or a sum on a `--sample`
-  run is held to the sample's share of its target.
+  run is held to the sample's share of its target. Models that choose in rounds (time of day) are fitted from each
+  round's probabilities.
 
 - `models/summaries.yaml` of a project and of the package or project it extends merge by name (a summary of the
   same name replaces the parent's, `name: null` removes it); a project's file no longer replaces the parent's whole.

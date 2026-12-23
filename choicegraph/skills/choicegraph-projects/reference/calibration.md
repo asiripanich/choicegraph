@@ -806,14 +806,17 @@ The `noise` column of `outputs/<package>/targets/` says for one run how large th
 <details>
 <summary>The other limitations</summary>
 
-- **Day pattern and time of day cannot be fitted yet.** Their models count as the run drew them, and lint says
-  why: `cdap` is run by `activitysim.cdap`, whose coefficients a calibration cannot shift, and the scheduling
-  models choose in rounds. Other tour frequency (`non_mandatory_tour_frequency`) is fitted against shares of
-  its own choice column; tours per person or tours by purpose cannot be, as the tours are made from the
+- **Day pattern cannot be fitted yet.** `cdap` is run by `activitysim.cdap`, whose coefficients a calibration
+  cannot shift; lint says so. Other tour frequency (`non_mandatory_tour_frequency`) is fitted against shares
+  of its own choice column; tours per person or tours by purpose cannot be, as the tours are made from the
   choice by a later step.
-- **Models a call cannot stand in for** count as the run drew them and cannot be fitted on their own: models
-  that choose in rounds, destination models over every zone without `sample:`, models run by an extension
-  kind that is not a plain model step, and models inside a loop (use `run: {flow: NAME}`).
+- **Time of day is fitted round by round.** A summary of what a scheduling model keeps on its tours (`start`,
+  `end`) is worked out from each round's probabilities, each round on the hours the run drew for the rounds
+  before it, so a later round answers a shift of an earlier one only through the next pass.
+- **Models a call cannot stand in for** count as the run drew them and cannot be fitted on their own:
+  destination models over every zone without `sample:`, models run by an extension kind that is not a plain
+  model step, models that choose in rounds but keep none of their alternatives' columns, and models inside a
+  loop (use `run: {flow: NAME}`).
 - **Shadow pricing by simulation follows the run.** ActivitySim's `simulation` method sends choosers of full
   zones to choose again, so the run's result is not what the model's probabilities give. For a summary of such
   a model the values the run drew are fitted, and the probabilities say only how they answer a shift. It
