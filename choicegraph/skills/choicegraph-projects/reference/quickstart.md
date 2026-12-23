@@ -66,7 +66,7 @@ trips = pl.read_parquet("runs/base/outputs/activitysim/final_trips.parquet")
 print(trips.group_by("trip_mode").len().sort("len", descending=True))
 ```
 
-A rerun replaces `runs/base`; `--name other` keeps both.
+A rerun replaces `runs/base` once it finishes; `--name other` keeps both.
 
 ## 5. Make it yours
 

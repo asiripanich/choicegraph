@@ -75,6 +75,7 @@ class Board:
         self.past: list[Phase] = []
         self.phase_now: Phase | None = None
         self.now: dict[str, At] = {}  # the step each process is in
+        self.began = False  # whether a step has started
         self.slowest: tuple[str, float] | None = None  # the step that took longest, and its seconds
         self._began = time.perf_counter()
         self._ended: float | None = None
@@ -152,6 +153,7 @@ class Board:
         """Process `who` is in the step `at`, or has ended the one it was in."""
         if at is not None:
             self.now[who] = at
+            self.began = True
             return
         was = self.now.pop(who, None)
         if was is not None:
