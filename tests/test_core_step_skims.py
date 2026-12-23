@@ -40,8 +40,8 @@ def project(tmp_path, name="dist", declared="[dist]", target="far_tours"):
 
 
 def test_declared_skim_is_read(tmp_path):
-    cg = choicegraph.open(project(tmp_path), households=200)
-    cg.run("travel")
+    cg = choicegraph.open(project(tmp_path), options={"households": 200})
+    cg.run_package("travel")
     far = cg.view("tours")["far"]
     assert far.null_count() == 0 and far.dtype == pl.Boolean
     g = describe(project(tmp_path / "b"))
@@ -53,22 +53,22 @@ def test_undeclared_skim_stops_the_step_and_lint_names_it(tmp_path):
     proj = project(tmp_path, declared=None)
     g = describe(proj)
     assert any("reads skim 'dist'" in p for p in g.problems)
-    cg = choicegraph.open(proj, households=200)
+    cg = choicegraph.open(proj, options={"households": 200})
     with pytest.raises(DataError, match="without declaring it"):
-        cg.run("travel")
+        cg.run_package("travel")
 
 
 def test_world_skims_are_closed_to_steps(tmp_path):
     proj = project(tmp_path, declared=None, target="sneaky")
     assert any("through the world" in p for p in describe(proj).problems)
-    cg = choicegraph.open(proj, households=200)
-    with pytest.raises(DataError, match="step.skims"):
-        cg.run("travel")
+    cg = choicegraph.open(proj, options={"households": 200})
+    with pytest.raises(AttributeError, match="step.skims"):
+        cg.run_package("travel")
 
 
 def test_models_still_read_skims_through_their_specs(tmp_path):
-    cg = choicegraph.open(project(tmp_path), households=200)
-    cg.run("travel")
+    cg = choicegraph.open(project(tmp_path), options={"households": 200})
+    cg.run_package("travel")
     assert np.isfinite(cg.log.frame["logsum"].to_numpy()).all()
 
 
@@ -81,4 +81,4 @@ def test_skims_option_is_only_for_python_steps(tmp_path):
         )
     )
     with pytest.raises(Exception, match="for python steps"):
-        choicegraph.open(proj, households=50)
+        choicegraph.open(proj, options={"households": 50})

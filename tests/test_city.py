@@ -10,7 +10,7 @@ from choicegraph.spec import SpecError
 
 @pytest.fixture(scope="module")
 def city():
-    cg = choicegraph.open(CITY, households=600, firms=400)
+    cg = choicegraph.open(CITY, options={"households": 600, "firms": 400})
     cg.simulate()
     return cg
 
@@ -51,17 +51,17 @@ def test_explain_names_reasons(city):
 
 
 def test_runs_are_reproducible():
-    a = choicegraph.open(CITY, households=200, firms=100)
-    b = choicegraph.open(CITY, households=200, firms=100)
+    a = choicegraph.open(CITY, options={"households": 200, "firms": 100})
+    b = choicegraph.open(CITY, options={"households": 200, "firms": 100})
     for cg in (a, b):
         cg.simulate()
     assert a.log.frame.equals(b.log.frame)
 
 
 def test_as_needs_micro_mode():
-    cg = choicegraph.open(CITY, households=200, firms=100)
+    cg = choicegraph.open(CITY, options={"households": 200, "firms": 100})
     with pytest.raises(SpecError, match="micro"):
-        cg.run("landuse", mode="fractional")
+        cg.run_package("landuse", mode="fractional")
 
 
 def test_capacity_holds_firms_within_floorspace(city):

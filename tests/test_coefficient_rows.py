@@ -140,12 +140,12 @@ def test_status_and_config_say_what_changed(tmp_path, parent, capsys):
 
 def test_a_checkpoint_refuses_other_rows_for_a_step_that_ran(tmp_path, parent):
     child = child_of(parent, tmp_path / "child", {"tour_mode": "name,value\nb_cost,-0.7\n"})
-    project = choicegraph.open(child, households=100)
-    project.run("travel")
+    project = choicegraph.open(child, options={"households": 100})
+    project.run_package("travel")
     kept = resume.record(project)
     (name,) = {f for files in kept["reads"].values() for f in files if f.endswith("tour_mode.csv")}
     assert name == f"packages/travel/{TOUR_MODE}"
     resume.check(project, kept, tmp_path)
     (child / "tour_mode.csv").write_text("name,value\nb_cost,-0.8\n")
     with pytest.raises(SpecError, match="models/tour_mode.csv changed, read by travel.tour_mode"):
-        resume.check(choicegraph.open(child, households=100), kept, tmp_path)
+        resume.check(choicegraph.open(child, options={"households": 100}), kept, tmp_path)

@@ -43,7 +43,7 @@ def make(tmp_path, step):
 
 def test_link_moves_each_chooser_to_the_chosen_zone(tmp_path):
     cg = choicegraph.open(make(tmp_path, "    link: work_zone\n"))
-    cg.run("travel")
+    cg.run_package("travel")
     zones = cg.world.snapshot().table("persons").sort("person_id")["work_zone"].to_list()
     assert zones == [13, 13, 13, 13]  # 50 jobs outweigh 1: every draw lands in zone 13
     frame = cg.log.frame.filter(pl.col("model") == "work_place")
@@ -52,5 +52,5 @@ def test_link_moves_each_chooser_to_the_chosen_zone(tmp_path):
 
 def test_as_names_a_column_of_zone_keys(tmp_path):
     cg = choicegraph.open(make(tmp_path, "    as: work_zone_id\n"))
-    cg.run("travel")
+    cg.run_package("travel")
     assert cg.view("persons")["work_zone_id"].to_list() == [13, 13, 13, 13]

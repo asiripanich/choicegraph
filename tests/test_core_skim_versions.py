@@ -99,8 +99,8 @@ def test_a_step_writes_a_version_the_next_model_reads(tmp_path):
     proj = project(tmp_path)
     assert not describe(proj).problems
     assert any(e.kind == "writes" and e.label == "car_time" for e in describe(proj).edges)
-    cg = choicegraph.open(proj, households=100, run_dir=tmp_path / "run")
-    cg.run("travel")
+    cg = choicegraph.open(proj, run_dir=tmp_path / "run", options={"households": 100})
+    cg.run_package("travel")
     car = cg.log.view("tour_mode")["tour_mode"].is_in(["drive_alone", "shared_ride"]).mean()
     assert car < 0.05  # 500 minutes by car, written by the step before the model
     assert cg.world.current_skims().lookup("car_time", [401], [402], "AM")[0] == 500
@@ -108,14 +108,14 @@ def test_a_step_writes_a_version_the_next_model_reads(tmp_path):
     used = cg.log.skims.filter(model="tour_mode")
     assert used["iteration"].to_list() == [1] and used["store"].to_list() == ["in memory"]
     assert used["version"].to_list() == [str(tmp_path / "run" / "state" / "skims" / "iter_01")]
-    cg.run("travel")  # a second pass writes the next version
+    cg.run_package("travel")  # a second pass writes the next version
     assert cg.log.skims.filter(model="tour_mode")["iteration"].to_list() == [2]
 
 
 def test_a_skim_not_under_writes_is_refused(tmp_path):
-    cg = choicegraph.open(project(tmp_path, name="bus_ivt"), households=50, run_dir=tmp_path / "run")
+    cg = choicegraph.open(project(tmp_path, name="bus_ivt"), run_dir=tmp_path / "run", options={"households": 50})
     with pytest.raises(SpecError, match="add skims.bus_ivt under writes"):
-        cg.run("travel")
+        cg.run_package("travel")
 
 
 def test_lint_names_a_badly_written_skim(tmp_path):

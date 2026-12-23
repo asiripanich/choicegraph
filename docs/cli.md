@@ -447,8 +447,8 @@ memory between scenarios:
 :language: text
 ```
 
-A Python script that calls `cg.run()` prints nothing by default. To see the same rows, turn
-on Python's logging first (`cg.progress.frame()` holds them as a table either way):
+A project that Python opened and runs (`project.simulate()`) prints nothing by default. To see the same rows, turn
+on Python's logging first (`project.progress.frame()` holds them as a table either way):
 
 ```python
 import logging

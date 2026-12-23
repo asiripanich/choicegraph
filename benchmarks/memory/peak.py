@@ -151,7 +151,7 @@ for o in args.option:
     k, v = o.split("=", 1)
     options[k] = v
 project = measure.make_project(args.project, args.out / "run", options)
-project.log.stream_to(tempfile.mkdtemp(prefix="cg-log-"))
+project.log._stream_to(tempfile.mkdtemp(prefix="cg-log-"))
 rows = []
 original = project._run_logged
 

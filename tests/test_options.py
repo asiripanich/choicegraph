@@ -22,22 +22,22 @@ def test_open_refuses_a_misspelt_option_and_names_the_closest(city):
     with pytest.raises(
         SpecError, match="option 'household': the project has no such option; did you mean 'households'"
     ):
-        choicegraph.open(city, household=50)
+        choicegraph.open(city, options={"household": 50})
     with pytest.raises(SpecError, match="option 'scenari'.*scenario is set with --scenario, or open"):
-        choicegraph.open(city, scenari="x")
+        choicegraph.open(city, options={"scenari": "x"})
     with pytest.raises(SpecError, match="option 'memory'.*memory is set with --memory"):
-        choicegraph.open(city, memory=1)
+        choicegraph.open(city, options={"memory": 1})
     with pytest.raises(SpecError, match="option 'zzz'.*it has firms, households, seed, segment_size"):
-        choicegraph.open(city, zzz=1)
+        choicegraph.open(city, options={"zzz": 1})
 
 
 def test_open_takes_a_flow_and_the_graph_is_of_that_flow(city):
     path = city / "project.yaml"
     path.write_text(path.read_text().replace("run: [travel]", "run: {main: [travel], other: [travel]}"))
-    project = choicegraph.open(city, flow="other", households=50)
+    project = choicegraph.open(city, flow="other", options={"households": 50})
     assert project.decl.flow == project.graph.flow == "other"
     with pytest.raises(SpecError, match="no flow 'othr'"):
-        choicegraph.open(city, flow="othr", households=50)
+        choicegraph.open(city, flow="othr", options={"households": 50})
 
 
 def test_run_refuses_a_misspelt_option_and_leaves_the_base_run_alone(city, capsys):

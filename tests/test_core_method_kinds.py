@@ -44,7 +44,7 @@ def mc(proj: Path) -> Path:
 
 
 def run(proj: Path, **kw) -> choicegraph.Project:
-    cg = choicegraph.open(proj, **kw)
+    cg = choicegraph.open(proj, options=kw)
     cg.simulate()
     return cg
 

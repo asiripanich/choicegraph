@@ -28,9 +28,9 @@ def city(tmp_path):
 # ------------------------------------------------------------------------------------------- what it writes
 def test_an_opened_project_leaves_the_saved_run_alone_until_it_is_saved(city):
     base = city / "runs" / "base"
-    choicegraph.run(city, households=30)
+    choicegraph.run(city, options={"households": 30})
     was = everything(base)
-    project = choicegraph.open(city, households=40)
+    project = choicegraph.open(city, options={"households": 40})
     project.simulate()
     assert everything(base) == was and [p.name for p in base.parent.iterdir()] == ["base"]
     where = project.run_dir
@@ -44,11 +44,11 @@ def test_an_opened_project_leaves_the_saved_run_alone_until_it_is_saved(city):
 
 def test_a_save_that_fails_puts_the_run_before_it_back(city, monkeypatch):
     base = city / "runs" / "base"
-    choicegraph.run(city, households=30)
+    choicegraph.run(city, options={"households": 30})
     was = everything(base)
-    project = choicegraph.open(city, households=40)
+    project = choicegraph.open(city, options={"households": 40})
     project.simulate()
-    monkeypatch.setattr(type(project.log), "save", lambda *a, **k: 1 / 0)
+    monkeypatch.setattr(type(project.log), "_save", lambda *a, **k: 1 / 0)
     with pytest.raises(ZeroDivisionError):
         project.save()
     assert everything(base) == was and [p.name for p in base.parent.iterdir()] == ["base"]
@@ -57,7 +57,7 @@ def test_a_save_that_fails_puts_the_run_before_it_back(city, monkeypatch):
 def test_a_saved_project_takes_along_what_its_steps_wrote(tmp_path):
     """The skims a loop made: in the run's own folder, and there when the project that made them is gone."""
     loop = copy_loop(tmp_path / "loop")
-    project = choicegraph.open(loop, households=60)
+    project = choicegraph.open(loop, options={"households": 60})
     project.simulate()
     project.save(tmp_path / "saved")
     made = project.world.skim_catalog.digest()
@@ -71,10 +71,10 @@ def test_a_saved_project_takes_along_what_its_steps_wrote(tmp_path):
 
 
 def test_a_run_read_back_is_not_run_again(city, tmp_path):
-    choicegraph.run(city, households=30)
+    choicegraph.run(city, options={"households": 30})
     was = everything(city / "runs" / "base")
     project = choicegraph.load(city / "runs" / "base")
-    for again in (project.simulate, lambda: project.run("travel")):
+    for again in (project.simulate, lambda: project.run_package("travel")):
         with pytest.raises(SpecError, match="read back.*open the project again"):
             again()
     assert everything(city / "runs" / "base") == was
@@ -84,20 +84,20 @@ def test_a_run_read_back_is_not_run_again(city, tmp_path):
 def test_an_edited_step_runs_in_the_same_process_and_a_mended_one_too(city):
     steps = city / "packages" / "travel" / "steps.py"
     was = steps.read_text()
-    going = choicegraph.open(city, households=30)
+    going = choicegraph.open(city, options={"households": 30})
     going.run_until("tour_mode")
     steps.write_text(
         was.replace("def ", "def not_", 1) + "\n\ndef make_tours(persons):\n    raise KeyError('edited')\n"
     )
     with pytest.raises(Exception, match="edited"):
-        choicegraph.open(city, households=30).simulate()
+        choicegraph.open(city, options={"households": 30}).simulate()
     going.simulate()  # a project goes on with the code it began with
     steps.write_text("import nothing_of_that_name\n" + was)
     for _ in range(2):  # the same error the second time, not "has no function"
         with pytest.raises(ModuleNotFoundError, match="nothing_of_that_name"):
-            choicegraph.open(city, households=30).simulate()
+            choicegraph.open(city, options={"households": 30}).simulate()
     steps.write_text(was)
-    choicegraph.open(city, households=30).simulate()
+    choicegraph.open(city, options={"households": 30}).simulate()
 
 
 def test_a_file_of_the_project_may_hold_a_dataclass_and_its_own_errors_are_told(tmp_path):
@@ -117,7 +117,7 @@ def test_an_extension_that_no_longer_works_stops_only_a_project_that_names_it(ci
     monkeypatch.syspath_prepend(tmp_path)
     broken = extensions.importlib.metadata.EntryPoint("broken", "cg_broken", extensions.GROUP)
     monkeypatch.setattr(extensions, "_entry_points", lambda: (broken,))
-    choicegraph.open(city, households=30).simulate()
+    choicegraph.open(city, options={"households": 30}).simulate()
     with pytest.raises(SpecError, match="extension 'broken': cannot import 'cg_broken': RuntimeError: needs a lic"):
         extensions.find_step("broken.assign")
 

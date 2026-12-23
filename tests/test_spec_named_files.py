@@ -77,7 +77,7 @@ def test_a_copy_of_one_spec_finds_the_files_it_names_in_the_parent(child, parent
     assert Path(model.logsums["tour_mode"]) == theirs / "tour_mode.yaml"
     assert Path(model.coefficients) == theirs / "tour_destination.csv"
     cg = choicegraph.open(child)
-    cg.run("travel")
+    cg.run_package("travel")
     assert (cg.log.frame["model"] == "tour_destination").any()
 
 
@@ -90,7 +90,7 @@ def test_a_copy_of_a_file_the_parents_spec_names_is_read_too(child, parent):
     assert describe(child).problems == []
     cg = choicegraph.open(child)
     (step,) = [s for _, s, m in cg.models() if m.name == "tour_destination"]
-    subs = cg.compiled(step)[1].submodels
+    subs = cg._compiled(step)[1].submodels
     assert Path(subs["tour_mode"].spec.coefficients) == ours / "tour_mode.csv"  # the parent's spec, our values
 
 

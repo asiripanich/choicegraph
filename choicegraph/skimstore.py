@@ -827,8 +827,8 @@ def convert_omx(
       ``rename`` maps original OMX names to new full names first.
     * Zone ids come from the OMX mapping (``mapping`` names it if there are
       several; with none, zones are numbered 1..Z and the manifest says so).
-    * ``exclude`` is a list of patterns (``BIKE__*``): matrices whose names match one
-      are left out. ``zones`` keeps only those zone ids, in that order (every one must
+    * ``exclude`` is a pattern (``BIKE__*``) or a list of them: matrices whose names match one
+      are left out, and ``include`` the names of the only ones to take. ``zones`` keeps only those zone ids, in that order (every one must
       be in the file); then a matrix is read whole, one at a time, to pick them from.
     * Reads each matrix straight into its float32 file: memory use stays at a
       few MB whatever the file size (with ``zones``: one matrix of the file).
@@ -852,6 +852,8 @@ def convert_omx(
     if isinstance(omx_paths, (str, Path)):
         omx_paths = [omx_paths]
     omx_paths = [Path(p) for p in omx_paths]
+    include = [include] if isinstance(include, str) else include
+    exclude = [exclude] if isinstance(exclude, str) else exclude
     rename = rename or {}
     zone_ids = map_name = None
     shape = None
@@ -883,6 +885,8 @@ def convert_omx(
                 plan.append((p, k, name, period or ALL))
     if shape is None:
         raise DataError("convert_omx: no OMX files given")
+    if not plan:
+        raise DataError(f"convert_omx: include= and exclude= leave no matrix of {', '.join(p.name for p in omx_paths)}")
     if zone_ids is None:
         zone_ids, map_name = np.arange(1, shape[0] + 1), None
     rows = None  # with zones=: where each kept zone is in the files

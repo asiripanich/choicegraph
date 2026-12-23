@@ -52,7 +52,7 @@ def write_sums(project: Project, folder: Path) -> None:
             if blockwise(s, decl, partitioned) and s.table is not None:
                 out = _sums_file(folder, name, s.name)
                 out.parent.mkdir(parents=True, exist_ok=True)
-                rows = project.summary_table(s, s.table)
+                rows = project._summary_table(s, s.table)
                 partial(s, rows, skims, f"{name}.summaries.{s.name}", decl.constants).write_parquet(out)
 
 
@@ -88,7 +88,7 @@ def needed(
 
     def reads(entity: str, c: str) -> None:
         """What derived column `c` of `entity` is worked out from."""
-        for r in world.derived_reads(entity, c):
+        for r in world._derived_reads(entity, c):
             if r.startswith("rows:"):
                 add(r[5:], set())
             elif r.startswith("link:"):
@@ -175,7 +175,7 @@ def _finish(
     user = job.extra["options"]
     save_state = Project(
         decl, job.packages, build=False, **user
-    ).save_state  # as the user set them, not as the blocks ran
+    )._save_state  # as the user set them, not as the blocks ran
     firsts = shared_folders(folder, int(job.extra.get("shared_procs", 1)))  # the shared phase's saves: one, or one each
     shared = firsts[0]
     if saves is None:
@@ -210,8 +210,8 @@ def _finish(
         only = needed(declarations, job.packages or decl.packages, sums, later)
     else:
         base, only, sums = shared, {}, {}
-    project = Project.load(base, only=only, run_dir=run_dir)
-    project.save_state = save_state
+    project = Project._load(base, only=only, run_dir=run_dir)
+    project._save_state = save_state
     if not saving:  # the shared phase's save was a checkpoint: it has run nothing of what is left
         project._upto = None
     loaded = project.declarations  # the steps of the project that runs them (a step is found by identity)
@@ -219,9 +219,9 @@ def _finish(
         assert plan.loop is not None  # `looped` is what a loop in passes leaves
         project._matrices.update(looped.averages)  # what the loop's last pass left for the steps that read it
         for row in looped.rows:
-            project.log.record_loop(run=project.run_id, loop=plan.loop.name, **row)
+            project.log._record_loop(run=project.run_id, loop=plan.loop.name, **row)
         for average in looped.averages.values():
-            project.log.record_demand(project.run_id, average)
+            project.log._record_demand(project.run_id, average)
     for planned in plan.in_phase(BLOCKS):
         if plan.loop is not None and plan.loop.holds(planned.position):
             continue  # the loop's sums were added up, pass by pass, by the process that ran its once-steps
@@ -229,12 +229,12 @@ def _finish(
     for planned in plan.in_phase(COMBINE):
         pkg = loaded.packages[planned.package]
         with project.progress.step(pkg, planned.index):
-            project.run_once(pkg, pkg.steps[planned.index], job.mode)
+            project._run_once(pkg, pkg.steps[planned.index], job.mode)
     if saving:
         for planned in plan.in_phase(BLOCKS):
             step = loaded.packages[planned.package].steps[planned.index]
             step.join_blocks(saves, folder, partitioned_entities(declarations))
-        project.write_results(folder, sums)
+        project._write_results(folder, sums)
         meta["saved_run"] = save_state
         (folder / "run.json").write_text(json.dumps(meta, indent=1, default=str))
     peak = memory().peak

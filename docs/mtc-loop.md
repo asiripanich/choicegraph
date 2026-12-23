@@ -332,7 +332,7 @@ project = done.load()
 
 project.log.loops  # one row per iteration
 shares = project.log.where(model="tour_mode_choice").shares()
-modes = project.log.view("tour_mode_choice")  # key, tour_mode, prob
+modes = project.log.view("tour_mode_choice")  # key, tour_mode_choice, prob
 ```
 
 The tests use a small synthetic city instead, `tests/data/city` (no downloads, a few

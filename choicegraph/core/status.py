@@ -67,10 +67,10 @@ class _Light:
         self.declarations = decl.declarations(packages)
         self._models: dict = {}
 
-    def compiled(self, step):
+    def _compiled(self, step):
         from .project import Project
 
-        return Project.compiled(self, step)
+        return Project._compiled(self, step)
 
 
 def status(

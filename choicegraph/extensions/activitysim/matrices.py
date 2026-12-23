@@ -81,7 +81,7 @@ def check(opts: dict, decl, known, models) -> list[str]:
 
 def write_trip_matrices(step: StepContext) -> None:
     where = f"{step.package.name}.{step.step.label}"
-    opts = step.step.options["with"]  # checked by options()
+    opts = step.options  # checked by options()
     name = opts["matrices"]
     od = step.matrices(name)
     classes = _classes(step.project.declarations, name)  # so that a class with no trips is written too

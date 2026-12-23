@@ -157,7 +157,7 @@ def _keys(ctx, *names: str) -> list[str]:
 def tours(ctx) -> None:
     """ActivitySim's school_escorting after its three choices: the bundles, the pure escort
     tours, and the school and chauffeur tours' times moved to the bundles' (module doc)."""
-    order = ctx.step.options["with"]["order"]  # checked by the step's options (steps.py)
+    order = ctx.options["order"]  # checked by the step's options (steps.py)
     pkey, tkey = _keys(ctx, "persons", "tours")
     persons = ctx.table("persons")
     if order not in persons.columns:

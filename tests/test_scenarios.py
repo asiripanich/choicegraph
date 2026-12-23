@@ -55,8 +55,8 @@ def test_a_scenario_changes_a_constant_and_keeps_the_seed(city):
     scen = ProjectDecl.load(city, scenario="short_walks")
     assert scen.constants.values["walk_limit"] == 0.5 and base.constants.values["walk_limit"] == 3
     assert scen.seed == base.seed and scen.run == base.run
-    assert walk_share(choicegraph.open(city, households=60, scenario="short_walks")) < walk_share(
-        choicegraph.open(city, households=60)
+    assert walk_share(choicegraph.open(city, scenario="short_walks", options={"households": 60})) < walk_share(
+        choicegraph.open(city, options={"households": 60})
     )
 
 
@@ -70,10 +70,10 @@ def test_a_table_constant_may_give_only_the_keys_it_changes(city):
 
 def test_coefficient_rows_change_the_model_as_with_coefficients_does(city):
     write(city, "dear", {"coefficients": {"tour_mode": "dear.csv"}}, "name,index,value\nb_cost,,-0.7\n")
-    cg = choicegraph.open(city, households=60)
+    cg = choicegraph.open(city, options={"households": 60})
     cg.run_until("tour_mode")
     expected = cg.model("tour_mode").with_coefficients({"b_cost": -0.7}).probabilities()
-    scen = choicegraph.open(city, households=60, scenario="dear")
+    scen = choicegraph.open(city, scenario="dear", options={"households": 60})
     scen.run_until("tour_mode")
     got = scen.model("tour_mode").probabilities()
     assert got.sort("key", "alternative").equals(expected.sort("key", "alternative"))

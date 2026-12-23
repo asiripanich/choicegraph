@@ -17,6 +17,7 @@ from typing import TYPE_CHECKING, Any, TextIO
 
 from ..spec import SpecError
 from . import interrupt, runlog
+from .options import given as given_options
 from .runplan import LoopEntry
 
 if TYPE_CHECKING:
@@ -298,7 +299,7 @@ class RunRequest:
 class RunResult:
     """How a run ended, and where it is saved."""
 
-    status: str  # finished, checkpoint (it stopped before `until`), failed, or nothing to rerun
+    status: str  # finished; the command also has checkpoint (it stopped before --until), failed and nothing to rerun
     folder: Path | None = None  # None: not saved
     seconds: float = 0.0
     peak_gb: float | None = None  # the largest memory of its own a process of the run held
@@ -402,16 +403,16 @@ def _in_one_piece(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_
         project = Project(
             decl,
             request.packages,
+            request.options,
             run_id=request.name or runs.default_name(decl),
             run_dir=saved.folder if saved.folder is not None else Path(scratch) / "run",  # skim versions and matrices
             graph=graph,  # the one lint made: the run's cache keeps the columns it says later steps read
-            **request.options,
         )
-        if saved.folder is not None and project.save_state:
+        if saved.folder is not None and project._save_state:
             saving = Layout(saved.folder, flat=bool(request.until))  # --until saves a checkpoint
-            project.log.stream_to(saving.log, None if saving.flat else saving.record)
+            project.log._stream_to(saving.log, None if saving.flat else saving.record)
         else:
-            project.log.stream_to(Path(scratch) / "log")
+            project.log._stream_to(Path(scratch) / "log")
         kernels_ready()
         print(f"running {decl.name} ({mode})", flush=True)
         flows = f"flow {decl.flow} of {', '.join(decl.flows)}: " if len(decl.flows) > 1 else ""
@@ -441,8 +442,8 @@ def _walk(request: RunRequest, project: Project, saved: Saved, mode: str, go: Ca
     from .progress import memory, rows_to, working
 
     project.name = saved.name
-    project.config_kept = None if saved.folder is None or saved.checkpoint else saved.folder
-    project.warm = warm_start(request, project, mode, saved.folder)
+    project._config_kept = None if saved.folder is None or saved.checkpoint else saved.folder
+    project._warm = warm_start(request, project, mode, saved.folder)
     every = (
         parse_checkpoint(request.checkpoint, "--checkpoint") if request.checkpoint else project.decl.save.checkpoints
     )
@@ -464,8 +465,8 @@ def _walk(request: RunRequest, project: Project, saved: Saved, mode: str, go: Ca
     peak = memory().peak
     held = "" if peak is None else f", {peak / 1e9:.2f} GB peak"
     print(f"done in {saved.seconds():.1f} s: {project.log.count():,} choice rows{held}")
-    if project.skip.skipped:
-        _say_skipped(project.skip.summary(), saved)
+    if project._skip.skipped:
+        _say_skipped(project._skip.summary(), saved)
     if not request.quiet:
         print(f"slowest: {project.progress.slowest()}")
     if saved.folder is not None:
@@ -474,7 +475,7 @@ def _walk(request: RunRequest, project: Project, saved: Saved, mode: str, go: Ca
             print(f"stopped before {request.until}; checkpoint saved to {saved.folder}")
             print(f"carry on with: choicegraph run --from {saved.folder} --name NAME")
         else:
-            kept = ["the world and the choice log"] if project.save_state else []
+            kept = ["the world and the choice log"] if project._save_state else []
             written = len(list(Layout(saved.folder).tables()))
             kept += [f"{written} tables"] if written else []
             print(f"saved {' and '.join(kept) or 'the summaries'}, with steps.csv, to {saved.folder}")
@@ -657,7 +658,7 @@ def _divide(
 
     graph = _lint(request)
     try:
-        plan = blocks.make_plan(Project(decl, request.packages, build=False, **request.options), graph)
+        plan = blocks.make_plan(Project(decl, request.packages, request.options, build=False), graph)
     except (SpecError, DataError, KeyError, ValueError) as exc:
         raise NotRun(str(exc)) from None
     count = request.blocks
@@ -719,7 +720,7 @@ def _in_blocks(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_rea
     print(f"running {decl.name} ({mode}) in {split.blocks} blocks, {split.at_once} at once", flush=True)
     if saved.folder:
         print(f"every step of every block: {saved.folder / runlog.FILE}", flush=True)
-    probe = Project(decl, request.packages, build=False, **request.options)
+    probe = Project(decl, request.packages, request.options, build=False)
     probe.world.skim_catalog.build_stores()  # here, once, and not by the first block that needs it
     warm = warm_start(request, probe, mode, saved.folder)
     if decl.save.checkpoints.on:
@@ -748,7 +749,7 @@ def _in_blocks(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_rea
             scenario=request.scenario,
             seed=request.seed,
             warm=warm,
-            warm_prices=probe.warm_prices,
+            warm_prices=probe._warm_prices,
         )
     print(f"done in {saved.seconds():.1f} s: {blocks.describe(outcome)}")
     report = budget.report(split.picked, outcome.phase_peaks_gb, outcome.block_peaks_gb, outcome.block_households)
@@ -764,7 +765,7 @@ def _in_blocks(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_rea
 # ----------------------------------------------------------------------------------------- shared pieces
 def warm_start(request: RunRequest, project: Project, mode: str, into: Path | None):
     """Where a scenario's loop starts (core.warm): the base run's final road times, or the project's skims with
-    --cold or when there is no base to start from; and where its shadow prices start (project.warm_prices). Says
+    --cold or when there is no base to start from; and where its shadow prices start (project._warm_prices). Says
     which on the run's first lines."""
     from . import warm
 
@@ -775,7 +776,7 @@ def warm_start(request: RunRequest, project: Project, mode: str, into: Path | No
     prices, said = warm.base_prices(*about, cold=request.cold, into=into)
     if said:
         print(said, flush=True)
-    project.warm_prices = prices
+    project._warm_prices = prices
     return found
 
 
@@ -803,7 +804,7 @@ def compile_ahead(request: RunRequest):
     from .project import Project
 
     try:
-        return start(Project(request.decl(), request.packages, build=False, **request.options))
+        return start(Project(request.decl(), request.packages, request.options, build=False))
     except Exception as exc:  # a run that will stop will say why itself
         print(f"kernels: not compiled ahead of the run ({type(exc).__name__}: {exc})", flush=True)
         return None
@@ -951,8 +952,12 @@ def run(
     out: str | Path | None = None,
     flow: str | None = None,
     scenario: str | None = None,
-    packages: list[str] | None = None,
+    seed: int | None = None,
+    packages: str | list[str] | None = None,
     mode: str = "micro",
+    sample: int | str | Path | list[int] | None = None,
+    inputs: str | Path | None = None,
+    skims: str | Path | None = None,
     memory: float | str | None = None,
     workers: int | str | None = None,
     blocks: int | None = None,
@@ -960,16 +965,14 @@ def run(
     compile: bool = True,
     quiet: bool = False,
     verbose: bool = False,
-    **options: Any,
+    options: dict[str, Any] | None = None,
 ) -> RunResult:
-    """Run a project as `choicegraph run` does and save it: `name`, `out`, `flow`, `scenario`, `packages`, `mode`,
-    `memory`, `workers`, `blocks`, `cold`, `quiet` and `verbose` are that command's flags (`compile=False` is `--no-compile`), and
-    `options` the project's own options (`sample=1000`, `inputs=folder`). The memory budget decides between one piece and blocks.
+    """Run a project as `choicegraph run` does and save it. The arguments are that command's flags (`compile=False` is
+    `--no-compile`): `run("demo", name="trial", sample=1000)`. `options` holds the project's own options, as `--option`
+    gives them: `options={"workplaces": "jobs.csv"}`. The memory budget decides between one piece and blocks.
 
     Returns a RunResult: `folder`, `seconds`, `peak_gb`, and `load()` for the saved run opened as a Project. Raises
-    what stopped the run, or NotRun when it was refused before it started.
-
-    A run in blocks starts processes, so a script calls this under `if __name__ == "__main__":`."""
+    what stopped the run, or NotRun when it was refused before it started."""
     from .. import _cores
     from .project_decl import ProjectDecl
 
@@ -979,10 +982,11 @@ def run(
     done = execute(
         RunRequest(
             project=project,
-            packages=packages,
-            options=options,
+            packages=[packages] if isinstance(packages, str) else packages,
+            options=given_options(options, sample, inputs, skims),
             flow=flow,
             scenario=scenario,
+            seed=seed,
             mode=mode,
             name=name,
             out=out,

@@ -312,9 +312,7 @@ def _lint_blocks(args, g) -> int:
 
     packages, options = package_list(args.packages), option_pairs(args.option, "--option")
     plan = blocks.make_plan(
-        Project(
-            ProjectDecl.load(args.project, flow=args.flow, scenario=args.scenario), packages, build=False, **options
-        ),
+        Project(ProjectDecl.load(args.project, flow=args.flow, scenario=args.scenario), packages, options, build=False),
         g,
     )
     print("a run in blocks:")
@@ -350,7 +348,7 @@ def cmd_compile(args) -> int:
         return 1
     try:
         project = Project(
-            ProjectDecl.load(args.project, flow=args.flow), package_list(args.packages), build=False, **options
+            ProjectDecl.load(args.project, flow=args.flow), package_list(args.packages), options, build=False
         )
         kernels, refused = find(compiled_models(project))
     except (SpecError, DataError, KeyError, ValueError) as exc:

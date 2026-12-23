@@ -40,7 +40,8 @@ First release on PyPI. Python 3.11 and newer, tested on 3.11 to 3.14.
   side when they fit in memory, and share the skims.
 - A run draws one live screen on a terminal, and keeps everything it did in `run.log`. A run that fails names the step,
   the file and the line.
-- `choicegraph.run(folder)` runs a project from Python as the command does, and `choicegraph.load` opens a saved run.
+- `choicegraph.run(folder)` runs a project from Python as the command does, with the project's own options in `options={...}`;
+  `choicegraph.load` opens a saved run. Every error it raises on purpose is a `choicegraph.ChoicegraphError`.
 
 ### Checks and questions
 

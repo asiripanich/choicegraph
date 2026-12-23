@@ -54,14 +54,14 @@ def made(tmp_path_factory):
 
 @pytest.fixture()
 def stopped(made):
-    cg = choicegraph.open(made, households=60)
+    cg = choicegraph.open(made, options={"households": 60})
     cg.run_until("tour_destination")
     return cg
 
 
 def test_a_destination_call_gives_what_the_run_logged(made, stopped):
-    ran = choicegraph.open(made, households=60)
-    ran.run("travel")
+    ran = choicegraph.open(made, options={"households": 60})
+    ran.run_package("travel")
     logged = ran.log.choices("tour_destination")
     m = stopped.model("tour_destination")
     assert m._streamed and len(m.alternatives) == 25
@@ -75,7 +75,7 @@ def test_a_destination_call_gives_what_the_run_logged(made, stopped):
 def test_chunks_give_the_same_results_as_one_piece(stopped, monkeypatch):
     whole = stopped.model("tour_destination")
     want = {"p": whole.probabilities(), "l": whole.logsums(), "s": whole.shares(by="period")}
-    monkeypatch.setattr(stopped, "step_chunk_mb", lambda step: 0.0005)  # a few choosers a chunk
+    monkeypatch.setattr(stopped, "_step_chunk_mb", lambda step: 0.0005)  # a few choosers a chunk
     small = stopped.model("tour_destination")
     assert len(small._pieces(small._prepared[1])) > 3
     assert small.probabilities().sort("key", "alternative").equals(want["p"].sort("key", "alternative"))
@@ -120,7 +120,7 @@ def test_every_zone_is_the_default_and_the_run_sample_is_asked_for(tmp_path):
     (proj / "packages" / "travel" / "models" / "dest_sample.yaml").write_text(sample)
     y = proj / "project.yaml"
     y.write_text(y.read_text() + "\nmethod: monte_carlo\n")  # a sample of three draws (eet takes a Poisson sample)
-    cg = choicegraph.open(proj, households=60)
+    cg = choicegraph.open(proj, options={"households": 60})
     cg.run_until("tour_destination")
     default, every = cg.model("tour_destination"), cg.model("tour_destination", sample="all")
     assert default._streamed and default.spec.sample is None
@@ -150,7 +150,7 @@ def test_a_logsum_models_coefficients_change_by_prefix(made, stopped, tmp_path):
     alts = m.compiled.submodels["tour_mode"].spec.alternative_names
     coef_edit.write_csv(got, alts, models / "tour_mode.csv")
     (models / "tour_destination.csv").write_text("name,index,value,note\nb_ls,*,1.0,\nb_cbd,*,0.5,\n")
-    fresh = choicegraph.open(other, households=60)
+    fresh = choicegraph.open(other, options={"households": 60})
     fresh.run_until("tour_destination")
     assert new.logsums().equals(fresh.model("tour_destination").logsums())
     assert new.probabilities().equals(fresh.model("tour_destination").probabilities())
@@ -188,19 +188,19 @@ def test_a_table_of_changes_reaches_the_logsum_model_too(stopped):
 @pytest.fixture(scope="module")
 def city():
     """The city stopped before households that move choose a zone."""
-    cg = choicegraph.open(CITY, households=150, firms=60)
+    cg = choicegraph.open(CITY, options={"households": 150, "firms": 60})
     cg.run_until("residential_location")
     return cg
 
 
 def test_a_choice_among_entities_gives_what_the_run_logged():
-    cg = choicegraph.open(CITY, households=150, firms=60)
+    cg = choicegraph.open(CITY, options={"households": 150, "firms": 60})
     cg.run_until("residential_location")
     m = cg.model("residential_location")
     assert m.entity is not None and not m._streamed
     got = m.probabilities()
     assert np.allclose(got.group_by("key").agg(pl.col("prob").sum())["prob"], 1.0)
-    firms = choicegraph.open(CITY, households=150, firms=60)
+    firms = choicegraph.open(CITY, options={"households": 150, "firms": 60})
     firms.run_until("firm_location")
     f = firms.model("firm_location")  # shadow prices holding demand to the floorspace
     P = f.probabilities()
@@ -215,7 +215,7 @@ def test_a_choice_among_entities_gives_what_the_run_logged():
 
 def test_shadow_prices_among_entities_are_found_as_a_run_finds_them():
     """With dwellings short in the popular zones the balance bites, and the call sees the same prices."""
-    cg = choicegraph.open(CITY, households=400, firms=60)
+    cg = choicegraph.open(CITY, options={"households": 400, "firms": 60})
     cg.run_until("residential_location")
     zones = cg.view("zones").select("zone_id")
     movers = cg.model("residential_location").choosers.height
@@ -251,7 +251,7 @@ def test_the_sample_models_coefficients_change_what_is_drawn(tmp_path):
     (proj / "packages" / "travel" / "models" / "dest_sample.yaml").write_text(sample)
     y = proj / "project.yaml"
     y.write_text(y.read_text() + "\nmethod: monte_carlo\n")  # a sample of three draws (eet takes a Poisson sample)
-    cg = choicegraph.open(proj, households=60)
+    cg = choicegraph.open(proj, options={"households": 60})
     cg.run_until("tour_destination")
     run = cg.model("tour_destination", sample="run")
     assert run.coefficients(of="sample")["name"].to_list() == ["b_ls", "b_cbd"]

@@ -131,7 +131,7 @@ class Skipper:
         fresh = {h for h in households.values() if h not in self._skipped}
         already = self._skipped
         limit = self.limit.households(self.total())
-        team = self.project.team
+        team = self.project._team
         # the households skipped by every block so far, this step's included
         so_far = len(already | fresh) if team.alone else team.add_skipped(len(fresh))
         if so_far > limit:

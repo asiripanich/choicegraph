@@ -259,7 +259,7 @@ def test_a_project_reads_writes_and_lints_two_zone_levels(folders, tmp_path):
     )
     assert not describe(tmp_path).problems
     cg = choicegraph.open(tmp_path, run_dir=tmp_path / "run")
-    cg.run("travel")
+    cg.run_package("travel")
     now = cg.world.current_skims()
     assert isinstance(now, TwoZoneSkims) and now.whole.version.shape == (4, 4)
     assert (now.lookup("TIME", SMALL, SMALL[::-1], "AM") == 7).all()

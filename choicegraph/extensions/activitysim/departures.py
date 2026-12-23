@@ -41,7 +41,7 @@ _OPTS = {"first_hour": 5, "max_iterations": 1, "relative": False}
 
 def departures(step, model, compiled):
     where = f"{model.name} (kind activitysim.departures)"
-    opts = {**_OPTS, **(step.step.options.get("with") or {})}
+    opts = {**_OPTS, **step.options}
     unknown = sorted(set(opts) - set(_OPTS))
     if unknown:
         raise SpecError(

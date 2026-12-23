@@ -63,26 +63,28 @@ def ids(cg):
 
 def test_a_sample_is_random_follows_the_seed_and_grows(tmp_path):
     proj = project(tmp_path)
-    some = ids(choicegraph.open(proj, households=40))
+    some = ids(choicegraph.open(proj, options={"households": 40}))
     assert len(some) == 40 and some != set(range(1, 41))
-    assert some == ids(choicegraph.open(proj, households=40, flip=True))  # the file's order doesn't matter
-    assert some < ids(choicegraph.open(proj, households="25%"))
-    assert some != ids(choicegraph.open(project(tmp_path, seed=2), households=40))
+    assert some == ids(
+        choicegraph.open(proj, options={"households": 40, "flip": True})
+    )  # the file's order doesn't matter
+    assert some < ids(choicegraph.open(proj, options={"households": "25%"}))
+    assert some != ids(choicegraph.open(project(tmp_path, seed=2), options={"households": 40}))
 
 
 def test_every_row_has_the_same_chance(tmp_path):
     proj = project(tmp_path)
     hits = np.zeros(401)
     for seed in range(60):
-        hits[list(ids(choicegraph.open(project(tmp_path, seed=seed), households=100)))] += 1
+        hits[list(ids(choicegraph.open(project(tmp_path, seed=seed), options={"households": 100})))] += 1
     assert proj and hits[0] == 0
     halves = hits[1:201].sum(), hits[201:].sum()  # 3000 each, give or take 4 standard errors
     assert abs(halves[0] - 3000) < 4 * np.sqrt(6000 * 0.25)
 
 
 def test_matrices_of_linked_tables_are_scaled_up(tmp_path):
-    cg = choicegraph.open(project(tmp_path), households=40)
-    cg.run("base")
+    cg = choicegraph.open(project(tmp_path), options={"households": 40})
+    cg.run_package("base")
     assert cg.sample_rate("trips") == 0.1 and cg.sample_rate("trucks") == 1
     assert cg._matrices["people"].total() == pytest.approx(400)
     assert cg._matrices["freight"].total() == 3  # trucks have no household
@@ -93,24 +95,24 @@ def test_matrices_of_linked_tables_are_scaled_up(tmp_path):
     "households, expand, trips", [(40, ", expand: false", 40), (None, "", 400), ("[7, 9]", "", 2), (1000, "", 400)]
 )
 def test_what_is_not_scaled(tmp_path, households, expand, trips):
-    cg = choicegraph.open(project(tmp_path, expand=expand), households=households)
-    cg.run("base")
+    cg = choicegraph.open(project(tmp_path, expand=expand), options={"households": households})
+    cg.run_package("base")
     assert cg._matrices["people"].total() == trips
 
 
 def test_ids_are_the_rows_asked_for(tmp_path):
-    assert ids(choicegraph.open(project(tmp_path), households=[9, 7])) == {7, 9}
+    assert ids(choicegraph.open(project(tmp_path), options={"households": [9, 7]})) == {7, 9}
 
 
 @pytest.mark.parametrize("bad", [0, -5, True, "0%", "200%", "a few", [], [1.5], 2.5])
 def test_settings_that_are_not_a_sample_are_refused(tmp_path, bad):
     with pytest.raises(DataError, match="sample of households"):
-        choicegraph.open(project(tmp_path), households=bad)
+        choicegraph.open(project(tmp_path), options={"households": bad})
 
 
 def test_an_unknown_id_is_refused(tmp_path):
     with pytest.raises(DataError, match=r"no household_id \[999\]"):
-        choicegraph.open(project(tmp_path), households=[1, 999])
+        choicegraph.open(project(tmp_path), options={"households": [1, 999]})
 
 
 def test_expand_is_true_or_false(tmp_path):

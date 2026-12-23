@@ -34,6 +34,7 @@ from pathlib import Path
 
 from .. import _cores
 from .._spawn import SPAWN
+from ..errors import ChoicegraphError
 from . import failure, runlog
 from typing import TYPE_CHECKING, Any, Callable
 
@@ -42,7 +43,7 @@ if TYPE_CHECKING:
     from .progress import At
 
 
-class TeamError(RuntimeError):
+class TeamError(ChoicegraphError):
     """A phase or block stopped for a reason other than an error the run would give in one piece."""
 
 

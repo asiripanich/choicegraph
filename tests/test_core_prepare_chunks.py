@@ -128,7 +128,7 @@ def make(tmp_path, chunk=None, kind=None):
 
 def _run(root):
     cg = choicegraph.open(root)
-    cg.run("travel")
+    cg.run_package("travel")
     return cg
 
 
