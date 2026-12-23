@@ -194,17 +194,35 @@ def parse_targets(
     return out
 
 
+def sample_scale(summary: Summary, target: Target, rate: float) -> float:
+    """What a target's values and tolerances are multiplied by in a run that has this share of the summary's table
+    (a sample of households): a count or a sum is of the whole population and a sample has its share of it; a share,
+    a mean or a histogram's share is the same in a sample."""
+    if rate == 1 or summary.kind == "python":
+        return 1.0
+    return rate if target.column(summary) in ("count", "sum") else 1.0
+
+
+def scaled(rows: pl.DataFrame, scale: float) -> pl.DataFrame:
+    """Target rows with their target and tolerance multiplied by scale (sample_scale)."""
+    if scale == 1:
+        return rows
+    return rows.with_columns(pl.col("target") * scale, pl.col("tolerance") * scale)
+
+
 def against(
     summary: Summary,
     target: Target,
     table: pl.DataFrame,
     rows: pl.DataFrame | None = None,
     expected: np.ndarray | None = None,
+    scale: float = 1.0,
 ) -> pl.DataFrame:
     """The summary's table beside its target: one row per target row, with the group columns, model, target, gap,
     tolerance, inside and noise, and the CSV's n and note. rows: target.rows(summary), when the caller has them.
-    expected: the value of each row before drawing, which then gives the noise (the drawn one gives none at 0)."""
-    rows = target.rows(summary) if rows is None else rows
+    expected: the value of each row before drawing, which then gives the noise (the drawn one gives none at 0).
+    scale: what targets and tolerances are multiplied by: a sample's share, for a count or a sum (sample_scale)."""
+    rows = scaled(target.rows(summary) if rows is None else rows, scale)
     value = target.column(summary)
     if value not in table.columns:
         raise SpecError(

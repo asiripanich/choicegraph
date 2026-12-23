@@ -132,7 +132,7 @@ def solve(
         return np.asarray(f(point), float)
 
     values = call(x) if at is None else np.asarray(at, float)
-    far = lambda v: float(np.abs((v - target) / tolerance).max())  # noqa: E731
+    far = lambda v: float(np.where(weight > 0, np.abs((v - target) / tolerance), 0.0).max())  # noqa: E731  a row of weight 0 is not fitted
     cost = lambda v: loss(v - target, tolerance, weight, absolute)  # noqa: E731
     trace = [(calls, far(values))]
     if far(values) <= WELL_INSIDE:
@@ -226,7 +226,7 @@ def spsa(
     iterations = int(iterations)
     steady = 0.1 * iterations if A is None else float(A)
     calls = 0
-    far = lambda v: float(np.abs((v - target) / tolerance).max())  # noqa: E731
+    far = lambda v: float(np.where(weight > 0, np.abs((v - target) / tolerance), 0.0).max())  # noqa: E731  a row of weight 0 is not fitted
     loss_at = lambda v: loss(v - target, tolerance, weight, absolute)  # noqa: E731
     best: list = [np.inf, x, None]
     trace: list[tuple[int, float]] = []
@@ -321,7 +321,7 @@ def log_ratio(
     links = np.asarray(links, float)
     damping = np.broadcast_to(np.asarray(damping, float), x.shape)
     sign = np.where(np.zeros(x.size, bool) if down is None else np.asarray(down, bool), -1.0, 1.0)
-    far = lambda v: float(np.abs((v - target) / tolerance).max())  # noqa: E731
+    far = lambda v: float(np.where(weight > 0, np.abs((v - target) / tolerance), 0.0).max())  # noqa: E731  a row of weight 0 is not fitted
     cost = lambda v: loss(v - target, tolerance, weight, absolute)  # noqa: E731
     calls = 0
     if at is None:

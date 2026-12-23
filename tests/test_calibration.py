@@ -1089,3 +1089,79 @@ def test_tour_mode_and_workplace_are_calibrated_together_on_the_mtc_slice(tmp_pa
         "tour_mode_choice",
         "workplace_location",
     }
+
+
+# ------------------------------------------------------------------ target rows no choice can give, and samples
+def _own_target(city, csv, summary="{from: tours, share_of: tour_mode}", tolerance="0.005"):
+    folder = city / "calibrations" / "modes"
+    (folder / "s.csv").write_text(csv)
+    (folder / "calibration.yaml").write_text(
+        f"parameters: [{{rows: {{tour_mode: 'asc[*/train|bike|walk]'}}, group: alt, move: [-2, 2], name: asc}}]\n"
+        f"targets:\n  s: {{summary: {summary}, file: s.csv, tolerance: {tolerance}}}\n"
+    )
+
+
+def test_lint_names_a_value_no_model_can_choose_and_a_row_that_is_not_a_bin(city, capsys):
+    _own_target(city, "tour_mode,target\ntrian,0.2\nwalk,0.3\n")
+    assert main(["lint", str(city), "--calibration", "modes"]) == 1
+    out = capsys.readouterr().out
+    assert "s.csv: tour_mode is never 'trian' (did you mean 'train'?): tour_mode chooses among bike, bus" in out
+    walks = "{from: tours, value: \"where(tour_mode == 'walk', 1, 0)\", bins: [0, 0.5, 1]}"
+    _own_target(city, "lo,hi,target\n0,0.5,0.5\n0.5,2,0.5\n", walks)
+    assert main(["lint", str(city), "--calibration", "modes"]) == 1
+    assert "s.csv: 0.5 to 2 is not a bin of the summary; its bins are 0 to 0.5, 0.5 to 1" in capsys.readouterr().out
+
+
+def test_a_target_row_no_choice_can_give_is_left_out_and_the_others_still_move(city, capsys):
+    # an income group the city has none of: lint cannot know it, the run finds it and fits the other rows
+    shares = pl.read_csv(city / "packages" / "travel" / "models" / "targets" / "mode_shares.csv")
+    rows = [f"{g},{m},{t}" for g in ("low", "mid", "high", "very high") for m, t in shares.iter_rows()]
+    _own_target(
+        city,
+        "income_group,tour_mode,target\n" + "\n".join(rows) + "\n",
+        "{from: tours, share_of: tour_mode, within: [income_group]}",
+        "0.05",
+    )
+    assert main(["lint", str(city), "--calibration", "modes"]) == 0
+    capsys.readouterr()
+    assert main(["calibrate", "modes", str(city), *OPT]) == 0
+    out = capsys.readouterr().out
+    assert "target s: 7 of 28 rows are left out of the fit, as no chooser of tour_mode could give them" in out
+    assert "very high, drive_alone" in out and "pass 1: " in out and " of 21 target rows inside" in out
+    targets = pl.read_csv(city / "runs" / "modes" / "calibration" / "targets.csv")
+    assert targets.filter(pl.col("row").str.starts_with("very high"))["objective"].to_list() == [False] * 7
+    shifts = pl.read_csv(city / "runs" / "modes" / "calibration" / "shifts.csv")
+    assert (shifts["value"].abs() > 0.01).any()  # the rows that can be met moved the shifts
+
+
+def test_a_count_on_a_sample_is_held_to_the_samples_share_of_its_target(city, capsys, monkeypatch):
+    # tours by mode as counts of every household, from a run of them all; the calibration runs "half" of them (the
+    # test city makes its households itself, so the sample's share is given here)
+    assert main(["run", str(city), "--name", "all", *OPT, "-q", "--no-compile"]) == 0
+    counts = pl.read_csv(city / "runs" / "all" / "outputs" / "travel" / "summaries" / "mode_shares.csv")
+    rows = "".join(f"{m},{2 * c}\n" for m, c in counts.select("tour_mode", "count").iter_rows())
+    folder = city / "calibrations" / "modes"
+    (folder / "s.csv").write_text("tour_mode,target\n" + rows)
+    (folder / "calibration.yaml").write_text(
+        "parameters: [{rows: {tour_mode: 'asc[*/train|bike|walk]'}, group: alt, move: [-2, 2], name: asc}]\n"
+        "targets:\n  s: {summary: {from: tours, share_of: tour_mode}, value: count, file: s.csv, tolerance: 10%}\n"
+    )
+    monkeypatch.setattr(Project, "sample_rate", lambda self, entity: 0.5)
+    capsys.readouterr()
+    assert main(["calibrate", "modes", str(city), *OPT]) == 0
+    out = capsys.readouterr().out
+    assert "target s: the run has 50% of tours, so its counts are fitted to 50% of the targets" in out
+    targets = pl.read_csv(city / "runs" / "modes" / "calibration" / "targets.csv")
+    assert np.allclose(targets["target"].to_numpy(), counts["count"].to_numpy())
+
+
+def test_a_targets_count_or_sum_is_scaled_by_a_samples_share_and_a_share_is_not():
+    from choicegraph.core.summaries import _parse
+    from choicegraph.core.targets import Target, sample_scale
+
+    count = _parse("c", {"from": "tours", "stat": "count", "by": ["m"]}, "x")
+    share = _parse("s", {"from": "tours", "share_of": "m"}, "x")
+    t = Target("x", Path("x.csv"), 0.01, False)
+    assert sample_scale(count, t, 0.1) == 0.1 and sample_scale(share, t, 0.1) == 1.0
+    assert sample_scale(share, Target("x", Path("x.csv"), 0.01, False, value="count"), 0.1) == 0.1
+    assert sample_scale(count, t, 1.0) == 1.0

@@ -93,7 +93,7 @@ from .reasons import (
 from .store import HOUSEHOLDS, World
 from .team import ALONE, Team
 from .summaries import Summary, compute_all
-from .targets import against
+from .targets import against, sample_scale
 from .options import FLAGS, KERNELS_OPTION, REASONS_OPTION, SAMPLE_OPTION, STATE_OPTION
 from .options import check as check_options
 from .project_decl import ProjectDecl, parse_kernels
@@ -915,6 +915,10 @@ class Project:
             raw = self._loop.add(raw)  # what later steps read: the average over the iterations
         self._matrices[step.target] = raw
 
+    def _target_scale(self, summary: Any, target: Any) -> float:
+        """What a target is multiplied by in this run: the sample's share, for a count or a sum (targets.sample_scale)."""
+        return sample_scale(summary, target, self.sample_rate(summary.table) if summary.table else 1.0)
+
     def sample_rate(self, entity: str) -> float:
         """The share of all its rows that this run has of an entity: the rate at which the
         input adapter sampled it, or the table it links to (trips -> tours -> persons ->
@@ -1256,7 +1260,8 @@ class Project:
                 df.write_csv(summaries / f"{name}.csv")
             pkg = self.declarations.packages[package]
             for name, target in pkg.targets.items():  # each summary that has a target, beside it (core.targets)
-                beside = against(pkg.summaries[name], target, tables[name])
+                s = pkg.summaries[name]  # a count or a sum of a sample is held to its share of the target
+                beside = against(s, target, tables[name], scale=self._target_scale(s, target))
                 Layout(folder).targets(package).mkdir(parents=True, exist_ok=True)
                 beside.write_csv(Layout(folder).targets(package) / f"{name}.csv")
 
@@ -1267,7 +1272,8 @@ class Project:
         for package, tables in self.summaries_by_package().items():
             pkg = self.declarations.packages[package]
             for name, target in pkg.targets.items():
-                out[name] = against(pkg.summaries[name], target, tables[name])
+                s = pkg.summaries[name]
+                out[name] = against(s, target, tables[name], scale=self._target_scale(s, target))
         return out
 
     @classmethod

@@ -58,7 +58,7 @@ from .graph import columns_missing
 from .log import choice_column
 from .steps import ModelStep
 from .summaries import Summary
-from .targets import Target, against, one_target
+from .targets import Target, against, one_target, scaled
 
 if TYPE_CHECKING:
     from .call import ModelCall
@@ -343,6 +343,36 @@ class View:
             frame = part.groups.with_columns(**{k: pl.Series(k, v) for k, v in columns.items()})
             frames.append(frame.filter(pl.col("count") > 0).select(self.rest.columns))
         return summaries.merged(self.summary, frames)
+
+
+def reachable(view: View, m: "Matched") -> np.ndarray:
+    """Whether a choice of the view's models can give each target row of m: whether some chooser has the row's
+    values with a probability above 0. A row with none keeps its value whatever the shifts do (a misspelt name, a
+    group the data has none of, an alternative no chooser can take)."""
+    s, rows = m.summary, m.rows
+    keys = [*s.by, str(s.share_of)] if s.kind == "share_of" else [*s.by, "__bin"] if s.kind == "bins" else [*s.by]
+    out = np.zeros(rows.height, bool)
+    if not view.parts:
+        return out
+    if not keys:
+        return np.ones(rows.height, bool)
+    if s.kind == "bins":
+        lo, hi = rows["lo"].cast(pl.Float64).to_numpy(), rows["hi"].cast(pl.Float64).to_numpy()
+        middle = np.where(np.isfinite(hi), (lo + hi) / 2, lo + 1.0)
+        top = max(
+            float(np.max([p.top.max() for p in view.parts if p.top is not None], initial=0.0)), float(middle.max())
+        )
+        index = summaries.bin_index(s, np.append(middle, top), view.where)[:-1]
+        rows = rows.with_columns(pl.Series("__bin", index, dtype=pl.Int64))
+    for part in view.parts:
+        groups = part.groups
+        try:
+            mine = rows.select(pl.col(c).cast(groups[c].dtype, strict=True) for c in keys)
+        except pl.exceptions.PolarsError:
+            continue  # a value of another type than the column's: no chooser has it
+        found = mine.with_row_index("__row").join(groups, on=keys, how="semi", nulls_equal=True)["__row"].to_numpy()
+        out[found] = True
+    return out
 
 
 def _column(project: "Project", driver: Driver) -> pl.DataFrame:
@@ -683,6 +713,7 @@ def plan(project: Any, cal: Calibration) -> Plan:
         if between:
             notes.append(f"each pass runs the loop {between[0].settings.name} whole before {d.name}")
     later = later_changes(project, {m.name: m.summary for m in wanted}, found_drivers)
+    _check_rows(project, wanted, found_drivers, later, steps, notes)
     stop = _stop(project, cal, found_drivers, later, start, notes)
     linked = {}
     for shift in found:
@@ -726,6 +757,76 @@ def plan(project: Any, cal: Calibration) -> Plan:
             f"answer no shift"
         )
     return at
+
+
+def _check_rows(
+    project: Any,
+    wanted: list[Matched],
+    found: dict[str, list[Driver]],
+    later: dict[str, list[Any]],
+    steps: dict[str, tuple[int, Any, Any]],
+    notes: list[str],
+) -> None:
+    """A target row no choice can give is a mistake, most often a misspelt name: the row stays at 0 whatever the shifts
+    do, and its gap swamps the others'. Check what can be checked with no data: each value of a share's share_of:
+    column against the alternatives of the models that write it, and each row of a histogram against its bins. A
+    later step that changes the column may write other values, so then a note says it and the run decides
+    (left_out)."""
+    for m in wanted:
+        s, rows = m.summary, m.rows
+        if s.kind == "bins" and not s.width:
+            edges = list(s.bins)
+            pairs = set(zip(edges, edges[1:]))
+            bad = [
+                f"{lo:g} to {hi:g}"
+                for lo, hi in zip(rows["lo"].cast(pl.Float64).to_list(), rows["hi"].cast(pl.Float64).to_list())
+                if (lo, hi) not in pairs
+            ]
+            if bad:
+                raise SpecError(
+                    f"{m.target.where}: {m.target.file.name}: {', '.join(bad[:3])} "
+                    f"{'is not a bin' if len(bad) == 1 else 'are not bins'} of the summary; its bins are "
+                    f"{', '.join(f'{a:g} to {b:g}' for a, b in zip(edges, edges[1:]))}"
+                )
+        if s.kind != "share_of":
+            continue
+        column = str(s.share_of)
+        writers = [d for d in found[m.name] if d.column == column and d.label is None and not d.link]
+        if not writers or any(d.destination for d in writers):
+            continue  # zones, or a column the models do not write as a choice: the run says (left_out)
+        names: set[str] = set()
+        for d in writers:
+            model = project.compiled(steps[d.name][2])[0]
+            if not isinstance(model, ChoiceModel) or model.alternatives_from:
+                names = set()
+                break
+            names |= {str(a.name) for a in model.alternatives}
+        if not names:
+            continue
+        unknown = [v for v in dict.fromkeys(str(v) for v in rows[column].to_list()) if v not in names]
+        if not unknown:
+            continue
+        said = "; ".join(
+            f"{v!r}"
+            + (
+                f" (did you mean {' or '.join(repr(c) for c in close)}?)"
+                if (close := difflib.get_close_matches(v, names, 2))
+                else ""
+            )
+            for v in unknown[:5]
+        )
+        by = ", ".join(d.name for d in writers)
+        if m.name in later:
+            notes.append(
+                f"{m.name}: {m.target.file.name} has {column} values that {by} cannot choose: {said}. A later step "
+                f"changes {column}; a row no choice can give is left out of the fit"
+            )
+            continue
+        raise SpecError(
+            f"{m.target.where}: {m.target.file.name}: {column} is never {said}: {by} "
+            f"{'chooses' if len(writers) == 1 else 'choose'} among {', '.join(sorted(names))}. A row no choice can "
+            f"give stays where it is, and its gap holds the others back"
+        )
 
 
 def _first(at: Plan, name: str) -> str:
@@ -1097,6 +1198,7 @@ class Result:
     kept: int = 1  # the pass whose shifts are kept
     saved: np.ndarray | None = None  # the fitted values as the run saved drew them
     apart: list[str] = field(default_factory=list)  # the target rows where that is further from `after` than chance
+    left_out: np.ndarray | None = None  # the fitted targets' rows no choice could give, left out of the fit
 
     @property
     def target(self) -> np.ndarray:
@@ -1156,12 +1258,44 @@ def run(
         declare(made, cal, at.homes)
         return made
 
+    # a count or a sum is of the whole population: a run of a sample is held to the sample's share of it
+    for m in at.matched:
+        scale = project._target_scale(m.summary, m.target)
+        if scale != 1:
+            m.rows = scaled(m.rows, scale)
+            say(
+                f"  target {m.name}: the run has {100 * scale:.3g}% of {m.summary.table}, so its {m.target.column(m.summary)}s "
+                f"are fitted to {100 * scale:.3g}% of the targets, and so are their tolerances"
+            )
+    target = np.concatenate([m.rows["target"].to_numpy() for m in at.matched])
+    tolerance = np.concatenate([m.rows["tolerance"].to_numpy() for m in at.matched])
     limit = passes or cal.passes
     x = np.zeros(k)
     current = Pass(project, at, x)
     follows = at.follows
     current.follow(follows)
     values = current.values(x)
+    # a target row no choice can give stays where it is: leave it out of the fit, and say so, so that it does not
+    # hold the other rows back (its gap would swamp theirs)
+    left_out = np.concatenate([~reachable(current.views[m.name], m) for m in at.matched])
+    for m in at.matched:
+        out = np.flatnonzero(left_out[m.places])
+        if out.size:
+            shown = "; ".join(m.labels[i] for i in out[:5]) + (f" and {out.size - 5} more" if out.size > 5 else "")
+            say(
+                f"  target {m.name}: {out.size} of {m.rows.height} rows {'is' if out.size == 1 else 'are'} left out "
+                f"of the fit, as no chooser of {', '.join(d.name for d in at.drivers[m.name])} could give "
+                f"{'it' if out.size == 1 else 'them'} (a misspelt name, or a group the data has none of): {shown}"
+            )
+    if left_out.all():
+        raise DataError(
+            f"{cal.label}: no target row can be given by a choice of the models the targets follow; check the names in "
+            f"the target CSVs"
+        )
+    weight = np.where(left_out, 0.0, weight)
+    fitted = ~left_out
+    far_all = far
+    far = lambda v: np.where(fitted, far_all(v), 0.0)  # noqa: E731
     before, drawn_before = values, {}
     best_x, best_values, best_number = x, values, 1
     table: np.ndarray | None = None
@@ -1169,7 +1303,11 @@ def run(
     since_best = 0
     options = dict(cal.method.options)
     spsa_state = SpsaState.start(int(options.pop("seed"))) if cal.method.use == "spsa" else None
-    rows = [Row(1, float(far(values).max()), int((far(values) <= 1).sum()), target.size, current.seconds)]
+
+    def row_of(number: int, v: np.ndarray, seconds: float) -> Row:
+        return Row(number, float(far(v).max()), int((far_all(v)[fitted] <= 1).sum()), int(fitted.sum()), seconds)
+
+    rows = [row_of(1, values, current.seconds)]
     say(_said(rows[-1]))
     if not at.whole and (cal.watch or at.reported):
         # what is watched, and a target that is only reported, are read from a full run: before, this one
@@ -1197,7 +1335,18 @@ def run(
             assert at.links is not None and at.damping is not None
             given = {**options, "damping": np.where(np.isnan(at.damping), options["damping"], at.damping)}
             solved: Solved = log_ratio(
-                expected, x, lo, hi, target, tolerance, at.links, at.down, weight, at=values, absolute=absolute, **given
+                expected,
+                x,
+                lo,
+                hi,
+                target,
+                tolerance,
+                at.links & fitted,
+                at.down,
+                weight,
+                at=values,
+                absolute=absolute,
+                **given,
             )
         elif spsa_state is not None:
             solved = spsa(
@@ -1243,14 +1392,13 @@ def run(
         learned = learned + seen
         table = None if solved.table is None else solved.table + seen
         x, values = solved.x, measured
-        rows.append(
-            Row(len(rows) + 1, float(far(values).max()), int((far(values) <= 1).sum()), target.size, current.seconds)
-        )
+        rows.append(row_of(len(rows) + 1, values, current.seconds))
         say(_said(rows[-1]))
-        off = np.abs(surprise / tolerance)
+        off = np.asarray(np.where(fitted, np.abs(surprise / tolerance), 0.0), dtype=float)
         if off.max() > 1:  # the rerun moved a value the calls of the pass before could not see moving
-            m = next(m for m in at.matched if m.places.start <= int(off.argmax()) < m.places.stop)
-            row = m.labels[int(off.argmax()) - m.first]
+            worst = int(np.argmax(off))
+            m = next(m for m in at.matched if m.places.start <= worst < m.places.stop)
+            row = m.labels[worst - m.first]
             why = "the shifts moved choices upstream" + (
                 f", or what {at.later[m.name][-1].label} changes" if m.name in at.later else ""
             )
@@ -1283,7 +1431,7 @@ def run(
         say(f"pass {best_number} is kept and run to the end, the run that is saved ({seconds:.1f} s)")
     project.save_state = keep_state
     drawn_after = _drawn(project)
-    saved, apart = _apart(at, drawn_after, best_values)
+    saved, apart = _apart(at, drawn_after, best_values, left_out)
     if apart:
         say(
             f"warning: {len(apart)} of {target.size} target rows are further from the value fitted in the run saved "
@@ -1304,10 +1452,13 @@ def run(
         best_number,
         saved,
         apart,
+        left_out,
     )
 
 
-def _apart(at: Plan, drawn: dict[str, pl.DataFrame], fitted: np.ndarray) -> tuple[np.ndarray, list[str]]:
+def _apart(
+    at: Plan, drawn: dict[str, pl.DataFrame], fitted: np.ndarray, left_out: np.ndarray | None = None
+) -> tuple[np.ndarray, list[str]]:
     """(each fitted value as the run saved drew it, the target rows, the furthest first, where it is off the fitted one by
     more than the row's tolerance and more than CHANCE standard errors of drawing). A sum's or a mean's error is not known, so only
     shares and counts are judged."""
@@ -1319,7 +1470,8 @@ def _apart(at: Plan, drawn: dict[str, pl.DataFrame], fitted: np.ndarray) -> tupl
         off = np.abs(values[-1] - fitted[m.places])
         noise = table["noise"].cast(pl.Float64).fill_null(np.inf).to_numpy()
         far = off / m.rows["tolerance"].to_numpy()
-        for i in np.flatnonzero((far > 1) & (off > CHANCE * noise)):
+        out = np.zeros(far.size, bool) if left_out is None else left_out[m.places]
+        for i in np.flatnonzero((far > 1) & (off > CHANCE * noise) & ~out):
             said = f"{m.name} {m.labels[i]} is {values[-1][i]:.4g}, not {fitted[m.places][i]:.4g}"
             apart.append((float(far[i]), said))
     return np.concatenate(values), [said for _, said in sorted(apart, reverse=True)]
@@ -1397,7 +1549,10 @@ def write(result: Result, folder: Path) -> Path:
         {
             "summary": [m.name for m in every for _ in m.labels],
             "row": [label for m in every for label in m.labels],
-            "objective": [isinstance(m, Matched) for m in every for _ in m.labels],
+            "objective": [  # a row left out of the fit is only reported
+                *(~(np.zeros(result.target.size, bool) if result.left_out is None else result.left_out)).tolist(),
+                *(False for r in at.reported for _ in r.labels),
+            ],
             "loss": [m.loss if isinstance(m, Matched) else "" for m in every for _ in m.labels],
             "target": target,
             "tolerance": tolerance,
@@ -1427,7 +1582,7 @@ def write(result: Result, folder: Path) -> Path:
     passes.write_csv(out / "passes.csv")
     if result.table is not None:
         sensitivity = (
-            targets.filter(pl.col("objective"))
+            targets.head(result.target.size)  # every fitted target's row, a row left out of the fit too
             .select("summary", "row")
             .with_columns(pl.Series(s.name, result.table[:, j]) for j, s in enumerate(at.shifts))
         )
