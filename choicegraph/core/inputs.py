@@ -5,8 +5,8 @@
       households: {file: households, rename: {HHID: household_id, TAZ: home_zone}}
       persons:    {file: persons, rename: {PERID: person_id}}
 
-Files are looked up in the project's inputs/ folder, or in the one that `inputs:` in local.yaml or --inputs
-names. Each entry is a table that entities.yaml declares. The keys, the links and the columns of random draws
+Files are looked up in the project's inputs/ folder, or in the one that `inputs_dir:` in local.yaml or
+--inputs-dir names. Each entry is a table that entities.yaml declares. The keys, the links and the columns of random draws
 (draw:) come from entities.yaml, so an entry says only where the rows are and what differs from the file:
 
     file        the table's file, in the inputs folder. Without .parquet or .csv, the .parquet file
@@ -18,7 +18,7 @@ names. Each entry is a table that entities.yaml declares. The keys, the links an
                 the column named like the link, or like it with _id. A row's null leaves that link unset
     python      file.py:function, one function for one table: function(world, table, **args)
                 gets the table as read (renamed) and returns the table to use. Arguments it calls
-                project, inputs and skims are the project folder, the inputs folder and the folder of
+                project, inputs_dir and skims_dir are the project folder, the inputs folder and the folder of
                 the skim stores
     args        its other keyword arguments; {option} is filled from the project's options:
 
@@ -45,7 +45,7 @@ import polars as pl
 from ..data import DataError
 from ..spec import SpecError
 from .catalog import inputs_folder, skims_folder
-from .options import SAMPLE_OPTION
+from .options import INPUTS_OPTION, SAMPLE_OPTION, SKIMS_OPTION
 from .own_code import load_file
 from .store import HOUSEHOLDS
 
@@ -209,7 +209,7 @@ def load_inputs(
     project's packages (whole is False) leaves out the tables those do not declare. The data files are read from
     the inputs folder of the project at `root`; the adapters named by python: from `folders` (default root): the
     project's config, a saved run's config/, and the projects it extends."""
-    places = {"project": root, "inputs": inputs_folder(root, options), "skims": skims_folder(root, options)}
+    places = {"project": root, INPUTS_OPTION: inputs_folder(root, options), SKIMS_OPTION: skims_folder(root, options)}
     # the households and the tables with python:, whose rows may be fewer than the file's: the keys the file has, and
     # those kept. Rows that belong to a dropped one go with it; a row that names a key the file never had stays, for
     # the input checks to report.

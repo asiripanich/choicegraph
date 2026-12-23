@@ -32,8 +32,8 @@ STATE_OPTION = "save.state"  # save: state: for one run
 SHADOW_PRICES_OPTION = "shadow_prices"  # the run whose shadow prices this one starts from
 # settings of project.yaml and local.yaml that a run takes as options, each with a flag of its own (--sample 1000)
 SAMPLE_OPTION = "sample"  # sample: the households a run uses
-INPUTS_OPTION = "inputs"  # inputs: of local.yaml: the folder of the input files
-SKIMS_OPTION = "skims"  # skims: of local.yaml: the folder of the skim stores
+INPUTS_OPTION = "inputs_dir"  # inputs_dir: of local.yaml: the folder of the input files
+SKIMS_OPTION = "skims_dir"  # skims_dir: of local.yaml: the folder of the skim stores
 FLAGS = (SAMPLE_OPTION, INPUTS_OPTION, SKIMS_OPTION)
 RUN_OPTIONS = (*FLAGS, KERNELS_OPTION, REASONS_OPTION, STATE_OPTION, SHADOW_PRICES_OPTION, SKIP_OPTION)
 
@@ -42,9 +42,9 @@ ELSEWHERE = {
     "blocks": "--blocks",
     "checkpoint": "--checkpoint, or save: {checkpoints: ...} in project.yaml",
     "chunk_mb": "chunk_mb: in local.yaml",
-    "data_dir": "--inputs, or inputs: in local.yaml",
+    "data_dir": "--inputs-dir, or inputs_dir: in local.yaml",
     "households": "--sample, or sample: in project.yaml",
-    "skim_store": "--skims, or skims: in local.yaml",
+    "skim_store": "--skims-dir, or skims_dir: in local.yaml",
     "cores": "--cores, or cores: in local.yaml",
     "flow": "--flow, or open(flow=...)",
     "heartbeat": "--heartbeat, or heartbeat: in local.yaml",
@@ -60,11 +60,13 @@ ELSEWHERE = {
 }
 
 
-def given(options: dict[str, Any] | None, sample: Any = None, inputs: Any = None, skims: Any = None) -> dict[str, Any]:
+def given(
+    options: dict[str, Any] | None, sample: Any = None, inputs_dir: Any = None, skims_dir: Any = None
+) -> dict[str, Any]:
     """The options that choicegraph.run and choicegraph.open were given: the project's own, and those with an argument
     of their own. A folder, or a file of household ids, is found from the current folder, as the command finds it."""
     out = dict(options or {})
-    for name, value in ((SAMPLE_OPTION, sample), (INPUTS_OPTION, inputs), (SKIMS_OPTION, skims)):
+    for name, value in ((SAMPLE_OPTION, sample), (INPUTS_OPTION, inputs_dir), (SKIMS_OPTION, skims_dir)):
         if value is None:
             continue
         if name in out:

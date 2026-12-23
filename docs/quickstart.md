@@ -56,7 +56,7 @@ writes some: ActivitySim's final tables (`final_trips` and the rest, as Parquet)
 `graph.html` of the steps and the time and memory of each step. Look inside the folder for the file names.
 
 ```console
-$ choicegraph runs
+$ choicegraph list
 $ choicegraph explain runs/base tour_mode_choice --shares
 ```
 

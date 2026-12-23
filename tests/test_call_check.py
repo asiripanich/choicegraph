@@ -92,5 +92,5 @@ def test_explain_shares_analytic(tmp_path, capsys):
         (["--shares", "--analytic", "--where", "weight=2"], "group them with --by"),
         (["--shares", "--analytic", "--by", "nosuch"], "cannot compare: tour_mode: by ['nosuch'] are not columns"),
     ]:
-        assert cli(["explain", str(out), "tour_mode", *bad]) == 1
+        assert cli(["explain", str(out), "tour_mode", *bad]) == 2
         assert says in capsys.readouterr().err

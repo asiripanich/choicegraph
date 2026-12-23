@@ -266,7 +266,7 @@ def test_the_imported_mtc_project_runs_every_step_on_the_slice(tmp_path):
     project = tmp_path / "imported"
     import_project([_configs()], project)
     data = copy_slice(tmp_path / "data")
-    assert cli(["run", str(project), "--inputs", str(data), "--sample", "100", "--no-compile"]) in (
+    assert cli(["run", str(project), "--inputs-dir", str(data), "--sample", "100", "--no-compile"]) in (
         0,
         None,
     )

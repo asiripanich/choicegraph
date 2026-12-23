@@ -78,12 +78,12 @@ def test_stores_and_files_are_in_the_folders_a_run_names_and_omx_converts_on_fir
 
     monkeypatch.setattr("choicegraph.skimstore.convert_omx", fake_convert)
     entry = parse_catalog("skims.omx", "p")
-    cat = build_catalog(entry, tmp_path, {"skims": "fast", "inputs": "in"})
+    cat = build_catalog(entry, tmp_path, {"skims_dir": "fast", "inputs_dir": "in"})
     assert not made  # nothing opens until a model needs it
     assert cat.current().lookup("dist", [1], [2], "AM")[0] == 1.0
     cat.current()
     assert made == [([tmp_path / "in" / "skims.omx"], tmp_path / "fast" / "skims")]
-    assert build_catalog(entry, tmp_path, {"inputs": "in"})._source.store == tmp_path / "in" / "skims"
+    assert build_catalog(entry, tmp_path, {"inputs_dir": "in"})._source.store == tmp_path / "in" / "skims"
     assert build_catalog(entry, tmp_path, {})._source.store == tmp_path / "inputs" / "skims"
 
 
@@ -141,7 +141,7 @@ def test_the_mtc_starter_makes_its_store_beside_the_omx_file():
 
     root = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "mtc"
     decl = ProjectDecl.load(root)
-    cat = build_catalog(decl.skims, decl.root, {"inputs": "/data"})
+    cat = build_catalog(decl.skims, decl.root, {"inputs_dir": "/data"})
     source = cat._source
     assert source.store == Path("/data/skims") and source.omx == [Path("/data/skims.omx")]
 

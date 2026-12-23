@@ -27,7 +27,7 @@ cd ..
 choicegraph run . --sample 1000
 ```
 
-The first run makes a float32 skim store from `skims.omx` in `inputs/skims/`. The data goes in `inputs/` of your project, or name its folder with `--inputs FOLDER` (`inputs:` in `local.yaml` keeps it).
+The first run makes a float32 skim store from `skims.omx` in `inputs/skims/`. The data goes in `inputs/` of your project, or name its folder with `--inputs-dir FOLDER` (`inputs_dir:` in `local.yaml` keeps it).
 
 What the run makes is in `runs/base/outputs/activitysim/` (`--name` names another run).
 

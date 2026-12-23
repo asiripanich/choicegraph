@@ -351,11 +351,11 @@ def test_a_saved_run_keeps_the_resolved_constants_and_what_each_step_read(saved)
     kept = yaml.safe_load((run / "config" / "constants.yaml").read_text())
     assert kept == yaml.safe_load(FILE.read_text())
     state = json.loads((run / "run.json").read_text())["state"]["constants"]
-    mode = state["steps"]["travel:tour_mode"]
+    mode = state["steps"]["travel.tour_mode"]
     assert sorted(mode) == ["bike_limit", "walk_limit"] and mode["walk_limit"] == Constants({"walk_limit": 3}).digest(
         "walk_limit"
     )
-    assert state["steps"]["travel:make_tours"] == {}
+    assert state["steps"]["travel.make_tours"] == {}
     assert sorted(state["declared"]) == ["driving_age", "senior_age", "youth_age"]  # read by the formulas of tables
 
 

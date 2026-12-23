@@ -245,10 +245,10 @@ def test_a_budget_that_cannot_be_read_or_that_goes_with_a_checkpoint_stops_the_c
     from choicegraph.cli import main
 
     project = city_project(tmp_path)
-    assert main(["run", str(project), "--memory", "lots"]) == 1
-    assert "memory: is GB of memory" in capsys.readouterr().out
-    assert main(["run", str(project), "--memory", "8", "--until", "tour_mode", "--out", str(tmp_path / "o")]) == 1
-    assert "--until cannot go with --memory" in capsys.readouterr().out
+    assert main(["run", str(project), "--memory", "lots"]) == 2
+    assert "memory: is GB of memory" in capsys.readouterr().err
+    assert main(["run", str(project), "--memory", "8", "--until", "tour_mode", "--out", str(tmp_path / "o")]) == 2
+    assert "--until cannot go with --memory" in capsys.readouterr().err
 
 
 def test_workers_are_blocks_at_once_in_blocks_even_when_one_piece_fits(tmp_path, monkeypatch, capsys):
@@ -328,8 +328,8 @@ def test_workers_is_a_number_or_auto(tmp_path, capsys):
     with pytest.raises(SpecError, match="at least 1"):
         parse_workers("0")
     project = city_project(tmp_path)
-    assert main(["run", str(project), "--workers", "many"]) == 1
-    assert "a number or auto" in capsys.readouterr().out
+    assert main(["run", str(project), "--workers", "many"]) == 2
+    assert "a number or auto" in capsys.readouterr().err
 
 
 def test_lint_blocks_says_what_the_budget_would_pick(tmp_path, monkeypatch, capsys):

@@ -150,7 +150,7 @@ class ModelCall:
             found = {k: v for k, v in found.items() if not k.endswith(" time windows")}
         if found:
             said = {
-                f"s:{pkg}:{i}": f"{pkg}:{s.label}"
+                f"s:{pkg}:{i}": f"{pkg}.{s.label}"
                 for pkg, d in p.declarations.packages.items()
                 for i, s in enumerate(d.steps)
             }

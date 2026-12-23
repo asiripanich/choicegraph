@@ -144,7 +144,7 @@ th = threading.Thread(target=sampler, daemon=True)
 th.start()
 
 args.out.mkdir(parents=True, exist_ok=True)
-options = {"inputs": args.data, "skims": args.skims}
+options = {"inputs_dir": args.data, "skims_dir": args.skims}
 if args.households != "all":
     options["sample"] = args.households
 for o in args.option:

@@ -37,7 +37,7 @@ inputs:
 ```
 
 The files are in the project's `inputs/` folder. Data that lies elsewhere stays there: name its folder once, in
-[local.yaml](../cli.md#local-yaml) (`inputs: ~/data/mtc`) or for one run (`--inputs ~/data/mtc`).
+[local.yaml](../cli.md#local-yaml) (`inputs_dir: ~/data/mtc`) or for one run (`--inputs-dir ~/data/mtc`).
 
 Most entries need only `file` and `rename`. All the keys:
 
@@ -108,7 +108,7 @@ def read_synthpop(world, table, above):
 ```
 
 The function gets the table as read and renamed, and returns the table to
-use, which is checked like any other. A function that reads files of its own takes an argument named `inputs`, `skims`
+use, which is checked like any other. A function that reads files of its own takes an argument named `inputs_dir`, `skims_dir`
 or `project`, and gets that folder. With no `file:`, `table` is `None` and the function
 makes the table. The project's [`data:`](../concepts/packages.md#projects) function, if it
 has one, runs after `inputs:`.

@@ -83,7 +83,7 @@ def finished(folder: str | Path) -> dict[int, Path]:
 
 
 def summary(folder: str | Path) -> dict:
-    """What `choicegraph runs` shows of the seeds as one row, in the shape of a run.json."""
+    """What `choicegraph list` shows of the seeds as one row, in the shape of a run.json."""
     meta, metas = read(folder), run_metas(folder)
     done = [m for m in metas.values() if m.get("status") == "finished"]
     first = next(iter(metas.values()), {})

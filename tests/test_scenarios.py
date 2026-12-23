@@ -165,7 +165,7 @@ def test_run_scenario_saves_to_runs_name_and_reads_back_with_its_changes(city):
     assert status(folder).stale == []
     (city / "scenarios" / "dear.csv").write_text("name,index,value\nb_cost,,-0.9\n")
     assert [s.step for s in status(folder).stale][:1] == ["tour_mode"]  # the scenario's rows are what it read
-    assert main(["runs", str(city)]) == 0
+    assert main(["list", str(city)]) == 0
 
 
 @pytest.mark.slow
@@ -211,7 +211,7 @@ def test_a_scenario_loop_starts_from_the_base_run_final_road_times(loop, capsys)
     assert passes(runs / "dear") < passes(runs / "cold") == passes(runs / "base")
     shutil.rmtree(runs / "base" / "state" / "skims")  # the base's road times went: the run says so and stops
     assert main(["run", str(loop), "--scenario", "dear", *OPT]) == 1
-    assert "run the base again, or this run with --cold" in capsys.readouterr().out
+    assert "run the base again, or this run with --cold" in capsys.readouterr().err
 
 
 def test_a_scenario_starts_cold_when_the_base_ran_otherwise(loop, capsys):
@@ -233,11 +233,11 @@ def test_several_scenarios_run_each_in_a_process(loop, capsys, monkeypatch):
     out = capsys.readouterr().out
     assert "dear: failed (exit code 3)" in out and "cheap: finished" in out and str(loop / "runs" / "cheap") in out
     ran.clear()
-    assert main(["run", str(loop), "--scenario=dear,nope"]) == 1  # a misspelt name stops them all
-    assert "has no scenarios/nope.yaml" in capsys.readouterr().out and ran == []
-    assert main(["run", str(loop), "--scenario", "dear,cheap", "--name", "x"]) == 1
-    assert "--name cannot go with several scenarios" in capsys.readouterr().out
-    assert main(["run", str(loop), "--scenario", "dear,dear"]) == 1 and ran == []
+    assert main(["run", str(loop), "--scenario=dear,nope"]) == 2  # a misspelt name stops them all
+    assert "has no scenarios/nope.yaml" in capsys.readouterr().err and ran == []
+    assert main(["run", str(loop), "--scenario", "dear,cheap", "--name", "x"]) == 2
+    assert "--name cannot go with several scenarios" in capsys.readouterr().err
+    assert main(["run", str(loop), "--scenario", "dear,dear"]) == 2 and ran == []
 
 
 @pytest.mark.slow

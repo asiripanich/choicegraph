@@ -232,23 +232,23 @@ def test_the_command_stops_before_a_step_and_carries_on_from_the_checkpoint(city
 
 
 def test_the_command_says_what_cannot_go_together(city, tmp_path, capsys):
-    assert run_cli(city, "--until", "tour_mode", "--no-save") == 1
-    assert "--no-save keeps nothing, so it cannot go with --until" in capsys.readouterr().out
-    assert run_cli("--from", tmp_path / "nowhere") == 1
-    assert "--from starts a new run" in capsys.readouterr().out
-    assert run_cli(city, "--from", tmp_path) == 1
-    assert "not both" in capsys.readouterr().out
-    assert run_cli("--from", tmp_path / "nowhere", "--no-save") == 1
-    assert "has no checkpoints" in capsys.readouterr().out
+    assert run_cli(city, "--until", "tour_mode", "--no-save") == 2
+    assert "--no-save keeps nothing, so it cannot go with --until" in capsys.readouterr().err
+    assert run_cli("--from", tmp_path / "nowhere") == 2
+    assert "--from starts a new run" in capsys.readouterr().err
+    assert run_cli(city, "--from", tmp_path) == 2
+    assert "not both" in capsys.readouterr().err
+    assert run_cli("--from", tmp_path / "nowhere", "--no-save") == 2
+    assert "has no checkpoints" in capsys.readouterr().err
     choicegraph.open(city, options={"households": 30}).run_until("tour_mode", save=tmp_path / "ck")
-    assert run_cli("--from", tmp_path / "ck", "--mode", "fractional", "--no-save") == 1
-    out = capsys.readouterr().out
+    assert run_cli("--from", tmp_path / "ck", "--mode", "fractional", "--no-save") == 2
+    out = capsys.readouterr().err
     assert "--mode cannot go with --from" in out
     coefficients = city / "packages" / "travel" / "models" / "tour_mode.csv"
     choicegraph.open(city, options={"households": 30}).run_until("accessibility", save=tmp_path / "ck2")
     coefficients.write_text(coefficients.read_text().replace("b_cost,,-0.35", "b_cost,,-0.55"))
     assert run_cli("--from", tmp_path / "ck2", "-q", "--no-save") == 1
-    assert "tour_mode.csv changed, read by travel.tour_mode" in capsys.readouterr().out
+    assert "tour_mode.csv changed, read by travel.tour_mode" in capsys.readouterr().err
 
 
 def test_a_finished_run_records_the_files_every_step_read(city, tmp_path):
@@ -259,11 +259,11 @@ def test_a_finished_run_records_the_files_every_step_read(city, tmp_path):
     project.save(tmp_path / "run")
     state = json.loads((tmp_path / "run" / "run.json").read_text())["state"]
     steps = [s.label for p in project.declarations.packages.values() for s in p.steps]
-    assert {k.split(":", 1)[1] for k in state["reads"]} == set(steps)
+    assert {k.split(".", 1)[1] for k in state["reads"]} == set(steps)
     assert any(files for files in state["reads"].values())
     assert any(name.endswith("entities.yaml") for name in state["declared"])
     plan = project.plan
-    ids = [f"{p}:{project.declarations.packages[p].steps[i].label}" for p, i in plan.steps]
+    ids = [f"{p}.{project.declarations.packages[p].steps[i].label}" for p, i in plan.steps]
     assert state["plan"] == {"steps": ids, "stages": list(plan.stages), "loops": {}}
 
 

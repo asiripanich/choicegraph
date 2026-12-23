@@ -136,20 +136,20 @@ def test_the_command_writes_checkpoints_and_resumes_after_a_step(city, tmp_path,
     opt = ["--option", "households=40", "-q"]
     assert main(["run", str(city), "--out", str(tmp_path / "run"), "--checkpoint", "all", *opt]) == 0
     assert len(folders(tmp_path / "run")) == 2
-    done = ["--from", str(tmp_path / "run"), "--resume-after", "tour_mode"]
+    done = ["--from", str(tmp_path / "run"), "--resume-after", "travel.tour_mode"]
     assert main(["run", *done, "--out", str(tmp_path / "what_if"), "-q"]) == 0
     assert "resuming city from" in capsys.readouterr().out
     whole = choicegraph.load(tmp_path / "run")
     resumed = choicegraph.load(tmp_path / "what_if")
     assert resumed.log.count() == whole.log.count() > 0
     assert main(["run", "--from", str(tmp_path / "run"), "--out", str(tmp_path / "latest"), "-q"]) == 0  # the latest
-    assert main(["run", str(city), "--checkpoint", "all", "--no-save", *opt]) == 1
-    assert "--no-save keeps nothing, so it cannot go with --checkpoint" in capsys.readouterr().out
+    assert main(["run", str(city), "--checkpoint", "all", "--no-save", *opt]) == 2
+    assert "--no-save keeps nothing, so it cannot go with --checkpoint" in capsys.readouterr().err
 
 
 def test_the_command_keeps_the_latest_checkpoint_only(city, tmp_path):
     args = ["run", str(city), "--option", "households=30", "-q", "--out", str(tmp_path / "run")]
-    assert main([*args, "--checkpoint", "make_tours,tour_mode", "--checkpoint-keep", "latest"]) == 0
+    assert main([*args, "--checkpoint", "make_tours,travel.tour_mode", "--checkpoint-keep", "latest"]) == 0
     assert [meta(f)["step"] for f in folders(tmp_path / "run")] == ["tour_mode"]
 
 

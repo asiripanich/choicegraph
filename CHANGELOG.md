@@ -47,7 +47,7 @@ First release on PyPI. Python 3.11 and newer, tested on 3.11 to 3.14.
 
 - `lint` checks a project without its data and gives the file and line of each mistake, with the nearest name.
 - `explain` says why choosers chose what they chose, for any saved run.
-- `config`, `trace`, `graph`, `status`, `runs`, `tables` and `spec show` say where a setting or a column comes from, how
+- `config`, `trace`, `graph`, `status`, `list`, `tables` and `spec show` say where a setting or a column comes from, how
   the steps depend on each other and what an edit made stale.
 - `schema` lets an editor check the YAML, and `choicegraph skills install` gives an AI agent the skills to write it.
 

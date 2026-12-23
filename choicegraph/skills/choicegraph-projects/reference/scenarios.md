@@ -68,7 +68,7 @@ $ choicegraph status dearer_driving
 says which steps an edit to the scenario made stale.
 
 The run is saved to `runs/<scenario>/` unless `--name` gives another name. Its `run.json` names the scenario,
-`choicegraph runs` lists it in the scenario column, and its `config/` keeps a copy of the scenario file and its
+`choicegraph list` shows it in the scenario column, and its `config/` keeps a copy of the scenario file and its
 CSVs, so the run reads back with the changes that made it. A step is stale when a scenario's coefficient rows for
 it change, as when its own CSV changes.
 

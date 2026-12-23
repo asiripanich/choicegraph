@@ -225,7 +225,7 @@ def test_a_run_without_the_world_and_the_choices(tmp_path, capsys):
     assert read(out, "tours").height > 0 and (out / "outputs" / "travel" / "summaries").exists()
     with pytest.raises(DataError, match="state: false"):
         choicegraph.load(out)
-    assert cli(["explain", str(out), "tour_mode"]) == 1
+    assert cli(["explain", str(out), "tour_mode"]) == 2
     assert "state: false" in capsys.readouterr().err
 
 

@@ -19,7 +19,7 @@ output tables number them.
 
 ```
 activitysim create -e prototype_mwcog -d /tmp/asim
-choicegraph run choicegraph/extensions/activitysim/projects/mwcog --inputs /tmp/asim/prototype_mwcog/data \
+choicegraph run choicegraph/extensions/activitysim/projects/mwcog --inputs-dir /tmp/asim/prototype_mwcog/data \
   --option workplaces=<persons table of an ActivitySim run's workplace_location checkpoint>
 ```
 

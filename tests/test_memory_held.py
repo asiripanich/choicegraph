@@ -55,7 +55,9 @@ def test_memory_held_per_household_is_under_its_ceiling(tmp_path):
             "set CHOICEGRAPH_BENCH_DATA to the folder holding prototype_mtc/ (activitysim create -e prototype_mtc)"
         )
     measure = _load_measure()
-    project = measure.make_project(MTC, tmp_path / "run", {"inputs": str(mtc_data), "skims": str(tmp_path / "skims")})
+    project = measure.make_project(
+        MTC, tmp_path / "run", {"inputs_dir": str(mtc_data), "skims_dir": str(tmp_path / "skims")}
+    )
     project.log._stream_to(str(tmp_path / "log"))
     project.simulate(mode="micro")
     households = project.view("households").height
