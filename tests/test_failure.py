@@ -152,7 +152,7 @@ def in_blocks(city):
 def test_a_run_in_blocks_names_the_block_and_the_step(city, capsys, line, why):
     n = break_step(in_blocks(city), "make_tours", line)
     assert main(["run", str(city), "--blocks", "2", *OPT]) == 1
-    out = capsys.readouterr().out
+    out = capsys.readouterr().err
     said = out[out.index("FAILED") :].splitlines()
     assert said[0] == "FAILED in block 1, step 1 of 2: travel.make_tours" and f"  {why}" in said
     assert (f"steps.py, line {n}, in make_tours" in out) == ("KeyError" in why)
@@ -165,7 +165,7 @@ def test_a_loop_in_blocks_names_the_pass(tmp_path, capsys):
     loop = copy_loop(tmp_path / "loop")
     break_step(loop, "assign", '{}["zone"]')
     assert main(["run", str(loop), "--blocks", "2", *OPT]) == 1
-    assert "FAILED in pass 1, once, step 4 of 4: travel.assign\n" in capsys.readouterr().out
+    assert "FAILED in pass 1, once, step 4 of 4: travel.assign\n" in capsys.readouterr().err
     log = (loop / "runs" / "base" / "run.log").read_text()
     for place, step in (("before the loop", "make_tours"), ("pass 1, block 2", "tour_mode")):
         assert re.search(rf"^{place} \|.* {step} ", log, re.M), place
