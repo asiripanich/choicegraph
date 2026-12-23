@@ -804,8 +804,10 @@ The `noise` column of `outputs/<package>/targets/` says for one run how large th
 <details>
 <summary>The other limitations</summary>
 
-- **Day pattern cannot be fitted yet.** `cdap` is run by `activitysim.cdap`, whose coefficients a calibration
-  cannot shift; lint says so.
+- **Day pattern is fitted from each member's own probabilities.** A household's members choose their patterns
+  together; a summary of the members' own patterns (`share_of: cdap_activity`, by person type) is worked out
+  from what the household's choice gives each member. A summary that reads two members' patterns at once
+  (households where everyone stays home) cannot be.
 - **Tours made from a frequency choice are made again for each alternative.** Tours per person
   (`value: num_non_mand`, a count of the person's tours) and tours by purpose (`from: tours, share_of:
   tour_type`) are worked out from the frequency model's probabilities: for each alternative, the tours it makes

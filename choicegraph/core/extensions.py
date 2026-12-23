@@ -171,7 +171,12 @@ class Kind:
     rows go to, their link to the choosers, the columns the step gives them and a frame of the rows it can make
     (or None), and `remake(step, model, choosers,
     options, labels)` adds the rows the step makes for these chooser rows at these choices (as `run` logs them),
-    random extras drawn as the run draws them, and returns their keys."""
+    random extras drawn as the run draws them, and returns their keys.
+
+    A kind whose choosers choose together (the members of a household) may give each chooser's own probabilities,
+    so that a calibration can work out a summary of the choosers' own choices: `marginals(step, model, compiled)`
+    returns (the choosers' keys, their probability of each alternative, the alternatives). Its compiled model then
+    says which coefficients it reads: `coefficient_table`, `coefficients_path`, `models()` and `with_rows`."""
 
     run: Callable[..., Any]
     writes: Touches | None = None
@@ -182,6 +187,7 @@ class Kind:
     meets: Meets | None = None
     made: Callable[..., tuple[str, str, set[str], Any]] | None = None
     remake: Callable[..., Any] | None = None
+    marginals: Callable[..., tuple[Any, Any, list[str]]] | None = None
 
     def __post_init__(self) -> None:
         if self.meets is None:

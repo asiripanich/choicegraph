@@ -25,15 +25,43 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.extend import Kind, SpecError, never
+from choicegraph.extend import Kind, SpecError, never, row_chunks
 
-from .joint import run_joint
+from .joint import _member_bytes, run_joint
 
 _KEYS = {"workers", "children"}
 OPTION_COLUMN = "has_joint_tour"  # ActivitySim's households column for the J pick
 
 
 def cdap(step, model, compiled):
+    members, data = _ranked(step, model)
+    result = run_joint(model, compiled, data, members, streams=step.project.streams, kind=step.mode)
+    if model.spec.option is not None:
+        _store_option(step, model, result.groups, f"{model.name} (kind activitysim.cdap)")
+    return result
+
+
+def marginals(step, model, compiled) -> tuple[np.ndarray, np.ndarray, list[str]]:
+    """(each member's key, its probability of each alternative, the alternatives): what the household's joint
+    choice gives each member, the members ranked as the step ranks them. A calibration works out a summary of the
+    members' own choices from these (core.calibrate); nothing is drawn or written."""
+    members, data = _ranked(step, model)
+    sp = model.spec
+    members = members.filter(pl.col(sp.group).is_not_null())
+    parts = [
+        compiled.bind(data, part).member_probabilities()
+        for part in row_chunks(members.sort(sp.group), _member_bytes(compiled), together=sp.group)
+    ]
+    labels = list(sp.member_alternatives)
+    if not parts:
+        return np.empty(0, np.int64), np.empty((0, len(labels))), labels
+    got = pl.concat(parts)
+    return got[sp.member].to_numpy().astype(np.int64), got.select(labels).to_numpy().astype(float), labels
+
+
+def _ranked(step, model):
+    """(the members, ranked into the column order: names, as ActivitySim's assign_cdap_rank does; the data
+    context they compute utilities in)."""
     where = f"{model.name} (kind activitysim.cdap)"
     opts = step.step.options.get("with") or {}
     if set(opts) != _KEYS:
@@ -63,11 +91,7 @@ def cdap(step, model, compiled):
         sp.max_members,
     )
     members = members.with_columns(pl.Series(sp.order, rank))
-    data = step.snapshot.context(model.choosers, choosers=members, table=step.table)
-    result = run_joint(model, compiled, data, members, streams=step.project.streams, kind=step.mode)
-    if sp.option is not None:
-        _store_option(step, model, result.groups, where)
-    return result
+    return members, step.snapshot.context(model.choosers, choosers=members, table=step.table)
 
 
 def _store_option(step, model, groups, where: str) -> None:
@@ -99,7 +123,7 @@ def reads(model, options) -> list[str]:
     return [f"{model.choosers}.{c}" for c in (sp.group, sp.member_type, "age")]
 
 
-KIND = Kind(run=cdap, writes=writes, reads=reads, meets=never)
+KIND = Kind(run=cdap, writes=writes, reads=reads, meets=never, marginals=marginals)
 
 
 def cdap_rank(group, ptype, age, u, workers, children, max_members: int) -> np.ndarray:

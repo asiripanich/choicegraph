@@ -1168,9 +1168,7 @@ def test_a_targets_count_or_sum_is_scaled_by_a_samples_share_and_a_share_is_not(
 
 
 @pytest.mark.slow
-def test_lint_on_the_mtc_slice_fits_other_tour_frequency_and_time_of_day_and_names_why_day_pattern_cannot_be(
-    tmp_path, capsys
-):
+def test_lint_on_the_mtc_slice_fits_other_tour_frequency_time_of_day_and_day_pattern(tmp_path, capsys):
     from mtcdata import copy_slice, copy_starter
 
     root, data = copy_starter(tmp_path / "mtc"), copy_slice(tmp_path / "data")
@@ -1202,7 +1200,7 @@ def test_lint_on_the_mtc_slice_fits_other_tour_frequency_and_time_of_day_and_nam
     code, out = lint(
         "{from: persons, share_of: cdap_activity}", "cdap_activity,target\nM,0.5\nN,0.3\nH,0.2\n", "{cdap: '*'}"
     )
-    assert code == 1 and "cdap is run by activitysim.cdap, which a calibration cannot shift yet" in out
+    assert code == 0 and "worked out from the probabilities of cdap" in out  # each member's own, of the household's
 
 
 # ------------------------------------------------------------------ models that choose in rounds
@@ -1291,3 +1289,52 @@ def test_summaries_of_the_rows_a_frequency_makes_are_worked_out_from_its_probabi
         work / 4,
     )
     assert cg.view("tours").equals(before)
+
+
+# ------------------------------------------------------------------ choosers who choose together
+def test_a_day_pattern_chosen_together_is_fitted_from_each_members_own_probabilities(tmp_path, capsys):
+    from test_ext_activitysim_cdap import CDAP, DATA, ENTITIES, INDIV
+
+    pkg = tmp_path / "packages" / "travel"
+    (pkg / "models").mkdir(parents=True)
+    (tmp_path / "project.yaml").write_text("seed: 2\ndata: data.py:build\nrun: [travel]\n")
+    (tmp_path / "data.py").write_text(DATA)
+    (pkg / "entities.yaml").write_text(ENTITIES)
+    (pkg / "package.yaml").write_text(
+        "package: travel\nsteps:\n  - model: models/cdap.yaml\n    kind: activitysim.cdap\n"
+        "    with: {workers: [1, 2], children: [6, 7, 8]}\n    as: cdap_activity\n"
+    )
+    (pkg / "models" / "cdap.yaml").write_text(CDAP)
+    (pkg / "models" / "cdap_indiv.yaml").write_text(INDIV)
+    (pkg / "models" / "cdap.csv").write_text("name,index,value\nb_m,,1.5\nasc_n,,-0.3\ncoef_H_11,,4.0\n")
+    folder = tmp_path / "calibrations" / "days"
+    folder.mkdir(parents=True)
+    (folder / "t.csv").write_text("cdap_activity,target\nM,0.4\nN,0.3\nH,0.3\n")
+    (folder / "calibration.yaml").write_text(
+        "targets:\n  days: {summary: {from: persons, share_of: cdap_activity}, file: t.csv, tolerance: 0.002}\n"
+        "parameters:\n- {rows: {cdap: asc_n}, name: non-mandatory}\n- {rows: {cdap: coef_H_11}, name: home together}\n"
+    )
+    assert main(["lint", str(tmp_path), "--calibration", "days"]) == 0
+    assert "worked out from the probabilities of cdap" in capsys.readouterr().out
+    decl = ProjectDecl.load(tmp_path)
+    cal = calibration.read(decl.chain, "days")
+    project = Project(decl, None, "first", run_dir=tmp_path / "first")
+    at = calibrate.plan(project, cal)
+    first = calibrate.Pass(project, at, np.zeros(2))
+    call = first.calls["cdap"]
+    p = calibrate._bound(call).probabilities()
+    assert p.shape == (5, 3) and np.allclose(p.sum(axis=1), 1)
+    # a household's members' own probabilities: the shares are their sums, and both shifts reach them, the
+    # member model's constant and the interaction of two workers at home
+    shares = first.tables(np.zeros(2))["days"].sort("cdap_activity")
+    assert np.allclose(shares["count"], p.sum(axis=0)[[2, 0, 1]])
+    moved = [first.tables(np.array(x))["days"].sort("cdap_activity")["share"] for x in ([0.5, 0], [0, 1.0])]
+    assert not np.allclose(moved[0], shares["share"]) and not np.allclose(moved[1], shares["share"])
+    # targets the shifts give, found again
+    truth = np.array([0.4, -0.8])
+    target = first.tables(truth)["days"].select("cdap_activity", pl.col("share").round(6).alias("target"))
+    target.write_csv(folder / "t.csv")
+    assert main(["calibrate", "days", str(tmp_path)]) == 0
+    shifts = pl.read_csv(tmp_path / "runs" / "days" / "calibration" / "shifts.csv")
+    assert np.abs(shifts["value"].to_numpy() - truth).max() < 0.05
+    assert set(yaml.safe_load((tmp_path / "scenarios" / "days.yaml").read_text())["coefficients"]) == {"cdap"}

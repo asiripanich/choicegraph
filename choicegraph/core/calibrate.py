@@ -35,6 +35,7 @@ import ast
 import codecs
 import csv
 import difflib
+import functools
 import gc
 import io
 import shutil
@@ -188,6 +189,23 @@ def drivers(project: Any, wanted: dict[str, Summary]) -> tuple[dict[str, list[Dr
         kind = options.get("kind")
         hook = find_kind(kind) if kind is not None else None
         makes = hook is not None and hook.made is not None and hook.remake is not None  # rows from its choice
+        if hook is not None and hook.marginals is not None and column:  # choosers who choose together (_Together)
+            for name, s in wanted.items():
+                if s.table == model.choosers and (model.choosers, column) in reads[name]:
+                    out[name].append(
+                        Driver(
+                            step.label,
+                            pkg.name,
+                            pkg.steps.index(step),
+                            position,
+                            model.choosers,
+                            column,
+                            False,
+                            label,
+                            False,
+                        )
+                    )
+            continue
         if not isinstance(model, ChoiceModel) or not (column or model.sequence is not None or makes):
             continue
         why = None
@@ -543,7 +561,7 @@ def _write(project: "Project", driver: Driver, call: "ModelCall", at: np.ndarray
         return
     if not driver.column:  # a kind that keeps its choice only in the rows it makes (_Maker)
         return
-    if bound.drawn is None and not call.spec.alternatives_from and not driver.link:
+    if bound.drawn is None and not getattr(call.spec, "alternatives_from", None) and not driver.link:
         values = choice_column(ids, np.full(at.size, j), [str(a) for a in bound.alt_names], "value")
     else:
         values = pl.DataFrame({"key": ids, "value": np.asarray(bound._ids_at(at, np.full(at.size, j)))})
@@ -563,6 +581,63 @@ def _alternatives(project: "Project", call: "ModelCall", columns: tuple[str, ...
     entity = project.declarations.entities[name]
     have = project.view(name, derived=set(columns) & set(entity.derived), columns=frozenset({*columns, entity.key}))
     return have.select(pl.col(entity.key).alias("__alt"), *columns)
+
+
+def _together(project: "Project", d: Driver) -> bool:
+    """Whether the driver's choosers choose together, through a kind that gives each its own probabilities."""
+    from .extensions import find_kind
+
+    kind = project.step(d.name)[1].options.get("kind")
+    return kind is not None and find_kind(kind).marginals is not None
+
+
+class _Together:
+    """The call of a model whose choosers choose together (CDAP's household members), as a calibration reads it: each
+    chooser's own probabilities of the alternatives (Kind.marginals), worked out on the tables as they stand."""
+
+    _replayed = False
+
+    def __init__(self, project: "Project", d: Driver, compiled: Any = None):
+        from .extensions import find_kind
+        from .step_context import StepContext
+
+        self.project = project
+        self.package, step = project.step(d.name)
+        assert isinstance(step, ModelStep)
+        self.step = step
+        model, own = project.compiled(step)
+        self.spec, self.compiled = model, own if compiled is None else compiled
+        marginals = find_kind(self.step.options["kind"]).marginals
+        assert marginals is not None
+        self._marginals = marginals
+        self._ctx = StepContext(project, self.package, self.step, "micro")
+
+    @property
+    def _prepared(self) -> None:  # the tables are read when the probabilities are asked for
+        return None
+
+    @functools.cached_property
+    def _bound(self) -> "_Marginals":
+        keys, p, labels = self._marginals(self._ctx, self.spec, self.compiled)
+        return _Marginals(keys, p, labels)
+
+    def _again(self, new: Any, changed: Any) -> "_Together":
+        out = _Together.__new__(_Together)
+        out.__dict__.update({k: v for k, v in self.__dict__.items() if k != "_bound"})
+        out.compiled = new
+        return out
+
+
+class _Marginals:
+    """Each chooser's own probabilities, read as a bound model (ids, J, probabilities, alt_names)."""
+
+    drawn = None
+
+    def __init__(self, ids: np.ndarray, p: np.ndarray, labels: list[str]):
+        self.ids, self._p, self.alt_names, self.J = ids, p, labels, len(labels)
+
+    def probabilities(self) -> np.ndarray:
+        return self._p
 
 
 def _bound(call: "ModelCall") -> Any:
@@ -842,6 +917,9 @@ def plan(project: Any, cal: Calibration) -> Plan:
         if isinstance(compiled, CompiledModel) and compiled.spec.coefficients:
             tables[model] = compiled.coefficients
             files[model] = project.own_file(compiled.spec.coefficients)
+        elif getattr(compiled, "coefficients_path", None):  # a kind's own model that says which cells it reads
+            tables[model] = compiled.coefficient_table
+            files[model] = project.own_file(compiled.coefficients_path)
         elif "kind" in steps[model][2].options:
             raise SpecError(
                 f"{cal.label}: parameters: {model} is run by {steps[model][2].options['kind']}, which a calibration "
@@ -903,6 +981,8 @@ def plan(project: Any, cal: Calibration) -> Plan:
                 f"{cal.label}: targets.{m.name}: follows {', '.join(early)}, which no shift reaches: the first step "
                 f"that reads a changed file is {readers[0][1]}, later in the run"
             )
+        # a model before the first step a shift reaches chooses in every pass as the run drew: it answers no shift
+        found_drivers[m.name] = [d for d in found_drivers[m.name] if d.position >= start]
     known = {name for pkg in project.declarations.packages.values() for name in pkg.summaries}
     for name in cal.watch:
         if name not in known:
@@ -1298,7 +1378,8 @@ class Pass:
                 moved = np.where(reach, x, self.x)
                 rows = self.plan.rows_by_file(moved, every=True)
                 new = _with_rows(self.project, call.compiled, rows)
-                changed = coef_edit.changed_names(call.compiled.coefficients, new.coefficients)
+                together = isinstance(call, _Together)  # its compiled model is computed afresh whole
+                changed = set() if together else coef_edit.changed_names(call.compiled.coefficients, new.coefficients)
                 kept[key] = _bound(call._again(new, changed)).probabilities()
                 self.evaluations += 1
                 while len(kept) > KEPT:
@@ -1357,7 +1438,11 @@ def _walk(
     for d in listed:
         pkg = project.declarations.packages[d.package]
         project.run_until_at(pkg, d.index)
-        call = project.model(d.name, sample="run" if d.destination else None, shadow="run" if d.prices else None)
+        call: Any = (
+            _Together(project, d)
+            if _together(project, d)
+            else project.model(d.name, sample="run" if d.destination else None, shadow="run" if d.prices else None)
+        )
         if not call._replayed:  # rounds are run again once the step has logged its choices (core.replay)
             call._prepared  # noqa: B018  the rows and tables, read now
         before = _keys(project, d.makes) if d.makes is not None else None

@@ -160,15 +160,28 @@ def with_rows(project: Project, compiled, rows: dict[Path, tuple[str, pl.DataFra
     file (`Project.own_file`). The model a destination model draws its sample with keeps its coefficients: the call's
     sample of zones stays the one it has, with the correction for how it was drawn, so that the same zones are compared
     at every value."""
-    if not rows or not isinstance(compiled, CompiledModel):
+    if not rows:
         return compiled
-    from ..coef_edit import override
+    if not isinstance(compiled, CompiledModel):  # a kind's own model that says how (Kind.marginals)
+        change = getattr(compiled, "with_rows", None)
+        if change is None:
+            return compiled
+
+        def file_rows(path):
+            hit = rows.get(project.own_file(path))
+            return None if hit is None else hit[1]
+
+        return change(lambda part: with_rows(project, part, rows), file_rows)
+    from ..coef_edit import override, reads_of
 
     subs = {
         name: sub if name == SAMPLE_KEY else with_rows(project, sub, rows) for name, sub in compiled.submodels.items()
     }
     moved = any(subs[name] is not sub for name, sub in compiled.submodels.items())
     hit = rows.get(project.own_file(compiled.spec.coefficients)) if compiled.spec.coefficients else None
+    if hit is not None:  # the rows of coefficients it reads: a file read by several models has some it does not
+        mine = hit[1].filter(pl.col("name").is_in(list(reads_of(compiled.declared or compiled.spec))))
+        hit = (hit[0], mine) if mine.height else None
     if hit is None and not moved:
         return compiled
     table = compiled.coefficients if hit is None else override(compiled, hit[1])
@@ -497,6 +510,8 @@ class Project:
                 if c.spec.coefficients:
                     out[self.own_file(c.spec.coefficients)] = None
                 todo += list(c.submodels.values())
+            elif hasattr(c, "models"):  # a kind's own model that says which it reads (Kind.marginals)
+                todo += list(c.models())
         return list(out)
 
     def models(self):
