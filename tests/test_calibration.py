@@ -1654,6 +1654,35 @@ def test_an_interrupted_calibration_puts_the_last_result_back(city, capsys, monk
     assert (city / "runs" / "modes" / "calibration" / "cells.csv").read_bytes() == cells
 
 
+def test_the_same_calibration_started_again_while_it_runs_is_refused_and_changes_nothing(city, capsys):
+    """A second terminal: the run being written, and the last result it set aside, are left as they are."""
+    import subprocess
+    import sys
+
+    assert main(["calibrate", "modes", str(city), *OPT, "--passes", "2"]) == 0
+    run = city / "runs" / "modes"
+    meta = json.loads((run / "run.json").read_text())
+    other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
+    try:
+        (run / "run.json").write_text(json.dumps({**meta, "status": "running", "pid": other.pid}))
+        before = {p.relative_to(city): p.read_bytes() for p in city.rglob("*") if p.is_file()}
+        capsys.readouterr()
+        assert main(["calibrate", "modes", str(city), *OPT, "--passes", "2"]) == 1
+        assert "is being written by a run that is still going" in capsys.readouterr().out
+        assert {p.relative_to(city): p.read_bytes() for p in city.rglob("*") if p.is_file()} == before
+        # between setting the last result aside and writing its run.json: its folder says whose it is
+        (run / "run.json").write_text(json.dumps(meta))
+        aside = city / "runs" / ".modes.previous"
+        aside.mkdir()
+        (aside / "pid").write_text(str(other.pid))
+        assert main(["calibrate", "modes", str(city), *OPT, "--passes", "2"]) == 1
+        assert f"calibration modes is running in another process ({other.pid})" in capsys.readouterr().out
+        assert (aside / "pid").is_file() and (run / "calibration" / "cells.csv").is_file()
+    finally:
+        other.kill()
+        other.wait()
+
+
 def test_a_summarys_link_path_from_its_own_row_is_not_read_of_other_rows():
     """tours by destination county (destination.county_id) reads the tour's own destination: a model that chooses
     it is worked out row by row."""

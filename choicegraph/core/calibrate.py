@@ -38,6 +38,7 @@ import difflib
 import functools
 import gc
 import io
+import os
 import shutil
 import time
 from collections.abc import Callable, Collection
@@ -2350,7 +2351,18 @@ class Previous:
         import yaml
 
         out = cls(root, name, run_folder)
-        if out.folder.is_dir():  # a run killed before it could put the last result back (kill -9): put it back now
+        runs.refuse_running(out.run)  # the same calibration, still going in another process: leave it be
+        if out.folder.is_dir():
+            try:
+                pid = int((out.folder / "pid").read_text())
+            except (OSError, ValueError):
+                pid = None
+            if pid is not None and pid != os.getpid() and runs.alive(pid):  # going, between keep and its run.json
+                raise SpecError(
+                    f"calibration {name} is running in another process ({pid}); wait for it, or give this "
+                    "calibration another name"
+                )
+            # a run killed before it could put the last result back (kill -9): put it back now
             left = out.folder / "scenarios"
             out.files = sorted(f.name for f in left.iterdir()) if left.is_dir() else []
             out.recovered = bool(out.files) or (out.folder / "run").is_dir()
@@ -2358,9 +2370,10 @@ class Previous:
             out.files = []
         scenario = calibration.scenario_file(root, name)
         has_run = (out.run / runs.CALIBRATION / "cells.csv").is_file()
+        out.folder.mkdir(parents=True)
+        (out.folder / "pid").write_text(str(os.getpid()))  # whose it is, while this calibration runs
         if not has_run and not calibration.ours(scenario):
             return out
-        out.folder.mkdir(parents=True)
         out.kept = True
         if calibration.ours(scenario):
             named = ((yaml.safe_load(scenario.read_text()) or {}).get("coefficients") or {}).values()

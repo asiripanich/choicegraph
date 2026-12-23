@@ -403,6 +403,24 @@ def _unite_summaries(decl, name: str, folder: Path) -> None:
 CALIBRATION = "calibration"  # what a calibration did (core.calibrate), kept when its scenario is run again
 
 
+def refuse_running(folder: Path, marker: str | None = None) -> dict:
+    """What the saved run in `folder` says of itself ({} when nothing), refused (SpecError) when a process that is
+    still alive is writing it."""
+    marker = marker or next((m for m in MARKERS if (Path(folder) / m).exists()), None)
+    if marker is None:
+        return {}
+    try:
+        meta = json.loads((Path(folder) / marker).read_text())
+    except (OSError, ValueError):
+        meta = {}
+    if meta.get("status") == "running" and isinstance(meta.get("pid"), int) and alive(meta["pid"]):
+        raise SpecError(
+            f"{folder} is being written by a run that is still going (process {meta['pid']}); "
+            "wait for it, or give this run another --name"
+        )
+    return meta
+
+
 def prepare(folder: str | Path, *, protect: tuple[Path, ...] = ()) -> str | None:
     """Make `folder` ready for a run to be written into it. A folder that does not exist, or is empty,
     is left as it is. A folder that holds a run.json (or seeds.json) is a run: it is cleared, and
@@ -424,15 +442,7 @@ def prepare(folder: str | Path, *, protect: tuple[Path, ...] = ()) -> str | None
             f"{folder} already holds files that are not a saved run (no run.json), so it is not cleared: "
             "give another --name or --out, or remove it"
         )
-    try:
-        meta = json.loads((folder / marker).read_text())
-    except (OSError, ValueError):
-        meta = {}
-    if meta.get("status") == "running" and isinstance(meta.get("pid"), int) and alive(meta["pid"]):
-        raise SpecError(
-            f"{folder} is being written by a run that is still going (process {meta['pid']}); "
-            "wait for it, or give this run another --name"
-        )
+    meta = refuse_running(folder, marker)
     here = folder.resolve()
     for p in protect:
         if p.resolve() == here or here in p.resolve().parents:

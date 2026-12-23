@@ -359,7 +359,11 @@ def cmd_calibrate(args) -> int:
         return 1
     saved = Saved(RunRequest(project=args.project, name=name, flow=cal.flow, options=options), decl)
     # the last result stays until this one is done: put back if this run is stopped or fails
-    previous = calibrate.Previous.keep(decl.root, cal.name, runs.run_folder(decl.root, name))
+    try:
+        previous = calibrate.Previous.keep(decl.root, cal.name, runs.run_folder(decl.root, name))
+    except SpecError as exc:
+        print(f"stopped: {exc}")
+        return 1
     if previous.recovered:
         print(f"the last result of calibration {cal.name}, left aside by a run that was killed, was put back first")
     try:
