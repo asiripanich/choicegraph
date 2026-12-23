@@ -17,15 +17,15 @@ model you trust before relying on them. [More](status.md#about-this-project).
 
 ## Faster than ActivitySim, in less memory
 
-In the v0.1.0 benchmark choicegraph ran 2.5 to 6 times faster than ActivitySim 1.6.0 with
-sharrow, with a half to a sixth of its peak memory. The whole MTC region (2.9 million
-households) ran in **7 minutes on 8 cores**, against 2 hours for ActivitySim 1.6.0 (which could
+In the v0.1.0 benchmark choicegraph ran 3 to 7 times faster than ActivitySim 1.6.0 with
+sharrow, with a half to a fifth of its peak memory on the smaller tests. The whole MTC region (2.9 million
+households) ran in **6 minutes on 8 cores**, against 2 hours for ActivitySim 1.6.0 (which could
 not run it in one go) and the 2.7 hours ActivitySim publishes for its own
 full-region run ([its benchmark page](https://activitysim.github.io/activitysim/v1.6.0/users-guide/example_performance.html)).
-Our figures were measured on 17 and 18 December 2026, before the last changes in 0.1.0.
+Our figures were measured on 23 December 2026 (ActivitySim's on 17 and 18 December).
 
 ```{image} _static/performance/v010-region-vs.svg
-:alt: Whole MTC region on 8 cores. choicegraph 7 minutes with shadow pricing on, against ActivitySim's published 160.6 minutes (a pre-release of 1.3, a different machine). With shadow pricing off, choicegraph 6.4 minutes against ActivitySim 1.6 at 2 hours, run in ten slices.
+:alt: Whole MTC region on 8 cores. choicegraph 6.3 minutes with shadow pricing on, against ActivitySim's published 160.6 minutes (a pre-release of 1.3, a different machine). With shadow pricing off, choicegraph 6.5 minutes against ActivitySim 1.6 at 2 hours, run in ten slices.
 :width: 100%
 ```
 
@@ -33,9 +33,9 @@ The two runs we made, side by side (whole region, 2,875,192 households, 8 cores,
 
 | | choicegraph | ActivitySim 1.6 |
 | --- | --- | --- |
-| Time | **6.4 min**, all households in one run | **2 hours**, ten runs of a tenth each, one after another |
-| Memory of its own processes | 15.5 to 16.0 GB | 16.0 to 17.6 GB per run (a tenth of the households) |
-| Peak with skim files and file cache | 21.1 to 24.7 GB | 18.1 to 18.9 GB per run |
+| Time | **6.5 min**, all households in one run | **2 hours**, ten runs of a tenth each, one after another |
+| Memory of its own processes | 19.1 to 20.7 GB | 16.0 to 17.6 GB per run (a tenth of the households) |
+| Peak with skim files and file cache | 26.2 to 27.9 GB | 18.1 to 18.9 GB per run |
 
 [ActivitySim's published figure](https://activitysim.github.io/activitysim/v1.6.0/users-guide/example_performance.html) (still on the page in its 1.6.0 documentation) is from a
 pre-release of ActivitySim 1.3 (spring 2024) on a 24-core server with 500 GB of memory, so it is a rough guide, not a like-for-like run. [The numbers, the memory charts and how they were

@@ -1,8 +1,8 @@
 # Status
 
 In v0.1.0 every ActivitySim 1.6 model of prototype_mtc runs, matches ActivitySim
-statistically, and runs 2.5 to 6 times faster. The models alone have run on the whole MTC
-region (2.9 million households) in 7 minutes on 8 cores, and inside 12 GB when run in blocks. Several scenarios
+statistically, and runs 3 to 7 times faster. The models alone have run on the whole MTC
+region (2.9 million households) in 6 minutes on 8 cores, and inside 12 GB when run in blocks. Several scenarios
 run side by side on one machine when they fit in memory. What is left before the platform meets its goal is the whole
 region with the road assignment loop.
 
@@ -36,13 +36,12 @@ region with the road assignment loop.
 On prototype_mtc's 5,000 households, one thread: see [Performance](performance.md) for
 time and memory against ActivitySim and sharrow, and how they were measured.
 
-The v0.1.0 benchmark (an Apple M3 Pro in Docker, 8 cores, 32 GB limit, measured on 17 and 18 December 2026, before the
-last changes in 0.1.0): the whole MTC region
-(1,454 zones, 2,875,192 households, shadow pricing on) runs in 33 min on 1 core (19.3 GB peak with
-skim files) and 7 min on 8 cores (24 GB). On 100,000 households choicegraph is 6 times faster than
-ActivitySim with sharrow on 1 core (72 s against 437 s) and 5.3 times on 4 cores; on SANDAG's
-50,000 households it is 2.5 times faster. On the whole region with shadow pricing off, 8 cores, it takes 6.4 min
-against ActivitySim's 2 hours (which had to run in ten slices; about 19 times faster). [Performance](performance.md#v0-1-0-benchmark) has the
+The v0.1.0 benchmark (an Apple M3 Pro in Docker, 8 cores, 32 GB limit; choicegraph measured on 23 December 2026 at commit `bd2cfa4d`, ActivitySim on 17 and 18 December): the whole MTC region
+(1,454 zones, 2,875,192 households, shadow pricing on) runs in 31 min on 1 core (19.4 GB peak with
+skim files) and 6.3 min on 8 cores (25 GB). On 100,000 households choicegraph is 6.7 times faster than
+ActivitySim with sharrow on 1 core (65 s against 437 s) and 6.9 times on 4 cores; on SANDAG's
+50,000 households it is 3.1 times faster. On the whole region with shadow pricing off, 8 cores, it takes 6.5 min
+against ActivitySim's 2 hours (which had to run in ten slices; about 18 times faster). [Performance](performance.md#v0-1-0-benchmark) has the
 table and what was found.
 
 The choices are the same however the run is split. `benchmarks/memory/` measures what a

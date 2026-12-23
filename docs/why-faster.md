@@ -13,18 +13,17 @@ two costs. The figures below are all from runs at that scale.
 
 | Run (v0.1.0 benchmark) | choicegraph | ActivitySim | choicegraph is |
 | --- | --- | --- | --- |
-| MTC, 100,000 households, 1 core | 72 s, 4.9 GB | 437 s, 13.6 GB | 6 times faster |
-| MTC, 100,000 households, 4 cores | 42 s, 7.3 GB | 222 s, 14.3 GB | 5.3 times faster |
-| SANDAG ABM3, 50,000 households, 1 core | 151 s, 2.0 GB | 375 s, 11.8 GB | 2.5 times faster, 6 times less memory |
-| MTC whole region, 2.9 million households, 8 cores, no shadow pricing | 6.4 min, 21 to 25 GB | 2 hours, in ten runs of a tenth, 18 to 19 GB each | 19 times faster, 9 times less CPU time |
-| MTC whole region, 1 core, shadow pricing on | 33 min, 19.3 GB | not run | |
-| MTC whole region, 8 cores, shadow pricing on | 7 min, 24 GB | not run | |
+| MTC, 100,000 households, 1 core | 65 s, 5.1 GB | 437 s, 13.6 GB | 6.7 times faster |
+| MTC, 100,000 households, 4 cores | 32 s, 7.1 GB | 222 s, 14.3 GB | 6.9 times faster |
+| SANDAG ABM3, 50,000 households, 1 core | 122 s, 2.5 GB | 375 s, 11.8 GB | 3.1 times faster, 5 times less memory |
+| MTC whole region, 2.9 million households, 8 cores, no shadow pricing | 6.5 min, 26 to 28 GB | 2 hours, in ten runs of a tenth, 18 to 19 GB each | 18 times faster, 9 times less CPU time |
+| MTC whole region, 1 core, shadow pricing on | 31 min, 19.4 GB | not run | |
+| MTC whole region, 8 cores, shadow pricing on | 6.3 min, 25 GB | not run | |
 
 Times are the middle of three runs and memory is the peak of the whole run, including the
 skim files. Everything ran on one Apple M3 Pro in Docker (8 cores, 31 GB, a 32 GB limit for
-every run), choicegraph at commit `6069dc1` and ActivitySim 1.6.0 with sharrow, one run at a
-time, and both tools got the same households, models and cores. The runs are from 17 and 18 December 2026, before the last changes
-in 0.1.0.
+every run), choicegraph at commit `bd2cfa4d` and ActivitySim 1.6.0 with sharrow, one run at a
+time, and both tools got the same households, models and cores. choicegraph ran on 23 December 2026, on mains power with Low Power Mode off, and ActivitySim on 17 and 18 December 2026.
 
 The whole-region ActivitySim run could not be done in one go (location choice alone held 23.6 GB at a
 fifth of the households), so ActivitySim ran ten slices one after another on 8 threads, and its peak memory is per
@@ -190,8 +189,8 @@ out on one core and on eight:
 
 | how it ran | time | peak memory (with skim files) |
 | --- | --- | --- |
-| 1 core | 33 min | 19.3 GB (12.7 GB of its own) |
-| 8 cores | 7 min | 24 GB (15 to 16.3 GB of its own) |
+| 1 core | 31 min | 19.1 to 19.4 GB (12.7 to 14.3 GB of its own) |
+| 8 cores | 6.3 min | 25.4 to 25.9 GB (18.8 to 19.3 GB of its own) |
 
 Both ran inside the 32 GB limit. The extra memory is the cost of the extra cores: every block
 alive at once holds its own households. An earlier measurement on an 11-core Mac (before the
