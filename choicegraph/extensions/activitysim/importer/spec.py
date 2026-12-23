@@ -85,6 +85,11 @@ class Imported:
         default_factory=list
     )  # (label, alternative, coefficient, segments or None): -999 made availability
     rows: int = 0
+    header: str = ""  # a comment above the spec: the file it comes from
+
+    def text(self) -> str:
+        """The spec as its YAML file has it."""
+        return (f"# {self.header}\n" if self.header else "") + dump_yaml(self.yaml)
 
     def write(self, folder: str | Path, name: str | None = None) -> Path:
         folder = Path(folder)
@@ -92,7 +97,7 @@ class Imported:
         name = name or self.yaml["model"]
         self.yaml["coefficients"] = f"{name}.csv"
         path = folder / f"{name}.yaml"
-        path.write_text(dump_yaml(self.yaml))
+        path.write_text(self.text())
         self.coefficients.write_csv(folder / f"{name}.csv")
         return path
 
@@ -846,8 +851,6 @@ def import_spec(
         return [ast.unparse(t) for t in terms] or [0]
 
     out: dict = {"model": model, "type": "mnl", "unit": unit}
-    if header:
-        out = {"# ": header, **out}
     if alternatives_from:
         out["alternatives_from"] = alternatives_from
     if od:
@@ -920,7 +923,7 @@ def import_spec(
     used = [c for c in listed if any(c in r for r in rows_out)]
     schema = {"name": pl.String, "index": pl.String, "value": pl.Float64, **{c: pl.Float64 for c in used}}
     coef_df = pl.DataFrame(rows_out, schema=schema).unique(subset=["name", "index"], keep="first", maintain_order=True)
-    return Imported(out, coef_df, skipped, rows=rows, unavailable=converted)
+    return Imported(out, coef_df, skipped, rows=rows, unavailable=converted, header=header)
 
 
 def _seg_value(coef: str, seg, coefs: dict, template: dict) -> float:

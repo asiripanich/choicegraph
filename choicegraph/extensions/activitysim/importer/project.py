@@ -406,6 +406,7 @@ def import_model(
             skipped_rows,
             rows=sum(o.rows for o in parts),
             unavailable=[u for o in parts for u in o.unavailable],
+            header=parts[0].header,
         )
 
     def run(csv: Path | None, coefficients: dict | None = None, alts: list | None = None) -> imp.Imported:
@@ -458,7 +459,7 @@ def import_model(
                 sample.yaml.pop("not_imported", None)
                 sample.yaml["coefficients"] = f"{model}_sample.csv"  # its rows carry numbers, named by their labels
                 sample.coefficients.write_csv(folder / f"{model}_sample.csv")
-                (folder / f"{model}_sample.yaml").write_text(imp.dump_yaml(sample.yaml))
+                (folder / f"{model}_sample.yaml").write_text(sample.text())
         elif over.get("destination") is not None:
             if yml.get("DEST_CHOICE_LOGSUM_COLUMN_NAME"):
                 tables.dest_logsum[label] = str(yml["DEST_CHOICE_LOGSUM_COLUMN_NAME"])
@@ -495,7 +496,7 @@ def import_model(
                 if not sample_only.is_empty():
                     # a sample spec with rows of its own (ARC's, named by their labels): their numbers go in the file too
                     got.coefficients = pl.concat([got.coefficients, sample_only], how="diagonal_relaxed")
-                (folder / f"{model}_sample.yaml").write_text(imp.dump_yaml(sample.yaml))
+                (folder / f"{model}_sample.yaml").write_text(sample.text())
         if over.get("logsum") is not None and part:  # a mandatory tour's logsum, computed for each tdd
             tables.alt_derived.setdefault("tdd_alts", {}).update(scheduling.tdd_columns(cfgs, list(over["parts"])))
             if scheduling.logsum(got, yml, part, segments=cfgs.path(scheduling.SEGMENTS_FILE) is not None):
@@ -551,7 +552,7 @@ def import_model(
         tables.alt_derived.setdefault("tdd_alts", {}).setdefault("duration", "end - start")
     if got.skipped or skipped:
         got.yaml["not_imported"] = [f"{label}: {why}" for label, _expr, why in [*skipped, *got.skipped]]
-    _write(got, folder, label)
+    got.write(folder, label)
     return step
 
 
@@ -791,13 +792,6 @@ def _insert_after(d: dict, key: str, new: dict) -> dict:
         if k == key:
             out.update(new)
     return out
-
-
-def _write(got: imp.Imported, folder: Path, name: str) -> None:
-    path = got.write(folder, name)
-    text = path.read_text()
-    if text.startswith("'# ': "):  # the importer's header key, as a plain comment
-        path.write_text("# " + text[len("'# ': ") :])
 
 
 def _stub(path: Path, model: str, unit: str, why: str) -> None:

@@ -44,7 +44,7 @@ from one (`docs/capture_mtc_loop.py` makes it again).
 ```
 
 Checks each YAML file against its [schema](#schema) (a key that no loader reads,
-such as a misspelt `nestz:`, is a problem), then entity and link declarations, model specs, chooser and alternative
+such as a misspelt `nestz:`, is a problem, and so is a key written twice), then entity and link declarations, model specs, chooser and alternative
 attributes, links named by `link:`, measures read and published, and Python steps
 (read from their source, not run). It exits with 1 and lists each problem when it
 finds any. `--packages activitysim` checks a subset, and `--flow NAME` one flow of `run:`. A note names the coefficients the specs use that are

@@ -22,7 +22,7 @@ from pathlib import Path
 
 from ._near import near
 from ._yaml import SOLVE_KEYS, read_yaml, split_step
-from .spec import SpecError
+from .spec import LEG_KEYS, SpecError
 
 NO_FORM = "is not one of the forms this key takes"
 DRAFT = "http://json-schema.org/draft-07/schema#"
@@ -465,7 +465,10 @@ CHOICE_SPEC = obj(
             "additionalProperties": {"anyOf": [STR, NAMES]},
             "description": "each nest's members (alternatives, nests, or a set's name); its scale is p.mu[<nest>]",
         },
-        "od": {"type": "object", "additionalProperties": {"type": ["string", "number"]}},
+        "od": described(
+            obj({k: {"type": ["string", "number"]} for k in LEG_KEYS}),
+            "the zones and periods the skims are read for: orig, dest, period and, for the way back, back_period",
+        ),
         "logsum_inputs": {"type": "object", "additionalProperties": {"type": ["object", "null"]}},
         "logsums": {"type": "object", "additionalProperties": STR},
         "sequence": obj(

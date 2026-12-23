@@ -52,6 +52,7 @@ from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
+from .._near import near
 from .._yaml import SOLVE_KEYS, STEP_KEYS, read_yaml, split_step
 from ..spec import SpecError
 from ..yaml_lines import at_file, key_lines, shown
@@ -827,6 +828,22 @@ OD_KEYS = {
 }
 
 
+CLASS_KEYS = ("modes", "occupancy", "where", "from")
+
+
+def _class_keys(where: str, name: str, c: dict, shared: bool) -> None:
+    """Refuse a key that od_matrices doesn't know. shared: the classes are in a file that an assignment step reads
+    too, with keys of its own (its step refuses the ones it doesn't know), so only a misspelt key is refused here."""
+    for k in c:
+        if k in CLASS_KEYS:
+            continue
+        meant = near(k, CLASS_KEYS)
+        if meant or not shared:
+            raise SpecError(
+                f"{where}: od_matrices class {name} has an unknown key {k!r}{meant or f'; it takes {sorted(CLASS_KEYS)}'}"
+            )
+
+
 def _od_step(package: str, s: dict, where: str, find) -> StepDecl:
     """od_matrices: sums the rows of a table into origin-destination matrices by class and period."""
     from .steps import MatricesStep  # here to avoid an import cycle
@@ -866,6 +883,7 @@ def _od_step(package: str, s: dict, where: str, find) -> StepDecl:
             f"tour's two legs (the return leg runs destination to origin)"
         )
     classes = body["classes"]
+    shared = isinstance(classes, str)
     if isinstance(classes, str):  # supply.yaml#classes
         file, _, key = classes.partition("#")
         path = find(file)
@@ -881,6 +899,7 @@ def _od_step(package: str, s: dict, where: str, find) -> StepDecl:
     for cls, c in classes.items():
         if not isinstance(c, dict):
             raise SpecError(f"{where}: od_matrices class {cls}: must be a mapping (modes, occupancy)")
+        _class_keys(where, cls, c, shared)
         if c.get("from", table) != table:  # summed by the od_matrices step that reads its own table
             continue
         modes = [str(m) for m in _as_list(c.get("modes"))]
