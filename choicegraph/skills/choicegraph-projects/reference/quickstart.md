@@ -7,7 +7,7 @@ and run it. About five minutes, and about a minute and a half of that is the fir
 compiling the models' kernels.
 
 
-You need Python 3.11 or newer (see [Install](https://cg.amarin.dev/install.html)).
+You need Python 3.11 or newer (see [Install](https://cg.amarin.dev/stable/install.html)).
 
 ## 1. Install and make a project
 
@@ -41,10 +41,10 @@ project without loading data, and says which columns are missing.
 $ choicegraph run . --sample 1000
 ```
 
-The terminal shows which step the run is in, and its memory ([more](https://cg.amarin.dev/cli.html#run)). The time and
+The terminal shows which step the run is in, and its memory ([more](https://cg.amarin.dev/stable/cli.html#run)). The time and
 memory of every step are in `run.log`. The first run takes longer: it makes a
 float32 skim store from `skims.omx` and compiles the models' kernels, which are cached for
-later runs ([more](https://cg.amarin.dev/install.html#compiled-kernels)). Leave `--sample 1000` out
+later runs ([more](https://cg.amarin.dev/stable/install.html#compiled-kernels)). Leave `--sample 1000` out
 to run all 5,000.
 
 ## 4. Read the results
@@ -74,9 +74,9 @@ Start small, and go down the table only when you need to:
 
 | to change | do | your project then holds |
 | --- | --- | --- |
-| a setting of a step | [`steps:`](https://cg.amarin.dev/concepts/packages.html#changing-one-step) in `project.yaml` | one line |
-| a few coefficients | [`coefficients:`](https://cg.amarin.dev/concepts/packages.html#changing-a-few-coefficients) in `project.yaml` | a CSV of the changed rows |
-| a model | `choicegraph copy tour_mode_choice`, then edit the [spec](https://cg.amarin.dev/models/) | that model's files |
+| a setting of a step | [`steps:`](packages.md#changing-one-step) in `project.yaml` | one line |
+| a few coefficients | [`coefficients:`](packages.md#changing-a-few-coefficients) in `project.yaml` | a CSV of the changed rows |
+| a model | `choicegraph copy tour_mode_choice`, then edit the [spec](https://cg.amarin.dev/stable/models/) | that model's files |
 | most of it | start again with `choicegraph new myregion --copy` | every file |
 
 `choicegraph config` shows every setting and the file it comes from.
@@ -88,5 +88,5 @@ runs four blocks at once. See [Workers, memory and chunks](workers-memory-chunks
 
 ## Next
 
-- [Run the MTC loop example](https://cg.amarin.dev/mtc-loop.html): demand and a road assignment repeating until trips settle.
-- [Writing a model](https://cg.amarin.dev/models/) and the [concepts](https://cg.amarin.dev/concepts/) behind them.
+- [Run the MTC loop example](https://cg.amarin.dev/stable/mtc-loop.html): demand and a road assignment repeating until trips settle.
+- [Writing a model](https://cg.amarin.dev/stable/models/) and the [concepts](https://cg.amarin.dev/stable/concepts/) behind them.
