@@ -30,7 +30,7 @@ tables.
 | Python | `python`, and `reads` or `summaries` | anything else: the function takes the tables under `reads:` and the package's summaries under `summaries:` as its arguments, by name, and returns one table |
 
 The first three take `from:`, the table as the run ends, and `where:`, an expression for
-the rows to take. `value:` and `where:` are [expressions](https://cg.amarin.dev/models/spec.html) over the table's
+the rows to take. `value:` and `where:` are [expressions](https://cg.amarin.dev/stable/models/spec.html) over the table's
 columns: its attributes, derived columns, the choices a step wrote with `as:` and the
 columns python steps made. A column of a linked row, such as the household's income,
 needs a derived column.

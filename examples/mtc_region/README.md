@@ -6,10 +6,12 @@ supply loop with AequilibraE assigning the car trips to MTC's 2015 road network.
 how many households to simulate. The default is a random 50,000 of the 2.8 million.
 
 ```bash
-uv sync --extra aequilibrae                                          # Linux or Windows
-uv run python examples/mtc_region/build.py WORK --households 50000   # downloads 1.0 GB once
+uv sync --extra aequilibrae
+uv run python examples/mtc_region/build.py WORK --households 50000
 uv run choicegraph run WORK/project --out WORK/run
 ```
+
+`WORK` is a folder of your choosing. The first `build.py` downloads 1.0 GB. On a Mac, run `brew install libomp` first.
 
 Transit is opt-in: add `--transit` to `build.py` to skim the transit lines each pass, on the roads as assigned,
 and put the riders on the lines after the loop, as `mtc_small` does. It adds close to 4 minutes a pass on 4 cores,
@@ -76,7 +78,7 @@ anything done to them there carry over; `choicegraph lint WORK/project` lists th
 | file | change |
 | --- | --- |
 | `local.yaml` | `inputs:` and `skims:` name the folders of the data and of the skim store in `WORK` |
-| `project.yaml` | `inputs:` names the three network files in `WORK` (mtc_small's are in `inputs/network/`); `log:` keeps the reasons of one sampled household (`--explain` picks it; household 72220 is the 25-zone example's) |
+| `project.yaml` | `inputs:` names the three network files in `WORK` (mtc_small's are in `inputs/network/`); `save:` keeps the reasons of one sampled household (`--explain` picks it; household 72220 is the 25-zone example's) |
 | `project.yaml` | `steps:`: the road and transit assignments' `scale:` is every household of the region over the sample (2.87 million over 50,000 is 57.5, no invented traffic); without `--transit`, the road assignments' `transit:` and the `transit` stage are left out |
 | `project.yaml` | with `--shadow-pricing` only: `steps:` gives the two location models the method |
 | `project.yaml` | `run:` is the loop example's, with the loop's `max_iterations` set to `--passes` (and, without `--transit`, no `aequilibrae.transit`) |

@@ -420,7 +420,7 @@ def _recomputed(side: Side, households: set[int]) -> dict[str, pl.DataFrame]:
 
     if not side.meta.get("saved_run", True):
         raise SpecError(
-            f"{side.folder} was run with outputs: saved_run: false, so its summaries cannot be worked out again "
+            f"{side.folder} was run with save: {{state: false}}, so its summaries cannot be worked out again "
             f"without the {len(households)} households a run skipped; run it again saving the run"
         )
     from .project_decl import ProjectDecl

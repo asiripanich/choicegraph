@@ -10,16 +10,19 @@ so the models, specs and coefficients are the starter's: the project `extends: a
 files below that differ (`choicegraph lint examples/mtc_small` lists them, `choicegraph config examples/mtc_small` says which file each setting comes from).
 
 ```bash
-uv sync --extra aequilibrae        # on a Mac, first: brew install libomp
+uv sync --extra aequilibrae
 B=https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/examples/prototype_mtc/data
 (mkdir -p examples/mtc_small/inputs && cd examples/mtc_small/inputs &&
-  curl -fsSLO $B/land_use.csv -O $B/households.csv -O $B/persons.csv -O $B/skims.omx)   # the example's data, 4.7 MB
-uv run python benchmarks/aequilibrae/network.py /tmp/cache examples/mtc_small/inputs/network/links.parquet   # 11 MB, once
-uv run python benchmarks/aequilibrae/transit.py /tmp/cache examples/mtc_small/inputs/network                  # 3 MB more, once
+  curl -fsSLO $B/land_use.csv -O $B/households.csv -O $B/persons.csv -O $B/skims.omx)
+uv run python benchmarks/aequilibrae/network.py /tmp/cache examples/mtc_small/inputs/network/links.parquet
+uv run python benchmarks/aequilibrae/transit.py /tmp/cache examples/mtc_small/inputs/network
 uv run choicegraph run examples/mtc_small --name mtc_small
 ```
 
-It takes about three minutes on 4 cores once its kernels are compiled (about 30 s a pass go to the transit
+On a Mac, run `brew install libomp` first. The downloads are 4.7 MB of example data, then 11 MB for the roads and 3 MB
+for the transit lines, once each.
+
+The run takes about three minutes on 4 cores once its kernels are compiled (about 30 s a pass go to the transit
 skims and 25 s to the transit assignment), and peaks near 1 GB. The
 loop stops after three passes, when under 1% of the car trips moved. Every pass chooses the long-term choices
 again (accessibility, school and work location, car ownership, vehicles) on the latest

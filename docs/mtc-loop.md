@@ -211,7 +211,8 @@ $ uv run choicegraph run WORK/project --out WORK/run
 ```
 
 This is what a file or a pipe gets: each step's time and memory as it ends (the middle passes are left out
-here). On a terminal you see [one screen](cli.md#run) instead, and these rows go to `run.log`. `run` lints first and stops if lint finds a problem. `--out` saves the run
+here). It is from a later run than the figures at the top, on 22 December 2026 on a 4-core cloud machine with 16 GB, which is much
+slower than the laptop. On a terminal you see [one screen](cli.md#run) instead, and these rows go to `run.log`. `run` lints first and stops if lint finds a problem. `--out` saves the run
 to that folder (`--name` saves it to `runs/NAME` in the project instead, `--no-save` keeps nothing): the world, the
 choice log and the project's [summaries](models/summaries.md), so you can query them later.
 
@@ -311,7 +312,7 @@ The shares of the tours' modes come from the log:
 ## 8. Ask why
 
 Every choice is in the log. The project keeps the reasons of one household (a run keeps
-none by default, see `log: reasons:` in `project.yaml`), so `explain` lists each of its
+none by default, see `save: reasons:` in `project.yaml`), so `explain` lists each of its
 choices with its probability, and the terms of the utility that pulled hardest:
 
 ```{literalinclude} mtc_loop_output/explain-household.txt

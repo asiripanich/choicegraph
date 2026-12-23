@@ -52,7 +52,6 @@ def make_project(work: Path, links: Path, scale: float, iterations: int, *, samp
     shutil.copytree(STARTER, proj, ignore=shutil.ignore_patterns("__pycache__", "skims", "prototype_mtc"))
     shutil.copy(LOOP / "adapters.py", proj)  # the network, cut to the region's zones
     top = yaml.safe_load((proj / "project.yaml").read_text())
-    top["packages"] = ["mtc", "aequilibrae", "activitysim"]
     top["run"] = [
         "aequilibrae.free_flow",
         "activitysim.accessibility",
@@ -69,7 +68,6 @@ def make_project(work: Path, links: Path, scale: float, iterations: int, *, samp
         "activitysim.outputs",
     ]
     top["inputs"]["links"] = {"file": str(links), "python": "adapters.py:region_links"}
-    top["chunk_mb"] = 256  # a model step takes its choosers in parts this large: 1,454 zones need it
     top["steps"] = {"aequilibrae.assign": {"with": {"scale": scale}}}
     if sample:
         # The simulation method closes a zone for good once its share of the workers or students

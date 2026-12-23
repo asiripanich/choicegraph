@@ -25,7 +25,7 @@ from typing import TYPE_CHECKING
 
 import polars as pl
 
-from ..spec import ChoiceModel, SpecError, load_sample_spec, load_spec
+from ..spec import ChoiceModel, SpecError, load_logsum_spec, load_sample_spec
 from ..yaml_lines import key_lines
 from .choice import EntityChoice, ExtensionModel
 from .decl import PackageDecl
@@ -167,7 +167,7 @@ def _sub(model, prefix: str, pkg: PackageDecl, where: str) -> tuple[ChoiceModel,
     elif isinstance(model, ChoiceModel) and prefix.removeprefix("logsum.") in model.logsums:
         name = prefix.removeprefix("logsum.")
         path = model.logsums[name]
-        spec = load_spec(path, name=name)
+        spec = load_logsum_spec(model, name)
     else:
         have = [f"logsum.{n}" for n in model.logsums] if isinstance(model, ChoiceModel) else []
         have += ["sample"] if isinstance(model, ChoiceModel) and model.sample is not None else []

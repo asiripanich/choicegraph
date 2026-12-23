@@ -1,8 +1,11 @@
 """The open-file limit is raised at run start, and a store that needs more than the hard limit stops early."""
 
+import sys
+
 import pytest
 
 from choicegraph import _limits
+from choicegraph.cli import main
 from choicegraph.data import DataError
 
 resource = pytest.importorskip("resource")
@@ -41,3 +44,13 @@ def test_store_that_needs_more_than_the_hard_limit_stops_early(monkeypatch):
 def test_store_within_the_limit_passes(monkeypatch):
     monkeypatch.setattr(_limits, "raise_open_file_limit", lambda: 4096)
     _limits.ensure_open_files(1000, "the skim store x")
+
+
+def test_a_platform_without_the_resource_module_runs_commands(monkeypatch, capsys):
+    monkeypatch.setitem(sys.modules, "resource", None)  # as on Windows: the import fails
+    assert _limits.raise_open_file_limit() is None
+    _limits.ensure_open_files(10**9, "the skim store x")
+    with pytest.raises(SystemExit) as stop:
+        main(["--version"])
+    assert stop.value.code == 0
+    assert capsys.readouterr().out.startswith("choicegraph ")

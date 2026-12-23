@@ -23,7 +23,8 @@ two costs. The figures below are all from runs at that scale.
 Times are the middle of three runs and memory is the peak of the whole run, including the
 skim files. Everything ran on one Apple M3 Pro in Docker (8 cores, 31 GB, a 32 GB limit for
 every run), choicegraph at commit `6069dc1` and ActivitySim 1.6.0 with sharrow, one run at a
-time, and both tools got the same households, models and cores.
+time, and both tools got the same households, models and cores. The runs are from 17 and 18 December 2026, before the last changes
+in 0.1.0.
 
 The whole-region ActivitySim run could not be done in one go (location choice alone held 23.6 GB at a
 fifth of the households), so ActivitySim ran ten slices one after another on 8 threads, and its peak memory is per
@@ -109,7 +110,7 @@ frequency fell from 2.66 s to 2.13 s (20% less) and trip mode choice from 3.65 s
 **choicegraph.** Every choice and its probability go into one log. The *reasons* (what each
 term of the utility added to the option that won) come to about five rows per choice, so
 20 million trips would keep about 600 million of them. A run keeps none unless
-`log: reasons:` names whose to keep (everyone, a sample, or certain households), and
+`save: reasons:` names whose to keep (everyone, a sample, or certain households), and
 `choicegraph explain` reads them back.
 
 **What it was worth.** On 50,000 households, making "keep none" the default took a run from

@@ -52,7 +52,6 @@ def make_project(
     *,
     passes: int = DEFAULT_PASSES,
     loop: Path = LOOP,
-    chunk_mb: int = 256,
     explain: int | None = None,
     transit: bool = False,
     shadow_pricing: str | None = None,
@@ -77,8 +76,7 @@ def make_project(
             "walk_links": {"file": str(links.parent / "walk_links.parquet")},
         },
         # household 72220 is the 25-zone example's; the sample may not hold it
-        "log": {"reasons": {"households": [explain]} if explain is not None else "none"},
-        "chunk_mb": chunk_mb,  # 1,454 zones need smaller parts than 25
+        "save": {"reasons": {"households": [explain]} if explain is not None else "none"},
     }
     if shadow_pricing is not None:
         if shadow_pricing not in SHADOW_PRICING:

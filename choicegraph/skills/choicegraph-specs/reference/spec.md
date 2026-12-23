@@ -50,7 +50,7 @@ nests:
 | key | meaning |
 |---|---|
 | `model` | the model's name, used in the choice log and by other models' logsums |
-| `type` | `mnl`, `nested_logit` or an extension's own type such as `activitysim.joint` (see [group choices](https://cg.amarin.dev/models/group-and-scheduling.html)) |
+| `type` | `mnl`, `nested_logit` or an extension's own type such as `activitysim.joint` (see [group choices](https://cg.amarin.dev/stable/models/group-and-scheduling.html)) |
 | `unit` | the entity that chooses |
 | `coefficients` | the CSV of parameter values, beside the spec |
 | `od` | which chooser columns hold the origin, destination and periods for skim lookups |
@@ -58,7 +58,7 @@ nests:
 | `files` | tables the model reads from files beside the spec, each read into its table before the run: `files: {tdd_alts: tour_departure_and_duration_alternatives.csv}`; models that read one table name the same file |
 | `sample` | in a model with `alternatives_from:`, choose among a sample of alternatives: `sample: {size: 30, spec: work_sample.yaml}` (see below) |
 | `probabilities` | draw from a table of probabilities in place of `utilities:` (see below) |
-| `reasons` | whose reasons this model's choice log keeps, over `log: reasons:` in `project.yaml`: `all`, `none`, a percent such as `1%`, or `{households: [1001]}` (see [the choice log](https://cg.amarin.dev/concepts/choice-log.html#whose-reasons-are-kept)) |
+| `reasons` | whose reasons this model's choice log keeps, over `save: reasons:` in `project.yaml`: `all`, `none`, a percent such as `1%`, or `{households: [1001]}` (see [the choice log](https://cg.amarin.dev/stable/concepts/choice-log.html#whose-reasons-are-kept)) |
 
 ## Utilities
 
@@ -298,7 +298,7 @@ part of a destination model. `sample:` has each chooser draw a few zones from a 
 model (usually the same utility without the logsum) and choose among those, as
 ActivitySim does.
 
-![Each chooser draws a few zones from a cheap model, then chooses among those](https://cg.amarin.dev/_images/sampling.svg)
+![Each chooser draws a few zones from a cheap model, then chooses among those](https://cg.amarin.dev/stable/_images/sampling.svg)
 
 ```yaml
 model: work_location
@@ -362,10 +362,10 @@ match.
 - Speed: about 0.7 microseconds a pair on one core on the full MTC region, where NumPy took about 6.
 - Compiled once on a machine (about 10 s for a 21-mode nested logit) and kept in
   `~/.cache/choicegraph`, or the folder `CHOICEGRAPH_CACHE` names, for the user alone
-  (see [install](https://cg.amarin.dev/install.html)).
+  (see [install](https://cg.amarin.dev/stable/install.html)).
 - Computed with NumPy instead: a logsum model with `alternatives_from:`, a `sample:` or
   `logsums:` of its own, legs through a third zone (`dp.`, `ov.` and the like),
-  [two zone levels](https://cg.amarin.dev/two-zone.html), or fewer than 4,096 pairs.
+  [two zone levels](https://cg.amarin.dev/stable/two-zone.html), or fewer than 4,096 pairs.
 - To check: each model step's row in `steps.csv` has `engine` (`kernel`, `numpy` or
   `mixed`) and, when a kernel was refused, `kernel_note` with the reason.
   `choicegraph lint` lists the models with no plan, and `--option kernels=require`
@@ -407,7 +407,7 @@ over every zone.
 | `x` | the attribute `x` of the alternative (see [attributes](#attributes)) |
 | `logsum.tour_mode` | another model's logsum, from the spec named under `logsums:`; in a model with `alternatives_from:` it is worked out for each alternative, with that alternative as the other model's `od` destination |
 | `p.name[purpose]` | a parameter indexed by the data a [key](#keys) names |
-| `c.name`, `c.name[chooser.area]`, `c.name[alt]` | a named constant of `constants.yaml`: a number, or a table of numbers by code or by alternative (see [constants](https://cg.amarin.dev/models/inputs.html#constants)) |
+| `c.name`, `c.name[chooser.area]`, `c.name[alt]` | a named constant of `constants.yaml`: a number, or a table of numbers by code or by alternative (see [constants](https://cg.amarin.dev/stable/models/inputs.html#constants)) |
 
 Functions: `log`, `exp`, `log1p`, `isnull` (a missing number), `sin`, `cos`, `abs`, `sqrt`, `min`, `max`,
 `clip`, `where` and `boxcox`; `min` and `max` take any number of values. The same functions work in entity
@@ -480,7 +480,7 @@ name the prefixes of `od_back[alt]` and `do_out[alt]`. A trip model reads both h
 tour from the trip's origin to its destination, so it gives `{od: DRV_LOC_WLK, od_back:
 WLK_LOC_DRV}` and picks one with `where(chooser.outbound, od[alt].TOTIVT, od_back[alt].TOTIVT)`. A leg with no
 prefix, and an alternative with no skim set, use the alternative's name.
-[`choicegraph lint`](https://cg.amarin.dev/cli.html) checks the names against the skim stores.
+[`choicegraph lint`](https://cg.amarin.dev/stable/cli.html) checks the names against the skim stores.
 
 ## Willingness-to-pay space
 
@@ -525,7 +525,7 @@ on the way, such as a park and ride lot: `via:` in the `od` block is a chooser c
 (the tour's lot, in tour mode choice), or `alt` when each alternative zone is the via
 zone (choosing the lot). With `via: alt`, `od.`, `do.`, `dp.` and `dest.` have no
 alternative to read, so lint stops them; the lot's own columns are `alt.X`. A matrix stored without a period
-serves every period. See [the skim store](https://cg.amarin.dev/skims.html) for how skims are stored.
+serves every period. See [the skim store](https://cg.amarin.dev/stable/skims.html) for how skims are stored.
 
 The earlier names `skim.X` and `skim_back.X` (and `skim[alt]`) are not accepted. A spec
 that still uses one fails with an error that names the replacement (`od.` or `do.`). This
@@ -565,7 +565,7 @@ availability:
 - `sample:` has each worker choose among 30 zones drawn from a simpler model
   ([Sampling alternatives](#sampling-alternatives)).
 - `shadow_pricing:` balances the workers each zone gets against its jobs
-  ([shadow pricing](https://cg.amarin.dev/models/shadow-pricing.html)); the income segments share the jobs. It says what each zone
+  ([shadow pricing](shadow-pricing.md)); the income segments share the jobs. It says what each zone
   supplies, how to balance it (`balance: match`, the default, gives each zone its
   share of the workers; `balance: ceiling` treats the supply as a cap) and, with `method:`,
   how to find the prices: `simulation` or another of ActivitySim's methods in its location
@@ -600,7 +600,7 @@ coefficients: residential_location.csv
 ```
 
 Such a model takes a `shadow_pricing:` block too
-([shadow pricing](https://cg.amarin.dev/models/shadow-pricing.html#choices-among-other-entities)).
+([shadow pricing](shadow-pricing.md#choices-among-other-entities)).
 
 `available:` keeps only the alternatives a chooser can take, in the same words as
 the utility: `available: zone != chooser.home_zone`.

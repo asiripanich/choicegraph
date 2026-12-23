@@ -8,7 +8,8 @@ choicegraph config  examples/mtc_small                  # what project.yaml reso
 choicegraph compile examples/mtc_small                  # build the kernels the models need, before the runs
 choicegraph run     examples/mtc_small              # the run order in project.yaml; saved to examples/mtc_small/runs/base
 choicegraph run     examples/mtc_small --mode fractional
-choicegraph new     my_project --from mtc              # a copy of the MTC starter (--extends: only your changes)
+choicegraph new     my_project --from mtc              # a project that extends the MTC starter (--copy: with all its files)
+choicegraph copy    tour_mode_choice                   # one step's files, into the project this folder is in
 choicegraph runs                                       # the saved runs of the project this folder is in
 choicegraph explain base tour_mode_choice --where household=72220
 choicegraph explain runs/base tour_mode_choice --shares
@@ -119,8 +120,8 @@ def cmd_runs(args) -> int:
 def cmd_new(args) -> int:
     from .core import new
 
-    folder = new.make(args.name, args.source, args.extends)
-    print(f"made {folder}: {'extends' if args.extends else 'a copy of'} {args.source}")
+    folder = new.make(args.name, args.source, args.copy)
+    print(f"made {folder}: {'a copy of' if args.copy else 'extends'} {args.source}")
     print(
         f"next: put the input files in {folder / 'inputs'} (see its README.md), then cd {folder} and run choicegraph lint"
     )
@@ -128,6 +129,24 @@ def cmd_new(args) -> int:
         f"agent skills (for writing specs and projects): choicegraph skills install {folder} copies them to match this version"
     )
     return 0
+
+
+def cmd_copy(args) -> int:
+    from .core import own_files
+
+    for name in args.steps:
+        got = own_files.copy(args.project, name)
+        for path in got.made:
+            others = got.shared.get(path)
+            print(f"copied {path}" + (f" (also read by {_few(others)})" if others else ""))
+        for path in got.had:
+            print(f"already here: {path}")
+    return 0
+
+
+def _few(names: list[str], most: int = 3) -> str:
+    """The first few names, and how many more there are."""
+    return ", ".join(names[:most]) + (f" and {len(names) - most} more" if len(names) > most else "")
 
 
 def cmd_skills(args) -> int:
@@ -452,19 +471,25 @@ def cmd_explain(args) -> int:
 
 
 def _load_spec_in_project(path):
-    """The spec at path, reading the constants (c.name) of the project it sits in: the nearest folder above it with a
-    project.yaml. A spec outside any project loads on its own."""
+    """The spec at path, reading the constants (c.name) of the project it sits in, the nearest folder above it with a
+    project.yaml, and the files it names from the folders of its package, as a run does. A spec outside any project
+    loads on its own."""
     from pathlib import Path
 
     from .core.choice import overlay_constants
+    from .core.extensions import package_roots
     from .core.project_decl import ProjectDecl
     from .spec import load_spec
 
-    spec = load_spec(path)
-    for folder in Path(path).resolve().parents:
-        if (folder / "project.yaml").exists():
-            overlay_constants(spec, ProjectDecl.load(folder).constants)
-            break
+    path = Path(path).resolve()
+    home = next((f for f in path.parents if (f / "project.yaml").exists()), None)
+    if home is None:
+        return load_spec(path)
+    project = ProjectDecl.load(home)
+    inside = path.relative_to(home).parts
+    in_package = len(inside) > 2 and inside[0] == "packages"
+    spec = load_spec(path, folders=tuple(package_roots(project.folders, inside[1])) if in_package else ())
+    overlay_constants(spec, project.constants)
     return spec
 
 
@@ -583,7 +608,7 @@ CORES_HELP = (
     "the cores the run may use in all: every thread pool (Numba, BLAS, OpenMP, Polars) and every process "
     "(--workers, blocks at once, the shared phase, kernel compiling) is held to N; --cores 1 is one process on one "
     "thread, on macOS too. --workers above N is cut to N, and each of W workers gets N//W threads. The command "
-    "starts itself again once with the pools sized, a second or two. Default: cores: in project.yaml, else every core"
+    "starts itself again once with the pools sized, a second or two. Default: cores: in local.yaml, else every core"
 )
 
 
@@ -709,16 +734,23 @@ def build_parser() -> argparse.ArgumentParser:
     cm.set_defaults(fn=cmd_compare)
 
     nw = sub.add_parser(
-        "new", help="make a project folder from a starter: a copy of its files, or with --extends only your changes"
+        "new", help="make a project folder that extends a starter and holds only your changes (--copy: all its files)"
     )
     nw.add_argument("name", help="the new project's folder")
     nw.add_argument(
         "--from", dest="source", default="mtc", help="a starter (mtc, mwcog, sandag) or a project folder (default mtc)"
     )
     nw.add_argument(
-        "--extends", action="store_true", help="extend the starter instead of copying its files: fixes to it reach you"
+        "--copy", action="store_true", help="copy every file of the starter instead: later fixes to it don't reach you"
     )
     nw.set_defaults(fn=cmd_new)
+
+    cy = sub.add_parser(
+        "copy", help="copy one step's files (its spec, coefficients) from the project's parent into it, to edit them"
+    )
+    cy.add_argument("steps", nargs="+", metavar="STEP", help="a step's name, such as tour_mode_choice")
+    cy.add_argument("--project", help="the project folder (default: the one this folder is in)")
+    cy.set_defaults(fn=cmd_copy)
 
     im = sub.add_parser("import", help="turn another tool's configs into a project: import activitysim CONFIGS OUT")
     im_sub = im.add_subparsers(dest="tool", required=True)
@@ -832,7 +864,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--checkpoint",
         metavar="STEPS",
         help="save a checkpoint to the run's checkpoints/ folder after these steps as the run goes: all, none "
-        "or step names a,b (default: checkpoint: in project.yaml, else none)",
+        "or step names a,b (default: checkpoints: under save: in project.yaml, else none)",
     )
     r.add_argument(
         "--checkpoint-keep",
@@ -870,7 +902,7 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="GB|PERCENT",
         help="the memory the run may use, in GB (16 or 16GB) or as a percent of the machine's memory (80%%), of its own (the skims, which every process shares, are not "
         "counted); the one option most runs need. choicegraph picks how many blocks of households to run, and how many at once, to stay "
-        "under it. Default: project.yaml's memory:, else the memory available at start less 10%% of the machine's. --workers and --blocks override",
+        "under it. Default: local.yaml's memory:, else the memory available at start less 10%% of the machine's. --workers and --blocks override",
     )
     r.add_argument(
         "--at-once",
@@ -884,7 +916,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--heartbeat",
         metavar="SECONDS",
         help="the seconds between the lines a run in blocks says how far it is (0: none). "
-        "Default: heartbeat: in project.yaml, else 120",
+        "Default: heartbeat: in local.yaml, else 120",
     )
     r.add_argument("-q", "--quiet", action="store_true", help="print no row per step")
     r.add_argument(
@@ -960,7 +992,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _wanted_cores(args) -> int | None:
-    """The cores a run or compile may use: `--cores`, else `cores:` in project.yaml (None: not asked for)."""
+    """The cores a run or compile may use: `--cores`, else `cores:` in local.yaml (None: not asked for)."""
     from . import _cores
     from .core.project_decl import ProjectDecl
     from .data import DataError

@@ -8,7 +8,7 @@ Each column lives in one place, chosen by who uses it:
 |---|---|---|
 | only one model | that model's `prepare:` block | `cars_per_worker`, `dist_band` |
 | several models, and it's a formula | the entity in `entities.yaml` | `age_group: age // 10` |
-| several models, and it needs code or makes rows | a [step](https://cg.amarin.dev/models/steps.html) with `reads:` and `writes:` | `make_tours`, `number_tours` |
+| several models, and it needs code or makes rows | a [step](https://cg.amarin.dev/stable/models/steps.html) with `reads:` and `writes:` | `make_tours`, `number_tours` |
 | a model chose it | that model's choice fills it | `households.cars` from car ownership |
 
 So when you read a column's name you can find where it comes from.

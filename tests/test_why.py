@@ -15,8 +15,8 @@ OPT = ["--option", "households=60", "-q", "--no-compile"]
 def runs(tmp_path_factory):
     """The test city run twice alike: one keeps its reasons, the other keeps none."""
     proj = copy_city(tmp_path_factory.mktemp("why") / "city")
-    assert main(["run", str(proj), "--name", "kept", "--option", "log.reasons=all", *OPT]) == 0
-    assert main(["run", str(proj), "--name", "plain", "--option", "log.reasons=none", *OPT]) == 0
+    assert main(["run", str(proj), "--name", "kept", "--option", "save.reasons=all", *OPT]) == 0
+    assert main(["run", str(proj), "--name", "plain", "--option", "save.reasons=none", *OPT]) == 0
     return proj / "runs"
 
 
@@ -64,4 +64,4 @@ def test_many_choices_are_sampled_and_a_model_that_cannot_be_called_says_so(runs
 
     monkeypatch.setattr(project, "model", refuse)
     text = project.explain("tour_mode").text
-    assert "rerun with --option log.reasons=all" in text and "cannot be worked out from the saved run" in text
+    assert "rerun with --option save.reasons=all" in text and "cannot be worked out from the saved run" in text

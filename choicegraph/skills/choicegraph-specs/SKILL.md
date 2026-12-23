@@ -14,22 +14,25 @@ Read a reference page when you need its rules, not all of them first:
 - `reference/spec.md`: every key of a spec, the names an expression can read, nests, keys, sampling, probability tables.
 - `reference/coefficients.md`: the CSV, its `index` column, blank cells, which row wins.
 - `reference/prepare.md`: where a column that a model needs should be made.
+- `reference/shadow-pricing.md`: the `shadow_pricing:` block of a destination model: methods, supply, options.
 - `reference/commands.md`: every `choicegraph` command with its options.
 
 ## Steps
 
 1. **Find the model.** A package lists its steps by name under `steps:` in `packages/NAME/package.yaml`,
    and the spec of `tour_mode_choice` is `packages/NAME/models/tour_mode_choice.yaml`. Keys above `model:` in that
-   file (`with:`, `as:`, `kind:`, `link:`, `use:`) are the step's settings, not the spec's. `choicegraph lint PROJECT` prints the folders and files the
-   project is made of, and `choicegraph config PROJECT` prints each `project.yaml` value with the file it
-   came from. A project that `extends:` another finds a file in its own `packages/NAME/` first, then
-   in each parent, then in the installed extension. To change a spec the project does not hold,
-   copy the `.yaml` and its `.csv` into the project's `packages/NAME/models/` and edit the copy: it
-   replaces the parent's.
+   file (`with:`, `as:`, `kind:`, `link:`, `use:`) are the step's settings, not the spec's. A project that `extends:` another finds
+   each file in its own `packages/NAME/` first, then in each parent, then in the installed extension, so a new project
+   holds no specs of its own. `choicegraph config PROJECT` prints the parent's folder on its `extends` line: read the
+   spec there. To change it, run `choicegraph copy MODEL` in the project: it copies the `.yaml` and its `.csv` into the
+   project's `packages/NAME/models/`, where they replace the parent's, and says how many other models read them. Leave
+   the other files the spec names (its sample, its alternatives) with the parent. Never edit a file of the installed package.
 2. **Find the columns a term can read.** `choicegraph tables PROJECT` lists every table with its
    columns, units, codes and links. `choicegraph trace PROJECT tours.cars` says where a column comes
    from and which steps use it. Never invent a column name: a name that no table has stops `lint`. A
-   skim name (`od.X`) is not checked by `lint`: a misspelt one stops only the run, with "no skim named".
+   skim name (`od.X`) is checked too, once the skim store is there (the first run makes it); until then `lint` says in a
+   note that skim names were not checked. The chooser's own columns are `chooser.X`; a column of a table it links to takes the link's name, as
+   `choicegraph tables` gives it (in the ActivitySim starters `household.hhsize`, not `hh.hhsize`).
    `tables` lists a column's unit; a skim's unit is the data's (the project README names it), so check it
    before you write a number against it, and say in your answer which unit you assumed.
 3. **Look before you add.** Read the spec for a term or clause that already does what was asked
@@ -45,15 +48,18 @@ Read a reference page when you need its rules, not all of them first:
 5. **Check how it reads.** `choicegraph spec show SPEC` prints one row per term and one column per
    alternative, with the coefficient's value in each cell and a blank where the term does not enter.
    `choicegraph coefficients SPEC NAME` prints one parameter by key and alternative. SPEC is the path of
-   the `.yaml` file (`packages/NAME/models/tour_mode.yaml`), not a model name; both commands read the
+   the `.yaml` file (`packages/NAME/models/tour_mode.yaml`, or the parent's), not a model name; both commands read the
    `constants.yaml` of the project the file sits in.
 6. **Lint until clean.** `choicegraph lint PROJECT` checks every spec and coefficient file without
    loading data, and names the file and line of each problem.
 7. **Run it small.** `choicegraph run PROJECT --sample 1000` (the project
-   README says how to get the data), then `choicegraph explain RUN MODEL` to see
-   why choosers chose what they chose. Check that the shares moved the way the change should move them.
-8. **A new model** also needs its step: add its name under a stage of `steps:` in `package.yaml`,
-   and make sure the package is in `run:` of `project.yaml`. Lint reports a spec that no step uses.
+   README says how to get the data) before and after the change, with another `--name`, and compare
+   `choicegraph explain RUN MODEL --shares`: check that the shares moved the way the change should move them.
+   `choicegraph explain RUN MODEL --where option=WALK` says why choosers chose it.
+8. **A new model** also needs its step. In a package of the project's own, add its name under a stage of `steps:` in
+   `package.yaml`, and make sure the package is in `run:` of `project.yaml`. In a package that comes from a parent, leave
+   `package.yaml` alone: put the spec in the project's `packages/NAME/models/` and write
+   `steps: {MODEL: {after: OTHER_STEP}}` in `project.yaml`.
 
 ## Rules that bite
 
@@ -70,11 +76,12 @@ Read a reference page when you need its rules, not all of them first:
   parameter (`p.asc[alt]`). A test on which alternative it is, or a skim named by it, is an attribute
   (`for alt in transit:` writes one block for each alternative of a set).
 - **Fixed numbers are constants, not coefficients.** Write `c.cost_per_mile` and give the number in
-  `constants.yaml`. A coefficient is an estimated value (calibration changes it); a constant never changes.
+  `constants.yaml`. A coefficient is an estimated value; a constant is not.
 - **Values never go in the spec.** A `p.` name needs a `coefficients:` CSV with a row for it.
 - **Changing a few values of a parent's or a starter's CSV:** don't copy the CSV. Write `coefficients: {MODEL: rows.csv}`
   in `project.yaml`, a CSV (`name,index,value`) with only the changed rows; `index` ends in the alternative when the
-  value differs by alternative (`work/WALK`).
+  value differs by alternative (`work/WALK`). Every model that reads that CSV, for a logsum too, gets the new values. To
+  try other values against a base run, put the same two lines in a scenario instead.
 - **Never invent an estimated value.** A new coefficient has no right value until the model is estimated
   or calibrated. Ask the user for it, or write `0` (the model is then unchanged), and tell the user that it
   is a placeholder. A value that was in the file before and went missing may be in `runs/` or git.

@@ -294,9 +294,10 @@ $ choicegraph run --from runs/base --resume-after tour_mode --out runs/what_if
 
 ```yaml
 # project.yaml
-checkpoint: all                              # or none, or [tour_mode, accessibility]
-checkpoint: {steps: all, keep: latest}
+save: {checkpoints: all}                     # or none, or [tour_mode, accessibility]
 ```
+
+`save: {checkpoints: {steps: all, keep: latest}}` keeps only the newest.
 
 ![Checkpoints share the files a step did not change](call-checkpoints.svg)
 
@@ -315,5 +316,5 @@ checkpoint: {steps: all, keep: latest}
 - `--resume-after STEP` picks the checkpoint made after that step; without it, `run --from RUN` starts at the latest checkpoint before the first step `choicegraph status` calls stale (and does nothing if none is). A resume is checked as any other (see above).
 - No checkpoint is made inside a loop, once a loop has averaged matrices (they
   are not saved), or after the run's last step, which is the finished run.
-- Checkpoints need the world and the choice log, so not `outputs: saved_run: false`, and
+- Checkpoints need the world and the choice log, so not `save: {state: false}`, and
   the run's folder to put them in (not `--no-save`). `--until` saves one checkpoint and cannot go with `--checkpoint`.

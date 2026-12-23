@@ -35,14 +35,14 @@ with: {order: time_home_to_school}
 
 | step | what it does |
 |---|---|
-| `initialize_vehicles`, `scale_operating_cost` | [vehicles](https://cg.amarin.dev/extensions/activitysim/vehicles.html) for each car a household owns; ABM3's cost per mile |
-| `school_escort_participants`, `school_escort_tours`, `renumber_tours`, `school_escort_trips`, `school_escort_tour_modes`, `school_escort_trip_modes` | [school escorting](https://cg.amarin.dev/extensions/activitysim/school-escorting.html) around its three choices |
-| `trip_purpose_and_destination` | [another try](https://cg.amarin.dev/extensions/activitysim/stops-and-trips.html) for the stops that found no zone |
+| `initialize_vehicles`, `scale_operating_cost` | [vehicles](https://cg.amarin.dev/stable/extensions/activitysim/vehicles.html) for each car a household owns; ABM3's cost per mile |
+| `school_escort_participants`, `school_escort_tours`, `renumber_tours`, `school_escort_trips`, `school_escort_tour_modes`, `school_escort_trip_modes` | [school escorting](https://cg.amarin.dev/stable/extensions/activitysim/school-escorting.html) around its three choices |
+| `trip_purpose_and_destination` | [another try](https://cg.amarin.dev/stable/extensions/activitysim/stops-and-trips.html) for the stops that found no zone |
 | `write_trip_matrices`, `trip_distances`, `write_tables` | the trip matrices as OMX files, each trip's distance, ActivitySim's final tables |
-| `disaggregate_accessibility`, `nearest_external_station` | [disaggregate accessibility](https://cg.amarin.dev/extensions/activitysim/location-models.html); ABM3's nearest external station |
+| `disaggregate_accessibility`, `nearest_external_station` | [disaggregate accessibility](https://cg.amarin.dev/stable/extensions/activitysim/location-models.html); ABM3's nearest external station |
 
 A project that extends a starter changes one of them, or any step, with `steps:` in its `project.yaml`
-([changing one step](https://cg.amarin.dev/concepts/packages.html#extending-another-project)), not a copy of `package.yaml`.
+([changing one step](https://cg.amarin.dev/stable/concepts/packages.html#extending-another-project)), not a copy of `package.yaml`.
 
 When a model's choosers are only some rows of a table, `models.yaml` says which with
 `filter:`, joined to the spec's own filter, and the choices are logged under the
@@ -51,7 +51,7 @@ and at-work subtour mode choice can share one `tour_mode_choice.yaml`, as they s
 in ActivitySim.
 
 `projects/mtc` in the extension is a starter project on ActivitySim's prototype_mtc
-data, which `choicegraph new myregion --from mtc` copies (or extends, with `--extends`).
+data, which `choicegraph new myregion --from mtc` extends (or copies, with `--copy`).
 `projects/mwcog` does the same on prototype_mwcog for the models MTC doesn't run (work
 from home, transit passes, free parking, telecommute frequency, and SANDAG ABM3's
 telecommute status), and `projects/sandag` is SANDAG's ABM3 resident model on its small
@@ -168,11 +168,11 @@ the tour frequency alternatives. Specs choose among a table with
 | page | holds |
 | --- | --- |
 | [Coverage](coverage.md) | every model ActivitySim 1.6.0 registers, how choicegraph runs it, and the gaps |
-| [Location models and accessibility](https://cg.amarin.dev/extensions/activitysim/location-models.html) | workplace, school and destination choice with sampling, shadow pricing, and disaggregate accessibility |
-| [Vehicles](https://cg.amarin.dev/extensions/activitysim/vehicles.html) | vehicle type choice and vehicle allocation |
-| [School escorting](https://cg.amarin.dev/extensions/activitysim/school-escorting.html) | the three escorting choices and the tours and trips they make |
-| [Tours](https://cg.amarin.dev/extensions/activitysim/tours.html) | mandatory tour scheduling, cross-border tours and joint tours |
-| [Stops and trips](https://cg.amarin.dev/extensions/activitysim/stops-and-trips.html) | stop frequency, trip purpose, destination, scheduling and mode |
+| [Location models and accessibility](https://cg.amarin.dev/stable/extensions/activitysim/location-models.html) | workplace, school and destination choice with sampling, shadow pricing, and disaggregate accessibility |
+| [Vehicles](https://cg.amarin.dev/stable/extensions/activitysim/vehicles.html) | vehicle type choice and vehicle allocation |
+| [School escorting](https://cg.amarin.dev/stable/extensions/activitysim/school-escorting.html) | the three escorting choices and the tours and trips they make |
+| [Tours](https://cg.amarin.dev/stable/extensions/activitysim/tours.html) | mandatory tour scheduling, cross-border tours and joint tours |
+| [Stops and trips](https://cg.amarin.dev/stable/extensions/activitysim/stops-and-trips.html) | stop frequency, trip purpose, destination, scheduling and mode |
 | [Final tables](final-tables.md) | the step that writes ActivitySim's final_households, final_persons, final_tours and final_trips |
-| [Kinds](https://cg.amarin.dev/extensions/activitysim/kinds.html) | the options of each kind the extension's models run on |
+| [Kinds](https://cg.amarin.dev/stable/extensions/activitysim/kinds.html) | the options of each kind the extension's models run on |
 

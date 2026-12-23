@@ -43,7 +43,7 @@ import hashlib
 import operator
 import re
 from collections import OrderedDict
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
@@ -306,6 +306,7 @@ class Lookup:
     log work as for any logit."""
 
     table: str  # the CSV file
+    named: str  # as the spec writes it
     match: tuple[str, ...]
     between: tuple[tuple[str, str, str], ...]  # (chooser column, low column, high column)
     alternatives: tuple[str, ...]
@@ -425,6 +426,8 @@ class ChoiceModel:
     # the utilities: items as written
     written: tuple[str, ...] = field(default=(), compare=False, repr=False)
     keys: dict[str, Key] = field(default_factory=dict, compare=False)
+    # the package's folders the files the spec names were looked up in, nearest first (`named_file`)
+    folders: tuple[Path, ...] = field(default=(), compare=False, repr=False)
 
     @property
     def kind(self) -> str:
@@ -502,40 +505,77 @@ def reuse_loaded_specs() -> Iterator[None]:
         _loaded.reset(token)
 
 
-def reused(kind: str, path: Path, filter: str | None, name: str | None, load):
+def reused(kind: str, path: Path, filter: str | None, name: str | None, load, folders: tuple[Path, ...] = ()):
     """load(), or what it gave before for the same file inside reuse_loaded_specs."""
     cache = _loaded.get()
     if cache is None:
         return load()
-    key = (kind, path.resolve(), filter, name)
+    key = (kind, path.resolve(), filter, name, folders)
     if key not in cache:
         cache[key] = load()
     return cache[key]
 
 
-def load_spec(path: str | Path, filter: str | None = None, name: str | None = None) -> ChoiceModel:
+def _candidates(spec_path: Path, name: str, folders: tuple[Path, ...]) -> Iterator[Path]:
+    """Where a file that a spec names can be, nearest folder first and beside the spec last."""
+    beside = (spec_path.parent / name).resolve()
+    roots = [r.resolve() for r in folders]
+    inside = next((beside.relative_to(r) for r in roots if beside.is_relative_to(r)), None)
+    if inside is not None:
+        yield from (r / inside for r in roots)
+    yield beside
+
+
+def named_file(spec_path: Path, name: str, folders: tuple[Path, ...] = ()) -> Path:
+    """The file a spec names (its coefficients, another spec, a table), whose path starts from the spec's own folder.
+    folders: those of the spec's package, nearest first. The first one that has the file gives it, as for every file
+    of a package, so a project can hold its own copy of the spec and not of the files it names, or the reverse."""
+    *near, beside = _candidates(spec_path, name, folders)
+    return next((p for p in near if p.exists()), beside)
+
+
+def load_spec(
+    path: str | Path, filter: str | None = None, name: str | None = None, folders: tuple[Path, ...] = ()
+) -> ChoiceModel:
     """The spec at path. filter: an extra chooser filter (an extension model's, which
     says which of its choosers choose), joined to the spec's own filter with and.
     name: the model's name in place of the spec's (the extension model's, so two
-    models sharing one spec are logged apart)."""
+    models sharing one spec are logged apart).
+    folders: where the files it names are looked up (`named_file`); beside the spec when left out."""
     from .yaml_lines import at_file
 
     path = Path(path)
     with at_file(path):
-        return reused("spec", path, filter, name, lambda: _kept_spec(path, filter, name))
+        return reused("spec", path, filter, name, lambda: _kept_spec(path, filter, name, folders), folders)
 
 
-def _kept_spec(path: Path, filter: str | None, name: str | None) -> ChoiceModel:
-    """The spec, parsed once while the file and the probabilities table it reads keep their content."""
+def _kept_spec(path: Path, filter: str | None, name: str | None, folders: tuple[Path, ...]) -> ChoiceModel:
+    """The spec, parsed once while the file and the probabilities table it reads keep their content. The files it
+    names are looked up each time, since a project may have got its own copy of one since."""
 
     def files(model: ChoiceModel) -> list[Path]:
         lookup = model.prepare.lookup if model.prepare is not None else None
-        return [path] if lookup is None else [path, Path(lookup.table)]
+        if lookup is None:
+            return [path]
+        # with the nearer places that have no such table yet: one made there is then read
+        return [path, *dict.fromkeys(_candidates(path, lookup.named, folders))]
 
-    key = ("spec", str(path.resolve()), filter, name)
-    model = kept(key, lambda: _load_spec(path, filter, name), files)
+    key = ("spec", str(path.resolve()), filter, name, tuple(str(f) for f in folders))
+    model = kept(key, lambda: _load_spec(path, filter, name, folders), files)
     model = copy.copy(model)  # callers may point their copy at other coefficients
     object.__setattr__(model, "_parsed", (key, tuple(files(model))))
+    object.__setattr__(model, "folders", folders)
+    if model.coefficients:
+        object.__setattr__(model, "coefficients", str(named_file(path, model.coefficients, folders)))
+    if model.logsums:
+        found = {n: str(named_file(path, f, folders)) for n, f in model.logsums.items()}
+        object.__setattr__(model, "logsums", found)
+    if model.sample:
+        object.__setattr__(
+            model, "sample", replace(model.sample, spec=str(named_file(path, model.sample.spec, folders)))
+        )
+    if model.files:
+        object.__setattr__(model, "files", {t: str(named_file(path, f, folders)) for t, f in model.files.items()})
     return model
 
 
@@ -605,7 +645,8 @@ def take_kept(path: str | Path) -> int:
     return taken
 
 
-def _load_spec(path: Path, filter: str | None, name: str | None) -> ChoiceModel:
+def _load_spec(path: Path, filter: str | None, name: str | None, folders: tuple[Path, ...]) -> ChoiceModel:
+    """The spec parsed, with the files it names as it writes them."""
     from ._yaml import read_spec_yaml
 
     raw = read_spec_yaml(path)
@@ -614,18 +655,12 @@ def _load_spec(path: Path, filter: str | None, name: str | None) -> ChoiceModel:
         raw = {**raw, "filter": f"({own}) and ({filter})" if own is not None else filter}
     if name is not None:
         raw = {**raw, "model": name}
-    model = parse_spec(raw, path.parent)
-    if model.coefficients:
-        object.__setattr__(model, "coefficients", str((path.parent / model.coefficients).resolve()))
-    if model.logsums:
-        object.__setattr__(model, "logsums", {n: str((path.parent / f).resolve()) for n, f in model.logsums.items()})
-    if model.sample:
-        object.__setattr__(
-            model, "sample", replace(model.sample, spec=str((path.parent / model.sample.spec).resolve()))
-        )
-    if model.files:
-        object.__setattr__(model, "files", {t: str((path.parent / f).resolve()) for t, f in model.files.items()})
-    return model
+    return parse_spec(raw, lambda file: named_file(path, file, folders))
+
+
+def load_logsum_spec(model: ChoiceModel, name: str) -> ChoiceModel:
+    """The model a spec names under logsums: as `name`. One spec may serve two logsums (to and from a stop)."""
+    return load_spec(model.logsums[name], name=name, folders=model.folders)
 
 
 def load_sample_spec(model: ChoiceModel) -> ChoiceModel:
@@ -633,7 +668,7 @@ def load_sample_spec(model: ChoiceModel) -> ChoiceModel:
     among the same alternatives for the same choosers."""
     if model.sample is None:
         raise SpecError(f"{model.name} has no sample: to load")
-    sub = load_spec(model.sample.spec)
+    sub = load_spec(model.sample.spec, folders=model.folders)
     where = f"{model.name}: sample: {Path(model.sample.spec).name}"
     if sub.choosers != model.choosers or sub.alternatives_from != model.alternatives_from:
         raise SpecError(
@@ -649,8 +684,8 @@ def load_sample_spec(model: ChoiceModel) -> ChoiceModel:
     return sub
 
 
-def parse_spec(raw: dict, base: str | Path = ".") -> ChoiceModel:
-    """The spec in raw; base is the folder a probabilities: table is read from."""
+def parse_spec(raw: dict, find: Callable[[str], Path] = Path) -> ChoiceModel:
+    """The spec in raw; find gives the file of a probabilities: table by its name in the spec."""
     lookup = None
     if "not_imported" in raw:
         rows = raw["not_imported"]
@@ -660,7 +695,7 @@ def parse_spec(raw: dict, base: str | Path = ".") -> ChoiceModel:
             f"(import_report.md lists every row); write them as terms and delete not_imported:"
         )
     if "probabilities" in raw:
-        raw, lookup = _parse_probabilities(raw, Path(base))
+        raw, lookup = _parse_probabilities(raw, find)
     if "utilities" not in raw:
         raise SpecError(f"{raw.get('model', 'spec')}: needs a utilities: list of terms, or a probabilities: table")
     model = _parse_spec(raw)
@@ -698,7 +733,7 @@ def _parse_flag(raw: object, where: str) -> bool:
     return raw
 
 
-def _parse_probabilities(raw: dict, base: Path) -> tuple[dict, Lookup]:
+def _parse_probabilities(raw: dict, find: Callable[[str], Path]) -> tuple[dict, Lookup]:
     """raw with the utilities and availability that draw from the table, and the lookup."""
     import polars as pl
 
@@ -712,7 +747,8 @@ def _parse_probabilities(raw: dict, base: Path) -> tuple[dict, Lookup]:
             f"{where}: expected table:, match: and optionally between:, e.g. "
             f"{{table: probs.csv, match: [purpose], between: {{start: [start_from, start_to]}}}}"
         )
-    file = (base / str(body["table"])).resolve()
+    named = str(body["table"])
+    file = find(named).resolve()
     if not file.is_file():
         raise SpecError(f"{where}.table: {file} not found")
     df = pl.read_csv(file, comment_prefix="#", infer_schema_length=None)
@@ -745,7 +781,7 @@ def _parse_probabilities(raw: dict, base: Path) -> tuple[dict, Lookup]:
     if (total <= 0).any():
         raise SpecError(f"{where}: row {int((total <= 0).arg_true()[0]) + 2} of {file.name} has no probability above 0")
     rows = df.select(*given, *[(pl.col(a) / total).alias(f"probability_{a}") for a in alts])
-    lookup = Lookup(str(file), tuple(match), tuple(between), tuple(alts), rows)
+    lookup = Lookup(str(file), named, tuple(match), tuple(between), tuple(alts), rows)
     out = {k: v for k, v in raw.items() if k != "probabilities"}
     out["alternatives"] = alts
     # log(0) never runs: those alternatives are unavailable

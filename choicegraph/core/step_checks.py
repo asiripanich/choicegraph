@@ -20,9 +20,10 @@ from ..spec import (
     Ref,
     SpecError,
     is_constant_name,
+    load_logsum_spec,
     load_sample_spec,
-    load_spec,
 )
+from ..utility_plan import GIVEN_NS
 from ..yaml_lines import shown
 from . import expr as cexpr
 from .choice import EntityChoice
@@ -163,7 +164,7 @@ def _sub_specs(model) -> list[tuple[ChoiceModel, str]]:
     if not isinstance(spec, ChoiceModel):
         return []
     try:
-        subs = [(load_spec(path, name=name), str(path)) for name, path in spec.logsums.items()]
+        subs = [(load_logsum_spec(spec, name), str(path)) for name, path in spec.logsums.items()]
         return subs + ([(load_sample_spec(spec), str(spec.sample.spec))] if spec.sample else [])
     except (SpecError, OSError, KeyError, TypeError, ValueError):
         return []  # reported where the model is checked
@@ -359,12 +360,12 @@ class StepChecks:
         self.note_utilities_without_kernel(where, model)
         for name in sorted(wanted - set(model.logsums)):
             self.report(f"{where} {model.name}: reads logsum.{name}; name its spec under logsums:")
-        for name, path in model.logsums.items():
+        for name in model.logsums:
             if name in seen:
                 self.report(f"{where} {model.name}: logsums go round in a loop through {name}")
                 continue
             try:
-                sub = load_spec(path, name=name)
+                sub = load_logsum_spec(model, name)
             except (SpecError, OSError, KeyError, TypeError, ValueError) as exc:
                 self.report(f"{where} {model.name}: logsums: {name}: {exc}")
                 continue
@@ -524,16 +525,24 @@ class StepChecks:
         a vehicle, by the link vehicles.household (through any number of one-target links)."""
         if ns == "chooser":
             return model.choosers
-        if ns in self.aliases:
-            return self.aliases[ns]
         if ns in ZONE_NS:
             return "zones"
         if ns == "alt":
             return model.alternatives_from
-        if model.choosers in self.decl.entities:
+        if model.choosers in self.decl.entities:  # as a run finds them: a link that is not there has no table
             reached = relations_of(self.decl, model.choosers).get(ns)
             return None if reached is None else reached[0]
-        return None
+        return self.aliases.get(ns)
+
+    def _no_link(self, chooser: str, ref: Ref) -> str:
+        """What to say of hh.cars when no link from the choosers is called hh, with the links that have the column."""
+        reached = relations_of(self.decl, chooser)
+        have = sorted(ns for ns, (entity, _) in reached.items() if ref.name in self.known(entity))
+        if have:
+            links = f"; write {' or '.join(f'{ns}.{ref.name}' for ns in have)}"
+        else:
+            links = f"; they reach {', '.join(sorted(reached))}" if reached else ""
+        return f"no link from {chooser} is called {ref.ns!r}{links}"
 
     def check_codes(self, where: str, model: ChoiceModel) -> None:
         """Comparisons in a spec with a value the column never holds (person.ptype == 9)."""
@@ -554,6 +563,12 @@ class StepChecks:
             entity = self._table_of(model, r.ns)
             if entity is None and r.ns in SKIM_NS:
                 self.touched.read("skims", [r.skim])
+            elif entity is None and r.ns not in ("alt", *GIVEN_NS) and model.choosers in self.decl.entities:
+                line = read_at(str(r), self.g.spec_files.get(self.sid, ()))
+                self.report(
+                    f"{where} {model.name}: {line + ': ' if line else ''}reads {r}, but "
+                    f"{self._no_link(model.choosers, r)}"
+                )
             if entity is None or entity not in self.decl.entities:
                 continue
             self.touched.read(entity, [r.name])

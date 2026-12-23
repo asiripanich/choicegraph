@@ -312,7 +312,7 @@ def test_a_run_starts_from_a_saved_run(tmp_path, method):
 
 def test_a_run_without_its_world_still_keeps_its_prices(tmp_path):
     proj = make(tmp_path, SOLVE.format("ctramp", ""))
-    base = choicegraph.open(proj, **{"outputs.saved_run": False})
+    base = choicegraph.open(proj, **{"save.state": False})
     base.simulate()
     folder = base.save(tmp_path / "runs" / "base")
     assert not (folder / "state" / "world").exists()
@@ -371,7 +371,7 @@ def test_error_terms_with_shadow_prices_log_each_final_choices_margin(tmp_path, 
     assert log.height == 1000 and log["margin"].null_count() == 0 and (log["margin"] > 0).all()
     # in chunks: the same choices and the same margins
     small = _with_eet(make(tmp_path / "chunked", solve))
-    (small / "project.yaml").write_text((small / "project.yaml").read_text() + "chunk_mb: 0.0005\n")
+    (small / "local.yaml").write_text("chunk_mb: 0.0005\n")
     _, chunked = counts(small)
     assert chunked.log.frame.filter(pl.col("model") == "workplace_location").sort("key").equals(log)
     # saved and read back
