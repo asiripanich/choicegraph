@@ -17,10 +17,10 @@ h5py = pytest.importorskip("h5py")
 
 def step(tmp_path: Path, files: dict | None = None, **more) -> SimpleNamespace:
     od = OdMatrices("trips", np.array([10, 20]), {("car", "AM"): Cells(np.array([1]), np.array([2.0]))})
-    od_step = SimpleNamespace(kind="od_matrices", target="trips", options={"classes": {"car": {}, "walk": {}}})
+    od_step = SimpleNamespace(options={"classes": {"car": {}, "walk": {}}})
     project = SimpleNamespace(
         run_dir=tmp_path,
-        declarations=SimpleNamespace(packages={"p": SimpleNamespace(steps=[od_step])}),
+        declarations=SimpleNamespace(packages={"p": SimpleNamespace(matrices={"trips": od_step})}),
     )
     given = {"matrices": "trips", **({"files": files} if files is not None else {}), **more}
     options = {"with": checked(given, lambda rel: None, "p.steps[1]")}  # as the package's use: step is read

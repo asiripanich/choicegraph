@@ -3,7 +3,7 @@
     python benchmarks/kernels/compare_runs.py BEFORE AFTER [--json OUT]
 
 BEFORE and AFTER are folders written by `choicegraph run PROJECT --out FOLDER` with
-`outputs: saved_run: true` or the default of the starter projects, which keep the choice
+`save: {state: true}` or the default of the starter projects, which keep the choice
 log. Every logged choice is matched by model and chooser. The script exits 1 when
 any choice differs, so a kernel PR can use it as its parity check.
 

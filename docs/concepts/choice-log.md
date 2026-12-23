@@ -37,11 +37,11 @@ reads, and it counts a missing term as zero.
 A run keeps no reasons unless it asks for them, and `explain` then
 [works them out from the saved run](#reasons-of-a-run-that-kept-none). They come to about five rows per
 choice, so a run with 20 million trips would keep about 600 million, and working them
-out costs time and memory. `log: reasons:` in `project.yaml` chooses whose reasons are
+out costs time and memory. `save: reasons:` in `project.yaml` chooses whose reasons are
 kept; choices and probabilities are logged for everyone either way.
 
 ```yaml
-log:
+save:
   reasons: all                         # every chooser
   # reasons: 1%                        # a fixed sample of households
   # reasons: {households: [1001, 1002]} # these households
@@ -56,7 +56,7 @@ can be compared household by household. A chooser with no link to households is
 sampled on its own key; a list of households keeps none of them.
 
 A model's spec can set its own `reasons:` with the same values, which wins for that
-model. `choicegraph run --option log.reasons=all` sets it for one run, over both
+model. `choicegraph run --option save.reasons=all` sets it for one run, over both
 (`=1%`, `=none`, or `="{households: [1001]}"` work too).
 
 When reasons cover only some of the choices asked about, `explain` says so: "(from
@@ -81,10 +81,10 @@ note: tour_mode_choice has its utilities computed on the tables as the run ended
 The second note matters when it appears: a later step wrote a column that the model reads, so for some choosers the
 reasons may not be the ones the model had. For the others they are the same as those a run keeps. Some choices can't be
 worked out this way, and `explain` says so and names the option to rerun with, such as
-`--option log.reasons="{households: [1001]}"`:
+`--option save.reasons="{households: [1001]}"`:
 
 - steps that can't be [called on their own](../models/call.md): `cdap`, joint tour participation, trip destination;
-- a run saved with `outputs: saved_run: false`, which has no tables.
+- a run saved with `save: {state: false}`, which has no tables.
 
 Above 2,000 choices, the mean is over an even sample of them. In Python it is `project.explain("tour_mode_choice", option="BIKE")`.
 

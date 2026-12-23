@@ -1,6 +1,6 @@
 """Why choosers chose what they chose, for a run that kept no reasons (`choicegraph explain`, Project.explain).
 
-A run keeps the reasons of its choices only when asked (`log: reasons:`, core.reasons). A saved run still has its
+A run keeps the reasons of its choices only when asked (`save: reasons:`, core.reasons). A saved run still has its
 tables, its coefficients and every choice, so the model can compute the utilities of the choosers asked about again
 (core.call) and give the same reasons. Two things to know, which the answer says: the tables are as the run ended,
 so a column that a later step wrote is not what the model saw; and a kind of step that cannot be called on its own

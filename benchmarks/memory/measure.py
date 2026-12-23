@@ -252,7 +252,7 @@ def make_project(project_dir: str | Path, run_dir: str | Path, options: dict[str
         None,
         run_id="run",
         run_dir=str(run_dir),
-        **{"log.reasons": "none", **options},
+        **{"save.reasons": "none", **options},
     )
     project.graph = describe(project_dir)
     return project

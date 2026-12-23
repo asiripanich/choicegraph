@@ -3,7 +3,7 @@
 # Workers, memory and chunks
 
 **Most runs need one option: how much memory the run may use.** `choicegraph run PROJECT --memory 16` (or
-`memory: 16` in project.yaml) and choicegraph works out the rest. Everything below says what it does, and when you
+`memory: 16` in [local.yaml](https://cg.amarin.dev/stable/cli.html#local-yaml)) and choicegraph works out the rest. Everything below says what it does, and when you
 would set something else.
 
 ## The picture
@@ -31,7 +31,7 @@ The run's own memory, in GB (`16` or `16GB`) or as a percent of the machine's RA
 fits, it runs in one piece. If not, the households are divided into blocks, and only as many blocks as fit are alive at
 a time, so the peak depends on the size of a block and not of the region. `choicegraph lint PROJECT --blocks` prints
 the pick without running, and a run in blocks prints each phase's real peak beside its estimate.
-[Figures for the MTC region](https://cg.amarin.dev/performance.html#less-memory-say-how-much-you-have).
+[Figures for the MTC region](https://cg.amarin.dev/stable/performance.html#less-memory-say-how-much-you-have).
 
 ## Workers: `--workers`
 
@@ -39,11 +39,11 @@ the pick without running, and a run in blocks prints each phase's real peak besi
 use one core, so threads stop near 1.6x. `--workers auto` takes what the memory budget picks (or the number of cores,
 up to 8, when one piece fits). With `--workers` the run goes in blocks even when one piece would fit, and if N blocks
 do not fit the budget, fewer run at once and the run says so. Each extra process costs about 0.5 GB.
-[Measured speed-up](https://cg.amarin.dev/performance.html#many-cores-workers).
+[Measured speed-up](https://cg.amarin.dev/stable/performance.html#many-cores-workers).
 
 ## What a run in blocks prints: `--verbose`, `--heartbeat`
 
-On a terminal a run in blocks draws [one screen](https://cg.amarin.dev/cli.html#run). In a file or a pipe it prints a line for each phase and
+On a terminal a run in blocks draws [one screen](https://cg.amarin.dev/stable/cli.html#run). In a file or a pipe it prints a line for each phase and
 each block, and one for a step that took over 10 seconds. Every 120 seconds it says how far it is: the blocks done, and
 for each block that runs its step and the chunk it is in.
 
@@ -56,13 +56,13 @@ for each block that runs its step and the chunk it is in.
 block 5 of 16 done in 131.0 s, 3.61 GB peak; the other blocks need about 4m
 ```
 
-`--heartbeat SECONDS` (or `heartbeat: SECONDS` in project.yaml; the command line wins) changes the 120 seconds; 0 turns
+`--heartbeat SECONDS` (or `heartbeat: SECONDS` in local.yaml; the command line wins) changes the 120 seconds; 0 turns
 those lines off. `--verbose` prints a line for every step of every block, on a terminal too. Either way the whole table of every block, with
 rows, peak, engine and chunks, is in `run.log` in the run's folder: `grep "block 1 |" runs/base/run.log` is one block's.
 
 ## Cores: `--cores`
 
-`--cores N` (or `cores: N` in project.yaml; the command line wins) is the most cores the whole run may use, threads and
+`--cores N` (or `cores: N` in local.yaml; the command line wins) is the most cores the whole run may use, threads and
 processes together; the default is every core. Every thread pool is sized to N (Numba, BLAS, OpenMP, Polars), and so is
 every count of processes: blocks at once, the shared phase, kernel compiling. It works on macOS, which cannot pin a process to cores.
 The command starts itself again once, with the pools sized, because a library fixes its pool when it loads.
@@ -95,9 +95,9 @@ A [demand and supply loop](loops.md) repeats the shared and blocks phases in eve
 
 Inside every process a step computes utilities for its choosers a chunk at a time, so a step's working arrays stay
 within `chunk_mb` (default 256 MB). Chunks do not split the run across processes and do not change a choice. Set
-`chunk_mb:` in project.yaml or on a step to use more or less; `chunk_mb: null` runs all choosers at once. A step that
+`chunk_mb:` in local.yaml or on a step to use more or less; `chunk_mb: null` runs all choosers at once. A step that
 must bind every row at once says why in the `all_at_once` column of steps.csv.
-[Detail](https://cg.amarin.dev/concepts/packages.html).
+[Detail](packages.md).
 
 ## Why the choices do not change
 

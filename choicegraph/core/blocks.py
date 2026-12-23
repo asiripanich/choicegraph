@@ -30,16 +30,15 @@ from multiprocessing.connection import Connection, wait
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from .choice import EntityChoice
-from .decl import OD_MATRICES, StepDecl
-from .steps import ModelStep
+from .decl import OD_MATRICES
 from .summaries import whole_region
-from .extensions import find_kind
+from .phases import BLOCKS, COMBINE, ONCE, SHARED
 from .progress import PeakWatch
 from .runs import DEFAULT_NAME
 from .. import _cores
 from . import failure, runlog
 from .board import Board
+from .options import STATE_OPTION
 from .progress import At
 from .team import LOG, PLACE, BlockTeam, Job, for_board, hand_over_specs, reporting, take_specs, threads_for
 
@@ -47,15 +46,6 @@ if TYPE_CHECKING:
     from .graph import SystemGraph
     from .project import Project
     from .runplan import PlanLoop
-
-SHARED, BLOCKS, COMBINE, ONCE = 1, 2, 3, 4
-PHASES = {
-    SHARED: "shared",
-    BLOCKS: "blocks",
-    COMBINE: "combine",
-    ONCE: "once a pass",
-}
-SAVED_RUN = "outputs.saved_run"  # the run option that makes a phase keep its world and log (core.project)
 
 
 # ===================================================================== the plan
@@ -222,7 +212,7 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
     reasons: dict[int, str] = {}
     for k, (pkg, i) in enumerate(order):
         step = pkg.steps[i]
-        why = _meets(project, step, partitioned)
+        why = step.meets(partitioned)
         if why:
             reasons[k] = why
     last = max(reasons, default=-1)
@@ -255,7 +245,7 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
     writes_od: dict[str, Planned] = {}  # od_matrices NAME -> the step that sums it
     for k, ((pkg, i), planned) in enumerate(zip(order, plan.steps)):
         step = pkg.steps[i]
-        if (joins := step.joins()) and planned.phase == SHARED:
+        if step.joins() and planned.phase == SHARED:
             plan.problems.append(
                 f"--blocks: {planned} writes each household's rows, but households meet in {plan.steps[last]} after it, "
                 "so it would run once on every household together and leave nothing for the blocks; put it last"
@@ -271,49 +261,13 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
                 else f"--blocks: {planned} is in the loop {loop.name!r}; run the project without --blocks"
             )
             continue
-        if step.kind == OD_MATRICES:
-            writes_od[step.target] = planned
-            planned.why = f"{OD_WHY} in the combine phase"
-            if loop is not None:
-                planned.why = f"{OD_WHY} once a pass"
-        elif joins:
-            planned.why = "each block writes its own households' files and the combine phase puts them together"
-        elif step.kind == "python":
-            c = project.contract(step)
-            reads_split = sorted(t for t in c.reads if t in partitioned)
-            whole = [t for t in c.written() if t not in partitioned] + sorted(c.measures)
-            if c.skims and loop is None:
-                plan.problems.append(
-                    f"--blocks: {planned} writes skims, which a block cannot do; run the project without --blocks"
-                )
-            elif c.skims and (c.written() or c.measures or c.log):
-                plan.problems.append(
-                    f"--blocks: {planned} writes skims and also {', '.join(c.written() + sorted(c.measures))}, "
-                    "which one process cannot do for the blocks; run the project without --blocks"
-                )
-            elif c.skims and reads_split:
-                plan.problems.append(
-                    f"--blocks: {planned} writes skims and reads {', '.join(reads_split)}, which blocks divide between "
-                    "them, so it would see one block's households only"
-                )
-            elif c.skims:
-                planned.phase, planned.why = ONCE, "runs once a pass, after the blocks, on the whole region's matrices"
-            elif not (c.written() or c.measures or c.log):
-                if reads_split:
-                    plan.problems.append(
-                        f"--blocks: {planned} changes nothing in the world and reads {', '.join(reads_split)}, "
-                        "which blocks divide between them, so it would see one block's households only." + SUMMARY_HINT
-                    )
-                elif loop is not None:
-                    planned.phase, planned.why = ONCE, "runs once a pass, after the blocks"
-                else:
-                    planned.phase, planned.why = COMBINE, "runs once, after every block"
-            elif whole and reads_split:
-                plan.problems.append(
-                    f"--blocks: {planned} reads {', '.join(reads_split)} (which blocks divide between them) and "
-                    f"writes {', '.join(whole)} (which every block holds whole), so each block would write its own "
-                    "households' answer." + SUMMARY_HINT
-                )
+        says = step.in_blocks(project, partitioned, loop is not None)
+        if says.refused:
+            plan.problems.append(f"--blocks: {planned} {says.refused}")
+        planned.phase, planned.why = says.phase, says.why
+        for table, name in t.writes if (t := touched.get(f"s:{pkg.name}:{i}")) else ():
+            if table == OD_MATRICES:
+                writes_od[name] = planned
     if plan.loop is not None:
         _check_loop_order(plan)
     plan.shared_alone = _shared_alone(project, plan, order, partitioned)
@@ -349,21 +303,9 @@ def _shared_alone(project: Project, plan: Plan, order, partitioned: frozenset[st
         step = pkg.steps[i]
         if planned.why and planned.why not in (*MEETS_SUMMED, ZONES_ONLY, BEFORE_LOOP):
             return f"{planned} has households meet ({planned.why}), which processes do not add up yet"
-        if step.kind != "python":
-            continue
-        c = project.contract(step)
-        reads_split = sorted(t for t in c.reads if t in partitioned)
-        whole = [t for t in c.written() if t not in partitioned] + sorted(c.measures)
-        if c.skims:
-            return f"{planned} writes skims"
-        if not (c.written() or c.measures or c.log):
-            if reads_split:
-                return f"{planned} changes nothing in the world and reads {', '.join(reads_split)}, which each process holds a share of"
-        elif whole and reads_split:
-            return (
-                f"{planned} reads {', '.join(reads_split)} (a share in each process) and writes {', '.join(whole)} "
-                "(which every process holds whole)"
-            )
+        why = step.alone(project, partitioned)
+        if why:
+            return f"{planned} {why}"
     return ""
 
 
@@ -385,12 +327,6 @@ def _check_loop_order(plan: Plan) -> None:
             return
 
 
-OD_WHY = "its trips are added up over the blocks"  # what an od_matrices step's reason starts with
-# the refusal's way out for a python step that reads a divided table and changes nothing or writes a whole table
-SUMMARY_HINT = (
-    " A summary in the package's models/summaries.yaml with `python:` runs once on every household, "
-    "in the combine phase (docs/models/summaries.md)."
-)
 ZONES_ONLY = "no household table: runs once"
 BEFORE_LOOP = "before the loop: runs once"
 
@@ -403,29 +339,10 @@ def _leading(run, order, touched, partitioned: frozenset[str]) -> int:
         t = touched.get(f"s:{pkg.name}:{i}")
         if t is None or any(w[0] in partitioned or w[0] in ("log", "od_matrices") for w in (*t.reads, *t.writes)):
             break
-        if pkg.steps[i].kind == OD_MATRICES or run.loop_of(k) is not None:
+        if run.loop_of(k) is not None:
             break
         n += 1
     return n
-
-
-def _meets(project: Project, step: StepDecl, partitioned: frozenset[str]) -> str:
-    """Why households meet inside this step ('' when they do not): the kind says so, or the model has capacity."""
-    if not isinstance(step, ModelStep):
-        return ""
-    model = step.load()
-    name = step.options.get("kind")
-    if name:
-        prices = {"shadow_pricing": step.options["shadow_pricing"]} if "shadow_pricing" in step.options else {}
-        said = find_kind(name).why_meet(model, {**(step.options.get("with") or {}), **prices})
-        if said:
-            return said
-    if isinstance(model, EntityChoice) and model.chooser in partitioned:
-        if model.shadow_pricing is not None:
-            return "capacity"
-    elif not name and "shadow_pricing" in step.options:
-        return "shadow pricing"  # the expected method adds up every chooser's demand (summed across a team)
-    return ""
 
 
 def _check_reads(plan: Plan, order, touched, where, writes_od: dict[str, Planned]) -> None:
@@ -532,7 +449,7 @@ def run(
         flow=flow,
         scenario=scenario,
         seed=seed,
-        options={**(options or {}), SAVED_RUN: True},
+        options={**(options or {}), STATE_OPTION: True},
         folder=str(folder),
         run_dir=str(folder / "shared" / "run"),
         save=True,

@@ -60,6 +60,7 @@ from ..spec import (
     _param_key,
     _parse_expr,
     load_spec,
+    named_file,
     reused,
     utility_terms,
 )
@@ -276,7 +277,7 @@ class ExtensionModel:
     SCHEMA: dict  # JSON Schema of the spec file, for `choicegraph schema` and the file checks
 
     @classmethod
-    def load(cls, path: Path) -> "ExtensionModel":
+    def load(cls, path: Path, folders: tuple[Path, ...] = ()) -> "ExtensionModel":
         raise NotImplementedError
 
     def compile(self):
@@ -302,23 +303,24 @@ class ExtensionModel:
         return [], [], set()
 
 
-def load_model(path: str | Path, filter: str | None = None, name: str | None = None):
+def load_model(path: str | Path, filter: str | None = None, name: str | None = None, folders: tuple[Path, ...] = ()):
     """An EntityChoice (plan grammar), an extension's model (type: <extension>.<type>) or a
     ChoiceModel (named alternatives).
     filter and name: an extension model's chooser filter and name, for a ChoiceModel only.
+    folders: those of the spec's package, nearest first, where the files it names are looked up (spec.named_file).
     A spec error names the file and line it points at."""
     path = Path(path)
     with at_file(path):
-        return reused("model", path, filter, name, lambda: _load_model(path, filter, name))
+        return reused("model", path, filter, name, lambda: _load_model(path, filter, name, folders), folders)
 
 
-def _load_model(path: Path, filter: str | None, name: str | None):
+def _load_model(path: Path, filter: str | None, name: str | None, folders: tuple[Path, ...]):
     raw = read_spec_yaml(path)
     own = isinstance(raw, dict) and "." in str(raw.get("type", ""))  # an extension's own type of spec
     if (filter is not None or name is not None) and (own or ("chooser" in raw and "utility" in raw)):
         raise SpecError(f"{path.name}: filter: from the extension's model needs a spec with named alternatives")
     if own:
-        return find_spec_type(raw["type"]).load(path)
+        return find_spec_type(raw["type"]).load(path, folders)
     if "chooser" in raw and "utility" in raw:
         model = parse_entity_choice(raw, str(path))
         if not model.spec.coefficients and model.spec.parameter_names():
@@ -328,9 +330,10 @@ def _load_model(path: Path, filter: str | None, name: str | None):
                 f"coefficients: {model.name}.csv (columns name, index, value)"
             )
         if model.spec.coefficients:
-            object.__setattr__(model.spec, "coefficients", str((path.parent / model.spec.coefficients).resolve()))
+            found = named_file(path, model.spec.coefficients, folders)
+            object.__setattr__(model.spec, "coefficients", str(found))
         return model
-    return load_spec(path, filter, name)
+    return load_spec(path, filter, name, folders)
 
 
 def overlay_constants(model, constants) -> None:
@@ -384,7 +387,7 @@ class ChoiceResult:
     kind: str
     labels: list | None = None
     alternatives: str | None = None
-    reasons: pl.DataFrame | None = None  # None: this kind of model records none; empty: log: reasons: kept none
+    reasons: pl.DataFrame | None = None  # None: this kind of model records none; empty: save: reasons: kept none
     capacity: CapacityResult | None = None
     alt_ids: np.ndarray | None = None
     groups: pl.DataFrame | None = None  # a model that chooses for groups: each group's pick
@@ -617,7 +620,7 @@ def _finish(
         weight = w[rows] * P[rows, j]
     else:
         raise ValueError("mode must be 'micro' or 'fractional'")
-    keep = keep_mask(chooser, bound_ids[rows])  # whose reasons the log keeps (log: reasons:)
+    keep = keep_mask(chooser, bound_ids[rows])  # whose reasons the log keeps (save: reasons:)
     rr, jr = (rows, j) if keep is None else (rows[keep], j[keep])
     # (choosers, columns) when each chooser holds alternatives of their own (two zone levels)
     value = lambda r, c: option_values[c] if option_values.ndim == 1 else option_values[r, c]

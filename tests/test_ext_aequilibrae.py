@@ -14,6 +14,7 @@ import pytest
 import choicegraph
 from citydata import copy_city
 from choicegraph.core.graph import describe
+from choicegraph.core.steps import ShippedStep
 from choicegraph.data import DataError
 from choicegraph.extensions.aequilibrae.roads import RoadClass, Roads, _check, equilibrium, skim
 from choicegraph.spec import SpecError
@@ -304,7 +305,7 @@ def test_a_use_step_reads_and_writes_what_its_settings_say(tmp_path):
         f"  - use: aequilibrae.assign\n    with:\n{body}",
     )
     free, assign = package.steps
-    assert (free.kind, free.label, assign.label) == ("python", "free_flow", "assign")
+    assert (type(free), free.label, assign.label) == (ShippedStep, "free_flow", "assign")
     assert free.options["reads"] == ["links"]
     assert assign.options["reads"] == ["links", "od_matrices.demand"]
     expected = ["skims.car_time", "skims.car_dist", "skims.van_time"]

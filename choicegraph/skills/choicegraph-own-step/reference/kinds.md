@@ -13,13 +13,14 @@ one box of the map below.
    kernels, and whether it runs in one piece or in blocks. `core/runplan.py` turns `run:` into one list of steps and loops.
 2. `core/project.py` takes the next step from that list. Each type of step is a class in `core/steps.py`, and
    `core/step_context.py` is what a step sees. The class also draws the step for `choicegraph graph` and checks it for
-   `choicegraph lint`, with what the types share in `core/step_checks.py`.
+   `choicegraph lint`, with what the types share in `core/step_checks.py`, and says which phase
+   of a run in blocks it belongs to (`core/phases.py`).
 3. It builds a snapshot of the tables the step reads from `core/store.py`: the stored
    frames, plus the derived columns the step needs.
 4. A plain model goes to `core/choice.py`; a step that names a kind goes to that kind's
    code in an extension, which calls the same machinery.
 5. `engine.py` binds the compiled model to the rows in chunks. A Numba kernel computes their
-   utilities when one fits (see [Kernels](https://cg.amarin.dev/develop/kernels.html)); NumPy computes the rest.
+   utilities when one fits (see [Kernels](https://cg.amarin.dev/stable/develop/kernels.html)); NumPy computes the rest.
 6. Draws come from `rng.py`: each is a function of the seed, the step, the chooser and
    the draw number, so a run repeats exactly.
 7. Choices go to the log (`core/log.py`) and the chosen values back to the store. The
@@ -51,7 +52,7 @@ it is stale.
 A kind is library code in an extension, declared as a `Kind` object and named by a step
 (`kind: activitysim.location`). The project still owns the spec, coefficients and run order. The
 ActivitySim extension's kinds are listed in
-[ActivitySim kinds](https://cg.amarin.dev/extensions/activitysim/kinds.html). A new kind should reuse
+[ActivitySim kinds](https://cg.amarin.dev/stable/extensions/activitysim/kinds.html). A new kind should reuse
 `core/choice.py` for utilities and draws, so kernels, reasons and `explain` work for it.
 
 A kind computes utilities within the step's memory budget (`chunk_mb`). A kind that

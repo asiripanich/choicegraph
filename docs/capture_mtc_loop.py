@@ -36,7 +36,7 @@ LOOPS = 'cg.load("WORK/run").log.loops.select("iteration", "demand_change", "tri
 def main(work: Path, out: Path, keep: Path | None = None) -> None:
     out.mkdir(parents=True, exist_ok=True)
     project, links, cache = work / "project", work / "links.parquet", work / "cache"
-    household = yaml.safe_load((project / "project.yaml").read_text())["log"]["reasons"]["households"][0]
+    household = yaml.safe_load((project / "project.yaml").read_text())["save"]["reasons"]["households"][0]
     with tempfile.TemporaryDirectory() as tmp:
 
         def shell(name: str, shown: str, argv: list[str], watch: bool = False) -> str:
@@ -57,7 +57,13 @@ def main(work: Path, out: Path, keep: Path | None = None) -> None:
                 for line in done.stdout.splitlines()
                 if "Warning" not in line and not line.startswith(("  return ", "  val = "))
             )
-            for real, nice in ((f"{ROOT}/", ""), (f"{work}/", "WORK/"), (f"{tmp}/run", "WORK/run"), (f"{tmp}/", "")):
+            for real, nice in (
+                (f"{ROOT}/", ""),
+                (f"{work}/", "WORK/"),
+                (str(work), "WORK"),
+                (f"{tmp}/run", "WORK/run"),
+                (f"{tmp}/", ""),
+            ):
                 text = text.replace(real, nice)
             (out / f"{name}.txt").write_text((shown + "\n" + text).rstrip() + "\n")
             return done.stdout

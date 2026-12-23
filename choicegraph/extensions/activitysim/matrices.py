@@ -63,16 +63,8 @@ def options(given: dict, find, where: str) -> dict:
 
 def _classes(declarations, name: str) -> dict | None:
     """The classes of the od_matrices step that sums `name`, or None when no step does."""
-    stepdef = next(
-        (
-            s
-            for package in declarations.packages.values()
-            for s in package.steps
-            if s.kind == "od_matrices" and s.target == name
-        ),
-        None,
-    )
-    return None if stepdef is None else stepdef.options["classes"]
+    found = next((p.matrices[name] for p in declarations.packages.values() if name in p.matrices), None)
+    return None if found is None else found.options["classes"]
 
 
 def check(opts: dict, decl, known, models) -> list[str]:

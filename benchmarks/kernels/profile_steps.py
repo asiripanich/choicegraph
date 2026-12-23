@@ -16,6 +16,7 @@ import sys
 
 from choicegraph import cli
 from choicegraph.core import project
+from choicegraph.core.steps import ModelStep, PythonStep
 
 STEPS = set(os.environ.get("PROFILE_STEPS", "").split(","))
 WIDTH = 170
@@ -23,11 +24,11 @@ WIDTH = 170
 
 def _name(step) -> str:
     target = step.target
-    if step.kind == "model":
+    if isinstance(step, ModelStep):
         return target.rsplit("/", 1)[-1].removesuffix(".yaml")
-    if step.kind == "python":
+    if isinstance(step, PythonStep):
         return target.rsplit(".", 1)[-1].split(":")[-1]
-    return f"{step.kind}.{target}"
+    return f"od_matrices.{target}"
 
 
 def _table(profile: cProfile.Profile, order: str, *restrict) -> str:

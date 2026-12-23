@@ -40,7 +40,7 @@ def test_local_runs_puts_the_runs_elsewhere(city, tmp_path):
 
 def test_local_yaml_takes_only_what_leaves_the_results_the_same(city):
     (city / "local.yaml").write_text("seed: 3\n")
-    with pytest.raises(SpecError, match="local.yaml takes inputs:, skims:, runs:, sample:, options:, not seed"):
+    with pytest.raises(SpecError, match="local.yaml takes inputs:, skims:, runs:, .*, sample:, options:, not seed"):
         ProjectDecl.load(city)
 
 

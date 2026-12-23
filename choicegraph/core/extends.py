@@ -32,7 +32,7 @@ from pathlib import Path
 
 from .._yaml import read_yaml
 from ..spec import SpecError
-from . import coefficient_rows, entity_files, extensions, step_changes
+from . import coefficient_rows, constants, entity_files, extensions, local, step_changes
 from .options import FLAGS
 from .runplan import packages_of, parse_flows
 
@@ -259,7 +259,7 @@ def _shown(files: list[str], most: int = 6) -> str:
 
 
 # --------------------------------------------------------------------------- choicegraph config
-_DEFAULTS = {"seed": 0, "method": "eet", "chunk_mb": 256, "memory": "available memory less 10%", "cores": "every core"}
+_DEFAULTS = {"seed": 0, "method": "eet", "memory": "available memory less 10%", "cores": "every core", "chunk_mb": 256}
 
 
 def _value(value: object, width: int = 60) -> str:
@@ -303,10 +303,9 @@ def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str
         )
         for model, files in resolved.rows.items()
     ]
-    rows += [  # constants.yaml of the project and the projects it extends: c.name
-        (f"constants.{name}", _value(value), decl.constants.origins.get(name, OWN))
-        for name, value in decl.constants.values.items()
-    ]
+    for name, value in decl.constants.values.items():  # of the chain's constants.yaml: c.name
+        origin = decl.constants.origins.get(name, OWN)
+        rows.append((f"constants.{name}", _value(value), constants.FILE if origin == OWN else origin))
     for name in FLAGS:  # sample: of project.yaml, and what local.yaml or a flag says instead
         value = (overrides or {}).get(name, decl.options.get(name))
         if value is not None:
@@ -330,6 +329,7 @@ def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str
             )
             for model, csv in scenario.coefficients.items()
         ]
+    rows += [(k, _value(v), local.FILE) for k, v in local.read(decl.config).given.items()]  # how this machine runs it
     present = {r[0] for r in rows}
     rows += [(k, _value(v), "(default)") for k, v in _DEFAULTS.items() if k not in present]
     return rows

@@ -8,13 +8,13 @@ Each command with its options, as `choicegraph COMMAND --help` prints them.
 
 ```text
 usage: choicegraph [-h] [--version]
-                   {graph,lint,config,runs,compare,new,import,trace,status,compile,run,explain,coefficients,spec,tables,schema,skills}
+                   {graph,lint,config,runs,compare,new,copy,import,trace,status,compile,run,explain,coefficients,spec,tables,schema,skills}
                    ...
 
 Declare, check, draw, run and explain choice models.
 
 positional arguments:
-  {graph,lint,config,runs,compare,new,import,trace,status,compile,run,explain,coefficients,spec,tables,schema,skills}
+  {graph,lint,config,runs,compare,new,copy,import,trace,status,compile,run,explain,coefficients,spec,tables,schema,skills}
     graph               draw the model system: entities, links, models, inputs and run order
     lint                check declarations, models, links and measures without loading data
     config              print what project.yaml resolves to, each value with the file it came from
@@ -23,8 +23,10 @@ positional arguments:
                         disk
     compare             a scenario's run beside its base run: summaries, trips, roads, time and
                         memory
-    new                 make a project folder from a starter: a copy of its files, or with
-                        --extends only your changes
+    new                 make a project folder that extends a starter and holds only your changes
+                        (--copy: all its files)
+    copy                copy one step's files (its spec, coefficients) from the project's parent
+                        into it, to edit them
     import              turn another tool's configs into a project: import activitysim CONFIGS OUT
     trace               where a column comes from and which steps use it: trace PROJECT tours.cars
     status              which steps of a saved run an edit made stale; no data is loaded
@@ -155,7 +157,7 @@ options:
 ### choicegraph new
 
 ```text
-usage: choicegraph new [-h] [--from SOURCE] [--extends] name
+usage: choicegraph new [-h] [--from SOURCE] [--copy] name
 
 positional arguments:
   name           the new project's folder
@@ -163,7 +165,20 @@ positional arguments:
 options:
   -h, --help     show this help message and exit
   --from SOURCE  a starter (mtc, mwcog, sandag) or a project folder (default mtc)
-  --extends      extend the starter instead of copying its files: fixes to it reach you
+  --copy         copy every file of the starter instead: later fixes to it don't reach you
+```
+
+### choicegraph copy
+
+```text
+usage: choicegraph copy [-h] [--project PROJECT] STEP [STEP ...]
+
+positional arguments:
+  STEP               a step's name, such as tour_mode_choice
+
+options:
+  -h, --help         show this help message and exit
+  --project PROJECT  the project folder (default: the one this folder is in)
 ```
 
 ### choicegraph import
@@ -262,7 +277,7 @@ options:
                         kernel compiling) is held to N; --cores 1 is one process on one thread, on
                         macOS too. --workers above N is cut to N, and each of W workers gets N//W
                         threads. The command starts itself again once with the pools sized, a
-                        second or two. Default: cores: in project.yaml, else every core
+                        second or two. Default: cores: in local.yaml, else every core
 ```
 
 ### choicegraph run
@@ -316,8 +331,8 @@ options:
   --until STEP          stop before this step and save a checkpoint to the run's folder, to carry
                         on from with --from
   --checkpoint STEPS    save a checkpoint to the run's checkpoints/ folder after these steps as
-                        the run goes: all, none or step names a,b (default: checkpoint: in
-                        project.yaml, else none)
+                        the run goes: all, none or step names a,b (default: checkpoints: under
+                        save: in project.yaml, else none)
   --checkpoint-keep {all,latest}
                         latest leaves only the newest checkpoint folder, for tight disks
   --resume-after STEP   with --from a run's folder: carry on from the checkpoint made after this
@@ -337,8 +352,8 @@ options:
                         machine's memory (80%), of its own (the skims, which every process shares,
                         are not counted); the one option most runs need. choicegraph picks how
                         many blocks of households to run, and how many at once, to stay under it.
-                        Default: project.yaml's memory:, else the memory available at start less
-                        10% of the machine's. --workers and --blocks override
+                        Default: local.yaml's memory:, else the memory available at start less 10%
+                        of the machine's. --workers and --blocks override
   --at-once N           with --seeds or several scenarios: how many runs go at the same time.
                         Default: as many as the memory (--memory) and the cores allow, else one
                         after another
@@ -347,9 +362,9 @@ options:
                         kernel compiling) is held to N; --cores 1 is one process on one thread, on
                         macOS too. --workers above N is cut to N, and each of W workers gets N//W
                         threads. The command starts itself again once with the pools sized, a
-                        second or two. Default: cores: in project.yaml, else every core
+                        second or two. Default: cores: in local.yaml, else every core
   --heartbeat SECONDS   the seconds between the lines a run in blocks says how far it is (0:
-                        none). Default: heartbeat: in project.yaml, else 120
+                        none). Default: heartbeat: in local.yaml, else 120
   -q, --quiet           print no row per step
   --verbose             print what otherwise only goes to the run's run.log: a line for every step
                         of every block, what the project replaces of the extensions, and the plan

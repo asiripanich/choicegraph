@@ -17,8 +17,8 @@ A checkpoint is not made inside a loop, nor once a loop has averaged matrices
 run (that is the finished run). checkpoint.json in each folder says what the step wrote and
 what it linked.
 
-project.yaml:   checkpoint: all | none | [tour_mode, accessibility]
-                checkpoint: {steps: all, keep: latest}
+project.yaml:   save: {checkpoints: all}          # or none, or [tour_mode, accessibility]
+                save: {checkpoints: {steps: all, keep: latest}}
 """
 
 from __future__ import annotations
@@ -55,24 +55,24 @@ class Checkpoint:
 
 
 def parse(raw: object, where: str) -> Checkpoint:
-    """checkpoint: of project.yaml: all, none, a list of steps, or {steps:, keep:}."""
+    """checkpoints: of save: in project.yaml, or --checkpoint: all, none, a list of steps, or {steps:, keep:}."""
     if raw is None:
         return Checkpoint()
     keep = "all"
     if isinstance(raw, dict):
         if set(raw) - {"steps", "keep"}:
-            raise SpecError(f"{where}: checkpoint: takes steps: and keep:")
+            raise SpecError(f"{where} takes steps: and keep:")
         keep = str(raw.get("keep", "all"))
         raw = raw.get("steps", "none")
     if keep not in KEEP:
-        raise SpecError(f"{where}: checkpoint keep: is {' or '.join(KEEP)}, got {keep!r}")
+        raise SpecError(f"{where} keep: is {' or '.join(KEEP)}, got {keep!r}")
     if isinstance(raw, str):
         if raw in ("all", "none"):
             return Checkpoint(raw, keep)
         raw = [s.strip() for s in raw.split(",") if s.strip()]  # the command line's a,b
     if isinstance(raw, list) and raw and all(isinstance(s, str) for s in raw):
         return Checkpoint(tuple(raw), keep)
-    raise SpecError(f"{where}: checkpoint: is all, none or a list of step names, got {raw!r}")
+    raise SpecError(f"{where} is all, none or a list of step names, got {raw!r}")
 
 
 def link_file(src: str | Path, dst: str | Path) -> None:
@@ -113,8 +113,8 @@ class Writer:
     """Saves checkpoints for one project, in `root`."""
 
     def __init__(self, project: Project, root: Path, spec: Checkpoint) -> None:
-        if not project.outputs.saved_run:
-            raise SpecError("checkpoint: needs the world and the choice log, so not outputs: saved_run: false")
+        if not project.save_state:
+            raise SpecError("checkpoints need the tables and the choices, so not save: {state: false}")
         self.project, self.root, self.spec = project, Path(root), spec
         self.reuse = Reuse()
         self.made: list[Path] = []

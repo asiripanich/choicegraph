@@ -6,23 +6,28 @@ writes, so `choicegraph lint` can check the run before it starts and a run in bl
 
 ```
 myregion/
-  project.yaml                 run: [activitysim, mysteps]
+  project.yaml                 names the package in run:
   packages/mysteps/
     package.yaml               lists the step by name
     models/cars_per_worker.yaml   what the step is
     steps.py                   your Python
 ```
 
-The files below are the ones in [`examples/own_code`](../examples.md#own_code), a project that runs
-the MTC models and adds its own code to them. The page quotes them from the example, so what you read is what
-is tested.
+Sections 1 and 2 add a step and a summary to `myregion`, the project that [Quickstart](../quickstart.md) makes. Any
+project that extends the MTC starter works the same way. The code is quoted from
+[`examples/own_code`](../examples.md#own_code), which has the finished files and the model of
+[section 4](#4-a-kind-of-your-own-av-ownership) too.
 
 ## 1. A Python step
+
+In `myregion`, make the folder `packages/mysteps/models/` and write the three files below into `packages/mysteps/`.
+Then add one line to `project.yaml`.
 
 `steps.py` is plain Polars. This function reads the households and gives each one a new column:
 
 ```{literalinclude} ../../examples/own_code/packages/mysteps/steps.py
-:pyobject: cars_per_worker
+:start-at: "import polars as pl"
+:end-before: "def car_sufficiency"
 :caption: packages/mysteps/steps.py
 ```
 
@@ -35,37 +40,57 @@ The step's file names the function (`steps.cars_per_worker` is the file `steps.p
 
 `package.yaml` lists the step by the name of its file, under a stage of your choosing:
 
-```{literalinclude} ../../examples/own_code/packages/mysteps/package.yaml
-:caption: packages/mysteps/package.yaml
+```yaml
+# packages/mysteps/package.yaml
+steps:
+  cars: [cars_per_worker]
 ```
 
-`project.yaml` then names the package in `run:`. This one also says where in ActivitySim's steps each of its two stages goes:
+`project.yaml` then names the package in `run:`. Here it runs after ActivitySim's models, whose car ownership it reads,
+and before `activitysim.outputs`, which writes the final tables:
 
-```{literalinclude} ../../examples/own_code/project.yaml
-:caption: project.yaml
-:start-at: "run:"
+```yaml
+# project.yaml
+extends: activitysim/mtc
+run: [activitysim, mysteps, activitysim.outputs]
 ```
 
 :::{important}
 A package that `run:` does not name does not run. `choicegraph lint` says so when its folder is in `packages/`.
 :::
 
-After that, any later step or summary can read `households.cars_per_worker`. The rules for the function (a
-table step, a step that takes `step`, `reads:` and `writes:`) are on [Python steps](steps.md).
+Check it, then run it:
+
+```console
+$ choicegraph lint .
+$ choicegraph run . --sample 1000
+```
+
+`runs/base/outputs/activitysim/final_households.parquet` now has the column `cars_per_worker`, and any later step or
+summary can read `households.cars_per_worker`. The rules for the function (a table step, a step that takes `step`,
+`reads:` and `writes:`) are on [Python steps](steps.md).
 
 ## 2. A summary
 
 A step that only counts something, or totals a column, is a [summary](summaries.md). It runs once on every
-household, at the end of the run, and writes a table to `outputs/<package>/summaries/`:
+household, at the end of the run, and writes a table to `outputs/<package>/summaries/`. Add this function to the end
+of the same `steps.py`:
 
 ```{literalinclude} ../../examples/own_code/packages/mysteps/steps.py
 :pyobject: car_sufficiency
 :caption: packages/mysteps/steps.py
 ```
 
+and name it in a new file, `summaries.yaml`:
+
 ```{literalinclude} ../../examples/own_code/packages/mysteps/models/summaries.yaml
+:start-at: "summaries:"
+:end-before: "av_ownership:"
 :caption: packages/mysteps/models/summaries.yaml
 ```
+
+`package.yaml` does not list it. Run the project again, and `runs/base/outputs/mysteps/summaries/car_sufficiency.csv`
+has the counts.
 
 :::{important}
 **Name the columns a summary reads**, `reads: [households.auto_ownership, households.cars_per_worker]`, and only
@@ -89,6 +114,9 @@ in chunks.
 
 ## 4. A kind of your own: AV ownership
 
+This section explains a finished example rather than building it step by step. Its extension, `cg_av`, is in the
+choicegraph repository and not on PyPI, so running it takes [a clone](../install.md#from-a-clone).
+
 SANDAG's ABM3 has a model that ActivitySim 1.6.0 does not: whether a household owns an autonomous vehicle (AV).
 It is a yes or no logit, and ABM3's extension then runs it again and again, moving one constant each time,
 until 10% of the households own one. choicegraph needs no code for the logit itself: it is
@@ -107,6 +135,13 @@ The model's file names the kind at its top, and the spec follows. File and coeff
 
 ```{literalinclude} ../../examples/own_code/packages/mysteps/models/av_ownership.yaml
 :caption: packages/mysteps/models/av_ownership.yaml
+```
+
+`package.yaml` lists the model in a stage of its own, `av`, so that `run:` can place it apart from `cars_per_worker`:
+
+```{literalinclude} ../../examples/own_code/packages/mysteps/package.yaml
+:caption: packages/mysteps/package.yaml
+:start-at: "steps:"
 ```
 
 The extension is a pip package of its own, in `examples/own_code/cg_av`. Its `pyproject.toml` registers

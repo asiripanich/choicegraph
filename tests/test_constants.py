@@ -117,7 +117,7 @@ def test_a_child_project_overrides_one_name_of_its_parent_and_keeps_the_rest(tmp
         parent
     )
     rows = {key: (value, source) for key, value, source in extends.config_rows(decl)}
-    assert rows["constants.walk_limit"] == ("2", "project.yaml")  # `choicegraph config` names each source
+    assert rows["constants.walk_limit"] == ("2", "constants.yaml")  # `choicegraph config` names each source
     assert rows["constants.bike_limit"] == ("12", str(parent))
 
 

@@ -141,7 +141,9 @@ mostly one list can name it in `rest`: the file's other keys are then that setti
 A model that a spec cannot list alternatives for, a household's whole day, is a class of
 `choicegraph.extend.ExtensionModel`. The module lists them in `SPEC_TYPES`, a spec names one with
 `type: <extension>.<type>`, and a kind runs it (so `kind:` is required). The class loads and compiles the
-spec and tells lint and the graph what it reads. The activitysim extension's `type: activitysim.joint` is the
+spec and tells lint and the graph what it reads. Its `load(path, folders)` gets the folders of the spec's package,
+nearest first: find each file the spec names with `named_file(path, name, folders)`, so that a project can hold its own
+copy of one of them. The activitysim extension's `type: activitysim.joint` is the
 example, in `choicegraph/extensions/activitysim/joint.py`.
 
 ## A package inside an extension
@@ -149,7 +151,7 @@ example, in `choicegraph/extensions/activitysim/joint.py`.
 An extension that ships models, as ActivitySim's does, has the folder of a package beside its `__init__.py`:
 `package.yaml`, `entities.yaml`, `models.yaml` (what each model is, who chooses and which kind runs it) and the
 default specs. A project that names the package uses them and overlays any file with one of the same
-name under its own `packages/<name>/`. [Packages](https://cg.amarin.dev/concepts/packages.html) has the search order.
+name under its own `packages/<name>/`. [Packages](https://cg.amarin.dev/stable/concepts/packages.html) has the search order.
 
 ## Test it
 

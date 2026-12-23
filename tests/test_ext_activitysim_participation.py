@@ -135,8 +135,7 @@ def test_a_run_is_reproducible(tmp_path):
 def test_chunks_keep_each_party_whole(tmp_path):
     def run(root, mb):
         make(root)
-        with (root / "project.yaml").open("a") as f:
-            f.write(mb)
+        (root / "local.yaml").write_text(mb)
         cg = choicegraph.open(root)
         cg.simulate()
         return cg.log.frame.sort("model", "key"), cg.view("joint_tour_participants").sort("participant_id")

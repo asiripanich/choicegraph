@@ -217,12 +217,10 @@ def assign_roads(step: StepContext) -> None:
 
     demand = step.matrices(opts["matrices"]) if "matrices" in opts else None
     if demand is not None:
-        summed = next(
-            s.options["classes"]
-            for package in step.project.declarations.packages.values()
-            for s in package.steps
-            if s.kind == "od_matrices" and s.target == opts["matrices"]
-        )
+        packages = step.project.declarations.packages.values()
+        summed = next(p.matrices[opts["matrices"]] for p in packages if opts["matrices"] in p.matrices).options[
+            "classes"
+        ]
         strange = sorted(set(opts["classes"]) - set(summed))
         if strange:
             raise DataError(
