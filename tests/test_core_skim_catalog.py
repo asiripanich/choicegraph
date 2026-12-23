@@ -1,16 +1,20 @@
 """The skims catalog: one store, named by project.yaml's skims:, and the versions written over it."""
 
+import os
 from pathlib import Path
 
 import numpy as np
+import polars as pl
 import pytest
 
 import choicegraph
 from citydata import copy_city
+from choicegraph.core.blocks import BlockTeam
 from choicegraph.core.catalog import SkimCatalog, SkimSource, build_catalog, parse_catalog
 from choicegraph.core.log import ChoiceLog
+from choicegraph.core.project import Project
 from choicegraph.data import DataError, Skims
-from choicegraph.skimstore import SkimStoreWriter, store_digest
+from choicegraph.skimstore import SkimStoreWriter, export_omx, store_digest
 from choicegraph.spec import SpecError
 
 
@@ -68,7 +72,7 @@ def test_skims_held_in_memory_are_the_entry():
 def test_stores_and_files_are_in_the_folders_a_run_names_and_omx_converts_on_first_use(tmp_path, monkeypatch):
     made = []
 
-    def fake_convert(paths, folder):
+    def fake_convert(paths, folder, **_):
         made.append((paths, folder))
         store(folder, [1, 2])
 
@@ -78,7 +82,7 @@ def test_stores_and_files_are_in_the_folders_a_run_names_and_omx_converts_on_fir
     assert not made  # nothing opens until a model needs it
     assert cat.current().lookup("dist", [1], [2], "AM")[0] == 1.0
     cat.current()
-    assert made == [([str(tmp_path / "in" / "skims.omx")], tmp_path / "fast" / "skims")]
+    assert made == [([tmp_path / "in" / "skims.omx"], tmp_path / "fast" / "skims")]
     assert build_catalog(entry, tmp_path, {"inputs": "in"})._source.store == tmp_path / "in" / "skims"
     assert build_catalog(entry, tmp_path, {})._source.store == tmp_path / "inputs" / "skims"
 
@@ -86,7 +90,7 @@ def test_stores_and_files_are_in_the_folders_a_run_names_and_omx_converts_on_fir
 def test_build_stores_converts_the_omx_ahead_of_the_first_model(tmp_path, monkeypatch):
     made = []
 
-    def fake_convert(paths, folder):
+    def fake_convert(paths, folder, **_):
         made.append(folder)
         store(folder, [1, 2])
 
@@ -140,3 +144,57 @@ def test_the_mtc_starter_makes_its_store_beside_the_omx_file():
     cat = build_catalog(decl.skims, decl.root, {"inputs": "/data"})
     source = cat._source
     assert source.store == Path("/data/skims") and source.omx == [Path("/data/skims.omx")]
+
+
+def omx_project(tmp_path):
+    """The city with its skims in inputs/skims.omx, and a function that writes the file with slower or faster trains."""
+    proj = project(tmp_path)
+    built = choicegraph.open(proj, households=10).world.current_skims()
+    (proj / "inputs").mkdir()
+    with (proj / "project.yaml").open("a") as f:
+        f.write("skims: skims.omx\n")
+
+    def write(train: float, age: int):
+        with SkimStoreWriter(tmp_path / f"made{train}", built.zone_ids) as w:
+            for (name, period), m in built._m.items():
+                w.add(name, period, np.asarray(m) * (train if name == "train_ivt" else 1))
+        out = proj / "inputs" / "skims.omx"
+        export_omx(tmp_path / f"made{train}", out)
+        os.utime(out, (out.stat().st_atime, out.stat().st_mtime + age))
+
+    return proj, write
+
+
+def trains(run):
+    return run.log.where(model="tour_mode").shares().filter(pl.col("label") == "train")["share"].sum()
+
+
+def test_a_run_reads_the_omx_file_that_is_there_when_it_starts(tmp_path):
+    pytest.importorskip("h5py")
+    proj, write = omx_project(tmp_path)
+    write(1.0, 0)
+    result = choicegraph.run(proj, name="before", households=300, compile=False, quiet=True)
+    before = trains(result.load())
+    write(10.0, 5)
+    assert trains(choicegraph.load(proj / "runs" / "before")) == before  # reading a saved run converts nothing
+    assert (digest := store_digest(proj / "inputs" / "skims"))
+    with pytest.warns(UserWarning, match="skims.omx changed after the skim store"):
+        result = choicegraph.run(proj, name="after", households=300, compile=False, quiet=True)
+    assert store_digest(proj / "inputs" / "skims") != digest
+    assert trains(result.load()) < before / 2
+
+
+def test_a_block_refuses_a_store_made_again_since_its_run_started(tmp_path):
+    pytest.importorskip("h5py")
+    proj, write = omx_project(tmp_path)
+    write(1.0, 0)
+    start = choicegraph.open(proj, households=100)
+    start.world.skim_catalog.build_stores()
+    start.run_until("tour_mode", save=tmp_path / "shared")
+    team = BlockTeam(0, 2, tmp_path / "sums", None)
+    Project.resume(tmp_path / "shared", tmp_path / "same", team=team)
+    write(2.0, 5)
+    with pytest.warns(UserWarning, match="converted again"):
+        choicegraph.open(proj, households=10)  # another run of the project starts
+    with pytest.raises(DataError, match="skim store changed while the run was going"):
+        Project.resume(tmp_path / "shared", tmp_path / "other", team=team)

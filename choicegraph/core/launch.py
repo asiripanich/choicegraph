@@ -701,6 +701,7 @@ def _in_blocks(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_rea
     if saved.folder:
         print(f"every step of every block: {saved.folder / runlog.FILE}", flush=True)
     probe = Project(decl, request.packages, build=False, **request.options)
+    probe.world.skim_catalog.build_stores()  # here, once, and not by the first block that needs it
     warm = warm_start(request, probe, mode, saved.folder)
     if decl.save.checkpoints.on:
         print("project.yaml asks for checkpoints, which a run in blocks does not make")
