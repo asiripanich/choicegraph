@@ -156,7 +156,7 @@ until `choicegraph calibrate NAME --accept`, which writes the project's own coef
 parent's or an extension's CSV, `coefficients/<model>.csv` with the moved rows, named under `coefficients:` in
 project.yaml. Try one on a few households with `--sample 10%`; write counts for the whole population, as a sample's
 are held to its share. Lint names a target value no model can choose; fix it, as the row is left out of the fit.
-Day pattern (`cdap`) is fitted from each member's own probabilities, the scheduling models round by round, and tours per person or by purpose from their frequency model. A fitted summary must be of the model's own chooser table,
+Day pattern (`cdap`) is fitted from each member's own probabilities, the scheduling models round by round, and tours per person or by purpose from their frequency model. A target of two models' choices on the same rows (hours by mode) is worked out from the last, the earlier ones counted as drawn and weighted by their chance; trips per tour cannot be fitted yet. `--accept` takes the scenario's values as they are. A fitted summary must be of the model's own chooser table,
 and a model inside a loop needs `run: {flow: NAME}` naming a flow without the loop
 (`reference/calibration.md`).
 

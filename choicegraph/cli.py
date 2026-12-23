@@ -358,9 +358,14 @@ def cmd_calibrate(args) -> int:
         print("lint found problems, so nothing was run:", *problems, sep="\n  - ")
         return 1
     saved = Saved(RunRequest(project=args.project, name=name, flow=cal.flow, options=options), decl)
+    # the last result stays until this one is done: put back if this run is stopped or fails
+    previous = calibrate.Previous.keep(decl.root, cal.name, runs.run_folder(decl.root, name))
     try:
         saved.begin()
-    except SpecError as exc:
+    except BaseException as exc:
+        previous.restore()
+        if not isinstance(exc, SpecError):
+            raise
         print(f"stopped: {exc}")
         return 1
     assert saved.folder is not None
@@ -401,8 +406,15 @@ def cmd_calibrate(args) -> int:
         else:
             print("no coefficient moved, so no scenario was written")
         saved.end("finished", peak=memory().peak)
+        previous.drop()
     except BaseException as exc:  # noqa: BLE001 - whatever stopped it is said, and kept in run.json and run.log
-        saved.over(exc)
+        try:
+            saved.over(exc)
+        finally:
+            saved.close()
+            previous.restore()
+            if previous.kept:
+                print(f"the last result of calibration {cal.name} is put back as it was", flush=True)
         return 1
     finally:
         saved.close()

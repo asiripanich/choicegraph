@@ -114,6 +114,27 @@ def _reads(decl, s: Summary) -> set[tuple[str, str]]:
     return depends.stored(decl, names)
 
 
+def _through_others(decl, s: Summary) -> set[tuple[str, str]]:
+    """The stored columns a summary's row reads of other rows than itself: through a link path or an aggregate, in its
+    own expressions or in the derived columns of its row they read (a member's day pattern read through the household
+    all of whose members stay at home)."""
+    table = str(s.table)
+    entity = decl.entities[table]
+    sources = [x for x in (s.where, s.value) if x is not None]
+    sources += [entity.derived[c] for c in (s.share_of, *s.by) if c and c in entity.derived]
+    seen: set[str] = set()
+    out: set[tuple[str, str]] = set()
+    while sources:
+        tree = cexpr.parse(sources.pop())
+        own = cexpr.names(tree)
+        out |= depends.read_by(decl, table, tree) - {(table, n) for n in own}
+        for n in own:
+            if n in entity.derived and n not in seen:
+                seen.add(n)
+                sources.append(entity.derived[n])
+    return depends.stored(decl, out)
+
+
 def _and(names: list[str]) -> str:
     """a, b and c"""
     return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
@@ -173,6 +194,11 @@ def drivers(project: Any, wanted: dict[str, Summary]) -> tuple[dict[str, list[Dr
 
     decl = project.declarations
     reads = {name: _reads(decl, s) for name, s in wanted.items()}
+    others = {name: _through_others(decl, s) for name, s in wanted.items()}
+
+    def across(name: str) -> str:
+        return f"is worked out row by row, and {name} reads the column of other rows too (through a link or a count)"
+
     out: dict[str, list[Driver]] = {name: [] for name in wanted}
     shut: dict[tuple[str, str, str], list[str]] = {}  # (summary, column read, why) -> the models it follows
     for position, pkg, step in _model_steps(project):
@@ -192,6 +218,9 @@ def drivers(project: Any, wanted: dict[str, Summary]) -> tuple[dict[str, list[Dr
         if hook is not None and hook.marginals is not None and column:  # choosers who choose together (_Together)
             for name, s in wanted.items():
                 if s.table == model.choosers and (model.choosers, column) in reads[name]:
+                    if (model.choosers, column) in others[name]:
+                        shut.setdefault((name, f"{model.choosers}.{column}", across(name)), []).append(step.label)
+                        continue
                     out[name].append(
                         Driver(
                             step.label,
@@ -233,6 +262,10 @@ def drivers(project: Any, wanted: dict[str, Summary]) -> tuple[dict[str, list[Dr
             hit = sorted(c for c in written if (model.choosers, c) in reads[name])
             rows_of = made is not None and _reads_made(decl, s, reads[name], model.choosers, made)
             if not rows_of and (s.table != model.choosers or not hit):
+                continue
+            through = [c for c in hit if (model.choosers, c) in others[name]]
+            if why is None and through and not rows_of:
+                shut.setdefault((name, f"{model.choosers}.{through[0]}", across(name)), []).append(step.label)
                 continue
             if why is not None:
                 shut.setdefault((name, f"{model.choosers}.{hit[0]}", why), []).append(step.label)
@@ -281,15 +314,27 @@ class Later:
     position: int
     changes: str  # tours.tour_mode, or the table for a step that writes it whole
     choice: bool  # it changes only the choice itself, so that the rows it changed can be told apart
+    adds: bool = (
+        False  # a model that makes more rows of a table the summary reads (at-work subtours): they count as drawn
+    )
 
 
 def later_changes(project: Any, wanted: dict[str, Summary], found: dict[str, list[Driver]]) -> dict[str, list[Later]]:
     """{summary: the steps that change a column or link it reads once the first of its models has chosen}, its own
-    models left out, in run order; from what each step is declared to write (SystemGraph.touched). A model that
-    adds rows to a table changes none of those there, so only a Python step or a then: hook that writes a whole
-    table counts."""
+    models left out, in run order; from what each step is declared to write (SystemGraph.touched). A Python step or a
+    then: hook that writes a whole table changes it; a model of a kind that makes rows (Kind.made) of a table the
+    summary reads adds to it (at-work subtours to the tours a person has): a pass runs past it, and its rows count as
+    the run drew them."""
+    from .extensions import find_kind
+
     decl, graph = project.declarations, _graph(project)
     writes = {} if graph is None else {t.step: t.writes for t in graph.touched}
+    makers: dict[int, str] = {}  # the place in the run of each model step that makes rows -> their table
+    for position, _, step in _model_steps(project):
+        kind = step.options.get("kind")
+        hook = find_kind(kind) if kind is not None else None
+        if hook is not None and hook.made is not None:
+            makers[position] = hook.made(project.compiled(step)[0], step.options.get("with") or {})[0]
     out: dict[str, list[Later]] = {}
     for name, by in found.items():
         if not by:
@@ -309,16 +354,31 @@ def later_changes(project: Any, wanted: dict[str, Summary], found: dict[str, lis
                 out.setdefault(name, []).append(
                     Later(step.label, position, ", ".join(sorted(changed)), changed <= choices)
                 )
+            elif position not in own and makers.get(position) in tables:
+                out.setdefault(name, []).append(Later(step.label, position, makers[position], False, adds=True))
     return out
 
 
 # ---------------------------------------------------------------------------- a summary from probabilities
 @dataclass
+class _Factor:
+    """An earlier model whose choice the entries of a part follow as the run drew it: each entry is weighted by the
+    model's probability of what it drew, at the shifts tried, over that probability in the pass. That keeps the tie
+    between its choice and the later model's (a tour's mode follows its destination), at the cost of the drawing
+    noise of its choice."""
+
+    name: str
+    cell: np.ndarray  # into the model's probabilities, one per entry; -1: the entry does not follow it
+    p0: np.ndarray  # its probability there in the pass (1 where cell is -1)
+
+
+@dataclass
 class _Part:
     """One model's share of a summary: for each (chooser, alternative) that some row follows, the row's group and
-    what it adds, so that probabilities give the group sums by one weighted count."""
+    what it adds, so that probabilities give the group sums by one weighted count. name None: rows as the run drew
+    them, which answer the shifts only through their factors."""
 
-    name: str  # the model
+    name: str | None  # the model
     cell: np.ndarray  # chooser row x J + alternative's column, into the model's probabilities
     group: np.ndarray  # the group each adds to
     weight: np.ndarray
@@ -326,13 +386,22 @@ class _Part:
     groups: pl.DataFrame  # the groups' columns, one row each
     top: np.ndarray | None  # a histogram's largest value by group
     held: np.ndarray | None  # the entries of rows whose choice a later step changed
+    factors: list[_Factor] = field(default_factory=list)
+
+    def chance(self, probabilities: dict[str, np.ndarray]) -> np.ndarray:
+        """Each entry's probability at these probabilities of the models."""
+        p = probabilities[self.name].ravel()[self.cell] if self.name is not None else np.ones(self.cell.size)
+        for f in self.factors:
+            q = probabilities[f.name].ravel()[np.maximum(f.cell, 0)] / f.p0
+            p = p * np.where(f.cell >= 0, q, 1.0)
+        return p
 
 
 class _Maker:
     """The rows a kind makes from a model's choice (tours from a tour frequency), made again for each alternative:
     the rows it made for these choosers go, and each alternative's rows come and go in turn (Kind.remake)."""
 
-    def __init__(self, project: "Project", driver: Driver, call: "ModelCall", choosers: np.ndarray):
+    def __init__(self, project: "Project", driver: Driver, call: "ModelCall"):
         from .extensions import find_kind
         from .step_context import StepContext
 
@@ -347,14 +416,20 @@ class _Maker:
         made = call.__dict__.get("_made")  # the keys of the rows the step made in this pass (_walk)
         if made is None:
             raise DataError(f"{driver.name}: the rows it made are not known; it must run in the pass")
-        rows = self.parents(made)
-        if rows.height != made.size:
+        self.rows = self.parents(made)  # key, __parent: every row the step made, with its chooser
+        if self.rows.height != made.size:
             raise DataError(
-                f"{driver.name}: a later step changed the {self.table} rows it made before the pass stopped, so they "
-                f"cannot be made again for each alternative; stop the pass after it (run: {{through: {driver.name}}})"
+                f"{driver.name}: a later step took away or renumbered some of the {self.table} rows it made before "
+                f"the pass stopped, so they cannot be made again for each alternative; a calibration cannot fit a "
+                f"summary of these rows yet: report it with objective: false"
             )
-        self.gone = rows.filter(pl.col("__parent").is_in(choosers))[self.key].to_numpy()
+        self.gone = np.empty(0, np.int64)
         self.entity = call.spec.alternatives_from in project.declarations.entities
+
+    def of(self, choosers: np.ndarray) -> "_Maker":
+        """Make again the rows of these choosers: theirs are the rows that go."""
+        self.gone = self.rows.filter(pl.col("__parent").is_in(choosers))[self.key].to_numpy()
+        return self
 
     def parents(self, keys: np.ndarray) -> pl.DataFrame:
         """key, __parent: the chooser of each of these rows."""
@@ -377,10 +452,59 @@ class _Maker:
         self.project.world.remove(self.table, new[self.key].to_numpy())
 
 
+def _drawn_at(project: "Project", call: "ModelCall", bound: Any) -> np.ndarray:
+    """The column of the alternative each chooser of the call drew in this run, as the model left it (the log,
+    before any later step changed it): one per row of bound.ids, -1 where it is not known."""
+    ids = bound.ids.astype(np.int64)
+    name = call.spec.name
+    info = project.log.models.get(name)
+    out = np.full(ids.size, -1, np.int64)
+    if info is None or not ids.size:
+        return out
+    logged = project.log.choices(name).filter(pl.col("run") == project.run_id).select("key", "option")
+    at = pl.DataFrame({"key": ids}).join(logged.unique("key", keep="last"), on="key", how="left", maintain_order="left")
+    option = at["option"].fill_null(-1).to_numpy().astype(np.int64)
+    known = np.flatnonzero(option >= 0)
+    if info.labels is not None:  # the option is the alternative's place
+        ok = known[option[known] < bound.J]
+        out[ok] = option[ok]
+        return out
+    if not known.size:
+        return out
+    alts = np.asarray(bound._ids_at(np.repeat(known, bound.J), np.tile(np.arange(bound.J), known.size)))
+    hit = alts.reshape(known.size, bound.J) == option[known, None]
+    found = hit.any(axis=1)  # a zone the chooser drew outside the sample it now has stays unknown
+    out[known[found]] = hit[found].argmax(axis=1)
+    return out
+
+
+@dataclass
+class _Decides:
+    """What one model decides of a summary's rows: the rows (their keys), each row's place among the model's
+    choosers, and which of the rows its choice is the one that counts."""
+
+    driver: Driver
+    call: Any
+    bound: Any
+    ids: np.ndarray  # the choosers
+    keys: np.ndarray  # the summary's rows its choice decides
+    at: np.ndarray  # each row's chooser, as a place in ids
+    writes: tuple  # what its choice is written to: a later model that writes the same takes its place
+    maker: _Maker | None
+    own: np.ndarray = field(default_factory=lambda: np.empty(0, np.int64))  # its rows no later model decides
+    held_by: np.ndarray = field(default_factory=lambda: np.empty(0, np.int64))  # its rows a later model also decides
+    fresh: np.ndarray = field(default_factory=lambda: np.empty(0, bool))  # the choosers it is worked out for
+
+
 class View:
     """One summary as the probabilities of its models give it, on the tables as a pass left them. chosen: {model: the
     column it wrote, as it left it}, for a summary whose choice a later step changes. The rows it changed (held) count
-    as they are now and answer no shift; `level` says what the step did to the values."""
+    as they are now and answer no shift; `level` says what the step did to the values.
+
+    Where several models decide one row (a tour's start and then its mode), the last of them is worked out for each of
+    its alternatives, and each earlier one weights the row by its chance of what it drew (_Factor). A model whose
+    column a later model writes again decides nothing of that row. Rows that two models make each (the tours of two
+    tour frequencies) are each model's own."""
 
     def __init__(
         self,
@@ -393,29 +517,87 @@ class View:
         self.summary, self.where = s, f"{package}.summaries.{s.name}"
         entity = project.declarations.entities[str(s.table)]
         key, wanted = entity.key, set(s.columns())
+        self.key = key
         skims, constants = project.world.current_skims(), project.declarations.constants
 
         def table() -> pl.DataFrame:
             return project.view(entity.name, derived=wanted & set(entity.derived), columns=frozenset(wanted | {key}))
 
         keys = [*s.by, str(s.share_of)] if s.kind == "share_of" else [*s.by, "__bin"] if s.kind == "bins" else [*s.by]
-        covered, held = np.empty(0, np.int64), np.empty(0, np.int64)
-        covered_rows = np.empty(0, np.int64)  # of a summary of rows a model made: the rows it stands in for
-        own: list[tuple[Driver, np.ndarray]] = []  # the rows of each model that a later step changed
-        self.parts: list[_Part] = []
-        for driver, call in reversed(calls):  # where two models chose for a row, the later one's choice stands
+        empty = np.empty(0, np.int64)
+        found: list[_Decides] = []
+        for driver, call in calls:
             bound = _bound(call)
             ids = bound.ids.astype(np.int64)
-            fresh = ~np.isin(ids, covered)
-            covered = np.concatenate([covered, ids[fresh]])
-            if chosen is not None:
+            maker = _Maker(project, driver, call) if driver.makes is not None else None
+            if maker is not None and s.table == driver.makes:  # the rows it made, each by its chooser
+                made = maker.rows.filter(pl.col("__parent").is_in(ids))
+                place = pl.DataFrame({"__parent": ids, "__at": np.arange(ids.size)})
+                made = made.join(place, on="__parent", how="left")
+                decided = made[maker.key].to_numpy().astype(np.int64)
+                at = made["__at"].to_numpy().astype(np.int64)
+                writes: tuple = ("rows", driver.name)
+            else:
+                decided, at = ids, np.arange(ids.size)
+                writes = ("rows", driver.name) if maker is not None else (driver.table, driver.column, driver.keep)
+            found.append(_Decides(driver, call, bound, ids, decided, at, writes, maker))
+        seen: dict[tuple, np.ndarray] = {}  # what later models write -> the rows they decide
+        for d in reversed(found):
+            live = d.keys[~np.isin(d.keys, seen.get(d.writes, empty))]
+            # a later model that writes something else on some of these rows may choose only for the rows this
+            # model's choice gives it (mandatory tours for a mandatory day; a mode for the tours made): what a row
+            # that it did not choose for would have had cannot be known, so this model weights every row
+            weighs = any(w != d.writes and np.isin(d.keys, k).any() for w, k in seen.items())
+            seen[d.writes] = np.concatenate([seen.get(d.writes, empty), d.keys])
+            if weighs:
+                d.own, d.held_by, d.fresh = empty, live, np.zeros(d.ids.size, bool)
+                continue
+            d.own, d.held_by = live, empty
+            if d.maker is not None and s.table == d.driver.makes:
+                # a chooser is worked out only when the model decides every row it made: else its rows are as drawn
+                parents = d.ids[d.at]
+                d.fresh = ~np.isin(d.ids, parents[~np.isin(d.keys, d.own)])
+                kept = np.isin(d.keys, d.own) & ~d.fresh[d.at]
+                d.held_by = np.concatenate([d.held_by, d.keys[kept]])
+                d.own = d.keys[np.isin(d.keys, d.own) & d.fresh[d.at]]
+            else:
+                d.fresh = np.isin(d.ids, d.own)
+        factors: list[tuple[str, pl.DataFrame]] = []  # (model, key, cell, p0): the rows it weights
+        for d in found:
+            if not d.held_by.size:
+                continue
+            drawn = _drawn_at(project, d.call, d.bound)
+            mine = pl.DataFrame({key: d.keys, "__at": d.at}).filter(pl.col(key).is_in(d.held_by))
+            at = mine["__at"].to_numpy()
+            j = drawn[at]
+            cell = at * d.bound.J + np.maximum(j, 0)
+            p0 = d.bound.probabilities().ravel()[cell] if at.size else np.empty(0)
+            ok = (j >= 0) & (p0 > 0)
+            weights = pl.DataFrame({key: mine[key], "__f": np.where(ok, cell, -1), "__p0": np.where(ok, p0, 1.0)})
+            factors.append((d.driver.name, weights))
+
+        def weighted(cells: pl.DataFrame) -> list[_Factor]:
+            out = []
+            for name, weights in factors:
+                got = cells.select(key).join(weights, on=key, how="left", maintain_order="left")
+                cell = got["__f"].fill_null(-1).to_numpy().astype(np.int64)
+                if (cell >= 0).any():
+                    out.append(_Factor(name, cell, got["__p0"].fill_null(1.0).to_numpy().astype(float)))
+            return out
+
+        held = empty
+        own: list[tuple[Driver, np.ndarray]] = []  # the rows of each model that a later step changed
+        stood = empty  # the rows of the summary that some model here is worked out for
+        self.parts: list[_Part] = []
+        for d in reversed(found):
+            driver, call, bound, ids, fresh = d.driver, d.call, d.bound, d.ids, d.fresh
+            if chosen is not None and driver.name in chosen:
                 own.append((driver, np.intersect1d(ids[fresh], _changed(project, driver, chosen[driver.name]))))
                 held = np.concatenate([held, own[-1][1]])
             base = bound.probabilities()
             frames = []
-            maker = _Maker(project, driver, call, ids[fresh]) if driver.makes is not None else None
-            if maker is not None and s.table == driver.makes:
-                covered_rows = np.concatenate([covered_rows, maker.gone])
+            maker = d.maker.of(ids[fresh]) if d.maker is not None else None
+            stood = np.concatenate([stood, maker.gone if maker is not None and s.table == driver.makes else ids[fresh]])
             with project._scratch():
                 if maker is not None:
                     maker.clear()
@@ -434,38 +616,26 @@ class View:
                     rows = rows.join(cells, on=key, how="inner")
                     if maker is not None:
                         maker.drop(new)
-                    if s.kind == "bins":
-                        index = summaries.bin_index(s, rows["__v"].to_numpy(), self.where)
-                        rows = rows.with_columns(pl.Series("__bin", index, dtype=pl.Int64))
-                    frames.append(rows.select(*keys, "__w", *(["__v"] if s.value is not None else []), "__cell"))
-            if not frames:
-                continue
-            cells = pl.concat(frames, how="vertical_relaxed")
-            if not cells.height:
-                continue
-            if keys:
-                groups = cells.select(keys).unique(maintain_order=True).with_row_index("__group")
-                cells = cells.join(groups, on=keys, how="left", nulls_equal=True)
-                group, groups = cells["__group"].to_numpy().astype(np.int64), groups.drop("__group")
-            else:
-                group, groups = np.zeros(cells.height, np.int64), pl.DataFrame({"__one": [0]})
-            weight = cells["__w"].to_numpy().astype(float)
-            value = cells["__v"].to_numpy().astype(float) if s.value is not None else None
-            top = None
-            if s.kind == "bins":
-                assert value is not None
-                top = np.full(groups.height, -np.inf)
-                np.maximum.at(top, group, value)
-            amount = weight * value if value is not None and s.stat in ("sum", "mean") else None
-            cell = cells["__cell"].to_numpy()
-            still = np.isin(ids, held)[cell // bound.J] if held.size else None
-            self.parts.append(_Part(driver.name, cell, group, weight, amount, groups, top, still))
+                    frames.append(self._entries(rows, keys))
+            part = self._part(driver.name, frames, keys, weighted)
+            if part is not None:
+                part.held = np.isin(ids, held)[part.cell // bound.J] if held.size else None
+                self.parts.append(part)
 
         def as_is(rows: pl.DataFrame) -> pl.DataFrame:
             return summaries.partial(s, rows, skims, self.where, constants)
 
-        stood_in = covered_rows if covered_rows.size else covered
-        self.rest = as_is(table().filter(~pl.col(key).is_in(stood_in)))  # the rows no model here chose for
+        # rows that earlier models decide and no model here is worked out for: as drawn, weighted by those models
+        weighed = np.setdiff1d(np.concatenate([w[key].to_numpy() for _, w in factors] or [empty]), stood)
+        if weighed.size:
+            rows = summaries._rows(s, table().filter(pl.col(key).is_in(weighed)), skims, self.where, constants)[0]
+            rows = rows.with_columns(pl.lit(0, dtype=pl.Int64).alias("__cell"))
+            part = self._part(None, [self._entries(rows, keys)], keys, weighted)
+            if part is not None:
+                self.parts.append(part)
+        stood = np.concatenate([stood, weighed])
+        self.rest = as_is(table().filter(~pl.col(key).is_in(stood)))  # the rows no model here decides
+        covered = np.concatenate([d.ids[d.fresh] for d in found] or [empty])
         self.held = bool(held.size)
         if self.held:
             self.rest_held = as_is(table().filter(~pl.col(key).is_in(covered) | pl.col(key).is_in(held)))
@@ -475,7 +645,44 @@ class View:
                 for driver, ids in own:
                     _put(project, driver, chosen[driver.name].filter(pl.col("key").is_in(ids)))
                 self.chosen = summaries.merged(s, [as_is(table())])
-        self.models = [p.name for p in self.parts]
+        names = [p.name for p in self.parts if p.name is not None]
+        self.models = list(dict.fromkeys([*names, *(f.name for p in self.parts for f in p.factors)]))
+
+    def _entries(self, rows: pl.DataFrame, keys: list[str]) -> pl.DataFrame:
+        """The summary's rows as entries of a part: their group, weight, value and cell."""
+        s = self.summary
+        if s.kind == "bins":
+            index = summaries.bin_index(s, rows["__v"].to_numpy(), self.where)
+            rows = rows.with_columns(pl.Series("__bin", index, dtype=pl.Int64))
+        row = [] if self.key in keys else [self.key]
+        return rows.select(*keys, "__w", *(["__v"] if s.value is not None else []), "__cell", *row)
+
+    def _part(
+        self, name: str | None, frames: list[pl.DataFrame], keys: list[str], weighted: Callable[..., list[_Factor]]
+    ) -> _Part | None:
+        """One part from its entries (_entries), with the factors of the earlier models its rows follow."""
+        s = self.summary
+        if not frames:
+            return None
+        cells = pl.concat(frames, how="vertical_relaxed")
+        if not cells.height:
+            return None
+        if keys:
+            groups = cells.select(keys).unique(maintain_order=True).with_row_index("__group")
+            cells = cells.join(groups, on=keys, how="left", nulls_equal=True, maintain_order="left")
+            group, groups = cells["__group"].to_numpy().astype(np.int64), groups.drop("__group")
+        else:
+            group, groups = np.zeros(cells.height, np.int64), pl.DataFrame({"__one": [0]})
+        weight = cells["__w"].to_numpy().astype(float)
+        value = cells["__v"].to_numpy().astype(float) if s.value is not None else None
+        top = None
+        if s.kind == "bins":
+            assert value is not None
+            top = np.full(groups.height, -np.inf)
+            np.maximum.at(top, group, value)
+        amount = weight * value if value is not None and s.stat in ("sum", "mean") else None
+        cell = cells["__cell"].to_numpy()
+        return _Part(name, cell, group, weight, amount, groups, top, None, weighted(cells))
 
     def level(self, probabilities: dict[str, np.ndarray], values: Callable[[pl.DataFrame], np.ndarray]) -> np.ndarray:
         """What to add to values(table(p)) so that it stands, at these probabilities, for what the run ends with: the
@@ -491,7 +698,7 @@ class View:
         the choice its model made for the rows a later step changed too, which else count as they are now."""
         frames = [self.rest if every or not self.held else self.rest_held]
         for part in self.parts:
-            p = probabilities[part.name].ravel()[part.cell]
+            p = part.chance(probabilities)
             if part.held is not None and not every:
                 p = np.where(part.held, 0.0, p)
             n = part.groups.height
@@ -892,7 +1099,7 @@ class Plan:
         later step changes something else they read than the choice. Their drawn values are matched, and the
         probabilities say only how they answer a shift."""
         prices = {name for name, found in self.drivers.items() if any(not d.prices for d in found)}
-        return prices | {name for name, by in self.later.items() if any(not s.choice for s in by)}
+        return prices | {name for name, by in self.later.items() if any(not s.choice and not s.adds for s in by)}
 
     def rows_by_file(self, values, every: bool = False) -> dict[Path, tuple[str, pl.DataFrame]]:
         """The rows the shifts change at these values, by coefficients file (project.with_rows). every: also the
@@ -905,6 +1112,39 @@ class Plan:
         return {path: (", ".join(names), pl.concat(tables)) for path, (names, tables) in out.items()}
 
 
+def _weighs(s: Summary, found: list[Driver]) -> list[str]:
+    """The models of a summary that a later one follows on the same rows and writes something else on (View): they
+    count as drawn, weighted by their chance of what they drew."""
+
+    def rows(d: Driver) -> str:
+        return d.makes if d.makes is not None and s.table == d.makes else d.table
+
+    def writes(d: Driver) -> tuple:
+        return ("rows", d.name) if d.makes is not None else (d.table, d.column, d.keep)
+
+    made = {d.name for d in found if d.makes is not None and s.table == d.makes}  # rows of its own
+    return [
+        e.name
+        for i, e in enumerate(found)
+        if any(
+            writes(later) != writes(e) and rows(later) == rows(e) and not {e.name, later.name} <= made
+            for later in found[i + 1 :]
+        )
+    ]
+
+
+def _coefficients(project: Any, compiled: Any) -> tuple[pl.DataFrame, Path] | None:
+    """(the coefficients a model reads, the file they are in): a plain model's, or those of a kind's own model that
+    says which cells it reads (CompiledJoint); None for a model with none."""
+    if isinstance(compiled, CompiledModel):
+        if not compiled.spec.coefficients:
+            return None
+        return compiled.coefficients, project.own_file(compiled.spec.coefficients)
+    if getattr(compiled, "coefficients_path", None):
+        return compiled.coefficient_table, project.own_file(compiled.coefficients_path)
+    return None
+
+
 def plan(project: Any, cal: Calibration) -> Plan:
     """Check a calibration against the project and say what it will do. Raises SpecError on what cannot run."""
     steps = {step.label: (position, pkg, step) for position, pkg, step in _model_steps(project)}
@@ -914,12 +1154,9 @@ def plan(project: Any, cal: Calibration) -> Plan:
         if model not in steps:
             continue  # calibration.shifts names the closest
         compiled = project.compiled(steps[model][2])[1]
-        if isinstance(compiled, CompiledModel) and compiled.spec.coefficients:
-            tables[model] = compiled.coefficients
-            files[model] = project.own_file(compiled.spec.coefficients)
-        elif getattr(compiled, "coefficients_path", None):  # a kind's own model that says which cells it reads
-            tables[model] = compiled.coefficient_table
-            files[model] = project.own_file(compiled.coefficients_path)
+        own = _coefficients(project, compiled)
+        if own is not None:
+            tables[model], files[model] = own
         elif "kind" in steps[model][2].options:
             raise SpecError(
                 f"{cal.label}: parameters: {model} is run by {steps[model][2].options['kind']}, which a calibration "
@@ -993,7 +1230,31 @@ def plan(project: Any, cal: Calibration) -> Plan:
         ]  # a loop between is run whole each pass; say so, as it is slow
         if between:
             notes.append(f"each pass runs the loop {between[0].settings.name} whole before {d.name}")
+    for m in wanted:
+        weighs = _weighs(m.summary, found_drivers[m.name])
+        if weighs:
+            notes.append(
+                f"{m.name}: {_and(weighs)} {'chooses' if len(weighs) == 1 else 'choose'} before a later model on the "
+                f"same rows, so each row counts {'its' if len(weighs) == 1 else 'their'} choice as the run drew it, "
+                f"weighted by its chance at the shifts tried: {'its' if len(weighs) == 1 else 'their'} shifts answer "
+                f"with the drawing noise of those choices"
+            )
     later = later_changes(project, {m.name: m.summary for m in wanted}, found_drivers)
+    for m in wanted:  # rows a model makes are made again for each alternative: a later step must leave them be
+        for d in found_drivers[m.name]:
+            whole = [
+                s.label
+                for s in later.get(m.name, [])
+                if not s.adds and s.position > d.position and d.makes in s.changes.split(", ")
+            ]
+            if d.makes is not None and whole:
+                notes.append(
+                    f"{m.name}: {d.name} makes the {d.makes} rows the target reads, and {_and(whole)} "
+                    f"{'writes' if len(whole) == 1 else 'write'} {d.makes} whole after it; should "
+                    f"{'it' if len(whole) == 1 else 'they'} take some of those rows away or give them new keys, the "
+                    f"calibration stops after its first pass, as the rows cannot then be made again for each "
+                    f"alternative"
+                )
     _check_rows(project, wanted, found_drivers, later, steps, notes)
     stop = _stop(project, cal, found_drivers, later, start, notes)
     linked = {}
@@ -1026,17 +1287,27 @@ def plan(project: Any, cal: Calibration) -> Plan:
         by = ", ".join(d.name for d in found_drivers[name] if not d.prices)
         if by:
             why.append(f"{by} finds its shadow prices by simulation, which sends choosers to choose again")
-        why += [f"{s.label} changes {s.changes} after {_first(at, name)}" for s in later.get(name, [])]
+        why += [f"{s.label} changes {s.changes} after {_first(at, name)}" for s in later.get(name, []) if not s.adds]
         notes.append(
             f"{name} follows the run: {'; '.join(why)}. So the values the run ends with are fitted, drawing noise "
             f"included, and the probabilities say only how they answer a shift. Expect more passes"
         )
     for name in sorted(set(later) - at.follows):
-        why = [f"{s.label} changes {s.changes} after {_first(at, name)}" for s in later[name]]
-        notes.append(
-            f"{name}: {'; '.join(why)}. A pass runs past it, what it changed is counted in, and the rows it changed "
-            f"answer no shift"
-        )
+        why = [f"{s.label} changes {s.changes} after {_first(at, name)}" for s in later[name] if not s.adds]
+        if why:
+            notes.append(
+                f"{name}: {'; '.join(why)}. A pass runs past it, what it changed is counted in, and the rows it "
+                f"changed answer no shift"
+            )
+    for name, after in later.items():
+        adds = [s for s in after if s.adds]
+        if adds:
+            labels = _and([s.label for s in adds])
+            notes.append(
+                f"{name}: {labels} {'makes' if len(adds) == 1 else 'make'} more {_and(sorted({s.changes for s in adds}))}"
+                f" rows after {_first(at, name)}; a pass runs past {'it' if len(adds) == 1 else 'them'}, and those rows "
+                f"count as the run drew them"
+            )
     return at
 
 
@@ -1290,7 +1561,8 @@ class Pass:
     def __init__(self, project: "Project", at: Plan, values: np.ndarray):
         self.project, self.plan, self.x = project, at, np.asarray(values, float).copy()
         t = time.perf_counter()
-        apart = set(at.later) - at.follows  # what a later step did to the choice is told row by row
+        # what a later step did to the choice is told row by row
+        apart = {name for name, by in at.later.items() if any(not s.adds for s in by)} - at.follows
         self.calls, chosen = _walk(project, at.listed, at.stop, {d.name for n in apart for d in at.drivers[n]})
         self.views = {
             m.name: View(
@@ -1985,22 +2257,21 @@ def accept(decl, cal: Calibration, run_folder: Path) -> list[str]:
     cells = pl.read_csv(
         cells_file, schema_overrides={"index": pl.String, "alt": pl.String, "name": pl.String, "model": pl.String}
     ).with_columns(pl.col("index").fill_null(""), pl.col("alt").fill_null(""))
+    cells, lines = _as_in_scenario(cells, scenario, said)
     light = Project(decl, None, build=False)
     steps = {step.label: step for _, _, step in _model_steps(light)}
     own, given = decl.config.resolve(), _given(light)
     top = own / "project.yaml"
     texts: dict[Path, bytes] = {}  # every file's new text, made before any is written
-    lines: list[str] = []
     for (name,), part in cells.group_by(["model"], maintain_order=True):
         model = str(name)
         if model not in steps:
             raise SpecError(f"{said}: the run has no model {model} any more")
-        compiled = light.compiled(steps[model])[1]
-        path = light.own_file(compiled.spec.coefficients)
-        now = {
-            (r["name"], r["index"] or "", r[ALT_COLUMN] or ""): r["value"]
-            for r in compiled.coefficients.iter_rows(named=True)
-        }
+        own_rows = _coefficients(light, light.compiled(steps[model])[1])
+        if own_rows is None:
+            raise SpecError(f"{said}: {model} reads no coefficients file any more")
+        table, path = own_rows
+        now = {(r["name"], r["index"] or "", r[ALT_COLUMN] or ""): r["value"] for r in table.iter_rows(named=True)}
         in_file: list[dict] = []
         in_rows: list[dict] = []
         for r in part.filter((pl.col("after") - pl.col("before")).abs() > 0).iter_rows(named=True):
@@ -2052,6 +2323,100 @@ def accept(decl, cal: Calibration, run_folder: Path) -> list[str]:
     calibration.clear_scenario(decl.root, cal.name)
     lines.append(f"scenarios/{cal.name}.yaml taken away: the project itself is calibrated now")
     return lines
+
+
+class Previous:
+    """The result of a calibration's last run, set aside while it runs again: its saved run (runs/NAME) and its
+    scenario. Put back when the new run is stopped (Ctrl-C) or fails, so that it is not lost and no pass's scenario is
+    left in its place; dropped once the new run is done."""
+
+    def __init__(self, root: Path, name: str, run_folder: Path):
+        self.root, self.name, self.run = Path(root), name, Path(run_folder)
+        self.folder = self.run.parent / f".{self.run.name}.previous"  # no run's name starts with a dot
+        self.files: list[str] = []
+        self.kept = False  # whether there was a last result to keep
+
+    @classmethod
+    def keep(cls, root: Path, name: str, run_folder: Path) -> "Previous":
+        import yaml
+
+        out = cls(root, name, run_folder)
+        shutil.rmtree(out.folder, ignore_errors=True)
+        scenario = calibration.scenario_file(root, name)
+        has_run = (out.run / runs.CALIBRATION / "cells.csv").is_file()
+        if not has_run and not calibration.ours(scenario):
+            return out
+        out.folder.mkdir(parents=True)
+        out.kept = True
+        if calibration.ours(scenario):
+            named = ((yaml.safe_load(scenario.read_text()) or {}).get("coefficients") or {}).values()
+            out.files = [scenario.name, *(str(f) for f in named if (scenario.parent / str(f)).is_file())]
+            (out.folder / "scenarios").mkdir()
+            for file in out.files:
+                shutil.copy2(scenario.parent / file, out.folder / "scenarios" / file)
+        if has_run:
+            out.run.rename(out.folder / "run")
+        return out
+
+    def restore(self) -> None:
+        """Put the last result back in place of what this run left."""
+        calibration.clear_scenario(self.root, self.name)
+        if not self.folder.is_dir():
+            return
+        if (self.folder / "run").is_dir():
+            shutil.rmtree(self.run, ignore_errors=True)
+            (self.folder / "run").rename(self.run)
+        there = calibration.scenario_file(self.root, self.name).parent
+        for file in self.files:
+            there.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(self.folder / "scenarios" / file, there / file)
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    def drop(self) -> None:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+
+def _as_in_scenario(cells: pl.DataFrame, scenario: Path, said: str) -> tuple[pl.DataFrame, list[str]]:
+    """The cells with the values the scenario holds now: what `run --scenario` runs is what is accepted, a row changed
+    or taken out of the scenario's CSVs by hand included. A row the calibration did not move is refused. Returns the
+    cells and a line for each value that is not the calibration's."""
+    import yaml
+
+    files = (yaml.safe_load(scenario.read_text()) or {}).get("coefficients") or {}
+    have: dict[tuple[str, str, str], float] = {}
+    for model, file in files.items():
+        path = scenario.parent / str(file)
+        if not path.is_file():
+            raise SpecError(f"{said}: scenarios/{scenario.name} names {file}, which is not there")
+        table = pl.read_csv(path, schema_overrides={"name": pl.String, "index": pl.String, "value": pl.Float64})
+        for name, index, value in table.select("name", pl.col("index").fill_null(""), "value").iter_rows():
+            have[(str(model), str(name), str(index))] = float(value)
+    lines: list[str] = []
+    after: list[float] = []
+    used: set[tuple[str, str, str]] = set()
+    for r in cells.iter_rows(named=True):
+        places = [
+            (r["model"], r["name"], KEY_SEP.join([*keys, *([r["alt"]] if r["alt"] else [])]))
+            for keys in index_patterns(r["index"])
+        ]
+        used |= set(places)
+        found = {have[k] for k in places if k in have}
+        at = f"{r['model']}: {r['name']}[{_joined(r['index'], r['alt'])}]"
+        if len(found) > 1:
+            raise SpecError(f"{said}: the scenario gives {at} more than one value; give each row of it the same")
+        value = found.pop() if found else r["before"]
+        if abs(value - r["after"]) > 1e-9 * max(1.0, abs(r["after"])):
+            how = f"the scenario holds {value:g}" if places[0] in have else "the scenario leaves it out"
+            lines.append(f"{at}: {how}, not the calibration's {r['after']:g}; the scenario's value is the one written")
+        after.append(value)
+    extra = sorted(set(have) - used)
+    if extra:
+        shown = ", ".join(f"{m}: {n}[{i}]" for m, n, i in extra[:5]) + (" ..." if len(extra) > 5 else "")
+        raise SpecError(
+            f"{said}: the scenario has rows the calibration did not move ({shown}); --accept writes only the cells the "
+            f"calibration moved: take them out of the scenario, or change the coefficients file itself"
+        )
+    return cells.with_columns(pl.Series("after", after, dtype=pl.Float64)), lines
 
 
 def _free(folder: Path, model: str) -> Path:

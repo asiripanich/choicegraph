@@ -19,7 +19,10 @@ can change between releases, and no compatibility shims are kept.
   (a misspelt name, a group the data has none of) is named and left out of the fit; a count or a sum on a `--sample`
   run is held to the sample's share of its target. Models that choose in rounds (time of day) are fitted from each
   round's probabilities, tours per person or by purpose from the frequency model that makes them, and the day
-  pattern (CDAP) from each member's own probabilities.
+  pattern (CDAP) from each member's own probabilities. A target that reads what two models choose for the same rows
+  (hours by mode, distance by mode) is worked out from the last of them, each earlier one counting as drawn and
+  weighted by its chance of that choice. `--accept` takes the values the scenario holds, and a calibration that is
+  stopped or fails puts the last result back.
 
 - `models/summaries.yaml` of a project and of the package or project it extends merge by name (a summary of the
   same name replaces the parent's, `name: null` removes it); a project's file no longer replaces the parent's whole.

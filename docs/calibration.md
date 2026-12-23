@@ -184,11 +184,16 @@ coefficients:
 
 A later calibration of the same cells writes into that CSV again. To drop a result instead, delete
 `scenarios/work_modes.yaml` and its CSVs, or calibrate again: it starts over from the project's own coefficients.
+A calibration that is stopped (Ctrl-C) or fails puts the last result, its scenario and its saved run, back as it
+was.
 
 <details>
 <summary>When <code>--accept</code> refuses</summary>
 
 - When a cell no longer holds the value the calibration started from. Calibrate again.
+- When the scenario's CSVs have a row the calibration did not move. A value you changed in the scenario by
+  hand, or a row you took out, is accepted as the scenario has it, and `--accept` says so: what
+  `run --scenario` runs is what is written.
 - When `--name` gives another run than the one the scenario came from.
 - When the rows go to a new CSV and `project.yaml` says the model takes no changed rows (`tour_mode_choice: null` under
   `coefficients:`). Name the changed rows yourself.
@@ -804,17 +809,30 @@ The `noise` column of `outputs/<package>/targets/` says for one run how large th
 <details>
 <summary>The other limitations</summary>
 
+- **Two models behind one target.** When a target reads what two models choose for the same rows (the hours
+  of drive-alone work tours: the start, then the mode; the distance of car tours: the destination, then the
+  mode), the last of them is worked out for each of its alternatives, and each earlier one counts as the run
+  drew it, weighted by its chance of that choice at the shifts tried. The tie between the two choices (a tour's
+  mode follows its hour) is kept, and an earlier model's shifts are found, with the drawing noise of its
+  choices; lint says which models are counted this way. The same holds when the later model chooses only for
+  the rows the earlier one gives it (mandatory tour frequency for persons with a mandatory day pattern).
+  Tours that two frequencies make are each one's own.
+- **A target that reads a choice of other rows too** (persons whose household all stay home, from the members'
+  day patterns) is not worked out from that model, whose choices then count as the run drew them; lint says so.
 - **Day pattern is fitted from each member's own probabilities.** A household's members choose their patterns
   together; a summary of the members' own patterns (`share_of: cdap_activity`, by person type) is worked out
-  from what the household's choice gives each member. A summary that reads two members' patterns at once
-  (households where everyone stays home) cannot be.
+  from what the household's choice gives each member.
 - **Tours made from a frequency choice are made again for each alternative.** Tours per person
   (`value: num_non_mand`, a count of the person's tours) and tours by purpose (`from: tours, share_of:
   tour_type`) are worked out from the frequency model's probabilities: for each alternative, the tours it makes
   stand in for the ones the run made, the extra tours of `extend:` drawn as the run drew them. A summary may
   read only what the frequency step gives its tours (type, numbers, `set:` and `links:` columns), not what
   later models choose for them; a count of tours of another category (`tour_category == 'joint'`) is left to
-  the model that makes those.
+  the model that makes those. A pass runs past a later model that makes more of the rows (at-work subtours
+  for all tours per person), and those rows count as the run drew them. Trips or stops per tour cannot be
+  fitted yet: later steps take trips away or renumber them, so the trips cannot be made again for each
+  alternative. Lint warns of a later step that writes the rows' table whole, and the calibration stops after
+  its first pass if that step changed them.
 - **Time of day is fitted round by round.** A summary of what a scheduling model keeps on its tours (`start`,
   `end`) is worked out from each round's probabilities, each round on the hours the run drew for the rounds
   before it, so a later round answers a shift of an earlier one only through the next pass.
