@@ -1315,7 +1315,9 @@ class Pass:
         }
         self._kept: dict[str, dict[tuple, np.ndarray]] = {name: {} for name in self.calls}
         self.evaluations = 0
-        p = {name: _bound(call).probabilities() for name, call in self.calls.items()}
+        # the models some summary's rows follow: one whose rows a later model chose for answers nothing here
+        self._used = {name for view in self.views.values() for name in view.models}
+        p = {name: _bound(call).probabilities() for name, call in self.calls.items() if name in self._used}
         # what is added to the values the probabilities give: see View.level, and follow
         self.level = np.concatenate([self.views[m.name].level(p, m.values) for m in at.matched])
         self.offset = self.level.copy()
@@ -1368,6 +1370,8 @@ class Pass:
     def probabilities(self, x: np.ndarray) -> dict[str, np.ndarray]:
         out = {}
         for name, call in self.calls.items():
+            if name not in self._used:
+                continue
             reach = self._reach[name]
             if np.allclose(x[reach], self.x[reach], atol=1e-12, rtol=0):
                 out[name] = _bound(call).probabilities()
