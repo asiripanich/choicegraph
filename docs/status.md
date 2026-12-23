@@ -9,11 +9,13 @@ region with the road assignment loop.
 ## Works
 
 - **Specs and checks.** YAML specs and CSV coefficients. `lint`, `graph` and `schema` read them without data.
-- **ActivitySim models.** Every ActivitySim 1.6 step of prototype_mtc, with
-  [full parity](performance.md#parity-with-activitysim) on its 5,000 households.
+- **ActivitySim models.** Every ActivitySim 1.6 step of prototype_mtc. On its 5,000 households, 336 of 377
+  summaries are within two standard errors of ActivitySim's over 40 seeds
+  ([parity](performance.md#parity-with-activitysim)).
 - **SANDAG ABM3.** Every resident model through parking location, ActivitySim's final tables and ABM3's trip
   matrices (it has no summarize step).
-- **Compiled kernels.** Every MTC model step computes its utilities in a Numba kernel. `choicegraph compile`
+- **Compiled kernels.** The MTC starter's larger models compute their utilities in 29 Numba kernels, and NumPy
+  computes the rest, such as accessibility. `choicegraph compile --list` says which, and `choicegraph compile`
   builds them ahead of a run.
 - **Demand and supply loop.** [AequilibraE road assignment](extensions/aequilibrae.md), shown on the
   [MTC example](mtc-loop.md), a 50,000-household sample of the whole Bay Area. Walk to transit skims come from
@@ -36,8 +38,8 @@ region with the road assignment loop.
   never in a kernel ([constants](models/inputs.md#constants)). The importer keeps an ActivitySim model yaml's
   numbers named, and the starters read theirs as `c.name`.
 - **Ask why.** [`explain`](concepts/choice-log.md#explain) gives the terms behind a choice of any saved run,
-  one that kept no reasons included. CDAP, joint tour participation and trip destination still need the
-  reasons kept during the run.
+  one that kept no reasons included. Joint tour participation and trip destination need the reasons kept
+  during the run, and CDAP [records none](concepts/choice-log.md#whose-reasons-are-kept).
 - **Start a run from Python.** [`choicegraph.run(folder)`](mtc-loop.md#the-same-in-python) does what
   `choicegraph run` does.
 - **Call one model.** [`cg.model(name)`](models/call.md) computes one model's utilities on a saved run, and

@@ -164,7 +164,7 @@ that compute utilities for made-up rows, not for reading or writing this world.
 ## Options
 
 A step's settings go under `with:` in its file, and the function reads them from
-`step.step.options["with"]`. Names of skims, columns and other steps belong there,
+`step.options`. Names of skims, columns and other steps belong there,
 not in the Python:
 
 ```yaml

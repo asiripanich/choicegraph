@@ -240,7 +240,7 @@ def test_a_project_step_draws_its_sample(tmp_path, monkeypatch):
     assert not g.problems
     assert any("draws 2 zones from place_sample" in line for n in g.nodes.values() for line in n.detail)
     cg = choicegraph.open(tmp_path)
-    cg.run("travel")
+    cg.run_package("travel")
     option = cg.log.frame.filter(cg.log.frame["model"] == "place")["option"].to_numpy()
     assert set(option) <= {1, 2, 3, 4, 5}
     # same model drawn from: each zone is chosen in proportion to jobs, in expectation
@@ -249,11 +249,11 @@ def test_a_project_step_draws_its_sample(tmp_path, monkeypatch):
     used = []
     real = BoundModel._poisson_sample
     monkeypatch.setattr(BoundModel, "_poisson_sample", lambda self, *a: used.append(1) or real(self, *a))
-    cg.run("travel")
+    cg.run_package("travel")
     assert not used
     (tmp_path / "project.yaml").write_text((tmp_path / "project.yaml").read_text().replace("monte_carlo", "eet"))
     eet = choicegraph.open(tmp_path)
-    eet.run("travel")
+    eet.run_package("travel")
     log = eet.log.frame.filter(pl.col("model") == "place")
     assert used and log["margin"].null_count() == 0
     assert abs((log["option"] == 5).mean() - 5 / 15) < 0.05  # two draws of five zones: close, not exact

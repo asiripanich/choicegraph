@@ -3,15 +3,19 @@
 A run records, for every step it ran, a hash of the files the step read (core.resume, run.json
 state.reads). Status hashes those files again, without loading any data, and marks a step stale when
 
-    - one of its own files changed, appeared or is gone (spec, coefficient CSV, Python module); a copy with the
-      same content in the project's own folder is no change,
+    - one of its own files changed, appeared or is gone (its spec, any file that one names, a Python module); a copy
+      with the same content in the project's own folder is no change,
+    - its settings changed (project.yaml's steps: may change them),
+    - a setting of the whole run changed (seed, method, sample, an option, inputs:, the Python that reads the data in,
+      skims:) and the command had not given another (--seed, --option),
     - its package's entities.yaml changed,
     - a constant it reads changed (constants.yaml, c.name; the run kept each step's constants by value),
     - it is new, or
     - a step it depends on is stale (the columns that pass between steps, core.depends).
 
 A step in a loop that is stale makes the whole loop stale, since the iterations feed each other.
-Not hashed: the input data and the skims, so a change to them is not seen.
+Not hashed: the input data and the skims, so a change to them is not seen. A run that another version of choicegraph
+made is not stale for that, and the text says so.
 
     stale = status("runs/base")        # a list of Stale, in run order
     for s in stale: print(s.step, s.reason)
@@ -36,7 +40,7 @@ class Stale:
     own: bool  # its own files changed, not only something it depends on
 
     def to_json(self) -> dict:
-        return asdict(self)
+        return {"step": f"{self.package}.{self.step}", "reason": self.reason, "own": self.own}
 
 
 @dataclass
@@ -47,6 +51,7 @@ class Status:
     stale: list[Stale]
     gone: list[str]  # steps the run ran that the project no longer has
     order: list[tuple[str, str]] = field(default_factory=list)  # (package, label) of every step now, in run order
+    made_with: str = ""  # the version of choicegraph that made the run
 
     def to_json(self) -> dict:
         out = {**asdict(self), "stale": [s.to_json() for s in self.stale]}
@@ -62,10 +67,10 @@ class _Light:
         self.declarations = decl.declarations(packages)
         self._models: dict = {}
 
-    def compiled(self, step):
+    def _compiled(self, step):
         from .project import Project
 
-        return Project.compiled(self, step)
+        return Project._compiled(self, step)
 
 
 def status(
@@ -94,6 +99,8 @@ def status(
     g = describe(root, packages, flow=flow, scenario=scenario)
 
     reads: dict[str, dict[str, str]] = saved["reads"]
+    whole = resume.settings_changed(saved.get("project"), decl)
+    settings = saved.get("settings") or {}
     kept = saved.get("constants") or {}  # the constants each step read, by value (a run from before this has none)
     moved = resume.constants_changed(kept.get("declared") or {}, resume.declared_constants(light)) if kept else ""
     now: dict[str, tuple[str, int, str]] = {}  # "pkg:label" -> (package, index, label)
@@ -106,11 +113,14 @@ def status(
             if _digest_of(root, f) != digest and _belongs(root, f, pkg)
         ]
         for i, step in enumerate(pkg.steps):
-            key = f"{name}:{step.label}"
+            key = f"{name}.{step.label}"
             now[key] = (name, i, step.label)
             sid = f"s:{name}:{i}"
             if key not in reads:
                 own[sid] = "new step"
+                continue
+            if whole:
+                own[sid] = f"changed for the whole run: {'; '.join(whole)}"
                 continue
             if changed_decl:
                 own[sid] = f"declarations changed: {_name(changed_decl[0])}"
@@ -123,9 +133,11 @@ def status(
             if not diff and key in kept.get("steps", {}):
                 moved_now = resume.constants_changed(kept["steps"][key], step.constants(light))
                 diff = f"constant changed: {moved_now}" if moved_now else ""
+            if not diff and settings.get(key, now_told := step.settings()) != now_told:
+                diff = "settings changed"
             if diff:
                 own[sid] = diff
-    gone = sorted(k.replace(":", ".") for k in reads if k not in now)
+    gone = sorted(k for k in reads if k not in now)
 
     label = {f"s:{n}:{i}": lab for n, i, lab in now.values()}
     stale: dict[str, tuple[str, bool]] = {s: (why, True) for s, why in own.items()}
@@ -163,7 +175,8 @@ def status(
     where = {step: k for k, step in enumerate(plan.steps)}  # run order: the plan's steps, then any the run leaves out
     ordered = sorted(now.values(), key=lambda v: where.get((v[0], v[1]), len(where)))
     out = [Stale(name, lab, *stale[sid]) for name, i, lab in ordered if (sid := f"s:{name}:{i}") in stale]
-    return Status(str(folder), str(root), len(now), out, gone, [(n, lab) for n, _, lab in ordered])
+    order = [(n, lab) for n, _, lab in ordered]
+    return Status(str(folder), str(root), len(now), out, gone, order, str(meta.get("choicegraph") or ""))
 
 
 def _name(shown: str) -> str:
@@ -191,13 +204,18 @@ def _diff(saved: dict[str, str], now: dict[str, str]) -> str:
 
 def format_text(s: Status) -> str:
     if not s.stale and not s.gone:
-        return f"{s.run}: up to date with {s.project} ({s.steps} steps; data and skims are not checked)"
-    lines = [f"{s.run}: {len(s.stale)} of {s.steps} steps stale against {s.project}"]
+        lines = [f"{s.run}: up to date with {s.project} ({s.steps} steps; data and skims are not checked)"]
+    else:
+        lines = [f"{s.run}: {len(s.stale)} of {s.steps} steps stale against {s.project}"]
     width = max((len(f"{x.step}") for x in s.stale), default=0)
-    for x in s.stale:
-        lines.append(f"  {x.step:<{width}}  {x.reason}")
-    for g in s.gone:
-        lines.append(f"  {g}  no longer in the project")
+    reasons = {x.reason for x in s.stale}
+    if len(s.stale) == s.steps and len(reasons) == 1:
+        lines.append(f"  every step  {reasons.pop()}")
+    else:
+        lines += [f"  {x.step:<{width}}  {x.reason}" for x in s.stale]
+    lines += [f"  {g}  no longer in the project" for g in s.gone]
+    if s.made_with and s.made_with != runs.version():
+        lines.append(f"  made with choicegraph {s.made_with}; this is {runs.version()}, whose results may differ")
     return "\n".join(lines)
 
 

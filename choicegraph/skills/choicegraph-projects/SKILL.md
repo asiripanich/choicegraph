@@ -25,8 +25,8 @@ Read a reference page when you need its rules, not all of them first:
    project). It extends the starter, holds only what you change and takes later fixes to the starter; `--copy`
    gives it every file instead. The starter's `README.md` says where to get its data, and the command prints the
    next step. Then change as little as will do ("Change a starter" below).
-2. **Bring the data.** Put the files in `inputs/`, or name their folder with `inputs: FOLDER` in `local.yaml`
-   (`--inputs FOLDER` for one run). `inputs:` in `project.yaml` says which file fills which table
+2. **Bring the data.** Put the files in `inputs/`, or name their folder with `inputs_dir: FOLDER` in `local.yaml`
+   (`--inputs-dir FOLDER` for one run). `inputs:` in `project.yaml` says which file fills which table
    and how its columns are renamed (`reference/inputs.md`). Never invent a table or column name:
    `choicegraph tables PROJECT` lists what exists.
 3. **Check without running.** `choicegraph lint PROJECT` checks every spec, link and file header without
@@ -38,12 +38,12 @@ Read a reference page when you need its rules, not all of them first:
    store and compiles kernels, so it is slower; `choicegraph compile PROJECT` does that without a run.
    In a file or a pipe each step prints its time and memory as it ends (a run in blocks prints only its phases, its
    blocks and the steps over 10 seconds, unless you give `--verbose`); a terminal shows one screen. `run.log` in the
-   run's folder has every row either way. `choicegraph runs PROJECT` lists every saved run with its
+   run's folder has every row either way. `choicegraph list PROJECT` shows every saved run with its
    time, peak memory, households and disk, so quote those from it.
 5. **Run it all.** Leave `--sample` out. A big run needs one option:
    `--memory GB`. See "A big run" below.
 6. **Read the results.** A run is saved to `runs/NAME/` (`--name NAME`, default `base`; a rerun under the same
-   name replaces it). `choicegraph runs PROJECT` lists the saved runs. The files to open are in
+   name replaces it). `choicegraph list PROJECT` shows the saved runs. The files to open are in
    `runs/NAME/outputs/PACKAGE/` (Parquet and CSV; the starter README names them). `choicegraph explain RUN MODEL
    --shares` says how a model's choices split; without `--shares`, and with `--where option=WALK` or `--where
    key=ID`, it says why, from the saved run (no rerun needed). Two models need a rerun with
@@ -70,7 +70,7 @@ sample: 10%                     # only when not all households: 5000, 10%, a lis
 
 Leave out what has its default (`seed: 0`, `method: eet`; the ActivitySim starters set `method: monte_carlo`, to draw as
 ActivitySim does). This machine's settings go in `local.yaml`, which is not in Git, and nowhere else: its folders
-(`inputs:`, `skims:`, `runs:`), `memory:`, `cores:`, `chunk_mb:` and `heartbeat:`. A key from an older version stops `lint`
+(`inputs_dir:`, `skims_dir:`, `runs_dir:`), `memory:`, `cores:`, `chunk_mb:` and `heartbeat:`. A key from an older version stops `lint`
 with a message that says what to write instead: do that, as no old name still works.
 
 ### Change a starter

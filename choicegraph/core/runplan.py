@@ -18,7 +18,7 @@ over it: the one place that says what runs after what. Whatever walks a run (run
 checkpoints, status, the graph, blocks) reads the plan and never asks which package a loop is in.
 
 A position is an index into `steps`. A step is (package, index in the package) while a program
-runs; a saved run names a step `package:label`, never an index, so that adding a step does not
+runs; a saved run names a step `package.label`, never an index, so that adding a step does not
 shift every id (`step_id`, `saved`, `compare`).
 """
 
@@ -401,8 +401,8 @@ def _check_ref(declarations: "Declarations", ref: Ref, have: set[str], declared:
 
 
 def step_id(step: "StepDecl") -> str:
-    """How a saved run names a step: package:label."""
-    return f"{step.package}:{step.label}"
+    """How a saved run names a step, as every message does: package.label."""
+    return f"{step.package}.{step.label}"
 
 
 def ids(declarations: "Declarations", plan: RunPlan) -> list[str]:

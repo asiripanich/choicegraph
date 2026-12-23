@@ -31,7 +31,7 @@ The left column is what you write today. The right column is where the same thin
 
 | In ActivitySim | In choicegraph | More |
 | --- | --- | --- |
-| sharrow | Numba kernels written from each spec, compiled once and cached | [Why choicegraph is faster](why-faster.md) |
+| sharrow | Numba kernels written from the specs of the larger models, compiled once and cached; NumPy computes the rest | [Why choicegraph is faster](why-faster.md) |
 | `chunk_size` and chunk training | nothing to train: `--memory 16` keeps a run inside 16 GB | [Workers, memory and chunks](workers-memory-chunks.md) |
 | `multiprocess` and `num_processes` | `--workers N` | [Workers](workers-memory-chunks.md#workers-workers) |
 | skims loaded into each process | one memory-mapped skim store, shared by every run on the machine | [The skim store](skims.md) |
@@ -54,8 +54,9 @@ configs folder into a project and lists what it could not convert.
 
 ## What is the same
 
-- **The models.** Every ActivitySim 1.6 model of prototype_mtc runs, and matches ActivitySim statistically on
-  its 5,000 households ([parity](performance.md#parity-with-activitysim)). The MTC, SANDAG and MWCOG starters
+- **The models.** Every ActivitySim 1.6 model of prototype_mtc runs. On its 5,000 households, 336 of 377
+  summaries are within two standard errors of ActivitySim's over 40 seeds
+  ([parity](performance.md#parity-with-activitysim)). The MTC, SANDAG and MWCOG starters
   use ActivitySim's own specs and coefficients.
 - **The inputs.** The same households, persons and land use files, and the same `skims.omx`.
 - **The outputs.** The same `final_households`, `final_persons`, `final_tours` and `final_trips` tables, and the
@@ -78,7 +79,8 @@ Each point is one choice made to fix something ActivitySim users run into.
    so the difference between two runs is the policy, not noise. `method: monte_carlo` draws as ActivitySim
    does, and the starters set it so that their runs compare with ActivitySim's.
 5. **Every choice goes into one log.** `choicegraph explain` tells you why a chooser chose what they chose,
-   term by term, from a saved run, without tracing set up in advance.
+   term by term, from a saved run, for most models without tracing set up in advance
+   ([which need it](concepts/choice-log.md#whose-reasons-are-kept)).
 6. **Your project holds only what you change.** It `extends:` a starter, and changes one step or a few
    coefficient rows in `project.yaml`. You don't copy a whole configs folder to change one number.
 7. **The demand and supply loop is part of a run.** `run:` can repeat the models and a road assignment until

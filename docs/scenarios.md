@@ -72,7 +72,7 @@ $ choicegraph status dearer_driving
 says which steps an edit to the scenario made stale.
 
 The run is saved to `runs/<scenario>/` unless `--name` gives another name. Its `run.json` names the scenario,
-`choicegraph runs` lists it in the scenario column, and its `config/` keeps a copy of the scenario file and its
+`choicegraph list` shows it in the scenario column, and its `config/` keeps a copy of the scenario file and its
 CSVs, so the run reads back with the changes that made it. A step is stale when a scenario's coefficient rows for
 it change, as when its own CSV changes.
 
@@ -122,8 +122,8 @@ in the other. Vehicle distance needs `distance:` among the [road assignment's](e
 `links:` settings; it is in the unit of that column (miles on MTC's roads).
 
 `compare` stops when the runs drew different households or ran with different seeds, because most of the change
-would then be the sample's or the random draws', not the scenario's. `--anyway` compares them all the same. When the runs differ in an option, a flow or their packages, `compare`
-goes on and says so in a `note:` line.
+would then be the sample's or the random draws', not the scenario's. `--anyway` compares them all the same. When the runs differ in an option, a flow or their packages, or the
+project was edited between them, `compare` goes on and says so in a `note:` line.
 
 Households that either run [skipped](models/spec.md#utilities) (`skip_failed_households`) are left out of both: each run is loaded again without them and
 its summaries are worked out afresh, so a skipped household is not counted as a change. The trip matrices, the

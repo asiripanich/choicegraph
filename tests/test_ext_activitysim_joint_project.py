@@ -114,7 +114,7 @@ def test_lint_catches_wrong_group_and_member(tmp_path):
 def test_micro_only(tmp_path):
     cg = choicegraph.open(make(tmp_path, step_extra=KIND))
     with pytest.raises(SpecError, match="micro mode"):
-        cg.run("travel", mode="fractional")
+        cg.run_package("travel", mode="fractional")
 
 
 def test_member_model_must_be_a_file(tmp_path):

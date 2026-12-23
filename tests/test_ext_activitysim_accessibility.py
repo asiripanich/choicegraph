@@ -38,8 +38,8 @@ def project(tmp_path):
 
 
 def test_columns_are_log_one_plus_the_sum_over_destinations(project):
-    cg = choicegraph.open(project, households=50)
-    cg.run("travel")
+    cg = choicegraph.open(project, options={"households": 50})
+    cg.run_package("travel")
     zones = cg.view("zones").sort("zone_id")
     skims = cg.world.current_skims()
     pos = skims.positions(zones["zone_id"].to_numpy())

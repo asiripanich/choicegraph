@@ -156,7 +156,7 @@ def test_cli(tmp_path, capsys):
         (["tour_mode", "--where", "chosen_zone=1"], "options are named alternatives"),
         (["firm_location", "--where", "chosen_zone=abc"], "cannot compare string"),
     ]:
-        assert cli(["explain", str(out), *args]) == 1
+        assert cli(["explain", str(out), *args]) == 2
         said = capsys.readouterr()
         assert says in said.err and said.err.count("\n") == 1 and not said.out
 

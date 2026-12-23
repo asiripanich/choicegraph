@@ -121,7 +121,7 @@ if __name__ == "__main__":
     for k, project in enumerate(a.projects):
         out = a.out if k == 0 else a.out.with_name(f"{a.out.name}_{k + 1}")
         cmd = [
-            "choicegraph", "run", str(project), "--inputs", str(a.data), "--skims", str(a.store.parent),
+            "choicegraph", "run", str(project), "--inputs-dir", str(a.data), "--skims-dir", str(a.store.parent),
             "--option", "save.reasons=none", "--out", str(out),
         ]  # fmt: skip
         if a.until:

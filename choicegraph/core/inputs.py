@@ -5,8 +5,8 @@
       households: {file: households, rename: {HHID: household_id, TAZ: home_zone}}
       persons:    {file: persons, rename: {PERID: person_id}}
 
-Files are looked up in the project's inputs/ folder, or in the one that `inputs:` in local.yaml or --inputs
-names. Each entry is a table that entities.yaml declares. The keys, the links and the columns of random draws
+Files are looked up in the project's inputs/ folder, or in the one that `inputs_dir:` in local.yaml or
+--inputs-dir names. Each entry is a table that entities.yaml declares. The keys, the links and the columns of random draws
 (draw:) come from entities.yaml, so an entry says only where the rows are and what differs from the file:
 
     file        the table's file, in the inputs folder. Without .parquet or .csv, the .parquet file
@@ -18,7 +18,7 @@ names. Each entry is a table that entities.yaml declares. The keys, the links an
                 the column named like the link, or like it with _id. A row's null leaves that link unset
     python      file.py:function, one function for one table: function(world, table, **args)
                 gets the table as read (renamed) and returns the table to use. Arguments it calls
-                project, inputs and skims are the project folder, the inputs folder and the folder of
+                project, inputs_dir and skims_dir are the project folder, the inputs folder and the folder of
                 the skim stores
     args        its other keyword arguments; {option} is filled from the project's options:
 
@@ -45,7 +45,8 @@ import polars as pl
 from ..data import DataError
 from ..spec import SpecError
 from .catalog import inputs_folder, skims_folder
-from .options import SAMPLE_OPTION
+from .options import INPUTS_OPTION, SAMPLE_OPTION, SKIMS_OPTION
+from .own_code import load_file
 from .store import HOUSEHOLDS
 
 KEYS = ("file", "rename", "comment", "number_rows", "links", "python", "args")
@@ -183,19 +184,17 @@ def read_sample(options: dict, root: Path, key: str) -> Any:
     return ids[key].to_list()
 
 
-def adapter(folders: Sequence[Path], ref: str):
-    """The function a python: names, `file.py:function`, from the first of the project's folders (the project,
+def adapter(folders: Sequence[Path], ref: str, key: str = "python"):
+    """The function that python: (or `key`, data:) names, `file.py:function`, from the first of the project's folders (the project,
     then the projects it extends) that has the file."""
-    from .project import _load_function  # here to avoid an import cycle
-
     file, _, fn = ref.partition(":")
     root = next((f for f in folders if (f / file).exists()), None)
     if root is None:
-        raise SpecError(f"python: {ref}: no file {Path(folders[0]) / file}")
-    try:
-        return _load_function(root, ref)
-    except AttributeError:
-        raise SpecError(f"python: {ref}: {file} has no function {fn!r}") from None
+        raise SpecError(f"{key}: {ref}: no file {Path(folders[0]) / file}")
+    module = load_file(root / file, Path(file).stem)
+    if not hasattr(module, fn):
+        raise SpecError(f"{key}: {ref}: {file} has no function {fn!r}")
+    return getattr(module, fn)
 
 
 def load_inputs(
@@ -210,8 +209,12 @@ def load_inputs(
     project's packages (whole is False) leaves out the tables those do not declare. The data files are read from
     the inputs folder of the project at `root`; the adapters named by python: from `folders` (default root): the
     project's config, a saved run's config/, and the projects it extends."""
-    places = {"project": root, "inputs": inputs_folder(root, options), "skims": skims_folder(root, options)}
-    kept: dict[str, pl.Series] = {}  # the households and the tables with python:, and the keys of the rows kept
+    places = {"project": root, INPUTS_OPTION: inputs_folder(root, options), SKIMS_OPTION: skims_folder(root, options)}
+    # the households and the tables with python:, whose rows may be fewer than the file's: the keys the file has, and
+    # those kept. Rows that belong to a dropped one go with it; a row that names a key the file never had stays, for
+    # the input checks to report.
+    listed: dict[str, pl.Series] = {}
+    kept: dict[str, pl.Series] = {}
     for table, d in entries.items():
         at = f"inputs.{table}"
         entity = world.decl.entities.get(table)
@@ -230,6 +233,8 @@ def load_inputs(
             df = df.rename(d.rename)
         if df is not None and d.number_rows and entity.key not in df.columns:
             df = df.with_row_index(entity.key)
+        if df is not None and entity.key in df.columns:
+            listed[table] = df[entity.key]
         if d.python is not None:
             function = adapter(folders or [root], d.python)
             args = {k: fill(v, options, f"{at}.args") for k, v in d.args.items()}
@@ -245,7 +250,10 @@ def load_inputs(
         for link, column in links.items():
             target = world.decl.links[f"{table}.{link}"].target
             if target in kept:
-                df = df.filter(pl.col(column).is_null() | pl.col(column).is_in(kept[target].implode()))
+                stays = pl.col(column).is_null() | pl.col(column).is_in(kept[target].implode())
+                if target in listed:
+                    stays |= ~pl.col(column).is_in(listed[target].implode())
+                df = df.filter(stays)
         world.add(table, _declared(entity, df))
         for link, column in links.items():
             linked = df.filter(pl.col(column).is_not_null())

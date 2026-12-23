@@ -38,9 +38,8 @@ $ choicegraph import activitysim CONFIGS_DIR OUT_DIR [--configs-dir MORE ...] [-
 `CONFIGS_DIR` is the first of `activitysim run`'s `-c` folders. `--configs-dir` adds the later ones, and a file
 comes from the first folder that has it, as in ActivitySim.
 
-The import takes seconds and copies no data. It writes over any file of the same name in `OUT_DIR`, including
-one you edited, and leaves `inputs/` and `runs/` alone. So import into a new folder and put it under Git
-before you edit it.
+The import takes seconds and copies no data. `OUT_DIR` is a new folder: the import refuses one that holds
+files, so it never writes over an edit. Put the folder under Git before you edit it.
 
 ## 2. Read the report
 
@@ -48,11 +47,11 @@ before you edit it.
 
 | Section | What it tells you | Work for you? |
 | --- | --- | --- |
-| Models | each ActivitySim model, the step it became, and its rows | yes, for a model marked `not imported` |
-| Rows not converted | each row the import could not convert, with the reason (only when there are some) | yes |
+| Models | each ActivitySim model, the step it became, and its rows; a model of `models:` that has no step here, or is not converted yet | yes, for a model marked `not imported` |
+| Rows not converted | each row the import could not convert, with the reason, and a nest coefficient at the top that is not 1 (only when there are some) | yes |
 | What a run writes | the tables and matrices a run writes, and what was left out and why | check it |
 | Constants | the names made into `c.name`, renamed, or left as plain values | no |
-| Notes | settings the import changed, such as `households_sample_size` (use `--sample N`) | read it |
+| Notes | settings the import changed or does not read, such as `households_sample_size` (use `--sample N`), `FAILFIX: drop_and_cleanup` and `use_shadow_pricing: True` | read it before the first run |
 | Unavailable (-999) made availability | -999 terms that became `availability:` rules | only if a -999 was a calibrated value |
 
 ## 3. Finish what is left
@@ -64,6 +63,16 @@ those rows as terms ([Choice model specs](models/spec.md)) and delete the key. T
 $ choicegraph lint OUT_DIR
 ```
 
+Three of ActivitySim's ways to write a row need care:
+
+- **The size of a destination** (`size_term`, or `size_terms.get(...)` in trip destination) becomes the sum of land
+  use columns that `destination_choice_size_terms.csv` gives, with the row's own coefficient. A zone with no size
+  is not available.
+- **Blanks** are made and filled where pandas does it: `fillna(0)`, a `map` with no value for a key, `pd.cut`
+  outside its bins.
+- **`&` and `|` between two numbers**, which pandas takes bit by bit, are refused and reported. Between flags
+  they are `and` and `or`.
+
 The import reads ActivitySim 1.6 only. A model written in a region's own Python in `extensions/` is not
 imported, and three-zone transit (TVPB) is not supported. [Coverage](extensions/activitysim/coverage.md)
 lists every ActivitySim step and how it runs here.
@@ -71,7 +80,7 @@ lists every ActivitySim step and how it runs here.
 ## 4. Point it at your data
 
 `inputs:` in `project.yaml` names a file for each table. Put the households, persons, land use and
-`skims.omx` files in `OUT_DIR/inputs/`, or leave them where they are and write `inputs: FOLDER` in
+`skims.omx` files in `OUT_DIR/inputs/`, or leave them where they are and write `inputs_dir: FOLDER` in
 `OUT_DIR/local.yaml`. `choicegraph lint` then lists the columns the models read that the files lack.
 
 ## 5. Run it small, then check it

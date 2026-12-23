@@ -224,6 +224,8 @@ def _wider(old: pl.Series, new: pl.Series) -> pl.DataType:
 
 
 class World:
+    """The state of a run: the rows of every table, the links between them, the measures and the skims."""
+
     def __init__(
         self, decl: Declarations, skims: Skims | None = None, zones: str = "zones", streams: RandomStreams | None = None
     ):
@@ -248,8 +250,8 @@ class World:
         self._reads: dict[tuple[str, str], frozenset[str]] = {}
         self._wanted: frozenset[tuple[str, str]] | None = None  # None: keep every derived column
         self.sample_rates: dict[str, float] = {}  # table -> the share of its input rows that sample kept
-        self.slice: tuple[int, int] | None = None  # (block, blocks): this world holds one share of the households
-        self.share: dict[str, np.ndarray] | None = None  # table -> keys of its rows in that share, when loaded as one
+        self._slice: tuple[int, int] | None = None  # (block, blocks): this world holds one share of the households
+        self._share: dict[str, np.ndarray] | None = None  # table -> keys of its rows in that share, when loaded as one
 
     # ---------------------------------------------------------------- skims
     def use_skims(self, skims: Skims, zones: str = "zones") -> None:
@@ -266,7 +268,7 @@ class World:
 
     @property
     def skims(self):
-        raise DataError(
+        raise AttributeError(  # so that hasattr and help() find no such name
             "skims are not read through the world: a model reads them through od./do. terms in "
             "its spec, and a python step through step.skims, after naming them under skims: "
             "in its settings"
@@ -284,14 +286,14 @@ class World:
         u1, u2 = self.draw(f"{name}_a", keys), self.draw(f"{name}_b", keys)
         return np.sqrt(-2 * np.log(u1)) * np.cos(2 * np.pi * u2)
 
-    def in_slice(self, keys) -> np.ndarray:
+    def _in_slice(self, keys) -> np.ndarray:
         """Which of these household keys belong to this world's share of the households (all of them
         when the world holds every household). A household's block is its keyed draw, so it is the
         same whatever else is loaded, and in every run."""
         keys = np.asarray(keys, np.int64)
-        if self.slice is None:
+        if self._slice is None:
             return np.ones(len(keys), dtype=bool)
-        rank, size = self.slice
+        rank, size = self._slice
         return np.minimum((self.draw("slice", keys) * size).astype(np.int64), size - 1) == rank
 
     def sample(self, name: str, df: pl.DataFrame, which) -> pl.DataFrame:
@@ -309,8 +311,8 @@ class World:
         A random sample's share of df is kept in sample_rates, and od_matrices divides by
         it. Rows picked by key stand for themselves: their rate is 1."""
         kept = self._sampled(name, df, which)
-        if self.slice is not None and name == HOUSEHOLDS:
-            kept = kept.filter(pl.Series(self.in_slice(kept[self._entity(name).key])))
+        if self._slice is not None and name == HOUSEHOLDS:
+            kept = kept.filter(pl.Series(self._in_slice(kept[self._entity(name).key])))
         return kept
 
     def _sampled(self, name: str, df: pl.DataFrame, which) -> pl.DataFrame:
@@ -334,12 +336,12 @@ class World:
         return df[np.sort(first)]
 
     # ---------------------------------------------------------------- loops
-    def checkpoint(self) -> tuple[dict, dict, dict]:
+    def _checkpoint(self) -> tuple[dict, dict, dict]:
         """The rows, links and last keys as they stand, for restore. Frames are never
         changed in place, so this copies no data."""
         return dict(self._rows), dict(self._links), dict(self._max_key)
 
-    def restore(self, checkpoint: tuple[dict, dict, dict]) -> None:
+    def _restore(self, checkpoint: tuple[dict, dict, dict]) -> None:
         """Back to a checkpoint, as if nothing had been added, updated, linked or removed
         since. Measures and skims stay: a loop's next iteration reads the last one's."""
         rows, links, keys = checkpoint
@@ -347,7 +349,7 @@ class World:
         self._derived.clear()  # any column may differ now
         self._changed()
 
-    def keep_derived(self, wanted: Iterable[tuple[str, str]] | None) -> None:
+    def _keep_derived(self, wanted: Iterable[tuple[str, str]] | None) -> None:
         """Keep a derived column across snapshots only if (entity, column) is in `wanted`: the
         columns the step running and the steps after it read by name. What is held and not
         wanted is dropped now. None keeps every column (a world used on its own). The cache
@@ -365,7 +367,7 @@ class World:
         for w in what:
             self._versions[w] = self._versions.get(w, 0) + 1
 
-    def derived_reads(self, name: str, d: str) -> frozenset[str]:
+    def _derived_reads(self, name: str, d: str) -> frozenset[str]:
         """Everything stored that derived column d of an entity is worked out from, through
         other derived columns, aggregates and link paths."""
         if (name, d) in self._reads:
@@ -409,7 +411,7 @@ class World:
         return self._reads[name, d]
 
     def _stamp(self, name: str, d: str) -> tuple:
-        return tuple(self._versions.get(r, 0) for r in sorted(self.derived_reads(name, d)))
+        return tuple(self._versions.get(r, 0) for r in sorted(self._derived_reads(name, d)))
 
     def _entity(self, name: str):
         try:
@@ -698,8 +700,8 @@ class World:
         if slice is not None:
             from .share import share_keys
 
-            world.slice = slice
-            keep = world.share = share_keys(folder, decl, world.in_slice)
+            world._slice = slice
+            keep = world._share = share_keys(folder, decl, world._in_slice)
         for kind, tables in (("entity", world._rows), ("link", world._links), ("measure", world._measures)):
             for path in sorted((folder / kind).glob("*.parquet")):
                 name = path.stem

@@ -29,9 +29,8 @@ To edit a spec or a coefficients file, use the `choicegraph-specs` skill.
    choicegraph import activitysim CONFIGS OUT --configs-dir MORE --name NAME
    ```
 
-   The import takes seconds and copies no data. It writes over any file of the same name in `OUT`,
-   including one you edited, and leaves `inputs/` and `runs/` alone: import into a new folder, put it
-   under git before you edit, and import into a scratch folder to see the report again.
+   The import takes seconds and copies no data. `OUT` must be a new or empty folder: one that holds files is
+   refused. Put it under git before you edit, and import into a scratch folder to see the report again.
 2. **Read `OUT/import_report.md`.** It can be tens of KB, mostly the -999 table at its end: read its first line
    (rows converted, models not imported) and the Models, Rows not converted and Notes sections, and skim the rest.
    The step count it prints ("31 steps") counts the steps that write the outputs too, so it can exceed the "27 models"
@@ -40,7 +39,10 @@ To edit a spec or a coefficients file, use the `choicegraph-specs` skill.
    - *Rows not converted*: each row with the reason. A step with rows here has `not_imported:` in its
      spec, so `choicegraph lint` fails until you write them as terms and delete the key.
    - *Notes*: settings the import changed (`households_sample_size` is left out: `--sample N` says it for a run;
-     `recode_columns` is not applied, so zone ids stay as in the file).
+     `recode_columns` is not applied, so zone ids stay as in the file), and settings it does not read
+     (`the import does not read ...`). Go through the second kind one by one: each is a rule of the ActivitySim model
+     that the project does not have yet. `use_shadow_pricing: True` is one: add a `shadow_pricing:` block to the specs of the
+     location models.
    - *Unavailable (-999)*: rows that became `availability:` rules. Information, not work, unless a
      -999 was a calibrated value (then put the term back as a coefficient).
    - *Constants*: names made into `c.name` in `constants.yaml`.
@@ -58,7 +60,7 @@ To edit a spec or a coefficients file, use the `choicegraph-specs` skill.
      `availability:` line for those alternatives and delete the row), and mention it.
 4. **Point the inputs at the data.** `inputs:` in project.yaml names a file for each table. Put `households`, `persons`,
    `land_use` (any of `.csv` or `.parquet`) and `skims.omx` in `OUT/inputs/`, or leave them where they are and
-   write `inputs: FOLDER` in `OUT/local.yaml` (`--inputs FOLDER` for one run).
+   write `inputs_dir: FOLDER` in `OUT/local.yaml` (`--inputs-dir FOLDER` for one run).
    `choicegraph lint OUT` lists the columns the steps read that the input files lack (without data files
    it prints only the general note that N columns must come from the inputs). The page on `inputs:` is
    https://cg.amarin.dev/stable/models/inputs.html (renames, links, draws).

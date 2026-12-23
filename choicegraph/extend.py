@@ -6,6 +6,9 @@ The other modules of choicegraph may change without notice. The shipped extensio
 (`examples/own_code/cg_av`) import from here alone, and a test keeps it so: a name an extension needs that is
 missing here is added here.
 
+Settled: `Kind`, `never`, `ExtensionStep`, `StepContext`, `ChoiceResult`, `SpecError`, `DataError`, `RandomStreams` and
+`ShadowPrices`. The other names serve the shipped extensions first, and change with them.
+
 - Declare: `Kind`, `never`, `ExtensionStep`, `SpecError` (the project's files are wrong), `DataError` (its data is).
 - Run a step: `StepContext`, `ChoiceResult`, `METHOD`, `combine`, `extension_model`, `Layout` (the run folder).
 - Draw: `RandomStreams`, `StepStream`, `alt_keys`, `pick`, `pick_counts`, `pick_with_errors`.

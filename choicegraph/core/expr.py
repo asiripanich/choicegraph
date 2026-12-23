@@ -133,7 +133,13 @@ def _constant_expr(node: ast.AST, go, constants: "Constants | None") -> pl.Expr:
         return go(node.slice).map_batches(_lookup_table(f"c.{name}", value), return_dtype=_table_type(value))
     if isinstance(value, dict):
         raise SpecError(f"{shown}: c.{name} is a table by code; read one with c.{name}[column]")
-    return pl.lit(value)
+    return _literal(value)
+
+
+def _literal(value) -> pl.Expr:
+    """A value written in a formula. A whole number is 64 bits, as the columns are: Polars would take 32, and a
+    product of such numbers wraps past 2.1 billion."""
+    return pl.lit(value, dtype=pl.Int64) if type(value) is int else pl.lit(value)
 
 
 def _table_type(table: dict) -> pl.DataType:
@@ -309,7 +315,7 @@ def to_polars(
                 _skim_lookup(skims, name, period), return_dtype=pl.Float64
             )
         if isinstance(n, ast.Constant):
-            return pl.lit(n.value)
+            return _literal(n.value)
         if isinstance(n, ast.Name):
             return column(n.id)
         if _is_constant(n) or (isinstance(n, ast.Subscript) and _is_constant(n.value)):

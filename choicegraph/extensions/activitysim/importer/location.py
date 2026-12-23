@@ -1,15 +1,18 @@
 """Destination choice specs: ActivitySim's size terms, mode choice logsum and sample of alternatives.
 
-An ActivitySim destination spec has rows no utility term can stand for: the log of a size term
-that ActivitySim builds from destination_choice_size_terms.csv, the shadow price and sampling
-corrections that the engine applies itself, and `mode_choice_logsum`. `destination` rewrites an
-imported spec to choicegraph's form: the size term as a `log(1 + p.size_X[segment] * dest.X ...)`
-utility with its weights in the coefficients file, the logsum as `logsum.<model>`, one
-`zone` alternative, availability when no size term is positive.
+An ActivitySim destination spec reads columns that ActivitySim's engine makes: the size term it builds from
+destination_choice_size_terms.csv, the shadow prices, how often a zone was drawn in the sample, and
+`mode_choice_logsum`. `destination` rewrites an imported spec to choicegraph's form: the size term as
+`p.size_X[segment] * dest.X + ...` with its weights in the coefficients file, the logsum as `logsum.<model>`, one
+`zone` alternative, and zones available where a size column is positive. A term keeps its coefficient, and a -999 row
+is a rule of `availability:`. Three rows are left out, because choicegraph does what they do on its own: the shadow
+price, the correction for the sample, both with a coefficient of 1, and the -999 of a zone with no size. Any other
+row that reads one of those columns is reported as not converted.
 """
 
 from __future__ import annotations
 
+import ast
 import re
 from pathlib import Path
 
@@ -18,7 +21,11 @@ import polars as pl
 from . import spec as imp
 from .configs import Configs
 
-SKIP = ("shadow_price_utility_adjustment", "shadow_price_size_term_adjustment", "chooser.size_term", "pick_count")
+SIZE = "chooser.size_term"  # as spec.py writes the column; a trip's is by its purpose, size_terms.get(zone, purpose)
+_SIZE = r"chooser\.size_term\b(?: \* chooser\.shadow_price_size_term_adjustment\b)?"
+SHADOW_PRICE = "chooser.shadow_price_utility_adjustment"
+CORRECTION = "log(chooser.pick_count / chooser.prob)"
+ENGINE = re.compile(r"\bchooser\.(?:size_term|shadow_price_\w+|pick_count|prob)\b")
 
 
 def size_terms(cfgs: Configs, selector: str) -> dict[str, dict[str, float]]:
@@ -57,16 +64,11 @@ def to_long(coefficients: pl.DataFrame, index_of: dict[str, str]) -> pl.DataFram
     return pl.DataFrame(rows, schema={"name": pl.String, "index": pl.String, "value": pl.Float64})
 
 
-def destination(
-    got: imp.Imported, yml: dict, cfgs: Configs, *, unit: str, selector: str | None, model: str
-) -> list[str]:
-    """Rewrite `got` in place as a destination choice; returns notes for the report."""
-    notes: list[str] = []
+def destination(got: imp.Imported, yml: dict, cfgs: Configs, *, selector: str | None) -> bool:
+    """Rewrite `got` in place as a destination choice. Returns whether it corrects for its sample."""
     segment_col = yml.get("CHOOSER_SEGMENT_COLUMN_NAME")
     ids = {str(k): str(v) for k, v in (yml.get("SEGMENT_IDS") or {}).items()}
     sizes = size_terms(cfgs, selector or "")
-    if not sizes:
-        notes.append(f"{model}: no size terms for '{selector}' in destination_choice_size_terms.csv")
     names = list(sizes)
     index_of = {n: ids.get(n, n) for n in names}  # a segment's value in the chooser column
     alts = got.yaml["alternatives"]
@@ -86,83 +88,152 @@ def destination(
         got.yaml["keys"] = {segment_col: {**key, "values": [_number(i) for i in index_of.values()]}}
     else:
         got.coefficients = got.coefficients.with_columns(pl.col("index").fill_null(""))
-    got.yaml["alternatives"] = ["zone"]
     got.coefficients = got.coefficients.select("name", "index", "value")
 
-    # the rows that stand for engine features, and the logsum
+    size_key = str(segment_col) if (by_segment or len(names) > 1) and segment_col else None
     stem = Path(str(yml.get("LOGSUM_SETTINGS", "tour_mode_choice.yaml"))).stem
-    util = [u for u in got.yaml["utilities"] if not any(s in u for s in SKIP)]
-    util = [u.replace("chooser.mode_choice_logsum", f"logsum.{stem}") for u in util]
-    # the size term, in place of ActivitySim's util_size_variable row
-    columns = sorted({c for s in sizes.values() for c in s})
-    if columns:
-        selector_expr = f"[{segment_col}]" if (by_segment or len(names) > 1) and segment_col else ""
-        terms = [f"p.size_{c}{selector_expr} * dest.{c}" for c in columns]
-        expr = "log(1 + " + " + ".join(terms) + ")"
-        at = next((i for i, u in enumerate(util) if f"logsum.{stem}" in u), len(util))
-        util.insert(at, expr)
-        rows = [
-            {"name": f"size_{c}", "index": index_of[n] if selector_expr else "", "value": w.get(c, 0.0)}
-            for n, w in sizes.items()
-            for c in columns
-        ]
-        got.coefficients = pl.concat([got.coefficients, pl.DataFrame(rows, schema=got.coefficients.schema)])
-        got.yaml["availability"] = {"zone": _available(sizes, index_of, segment_col, selector_expr != "")}
-    else:
-        got.yaml.pop("availability", None)
-    got.yaml["utilities"] = util
-    got.skipped = [s for s in got.skipped if "size_term" not in str(s[1])]
-    got.unavailable = []  # the one -999 row, "no attractions", is the availability above
-    if not got.skipped:
-        got.yaml.pop("not_imported", None)
-    return notes
+    size = _size(got, sizes, index_of, size_key, f"the selector '{selector}'")
+    return _rewrite(got, size, str(segment_col) if by_segment else None, index_of, f"logsum.{stem}")
 
 
-def trip_destination(got: imp.Imported, yml: dict, cfgs: Configs, *, model: str, sample: bool) -> list[str]:
+def trip_destination(got: imp.Imported, yml: dict, cfgs: Configs) -> bool:
     """Rewrite trip_destination.csv (or its sample spec) as a destination choice of trips: its spec columns are the
     trip's primary purpose (a coefficient row per purpose), its size term is by the stop's own purpose, and the
-    mode logsums are the trip mode choice from the origin to the stop and from the stop to the half tour's end."""
-    notes: list[str] = []
+    mode logsums are the trip mode choice from the origin to the stop and from the stop to the half tour's end.
+    Returns whether it corrects for its sample."""
     sizes = size_terms(cfgs, "trip")
-    if not sizes:
-        notes.append(f"{model}: no size terms for 'trip' in destination_choice_size_terms.csv")
-    alts = list(got.yaml["alternatives"])
-    purposes = list(sizes)
+    alts = [str(a) for a in got.yaml["alternatives"]]
+    index_of = {n: n for n in sizes}
     keys = {
         "primary_purpose": {"from": "chooser.primary_purpose", "values": alts},
-        "purpose": {"from": "chooser.purpose", "values": purposes},
+        "purpose": {"from": "chooser.purpose", "values": list(sizes)},
     }
-    got.coefficients = to_long(got.coefficients, {a: a for a in alts})  # a column per primary purpose -> rows by it
-    util = [u.replace("[alt]", "[primary_purpose]") for u in got.yaml["utilities"] if not any(s in u for s in SKIP)]
-    columns = sorted({c for s in sizes.values() for c in s})
-    if columns:  # in place of ActivitySim's util_size_term row
-        terms = [f"p.size_{c}[purpose] * dest.{c}" for c in columns]
-        at = next((i for i, u in enumerate(util) if "logsum." in u), len(util))
-        util.insert(at, "log(1 + " + " + ".join(terms) + ")")
-        rows = [{"name": f"size_{c}", "index": n, "value": w.get(c, 0.0)} for n, w in sizes.items() for c in columns]
-        got.coefficients = pl.concat(
-            [
-                got.coefficients.with_columns(pl.col("index").fill_null("")),
-                pl.DataFrame(rows, schema=got.coefficients.schema),
-            ]
-        )
-    # the one availability every purpose shares: a size term above zero, and what the rows say
-    rest = [v for v in dict.fromkeys((got.yaml.get("availability") or {}).values())]
-    attractions = _available(sizes, {n: n for n in purposes}, "purpose", True) if columns else None
-    parts = ([attractions] if attractions else []) + rest
-    if len(rest) > 1:
-        raise imp.ImportError_("trip destination's rows make different zones unavailable for different purposes")
-    got.yaml.pop("availability", None)
-    if parts:
-        got.yaml["availability"] = {"zone": " and ".join(parts)}
-    got.yaml["alternatives"] = ["zone"]
-    got.yaml["utilities"] = util
+    # a column per primary purpose -> rows by it
+    got.coefficients = to_long(got.coefficients, {a: a for a in alts}).with_columns(pl.col("index").fill_null(""))
+    got.yaml["utilities"] = [_by_key(u, "primary_purpose") for u in got.yaml["utilities"]]
+    size = _size(got, sizes, index_of, "purpose", "the selector 'trip'")
+    corrected = _rewrite(got, size, "primary_purpose", {a: a for a in alts}, None)
     got.yaml["keys"] = keys
-    got.skipped = [s for s in got.skipped if not any(w in str(s[1]) for w in ("size_terms",))]
-    got.unavailable = []
-    if not got.skipped:
-        got.yaml.pop("not_imported", None)
-    return notes
+    return corrected
+
+
+def _size(
+    got: imp.Imported, sizes: dict[str, dict[str, float]], index_of: dict, key: str | None, which: str
+) -> tuple[str, str] | None:
+    """The size term as a sum of the zone's columns, whose weights go in the coefficients of `got`, and the condition
+    that makes a zone available. None for a spec that reads no size term and a config that has none."""
+    columns = sorted({c for s in sizes.values() for c in s})
+    if not columns:
+        if any(SIZE in str(text) for text in (*got.yaml["utilities"], *got.conditions)):
+            raise imp.ImportError_(
+                f"it reads the size term, and destination_choice_size_terms.csv has no size terms for {which}"
+            )
+        return None
+    index = f"[{key}]" if key else ""
+    rows = [
+        {"name": f"size_{c}", "index": index_of[n] if key else "", "value": w.get(c, 0.0)}
+        for n, w in sizes.items()
+        for c in columns
+    ]
+    got.coefficients = pl.concat([got.coefficients, pl.DataFrame(rows, schema=got.coefficients.schema)])
+    return " + ".join(f"p.size_{c}{index} * dest.{c}" for c in columns), _available(sizes, index_of, key)
+
+
+def _rewrite(
+    got: imp.Imported, size: tuple[str, str] | None, key: str | None, value_of: dict, logsum: str | None
+) -> bool:
+    """The utilities and availability of the one alternative, a zone, from the rows that read what ActivitySim's
+    engine makes. `key` is the chooser column whose value picks the spec's column (`value_of`, by column), None for
+    a spec of one column. Returns whether the spec corrects for its sample."""
+    values: dict[str, set[float]] = {}
+    for r in got.coefficients.iter_rows(named=True):
+        values.setdefault(r["name"], set()).add(r["value"])
+    labels = dict(enumerate(got.labels))
+    utilities: list = []
+    corrected = False
+    for i, term in enumerate(map(str, got.yaml["utilities"])):
+        coefficient, data = _parts(term)
+        name = re.match(r"p\.(\w+)", coefficient)
+        one = values.get(name.group(1)) == {1.0} if name else float(coefficient) == 1.0
+        if one and data == SHADOW_PRICE:
+            continue
+        if one and data in (CORRECTION, f"min({CORRECTION}, 60)"):
+            corrected = True
+            continue
+        if size is not None and SIZE in term:
+            term = re.sub(rf"log\(1 \+ {_SIZE}\)", f"log(1 + {size[0]})", term if name or not one else data)
+            term = re.sub(_SIZE, f"({size[0]})", term)
+        if ENGINE.search(term):
+            got.skipped.append((labels.get(i, ""), term, _why(term)))
+            continue
+        utilities.append(term.replace("chooser.mode_choice_logsum", logsum) if logsum else term)
+
+    columns = [str(a) for a in got.yaml["alternatives"]]
+    rules: dict[str, list[str]] = {}  # what makes a zone unavailable -> the spec's columns it does so in
+    kept: dict[tuple[str, str, str], list[str]] = {}  # the same, a row of the spec at a time
+    for row, condition in zip(got.unavailable, got.conditions, strict=True):
+        if size is not None and _needs_no_size(ast.parse(condition, mode="eval").body):
+            continue  # a zone with no size, which is not available to anyone
+        if ENGINE.search(condition):
+            left = (row[0], condition, f"-999 where {_why(condition)}")
+            if left not in got.skipped:
+                got.skipped.append(left)
+            continue
+        condition = condition.replace("chooser.mode_choice_logsum", logsum) if logsum else condition
+        rules.setdefault(condition, []).append(str(row[1]))
+        kept.setdefault((row[0], str(row[2]), condition), []).append(str(row[1]))
+    got.unavailable = [
+        (label, "zone", coefficient, None if key is None or set(those) == set(columns) else tuple(dict.fromkeys(those)))
+        for (label, coefficient, _), those in kept.items()
+    ]
+    available = [size[1]] if size is not None else []
+    for condition, those in rules.items():
+        if key is not None and set(those) != set(columns):  # only for the choosers of some of the spec's columns
+            picked = " or ".join(f"chooser.{key} == {_number(str(value_of.get(a, a)))!r}" for a in those)
+            condition = f"({condition}) and ({picked})"
+        available.append(f"not ({condition})")
+
+    got.yaml["alternatives"] = ["zone"]
+    got.yaml["utilities"] = utilities or [0]
+    if available:
+        got.yaml["availability"] = {"zone": " and ".join(available)}
+    else:
+        got.yaml.pop("availability", None)
+    return corrected
+
+
+def _parts(term: str) -> tuple[str, str]:
+    """A term's coefficient and what it multiplies, as spec.py writes them: `p.x[key] * data`, `0.5 * data`, `p.x`."""
+    tree = ast.parse(term, mode="eval").body
+    if isinstance(tree, ast.BinOp) and isinstance(tree.op, ast.Mult):
+        return ast.unparse(tree.left), ast.unparse(tree.right)
+    return term, "1"
+
+
+def _why(text: str) -> str:
+    """Why a row that reads a column of ActivitySim's engine is not converted."""
+    if "chooser.shadow_price_" in text:
+        return "it reads a shadow price other than ActivitySim's specs do, and choicegraph adds the prices itself"
+    if SIZE in text:
+        return "it reads the size term, which availability: cannot"
+    return "it reads the draws of the sample other than ActivitySim's correction does, which choicegraph adds itself"
+
+
+def _needs_no_size(tree: ast.expr) -> bool:
+    """Does a condition hold only where the size term is zero."""
+    if isinstance(tree, ast.BoolOp) and isinstance(tree.op, ast.And):
+        return any(_needs_no_size(v) for v in tree.values)
+    if (
+        isinstance(tree, ast.Call)
+        and ast.unparse(tree.func) == "where"
+        and [ast.unparse(a) for a in tree.args[1:]]
+        in (
+            ["1", "0"],
+            ["True", "False"],
+        )
+    ):
+        return _needs_no_size(tree.args[0])
+    return re.fullmatch(rf"(?:{_SIZE}|log\(1 \+ {_SIZE}\)) (?:==|<=) 0", ast.unparse(tree)) is not None
 
 
 def trip_top_keys(yml: dict, model: str) -> dict:
@@ -190,10 +261,10 @@ def _by_key(utility: str, segment_col: str) -> str:
     return re.sub(r"\[alt\]", f"[{segment_col}]", utility)
 
 
-def _available(sizes: dict, index_of: dict, segment_col: str | None, segmented: bool) -> str:
+def _available(sizes: dict, index_of: dict, segment_col: str | None) -> str:
     """At least one of the size columns that matter for the chooser's segment is positive."""
     sets = {n: tuple(sorted(w)) for n, w in sizes.items()}
-    if not segmented or len(set(sets.values())) == 1:
+    if segment_col is None or len(set(sets.values())) == 1:
         return " + ".join(f"dest.{c}" for c in next(iter(sets.values()))) + " > 0"
     by_set: dict[tuple, list] = {}
     for n, cols in sets.items():

@@ -12,9 +12,9 @@
 # env (requirements.lock). `use` copies skims, region-5k, region-50k, network and env unless parts are named.
 # Run with the data:
 #
-#     choicegraph run PROJECT --inputs DEST/region-50k --skims DEST
+#     choicegraph run PROJECT --inputs-dir DEST/region-50k --skims-dir DEST
 #
-# or name both folders in PROJECT/local.yaml (inputs: and skims:).
+# or name both folders in PROJECT/local.yaml (inputs_dir: and skims_dir:).
 #
 # Always copy: the skims are memory-mapped, and mapping from the network mount reads every page over the network.
 # `use` stops when the pack's skim store is the older one-file-per-matrix layout (no skims.bin): the pack
@@ -108,7 +108,7 @@ PYCOPY
     mv "$dest/$part.partial" "$dest/$part"
   done
   say "done in $((SECONDS - start)) s. Pack $id"
-  echo "  choicegraph run PROJECT --inputs $dest/region-50k --skims $dest"
+  echo "  choicegraph run PROJECT --inputs-dir $dest/region-50k --skims-dir $dest"
 }
 
 # ---------------------------------------------------------------- env

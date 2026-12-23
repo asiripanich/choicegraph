@@ -28,6 +28,7 @@ from typing import TYPE_CHECKING
 import numpy as np
 import polars as pl
 
+from ..data import DataError
 from ..timetable import Timetable
 from . import resume, runs
 from .rounds import Chain
@@ -73,6 +74,7 @@ def write(project: Project, folder: Path) -> dict:
         "extra": extra,
         "timetables": timetables,
         "chains": chains,
+        "skims": project.world.skim_catalog.digest(),
         "skim_versions": _versions_in(project, folder),
     }
 
@@ -84,7 +86,10 @@ def _versions_in(project: Project, folder: Path) -> list[dict]:
     out = []
     for v in project.world.skim_catalog.version_records():
         where = Path(v["folder"]).resolve()
-        shown = runs.relative_to(where, folder) if where == inside or inside in where.parents else str(where)
+        if project._temporary and inside in where.parents:  # save took it along, to the same place
+            shown = str(where.relative_to(inside))
+        else:
+            shown = runs.relative_to(where, folder) if where == inside or inside in where.parents else str(where)
         out.append({**v, "folder": shown})
     return out
 
@@ -146,6 +151,11 @@ def read(
         if key[0] in keep:
             df = df.filter(pl.col("key").is_in(pl.Series(keep[key[0]]).implode()))
         project._chains[key[0], key[1], key[2]] = Chain(df["key"].to_numpy(), df["pos"].to_numpy())
+    if not project._team.alone and saved["skims"] not in (None, now := project.world.skim_catalog.digest()):
+        raise DataError(
+            f"the skim store changed while the run was going (it was {saved['skims']} and is now {now}), so the "
+            "blocks would not all read the same skims; run it again"
+        )
     records = saved["skim_versions"] if versions is None else versions
     records = [{**v, "folder": str(runs.absolute(v["folder"], folder))} for v in records]
     problems = project.world.skim_catalog.reopen(records)

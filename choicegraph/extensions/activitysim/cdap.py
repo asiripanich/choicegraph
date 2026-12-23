@@ -35,7 +35,7 @@ OPTION_COLUMN = "has_joint_tour"  # ActivitySim's households column for the J pi
 
 def cdap(step, model, compiled):
     where = f"{model.name} (kind activitysim.cdap)"
-    opts = step.step.options.get("with") or {}
+    opts = step.options
     if set(opts) != _KEYS:
         raise SpecError(f"{where}: with: names the person types, {{workers: [1, 2], children: [6, 7, 8]}}")
     sp = model.spec

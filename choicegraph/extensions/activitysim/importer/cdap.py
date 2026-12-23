@@ -113,11 +113,10 @@ def import_cdap(
     )
     indiv.yaml["coefficients"] = "cdap.csv"
     if "orig." in imp.dump_yaml(indiv.yaml):  # zone columns of the person's home zone
-        indiv.yaml = {k: v for k, v in indiv.yaml.items()}
         indiv.yaml = {
-            **{k: indiv.yaml[k] for k in ("#", "model", "type", "unit") if k in indiv.yaml},
+            **{k: indiv.yaml[k] for k in ("model", "type", "unit") if k in indiv.yaml},
             "od": {"orig": "chooser.home_zone_id"},
-            **{k: v for k, v in indiv.yaml.items() if k not in ("#", "model", "type", "unit")},
+            **{k: v for k, v in indiv.yaml.items() if k not in ("model", "type", "unit")},
         }
     rows = interactions(inter_csv)
     for r in rows:  # a coefficient cell that is a number (MWCOG) is its own named coefficient
@@ -134,10 +133,7 @@ def import_cdap(
         [indiv.coefficients, shared.filter(~pl.col("name").is_in(indiv.coefficients["name"].implode()))], how="diagonal"
     )
     table.write_csv(folder / "cdap.csv")
-    text = _flag_reads(imp.dump_yaml(indiv.yaml))
-    if text.startswith("'# ': "):  # the importer's header key, as a plain comment
-        text = "# " + text[len("'# ': ") :]
-    (folder / "cdap_indiv.yaml").write_text(text)
+    (folder / "cdap_indiv.yaml").write_text(_flag_reads(indiv.text()))
     persons = yml.get("PERSON_TYPE_MAP") or {}
     members = {
         "model": "cdap",

@@ -126,13 +126,13 @@ def test_a_loop_has_a_line_a_pass(tmp_path, terminal):
     assert re.search(r"✓  pass 2  demand changed \d", shown(terminal))
 
 
-def test_a_run_that_fails_leaves_the_screen_with_where_it_was_and_then_says_why(tmp_path, terminal):
+def test_a_run_that_fails_leaves_the_screen_with_where_it_was_and_then_says_why(tmp_path, terminal, capsys):
     city = copy_city(tmp_path / "city")
     steps = city / "packages" / "travel" / "steps.py"
     steps.write_text(re.sub(r"(def make_tours\(.*?\).*?:\n)", r"\1    {}['zone']\n", steps.read_text(), flags=re.S))
     assert run(terminal, str(city), *OPT) == 1
-    text = shown(terminal)
-    assert re.search(r"✗  travel  \d of 3 steps", text) and text.rindex("✗") < text.index("FAILED in step")
+    assert re.search(r"✗  travel  \d of 3 steps", shown(terminal))
+    assert "FAILED in step" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("why", ["-q", "--verbose", "dumb"])

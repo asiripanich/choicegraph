@@ -5,6 +5,7 @@ import os
 import pytest
 
 from choicegraph import _cores
+from choicegraph._spawn import python
 from choicegraph.core import budget
 from choicegraph.core.project_decl import ProjectDecl
 from choicegraph.core.team import threads_for
@@ -62,7 +63,7 @@ def test_the_command_starts_itself_again_with_the_pools_sized_to_the_cap(monkeyp
     monkeypatch.setattr(os, "execv", lambda exe, argv: calls.append(argv))
     code, note = _cores.apply(1, ["run", "p", "--cores", "1"])
     assert code == 1 and note is None and len(calls) == 1  # (the mock returns; the real execv does not)
-    assert calls[0][1:] == ["-m", "choicegraph", "run", "p", "--cores", "1"]
+    assert calls[0] == python("-m", "choicegraph", "run", "p", "--cores", "1")
     assert os.environ["NUMBA_NUM_THREADS"] == os.environ["POLARS_MAX_THREADS"] == os.environ[_cores.ENV] == "1"
     calls.clear()
     assert _cores.apply(1, ["run", "p"]) == (None, None) and calls == []  # the pools are sized already: no second start

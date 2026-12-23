@@ -6,6 +6,7 @@ import polars as pl
 import pytest
 
 import choicegraph
+from choicegraph.data import DataError
 from choicegraph.extensions.activitysim.leg_departures import _departs, splits
 from choicegraph.spec import SpecError
 
@@ -21,8 +22,8 @@ entities:
     derived:
       num_outbound_stops: count(trips, outbound) - 1
       num_inbound_stops: count(trips, not outbound) - 1
-      outbound_duration: max(leg_schedule.outbound_duration, 0)
-      inbound_duration: max(leg_schedule.inbound_duration, 0)
+      outbound_duration: where(isnull(leg_schedule.outbound_duration), 0, leg_schedule.outbound_duration)
+      inbound_duration: where(isnull(leg_schedule.inbound_duration), 0, leg_schedule.inbound_duration)
   trips:
     key: trip_id
     attrs: [outbound, trip_num, trip_count, depart]
@@ -135,6 +136,14 @@ def test_both_stages_give_every_trip_an_hour_in_its_tours_legs(tmp_path):
         assert d[11] == 8 and d[12] <= d[13] == 8 + ob  # out: the tour's start, then the stops
         assert d[14] == 16 - ib and d[15] == 16  # back: the hours back end at the tour's end
         assert d[21] == 9 and d[22] == 12  # no stops: the tour's start and end
+
+
+def test_a_trip_whose_leg_has_no_hours_stops_the_run(tmp_path):
+    entities = make(tmp_path) / "packages" / "travel" / "entities.yaml"
+    filled = "where(isnull(leg_schedule.inbound_duration), 0, leg_schedule.inbound_duration)"
+    entities.write_text(ENTITIES.replace(filled, "leg_schedule.inbound_duration"))
+    with pytest.raises(DataError, match=r"1 trips have no leg_duration, so they get no hour, e.g. trip_id \[22\]"):
+        choicegraph.open(tmp_path).simulate()
 
 
 def test_the_filter_must_pick_the_trips_in_between(tmp_path):

@@ -7,6 +7,7 @@ import pytest
 
 import choicegraph
 from citydata import copy_city, copy_loop
+from choicegraph.core.status import status
 from choicegraph.spec import SpecError
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
@@ -47,9 +48,9 @@ def assert_same(a, b):
 
 
 def test_a_resumed_run_equals_one_that_never_stopped(city, tmp_path):
-    whole = choicegraph.open(city, households=60)
+    whole = choicegraph.open(city, options={"households": 60})
     whole.simulate()
-    first = choicegraph.open(city, households=60)
+    first = choicegraph.open(city, options={"households": 60})
     first.run_until("tour_mode", save=tmp_path / "ck")
     resumed = choicegraph.resume(tmp_path / "ck", into=tmp_path / "rest").finish()
     assert resumed._upto is None
@@ -57,7 +58,7 @@ def test_a_resumed_run_equals_one_that_never_stopped(city, tmp_path):
 
 
 def test_the_checkpoint_is_left_as_it_was_and_can_be_resumed_again(city, tmp_path):
-    choicegraph.open(city, households=40).run_until("tour_mode", save=tmp_path / "ck")
+    choicegraph.open(city, options={"households": 40}).run_until("tour_mode", save=tmp_path / "ck")
     before = sorted(
         (p.relative_to(tmp_path / "ck"), p.stat().st_size) for p in (tmp_path / "ck").rglob("*") if p.is_file()
     )
@@ -71,7 +72,7 @@ def test_the_checkpoint_is_left_as_it_was_and_can_be_resumed_again(city, tmp_pat
 
 
 def test_a_resume_can_be_saved_as_a_finished_run(city, tmp_path):
-    choicegraph.open(city, households=40).run_until("tour_mode", save=tmp_path / "ck")
+    choicegraph.open(city, options={"households": 40}).run_until("tour_mode", save=tmp_path / "ck")
     done = choicegraph.resume(tmp_path / "ck", into=tmp_path / "done").finish()
     done.save(tmp_path / "done")
     back = choicegraph.load(tmp_path / "done")
@@ -81,7 +82,7 @@ def test_a_resume_can_be_saved_as_a_finished_run(city, tmp_path):
 
 
 def test_a_finished_run_is_not_a_checkpoint(city, tmp_path):
-    cg = choicegraph.open(city, households=30)
+    cg = choicegraph.open(city, options={"households": 30})
     cg.simulate()
     cg.save(tmp_path / "done")
     with pytest.raises(SpecError, match="finished run"):
@@ -89,20 +90,20 @@ def test_a_finished_run_is_not_a_checkpoint(city, tmp_path):
 
 
 def test_a_checkpoint_before_a_loop_resumes_and_a_stop_inside_one_cannot(loop, tmp_path):
-    choicegraph.open(loop, households=40).run_until("make_tours", save=tmp_path / "ck")
+    choicegraph.open(loop, options={"households": 40}).run_until("make_tours", save=tmp_path / "ck")
     resumed = choicegraph.resume(tmp_path / "ck", into=tmp_path / "rest").finish()
-    whole = choicegraph.open(loop, households=40)
+    whole = choicegraph.open(loop, options={"households": 40})
     whole.simulate()
     assert_same(resumed, whole)
     assert resumed.log.loops.height == whole.log.loops.height > 0  # the loop ran again, as the whole run's did
-    inside = choicegraph.open(loop, households=40)
+    inside = choicegraph.open(loop, options={"households": 40})
     inside.run_until("tour_mode")  # the loop runs to its end, and the project stops inside it
     with pytest.raises(SpecError, match="inside a loop"):
         inside.finish()
 
 
 def test_a_checkpoint_taken_inside_a_loop_is_refused_at_the_resume(loop, tmp_path):
-    choicegraph.open(loop, households=40).run_until("tour_mode", save=tmp_path / "ck")
+    choicegraph.open(loop, options={"households": 40}).run_until("tour_mode", save=tmp_path / "ck")
     with (
         pytest.warns(UserWarning, match="skim version"),
         pytest.raises(SpecError, match="inside a loop.*before the loop"),
@@ -111,7 +112,7 @@ def test_a_checkpoint_taken_inside_a_loop_is_refused_at_the_resume(loop, tmp_pat
 
 
 def checkpoint(city, tmp_path, before):
-    choicegraph.open(city, households=40).run_until(before, save=tmp_path / "ck")
+    choicegraph.open(city, options={"households": 40}).run_until(before, save=tmp_path / "ck")
     return tmp_path / "ck"
 
 
@@ -152,6 +153,23 @@ def test_a_projects_own_copy_or_changed_rows_of_a_parents_file_are_refused(city,
     (child / "project.yaml").write_text("extends: ../city\ncoefficients: {tour_mode: rows.csv}\n")
     with pytest.raises(SpecError, match=r"tour_mode.csv changed, read by travel.tour_mode"):
         choicegraph.resume(ck, into=tmp_path / "rows")
+
+
+def test_a_changed_setting_is_refused_and_not_passed_over(city, tmp_path):
+    """A resumed run keeps the checkpoint's seed and options, so an edit to one would do nothing."""
+    ck = checkpoint(city, tmp_path, "accessibility")  # make_tours and tour_mode ran
+    project = city / "project.yaml"
+    was = project.read_text()
+    project.write_text(was.replace("seed: 42", "seed: 7\nmethod: monte_carlo"))
+    with pytest.raises(SpecError, match="for the whole run: method eet, now monte_carlo\n.*seed 42, now 7"):
+        choicegraph.resume(ck, into=tmp_path / "rest")
+    project.write_text(was + "steps: {tour_mode: {as: mode_2}}\n")
+    with pytest.raises(SpecError, match=r"steps: tour_mode \(its settings\) changed, read by travel.tour_mode"):
+        choicegraph.resume(ck, into=tmp_path / "rest")
+    project.write_text(was)
+    choicegraph.resume(ck, into=tmp_path / "rest").finish().save(tmp_path / "whole")
+    project.write_text(was.replace("seed: 42", "seed: 7"))
+    assert "seed 42, now 7" in status(tmp_path / "whole", city).stale[0].reason  # the run keeps what was compared
 
 
 def test_a_file_only_later_steps_read_may_change(city, tmp_path):
@@ -214,38 +232,38 @@ def test_the_command_stops_before_a_step_and_carries_on_from_the_checkpoint(city
 
 
 def test_the_command_says_what_cannot_go_together(city, tmp_path, capsys):
-    assert run_cli(city, "--until", "tour_mode", "--no-save") == 1
-    assert "--no-save keeps nothing, so it cannot go with --until" in capsys.readouterr().out
-    assert run_cli("--from", tmp_path / "nowhere") == 1
-    assert "--from starts a new run" in capsys.readouterr().out
-    assert run_cli(city, "--from", tmp_path) == 1
-    assert "not both" in capsys.readouterr().out
-    assert run_cli("--from", tmp_path / "nowhere", "--no-save") == 1
-    assert "has no checkpoints" in capsys.readouterr().out
-    choicegraph.open(city, households=30).run_until("tour_mode", save=tmp_path / "ck")
-    assert run_cli("--from", tmp_path / "ck", "--mode", "fractional", "--no-save") == 1
-    out = capsys.readouterr().out
+    assert run_cli(city, "--until", "tour_mode", "--no-save") == 2
+    assert "--no-save keeps nothing, so it cannot go with --until" in capsys.readouterr().err
+    assert run_cli("--from", tmp_path / "nowhere") == 2
+    assert "--from starts a new run" in capsys.readouterr().err
+    assert run_cli(city, "--from", tmp_path) == 2
+    assert "not both" in capsys.readouterr().err
+    assert run_cli("--from", tmp_path / "nowhere", "--no-save") == 2
+    assert "has no checkpoints" in capsys.readouterr().err
+    choicegraph.open(city, options={"households": 30}).run_until("tour_mode", save=tmp_path / "ck")
+    assert run_cli("--from", tmp_path / "ck", "--mode", "fractional", "--no-save") == 2
+    out = capsys.readouterr().err
     assert "--mode cannot go with --from" in out
     coefficients = city / "packages" / "travel" / "models" / "tour_mode.csv"
-    choicegraph.open(city, households=30).run_until("accessibility", save=tmp_path / "ck2")
+    choicegraph.open(city, options={"households": 30}).run_until("accessibility", save=tmp_path / "ck2")
     coefficients.write_text(coefficients.read_text().replace("b_cost,,-0.35", "b_cost,,-0.55"))
     assert run_cli("--from", tmp_path / "ck2", "-q", "--no-save") == 1
-    assert "tour_mode.csv changed, read by travel.tour_mode" in capsys.readouterr().out
+    assert "tour_mode.csv changed, read by travel.tour_mode" in capsys.readouterr().err
 
 
 def test_a_finished_run_records_the_files_every_step_read(city, tmp_path):
     import json
 
-    project = choicegraph.open(city, households=30)
+    project = choicegraph.open(city, options={"households": 30})
     project.simulate()
     project.save(tmp_path / "run")
     state = json.loads((tmp_path / "run" / "run.json").read_text())["state"]
     steps = [s.label for p in project.declarations.packages.values() for s in p.steps]
-    assert {k.split(":", 1)[1] for k in state["reads"]} == set(steps)
+    assert {k.split(".", 1)[1] for k in state["reads"]} == set(steps)
     assert any(files for files in state["reads"].values())
     assert any(name.endswith("entities.yaml") for name in state["declared"])
     plan = project.plan
-    ids = [f"{p}:{project.declarations.packages[p].steps[i].label}" for p, i in plan.steps]
+    ids = [f"{p}.{project.declarations.packages[p].steps[i].label}" for p, i in plan.steps]
     assert state["plan"] == {"steps": ids, "stages": list(plan.stages), "loops": {}}
 
 
@@ -256,6 +274,6 @@ def test_the_settings_file_of_a_matrices_step_is_one_of_its_files(loop):
     settings = [line[4:] for line in package[start:end].splitlines()]
     (travel / "models" / "demand.yaml").write_text("\n".join(settings).replace("supply.yaml", "../supply.yaml") + "\n")
     (travel / "package.yaml").write_text(package[:start] + "  - demand\n" + package[end:])
-    project = choicegraph.open(loop, households=10)
+    project = choicegraph.open(loop, options={"households": 10})
     (step,) = [s for s in project.declarations.packages["travel"].steps if s.label == "od_matrices.demand"]
     assert [f.name for f in step.files(project)] == ["demand.yaml"]

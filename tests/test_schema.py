@@ -2,15 +2,18 @@
 
 import json
 import shutil
+from importlib.resources import files
 from pathlib import Path
 
 import pytest
-from citydata import CITY
+from citydata import CITY, copy_city
 import yaml
 
+from choicegraph._yaml import read_yaml
 from choicegraph.cli import main as cli
 from choicegraph.core.graph import describe
 from choicegraph.schema import GLOBS, KINDS, NOT_MODELS, check, problems, schema
+from choicegraph.spec import SpecError, with_named_specs
 
 ROOT = Path(__file__).resolve().parents[1]
 NAMED = {
@@ -79,6 +82,7 @@ def test_each_schema_is_a_draft_7_schema_with_a_title():
         ({"model": "m", "type": "activitysim.joint", "group": "g"}, "model", "needs member:"),
         ({"model": "m", "chooser": "firms", "alternatives": "zones"}, "model", "needs utility:"),
         ({"run": 3}, "project", "run: "),
+        ({"model": "m", "unit": "t", "od": {"origin": "chooser.a"}}, "model", "od.origin: unknown key 'origin'"),
         ({"steps": [{"model": "a.yaml", "chunk_mb": 0}]}, "package", "steps[0].chunk_mb: must be above 0"),
         ({"save": {"reasons": "lots"}}, "project", "save.reasons: all, none, or a percent such as 1%"),
         (
@@ -111,6 +115,35 @@ def test_lint_reports_an_unknown_key_by_file_and_line(tmp_path, monkeypatch):
     line = text.splitlines().index("nestz:") + 1
     found = describe(root).problems
     assert any(p.startswith(f"packages/travel/models/tour_mode.yaml:{line}: nestz: unknown key") for p in found), found
+
+
+def test_lint_checks_the_specs_a_spec_names(tmp_path):
+    root = copy_city(tmp_path / "city")
+    models = root / "packages" / "travel" / "models"
+    spec = (models / "tour_mode.yaml").read_text()
+    (models / "to_work.yaml").write_text(f"{spec}\nwhen: chooser.age > 0\n")
+    (models / "tour_mode.yaml").write_text(f"{spec}\nlogsums: {{to_work: to_work.yaml}}\n")
+    (problem,) = [p for p in describe(root).problems if "unknown key 'when'" in p]
+    assert "models/to_work.yaml:" in problem
+
+
+def test_the_specs_a_spec_names_are_its_sample_its_logsums_and_its_members_models():
+    models = Path(str(files("choicegraph.extensions.activitysim"))) / "projects/mtc/packages/activitysim/models"
+    named = {n: {f.stem for f in with_named_specs(models / f"{n}.yaml")} - {n} for n in ("cdap", "school_location")}
+    assert named == {
+        "cdap": {"cdap_indiv", "cdap_extra"},
+        "school_location": {"school_location_sample", "tour_mode_choice"},
+    }
+
+
+@pytest.mark.parametrize("text, where", [("a: 1\nb:\n  c: 1\n  d: 2\n  c: 3\n", "5"), ("a: {b: 1, b: 2}\n", "1")])
+def test_a_key_written_twice_is_an_error(tmp_path, text, where):
+    f = tmp_path / "m.yaml"
+    f.write_text(text)
+    with pytest.raises(SpecError, match=rf"m.yaml:{where}: not valid YAML: the key '[bc]' is written twice, first on"):
+        read_yaml(f)
+    f.write_text("a: &x {k: 1, j: 1}\nb: &y {<<: *x, k: 2}\nc: {<<: *y, k: 3}\n")  # a key over a merged one is not
+    assert read_yaml(f)["c"] == {"j": 1, "k": 3}
 
 
 def test_a_broken_yaml_file_says_where(tmp_path):

@@ -167,6 +167,25 @@ def test_compare_stops_when_the_runs_are_of_different_people(city, capsys):
     assert len(json.loads((scen / "compare" / "compare.json").read_text())["told_differently"]) == 2
 
 
+def test_compare_names_what_was_edited_between_the_two_runs(city, capsys):
+    """What the scenario changes itself (walk_limit, and here the coefficients of tour_mode) is not among it."""
+    scenario = city / "scenarios" / "short_walks.yaml"
+    (city / "scenarios" / "rows.csv").write_text("name,index,value\nb_cost,,-0.55\n")
+    scenario.write_text("constants: {walk_limit: 0.5}\ncoefficients: {tour_mode: rows.csv}\n")
+    assert main(["run", str(city), "--scenario", "short_walks", *OPT]) == 0
+    base, scen = city / "runs" / "base", city / "runs" / "short_walks"
+    assert compare(scen, base).told == []
+    project, steps = city / "project.yaml", city / "packages" / "travel" / "steps.py"
+    project.write_text(project.read_text() + "method: monte_carlo\n")
+    steps.write_text(steps.read_text() + "\n# edited\n")
+    assert main(["run", str(city), "--scenario", "short_walks", *OPT]) == 0
+    meta = scen / "run.json"
+    meta.write_text(json.dumps({**json.loads(meta.read_text()), "choicegraph": "0.0.9"}))
+    edits, version = compare(scen, base).told
+    assert edits == "the project was edited between the two runs: steps.py, method"
+    assert version.startswith("choicegraph: base ") and version.endswith(", short_walks 0.0.9")
+
+
 def test_compare_does_not_name_an_option_the_scenario_sets(city):
     base, scen = city / "runs" / "base", city / "runs" / "short_walks"
     was = json.loads((scen / "run.json").read_text())
@@ -213,8 +232,14 @@ def test_seeds_run_the_base_and_a_scenario_and_compare_gives_the_range(tmp_path,
         44,
     ]
 
-    assert main(["runs", str(proj)]) == 0
+    assert main(["list", str(proj)]) == 0
     assert "3 seeds finished" in capsys.readouterr().out
+    made = (base / "seeds.json").read_bytes()
+    assert (
+        main(["run", str(proj), "--seeds", "2", *OPT[2:], "--option", "households=abc"]) == 1
+    )  # no seed starts a step
+    assert f"no step ran, so {base} is left as it was" in capsys.readouterr().out
+    assert (base / "seeds.json").read_bytes() == made and not (proj / "runs" / "base.before").exists()
     assert main(["compare", "same/seed_43", str(proj)]) == 0  # one seed, beside the base's run of that seed
     assert capsys.readouterr().out.startswith("same/seed_43 beside base/seed_43")
     assert main(["status", "same", str(proj)]) == 2
@@ -289,5 +314,5 @@ def test_seeds_goes_with_a_saved_run_and_a_known_project(city, capsys):
         (["--seeds", "2", "--no-save"], "cannot go with --no-save"),
         (["--seeds", "2", "--out", "x"], "--out cannot go with --seeds"),
     ):
-        assert main(["run", str(city), *flags]) == 1
-        assert said in capsys.readouterr().out
+        assert main(["run", str(city), *flags]) == 2
+        assert said in capsys.readouterr().err

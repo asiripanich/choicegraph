@@ -130,8 +130,8 @@ def city(tmp_path, monkeypatch):
 
 
 def _run(proj: Path):
-    cg = choicegraph.open(proj, households=300)
-    cg.run("travel")
+    cg = choicegraph.open(proj, options={"households": 300})
+    cg.run_package("travel")
     return cg
 
 
@@ -161,4 +161,4 @@ def test_outside_a_model_step_a_bind_is_free():
 
 
 def test_the_test_city_makes_the_same_choices_in_tiny_chunks(tmp_path):
-    assert_chunking(copy_city(tmp_path / "city", "travel", "housing"), households=300)
+    assert_chunking(copy_city(tmp_path / "city", "travel", "housing"), options={"households": 300})

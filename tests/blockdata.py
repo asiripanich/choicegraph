@@ -87,8 +87,8 @@ def shadow_project(tmp_path, method):
 
 def whole_run(project, out, **options):
     """The run of one process, saved to out."""
-    cg = Project(ProjectDecl.load(project), run_dir=out, **options)
-    cg.log.stream_to(out / "state" / "log")
+    cg = Project(ProjectDecl.load(project), run_dir=out, options=options)
+    cg.log._stream_to(out / "state" / "log")
     cg.simulate()
     cg.save(out)
     return load(out)

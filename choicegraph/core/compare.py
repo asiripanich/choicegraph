@@ -21,8 +21,9 @@ summary, where it is left empty.
 
 Two runs of different people say little about a scenario: most of what differs is the sample or the random draws.
 compare stops when the runs drew different households or ran with different seeds, and compares them all the same
-when it is told to (`--anyway`). What else they were told differently (options, flow, packages) is in the printed
-header, since that can be the point of the comparison.
+when it is told to (`--anyway`). What else they were told differently (options, flow, packages, and edits to the
+project between the two runs that are not the scenario's own) is in the printed header, since that can be the point of
+the comparison.
 
 Households that either run skipped (skip_failed_households) are left out of both: each run is loaded again
 without them and its summaries are worked out afresh. The trip matrices, the road volumes and the transit riders
@@ -36,16 +37,22 @@ import shutil
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 import numpy as np
 import polars as pl
 
 from ..spec import SpecError
-from . import runs, seeds
+from . import runs, scenarios, seeds
+from .extends import Layer
 from .layout import Layout
 from .skip import FILE as SKIPPED
 
+if TYPE_CHECKING:
+    from .scenarios import Scenario
+
 FOLDER = "compare"
+SHOWN = 6  # edits that one line names
 MANY = 24  # a table with more rows is by zone or the like: its rows are in the CSV, not in the printed table
 ROWS = 8  # rows of a mode share that the printed table shows
 ZERO_WHEN_MISSING = {"count", "sum", "share"}  # what a group that one run has no rows of holds in it
@@ -247,7 +254,57 @@ def told_differently(a: Side, b: Side) -> list[str]:
         by_scenario = any(str(source.get(k, "")).startswith("scenarios/") for source in sources)
         if was.get(k) != now.get(k) and not by_scenario:
             out.append(f"option {k}: {a.name} {was.get(k)}, {b.name} {now.get(k)}")
+    edits = edited_between(a, b)
+    if edits:
+        more = f" and {len(edits) - SHOWN} more" if len(edits) > SHOWN else ""
+        out.append(f"the project was edited between the two runs: {', '.join(edits[:SHOWN])}{more}")
+    made = [str(s.meta.get("choicegraph")) for s in (a, b)]
+    if made[0] != made[1]:
+        out.append(f"choicegraph: {a.name} {made[0]}, {b.name} {made[1]}")
     return out
+
+
+def edited_between(a: Side, b: Side) -> list[str]:
+    """What the two runs read that is not the same and that no scenario changes: files, constants, the settings of a
+    step and those of the whole run, from the record each run keeps (core.resume). The data itself is not in it."""
+    was, now = (s.meta.get("state") or {} for s in (a, b))
+    if "project" not in was or "project" not in now:
+        return []  # a run from before these were kept
+    own = [s for s in (_scenario(a), _scenario(b)) if s is not None]
+    rows = {model for s in own for model in s.coefficients}
+    out: list[str] = []
+    for step in [k for k in was["reads"] if k in now["reads"]]:
+        # by name: the scenario's project may read its own copy of a file
+        x, y = ({Path(f).name: digest for f, digest in side["reads"][step].items()} for side in (was, now))
+        by_scenario = step.partition(".")[2] in rows  # its coefficients, and those of the models it reads
+        out += [f for f in _unlike(x, y) if not (by_scenario and f.endswith(".csv"))]
+        if was["settings"].get(step) != now["settings"].get(step):
+            out.append(f"the settings of {step}")
+    out += ["/".join(Path(f).parts[-2:]) for f in _unlike(was["declared"], now["declared"])]
+    mine = {name for s in own for name in s.constants}
+    x, y = (_constants(side) for side in (was, now))
+    out += [f"c.{n}" for n in _unlike(x, y) if n in x and n in y and n not in mine]
+    # an option, the sample and the seed have a line of their own
+    said = {"seed", *(k for s in (a, b) for k in s.meta.get("options") or {})}
+    said |= {f"inputs: {table}" for s in own for table in s.inputs} | {"skims:" for s in own if s.skims is not None}
+    out += [k for k in _unlike(was["project"], now["project"]) if k not in said]
+    return list(dict.fromkeys(out))
+
+
+def _unlike(x: dict, y: dict) -> list:
+    return [k for k in {**x, **y} if x.get(k) != y.get(k)]
+
+
+def _constants(state: dict) -> dict[str, str]:
+    """name -> a hash of its value, of every constant the run read."""
+    kept = state["constants"]
+    return {**kept["declared"], **{n: digest for read in kept["steps"].values() for n, digest in read.items()}}
+
+
+def _scenario(side: Side) -> Scenario | None:
+    """The scenario a run ran, as its own config/ has it; None for a base run."""
+    name = side.meta.get("scenario")
+    return scenarios.read([Layer(side.folder / runs.CONFIG)], name) if name else None
 
 
 def compare(scenario: Path, base: Path, anyway: bool = False) -> Comparison:
@@ -435,9 +492,9 @@ def _recomputed(side: Side, households: set[int]) -> dict[str, pl.DataFrame]:
     only = needed(declarations, side.meta["packages"])
     for entity in partitioned_entities(declarations):  # their keys and links, to find what belongs to a household
         only.setdefault(entity, set())
-    project = Project.load(side.folder, only=only)
+    project = Project._load(side.folder, only=only)
     end_households(project.world, households)
-    return {name: df for tables in project.summaries_by_package().values() for name, df in tables.items()}
+    return {name: df for tables in project._summaries_by_package().values() for name, df in tables.items()}
 
 
 def _keys(summary, base: pl.DataFrame, scenario: pl.DataFrame) -> list[str]:

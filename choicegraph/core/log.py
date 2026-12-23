@@ -31,6 +31,8 @@ from typing import TYPE_CHECKING
 import numpy as np
 import polars as pl
 
+from .._near import near
+from ..errors import SpecError
 from .checkpoints import link_file
 from .matrices import DEMAND_SCHEMA
 from .reasons import link_target, linked_keys
@@ -137,16 +139,16 @@ class ChoiceLog:
         self._loops: dict[tuple[str, str], list[dict]] = {}  # (run, loop) -> a row per iteration
         self._demand: dict[tuple[str, str], pl.DataFrame] = {}  # (run, name) -> a loop's final matrices
         self._shadow: dict[tuple[str, str, int], list[dict]] = {}  # (run, model, iteration) -> a row per round
-        self.logged: set[str] = set()  # models recorded since a loop's iteration began
+        self._logged: set[str] = set()  # models recorded since a loop's iteration began
         self.folder: Path | None = None  # where choices are streamed to (None: in memory)
-        self.record_to: Path | None = None  # where loop.parquet goes (None: beside the choices)
+        self._record_to: Path | None = None  # where loop.parquet goes (None: beside the choices)
 
-    def stream_to(self, folder: str | Path, record: str | Path | None = None) -> None:
+    def _stream_to(self, folder: str | Path, record: str | Path | None = None) -> None:
         """Write choices and reasons to folder as they are logged, from now on (and
         what is held so far), so they no longer stay in memory. record: where loop.parquet goes
         (a run's outputs folder; default beside the choices)."""
         folder = Path(folder)
-        self.record_to = Path(record) if record is not None else None
+        self._record_to = Path(record) if record is not None else None
         for kind in TABLES:
             if (folder / kind).exists():
                 shutil.rmtree(folder / kind)  # a new run in an old run's folder starts clean
@@ -183,7 +185,7 @@ class ChoiceLog:
         ):
             raise ValueError(f"model {model!r} is logged with different options or chooser than before")
         changed = have != info
-        self.logged.add(model)
+        self._logged.add(model)
         self.models[model] = info
         n = len(keys)
         part = pl.DataFrame(
@@ -232,7 +234,7 @@ class ChoiceLog:
             self._write_meta(models=changed)
         self._frame = self._reason_frame = None
 
-    def forget(self, run: str, model: str) -> None:
+    def _forget(self, run: str, model: str) -> None:
         """Drop a model's choices: a loop's last iteration did not run it. With
         keep_iterations they stay, beside the iterations that did."""
         if self.keep_iterations:
@@ -245,7 +247,7 @@ class ChoiceLog:
             self._write_meta(models=False)
         self._frame = self._reason_frame = None
 
-    def record_loop(self, *, run: str, loop: str, iteration: int, reported: dict, **row) -> None:
+    def _record_loop(self, *, run: str, loop: str, iteration: int, reported: dict, **row) -> None:
         """One iteration of a loop: a re-run starts the loop's rows afresh."""
         rows = [] if iteration == 1 else self._loops.get((run, loop), [])
         self._loops[(run, loop)] = [
@@ -255,7 +257,7 @@ class ChoiceLog:
         if self.folder is not None:
             self._write_meta(models=False)
 
-    def record_shadow(self, *, run: str, model: str, method: str, iteration: int, rounds: list[dict]) -> None:
+    def _record_shadow(self, *, run: str, model: str, method: str, iteration: int, rounds: list[dict]) -> None:
         """A model's shadow pricing rounds (round, zones_off, worst_gap, converged), so a modeller sees whether it
         settled or ran out of rounds. A model run again in the same loop iteration replaces its rows."""
         self._shadow[(run, model, iteration)] = [
@@ -264,7 +266,7 @@ class ChoiceLog:
         if self.folder is not None:
             self._write_meta(models=False)
 
-    def record_demand(self, run: str, matrices: "OdMatrices") -> None:
+    def _record_demand(self, run: str, matrices: "OdMatrices") -> None:
         """A loop's final averaged matrices: the demand its last assignment saw."""
         df = matrices.frame().with_columns(pl.lit(run).alias("run"), pl.lit(matrices.name).alias("name"))
         self._demand[(run, matrices.name)] = df.select(list(DEMAND_SCHEMA))
@@ -298,7 +300,7 @@ class ChoiceLog:
         choices, loop.parquet in `record` (default: record_to, else beside the choices) and demand.parquet beside the
         choices; the last two only when there is a loop."""
         self.skims.write_parquet(folder / "skims.parquet")
-        record = record or self.record_to or folder
+        record = record or self._record_to or folder
         for frame, where, name in (
             (self.loops, record, "loop.parquet"),
             (self.demand, folder, "demand.parquet"),
@@ -372,7 +374,7 @@ class ChoiceLog:
         """The choices of one model (default: all), read from only its partitions."""
         return self._read("choices", SCHEMA, model)
 
-    def scan_choices(self, model: str, columns: tuple[str, ...]) -> list[pl.LazyFrame]:
+    def _scan_choices(self, model: str, columns: tuple[str, ...]) -> list[pl.LazyFrame]:
         """These columns of one model's choices, as scans of its partitions that read nothing until collected (in
         memory: its frames); [] when the model has none. For a reader that wants a few rows or columns of a big log."""
         if self.folder is None:
@@ -429,13 +431,13 @@ class ChoiceLog:
         """
         info = self.models.get(model)
         if info is None:
-            raise KeyError(f"model {model!r} has no choices in the log")
+            raise SpecError(f"no model called {model!r} has choices in the log{near(model, self.models)}")
         df = self.choices(model)
         if run is not None:
             df = df.filter(pl.col("run") == run)
         runs = df["run"].unique()
         if len(runs) > 1:
-            raise ValueError(f"model {model!r} has choices from several runs {runs.to_list()}; pass run=")
+            raise SpecError(f"model {model!r} has choices from several runs {runs.to_list()}; pass run=")
         df = self.labelled(df)
         name = name or model
         value = pl.col("label") if info.labels is not None else pl.col("option")
@@ -447,10 +449,13 @@ class ChoiceLog:
     def where(self, **filters) -> "LogQuery":
         """Choices filtered by log columns or chosen attributes; model= reads
         only its partitions of a streamed log."""
-        return LogQuery(self, self.choices(filters.get("model")), {}).where(**filters)
+        model = filters.get("model")
+        if model is not None and model not in self.models:
+            raise SpecError(f"no model called {model!r} has choices in the log{near(model, self.models)}")
+        return LogQuery(self, self.choices(model), {}).where(**filters)
 
     # ---------------------------------------------------------------- storage
-    def save(self, folder: str | Path, link: bool = False, record: str | Path | None = None) -> None:
+    def _save(self, folder: str | Path, link: bool = False, record: str | Path | None = None) -> None:
         """Write the log to folder in the streamed layout. A log streamed to that folder
         already is there and only gets its small tables (models, skims, loops, demand) written.
         link: the partitions of a streamed log are hard links to its files, not copies (a
@@ -459,7 +464,7 @@ class ChoiceLog:
         folder = Path(folder)
         record = Path(record) if record is not None else None
         if self.folder is not None and folder.resolve() == self.folder.resolve():
-            self.record_to = record or self.record_to
+            self._record_to = record or self._record_to
             self._write_meta()
             return
         for kind in TABLES:
@@ -478,7 +483,7 @@ class ChoiceLog:
         (folder / "models.json").write_text(json.dumps({k: asdict(v) for k, v in self.models.items()}, indent=1))
         self._write_small(folder, record)
 
-    def save_record(self, folder: str | Path, record: str | Path | None = None) -> None:
+    def _save_record(self, folder: str | Path, record: str | Path | None = None) -> None:
         """Only the small tables: the skims read, the loops' iterations and their final
         matrices, and the shadow pricing rounds. An earlier run's choices and reasons in folder are removed."""
         folder = Path(folder)
@@ -490,12 +495,12 @@ class ChoiceLog:
         self._write_small(folder, Path(record) if record is not None else None)
 
     @classmethod
-    def begin_stream(cls, whole: str | Path, folder: str | Path, record: str | Path | None = None) -> "ChoiceLog":
+    def _begin_stream(cls, whole: str | Path, folder: str | Path, record: str | Path | None = None) -> "ChoiceLog":
         """The log of a block that carries on from a saved run: the models and skims the saved log records,
         none of its choices (they stay in `whole`), and what the block logs streamed to `folder`."""
         log = cls.load(whole, record)
         log.folder = None
-        log.stream_to(folder)
+        log._stream_to(folder)
         return log
 
     @classmethod
@@ -506,7 +511,7 @@ class ChoiceLog:
         record = Path(record) if record is not None else folder
         log = cls(models={k: ModelInfo(**v) for k, v in json.loads((folder / "models.json").read_text()).items()})
         log.folder = folder
-        log.record_to = None if record == folder else record
+        log._record_to = None if record == folder else record
         for row in pl.read_parquet(folder / "skims.parquet").iter_rows(named=True):
             log._skims[(row.pop("run"), row.pop("model"))] = row
         if (record / "loop.parquet").exists():  # a run with no loop has neither file
@@ -601,6 +606,7 @@ class LogQuery:
             if k in ("model", "run", "chooser", "key"):
                 df = df.filter(pl.col(k) == v)
             elif k == "option":
+                self._known_option(df, v)
                 df = self.log.labelled(df).filter(pl.col("label") == str(v)).drop("label")
             elif k.startswith("chosen_"):
                 df = self._chosen(df, k[len("chosen_") :], v)
@@ -608,12 +614,19 @@ class LogQuery:
                 df = self._linked_to(df, target, v)
             else:
                 if k == "chosen":
-                    raise KeyError(f"unknown filter {k!r}; for the choosers that chose {v}, use option={v}")
-                raise KeyError(
+                    raise SpecError(f"unknown filter {k!r}; for the choosers that chose {v}, use option={v}")
+                raise SpecError(
                     f"unknown filter {k!r}; use model, run, key, option, chosen_<attribute>, "
                     "or an entity the choosers link to, such as household"
                 )
         return LogQuery(self.log, df, {**self.filters, **filters})
+
+    def _known_option(self, df: pl.DataFrame, option) -> None:
+        """Refuse a name that is no alternative of these models: a misspelt one would count zero choices."""
+        named = [self.log.models[m].labels for m in df["model"].unique()]
+        have = [str(label) for labels in named for label in labels or ()]
+        if named and None not in named and str(option) not in have:
+            raise SpecError(f"no alternative is called {option!r}{near(option, have)}")
 
     def _linked_to(self, df: pl.DataFrame, target: str, value) -> pl.DataFrame:
         """Choices whose chooser is, or links to, these target ids (household=165: the
@@ -626,23 +639,23 @@ class LogQuery:
             chooser = self.log.models[model].chooser
             keys = linked_keys(world, chooser, target, ids)
             if keys is None:
-                raise ValueError(f"{model}: its choosers ({chooser}) do not link to {target}")
+                raise SpecError(f"{model}: its choosers ({chooser}) do not link to {target}")
             keep.append(sub.filter(pl.col("key").is_in(pl.Series(keys, dtype=pl.Int64).implode())))
         return pl.concat(keep) if keep else df.head(0)
 
     def _chosen(self, df: pl.DataFrame, attr: str, value) -> pl.DataFrame:
         world = self.log.world
         if world is None:
-            raise ValueError("chosen_<attribute> filters need the world; open the project instead of the log alone")
+            raise SpecError("chosen_<attribute> filters need the world; open the project instead of the log alone")
         keep = []
         for (model,), sub in df.partition_by(["model"], as_dict=True, maintain_order=True).items():
             info = self.log.models[model]
             if info.alternatives is None:
-                raise ValueError(f"{model}: options are named alternatives, so chosen_{attr} does not apply")
+                raise SpecError(f"{model}: options are named alternatives, so chosen_{attr} does not apply")
             t = world.snapshot().table(info.alternatives)
             key = world.decl.entities[info.alternatives].key
             if attr not in t.columns:
-                raise KeyError(f"{info.alternatives} has no attribute {attr!r}")
+                raise SpecError(f"{info.alternatives} has no attribute {attr!r}")
             ok = t.filter(pl.col(attr) == value)[key].implode()
             keep.append(sub.filter(pl.col("option").is_in(ok)))
         return pl.concat(keep) if keep else df.head(0)

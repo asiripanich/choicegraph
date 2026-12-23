@@ -53,7 +53,7 @@ def _project(tmp_path, chunk=None, step_chunk=None):
 
 def _choices(root):
     cg = choicegraph.open(root)
-    cg.run("travel")
+    cg.run_package("travel")
     return cg.log.frame.sort("model", "key").select("model", "key", "option", "prob", "logsum")
 
 
@@ -110,7 +110,7 @@ def test_a_step_that_binds_all_at_once_says_why_in_its_progress_row(tmp_path, mo
 
     monkeypatch.setattr(step_context, "run_prepared", all_at_once)
     cg = choicegraph.open(_project(tmp_path, chunk=0.004))
-    cg.run("travel")
+    cg.run_package("travel")
     steps = cg.progress.frame()
     assert steps["all_at_once"].to_list() == ["needs every person", "needs every person"]
     assert choice.ALL_AT_ONCE.get() is None  # collected around each step only
@@ -129,7 +129,7 @@ def test_any_chunk_size_gives_the_same_reasons(tmp_path):
         coef = mode.with_name("coef.csv")
         coef.write_text(coef.read_text() + "b_old,-1\n")
         cg = choicegraph.open(root)
-        cg.run("travel")
+        cg.run_package("travel")
         return cg.log
 
     whole, small = run(_project(tmp_path / "whole")), run(_project(tmp_path / "small", chunk=0.004))
@@ -143,7 +143,7 @@ def test_any_chunk_size_gives_the_same_reasons(tmp_path):
 
 def test_reasons_tell_the_size_term_from_the_sample_correction(tmp_path):
     cg = choicegraph.open(_project(tmp_path, chunk=0.004))
-    cg.run("travel")
+    cg.run_package("travel")
     why = cg.log.reasons.filter(model="place").pivot("term", index=["key", "option"], values="value")
     assert set(why.columns) == {"key", "option", "log(dest.jobs)", "sample_correction"}
     # log(dest.jobs) at the chosen zone, less its mean over the (at most 3) zones drawn
@@ -161,7 +161,7 @@ def test_reasons_leave_out_unavailable_alternatives_and_count_choosers_with_one(
         "availability: {walk: chooser.age > 20}\ncoefficients: coef.csv\n"
     )
     cg = choicegraph.open(root)
-    cg.run("travel")
+    cg.run_package("travel")
     why = cg.log.reasons.filter(model="mode")
     assert why["value"].is_finite().all() and why["value"].abs().max() > 0
     assert set(why["term"]) == {"b_age", "walks * log(chooser.age - 20)"}
@@ -171,7 +171,7 @@ def test_reasons_leave_out_unavailable_alternatives_and_count_choosers_with_one(
     (root / "local.yaml").write_text("chunk_mb: 0.00001\n")
     seen = _count_chunks(monkeypatch)
     small = choicegraph.open(root)
-    small.run("travel")
+    small.run_package("travel")
     assert max(seen) == 100  # one chooser each
     assert "reasons were kept" not in small.log.where(model="mode").explain().text
 
@@ -225,7 +225,7 @@ def test_chunk_mb_is_read_from_local_yaml(tmp_path):
 
 def test_urban_city_chunked_matches_whole():
     def run(mb):
-        cg = choicegraph.open(CITY, households=300, firms=200)
+        cg = choicegraph.open(CITY, options={"households": 300, "firms": 200})
         with choice.chunked(mb):
             cg.simulate()
         return cg.log.frame.sort("model", "key").select(pl.exclude("^_.*$"))
@@ -243,7 +243,7 @@ def _housing(root, chunk, priced=True, households=600):
             "\n".join(l for l in spec.read_text().splitlines() if not l.startswith("shadow_pricing:")) + "\n"
         )
     (root / "local.yaml").write_text(f"chunk_mb: {chunk}\n")
-    cg = choicegraph.open(root, households=households)
+    cg = choicegraph.open(root, options={"households": households})
     cg.simulate()
     log = cg.log.frame.filter(pl.col("model") == "residential_location").sort("key")
     return cg, log.select("key", "option", "prob", "logsum")
