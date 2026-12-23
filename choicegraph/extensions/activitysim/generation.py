@@ -333,7 +333,7 @@ def make_slot_rows(result, slots: dict[str, np.ndarray], opts: dict) -> pl.DataF
 
 def _options(step, model) -> dict:
     where = f"{model.name} (kind activitysim.generation)"
-    opts = step.step.options.get("with") or {}
+    opts = step.options
     unknown = set(opts) - _KEYS
     if unknown:
         raise SpecError(f"{where}: unknown with: keys {sorted(unknown)}; use {sorted(_KEYS)}")

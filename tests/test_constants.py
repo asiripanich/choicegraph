@@ -67,7 +67,7 @@ def with_literals(proj: Path) -> Path:
 
 
 def stopped(folder: Path, **options):
-    cg = choicegraph.open(folder, households=120, **options)
+    cg = choicegraph.open(folder, options={**options, "households": 120})
     cg.run_until("tour_mode")
     return cg.model("tour_mode")
 
@@ -151,7 +151,7 @@ def test_a_spec_reading_c_name_computes_the_utilities_of_the_same_spec_with_the_
 def test_a_run_makes_the_same_choices_with_a_constant_as_with_the_number(tmp_path):
     frames = []
     for proj in (named_city(tmp_path / "named"), with_literals(named_city(tmp_path / "written"))):
-        cg = choicegraph.open(proj, households=60, firms=40)
+        cg = choicegraph.open(proj, options={"households": 60, "firms": 40})
         cg.simulate()
         frames.append(cg.log.frame)
     assert frames[0].equals(frames[1])
@@ -303,9 +303,11 @@ def test_two_projects_open_at_once_each_read_their_own_constants(tmp_path):
     def columns(cg):
         return cg.view("persons").select("person_id", "licensed_adult", "has_transit_pass").sort("person_id")
 
-    alone = columns(choicegraph.open(proj, households=60))
-    base = choicegraph.open(proj, households=60)
-    older = choicegraph.open(proj, scenario="older", households=60)  # opened before base works out its columns
+    alone = columns(choicegraph.open(proj, options={"households": 60}))
+    base = choicegraph.open(proj, options={"households": 60})
+    older = choicegraph.open(
+        proj, scenario="older", options={"households": 60}
+    )  # opened before base works out its columns
     assert columns(base).equals(alone)
     assert older.view("persons").filter(pl.col("licensed_adult") & (pl.col("age") < 40)).height == 0
     assert not columns(older).equals(alone)
@@ -313,14 +315,14 @@ def test_two_projects_open_at_once_each_read_their_own_constants(tmp_path):
 
 def test_a_derived_column_of_entities_yaml_reads_constants_and_lint_checks_the_names(tmp_path):
     proj = named_city(tmp_path / "city")
-    cg = choicegraph.open(proj, households=60)
+    cg = choicegraph.open(proj, options={"households": 60})
     persons = cg.view("persons")
     assert persons.filter(pl.col("licensed_adult") & (pl.col("age") < 17)).height == 0
     assert persons.filter(pl.col("has_transit_pass") & (pl.col("age") >= 26) & (pl.col("age") < 65)).height == 0
     (proj / "constants.yaml").write_text(
         "walk_limit: 3\nbike_limit: 12\ndriving_age: 30\nyouth_age: 26\nsenior_age: 65\n"
     )
-    older = choicegraph.open(proj, households=60).view("persons")
+    older = choicegraph.open(proj, options={"households": 60}).view("persons")
     assert older.filter(pl.col("licensed_adult") & (pl.col("age") < 30)).height == 0
     assert older["licensed_adult"].sum() < persons["licensed_adult"].sum()  # the young adults are not licensed now
     (proj / "constants.yaml").write_text(
@@ -338,7 +340,7 @@ def test_a_derived_column_of_entities_yaml_reads_constants_and_lint_checks_the_n
 @pytest.fixture()
 def saved(tmp_path):
     proj = named_city(tmp_path / "city", "travel", "landuse", "housing")
-    cg = choicegraph.open(proj, households=40, firms=20)
+    cg = choicegraph.open(proj, options={"households": 40, "firms": 20})
     cg.simulate()
     cg.save(tmp_path / "run")
     return proj, tmp_path / "run"
@@ -378,7 +380,7 @@ def test_a_changed_constant_makes_stale_only_the_step_that_reads_it(saved):
 
 def test_a_resume_refuses_a_constant_a_step_already_run_read(tmp_path):
     proj = named_city(tmp_path / "city")
-    cg = choicegraph.open(proj, households=40)
+    cg = choicegraph.open(proj, options={"households": 40})
     cg.run_until("accessibility", save=tmp_path / "ck")
     (proj / "constants.yaml").write_text(
         (proj / "constants.yaml").read_text().replace("walk_limit: 3", "walk_limit: 2")

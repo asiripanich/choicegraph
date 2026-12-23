@@ -34,7 +34,7 @@ _OTHER = "non_hh_veh"
 
 def allocation(step, model, compiled):
     where = f"{model.name} (kind activitysim.allocation)"
-    opts = {**_OPTS, **(step.step.options.get("with") or {})}
+    opts = {**_OPTS, **step.options}
     if set(opts) - set(_OPTS) or not opts["levels"]:
         raise SpecError(f"{where}: with: takes levels (the occupancy levels to run, e.g. [1, 2, 3.5]), prefix and keep")
     if step.mode != "micro":

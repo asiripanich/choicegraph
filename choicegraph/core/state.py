@@ -151,7 +151,7 @@ def read(
         if key[0] in keep:
             df = df.filter(pl.col("key").is_in(pl.Series(keep[key[0]]).implode()))
         project._chains[key[0], key[1], key[2]] = Chain(df["key"].to_numpy(), df["pos"].to_numpy())
-    if not project.team.alone and saved["skims"] not in (None, now := project.world.skim_catalog.digest()):
+    if not project._team.alone and saved["skims"] not in (None, now := project.world.skim_catalog.digest()):
         raise DataError(
             f"the skim store changed while the run was going (it was {saved['skims']} and is now {now}), so the "
             "blocks would not all read the same skims; run it again"

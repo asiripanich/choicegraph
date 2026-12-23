@@ -67,7 +67,7 @@ def _persons(root):
     cg = choicegraph.open(root)
     assert cg.world._rows["households"]["income"].dtype == pl.Int8
     assert isinstance(cg.world._rows["households"]["kind"].dtype, pl.Enum)
-    cg.run("travel")
+    cg.run_package("travel")
     return cg.view("persons").sort("person_id")
 
 

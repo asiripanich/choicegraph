@@ -17,7 +17,9 @@ from blockdata import ENTITIES, city_project, shadow_project, solved, whole_run
 
 
 def plan_of(project, **options):
-    return blocks.make_plan(Project(ProjectDecl.load(project), None, build=False, **options), describe(project, None))
+    return blocks.make_plan(
+        Project(ProjectDecl.load(project), None, build=False, options=options), describe(project, None)
+    )
 
 
 # ------------------------------------------------------------------ the plan, from declarations alone

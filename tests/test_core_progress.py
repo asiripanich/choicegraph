@@ -23,7 +23,7 @@ def project(tmp_path):
     proj = copy_loop(tmp_path / "loop")
     project_yaml = proj / "project.yaml"
     project_yaml.write_text(re.sub(r"max_iterations: \d+", "max_iterations: 2", project_yaml.read_text()))
-    return choicegraph.open(proj, households=50, run_dir=tmp_path / "run")
+    return choicegraph.open(proj, run_dir=tmp_path / "run", options={"households": 50})
 
 
 def package():
@@ -37,7 +37,7 @@ def messages(caplog):
 def test_a_run_logs_each_step_and_pass(tmp_path, caplog):
     cg = project(tmp_path)
     with caplog.at_level(logging.INFO, logger="choicegraph.run"):
-        cg.run("travel")
+        cg.run_package("travel")
     lines = messages(caplog)
     pkg = cg.declarations.packages["travel"]
     loop = cg.plan.loops[0]

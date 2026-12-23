@@ -63,7 +63,7 @@ def loop_project(tmp_path, tables=TABLES, more=""):
 
 
 def run(proj, out, **options):
-    cg = choicegraph.open(proj, households=100, run_dir=out, **options)
+    cg = choicegraph.open(proj, run_dir=out, options={**options, "households": 100})
     cg.simulate()
     cg.save(out)
     return cg

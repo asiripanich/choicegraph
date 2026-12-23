@@ -14,7 +14,9 @@ from choicegraph.spec import SpecError
 def full_run(tmp_path_factory):
     """The travel loop run to the end: the choices a call must reproduce."""
     cg = choicegraph.open(
-        copy_loop(tmp_path_factory.mktemp("loop") / "loop"), households=150, run_dir=tmp_path_factory.mktemp("full_run")
+        copy_loop(tmp_path_factory.mktemp("loop") / "loop"),
+        run_dir=tmp_path_factory.mktemp("full_run"),
+        options={"households": 150},
     )
     cg.simulate()
     return cg
@@ -23,7 +25,7 @@ def full_run(tmp_path_factory):
 @pytest.fixture()
 def stopped(tmp_path):
     """A fresh project stopped before tour_mode, a step inside the loop."""
-    cg = choicegraph.open(copy_loop(tmp_path / "loop"), households=150, run_dir=tmp_path / "run")
+    cg = choicegraph.open(copy_loop(tmp_path / "loop"), run_dir=tmp_path / "run", options={"households": 150})
     cg.run_until("tour_mode")
     return cg
 
@@ -99,7 +101,7 @@ def test_coefficients_and_inspection(stopped):
 
 
 def test_run_until_stops_before_the_step_and_carries_on_from_there():
-    cg = choicegraph.open(CITY, households=150, packages=["travel"])
+    cg = choicegraph.open(CITY, packages=["travel"], options={"households": 150})
     cg.run_until("tour_mode")
     assert cg.log.frame.height == 0 and cg.view("tours").height > 0  # tours made, none chosen
     m = cg.model("tour_mode")
@@ -108,8 +110,8 @@ def test_run_until_stops_before_the_step_and_carries_on_from_there():
     assert cg.log.choices("tour_mode").height == m.choosers.height
     with pytest.raises(SpecError, match="already past"):
         cg.run_until("tour_mode")
-    with pytest.raises(KeyError, match="no step"):
-        choicegraph.open(CITY, households=150, packages=["travel"]).run_until("nosuch")
+    with pytest.raises(SpecError, match="no step"):
+        choicegraph.open(CITY, packages=["travel"], options={"households": 150}).run_until("nosuch")
 
 
 def test_run_until_inside_a_loop_cannot_carry_on(stopped):
@@ -120,17 +122,17 @@ def test_run_until_inside_a_loop_cannot_carry_on(stopped):
 
 def test_the_step_is_found_by_name(stopped):
     assert stopped.model("travel.tour_mode").step is stopped.model("tour_mode").step
-    with pytest.raises(KeyError, match="no step"):
+    with pytest.raises(SpecError, match="no step"):
         stopped.model("nope")
     with pytest.raises(SpecError, match="destination model"):
         stopped.model("tour_mode", sample="all")
 
 
 def test_shares_equal_what_a_fractional_run_logs():
-    ran = choicegraph.open(CITY, households=150, packages=["travel"])
-    ran.run("travel", mode="fractional")
+    ran = choicegraph.open(CITY, packages=["travel"], options={"households": 150})
+    ran.run_package("travel", mode="fractional")
     logged = ran.log.labelled(ran.log.choices("tour_mode")).group_by("label").agg(pl.col("weight").sum())
-    cg = choicegraph.open(CITY, households=150, packages=["travel"])
+    cg = choicegraph.open(CITY, packages=["travel"], options={"households": 150})
     cg.run_until("tour_mode")
     got = cg.model("tour_mode").shares().join(logged, left_on="alternative", right_on="label")
     assert got.height == logged.height

@@ -60,7 +60,7 @@ def make(tmp_path, kinds=("work", "other")):
 
 def chosen(cg, model):
     f = cg.log.frame.filter(pl.col("model") == model)
-    alts = cg.compiled(next(s for _, s, m in cg.models() if m.name == model))[0].alternatives_table
+    alts = cg._compiled(next(s for _, s, m in cg.models() if m.name == model))[0].alternatives_table
     return f.select(pl.col("key").alias("tour_id"), pl.col("option").cast(pl.Int64).alias("tdd")).join(alts, on="tdd")
 
 
@@ -85,7 +85,7 @@ def test_rounds_fill_windows_across_steps(tmp_path):
 
 def test_a_round_whose_reasons_are_not_kept_leaves_the_others(tmp_path):
     # only tour 10 (round 1) is kept, so round 2 keeps none
-    cg = choicegraph.open(make(tmp_path), **{"save.reasons": {"tours": [10]}})
+    cg = choicegraph.open(make(tmp_path), options={"save.reasons": {"tours": [10]}})
     cg.simulate()
     assert cg.log.reasons["key"].unique().to_list() == [10]
     assert "(from the 1 of 4 choices" in cg.log.where(model="work_schedule").explain().text
@@ -145,7 +145,7 @@ def test_sequence_lints_clean(tmp_path):
 def test_sequence_is_micro_only(tmp_path):
     cg = choicegraph.open(make(tmp_path, kinds=("work",)))
     with pytest.raises(SpecError, match="micro mode"):
-        cg.run("travel", mode="fractional")
+        cg.run_package("travel", mode="fractional")
 
 
 @pytest.mark.parametrize(

@@ -202,7 +202,7 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
         if name in partitioned:
             continue
         for d in e.derived:
-            split = sorted(r.partition(":")[2] for r in project.world.derived_reads(name, d) if r.startswith("rows:"))
+            split = sorted(r.partition(":")[2] for r in project.world._derived_reads(name, d) if r.startswith("rows:"))
             split = [t for t in split if t in partitioned]
             if split:
                 plan.problems.append(
@@ -554,32 +554,32 @@ def _shared(rank: int, size: int, job: Job, team) -> dict:
     project = Project(
         ProjectDecl.load(job.project, flow=job.flow, scenario=job.scenario, seed=job.seed),
         job.packages,
+        job.options,
         run_id=job.run_id,
         run_dir=Path(job.run_dir or job.folder) if size == 1 else where / "run",
         team=team,
         graph=job.extra.get("graph"),  # described once, by the command: a process need not do it again
-        **job.options,
     )
-    project.warm_prices = job.extra.get("warm_prices")
-    project.log.stream_to(where / "log")
-    if size > 1 and project.skip._total is None:  # a project with no inputs: every process still adds its share up
-        project.skip.share_total(team)
-    skip_total = project.skip.total()  # the whole region's weight, before any household is skipped
+    project._warm_prices = job.extra.get("warm_prices")
+    project.log._stream_to(where / "log")
+    if size > 1 and project._skip._total is None:  # a project with no inputs: every process still adds its share up
+        project._skip.share_total(team)
+    skip_total = project._skip.total()  # the whole region's weight, before any household is skipped
     loop_first = job.extra.get("loop_first")
     if loop_first is None:
         package, index = job.extra["split"]
-        project.run_until_at(project.declarations.packages[package], index, mode=job.mode, save=where)
+        project._run_until_at(project.declarations.packages[package], index, mode=job.mode, save=where)
     else:  # the steps before the loop run once, whatever they are; each pass starts from what they left
-        project.run_range(0, loop_first, job.mode)
+        project._run_range(0, loop_first, job.mode)
         project._upto = (loop_first, False)
         project.save(where)
     return {
         "rows": project.log.count(),
         "peak": memory().peak,
         "households": _households(project),
-        "skipped": project.skip.summary(),
+        "skipped": project._skip.summary(),
         "skip_total": skip_total,
-        "skipped_ids": sorted(project.skip._skipped),
+        "skipped_ids": sorted(project._skip._skipped),
         "steps": len(project.progress.rows),
         "versions": project.world.skim_catalog.version_records(),
     }
@@ -752,10 +752,10 @@ def _block(rank: int, blocks: int, at_once: int, skipped, job: Job) -> dict:
     team = BlockTeam(rank, blocks, where, skipped)
     inside = job.extra.get("block")  # a pass of a loop in blocks (core.passes): which save to carry on from, how far
     if inside is None:
-        project = Project.resume(shared_of_block(job, rank, blocks), where, team=team)
+        project = Project._resume(shared_of_block(job, rank, blocks), where, team=team)
     else:
         source = inside["source"]
-        project = Project.resume(
+        project = Project._resume(
             block_folder(source, rank) / "save" if inside["per_block"] else block_source(source, rank, blocks),
             where,
             team=team,
@@ -764,14 +764,14 @@ def _block(rank: int, blocks: int, at_once: int, skipped, job: Job) -> dict:
         )
     if job.extra.get("graph") is not None:
         project.graph = job.extra["graph"]
-    project.skip._total = float(job.extra["skip_total"])
+    project._skip._total = float(job.extra["skip_total"])
     if inside is None:
         project.finish()
     else:
         from .passes import enter_pass
 
         stop = enter_pass(project, inside, block=True)
-        project.run_range(project._upto[0] if project._upto else 0, stop, job.mode)
+        project._run_range(project._upto[0] if project._upto else 0, stop, job.mode)
         project._upto = (stop, False)
     from .combine import write_sums
 
@@ -782,8 +782,8 @@ def _block(rank: int, blocks: int, at_once: int, skipped, job: Job) -> dict:
         "rows": project.log.count(),
         "peak": memory().peak,
         "households": _households(project),
-        "skipped": project.skip.summary(),
-        "skipped_ids": sorted(project.skip._skipped),
+        "skipped": project._skip.summary(),
+        "skipped_ids": sorted(project._skip._skipped),
         "slowest": project.progress.slowest(),
         "steps": len(project.progress.rows),
     }

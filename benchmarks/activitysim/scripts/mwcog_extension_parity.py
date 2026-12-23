@@ -37,7 +37,7 @@ def project(seed):
         MWCOG,
         inputs=D,
         skims=S,
-        workplaces=f"{R}/ref{seed}/pipeline.parquetpipeline/persons/workplace_location.parquet",
+        options={"workplaces": f"{R}/ref{seed}/pipeline.parquetpipeline/persons/workplace_location.parquet"},
     )
     cg.streams = RandomStreams(seed)
     return cg

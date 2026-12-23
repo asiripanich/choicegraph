@@ -38,7 +38,7 @@ MAX_PNUM = 100  # ActivitySim's MAX_PARTICIPANT_PNUM
 
 def participation(step, model, compiled):
     where = f"{model.name} (kind activitysim.participation)"
-    opts = step.step.options.get("with") or {}
+    opts = step.options
     if set(opts) - {"force"} != {"participate", "max_iterations"}:
         raise SpecError(
             f"{where}: with: takes participate (the alternative that means taking part), max_iterations "

@@ -127,8 +127,7 @@ def list_runs(root: str | Path) -> list[dict]:
             meta = seeds.summary(folder) if marker == seeds.FILE else json.loads((folder / marker).read_text())
         except (OSError, ValueError, KeyError):
             meta = {"status": "unreadable"}
-        if meta.get("status") == "running" and isinstance(meta.get("pid"), int) and not alive(meta["pid"]):
-            meta["status"] = "stopped"  # the process is gone and wrote no end
+        meta["status"] = status(meta)
         out.append({"name": folder.name, "meta": meta, "bytes": _disk(folder)})
     return out
 
@@ -213,11 +212,22 @@ def read(folder: str | Path) -> dict:
                 f"{folder} holds a run for each of {len(seeds.read(folder)['seeds'])} seeds: name one of them, "
                 f"such as {folder}/{one.name}"
             ) from None
+        if (Path(folder) / "project.yaml").exists():
+            raise SpecError(
+                f"{folder} is a project, not a saved run: name one of its runs, such as {Path(folder) / 'runs' / 'base'}"
+            ) from None
         raise SpecError(f"{folder} is not a saved run (it has no run.json)") from None
 
 
 def now() -> str:
     return datetime.now().astimezone().isoformat(timespec="seconds")
+
+
+def status(meta: dict) -> str | None:
+    """What run.json says of its run, or "stopped" when the process is gone and wrote no end."""
+    if meta.get("status") == "running" and isinstance(meta.get("pid"), int) and not alive(meta["pid"]):
+        return "stopped"
+    return meta.get("status")
 
 
 def alive(pid: int) -> bool:

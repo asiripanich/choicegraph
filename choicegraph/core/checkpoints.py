@@ -113,7 +113,7 @@ class Writer:
     """Saves checkpoints for one project, in `root`."""
 
     def __init__(self, project: Project, root: Path, spec: Checkpoint) -> None:
-        if not project.save_state:
+        if not project._save_state:
             raise SpecError("checkpoints need the tables and the choices, so not save: {state: false}")
         self.project, self.root, self.spec = project, Path(root), spec
         self.reuse = Reuse()

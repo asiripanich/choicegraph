@@ -279,13 +279,13 @@ def logsums(project: Project, models: tuple[str, ...]) -> pl.LazyFrame:
     found: list[pl.LazyFrame] = []
     logs = [project.log]
     saved = getattr(project, "_saved_run", None)
-    if saved is not None and not project.team.alone:
+    if saved is not None and not project._team.alone:
         from .log import ChoiceLog
 
         logs.append(ChoiceLog.load(Layout.of(saved).log, None))
     for model in models:
         for log in logs:
-            found += log.scan_choices(model, ("key", "logsum"))
+            found += log._scan_choices(model, ("key", "logsum"))
     if not found:
         raise SpecError(f"logsum({', '.join(models)}): the run has no choices of these models")
     return pl.concat([f.select(pl.col("key").cast(pl.Int64), pl.col("logsum").cast(pl.Float32)) for f in found])

@@ -121,7 +121,7 @@ def test_a_sample_is_a_key_of_project_yaml_and_may_be_a_file_of_ids(tmp_path):
     project(tmp_path, more="sample: 10%\n")
     drawn = rows(choicegraph.open(tmp_path), "households")["household_id"].to_list()
     assert 0 < len(drawn) < N / 4
-    assert rows(choicegraph.open(tmp_path, sample=None), "households").height == N  # the run's own word wins
+    assert rows(choicegraph.open(tmp_path, sample="all"), "households").height == N  # the run's own word wins
     pl.DataFrame({"household_id": [4, 9]}).write_csv(tmp_path / "inputs" / "mine.csv")
     project(tmp_path, more="sample: mine.csv\n")
     cg = choicegraph.open(tmp_path)

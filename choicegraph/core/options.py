@@ -1,4 +1,4 @@
-"""Which options a project takes: `--option name=value`, `choicegraph.open(name=value)` and a scenario's `options:`.
+"""Which options a project takes: `--option name=value`, `choicegraph.open(options={name: value})` and a scenario's `options:`.
 
 An option nothing reads is an error that names the closest one, never ignored: `samples=1000` for
 `sample=1000` would run every household and replace the run it was meant to try. A project takes
@@ -55,9 +55,27 @@ ELSEWHERE = {
     "outputs.saved_run": "--option save.state=...",
     "packages": "--packages, or open(packages=...)",
     "scenario": "--scenario, or open(scenario=...)",
-    "seed": "--seed, or seed: in project.yaml",
+    "seed": "--seed, run(seed=...), or seed: in project.yaml",
     "workers": "--workers",
 }
+
+
+def given(options: dict[str, Any] | None, sample: Any = None, inputs: Any = None, skims: Any = None) -> dict[str, Any]:
+    """The options that choicegraph.run and choicegraph.open were given: the project's own, and those with an argument
+    of their own. A folder, or a file of household ids, is found from the current folder, as the command finds it."""
+    out = dict(options or {})
+    for name, value in ((SAMPLE_OPTION, sample), (INPUTS_OPTION, inputs), (SKIMS_OPTION, skims)):
+        if value is None:
+            continue
+        if name in out:
+            raise SpecError(f"{name} is given twice, as {name}= and in options=")
+        out[name] = value
+    ids = out.get(SAMPLE_OPTION)
+    is_file = isinstance(ids, Path) or (isinstance(ids, str) and ids.endswith((".csv", ".parquet")))
+    for name in (INPUTS_OPTION, SKIMS_OPTION, *((SAMPLE_OPTION,) if is_file else ())):
+        if name in out:
+            out[name] = str(Path(out[name]).expanduser().absolute())
+    return out
 
 
 def refuse_settings(options: Iterable[str], where: str) -> None:

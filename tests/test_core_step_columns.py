@@ -135,7 +135,7 @@ def test_a_spec_reads_a_derived_column_of_a_linked_table_by_the_links_name(tmp_p
 
 def test_a_python_step_that_names_columns_is_given_those_columns_and_no_others(tmp_path):
     cg = project(tmp_path, ["python:some:persons.senior"])
-    cg.run("p")
+    cg.run_package("p")
     got = _got(tmp_path)
     assert sorted(got["columns"]) == ["age", "person_id", "senior", "weight"]  # senior is worked out from age
     assert got["senior"] == [False, False, False, True]
@@ -143,22 +143,22 @@ def test_a_python_step_that_names_columns_is_given_those_columns_and_no_others(t
 
 def test_a_table_read_whole_gives_every_column_even_beside_a_named_column(tmp_path):
     cg = project(tmp_path, ["python:some:persons"])
-    cg.run("p")
+    cg.run_package("p")
     assert {"age", "adult", "senior", "young", "elder"} <= set(_got(tmp_path)["columns"])
     cg2 = project(tmp_path / "again", ["python:some:persons, persons.senior"])
-    cg2.run("p")
+    cg2.run_package("p")
     assert {"age", "young"} <= set(_got(tmp_path / "again")["columns"])
 
 
 def test_a_python_step_that_uses_a_column_it_did_not_name_fails_naming_it(tmp_path):
     cg = project(tmp_path, ["python:too_much:persons.senior"])
     with pytest.raises(Exception, match=r"persons\.young is a column the step is not given.*reads:"):
-        cg.run("p")
+        cg.run_package("p")
 
 
 def test_a_table_step_is_given_only_the_columns_its_reads_name(tmp_path):
     cg = project(tmp_path, ["python:by_table:persons.age"])
-    cg.run("p")
+    cg.run_package("p")
     assert sorted(_got(tmp_path)["table_step"]) == ["age", "person_id", "weight"]
 
 

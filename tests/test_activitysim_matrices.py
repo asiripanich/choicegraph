@@ -23,9 +23,10 @@ def step(tmp_path: Path, files: dict | None = None, **more) -> SimpleNamespace:
         declarations=SimpleNamespace(packages={"p": SimpleNamespace(matrices={"trips": od_step})}),
     )
     given = {"matrices": "trips", **({"files": files} if files is not None else {}), **more}
-    options = {"with": checked(given, lambda rel: None, "p.steps[1]")}  # as the package's use: step is read
+    options = checked(given, lambda rel: None, "p.steps[1]")  # as the package's use: step is read
     return SimpleNamespace(
-        step=SimpleNamespace(options=options, label="write_trip_matrices"),
+        step=SimpleNamespace(label="write_trip_matrices"),
+        options=options,
         project=project,
         package=SimpleNamespace(name="p"),
         matrices=lambda name: od,

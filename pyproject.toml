@@ -71,6 +71,7 @@ cg-av = { path = "examples/own_code/cg_av", editable = true }   # a dev install,
 include = ["choicegraph*"]
 
 [tool.setuptools.package-data]
+choicegraph = ["py.typed"]   # type checkers read the package's own hints
 "choicegraph.core" = ["graph_page/*"]   # what `choicegraph graph -o page.html` is made of
 "choicegraph.skills" = ["*/SKILL.md", "*/reference/*.md"]   # the agent skills (scripts/update_skills.py writes reference/)
 # Starter projects ship (about 1.9 MB of YAML and CSV), but only their tracked parts: the project file, its

@@ -19,7 +19,7 @@ def _choices(run):
 
 def test_python_and_the_command_make_the_same_run(tmp_path, capsys):
     city = copy_city(tmp_path / "city")
-    done = choicegraph.run(city, name="python", households=60, compile=False)
+    done = choicegraph.run(city, name="python", compile=False, options={"households": 60})
     said = capsys.readouterr().out
     assert main(["run", str(city), "--name", "command", "--option", "households=60", "--no-compile"]) == 0
     assert done.status == "finished" and done.folder == city / "runs" / "python" and done.seconds > 0
@@ -33,12 +33,12 @@ def test_python_and_the_command_make_the_same_run(tmp_path, capsys):
 def test_a_run_from_python_raises_what_stopped_it(tmp_path, capsys):
     city = copy_city(tmp_path / "city")
     with pytest.raises(NotRun, match="option 'household'") as refused:
-        choicegraph.run(city, household=60)
+        choicegraph.run(city, options={"household": 60})
     assert len(refused.value.problems) == 1 and not (city / "runs").exists()
     steps = city / "packages" / "travel" / "steps.py"
     steps.write_text(steps.read_text() + "\n\ndef accessibility(step):\n    {}['zone']\n")
     with pytest.raises(KeyError, match="zone"):
-        choicegraph.run(city, households=60, compile=False)
+        choicegraph.run(city, compile=False, options={"households": 60})
     assert "FAILED in step" in capsys.readouterr().out
     assert json.loads((city / "runs" / "base" / "run.json").read_text())["status"] == "failed"
 

@@ -17,7 +17,7 @@ EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 @pytest.fixture()
 def run(tmp_path):
     proj = copy_city(tmp_path / "city")
-    p = choicegraph.open(proj, households=30)
+    p = choicegraph.open(proj, options={"households": 30})
     p.simulate()
     p.save(tmp_path / "run")
     return proj, tmp_path / "run"
@@ -125,7 +125,7 @@ def test_a_copy_of_a_parents_file_is_stale_only_once_edited(tmp_path, capsys):
     child = tmp_path / "child"
     child.mkdir()
     (child / "project.yaml").write_text("extends: ../city\n")
-    p = choicegraph.open(child, households=30)
+    p = choicegraph.open(child, options={"households": 30})
     p.simulate()
     folder = tmp_path / "run"
     p.save(folder)
@@ -142,7 +142,7 @@ def test_a_copy_of_a_parents_file_is_stale_only_once_edited(tmp_path, capsys):
 
 def test_a_changed_run_order_makes_every_step_from_there_stale(tmp_path):
     proj = copy_city(tmp_path / "city", "travel", "landuse", "housing")
-    p = choicegraph.open(proj, households=30)
+    p = choicegraph.open(proj, options={"households": 30})
     p.simulate()
     p.save(tmp_path / "run")
     folder = tmp_path / "run"

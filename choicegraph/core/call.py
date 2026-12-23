@@ -277,7 +277,7 @@ class ModelCall:
 
     def _pieces(self, rows: pl.DataFrame) -> list[pl.DataFrame]:
         """The rows in chunks that fit the step's chunk_mb (a chooser's own cells and a few more)."""
-        mb = self.project.step_chunk_mb(self.step) or DEFAULT_CHUNK_MB
+        mb = self.project._step_chunk_mb(self.step) or DEFAULT_CHUNK_MB
         n = rows.height
         if n > 1:
             with self._skims_as_read(), opened():
@@ -594,7 +594,7 @@ class ModelCall:
             return out
         old, now = self._bound, None
         shape = lambda c: ([(t.coef, t.source) for a in c.spec.alternatives for t in a.terms], sorted(c.spec.effective))
-        budget = self.project.step_chunk_mb(self.step)
+        budget = self.project._step_chunk_mb(self.step)
         if shape(new) == shape(self.compiled) and not (budget and old.kept_mb > budget):
             try:
                 now = old.recomputed(new, changed)
@@ -631,9 +631,9 @@ class ModelCall:
 # ---------------------------------------------------------------------------- opening
 def open_call(project: Project, name: str, sample: int | str | None, shadow: Any = "run") -> ModelCall:
     """`Project.model`: find the step, check the model can have its utilities computed alone, and bind nothing yet."""
-    pkg, step = project.step(name)
+    pkg, step = project._step(name)
     assert isinstance(step, ModelStep)  # the steps it looks among
-    model, compiled = project.compiled(step)
+    model, compiled = project._compiled(step)
     kind = step.options.get("kind")
     plain_kind = kind is None or find_kind(kind).plain
     entity = None
@@ -658,5 +658,5 @@ def open_call(project: Project, name: str, sample: int | str | None, shadow: Any
             raise SpecError(f"{model.name}: sample= is 'all', 'run' or a number of draws, not {sample!r}")
         if drawn != model.sample:
             model = replace(model, sample=drawn)
-            compiled = project.compile_variant(model, step)
+            compiled = project._compile_variant(model, step)
     return ModelCall(project, pkg, step, model, compiled, entity, shadow)

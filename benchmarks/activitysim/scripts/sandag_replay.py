@@ -325,7 +325,7 @@ class Replay:
         random columns that go with it. only: these choosers."""
         pkg = self.packages["activitysim"]
         step = next(s for s in pkg.steps if s.label == label)
-        model, compiled = self.cg.compiled(step)
+        model, compiled = self.cg._compiled(step)
         ctx, snap = StepContext(self.cg, pkg, step, "micro"), self.cg.world.snapshot()
         choosers = self.cg._prepare(model, ctx, snap)
         if draws is not None:
@@ -576,7 +576,7 @@ def cdap(run: Replay, model: str) -> tuple[int, int]:
     run.before(step_name)
     pkg = run.packages["activitysim"]
     step = next(s for s in pkg.steps if s.label == model)
-    spec, compiled = run.cg.compiled(step)
+    spec, compiled = run.cg._compiled(step)
     ctx, snap = StepContext(run.cg, pkg, step, "micro"), run.cg.world.snapshot()
     members, kinds = ctx.table("persons"), step.options["with"]
     ids = members["person_id"].to_numpy()
@@ -674,7 +674,7 @@ def schedule(step_name: str, skips: dict[str, int]):
         n, differ = 0, 0
         for name, skip in skips.items():
             step = next(s for s in pkg.steps if s.label == name)
-            spec, compiled = cg.compiled(step)
+            spec, compiled = cg._compiled(step)
             ctx, snap = StepContext(cg, pkg, step, "micro"), cg.world.snapshot()
             choosers = ctx.table(spec.choosers)  # the rounds prepare their rows themselves
             if skip:

@@ -69,8 +69,8 @@ def project(tmp_path, target: str, reads: str, writes: str):
 
 
 def run(proj):
-    cg = choicegraph.open(proj, households=60)
-    cg.run("travel")
+    cg = choicegraph.open(proj, options={"households": 60})
+    cg.run_package("travel")
     return cg
 
 
@@ -101,7 +101,9 @@ def test_names_must_fit_the_declarations(tmp_path):
 
 
 def test_a_measure_of_another_package_is_not_written(tmp_path):
-    decl = choicegraph.open(project(tmp_path, "renumber", "[tours]", "[tours.period]"), households=10).declarations
+    decl = choicegraph.open(
+        project(tmp_path, "renumber", "[tours]", "[tours.period]"), options={"households": 10}
+    ).declarations
     step = PythonStep("landuse", "steps.f", {"reads": [], "writes": ["travel.logsum"]})
     _, problems = step.contract(decl, "x")
     assert any("publishes only its own" in p for p in problems)
@@ -157,7 +159,7 @@ def test_keys_made_from_parents_carry_the_steps_digit(tmp_path):
     t = cg.view("tours")
     assert t.height and t.height % 2 == 0
     assert sorted(t["tour_id"]) == sorted(p * 1000 + d * 100 + 1 for p in t["person"].unique() for d in (0, 1))
-    cg.run("travel")  # the run again: the same keys, the rows replaced
+    cg.run_package("travel")  # the run again: the same keys, the rows replaced
     assert sorted(cg.view("tours")["tour_id"]) == sorted(t["tour_id"])
 
 
@@ -184,12 +186,12 @@ def test_a_then_hook_is_held_to_its_step(tmp_path):
     copy_city(proj, "travel", "landuse")
     pkg = proj / "packages" / "landuse" / "package.yaml"
     pkg.write_text(pkg.read_text().replace("writes: [buildings.price]", "writes: [buildings.floorspace]"))
-    cg = choicegraph.open(proj, households=60)
-    cg.run("travel")
+    cg = choicegraph.open(proj, options={"households": 60})
+    cg.run_package("travel")
     with pytest.raises(
         SpecError, match=r"firm_location then steps.post_rents: updates buildings.price, not under writes:"
     ):
-        cg.run("landuse")
+        cg.run_package("landuse")
 
 
 def test_the_urban_example_names_what_its_steps_touch():

@@ -44,7 +44,7 @@ _OPTS = {"origins": None, "origin": "origin", "destination": "destination", "hom
 
 def od(step, model, compiled):
     where = f"{model.name} (kind activitysim.od)"
-    opts = {**_OPTS, **(step.step.options.get("with") or {})}
+    opts = {**_OPTS, **step.options}
     if set(opts) - set(_OPTS) or not opts["origins"]:
         raise SpecError(
             f"{where}: with: takes origins (a zones column, true or above 0 where a tour may start), "

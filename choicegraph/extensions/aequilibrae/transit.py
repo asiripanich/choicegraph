@@ -600,7 +600,7 @@ def skim_transit(
 def assign_transit(step: StepContext) -> None:
     """Assign the transit trip matrices a loop summed to the lines (see the module)."""
     where = f"{step.package.name}.{step.step.label}"
-    opts = step.step.options.get("with") or {}
+    opts = step.options
     check(where, opts)
     os.environ.setdefault("AEQ_SHOW_PROGRESS", "FALSE")  # its progress bars would fill a run's output
     try:

@@ -112,7 +112,7 @@ def test_the_share_is_the_target_in_one_piece_and_in_blocks_and_no_other_choice_
     pl.read_csv(data / "households.csv").sort("HHID").head(500).write_csv(kids / "households.csv")
     options = {"inputs": str(kids), "skims": str(tmp_path / "skims")}
 
-    one = Project(ProjectDecl.load(EXAMPLE), **options)
+    one = Project(ProjectDecl.load(EXAMPLE), options=options)
     one.simulate()
     chosen = one.log.choices("av_ownership")  # one row a household: the alternative it took and that one's probability
     assert chosen.height == 500
@@ -122,7 +122,7 @@ def test_the_share_is_the_target_in_one_piece_and_in_blocks_and_no_other_choice_
     assert abs(owns.mean() - 0.10) <= 3 * np.sqrt(0.1 * 0.9 / 500)
 
     # what the kind adds is its own model: the starter, on the same households and seed, chooses what the example does
-    starter = Project(ProjectDecl.load(STARTER), **options)
+    starter = Project(ProjectDecl.load(STARTER), options=options)
     starter.simulate()
     for table in ("persons", "tours", "trips"):
         assert_frame_equal(one.view(table), starter.view(table))
@@ -133,7 +133,9 @@ def test_the_share_is_the_target_in_one_piece_and_in_blocks_and_no_other_choice_
             one.log.choices(model).sort("key", "option"), starter.log.choices(model).sort("key", "option")
         )
 
-    plan = blocks.make_plan(Project(ProjectDecl.load(EXAMPLE), None, build=False, **options), describe(EXAMPLE, None))
+    plan = blocks.make_plan(
+        Project(ProjectDecl.load(EXAMPLE), None, build=False, options=options), describe(EXAMPLE, None)
+    )
     blocks.run(EXAMPLE, None, plan, 2, 1, out=tmp_path / "many", options=options, quiet=True)
     many = load(tmp_path / "many")
     assert_frame_equal(chosen.sort("key"), many.log.choices("av_ownership").sort("key"))

@@ -92,9 +92,9 @@ def test_the_kernels_option():
 
 def test_a_run_shows_the_engine_of_each_step(tmp_path, plain, caplog, monkeypatch):
     monkeypatch.setattr(engine, "UTILITY_KERNEL_MIN_CELLS", 1)  # a refusal is only noted where a kernel is asked for
-    cg = choicegraph.open(project(tmp_path), households=150, **{"save.reasons": "none"})
+    cg = choicegraph.open(project(tmp_path), options={**{"save.reasons": "none"}, "households": 150})
     with caplog.at_level(logging.INFO, logger="choicegraph.run"):
-        cg.run("travel")
+        cg.run_package("travel")
     steps = cg.progress.frame()
     dest = steps.filter(name="tour_destination").row(0, named=True)
     # the mode logsums run in the kernel, and so do the destination model's own utilities, which read
@@ -125,8 +125,8 @@ def _refuse(monkeypatch, why="a term nobody can read"):
 
 def test_a_refused_sub_model_runs_in_numpy_and_says_why(tmp_path, monkeypatch, plain):
     _refuse(monkeypatch)
-    cg = choicegraph.open(project(tmp_path), households=150)
-    cg.run("travel")
+    cg = choicegraph.open(project(tmp_path), options={"households": 150})
+    cg.run_package("travel")
     dest = cg.progress.frame().filter(name="tour_destination").row(0, named=True)
     assert dest["engine"] == "numpy" and dest["kernel_pairs"] == 0 and dest["numpy_pairs"] > 0
     assert dest["kernel_note"] == "tour_mode: a term nobody can read"
@@ -134,9 +134,9 @@ def test_a_refused_sub_model_runs_in_numpy_and_says_why(tmp_path, monkeypatch, p
 
 def test_kernels_require_stops_a_run_at_the_refused_model(tmp_path, monkeypatch, plain):
     _refuse(monkeypatch)
-    cg = choicegraph.open(project(tmp_path), households=150, kernels="require")
+    cg = choicegraph.open(project(tmp_path), options={"households": 150, "kernels": "require"})
     with pytest.raises(kernel_report.KernelRefused, match="tour_mode: no kernel .*a term nobody can read"):
-        cg.run("travel")
+        cg.run_package("travel")
 
 
 def test_kernels_require_leaves_a_small_step_alone(tmp_path, monkeypatch, plain):
@@ -145,8 +145,8 @@ def test_kernels_require_leaves_a_small_step_alone(tmp_path, monkeypatch, plain)
 
     monkeypatch.setattr(engine, "KERNEL_MIN_PAIRS", 10**9)
     _refuse(monkeypatch)
-    cg = choicegraph.open(project(tmp_path), households=150, kernels="require")
-    cg.run("travel")
+    cg = choicegraph.open(project(tmp_path), options={"households": 150, "kernels": "require"})
+    cg.run_package("travel")
     dest = cg.progress.frame().filter(name="tour_destination").row(0, named=True)
     assert dest["engine"] == "numpy" and dest["kernel_note"] is None
 

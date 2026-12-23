@@ -252,7 +252,7 @@ def make_project(project_dir: str | Path, run_dir: str | Path, options: dict[str
         None,
         run_id="run",
         run_dir=str(run_dir),
-        **{"save.reasons": "none", **options},
+        options={"save.reasons": "none", **options},
     )
     project.graph = describe(project_dir)
     return project
@@ -357,7 +357,7 @@ def main() -> None:
         options["sample"] = args.households
     project = make_project(args.project, args.out / "run", options)
     scratch = tempfile.mkdtemp(prefix="choicegraph-log-")
-    project.log.stream_to(scratch)
+    project.log._stream_to(scratch)
     steps: list[dict[str, Any]] = []
     original = project._run_logged
     detail = open(args.out / "inventory.jsonl", "w")

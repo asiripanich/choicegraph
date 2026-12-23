@@ -492,9 +492,9 @@ def _recomputed(side: Side, households: set[int]) -> dict[str, pl.DataFrame]:
     only = needed(declarations, side.meta["packages"])
     for entity in partitioned_entities(declarations):  # their keys and links, to find what belongs to a household
         only.setdefault(entity, set())
-    project = Project.load(side.folder, only=only)
+    project = Project._load(side.folder, only=only)
     end_households(project.world, households)
-    return {name: df for tables in project.summaries_by_package().values() for name, df in tables.items()}
+    return {name: df for tables in project._summaries_by_package().values() for name, df in tables.items()}
 
 
 def _keys(summary, base: pl.DataFrame, scenario: pl.DataFrame) -> list[str]:
