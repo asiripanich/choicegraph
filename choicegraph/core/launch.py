@@ -343,6 +343,18 @@ def _lint(request: RunRequest) -> tuple[RunRequest, SystemGraph]:
     graph = describe(request.project, request.packages, options, flow=request.flow, scenario=request.scenario)
     if graph.problems:
         raise NotRun("lint found problems, so nothing was run:", graph.problems)
+    if request.scenario and not request.resume_from:  # a calibration's scenario that a killed pass left as its trial
+        from . import calibration, runs
+
+        root = request.decl().root
+        scenario = calibration.scenario_file(root, request.scenario)
+        if calibration.ours(scenario):
+            from .calibrate import killed_trial
+
+            run = calibration.run_of(scenario) or request.scenario
+            said = killed_trial(root, request.scenario, runs.run_folder(root, run))
+            if said:
+                raise NotRun(f"--scenario {request.scenario}: {said}")
     for package, names in graph.dropped.items():
         for name, why in names.items():
             runlog.say(f"summaries: {package}.{name}, from the project this one extends, is left out: it {why}")

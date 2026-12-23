@@ -1648,6 +1648,11 @@ def test_an_interrupted_calibration_puts_the_last_result_back(city, capsys, monk
     assert main(["calibrate", "modes", str(city), *OPT, "--passes", "3"]) == 130
     assert (city / "runs" / "modes.before" / "calibration" / "scenario_before").is_dir()
     assert {p.name: p.read_bytes() for p in (city / "scenarios").iterdir()} != scenarios  # a pass's
+    capsys.readouterr()
+    assert main(["calibrate", "modes", str(city), "--accept"]) == 2  # neither accepted nor run without a word
+    assert "scenarios/modes.yaml holds a trial of one of its passes" in capsys.readouterr().err
+    assert main(["run", str(city), *OPT, "--scenario", "modes", "--name", "modes", "-q", "--no-compile"]) == 2
+    assert "--scenario modes: calibration modes was stopped before it finished" in capsys.readouterr().err
     monkeypatch.undo()
     monkeypatch.setattr(calibration, "write_scenario", stopped)
     capsys.readouterr()
@@ -1657,6 +1662,19 @@ def test_an_interrupted_calibration_puts_the_last_result_back(city, capsys, monk
     assert {p.name: p.read_bytes() for p in (city / "scenarios").iterdir()} == scenarios
     assert (city / "runs" / "modes" / "calibration" / "cells.csv").read_bytes() == cells
     assert sorted(p.name for p in (city / "runs").iterdir()) == ["modes"]
+
+
+def test_accept_reads_the_calibration_a_stopped_run_of_its_scenario_set_aside(city, capsys):
+    """run --scenario modes stopped: the calibration waits in runs/modes.before, and accept takes it from there."""
+    assert main(["calibrate", "modes", str(city), *OPT, "--passes", "2"]) == 0
+    run = city / "runs" / "modes"
+    meta = json.loads((run / "run.json").read_text())
+    run.rename(run.with_name("modes.before"))
+    run.mkdir()
+    (run / "run.json").write_text(json.dumps({**meta, "status": "stopped"}))
+    capsys.readouterr()
+    assert main(["calibrate", "modes", str(city), "--accept"]) == 0
+    assert not (city / "scenarios" / "modes.yaml").exists()
 
 
 def test_the_same_calibration_started_again_while_it_runs_is_refused_and_changes_nothing(city, capsys):

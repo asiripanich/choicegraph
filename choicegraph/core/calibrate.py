@@ -2237,6 +2237,19 @@ def _shown(path: Path, decl) -> str:
 
 
 # ---------------------------------------------------------------------------- accept
+def killed_trial(root: Path, name: str, run_folder: Path) -> str:
+    """What to say when calibration `name` was killed before it finished (kill -9): its last result waits in
+    runs/NAME.before, and scenarios/NAME.yaml is a trial of one of its passes. "" when it was not."""
+    aside = Path(run_folder).with_name(Path(run_folder).name + runs.BEFORE) / runs.CALIBRATION / runs.SCENARIO_BEFORE
+    if not aside.is_dir() or not calibration.ours(calibration.scenario_file(root, name)):
+        return ""
+    return (
+        f"calibration {name} was stopped before it finished, so scenarios/{name}.yaml holds a trial of one of its "
+        f"passes; its last result waits in {aside.parent.parent}. Run `choicegraph calibrate {name}` again (it puts "
+        "the last result's scenario back first)"
+    )
+
+
 def accept(decl, cal: Calibration, run_folder: Path) -> list[str]:
     """Make the cells a calibration moved the project's own, and take its scenario away. A cell of a CSV in the
     project's folder is written there. A cell of an installed extension's CSV, or of a project this one extends, goes
@@ -2246,7 +2259,13 @@ def accept(decl, cal: Calibration, run_folder: Path) -> list[str]:
     from .project import Project
 
     said = f"calibrate {cal.name} --accept"
+    killed = killed_trial(decl.root, cal.name, run_folder)
+    if killed:
+        raise SpecError(f"{said}: {killed}")
     cells_file = Path(run_folder) / FOLDER / "cells.csv"
+    before = Path(run_folder).with_name(Path(run_folder).name + runs.BEFORE)
+    if not cells_file.is_file() and (before / FOLDER / "cells.csv").is_file():
+        cells_file = before / FOLDER / "cells.csv"  # a run of the scenario that stopped: the calibration waits there
     if not cells_file.is_file():
         raise SpecError(f"{said}: {run_folder} has no {FOLDER}/cells.csv; run `choicegraph calibrate {cal.name}` first")
     scenario = calibration.scenario_file(decl.root, cal.name)

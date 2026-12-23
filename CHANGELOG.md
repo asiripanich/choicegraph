@@ -22,7 +22,7 @@ can change between releases, and no compatibility shims are kept.
   pattern (CDAP) from each member's own probabilities. A target that reads what two models choose for the same rows
   (hours by mode, distance by mode) is worked out from the last of them, each earlier one counting as drawn and
   weighted by its chance of that choice. `--accept` takes the values the scenario holds, and a calibration that is
-  stopped or fails puts the last result back (its saved run waits in `runs/NAME.before`, as any replaced run's does), one killed outright has its scenario put back by the next calibration, and a calibration of a name still running is refused.
+  stopped or fails puts the last result back (its saved run waits in `runs/NAME.before`, as any replaced run's does), one killed outright has its scenario put back by the next calibration (until then `run --scenario` and `--accept` refuse its pass's trial), and a calibration of a name still running is refused. `--accept` reads a calibration that a stopped run of its scenario set aside.
 
 - `models/summaries.yaml` of a project and of the package or project it extends merge by name (a summary of the
   same name replaces the parent's, `name: null` removes it); a project's file no longer replaces the parent's whole.
