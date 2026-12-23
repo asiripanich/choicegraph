@@ -2238,15 +2238,23 @@ def _shown(path: Path, decl) -> str:
 
 # ---------------------------------------------------------------------------- accept
 def killed_trial(root: Path, name: str, run_folder: Path) -> str:
-    """What to say when calibration `name` was killed before it finished (kill -9): its last result waits in
-    runs/NAME.before, and scenarios/NAME.yaml is a trial of one of its passes. "" when it was not."""
+    """What to say when calibration `name` has not finished: it is still running, or it was killed (kill -9). Its last
+    result waits in runs/NAME.before, and scenarios/NAME.yaml is a trial of one of its passes, or not there. "" when
+    neither."""
     aside = Path(run_folder).with_name(Path(run_folder).name + runs.BEFORE) / runs.CALIBRATION / runs.SCENARIO_BEFORE
-    if not aside.is_dir() or not calibration.ours(calibration.scenario_file(root, name)):
+    if not aside.is_dir():
         return ""
+    try:
+        meta = runs.read(Path(run_folder))
+    except (SpecError, OSError, ValueError):
+        meta = {}
+    pid = meta.get("pid")
+    if meta.get("status") == "running" and isinstance(pid, int) and runs.alive(pid):
+        return f"calibration {name} is still running (process {pid}); wait for it to finish"
     return (
-        f"calibration {name} was stopped before it finished, so scenarios/{name}.yaml holds a trial of one of its "
-        f"passes; its last result waits in {aside.parent.parent}. Run `choicegraph calibrate {name}` again (it puts "
-        "the last result's scenario back first)"
+        f"calibration {name} was stopped before it finished, so scenarios/{name}.yaml is not its last result (it is "
+        f"a trial of one of its passes, or not there); the last result waits in {aside.parent.parent}. Run "
+        f"`choicegraph calibrate {name}` again (it puts the last result's scenario back first)"
     )
 
 

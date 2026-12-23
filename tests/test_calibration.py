@@ -1650,7 +1650,7 @@ def test_an_interrupted_calibration_puts_the_last_result_back(city, capsys, monk
     assert {p.name: p.read_bytes() for p in (city / "scenarios").iterdir()} != scenarios  # a pass's
     capsys.readouterr()
     assert main(["calibrate", "modes", str(city), "--accept"]) == 2  # neither accepted nor run without a word
-    assert "scenarios/modes.yaml holds a trial of one of its passes" in capsys.readouterr().err
+    assert "scenarios/modes.yaml is not its last result (it is a trial of one of its passes" in capsys.readouterr().err
     assert main(["run", str(city), *OPT, "--scenario", "modes", "--name", "modes", "-q", "--no-compile"]) == 2
     assert "--scenario modes: calibration modes was stopped before it finished" in capsys.readouterr().err
     monkeypatch.undo()
@@ -1693,6 +1693,9 @@ def test_the_same_calibration_started_again_while_it_runs_is_refused_and_changes
         assert main(["calibrate", "modes", str(city), *OPT, "--passes", "2"]) == 2
         assert "is being written by a run that is still going" in capsys.readouterr().err
         assert {p.relative_to(city): p.read_bytes() for p in city.rglob("*") if p.is_file()} == before
+        (city / "runs" / "modes.before" / "calibration" / "scenario_before").mkdir(parents=True)  # as it runs
+        assert main(["calibrate", "modes", str(city), "--accept"]) == 2
+        assert f"calibration modes is still running (process {other.pid}); wait for it" in capsys.readouterr().err
     finally:
         other.kill()
         other.wait()
