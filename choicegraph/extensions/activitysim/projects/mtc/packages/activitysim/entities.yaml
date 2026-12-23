@@ -349,8 +349,8 @@ entities:
       num_discr_stops_ib: max(count(trips, not outbound and purpose == 'othdiscr') - 1, 0)
       last_outbound_stop: sum(trips, where(outbound and trip_num == trip_count, origin, 0))
       first_inbound_stop: sum(trips, where(not outbound and trip_num == 1, destination, 0))
-      outbound_duration: max(leg_schedule.outbound_duration, 0)
-      inbound_duration: max(leg_schedule.inbound_duration, 0)
+      outbound_duration: where(isnull(leg_schedule.outbound_duration), 0, leg_schedule.outbound_duration)
+      inbound_duration: where(isnull(leg_schedule.inbound_duration), 0, leg_schedule.inbound_duration)
       # false, not empty, on the other tours
       is_outbound_school_escort: where(school_esc_outbound == 'ride_share' or school_esc_outbound == 'pure_escort', True, False)
       is_inbound_school_escort: where(school_esc_inbound == 'ride_share' or school_esc_inbound == 'pure_escort', True, False)

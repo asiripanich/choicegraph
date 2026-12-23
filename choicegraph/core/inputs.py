@@ -211,7 +211,11 @@ def load_inputs(
     the inputs folder of the project at `root`; the adapters named by python: from `folders` (default root): the
     project's config, a saved run's config/, and the projects it extends."""
     places = {"project": root, "inputs": inputs_folder(root, options), "skims": skims_folder(root, options)}
-    kept: dict[str, pl.Series] = {}  # the households and the tables with python:, and the keys of the rows kept
+    # the households and the tables with python:, whose rows may be fewer than the file's: the keys the file has, and
+    # those kept. Rows that belong to a dropped one go with it; a row that names a key the file never had stays, for
+    # the input checks to report.
+    listed: dict[str, pl.Series] = {}
+    kept: dict[str, pl.Series] = {}
     for table, d in entries.items():
         at = f"inputs.{table}"
         entity = world.decl.entities.get(table)
@@ -230,6 +234,8 @@ def load_inputs(
             df = df.rename(d.rename)
         if df is not None and d.number_rows and entity.key not in df.columns:
             df = df.with_row_index(entity.key)
+        if df is not None and entity.key in df.columns:
+            listed[table] = df[entity.key]
         if d.python is not None:
             function = adapter(folders or [root], d.python)
             args = {k: fill(v, options, f"{at}.args") for k, v in d.args.items()}
@@ -245,7 +251,10 @@ def load_inputs(
         for link, column in links.items():
             target = world.decl.links[f"{table}.{link}"].target
             if target in kept:
-                df = df.filter(pl.col(column).is_null() | pl.col(column).is_in(kept[target].implode()))
+                stays = pl.col(column).is_null() | pl.col(column).is_in(kept[target].implode())
+                if target in listed:
+                    stays |= ~pl.col(column).is_in(listed[target].implode())
+                df = df.filter(stays)
         world.add(table, _declared(entity, df))
         for link, column in links.items():
             linked = df.filter(pl.col(column).is_not_null())
