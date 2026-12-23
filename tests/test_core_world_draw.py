@@ -31,7 +31,7 @@ def test_draws_follow_the_seed_and_each_key(tmp_path):
     a = luck(choicegraph.open(make(tmp_path / "a", 1)))
     again = luck(choicegraph.open(make(tmp_path / "b", 1)))
     other = luck(choicegraph.open(make(tmp_path / "c", 2)))
-    fewer = luck(choicegraph.open(make(tmp_path / "d", 1), keys=(2, 4)))
+    fewer = luck(choicegraph.open(make(tmp_path / "d", 1), options={"keys": (2, 4)}))
     assert a == again
     assert all(a[k] != other[k] for k in a)
     assert fewer == {2: a[2], 4: a[4]}  # other rows do not move anyone's draw

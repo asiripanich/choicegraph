@@ -10,8 +10,7 @@ can change between releases, and no compatibility shims are kept.
   **Match by** strip says where the keys of a table of shares come from. Undo one change, revert a model or all of them. It
   also changes settings and the run order, starts and follows runs, and compares them. An extension's `words.yaml`
   gives its names in plain words.
-- `lint` checks a model step's `with:` settings, by the kind's own `check`, so a misspelt setting is found before a run;
-  `status` and `run --from` notice a changed setting or filter.
+- `lint` checks a model step's `with:` settings, by the kind's own `check`, so a misspelt setting is found before a run.
 
 ## 0.1.0 (2026-12-22)
 
@@ -50,13 +49,14 @@ First release on PyPI. Python 3.11 and newer, tested on 3.11 to 3.14.
   side when they fit in memory, and share the skims.
 - A run draws one live screen on a terminal, and keeps everything it did in `run.log`. A run that fails names the step,
   the file and the line.
-- `choicegraph.run(folder)` runs a project from Python as the command does, and `choicegraph.load` opens a saved run.
+- `choicegraph.run(folder)` runs a project from Python as the command does, with the project's own options in `options={...}`;
+  `choicegraph.load` opens a saved run. Every error it raises on purpose is a `choicegraph.ChoicegraphError`.
 
 ### Checks and questions
 
 - `lint` checks a project without its data and gives the file and line of each mistake, with the nearest name.
-- `explain` says why choosers chose what they chose, for any saved run.
-- `config`, `trace`, `graph`, `status`, `runs`, `tables` and `spec show` say where a setting or a column comes from, how
+- `explain` says why choosers chose what they chose, from a saved run.
+- `config`, `trace`, `graph`, `status`, `list`, `tables` and `spec show` say where a setting or a column comes from, how
   the steps depend on each other and what an edit made stale.
 - `schema` lets an editor check the YAML, and `choicegraph skills install` gives an AI agent the skills to write it.
 

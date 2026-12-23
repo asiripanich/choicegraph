@@ -234,9 +234,9 @@ def test_compile_stops_when_the_skim_store_cannot_be_built(monkeypatch, capsys):
 
     monkeypatch.setattr(compile_kernels, "built_coding", lambda project: ({}, ["/data/store"]))
     monkeypatch.setattr(compile_kernels, "compile_all", never)
-    assert cli(["compile", str(MTC)]) == 1
-    out = capsys.readouterr().out
-    assert "stopped: the skim store /data/store is not built" in out and "kernels to build" not in out
+    assert cli(["compile", str(MTC)]) == 2
+    said = capsys.readouterr()
+    assert "the skim store /data/store is not built" in said.err and "kernels to build" not in said.out
 
 
 def test_a_logsum_from_each_zone_is_a_second_kernel_of_the_sub_model():

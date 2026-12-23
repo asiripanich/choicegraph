@@ -120,12 +120,12 @@ def test_a_starters_file_is_copied_on_its_first_edit_and_undo_all_takes_the_copi
     starter = child / "city" / "packages" / "travel" / "models"
     own = child / "child" / "packages" / "travel" / "models"
     before = {p.name: p.read_text() for p in starter.iterdir()}
-    model = ws.step("travel:tour_mode")["model"]
+    model = ws.step("travel.tour_mode")["model"]
     assert not model["owned"]
     row = next(r for r in model["rows"] if r["name"] == "b_cost")
 
     cell = {"line": row["line"], "expect": "b_cost", "column": "value", "value": "-9"}
-    got = ws.edit("travel:tour_mode", None, "set_cells", {"cells": [cell]})
+    got = ws.edit("travel.tour_mode", None, "set_cells", {"cells": [cell]})
     assert sorted(p.name for p in own.iterdir()) == ["tour_mode.csv"]  # only the CSV
     assert got["step"]["model"]["coefficients_owned"] and not got["step"]["model"]["owned"]
     (group,) = got["changes"]["groups"]
@@ -133,9 +133,9 @@ def test_a_starters_file_is_copied_on_its_first_edit_and_undo_all_takes_the_copi
     assert [(c["kind"], c["name"], c["now"]) for c in group["items"]] == [("number", "b_cost", "-9")]
 
     term = got["step"]["model"]["terms"][0]["text"]
-    got = ws.edit("travel:tour_mode", None, "set_term", {"index": 0, "expect": term, "text": term + " * 2"})
+    got = ws.edit("travel.tour_mode", None, "set_term", {"index": 0, "expect": term, "text": term + " * 2"})
     assert sorted(p.name for p in own.iterdir()) == ["tour_mode.csv", "tour_mode.yaml"]
-    assert got["step"]["model"]["owned"] and ws.step("travel:tour_mode")["problems"] == []
+    assert got["step"]["model"]["owned"] and ws.step("travel.tour_mode")["problems"] == []
     assert {p.name: p.read_text() for p in starter.iterdir()} == before  # the starter is never written
 
     (term,) = [c["id"] for g in ws.changes()["groups"] for c in g["items"] if c["kind"] == "term"]
@@ -150,8 +150,8 @@ def test_an_edit_in_a_project_that_owns_the_file_writes_it_in_place(tmp_path):
     ws = Workspace(root)
     spec = root / "packages" / "travel" / "models" / "tour_mode.yaml"
     before = spec.read_text()
-    ws.edit("travel:tour_mode", None, "delete_term", {"index": 5})
-    assert spec.read_text() != before and len(ws.step("travel:tour_mode")["model"]["terms"]) == 5
+    ws.edit("travel.tour_mode", None, "delete_term", {"index": 5})
+    assert spec.read_text() != before and len(ws.step("travel.tour_mode")["model"]["terms"]) == 5
     ws.undo({"all": True})
     assert spec.read_text() == before
 
@@ -178,7 +178,7 @@ def post(app, path, body, token="t0ken", kind="application/json"):
 
 
 def test_edits_over_http_need_the_token_and_json_and_a_bad_edit_is_a_conflict(app):
-    edit = {"step": "travel:tour_mode", "op": "delete_term", "index": 5}
+    edit = {"step": "travel.tour_mode", "op": "delete_term", "index": 5}
     assert post(app, "/api/edit", edit, token="nope")[0] == 403
     assert post(app, "/api/edit", edit, kind="text/plain")[0] == 415  # a form from another page cannot send this
     status, body = post(app, "/api/edit", {**edit, "index": 99})
@@ -194,7 +194,7 @@ def test_edits_over_http_need_the_token_and_json_and_a_bad_edit_is_a_conflict(ap
 def test_a_term_added_to_a_starters_spec_leaves_the_specs_it_names_where_they_are(tmp_path):
     (tmp_path / "project.yaml").write_text("name: kid\nextends: activitysim/mtc\n")
     ws = Workspace(tmp_path)
-    step, sample = "activitysim:workplace_location", "workplace_location_sample.yaml"
+    step, sample = "activitysim.workplace_location", "workplace_location_sample.yaml"
     names = [f["file"] for f in ws.step(step)["files"]]
     got = ws.edit(step, None, "add_term", {"text": "p.b_new * od.DIST"})["step"]
     assert got["error"] is None and got["model"]["owned"] and [f["file"] for f in got["files"]] == names

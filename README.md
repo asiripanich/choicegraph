@@ -44,7 +44,7 @@ graph of the steps and the time and memory of each step. [Quickstart](https://cg
 says where to find them. To list the saved runs, see the tour mode shares and draw the model system:
 
 ```
-choicegraph runs
+choicegraph list
 choicegraph explain runs/base tour_mode_choice --shares
 choicegraph graph . -o model.html
 ```

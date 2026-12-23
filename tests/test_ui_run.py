@@ -135,6 +135,11 @@ def test_a_run_started_from_the_app_is_saved_and_a_stopped_one_says_so(tmp_path)
     ws.runner.start({"name": "four", "memory": "lots"})  # refused by the command before it had a folder
     assert wait(lambda s: not s["running"])["status"] == "failed"
 
+    ws.runner.start({"name": "one", "replace": "one", "memory": "lots"})  # refused: the run it was to replace stays
+    st = wait(lambda s: not s["running"])
+    assert (st["status"], st["progress"]["steps"]) == ("failed", [])
+    assert json.loads((root / "runs" / "one" / "run.json").read_text())["status"] == "finished"
+
     ws.runner.start({"name": "three"})  # killed: it writes no end, and the app says it stopped all the same
     wait(asleep)
     ws.runner.proc.kill()
@@ -145,7 +150,7 @@ def test_a_run_started_from_the_app_is_saved_and_a_stopped_one_says_so(tmp_path)
 def test_runs_are_where_local_yaml_puts_them_and_are_not_watched(tmp_path):
     city = tmp_path / "city"
     copy_city(city)
-    (city / "local.yaml").write_text("runs: kept\n")
+    (city / "local.yaml").write_text("runs_dir: kept\n")
     ws = Workspace(city)
     (city / "kept").mkdir()
     before = ws.signature()
@@ -157,5 +162,5 @@ def test_runs_are_where_local_yaml_puts_them_and_are_not_watched(tmp_path):
     seen = ws.runs()
     assert [r["name"] for r in seen["runs"]] == ["base"] and seen["free_name"] == "run-2"
 
-    (city / "local.yaml").write_text("runs: [\n")
+    (city / "local.yaml").write_text("runs_dir: [\n")
     assert "local.yaml" in ws.project()["error"]

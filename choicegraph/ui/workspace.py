@@ -1,7 +1,7 @@
 """What the app's screens show, read from the project's files: the run order, one step, its model, and whether
 it fits. Every answer is plain JSON (dicts and lists).
 
-A step is named `package:label`, as a saved run names it (core.runplan.step_id). The run order is
+A step is named `package.label`, as a saved run names it (core.runplan.step_id). The run order is
 `describe()`'s plan, the one lint and `run` use; whether a step fits is what lint says about it. The files are
 read again whenever one of the project's own files (or a parent's, through `extends:`) has changed, so an edit
 made by hand or by an agent shows on the next request.
@@ -47,7 +47,7 @@ class _Loaded:
     decl: "ProjectDecl"
     declarations: "Declarations"
     graph: "SystemGraph"  # lint's answer: the plan, the steps' nodes, what reads what, the problems
-    ids: dict[str, tuple[str, int]]  # package:label -> (package, index)
+    ids: dict[str, tuple[str, int]]  # package.label -> (package, index)
     words: Words  # plain names, from the extensions the project's packages are of
     _names: "dict[str, Names] | None" = None
     _files: dict[Path, list[str]] | None = None
@@ -127,7 +127,7 @@ class Workspace:
         """Every config file of the project and of the projects it extends."""
         from ..core.runs import run_folder
 
-        try:  # runs: of local.yaml may name another folder of the project, whose runs hold copies of the config
+        try:  # runs_dir: of local.yaml may name another folder of the project, whose runs hold copies of the config
             runs = run_folder(self.root, None).parent.resolve()
         except (SpecError, OSError):  # local.yaml does not read; loading the project says so
             runs = None
@@ -228,7 +228,7 @@ class Workspace:
             if path.suffix not in (".yaml", ".yml"):
                 continue
             try:
-                yaml.safe_load(plain(read(path)))
+                load_yaml(plain(read(path)))
             except yaml.MarkedYAMLError as exc:
                 line = f":{exc.problem_mark.line + 1}" if exc.problem_mark else ""
                 return f"{shorter(str(path), self.root)}{line}: {exc.problem or 'not YAML'}"
@@ -280,7 +280,7 @@ class Workspace:
             loop = plan.loop_of(k)
             steps.append(
                 {
-                    "id": f"{package}:{step.label}",
+                    "id": f"{package}.{step.label}",
                     "position": k,
                     "number": k + 1,
                     "index": index,
@@ -295,7 +295,7 @@ class Workspace:
                 }
             )
         taken_out = [
-            {"id": name.replace(".", ":", 1), "package": name.partition(".")[0], "label": name.partition(".")[2]}
+            {"id": name, "package": name.partition(".")[0], "label": name.partition(".")[2]}
             for name, change in self._own_changes(loaded).items()
             if change is None
         ]
@@ -452,7 +452,7 @@ class Workspace:
         if not said and meaning.formula:
             said = "".join(t.text for t in meaning.formula)
         if not said and meaning.steps:
-            said = "written by " + ", ".join(s.partition(":")[2] for s in meaning.steps[:2])
+            said = "written by " + ", ".join(s.partition(".")[2] for s in meaning.steps[:2])
         return said or ("" if meaning.kind == "column" and meaning.column else meaning.says)
 
     def _overrides(self, pkg, path: Path) -> str | None:
@@ -486,7 +486,7 @@ class Workspace:
             if file not in read_model(own, lambda name: None, "").related:
                 raise EditError(f"{step_id} reads no spec {file}")
             spec = named_file(own, file, tuple(pkg.roots))
-        raw = yaml.safe_load(plain(read(spec))) or {}
+        raw = load_yaml(plain(read(spec))) or {}
         name = raw.get("coefficients") if isinstance(raw, dict) else None
         return pkg, spec, (_coefficients(pkg, spec, name) if isinstance(name, str) else None)
 
@@ -929,19 +929,18 @@ class Workspace:
         """Drop the project's own `null` of a step in steps:, so the step runs again where its files put it."""
         from .step_edits import set_step_change
 
-        name = step_id.replace(":", ".", 1)
         loaded = self.state().loaded
         if loaded is None:
             raise EditError(self.state().error or "the project could not be read")
         own = self._own_changes(loaded)
-        if name not in own or own[name] is not None:
-            raise EditError(f"this project's steps: does not take {name} out")
-        key = self._key(loaded, name)
+        if step_id not in own or own[step_id] is not None:
+            raise EditError(f"this project's steps: does not take {step_id} out")
+        key = self._key(loaded, step_id)
         return change(self.root / "project.yaml", lambda text: set_step_change(text, key, None))
 
     # ------------------------------------------------------------------ runs
     def runs(self) -> dict:
-        """The project's saved runs (as `choicegraph runs` lists them), the scenarios it can run, and the run the
+        """The project's saved runs (as `choicegraph list` lists them), the scenarios it can run, and the run the
         app started."""
         from ..core import runs as saved, seeds
         from .runner import free_name

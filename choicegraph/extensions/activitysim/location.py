@@ -107,7 +107,7 @@ _SP = {
 
 def location(step, model, compiled):
     where = f"{model.name} (kind activitysim.location)"
-    opts = step.step.options.get("with") or {}
+    opts = step.options
     keep = opts.get("keep") or {}
     as_column = opts.get("logsum_as")
     if (keep or as_column) and step.mode != "micro":
@@ -224,7 +224,7 @@ class _ShadowPricing:
         self.key = step.project.declarations.entities[compiled.spec.choosers].key
         ids, labels, targets, bound = self._scan()
         self.segment_ids, self.segment_labels = ids, labels  # each kept chooser's segment, by key
-        self.team = step.project.team
+        self.team = step.project._team
         # in a run split across workers every worker has the same segments and targets: a worker with
         # no chooser of a segment has zeros for its target, and the others have the target itself
         self.segments = tuple(sorted(set().union(*self.team.gather("shadow segments", set(labels.tolist())))))
@@ -291,7 +291,7 @@ class _ShadowPricing:
     def _base_prices(self) -> pl.DataFrame | None:
         """A scenario's run: the base run's prices of this model and method (core.warm.base_prices), for the
         zones whose target is the same in the scenario; the rest start afresh."""
-        base = getattr(self.step.project, "warm_prices", None)
+        base = getattr(self.step.project, "_warm_prices", None)
         path = None if base is None else Path(base) / f"{self.compiled.spec.name}.parquet"
         if path is None or not path.exists():
             return None

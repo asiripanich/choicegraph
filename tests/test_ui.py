@@ -86,14 +86,14 @@ def test_the_run_order_is_lints_plan(ws):
 
 
 def test_a_model_step_has_its_spec_coefficients_and_who_reads_it(ws):
-    step = ws.step("travel:tour_mode")
+    step = ws.step("travel.tour_mode")
     assert step["error"] is None and step["kind"] == "model" and step["problems"] == []
     model = step["model"]
     assert model["file"] == "packages/travel/models/tour_mode.yaml" and model["owned"]
     assert model["coefficients_shown"] == "packages/travel/models/tour_mode.csv"
     assert {r["name"] for r in model["rows"]} >= {"asc", "b_cost"}
-    assert any(d["step"] == "travel:make_tours" for d in step["reads_from"])
-    assert ws.step("travel:nothing")["error"] == "the run has no step travel:nothing"
+    assert any(d["step"] == "travel.make_tours" for d in step["reads_from"])
+    assert ws.step("travel.nothing")["error"] == "the run has no step travel.nothing"
 
 
 def test_a_problem_shows_at_the_step_it_is_about_and_no_other(tmp_path):
@@ -104,18 +104,18 @@ def test_a_problem_shows_at_the_step_it_is_about_and_no_other(tmp_path):
     assert {s["label"]: bool(s["problems"]) for s in ws.steps()["steps"]} == {
         "make_tours": False, "tour_mode": True, "accessibility": False,
     }  # fmt: skip
-    assert all("tour_mode.yaml" in p for p in ws.step("travel:tour_mode")["problems"])
+    assert all("tour_mode.yaml" in p for p in ws.step("travel.tour_mode")["problems"])
 
 
 def test_an_edit_to_a_file_is_read_on_the_next_request(tmp_path):
     root = copy_city(tmp_path / "city")
     ws = Workspace(root)
-    assert len(ws.step("travel:tour_mode")["model"]["terms"]) == 6
+    assert len(ws.step("travel.tour_mode")["model"]["terms"]) == 6
     before = ws.signature()
     spec = root / "packages" / "travel" / "models" / "tour_mode.yaml"
     spec.write_text(spec.read_text().replace("  - p.b_bike_dist[alt] * od.dist\n", ""))
     assert ws.signature() != before
-    assert len(ws.step("travel:tour_mode")["model"]["terms"]) == 5
+    assert len(ws.step("travel.tour_mode")["model"]["terms"]) == 5
 
 
 @pytest.fixture(scope="module")

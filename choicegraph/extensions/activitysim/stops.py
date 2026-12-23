@@ -64,7 +64,7 @@ class Stops:
 def plan(step, model, compiled) -> Plan:
     """Check the step's with: and links; ready the compiled model for stops that find no zone."""
     where = f"{model.name} (kind activitysim.stops)"
-    opts = step.step.options.get("with") or {}
+    opts = step.options
     if step.mode != "micro":
         raise SpecError(f"{where}: each stop starts where the one before ended, so it runs in micro mode only")
     link_name = step.step.options.get("link")

@@ -55,7 +55,7 @@ writes some: ActivitySim's final tables (`final_trips` and the rest, as Parquet)
 `graph.html` of the steps and the time and memory of each step. Look inside the folder for the file names.
 
 ```console
-$ choicegraph runs
+$ choicegraph list
 $ choicegraph explain runs/base tour_mode_choice --shares
 ```
 
@@ -66,7 +66,7 @@ trips = pl.read_parquet("runs/base/outputs/activitysim/final_trips.parquet")
 print(trips.group_by("trip_mode").len().sort("len", descending=True))
 ```
 
-A rerun replaces `runs/base`; `--name other` keeps both.
+A rerun replaces `runs/base` once it finishes; `--name other` keeps both.
 
 ## 5. Make it yours
 

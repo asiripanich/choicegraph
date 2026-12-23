@@ -14,7 +14,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-import yaml
+from .._yaml import load_yaml
 
 FILE = "words.yaml"
 _JARGON = re.compile(r"\b(coef|shift effects?|interaction|constants?)\b", re.IGNORECASE)
@@ -76,7 +76,7 @@ def words_for(folders: Iterable[Path]) -> Words:
 
 @functools.lru_cache(maxsize=8)
 def _read(path: Path, stamp: int) -> dict[str, dict]:
-    raw = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    raw = load_yaml(path.read_text(encoding="utf-8")) or {}
     return {key: _by_text(raw[key]) for key in Words.__dataclass_fields__ if isinstance(raw.get(key), dict)}
 
 

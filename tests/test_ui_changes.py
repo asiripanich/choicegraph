@@ -7,7 +7,7 @@ from choicegraph.ui.edits import EditError
 from choicegraph.ui.workspace import Workspace
 from citydata import copy_city
 
-MODE, ACCESS = "travel:tour_mode", "travel:accessibility"
+MODE, ACCESS = "travel.tour_mode", "travel.accessibility"
 CSV = "packages/travel/models/tour_mode.csv"
 
 ROWS = "name,index,value,a,note\n# constants\nasc,low,,1.0,\nasc,high,,2.0,\nb_cost,,-0.50,,per dollar\nb_time,,1,,\n"

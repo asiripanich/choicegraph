@@ -252,7 +252,7 @@ def make_project(project_dir: str | Path, run_dir: str | Path, options: dict[str
         None,
         run_id="run",
         run_dir=str(run_dir),
-        **{"save.reasons": "none", **options},
+        options={"save.reasons": "none", **options},
     )
     project.graph = describe(project_dir)
     return project
@@ -339,8 +339,8 @@ def teardown(project: Project, out: Path) -> None:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("project")
-    ap.add_argument("data", help="the data folder (--inputs)")
-    ap.add_argument("skims", help="the folder that holds the skim store skims/ (--skims)")
+    ap.add_argument("data", help="the data folder (--inputs-dir)")
+    ap.add_argument("skims", help="the folder that holds the skim store skims/ (--skims-dir)")
     ap.add_argument("households", help='a count, or "all"')
     ap.add_argument("out", type=Path)
     ap.add_argument("--only", default="", help="inventory only at these steps (comma-separated) and at the end")
@@ -352,12 +352,12 @@ def main() -> None:
     args.out.mkdir(parents=True, exist_ok=True)
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     libc = ctypes.CDLL("libc.so.6")
-    options: dict[str, Any] = {"inputs": args.data, "skims": args.skims}
+    options: dict[str, Any] = {"inputs_dir": args.data, "skims_dir": args.skims}
     if args.households != "all":
         options["sample"] = args.households
     project = make_project(args.project, args.out / "run", options)
     scratch = tempfile.mkdtemp(prefix="choicegraph-log-")
-    project.log.stream_to(scratch)
+    project.log._stream_to(scratch)
     steps: list[dict[str, Any]] = []
     original = project._run_logged
     detail = open(args.out / "inventory.jsonl", "w")

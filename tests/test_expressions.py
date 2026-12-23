@@ -11,6 +11,7 @@ forms for every backend or the suite fails."""
 import itertools
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import polars as pl
@@ -22,6 +23,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 from choicegraph.engine import compile_model
 from choicegraph.spec import parse_spec
 from choicegraph.core import expr  # noqa: E402
+from choicegraph.core.constants import Constants  # noqa: E402
 from choicegraph.data import DataContext  # noqa: E402
 from choicegraph.expressions import BINARY, BOOLEAN, COMPARE, FUNCTIONS, NODES, OPERATIONS, UNARY  # noqa: E402
 from choicegraph.spec import SpecError  # noqa: E402
@@ -189,6 +191,28 @@ def test_polars_gives_numpys_numbers(name):
     got = df.select(expr.to_polars(expr.parse(expression(template, len(kinds)), name)).alias("v"))["v"]
     want = reference(op, df)
     same(got.cast(pl.Float64).fill_null(float("nan")).to_numpy(), want, name)
+
+
+def test_a_missing_value_stays_missing_in_min_max_and_clip():
+    """As NumPy's NaN does: a blank must not become the bound, which would hide it from the check for blank utilities."""
+    df = pl.DataFrame({"a": [None, 3.0, None], "b": [2.0, None, None], "n": pl.Series([None, 5, 1], dtype=pl.Int64)})
+    for text, want in (
+        ("min(a, b)", [None, None, None]),
+        ("max(1, a, b)", [None, None, None]),
+        ("clip(a, 0, b)", [None, None, None]),
+        ("min(n, a)", [None, 3, None]),
+        ("clip(n, 2, 4)", [None, 4, 2]),
+        ("max(a, 1)", [None, 3, None]),
+    ):
+        assert df.select(expr.to_polars(expr.parse(text, "t")).alias("v"))["v"].to_list() == want, text
+
+
+def test_a_product_of_whole_numbers_does_not_wrap_at_32_bits():
+    df = pl.DataFrame({"a": [1.0]})
+    for text in ("60 * 60 * 24 * 30000 * a", "c.feet * c.feet * 100 * a"):
+        tree = expr.to_polars(expr.parse(text, "t"), constants=Constants({"feet": 5280}, {}))
+        got = df.select(tree.alias("v"))["v"][0]
+        assert got == eval(text, {"a": 1, "c": SimpleNamespace(feet=5280)})  # noqa: S307  our own text
 
 
 def test_polars_reads_the_list_after_in():

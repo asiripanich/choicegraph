@@ -34,7 +34,7 @@ def test_one_run_has_its_steps_summaries_and_what_an_edit_made_stale(two):
     v = two.run("base")
     assert v["meta"]["status"] == "finished" and v["steps"][0]["name"] == "make_tours"
     assert "mode_share" in [s["name"] for s in v["summaries"]]
-    assert [s["step"] for s in v["stale"] if s["own"]] == ["tour_mode"]  # the coefficients changed after it ran
+    assert [s["step"] for s in v["stale"] if s["own"]] == ["travel.tour_mode"]  # the coefficients changed after it ran
     assert two.run("dearer")["stale"] == []
     with pytest.raises(SpecError, match="no saved run"):
         two.run("nothing")

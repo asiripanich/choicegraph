@@ -34,15 +34,15 @@ def test_package_found_in_an_extension(ext_project):
     proj, ext = ext_project
     assert extensions.installed()["travel"] == ext
     assert extensions.package_roots(proj, "travel") == [ext]
-    cg = choicegraph.open(proj, households=300)
-    cg.run("travel")
+    cg = choicegraph.open(proj, options={"households": 300})
+    cg.run_package("travel")
     assert cg.log.frame.filter(pl.col("model") == "tour_mode").height > 0
 
 
 def test_project_file_replaces_the_extensions_file(ext_project):
     proj, ext = ext_project
-    base = choicegraph.open(proj, households=300)
-    base.run("travel")
+    base = choicegraph.open(proj, options={"households": 300})
+    base.run_package("travel")
     # the project replaces only the coefficients: bike becomes much less attractive
     local = proj / "packages" / "travel" / "models"
     local.mkdir(parents=True)
@@ -51,9 +51,9 @@ def test_project_file_replaces_the_extensions_file(ext_project):
         pl.when(pl.col("name") == "asc").then(pl.col("bike") - 5.0).otherwise(pl.col("bike")).alias("bike")
     )
     coef.write_csv(local / "tour_mode.csv")
-    over = choicegraph.open(proj, households=300)
+    over = choicegraph.open(proj, options={"households": 300})
     assert extensions.package_roots(proj, "travel") == [proj / "packages" / "travel", ext]
-    over.run("travel")
+    over.run_package("travel")
     share = lambda cg: cg.log.where(model="tour_mode").shares().filter(pl.col("label") == "bike")["share"][0]
     assert share(over) < share(base)
 
@@ -95,8 +95,8 @@ def test_use_step_runs_the_extensions_model_with_the_projects_spec(ext_project):
     assert not d.problems, d.problems
     node = next(n for n in d.nodes.values() if n.kind == "model")
     assert "use: travel.tour_mode" in node.detail and "as: mode" in node.detail
-    cg = choicegraph.open(proj, households=300)
-    cg.run("travel")
+    cg = choicegraph.open(proj, options={"households": 300})
+    cg.run_package("travel")
     assert cg.log.frame.filter(pl.col("model") == "tour_mode").height > 0
 
 
@@ -144,8 +144,8 @@ def test_an_extension_model_filters_its_choosers(ext_project):
         "  - use: travel.ip_mode\n    spec: models/tour_mode.yaml\n",
     )
     assert not describe(proj).problems
-    cg = choicegraph.open(proj, households=300)
-    cg.run("travel")
+    cg = choicegraph.open(proj, options={"households": 300})
+    cg.run_package("travel")
     periods = dict(cg.view("tours").select("tour_id", "period").iter_rows())
     for model, period in (("tour_mode", "AM"), ("ip_mode", "IP")):
         chosen = cg.log.frame.filter(pl.col("model") == model)["key"]

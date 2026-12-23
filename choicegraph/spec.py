@@ -48,9 +48,10 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import TYPE_CHECKING, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from ._near import near
+from .errors import SpecError as SpecError
 from .expressions import function_names
 
 if TYPE_CHECKING:
@@ -80,6 +81,8 @@ NAMESPACES = {
 # namespaces read from the skims: (from, to, period) = od (orig, dest, period), do (dest, orig,
 # back_period), od_back (orig, dest, back_period), do_out (dest, orig, period), dp (dest, primary, period),
 # and the via legs below
+_MODEL_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
+LEG_KEYS = ("orig", "dest", "period", "back_period", "primary", "via")  # of od:; primary: dp.; via: ov. vd. dv. vo.
 SKIM_NS = ("od", "do", "od_back", "do_out", "dp", "ov", "vd", "dv", "vo")
 ALT_LEGS = ("od", "do", "od_back", "do_out")  # legs a spec may read by alternative: od[alt].X
 # the four legs through od.via: namespace -> (from, to, period key)
@@ -146,10 +149,6 @@ _ALLOWED_NODES = (
     ast.List,  # only after in and not in
 )
 _TEMPLATE = re.compile(r"for\s+([A-Za-z_]\w*)\s+in\s+([A-Za-z_]\w*)")
-
-
-class SpecError(ValueError):
-    """Raised when a spec breaks the grammar or is internally inconsistent."""
 
 
 @dataclass(frozen=True)
@@ -470,7 +469,7 @@ class ChoiceModel:
             refs |= e.refs
         if self.filter:
             refs |= self.filter.refs
-        for key in ("orig", "dest", "period", "back_period", "primary", "via"):  # primary: dp.; via: ov. vd. dv. vo.
+        for key in LEG_KEYS:
             value = self.od.get(key)
             if isinstance(value, Ref):
                 refs.add(value)
@@ -532,6 +531,53 @@ def named_file(spec_path: Path, name: str, folders: tuple[Path, ...] = ()) -> Pa
     of a package, so a project can hold its own copy of the spec and not of the files it names, or the reverse."""
     *near, beside = _candidates(spec_path, name, folders)
     return next((p for p in near if p.exists()), beside)
+
+
+def with_named_specs(path: str | Path, folders: tuple[Path, ...] = ()) -> list[Path]:
+    """The spec at path and the specs it names, and those that they name: its logsums, its sample, the models of its
+    members. Each is a value that ends in .yaml and a file with model: in it, so an extension's own keys count too."""
+    from ._yaml import read_spec_yaml
+
+    out: list[Path] = []
+    left = [Path(path)]
+    while left:
+        f = left.pop(0)
+        try:
+            raw = read_spec_yaml(f)
+        except (SpecError, OSError):
+            raw = None  # reported where the spec is loaded
+        if not out or (isinstance(raw, dict) and "model" in raw):
+            out.append(f)
+            named = [named_file(f, name, folders) for name in file_names(raw) if name.endswith(".yaml")]
+            left += [n for n in dict.fromkeys(named) if n not in out and n not in left and n.exists()]
+    return out
+
+
+def files_of_spec(path: str | Path, folders: tuple[Path, ...] = ()) -> list[Path]:
+    """Every file the choices of a spec come from: the spec, the specs it names, and the other files that each of them
+    names (coefficients, a table of probabilities or of alternatives)."""
+    from ._yaml import read_spec_yaml
+
+    out: list[Path] = []
+    for f in with_named_specs(path, folders):
+        try:
+            raw = read_spec_yaml(f)
+        except (SpecError, OSError):
+            raw = None
+        out += [f, *(p for name in file_names(raw) if (p := named_file(f, name, folders)).is_file())]
+    return list(dict.fromkeys(out))
+
+
+_FILE_NAME = re.compile(r"[\w./-]+\.(csv|yaml|yml|parquet|json)(?=#|$)")
+
+
+def file_names(value: Any) -> Iterator[str]:
+    """The values in YAML that are written as a file's name: probs.csv, classes.yaml#classes."""
+    if isinstance(value, str) and (found := _FILE_NAME.match(value)):
+        yield found[0]
+    elif isinstance(value, (dict, list)):
+        for v in value.values() if isinstance(value, dict) else value:
+            yield from file_names(v)
 
 
 def load_spec(
@@ -918,8 +964,18 @@ def _parse_ref(text: str, where: str, strict: bool = True) -> Ref:
     return Ref(ns, name)
 
 
-def _parse_spec(raw: dict) -> ChoiceModel:
+def model_name(raw: dict) -> str:
+    """A spec's model: name. It is the name of a folder of the choice log too, so it holds no slash."""
     name = raw["model"]
+    if not _MODEL_NAME.fullmatch(str(name)):
+        raise SpecError(
+            f"model: {name!r}: a model's name is letters, digits, '-', '_' and '.', and does not start with a dot"
+        )
+    return name
+
+
+def _parse_spec(raw: dict) -> ChoiceModel:
+    name = model_name(raw)
     where = name
     if not raw.get("unit"):
         raise SpecError(f"{where}: needs unit: (the table of choosers, e.g. tours)")
@@ -929,6 +985,9 @@ def _parse_spec(raw: dict) -> ChoiceModel:
     alts = [str(a) for a in alts]  # alternatives: [0, 1, 2] are named "0", "1", "2"
     if len(set(alts)) != len(alts):
         raise SpecError(f"{where}: alternatives are listed more than once")
+    odd = next((a for a in alts if not a.isprintable()), None)
+    if odd is not None:
+        raise SpecError(f"{where}: alternative {odd!r}: a name is on one line, with no control characters")
     reserved = sorted(set(alts) & set(_RESERVED_ALTERNATIVES))
     if reserved and not raw.get("alternatives_from"):
         raise SpecError(f"{where}: no alternative may be named {reserved[0]!r}; the coefficients CSV uses that column")

@@ -7,42 +7,47 @@ the project would make. So a checkpoint records, for each step it holds the resu
 the files that step read, and a resume refuses a change to one, naming the file and the step.
 Steps still to run are free to change: editing downstream specs and carrying on is the use of it.
 
-Recorded for every step that package.yaml lists by name: models/<step>.yaml. For a model step: its spec, the coefficient CSV of it and of every model it reads (logsums:,
-sample:), and the Python modules it names (prepare: python, then:). For a python step: its module.
-Recorded apart, in state.declared: each package's entities.yaml. Not recorded: the input data; changed
-skims are warned about when the state is read (core.state).
+Recorded for every step that package.yaml lists by name: models/<step>.yaml. For a model step: its spec, every spec that
+one names (its logsums, its sample, the models of its members) and the files they name (coefficients, a table of
+probabilities or of alternatives), and the Python modules it names (prepare: python, then:). For a python step: its
+module. For every step: the files its settings name, and a hash of the settings, which project.yaml's steps: may change.
+Recorded apart: in state.project the settings of the whole run (seed, method, options, inputs:, skims:), and in
+state.declared each package's entities.yaml. Not recorded: the input data; changed skims are warned about when the
+state is read (core.state).
 
 Constants (constants.yaml, c.name) are recorded by value, not by file: for each step the constants its models read
 (a hash of each), and apart the constants the tables' formulas read (entities.yaml derived columns and checks),
 which every step may depend on. So an edit to a constant marks only the steps that read it.
 
-What package.yaml, project.yaml's steps: and an extension's models.yaml say of a step (its settings under with:, its
-filter:, what it writes) is recorded by value too, as the step ran with it, so a changed setting is named.
-
     run.json state.reads    {"<package>:<step label>": {"<file>": "<sha256>"}}  (every step the run ran)
+    run.json state.settings {"<package>:<step label>": "<sha256>"}
+    run.json state.project  {"<setting>": "<value>", or null when the command gave it (--seed, --option)}
     run.json state.declared {"<entities.yaml>": "<sha256>"}  (not checked on resume; read by status)
     run.json state.constants {"steps": {"<package>:<step label>": {"<name>": "<sha256>"}}, "declared": {"<name>": "<sha256>"}}
-    run.json state.settings {"<package>:<step label>": {"with.<setting>": "<its value, as JSON>", "filter": ...}}
-    run.json state.plan     the run plan: the step ids (package:label) in order, and each loop's first and last step
+    run.json state.plan     the run plan: the step ids (package.label) in order, and each loop's first and last step
 """
 
 from __future__ import annotations
 
-import dataclasses
 import hashlib
-import json
+from collections.abc import Collection
+from dataclasses import asdict
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 from ..spec import CONSTANT_PREFIX, SpecError
 from . import expr as cexpr
 from . import runplan
-from .decl import PackageDecl, StepDecl
+from .decl import StepDecl
+from .options import INPUTS_OPTION, KERNELS_OPTION, REASONS_OPTION, SKIMS_OPTION, STATE_OPTION
+from .skip import OPTION as SKIP_OPTION
 
 if TYPE_CHECKING:
     from .project import Project
+    from .project_decl import ProjectDecl
 
 
+NOT_SET, HASH = "not set", "sha256 "
 CHANGED, GONE, NEW = "changed", "is gone", "is new"  # what files_changed says of a file
 
 
@@ -60,45 +65,48 @@ def declared_constants(project: Project) -> dict[str, str]:
     return {n: have.digest(n) for n in sorted(names) if n in have}
 
 
+def settings_of(decl: ProjectDecl, given: Collection[str] = ()) -> dict[str, str | None]:
+    """The settings that decide a whole run, as the project's files give them (project.yaml, local.yaml, the scenario).
+    `given`: those that the command gave instead (--seed, --option), None here: the run keeps them. Left out is where
+    this machine has the files and what a run keeps. What is long, and the Python that reads the data in, is a hash."""
+    machine = {INPUTS_OPTION, SKIMS_OPTION, KERNELS_OPTION, REASONS_OPTION, STATE_OPTION}
+    out: dict[str, str | None] = {"method": decl.method, "seed": str(decl.seed), "data": str(decl.data)}
+    out[SKIP_OPTION] = str(decl.skip_failed_households)
+    out |= {k: str(v) for k, v in decl.options.items() if k not in machine}
+    out |= {k: None for k in given if k not in machine}
+    out |= {f"inputs: {table}": _hash(str(asdict(entry)).encode()) for table, entry in decl.inputs.items()}
+    for code in filter(None, (decl.data, *(entry.python for entry in decl.inputs.values()))):
+        path = decl.adapter_root(code) / code.partition(":")[0]
+        if path.is_file():
+            out[path.name] = _hash(path.read_bytes())
+    return {**out, "skims:": _hash(str(decl.skims).encode())}
+
+
+def _hash(content: bytes) -> str:
+    return f"{HASH}{hashlib.sha256(content).hexdigest()}"
+
+
+def settings_changed(saved: dict[str, str | None] | None, decl: ProjectDecl) -> list[str]:
+    """What the project's files say otherwise now for a whole run, in words, as `seed 0, now 7`. saved: None for a run
+    from before these were kept."""
+    if saved is None:
+        return []
+    now = settings_of(decl)
+    out = []
+    for k in {**saved, **now}:
+        was = saved.get(k, NOT_SET)
+        if was is not None and was != now.get(k, NOT_SET):  # None: the command gave it
+            hashed = HASH in f"{was}{now.get(k)}"
+            out.append(k if hashed else f"{k} {was}, now {now.get(k, NOT_SET)}")
+    return out
+
+
 def constants_changed(saved: dict[str, str], now: dict[str, str]) -> str:
     """`c.name` of the first constant whose value is not the one a step ran with, or a constant it read that the
     project no longer has; empty when none."""
     for name, digest in saved.items():
         if now.get(name) != digest:
             return f"{CONSTANT_PREFIX}{name}"
-    return ""
-
-
-_NOT_SETTINGS = frozenset({"description", "chunk_mb", "reads", "writes", "skims"})  # a change leaves the step's result
-_SHORT = 30  # characters of a value a message shows
-
-
-def settings_of(step: StepDecl) -> dict[str, str]:
-    """What the step was told besides its files, as JSON texts: each of its settings (`with.<name>`) and its other
-    keys (filter, as, link, kind ...)."""
-
-    def plain(value: object) -> object:
-        if dataclasses.is_dataclass(value) and not isinstance(value, type):
-            return dataclasses.asdict(value)
-        return value.name if isinstance(value, Path) else type(value).__name__
-
-    told = {k: v for k, v in step.options.items() if k != "with" and k not in _NOT_SETTINGS and v is not None}
-    told |= {f"with.{k}": v for k, v in (step.options.get("with") or {}).items()}
-    return {k: json.dumps(v, default=plain) for k, v in told.items()}
-
-
-def settings_changed(saved: dict[str, str], now: dict[str, str]) -> str:
-    """The first setting that is not what a step ran with, as "max_iterations (100, now 50)"; empty when none is."""
-    for key in [*saved, *(k for k in now if k not in saved)]:
-        was, has = saved.get(key), now.get(key)
-        if was == has:
-            continue
-        name = key.removeprefix("with.")
-        if has is None:
-            return f"{name} (taken out)"
-        if was is None:
-            return f"{name} (new)"
-        return f"{name} ({was}, now {has})" if max(len(was), len(has)) <= _SHORT else name
     return ""
 
 
@@ -137,11 +145,11 @@ def _steps_run(project: Project) -> list[tuple[str, StepDecl]]:
 
 def record(project: Project) -> dict:
     """What a checkpoint keeps of the files its steps read (see the module's note)."""
-    reads, read_constants, told = {}, {}, {}
+    reads, read_constants, settings = {}, {}, {}
     for name, step in _steps_run(project):
-        reads[f"{name}:{step.label}"] = {_shown(project, p): _digest(p) for p in step.files(project) if p.exists()}
-        read_constants[f"{name}:{step.label}"] = step.constants(project)
-        told[f"{name}:{step.label}"] = settings_of(step)
+        reads[f"{name}.{step.label}"] = {_shown(project, p): _digest(p) for p in step.files(project) if p.exists()}
+        read_constants[f"{name}.{step.label}"] = step.constants(project)
+        settings[f"{name}.{step.label}"] = step.settings()
     declared = {}
     for name in project.declarations.packages:
         for path in project.declarations.packages[name].entity_files():
@@ -150,9 +158,10 @@ def record(project: Project) -> dict:
         return {}  # nothing has run
     return {
         "reads": reads,
+        "settings": settings,
+        "project": project.settings,
         "declared": declared,
         "constants": {"steps": read_constants, "declared": declared_constants(project)},
-        "settings": told,
         "plan": runplan.saved(project.declarations, project.plan),
     }
 
@@ -171,25 +180,6 @@ def _shown(project: Project, path: Path) -> str:
         return str(path)
 
 
-def _step(project: Project, key: str) -> StepDecl | None:
-    """The project's step named `<package>:<label>`, or None."""
-    package, _, label = key.partition(":")
-    pkg = project.declarations.packages.get(package)
-    return next((s for s in pkg.steps if s.label == label), None) if pkg is not None else None
-
-
-def in_package(shown: str, root: Path, pkg: PackageDecl) -> str:
-    """A file of a package by its place in it, whichever of its folders holds it, so a project's own copy of a
-    starter's file is the same file edited, not another one, and so is a starter's file after choicegraph moved to
-    another folder (a new environment); any other file as it is shown."""
-    path = Path(shown) if Path(shown).is_absolute() else root.resolve() / shown
-    try:
-        return str(pkg.relative(path))
-    except SpecError:
-        places = [f"/{shown}".rpartition(f"/{kind}/{pkg.name}/")[2] for kind in ("packages", "extensions")]
-        return min([shown, *places], key=len)
-
-
 def check(project: Project, saved: dict, folder: Path) -> None:
     """Refuse to carry on when what a saved step read has changed, or the steps before the stop
     are not those the checkpoint holds. Raises SpecError naming each file and step."""
@@ -203,22 +193,22 @@ def check(project: Project, saved: dict, folder: Path) -> None:
             "Run from the start, or put the steps back"
         )
     problems: dict[str, list[tuple[str, str]]] = {}
+    changed_rows = {_shown(project, f): f for p in project.declarations.packages.values() for f in p.changed.values()}
     for step_key, files in saved["reads"].items():
-        pkg = project.declarations.packages.get(step_key.partition(":")[0])
         for shown, digest in files.items():
-            root = project.decl.config.resolve()
-            path = Path(shown) if Path(shown).is_absolute() else root / shown
-            if pkg is not None:  # the file read now: with rows changed by coefficients:, or a copy in the project
-                rel = in_package(shown, root, pkg)
-                path = pkg.changed.get(Path(rel)) or pkg.find(rel) or path
+            path = changed_rows.get(shown) or (
+                Path(shown) if Path(shown).is_absolute() else project.decl.config.resolve() / shown
+            )
             if not path.exists():
                 problems.setdefault(shown, []).append((step_key, GONE))
             elif _digest(path) != digest:
-                problems.setdefault(_shown(project, path), []).append((step_key, CHANGED))
+                problems.setdefault(shown, []).append((step_key, CHANGED))
     constants = (saved.get("constants") or {}).get("steps", {})
     for step_key, files in saved["reads"].items() if not problems else ():
         # (only when the files are as they were: a changed file may no longer compile)
-        step = _step(project, step_key)
+        package, _, label = step_key.partition(".")
+        pkg = project.declarations.packages.get(package)
+        step = next((s for s in pkg.steps if s.label == label), None) if pkg is not None else None
         if step is None:
             continue
         # the files are as they were, but the step may read others now: the project's own copy, or changed rows
@@ -228,20 +218,20 @@ def check(project: Project, saved: dict, folder: Path) -> None:
         changed = constants_changed(constants.get(step_key, {}), step.constants(project))
         if changed:
             problems.setdefault(f"constants.yaml {changed}", []).append((step_key, CHANGED))
-    for step_key, had in (saved.get("settings") or {}).items():
-        step = _step(project, step_key)
-        changed = "" if step is None else settings_changed(had, settings_of(step))
-        if changed:
-            problems.setdefault(f"setting {changed}", []).append((step_key, CHANGED))
-    if problems:
-        lines = []
+        if not what and saved.get("settings", {}).get(step_key, now := step.settings()) != now:
+            problems.setdefault(f"steps: {step.label} (its settings)", []).append((step_key, CHANGED))
+    scenario = project.decl.scenario.name if project.decl.scenario else None
+    now_decl = type(project.decl).load(project.decl.root, project.decl.config, project.decl.flow, scenario)
+    settings = settings_changed(saved.get("project"), now_decl)  # (project.decl has the checkpoint's own seed)
+    if problems or settings:
+        lines = [f"for the whole run: {told}" for told in settings]
         for shown, hits in problems.items():
             what = hits[0][1]
-            steps = ", ".join(k.replace(":", ".") for k, _ in hits[:3])
+            steps = ", ".join(k for k, _ in hits[:3])
             more = f" and {len(hits) - 3} more" if len(hits) > 3 else ""
             lines.append(f"{shown} {what}, read by {steps}{more}")
         raise SpecError(
             f"cannot resume {folder}: what steps the checkpoint already ran read has changed:\n  "
             + "\n  ".join(lines)
-            + "\nRun from an earlier checkpoint, or put the file back. Files only later steps read may change."
+            + "\nRun from an earlier checkpoint, or put it back. Files only later steps read may change."
         )

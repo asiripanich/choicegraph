@@ -14,7 +14,8 @@ One run at a time from one app (one person, one machine). Stop sends Ctrl-C, so 
 run.json as it does when stopped in a shell; a run that goes on is asked again, and terminated after STOP_WAIT seconds.
 
 A run is never replaced by accident: with no name given it takes a free one (`free_name`), and a name that a saved
-run has is refused unless the request says it replaces that run by name.
+run has is refused unless the request says it replaces that run by name. The run sets the old one aside (runs/NAME.before)
+and deletes it when it finishes (core.runs.prepare).
 
 When the app has no run of its own going, it follows one that is: a run an earlier app started, or a shell. The run's
 run.json holds its process, so the page can show it and stop it.
@@ -118,14 +119,12 @@ def summarise(path: Path, going: bool = True) -> dict:
     return {"steps": rows, "memory_gb": round(sum(held), 2) if held else None, "processes": len(busy)}
 
 
-def _since(started: object, t: float) -> bool:
-    """Whether run.json's start time (seconds resolution) is this run's, not an older one's."""
-    from datetime import datetime
-
+def _written(folder: Path) -> int | None:
+    """When the folder's run.json was written: it tells two runs of one name apart, and moving a run leaves it."""
     try:
-        return datetime.fromisoformat(str(started)).timestamp() >= int(t) - 1
-    except ValueError:
-        return False
+        return (folder / "run.json").stat().st_mtime_ns
+    except OSError:
+        return None
 
 
 def _meta(folder: Path) -> dict:
@@ -163,6 +162,7 @@ class Runner:
         self.ended: float | None = None
         self.output: Path | None = None  # what the run prints, until its folder has a run.log
         self.told_to_stop = False
+        self.replaces: int | None = None  # when the run.json of the run that this one replaces was written
         self.followed: tuple[str, int] | None = None  # (name, process) of a run the app did not start
         self._lock = threading.Lock()
 
@@ -181,7 +181,7 @@ class Runner:
                 raise SpecError(
                     f"runs/{folder.name} holds a saved run; give this one another name, or say it replaces it"
                 )
-            self.name = folder.name
+            self.name, self.replaces = folder.name, _written(folder)
             out = tempfile.NamedTemporaryFile(prefix="choicegraph-ui-run-", suffix=".txt", delete=False)  # noqa: SIM115
             self.output = Path(out.name)
             env = {**os.environ, "PYTHONUNBUFFERED": "1"}
@@ -335,8 +335,9 @@ class Runner:
             meta["status"] = "stopped"  # the process is gone and wrote no end, as core.runs.list_runs says it
         if self.ended is None and not going:
             self.ended = time.time()
-        ours = meta.get("pid") == self.proc.pid or _since(meta.get("started"), self.started)  # not the run it replaces
         code = None if going else self.proc.poll()
+        # the folder holds the run this one replaces until this one starts, and again when it stopped before a step
+        ours = _written(folder) not in (None, self.replaces)
         status = meta.get("status") if ours else None
         if status is None and code is not None:  # it ended before it had a folder: refused, or failed as it started
             status = (

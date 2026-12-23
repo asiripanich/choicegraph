@@ -153,7 +153,8 @@ when you give them. It shows the command it runs, the same as you would type. A 
 other, and lint's check before it starts is the same, so the button waits until every step fits.
 
 The name offered is a free one (`base`, then `run-2`, or the scenario's), so a run you have is never replaced by
-default. Type the name of a saved run to replace it: the button then asks once more, by name.
+default. Type the name of a saved run to replace it: the button then asks once more, by name. The saved run is kept
+beside the new one as `NAME.before` until the new one finishes, and stays when the new one fails.
 
 While it runs, the run order marks each step done, running or stopped, and a table gives each step's seconds,
 rows and peak memory, with the memory the run holds now. All of it comes from the run folder's
@@ -161,7 +162,7 @@ rows and peak memory, with the memory the run holds now. All of it comes from th
 them. **Stop it** stops the run as Ctrl-C would, and its run.json says stopped. A run that goes on all the same
 is asked again, and ended after 20 seconds. A run goes on if you stop the
 app, and the app follows a run that is going when it opens, whether an earlier app or a shell started it. On the
-right are the project's saved runs, as `choicegraph runs` lists them.
+right are the project's saved runs, as `choicegraph list` lists them.
 
 ## Results
 

@@ -362,8 +362,8 @@ def test_a_chunk_with_a_kept_chooser_is_computed_with_terms_and_the_choices_do_n
 
     def run(reasons):
         binds.clear()
-        cg = choicegraph.open(tmp_path, **{"save.reasons": reasons})
-        cg.run("travel")
+        cg = choicegraph.open(tmp_path, options={"save.reasons": reasons})
+        cg.run_package("travel")
         return cg, list(binds)
 
     everyone, with_terms = run("all")

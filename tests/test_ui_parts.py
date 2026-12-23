@@ -100,8 +100,8 @@ def test_a_column_answers_with_the_step_that_writes_it_or_its_formula(ws):
     for s in ws.steps()["steps"]:
         names |= (ws.step(s["id"]).get("model") or {"names": {}})["names"]
     assert all(n["says"] or n["parts"] for n in names.values())  # every name that can be clicked has an answer
-    assert names["travel.logsum"]["kind"] == "measure" and names["travel.logsum"]["steps"] == ["travel:accessibility"]
-    assert names["chooser.period"]["rows"] == ["travel:make_tours"] and not names["chooser.period"]["steps"]
+    assert names["travel.logsum"]["kind"] == "measure" and names["travel.logsum"]["steps"] == ["travel.accessibility"]
+    assert names["chooser.period"]["rows"] == ["travel.make_tours"] and not names["chooser.period"]["steps"]
     assert "".join(t["text"] for t in names["hh.income_k"]["formula"]) == "clip(income / 1000, 10, 250)"
 
 

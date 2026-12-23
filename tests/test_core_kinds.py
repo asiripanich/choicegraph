@@ -87,8 +87,8 @@ def project(tmp_path, monkeypatch):
 
 def test_kind_runs_the_projects_spec(project):
     proj, _ = project
-    cg = choicegraph.open(proj, households=300)
-    cg.run("travel")
+    cg = choicegraph.open(proj, options={"households": 300})
+    cg.run_package("travel")
     import fakeext_kinds
 
     assert fakeext_kinds.CALLS == [{"sample": 30}]
@@ -112,7 +112,7 @@ def test_kind_names_and_options_are_checked(project):
         extensions.find_kind("other.plain")
     pkg.write_text(pkg.read_text().replace("    kind: fakeext.plain\n", ""))
     with pytest.raises(SpecError, match="name the kind"):
-        choicegraph.open(proj, households=50)
+        choicegraph.open(proj, options={"households": 50})
 
 
 def test_kind_can_write_columns_instead_of_choosing(project):
@@ -127,8 +127,8 @@ def test_kind_can_write_columns_instead_of_choosing(project):
     node = next(n for n in g.nodes.values() if n.label == "flag")
     assert "works out tours columns; nothing is chosen" in node.detail
     assert any(e.kind == "writes" and e.src == node.id and e.label == "even" for e in g.edges)
-    cg = choicegraph.open(proj, households=300)
-    assert all(r.model != "flag" for r in cg.run("travel"))
+    cg = choicegraph.open(proj, options={"households": 300})
+    assert all(r.model != "flag" for r in cg.run_package("travel"))
     assert cg.log.frame.filter(pl.col("model") == "flag").height == 0
     tours = cg.view("tours")
     assert tours["even"].to_list() == (tours["tour_id"] % 2 == 0).to_list()
@@ -172,7 +172,7 @@ def test_settings_a_kind_does_not_take_are_a_lint_problem_and_stop_the_step(proj
 def test_a_kind_that_fails_is_an_error_when_keys_are_numbered(project):
     proj, pkg = project
     pkg.write_text(pkg.read_text().replace("fakeext.plain", "fakeext.broken"))
-    cg = choicegraph.open(proj, households=50)
+    cg = choicegraph.open(proj, options={"households": 50})
     step = next(st for st in cg.declarations.packages["travel"].steps if st.options.get("kind") == "fakeext.broken")
     with pytest.raises(SpecError, match="writes.. of kind 'plain' failed: KeyError"):
         step.adds(cg.declarations)

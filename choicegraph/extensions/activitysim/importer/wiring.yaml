@@ -288,8 +288,8 @@ models:
         num_inbound_stops: count(trips, not outbound) - 1
         last_outbound_stop: sum(trips, where(outbound and trip_num == trip_count, origin, 0))
         first_inbound_stop: sum(trips, where(not outbound and trip_num == 1, destination, 0))
-        outbound_duration: max(leg_schedule.outbound_duration, 0)   # trip_departure_choice reads the tour's legs
-        inbound_duration: max(leg_schedule.inbound_duration, 0)
+        outbound_duration: where(isnull(leg_schedule.outbound_duration), 0, leg_schedule.outbound_duration)   # trip_departure_choice reads the tour's legs
+        inbound_duration: where(isnull(leg_schedule.inbound_duration), 0, leg_schedule.inbound_duration)
     spec:
       filter: chooser.num_outbound_stops + chooser.num_inbound_stops > 0
       alternatives_from: schedule_alts

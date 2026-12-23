@@ -48,7 +48,7 @@ export function hourName(h) {
 }
 
 export const stageName = (s) => { const t = (s || "steps").replace(/_/g, " "); return t[0].toUpperCase() + t.slice(1); };
-export const labelOf = (id) => id.slice(id.indexOf(":") + 1);
+export const labelOf = (id) => id.slice(id.indexOf(".") + 1);
 export const plural = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 // a long name may break after an underscore
 export const soft = (s) => String(s).replace(/([_.])/g, "$1\u200b");

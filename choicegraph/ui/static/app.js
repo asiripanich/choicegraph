@@ -30,6 +30,7 @@ function App() {
   const [error, setError] = useState(null);
   const [notice, setNotice] = useState(null);
   const [signature, setSignature] = useState(null);
+  const [reads, setReads] = useState(0);  // the times the project was read: the open step is read again with it
   const [screen, showScreen] = useState("models");
   const [saving, setSaving] = useState(0);  // the edits on their way to the files
   const later = useRef(null);
@@ -43,6 +44,7 @@ function App() {
       setOrder(o);
       setChanges(c.changes);
       setSignature(p.signature);
+      setReads((n) => n + 1);  // not the signature: an edit soon reverted leaves that as it was
       setError(null);
     } catch (e) {
       setError(String(e.message || e));
@@ -69,7 +71,7 @@ function App() {
     api(q).then((s) => { if (!stop) setStep((old) => s.unread && old && !old.error ? old : s); },
       (e) => { if (!stop) setStep({ error: String(e.message || e) }); });
     return () => { stop = true; };
-  }, [where.id, where.file, signature]);
+  }, [where.id, where.file, reads]);
   useEffect(() => {  // the files are the truth: when one changes, read again
     const timer = setInterval(async () => {
       try {

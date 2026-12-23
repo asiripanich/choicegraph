@@ -9,9 +9,10 @@ project.yaml's `skims:` names one skim store (a run is one year, so there is one
 With zones at two levels (docs/two-zone.md), store: holds the skims between large zones
 and small_zones: the folder with the small zones and the skims between pairs of them.
 
-Files are looked up in the project's inputs/ folder, or in the one that `inputs:` in local.yaml or --inputs
-names. Stores are there too, unless `skims:` in local.yaml or --skims names another folder for them (a
-fast disk). The store is opened once, when a model first needs it, and never edited.
+Files are looked up in the project's inputs/ folder, or in the one that `inputs_dir:` in local.yaml or --inputs-dir
+names. Stores are there too, unless `skims_dir:` in local.yaml or --skims-dir names another folder for them (a
+fast disk). The store is opened once, when a model first needs it, and never edited. A run that starts
+after its OMX files have changed converts them again.
 
 An input adapter can still give skims it builds in memory with `world.use_skims(skims)`;
 these sit in the same catalog.
@@ -26,6 +27,7 @@ final one and the one before it).
 from __future__ import annotations
 
 import shutil
+import warnings
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import cast
@@ -49,19 +51,37 @@ class SkimSource:
 
     def open(self) -> Skims:
         if self.skims is None:
-            from ..skimstore import SkimStore, convert_omx
+            from ..skimstore import SkimStore, make_store
 
             assert self.store is not None
-            if not (self.store / "manifest.json").exists():
+            if not self.built():
                 if not self.omx:
                     raise DataError(f"skims: {self.store} is not a skim store (no manifest.json) and names no omx:")
-                convert_omx([str(p) for p in self.omx], self.store)
+                make_store(self.store, self.omx)
             self.skims = SkimStore(self.store)
             if self.small_zones is not None:
                 from ..twozone import SmallZones, TwoZoneSkims
 
                 self.skims = TwoZoneSkims(self.skims, SmallZones.open(self.small_zones))
         return self.skims
+
+    def built(self) -> bool:
+        return self.store is not None and (self.store / "manifest.json").exists()
+
+    def refresh(self) -> None:
+        """Convert the omx files again if they are not those the store was made from. For the start of a run: later
+        on, and in a saved run, the store is read as it is."""
+        if self.store is None or self.skims is not None or not self.omx:
+            return
+        from ..skimstore import make_store, omx_changed
+
+        if omx_changed(self.store, self.omx):
+            files = ", ".join(str(p) for p in self.omx)
+            warnings.warn(
+                f"skims: {files} changed after the skim store {self.store} was made from it, so it is converted again",
+                stacklevel=2,
+            )
+            make_store(self.store, self.omx, again=True)
 
     def describe(self) -> tuple[str, str | None]:
         """(store, digest) for the choice log; in-memory skims have no digest."""
@@ -105,16 +125,24 @@ class SkimCatalog:
         """The store folder the entry names, whether or not it is built yet."""
         return [self._source.store] if self._source is not None and self._source.store is not None else []
 
+    def refresh(self) -> None:
+        """Convert the store's omx files again if they changed since it was made (`SkimSource.refresh`)."""
+        if self._source is not None:
+            self._source.refresh()
+
     def build_stores(self) -> None:
-        """Convert the omx files of the store if it is not built yet, as the first model that reads its
-        skims would; a store with nothing to convert from is left alone (opening it says so)."""
+        """Make the store ready for a run: convert its omx files if it is not built yet, as the first model that
+        reads its skims would, or if they changed since; a store with nothing to convert from is left alone
+        (opening it says so)."""
         source = self._source
-        if (
-            source is not None
-            and source.store is not None
-            and (source.omx or (source.store / "manifest.json").exists())
-        ):
+        if source is not None and source.store is not None and (source.omx or source.built()):
+            source.refresh()
             source.open()
+
+    def digest(self) -> str | None:
+        """The digest of the store, read from its manifest without opening it. None when it is not built yet, and
+        for skims held in memory."""
+        return self._source.describe()[1] if self._source is not None and self._source.built() else None
 
     def copy(self) -> SkimCatalog:
         out = SkimCatalog()
@@ -259,12 +287,12 @@ def _entry(entry, where: str) -> Entry:
 
 
 def inputs_folder(root: Path, options: dict) -> Path:
-    """The folder of the project's input files: --inputs, else local.yaml's inputs:, else inputs/ in the project."""
+    """The folder of the project's input files: --inputs-dir, else local.yaml's inputs_dir:, else inputs/ in the project."""
     return Path(root) / Path(str(options.get(INPUTS_OPTION) or "inputs")).expanduser()
 
 
 def skims_folder(root: Path, options: dict) -> Path:
-    """The folder the skim stores are in: --skims, else local.yaml's skims:, else the inputs folder."""
+    """The folder the skim stores are in: --skims-dir, else local.yaml's skims_dir:, else the inputs folder."""
     named = options.get(SKIMS_OPTION)
     return Path(root) / Path(str(named)).expanduser() if named else inputs_folder(root, options)
 

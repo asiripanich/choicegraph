@@ -11,7 +11,7 @@ from choicegraph.ui.model import read_rows
 from choicegraph.ui.workspace import Workspace
 from citydata import copy_city
 
-STEP = "travel:tour_mode"
+STEP = "travel.tour_mode"
 CSV = "packages/travel/models/tour_mode.csv"
 SPEC = "packages/travel/models/tour_mode.yaml"
 
@@ -141,13 +141,14 @@ def test_edits_sent_at_once_are_all_kept(ws):
     assert [got[r["key"]] for r in rows] == [f"{k}.5" for k in range(len(rows))]
 
 
-def test_a_file_that_is_not_yaml_is_named_with_its_line_and_the_project_reads_again_once_it_is(ws):
+@pytest.mark.parametrize("wrong, why", [("oops: [1,\n", ""), ("model: tour_mode\n", "'model' is written twice")])
+def test_a_file_that_is_not_yaml_is_named_with_its_line_and_the_project_reads_again_once_it_is(ws, wrong, why):
     path = ws.root / SPEC
     text = path.read_text()
-    path.write_text(text + "oops: [1,\n")
+    path.write_text(text + wrong)
     time.sleep(0.01)
     said = ws.project()["error"]
-    assert said.startswith(SPEC + ":")
+    assert said.startswith(SPEC + ":") and why in said
     got = ws.step(STEP)
     assert got["error"] == said and got["unread"]
     path.write_text(text)

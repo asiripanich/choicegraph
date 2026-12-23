@@ -40,7 +40,7 @@ MAX_PNUM = 100  # ActivitySim's MAX_PARTICIPANT_PNUM
 
 def participation(step, model, compiled):
     where = f"{model.name} (kind activitysim.participation)"
-    opts = step.step.options.get("with") or {}
+    opts = step.options
     if model.choosers != TABLE:
         raise SpecError(f"{where}: the spec's unit is {TABLE}, the candidates this kind makes")
     if step.mode != "micro":

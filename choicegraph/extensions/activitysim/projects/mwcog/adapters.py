@@ -5,13 +5,13 @@ import polars as pl
 from choicegraph.core.inputs import input_file, read_input
 
 
-def add_workplaces(world, table, workplaces, inputs):
+def add_workplaces(world, table, workplaces, inputs_dir):
     """The persons with workplace_zone_id and workplace_location_logsum from the `workplaces` file
     (person_id, workplace_zone_id, workplace_location_logsum; -1 for no work place), until
     workplace location is ported. With no file those columns start empty."""
     if not workplaces:
         return table
-    work = read_input(input_file(inputs / workplaces))
+    work = read_input(input_file(inputs_dir / workplaces))
     work = work.select("person_id", "workplace_zone_id", "workplace_location_logsum")
     work = work.with_columns(
         workplace_zone_id=pl.when(pl.col("workplace_zone_id") >= 0).then(pl.col("workplace_zone_id"))

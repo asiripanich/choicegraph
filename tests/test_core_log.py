@@ -7,6 +7,7 @@ import pytest
 from choicegraph.core.decl import Declarations, load_package
 from choicegraph.core.log import ChoiceLog
 from choicegraph.core.store import World
+from choicegraph.spec import SpecError
 
 
 @pytest.fixture
@@ -139,7 +140,7 @@ def _tours(log, model, reasons=None):
 def test_explain_tells_a_model_without_reasons_from_reasons_not_kept(world, tmp_path):
     none_kept = pl.DataFrame(schema={"key": pl.Int64, "option": pl.Int64, "term": pl.String, "value": pl.Float64})
     log = ChoiceLog(world)
-    log.stream_to(tmp_path / "log")
+    log._stream_to(tmp_path / "log")
     _tours(log, "cdap")
     _tours(log, "mode")  # a step that gave no reasons does not make it a model without them
     _tours(log, "mode", reasons=none_kept)
@@ -207,7 +208,7 @@ def test_fractional_rows_carry_weight_times_probability(world):
 def test_save_and_load(world, tmp_path):
     log = ChoiceLog(world)
     _modes(log)
-    log.save(tmp_path / "log")
+    log._save(tmp_path / "log")
     again = ChoiceLog.load(tmp_path / "log")
     assert again.frame.equals(log.frame)
     assert again.reasons.equals(log.reasons)
@@ -273,7 +274,7 @@ def test_household_filter_follows_links_to_persons_and_tours(family):
 def test_household_filter_needs_choosers_that_link_to_households(family):
     with pytest.raises(ValueError, match="firm_location: its choosers \\(firms\\) do not link to households"):
         family.where(model="firm_location", household=1)
-    with pytest.raises(KeyError, match="such as household"):
+    with pytest.raises(SpecError, match="such as household"):
         family.where(model="move", parcel=1)
 
 

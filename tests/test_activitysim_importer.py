@@ -1,10 +1,14 @@
 """The ActivitySim importer: an ActivitySim spec CSV becomes one list of terms and
 a coefficient CSV with a column per alternative."""
 
+import ast
+
 import polars as pl
 import pytest
 
+from choicegraph.data import DataContext
 from choicegraph.engine import compile_model
+from choicegraph.no_alternative import BlankUtilities
 from choicegraph.spec import parse_spec
 from choicegraph.extensions.activitysim.importer import segments as asim_segments
 from choicegraph.extensions.activitysim.importer import spec as imp
@@ -116,8 +120,6 @@ def test_a_coefficient_that_is_unavailable_in_some_segments_becomes_availability
 
 # ---------------------------------------------------------------- fixed-period skims and numpy values
 def _t(text, **flags):
-    import ast
-
     return ast.unparse(imp.translate(text, {}, {}, {}, "chooser", flags or None))
 
 
@@ -178,8 +180,6 @@ def test_a_row_with_no_coefficient_in_any_column_is_no_term_and_is_not_translate
 
 def test_pandas_eval_reads_and_not_as_a_condition():
     """cdap_fixed_relative_proportions.csv of SEMCOG has `ptype == 1 & not work_from_home`, which pandas' eval accepts."""
-    import ast
-
     tree = imp.translate("ptype == 1 & not work_from_home", {}, {}, {})
     assert ast.unparse(tree) == "chooser.ptype == 1 and (not chooser.work_from_home)"
 
@@ -199,25 +199,19 @@ def test_a_number_coefficient_is_a_coefficient_of_its_own_when_segments_merge(tm
 
 
 def test_isna_and_notna_are_isnull():
-    import ast
-
     assert ast.unparse(imp.translate("df.parking_hourly.isna()", {}, {}, {})) == "isnull(chooser.parking_hourly)"
     assert ast.unparse(imp.translate("df.parking_hourly.notna()", {}, {}, {})) == "not isnull(chooser.parking_hourly)"
 
 
 def test_pandas_eval_precedence_joins_whole_comparisons():
     """Without @ a row is pandas.eval's: `ptype == 1 & x` is `(ptype == 1) & x`, not `ptype == (1 and x)`."""
-    import ast
-
     tree = imp.translate("ptype == 1 & work_from_home", {}, {}, {})
     assert ast.unparse(tree) == "chooser.ptype == 1 and chooser.work_from_home"
-    tree = imp.translate("@df.ptype == 1 & df.work_from_home", {}, {}, {})  # an @ row keeps Python's precedence
-    assert ast.unparse(tree) != "chooser.ptype == 1 and chooser.work_from_home"
+    with pytest.raises(imp.ImportError_, match="work on their bits"):  # an @ row keeps Python's: 1 & x comes first
+        imp.translate("@df.ptype == 1 & df.work_from_home", {}, {}, {})
 
 
 def test_df_get_reads_the_column_or_gives_the_default():
-    import ast
-
     tree = imp.translate("@df.get('umich_worker', default=0)", {}, {}, {}, flags={"has:umich_worker": True})
     assert ast.unparse(tree) == "chooser.umich_worker"
     assert ast.unparse(imp.translate("@df.get('umich_worker', default=0)", {}, {}, {})) == "0"
@@ -227,3 +221,87 @@ def test_a_preprocessor_identity_row_is_not_a_column(tmp_path):
     (tmp_path / "p.csv").write_text("Description,Target,Expression\nsame,ptype,df.ptype\nnew,old,df.age >= 65\n")
     derived, skipped = imp.import_preprocessor(tmp_path / "p.csv", constants={})
     assert "ptype" not in derived and "old" in derived and skipped == []
+
+
+TABLE = {  # chooser columns, blanks as None
+    "id": [1, 2, 3, 4],
+    "age": [4, 17, 34, 65],
+    "income": [12999.0, 55500.0, -4500.0, 99999.0],
+    "cars": [0, 1, 2, 3],
+    "workers": [0, 1, 1, 2],
+    "dist": [None, 2.7, 10.0, 0.4],
+    "county": [1, 2, 7, 3],
+}
+
+
+@pytest.mark.parametrize(
+    "asim, pandas",
+    [  # what each expression is in pandas 2.2
+        ("df.dist.fillna(0)", [0, 2.7, 10, 0.4]),
+        ("df.dist.fillna(df.age)", [4, 2.7, 10, 0.4]),
+        ("(df.income / 10000).astype(int)", [1, 5, 0, 9]),
+        ("np.int32(df.income / -1000)", [-12, -55, 4, -99]),
+        ("(df.income / 10000).astype('float32') * 0 + 1", [1, 1, 1, 1]),
+        ("df.cars.astype(bool) * 1.0", [0, 1, 1, 1]),
+        ("(df.cars > 1).astype(int) + 1", [1, 1, 2, 2]),
+        ("(df.cars > 0) + (df.age > 5)", [0, 1, 1, 1]),  # flags add up to a flag
+        ("(df.age > 5) & (df.cars + df.workers)", [0, 0, 1, 1]),  # the lowest bit
+        ("(df.age > 5) & 2", [0, 0, 0, 0]),
+        ("(df.age > 5) | 2", [1, 1, 1, 1]),
+        ("df.age.between(17, 34)", [0, 1, 1, 0]),
+        ("df.age.between(left=17, right=34, inclusive='left')", [0, 1, 0, 0]),
+        ("df.age.between(17, 34, 'neither')", [0, 0, 0, 0]),
+        ("pd.cut(df.age, bins=[0, 17, 34, 99], labels=[1, 2, 3]).astype(int)", [1, 1, 2, 3]),
+        ("pd.cut(df.age, bins=[0, 17, 34, 99], labels=[1, 2, 3], right=False).astype(int)", [1, 2, 3, 3]),
+        ("df.county.map(FARE).fillna(-1)", [1.5, 2.5, -1, 3.5]),
+        ("np.fmin(df.dist, 5)", [5, 2.7, 5, 0.4]),
+        ("df.cars * 2", [0, 2, 4, 6]),  # the column, not the constant of the same name
+    ],
+)
+def test_an_expression_is_worth_what_it_is_in_pandas(asim, pandas):
+    assert _values(asim) == pytest.approx(pandas)
+
+
+def test_a_key_that_a_map_does_not_have_stops_the_run():
+    with pytest.raises(BlankUtilities, match=r"e.g. ids \[3\]"):  # county 7
+        _values("df.county.map(FARE)")
+
+
+def _values(asim: str) -> list[float]:
+    """An @ row's value for each row of TABLE, as the engine works out what the import makes of it."""
+    tree = imp.translate("@" + asim, {"cars": 40, "FARE": {1: 1.5, 2: 2.5, 3: 3.5}}, {}, {})
+    spec = {"model": "m", "unit": "rows", "alternatives": ["a", "b"], "utilities": [f"p.one * ({ast.unparse(tree)})"]}
+    model = compile_model(parse_spec(spec), {"one": 1.0})
+    ctx = DataContext({"rows": pl.DataFrame(TABLE)}, {"rows": "id"}, {}, None, None)
+    return model.bind(ctx).utilities()[:, 0].tolist()
+
+
+@pytest.mark.parametrize(
+    "asim",
+    [
+        "df.cars & 1",  # a column of numbers or of flags: the import cannot tell
+        "(df.cars + 1) | (df.workers + 1)",
+        "df.age.astype(str)",
+        "df.dist.fillna(method='ffill')",
+        "df.age.between(17, right=34, inclusive='some')",
+        "pd.cut(df.age, bins=[0, 9], labels=[1], precision=2)",
+        "df.cars ^ 1",
+    ],
+)
+def test_an_expression_that_would_change_its_meaning_is_refused(asim):
+    with pytest.raises(imp.ImportError_):
+        _t("@" + asim)
+
+
+def test_a_row_reads_a_column_as_it_was_when_the_row_ran(tmp_path):
+    rows = "Description,Target,Expression\n,x,df.age * 2\n,y,x + 1\n,x,df.age * 100\n"
+    (tmp_path / "p.csv").write_text(rows)
+    derived, _ = imp.import_preprocessor(tmp_path / "p.csv", constants={})
+    assert derived == {"y": "chooser.age * 2 + 1", "x": "chooser.age * 100"}
+
+
+def test_the_coefficient_of_the_top_nest_is_reported(tmp_path):
+    nests = {"name": "root", "coefficient": 0.5, "alternatives": ["car", "bus", "walk"]}
+    got = _import(tmp_path, nests=nests)
+    assert [(label, expr) for label, expr, _ in got.skipped] == [("NESTS", "root: 0.5")]
+    assert _import(tmp_path, nests={**nests, "coefficient": 1.0}).skipped == []

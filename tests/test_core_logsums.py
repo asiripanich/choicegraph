@@ -42,10 +42,10 @@ def project(tmp_path, spec=DEST):
 
 
 def test_destination_reads_the_mode_logsum_of_each_zone(tmp_path):
-    cg = choicegraph.open(project(tmp_path), households=150)
-    cg.run("travel")
+    cg = choicegraph.open(project(tmp_path), options={"households": 150})
+    cg.run_package("travel")
     steps = {m.name: s for _, s, m in cg.models()}
-    _, mode = cg.compiled(steps["tour_mode"])
+    _, mode = cg._compiled(steps["tour_mode"])
     snap = cg.world.snapshot()
     tours = cg.view("tours").sort("tour_id")
     zones = snap.table("zones")["zone_id"].to_list()
@@ -72,22 +72,22 @@ def test_lint_and_errors(tmp_path):
     no_entry = DEST.replace("logsums: {tour_mode: tour_mode.yaml}\n", "")
     assert any("name its spec under logsums:" in p for p in describe(project(tmp_path / "a", no_entry)).problems)
     with pytest.raises(SpecError, match="name its spec under logsums:"):
-        choicegraph.open(project(tmp_path / "b", no_entry), households=20).run("travel")
+        choicegraph.open(project(tmp_path / "b", no_entry), options={"households": 20}).run_package("travel")
     unread = DEST.replace("{tour_mode: tour_mode.yaml}", "{tour_mode: tour_mode.yaml, walk: tour_mode.yaml}")
     problems = describe(project(tmp_path / "c", unread)).problems  # one spec may serve two logsums
     assert any("logsums: names walk, but no utility reads logsum.walk" in p for p in problems)
     with pytest.raises(SpecError, match="expected model name: spec file"):
-        choicegraph.open(project(tmp_path / "d", DEST.replace("tour_mode.yaml}", "tour_mode.csv}")), households=20).run(
-            "travel"
-        )
+        choicegraph.open(
+            project(tmp_path / "d", DEST.replace("tour_mode.yaml}", "tour_mode.csv}")), options={"households": 20}
+        ).run_package("travel")
 
 
 def test_logsum_inputs_can_fix_a_column_the_submodel_reads(tmp_path):
     spec = DEST + "logsum_inputs:\n  tour_mode: {period: IP}\n"
-    cg = choicegraph.open(project(tmp_path, spec), households=150)
-    cg.run("travel")
+    cg = choicegraph.open(project(tmp_path, spec), options={"households": 150})
+    cg.run_package("travel")
     steps = {m.name: s for _, s, m in cg.models()}
-    _, mode = cg.compiled(steps["tour_mode"])
+    _, mode = cg._compiled(steps["tour_mode"])
     snap = cg.world.snapshot()
     tours = cg.view("tours").sort("tour_id")
     assert set(tours["period"].unique()) != {"IP"}  # the tours keep their own periods
@@ -120,8 +120,8 @@ def test_logsum_inputs_with_a_sample_reads_each_drawn_zone(tmp_path):
     ):
         proj = project(tmp_path / name, spec)
         (proj / "packages" / "travel" / "models" / "dest_sample.yaml").write_text(sample)
-        cg = choicegraph.open(proj, households=150)
-        cg.run("travel")
+        cg = choicegraph.open(proj, options={"households": 150})
+        cg.run_package("travel")
         frames.append(cg.log.frame.filter(pl.col("model") == "tour_destination").sort("key"))
     # setting the destination to each drawn zone is what the logsum does anyway
     assert frames[0].select("key", "option", "logsum").equals(frames[1].select("key", "option", "logsum"))

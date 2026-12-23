@@ -146,12 +146,12 @@ def test_a_link_needs_a_row_for_its_source(world):
 
 
 def test_restore_brings_back_rows_and_links(world):
-    before = world.checkpoint()
+    before = world._checkpoint()
     world.link("firms.building", [1], [3])
     world.link("firms.sites", [1], [2])
     world.update("zones", pl.DataFrame({"zone_id": [1], "rent": [99.0]}))
     world.remove("buildings", [2])
-    world.restore(before)
+    world._restore(before)
     assert world.snapshot().table("firms").sort("firm_id")["building"].to_list() == [1, 3]
     assert world.snapshot().links("firms.sites").height == 0
     assert world.snapshot().raw("buildings")["bldg_id"].to_list() == [1, 2, 3]
@@ -247,7 +247,7 @@ def _recomputed(world, name):
 
 
 def test_kept_derived_columns_are_worked_out_again_when_what_they_read_changes(world):
-    before = world.checkpoint()
+    before = world._checkpoint()
     rent = lambda r: pl.DataFrame({"zone_id": [1], "rent": [r]})
     writes = [
         lambda: world.update("zones", rent(12.0)),  # through a link
@@ -258,9 +258,9 @@ def test_kept_derived_columns_are_worked_out_again_when_what_they_read_changes(w
         lambda: world.add("firms", pl.DataFrame({"firm_id": [3], "employees": [1.0]})),
         lambda: world.remove("firms", [2]),
         lambda: world.remove("buildings", [3]),  # a target: the links to it go null
-        lambda: world.restore(before),
+        lambda: world._restore(before),
         lambda: world.update("zones", rent(99.0)),
-        lambda: world.restore(before),  # the same writes were counted before this restore
+        lambda: world._restore(before),  # the same writes were counted before this restore
         lambda: world.update("zones", rent(7.0)),
     ]
     for i, write in enumerate(writes):
@@ -294,7 +294,7 @@ def test_a_write_keeps_the_derived_columns_that_do_not_read_it(world):
 
 # ===================================================================== a copy-free view
 def _buffer(s: pl.Series) -> int:
-    return s.to_arrow(compat_level=pl.CompatLevel.newest()).buffers()[1].address
+    return s.to_numpy(allow_copy=False).ctypes.data
 
 
 def test_a_view_of_a_table_shares_the_stored_columns(world):
@@ -329,6 +329,6 @@ def test_stored_tables_stay_one_chunk_through_every_kind_of_write(world):
 def test_a_table_view_has_one_column_order_whatever_the_cache_held(world):
     order = world.snapshot().table("buildings").columns
     assert order == ["bldg_id", "floorspace", "zone", "zone_rent", "big"]
-    world.keep_derived([("buildings", "big")])  # drops zone_rent from the cache
+    world._keep_derived([("buildings", "big")])  # drops zone_rent from the cache
     world.update("buildings", pl.DataFrame({"bldg_id": [1], "floorspace": [70.0]}))
     assert world.snapshot().table("buildings").columns == order

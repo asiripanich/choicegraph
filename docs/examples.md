@@ -104,7 +104,7 @@ $ B=https://raw.githubusercontent.com/ActivitySim/activitysim/main/activitysim/e
 $ curl -fsSLO $B/land_use.csv && curl -fsSLO $B/households.csv && curl -fsSLO $B/persons.csv && curl -fsSLO $B/skims.omx
 $ cd -
 $ uv run choicegraph lint examples/own_code
-$ uv run choicegraph run examples/own_code --inputs /tmp/asim_data --sample 500 --out runs/own
+$ uv run choicegraph run examples/own_code --inputs-dir /tmp/asim_data --sample 500 --out runs/own
 ```
 
 `lint` needs no data: it prints the run order and what each step touches.

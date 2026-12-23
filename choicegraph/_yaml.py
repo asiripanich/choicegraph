@@ -12,7 +12,39 @@ from typing import Any
 import yaml
 
 NOT_YAML = "not valid YAML:"
-_Loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+
+
+class _Loader(getattr(yaml, "CSafeLoader", yaml.SafeLoader)):  # type: ignore[misc]
+    """A safe loader that refuses a mapping with the same key twice. PyYAML keeps the last one without a word."""
+
+    def get_single_data(self):
+        node = self.get_single_node()
+        if node is None:
+            return None
+        _refuse_repeated(node)  # before `<<` is filled in, which may bring in a key that the mapping sets itself
+        return self.construct_document(node)
+
+
+def _refuse_repeated(root: yaml.Node) -> None:
+    left, seen = [root], set()
+    while left:
+        node = left.pop()
+        if id(node) in seen or isinstance(node, yaml.ScalarNode):  # an alias is the node of its anchor
+            continue
+        seen.add(id(node))
+        if isinstance(node, yaml.SequenceNode):
+            left += node.value
+            continue
+        first: dict[str, int] = {}
+        for key, value in node.value:
+            left.append(value)
+            if not isinstance(key, yaml.ScalarNode):
+                continue
+            if key.value in first:
+                said = f"the key {key.value!r} is written twice, first on line {first[key.value]}"
+                raise yaml.constructor.ConstructorError(None, None, said, key.start_mark)
+            first[key.value] = key.start_mark.line + 1
+
 
 # models/<step>.yaml holds a step's settings as top-level keys beside its spec's: no spec uses these names
 STEP_KEYS = (
@@ -50,7 +82,7 @@ SOLVE_KEYS = (
 
 
 def load_yaml(text: str) -> Any:
-    """yaml.safe_load(text), with the C parser when it is there."""
+    """yaml.safe_load(text), with the C parser when it is there. A key written twice is an error."""
     return yaml.load(text, Loader=_Loader)  # noqa: S506 - a safe loader, C or Python
 
 

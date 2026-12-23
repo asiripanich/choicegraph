@@ -144,14 +144,14 @@ th = threading.Thread(target=sampler, daemon=True)
 th.start()
 
 args.out.mkdir(parents=True, exist_ok=True)
-options = {"inputs": args.data, "skims": args.skims}
+options = {"inputs_dir": args.data, "skims_dir": args.skims}
 if args.households != "all":
     options["sample"] = args.households
 for o in args.option:
     k, v = o.split("=", 1)
     options[k] = v
 project = measure.make_project(args.project, args.out / "run", options)
-project.log.stream_to(tempfile.mkdtemp(prefix="cg-log-"))
+project.log._stream_to(tempfile.mkdtemp(prefix="cg-log-"))
 rows = []
 original = project._run_logged
 

@@ -1,7 +1,7 @@
 // The Run screen, which starts `choicegraph run` and follows it, and the Results screen, which opens a saved run or puts
 // two side by side.
 import { html, useEffect, useRef, useState } from "./vendor/preact-htm.js";
-import { api, stageName } from "./common.js";
+import { api, labelOf, stageName } from "./common.js";
 
 // ---------------------------------------------------------------------- the Run screen
 // It starts `choicegraph run` (the command is shown) and follows the run's progress.jsonl: one row per step.
@@ -59,8 +59,8 @@ export function RunScreen({ project, order, open }) {
           <label>Workers <input class="mono" value=${form.workers} placeholder="default" onInput=${set("workers")} title="a number, or auto" /></label>
         </div>
         <p class="mut">Runs <span class="mono">${cmd}</span>, the same as from a shell. It saves to <span class="mono">runs/${name}</span>${replaces && !(going && active.name === name) ? html`, <strong>replacing the run saved there</strong>` : ""}.</p>
-        ${asking && asking === name && replaces ? html`<div class="notice" role="alert"><span>This deletes the results saved in${" "}
-          <span class="mono">runs/${name}</span>. To keep them, give the new run another name, such as <span class="mono">${data.free_name}</span>.</span>
+        ${asking && asking === name && replaces ? html`<div class="notice" role="alert"><span>The results saved in${" "}
+          <span class="mono">runs/${name}</span> are deleted once the new run finishes. To keep them, give the new run another name, such as <span class="mono">${data.free_name}</span>.</span>
           <button class="btn" onClick=${() => setAsking(null)}>Keep them</button></div>` : null}
         ${problems.length ? html`<div class="fit bad">Lint found ${problems.length} problem${problems.length === 1 ? "" : "s"}, so a run would stop before it starts. Fix ${problems.length === 1 ? "it" : "them"} on the Models screen first.</div>` : null}
         ${error ? html`<div class="notice" role="alert"><span>${error}</span><button class="btn" onClick=${() => setError(null)}>Close</button></div>` : null}
@@ -79,7 +79,7 @@ export function RunScreen({ project, order, open }) {
           r.peak_gb != null && `${r.peak_gb} GB peak`, r.mb != null && `${r.mb} MB`].filter(Boolean).join(" · ")}</div>
         ${r.message ? html`<div class="mut sm">${r.message}</div>` : null}
       </li>`)}</ul>` : html`<p class="mut">No saved runs yet.</p>`}
-      <p class="mut">These are the folders under <span class="mono">runs/</span>, as <span class="mono">choicegraph runs</span> lists them. Open one on the Results screen, or compare two.</p>
+      <p class="mut">These are the folders under <span class="mono">runs/</span>, as <span class="mono">choicegraph list</span> lists them. Open one on the Results screen, or compare two.</p>
     </aside>
   </div>`;
 }
@@ -179,11 +179,13 @@ export function ResultsScreen({ open }) {
   }, []);
   useEffect(() => {
     if (!pick.run) return;
+    let stop = false;  // a slow answer about the runs picked before must not replace this one
     setBusy(true);
     setError(null);
     const q = pick.other ? `compare?base=${encodeURIComponent(pick.run)}&scenario=${encodeURIComponent(pick.other)}${pick.anyway ? "&anyway=1" : ""}` : `run?name=${encodeURIComponent(pick.run)}`;
-    api(q).then((v) => { setView({ kind: pick.other ? "compare" : "run", ...v }); setBusy(false); },
-      (e) => { setError(String(e.message || e)); setView(null); setBusy(false); });
+    api(q).then((v) => { if (!stop) { setView({ kind: pick.other ? "compare" : "run", ...v }); setBusy(false); } },
+      (e) => { if (!stop) { setError(String(e.message || e)); setView(null); setBusy(false); } });
+    return () => { stop = true; };
   }, [pick.run, pick.other, pick.anyway]);
   const save = async () => {
     try { const v = await api("compare", { base: pick.run, scenario: pick.other, anyway: !!pick.anyway }); setView({ kind: "compare", ...v }); } catch (e) { setError(String(e.message || e)); }
@@ -232,7 +234,7 @@ function OneRun({ v, open }) {
       <h2>Since this run</h2>
       ${v.error ? html`<p class="error">${v.error}</p>` : v.stale.length || v.gone.length ? html`
         <p>Edits since this run make ${v.stale.length} step${v.stale.length === 1 ? "" : "s"} stale. A rerun recomputes ${v.stale.length === 1 ? "it" : "them"}.</p>
-        <ul class="links">${v.stale.map((s) => html`<li><button onClick=${() => open(`${s.package}:${s.step}`)}>${s.step}</button>
+        <ul class="links">${v.stale.map((s) => html`<li><button onClick=${() => open(s.step)}>${labelOf(s.step)}</button>
           <span class=${s.own ? "" : "mut"}> ${s.reason}</span></li>`)}
           ${v.gone.map((g) => html`<li class="mut">${g}: no longer in the project</li>`)}</ul>` :
         html`<div class="fit good">Nothing changed since: the files and settings of every step are as they were.</div>`}

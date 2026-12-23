@@ -36,7 +36,7 @@ _OTHER = "non_hh_veh"
 
 def allocation(step, model, compiled):
     where = f"{model.name} (kind activitysim.allocation)"
-    opts = {**_OPTS, **(step.step.options.get("with") or {})}
+    opts = {**_OPTS, **step.options}
     if step.mode != "micro":
         raise SpecError(f"{where}: each tour takes one vehicle per level, so it runs in micro mode only")
     names = list(model.alternative_names)

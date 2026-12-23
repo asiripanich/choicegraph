@@ -361,7 +361,7 @@ def check(model, options) -> None:
 def _options(step, model) -> dict:
     """The step's with:, already checked (`check`), with its types listed in the order their rows are made."""
     where = f"{model.name} (kind activitysim.generation)"
-    opts = step.step.options.get("with") or {}
+    opts = step.options
     if "slots" in opts:
         opts = {**opts, "types": _slot_types(opts)}
     decl = step.project.declarations

@@ -192,7 +192,7 @@ def skim(roads: Roads, cls: RoadClass, time: np.ndarray, sums: dict[str, np.ndar
 def assign_roads(step: StepContext) -> None:
     """Assign the matrices a loop summed and write the congested skims (see the module)."""
     where = f"{step.package.name}.{step.step.label}"
-    opts = step.step.options.get("with") or {}
+    opts = step.options
     _check(where, opts)
     os.environ.setdefault("AEQ_SHOW_PROGRESS", "FALSE")  # its progress bars would fill a run's output
     try:

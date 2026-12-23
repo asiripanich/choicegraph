@@ -134,7 +134,7 @@ def main() -> None:
     if problems:
         raise SystemExit("\n".join(problems))
     shutil.rmtree(work / "run", ignore_errors=True)
-    cg = choicegraph.open(proj, inputs=str(data), skims=str(work), sample=households, run_dir=work / "run")
+    cg = choicegraph.open(proj, inputs_dir=str(data), skims_dir=str(work), sample=households, run_dir=work / "run")
     catalog = cg.world.skim_catalog
     start = time.perf_counter()
     cg.simulate()

@@ -59,7 +59,7 @@ HOUSEHOLD = "_household"  # the made-up household a made-up row belongs to
 def accessibility(ctx) -> None:
     """Destination choice logsums of a made-up population in each origin zone, averaged
     onto the project's households (ActivitySim's disaggregate accessibility)."""
-    opts = ctx.step.options["with"]  # checked by the step's options (steps.py)
+    opts = ctx.options  # checked by the step's options (steps.py)
     where = f"{ctx.package.name}.{ctx.step.label}"
     decl = ctx.project.declarations
     link = decl.links.get(str(opts["origins"].get("link")))
@@ -71,7 +71,7 @@ def accessibility(ctx) -> None:
 
     zones = ctx.table(zone_entity)
     origins = _origins(ctx, zones, decl.entities[zone_entity].key, opts["origins"], where)
-    sandbox = ctx.project.sandbox()
+    sandbox = ctx.project._sandbox()
     _copy_zones(ctx, sandbox, zone_entity)
     owner = _proto_population(ctx, sandbox, opts["templates"], link, origins, where)
 
@@ -87,7 +87,7 @@ def accessibility(ctx) -> None:
         if step.label not in computed:
             computed[step.label] = sandbox.model(f"{step.package}.{step.label}", sample=size or "all").logsums()
         ls = computed[step.label]
-        chooser = sandbox.compiled(step)[0].choosers
+        chooser = sandbox._compiled(step)[0].choosers
         if chooser not in owner:
             raise SpecError(f"{where}: columns: {column}: {step.label} chooses for {chooser}, which has no template")
         ls = ls.join(owner[chooser].select("key", HOUSEHOLD), on="key", how="inner")

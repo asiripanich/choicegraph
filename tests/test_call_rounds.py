@@ -68,7 +68,7 @@ def test_the_runs_history_stands_when_the_coefficients_change(done):
     # filled when it computes utilities for tour 11, so tour 11 has no chance of an hour in the middle of tour 10
     t = pl.concat([done.log.choices("work_schedule")]).filter(pl.col("key") == 10)
     m = done.model("work_schedule").with_coefficients({"b_dur": -0.4})
-    alts = done.compiled(next(s for _, s, mm in done.models() if mm.name == "work_schedule"))[0].alternatives_table
+    alts = done._compiled(next(s for _, s, mm in done.models() if mm.name == "work_schedule"))[0].alternatives_table
     first = alts.with_row_index("i").filter(pl.col("i") == int(t["option"][0])).row(0, named=True)
     probs = m.probabilities().filter(pl.col("key") == 11).with_columns(i=pl.col("alternative").cast(pl.Int64))
     inside = alts.with_row_index("i").filter((pl.col("start") > first["start"]) & (pl.col("end") < first["end"]))["i"]

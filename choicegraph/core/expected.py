@@ -88,7 +88,7 @@ def solve(ctx, model, compiled, how: Solve, prepared=None) -> ChoiceResult:
     if model.nests:
         raise SpecError(f"{name}: the expected method needs a multinomial model; this one has nests")
     project = ctx.project
-    team = project.team
+    team = project._team
     prepared = ctx.prepare(model) if prepared is None else prepared
     held, zone_ids, supply = _hold(ctx, compiled, prepared)
     segments = tuple(sorted(set().union(*team.gather("shadow segments", set(supply)))))
@@ -270,7 +270,7 @@ def _saved(ctx, name: str, segments, zone_ids, supply: np.ndarray, *, scaled: bo
         return _of_method(before.shadow, f"{name}: the loop's iteration before")
     folder = ctx.project.options.get("shadow_prices")
     if not folder:
-        base = getattr(ctx.project, "warm_prices", None)
+        base = getattr(ctx.project, "_warm_prices", None)
         path = None if base is None else Path(base) / f"{name}.parquet"
         if path is None or not path.exists():
             return None

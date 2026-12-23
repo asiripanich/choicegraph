@@ -76,7 +76,7 @@ def files_of(ws: "Workspace", loaded: "_Loaded") -> dict[Path, list[str]]:
         if listed is not None:
             out[listed.resolve()] = [ORDER]
     for path, steps in out.items():
-        steps.sort(key=lambda sid: not path.stem.startswith(sid.partition(":")[2].rpartition(".")[2]))
+        steps.sort(key=lambda sid: not path.stem.startswith(sid.rpartition(".")[2]))
     return out
 
 
@@ -130,7 +130,7 @@ def _bases(ws: "Workspace", loaded: "_Loaded") -> dict[Path, tuple[str, list[str
             continue
         starter = None  # a package.yaml of the project's own is the package itself, not a changed copy of a starter's
         if steps[0] != ORDER:
-            starter = starter_of(ws, loaded.declarations.packages[steps[0].partition(":")[0]], path)
+            starter = starter_of(ws, loaded.declarations.packages[steps[0].partition(".")[0]], path)
         base = read(starter) if starter is not None else ws.session.original(path)
         if base is not None:
             out[path] = (plain(base), steps, starter is not None)
@@ -211,7 +211,7 @@ def listing(ws: "Workspace") -> dict:
     for i in items:
         sid = i.steps[0]
         group = groups.setdefault(
-            sid, {"step": sid, "name": sid.partition(":")[2] or "Run order", "files": [], "items": []}
+            sid, {"step": sid, "name": sid.partition(".")[2] or "Run order", "files": [], "items": []}
         )
         if i.file not in group["files"]:
             group["files"].append(i.file)
@@ -243,17 +243,13 @@ def _step_items(ws: "Workspace", loaded: "_Loaded") -> list[Item]:
         old = own
     extends = len(loaded.decl.chain) > 1
     out: list[Item] = []
-    for full, entry in own.items():
-        before = old.get(full, {})
-        if full not in old:
-            before = {}
-        sid = full.replace(".", ":", 1)
+    for sid, entry in own.items():
         mine = dict(_entry_parts(ws, loaded, sid, entry))
-        theirs = dict(_entry_parts(ws, loaded, sid, before)) if full in old else {}
+        theirs = dict(_entry_parts(ws, loaded, sid, old[sid])) if sid in old else {}
         for key, (kind, name, was, now) in mine.items():
             here = key not in theirs or theirs[key][3] != now
             if here or extends:
-                item = _id(PROJECT, full, key, str(now))
+                item = _id(PROJECT, sid, key, str(now))
                 out.append(Item(item, [sid], kind, name, "", was, now, PROJECT, here, (), ws.root / PROJECT, key))
     return out
 
@@ -357,7 +353,6 @@ def _project_without(ws: "Workspace", loaded: "_Loaded", text: str, items: list[
     if original is not None and len(loaded.decl.chain) < 2:
         old = ws._full_names(loaded, (load_yaml(plain(original)) or {}).get("steps") or {})
     for sid in dict.fromkeys(i.steps[0] for i in items):
-        full = sid.replace(":", ".", 1)
-        entry = _dropped(own[full], old.get(full), [i.of for i in items if i.steps[0] == sid])
-        text = set_step_change(text, ws._key(loaded, full), entry)
+        entry = _dropped(own[sid], old.get(sid), [i.of for i in items if i.steps[0] == sid])
+        text = set_step_change(text, ws._key(loaded, sid), entry)
     return text

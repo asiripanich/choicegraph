@@ -27,7 +27,7 @@ hide what a real zone system costs (a sample of 30 zones is every zone), so time
 ## A comparison
 
 ```bash
-choicegraph run REGION_PROJECT --inputs REGION --skims SKIMS \
+choicegraph run REGION_PROJECT --inputs-dir REGION --skims-dir SKIMS \
     --option save.reasons=none --out RUN        # on main, then on the branch
 python benchmarks/kernels/compare_runs.py MAIN1,MAIN2,MAIN3 BRANCH1,BRANCH2,BRANCH3
 ```

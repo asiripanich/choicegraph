@@ -103,7 +103,7 @@ def solve_shift(gap: np.ndarray, weight: np.ndarray, target: float, tolerance: f
 
 
 def target_share(step: Any, model: Any, compiled: Any) -> ChoiceResult:
-    options = _options(model, step.step.options.get("with"))
+    options = _options(model, step.options)
     where = f"{model.name} (kind av.target_share)"
     table = compiled.coefficients
     cells = table.filter(pl.col("name") == options["constant"])

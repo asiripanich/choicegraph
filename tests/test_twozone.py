@@ -201,7 +201,7 @@ def test_the_return_leg_reads_the_other_direction(two, copied):
 def test_the_catalog_lays_versions_over_the_large_zones(folders, tmp_path):
     large, small = folders
     spec = parse_catalog({"store": "large", "small_zones": "small"}, "p")
-    cat = build_catalog(spec, tmp_path, {"skims": str(large.parent)})
+    cat = build_catalog(spec, tmp_path, {"skims_dir": str(large.parent)})
     before = cat.current()
     assert isinstance(before, TwoZoneSkims) and before.whole.zone_ids.tolist() == LARGE.tolist()
     assert cat.record()["digest"] == f"{store_digest(large)}+{store_digest(small)}"
@@ -259,7 +259,7 @@ def test_a_project_reads_writes_and_lints_two_zone_levels(folders, tmp_path):
     )
     assert not describe(tmp_path).problems
     cg = choicegraph.open(tmp_path, run_dir=tmp_path / "run")
-    cg.run("travel")
+    cg.run_package("travel")
     now = cg.world.current_skims()
     assert isinstance(now, TwoZoneSkims) and now.whole.version.shape == (4, 4)
     assert (now.lookup("TIME", SMALL, SMALL[::-1], "AM") == 7).all()
@@ -318,6 +318,24 @@ def test_each_skim_is_stored_at_its_own_level(omx_files):
     walk = np.zeros((5, 5))
     walk[1, 0], walk[0, 1] = 0.5, 0.25  # the pair from zone 99, outside the model, is left out
     assert np.array_equal(skims.block("WALK", "AM", everywhere), walk)
+
+
+def test_two_zone_skims_are_written_again_only_when_a_file_or_the_zones_changed(omx_files):
+    store, walk = omx_files / "skims", omx_files / "walk.csv"
+
+    def write(large=MODEL_LARGE):
+        write_two_zone_store(store, MODEL_ZONES, large, [omx_files / "road.omx"], {walk: ["WALK"]}, ignore=["BIKE*"])
+        skims = TwoZoneSkims(SkimStore(store / "large"), SmallZones.open(store / "small"))
+        return skims.lookup("WALK", [40], [10], "AM")[0], (store / "large" / "manifest.json").stat().st_mtime_ns
+
+    first = write()
+    assert first[0] == 0.5 and write() == first  # nothing changed, nothing written
+    walk.write_text("i,OMAZ,DMAZ,WALK\n0,40,10,0.75\n")
+    second = write()
+    assert second[0] == 0.75 and second[1] > first[1]
+    assert write([3, 7, 3, 5, 3])[1] > second[1]
+    walk.unlink()  # a file put away: what is there is used
+    assert write([3, 7, 3, 5, 3])[0] == 0.75
 
 
 def test_a_large_zone_the_skims_lack_is_an_error(omx_files):

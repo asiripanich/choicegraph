@@ -54,7 +54,7 @@ class ProjectDecl:
     packages: list[str]
     seed: int
     data: str | None
-    options: dict = field(default_factory=dict)  # options:, and sample, inputs and skims (core.options)
+    options: dict = field(default_factory=dict)  # options:, and sample, inputs_dir and skims_dir (core.options)
     run: list[RunEntry] | None = None  # the chosen flow: packages, stages and loops, in order
     skims: Entry | None = None  # the run's skim store, as parse_catalog reads skims:
     method: str = "eet"  # how micro choices are drawn: eet (explicit error terms) or monte_carlo
@@ -100,7 +100,7 @@ class ProjectDecl:
         return extends.find(self.chain, rel)
 
     def adapter_root(self, ref: str) -> Path:
-        """The folder of the chain that holds the file of `file.py:function`, for _load_function."""
+        """The folder of the chain that holds the file of `file.py:function`."""
         file = ref.partition(":")[0]
         return next((f for f in self.folders if (f / file).exists()), self.config)
 

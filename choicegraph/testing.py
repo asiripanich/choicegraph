@@ -27,10 +27,12 @@ from .core.project_decl import ProjectDecl
 TINY_MB = 0.01  # a few choosers a chunk on a small project
 
 
-def assert_chunking(root: str | Path, packages: list[str] | None = None, tiny_mb: float = TINY_MB, **options) -> None:
+def assert_chunking(
+    root: str | Path, packages: list[str] | None = None, tiny_mb: float = TINY_MB, options: dict | None = None
+) -> None:
     """The project at `root` makes the same choices and tables with every model step in one
     chunk as in chunks of `tiny_mb` megabytes. A step's own chunk_mb: is left as it is, so the
-    project's steps should leave it out. options are passed to the run as choicegraph.open's."""
+    project's steps should leave it out. options: the run's, as choicegraph.open takes them."""
     whole, small = (_run(root, packages, mb, options) for mb in (None, tiny_mb))
     assert whole[0].height, f"{root}: the run logged no choices, so chunking was not tried"
     assert_frame_equal(small[0], whole[0], check_exact=False, rel_tol=1e-9, abs_tol=1e-12)
@@ -39,7 +41,7 @@ def assert_chunking(root: str | Path, packages: list[str] | None = None, tiny_mb
 
 
 def _run(root, packages, mb: float | None, options) -> tuple[pl.DataFrame, dict[str, pl.DataFrame]]:
-    project = Project(replace(ProjectDecl.load(root), chunk_mb=mb), packages, **options)
+    project = Project(replace(ProjectDecl.load(root), chunk_mb=mb), packages, options)
     project.simulate()
     log = project.log.frame.sort("model", "key").select("model", "key", "option", "prob", "logsum")
     tables = {}

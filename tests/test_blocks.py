@@ -17,7 +17,9 @@ from blockdata import ENTITIES, city_project, shadow_project, solved, whole_run
 
 
 def plan_of(project, **options):
-    return blocks.make_plan(Project(ProjectDecl.load(project), None, build=False, **options), describe(project, None))
+    return blocks.make_plan(
+        Project(ProjectDecl.load(project), None, build=False, options=options), describe(project, None)
+    )
 
 
 # ------------------------------------------------------------------ the plan, from declarations alone
@@ -326,16 +328,16 @@ def test_blocks_and_workers_do_not_go_with_checkpoints(tmp_path, capsys):
     from choicegraph.cli import main
 
     project = city_project(tmp_path)
-    assert main(["run", str(project), "--blocks", "2", "--until", "tour_mode", "--out", str(tmp_path / "o")]) == 1
-    assert "--until cannot go with --blocks" in capsys.readouterr().out
-    assert main(["run", str(project), "--workers", "2", "--until", "tour_mode", "--out", str(tmp_path / "o")]) == 1
-    assert "--until cannot go with --workers" in capsys.readouterr().out
-    assert main(["run", str(project), "--workers", "2", "--checkpoint", "all"]) == 1
-    assert "--checkpoint cannot go with --workers" in capsys.readouterr().out
-    assert main(["run", str(project), "--blocks", "0"]) == 1
-    assert "at least 1" in capsys.readouterr().out
-    assert main(["run", str(project), "--workers", "0"]) == 1
-    assert "at least 1" in capsys.readouterr().out
+    assert main(["run", str(project), "--blocks", "2", "--until", "tour_mode", "--out", str(tmp_path / "o")]) == 2
+    assert "--until cannot go with --blocks" in capsys.readouterr().err
+    assert main(["run", str(project), "--workers", "2", "--until", "tour_mode", "--out", str(tmp_path / "o")]) == 2
+    assert "--until cannot go with --workers" in capsys.readouterr().err
+    assert main(["run", str(project), "--workers", "2", "--checkpoint", "all"]) == 2
+    assert "--checkpoint cannot go with --workers" in capsys.readouterr().err
+    assert main(["run", str(project), "--blocks", "0"]) == 2
+    assert "at least 1" in capsys.readouterr().err
+    assert main(["run", str(project), "--workers", "0"]) == 2
+    assert "at least 1" in capsys.readouterr().err
 
 
 @pytest.mark.slow

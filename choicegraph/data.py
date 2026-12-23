@@ -17,12 +17,9 @@ from dataclasses import dataclass, field
 import numpy as np
 import polars as pl
 
+from .errors import DataError as DataError
 from .narrow import is_narrow, wide_numpy, widen_series
 from .spec import Ref, SKIM_NS
-
-
-class DataError(ValueError):
-    pass
 
 
 # ---------------------------------------------------------------- skims

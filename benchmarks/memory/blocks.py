@@ -83,9 +83,9 @@ def main() -> None:
         "--out",
         str(run),
         "--no-compile",
-        "--inputs",
+        "--inputs-dir",
         args.data,
-        "--skims",
+        "--skims-dir",
         args.skims,
     ]
     for o in args.option:

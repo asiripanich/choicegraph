@@ -72,7 +72,7 @@ def enter_pass(project: "Project", inside: dict, block: bool) -> int:
     from .reasons import end_households
 
     lp = next(lp for lp in project.plan.loops if lp.name == inside["loop"])
-    project.keep_versions = lp.keep_versions
+    project._keep_versions = lp.keep_versions
     project.world.skim_catalog.set_versions(inside["versions"], lp.keep_versions)
     if not inside.get("after"):  # a step after the loop is not in it
         state = _LoopState(lp, block=block)
@@ -84,8 +84,8 @@ def enter_pass(project: "Project", inside: dict, block: bool) -> int:
         if block:  # the shared phase save had them taken out, unless the blocks load what came before the loop
             end_households(project.world, removed.tolist())
         else:
-            project.skip._skipped = set(removed.tolist())
-            project.skip.remove()
+            project._skip._skipped = set(removed.tolist())
+            project._skip.remove()
     if not block and inside.get("shadow"):  # the pass before's shared save: with several processes, process 0's
         folder = Layout(inside["shadow"], flat=True).shadow
         for path in sorted(folder.glob("*.parquet")) if folder.exists() else []:
@@ -108,24 +108,24 @@ def _shared_pass(rank: int, size: int, job: Job, team) -> dict:
     where = shared_folders(inside["dest"], size, "")[rank] if size > 1 else Path(inside["dest"])
     cut_threads(size)
     # each process of the shared phase holds a keyed share of the households (the team gives it its slice)
-    project = Project.resume(inside["source"], where, shared=True, team=team, skims=inside["versions"])
+    project = Project._resume(inside["source"], where, shared=True, team=team, skims=inside["versions"])
     project.progress.where = shared_label(rank, size)
     if job.extra.get("graph") is not None:
         project.graph = job.extra["graph"]
-    project.warm_prices = job.extra.get(
+    project._warm_prices = job.extra.get(
         "warm_prices"
     )  # the first pass's prices: the base run's (later: the pass before)
-    project.skip._total = float(job.extra["skip_total"])
+    project._skip._total = float(job.extra["skip_total"])
     stop = enter_pass(project, inside, block=False)
-    project.run_range(project._upto[0] if project._upto else 0, stop, job.mode)
+    project._run_range(project._upto[0] if project._upto else 0, stop, job.mode)
     project._upto = (stop, False)
     project.save(where, final=False)
     return {
         "rows": project.log.count(),
         "peak": memory().peak,
         "households": _households(project),
-        "skipped": project.skip.summary(),
-        "skipped_ids": sorted(project.skip._skipped),
+        "skipped": project._skip.summary(),
+        "skipped_ids": sorted(project._skip._skipped),
         "steps": project.progress.rows,
     }
 
@@ -136,7 +136,7 @@ def _once(rank: int, size: int, job: Job, team) -> dict:
     from .project import Project, _LoopState
 
     inside = job.extra["inside"]
-    project = Project.load(
+    project = Project._load(
         inside["base"], only=_tables_read(job, inside["once"]), run_dir=job.run_dir, skims=inside["versions"]
     )
     if job.extra.get("graph") is not None:
@@ -147,7 +147,7 @@ def _once(rank: int, size: int, job: Job, team) -> dict:
     state.msa = inside["msa"]
     state.begin(inside["k"])
     project._loop = state
-    project.keep_versions = lp.keep_versions
+    project._keep_versions = lp.keep_versions
     project.world.skim_catalog.set_versions(inside["versions"], lp.keep_versions)
     project.progress._at = (lp.name, inside["k"])
     project.progress.where = "once"
@@ -160,7 +160,7 @@ def _once(rank: int, size: int, job: Job, team) -> dict:
         if name not in project._ran:
             project._enter(name, job.mode)
         with project.progress.step(pkg, i):
-            project.run_once(pkg, pkg.steps[i], job.mode)
+            project._run_once(pkg, pkg.steps[i], job.mode)
     change = state.change()
     done = lp.demand_change is not None and change is not None and change < lp.demand_change
     row = {

@@ -26,7 +26,7 @@ def test_a_household_column_attached_reaches_a_tour_model(tmp_path):
             "  - model: models/tour_mode.yaml",
         )
     )
-    cg = choicegraph.open(proj, households=300)
-    cg.run("travel")
+    cg = choicegraph.open(proj, options={"households": 300})
+    cg.run_package("travel")
     shares = cg.log.where(model="tour_mode").shares()
     assert "drive_alone" not in shares["label"].to_list()  # tours read hh.cars through person.household

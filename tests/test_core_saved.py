@@ -35,7 +35,7 @@ def loop(tmp_path):
 
 
 def test_a_checkpoint_calls_the_model_as_the_run_stood(city, tmp_path):
-    cg = choicegraph.open(city, households=100)
+    cg = choicegraph.open(city, options={"households": 100})
     cg.run_until("tour_mode", save=tmp_path / "before")
     live = cg.model("tour_mode")
     saved = choicegraph.load(tmp_path / "before")
@@ -45,7 +45,7 @@ def test_a_checkpoint_calls_the_model_as_the_run_stood(city, tmp_path):
 
 
 def test_what_steps_attach_and_scheduling_fills_in_is_saved_and_comes_back(city, tmp_path):
-    cg = choicegraph.open(city, households=50)
+    cg = choicegraph.open(city, options={"households": 50})
     cg.run_until("tour_mode")
     cg._extra["persons"] = pl.DataFrame({"person_id": [1, 2], "shoe": [3, 4]})
     alts = pl.DataFrame({"tdd": [1, 2, 3], "start": [5, 6, 7], "end": [8, 9, 9]})
@@ -63,10 +63,10 @@ def test_what_steps_attach_and_scheduling_fills_in_is_saved_and_comes_back(city,
 
 
 def test_a_finished_run_is_called_on_the_rows_that_chose_and_the_skims_they_read(loop, tmp_path):
-    ran = choicegraph.open(loop, households=50)
+    ran = choicegraph.open(loop, options={"households": 50})
     ran.simulate()
     ran.save(tmp_path / "done")
-    stopped = choicegraph.open(loop, households=50, run_id="other")  # its own skim versions
+    stopped = choicegraph.open(loop, options={"households": 50})  # its own skim versions
     stopped.run_until("tour_mode")
     want = sort(stopped.model("tour_mode").probabilities())
     with warnings.catch_warnings():
@@ -79,7 +79,7 @@ def test_a_finished_run_is_called_on_the_rows_that_chose_and_the_skims_they_read
 
 
 def test_a_model_is_computed_on_the_rows_the_log_holds_not_those_made_since(city):
-    cg = choicegraph.open(city, households=100)
+    cg = choicegraph.open(city, options={"households": 100})
     cg.simulate()
     chose = cg.log.choices("tour_mode").height
     tours = cg.declarations.entities["tours"]
@@ -94,9 +94,9 @@ def test_steps_after_a_model_that_wrote_what_it_reads_are_named(loop, tmp_path):
     steps.write_text(steps.read_text() + "\n\ndef noop(step):\n    pass\n")
     pkg = loop / "packages" / "travel" / "package.yaml"
     pkg.write_text(pkg.read_text() + "  - python: steps.noop\n    reads: []\n    writes: [persons.age]\n")
-    cg = choicegraph.open(loop, households=60)
+    cg = choicegraph.open(loop, options={"households": 60})
     cg.simulate()
-    with pytest.warns(UserWarning, match=r"persons\.age \(written by travel:\w+\)"):
+    with pytest.warns(UserWarning, match=r"persons\.age \(written by travel\.\w+\)"):
         m = cg.model("tour_mode")
         assert m.choosers.height > 0  # the warning comes with the first read of the tables
     assert len(m.warnings) == 1
@@ -115,9 +115,9 @@ def test_later_writes_names_columns_and_steps_that_write_them():
 
 
 def test_skim_versions_that_are_gone_are_a_warning_not_a_failure(loop, tmp_path):
-    ran = choicegraph.open(loop, households=150)
+    ran = choicegraph.open(loop, options={"households": 150})
     ran.simulate()
     ran.save(tmp_path / "done")
-    shutil.rmtree(loop / "runs")
+    shutil.rmtree(tmp_path / "done" / "state" / "skims")
     with pytest.warns(UserWarning, match="skim version"):
         choicegraph.load(tmp_path / "done")

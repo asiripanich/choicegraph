@@ -29,8 +29,8 @@ def project(tmp_path):
 
 
 def test_derived_columns_read_skims(project):
-    cg = choicegraph.open(project, households=200)
-    cg.run("travel")
+    cg = choicegraph.open(project, options={"households": 200})
+    cg.run_package("travel")
     tours = cg.world.snapshot().table("tours")
     sk = cg.world.current_skims()
     o, d = tours["home_zone"].to_numpy(), tours["dest_zone"].to_numpy()

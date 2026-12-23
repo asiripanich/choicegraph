@@ -86,8 +86,9 @@ which, and the columns between them). Every saved run holds this page as `graph.
   stops moving.
 - **A choice log:** every model writes every choice to one log. Outputs are views of
   it, and `explain` tells you why choosers chose what they chose.
-- **Micro or fractional runs:** the same specs run on individual households or on
-  weighted population segments that receive choice shares.
+- **Micro or fractional runs:** a model runs on individual households, or on
+  weighted population segments that receive choice shares. The ActivitySim starters run on
+  individuals only.
 - **A fast skim store:** float32 matrices, memory-mapped and shared by every process
   on a machine, with only the matrices a model uses read from disk.
 - **A command line:** `new`, `lint`, `graph`, `compile`, `run`, `status` and `explain`.

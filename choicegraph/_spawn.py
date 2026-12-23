@@ -1,0 +1,55 @@
+"""New Python processes: how a run starts them, wherever it was started from.
+
+A process that `multiprocessing` spawns runs the caller's script again before it does its work. A script that starts a run
+and has no `if __name__ == "__main__":` around it would start the run over in every one of them, over the first run's
+folder. Nothing here needs what the script defines (a step's code comes from the project or an installed extension), so
+`SPAWN` starts its processes without it.
+
+A command (`python -m`, `python -c`) puts the current folder first on the path, where a file of the project named like a
+module of Python's own (random.py) would be imported for it. `python` leaves it out, unless this process has it too.
+"""
+
+from __future__ import annotations
+
+import sys
+import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
+from multiprocessing.context import SpawnContext, SpawnProcess
+from typing import Any
+
+_one_at_a_time = threading.Lock()  # kernels are compiled from a thread of their own
+
+
+@contextmanager
+def _script_hidden() -> Iterator[None]:
+    """While a process starts: `__main__` without what says which script to run again."""
+    main = sys.modules["__main__"]
+    with _one_at_a_time:
+        was: dict[str, Any] = {k: main.__dict__[k] for k in ("__spec__", "__file__") if k in main.__dict__}
+        main.__spec__ = None
+        main.__dict__.pop("__file__", None)
+        try:
+            yield
+        finally:
+            main.__dict__.update(was)
+
+
+class _Process(SpawnProcess):
+    @staticmethod
+    def _Popen(process_obj):
+        with _script_hidden():
+            return SpawnProcess._Popen(process_obj)
+
+
+class _Context(SpawnContext):
+    Process = _Process
+
+
+SPAWN = _Context()  # spawned, never forked: the Numba and Polars thread pools do not survive a fork
+
+
+def python(*args: str) -> list[str]:
+    """The command of a new Python process: `python("-m", "choicegraph", "run")`."""
+    here = getattr(sys.modules["__main__"], "__spec__", None) is not None and not sys.flags.safe_path  # python -m
+    return [sys.executable, *([] if here else ["-P"]), *args]

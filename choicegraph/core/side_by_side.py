@@ -16,13 +16,14 @@ from __future__ import annotations
 import json
 import os
 import subprocess
-import sys
 import tempfile
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 from typing import IO
+
+from .._spawn import python
 
 SPARE = 0.9  # runs at once keep 10% of the budget spare: they reach their peaks at much the same steps
 LAST_LINES = 15  # of the console of a run that failed
@@ -83,7 +84,7 @@ def _peak(folder: Path | None) -> float | None:
 def start(argv: list[str], out: IO[str] | None) -> subprocess.Popen:
     """`choicegraph ARGV` in a new process; out: a file for its console, instead of this process's."""
     return subprocess.Popen(
-        [sys.executable, "-m", "choicegraph", *argv],
+        python("-m", "choicegraph", *argv),
         stdout=out,
         stderr=None if out is None else subprocess.STDOUT,
         env={**os.environ, "PYTHONUNBUFFERED": "1"},

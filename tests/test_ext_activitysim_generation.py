@@ -192,7 +192,7 @@ def test_last_row_of_each_type_takes_a_chooser_column(tmp_path):
 
 def test_fractional_rows_carry_choice_weights(tmp_path):
     cg = choicegraph.open(make(tmp_path))
-    cg.run("travel", mode="fractional")
+    cg.run_package("travel", mode="fractional")
     tours = cg.view("tours")
     log = cg.log.frame.filter(pl.col("model") == "mandatory_tour_frequency")
     expected_work = log.filter(pl.col("option") != 0)["weight"].sum()

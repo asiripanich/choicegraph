@@ -62,7 +62,7 @@ def activitysim(run: Path) -> pl.DataFrame:
 
 ours, theirs = [], []
 for seed, run in enumerate(RUNS):
-    cg = Project(replace(ProjectDecl.load(MTC), seed=seed), inputs=D, skims=S)
+    cg = Project(replace(ProjectDecl.load(MTC), seed=seed), options={"inputs_dir": D, "skims_dir": S})
     cg.simulate()
     ours.append(summary(cg.view("vehicles")))
     theirs.append(summary(activitysim(run)))

@@ -41,7 +41,7 @@ def run(seed: int, out: Path, data: str, skims: str, method: str | None = None) 
 
     mtc = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "mtc"
     decl = replace(ProjectDecl.load(mtc), seed=seed)
-    p = Project(replace(decl, method=method) if method else decl, inputs=data, skims=skims)
+    p = Project(replace(decl, method=method) if method else decl, options={"inputs_dir": data, "skims_dir": skims})
     t = time.time()
     p.simulate()
     d = out / f"run{seed}"

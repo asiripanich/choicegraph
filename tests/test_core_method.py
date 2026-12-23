@@ -20,8 +20,8 @@ def project(tmp_path, method: str | None, name: str = "proj"):
 
 
 def modes(proj, households=300, kind=None):
-    cg = choicegraph.open(proj, households=households)
-    cg.run("travel", **({"mode": kind} if kind else {}))
+    cg = choicegraph.open(proj, options={"households": households})
+    cg.run_package("travel", **({"mode": kind} if kind else {}))
     return cg.log.frame.filter(pl.col("model") == "tour_mode").sort("key")
 
 
@@ -52,4 +52,4 @@ def test_a_fractional_run_has_no_draws_so_no_margin(tmp_path):
 
 def test_method_must_be_one_of_the_two(tmp_path):
     with pytest.raises(SpecError, match="method: is monte_carlo or eet, got 'gumbel'"):
-        choicegraph.open(project(tmp_path, "gumbel"), households=10)
+        choicegraph.open(project(tmp_path, "gumbel"), options={"households": 10})

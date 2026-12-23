@@ -304,7 +304,7 @@ def test_a_run_starts_from_a_saved_run(tmp_path, method):
     proj = make(tmp_path, SOLVE.format(method, ""))
     _, base = counts(proj)
     base.save(tmp_path / "runs" / "base")
-    cg = choicegraph.open(proj, shadow_prices="runs/base")  # relative to the project
+    cg = choicegraph.open(proj, options={"shadow_prices": "runs/base"})  # relative to the project
     cg.simulate()
     assert shadow(cg)["iterations"][0] == 1 < shadow(base)["iterations"][0]
     assert cg.view("persons").equals(base.view("persons"))
@@ -312,7 +312,7 @@ def test_a_run_starts_from_a_saved_run(tmp_path, method):
 
 def test_a_run_without_its_world_still_keeps_its_prices(tmp_path):
     proj = make(tmp_path, SOLVE.format("ctramp", ""))
-    base = choicegraph.open(proj, **{"save.state": False})
+    base = choicegraph.open(proj, options={"save.state": False})
     base.simulate()
     folder = base.save(tmp_path / "runs" / "base")
     assert not (folder / "state" / "world").exists()
@@ -325,7 +325,7 @@ def test_saved_prices_for_some_zones_and_segments(tmp_path):
     folder = base.save(tmp_path / "runs" / "base")
     path = folder / "state" / "shadow_prices" / "workplace_location.parquet"
     pl.read_parquet(path).filter((pl.col("segment") == "1") & (pl.col("zone") != 5)).write_parquet(path)
-    cg = choicegraph.open(proj, shadow_prices=str(folder))
+    cg = choicegraph.open(proj, options={"shadow_prices": str(folder)})
     cg.simulate()
     value, saved = shadow(cg)["value"].to_numpy().reshape(2, 5), shadow(base)["value"].to_numpy().reshape(2, 5)
     assert np.allclose(value[0, :4], saved[0, :4]) and value[0, 4] == 1 and (value[1] == 1).all()
@@ -335,15 +335,15 @@ def test_saved_prices_for_some_zones_and_segments(tmp_path):
 def test_prices_that_cannot_be_used_are_refused(tmp_path):
     proj = make(tmp_path, SOLVE.format("ctramp", ""))
     with pytest.raises(DataError, match="names runs/none"):
-        choicegraph.open(proj, shadow_prices="runs/none").simulate()
+        choicegraph.open(proj, options={"shadow_prices": "runs/none"}).simulate()
     counts(proj)[1].save(tmp_path / "runs" / "base")
     spec = proj / "packages" / "work" / "models" / "workplace_location.yaml"
     spec.write_text(spec.read_text().replace("ctramp", "daysim"))
     with pytest.raises(DataError, match="holds prices of the method ctramp"):
-        choicegraph.open(proj, shadow_prices="runs/base").simulate()
+        choicegraph.open(proj, options={"shadow_prices": "runs/base"}).simulate()
     spec.write_text(spec.read_text().replace("method: daysim", "method: simulation"))
     with pytest.warns(UserWarning, match="starts afresh"):
-        choicegraph.open(proj, shadow_prices="runs/base").simulate()
+        choicegraph.open(proj, options={"shadow_prices": "runs/base"}).simulate()
 
 
 @pytest.mark.parametrize("method", ["ctramp", "daysim"])

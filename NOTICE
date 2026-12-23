@@ -27,6 +27,12 @@ ActivitySim SANDAG ABM3 example (https://github.com/ActivitySim/sandag-abm3-exam
   same text as below. The starter project in choicegraph/extensions/activitysim/projects/sandag/
   is ported from this repository's configurations.
 
+MTC Travel Model One 2015 base network (https://github.com/BayAreaMetro/TM1_2015_Base_Network)
+  By the Metropolitan Transportation Commission (MTC).
+  The source states no licence. The network files are not included: examples/mtc_region downloads
+  them. docs/mtc_loop_output/network.svg is a map drawn from its road links, with the volumes and
+  times of a choicegraph run.
+
 vis-network (https://github.com/visjs/vis-network)
   Copyright (c) 2011-2017 Almende B.V. Licensed under the MIT License. The graph
   page in choicegraph/core/graph_page/ bundles vis-network.min.js; its licence text

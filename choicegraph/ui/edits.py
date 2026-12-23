@@ -34,6 +34,7 @@ from pathlib import Path
 
 import yaml
 
+from .._yaml import load_yaml
 from ..spec import SpecError, split_terms
 from . import files
 from .model import NOTE, TERM_KEYS, _term_spans, item_comment
@@ -135,7 +136,7 @@ def _source(copied: Path | None) -> str:
 
 # ---------------------------------------------------------------------- terms
 def _terms_of(text: str) -> tuple[str, list]:
-    raw = yaml.safe_load(text) or {}
+    raw = load_yaml(text) or {}
     key = next((k for k in TERM_KEYS if isinstance(raw.get(k), list)), None)
     if key is None:
         raise EditError("the spec has no utilities: list to edit")

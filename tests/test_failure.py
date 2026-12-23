@@ -23,6 +23,14 @@ def city(tmp_path):
     return copy_city(tmp_path / "city")
 
 
+@pytest.fixture()
+def ctrl_c():
+    """Python's own answer to Ctrl-C, which a shell turns off for a command it starts in the background."""
+    before = signal.signal(signal.SIGINT, signal.default_int_handler)
+    yield
+    signal.signal(signal.SIGINT, before)
+
+
 def break_step(project, step, line):
     """Put `line` first in the travel package's `step`; its line number."""
     file = project / "packages" / "travel" / "steps.py"
@@ -34,8 +42,7 @@ def break_step(project, step, line):
 def test_an_error_in_the_projects_own_step_names_the_step_the_file_and_the_line(city, capsys):
     n = break_step(city, "accessibility", '{}["zone"]')
     assert main(["run", str(city), *OPT]) == 1
-    out = capsys.readouterr().out
-    said = out[out.index("FAILED") :].splitlines()
+    said = capsys.readouterr().err.splitlines()
     assert re.fullmatch(r"FAILED in step \d+ of \d+: travel.accessibility", said[0])
     file = os.path.join("packages", "travel", "steps.py")
     assert said[1:4] == [f"  {file}, line {n}, in accessibility", '    {}["zone"]', "  KeyError: 'zone'"]
@@ -52,8 +59,8 @@ def test_a_run_that_is_not_saved_prints_the_traceback(city, capsys):
     break_step(city, "accessibility", '{}["zone"]')
     assert main(["run", str(city), "--no-save", *OPT]) == 1
     said = capsys.readouterr()
-    assert "travel.accessibility" in said.out and "full traceback" not in said.out
-    assert said.err.startswith("Traceback") and said.err.endswith("KeyError: 'zone'\n")
+    assert "travel.accessibility" in said.err and "full traceback" not in said.err
+    assert "\nTraceback" in said.err and said.err.endswith("KeyError: 'zone'\n")
 
 
 def test_ctrl_c_ends_a_run_with_one_line(city, capsys, monkeypatch):
@@ -68,7 +75,7 @@ def test_ctrl_c_ends_a_run_with_one_line(city, capsys, monkeypatch):
 
 @pytest.mark.parametrize("pressed, code, status", [(True, 130, "stopped"), (False, 1, "failed")])
 def test_a_panic_of_polars_is_a_failure_and_after_ctrl_c_the_interrupt(
-    city, monkeypatch, capsys, pressed, code, status
+    city, ctrl_c, monkeypatch, capsys, pressed, code, status
 ):
     """Polars can raise its PanicException, no Exception, in place of the KeyboardInterrupt."""
 
@@ -81,10 +88,10 @@ def test_a_panic_of_polars_is_a_failure_and_after_ctrl_c_the_interrupt(
     monkeypatch.setattr(Project, "simulate", panics)
     assert main(["run", str(city), *OPT]) == code
     assert json.loads((city / "runs" / "base" / "run.json").read_text())["status"] == status
-    assert ("Python function failed" in capsys.readouterr().out) == (not pressed)
+    assert ("Python function failed" in capsys.readouterr().err) == (not pressed)
 
 
-def test_a_ctrl_c_that_a_library_loses_stops_the_run_at_the_next_step(city):
+def test_a_ctrl_c_that_a_library_loses_stops_the_run_at_the_next_step(city, ctrl_c):
     break_step(
         city,
         "make_tours",
@@ -153,7 +160,7 @@ def in_blocks(city):
 def test_a_run_in_blocks_names_the_block_and_the_step(city, capsys, line, why):
     n = break_step(in_blocks(city), "make_tours", line)
     assert main(["run", str(city), "--blocks", "2", *OPT]) == 1
-    out = capsys.readouterr().out
+    out = capsys.readouterr().err
     said = out[out.index("FAILED") :].splitlines()
     assert said[0] == "FAILED in block 1, step 1 of 2: travel.make_tours" and f"  {why}" in said
     assert (f"steps.py, line {n}, in make_tours" in out) == ("KeyError" in why)
@@ -166,7 +173,7 @@ def test_a_loop_in_blocks_names_the_pass(tmp_path, capsys):
     loop = copy_loop(tmp_path / "loop")
     break_step(loop, "assign", '{}["zone"]')
     assert main(["run", str(loop), "--blocks", "2", *OPT]) == 1
-    assert "FAILED in pass 1, once, step 4 of 4: travel.assign\n" in capsys.readouterr().out
+    assert "FAILED in pass 1, once, step 4 of 4: travel.assign\n" in capsys.readouterr().err
     log = (loop / "runs" / "base" / "run.log").read_text()
     for place, step in (("before the loop", "make_tours"), ("pass 1, block 2", "tour_mode")):
         assert re.search(rf"^{place} \|.* {step} ", log, re.M), place

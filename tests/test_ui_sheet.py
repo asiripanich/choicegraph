@@ -8,7 +8,7 @@ from choicegraph.ui.words import Words, plain_name
 from choicegraph.ui.workspace import Workspace
 from citydata import copy_city
 
-STEP = "travel:tour_mode"
+STEP = "travel.tour_mode"
 
 
 @pytest.fixture(scope="module")
@@ -98,13 +98,13 @@ def test_each_kind_of_mtc_model_has_its_table(tmp_path):
     ws = Workspace(tmp_path)
 
     def sheet(step: str, file: str | None = None) -> dict:
-        return ws.step(f"activitysim:{step}", file)["model"]["sheet"]
+        return ws.step(f"activitysim.{step}", file)["model"]["sheet"]
 
     zones = sheet("workplace_location")
     assert zones["shape"] == "keys" and zones["key"] == "income_segment" and zones["columns"][0]["name"] == "All"
     clock = sheet("mandatory_tour_scheduling_work")
     assert clock["shape"] == "hours" and [p["by"] for p in clock["hours"]["parts"]] == ["start", "end", "duration"]
-    together = ws.step("activitysim:cdap")
+    together = ws.step("activitysim.cdap")
     assert [f["name"] for f in together["files"]] == ["Together", "Each person", "Sixth person on"]
     assert sheet("cdap", together["files"][0]["file"])["shape"] == "together"
 
@@ -113,14 +113,14 @@ def test_each_kind_of_mtc_model_has_its_table(tmp_path):
     keys = {k["name"]: k["source"] for k in shares["keys"]}
     assert keys["depart_range_start"] == keys["depart_range_end"] == "tour.start"
     got = ws.edit(
-        "activitysim:trip_purpose", None, "set_value",
+        "activitysim.trip_purpose", None, "set_value",
         {"path": ["prepare", "derived", "primary_purpose"], "value": "tour.tour_type", "text": True},
     )  # fmt: skip
     keys = {k["name"]: k["source"] for k in got["step"]["model"]["sheet"]["keys"]}
     assert keys["primary_purpose"] == "tour.tour_type"
-    assert ws.step("activitysim:trip_purpose")["problems"] == []
+    assert ws.step("activitysim.trip_purpose")["problems"] == []
     (change,) = got["changes"]["groups"][0]["items"]
     assert change["name"] == "match by primary_purpose"
 
-    step = ws.step("activitysim:write_tables")  # a step without a model says what it reads, writes and is set to
+    step = ws.step("activitysim.write_tables")  # a step without a model says what it reads, writes and is set to
     assert step["model"] is None and step["says"] and step["settings"]["groups"] and step["io"]["reads"]

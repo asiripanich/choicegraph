@@ -32,7 +32,16 @@ import polars as pl
 
 from ..data import DataError
 from ..no_alternative import NoAlternative
-from ..spec import CONSTANT_PREFIX, SKIM_NS, ChoiceModel, Ref, SpecError, is_constant_name
+from ..spec import (
+    CONSTANT_PREFIX,
+    SKIM_NS,
+    ChoiceModel,
+    Ref,
+    SpecError,
+    files_of_spec,
+    is_constant_name,
+    with_named_specs,
+)
 from ..twozone import TwoZoneSkims
 from ..yaml_lines import at_file
 from . import expected
@@ -58,7 +67,7 @@ from .matrices import OdMatrices, sum_trips
 from .phases import COMBINE, ONCE, InBlocks
 from .reasons import logging_reasons
 from .skip import skipping
-from .step_checks import MODELS, spec_paths, table_id
+from .step_checks import MODELS, table_id
 from .team import OD_SUM
 
 # the way out for a python step that reads a divided table and changes nothing or writes a whole table
@@ -96,22 +105,19 @@ class ModelStep(StepDecl):
         return load_model(*self.spec_key, folders=self.folders)
 
     def files(self, project: Project) -> list[Path]:
-        model, compiled = project.compiled(self)
-        found: list[str | Path | None] = [self.target]
-        for s in _specs(model):
-            found.append(getattr(s, "coefficients", None))
-            found += (getattr(s, "logsums", None) or {}).values()
-            sample, prepare = getattr(s, "sample", None), getattr(s, "prepare", None)
-            if sample is not None:
-                found.append(sample.spec)
+        pkg = project.declarations.packages[self.package]
+        named = _resolved(files_of_spec(self.target, self.folders))
+        changed = {_resolved([pkg.find(rel)])[0]: file for rel, file in pkg.changed.items()}  # with the project's rows
+        found: list[str | Path | None] = [changed.get(f, f) for f in named]
+        for s in _specs(project._compiled(self)[0]):
+            prepare = getattr(s, "prepare", None)
             if prepare is not None:
                 found.append(self.module(project, prepare.python))
-        found += [sub.spec.coefficients for sub in getattr(compiled, "submodels", {}).values()]
         return _resolved([*found, *super().files(project)])
 
     def constants(self, project: Project) -> dict[str, str]:
         """Those of its specs, of the models it reads (logsums:, sample:) and of its formulas (prepare:, filters)."""
-        model, compiled = project.compiled(self)
+        model, compiled = project._compiled(self)
         names: set[str] = set()
         formulas = [model.chooser_filter, model.alt_filter] if isinstance(model, EntityChoice) else []
         for spec in [*_specs(model), *(c.spec for c in getattr(compiled, "submodels", {}).values())]:
@@ -196,7 +202,7 @@ class ModelStep(StepDecl):
             g.not_loaded.append(self.label)
             checks.report(f"{where}: {exc}")
             return
-        g.spec_files[checks.sid] = spec_paths(model, self.target)
+        g.spec_files[checks.sid] = with_named_specs(self.target, self.folders)
         name = getattr(model, "name", None) or model.spec.name
         checks.made.setdefault(MODELS, set()).add(name)  # for od_matrices mode:
         overlay_constants(model, g.constants)
@@ -409,11 +415,11 @@ class ModelStep(StepDecl):
         """Choose, log the choices, and do with them what as:, link: and then: say."""
         project = ctx.project
         with (
-            chunked(project.step_chunk_mb(self)),  # a step's own budget wins
+            chunked(project._step_chunk_mb(self)),  # a step's own budget wins
             gated(f"{ctx.package.name}.{self.label}"),  # and its kind binds models through the chunker only
             choosing(project.decl.method),
-            logging_reasons(project.reasons_scope(self)),
-            skipping(project.skip if project.skip.limit.on else None),
+            logging_reasons(project._reasons_scope(self)),
+            skipping(project._skip if project._skip.limit.on else None),
         ):
             try:
                 result = self._choose(ctx)
@@ -424,14 +430,14 @@ class ModelStep(StepDecl):
             except (DataError, pl.exceptions.ColumnNotFoundError) as exc:
                 raise project._left_out(ctx.package, self, exc) from exc
             finally:
-                project.skip.flush()
-            project.skip.remove()  # the households this step skipped leave every table
+                project._skip.flush()
+            project._skip.remove()  # the households this step skipped leave every table
             return result
 
     def _choose(self, ctx: StepContext) -> ChoiceResult | None:
         """What the model chose; None when its kind wrote columns and chose nothing."""
         project = ctx.project
-        model, compiled = project.compiled(self)
+        model, compiled = project._compiled(self)
         snap = project.world.snapshot()
         if "kind" in self.options:  # an extension's model kind runs the project's spec
             kind = find_kind(self.options["kind"])
@@ -497,7 +503,7 @@ class ModelStep(StepDecl):
         if "link" in self.options:
             self._move(ctx, result)
         if "then" in self.options:
-            ctx.package.function(self.options["then"])(replace(ctx, contract=project.contract(self)), result)
+            ctx.package.function(self.options["then"])(replace(ctx, contract=project._contract(self)), result)
 
     def _as_column(self, ctx: StepContext, result: ChoiceResult) -> None:
         """as: makes the choice a column of its choosers."""
@@ -605,7 +611,7 @@ class PythonStep(StepDecl):
         return ", ".join(sorted(t for t in c.reads if t in partitioned)), ", ".join(whole)
 
     def in_blocks(self, project: Project, partitioned: frozenset[str], loop: bool) -> InBlocks:
-        c = project.contract(self)
+        c = project._contract(self)
         split, whole = self._divided(c, partitioned)
         if c.skims:
             if not loop:
@@ -639,7 +645,7 @@ class PythonStep(StepDecl):
         return InBlocks()
 
     def alone(self, project: Project, partitioned: frozenset[str]) -> str:
-        c = project.contract(self)
+        c = project._contract(self)
         split, whole = self._divided(c, partitioned)
         if c.skims:
             return "writes skims"
@@ -653,13 +659,13 @@ class PythonStep(StepDecl):
         return ctx.package.function(self.target)
 
     def run(self, ctx: StepContext) -> None:
-        c = ctx.project.contract(self)
+        c = ctx.project._contract(self)
         ctx = replace(ctx, contract=c)
         try:
-            if ctx.project.team.alone or not self._after_every_block(c):
+            if ctx.project._team.alone or not self._after_every_block(c):
                 self.call(ctx)
             else:
-                ctx.project.team.once(f"step {ctx.package.name}.{self.label}", lambda: self.call(ctx))
+                ctx.project._team.once(f"step {ctx.package.name}.{self.label}", lambda: self.call(ctx))
         except (DataError, pl.exceptions.ColumnNotFoundError) as exc:
             raise ctx.project._left_out_python(self, c, exc) from exc
 
@@ -782,7 +788,7 @@ class MatricesStep(StepDecl):
 
     def sum_blocks(self, project: Project, saves: list[Path]) -> None:
         shares = [OdMatrices.load(p / "sums" / f"{self.target}.npz") for p in saves]
-        project.keep_matrices(self, shares[0].added(shares[1:]))
+        project._keep_matrices(self, shares[0].added(shares[1:]))
 
     def describe(self, checks: StepChecks) -> None:
         decl, t, o = checks.decl, checks.touched, self.options
@@ -843,8 +849,8 @@ class MatricesStep(StepDecl):
             np.asarray(skims.zone_ids),
             whole=None if large is None else (np.asarray(skims.whole.zone_ids), large),
         )
-        raw = project.team.sum(f"{OD_SUM}{self.target}", raw)  # every block's households
-        project.keep_matrices(self, raw)
+        raw = project._team.sum(f"{OD_SUM}{self.target}", raw)  # every block's households
+        project._keep_matrices(self, raw)
 
 
 def _specs(model: Any) -> list:

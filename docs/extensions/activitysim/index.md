@@ -73,8 +73,26 @@ cannot convert are listed in `OUT_DIR/import_report.md` with the reason, and tha
 `not_imported:`, so `choicegraph lint` fails until you write them. The annotate files (`annotate_persons.csv`
 and the rest) and each model's preprocessor become derived columns of the entity and `prepare:` blocks of the
 spec: `persons.age` is `age`, a household's persons are `members`, `other_than(...)` is a household count,
-`reindex(land_use.area_type, persons.workplace_zone_id)` is `workplace_zone_id.area_type`. The import is being
-built up: the report also lists the models it does not convert yet.
+`reindex(land_use.area_type, persons.workplace_zone_id)` is `workplace_zone_id.area_type`. `OUT_DIR` is a new
+folder: the import refuses one that holds files.
+
+What the import leaves out is in the report. Read these parts of it before the first run:
+
+| part of the report | what it says |
+|---|---|
+| Models | each model of `models:` that has no step here, or that is not converted yet |
+| Rows not converted | each row left out, with its reason, and a nest coefficient at the top that is not 1 |
+| Notes | each setting that the import does not read, such as `FAILFIX: drop_and_cleanup`, and `use_shadow_pricing: True` |
+
+Three of ActivitySim's ways to write a row need care:
+
+- **The size of a destination** (`size_term`, or `size_terms.get(...)` in trip destination) becomes the sum of land use
+  columns that `destination_choice_size_terms.csv` gives, with the row's own coefficient. A zone with no size is not
+  available.
+- **Blanks** are made and filled where pandas does it: `fillna(0)`, a `map` with no value for a key, `pd.cut` outside its
+  bins.
+- **`&` and `|` between two numbers**, which pandas takes bit by bit, are refused and reported. Between flags they are
+  `and` and `or`.
 
 The run order ends with a stage `outputs`, so a run of the imported project writes what ActivitySim's does:
 

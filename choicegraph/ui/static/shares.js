@@ -1,7 +1,7 @@
 // A step drawn from a table of shares: the strip of keys the table is matched by, where each key's value comes from
 // and how to change it, and the table itself.
 import { html, useEffect, useState } from "./vendor/preact-htm.js";
-import { hourName, percent, plural, soft } from "./common.js";
+import { hourName, labelOf, percent, plural, soft } from "./common.js";
 import { Files } from "./sheet.js";
 
 const ROWS_SHOWN = 40;
@@ -10,7 +10,7 @@ const ROWS_SHOWN = 40;
 export function Steps({ ids, open, most = 3 }) {
   const [all, setAll] = useState(false);
   const shown = all || ids.length <= most + 1 ? ids : ids.slice(0, most);
-  return html`${shown.map((s, i) => html`<button class="slink" onClick=${() => open(s)}>${s.slice(s.indexOf(":") + 1)}</button>${i < shown.length - 1 ? ", " : ""}`)}
+  return html`${shown.map((s, i) => html`<button class="slink" onClick=${() => open(s)}>${labelOf(s)}</button>${i < shown.length - 1 ? ", " : ""}`)}
     ${shown.length < ids.length ? html` <button class="link sm" onClick=${() => setAll(true)}>and ${ids.length - shown.length} more</button>` : null}`;
 }
 

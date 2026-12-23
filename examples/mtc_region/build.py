@@ -102,7 +102,7 @@ def make_project(
     if shadow_pricing is not None:  # the loop example's own steps: turns the starter's off for these two
         top["steps"].update({step: {"shadow_pricing": dict(SHADOW_PRICING[shadow_pricing])} for step in LOCATIONS})
     (out / "project.yaml").write_text(yaml.safe_dump(top, sort_keys=False))
-    here = {"inputs": str(data), "skims": str(skims.parent)}  # skims.omx's store is the folder skims/ there
+    here = {"inputs_dir": str(data), "skims_dir": str(skims.parent)}  # skims.omx's store is the folder skims/ there
     (out / "local.yaml").write_text(yaml.safe_dump(here, sort_keys=False))
     return out
 

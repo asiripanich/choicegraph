@@ -39,7 +39,7 @@ def skims_of(options: dict) -> list[str]:
 
 def trip_distances(step: StepContext) -> None:
     """Each trip's distance by its mode, from the skim of its period, origin to destination."""
-    columns = step.step.options["with"]["columns"]  # checked by the step's options (steps.py)
+    columns = step.options["columns"]  # checked by the step's options (steps.py)
     trips = step.table("trips")
     modes = trips["trip_mode"].cast(pl.String).to_numpy()
     orig, dest = trips["origin"].to_numpy(), trips["destination"].to_numpy()

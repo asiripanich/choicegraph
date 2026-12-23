@@ -88,17 +88,46 @@ def test_a_name_keeps_runs_side_by_side_and_a_rerun_replaces_its_own(city, capsy
     assert meta(city / "runs" / "second")["name"] == "second"
 
 
+def test_a_run_that_stops_before_its_first_step_leaves_the_last_one_as_it_was(city, capsys):
+    base = city / "runs" / "base"
+    assert main(["run", str(city), *OPT]) == 0
+    made = {f.relative_to(base): f.stat().st_mtime_ns for f in base.rglob("*") if f.is_file()}
+    assert main(["run", str(city), *OPT, "--option", "households=abc"]) == 1
+    assert f"no step ran, so {base} is left as it was" in capsys.readouterr().out
+    for flag in ("--until", "--checkpoint"):  # a step that is not there: refused before anything starts
+        assert main(["run", str(city), *OPT, flag, "tour_mod"]) == 2
+        assert "no step called 'tour_mod'; did you mean 'tour_mode'?" in capsys.readouterr().err
+    assert {f.relative_to(base): f.stat().st_mtime_ns for f in base.rglob("*") if f.is_file()} == made
+    assert [p.name for p in base.parent.iterdir()] == ["base"]
+
+
+def test_a_run_that_fails_later_keeps_the_last_finished_one_until_one_finishes(city, capsys):
+    base, before = city / "runs" / "base", city / "runs" / "base.before"
+    assert main(["run", str(city), *OPT]) == 0
+    spec = city / "packages" / "travel" / "models" / "tour_mode.yaml"
+    good = spec.read_text()
+    spec.write_text(good.replace("\n\navailability:", "\n  - 0 * od.dist / (0 * od.dist)\n\navailability:"))
+    for _ in range(2):  # the second time, the run that failed goes and the finished one stays
+        assert main(["run", str(city), *OPT]) == 1
+        assert f"kept in {before} until a run of base finishes" in capsys.readouterr().out
+        assert meta(base)["status"] == "failed" and meta(before)["status"] == "finished"
+    assert choicegraph.load(before).log.count() > 0
+    spec.write_text(good)
+    assert main(["run", str(city), *OPT]) == 0
+    assert meta(base)["status"] == "finished" and not before.exists()
+
+
 def test_only_a_saved_run_is_cleared_and_not_one_still_running(city, capsys):
     out = city / "mine"
     out.mkdir()
     (out / "notes.txt").write_text("keep")
-    assert main(["run", str(city), "--out", str(out), *OPT]) == 1
-    assert "not a saved run" in capsys.readouterr().out and (out / "notes.txt").exists()
+    assert main(["run", str(city), "--out", str(out), *OPT]) == 2
+    assert "not a saved run" in capsys.readouterr().err and (out / "notes.txt").exists()
     busy = city / "runs" / "base"
     busy.mkdir(parents=True)
     (busy / "run.json").write_text(json.dumps({"status": "running", "pid": os.getpid()}))
-    assert main(["run", str(city), *OPT]) == 1
-    assert "still going" in capsys.readouterr().out and (busy / "run.json").exists()
+    assert main(["run", str(city), *OPT]) == 2
+    assert "still going" in capsys.readouterr().err and (busy / "run.json").exists()
     (busy / "run.json").write_text(json.dumps({"status": "running", "pid": 2**22 + 12}))  # a run that died
     assert main(["run", str(city), *OPT]) == 0
     assert meta(busy)["status"] == "finished"
@@ -121,24 +150,24 @@ def test_no_save_leaves_nothing_in_the_project(loop):
 
 def test_no_save_cannot_go_with_what_saves(city, capsys):
     for flag in (["--out", "x"], ["--name", "x"], ["--until", "tour_mode"]):
-        assert main(["run", str(city), "--no-save", *flag, *OPT]) == 1
-        assert "--no-save keeps nothing" in capsys.readouterr().out
+        assert main(["run", str(city), "--no-save", *flag, *OPT]) == 2
+        assert "--no-save keeps nothing" in capsys.readouterr().err
 
 
 def test_a_run_that_stops_says_so_and_is_never_left_as_running(city, capsys):
-    assert main(["run", str(city), "--until", "no_such_step", *OPT]) == 1
+    assert main(["run", str(city), *OPT, "--option", "households=abc"]) == 1
     m = meta(city / "runs" / "base")
-    assert m["status"] == "failed" and "no_such_step" in m["message"] and "pid" not in m
-    assert "stopped:" in (city / "runs" / "base" / "run.log").read_text()
+    assert m["status"] == "failed" and "TypeError" in m["message"] and "pid" not in m
+    assert "TypeError" in (city / "runs" / "base" / "run.log").read_text()
 
 
 def test_from_needs_a_name_and_cannot_replace_what_it_reads(city, capsys):
     assert main(["run", str(city), "--checkpoint", "all", *OPT]) == 0
     base = city / "runs" / "base"
-    assert main(["run", "--from", str(base), "-q"]) == 1
-    assert "--from starts a new run" in capsys.readouterr().out
-    assert main(["run", "--from", str(base), "--name", "base", "-q"]) == 1
-    assert "would write the new run over" in capsys.readouterr().out
+    assert main(["run", "--from", str(base), "-q"]) == 2
+    assert "--from starts a new run" in capsys.readouterr().err
+    assert main(["run", "--from", str(base), "--name", "base", "-q"]) == 2
+    assert "would write the new run over" in capsys.readouterr().err
     assert (base / "state" / "checkpoints").exists()
     assert main(["run", "--from", str(base), "--resume-after", "tour_mode", "--name", "again", "-q"]) == 0
     assert meta(city / "runs" / "again")["name"] == "again"
@@ -294,8 +323,8 @@ def test_the_config_copy_holds_every_adapter_file_the_project_names(tmp_path):
     ]
 
 
-def test_runs_lists_the_projects_runs_and_names_stand_for_their_folders(city, loop, capsys, monkeypatch):
-    assert main(["runs", str(city)]) == 0
+def test_list_shows_the_projects_runs_and_names_stand_for_their_folders(city, loop, capsys, monkeypatch):
+    assert main(["list", str(city)]) == 0
     assert "no runs yet" in capsys.readouterr().out
     assert main(["run", str(city), *OPT]) == 0
     assert main(["run", str(city), "--name", "second", *OPT]) == 0
@@ -303,7 +332,7 @@ def test_runs_lists_the_projects_runs_and_names_stand_for_their_folders(city, lo
     (city / "runs" / "half" / "run.json").write_text('{"status": "running", "pid": 999999999}')
     capsys.readouterr()
     monkeypatch.chdir(city / "packages")  # the project is found from any folder inside it
-    assert main(["runs"]) == 0
+    assert main(["list"]) == 0
     rows = [line.split() for line in capsys.readouterr().out.splitlines()]
     assert rows[0][:2] == ["name", "status"]
     assert {r[0]: r[1] for r in rows[1:]} == {"base": "finished", "half": "stopped", "second": "finished"}

@@ -46,7 +46,7 @@ _OPTS = {"origins": None, "origin": "origin", "destination": "destination", "hom
 
 def od(step, model, compiled):
     where = f"{model.name} (kind activitysim.od)"
-    opts = {**_OPTS, **(step.step.options.get("with") or {})}
+    opts = {**_OPTS, **step.options}
     if step.mode != "micro":
         raise SpecError(f"{where}: each tour moves to one origin and destination, so it runs in micro mode only")
     spec = compiled.spec

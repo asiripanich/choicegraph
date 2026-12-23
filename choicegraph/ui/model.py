@@ -19,6 +19,7 @@ from pathlib import Path
 
 import yaml
 
+from .._yaml import load_yaml
 from ..spec import CONSTANT, PARAM
 from ..yaml_lines import key_lines
 from .files import plain, read
@@ -210,7 +211,7 @@ def read_model(spec: Path, find_coefficients, shown: str) -> ModelView:
     nearest folder of the package that has it), or None."""
     try:
         text = plain(read(spec))
-        raw = yaml.safe_load(text) or {}
+        raw = load_yaml(text) or {}
     except (OSError, yaml.YAMLError) as exc:
         return ModelView(shown, str(spec), None, [], None, None, [], [], [], problem=str(exc))
     if not isinstance(raw, dict):
