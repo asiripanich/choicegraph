@@ -903,6 +903,8 @@ def plan(project: Any, cal: Calibration) -> Plan:
                 f"{cal.label}: targets.{m.name}: follows {', '.join(early)}, which no shift reaches: the first step "
                 f"that reads a changed file is {readers[0][1]}, later in the run"
             )
+        # a model before the first step a shift reaches chooses in every pass as the run drew: it answers no shift
+        found_drivers[m.name] = [d for d in found_drivers[m.name] if d.position >= start]
     known = {name for pkg in project.declarations.packages.values() for name in pkg.summaries}
     for name in cal.watch:
         if name not in known:
@@ -1235,7 +1237,9 @@ class Pass:
         }
         self._kept: dict[str, dict[tuple, np.ndarray]] = {name: {} for name in self.calls}
         self.evaluations = 0
-        p = {name: _bound(call).probabilities() for name, call in self.calls.items()}
+        # the models some summary's rows follow: one whose rows a later model chose for answers nothing here
+        self._used = {name for view in self.views.values() for name in view.models}
+        p = {name: _bound(call).probabilities() for name, call in self.calls.items() if name in self._used}
         # what is added to the values the probabilities give: see View.level, and follow
         self.level = np.concatenate([self.views[m.name].level(p, m.values) for m in at.matched])
         self.offset = self.level.copy()
@@ -1288,6 +1292,8 @@ class Pass:
     def probabilities(self, x: np.ndarray) -> dict[str, np.ndarray]:
         out = {}
         for name, call in self.calls.items():
+            if name not in self._used:
+                continue
             reach = self._reach[name]
             if np.allclose(x[reach], self.x[reach], atol=1e-12, rtol=0):
                 out[name] = _bound(call).probabilities()
