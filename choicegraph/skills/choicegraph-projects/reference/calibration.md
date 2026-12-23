@@ -439,6 +439,17 @@ A target is a summary with the CSV of what it should be. A summary written here 
 | `weight:` | how much its rows count beside the other targets' rows, 1 unless given |
 | `value:`, `source:` | as for a target of [summaries.yaml](https://cg.amarin.dev/stable/models/summaries.html#targets) |
 
+**A row no choice can give is left out of the fit.** Lint names a value of `share_of:` that the models writing the
+column cannot choose, with the nearest names (`'DRIVEALONE'`: did you mean `'DRIVEALONEPAY'` or
+`'DRIVEALONEFREE'`?), and a row of `bins:` that is not one of the summary's bins. A row for a group the data has
+none of (an income group no household is in) is found on the first pass. Either row is printed, kept in
+`targets.csv` with `objective` false, and the other rows are fitted without it, so one bad row cannot hold
+every shift still.
+
+**A count or a sum on a sample is held to the sample's share.** With `--sample 50%`, a target of 2,500
+two-car households is met by 1,250 of the sample's, and its tolerance is halved with it; the run says so. Shares
+and means are not scaled. Write the targets for the whole population.
+
 A target written in `summaries.yaml` is reported by every run of the project (`targets:` lines, and
 `outputs/<package>/targets/`). One written in the calibration file is reported by the calibration's runs. Use
 `summaries.yaml` for the targets the model is held to, and the calibration file for the ones only this
@@ -795,9 +806,14 @@ The `noise` column of `outputs/<package>/targets/` says for one run how large th
 <details>
 <summary>The other limitations</summary>
 
+- **Day pattern and time of day cannot be fitted yet.** Their models count as the run drew them, and lint says
+  why: `cdap` is run by `activitysim.cdap`, whose coefficients a calibration cannot shift, and the scheduling
+  models choose in rounds. Other tour frequency (`non_mandatory_tour_frequency`) is fitted against shares of
+  its own choice column; tours per person or tours by purpose cannot be, as the tours are made from the
+  choice by a later step.
 - **Models a call cannot stand in for** count as the run drew them and cannot be fitted on their own: models
-  that choose in rounds, destination models without `sample:`, models run by an extension kind that is not a
-  plain model step, and models inside a loop (use `run: {flow: NAME}`).
+  that choose in rounds, destination models over every zone without `sample:`, models run by an extension
+  kind that is not a plain model step, and models inside a loop (use `run: {flow: NAME}`).
 - **Shadow pricing by simulation follows the run.** ActivitySim's `simulation` method sends choosers of full
   zones to choose again, so the run's result is not what the model's probabilities give. For a summary of such
   a model the values the run drew are fitted, and the probabilities say only how they answer a shift. It

@@ -154,7 +154,9 @@ with its file, value, limits and linked targets), run `choicegraph calibrate NAM
 `runs/NAME/calibration/report.html`. The result is the scenario `NAME`; nothing in the project changes
 until `choicegraph calibrate NAME --accept`, which writes the project's own coefficients CSV, or, for a
 parent's or an extension's CSV, `coefficients/<model>.csv` with the moved rows, named under `coefficients:` in
-project.yaml. Try one on a few households with `--sample 10%`. A fitted summary must be of the model's own chooser table,
+project.yaml. Try one on a few households with `--sample 10%`; write counts for the whole population, as a sample's
+are held to its share. Lint names a target value no model can choose; fix it, as the row is left out of the fit.
+Day pattern (`cdap`) and the scheduling models cannot be fitted yet. A fitted summary must be of the model's own chooser table,
 and a model inside a loop needs `run: {flow: NAME}` naming a flow without the loop
 (`reference/calibration.md`).
 

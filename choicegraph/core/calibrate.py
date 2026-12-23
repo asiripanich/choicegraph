@@ -108,6 +108,11 @@ def _reads(decl, s: Summary) -> set[tuple[str, str]]:
     return depends.stored(decl, names)
 
 
+def _and(names: list[str]) -> str:
+    """a, b and c"""
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+
+
 def drivers(project: Any, wanted: dict[str, Summary]) -> tuple[dict[str, list[Driver]], list[str]]:
     """({summary: the models it is worked out from, in run order}, notes on models it follows that a call cannot
     stand in for, whose choices stay as the run drew them)."""
@@ -116,7 +121,7 @@ def drivers(project: Any, wanted: dict[str, Summary]) -> tuple[dict[str, list[Dr
     decl = project.declarations
     reads = {name: _reads(decl, s) for name, s in wanted.items()}
     out: dict[str, list[Driver]] = {name: [] for name in wanted}
-    notes: list[str] = []
+    shut: dict[tuple[str, str, str], list[str]] = {}  # (summary, column read, why) -> the models it follows
     for position, pkg, step in _model_steps(project):
         options = step.options
         if "as" in options:
@@ -126,28 +131,28 @@ def drivers(project: Any, wanted: dict[str, Summary]) -> tuple[dict[str, list[Dr
         elif "link" in options:
             column, label = options["link"], None
         else:
-            continue
+            column, label = "", None  # a model that chooses in rounds may write only its keep: columns (start, end)
         model = project.compiled(step)[0]
-        if not isinstance(model, ChoiceModel):
+        if not isinstance(model, ChoiceModel) or not (column or model.sequence is not None):
             continue
         kind = options.get("kind")
         why = None
         if model.sequence is not None:
             why = "chooses in rounds"
-        elif model.alternatives_from and model.sample is None:
+        elif model.alternatives_from == project.world.zones and model.sample is None:
             why = "computes utilities for every zone, with no sample"
         elif kind is not None and not find_kind(kind).plain:
             why = f"is run by {kind}"
         elif project.plan.loop_of(position) is not None:
             why = "is inside a loop"
+        # a model that chooses in rounds also writes its alternatives' keep: columns onto the choosers (start, end)
+        written = {column, *(model.sequence.keep if model.sequence is not None else ())} - {""}
         for name, s in wanted.items():
-            if s.table != model.choosers or (model.choosers, column) not in reads[name]:
+            hit = sorted(c for c in written if (model.choosers, c) in reads[name])
+            if s.table != model.choosers or not hit:
                 continue
             if why is not None:
-                notes.append(
-                    f"{name} reads {model.choosers}.{column}, which {step.label} writes; {step.label} {why}, so its "
-                    f"choices count as the run drew them"
-                )
+                shut.setdefault((name, f"{model.choosers}.{hit[0]}", why), []).append(step.label)
                 continue
             out[name].append(
                 Driver(
@@ -159,13 +164,20 @@ def drivers(project: Any, wanted: dict[str, Summary]) -> tuple[dict[str, list[Dr
                     column,
                     "link" in options and "as" not in options,
                     label,
-                    bool(model.alternatives_from),
+                    model.alternatives_from == project.world.zones,  # a destination (else a table of alternatives)
                     # prices found by simulation shut the zones that filled up, after most choosers had chosen
                     # with them open: the first choice, with no prices, is the nearer stand-in for the run
                     (options.get("shadow_pricing") or {}).get("method") != "simulation",
                 )
             )
-    return out, list(dict.fromkeys(notes))
+    notes = [
+        f"{name} reads {column}, which {labels[0]} writes; {labels[0]} {why}, so its choices count as the run drew them"
+        if len(labels) == 1
+        else f"{name} reads {column}, which {_and(labels)} write; each {why}, so their choices count as the run drew "
+        f"them"
+        for (name, column, why), labels in shut.items()
+    ]
+    return out, notes
 
 
 def _graph(project: Any) -> "SystemGraph | None":
@@ -646,6 +658,11 @@ def plan(project: Any, cal: Calibration) -> Plan:
         if isinstance(compiled, CompiledModel) and compiled.spec.coefficients:
             tables[model] = compiled.coefficients
             files[model] = project.own_file(compiled.spec.coefficients)
+        elif "kind" in steps[model][2].options:
+            raise SpecError(
+                f"{cal.label}: parameters: {model} is run by {steps[model][2].options['kind']}, which a calibration "
+                f"cannot shift yet: it moves only the coefficients of a plain choice model"
+            )
     found, notes = calibration.shifts(cal, tables)
     by_file: dict[Path, str] = {}
     for model, path in files.items():

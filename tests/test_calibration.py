@@ -1165,3 +1165,42 @@ def test_a_targets_count_or_sum_is_scaled_by_a_samples_share_and_a_share_is_not(
     assert sample_scale(count, t, 0.1) == 0.1 and sample_scale(share, t, 0.1) == 1.0
     assert sample_scale(share, Target("x", Path("x.csv"), 0.01, False, value="count"), 0.1) == 0.1
     assert sample_scale(count, t, 1.0) == 1.0
+
+
+@pytest.mark.slow
+def test_lint_on_the_mtc_slice_fits_other_tour_frequency_and_names_why_day_pattern_and_time_of_day_cannot_be(
+    tmp_path, capsys
+):
+    from mtcdata import copy_slice, copy_starter
+
+    root, data = copy_starter(tmp_path / "mtc"), copy_slice(tmp_path / "data")
+
+    def lint(summary, csv, rows):
+        folder = root / "calibrations" / "c"
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "t.csv").write_text(csv)
+        (folder / "calibration.yaml").write_text(
+            f"targets:\n  t: {{summary: {summary}, file: t.csv, tolerance: 0.01}}\n"
+            f"parameters:\n- rows: {rows}\n  group: name\n"
+        )
+        code = main(["lint", str(root), "--calibration", "c", "--inputs", str(data)])
+        return code, capsys.readouterr().out
+
+    # the model's alternatives are a table of its own, not zones: its own choice column is fitted
+    code, out = lint(
+        "{from: persons, where: \"cdap_activity != 'H'\", share_of: non_mandatory_tour_frequency}",
+        "non_mandatory_tour_frequency,target\n0,0.6\n1,0.4\n",
+        "{non_mandatory_tour_frequency: {re: constant}}",
+    )
+    assert code == 0 and "worked out from the probabilities of non_mandatory_tour_frequency" in out
+    code, out = lint(
+        "{from: tours, where: \"tour_type == 'work'\", value: start, bins: [5, 8, 23]}",
+        "lo,hi,target\n5,8,0.5\n8,23,0.5\n",
+        "{mandatory_tour_scheduling_work: {re: constant}}",
+    )
+    assert code == 1 and "reads tours.start, which mandatory_tour_scheduling_work" in out
+    assert "each chooses in rounds" in out
+    code, out = lint(
+        "{from: persons, share_of: cdap_activity}", "cdap_activity,target\nM,0.5\nN,0.3\nH,0.2\n", "{cdap: '*'}"
+    )
+    assert code == 1 and "cdap is run by activitysim.cdap, which a calibration cannot shift yet" in out

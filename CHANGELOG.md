@@ -15,7 +15,9 @@ can change between releases, and no compatibility shims are kept.
   move (`parameters:`), where a pass stops (`run:`) and the method (`newton`, the default; `log_ratio`; or `spsa`).
   `--accept` makes the result the project's own: cells of the project's CSV are written where they stand, and rows of a
   parent's or an extension's CSV go to `coefficients/<model>.csv`, named under `coefficients:` in project.yaml.
-  `choicegraph lint --calibration NAME` says what it will do (docs/calibration.md).
+  `choicegraph lint --calibration NAME` says what it will do (docs/calibration.md). A target row no choice can give
+  (a misspelt name, a group the data has none of) is named and left out of the fit; a count or a sum on a `--sample`
+  run is held to the sample's share of its target.
 
 - `models/summaries.yaml` of a project and of the package or project it extends merge by name (a summary of the
   same name replaces the parent's, `name: null` removes it); a project's file no longer replaces the parent's whole.
