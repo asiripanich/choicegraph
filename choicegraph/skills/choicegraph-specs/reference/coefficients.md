@@ -139,8 +139,8 @@ A key with declared [`values:`](spec.md#keys) is checked in full by lint.
 parameter is read at. Keys that come from data (an income group) are checked when
 the model runs, as only then are their values known. `choicegraph coefficients
 SPEC NAME` prints a parameter as a table of keys by alternatives, the values the
-model uses (see [the command line](https://cg.amarin.dev/cli.html#coefficients)).
+model uses (see [the command line](https://cg.amarin.dev/stable/cli.html#coefficients)).
 
 The CSV holds estimated values only. Fixed numbers, such as a cost per kilometre, are
-[constants](https://cg.amarin.dev/models/inputs.html#constants), read in the spec as `c.name`. Calibration writes to the
+[constants](https://cg.amarin.dev/stable/models/inputs.html#constants), read in the spec as `c.name`. Calibration writes to the
 coefficients file and never to a constant.

@@ -39,7 +39,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
 SKILLS = ROOT / "choicegraph" / "skills"
-SITE = "https://cg.amarin.dev/"
+SITE = "https://cg.amarin.dev/stable/"
 
 # skill -> {its reference page: the docs page it is copied from}
 PAGES: dict[str, dict[str, str]] = {
@@ -47,6 +47,7 @@ PAGES: dict[str, dict[str, str]] = {
         "spec.md": "models/spec.md",
         "coefficients.md": "models/coefficients.md",
         "prepare.md": "models/prepare.md",
+        "shadow-pricing.md": "models/shadow-pricing.md",
     },
     "choicegraph-import-activitysim": {
         "activitysim.md": "extensions/activitysim/index.md",
@@ -55,7 +56,9 @@ PAGES: dict[str, dict[str, str]] = {
     },
     "choicegraph-projects": {
         "quickstart.md": "quickstart.md",
+        "packages.md": "concepts/packages.md",
         "inputs.md": "models/inputs.md",
+        "scenarios.md": "scenarios.md",
         "loops.md": "models/loops.md",
         "workers-memory-chunks.md": "workers-memory-chunks.md",
     },
@@ -81,7 +84,7 @@ ADMONITIONS = ("note", "important")
 
 
 def _site_url(docs_path: str, anchor: str) -> str:
-    """The address of a docs page or picture on the site: models/spec.md -> https://cg.amarin.dev/models/spec.html."""
+    """The address of a docs page or picture on the site: models/spec.md -> https://cg.amarin.dev/stable/models/spec.html."""
     if not (DOCS / docs_path).is_file():
         raise SystemExit(f"a docs link points at {docs_path}, which is not a page under docs/")
     if not docs_path.endswith(".md"):  # a picture: Sphinx copies it to _images/ under its own name
@@ -154,6 +157,8 @@ def _literal_include(options: list[str], source: str) -> list[str]:
         if end is None:
             raise SystemExit(f"{source}: {target} has no line with {settings['end-before']!r} to stop at")
         lines = lines[:end]
+    while lines and not lines[-1].strip():  # blank lines between the quoted part and what follows it
+        lines = lines[:-1]
     language = settings.get("language") or LANGUAGES.get(path.suffix, "text")
     caption = [f"`{settings['caption']}`:", ""] if "caption" in settings else []
     return [*caption, f"```{language}", *lines, "```"]

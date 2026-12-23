@@ -23,7 +23,8 @@ two costs. The figures below are all from runs at that scale.
 Times are the middle of three runs and memory is the peak of the whole run, including the
 skim files. Everything ran on one Apple M3 Pro in Docker (8 cores, 31 GB, a 32 GB limit for
 every run), choicegraph at commit `6069dc1` and ActivitySim 1.6.0 with sharrow, one run at a
-time, and both tools got the same households, models and cores.
+time, and both tools got the same households, models and cores. The runs are from 17 and 18 December 2026, before the last changes
+in 0.1.0.
 
 The whole-region ActivitySim run could not be done in one go (location choice alone held 23.6 GB at a
 fifth of the households), so ActivitySim ran ten slices one after another on 8 threads, and its peak memory is per

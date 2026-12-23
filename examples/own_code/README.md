@@ -49,17 +49,17 @@ curl -fsSLO $B/land_use.csv
 curl -fsSLO $B/households.csv
 curl -fsSLO $B/persons.csv
 curl -fsSLO $B/skims.omx
-cd -    # back to the repository root
+cd -
 ```
 
-Then:
+`cd -` goes back to the repository root. Then:
 
 ```
-uv run choicegraph lint examples/own_code           # the run order, and what each step reads and writes; needs no data
+uv run choicegraph lint examples/own_code
 uv run choicegraph run examples/own_code --inputs /tmp/asim_data --sample 500 --out runs/own
 ```
 
-The first run builds a float32 skim store from `skims.omx`, beside it in `/tmp/asim_data/skims/`, and takes about a minute on 4 cores.
+`lint` needs no data: it prints the run order, and what each step reads and writes. The first run builds a float32 skim store from `skims.omx`, beside it in `/tmp/asim_data/skims/`, and takes about a minute on 4 cores.
 Add `--blocks 2` to run the households in two blocks: the choices, the summaries and the final tables come out the same.
 
 ## Expected output

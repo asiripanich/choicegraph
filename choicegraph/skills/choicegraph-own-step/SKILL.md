@@ -30,18 +30,18 @@ Read a reference page when you need its rules, not all of them first:
 3. **Write the function** in `packages/NAME/steps.py` (a new package folder, or a file in an existing
    one), say what it `reads:` and `writes:` in `packages/NAME/models/STEP.yaml`, and list STEP in
    `packages/NAME/package.yaml` (see below).
-4. **Name the package in `run:`** of `project.yaml`. A package that `run:` does not name does not run, and
-   `choicegraph lint` says so.
+4. **Name the package in `run:`** of `project.yaml`, after the steps that make what it reads. A package that `run:`
+   does not name does not run, and `choicegraph lint` says so.
 5. **Lint until clean.** `choicegraph lint PROJECT`. It reads the function's code and flags a `step.table(...)`
-   that the step did not list under `reads:`. `choicegraph graph PROJECT` draws what the step reads and writes.
+   that the step did not list under `reads:`. It does not see a column that a table step uses and did not list: that
+   stops the run, with the column named. `choicegraph graph PROJECT` draws what the step reads and writes.
    A table step that reads one table and writes columns of another (`reads: [tours.home_zone, zones.zone_id]`,
    `writes: [zones.tours_out]`) takes both tables as arguments and returns the written table's key and
    columns, here `zone_id` and `tours_out`; give it every zone key it should fill (join, then fill nulls).
 6. **Run it small** (`choicegraph run PROJECT --sample 500`) and look at the column or table it made.
 7. **Try it in blocks** when the project will run large: `choicegraph lint PROJECT --blocks` shows the phase of each step, and
    a short run with `--blocks 2` should give the same counts as one piece (see "Blocks" below). `lint --blocks`
-   prints each refused step after its "no problems" line, and a run with `--blocks` stops on the same lines. A project that cannot be
-   blocked (a step that makes households meet) says so, and then every step "runs in one piece".
+   prints each refused step after its "no problems" line, and a run with `--blocks` stops on the same lines.
 
 ## A Python step
 
@@ -52,11 +52,11 @@ steps:
   cars: [cars_per_worker]              # cars is a stage, a name so that run: can place it
 ```
 
-`models/cars_per_worker.yaml` is the step, named after its function:
+`models/cars_per_worker.yaml` is the step. The file, the function and the name in `package.yaml` are the same word:
 
 ```yaml
 python: steps.cars_per_worker          # file steps.py, function cars_per_worker
-description: cars each household owns per worker
+description: cars each household owns per worker, for the final households table
 reads: [households.auto_ownership, households.num_workers]
 writes: [households.cars_per_worker]
 ```
@@ -79,8 +79,12 @@ def cars_per_worker(households: pl.DataFrame) -> pl.DataFrame:
 `project.yaml`:
 
 ```yaml
-run: [activitysim, mysteps]              # the new package is named here
+extends: activitysim/mtc
+run: [activitysim, mysteps, activitysim.outputs]   # after the models, before the step that writes the final tables
 ```
+
+`activitysim.outputs` is a stage of its own in the ActivitySim starters: placed last, the final tables
+(`final_households`...) hold the new column too.
 
 A step that makes or removes rows, adds links, draws random numbers or publishes a measure takes `step`
 as its argument instead (a "step-object step"); `reference/steps.md` lists what `step` offers.
@@ -90,15 +94,16 @@ Rules that bite:
 - **`reads:` and `writes:` are complete.** A table (`households`) gives every column; name the columns
   (`households.auto_ownership`) and the step is given only those, which is faster and uses less memory.
   A column the step uses but did not name fails the run, and lint refuses a name nothing declares.
-- **A model's choice is not a column** unless its step says `as:` (`- model: models/tour_mode.yaml` then
-  `as: tour_mode`, which makes `tours.tour_mode` for the rest of the run; `as: {moving: move}` makes a true
+- **The choice of a model of your own is not a column** unless its file says `as:` at the top (`as: tour_mode` in
+  `models/tour_mode.yaml` makes `tours.tour_mode` for the rest of the run; `as: {moving: move}` makes a true
   or false column). A step that reads the choice needs that, or reads `log` (below). `choicegraph trace` may
-  name the model as the writer while `lint` still refuses the column: add `as:`.
+  name the model as the writer while `lint` still refuses the column: add `as:`. The ActivitySim models set theirs already.
 - **A step that reads `log`** (the choice log) lists `log` under `reads:`.
 - **New rows** (tours, trips) get keys from the step; read "Keys of new rows" in `reference/steps.md`.
-- **Draws:** use `world.draw(name, keys)` or the step's own draw, never `numpy.random`: draws that
+- **Draws:** use `step.draw(name, keys)`, one number for each key (`world.draw(name, keys)` in an adapter), never `numpy.random`: draws that
   depend on the seed and the key give the same choice in every run and every block.
-- **Order matters:** the step's `stage:` is what `run:` places. Put it after the steps that make what it reads.
+- **Order matters:** `run:` places a package's stages (`mysteps.cars`), the names above the lists in `package.yaml`. Put
+  a step's stage after the steps that make what it reads.
 
 ## A summary
 
@@ -124,8 +129,8 @@ def car_sufficiency(households: pl.DataFrame) -> pl.DataFrame:
     return households.group_by(group.alias("group")).agg(households=pl.len()).sort("group")
 ```
 
-**Name the columns a summary reads**, never `reads: [households]`: a summary that names a whole table
-fails in the combine phase of a run in blocks (issue 422). A count of rows, a share or a mean needs no code
+**Name the columns a summary reads.** `reads: [households]` works, but loads every column of the table and those of
+other tables that its derived columns read. A count of rows, a share or a mean needs no code
 at all: `reference/summaries.md` has the four kinds (share, distribution, statistic by group, Python).
 A run in blocks adds those up block by block, but a Python summary that reads a household table loads its
 columns for the whole region. For a ratio or a rank, count and sum by group with a statistic and let the

@@ -86,7 +86,7 @@ def test_a_docs_page_becomes_plain_markdown():
     )
     out = convert(page, "models/page.md", {"models/spec.md": "spec.md"})
     assert "[the spec](spec.md#keys)" in out
-    assert "(https://cg.amarin.dev/models/inputs.html#constants)" in out
+    assert "(https://cg.amarin.dev/stable/models/inputs.html#constants)" in out
     assert "(https://x.org/a)" in out
     assert "```csv\nname,note\nasc,*\n```" in out
     assert "> **Planned:** a thing." in out
@@ -131,6 +131,9 @@ def test_the_own_step_skill_shows_the_tested_example_code():
     for name in ("cars_per_worker", "car_sufficiency"):
         snippet = next(body for info, body in BLOCK.findall(skill) if f"def {name}(" in body)
         assert snippet.split("\n\n\n", 1)[-1].strip() in code, name
+    step = next(yaml.safe_load(body) for info, body in BLOCK.findall(skill) if "python: steps.cars_per_worker" in body)
+    example = ROOT / "examples" / "own_code" / "packages" / "mysteps" / "models" / "cars_per_worker.yaml"
+    assert step == yaml.safe_load(example.read_text(encoding="utf-8"))
     summaries = (ROOT / "examples" / "own_code" / "packages" / "mysteps" / "models" / "summaries.yaml").read_text()
     assert (
         "  car_sufficiency: {python: steps.car_sufficiency, reads: [households.auto_ownership, households.cars_per_worker]}"
@@ -142,6 +145,34 @@ def test_the_own_step_skill_shows_the_tested_example_code():
     )
 
 
+@pytest.mark.slow  # reads the starter's 33 specs
+def test_the_own_step_page_works_when_followed(tmp_path):
+    """The files sections 1 and 2 of Write your own step show, and nothing else, make a project that lints."""
+    page = (SKILLS / "choicegraph-own-step" / "reference" / "write-your-own-step.md").read_text(encoding="utf-8")
+    page = page[page.index("\n## 1. ") : page.index("\n## 3. ")]
+    files: dict[str, str] = {}
+    for caption, first, rest in re.findall(
+        r"(?:^`([^`\n]+)`:\n\n)?^```(?:python|yaml)\n([^\n]*\n)(.*?)^```", page, re.S | re.M
+    ):
+        path = caption or first.removeprefix("# ").strip()  # the caption above the block, or the comment it opens with
+        files[path] = files.get(path, "") + first + rest + "\n"
+    assert sorted(files) == [
+        "packages/mysteps/models/cars_per_worker.yaml",
+        "packages/mysteps/models/summaries.yaml",
+        "packages/mysteps/package.yaml",
+        "packages/mysteps/steps.py",
+        "project.yaml",
+    ]
+    for path, text in files.items():
+        (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / path).write_text(text, encoding="utf-8")
+    d = describe(tmp_path)
+    assert not d.problems, d.problems
+    assert d.order_text.endswith("→ mysteps → activitysim.outputs")
+    functions = runpy.run_path(str(tmp_path / "packages" / "mysteps" / "steps.py"))
+    assert {"cars_per_worker", "car_sufficiency"} <= functions.keys()
+
+
 def test_the_projects_skill_commands_make_and_check_a_project(tmp_path, monkeypatch):
     """`choicegraph new NAME --from FOLDER`, then `choicegraph lint`, as the skill's steps 1 and 3 say."""
     from choicegraph.cli import main
@@ -150,6 +181,23 @@ def test_the_projects_skill_commands_make_and_check_a_project(tmp_path, monkeypa
     assert main(["new", "mine", "--from", str(ROOT / "tests" / "data" / "city")]) == 0
     assert (tmp_path / "mine" / "project.yaml").is_file()
     assert main(["lint", "mine"]) == 0
+
+
+@pytest.mark.slow  # reads the starter's 33 specs, twice
+def test_the_projects_skill_settings_lint_on_the_starter(tmp_path):
+    """The `steps:` and scenario blocks of the projects skill are ones the MTC starter takes."""
+    text = (SKILLS / "choicegraph-projects" / "SKILL.md").read_text(encoding="utf-8")
+    blocks = [yaml.safe_load(body) for info, body in BLOCK.findall(text) if info == "yaml"]
+    steps = next(b["steps"] for b in blocks if "steps" in b)
+    scenario = next(b for b in blocks if "constants" in b)
+    # free_parking is taken out to show how, though later steps read it; my_step has no file here
+    assert steps.pop("free_parking", "") is None and steps.pop("my_step") == {"after": "auto_ownership"}
+    (tmp_path / "project.yaml").write_text(yaml.safe_dump({"extends": "activitysim/mtc", "steps": steps}))
+    (tmp_path / "scenarios").mkdir()
+    (tmp_path / "scenarios" / "dearer.yaml").write_text(yaml.safe_dump(scenario))
+    (tmp_path / "scenarios" / "dearer.csv").write_text("name,index,value\ncoef_ivt,work,-0.03\n")
+    assert describe(tmp_path).problems == []
+    assert describe(tmp_path, scenario="dearer").problems == []
 
 
 @pytest.mark.parametrize("skill", FOLDERS, ids=lambda p: p.name)
