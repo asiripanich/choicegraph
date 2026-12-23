@@ -110,11 +110,11 @@ python benchmarks/activitysim/scripts/mtc_reference_configs.py EXAMPLE /tmp/refc
 python benchmarks/activitysim/scripts/asim_reference.py EXAMPLE /tmp/asim --upto trip_mode_choice \
     --seeds $(seq 1 40) --configs /tmp/refcfg configs configs_extended/configs \
     --tables households persons tours trips vehicles joint_tour_participants
-python benchmarks/activitysim/scripts/mtc_full_parity.py run 1 /tmp/ours DATA SKIMS   # seeds 1 to 40
+python benchmarks/activitysim/scripts/mtc_full_parity.py run 1 /tmp/ours DATA SKIMS
 python benchmarks/activitysim/scripts/mtc_full_parity.py compare /tmp/asim /tmp/ours --json out.json
 ```
 
-EXAMPLE is ActivitySim's prototype_mtc_extended folder and DATA prototype_mtc's data
+Repeat the `run` line for seeds 1 to 40. EXAMPLE is ActivitySim's prototype_mtc_extended folder and DATA prototype_mtc's data
 folder. A run of this project takes about a minute and 3.7 GB of memory.
 `benchmarks/activitysim/scripts/mtc_extension_parity.py` reruns the earlier checks of
 the location and auto ownership models alone.

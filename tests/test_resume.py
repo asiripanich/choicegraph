@@ -133,6 +133,27 @@ def test_a_changed_python_module_is_refused_too(city, tmp_path):
         choicegraph.resume(ck, into=tmp_path / "rest")
 
 
+def test_a_projects_own_copy_or_changed_rows_of_a_parents_file_are_refused(city, tmp_path):
+    """The parent's file is as it was, but the step reads the project's copy of it, or it with changed rows."""
+    child = tmp_path / "child"
+    child.mkdir()
+    (child / "project.yaml").write_text("extends: ../city\n")
+    ck = checkpoint(child, tmp_path, "accessibility")  # make_tours and tour_mode ran
+    parents = city / "packages" / "travel" / "models" / "tour_mode.csv"
+    copy = child / "packages" / "travel" / "models" / "tour_mode.csv"
+    copy.parent.mkdir(parents=True)
+    shutil.copy(parents, copy)
+    choicegraph.resume(ck, into=tmp_path / "same")  # a copy that says the same is no change
+    copy.write_text(copy.read_text().replace("b_cost,,-0.35", "b_cost,,-0.55"))
+    with pytest.raises(SpecError, match=r"packages/travel/models/tour_mode.csv changed, read by travel.tour_mode"):
+        choicegraph.resume(ck, into=tmp_path / "edited")
+    copy.unlink()
+    (child / "rows.csv").write_text("name,index,value\nb_cost,,-0.55\n")
+    (child / "project.yaml").write_text("extends: ../city\ncoefficients: {tour_mode: rows.csv}\n")
+    with pytest.raises(SpecError, match=r"tour_mode.csv changed, read by travel.tour_mode"):
+        choicegraph.resume(ck, into=tmp_path / "rows")
+
+
 def test_a_file_only_later_steps_read_may_change(city, tmp_path):
     ck = checkpoint(city, tmp_path, "tour_mode")  # tour_mode has not run: its coefficients are free to change
     coefficients = city / "packages" / "travel" / "models" / "tour_mode.csv"
