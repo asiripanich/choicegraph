@@ -164,7 +164,7 @@ def test_settings_a_kind_does_not_take_are_a_lint_problem_and_stop_the_step(proj
     problems = describe(proj).problems
     assert [says in p for p in problems] == [True], problems  # said once, at the step
     with pytest.raises(SpecError, match=says):
-        choicegraph.open(proj, households=50).run("travel")
+        choicegraph.open(proj, options={"households": 50}).run_package("travel")
     pkg.write_text(pkg.read_text().replace("fakeext.checked", "fakeext.faulty"))
     assert any("check() of kind fakeext.faulty failed: KeyError" in p for p in describe(proj).problems)
 
