@@ -78,7 +78,7 @@ def load_model(path: str | Path, filter: str | None = None, name: str | None = N
         with at_file(path):  # inside reused, which keeps no model of a file that is refused
             return _load_model(path, filter, name, folders)
 
-    return reused("model", path, filter, name, load, folders)
+    return reused("model", path, load, filter, name, folders)
 
 
 def _load_model(path: Path, filter: str | None, name: str | None, folders: tuple[Path, ...]):

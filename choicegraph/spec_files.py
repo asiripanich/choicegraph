@@ -11,15 +11,17 @@ import copy
 import pickle
 import hashlib
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import replace
 from pathlib import Path
-from typing import Any
+from typing import Any, TypeVar
 
 from .errors import SpecError
 from .spec import ChoiceModel, parse_spec
+
+T = TypeVar("T")
 
 _loaded: ContextVar[dict | None] = ContextVar("choicegraph_loaded_specs", default=None)
 _digests: ContextVar[dict | None] = ContextVar("choicegraph_file_digests", default=None)
@@ -27,11 +29,10 @@ _digests: ContextVar[dict | None] = ContextVar("choicegraph_file_digests", defau
 
 @contextmanager
 def reuse_loaded_specs() -> Iterator[None]:
-    """Inside the block, a spec file loaded again with the same filter and name gives
-    the model it gave the first time, rather than reading and parsing it again. A
-    project's lint reads the same spec for several steps, logsums and samples; this
-    halves its time. Only for code that reads models and changes none of them.
-    The same block hashes each file once: its digests are kept with the models."""
+    """Inside the block, a spec or coefficients file loaded again (`reused`) gives what it gave the first time, rather
+    than being read again. A project's lint reads the same spec for several steps, logsums and samples; this halves its
+    time. Only for code that reads models and changes none of them. The same block hashes each file once: its digests
+    are kept with the models."""
     if _loaded.get() is not None:
         yield
         return
@@ -44,12 +45,12 @@ def reuse_loaded_specs() -> Iterator[None]:
         _loaded.reset(token)
 
 
-def reused(kind: str, path: Path, filter: str | None, name: str | None, load, folders: tuple[Path, ...] = ()):
-    """load(), or what it gave before for the same file inside reuse_loaded_specs."""
+def reused(kind: str, path: Path, load: Callable[[], T], *how: Any) -> T:
+    """load(), or what it gave before for the same file, loaded in the same way, inside reuse_loaded_specs."""
     cache = _loaded.get()
     if cache is None:
         return load()
-    key = (kind, path.resolve(), filter, name, folders)
+    key = (kind, path.resolve(), *how)
     if key not in cache:
         cache[key] = load()
     return cache[key]
@@ -129,7 +130,7 @@ def load_spec(
     models sharing one spec are logged apart).
     folders: where the files it names are looked up (`named_file`); beside the spec when left out."""
     path = Path(path)
-    return reused("spec", path, filter, name, lambda: _kept_spec(path, filter, name, folders), folders)
+    return reused("spec", path, lambda: _kept_spec(path, filter, name, folders), filter, name, folders)
 
 
 def _kept_spec(path: Path, filter: str | None, name: str | None, folders: tuple[Path, ...]) -> ChoiceModel:

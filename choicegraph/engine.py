@@ -55,7 +55,7 @@ from .rng import (
 )
 from .shadow import ShadowPrices
 from .spec import ChoiceModel, prune
-from .spec_files import kept
+from .spec_files import kept, reused
 from .spec_tree import (
     CONSTANT_PREFIX,
     SCALE,
@@ -107,6 +107,10 @@ def load_coefficients(path: str | Path) -> pl.DataFrame:
     index, and "walk|bike" matches either value. The most specific row (fewest "*")
     wins, separately for each alternative.
     """
+    return reused("coefficients", Path(path), lambda: _read_coefficients(path))
+
+
+def _read_coefficients(path: str | Path) -> pl.DataFrame:
     try:
         df = pl.read_csv(path, comment_prefix="#", infer_schema_length=0)
     except pl.exceptions.ComputeError as exc:
