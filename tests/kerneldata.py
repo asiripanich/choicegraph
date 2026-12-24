@@ -3,12 +3,13 @@ and one over a table with the data each reads, both ways to bind a model, and a 
 
 import sys
 import types
+from collections.abc import Callable
 
 import numpy as np
 import polars as pl
 
 from choicegraph.data import DataContext, Skims
-from choicegraph.engine import BoundModel, compile_model
+from choicegraph.engine import BoundModel, CompiledModel, compile_model
 from choicegraph.expressions import OPERATIONS
 from choicegraph.kernels.utility_plan import UtilityPlan, plan_utilities, reads_a_column, utility_inputs
 from choicegraph.spec import parse_spec
@@ -17,7 +18,7 @@ from toy_data import build_context
 from toy_models import OD
 
 
-def run_plain(text: str, function: str):
+def run_plain(text: str, function: str) -> Callable:
     """The function of a kernel's source, as Python: nothing is compiled."""
     fake = types.ModuleType("numba")
     fake.njit = lambda **options: lambda f: f
@@ -30,17 +31,17 @@ def run_plain(text: str, function: str):
     return scope[function]
 
 
-def bind_tours(model, ctx, terms, drawn=None):
+def bind_tours(model: CompiledModel, ctx: DataContext, terms: bool, drawn: np.ndarray | None = None) -> BoundModel:
     """The model on every tour, computed with or without term values, on all rows or the rows `drawn`."""
     return BoundModel(model, ctx, ctx.table("tours"), sample=held(drawn), terms=terms)
 
 
-def bind_both(model, ctx, drawn=None):
+def bind_both(model: CompiledModel, ctx: DataContext, drawn: np.ndarray | None = None) -> tuple[BoundModel, BoundModel]:
     """(the NumPy bind, the kernel's) of one model: terms are kept, or promised never to be asked."""
     return bind_tours(model, ctx, True, drawn), bind_tours(model, ctx, False, drawn)
 
 
-def assert_same_bind(numpy_, kernel):
+def assert_same_bind(numpy_: BoundModel, kernel: BoundModel) -> None:
     """Both compute the same utilities where an alternative is available, and the same probabilities."""
     assert (kernel.avail == numpy_.avail).all()
     got, want = kernel._accumulate()[0][kernel.avail], numpy_._accumulate()[0][numpy_.avail]
@@ -52,7 +53,7 @@ def assert_same_bind(numpy_, kernel):
 # ------------------------------------------------------------------ named alternatives, and their logsum
 
 
-def named_context():
+def named_context() -> DataContext:
     """120 tours with a return period, a number x and a skim `asym` that is not symmetric."""
     base = build_context(n_tours=120)
     zone_ids = base.skims.zone_ids
@@ -98,7 +99,7 @@ TABLE_OD = {
 COEFS = {"b": 0.3, "c": -0.2, "size": 0.7}
 
 
-def table_context():
+def table_context() -> DataContext:
     """40 tours with every zone and period a leg may read, some missing, and a table `kinds` to choose from."""
     base = build_context(n_tours=40)
     zone_ids = base.skims.zone_ids

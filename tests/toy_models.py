@@ -22,7 +22,7 @@ def skim_code(i, j, period):
     return 1000.0 * (period == "IP") + 100.0 * i + j
 
 
-def legs_context():
+def legs_context() -> DataContext:
     """toy_data's tables with skims whose values tell origin, destination and period apart, and a return period."""
     base = build_context(n_tours=600)
     zone_ids = base.skims.zone_ids

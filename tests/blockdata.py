@@ -1,6 +1,8 @@
 """Small projects for the tests of runs in blocks (test_blocks.py, test_budget.py): a workplace choice with shadow prices,
 and the test city with a step that writes a file; the plan of a run in blocks, and stand-ins for its processes."""
 
+from pathlib import Path
+
 from choicegraph.core.launch import RunRequest
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.parallel import blocks
@@ -44,7 +46,7 @@ def build(world, households=None, **_):
 """
 
 
-def workplaces(path, method):
+def workplaces(path: Path, method: str) -> Path:
     """shadow_project's workplace choice, its workers two to a household, with its prices found by `method`."""
     if method == "expected":  # the core's method, on a step of the core's
         core(path)
