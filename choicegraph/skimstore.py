@@ -414,7 +414,9 @@ def sync_store(src: str | Path, dst: str | Path) -> Path:
 
 # ------------------------------------------------------------------ writing
 @dataclass
-class _Entry:
+class Entry:
+    """A matrix of a store that is being written."""
+
     name: str
     period: str
     file: str  # its scratch file until close() packs it into skims.bin
@@ -425,6 +427,7 @@ class _Entry:
     offset: int = 0  # where its cells start in skims.bin (set by close)
     dtype: str = ""
     values_offset: int = 0
+    note: dict[str, Any] | None = None  # what else the manifest says of it
 
 
 class SkimStoreWriter:
@@ -437,6 +440,9 @@ class SkimStoreWriter:
     recoded there by ``encode``); ``close()`` packs them one by one into ``skims.bin``, deleting
     each scratch file once it is in, then writes the manifest. The store is valid only when the
     manifest exists. Disk use peaks at the scratch matrices plus the pack, as the loose files did.
+
+    A pickled copy of a writer adds matrices to the same store from another process: it gives back
+    its `entries`, which the writer that closes the store adds to its own.
     """
 
     def __init__(self, folder: str | Path, zone_ids, *, source: dict | None = None, overwrite: bool = False):
@@ -455,20 +461,9 @@ class SkimStoreWriter:
         if len(np.unique(self.zone_ids)) != len(self.zone_ids):
             raise DataError("zone ids are not unique")
         self.source = source or {}
-        self.entries: list[_Entry] = []
-        self.notes: dict[str, dict] = {}
+        self.entries: list[Entry] = []
         Z = len(self.zone_ids)
         self.shape = (Z, Z)
-
-    @classmethod
-    def _part(cls, folder: Path, shape: tuple[int, int]) -> "SkimStoreWriter":
-        """A writer for some of the matrices of a store whose folder `convert_omx` has made: it keeps
-        the entries and notes of the matrices it writes, and writes neither a manifest nor zones."""
-        w = object.__new__(cls)
-        w.folder, w.shape = Path(folder), shape
-        w.scratch = w.folder / ".scratch"  # made by the writer of the whole store
-        w.zone_ids, w.source, w.entries, w.notes = np.empty(0), {}, [], {}
-        return w
 
     def target(self, name: str, period: str | None, source: str | None = None) -> np.memmap:
         """A writable, file-backed (Z, Z) array to fill in place."""
@@ -478,7 +473,7 @@ class SkimStoreWriter:
         if any(e.name == name and e.period == period for e in self.entries):
             raise DataError(f"skim {name}/{period} added twice")
         fname = f"{name}__{period}.npy"
-        self.entries.append(_Entry(name, period, fname, source))
+        self.entries.append(Entry(name, period, fname, source))
         return np.lib.format.open_memmap(self.scratch / fname, mode="w+", dtype=np.float32, shape=self.shape)
 
     def add(self, name: str, period: str | None, array, source: str | None = None) -> None:
@@ -529,7 +524,7 @@ class SkimStoreWriter:
                     "dtype": e.dtype,
                     **({"source_name": e.source} if e.source else {}),
                     **({"codes": e.codes, "values_offset": e.values_offset, "distinct": e.distinct} if e.codes else {}),
-                    **({"note": self.notes[e.file]} if e.file in self.notes else {}),
+                    **({"note": e.note} if e.note else {}),
                 }
                 for e in self.entries
             ],
@@ -545,7 +540,7 @@ class SkimStoreWriter:
         deleted), then the tables of values (at a multiple of VALUES_ALIGN), and rename it to
         skims.bin. Returns the file's size."""
         partial = self.folder / "skims.bin.partial"
-        tables: list[tuple[_Entry, np.ndarray]] = []
+        tables: list[tuple[Entry, np.ndarray]] = []
         pos = 0
         with open(partial, "wb") as out:
             for e in self.entries:
@@ -734,8 +729,9 @@ def convert_omx(
     * Zone ids come from the OMX mapping (``mapping`` names it if there are
       several; with none, zones are numbered 1..Z and the manifest says so).
     * ``exclude`` is a pattern (``BIKE__*``) or a list of them: matrices whose names match one
-      are left out, and ``include`` the names of the only ones to take. ``zones`` keeps only those zone ids, in that order (every one must
-      be in the file); then a matrix is read whole, one at a time, to pick them from.
+      are left out, and ``include`` the names of the only ones to take. ``zones`` keeps only those
+      zone ids, in that order (every one must be in the file); then a matrix is read whole, one at
+      a time, to pick them from.
     * Reads each matrix straight into its float32 file: memory use stays at a
       few MB whatever the file size (with ``zones``: one matrix of the file).
     * ``codes="exact"`` keeps the matrices of a skim (all its periods) as integer codes and a
@@ -751,20 +747,59 @@ def convert_omx(
       conversion big enough to repay starting processes, and 1 for a small one; each process
       holds a few matrices at a time. ``workers=1`` converts in this process.
     """
-    import h5py
-
     if codes not in ("exact", "off"):
         raise DataError(f"codes is 'exact' or 'off', not {codes!r}")
     if isinstance(omx_paths, (str, Path)):
         omx_paths = [omx_paths]
-    omx_paths = [Path(p) for p in omx_paths]
     include = [include] if isinstance(include, str) else include
     exclude = [exclude] if isinstance(exclude, str) else exclude
-    rename = rename or {}
-    zone_ids = map_name = None
-    shape = None
-    plan = []
-    for p in omx_paths:
+    plan = _read_omx([Path(p) for p in omx_paths], mapping, rename or {}, include, exclude, zones)
+    w = SkimStoreWriter(folder, plan.zone_ids, source=plan.source, overwrite=overwrite)
+    by_name: dict[str, list[_Matrix]] = {}
+    for m in plan.matrices:
+        by_name.setdefault(m.name, []).append(m)
+    skims = sorted(by_name.values(), key=len, reverse=True)
+    if workers is None:
+        big = len(plan.matrices) * w.shape[0] * w.shape[1] >= _PARALLEL_CELLS
+        workers = min(_cores(), 8) if big else 1
+    workers = min(workers, len(skims))
+    if workers > 1:
+        _convert_in_processes(w, skims, plan.rows, codes == "exact", workers)
+    else:
+        _convert_skims(w, skims, plan.rows, codes == "exact")
+    place = {(m.name, m.period): at for at, m in enumerate(plan.matrices)}
+    w.entries.sort(key=lambda e: place[e.name, e.period])
+    return w.close()
+
+
+@dataclass
+class _Matrix:
+    """A matrix to convert: its file, its name there, and the skim and period it becomes."""
+
+    file: Path
+    key: str
+    name: str
+    period: str
+
+
+@dataclass
+class _Plan:
+    """What `convert_omx` makes a store of."""
+
+    matrices: list[_Matrix]  # in the order of the manifest
+    zone_ids: np.ndarray
+    rows: np.ndarray | None  # where each of these zones is in the files; None when they are the files' zones
+    source: dict[str, Any]  # the manifest's record of the files
+
+
+def _read_omx(paths: list[Path], mapping: str | None, rename: dict[str, str], include, exclude, zones) -> _Plan:
+    """What the OMX files hold and what of it to convert, from their headers alone. Refuses files that do not go
+    together, and choices that leave nothing or give two matrices one name."""
+    import h5py
+
+    zone_ids = map_name = shape = None
+    matrices: list[_Matrix] = []
+    for p in paths:
         with h5py.File(p, "r") as f:
             s = tuple(int(x) for x in f.attrs.get("SHAPE", next(iter(f["data"].values())).shape))
             if shape is not None and s != shape:
@@ -782,59 +817,34 @@ def convert_omx(
                     raise DataError(f"{p}: zone mapping {pick!r} differs from the other files")
                 zone_ids, map_name = ids, pick
             for k in f["data"].keys():
-                if include is not None and k not in include:
-                    continue
-                if any(fnmatch(k, pattern) for pattern in exclude):
-                    continue
-                full = rename.get(k, k)
-                name, _, period = full.partition("__")
-                plan.append((p, k, name, period or ALL))
+                if (include is None or k in include) and not any(fnmatch(k, pattern) for pattern in exclude):
+                    name, _, period = rename.get(k, k).partition("__")
+                    matrices.append(_Matrix(p, k, name, period or ALL))
     if shape is None:
         raise DataError("convert_omx: no OMX files given")
-    if not plan:
-        raise DataError(f"convert_omx: include= and exclude= leave no matrix of {', '.join(p.name for p in omx_paths)}")
+    if not matrices:
+        raise DataError(f"convert_omx: include= and exclude= leave no matrix of {', '.join(p.name for p in paths)}")
     if zone_ids is None:
-        zone_ids, map_name = np.arange(1, shape[0] + 1), None
-    rows = None  # with zones=: where each kept zone is in the files
+        zone_ids = np.arange(1, shape[0] + 1)
+    rows = None
     if zones is not None:
         zones = np.asarray(zones)
         rows = RowIndex(zone_ids).find(zones)
         if (bad := rows < 0).any():
-            raise DataError(f"{omx_paths[0].name}: no zone {zones[bad][:5].tolist()}")
+            raise DataError(f"{paths[0].name}: no zone {zones[bad][:5].tolist()}")
         zone_ids = zones
-    seen: dict[tuple[str, str], str] = {}
-    for p, k, n, per in plan:
-        if (n, per) in seen:
-            raise DataError(f"{n}/{per} is in both {seen[(n, per)]} and {p}:{k}")
-        seen[(n, per)] = f"{p}:{k}"
+    seen: dict[tuple[str, str], _Matrix] = {}
+    for m in matrices:
+        first = seen.setdefault((m.name, m.period), m)
+        if first is not m:
+            raise DataError(f"{m.name}/{m.period} is in both {first.file}:{first.key} and {m.file}:{m.key}")
     source = {
-        "omx": file_records(omx_paths),
+        "omx": file_records(paths),
         "mapping": map_name,
         "zones_from": "omx mapping" if map_name else "numbered 1..Z (no mapping)",
         **({} if zones is None else {"zones_kept": len(zones), "of": shape[0]}),
     }
-    w = SkimStoreWriter(folder, zone_ids, source=source, overwrite=overwrite)
-    groups: dict[str, list[tuple[int, Path, str, str, str]]] = {}
-    for at, (p, k, n, per) in enumerate(sorted(plan, key=lambda item: omx_paths.index(item[0]))):
-        groups.setdefault(n, []).append((at, p, k, n, per))  # `at`: where the matrix is in the manifest
-    job = dict(folder=Path(folder), shape=w.shape, rows=rows, encode=codes == "exact")
-    done = [(g, job) for g in sorted(groups.values(), key=len, reverse=True)]
-    if workers is None:
-        big = len(plan) * w.shape[0] * w.shape[1] >= _PARALLEL_CELLS
-        workers = min(_cores(), 8, len(done)) if big else 1
-    if workers > 1 and len(done) > 1:
-        made = _convert_in_processes(done, min(workers, len(done)))
-    else:
-        made = [_convert_skim(*d) for d in done]
-    entries: dict[int, tuple[_Entry, dict]] = {}
-    for group, result in zip((d[0] for d in done), made):
-        for item, (entry, note) in zip(group, result):
-            entries[item[0]] = (entry, note)
-    for at in sorted(entries):
-        entry, note = entries[at]
-        w.entries.append(entry)
-        w.notes[entry.file] = note
-    return w.close()
+    return _Plan(matrices, zone_ids, rows, source)
 
 
 _PARALLEL_CELLS = 1 << 27  # cells in a conversion (matrices x zones^2) that repay starting processes
@@ -848,94 +858,97 @@ def _cores() -> int:
     return min(n, _capped.available())  # --cores caps it
 
 
-def _convert_in_processes(tasks: list[tuple[list, dict]], workers: int) -> list[list[tuple[_Entry, dict]]]:
-    """Run `_convert_skim` over `tasks` in `workers` new Python processes, each given its share of
-    the tasks (the biggest first, to the one with least so far) and returning its results, which
-    come back in the order of `tasks`."""
-    shares: list[list[int]] = [[] for _ in range(workers)]
-    load = [0] * workers
-    for at in sorted(range(len(tasks)), key=lambda i: -len(tasks[i][0])):
-        i = load.index(min(load))
-        shares[i].append(at)
-        load[i] += len(tasks[at][0])
+def _convert_in_processes(
+    w: SkimStoreWriter, skims: list[list[_Matrix]], rows: np.ndarray | None, encode: bool, workers: int
+) -> None:
+    """`_convert_skims` in `workers` new Python processes, each given its share of the skims (the biggest
+    first, to the one with the fewest matrices so far)."""
+    shares: list[list[list[_Matrix]]] = [[] for _ in range(workers)]
+    for skim in skims:
+        min(shares, key=lambda share: sum(map(len, share))).append(skim)
     code = (
         f"import sys; sys.path[:] = {sys.path!r}; from choicegraph.skimstore import _convert_worker; _convert_worker()"
     )
 
-    def run(share: list[int]) -> list[tuple[int, list[tuple[_Entry, dict]]]]:
+    def run(share: list[list[_Matrix]]) -> list[Entry]:
         child = subprocess.Popen(
             [sys.executable, "-P", "-c", code], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE
         )
-        out, err = child.communicate(pickle.dumps([(at, *tasks[at]) for at in share]))
+        out, err = child.communicate(pickle.dumps((w, share, rows, encode)))
         if child.returncode:
             raise DataError(f"skim conversion process failed:\n{err.decode(errors='replace')[-2000:]}")
         return pickle.loads(out)
 
     with ThreadPoolExecutor(workers) as pool:
-        results = dict(pair for part in pool.map(run, [s for s in shares if s]) for pair in part)
-    return [results[at] for at in range(len(tasks))]
+        made = list(pool.map(run, shares))
+    w.entries += [entry for entries in made for entry in entries]
 
 
 def _convert_worker() -> None:
-    """The other end of `_convert_in_processes`: read tasks from stdin, convert them, write the
-    results to stdout (which anything else a library prints is kept off by pointing it at stderr)."""
+    """The other end of `_convert_in_processes`: read its share from stdin, convert it, write the entries of the
+    matrices to stdout (which anything else a library prints is kept off by pointing it at stderr)."""
     out = os.fdopen(os.dup(1), "wb")
     os.dup2(2, 1)
-    tasks = pickle.loads(sys.stdin.buffer.read())
-    out.write(pickle.dumps([(at, _convert_skim(items, job)) for at, items, job in tasks]))
+    w, *share = pickle.loads(sys.stdin.buffer.read())
+    _convert_skims(w, *share)
+    out.write(pickle.dumps(w.entries))
     out.flush()
 
 
-def _convert_skim(items: list[tuple[int, Path, str, str, str]], job: dict) -> list[tuple[_Entry, dict]]:
-    """Convert the matrices of one skim from their OMX files to float32 files in the store's folder
-    and, when `job["encode"]`, keep them as codes. Returns each matrix's manifest entry and note,
-    in the order of `items`. The work of one process of `convert_omx`."""
+def _convert_skims(w: SkimStoreWriter, skims: list[list[_Matrix]], rows: np.ndarray | None, encode: bool) -> None:
+    """Write the matrices of each skim from their OMX files to `w` (of these rows and columns), and keep them as
+    codes with `encode`."""
     import h5py
 
-    w = SkimStoreWriter._part(job["folder"], job["shape"])
-    rows = job["rows"]
-    n_rows = job["shape"][0]
-    for _, path, k, n, per in items:
-        with h5py.File(path, "r") as f:
-            ds = f["data"][k]
-            tgt = w.target(n, per, source=k)
-            note = {"source_dtype": ds.dtype.name}
-            whole = None if rows is None else ds[:][np.ix_(rows, rows)]
-            band = max(1, (64 << 20) // (ds.shape[1] * 8))  # ~64 MB of source rows at a time
-            worst, nan = 0.0, 0
-            for r0 in range(0, n_rows, band):
-                block = ds[r0 : r0 + band] if whole is None else whole[r0 : r0 + band]
-                tgt[r0 : r0 + band] = block
-                if block.dtype != np.float32:
-                    stored = tgt[r0 : r0 + band]
-                    back = stored.astype(block.dtype)
-                    # a cell that came back unchanged changed by 0: look only at the others
-                    off = back != block
-                    if off.any():
-                        was, now = block[off], back[off]
-                        diff = np.abs(now - was)
-                        with np.errstate(invalid="ignore", divide="ignore"):
-                            rel = np.where(was != 0, diff / np.abs(was), diff)
-                        finite = np.isfinite(rel)
-                        if finite.any():
-                            worst = max(worst, float(rel[finite].max()))
-                        nan += int(np.count_nonzero(np.isfinite(block) & ~np.isfinite(stored)))
-                nan_src = ds.attrs.get("NA")
-                if nan_src is not None:
-                    note["na_value"] = float(nan_src)
-            tgt.flush()
-            del tgt
-            if ds.dtype != np.float32:
-                note["max_relative_change"] = worst
-                if nan:
-                    note["overflowed_to_inf"] = nan
-            attrs = {a: _jsonable(v) for a, v in ds.attrs.items()}
-            if attrs:
-                note["attrs"] = attrs
-            w.notes[f"{n}__{per}.npy"] = note
-    if job["encode"]:
-        w.encode(items[0][3])
-    return [(e, w.notes[e.file]) for e in w.entries]
+    for skim in skims:
+        for m in skim:
+            with h5py.File(m.file, "r") as f:
+                given = f["data"][m.key]
+                kept = w.target(m.name, m.period, source=m.key)
+                w.entries[-1].note = _copy_matrix(given, kept, rows)
+                del kept
+        if encode:
+            w.encode(skim[0].name)
+
+
+def _copy_matrix(given, kept: np.memmap, rows: np.ndarray | None) -> dict[str, Any]:
+    """Fill `kept` with a matrix of an OMX file, a band at a time. Gives the manifest's note on it: its type in the
+    file, the largest change that storing it as float32 made, and its attributes."""
+    note: dict[str, Any] = {"source_dtype": given.dtype.name}
+    whole = given if rows is None else given[:][np.ix_(rows, rows)]
+    band = max(1, (64 << 20) // (given.shape[1] * 8))  # ~64 MB of source rows at a time
+    worst, overflowed = 0.0, 0
+    for r0 in range(0, len(kept), band):
+        block = whole[r0 : r0 + band]
+        kept[r0 : r0 + band] = block
+        if block.dtype != np.float32:
+            change, lost = _change(block, kept[r0 : r0 + band])
+            worst, overflowed = max(worst, change), overflowed + lost
+    kept.flush()
+    if (missing := given.attrs.get("NA")) is not None:
+        note["na_value"] = float(missing)
+    if given.dtype != np.float32:
+        note["max_relative_change"] = worst
+        if overflowed:
+            note["overflowed_to_inf"] = overflowed
+    if attrs := {a: _jsonable(v) for a, v in given.attrs.items()}:
+        note["attrs"] = attrs
+    return note
+
+
+def _change(given: np.ndarray, kept: np.ndarray) -> tuple[float, int]:
+    """The largest relative change of a cell between `given` and `kept`, and how many finite ones became infinite."""
+    back = kept.astype(given.dtype)
+    off = back != given  # the others changed by 0
+    if not off.any():
+        return 0.0, 0
+    was, now = given[off], back[off]
+    diff = np.abs(now - was)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        change = np.where(was != 0, diff / np.abs(was), diff)
+    finite = np.isfinite(change)
+    lost = np.isfinite(was) & ~np.isfinite(now)
+    return float(change[finite].max(initial=0.0)), int(np.count_nonzero(lost))
 
 
 def _jsonable(v):
