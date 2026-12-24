@@ -12,23 +12,29 @@ from polars.testing import assert_frame_equal
 
 from choicegraph.core.parallel import blocks, combine
 from choicegraph.core.saved import state
-from choicegraph.core.parallel.block_plan import make_plan
 from choicegraph.core.packages.decl import Declarations, EntityDecl
-from choicegraph.core.lint.graph import describe
 from choicegraph.core.launch import RunRequest
 from choicegraph.core.parallel.phase_work import Block
 from choicegraph.core.packages.phases import BLOCKS, COMBINE, ONCE, SHARED
-from choicegraph.core.project import Project, load
+from choicegraph.core.project import load
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.choices.rounds import Chain
 from choicegraph.core.saved.state import Held
 from choicegraph.timetable import Timetable
 from citydata import copy_city, copy_loop
-from blockdata import CITY_STEPS, ENTITIES, NOTE, city_project, empty_job, shadow_project, solved, whole_run
-
-
-def plan_of(project, **options):
-    return make_plan(Project(ProjectDecl.load(project), None, build=False, options=options), describe(project, None))
+from blockdata import (
+    CITY_STEPS,
+    NOTE,
+    again_model,
+    city_project,
+    empty_job,
+    plan_of,
+    shadow_with_tours,
+    two_loops,
+    whole_run,
+    workplaces,
+)
+from shadow_project import solved
 
 
 # ------------------------------------------------------------------ the plan, from declarations alone
@@ -68,7 +74,7 @@ def test_part_1_runs_on_several_processes_only_where_they_can_add_households_up(
 
 
 def test_every_step_meeting_means_one_piece(tmp_path):
-    plan = plan_of(shadow_project(tmp_path / "project", "ctramp"))
+    plan = plan_of(workplaces(tmp_path / "project", "ctramp"))
     assert plan.split is None and "one piece" in plan.lines()[0]
 
 
@@ -89,14 +95,6 @@ def test_a_loop_runs_in_passes(tmp_path):
     assert "once a pass, after the blocks: travel.assign" in said
 
 
-def again_model(project):
-    """A second mode choice (models/mode_again.yaml), for a step the test city's travel package does not have."""
-    models = project / "packages" / "travel" / "models"
-    (models / "mode_again.yaml").write_text(
-        (models / "tour_mode.yaml").read_text().replace("model: tour_mode", "model: mode_again")
-    )
-
-
 def test_a_block_step_after_a_step_that_runs_once_is_refused(tmp_path):
     project = copy_loop(tmp_path / "city")
     package = project / "packages" / "travel" / "package.yaml"
@@ -106,31 +104,6 @@ def test_a_block_step_after_a_step_that_runs_once_is_refused(tmp_path):
     package.write_text(text + "  - model: models/mode_again.yaml\n")
     plan = plan_of(project)
     assert any("runs in blocks but comes after travel.assign" in p for p in plan.problems), plan.problems
-
-
-SECOND_LOOP = """  - stage: second
-    model: models/mode_again.yaml
-  - od_matrices:
-      name: demand_again
-      from: tours
-      mode: mode_again
-      origin: home_zone
-      destination: dest_zone
-      period: period
-      classes: supply.yaml#classes
-"""
-
-
-def two_loops(project):
-    """The test city's loop, and a second loop after it: blocks run one."""
-    again_model(project)
-    package = project / "packages" / "travel" / "package.yaml"
-    package.write_text(package.read_text() + SECOND_LOOP)
-    run = project / "project.yaml"
-    run.write_text(
-        run.read_text() + "  - loop:\n      name: second\n      max_iterations: 2\n      steps: [travel.second]\n"
-    )
-    return project
 
 
 def test_two_loops_after_part_1_are_refused_naming_both(tmp_path):
@@ -177,53 +150,6 @@ def test_the_mtc_starter_runs_to_its_workplace_location_together_and_puts_off_it
 
 
 # ------------------------------------------------------------------ a project with a meeting step first
-TOURS = """
-  tours:
-    key: tour_id
-    attrs: [period]
-    links: {person: {to: persons}}
-    derived: {seg: person.seg}
-"""
-STEPS = """
-import numpy as np
-import numpy as np
-import polars as pl
-
-
-def make_tours(step):
-    p = step.table("persons").filter(pl.col("workplace_zone_id").is_not_null())
-    keys = step.new_keys("tours", p["person_id"])
-    am = step.draw("period", p["person_id"]) < 0.6
-    step.world.add("tours", pl.DataFrame({"tour_id": keys, "period": np.where(am, "AM", "IP")}))
-    step.world.link("tours.person", keys, p["person_id"].to_numpy())
-"""
-MODE = """model: commute_mode
-unit: tours
-coefficients: commute_mode.csv
-alternatives: [car, bus, walk]
-utilities:
-  - p.asc[alt]
-  - p.b_seg[alt] * chooser.seg
-"""
-MODE_CSV = "name,index,value,car,bus,walk\nasc,,,,0.3,-0.4\nb_seg,,,,0.2,0.5\n"
-SUMMARY = "summaries:\n  mode_share: {from: tours, share_of: commute_mode}\n"
-
-
-def shadow_with_tours(path, method, late=False):
-    """Shadow priced workplace choice, then tours that choose a mode. late: the tours come first."""
-    project = shadow_project(path, method)
-    pkg = project / "packages" / "work"
-    (pkg / "entities.yaml").write_text(ENTITIES.rstrip() + TOURS)
-    (pkg / "steps.py").write_text(STEPS)
-    (pkg / "models" / "commute_mode.yaml").write_text(MODE)
-    (pkg / "models" / "commute_mode.csv").write_text(MODE_CSV)
-    (pkg / "models" / "summaries.yaml").write_text(SUMMARY)
-    shadow = (pkg / "package.yaml").read_text().split("steps:\n")[1]
-    tours = "  - python: steps.make_tours\n    description: a tour for every worker\n    reads: [persons]\n    writes: [tours]\n"
-    mode = "  - model: models/commute_mode.yaml\n    as: commute_mode\n"
-    steps = tours + shadow + mode if late else shadow + tours + mode
-    (pkg / "package.yaml").write_text(f"package: work\nsteps:\n{steps}")
-    return project
 
 
 def check_same_run(one, many, tables):
@@ -404,7 +330,7 @@ def test_workers_are_blocks_at_once_and_the_run_is_the_run_of_one_process(tmp_pa
 def test_workers_on_a_project_blocks_cannot_split_run_in_one_piece_and_say_so(tmp_path, capsys):
     from choicegraph.cli import main
 
-    project = shadow_project(tmp_path / "project", "ctramp")  # every step has households meet
+    project = workplaces(tmp_path / "project", "ctramp")  # every step has households meet
     assert main(["run", str(project), "--workers", "3", "-q", "--no-compile", "--out", str(tmp_path / "out")]) == 0
     said = capsys.readouterr().out
     assert "--workers 3: every step of this project has households meet" in said and "in one piece" in said

@@ -6,13 +6,11 @@ from dataclasses import replace
 import polars as pl
 import pytest
 
-from choicegraph.core.parallel import blocks, budget
+from choicegraph.core.parallel import budget
 from choicegraph.machine import memory
-from choicegraph.core.parallel.hub import Outcome
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import SpecError
-from test_blocks import plan_of, shadow_with_tours
-from blockdata import city_project
+from blockdata import city_project, fake_blocks, plan_of, shadow_with_tours, two_loops
 
 
 def gb(n: float, asked: bool = False) -> budget.Budget:
@@ -108,7 +106,6 @@ def test_blocks_are_not_picked_when_part_1_makes_the_tours(tmp_path):
 
 def test_a_project_blocks_cannot_run_is_run_in_one_piece_with_the_reason(tmp_path):
     from citydata import copy_loop
-    from test_blocks import two_loops
 
     plan = plan_of(two_loops(copy_loop(tmp_path / "city")))  # blocks run one loop, not two
     pick = budget.pick(2_875_192, gb(16.0), plan=plan)
@@ -195,24 +192,6 @@ def test_the_report_sets_each_phase_against_its_estimate_and_names_the_figure_to
 
 
 # ------------------------------------------------------------------ the command
-def fake_blocks(monkeypatch):
-    """`blocks.run` stands in for the three phases: what it was asked for, and what a run says after."""
-    asked = []
-
-    def run(request, plan, nblocks, at_once, **kw):
-        asked.append((nblocks, at_once))
-        return Outcome(
-            nblocks,
-            at_once,
-            rows=0,
-            skipped={"households": 0, "share": 0.0},
-            phase_peaks_gb={"shared": 0.5, "blocks": 0.6, "combine": 0.4},
-            block_peaks_gb=[0.6] * nblocks,
-            block_households=[100_000 // nblocks] * nblocks,
-        )
-
-    monkeypatch.setattr(blocks, "run", run)
-    return asked
 
 
 def test_memory_picks_the_blocks_and_the_report_follows_the_run(tmp_path, monkeypatch, capsys):

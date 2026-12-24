@@ -11,9 +11,7 @@ from choicegraph.core.parallel import budget
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.parallel.processes import threads_for
 from choicegraph.errors import SpecError
-from blockdata import city_project
-from test_blocks import shadow_with_tours
-from test_budget import fake_blocks
+from blockdata import city_project, fake_blocks, shadow_with_tours
 
 
 @pytest.fixture

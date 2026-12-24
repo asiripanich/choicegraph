@@ -8,7 +8,7 @@ import pytest
 from polars.testing import assert_frame_equal
 
 import choicegraph
-from blockdata import city_project, whole_run
+from blockdata import city_project, plan_of, whole_run
 from citydata import copy_loop
 from choicegraph import DataError, SpecError
 from choicegraph.cli import main as cli
@@ -176,8 +176,6 @@ def test_the_tables_are_the_same_in_any_number_of_chunks(tmp_path, chunk_mb):
 
 @pytest.mark.slow
 def test_a_run_in_blocks_writes_the_tables_a_run_of_one_process_writes(tmp_path):
-    from test_blocks import plan_of
-
     proj = with_tables(city_project(tmp_path), TABLES)
     one = whole_run(proj, tmp_path / "one")
     plan = plan_of(proj)
