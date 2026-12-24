@@ -32,6 +32,7 @@ from typing import TYPE_CHECKING, Any
 
 from .._near import near
 from ..errors import SpecError
+from . import runs
 from .layout import Layout
 
 if TYPE_CHECKING:
@@ -176,7 +177,7 @@ def find(folder: str | Path, step: str | None = None) -> Path:
     after `step`, or the latest when no step is named."""
     folder = Path(folder)
     made = Layout(folder).checkpoints
-    if (folder / "run.json").exists() and not made.exists():  # a checkpoint (or a run with none: resume says so)
+    if runs.is_run(folder) and not made.exists():  # a checkpoint (or a run with none: resume says so)
         if step is not None:
             raise SpecError(f"{folder} is a checkpoint itself; --resume-after chooses among a run's checkpoints")
         return folder

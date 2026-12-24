@@ -154,7 +154,7 @@ def _base(decl, folder: Path, packages, options: dict, mode: str, into: Path | N
     scenario = decl.scenario
     if into is not None and Path(into).resolve() == folder.resolve():
         return {}, f"this run is saved over the base run, {_shown(folder)}"
-    if not (folder / "run.json").exists():
+    if not runs.is_run(folder):
         return {}, f"there is no base run at {_shown(folder)} to start from"
     meta = runs.read(folder)
     if meta.get("status") != "finished":

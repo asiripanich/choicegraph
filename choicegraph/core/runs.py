@@ -98,7 +98,7 @@ def resolve_run(text: str | Path, project: str | Path | None = None) -> Path:
     name, _, seed = str(text).partition("/")  # runs/NAME/seed_K: one run of several seeds
     folder = run_folder(root, name)
     if seed and seeds.is_seeds(folder):
-        if not seed.startswith(seeds.PREFIX) or not (folder / seed / "run.json").exists():
+        if not seed.startswith(seeds.PREFIX) or not is_run(folder / seed):
             have = ", ".join(f"{name}/{p.name}" for p in seeds.finished(folder).values()) or "none yet"
             raise SpecError(f"{root} has no run {text} (runs: {have})")
         return folder / seed
@@ -200,6 +200,10 @@ def absolute(path: str | Path, folder: str | Path) -> Path:
 
 
 # --------------------------------------------------------------------------- run.json
+def is_run(folder: str | Path) -> bool:
+    return (Path(folder) / "run.json").is_file()
+
+
 def write(folder: Path, meta: dict) -> None:
     (folder / "run.json").write_text(json.dumps(meta, indent=1, default=str))
 

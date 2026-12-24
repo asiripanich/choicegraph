@@ -144,7 +144,7 @@ class Record:
 def of_seed(folder: Path, seed: int) -> Path:
     """The run of one seed; a SpecError that names the seeds there are when it is not among them."""
     run = folder_of(folder, seed)
-    if not (run / "run.json").exists():
+    if not runs.is_run(run):
         have = ", ".join(map(str, run_metas(folder))) or "none"
         raise SpecError(f"{folder} has no run with seed {seed} (it has: {have})")
     return run
