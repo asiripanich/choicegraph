@@ -5,11 +5,10 @@ chooser and a zone. This module plans the other shape: a model with `alternative
 (destination models, scheduling, tour frequency, vehicle type) has one template
 alternative whose terms hold for every row of the table, and what a backend must produce
 is one utility and one availability for each chooser and each row. The NumPy engine
-evaluates each term over choosers by alternatives; a kernel would loop over both instead
-and write the three arrays `BoundModel._accumulate` returns (`fixed`, the linear part and
-`avail`). Nothing here knows Numba, and nothing here is run by the engine yet: the plan,
-the arrays a kernel would read and a reference evaluator in the tests come first, so the
-plan is tested before any kernel exists.
+evaluates each term over choosers by alternatives; a kernel loops over both instead
+and writes the three arrays `BoundModel._accumulate` returns (`fixed`, the linear part and
+`avail`). Nothing here knows Numba: `utility_numba` turns a plan into a kernel, and the tests
+hold a reference evaluator of a plan.
 
 Every value is sorted by what it varies with, as in `logsum_plan`:
 
@@ -79,7 +78,6 @@ ALT_KIND = "alt"  # the kind and the tag of a value per row of the alternatives 
 TABLE_KIND = "table"  # the tag of a value read from a table of (distinct row values) by (table rows)
 MIN_TABLE_OPS = 5  # operations a sub-expression needs before a table read pays for itself
 GIVEN_NS = ("logsum", "tt")  # a sub-model's logsum and a timetable feature: worked out by the engine
-Slot = tuple[str, int]  # ("row", k) or ("alt", k): a value of the plan
 
 
 def reads_a_column(leg: Leg) -> bool:
@@ -108,9 +106,6 @@ class UtilityPlan:
     # the chooser columns a coefficient is looked up by (p.b[chooser.purpose]); they choose the row of
     # `coefs` for each chooser (UtilityCoefs.group) and a kernel never reads them
     index_refs: tuple[Ref, ...] = ()
-    # parameter name -> the row and alternative values that read it inside an expression, so a
-    # caller that changes the parameter refreshes only these (a coefficient is in `coefs`)
-    param_slots: dict[str, tuple[Slot, ...]] = field(default_factory=dict)
 
 
 @dataclass
@@ -297,16 +292,7 @@ class _UtilityPlanner(_Values):
         ):
             raise NotPlanned("a return leg needs od.back_period")
         plan.index_refs = _index_refs(spec, plan.coefs)
-        plan.param_slots = self._param_slots()
         return plan
-
-    def _param_slots(self) -> dict[str, tuple[Slot, ...]]:
-        slots: dict[str, list[Slot]] = {}
-        for tag, trees in (("row", self.plan.rows), (ALT_KIND, self.plan.alts)):
-            for k, tree in enumerate(trees):
-                for name in sorted(_parameters(tree)):
-                    slots.setdefault(name, []).append((tag, k))
-        return {name: tuple(found) for name, found in sorted(slots.items())}
 
 
 def _leaves(v: Value) -> tuple[set[str], int]:
@@ -442,7 +428,7 @@ def utility_data(plan: UtilityPlan, bound) -> UtilityData:
 def utility_coefficients(plan: UtilityPlan, compiled, bound) -> UtilityCoefs:
     """The coefficients of `compiled` (the plan's model, with any coefficients) for the
     choosers of `bound`. Calling this again with other coefficients is all a caller does
-    when only coefficients change, except for the values in `plan.param_slots`."""
+    when only coefficients change."""
     group, coefs = coefficient_rows(compiled, bound.ctx, bound, plan.index_refs, plan.coefs, bound.unit)
     return UtilityCoefs(group, coefs)
 
@@ -450,23 +436,3 @@ def utility_coefficients(plan: UtilityPlan, compiled, bound) -> UtilityCoefs:
 def utility_inputs(plan: UtilityPlan, bound) -> UtilityInputs:
     """`utility_data` and `utility_coefficients` of the bind's own model."""
     return UtilityInputs(utility_data(plan, bound), utility_coefficients(plan, bound.compiled, bound))
-
-
-def refresh_parameters(plan: UtilityPlan, data: UtilityData, bound, changed: set[str]) -> UtilityData:
-    """`data` with the row and alternative values that read a parameter in `changed` worked
-    out again from `bound`, a BoundModel of the changed coefficients' model. The rest of
-    `data` (skims, ends, the other values) is shared with the old one."""
-    from .engine import BoundModel
-
-    stale = {slot for name in changed for slot in plan.param_slots.get(name, ())}
-    rows, alts = data.row_values.copy(), data.alt_values.copy()
-    n, table = bound.n, len(bound.every_alt_id)
-    one = None
-    for tag, k in sorted(stale):
-        if tag == "row":
-            rows[:, k] = _as_floats(bound._eval(plan.rows[k], False), n, plan.rows[k])
-        else:
-            one = one or BoundModel(bound.compiled, bound.ctx, bound.choosers[:1], build=False, unit=bound.unit)
-            value = np.broadcast_to(np.asarray(one._eval(plan.alts[k], True)), (1, table))[0]
-            alts[:, k] = _as_floats(value, table, plan.alts[k])
-    return UtilityData(rows, alts, data.alt_pos, data.ends, data.drawn, data.parts, data.givens)

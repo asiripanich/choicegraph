@@ -36,7 +36,6 @@ def test_outside_a_step_nothing_is_counted_or_required(ctx, plain):
     m = _refused_model()
     assert _compute_utilities(m, ctx)[0] is None
     kernel_report.computed("m", 10, kernel=True)
-    assert not kernel_report.required()
 
 
 def test_a_model_with_a_plan_counts_its_rows_as_kernel(ctx, plain):

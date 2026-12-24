@@ -58,14 +58,6 @@ class ShadowPrices:
         new = np.where(np.isfinite(self.values) | (T <= 0), new, step)  # a zone that gains a target
         return ShadowPrices(self.zone_ids, self.segments, new, self.in_sample)
 
-    @staticmethod
-    def max_relative_error(modelled: np.ndarray, targets: np.ndarray) -> float:
-        A, T = np.asarray(modelled, float), np.asarray(targets, float)
-        mask = T > 0
-        if not mask.any():
-            return 0.0
-        return float(np.max(np.abs(A[mask] - T[mask]) / T[mask]))
-
     # ---- alignment -----------------------------------------------------
     def segment_codes(self, labels) -> np.ndarray:
         """Row index into `values` for each label; every label must be known."""

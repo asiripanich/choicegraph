@@ -28,7 +28,6 @@ from choicegraph.utility_plan import (  # noqa: E402
     UtilityPlan,
     plan_utilities,
     reads_a_column,
-    refresh_parameters,
     utility_coefficients,
     utility_data,
     utility_inputs,
@@ -293,13 +292,6 @@ def test_a_leg_between_two_zones_of_the_chooser_is_a_row_value():
     assert [ast_text(t) for t in plan.rows] == ["ov.asym", "vo.asym"] and plan.legs == [] and plan.ends == []
 
 
-def test_param_slots_name_the_values_that_read_a_parameter_inside_an_expression():
-    plan = plan_utilities(_spec(["log(1 + p.size * dest.jobs * chooser.x ** 2)", "p.b * chooser.x"]))
-    assert list(plan.param_slots) == ["size"]  # b is a coefficient: it is in coefs, not in a value
-    ((tag, k),) = plan.param_slots["size"]
-    assert tag == "row" and ast_text(plan.rows[k]) == "p.size"  # the parameter is a row value of its own
-
-
 def test_what_the_plan_cannot_read_is_refused_with_its_text():
     with pytest.raises(NotPlanned, match="named alternatives"):
         plan_utilities(parse_spec({"model": "m", "unit": "tours", "alternatives": ["a", "b"], "utilities": [0, 1]}))
@@ -462,26 +454,6 @@ def test_a_combination_of_the_data_the_coefficients_are_indexed_by_is_worked_out
     monkeypatch.setattr(BoundModel, "_coef", lambda *a: pytest.fail("a kept row was worked out again"))
     again = asked(model, np.arange(half, tours.height))
     assert np.array_equal(again.coefs[again.group], second.coefs[second.group])
-
-
-def test_a_changed_parameter_inside_an_expression_refreshes_only_the_values_that_read_it(ctx):
-    model = _model(["log(1 + p.size * dest.jobs * chooser.x ** 2)", "p.b * dest.jobs", "p.c * od.dist"])
-    plan = plan_utilities(model.spec)
-    bound = _engine_uncomputed(model, ctx)
-    data = utility_data(plan, bound)
-    other = compile_model(model.spec, {**COEFS, "size": 2.5, "b": 1.0})
-    now = BoundModel(other, ctx, ctx.table("tours"), build=False)
-    fresh = utility_data(plan, now)
-    refreshed = refresh_parameters(plan, data, now, {"size"})
-    assert np.array_equal(refreshed.row_values, fresh.row_values) and np.array_equal(
-        refreshed.alt_values, fresh.alt_values
-    )
-    assert not np.array_equal(refreshed.row_values, data.row_values) or not np.array_equal(
-        refreshed.alt_values, data.alt_values
-    )
-    assert refreshed.parts is data.parts and refreshed.ends is data.ends  # skims and ends are shared, not made again
-    nothing = refresh_parameters(plan, data, now, {"b"})  # a coefficient is no value's parameter
-    assert np.array_equal(nothing.row_values, data.row_values) and np.array_equal(nothing.alt_values, data.alt_values)
 
 
 def test_a_via_end_with_no_zone_is_minus_one_and_a_missing_zone_elsewhere_is_an_error(ctx):

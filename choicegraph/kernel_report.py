@@ -109,8 +109,3 @@ def given(model: str, texts: list[str]) -> None:
     report = _REPORT.get()
     if report is not None:
         report.gave[model] = texts
-
-
-def required() -> bool:
-    report = _REPORT.get()
-    return report is not None and report.require
