@@ -314,10 +314,8 @@ def _lint_blocks(args, g) -> int:
     from .core.project_decl import ProjectDecl
 
     packages, options = package_list(args.packages), option_pairs(args.option, "--option")
-    plan = make_plan(
-        Project(ProjectDecl.load(args.project, flow=args.flow, scenario=args.scenario), packages, options, build=False),
-        g,
-    )
+    decl = ProjectDecl.load(args.project, flow=args.flow, scenario=args.scenario)
+    plan = make_plan(Project(decl, packages, options, build=False), g)
     print("a run in blocks:")
     for line in plan.lines():
         print(f"  {line}")
@@ -325,14 +323,9 @@ def _lint_blocks(args, g) -> int:
         print(f"    {PHASES[s.phase]:18s} {s}" + (f"  ({s.why})" if s.why else ""))
     for p in plan.problems:
         print(f"  - {p}")
-    decl = ProjectDecl.load(args.project, flow=args.flow, scenario=args.scenario)
-    try:
-        budget_gb = decl.memory_gb or budget.default_budget_gb()
-        households = budget.count_households(decl, options)
-    except SpecError:
-        budget_gb = households = None
-    if budget_gb is not None and households is not None:
-        print("  " + "\n  ".join(budget.pick(households, budget_gb, plan=plan, given=bool(decl.memory_gb)).lines()))
+    limit, households = budget.settle(None, decl), budget.count_households(decl, options)
+    if limit is not None and households is not None:
+        print("  " + "\n  ".join(budget.pick(households, limit, plan=plan).lines()))
     return 1 if plan.problems else 0
 
 

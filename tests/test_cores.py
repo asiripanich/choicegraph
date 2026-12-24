@@ -115,7 +115,7 @@ def test_threads_the_user_set_themselves_are_left_alone_without_a_cap(uncapped, 
 
 def test_one_core_picks_one_block_at_a_time_whatever_the_memory(capped, uncapped):
     capped(1)
-    pick = budget.pick(2_875_192, 16.0, plan=None, given=True)
+    pick = budget.pick(2_875_192, budget.Budget(16.0, "asked for", asked=True), plan=None)
     assert pick.at_once == 1
     assert budget._several_at_once(2_875_192, 16.0, budget.cores_at_once(), None) is None
 

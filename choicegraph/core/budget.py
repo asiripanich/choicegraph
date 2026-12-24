@@ -89,20 +89,30 @@ MIN_BLOCK_HOUSEHOLDS = 1_000  # no block is made smaller: the fixed cost of a bl
 
 # ----------------------------------------------------------------------------------------- the budget
 MARGIN = 0.10  # the default budget leaves this share of the machine's memory free for the rest of the system
-_default_how = ""  # how the last default budget was worked out, for the line the run prints
 
 
-def default_budget_gb() -> float | None:
-    """With no `memory:` and no `--memory`: the memory available now, less 10% of the machine's memory (the margin
-    is for the skims' file cache, the system and anything started after). Sets `_default_how` to say how."""
-    global _default_how
+@dataclass(frozen=True)
+class Budget:
+    """The own memory a run may use."""
+
+    gb: float
+    how: str  # where the number comes from, for the line the run prints
+    asked: bool  # by --memory or memory:, not worked out from what is available
+
+
+def settle(asked_gb: float | None, decl: ProjectDecl) -> Budget | None:
+    """The budget of a run: what --memory asks for (`asked_gb`), else `memory:` of the project, else the memory available
+    now less 10% of the machine's (the margin is for the skims' file cache, the system and anything started after).
+    None when neither asks and the machine's memory cannot be read."""
+    gb = asked_gb if asked_gb is not None else decl.memory_gb
+    if gb is not None:
+        return Budget(gb, "asked for", asked=True)
     total, free = memory.machine_gb(), memory.available_gb()
     if total is None or free is None:
         return None
     margin = MARGIN * total
-    gb = max(free - margin, 0.5)
-    _default_how = f"{free:.1f} GB available at start, less a 10% margin of {margin:.1f} GB on {total:.1f} GB"
-    return gb
+    how = f"{free:.1f} GB available at start, less a 10% margin of {margin:.1f} GB on {total:.1f} GB"
+    return Budget(max(free - margin, 0.5), how, asked=False)
 
 
 def parse_memory(value, where: str) -> float | None:
@@ -181,8 +191,7 @@ class Pick:
     ESTIMATE: ClassVar[str] = "  estimated peak by phase: "  # starts the one of `lines` that is a detail
 
     households: int
-    budget_gb: float
-    given: bool  # the budget was asked for (--memory, memory:), not the default from the available memory
+    budget: Budget
     blocks: int | None  # None: one piece
     at_once: int = 1
     phases: dict[str, float] = field(default_factory=dict)  # estimated own memory of each phase at its peak, GB
@@ -203,19 +212,18 @@ class Pick:
 
     @property
     def fits(self) -> bool:
-        return self.peak_gb <= self.budget_gb
+        return self.peak_gb <= self.budget.gb
 
     def lines(self) -> list[str]:
         """What `run` and `lint --blocks` print before anything runs."""
-        where = "asked for" if self.given else (_default_how or "available memory less 10%")
-        head = f"memory: {self.budget_gb:.1f} GB ({where}); {self.households:,} households"
+        head = f"memory: {self.budget.gb:.1f} GB ({self.budget.how}); {self.households:,} households"
         if self.blocks is None:
             out = [head + f"; one piece, about {self.one_piece_gb:.1f} GB"]
         else:
             out = [
                 head
                 + f"; one piece would take about {self.one_piece_gb:.1f} GB"
-                + (", so the run" if self.one_piece_gb > self.budget_gb else "; the run")
+                + (", so the run" if self.one_piece_gb > self.budget.gb else "; the run")
                 + f" is in {self.blocks} blocks of about {self.block_households:,.0f} households, "
                 f"{self.at_once} at once",
                 self.ESTIMATE + ", ".join(f"{k} {v:.1f} GB" for k, v in self.phases.items()),
@@ -243,22 +251,21 @@ def blocks_gb(households: float, blocks: int, at_once: int) -> float:
 
 def pick(
     households: int,
-    budget_gb: float,
+    budget: Budget,
     *,
     plan: Plan | None,
     cores: int | None = None,
-    given: bool = False,
     blocks: int | None = None,
     at_once: int | None = None,
 ) -> Pick:
-    """The blocks and how many at once for `households` in `budget_gb` of own memory, from the estimates.
+    """The blocks and how many at once for `households` in the budget, from the estimates.
 
     plan: the plan of a run in blocks (core.block_plan.make_plan); None, or a plan that cannot split, or one that
     refuses, means one piece. blocks / at_once: what the user fixed. A fixed `blocks` is used as it is and
     `at_once` is picked beside it (1 when no budget was asked for)."""
-    cores = cores or _cores.available()
+    cores, budget_gb = cores or _cores.available(), budget.gb
     whole = one_piece_gb(households, loop=plan is not None and plan.loop is not None)
-    out = Pick(households, budget_gb, given, None, 1, {}, whole)
+    out = Pick(households, budget, None, 1, {}, whole)
     can_split = plan is not None and plan.split is not None and not plan.problems
     if not can_split:
         if plan is not None and plan.problems and whole > budget_gb:
@@ -287,7 +294,7 @@ def pick(
             return out
     blocks = max(1, blocks)
     k = max(1, min(at_once or 1, blocks))
-    if at_once is None and user_blocks and given:
+    if at_once is None and user_blocks and budget.asked:
         while k < min(cores, blocks) and blocks_gb(households, blocks, k + 1) <= budget_gb:
             k += 1
     procs = plan.shared_processes(k)
@@ -328,7 +335,7 @@ def cores_at_once() -> int:
 
 
 def for_workers(
-    households: float | None, budget_gb: float | None, workers: int, blocks: int | None = None, *, shared: bool = False
+    households: float | None, budget: Budget | None, workers: int, blocks: int | None = None, *, shared: bool = False
 ) -> tuple[int, int, list[str]]:
     """(blocks, at once, notes) for `--workers N`: N blocks at once, in blocks even when one piece would fit.
 
@@ -339,20 +346,20 @@ def for_workers(
     notes: list[str] = []
     if blocks is not None:
         return blocks, min(workers, blocks), notes
-    if households is None or budget_gb is None:
+    if households is None or budget is None:
         return workers, workers, notes
     most = max(1, int(households // MIN_BLOCK_HOUSEHOLDS))
     for n in range(workers, 0, -1):
         step = n if shared else 1
-        b = next((b for b in range(n, max(n, most) + 1, step) if blocks_gb(households, b, n) <= budget_gb), None)
+        b = next((b for b in range(n, max(n, most) + 1, step) if blocks_gb(households, b, n) <= budget.gb), None)
         if b is not None:
             if n < workers:
                 notes.append(
-                    f"--workers {workers}: {workers} blocks at once would not fit {budget_gb:.1f} GB, so {n} run at once"
+                    f"--workers {workers}: {workers} blocks at once would not fit {budget.gb:.1f} GB, so {n} run at once"
                 )
             return b, n, notes
     notes.append(
-        f"--workers {workers}: one block at a time is over the budget too ({budget_gb:.1f} GB); the run uses "
+        f"--workers {workers}: one block at a time is over the budget too ({budget.gb:.1f} GB); the run uses "
         f"the smallest blocks"
     )
     return max(1, most), 1, notes

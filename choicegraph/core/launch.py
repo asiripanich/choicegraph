@@ -170,10 +170,8 @@ def _machine(args, decls: list):
     from . import budget
     from .side_by_side import Machine
 
-    asked = budget.parse_memory(args.memory, "--memory")
-    if asked is None:
-        asked = decls[0].memory_gb
-    budget_gb = asked if asked is not None else budget.default_budget_gb()
+    limit = budget.settle(budget.parse_memory(args.memory, "--memory"), decls[0])
+    budget_gb = None if limit is None else limit.gb
     if args.at_once is None and (args.blocks is not None or args.workers is not None):
         return Machine(budget_gb, _cores.available(), None, 1)
     options = option_pairs(args.option, "--option")
@@ -618,19 +616,17 @@ def _split(request: RunRequest, memory: float | None, workers: int | str | None)
         if request.memory is None and request.blocks is None and workers is None:
             return None  # the run reports it
         raise NotRun(str(exc)) from None
-    asked = memory if memory is not None else decl.memory_gb
-    budget_gb = asked if asked is not None else budget.default_budget_gb()
-    how = "asked for" if asked is not None else budget._default_how
+    limit = budget.settle(memory, decl)
     if request.given(*ONE_PIECE):  # these run in one piece; still say the memory the run has
-        if budget_gb is not None:
+        if limit is not None:
             count = f"; {households:,} households" if households is not None else ""
-            runlog.say(f"memory: {budget_gb:.1f} GB ({how}){count}; this run goes in one piece")
+            runlog.say(f"memory: {limit.gb:.1f} GB ({limit.how}){count}; this run goes in one piece")
         return None
     if request.blocks is None and workers is None:
-        if budget_gb is None:
+        if limit is None:
             return None
         if households is None:
-            if asked is not None:
+            if limit.asked:
                 print(
                     "memory: the households cannot be counted before the run (inputs: has no households file), so the "
                     "run is in one piece; give --blocks B to run in blocks",
@@ -638,13 +634,13 @@ def _split(request: RunRequest, memory: float | None, workers: int | str | None)
                 )
             return None
         one_piece = budget.one_piece_gb(households, loop=has_loop(decl))
-        if one_piece <= budget_gb:
+        if one_piece <= limit.gb:
             runlog.say(
-                f"memory: {budget_gb:.1f} GB ({how}); {households:,} households fit in one piece "
+                f"memory: {limit.gb:.1f} GB ({limit.how}); {households:,} households fit in one piece "
                 f"(about {one_piece:.1f} GB)"
             )
             return None
-    return _divide(request, decl, workers, households, budget_gb, asked is not None)
+    return _divide(request, decl, workers, households, limit)
 
 
 def _divide(
@@ -652,8 +648,7 @@ def _divide(
     decl: ProjectDecl,
     workers: int | str | None,
     households: int | None,
-    budget_gb: float | None,
-    asked: bool,
+    limit: budget.Budget | None,
 ) -> _Split | None:
     """How many blocks, and how many at once. None: the plan cannot split (or blocks would not help), so the run goes
     on in one piece."""
@@ -680,8 +675,8 @@ def _divide(
     if plan.problems and not auto:
         raise NotRun("blocks cannot run this project, so nothing was run:", plan.problems)
     estimate = None  # what the budget says of the plan, when the households and the budget are known
-    if households is not None and budget_gb is not None:
-        estimate = partial(budget.pick, households, budget_gb, plan=plan, given=asked)
+    if households is not None and limit is not None:
+        estimate = partial(budget.pick, households, limit, plan=plan)
     picked = None
     if workers is not None:
         if plan.split is None:
@@ -699,7 +694,7 @@ def _divide(
             count, at_once = by_budget.blocks, by_budget.at_once
         else:  # a number of workers, or auto with one piece that fits: as many as the cores
             want = workers if isinstance(workers, int) else budget.cores_at_once()
-            count, at_once, notes = budget.for_workers(households, budget_gb, want, count, shared=not plan.shared_alone)
+            count, at_once, notes = budget.for_workers(households, limit, want, count, shared=not plan.shared_alone)
         if estimate is not None:
             picked = estimate(blocks=count, at_once=at_once)
             picked.notes += notes
@@ -741,7 +736,7 @@ def _in_blocks(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_rea
         print("project.yaml asks for checkpoints, which a run in blocks does not make")
     board = saved.board(
         f"{split.blocks} blocks, {split.at_once} at once",
-        budget=None if split.picked is None else split.picked.budget_gb,
+        budget=None if split.picked is None else split.picked.budget.gb,
         ahead=() if split.plan.loop is not None else ("shared", "blocks", "combine"),
     )
     with board:
