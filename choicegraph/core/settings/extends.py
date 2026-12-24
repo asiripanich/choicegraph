@@ -36,6 +36,7 @@ from . import coefficient_rows, local
 from ..tables import constants
 from ..packages import entity_files, extensions, step_changes
 from ..packages.decl import DEFAULT_CHUNK_MB
+from ..steps.package_files import step_names
 from .options import FLAGS
 from ..packages.runplan import packages_of, parse_flows
 
@@ -150,8 +151,6 @@ def resolve(folder: str | Path) -> Resolved:
 
 def _step_names(layers: list[Layer], run: object) -> dict[str, step_changes.Names]:
     """The names of the steps of each package of run:."""
-    from ..packages.decl import step_names  # here to avoid an import cycle
-
     folders = [layer.folder for layer in layers]
     return {p: step_names(p, extensions.package_roots(folders, p)) for p in packages_of(parse_flows(run))}
 

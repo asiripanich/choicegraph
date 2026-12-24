@@ -5,7 +5,7 @@
     ShippedStep   use: a step an extension ships (core.packages.extensions ExtensionStep); runs as a python step
     MatricesStep  od_matrices: trips summed into origin-destination matrices
 
-core.packages.decl reads a package's files and makes them. `StepDecl`, their base, holds what every step has (its
+core.steps.package_files reads a package's files and makes them. `StepDecl`, their base, holds what every step has (its
 package, its target, its settings, and the file and line that hold them) and lists the questions each type answers:
 
     files, constants                      what it is made of, for a resume and `choicegraph status` to compare
@@ -15,7 +15,8 @@ package, its target, its settings, and the file and line that hold them) and lis
     joins, sum_blocks, join_blocks
     run                                   do it
 
-A new type of step is a class here and its keys in core.packages.decl (those of od_matrices: in core.tables.matrices).
+A new type of step is a class here and its keys in core.steps.package_files (those of od_matrices: in
+core.tables.matrices).
 Code elsewhere may pick out the model steps (`PackageDecl.models`), but asks a step its questions and never what type it
 is.
 """
@@ -714,7 +715,7 @@ class ShippedStep(PythonStep):
     @property
     def shipped(self) -> ExtensionStep:
         found = find_step(self.options["use"])
-        assert found is not None  # core.packages.decl makes this step only of one it found
+        assert found is not None  # core.steps.package_files makes this step only of one it found
         return found
 
     def before(self, checks: StepChecks) -> None:

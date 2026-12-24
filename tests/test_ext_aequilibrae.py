@@ -286,7 +286,7 @@ CLASSES = """classes:
 
 
 def aequilibrae_package(tmp_path: Path, steps: str):
-    from choicegraph.core.packages.decl import load_package
+    from choicegraph.core.steps.package_files import load_package
 
     pkg = tmp_path / "packages" / "aequilibrae"
     pkg.mkdir(parents=True)

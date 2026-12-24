@@ -18,7 +18,8 @@ from pathlib import Path
 from .._near import near
 from .._yaml import read_yaml
 from ..errors import SpecError
-from .packages.decl import MODELS, PackageDecl
+from .packages.decl import PackageDecl
+from .steps.package_files import MODELS
 from .steps.steps import ModelStep
 
 

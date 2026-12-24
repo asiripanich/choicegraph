@@ -11,7 +11,7 @@ import pytest
 
 from choicegraph import schema
 from choicegraph._yaml import read_spec_yaml
-from choicegraph.core.packages.decl import load_package
+from choicegraph.core.steps.package_files import load_package
 from choicegraph.errors import SpecError
 from choicegraph.core.steps.steps import MatricesStep, ModelStep, PythonStep, ShippedStep
 

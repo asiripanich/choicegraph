@@ -5,7 +5,7 @@ import pytest
 import choicegraph
 from citydata import copy_city, copy_loop
 from choicegraph.core.packages import runplan
-from choicegraph.core.packages.decl import load_package
+from choicegraph.core.steps.package_files import load_package
 from choicegraph.core.packages.depends import Touched
 from choicegraph.core.lint.graph import describe
 from choicegraph.errors import SpecError

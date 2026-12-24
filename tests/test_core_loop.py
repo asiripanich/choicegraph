@@ -8,7 +8,8 @@ from polars.testing import assert_frame_equal
 
 import choicegraph
 from citydata import copy_city, copy_loop
-from choicegraph.core.packages.decl import Declarations, load_package
+from choicegraph.core.packages.decl import Declarations
+from choicegraph.core.steps.package_files import load_package
 from choicegraph.core.packages.runplan import make_run_plan, parse_run
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.tables.matrices import Cells, Msa, OdMatrices, sum_trips

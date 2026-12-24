@@ -6,7 +6,8 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.core.packages.decl import Declarations, load_package
+from choicegraph.core.packages.decl import Declarations
+from choicegraph.core.steps.package_files import load_package
 from choicegraph.core.choices.rounds import Chain
 from choicegraph.core.world.store import World
 from choicegraph.narrow import label_type, narrow, wide_numpy, widen

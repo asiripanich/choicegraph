@@ -110,7 +110,7 @@ def test_a_package_step_problem_names_its_line_in_package_yaml(tmp_path, monkeyp
 
 
 def test_a_loop_in_a_package_names_its_line(tmp_path):
-    from choicegraph.core.packages.decl import load_package
+    from choicegraph.core.steps.package_files import load_package
 
     root = _copy(tmp_path)
     pkg = root / "packages" / "travel" / "package.yaml"

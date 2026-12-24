@@ -109,7 +109,8 @@ def test_initialize_vehicles_makes_one_row_per_car(tmp_path):
 
     import polars as pl
 
-    from choicegraph.core.packages.decl import Declarations, load_package
+    from choicegraph.core.packages.decl import Declarations
+    from choicegraph.core.steps.package_files import load_package
     from choicegraph.core.world.store import World
     from choicegraph.extensions.activitysim.vehicles import initialize_vehicles
 

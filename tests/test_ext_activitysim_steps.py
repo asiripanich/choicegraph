@@ -8,7 +8,7 @@ import pytest
 import yaml
 
 import choicegraph
-from choicegraph.core.packages.decl import load_package
+from choicegraph.core.steps.package_files import load_package
 from choicegraph.core.packages.extensions import package_roots
 from choicegraph.core.steps.steps import PythonStep
 from choicegraph.extensions.activitysim import STEPS

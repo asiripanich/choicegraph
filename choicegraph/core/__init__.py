@@ -7,8 +7,8 @@ library of choice models that is the package's own folder; tests/test_layout.py 
     packages/    what a package of a project declares: tables, links, steps, extensions, the run order
     world/       what a run holds: its tables, its skims and its choice log
     choices/     running a choice model on rows of choosers
+    steps/       the types of step a package lists, reading a package's files into them, and what a step is given
     settings/    what the project's own files set: project.yaml, local.yaml, scenarios
-    steps/       the types of step a package lists, and what a step is given
     lint/        the model system as a graph: its problems, its drawings and its traces
     saved/       runs on disk, and carrying on from one
     project.py   `Project`: one run, step by step, in one process

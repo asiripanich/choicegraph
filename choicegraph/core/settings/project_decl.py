@@ -12,7 +12,8 @@ from . import coefficient_rows, extends, local, options as project_options, scen
 from ..tables import constants as constants_file
 from ..packages import step_changes
 from ..world.catalog import Entry, parse_catalog
-from ..packages.decl import DEFAULT_CHUNK_MB, Declarations, PackageDecl, load_package
+from ..packages.decl import DEFAULT_CHUNK_MB, Declarations, PackageDecl
+from ..steps.package_files import load_package
 from ..world.inputs import SAMPLE_OPTION, InputDecl, parse_inputs
 from .options import KERNELS_OPTION
 from ..tables.constants import Constants

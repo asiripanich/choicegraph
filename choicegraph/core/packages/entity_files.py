@@ -11,14 +11,20 @@ two packages that declare the same entity are (core.packages.decl.Declarations.a
 - a column, derived column or link declared in two files must say the same thing in both (what one
   leaves unsaid the other may say).
 
-`merge_files` works on the loaded YAML, so a saved run's config/ can hold one united file
-(core.saved.runs.write_config), and `columns` lists what a file declares, for `choicegraph lint`.
+`read_entities` gives the tables and links a package declares. `merge_files` works on the loaded YAML, so a saved run's
+config/ can hold one united file (core.saved.runs.write_config), and `columns` lists what a file declares, for
+`choicegraph lint`.
 """
 
 from __future__ import annotations
 
+from pathlib import Path
+
+from ..._yaml import read_yaml
 from ...errors import SpecError
-from .columns import ColumnDecl, parse_attrs
+from ..tables import expr as cexpr
+from .columns import ColumnDecl, parse_attrs, parse_checks
+from .decl import EntityDecl, LinkDecl
 
 _LISTED = ("attrs", "derived", "links")
 
@@ -127,4 +133,75 @@ def columns(entities: dict) -> dict[str, list[str]]:
                 got = _attrs(body.get(what)) if what == "attrs" else (body.get(what) or {})
                 names += [str(c) for c in got]
             out[str(name)] = names
+    return out
+
+
+def read_entities(raw: dict, files: list[Path], package: str) -> tuple[dict[str, EntityDecl], dict[str, LinkDecl]]:
+    """The entities and links a package declares: in its package.yaml (raw), and in the entities.yaml of each of its
+    folders (files), united."""
+    loaded = [read_yaml(p, kind="entities") or {} for p in files]
+    bodies = raw.get("entities") or {}
+    if files:
+        extra = merge_files([f.get("entities") or {} for f in loaded], package)
+        clash = set(extra) & set(bodies)
+        if clash:
+            raise SpecError(f"{package}: entities {sorted(clash)} are declared in both package.yaml and entities.yaml")
+        bodies = {**bodies, **extra}
+    if "links" in raw or any("links" in f for f in loaded):
+        raise SpecError(
+            f"{package}: links are declared under the entity that holds them "
+            f"(entities: {{persons: {{links: {{household: {{to: households}}}}}}}}), not in a links: list"
+        )
+    entities = {n: _entity(n, b, package) for n, b in bodies.items()}
+    return entities, {link.id: link for n, b in bodies.items() for link in _links(n, b, package)}
+
+
+def _entity(name: str, body: dict, pkg: str) -> EntityDecl:
+    where = f"{pkg}.entities.{name}"
+    if not isinstance(body, dict) or "key" not in body:
+        raise SpecError(f"{where}: needs a mapping with at least 'key'")
+    unknown = set(body) - {"key", "attrs", "derived", "weight", "as", "links", "checks"}
+    if unknown:
+        raise SpecError(f"{where}: unknown keys {sorted(unknown)}")
+    derived = {str(k): str(v) for k, v in (body.get("derived") or {}).items()}
+    for k, v in derived.items():
+        cexpr.parse(v, f"{where}.derived.{k}")
+    return EntityDecl(
+        name,
+        body["key"],
+        parse_attrs(body.get("attrs"), f"{where}.attrs"),
+        derived,
+        bool(body.get("weight", False)),
+        body.get("as"),
+        [pkg],
+        parse_checks(body.get("checks"), f"{where}.checks"),
+    )
+
+
+def _links(entity: str, body: dict, pkg: str) -> list[LinkDecl]:
+    """The links an entity declares under links:, each {to:, many:, back:}."""
+    raw = body.get("links") or {}
+    if not isinstance(raw, dict):
+        raise SpecError(f"{pkg}.entities.{entity}.links: must map each link's name to {{to: entity, ...}}")
+    out = []
+    for name, b in raw.items():
+        where = f"{pkg}.entities.{entity}.links.{name}"
+        if not isinstance(b, dict) or "to" not in b:
+            raise SpecError(f"{where}: needs 'to' (the entity it points to)")
+        unknown = set(b) - {"to", "many", "back"}
+        if unknown:
+            raise SpecError(f"{where}: unknown keys {sorted(unknown)}")
+        back = b.get("back")
+        if back is not None and (not str(back).isidentifier() or b.get("many")):
+            raise SpecError(f"{where}: back: names the rows that point here, as one word, on a link to one row")
+        out.append(
+            LinkDecl(
+                str(name),
+                entity,
+                b["to"],
+                bool(b.get("many", False)),
+                [pkg],
+                str(back) if back is not None else None,
+            )
+        )
     return out

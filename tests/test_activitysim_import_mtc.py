@@ -14,7 +14,7 @@ import pytest
 import yaml
 from mtcdata import asim_configs, copy_slice, copy_starter
 
-from choicegraph.core.packages.decl import load_package
+from choicegraph.core.steps.package_files import load_package
 from choicegraph.extensions.activitysim.importer.project import import_project
 
 pytestmark = pytest.mark.slow

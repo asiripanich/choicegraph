@@ -114,7 +114,7 @@ def split_step(raw: dict) -> tuple[dict, dict, dict]:
 
 
 def read_spec_yaml(path: str | Path) -> Any:
-    """The spec of a model's file, without the step's settings (which core.packages.decl reads)."""
+    """The spec of a model's file, without the step's settings (which core.steps.package_files reads)."""
     raw = read_yaml(path, kind="model")
     return split_step(raw)[1] if isinstance(raw, dict) else raw
 

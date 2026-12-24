@@ -5,7 +5,8 @@ import polars as pl
 import pytest
 
 from choicegraph.core.choices.choice import ChoiceResult
-from choicegraph.core.packages.decl import Declarations, load_package
+from choicegraph.core.packages.decl import Declarations
+from choicegraph.core.steps.package_files import load_package
 from choicegraph.core.world.log import ChoiceLog
 from choicegraph.core.world.store import World
 from choicegraph.errors import SpecError
