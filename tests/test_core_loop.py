@@ -627,9 +627,11 @@ def test_choices_of_a_step_the_last_iteration_did_not_log_are_dropped(tmp_path, 
         + """
 
 def once(step):
+    from choicegraph.extend import ChoiceResult
+
     if step.project._loop.iteration == 1:
-        step.log.record(run=step.project.run_id, model="extra", chooser="persons",
-                        keys=[1], options=[0], prob=[1.0], logsum=[0.0], weight=[1.0], labels=["a"])
+        step.record(ChoiceResult("extra", "persons", keys=[1], options=[0], prob=[1.0], logsum=[0.0], weight=[1.0],
+                                 kind="micro", labels=["a"]))
 """
     )
     text = (pkg / "package.yaml").read_text()

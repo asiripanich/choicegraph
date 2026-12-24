@@ -102,7 +102,7 @@ def test_the_public_names_of_a_project_a_world_and_a_log(saved):
         *("draw", "normal", "sample", "use_skims", "current_skims", "save", "memory"),
     }
     assert public(type(project.log)) - {"load"} == {
-        *("record", "choices", "reasons_for", "count", "labelled", "view", "where", "skims_read"),
+        *("choices", "reasons_for", "count", "labelled", "view", "where", "skims_read"),
     }
     assert not hasattr(project.world, "skims")
 

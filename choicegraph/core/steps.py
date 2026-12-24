@@ -788,7 +788,7 @@ class MatricesStep(StepDecl):
             model = o["mode"]
             if model not in project.log.models:
                 raise DataError(f"{where}: mode model {model!r} has no choices in the log; run it before this step")
-            df = project.log.choices(model).filter(pl.col("run") == project.run_id)  # its partition alone
+            df = project.log.choices(model, run=project.run_id, columns=["model", "key", "option", "weight"])
             if not df.height:
                 raise DataError(f"{where}: mode model {model!r} made no choices")
             modes = project.log.labelled(df).select("key", pl.col("label").alias("mode"), "weight")

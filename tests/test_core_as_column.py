@@ -5,6 +5,7 @@ import polars as pl
 import pytest
 
 import choicegraph
+from choicegraph.core.choice import ChoiceResult
 from choicegraph.core.log import ChoiceLog, choice_column
 from test_core_prepare import MODEL, make
 
@@ -70,16 +71,19 @@ def test_a_second_model_may_write_the_column_with_other_labels(tmp_path):
 def test_the_column_equals_what_the_log_view_gives(labels):
     keys, options = np.array([5, 7, 9, 11]), np.array([0, 2, 2, 1])
     log = ChoiceLog()
-    log.record(
+    log._record(
+        ChoiceResult(
+            model="m",
+            chooser="tours",
+            keys=keys,
+            options=options,
+            prob=[0.5] * 4,
+            logsum=[0.1] * 4,
+            weight=[1.0] * 4,
+            labels=labels,
+            kind="micro",
+        ),
         run="r",
-        model="m",
-        chooser="tours",
-        keys=keys,
-        options=options,
-        prob=[0.5] * 4,
-        logsum=[0.1] * 4,
-        weight=[1.0] * 4,
-        labels=labels,
     )
     assert choice_column(keys, options, labels, "m").equals(log.view("m").select("key", "m"))
     assert log.choices("m")["margin"].null_count() == 4  # no margin: null, as before

@@ -60,8 +60,8 @@ class Code:
     strings: set[str] = field(default_factory=set)
     doc: str = ""
     params: list[str] = field(default_factory=list)  # the function's arguments
-    log_reads: bool = False  # step.log other than step.log.record
-    log_records: bool = False  # step.log.record
+    log_reads: bool = False  # step.log
+    log_records: bool = False  # step.record
 
 
 def read_code(pkg: PackageDecl, dotted: str) -> Code:
@@ -78,7 +78,6 @@ def read_code(pkg: PackageDecl, dotted: str) -> Code:
     out.found = True
     out.doc = (ast.get_docstring(func) or "").split("\n\n")[0].replace("\n", " ")
     out.params = [a.arg for a in func.args.args]
-    logs = records = 0
     writers = {  # names bound by `with step.write_skims() as w`
         item.optional_vars.id
         for node in ast.walk(func)
@@ -90,10 +89,9 @@ def read_code(pkg: PackageDecl, dotted: str) -> Code:
         and isinstance(item.optional_vars, ast.Name)
     }
     for node in ast.walk(func):
-        if isinstance(node, ast.Attribute) and node.attr == "log" and isinstance(node.value, ast.Name):
-            logs += 1
-        if isinstance(node, ast.Attribute) and node.attr == "record" and isinstance(node.value, ast.Attribute):
-            records += node.value.attr == "log"
+        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
+            out.log_reads |= node.attr == "log"
+            out.log_records |= node.attr == "record" and node.value.id in out.params
         if isinstance(node, ast.Constant) and isinstance(node.value, str):
             out.strings.add(node.value)
         if (
@@ -121,7 +119,6 @@ def read_code(pkg: PackageDecl, dotted: str) -> Code:
             out.reads.append(arg)
         elif verb in ("matrix", "lookup"):
             out.skims.append(arg)
-    out.log_records, out.log_reads = records > 0, logs > records
     return out
 
 

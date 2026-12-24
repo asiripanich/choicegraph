@@ -537,21 +537,9 @@ class StepContext:
 
     def record(self, result: ChoiceResult, model: str | None = None) -> None:
         """Put what `result` chose in the choice log, under the name `model` (left out: the result's own)."""
-        self.log.record(
-            run=self.project.run_id,
-            model=model or result.model,
-            chooser=result.chooser,
-            keys=result.keys,
-            options=result.options,
-            prob=result.prob,
-            logsum=result.logsum,
-            weight=result.weight,
-            labels=result.labels,
-            alternatives=result.alternatives,
-            kind=result.kind,
-            reasons=result.reasons,
-            margin=result.margin,
-        )
+        if self.contract is not None:
+            self.contract.record()
+        self.project.log._record(result, run=self.project.run_id, model=model)
 
     def record_shadow(self, model: str, method: str, rounds: list[dict]) -> None:
         """A model's shadow pricing rounds for the run log (log.shadow_rounds, shadow_rounds.parquet): one dict per
@@ -720,15 +708,10 @@ class DeclaredSnapshot:
 
 
 class DeclaredLog:
-    """The choice log for a python step: read with log under reads:, recorded to
-    with log under writes:."""
+    """The choice log for a python step, read with log under reads:."""
 
     def __init__(self, log: ChoiceLog, c: Contract):
         self._l, self._c = log, c
-
-    def record(self, *args, **kw):
-        self._c.record()
-        return self._l.record(*args, **kw)
 
     def __getattr__(self, name: str):
         self._c.read(LOG)

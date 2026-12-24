@@ -175,7 +175,7 @@ def rewind(ctx: StepContext, model: ChoiceModel, before: Iterable[ChoiceModel]) 
     seq = _sequence(model)
     log, run = ctx.project.log, ctx.project.run_id
     if seq.timetable is None:
-        chose = log.choices(model.name).filter(pl.col("run") == run)["key"]
+        chose = log.choices(model.name, run=run, columns=["key"])["key"]
         _empty(ctx, model, chose)
         return
     decl = ctx.project.declarations
@@ -189,7 +189,7 @@ def rewind(ctx: StepContext, model: ChoiceModel, before: Iterable[ChoiceModel]) 
         continued = _chain_key(m) == _chain_key(model)
         if not (filled or continued) or m.name not in log.models:
             continue
-        logged = log.choices(m.name).filter(pl.col("run") == run).select("key", "option")
+        logged = log.choices(m.name, run=run, columns=["key", "option"])
         if not logged.height:
             continue
         table = ctx.table(m.choosers)

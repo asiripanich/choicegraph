@@ -20,8 +20,6 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 from typing import TYPE_CHECKING, Any
 
-import polars as pl
-
 from ..errors import DataError
 from ..spec import ChoiceModel
 from . import rounds
@@ -46,7 +44,7 @@ def replay(call: ModelCall, make: Callable[[Any], Any]) -> list:
             f"choicegraph.load(folder); a call on a project stopped before the step is not supported"
         )
     ctx = StepContext(p, call.package, call.step, "micro")
-    logged = p.log.choices(model.name).filter(pl.col("run") == p.run_id).select("key", "option")
+    logged = p.log.choices(model.name, run=p.run_id, columns=["key", "option"])
     out: list = []
     tap = Tap(see=lambda b: out.append(make(b)), logged=logged)
     mb = p._step_chunk_mb(call.step)

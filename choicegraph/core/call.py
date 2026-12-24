@@ -93,7 +93,7 @@ class ModelCall:
         p = self.project
         if p._upto is not None or self.spec.name not in p.log.models:
             return None
-        keys = p.log.choices(self.spec.name).filter(pl.col("run") == p.run_id)["key"]
+        keys = p.log.choices(self.spec.name, run=p.run_id, columns=["key"])["key"]
         if self.only is not None and not self._replayed:  # the rounds need every chooser
             keys = keys.filter(keys.is_in(self.only.implode()))
         return None if not keys.len() else keys.to_frame()
@@ -458,13 +458,10 @@ class ModelCall:
             )
         p = self.project
         groups, tally = self._tally(by, weight, variance=True)
-        logged = p.log.choices(self.spec.name).filter(pl.col("run") == p.run_id)
-        info = p.log.models[self.spec.name]
-        if info.labels is not None:
-            alt = pl.Series(info.labels, dtype=pl.String).gather(logged["option"])
-        else:
-            alt = logged["option"].cast(pl.String)
-        picked = pl.DataFrame({self._key: logged["key"], "_alt": alt, "_w": logged["weight"]})
+        logged = p.log.choices(self.spec.name, run=p.run_id, columns=["model", "key", "option", "weight"])
+        picked = p.log.labelled(logged).select(
+            pl.col("key").alias(self._key), pl.col("label").alias("_alt"), pl.col("weight").alias("_w")
+        )
         rows = self.choosers.select(self._key, *groups)
         picked = picked.join(rows, on=self._key, how="inner")
         picked = picked.group_by([*groups, "_alt"]).agg(pl.col("_w").sum().alias("_n"))

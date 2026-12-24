@@ -254,16 +254,13 @@ def logsums(project: Project, models: tuple[str, ...]) -> pl.LazyFrame:
 
     A scan of the two columns, not the rows themselves: each chunk of households reads only its own rows' logsums
     (chunk_frame), so the step never holds every chooser's logsum, nor the log's other columns."""
-    found: list[pl.LazyFrame] = []
     logs = [project.log]
     saved = project._saved_run
     if saved is not None and not project._team.alone:
         from .log import ChoiceLog
 
         logs.append(ChoiceLog.load(Layout.of(saved).log, None))
-    for model in models:
-        for log in logs:
-            found += log._scan_choices(model, ("key", "logsum"))
+    found = [f for model in models for log in logs if (f := log._scan("choices", model)) is not None]
     if not found:
         raise SpecError(f"logsum({', '.join(models)}): the run has no choices of these models")
     return pl.concat([f.select(pl.col("key").cast(pl.Int64), pl.col("logsum").cast(pl.Float32)) for f in found])

@@ -45,6 +45,12 @@ def peek(step):
     step.log.frame
 
 
+def record(step):
+    from choicegraph.extend import ChoiceResult
+
+    step.record(ChoiceResult("extra", "tours", [1], [0], [1.0], [0.0], [1.0], "micro", labels=["a"]))
+
+
 def flag_tours(tours, households):
     """A table step: period is declared, so it is stored; long only lasts the run."""
     return tours.with_columns(period=pl.lit("IP"), long=pl.lit(True))
@@ -123,6 +129,7 @@ def test_a_measure_of_another_package_is_not_written(tmp_path):
         ("second_tours", "[tours]", "[tours.period]", "makes keys for rows of 'tours'"),
         ("relink", "[tours]", "[tours.period]", "sets link tours.person"),
         ("peek", "[]", "[]", "reads the choice log"),
+        ("record", "[]", "[]", "records choices"),
     ],
 )
 def test_a_step_touches_only_what_it_names(tmp_path, target, reads, writes, match):
@@ -142,6 +149,10 @@ def test_lint_compares_the_code_with_the_names(tmp_path):
     assert any("its code sets link tours.person" in p for p in problems)
     problems = describe(project(tmp_path / "d", "peek", "[]", "[]")).problems
     assert any("reads the choice log (log)" in p for p in problems)
+    problems = describe(project(tmp_path / "f", "record", "[]", "[]")).problems
+    assert any("its code records choices (log), which is not under writes:" in p for p in problems)
+    problems = describe(project(tmp_path / "g", "record", "[]", "[log]")).problems
+    assert not any("choices" in p or "log" in p for p in problems)
 
 
 def test_a_step_that_names_what_it_touches_runs_and_draws(tmp_path):

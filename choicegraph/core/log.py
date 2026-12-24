@@ -24,6 +24,7 @@ from __future__ import annotations
 import json
 import re
 import shutil
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -38,6 +39,7 @@ from .matrices import DEMAND_SCHEMA
 from .reasons import link_target, linked_keys
 
 if TYPE_CHECKING:
+    from .choice import ChoiceResult
     from .matrices import OdMatrices
     from .store import World
 
@@ -158,26 +160,15 @@ class ChoiceLog:
         self._frame = self._reason_frame = None
 
     # ---------------------------------------------------------------- writes
-    def record(
-        self,
-        *,
-        run: str,
-        model: str,
-        chooser: str,
-        keys,
-        options,
-        prob,
-        logsum,
-        weight,
-        labels=None,
-        alternatives: str | None = None,
-        kind: str = "micro",
-        reasons: pl.DataFrame | None = None,
-        margin=None,
-    ) -> None:
+    def _record(self, result: ChoiceResult, *, run: str, model: str | None = None) -> None:
+        """Log a model's choices, under the name `model` (left out: the result's own)."""
+        model, labels = model or result.model, result.labels
         have = self.models.get(model)
-        explains = reasons is not None or (have is not None and have.reasons)  # a step with no choosers gives None
-        info = ModelInfo(chooser, list(labels) if labels is not None else None, alternatives, kind, explains)
+        # a step with no choosers gives None
+        explains = result.reasons is not None or (have is not None and have.reasons)
+        info = ModelInfo(
+            result.chooser, None if labels is None else list(labels), result.alternatives, result.kind, explains
+        )
         if have is not None and (have.labels, have.alternatives, have.chooser) != (
             info.labels,
             info.alternatives,
@@ -187,30 +178,30 @@ class ChoiceLog:
         changed = have != info
         self._logged.add(model)
         self.models[model] = info
-        n = len(keys)
+        n = len(result.keys)
         part = pl.DataFrame(
             {
                 "run": pl.repeat(run, n, dtype=pl.String, eager=True),
                 "model": pl.repeat(model, n, dtype=pl.String, eager=True),
-                "chooser": pl.repeat(chooser, n, dtype=pl.String, eager=True),
-                "key": np.asarray(keys, np.int64),
-                "option": np.asarray(options, np.int64),
-                "prob": np.asarray(prob, float),
-                "logsum": np.asarray(logsum, float),
-                "weight": np.asarray(weight, float),
+                "chooser": pl.repeat(result.chooser, n, dtype=pl.String, eager=True),
+                "key": np.asarray(result.keys, np.int64),
+                "option": np.asarray(result.options, np.int64),
+                "prob": np.asarray(result.prob, float),
+                "logsum": np.asarray(result.logsum, float),
+                "weight": np.asarray(result.weight, float),
                 # a choice with no margin (nothing available, or drawn another way) is null
                 "margin": (
-                    pl.Series(np.asarray(margin, float), dtype=pl.Float64).fill_nan(None)
-                    if margin is not None
+                    pl.Series(np.asarray(result.margin, float), dtype=pl.Float64).fill_nan(None)
+                    if result.margin is not None
                     else pl.repeat(None, n, dtype=pl.Float64, eager=True)
                 ),
             },
             schema=SCHEMA,
         )
         why = None
-        if reasons is not None and reasons.height:
+        if result.reasons is not None and result.reasons.height:
             why = (
-                reasons.with_columns(pl.lit(run).alias("run"), pl.lit(model).alias("model"))
+                result.reasons.with_columns(pl.lit(run).alias("run"), pl.lit(model).alias("model"))
                 .select(list(REASON_SCHEMA))
                 .cast(REASON_SCHEMA)  # type: ignore[arg-type]  # polars stub: invariant Mapping key union
             )
@@ -370,25 +361,19 @@ class ChoiceLog:
             self._reason_frame = self.reasons_for()
         return self._reason_frame
 
-    def choices(self, model: str | None = None) -> pl.DataFrame:
-        """The choices of one model (default: all), read from only its partitions."""
-        return self._read("choices", SCHEMA, model)
-
-    def _scan_choices(self, model: str, columns: tuple[str, ...]) -> list[pl.LazyFrame]:
-        """These columns of one model's choices, as scans of its partitions that read nothing until collected (in
-        memory: its frames); [] when the model has none. For a reader that wants a few rows or columns of a big log."""
-        if self.folder is None:
-            return [
-                choices.lazy().select(columns)
-                for (_, _, m), (choices, _) in self._parts.items()
-                if m == model and choices is not None and choices.height
-            ]
-        files = _files(self.folder, "choices", model)
-        return [pl.scan_parquet(files).select(columns)] if files else []
+    def choices(
+        self, model: str | None = None, *, run: str | None = None, columns: Sequence[str] | None = None
+    ) -> pl.DataFrame:
+        """The choices of one model (default: all) in one run (default: every run logged), read from only its
+        partitions. columns: the only ones to read; a log of millions of choices is large as a whole."""
+        scan = self._scan("choices", model, run)
+        frame = pl.DataFrame(schema=SCHEMA).lazy() if scan is None else scan
+        return (frame if columns is None else frame.select(columns)).collect()
 
     def reasons_for(self, model: str | None = None) -> pl.DataFrame:
         """The reasons of one model (default: all), read from only its partitions."""
-        return self._read("reasons", REASON_SCHEMA, model)
+        scan = self._scan("reasons", model)
+        return pl.DataFrame(schema=REASON_SCHEMA) if scan is None else scan.collect()
 
     def count(self) -> int:
         """How many choice rows the log holds, without reading them."""
@@ -397,17 +382,19 @@ class ChoiceLog:
         files = _files(self.folder, "choices", None)
         return int(pl.scan_parquet(files).select(pl.len()).collect().item()) if files else 0
 
-    def _read(self, kind: str, schema: dict, model: str | None) -> pl.DataFrame:
+    def _scan(self, kind: str, model: str | None, run: str | None = None) -> pl.LazyFrame | None:
+        """The choices or reasons (`TABLES`) of one model in one run (None: all), as a scan of its partitions that reads
+        nothing until collected; None when there are none."""
         if self.folder is None:
-            parts: list[pl.DataFrame] = []
-            for (_, _, m), (choices, why) in self._parts.items():
-                if model is None or m == model:
-                    df = choices if kind == "choices" else why
-                    if df is not None:
-                        parts.append(df)
-            return pl.concat(parts) if parts else pl.DataFrame(schema=schema)
+            at = TABLES.index(kind)
+            held = [p[at] for (r, _, m), p in self._parts.items() if model in (None, m) and run in (None, r)]
+            frames = [df for df in held if df is not None and df.height]
+            return pl.concat(frames).lazy() if frames else None
         files = _files(self.folder, kind, model)
-        return pl.read_parquet(files) if files else pl.DataFrame(schema=schema)
+        if not files:
+            return None
+        scan = pl.scan_parquet(files)
+        return scan if run is None else scan.filter(pl.col("run") == run)
 
     def labelled(self, df: pl.DataFrame) -> pl.DataFrame:
         """Add `label`: the alternative's name, or its entity key as text."""
@@ -432,9 +419,7 @@ class ChoiceLog:
         info = self.models.get(model)
         if info is None:
             raise SpecError(f"no model called {model!r} has choices in the log{near(model, self.models)}")
-        df = self.choices(model)
-        if run is not None:
-            df = df.filter(pl.col("run") == run)
+        df = self.choices(model, run=run, columns=["run", "model", "key", "option", "prob", "weight"])
         runs = df["run"].unique()
         if len(runs) > 1:
             raise SpecError(f"model {model!r} has choices from several runs {runs.to_list()}; pass run=")

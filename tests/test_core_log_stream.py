@@ -8,6 +8,7 @@ import numpy as np
 import polars as pl
 
 import choicegraph
+from choicegraph.core.choice import ChoiceResult
 from choicegraph.core.log import ChoiceLog
 
 CITY = Path(__file__).resolve().parent / "data" / "city"
@@ -39,18 +40,13 @@ def test_streamed_log_matches_the_log_in_memory(tmp_path):
     assert streamed.log.view("tour_mode").equals(held.log.view("tour_mode"))
 
 
-def test_reads_open_only_their_partitions(tmp_path, monkeypatch):
+def test_reads_open_only_their_partitions(tmp_path):
     cg = city(tmp_path / "log")
-    opened = []
-    read = pl.read_parquet
-
-    def spy(files, *a, **kw):
-        opened.extend(str(f) for f in files)
-        return read(files, *a, **kw)
-
-    monkeypatch.setattr(pl, "read_parquet", spy)
-    cg.log.where(model="tour_mode").explain()
-    assert opened and all("model=tour_mode" in f for f in opened)
+    others = [p for p in (tmp_path / "log").rglob("part.parquet") if p.parent.name != "model=tour_mode"]
+    assert others
+    for p in others:
+        p.write_text("not Parquet")
+    assert cg.log.where(model="tour_mode").explain().count > 0
 
 
 class Catalog:
@@ -66,17 +62,20 @@ def log_with_iterations(tmp_path, keep):
     log._stream_to(tmp_path / "log")
     for i in (0, 1, 2):
         catalog.iteration = i
-        log.record(
+        log._record(
+            ChoiceResult(
+                model="mode",
+                chooser="tours",
+                keys=[1, 2],
+                options=[0, i % 2],
+                prob=[0.5, 0.5],
+                logsum=[0.0, 0.0],
+                weight=[1.0, 1.0],
+                labels=["car", "bus"],
+                reasons=pl.DataFrame({"key": [1], "option": [0], "term": ["time"], "value": [float(i)]}),
+                kind="micro",
+            ),
             run="run",
-            model="mode",
-            chooser="tours",
-            keys=[1, 2],
-            options=[0, i % 2],
-            prob=[0.5, 0.5],
-            logsum=[0.0, 0.0],
-            weight=[1.0, 1.0],
-            labels=["car", "bus"],
-            reasons=pl.DataFrame({"key": [1], "option": [0], "term": ["time"], "value": [float(i)]}),
         )
     return log
 
@@ -117,16 +116,19 @@ def test_save_load_and_a_new_run_in_an_old_folder(tmp_path):
 
 def test_streaming_writes_what_was_held(tmp_path):
     log = ChoiceLog()
-    log.record(
+    log._record(
+        ChoiceResult(
+            model="m",
+            chooser="tours",
+            keys=np.arange(3),
+            options=[0, 1, 0],
+            prob=[1.0] * 3,
+            logsum=[0.0] * 3,
+            weight=[1.0] * 3,
+            labels=["a", "b"],
+            kind="micro",
+        ),
         run="run",
-        model="m",
-        chooser="tours",
-        keys=np.arange(3),
-        options=[0, 1, 0],
-        prob=[1.0] * 3,
-        logsum=[0.0] * 3,
-        weight=[1.0] * 3,
-        labels=["a", "b"],
     )
     log._stream_to(tmp_path)
     assert log._parts == {} and log.count() == 3
