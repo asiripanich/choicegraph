@@ -84,7 +84,7 @@ def _read(folder: Path) -> dict:
     path = folder / OWN
     if not path.exists():
         raise SpecError(f"{folder}: no project.yaml")
-    raw = read_yaml(path) or {}
+    raw = read_yaml(path, kind="project") or {}
     if not isinstance(raw, dict):
         raise SpecError(f"{path}: project.yaml is a mapping of keys, such as extends: and run:")
     return raw

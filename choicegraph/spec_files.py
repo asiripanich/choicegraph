@@ -128,11 +128,8 @@ def load_spec(
     name: the model's name in place of the spec's (the extension model's, so two
     models sharing one spec are logged apart).
     folders: where the files it names are looked up (`named_file`); beside the spec when left out."""
-    from .yaml_lines import at_file
-
     path = Path(path)
-    with at_file(path):
-        return reused("spec", path, filter, name, lambda: _kept_spec(path, filter, name, folders), folders)
+    return reused("spec", path, filter, name, lambda: _kept_spec(path, filter, name, folders), folders)
 
 
 def _kept_spec(path: Path, filter: str | None, name: str | None, folders: tuple[Path, ...]) -> ChoiceModel:
@@ -234,14 +231,16 @@ def take_kept(path: str | Path) -> int:
 def _load_spec(path: Path, filter: str | None, name: str | None, folders: tuple[Path, ...]) -> ChoiceModel:
     """The spec parsed, with the files it names as it writes them."""
     from ._yaml import read_spec_yaml
+    from .yaml_lines import at_file
 
-    raw = read_spec_yaml(path)
-    if filter is not None:
-        own = raw.get("filter")
-        raw = {**raw, "filter": f"({own}) and ({filter})" if own is not None else filter}
-    if name is not None:
-        raw = {**raw, "model": name}
-    return parse_spec(raw, lambda file: named_file(path, file, folders))
+    with at_file(path):
+        raw = read_spec_yaml(path)
+        if filter is not None:
+            own = raw.get("filter")
+            raw = {**raw, "filter": f"({own}) and ({filter})" if own is not None else filter}
+        if name is not None:
+            raw = {**raw, "model": name}
+        return parse_spec(raw, lambda file: named_file(path, file, folders))
 
 
 def load_logsum_spec(model: ChoiceModel, name: str) -> ChoiceModel:

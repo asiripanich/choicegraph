@@ -1,19 +1,24 @@
 """JSON Schemas for the YAML files: editors read them, lint checks them."""
 
+import functools
 import json
+import re
 import shutil
 from dataclasses import fields
 from importlib.resources import files
 from pathlib import Path
 
 import pytest
-from citydata import CITY, copy_city
+from citydata import CITY, PACKAGES, copy_city
 import yaml
 
 from choicegraph._yaml import SOLVE_KEYS, read_yaml
 from choicegraph.cli import main as cli
 from choicegraph.core.capacity import EntityShadowPrice, Solve
+from choicegraph.core.choice import load_model
+from choicegraph.core.decl import load_package
 from choicegraph.core.graph import describe
+from choicegraph.core.project_decl import ProjectDecl
 from choicegraph.schema import CHOICE_SPEC, ENTITY_SPEC, GLOBS, KINDS, NOT_MODELS, check, problems, schema
 from choicegraph.errors import SpecError
 from choicegraph.spec import GRID_KEYS, PREPARE_KEYS, PROBABILITY_KEYS, SAMPLE_KEYS, SHADOW_KEYS
@@ -171,6 +176,97 @@ def test_a_broken_yaml_file_says_where(tmp_path):
     f.write_text("model: m\nunit: [\n")
     (p,) = check(f, "model")
     assert "m.yaml:" in p and "not valid YAML" in p
+
+
+def _places(value, path=()):
+    yield path
+    for key, inner in value.items() if isinstance(value, dict) else enumerate(value) if isinstance(value, list) else ():
+        yield from _places(inner, (*path, key))
+
+
+def _with(value, path, put):
+    """value with `put` at path."""
+    if not path:
+        return put
+    out = value.copy()
+    out[path[0]] = _with(value[path[0]], path[1:], put)
+    return out
+
+
+def test_a_wrong_type_at_any_place_is_refused_by_its_file(tmp_path):
+    root = copy_city(tmp_path / "city", *PACKAGES)
+    project = ProjectDecl.load(root)
+    accepted, elsewhere = [], []
+    for file in sorted(root.rglob("*.yaml")):
+        text = file.read_text()
+        data = yaml.safe_load(text)
+        for path in _places(data):
+            if path[:1] == ("options",) and len(path) > 1:
+                continue  # an option holds what the project's own code takes
+            here = functools.reduce(lambda v, key: v[key], path, data)
+            wrong = _with(data, path, 3 if isinstance(here, (dict, list)) else [["a"]])
+            file.write_text(yaml.dump(wrong, Dumper=getattr(yaml, "CSafeDumper", yaml.SafeDumper), sort_keys=False))
+            try:
+                if file.name == "project.yaml":
+                    ProjectDecl.load(root)
+                else:
+                    for step in project.load_package(file.relative_to(root / "packages").parts[0]).models:
+                        step.load()
+                accepted.append((file.name, path))
+            except SpecError as exc:
+                if file.name not in str(exc):
+                    elsewhere.append(str(exc))
+        file.write_text(text)
+    assert accepted == [] and elsewhere == []
+
+
+@pytest.mark.parametrize(
+    "file, old, new, said",
+    [
+        ("project.yaml", "seed: 42", "seed: a", "project.yaml:3: seed: expected a integer, got a string"),
+        (
+            "packages/travel/package.yaml",
+            "[purpose]",
+            "3",
+            "package.yaml:4: publishes.logsum.by: a name, or a list of names, got a integer",
+        ),
+        ("packages/travel/package.yaml", "reads: [persons]", "reads: 3", "steps[0].reads: a name, or a list of names"),
+        (
+            "packages/travel/entities.yaml",
+            "key: hh_id",
+            "key: [hh_id]",
+            "households.key: expected a string, got a list",
+        ),
+        ("packages/travel/models/tour_mode.yaml", "unit: tours", "unit: 3", "unit: expected a string, got a integer"),
+    ],
+)
+def test_lint_says_where_a_type_is_wrong(tmp_path, capsys, file, old, new, said):
+    root = copy_city(tmp_path / "city")
+    text = (root / file).read_text()
+    assert old in text
+    (root / file).write_text(text.replace(old, new, 1))
+    assert cli(["lint", str(root)]) != 0
+    out = capsys.readouterr()
+    assert said in out.out + out.err
+
+
+def test_a_reader_that_minds_a_wrong_type_says_so_itself(tmp_path):
+    f = tmp_path / "package.yaml"
+    f.write_text("package: p\nsteps: {a: 3}\n")
+    with pytest.raises(SpecError, match=r"package.yaml:2: p.steps.a: a stage is a list of its steps, in the order"):
+        load_package(tmp_path)
+
+
+def test_a_block_left_empty_is_an_error_only_where_it_cannot_be_read(tmp_path):
+    root = copy_city(tmp_path / "city")
+    file = root / "project.yaml"
+    file.write_text(re.sub(r"(?m)^  (households|firms): .*\n", "", file.read_text()))
+    assert any("options: expected a mapping, got empty" in p for p in describe(root).problems)
+    assert ProjectDecl.load(root).options == {}
+    file = root / "packages/travel/models/tour_mode.yaml"
+    file.write_text(re.sub(r"(?m)^  pt: .*$", "  pt:", file.read_text()))
+    with pytest.raises(SpecError, match=r"tour_mode.yaml:13: sets.pt: expected a list, got empty"):
+        load_model(file)
 
 
 def test_the_schema_command_writes_schemas_and_vscode_settings(tmp_path, capsys):

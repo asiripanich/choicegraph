@@ -90,7 +90,8 @@ my_project: 3 problems
 The line is the deepest key the message names (`tour_mode.nests.auto` above); a
 problem that names no key gives the file alone. Errors raised while loading a
 project (`choicegraph run`, `load()`) carry the same prefix, and the error's
-`.file` and `.line` hold it for code. When a package or a spec does not load, lint says in a note what it could not
+`.file` and `.line` hold it for code. A value of the wrong type is told the same way by every command that loads the
+file: `project.yaml:3: seed: expected a integer, got a string`. When a package or a spec does not load, lint says in a note what it could not
 check because of that, rather than complaining of what that file would have declared.
 
 Lint loads no data. When every [skim store](skims.md) that `project.yaml` names is
@@ -628,7 +629,7 @@ without it, it prints the setting to paste. VS Code then flags unknown keys and 
 shapes as you type, completes key names, and shows each key's description on hover.
 Model specs are matched as any YAML under a `models/` folder.
 
-The schemas come from `choicegraph/schema.py`, which `lint` checks with too, so run
+The schemas come from `choicegraph/schema.py`, which `lint` and the loaders check with too, so run
 the command again after upgrading choicegraph. A schema checks the shape of a file:
 which keys a block takes and whether a value is a name, a list or a mapping. The
 loaders still check the rest, such as expressions and alternative names.

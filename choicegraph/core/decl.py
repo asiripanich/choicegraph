@@ -54,6 +54,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 from .._yaml import SOLVE_KEYS, STEP_KEYS, model_file, read_yaml
 from ..errors import SpecError
+from ..schema import expect
 from ..spec_files import file_names
 from ..yaml_lines import at_file, key_lines, shown
 from . import expr as cexpr, matrices, step_changes
@@ -419,7 +420,7 @@ def _load_package(
     added: dict[str, tuple[str, int | None]],
 ) -> PackageDecl:
     text = path.read_text()
-    raw = read_yaml(path, text) or {}
+    raw = read_yaml(path, text, "package") or {}
     name = raw.get("package") or path.parent.name
     pkg = PackageDecl(name, roots, *_entities(raw, entity_files, name), steps=[])
     pkg.steps = _steps(pkg, raw.get("steps"), key_lines(text), changes, added)
@@ -431,7 +432,9 @@ def _load_package(
     summaries = pkg.find("models/summaries.yaml")
     if summaries is not None:
         with at_file(summaries):
-            pkg.summaries = parse_summaries(read_yaml(summaries) or {}, f"{name}/models/summaries.yaml")
+            pkg.summaries = parse_summaries(
+                read_yaml(summaries, kind="summaries") or {}, f"{name}/models/summaries.yaml"
+            )
     pkg.reads = _as_list(raw.get("reads"))
     pkg.description = raw.get("description", "")
     return pkg
@@ -440,7 +443,7 @@ def _load_package(
 def _entities(raw: dict, files: list[Path], package: str) -> tuple[dict[str, EntityDecl], dict[str, LinkDecl]]:
     """The entities and links a package declares: in its package.yaml (raw), and in the entities.yaml of each of its
     folders (files), united."""
-    loaded = [read_yaml(p) or {} for p in files]
+    loaded = [read_yaml(p, kind="entities") or {} for p in files]
     bodies = raw.get("entities") or {}
     if files:
         extra = merge_files([f.get("entities") or {} for f in loaded], package)
@@ -667,7 +670,7 @@ def step_names(package: str, roots: list[Path]) -> step_changes.Names:
     """The names of a package's steps, for project.yaml's steps:."""
     path = next(r / "package.yaml" for r in roots if (r / "package.yaml").exists())
     with at_file(path):
-        listed = [s for _, s, _, _ in _listed((read_yaml(path) or {}).get("steps"), package, {})]
+        listed = [s for _, s, _, _ in _listed((read_yaml(path, kind="package") or {}).get("steps"), package, {})]
     if not all(
         isinstance(s, str) and "." not in s for s in listed
     ):  # written out: a step's name comes from its settings
@@ -718,6 +721,9 @@ def _named_step(label: str, package: str, where: str, find) -> tuple[dict, Path 
     named after; the spec the file holds."""
     rel = f"{MODELS}{label}.yaml"
     path = find(rel)
+    text = path.read_text() if path is not None else ""
+    if path is not None:
+        expect(path, text, "step")
     settings, spec, _ = model_file(path) if path is not None else ({}, {}, {})
     s = dict(settings)
     says = [k for k in ("use", "python", OD_MATRICES) if k in s]
@@ -773,7 +779,7 @@ def _named_step(label: str, package: str, where: str, find) -> tuple[dict, Path 
         raise SpecError(f"{where}: {rel}: unknown keys {sorted(map(str, spec))}; {_takes(s)}")
     if path is None:
         return s, None, None
-    lines = key_lines(path.read_text()) if settings else {}
+    lines = key_lines(text) if settings else {}
     return s, path, min((lines.get((k,), 1) for k in settings), default=1)
 
 

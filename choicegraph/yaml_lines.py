@@ -14,6 +14,7 @@ import os
 import re
 from collections.abc import Iterator
 from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 
 import yaml
@@ -22,6 +23,7 @@ from ._yaml import compose
 from .errors import SpecError
 
 _TOKEN = re.compile(r"\[(\d+)\]|([^.\[\]]+)")
+_held: ContextVar[list[tuple[SpecError, bool]] | None] = ContextVar("choicegraph_held_errors", default=None)
 
 
 def key_lines(text: str) -> dict[tuple, int]:
@@ -115,14 +117,37 @@ def located(error: SpecError, files: list[Path]) -> SpecError:
     return new
 
 
+def hold(error: SpecError, sure: bool = True) -> None:
+    """An error known before a file is read. What reads the file goes first, as its own error says more of what
+    belongs there; when it has none, the `at_file` around it raises this one. sure: False for what is an error only
+    when the reader stumbles over it."""
+    held = _held.get()
+    if held is not None:
+        held.append((error, sure))
+    elif sure:
+        raise error
+
+
 @contextmanager
 def at_file(*files: str | Path | None) -> Iterator[None]:
     """Spec errors raised inside name the file (the first given, or the one whose keys
-    they name) and line. An error that already names its file is left as it is."""
+    they name) and line. An error that already names its file is left as it is. Without one, an error
+    held inside is raised (`hold`)."""
     paths = [Path(f) for f in files if f is not None]
+    held: list[tuple[SpecError, bool]] = []
+    token = _held.set(held)
     try:
         yield
     except SpecError as exc:
         if not paths or getattr(exc, "file", None):
             raise
         raise located(exc, paths) from exc
+    except Exception:
+        if held:
+            raise held[0][0] from None
+        raise
+    finally:
+        _held.reset(token)
+    for error, sure in held:
+        if sure:
+            raise error

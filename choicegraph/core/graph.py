@@ -32,7 +32,7 @@ from ..spec_files import reuse_loaded_specs, with_named_specs
 from ..spec_tree import SKIM_NS
 from .._near import near
 from .._yaml import NOT_YAML
-from ..schema import NO_FORM
+from ..schema import NO_FORM, check
 from ..yaml_lines import shown
 from . import expr as cexpr
 from .constants import Constants
@@ -146,8 +146,6 @@ def _schema_problems(folders: list[Path], decl: Declarations, names: list[str]) 
     """Unknown keys and wrong shapes in project.yaml and constants.yaml (and those of each project it extends), each
     package's package.yaml and entities.yaml, and the spec of every model step with the specs it names, by file and
     line."""
-    from ..schema import check
-
     files: list[tuple[Path, str]] = [(Path(f) / "project.yaml", "project") for f in folders]
     files += [(Path(f) / "constants.yaml", "constants") for f in folders]
     for name in names:
@@ -421,13 +419,20 @@ def _check_needs(g: SystemGraph, decl: Declarations, pdecl: ProjectDecl, options
 
 
 def _once(problems: list[Problem]) -> list[Problem]:
-    """Each problem once. A file that is not valid YAML is found by its schema check and again by every step that
-    reads it: the plain line, `file:line: not valid YAML: ...`, stands for them all."""
+    """Each problem once. A file that is not valid YAML, or holds a value of the wrong type, is found by its schema
+    check and again by every step that reads it: the plain line, `file:line: ...`, stands for them all."""
     out = []
     for p in problems:
         at, bad, what = p.partition(NOT_YAML)
         out.append(p.of(f"{at.split(': ')[0]}: {NOT_YAML}{what}") if bad else p)
-    return list(dict.fromkeys(out))
+    said = set(out)
+
+    def repeats(p: Problem) -> bool:
+        """Whether p is another problem with more names between its place and what it says."""
+        place, *rest = p.split(": ")
+        return any(": ".join([place, *rest[k:]]) in said for k in range(1, len(rest)))
+
+    return [p for p in dict.fromkeys(out) if not repeats(p)]
 
 
 def _skim_problems(g: SystemGraph, options: dict, pdecl, checks: Collection[StepChecks]) -> list[Problem]:

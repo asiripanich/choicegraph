@@ -739,6 +739,8 @@ def relations_of(decl: Declarations, chooser: str) -> dict[str, tuple[str, str]]
             for link in decl.one_links(entity):
                 key = link.name if via is None else f"{via}.{link.name}"
                 target = link.target
+                if target not in decl.entities:
+                    continue  # lint reports it
                 names = [link.name]
                 alias = decl.entities[target].alias
                 if alias:

@@ -115,7 +115,7 @@ def split_step(raw: dict) -> tuple[dict, dict, dict]:
 
 def read_spec_yaml(path: str | Path) -> Any:
     """The spec of a model's file, without the step's settings (which core.decl reads)."""
-    raw = read_yaml(path)
+    raw = read_yaml(path, kind="model")
     return split_step(raw)[1] if isinstance(raw, dict) else raw
 
 
@@ -127,7 +127,7 @@ def model_file(path: Path) -> tuple[dict, dict, dict]:
 
 @functools.lru_cache(maxsize=512)
 def _parts(path: Path, text: str) -> tuple[dict, dict, dict]:
-    raw = read_yaml(path, text) or {}
+    raw = parsed(path, text) or {}
     if not isinstance(raw, dict):
         from .yaml_lines import shown  # here, as it reads YAML too
 
@@ -135,12 +135,20 @@ def _parts(path: Path, text: str) -> tuple[dict, dict, dict]:
     return split_step(raw)
 
 
-def read_yaml(path: str | Path, text: str | None = None) -> Any:
+@functools.lru_cache(maxsize=512)
+def parsed(path: Path, text: str) -> Any:
+    """`read_yaml` of a file with this text, parsed once and shared as `model_file` is."""
+    return read_yaml(path, text)
+
+
+def read_yaml(path: str | Path, text: str | None = None, kind: str = "") -> Any:
     """What a YAML file holds. A file that is not valid YAML is a SpecError of one line, `file:line: not valid YAML:
-    what is wrong there`. text: the file's content, when it is read already."""
+    what is wrong there`. text: the file's content, when it is read already. kind: the kind of file it is
+    (`schema.KINDS`); one that is not made as its kind is a SpecError too (`schema.expect`)."""
     path = Path(path)
+    text = path.read_text() if text is None else text
     try:
-        return load_yaml(path.read_text() if text is None else text)
+        raw = load_yaml(text)
     except yaml.YAMLError as exc:
         from .yaml_lines import shown  # here, as it reads YAML too
 
@@ -150,3 +158,8 @@ def read_yaml(path: str | Path, text: str | None = None) -> Any:
         error = SpecError(f"{shown(path)}{f':{line}' if line else ''}: {NOT_YAML} {what}")
         error.file, error.line = str(path), line  # type: ignore[attr-defined]
         raise error from None
+    if kind:
+        from .schema import expect  # here, as it reads YAML too
+
+        expect(path, text, kind)
+    return raw
