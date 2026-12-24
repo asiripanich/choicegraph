@@ -90,7 +90,7 @@ def test_vehicle_type_choice_chooses_one_vehicle_at_a_time():
 
 
 def test_mandatory_tour_frequency_reads_the_projects_counts_table():
-    from choicegraph.core.choice import load_model
+    from choicegraph.core.models import load_model
     from choicegraph.core.project_decl import ProjectDecl
 
     decl = ProjectDecl.load(MTC)

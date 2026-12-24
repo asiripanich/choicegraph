@@ -53,7 +53,7 @@ Spec types
 ----------
 An extension can also define a type of spec the core cannot run: a model whose
 alternatives are made, not listed (a household's daily activity pattern). The module lists
-the classes in ``SPEC_TYPES`` (see ``core.choice.ExtensionModel``)::
+the classes in ``SPEC_TYPES`` (see ``core.models.ExtensionModel``)::
 
     SPEC_TYPES = {"joint": JointModel}
 
@@ -130,7 +130,7 @@ from .._yaml import read_yaml
 from ..errors import SpecError
 
 if TYPE_CHECKING:
-    from .choice import ExtensionModel
+    from .models import ExtensionModel
     from .decl import Declarations
 
 GROUP = "choicegraph.packages"

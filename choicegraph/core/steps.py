@@ -40,20 +40,10 @@ from ..twozone import TwoZoneSkims
 from ..yaml_lines import at_file
 from . import expected, rounds
 from .capacity import Solve
-from .choice import (
-    ChoiceResult,
-    EntityChoice,
-    ExtensionModel,
-    choosing,
-    chunked,
-    compile_any,
-    constants_of,
-    gated,
-    load_model,
-    overlay_constants,
-    run_entity,
-    specs_of,
-)
+from .choice import ChoiceResult, choosing
+from .chunks import chunked, gated
+from .entity_choice import EntityChoice, run_entity
+from .models import ExtensionModel, compile_any, constants_of, load_model, overlay_constants, specs_of
 from .contract import Contract, parse
 from .decl import WEIGHT, Declarations, StepDecl
 from .extensions import ExtensionStep, find_kind, find_step

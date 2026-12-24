@@ -18,15 +18,8 @@ from ..rng import RandomStreams
 from ..spec import ChoiceModel, Lookup
 from ..timetable import Timetable
 from .rounds import timetable_for
-from .choice import (
-    ChoiceResult,
-    ChoiceSummary,
-    all_at_once,
-    bound_chunks,
-    model_chunks,
-    row_chunks,
-    run_prepared,
-)
+from .choice import ChoiceResult, ChoiceSummary, run_prepared
+from .chunks import all_at_once, bound_chunks, model_chunks, row_chunks
 from . import expr as cexpr
 from .layout import Layout
 from .contract import LOG, Contract
@@ -477,7 +470,7 @@ class StepContext:
 
     def chunks(self, compiled, data, choosers: pl.DataFrame, *, together: str | None = None, **bind) -> Iterator:
         """The model bound to the choosers a chunk at a time, each chunk sized to fit the
-        step's chunk_mb (core.choice.bound_chunks). Rows next to each other with the same
+        step's chunk_mb (core.chunks.bound_chunks). Rows next to each other with the same
         `together` value (a household's persons) stay in one chunk. Draws are keyed by
         chooser, so the choices are the same for any chunk size. Keep small arrays of each
         bound model, never the model."""

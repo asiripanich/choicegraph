@@ -6,7 +6,8 @@ import numpy as np
 import polars as pl
 import pytest
 
-from choicegraph.core.choice import _entity_part, choosing, parse_entity_choice
+from choicegraph.core.choice import choosing
+from choicegraph.core.entity_choice import _entity_part, parse_entity_choice
 from choicegraph.data import DataContext
 from choicegraph.engine import SAMPLE_KEY, compile_model
 from choicegraph.no_alternative import BlankUtilities, InfiniteUtilities, NoAlternative

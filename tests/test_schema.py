@@ -15,7 +15,7 @@ import yaml
 from choicegraph._yaml import SOLVE_KEYS, read_yaml
 from choicegraph.cli import main as cli
 from choicegraph.core.capacity import EntityShadowPrice, Solve
-from choicegraph.core.choice import load_model
+from choicegraph.core.models import load_model
 from choicegraph.core.decl import load_package
 from choicegraph.core.graph import describe
 from choicegraph.core.project_decl import ProjectDecl

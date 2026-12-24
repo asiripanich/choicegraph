@@ -21,7 +21,7 @@ from ..kernel_plan import NotPlanned
 from ..utility_plan import GIVEN_NS
 from ..yaml_lines import shown
 from . import expr as cexpr
-from .choice import constants_of
+from .models import constants_of
 from .contract import LOG, Contract
 from .decl import Declarations, PackageDecl, StepDecl
 from .depends import ALL, Touched, label, read_by

@@ -9,7 +9,7 @@ import pytest
 
 import choicegraph
 from citydata import chunk_counts, copy_city
-from choicegraph.core import choice, local, step_context
+from choicegraph.core import choice, chunks, local, step_context
 from choicegraph.core.decl import DEFAULT_CHUNK_MB
 from choicegraph.core.project_decl import ProjectDecl
 from choicegraph.errors import SpecError
@@ -68,33 +68,33 @@ def test_any_chunk_size_gives_the_same_choices(tmp_path, monkeypatch):
 
 def test_choosers_of_one_group_stay_in_one_chunk():
     df = pl.DataFrame({"tour": [1, 1, 2, 2, 2, 2, 3, 4, 4]})
-    parts = [c["tour"].to_list() for c in choice._chunks(df, 3, "tour")]
+    parts = [c["tour"].to_list() for c in chunks._chunks(df, 3, "tour")]
     assert parts == [[1, 1], [2, 2, 2, 2], [3, 4, 4]]  # tour 2 alone is over 3 rows
-    assert [c.height for c in choice._chunks(df, 1, "tour")] == [2, 4, 1, 2]
-    assert [c.height for c in choice._chunks(df, 100, "tour")] == [9]
-    assert [c.height for c in choice._chunks(df, 4, None)] == [4, 4, 1]
+    assert [c.height for c in chunks._chunks(df, 1, "tour")] == [2, 4, 1, 2]
+    assert [c.height for c in chunks._chunks(df, 100, "tour")] == [9]
+    assert [c.height for c in chunks._chunks(df, 4, None)] == [4, 4, 1]
 
 
 def test_row_chunks_fit_the_budget_and_keep_groups_together():
     df = pl.DataFrame({"tour": [1, 1, 2, 2, 2, 2, 3, 4, 4]})
     per_row = 2**20 / 3  # three rows fit in one MB
-    with choice.chunked(1.0):
-        assert [c["tour"].to_list() for c in choice.row_chunks(df, per_row, together="tour")] == [
+    with chunks.chunked(1.0):
+        assert [c["tour"].to_list() for c in chunks.row_chunks(df, per_row, together="tour")] == [
             [1, 1],
             [2, 2, 2, 2],
             [3, 4, 4],
         ]
-        assert [c.height for c in choice.row_chunks(df, per_row)] == [3, 3, 3]
-    with choice.chunked(None):  # no budget: one chunk
-        assert [c.height for c in choice.row_chunks(df, per_row)] == [9]
+        assert [c.height for c in chunks.row_chunks(df, per_row)] == [3, 3, 3]
+    with chunks.chunked(None):  # no budget: one chunk
+        assert [c.height for c in chunks.row_chunks(df, per_row)] == [9]
 
 
 def test_a_step_that_binds_all_at_once_says_why_in_its_progress_row(tmp_path, monkeypatch):
     run = choice.run_prepared
 
     def all_at_once(*args, **kw):
-        with choice.all_at_once("needs every person"):
-            assert choice.CHUNK_MB.get() is None  # the budget is off inside
+        with chunks.all_at_once("needs every person"):
+            assert chunks.CHUNK_MB.get() is None  # the budget is off inside
             return run(*args, **kw)
 
     monkeypatch.setattr(step_context, "run_prepared", all_at_once)
@@ -102,7 +102,7 @@ def test_a_step_that_binds_all_at_once_says_why_in_its_progress_row(tmp_path, mo
     cg.run_package("travel")
     steps = cg.progress.frame()
     assert steps["all_at_once"].to_list() == ["needs every person", "needs every person"]
-    assert choice.ALL_AT_ONCE.get() is None  # collected around each step only
+    assert chunks.ALL_AT_ONCE.get() is None  # collected around each step only
 
 
 def test_any_chunk_size_gives_the_same_reasons(tmp_path):
@@ -215,7 +215,7 @@ def test_chunk_mb_is_read_from_local_yaml(tmp_path):
 def test_urban_city_chunked_matches_whole():
     def run(mb):
         cg = choicegraph.open(CITY, options={"households": 300, "firms": 200})
-        with choice.chunked(mb):
+        with chunks.chunked(mb):
             cg.simulate()
         return cg.log.frame.sort("model", "key").select(pl.exclude("^_.*$"))
 
@@ -274,6 +274,6 @@ class _FakeCompiled:
 
 def test_chunk_rows_counts_per_chooser_terms_and_falls_as_terms_are_added():
     people = pl.DataFrame({"x": list(range(10))})
-    rows = [choice.chunk_rows(_FakeCompiled(t), None, people, 1.0) for t in (1, 10, 100)]
+    rows = [chunks.chunk_rows(_FakeCompiled(t), None, people, 1.0) for t in (1, 10, 100)]
     assert rows[0] > rows[1] > rows[2]
-    assert choice.chunk_rows(_FakeCompiled(10), None, people.head(1), 1.0) >= 1  # one chooser alone still works
+    assert chunks.chunk_rows(_FakeCompiled(10), None, people.head(1), 1.0) >= 1  # one chooser alone still works

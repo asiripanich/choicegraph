@@ -146,7 +146,7 @@ def test_a_kind_binds_in_chunks_or_all_at_once_with_a_reason(city):
 
 
 def test_outside_a_model_step_a_bind_is_free():
-    from choicegraph.core.choice import gated, opened
+    from choicegraph.core.chunks import gated, opened
     from choicegraph.engine import BIND_GATE, check_bind
 
     check_bind("m")  # a notebook, a python step

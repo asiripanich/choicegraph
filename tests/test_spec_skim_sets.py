@@ -105,7 +105,7 @@ def test_lint_checks_skim_names_against_the_stores(tmp_path, capsys):
 
 
 def _city_skims(root):
-    from choicegraph.core.choice import load_model
+    from choicegraph.core.models import load_model
     from choicegraph.spec_tree import SKIM_NS
 
     for path in root.glob("packages/*/models/*.yaml"):

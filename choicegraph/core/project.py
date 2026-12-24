@@ -43,12 +43,9 @@ from ..no_alternative import NoAlternative
 from ..kernel_report import collecting
 from ..rng import RandomStreams
 from ..spec import ChoiceModel
-from .choice import (
-    ChoiceResult,
-    ChoiceSummary,
-    EntityChoice,
-    noting_all_at_once,
-)
+from .choice import ChoiceResult, ChoiceSummary
+from .chunks import noting_all_at_once
+from .entity_choice import EntityChoice
 from . import resume as saved_resume, runs, state as saved_state
 from .checkpoints import Writer, link_file, parse as parse_checkpoint
 from .layout import OUTPUTS, SKIMS, Layout

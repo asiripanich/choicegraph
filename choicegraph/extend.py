@@ -25,7 +25,9 @@ Settled: `Kind`, `never`, `ExtensionStep`, `StepContext`, `ChoiceResult`, `SpecE
 from ._yaml import read_spec_yaml, read_yaml
 from .core import expected, expr, outputs
 from .core.capacity import Solve
-from .core.choice import METHOD, WORKING_COPIES, ChoiceResult, ExtensionModel, combine, row_chunks
+from .core.choice import METHOD, ChoiceResult, combine
+from .core.chunks import WORKING_COPIES, row_chunks
+from .core.models import ExtensionModel
 from .spec import ChoiceModel
 from .core.extensions import ExtensionStep, Kind, extension_model, never
 from .core.layout import Layout

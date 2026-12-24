@@ -9,7 +9,8 @@ import test_ext_activitysim_stops as stops
 import test_ext_activitysim_trips as trips
 
 import choicegraph
-from choicegraph.core.choice import METHOD, chunked
+from choicegraph.core.choice import METHOD
+from choicegraph.core.chunks import chunked
 
 
 def _run(path, mb, method="monte_carlo"):

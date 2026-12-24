@@ -12,18 +12,135 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from ..engine import SAMPLE_KEY
+from .._yaml import read_spec_yaml
+from ..engine import SAMPLE_KEY, compile_model
 from ..errors import SpecError
-from ..spec import ChoiceModel
-from ..spec_files import load_logsum_spec, load_sample_spec
+from ..spec import ChoiceModel, model_name
+from ..spec_files import load_logsum_spec, load_sample_spec, load_spec, named_file, reused
+from ..spec_tree import CONSTANT_PREFIX, is_constant_name
 from ..yaml_lines import at_file
-from .choice import EntityChoice, ExtensionModel, compile_any, overlay_constants, specs_of
+from . import expr as cexpr
 from .constants import Constants
 from .decl import Declarations, PackageDecl
+from .entity_choice import EntityChoice, parse_entity_choice
+from .extensions import find_spec_type
 
 if TYPE_CHECKING:
     from .project_decl import ProjectDecl
     from .steps import ModelStep
+
+
+class ExtensionModel:
+    """A spec of `type: <extension>.<type>`: a model the core cannot run itself. The
+    extension names the type in its `SPEC_TYPES` and the class loads it (`load`), says
+    what the core needs to check and compile it, and runs it through a model kind."""
+
+    name: str
+    choosers: str
+    SCHEMA: dict  # JSON Schema of the spec file, for `choicegraph schema` and the file checks
+
+    @classmethod
+    def load(cls, path: Path, folders: tuple[Path, ...] = ()) -> "ExtensionModel":
+        raise NotImplementedError
+
+    def compile(self):
+        """The compiled model."""
+        raise NotImplementedError
+
+    def parts(self) -> list[ChoiceModel]:
+        """The named-alternative models this one is built from, to check their expressions."""
+        return []
+
+    def specs(self) -> list:
+        """Every spec object that names a coefficients file, for a project's overlay."""
+        return []
+
+    def filled_by_kind(self) -> set[str]:
+        """Columns of the choosers that the model kind fills in before the model runs."""
+        return set()
+
+    def check(self, known: set[str] | None, key: str | None) -> tuple[list[str], list[str], set[str]]:
+        """For `lint` and the graph: lines describing the model, problems with the spec
+        against the chooser entity's columns (`known`) and its `key` (None when the
+        entity is not declared), and the chooser columns the spec reads."""
+        return [], [], set()
+
+
+def load_model(path: str | Path, filter: str | None = None, name: str | None = None, folders: tuple[Path, ...] = ()):
+    """An EntityChoice (plan grammar), an extension's model (type: <extension>.<type>) or a
+    ChoiceModel (named alternatives).
+    filter and name: an extension model's chooser filter and name, for a ChoiceModel only.
+    folders: those of the spec's package, nearest first, where the files it names are looked up (spec.named_file).
+    A spec error names the file and line it points at."""
+    path = Path(path)
+
+    def load():
+        with at_file(path):  # inside reused, which keeps no model of a file that is refused
+            return _load_model(path, filter, name, folders)
+
+    return reused("model", path, filter, name, load, folders)
+
+
+def _load_model(path: Path, filter: str | None, name: str | None, folders: tuple[Path, ...]):
+    raw = read_spec_yaml(path)
+    own = isinstance(raw, dict) and "." in str(raw.get("type", ""))  # an extension's own type of spec
+    if (filter is not None or name is not None) and (own or ("chooser" in raw and "utility" in raw)):
+        raise SpecError(f"{path.name}: filter: from the extension's model needs a spec with named alternatives")
+    if own:
+        if "model" in raw:
+            model_name(raw)
+        return find_spec_type(raw["type"]).load(path, folders)
+    if "chooser" in raw and "utility" in raw:
+        model = parse_entity_choice(raw, str(path))
+        if not model.spec.coefficients and model.spec.parameter_names():
+            names = ", ".join("p." + n for n in sorted(model.spec.parameter_names()))
+            raise SpecError(
+                f"{model.name}: the utility uses {names}; give their values in a coefficient CSV: "
+                f"coefficients: {model.name}.csv (columns name, index, value)"
+            )
+        if model.spec.coefficients:
+            found = named_file(path, model.spec.coefficients, folders)
+            object.__setattr__(model.spec, "coefficients", str(found))
+        return model
+    return load_spec(path, filter, name, folders)
+
+
+def specs_of(model) -> list:
+    """The specs a loaded model is made of."""
+    if isinstance(model, ExtensionModel):
+        return model.specs()
+    return [model.spec if isinstance(model, EntityChoice) else model]
+
+
+def constants_of(model) -> list[tuple[str, str]]:
+    """Each constant (c.name) a loaded model reads, with the filter or the formula of prepare: that names it, or ""
+    where a spec's own expressions do."""
+    formulas = [model.chooser_filter, model.alt_filter] if isinstance(model, EntityChoice) else []
+    out: list[tuple[str, str]] = []
+    for spec in specs_of(model):
+        if not isinstance(spec, ChoiceModel):  # an extension's own spec (a joint model's) holds its parts' specs
+            continue
+        out += [(n.removeprefix(CONSTANT_PREFIX), "") for n in spec.parameter_names() if is_constant_name(n)]
+        if spec.prepare is not None:
+            formulas += [str(src) for src in spec.prepare.derived.values()]
+    for src in filter(None, formulas):
+        out += [(name, src) for name in sorted(cexpr.constants_read(cexpr.parse(src)))]
+    return out
+
+
+def overlay_constants(model, constants) -> None:
+    """Every spec of a loaded model reads the project's constants (c.name): the project, or lint, calls this before
+    it compiles the model."""
+    for spec in specs_of(model):
+        object.__setattr__(spec, "constants", constants)
+
+
+def compile_any(model, submodels: dict | None = None):
+    if isinstance(model, ExtensionModel):
+        return model.compile()
+    if isinstance(model, EntityChoice):
+        return compile_model(model.spec)
+    return compile_model(model, submodels=submodels or None)
 
 
 class Models:

@@ -25,7 +25,8 @@ import polars as pl
 from ..errors import DataError
 from ..spec import ChoiceModel
 from . import rounds
-from .choice import Tap, choosing, chunked, tapping
+from .choice import Tap, choosing, tapping
+from .chunks import chunked
 from .steps import ModelStep
 
 if TYPE_CHECKING:

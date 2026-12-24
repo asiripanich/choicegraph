@@ -12,7 +12,8 @@ import polars as pl
 from ..errors import SpecError
 from ..spec import ChoiceModel
 from ..spec_files import load_logsum_spec, load_sample_spec
-from .choice import EntityChoice, ExtensionModel
+from .entity_choice import EntityChoice
+from .models import ExtensionModel
 from .catalog import store_folders
 from .inputs import InputDecl, table_file
 

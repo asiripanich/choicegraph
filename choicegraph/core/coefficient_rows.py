@@ -29,7 +29,7 @@ from ..spec import ChoiceModel
 from ..spec_files import load_logsum_spec, load_sample_spec
 from ..yaml_lines import key_lines
 from .._near import closest, near
-from .choice import ExtensionModel, specs_of
+from .models import ExtensionModel, specs_of
 from .decl import PackageDecl
 
 if TYPE_CHECKING:

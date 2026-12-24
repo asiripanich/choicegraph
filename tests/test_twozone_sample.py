@@ -7,12 +7,12 @@ import pytest
 
 from choicegraph import SkimStore
 from choicegraph.data import DataContext
-from choicegraph.engine import compile_model
+from choicegraph.engine import SAMPLE_KEY, compile_model
 from choicegraph.skimstore import SkimStoreWriter
 from choicegraph.spec import parse_spec
-from choicegraph.core.choice import choosing, chunked, run_prepared
+from choicegraph.core.choice import choosing, run_prepared
+from choicegraph.core.chunks import chunked
 from choicegraph.errors import DataError
-from choicegraph.engine import SAMPLE_KEY
 from choicegraph.no_alternative import BlankUtilities, InfiniteUtilities, NoAlternative
 from choicegraph.rng import RandomStreams
 from choicegraph.shadow import ShadowPrices

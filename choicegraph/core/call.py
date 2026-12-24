@@ -36,7 +36,9 @@ from ..engine import SAMPLE_KEY, BoundModel, CompiledModel
 from ..spec import ChoiceModel
 from . import expected, expr as cexpr
 from .capacity import Solve, balance
-from .choice import EntityChoice, _with_measures, chunk_rows, cut, opened, reasons_of, weights_of
+from .choice import reasons_of, weights_of
+from .chunks import chunk_rows, cut, opened
+from .entity_choice import EntityChoice, _with_measures
 from .decl import STREAM_CHUNK_MB, PackageDecl
 from .extensions import find_kind
 from .steps import ModelStep

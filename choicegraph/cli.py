@@ -460,7 +460,7 @@ def _load_spec_in_project(path):
     loads on its own."""
     from pathlib import Path
 
-    from .core.choice import overlay_constants
+    from .core.models import overlay_constants
     from .core.extensions import package_roots
     from .core.project_decl import ProjectDecl
     from .spec_files import load_spec

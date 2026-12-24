@@ -130,7 +130,8 @@ def test_with_takes_levels(tmp_path):
 
 @pytest.mark.parametrize("method", ["monte_carlo", "eet"])
 def test_chunks_choose_what_one_chunk_chooses(tmp_path, method):
-    from choicegraph.core.choice import METHOD, chunked
+    from choicegraph.core.choice import METHOD
+    from choicegraph.core.chunks import chunked
 
     def run(path, mb):
         token = METHOD.set(method)

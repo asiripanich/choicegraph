@@ -266,7 +266,7 @@ def _ties(name: str, rows: list[tuple[tuple, str]], where: str) -> list[str]:
 
 
 # ---------------------------------------------------------------- compile
-# Inside a model step a model is bound only by core's chunker (core.choice: run_prepared,
+# Inside a model step a model is bound only by core's chunker (core.choice.run_prepared, core.chunks:
 # bound_chunks, row_chunks, all_at_once; cg.model's own streams), so every step keeps to its
 # chunk_mb. The value: None outside a model step (a notebook, a python step: any bind goes),
 # the step's name inside one (a bind is refused), OPEN inside the chunker.
@@ -993,8 +993,8 @@ class BoundModel(Evaluator):
         self.terms = terms
         self._skip_stranded = skip_stranded
         self.stranded_error: NoAlternative | None = None  # the stop a skip_stranded bind went on past
-        self.kept: pl.DataFrame | None = None  # core.choice.model_chunks: columns of the chunk's rows before the filter
-        self.variant = 0  # core.choice.model_chunks: which of the kind's variants of the chunk this is
+        self.kept: pl.DataFrame | None = None  # core.chunks.model_chunks: columns of the chunk's rows before the filter
+        self.variant = 0  # core.chunks.model_chunks: which of the kind's variants of the chunk this is
         self.shadow: ShadowPrices | None = None
         self._sp_term: np.ndarray | None = None
         self.warm_skims()

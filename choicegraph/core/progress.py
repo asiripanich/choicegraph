@@ -60,7 +60,7 @@ SCHEMA: dict[str, pl.DataType | type[pl.DataType]] = {
     "kernel_pairs": pl.Int64,  # rows or chooser x alternative pairs the kernels computed
     "numpy_pairs": pl.Int64,  # the same for NumPy: no kernel, or too few rows to pay for one
     "kernel_note": pl.String,  # why a kernel was refused, by model (kernel_report.py)
-    "all_at_once": pl.String,  # why the step bound every row at once, past its chunk_mb (core.choice.all_at_once); null if it didn't
+    "all_at_once": pl.String,  # why the step bound every row at once, past its chunk_mb (core.chunks.all_at_once); null if it didn't
     "memory_gb": pl.Float64,
     "memory_with_files_gb": pl.Float64,
     "peak_gb": pl.Float64,

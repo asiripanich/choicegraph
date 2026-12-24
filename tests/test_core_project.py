@@ -8,7 +8,7 @@ import pytest
 
 import choicegraph
 from citydata import CITY
-from choicegraph.core.choice import parse_entity_choice
+from choicegraph.core.entity_choice import parse_entity_choice
 from choicegraph.core.project_decl import ProjectDecl
 from choicegraph.errors import SpecError
 
@@ -17,7 +17,7 @@ CITY = Path(__file__).resolve().parent / "data" / "city"
 
 # ===================================================================== entity choice grammar
 def test_entity_choice_values_come_from_a_coefficient_csv(tmp_path):
-    from choicegraph.core.choice import load_model, compile_any
+    from choicegraph.core.models import load_model, compile_any
 
     head = "model: firm_location\nchooser: firms\nalternatives: buildings\nutility:\n  - p.rent * price\n"
     spec = tmp_path / "firm_location.yaml"
