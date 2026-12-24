@@ -44,13 +44,13 @@ def _key(*parts: object) -> np.uint64:
 
 
 class RandomStreams:
-    """Entry point: one per model run."""
+    """Entry point: one per model run. suffix: ends every name, for draws of the same steps that are others."""
 
-    def __init__(self, seed: int):
-        self.seed = int(seed)
+    def __init__(self, seed: int, suffix: str = ""):
+        self.seed, self.suffix = int(seed), suffix
 
     def step(self, name: str) -> "StepStream":
-        return StepStream(_key(self.seed, name))
+        return StepStream(_key(self.seed, name + self.suffix))
 
 
 class StepStream:

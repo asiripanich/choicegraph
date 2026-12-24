@@ -87,8 +87,7 @@ def solve(ctx, model, compiled, how: Solve, prepared=None) -> ChoiceResult:
         raise SpecError(f"{name}: the spec has no shadow_pricing: block (supply:, segment:)")
     if model.nests:
         raise SpecError(f"{name}: the expected method needs a multinomial model; this one has nests")
-    project = ctx.project
-    team = project._team
+    team = ctx.team
     prepared = ctx.prepare(model) if prepared is None else prepared
     held, zone_ids, supply = _hold(ctx, compiled, prepared)
     segments = tuple(sorted(set().union(*team.gather("shadow segments", set(supply)))))
@@ -196,7 +195,7 @@ def _hold(ctx, compiled, prepared) -> tuple[list[_Held], np.ndarray, dict[str, n
     """Every chooser's utilities of their sampled zones, a chunk at a time, with no prices: (the chunks, the zone ids,
     the supply of each segment seen)."""
     spec = compiled.spec
-    eet, _, draws = _stream(compiled, ctx.project.streams, ctx.mode, None)
+    eet, _, draws = _stream(compiled, ctx.streams, ctx.mode, None)
     held: list[_Held] = []
     supply: dict[str, np.ndarray] = {}
     zone_ids = None
@@ -268,7 +267,7 @@ def _saved(ctx, name: str, segments, zone_ids, supply: np.ndarray, *, scaled: bo
         return _of_method(before.shadow, f"{name}: the loop's iteration before")
     folder = ctx.project.options.get("shadow_prices")
     if not folder:
-        base = getattr(ctx.project, "_warm_prices", None)
+        base = ctx.project._warm_prices
         path = None if base is None else Path(base) / f"{name}.parquet"
         if path is None or not path.exists():
             return None
@@ -360,7 +359,7 @@ def call_inputs(call, shadow, term=as_terms) -> dict:
     project, name = call.project, spec.name
     result = project.results.get(name)
     saved = getattr(result, "shadow", None)
-    folder = getattr(project, "_saved_from", None)  # the shadow_prices folder of the run it was loaded from
+    folder = project._saved_from  # the shadow_prices folder of the run it was loaded from
     if saved is None and folder is not None:
         path = Path(folder) / f"{name}.parquet"
         saved = pl.read_parquet(path) if path.exists() else None

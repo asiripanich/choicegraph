@@ -807,7 +807,7 @@ class Project:
             rows,
             tt,
             alts,
-            streams=self.streams,
+            streams=ctx.streams,
             id_col=self.declarations.entities[model.choosers].key,
             members=members,
             last=last,
@@ -877,7 +877,7 @@ class Project:
         wide: bool = True,
     ) -> pl.DataFrame:
         """The entity, with the columns that the run's choices made.
-        derived: the derived columns to work out (None: all of them); others may be there.
+        derived: the derived columns to work out (None: those among `columns`); others may be there.
         columns: the only columns to give besides the key, the links and the weight (None: every column).
         wide: narrow integers as Int64 and labels as text, as a step is handed a table; False: as stored,
         for core's own reads, which widen the rows they compute with (a chunk) and not the whole table."""
@@ -885,6 +885,8 @@ class Project:
         if entity not in entities:
             raise SpecError(f"there is no table {entity!r}{near(entity, entities)}; have {', '.join(sorted(entities))}")
         e = entities[entity]
+        if derived is None and columns is not None:
+            derived = set(columns.intersection(e.derived))
         snap = self.world.snapshot()
         df = snap.table(entity) if derived is None else snap.columns(entity, derived)
         df = self._held.onto(entity, df, columns)
@@ -925,11 +927,8 @@ class Project:
     def _summary_table(self, s: Summary, name: str) -> pl.DataFrame:
         """Table `name` as summary `s` is given it: the columns it names, and of the derived ones only those. A python
         summary that names a table alone gets every column."""
-        entities = self.declarations.entities
         wanted = s.wanted(name) if s.kind == "python" else set(s.columns())
-        if wanted is None:
-            return self.view(name)
-        return self.view(name, derived=wanted & set(entities[name].derived), columns=frozenset(wanted))
+        return self.view(name, columns=None if wanted is None else frozenset(wanted))
 
     def _run_once(self, pkg: PackageDecl, step: StepDecl, mode: str = "micro") -> None:
         """A python step that changes nothing in the world, run on its own: what a run in blocks puts off until

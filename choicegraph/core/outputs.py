@@ -255,7 +255,7 @@ def logsums(project: Project, models: tuple[str, ...]) -> pl.LazyFrame:
     (chunk_frame), so the step never holds every chooser's logsum, nor the log's other columns."""
     found: list[pl.LazyFrame] = []
     logs = [project.log]
-    saved = getattr(project, "_saved_run", None)
+    saved = project._saved_run
     if saved is not None and not project._team.alone:
         from .log import ChoiceLog
 

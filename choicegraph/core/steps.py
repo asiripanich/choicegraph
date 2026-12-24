@@ -427,7 +427,7 @@ class ModelStep(StepDecl):
                 ctx.table(model.chooser),
                 ctx.table(model.alternatives),
                 project.world,
-                streams=project.streams,
+                streams=ctx.streams,
                 kind=ctx.mode,
                 table=ctx.table,
                 solve=Solve.of_step(self.options, model.name),
@@ -627,10 +627,10 @@ class PythonStep(StepDecl):
         c = ctx.project._contract(self)
         ctx = replace(ctx, contract=c)
         try:
-            if ctx.project._team.alone or not self._after_every_block(c):
+            if ctx.team.alone or not self._after_every_block(c):
                 self.call(ctx)
             else:
-                ctx.project._team.once(f"step {ctx.package.name}.{self.label}", lambda: self.call(ctx))
+                ctx.team.once(f"step {ctx.package.name}.{self.label}", lambda: self.call(ctx))
         except (DataError, pl.exceptions.ColumnNotFoundError) as exc:
             raise self._left_out(ctx.project, c, exc) from exc
 

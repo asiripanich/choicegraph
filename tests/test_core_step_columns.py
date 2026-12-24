@@ -4,12 +4,15 @@ from dataclasses import replace
 
 import sys
 
+import numpy as np
+import polars as pl
 import pytest
 
 import choicegraph
+from choicegraph.core.contract import Contract
 from choicegraph.core.step_context import StepContext
 from choicegraph.core.graph import describe
-from choicegraph.errors import DataError
+from choicegraph.errors import DataError, SpecError
 
 ENTITIES = """
 entities:
@@ -176,8 +179,6 @@ def test_a_column_read_is_a_read_of_that_column_in_the_run_order(tmp_path):
 
 def test_a_hooks_cut_is_not_kept_as_its_models(tmp_path):
     """A hook shares its model step's kept tables: the tables are kept by the columns each reads."""
-    from choicegraph.core.contract import Contract
-
     cg = project(tmp_path, ["senior"])
     pkg = cg.declarations.packages["p"]
     ctx = StepContext(cg, pkg, pkg.steps[0], "micro")
@@ -187,6 +188,44 @@ def test_a_hooks_cut_is_not_kept_as_its_models(tmp_path):
     )
     hook.table("persons")
     assert {key[2] for key in ctx._tables} == {None, frozenset({"adult"})}
+
+
+def test_a_step_that_names_columns_as_it_reads_gets_those_of_the_ones_it_is_given(tmp_path):
+    cg = project(tmp_path, ["python:some:persons", "senior"])
+    pkg = cg.declarations.packages["p"]
+    whole, model = (StepContext(cg, pkg, step, "micro") for step in pkg.steps)
+    assert sorted(whole.table("persons", {"age", "young"}).columns) == ["age", "person_id", "weight", "young"]
+    assert {column for _, column in cg.world._derived} == {"young"}  # no other derived column was worked out
+    assert sorted(model.table("persons", {"senior", "young"}).columns) == ["person_id", "senior", "weight"]
+    assert model.table("persons", ["senior"])["person_id"].dtype == pl.Int64
+    by_column = replace(whole, contract=Contract("s", reads=frozenset({"persons"}), read_columns={"persons": {"age"}}))
+    with pytest.raises(Exception, match="zones"):
+        by_column.table("zones", {"zone_id"})  # not under reads:
+
+
+def test_a_step_runs_another_with_draws_of_its_own_and_logs_it_itself(tmp_path):
+    cg = project(tmp_path, ["python:some:persons", "senior"])
+    pkg = cg.declarations.packages["p"]
+    ctx = StepContext(cg, pkg, pkg.steps[0], "micro")
+    rows = pl.DataFrame({"person_id": range(1, 201), "senior": True, "weight": 1.0})
+    other, model, compiled = ctx.other_step("m1")
+    first = other.run(model, compiled, rows)
+    again, *_ = ctx.other_step("p.m1", stream="retry1")
+    second = again.run(model, compiled, rows)
+    assert np.array_equal(first.keys, second.keys) and not np.array_equal(first.options, second.options)
+    assert np.array_equal(again.draw("x", [1, 2]), cg.streams.step("p.x#retry1").uniform([1, 2])[:, 0])
+    assert cg.log.frame.height == 0
+    with pytest.raises(SpecError, match="no step called 'm7'"):
+        ctx.other_step("m7")
+
+
+def test_a_sandbox_computes_with_the_models_on_made_up_rows_and_leaves_the_run_alone(tmp_path):
+    cg = project(tmp_path, ["senior"])
+    pkg = cg.declarations.packages["p"]
+    sandbox = StepContext(cg, pkg, pkg.steps[0], "micro").sandbox()
+    sandbox.world.add("persons", pl.DataFrame({"person_id": [7, 8], "age": [80, 20]}))
+    assert set(sandbox.model("m0").probabilities()["key"]) == {7}
+    assert cg.view("persons")["person_id"].to_list() == [1, 2, 3, 4]
 
 
 def _got(root):

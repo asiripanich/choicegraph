@@ -62,7 +62,7 @@ A hook that raises, or returns the wrong shape, is an error naming the kind. The
   `prepared.run(compiled.with_coefficients(...))` to choose once.
 - **Choose with the run's draws.** `prepared.run` draws with the run's own seed and the chooser's key, so the
   same households choose the same way in one piece and in blocks.
-- **Say what meets.** A kind that adds up over all households (`team.sum`, a share, capacity) gives a `meets` that returns the reason. Leaving `meets` out is an error, because a run in blocks would choose wrongly.
+- **Say what meets.** A kind that adds up over all households (`step.team.sum`, a share, capacity) gives a `meets` that returns the reason. Leaving `meets` out is an error, because a run in blocks would choose wrongly.
 - **Refuse a bad setting with `SpecError`**, naming the step. `target_share` checks `with:` and the spec in
   `_options`, and lint calls it through `reads` and `writes`, so a mistake shows before a run.
 

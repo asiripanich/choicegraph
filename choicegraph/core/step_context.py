@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -13,6 +13,7 @@ import polars as pl
 from ..errors import DataError, SpecError
 from ..narrow import narrow_frame, widen
 from ..engine import CompiledModel, compile_model
+from ..rng import RandomStreams
 from ..spec import ChoiceModel, Lookup
 from ..timetable import Timetable
 from .rounds import timetable_for
@@ -36,7 +37,9 @@ from .decl import (
 )
 from .log import LOOP_COLUMNS, ChoiceLog
 from .matrices import OdMatrices
+from .steps import ModelStep
 from .store import World
+from .team import Team
 
 if TYPE_CHECKING:
     from .project import Project
@@ -244,7 +247,7 @@ class PreparedRows:
             compiled,
             lambda part: self._prepare(part, entity),
             self.rows,
-            streams=self.ctx.project.streams,
+            streams=self.ctx.streams,
             kind=self.ctx.mode,
             keep=keep,
             entity=entity,
@@ -304,6 +307,7 @@ class StepContext:
     mode: str
     contract: Contract | None = None  # what a python step or then: hook may touch; None for a model
     whole: bool = False  # a model step's python (prepare:) takes whole tables, not only the columns the spec reads
+    stream: str = ""  # draws of its own: ends the name of every stream the step draws from (other_step)
     _tables: dict = field(default_factory=dict, repr=False, compare=False)  # (entity, whole, columns) -> (stamp, table)
 
     @property
@@ -337,20 +341,55 @@ class StepContext:
         running = self.project._loop
         return None if running is None else running.loop.name
 
-    def table(self, entity: str, *, small: bool = False) -> pl.DataFrame:
+    @property
+    def team(self) -> Team:
+        """The processes that run the project together, each with a share of the households. What every household
+        counts in is added up over them: `step.team.sum("demand by zone", demand)`. The step gets the array back when it
+        runs alone, so it need not ask how it runs."""
+        return self.project._team
+
+    @property
+    def streams(self) -> RandomStreams:
+        """The run's random numbers, one stream per name: step.streams.step(name).uniform(keys). A kind names its
+        streams after its model; draw() is shorter for a python step."""
+        return RandomStreams(self.project.streams.seed, f"#{self.stream}") if self.stream else self.project.streams
+
+    def other_step(self, name: str, stream: str = "") -> tuple[StepContext, Any, Any]:
+        """Another model step of the project, to run inside this one: its context, its model and the model compiled.
+        `other.run(model, compiled, rows)` chooses for the rows given and logs nothing; `record()` logs a result, under
+        a name of its own when the step itself has run. name: the step's name, or package.name.
+        stream: a name for draws of their own. A step draws the same number for a chooser each time it runs, so one that
+        chooses again for the same rows names them (stream="retry1"), or it chooses the same."""
+        pkg, step = self.project._step(name)
+        assert isinstance(step, ModelStep)  # _step finds models only
+        return (StepContext(self.project, pkg, step, self.mode, stream=stream), *self.project._compiled(step))
+
+    def sandbox(self) -> Project:
+        """A project with the same packages, seed and skims and an empty world: add made-up rows to its `world`, then
+        compute with its models (`sandbox.model(name, sample="all").logsums()`). This run's tables and log stay as
+        they are."""
+        return self.project._sandbox()
+
+    def table(self, entity: str, columns: Collection[str] | None = None, *, small: bool = False) -> pl.DataFrame:
         """The entity's table. A python step or hook that reads the table gets every column; one that names
         columns (reads: [persons.age]) and a model step get the columns they read by name (describe lists
         them), with the key, the links and the weight, and no others. Integers are Int64 and labels text.
+        columns: only these of them, with the key, the links and the weight. No other derived column is worked out, so
+        a step that reads a large table whole and computes with a few of its columns names them here.
         small=True (core's own reads, which widen the rows they compute with): as stored, narrow integers
         and labels as Enum; a computation that reads it widens first (core.narrow)."""
         whole = self.whole
         if self.contract is not None:
             self.contract.read(entity)
             whole = self.contract.columns_read(entity) is None
+        p = self.project
+        if columns is not None:
+            wanted = frozenset(columns)
+            given = None if whole else p._step_reads.given(self.step, entity)[1]
+            return p.view(entity, columns=wanted if given is None else wanted & given, wide=not small)
         # a step reads the same table many times: it is cut once, until the world, the choices made,
         # the columns attached or the skims change. Only the narrow table is kept (a few bytes a value):
         # a wide one is made for the caller and is gone when the caller is.
-        p = self.project
         stamp = (p.world.snapshot(), *p._held.stamp(entity), p.world.current_skims())
         at = (entity, whole, self._cut(entity))
         found = self._tables.get(at)
@@ -575,7 +614,7 @@ class StepContext:
 
     def draw(self, name: str, keys) -> np.ndarray:
         """Keyed uniform draws for a python step (same rules as model draws)."""
-        return self.project.streams.step(f"{self.package.name}.{name}").uniform(np.asarray(keys, np.int64))[:, 0]
+        return self.streams.step(f"{self.package.name}.{name}").uniform(np.asarray(keys, np.int64))[:, 0]
 
 
 class DeclaredWorld:
