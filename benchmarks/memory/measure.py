@@ -63,6 +63,7 @@ HOLDERS = {
     "snapshot.partial": "snapshot",
     "snapshot.tables": "snapshot",
     "snapshot.counted": "snapshot",
+    "snapshot.indexes": "snapshot",
     "project.results": "results",
     "project.matrices": "matrices",
     "project.models": "models",  # compiled models: fixed per scenario, not per household
@@ -219,6 +220,8 @@ def inventory(project: Project) -> dict[str, Any]:
         for n, df in snap._tables.items():
             inv.walk("snapshot.tables", n, df)
         inv.walk("snapshot.counted", "counted", snap._counted)
+        for n, index in snap._indexes.items():
+            inv.walk("snapshot.indexes", n, index)
     for e, df in project._held._frames.items():
         inv.walk("project.extra", e, df)
     for key, r in project.results.items():
