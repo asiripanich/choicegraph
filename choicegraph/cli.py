@@ -22,6 +22,8 @@ choicegraph schema  examples/mtc_small --vscode         # JSON Schemas for edito
 from __future__ import annotations
 
 import argparse
+import atexit
+import gc
 import json
 import os
 import sys
@@ -947,6 +949,7 @@ def main(argv: list[str] | None = None) -> int:
     """Run the command line. The exit code: 0 it did what was asked; 1 the run failed, or a check (lint, status) found
     something; 2 the command was refused and nothing was done; 130 Ctrl-C. Errors go to stderr."""
     limits.raise_open_file_limit()  # before any store is opened: each matrix holds a file handle
+    atexit.register(gc.freeze)  # Python looks for garbage as it ends, in all it holds: 0.6 s after a lint, for nothing
     args = build_parser().parse_args(argv)
     args.argv = list(sys.argv[1:] if argv is None else argv)  # a run of several scenarios runs each with it
     for stream in (sys.stdout, sys.stderr):  # graph labels use arrows; Windows pipes default to cp1252
