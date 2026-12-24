@@ -24,10 +24,9 @@ import re
 from collections.abc import Collection
 from dataclasses import dataclass, field
 
-from . import translator
 from .configs import expression_rows
-from .constants import NamedTable, plain
-from .translator import NP_FUNCS, UNREADABLE, ImportError_, Translator, call, inlined, parse
+from .constants import plain
+from .translator import UNREADABLE, ImportError_, Translator, call, inlined, parse, skim_of
 
 CHILDREN = {"households": ("persons", "members"), "persons": ("tours", "tours")}  # table -> (child table, name)
 PARENTS = {  # (table, parent table) -> the link that reaches the parent
@@ -116,11 +115,8 @@ class _Annot(Translator):
         table = self._table(node.value)
         if table is not None:
             return self.column(table, node.attr)
-        if isinstance(node.value, ast.Name) and node.value.id == "np":
-            if node.attr in ("inf", "nan"):
-                return ast.Constant(float("inf") if node.attr == "inf" else None)
-            if node.attr == "pi":
-                return ast.Constant(3.141592653589793)
+        if ast.unparse(node) in ("np.inf", "np.nan"):
+            return ast.Constant(float("inf") if node.attr == "inf" else None)
         return super().visit_Attribute(node)
 
     def column(self, table: str, name: str) -> ast.AST:
@@ -186,84 +182,38 @@ class _Annot(Translator):
         return super().next_tour_type(node) if self.table == "tours" else None
 
     # ---- calls
-    def visit_Call(self, node):
-        f = node.func
-        text = ast.unparse(node)
-        if isinstance(f, ast.Attribute) and f.attr == "astype":
-            return translator._as_type(self.visit(f.value), node)
-        if isinstance(f, ast.Attribute) and f.attr == "isin" and (cond := self._zones_where(node.args[0])) is not None:
-            return self.in_zones(f.value, cond)
-        if isinstance(f, ast.Name) and f.id == "other_than":
-            return self.other_than(node)
-        if isinstance(f, ast.Name) and f.id in ("reindex", "reindex_i"):
-            return self.reindex(node)
-        if isinstance(f, ast.Name) and f.id == "setting":
-            return super().visit_Call(node)
-        if (
-            isinstance(f, ast.Attribute)
-            and f.attr == "reverse"
-            and isinstance(f.value, ast.Name)
-            and f.value.id in ("od_skims", "skims", "skim_od")
-            and self.state.skim_ends
-        ):  # od_skims.reverse(('SOV_TIME', 'MD')): the skim from the destination to the origin
-            name, period = (
-                (e.value for e in node.args[0].elts)
-                if isinstance(node.args[0], ast.Tuple)
-                else (node.args[0].value, PERIOD)
-            )
-            origin, destination = (ast.parse(e, mode="eval").body for e in self.state.skim_ends)
-            return call("skim", ast.Constant(name), ast.Constant(period), destination, origin)
-        if isinstance(f, ast.Name) and f.id in self.state.lambdas:
-            return self.counted(node, f.id)
-        if isinstance(f, ast.Attribute) and f.attr == "lookup" and ast.unparse(f.value).endswith("skim_dict"):
-            return self.skim(node)
-        if isinstance(f, ast.Attribute) and f.attr in ("fillna", "reindex") and ".groupby(" in text:
-            return self.visit(f.value)
-        if isinstance(f, ast.Attribute) and f.attr in ("sum", "size") and isinstance(f.value, ast.Call):
-            return self.grouped(node)
-        if isinstance(f, ast.Attribute) and f.attr == "lognormal_for_df":
-            return self.lognormal(node)
-        if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id == "pd" and f.attr == "cut":
-            return self.cut(node)
-        if isinstance(f, ast.Attribute) and f.attr == "skim_time_period_label":
-            return self.period_label(node)
-        if isinstance(f, ast.Attribute) and f.attr == "map":
-            return self.mapped(node)
-        if isinstance(f, ast.Attribute) and f.attr == "where" and len(node.args) == 2:
-            # series.where(cond, other): the series where cond holds, other elsewhere
-            return call("where", self.visit(node.args[0]), self.visit(f.value), self.visit(node.args[1]))
-        if (
-            isinstance(f, ast.Attribute)
-            and isinstance(f.value, ast.Name)
-            and f.value.id == "np"
-            and f.attr in ("zeros", "ones")
-            and node.args
-            and ast.unparse(node.args[0]).startswith("len(")
-        ):  # np.zeros(len(persons)): a column of one value, which the rows after it overlay with np.where
-            return ast.Constant(0 if f.attr == "zeros" else 1)
-        if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id == "np":
-            if (
-                f.attr in ("log1p", "log10", "fmin", "fmax", "int8", "int16", "int32", "int64", "float32", "float64")
-                or f.attr in NP_FUNCS
-            ):
-                return super().visit_Call(node)
-            raise ImportError_(f"np.{f.attr}")
-        return super().visit_Call(node)
-
-    @staticmethod
-    def _zones_where(arg) -> ast.AST | None:
-        """The condition of `land_use[cond].index.values`, the zones that hold it."""
-        if (
-            isinstance(arg, ast.Attribute)
-            and arg.attr == "values"
-            and isinstance(arg.value, ast.Attribute)
-            and arg.value.attr == "index"
-            and isinstance(arg.value.value, ast.Subscript)
-            and isinstance(arg.value.value.value, ast.Name)
-            and arg.value.value.value.id == "land_use"
-        ):
-            return arg.value.value.slice
-        return None
+    def _special(self, node: ast.Call) -> ast.expr | None:
+        match node:
+            case ast.Call(ast.Attribute(key, "isin"), [zones]) if (cond := _zones_where(zones)) is not None:
+                return self.in_zones(key, cond)
+            case ast.Call(ast.Name("other_than"), [key, cond]):
+                return self.other_than(key, cond)
+            case ast.Call(ast.Name("reindex" | "reindex_i"), [source, key]):
+                return self.reindex(source, key)
+            case ast.Call(ast.Name(name)) if name in self.state.lambdas:
+                return self.counted(node, name)
+            case ast.Call(ast.Attribute(ast.Name("od_skims" | "skims" | "skim_od"), "reverse")) if (
+                self.state.skim_ends
+            ):  # od_skims.reverse(('SOV_TIME', 'MD')): the skim from the destination to the origin
+                origin, destination = (ast.parse(e, mode="eval").body for e in self.state.skim_ends)
+                return _skim(node, destination, origin)
+            case ast.Call(ast.Attribute(owner, "lookup"), [a, b, _]) if ast.unparse(owner).endswith("skim_dict"):
+                return _skim(node, self.visit(a), self.visit(b))
+            case ast.Call(ast.Attribute(counts, "fillna" | "reindex")) if ".groupby(" in ast.unparse(node):
+                return self.visit(counts)
+            case ast.Call(ast.Attribute(ast.Call(), "sum" | "size")):
+                return self.grouped(node)
+            case ast.Call(ast.Attribute(_, "lognormal_for_df")):
+                return self.lognormal(node)
+            case ast.Call(ast.Attribute(_, "skim_time_period_label"), [hour]):
+                return self.period_label(hour)
+            case ast.Call(ast.Attribute(ast.Name("np"), "zeros" | "ones" as name), [size, *_]) if ast.unparse(
+                size
+            ).startswith(
+                "len("
+            ):  # np.zeros(len(persons)): a column of one value, which the rows after it overlay with np.where
+                return ast.Constant(int(name == "ones"))
+        return super()._special(node)
 
     def in_zones(self, key, cond):
         """zone_column.isin(land_use[cond].index.values): whether the zone the column links to holds cond, read as
@@ -277,17 +227,15 @@ class _Annot(Translator):
             raise ImportError_(f"isin of zones read by {ast.unparse(key)}")
         return ast.Attribute(link, name, ast.Load())
 
-    def other_than(self, node):
+    def other_than(self, key, cond):
         """other_than(persons.household_id, cond): is there another person in the household for whom cond holds."""
-        key, cond = node.args
         if ast.unparse(key) not in ("persons.household_id", "df.household_id") or self.table != "persons":
             raise ImportError_(f"other_than over {ast.unparse(key)}")
         test = self.visit(cond)
         name = self.state.aggregate("households", "n", test)
         return ast.Compare(ast.BinOp(_link("household", name), ast.Sub(), test), [ast.Gt()], [ast.Constant(0)])
 
-    def reindex(self, node):
-        src, key = node.args
+    def reindex(self, src, key):
         if self.table == "tours" and (count := self._person_participants(src)) is not None:
             return count
         if self.table in ("tours", "trips") and isinstance(src, ast.Call):
@@ -362,16 +310,8 @@ class _Annot(Translator):
             return self.visit(ast.Attribute(v, key.value, ast.Load()))
         ends = self._skim_ends(v)
         if ends is not None:
-            if isinstance(key, ast.Constant) and isinstance(key.value, str):
-                name, period = key.value, PERIOD
-            elif (
-                isinstance(key, ast.Tuple) and len(key.elts) == 2 and all(isinstance(e, ast.Constant) for e in key.elts)
-            ):
-                name, period = (e.value for e in key.elts)
-            else:
-                return super().visit_Subscript(node)
             origin, destination = (ast.parse(e, mode="eval").body for e in ends)
-            return call("skim", ast.Constant(name), ast.Constant(period), origin, destination)
+            return _skim(node, origin, destination)
         return super().visit_Subscript(node)
 
     def _skim_ends(self, v: ast.AST) -> tuple[str, str] | None:
@@ -399,12 +339,11 @@ class _Annot(Translator):
 
         return Replace().visit(copy.deepcopy(tree))
 
-    def period_label(self, node):
+    def period_label(self, hour):
         """network_los.skim_time_period_label(hour): the period an hour ends in (3 < hour <= 5 is EA)."""
         if not self.state.periods:
             raise ImportError_("network_los.yaml has no skim_time_periods")
-        hour = self.visit(node.args[0])
-        text = ast.unparse(hour)
+        text = ast.unparse(self.visit(hour))
         pairs = [(hi, repr(label)) for hi, label in self.state.periods]
         expr = pairs[-1][1]
         for hi, label in reversed(pairs[:-1]):
@@ -467,49 +406,26 @@ class _Annot(Translator):
             raise ImportError_(f"size of {ast.unparse(g.source)}")
         return call("count", name)
 
-    def skim(self, node):
-        a, b, which = node.args
-        o, d = self.visit(a), self.visit(b)
-        if isinstance(which, ast.Tuple):
-            skim, period = (ast.Constant(e.value) for e in which.elts)
-        else:
-            skim, period = ast.Constant(which.value), ast.Constant(PERIOD)
-        return call("skim", skim, period, o, d)
-
     def lognormal(self, node):
         """rng.lognormal_for_df(df, mu=M, sigma=S): exp(M + S z), z a standard normal drawn once per row."""
         kw = {k.arg: k.value for k in node.keywords}
-        stream = self.state.draw()
+        z = ast.Name(self.state.draw(), ast.Load())
         mu, sigma = self.visit(kw["mu"]), self.visit(kw["sigma"])
-        z = ast.Name(stream, ast.Load())
         return call("exp", ast.BinOp(mu, ast.Add(), ast.BinOp(sigma, ast.Mult(), z)))
 
-    def cut(self, node):
-        kw = {k.arg: k.value for k in node.keywords}
-        bins = [_value(b, self.state) for b in kw["bins"].elts]
-        labels = [_value(b, self.state) for b in kw["labels"].elts]
-        x = self.visit(node.args[0])
-        return translator._cut(x, bins, labels, kw)
 
-    def mapped(self, node):
-        """x.map({k: v for k, v in setting('name').items()}) or x.map(CONSTANT)."""
-        arg = node.args[0]
-        mapping = None
-        if isinstance(arg, ast.DictComp):
-            it = arg.generators[0].iter  # setting('name').items() or NAME.items()
-            inner = it.func.value
-            if isinstance(inner, ast.Call) and getattr(inner.func, "id", "") == "setting":
-                mapping = self.state.constants.get(f"setting:{inner.args[0].value}")
-            elif isinstance(inner, ast.Name):
-                mapping = self.state.constants.get(inner.id)
-        elif isinstance(arg, ast.Name):
-            mapping = self.state.constants.get(arg.id)
-        if not isinstance(mapping, dict):
-            raise ImportError_(f"map over {ast.unparse(arg)}")
-        x = self.visit(node.func.value)
-        if isinstance(mapping, NamedTable) and (found := self._lookup(mapping, x)) is not None:
-            return found
-        return translator._mapped(x, mapping, self.BLANK)
+def _zones_where(values: ast.expr) -> ast.expr | None:
+    """The condition of `land_use[cond].index.values`, the zones that hold it."""
+    match values:
+        case ast.Attribute(ast.Attribute(ast.Subscript(ast.Name("land_use"), cond), "index"), "values"):
+            return cond
+    return None
+
+
+def _skim(lookup: ast.Subscript | ast.Call, origin: ast.expr, destination: ast.expr) -> ast.expr:
+    """skim('NAME', 'PERIOD', origin, destination): a lookup that names no period reads the model's own."""
+    name, period = (*skim_of(lookup), PERIOD)[:2]
+    return call("skim", ast.Constant(name), ast.Constant(period), origin, destination)
 
 
 @dataclass
@@ -548,14 +464,6 @@ def _as_table(tree: ast.expr, names: Collection[str], table: str) -> ast.expr:
 def _link(path: str, column: str) -> ast.expr:
     """A column read through a link, or a link of a link: person.household.income."""
     return ast.parse(f"{path}.{column}", mode="eval").body
-
-
-def _value(node, state: "State"):
-    """A literal (numbers, np.inf, constants by name) as a Python value."""
-    if isinstance(node, ast.Name):
-        return plain(state.constants[node.id])
-    text = ast.unparse(node).replace("np.inf", "1e300")
-    return ast.literal_eval(text)
 
 
 def _lambda_template(lam: ast.Lambda, params: list[str]) -> ast.BinOp | None:

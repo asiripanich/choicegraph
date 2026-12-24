@@ -266,7 +266,9 @@ TABLE = {  # chooser columns, blanks as None
         ("df.age.between(17, 34, 'neither')", [0, 0, 0, 0]),
         ("pd.cut(df.age, bins=[0, 17, 34, 99], labels=[1, 2, 3]).astype(int)", [1, 1, 2, 3]),
         ("pd.cut(df.age, bins=[0, 17, 34, 99], labels=[1, 2, 3], right=False).astype(int)", [1, 2, 3, 3]),
+        ("pd.cut(df.age, bins=AGES, labels=[1, OLD]).astype(int)", [1, 1, 2, 2]),
         ("df.county.map(FARE).fillna(-1)", [1.5, 2.5, -1, 3.5]),
+        ("df.county.map({k: v for k, v in setting('fare').items()}).fillna(-1)", [1.5, 2.5, -1, 3.5]),
         ("np.fmin(df.dist, 5)", [5, 2.7, 5, 0.4]),
         ("df.cars * 2", [0, 2, 4, 6]),  # the column, not the constant of the same name
     ],
@@ -282,7 +284,8 @@ def test_a_key_that_a_map_does_not_have_stops_the_run():
 
 def _values(asim: str) -> list[float]:
     """An @ row's value for each row of TABLE, as the engine works out what the import makes of it."""
-    text = _t("@" + asim, {"cars": 40, "FARE": {1: 1.5, 2: 2.5, 3: 3.5}})
+    fare = {1: 1.5, 2: 2.5, 3: 3.5}
+    text = _t("@" + asim, {"cars": 40, "FARE": fare, "setting:fare": fare, "AGES": [0, 17, 99], "OLD": 2})
     spec = {"model": "m", "unit": "rows", "alternatives": ["a", "b"], "utilities": [f"p.one * ({text})"]}
     model = compile_model(parse_spec(spec), {"one": 1.0})
     ctx = DataContext({"rows": pl.DataFrame(TABLE)}, {"rows": "id"}, {}, None, None)

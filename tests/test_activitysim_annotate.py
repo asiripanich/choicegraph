@@ -171,6 +171,8 @@ def test_a_tour_reads_counts_of_its_household_and_person_and_the_period_of_an_ho
         ",in_peak,_peak\n"
         ",dist,od_skims['DIST']\n"
         ",dist_md,\"od_skims[('SOV_TIME', 'MD')]\"\n"
+        ",dist_back,od_skims.reverse('DIST')\n"
+        ",dist_any,od_skims.reverse(df.tour_type)\n"
     )
     columns = {"persons": {"age"}, "households": {"hhsize"}, "tours": {"tour_type", "start"}}
     state = annotate.State(
@@ -180,13 +182,14 @@ def test_a_tour_reads_counts_of_its_household_and_person_and_the_period_of_an_ho
         skim_ends=("person.home_zone_id", "destination"),
     )
     result = annotate.translate_file(str(csv), "tours", state)
-    assert result.skipped == []
+    assert [(target, reason[:11]) for target, _, reason in result.skipped] == [("dist_any", "skim lookup")]
     assert result.derived["num_adult"].startswith("person.household.n_age_16")
     assert result.derived["num_work_tours"].startswith("person.n_tour_type_work")
     assert result.derived["hh_work_tours"].startswith("person.household.n_")
     assert result.derived["in_peak"] == "where(start <= 5, 'EA', where(start <= 9, 'AM', 'PM')) == 'AM'"
     assert result.derived["dist"] == "skim('DIST', 'MD', person.home_zone_id, destination)"
     assert result.derived["dist_md"] == "skim('SOV_TIME', 'MD', person.home_zone_id, destination)"
+    assert result.derived["dist_back"] == "skim('DIST', 'MD', destination, person.home_zone_id)"
     assert result.aggregates["persons"].popitem()[1] == "count(tours, tour_type == 'work')"
 
 
