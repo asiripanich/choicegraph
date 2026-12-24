@@ -137,8 +137,8 @@ def diagnose(bound: "BoundModel", stranded: np.ndarray) -> NoAlternative:
                 mask[:, j] = np.broadcast_to(value, (n,))
             masks.append(mask)
             labels.append((clause_text(node), "" if template else str(alt.name)))
-    if bound.picks is not None:
-        drawn = bound.picks[rows] > 0
+    if sub.picks is not None:
+        drawn = sub.picks > 0
         if not drawn.any(axis=1).all():  # else the sample left something, and its spare places would read as closed
             masks.append(drawn)
             labels.append(("the sample drawn", ""))
@@ -452,8 +452,8 @@ def blank_availability(bound: "BoundModel", refs: set["Ref"] | None = None) -> B
             if alt.available is None or refs.isdisjoint(alt.available.refs):
                 continue
             cells = np.broadcast_to(_undecided(view, alt.available.tree, template, refs), shape)
-            if template and bound.picks is not None:
-                cells = cells & (bound.picks[lo : lo + view.n] > 0)
+            if template and view.picks is not None:
+                cells = cells & (view.picks > 0)
             for node in clauses(alt.available.tree):
                 hit = cells & _undecided(view, node, template, refs)
                 rows = np.flatnonzero((hit.any(axis=1) if template else hit) & todo)

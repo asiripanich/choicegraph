@@ -9,11 +9,11 @@ import pytest
 from choicegraph.core.choice import _entity_part, choosing, parse_entity_choice
 from choicegraph.data import DataContext
 from choicegraph.engine import SAMPLE_KEY, compile_model
-from choicegraph.no_alternative import InfiniteUtilities, NoAlternative
+from choicegraph.no_alternative import BlankUtilities, InfiniteUtilities, NoAlternative
 from choicegraph.rng import RandomStreams
 from choicegraph.shadow import ShadowPrices
-from choicegraph.spec import parse_spec
-from test_zone_sampling import OD, _dest
+from choicegraph.spec import Ref, parse_spec
+from test_zone_sampling import OD, _dest, _mode, _sampler
 from toy_data import build_context
 
 pytestmark = [
@@ -98,6 +98,34 @@ def test_a_size_of_zero_everywhere_stops_a_zone_model_and_its_sample(ctx, monkey
     odd = ctx.table("tours")["kind"].to_numpy() == "odd"
     assert bound.stranded_error is not None and np.array_equal(np.sort(bound.stranded_error.ids), bound.ids[odd])
     assert np.allclose(bound.probabilities().sum(axis=1), np.where(odd, 0.0, 1.0))
+
+
+def sampled_with_logsum(utilities, **more):
+    raw = {"model": "place", "unit": "tours", "od": OD, "alternatives_from": "zones", "alternatives": ["zone"]}
+    raw |= {"sample": {"size": 4, "spec": "place_sample.yaml"}, "logsums": {"mode": "mode.yaml"}}
+    spec = parse_spec({**raw, "utilities": utilities, **more})
+    return compile_model(spec, COEFS, {"mode": _mode(), SAMPLE_KEY: _sampler()})
+
+
+@pytest.mark.parametrize("cells", [4_000_000, 100])  # in a block of the diagnosis: every chooser, or 25 of them
+def test_a_sampled_model_that_reads_a_logsum_says_who_has_nothing_to_choose(ctx, monkeypatch, cells):
+    monkeypatch.setattr("choicegraph.no_alternative.DIAGNOSE_CELLS", cells)
+    draws = RandomStreams(1).step("s")
+    whole = sampled_with_logsum([DIST, "logsum.mode"]).bind(ctx, draws=draws)
+    far = ~((whole._resolve(Ref("od", "dist"), True) < 5) & (whole.picks > 0)).any(axis=1)
+    assert 0 < far.sum() < N
+    model = sampled_with_logsum([DIST, "logsum.mode"], availability={"zone": "od.dist < 5"})
+    with pytest.raises(NoAlternative, match=f"place: {far.sum()} choosers have no available alternative") as e:
+        model.bind(ctx, draws=draws)
+    assert "od.dist < 5 leaves 0" in str(e.value) and np.array_equal(e.value.ids, whole.ids[far])
+    kept = model.bind(ctx, draws=draws, skip_stranded=True)
+    assert kept.stranded_error is not None and np.array_equal(kept.stranded_error.ids, whole.ids[far])
+    # a blank term beside the logsum is named for the choosers of every block
+    x = np.where(np.arange(N) % 9 == 5, np.nan, 1.0)
+    blank = ctx.with_table("tours", ctx.table("tours").with_columns(x=pl.Series(x)))
+    with pytest.raises(BlankUtilities, match=r"b_dist \* chooser.x reads tours.x, empty for 44") as e:
+        sampled_with_logsum(["logsum.mode", "p.b_dist * chooser.x"]).bind(blank, draws=draws)
+    assert np.array_equal(e.value.ids, whole.ids[np.isnan(x)])
 
 
 @pytest.mark.parametrize("sample", [False, True])

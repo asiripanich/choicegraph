@@ -1412,6 +1412,8 @@ class BoundModel:
         view._cache = {}
         if self.drawn is not None:
             view.drawn, view.alt_ids = self.drawn[at], self.alt_ids[at]
+        if self.picks is not None and self.pick_prob is not None:
+            view.picks, view.pick_prob = self.picks[at], self.pick_prob[at]
         return view
 
     def _per_row(self, values: np.ndarray) -> np.ndarray:
