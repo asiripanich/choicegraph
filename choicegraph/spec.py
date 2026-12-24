@@ -216,8 +216,9 @@ class Alternative:
     name: str
     terms: tuple[Term, ...]
     available: Expr | None = None
-    # the term of each utilities: item here (None where it is 0), so prune() can redo them
+    # the tree of each utilities: item here (None where it is 0) and its terms, so prune() redoes only what it changes
     items: tuple = field(default=(), compare=False, repr=False)
+    item_terms: tuple[tuple[Term, ...], ...] = field(default=(), compare=False, repr=False)
 
     @functools.cached_property
     def utility(self) -> Expr:
@@ -415,9 +416,8 @@ class ChoiceModel:
     # files: tables this model reads that come from files kept beside its spec, {table: path};
     # the run reads each file into its table before the first step (an alternatives file)
     files: dict = field(default_factory=dict)
-    # attributes: as written out per alternative, {name: {alternative: expression}}; an
-    # alternative with no entry reads the attribute as 0
-    attributes: dict = field(default_factory=dict, compare=False)
+    # the tree of each attribute, {name: {alternative: tree}}; None where it is 0
+    attribute_trees: dict = field(default_factory=dict, compare=False, repr=False)
     # the project's constants (core.constants.Constants) c.name reads; set by the project, None for a spec on its own
     constants: Constants | None = field(default=None, compare=False, repr=False)
 
@@ -427,6 +427,15 @@ class ChoiceModel:
     keys: dict[str, Key] = field(default_factory=dict, compare=False)
     # the package's folders the files the spec names were looked up in, nearest first (`named_file`)
     folders: tuple[Path, ...] = field(default=(), compare=False, repr=False)
+
+    @functools.cached_property
+    def attributes(self) -> dict[str, dict[str, str]]:
+        """attributes: as written out per alternative, {name: {alternative: expression}}; an alternative with no
+        entry reads the attribute as 0. Made when first read, as only `choicegraph spec show` reads it."""
+        return {
+            name: {alt: "0" if tree is None else _unparse(tree) for alt, tree in trees.items()}
+            for name, trees in self.attribute_trees.items()
+        }
 
     @property
     def kind(self) -> str:
@@ -1092,7 +1101,7 @@ def _parse_spec(raw: dict) -> ChoiceModel:
         coefficients=raw.get("coefficients"),
         effective=effective,
         notes=attributes.notes(used),
-        attributes=attributes.grid(),
+        attribute_trees=attributes.by_name(),
         alternatives_from=alt_from,  # destination and other table-based models
         shadow_pricing=shadow_price,
         logsum_inputs=logsum_inputs,
@@ -1124,11 +1133,12 @@ def _parse_utilities(raw, where, alts, written, availability, attributes, keys, 
     for alt in alts:
         w = f"{where}.{alt}"
         names = attributes.view(alt)
-        items: list[ast.AST | None] = []
+        items = []
         for i, t in enumerate(written):
             item_where = f"{where}.utilities[{i}]" + (f" @ {alt}" if by_name else "")
             item = _parse_expr(t, item_where, names, (ALT, alt) if by_name else None, used, terms=True, keys=keys)
-            items.append(None if _is_zero(item) else item)  # 0: an attribute the alternative lacks
+            tree = None if _is_zero(item) else item  # 0: an attribute the alternative lacks
+            items.append((tree, _terms(tree, effective, alt if by_name else None)))
         avail = None
         if alt in availability:
             a_src, a_var = availability[alt]
@@ -1136,7 +1146,7 @@ def _parse_utilities(raw, where, alts, written, availability, attributes, keys, 
             if any(not is_constant_name(n) for n in _param_names(a_tree)):
                 raise SpecError(f"{w}.available: availability conditions are data only (constants, c.name, are data)")
             avail = Expr(_unparse(a_tree), a_tree)
-        alternatives.append(_alternative(alt, tuple(items), avail, effective, by_name))
+        alternatives.append(_alternative(alt, items, avail))
     return tuple(alternatives), effective, attributes.skims_read - skims_before
 
 
@@ -1298,12 +1308,12 @@ class _Attributes:
                 out.append(f"{self.model}: attribute {name!r} is defined for {have[0]} only; it is 0 elsewhere")
         return tuple(out)
 
-    def grid(self) -> dict[str, dict[str, str]]:
-        out: dict[str, dict[str, str]] = {}
+    def by_name(self) -> dict[str, dict[str, ast.AST | None]]:
+        """The tree of every attribute at every alternative that has it; None where it is 0."""
+        out: dict[str, dict[str, ast.AST | None]] = {}
         for alt in self.alts:
             for name in self.defs[alt]:
-                tree = self.memo[alt, name]
-                out.setdefault(name, {})[alt] = "0" if tree is None else _unparse(tree)
+                out.setdefault(name, {})[alt] = self.memo[alt, name]
         return out
 
 
@@ -1321,13 +1331,12 @@ class _View:
         return self.attributes.value(self.alt, name)
 
 
-def _alternative(name: str, items: tuple, available: Expr | None, effective: dict, by_name: bool) -> "Alternative":
-    """The alternative whose utility items are its terms, adding their coefficients to effective."""
-    terms: list[Term] = []
-    for item in items:
-        if item is not None:
-            terms += _terms(item, effective, name if by_name else None)
-    return Alternative(name, tuple(terms), available, items)
+def _alternative(
+    name: str, items: list[tuple[ast.AST | None, tuple[Term, ...]]], available: Expr | None
+) -> Alternative:
+    """The alternative whose utility is these items, each a tree and its terms."""
+    trees, terms = zip(*items)
+    return Alternative(name, tuple(t for ts in terms for t in ts), available, trees, terms)
 
 
 def prune(model: "ChoiceModel", blank: set[tuple[str, str]]) -> "ChoiceModel":
@@ -1338,16 +1347,20 @@ def prune(model: "ChoiceModel", blank: set[tuple[str, str]]) -> "ChoiceModel":
     effective = {n.scale: model.effective[n.scale] for n in model.nests}
     alternatives = []
     for alt in model.alternatives:
-        items: list[ast.AST | None] = []
-        for item in alt.items:
-            if item is not None:
-                pruned = _without(item, blank)
-                if pruned is not item:
-                    pruned = _drop_zeros(pruned)
-                    _fix_locations(pruned)
-                item = None if _is_zero(pruned) else pruned
-            items.append(item)
-        alternatives.append(_alternative(alt.name, tuple(items), alt.available, effective, True))
+        items: list[tuple[ast.AST | None, tuple[Term, ...]]] = []
+        for item, terms in zip(alt.items, alt.item_terms):
+            pruned = None if item is None else _without(item, blank)
+            if pruned is item:
+                for t in terms:
+                    if t.coef is not None:
+                        effective.setdefault(t.coef, model.effective[t.coef])
+            else:
+                pruned = _drop_zeros(pruned)
+                _fix_locations(pruned)
+                pruned = None if _is_zero(pruned) else pruned
+                terms = _terms(pruned, effective, alt.name)
+            items.append((pruned, terms))
+        alternatives.append(_alternative(alt.name, items, alt.available))
     return replace(model, alternatives=tuple(alternatives), effective=effective)
 
 
@@ -1423,9 +1436,11 @@ def _check_via(model: "ChoiceModel", where: str) -> None:
         )
 
 
-def _terms(tree: ast.AST, effective: dict, alt: str | None) -> list[Term]:
-    """The utility item in tree as terms, one per effective coefficient. alt: the
-    alternative they are for; they read `p.b[alt] * x @ alt` in explain."""
+def _terms(tree: ast.AST | None, effective: dict, alt: str | None) -> tuple[Term, ...]:
+    """The utility item in tree (None: it is 0) as terms, one per effective coefficient, which are added to
+    effective. alt: the alternative they are for; they read `p.b[alt] * x @ alt` in explain."""
+    if tree is None:
+        return ()
     grouped: dict[str | None, list[ast.expr]] = {}
     for p_node, d_node in _linearise(tree):
         key = None
@@ -1449,7 +1464,7 @@ def _terms(tree: ast.AST, effective: dict, alt: str | None) -> list[Term]:
         if alt is not None:
             text = f"{text}{AT}{alt}"
         terms.append(Term(key, Expr(source, data), text))
-    return terms
+    return tuple(terms)
 
 
 def _parse_sample(raw, where: str) -> Sample | None:
