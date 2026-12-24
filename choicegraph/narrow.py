@@ -91,6 +91,11 @@ def label_type(old: pl.DataType, new: pl.Series) -> pl.DataType | type[pl.DataTy
     return pl.Enum(labels) if len(labels) <= ENUM_MOST else pl.String
 
 
+def weighted(df: pl.DataFrame) -> pl.DataFrame:
+    """A stored table with its weight: a weight of 1.0 on every row is not stored, so it is made here."""
+    return df if WEIGHT in df.columns else df.with_columns(pl.lit(1.0).alias(WEIGHT))
+
+
 def widen(df: pl.DataFrame) -> pl.DataFrame:
     """df with its narrow integer columns as Int64 and its Enum columns as String, for arithmetic
     and joins. A frame with none is returned as it is; the other columns are shared, not copied."""

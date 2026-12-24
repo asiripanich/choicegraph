@@ -56,7 +56,7 @@ from .world.catalog import build_catalog
 from .packages.contract import Contract
 from .packages.depends import StepReads
 from .packages.decl import HOUSEHOLDS, PackageDecl, StepDecl
-from ..narrow import WEIGHT
+from ..narrow import WEIGHT, weighted
 from ..yaml_lines import at_file
 from .world.checks import check_inputs, check_needed
 from .world.inputs import SAMPLE_OPTION, adapter, load_inputs
@@ -85,7 +85,7 @@ from .settings.options import (
 from .settings.project_decl import ProjectDecl, parse_kernels
 from .steps.steps import ModelStep, PythonStep
 from .saved.why import explain
-from .steps.step_context import StepContext, handed, weighted
+from .steps.step_context import StepContext, handed
 
 if TYPE_CHECKING:
     from .steps.call import ModelCall

@@ -90,6 +90,21 @@ def test_a_link_path_may_end_at_the_key_of_its_table(tmp_path):
     assert world.snapshot().table("buildings")["z"].to_list() == [None, None, 2]
 
 
+def test_a_formula_reads_the_weight_that_is_not_stored(tmp_path):
+    world = _derived_from(
+        tmp_path,
+        zones="{n: 'sum(buildings, weight)', most: 'count(buildings, zone.weight > 1)'}",
+        buildings="{twice: weight * 2, by_zone: zone.weight}",
+    )
+    for weight, twice in ((1.0, [2.0, 2.0, 2.0]), (4.0, [8.0, 2.0, 2.0])):
+        buildings = world.snapshot().table("buildings")
+        assert "weight" in buildings.columns if weight > 1 else "weight" not in buildings.columns
+        assert buildings["twice"].to_list() == twice and buildings["by_zone"].to_list() == [1.0, None, 1.0]
+        assert world.snapshot().table("zones")["n"].to_list() == [weight, 1.0]
+        assert world.snapshot().formula("buildings", "weight + zone.weight").to_list() == [weight + 1, None, 2.0]
+        world.update("buildings", pl.DataFrame({"bldg_id": [1], "weight": [4.0]}))
+
+
 def test_a_one_target_link_is_a_column_of_its_table_from_the_first_add(world):
     stored = world.snapshot()._stored("firms")
     assert stored.columns == ["firm_id", "employees", "building"]  # the many-link has no column

@@ -13,7 +13,6 @@ stands until the world changes.
 from __future__ import annotations
 
 import ast
-import functools
 from collections.abc import Collection
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
@@ -22,7 +21,7 @@ import polars as pl
 
 from ...errors import DataError
 from ...data import DataContext, RowIndex
-from ...narrow import WEIGHT, narrow, narrowable
+from ...narrow import WEIGHT, narrow, narrowable, weighted
 from ..packages.decl import LinkDecl
 from ..tables import expr as cexpr
 from .links import relations_of
@@ -37,14 +36,9 @@ AGGREGATE_BATCH = 8
 AGGREGATE_CELLS = 4_000_000
 
 
-@functools.lru_cache(maxsize=None)
-def _inner_reads(inner: str) -> cexpr.Reads:
-    return cexpr.reads(inner)
-
-
 def _plain_inner(inner: str, have: set[str]) -> bool:
     """An aggregate's expression that reads no link path, no aggregate and only columns in `have`."""
-    r = _inner_reads(inner)
+    r = cexpr.reads(inner)
     return not (r.paths or r.aggregates or r.names - have)
 
 
@@ -56,7 +50,6 @@ class Snapshot:
         self._tables: dict[str, pl.DataFrame] = {}
         self._partial: dict[str, pl.DataFrame] = {}  # derived columns worked out so far
         self._counted: dict[tuple[str, str], pl.Series] = {}  # (entity, aggregate's text): worked out together
-        self._building: set[tuple[str, str]] = set()  # (entity, derived column) being worked out
         self._indexes: dict[tuple[str, int], RowIndex] = {}  # (entity, its rows) -> where the row of each key is
 
     def links(self, name: str) -> pl.DataFrame:
@@ -88,7 +81,7 @@ class Snapshot:
         """The entity's rows: its key, attributes and weight, without the link columns. A weight of 1.0
         on every row is not stored; here it is made, for this call only."""
         df = self._stored(name).drop(self.world._link_columns(name))
-        return df if WEIGHT in df.columns else df.with_columns(pl.lit(1.0).alias(WEIGHT))
+        return weighted(df)
 
     def table(self, name: str) -> pl.DataFrame:
         """Attributes, one-target links as columns (the target key) and derived attributes, as stored:
@@ -105,87 +98,77 @@ class Snapshot:
         return self._tables[name]
 
     def columns(self, name: str, need: set[str]) -> pl.DataFrame:
-        """Attributes and links of an entity plus the derived columns in `need` and those they read.
+        """Attributes and links of an entity plus the derived columns in `need` and those they read, and its weight
+        when that is in `need`.
 
-        Derived columns are worked out one at a time, so households can count
-        persons by a person column while persons read other household columns;
-        only a column that ends up reading itself is a loop.
-        """
-        if name in self._tables:
-            return self._tables[name]
-        e = self.world._entity(name)
-        if name not in self._partial:
-            self._partial[name] = self._stored(name)  # as stored: no filter, no join, no copy
-        have = set(self._partial[name].columns)
-        kept = [k for d in sorted(set(need) & set(e.derived) - have) if (k := self._kept(name, d)) is not None]
-        if kept:
-            self._partial[name] = self._partial[name].with_columns(kept)
-        wanted = sorted(set(need) & set(e.derived) - have)
-        before = self._partial[name].columns
-        self._derive_many(name, wanted)
-        self._partial[name] = self._in_order(name, self._partial[name], wanted, before)
-        return self._partial[name]
-
-    def _kept(self, name: str, d: str) -> pl.Series | None:
-        return None if (name, d) in self._building else self.world._kept(name, d)
+        Derived columns are worked out one at a time, so households can count persons by a person column while persons
+        read other household columns."""
+        if name not in self._tables:
+            derived = self.world._entity(name).derived
+            if name not in self._partial:
+                self._partial[name] = self._stored(name)  # as stored: no filter, no join, no copy
+            have = set(self._partial[name].columns)
+            wanted = sorted(set(need) & set(derived) - have)
+            kept = [k for d in wanted if (k := self.world._kept(name, d)) is not None]
+            if kept:
+                self._partial[name] = self._partial[name].with_columns(kept)
+            before = self._partial[name].columns
+            self._derive_many(name, wanted)
+            self._partial[name] = self._in_order(name, self._partial[name], wanted, before)
+        df = self._partial[name]
+        return weighted(df) if WEIGHT in need else df
 
     def _derive_many(self, name: str, wanted: list[str]) -> None:
         """Add derived columns (and the derived columns they read) to the entity's partial table. The
         columns that read no other column still to be worked out are worked out together, with one
         `with_columns` (Polars runs its columns side by side and the call's own cost is paid once); the columns
-        that read those follow in the next round. A column that ends up reading itself is a loop."""
-        e = self.world._entity(name)
-        world = self.world
+        that read those follow in the next round. No column reads itself (`Declarations.check`)."""
+        world, derived = self.world, self.world._entity(name).derived
         todo: list[str] = []
         stack = list(wanted)
         while stack:  # the columns still to work out: wanted, and the same-table columns they read
             d = stack.pop(0)
             if d in todo or d in self._partial[name].columns:
                 continue
-            kept = self._kept(name, d)
+            kept = world._kept(name, d)
             if kept is not None:
                 self._partial[name] = self._partial[name].with_columns(kept)
                 continue
-            if (name, d) in self._building:
-                raise DataError(f"{name}: derived attribute {d!r} depends on itself in a loop")
             todo.append(d)
-            stack += sorted(cexpr.reads(e.derived[d], name).names & set(e.derived))
-        while todo:
+            stack += sorted(cexpr.reads(derived[d], name).names & set(derived))
+        while todo := [d for d in todo if d not in self._partial[name].columns]:
             have = set(self._partial[name].columns)
-            todo = [d for d in todo if d not in have]
-            if not todo:  # a column the last round read, worked out meanwhile by a nested call, was the last
-                break
-            ready = [d for d in todo if not (cexpr.reads(e.derived[d], name).names & set(e.derived)) - have]
-            if not ready:
-                raise DataError(f"{name}: derived attribute {todo[0]!r} depends on itself in a loop")
-            todo = [d for d in todo if d not in ready]
-            extra: dict[str, pl.Series] = {}  # the aggregates and link paths this round's formulas read
-            self._count_together(name, ready)
-            for d in ready:
-                self._building.add((name, d))
-                try:
-                    self._prepare(name, e.derived[d], extra)
-                finally:
-                    self._building.discard((name, d))
-            paths = {p for d in ready for p in cexpr.reads(e.derived[d], name).paths}
-            extra |= self.path_values(name, self._partial[name], sorted(paths))
-            ready = [d for d in ready if d not in self._partial[name].columns]  # one a nested call worked out
-            if not ready:
-                continue
-            df = self._partial[name]
-            if extra:
-                df = df.with_columns([v.alias(k) for k, v in extra.items()])
+            ready = [d for d in todo if not (cexpr.reads(derived[d], name).names & set(derived)) - have]
+            df = self._with_reads(name, [derived[d] for d in ready])
+            ready = [d for d in ready if d not in self._partial[name].columns]  # not one that another table asked for
             skims = world.current_skims()
             values = df.with_columns(  # not select: a column that is a constant has the table's height
-                [
-                    cexpr.to_polars(cexpr.parse(e.derived[d], name), skims, df.schema, world.decl.constants).alias(d)
-                    for d in ready
-                ]
+                cexpr.to_polars(cexpr.parse(derived[d], name), skims, df.schema, world.decl.constants).alias(d)
+                for d in ready
             ).select(ready)
             made = [narrow(v) if narrowable(v.dtype) else v for v in values.get_columns()]
             self._partial[name] = self._partial[name].with_columns(made)
             for v in made:
                 world._keep(name, v, by=self)
+
+    def _with_reads(self, name: str, formulas: list[str]) -> pl.DataFrame:
+        """The entity's rows with its columns so far and what else these formulas read: the aggregates over related
+        rows and the values at the end of link paths, each a column named by its text. A table that several formulas
+        read is worked out and joined once for all of them."""
+        reads = [cexpr.reads(source, name) for source in formulas]
+        aggregates = {ast.unparse(agg): agg for r in reads for agg in r.aggregates}
+        by_rows: dict[str, list[ast.Call]] = {}
+        for text, agg in aggregates.items():
+            if (name, text) not in self._counted:
+                by_rows.setdefault(agg.args[0].id, []).append(agg)  # type: ignore[attr-defined]
+        for aggs in by_rows.values():
+            self._aggregate_with_others(name, aggs)
+        paths = self.path_values(name, self._partial[name], sorted({p for r in reads for p in r.paths}))
+        # read again: the tables the formulas read may have asked for columns of this one
+        df = self._partial[name].with_columns(
+            *(self._counted[name, text].alias(text) for text in aggregates), *paths.values()
+        )
+        return weighted(df) if any(WEIGHT in r.names for r in reads) else df
 
     def _in_order(self, name: str, df: pl.DataFrame, wanted: list[str], before: list[str]) -> pl.DataFrame:
         """df with the columns worked out since `before` in the order one at a time would have added them: each
@@ -212,56 +195,13 @@ class Snapshot:
         order = [c for c in order if c in df.columns]
         return df if order == df.columns else df.select(order)
 
-    def _prepare(self, name: str, source: str, extra: dict[str, pl.Series]) -> None:
-        """Work out the aggregates over related rows that a formula reads, each as a column of `extra` named
-        by its text (one the round already holds is not worked out again)."""
-        df = self._partial[name]
-        for agg in cexpr.reads(source, name).aggregates:
-            col = ast.unparse(agg)
-            if col not in df.columns and col not in extra:
-                if (name, col) not in self._counted:
-                    self._aggregate_with_others(name, [agg])
-                extra[col] = self._counted[name, col]
-
     def formula(self, name: str, source: str) -> pl.Series:
         """A formula's value for every row of raw(name), working out the derived columns it reads."""
-        e = self.world._entity(name)
-        tree = cexpr.parse(source, name)
-        self.columns(name, set(cexpr.reads(source, name).names & set(e.derived)))
-        extra: dict[str, pl.Series] = {}
-        self._prepare(name, source, extra)
-        extra |= self.path_values(name, self._partial[name], sorted(cexpr.reads(source, name).paths))
-        df = self._partial[name]
-        if extra:
-            df = df.with_columns([v.alias(k) for k, v in extra.items()])
-        value = cexpr.to_polars(tree, self.world.current_skims(), df.schema, self.world.decl.constants)
+        self.columns(name, set(cexpr.reads(source, name).names))
+        df = self._with_reads(name, [source])
+        tree, constants = cexpr.parse(source, name), self.world.decl.constants
+        value = cexpr.to_polars(tree, self.world.current_skims(), df.schema, constants)
         return df.with_columns(value.alias("_value"))["_value"]
-
-    def _count_together(self, name: str, ready: list[str]) -> None:
-        """Work out the aggregates that a round's formulas read, together: the rows they read are worked out
-        once and joined once. Every column of the round counts as being built meanwhile; when a related row's
-        column needs one of them (a loop, or only a column that reads another of the round), nothing is
-        kept and each formula's own turn (`_prepare`) works its aggregates out."""
-        derived = self.world._entity(name).derived
-        have = self._partial[name].columns
-        by_rows: dict[str, list[ast.Call]] = {}
-        for d in ready:
-            for agg in cexpr.reads(derived[d], name).aggregates:
-                text = ast.unparse(agg)
-                if text not in have and (name, text) not in self._counted:
-                    by_rows.setdefault(agg.args[0].id, []).append(agg)  # type: ignore[attr-defined]
-        if not by_rows:
-            return
-        building = {(name, d) for d in ready}
-        building -= self._building
-        self._building |= building
-        try:
-            for aggs in by_rows.values():
-                self._aggregate_with_others(name, list({ast.unparse(a): a for a in aggs}.values()))
-        except DataError:
-            pass  # a formula's own turn raises it if it is a loop
-        finally:
-            self._building -= building
 
     def _aggregate_with_others(self, name: str, aggs: list[ast.Call]) -> None:
         """Work out aggregates of derived columns of `name` over the same related rows, and with them every other
@@ -272,10 +212,7 @@ class Snapshot:
         e, decl = self.world._entity(name), self.world.decl
         over = aggs[0].args[0].id  # type: ignore[attr-defined]
         related = decl.rows_of(name, over)[1]
-        need: set[str] = set()
-        for agg in aggs:
-            if len(agg.args) > 1:
-                need |= cexpr.names(agg.args[1]) | {q.split(".")[0] for q in cexpr.paths(agg.args[1])}
+        need = {n for agg in aggs for inner in agg.args[1:] for n in cexpr.names(inner)}
         have = set(self.columns(related, need).columns)
         found = {ast.unparse(agg): agg for agg in aggs}
         for source in e.derived.values():
@@ -308,11 +245,7 @@ class Snapshot:
         link, related = decl.rows_of(name, aggs[0].args[0].id)
         key, rkey = decl.entities[name].key, decl.entities[related].key
         inners = [agg.args[1] if len(agg.args) > 1 else None for agg in aggs]
-        need: set[str] = set()
-        for inner in inners:
-            if inner is not None:
-                need |= cexpr.names(inner) | {q.split(".")[0] for q in cexpr.paths(inner)}
-        rows = self.columns(related, need)
+        rows = self.columns(related, {n for inner in inners if inner is not None for n in cexpr.names(inner)})
         if link.many:  # this entity -> many related rows
             pairs = self.links(link.id).select(pl.col("source").alias("_owner"), pl.col("target").alias(rkey))
         paths = sorted({p for inner in inners if inner is not None for p in cexpr.paths(inner)})

@@ -12,7 +12,7 @@ import polars as pl
 
 from ...errors import DataError, SpecError
 from ...data import DataContext
-from ...narrow import WEIGHT, narrow_frame, widen
+from ...narrow import WEIGHT, narrow_frame, weighted, widen
 from ...engine import CompiledModel, compile_model
 from ...rng import RandomStreams
 from ...spec import ChoiceModel, Lookup
@@ -183,13 +183,6 @@ class _Prepare:
         df = df.with_row_index("_row")
         found = lookup_probabilities(df.filter(keep), lookup, where, model.choosers)
         return df.join(found.select("_row", *lookup.columns), on="_row", how="left").sort("_row").drop("_row")
-
-
-def weighted(df: pl.DataFrame) -> pl.DataFrame:
-    """A stored table with its weight: a weight of 1.0 on every row is not stored, so it is made here."""
-    if WEIGHT not in df.columns:
-        df = df.with_columns(pl.lit(1.0).alias(WEIGHT))
-    return df
 
 
 def handed(df: pl.DataFrame) -> pl.DataFrame:

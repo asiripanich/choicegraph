@@ -152,10 +152,8 @@ def _forget_parsed() -> None:
     leave millions of objects for every full garbage collection after them to walk."""
     from choicegraph import spec_files
     from choicegraph.core.tables import expr
-    from choicegraph.core.world import snapshot
 
     spec_files._KEPT.clear()
-    snapshot._inner_reads.cache_clear()
     for name in ("parse", "reads", "_constants_read", "_aggregates", "_inside_aggregates", "_names", "_paths"):
         getattr(expr, name).cache_clear()
 

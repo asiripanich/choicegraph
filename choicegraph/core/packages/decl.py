@@ -954,6 +954,8 @@ class Declarations:
         """Problems that need no data: dangling links, name clashes, bad derived inputs, and (given the project's
         constants, core.tables.constants.Constants) a formula that reads a constant it does not have. The names of
         the constants the formulas read are left in `constants_read`."""
+        from .depends import loops  # here to avoid an import cycle
+
         problems = []
         self.constants_read = set()
         backs: dict[tuple[str, str], str] = {}
@@ -1019,7 +1021,7 @@ class Declarations:
             for read in pkg.reads:
                 if read not in self.measures:
                     problems.append(f"package {pkg.name} reads {read!r}, which no loaded package publishes")
-        return problems
+        return problems + loops(self)
 
     def unknown_codes(self, entity: str, tree: ast.AST) -> list[str]:
         """Comparisons in a formula on `entity` of a column that has codes: with a value

@@ -134,6 +134,29 @@ def stored(decl: Declarations, names: Names) -> Names:
     return out
 
 
+def loops(decl: Declarations) -> list[str]:
+    """The derived columns that are worked out from themselves, through other derived columns, link paths or the rows
+    they count or sum: a line for each such round."""
+    out: list[str] = []
+    done: Names = set()
+
+    def visit(at: tuple[str, str], way: list[tuple[str, str]]) -> None:
+        if at in way:
+            shown = [f"{entity}.{d}" for entity, d in [*way[way.index(at) :], at]]
+            out.append(f"{shown[0]}: derived columns read each other in a loop: {' -> '.join(shown)}")
+        elif at not in done:
+            done.add(at)
+            tree = cexpr.parse(decl.entities[at[0]].derived[at[1]])
+            for entity, name in sorted(read_by(decl, at[0], tree)):
+                if entity in decl.entities and name in decl.entities[entity].derived:
+                    visit((entity, name), [*way, at])
+
+    for e in decl.entities.values():
+        for d in e.derived:
+            visit((e.name, d), [])
+    return out
+
+
 class StepReads:
     """What the steps of a run read of its tables, from what describe noted of each: the columns a step is given, and
     the derived columns worth keeping while it runs and after it.

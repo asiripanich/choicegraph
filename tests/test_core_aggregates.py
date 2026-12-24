@@ -138,9 +138,21 @@ def test_a_column_that_reads_itself_through_another_table_is_a_loop(tmp_path):
       busy: household.n_people > 2
 """,
     ).replace("      n_people: count(members)", "      n_people: count(members, busy)")
-    snap = choicegraph.open(make(tmp_path, loop)).world.snapshot()
-    with pytest.raises(choicegraph.DataError, match="n_people.*loop"):
-        snap.table("households")
+    with pytest.raises(choicegraph.DataError, match="households.n_people: .* in a loop: .*n_people -> persons.busy"):
+        choicegraph.open(make(tmp_path, loop))
+    problems = describe(tmp_path).problems
+    assert any("households.n_people -> persons.busy -> households.n_people" in str(p) for p in problems)
+
+
+def test_columns_of_two_tables_may_read_each_other_in_turn(tmp_path):
+    """Households count persons by a person column that reads another household column: no column reads itself."""
+    turns = ENTITIES.replace(
+        "    attrs: [age, worker]\n",
+        "    attrs: [age, worker]\n    derived: {busy: household.n_people > 2, two: household.few}\n",
+    ).replace("      n_people: count(members)", "      few: count(members, busy) < 2\n      n_people: count(members)")
+    snap = choicegraph.open(make(tmp_path, turns)).world.snapshot()
+    assert snap.table("persons").sort("person_id")["two"].to_list() == [False, False, False, True]
+    assert snap.table("households").sort("hh_id")["few"].to_list() == [False, True, True]
 
 
 def test_float_sum_and_mean_do_not_depend_on_row_order(tmp_path):
@@ -261,6 +273,5 @@ def test_two_columns_of_one_table_that_read_each_other_are_a_loop(tmp_path):
     loop = ENTITIES.replace(
         "    attrs: [age, worker]\n", "    attrs: [age, worker]\n    derived: {p: q + 1, q: p + 1}\n"
     )
-    snap = choicegraph.open(make(tmp_path, loop)).world.snapshot()
-    with pytest.raises(choicegraph.DataError, match="[pq]: derived attribute.*loop|derived attribute 'p'.*loop"):
-        snap.table("persons")
+    with pytest.raises(choicegraph.DataError, match="persons.p: .* in a loop: persons.p -> persons.q -> persons.p"):
+        choicegraph.open(make(tmp_path, loop))
