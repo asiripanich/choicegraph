@@ -1,33 +1,68 @@
 # choicegraph
 
-choicegraph runs a travel model system faster than ActivitySim and in less memory. The models
-are YAML specs and CSV coefficients. The usual run is a demand and supply loop: the demand
-models and a road assignment repeat until trips settle.
+**choicegraph runs ActivitySim's travel models faster and in less memory.** The models are the same
+ones, written as YAML specs with CSV coefficients. A run is usually a demand and supply loop: the models
+and a road assignment repeat until trips settle. These docs are written for people who know ActivitySim.
 
 :::{note}
-choicegraph v0.1.0 is an **early release**. Names and file formats may still change, with no
-backward compatibility. [Status](status.md) says what works today.
+choicegraph v0.1.0 is an **early release**: names and file formats may still change, with no backward
+compatibility. Much of the code and these docs were written with Claude, an AI model, and not all of it has
+been reviewed by a person. Check results against a model you trust before relying on them
+([more](status.md#about-this-project)). [Status](status.md) says what works today.
 :::
 
-:::{note}
-**Written with AI.** Much of the code and documentation was written with Claude, an AI model, and not
-all of it has been reviewed by a person. Tests and benchmarks were run, but check the results against a
-model you trust before relying on them. [More](status.md#about-this-project).
-:::
+## Where to go
+
+| You want to | Start at |
+| --- | --- |
+| see how ActivitySim's files and ideas map to choicegraph | [Coming from ActivitySim](activitysim-users.md) |
+| run something now | [Quickstart](quickstart.md) |
+| bring your own ActivitySim configs | [Import your ActivitySim configs](import-activitysim.md) |
+| see a demand and supply loop on the whole Bay Area | [Run the MTC loop example](mtc-loop.md) |
+| change a model | [Writing a model](models/index.md) |
+| run a big region, or many scenarios | [Workers, memory and chunks](workers-memory-chunks.md), [Scenarios](scenarios.md) |
+| know what works today | [Status](status.md) |
+| see why it is faster | [Why choicegraph is faster](why-faster.md) |
+| change choicegraph's own code | [Developer guide](develop/index.md) |
+
+## How a run flows
+
+```{raw} html
+:file: _generated/showcase/run-flow.html
+```
+
+You write the files at the top. Inside a run, the highlighted box does the work: each model step reads
+the tables (the "world": households, persons, tours and trips) and the shared skims, and every choice lands
+in one log. Road assignment turns the trips into new skims, and the loop runs again until trips settle.
+
+<details>
+<summary>The same run as an interactive step graph</summary>
+
+The same run, step by step, as an interactive graph (the MTC example: which steps feed
+which, and the columns between them). Every saved run holds this page as `graph.html`, and
+[`choicegraph status`](cli.md#status) says which of its steps an edit made stale.
+
+<iframe src="graphs/mtc-loop.html" title="The step graph of the MTC example" loading="lazy"
+  style="width:100%;height:560px;border:1px solid #ccc;border-radius:6px"></iframe>
+
+<p><a href="graphs/mtc-loop.html">Open it full size</a></p>
+
+</details>
 
 ## Faster than ActivitySim, in less memory
 
-In the v0.1.0 benchmark choicegraph ran 2.5 to 6 times faster than ActivitySim 1.6.0 with
-sharrow, with a half to a sixth of its peak memory. The whole MTC region (2.9 million
-households) ran in **7 minutes on 8 cores**, against 2 hours for ActivitySim 1.6.0 (which could
-not run it in one go) and the 2.7 hours ActivitySim publishes for its own
-full-region run ([its benchmark page](https://activitysim.github.io/activitysim/v1.6.0/users-guide/example_performance.html)).
-Our figures were measured on 17 and 18 December 2026, before the last changes in 0.1.0.
+In the v0.1.0 benchmark choicegraph ran 2.5 to 6 times faster than ActivitySim 1.6.0 with sharrow, with a
+half to a sixth of its peak memory. The whole MTC region (2.9 million households) ran in **7 minutes on 8
+cores**, against 2 hours for ActivitySim 1.6.0, which could not run it in one go. Our figures were measured on
+17 and 18 December 2026, before the last changes in 0.1.0.
 
 ```{image} _static/performance/v010-region-vs.svg
 :alt: Whole MTC region on 8 cores. choicegraph 7 minutes with shadow pricing on, against ActivitySim's published 160.6 minutes (a pre-release of 1.3, a different machine). With shadow pricing off, choicegraph 6.4 minutes against ActivitySim 1.6 at 2 hours, run in ten slices.
 :width: 100%
 ```
+
+<details>
+<summary>The two whole-region runs, side by side</summary>
 
 The two runs we made, side by side (whole region, 2,875,192 households, 8 cores, shadow pricing off). Both ran on an Apple M3 Pro MacBook with 36 GB, inside Docker with 8 cores and 31 GB, one run at a time and each capped at 32 GB:
 
@@ -41,38 +76,7 @@ The two runs we made, side by side (whole region, 2,875,192 households, 8 cores,
 pre-release of ActivitySim 1.3 (spring 2024) on a 24-core server with 500 GB of memory, so it is a rough guide, not a like-for-like run. [The numbers, the memory charts and how they were
 measured](performance.md#v0-1-0-benchmark) are on the Performance page.
 
-## How a run flows
-
-```{raw} html
-:file: _generated/showcase/run-flow.html
-```
-
-You write the files at the top. Inside a run, the highlighted box does the work: each
-model step reads the world and the shared skims, and every choice lands in one log. Road
-assignment turns the trips into new skims, and the loop runs again until trips settle.
-
-The same run, step by step, as an interactive graph (the MTC example: which steps feed
-which, and the columns between them). Every saved run holds this page as `graph.html`, and
-[`choicegraph status`](cli.md#status) says which of its steps an edit made stale.
-
-<iframe src="graphs/mtc-loop.html" title="The step graph of the MTC example" loading="lazy"
-  style="width:100%;height:560px;border:1px solid #ccc;border-radius:6px"></iframe>
-
-<p><a href="graphs/mtc-loop.html">Open it full size</a></p>
-
-## Where to go
-
-| You want to | Start at |
-| --- | --- |
-| run something now | [Quickstart](quickstart.md) |
-| see a demand and supply loop | [Run the MTC loop example](mtc-loop.md) |
-| see every example project, and how to run each | [Examples](examples.md) |
-| add Python or an extension of your own | [Write your own step](models/write-your-own-step.md) |
-| know what works today | [Status](status.md) |
-| write or change a model | [Writing a model](models/index.md) |
-| understand the ideas | [Concepts](concepts/index.md) |
-| see why it is faster than ActivitySim | [Why choicegraph is faster](why-faster.md) |
-| change choicegraph's own code | [Developer guide](develop/index.md) |
+</details>
 
 <details>
 <summary>What it does, feature by feature</summary>
@@ -129,11 +133,11 @@ Each iteration moves fewer trips than the one before, until the run stops. This 
 
 ```{toctree}
 :hidden:
-:caption: Getting started
+:caption: Get started
 
 install
 quickstart
-mtc-loop
+activitysim-users
 status
 ```
 
@@ -141,30 +145,48 @@ status
 :hidden:
 :caption: Examples
 
+mtc-loop
 examples
 ```
 
 ```{toctree}
 :hidden:
-:caption: User guide
+:caption: Build your model
 
-concepts/index
+import-activitysim
 models/index
-cli
-scenarios
-skims
-workers-memory-chunks
-performance
-why-faster
-two-zone
 ```
 
 ```{toctree}
 :hidden:
-:caption: Extensions
+:caption: Run it
+
+concepts/packages
+models/inputs
+scenarios
+models/loops
+workers-memory-chunks
+cli
+```
+
+```{toctree}
+:hidden:
+:caption: How it works
+
+concepts/index
+skims
+two-zone
+why-faster
+performance
+```
+
+```{toctree}
+:hidden:
+:caption: Model reference
 
 extensions/activitysim/index
 extensions/aequilibrae
+api/index
 ```
 
 ```{toctree}
@@ -175,11 +197,4 @@ develop/index
 develop/kernels
 develop/workflow
 develop/extensions
-```
-
-```{toctree}
-:hidden:
-:caption: Reference
-
-api/index
 ```

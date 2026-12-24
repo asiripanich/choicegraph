@@ -8,6 +8,9 @@ under `scenarios/`, and run it beside the base run:
 
 The two runs use the same seed and the same households, so they differ only by what the scenario changes.
 
+**Coming from ActivitySim:** there, a scenario is usually a copy of the configs folder with a few files changed.
+Here it is one file with only the changes, and `choicegraph compare` puts its results beside the base run's.
+
 ## Write one
 
 `examples/mtc_small/scenarios/dearer_driving.yaml` makes driving dearer:

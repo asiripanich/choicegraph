@@ -6,6 +6,9 @@
 `memory: 16` in [local.yaml](https://cg.amarin.dev/stable/cli.html#local-yaml)) and choicegraph works out the rest. Everything below says what it does, and when you
 would set something else.
 
+**Coming from ActivitySim:** `--memory` replaces `chunk_size` and chunk training, and `--workers` replaces
+`multiprocess` and `num_processes`. Nothing is trained, and the choices are the same however the run is split.
+
 ## The picture
 
 

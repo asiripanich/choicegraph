@@ -5,6 +5,9 @@
 **A `loop:` entry in project.yaml's `run:` repeats its stages until the demand they make stops changing, so
 the skims the models read and the demand an assignment loads agree.**
 
+**Coming from ActivitySim:** ActivitySim leaves this loop to an outside script that runs ActivitySim, then the
+assignment, then ActivitySim again. Here the loop is part of the run, and the run keeps a record of each pass.
+
 A loop runs its steps in order, again and again. Each iteration:
 
 1. runs the demand models (destination, mode) on the current skims,
@@ -233,16 +236,16 @@ checks that a loop's `until: {demand_change}` has an `od_matrices` step to measu
 warns of a loop whose steps write nothing that an earlier step of it reads (nothing would
 change from one pass to the next).
 
-Long-term choices such as car ownership or work location sit before the loop
-unless the project puts their stages inside, so that they react to the skims too: `examples/mtc_small`
-puts accessibility, school and work location, car ownership and vehicles inside, as MTC's
-Travel Model One does in each feedback pass. Put them before the loop when a project
-should keep them fixed, or to save the time of choosing them again (about 9% of a pass in
-that example). `choicegraph graph` shows each step of a loop
-with the loop's name, and `choicegraph lint` checks the loop's settings, the
-`od_matrices` columns and that every `od_matrices.NAME` a step reads is summed by
-an `od_matrices` step. A saved run records its run order, and `choicegraph status` calls every
-step from the first place where it differs from the project's stale.
+Long-term choices such as car ownership or work location sit before the loop unless the project puts their
+stages inside, so that they react to the skims too. `examples/mtc_small` puts accessibility, school and work
+location, car ownership and vehicles inside, as MTC's Travel Model One does in each feedback pass. Put them
+before the loop when a project should keep them fixed, or to save the time of choosing them again (about 9% of
+a pass in that example).
+
+`choicegraph graph` shows each step of a loop with the loop's name. `choicegraph lint` checks the loop's
+settings, the `od_matrices` columns, and that every `od_matrices.NAME` a step reads is summed by an
+`od_matrices` step. A saved run records its run order, and `choicegraph status` calls every step from the first
+place where it differs from the project's stale.
 
 ## od_matrices
 
@@ -301,14 +304,14 @@ def roads(step):
 
 ## Averaging
 
-The first iteration's matrices are made on the skims from before the loop, often empty
-roads, far from where the loop settles. They are assigned once and then left out: the
-second iteration's matrices replace them, and from then on iteration *k* moves the average
-1/(*k* − 1) of the way to its own matrices. MTC's Travel Model One averages its feedback
-iterations the same way. Kept in at 1/*k*, the first iteration would hold the average,
-and the change below, away from the models' own demand for many iterations: on 50,000
-households of the whole MTC region with `method: eet`, the models' demand had settled by
-the fourth iteration but the change read 1.7% there and 1% only at the seventh. With the
+The first iteration's matrices are made on the skims from before the loop, often empty roads, far from where
+the loop settles. So they are assigned once and then left out: the second iteration's matrices replace them,
+and from then on iteration *k* moves the average 1/(*k* − 1) of the way to its own matrices. MTC's Travel Model
+One averages its feedback iterations the same way.
+
+Why: kept in at 1/*k*, the first iteration would hold the average, and the change below, away from the models'
+own demand for many iterations. On 50,000 households of the whole MTC region with `method: eet`, the models'
+demand had settled by the fourth iteration, but the change read 1.7% there and 1% only at the seventh. With the
 first iteration left out, it read 0.7% at the fourth and the loop stopped.
 
 ## When it stops

@@ -8,6 +8,10 @@ the next iteration. The same step can skim the transit lines on those roads
 ([transit skims](#transit-skims)), and another assigns transit trips to the lines
 ([transit assignment](#transit-assignment)), to count each line's riders.
 
+**Coming from ActivitySim:** ActivitySim writes trip matrices for an assignment tool that runs outside it.
+Here the assignment is a step of the run, so the models and the assignment repeat inside one
+`choicegraph run`.
+
 ```bash
 pip install "choicegraph[aequilibrae]"
 ```
