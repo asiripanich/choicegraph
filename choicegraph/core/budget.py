@@ -28,7 +28,7 @@ from .. import _cores
 from ..errors import DataError, SpecError
 
 if TYPE_CHECKING:
-    from .blocks import Plan
+    from .block_plan import Plan
     from .project_decl import ProjectDecl
 
 # ----------------------------------------------------------------------------------------- the figures
@@ -312,7 +312,7 @@ def pick(
 ) -> Pick:
     """The blocks and how many at once for `households` in `budget_gb` of own memory, from the estimates.
 
-    plan: the plan of a run in blocks (core.blocks.make_plan); None, or a plan that cannot split, or one that
+    plan: the plan of a run in blocks (core.block_plan.make_plan); None, or a plan that cannot split, or one that
     refuses, means one piece. blocks / at_once: what the user fixed. A fixed `blocks` is used as it is and
     `at_once` is picked beside it (1 when no budget was asked for)."""
     cores = cores or _cores.available()

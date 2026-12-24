@@ -166,7 +166,7 @@ class StepReads:
 
     def _place(self, package: str, index: int | None) -> int | None:
         """The step's place in the run order."""
-        return self._places.get(node_id(package, index))
+        return None if index is None else self._places.get(node_id(package, index))
 
     def given(self, step: StepDecl, entity: str) -> tuple[set[str] | None, frozenset[str] | None]:
         """What the entity's table holds when the step is given it, as Project.view takes it: the derived columns worked

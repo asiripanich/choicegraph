@@ -21,7 +21,8 @@ from .options import given as given_options
 from .runplan import LoopEntry
 
 if TYPE_CHECKING:
-    from . import blocks, budget, runs
+    from . import budget, runs
+    from .block_plan import Plan
     from .board import Board
     from .checkpoints import Checkpoint
     from .graph import SystemGraph
@@ -561,7 +562,7 @@ def _before_stale(run: Path) -> Path | None:
 class _Split:
     """A run in blocks, decided: the plan, how many blocks, and how many run at once."""
 
-    plan: blocks.Plan
+    plan: Plan
     blocks: int
     at_once: int
     picked: budget.Pick | None  # the memory estimate
@@ -654,11 +655,12 @@ def _divide(
 ) -> _Split | None:
     """How many blocks, and how many at once. None: the plan cannot split (or blocks would not help), so the run goes
     on in one piece."""
-    from . import blocks, budget
+    from . import budget
+    from .block_plan import make_plan
     from .project import Project
     from ..errors import DataError
 
-    def say_plan(plan: blocks.Plan) -> None:
+    def say_plan(plan: Plan) -> None:
         for line in plan.lines():  # what each phase runs is a detail
             runlog.say(line, request.verbose or plan.split is None or line in plan.notes)
 
@@ -668,7 +670,7 @@ def _divide(
 
     graph = _lint(request)
     try:
-        plan = blocks.make_plan(Project(decl, request.packages, request.options, build=False), graph)
+        plan = make_plan(Project(decl, request.packages, request.options, build=False), graph)
     except (SpecError, DataError, KeyError, ValueError) as exc:
         raise NotRun(str(exc)) from None
     count = request.blocks

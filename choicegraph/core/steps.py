@@ -654,7 +654,7 @@ class PythonStep(StepDecl):
         """Whether a block of a run in blocks puts the step off until every block has finished: one that writes skims
         (a loop's road assignment, which takes the whole region's matrices), or that changes nothing in the world (it
         writes a file, such as the trip matrices). Any other runs on the block's own households, and so does one
-        whose files the combine phase joins. core.blocks.make_plan has refused every step a block cannot run."""
+        whose files the combine phase joins. core.block_plan.make_plan has refused every step a block cannot run."""
         return not self.joins() and (bool(c.skims) or not c.changes)
 
     def call(self, ctx: StepContext) -> None:

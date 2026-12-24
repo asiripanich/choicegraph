@@ -10,7 +10,9 @@ import pytest
 from polars.testing import assert_frame_equal
 
 from choicegraph.core import blocks, combine
+from choicegraph.core.block_plan import make_plan
 from choicegraph.core.graph import describe
+from choicegraph.core.phases import BLOCKS, COMBINE, ONCE, SHARED
 from choicegraph.core.project import Project, load
 from choicegraph.core.project_decl import ProjectDecl
 from citydata import copy_city, copy_loop
@@ -18,17 +20,15 @@ from blockdata import CITY_STEPS, ENTITIES, NOTE, city_project, shadow_project, 
 
 
 def plan_of(project, **options):
-    return blocks.make_plan(
-        Project(ProjectDecl.load(project), None, build=False, options=options), describe(project, None)
-    )
+    return make_plan(Project(ProjectDecl.load(project), None, build=False, options=options), describe(project, None))
 
 
 # ------------------------------------------------------------------ the plan, from declarations alone
 def test_a_project_with_no_meeting_step_loads_only_its_inputs_in_stage_1(tmp_path):
     plan = plan_of(city_project(tmp_path))
     assert not plan.problems and plan.split is not None
-    assert plan.in_phase(blocks.SHARED) == []
-    assert [str(s) for s in plan.in_phase(blocks.COMBINE)] == ["travel.note"]
+    assert plan.in_phase(SHARED) == []
+    assert [str(s) for s in plan.in_phase(COMBINE)] == ["travel.note"]
     said = "\n".join(plan.lines())
     assert "only the inputs are loaded and saved" in said and "combine: travel.note" in said
 
@@ -37,7 +37,7 @@ def test_shadow_pricing_runs_in_stage_1_and_what_follows_in_blocks(tmp_path):
     project = shadow_with_tours(tmp_path / "project", "ctramp")
     plan = plan_of(project)
     assert not plan.problems
-    assert [s.phase for s in plan.steps] == [blocks.SHARED, blocks.BLOCKS, blocks.BLOCKS]
+    assert [s.phase for s in plan.steps] == [SHARED, BLOCKS, BLOCKS]
     assert plan.steps[0].why == "shadow pricing" and str(plan.split) == "work.make_tours"
     assert plan.notes == []  # the shared phase makes no tours
 
@@ -70,10 +70,10 @@ def test_a_loop_runs_in_passes(tmp_path):
     assert plan.loop is not None and plan.loop.name == "demand_supply"
     phases = {str(s): s.phase for s in plan.steps}
     assert phases == {
-        "travel.make_tours": blocks.SHARED,  # before the loop: once, in one process
-        "travel.tour_mode": blocks.BLOCKS,
-        "travel.od_matrices.demand": blocks.BLOCKS,
-        "travel.assign": blocks.ONCE,  # writes skims: needs every block's trips
+        "travel.make_tours": SHARED,  # before the loop: once, in one process
+        "travel.tour_mode": BLOCKS,
+        "travel.od_matrices.demand": BLOCKS,
+        "travel.assign": ONCE,  # writes skims: needs every block's trips
     }
     said = "\n".join(plan.lines())
     assert "before the loop: 1 steps together, once" in said
@@ -144,13 +144,13 @@ def test_the_mtc_starter_runs_to_its_workplace_location_together_and_puts_off_it
     mtc = projects.__path__[0] + "/mtc"
     plan = plan_of(mtc)
     assert not plan.problems, plan.problems
-    together = [str(s) for s in plan.in_phase(blocks.SHARED)]
+    together = [str(s) for s in plan.in_phase(SHARED)]
     assert together == [
         f"activitysim.{n}"
         for n in ("accessibility_peak", "accessibility_offpeak", "school_location", "workplace_location")
     ]
     assert str(plan.split) == "activitysim.auto_ownership"
-    assert [str(s) for s in plan.in_phase(blocks.COMBINE)] == ["activitysim.write_trip_matrices"]
+    assert [str(s) for s in plan.in_phase(COMBINE)] == ["activitysim.write_trip_matrices"]
     assert plan.notes == []
     # without shadow pricing only the two accessibility steps, which read and write zones, are run once
     text = tmp_path / "mtc"
@@ -162,7 +162,7 @@ def test_the_mtc_starter_runs_to_its_workplace_location_together_and_puts_off_it
     )
     (text / "project.yaml").write_text((text / "project.yaml").read_text() + without)
     plan = plan_of(text)
-    assert [str(s) for s in plan.in_phase(blocks.SHARED)] == [
+    assert [str(s) for s in plan.in_phase(SHARED)] == [
         "activitysim.accessibility_peak",
         "activitysim.accessibility_offpeak",
     ]
@@ -826,7 +826,7 @@ def test_a_loop_in_blocks_records_the_steps_that_no_block_ran(tmp_path):
     with (travel / "steps.py").open("a") as f:
         f.write(NOTE)
     plan = plan_of(project)
-    assert not plan.problems and plan.steps_in(blocks.BLOCKS, "after") == []
+    assert not plan.problems and plan.steps_in(BLOCKS, "after") == []
     whole_run(project, tmp_path / "one")
     blocks.run(project, None, plan, 2, 2, out=tmp_path / "many", quiet=True)
     one, many = (json.loads((tmp_path / k / "run.json").read_text())["state"] for k in ("one", "many"))
@@ -856,8 +856,8 @@ def test_a_loop_with_shadow_prices_and_steps_after_it_is_the_loop_of_one_process
     project = loop_with_shared_phase(tmp_path, method)
     plan = plan_of(project)
     assert not plan.problems, plan.problems
-    assert [str(s) for s in plan.steps_in(blocks.SHARED, "in")] == ["travel.work_location"]
-    assert [str(s) for s in plan.steps_in(blocks.BLOCKS, "after")] == ["travel.od_matrices.all_trips"]
+    assert [str(s) for s in plan.steps_in(SHARED, "in")] == ["travel.work_location"]
+    assert [str(s) for s in plan.steps_in(BLOCKS, "after")] == ["travel.od_matrices.all_trips"]
     one = whole_run(project, tmp_path / "one")
     outcome = blocks.run(project, None, plan, n, k, out=tmp_path / "many", quiet=True)
     many = load(tmp_path / "many")

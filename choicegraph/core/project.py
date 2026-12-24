@@ -1106,7 +1106,7 @@ class Project:
     ) -> "Project":
         """resume, for a run in blocks.
 
-        team: a block of a run in blocks (core.blocks.BlockTeam): the project then holds the block's share of the
+        team: a block of a run in blocks (core.team.BlockTeam): the project then holds the block's share of the
         households only, its log starts empty (the choices before the checkpoint stay in the checkpoint's log),
         and what it saves has the world and the log, whatever save: {state:} says.
 

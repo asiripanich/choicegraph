@@ -307,13 +307,14 @@ def cmd_config(args) -> int:
 def _lint_blocks(args, g) -> int:
     """`lint --blocks`: the phase each step runs in under blocks (core.blocks), what that run would refuse, and the blocks
     the memory budget would pick."""
-    from .core import blocks, budget
+    from .core import budget
+    from .core.block_plan import make_plan
     from .core.phases import PHASES
     from .core.project import Project
     from .core.project_decl import ProjectDecl
 
     packages, options = package_list(args.packages), option_pairs(args.option, "--option")
-    plan = blocks.make_plan(
+    plan = make_plan(
         Project(ProjectDecl.load(args.project, flow=args.flow, scenario=args.scenario), packages, options, build=False),
         g,
     )

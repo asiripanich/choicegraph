@@ -20,11 +20,11 @@ from typing import TYPE_CHECKING, Sequence
 import polars as pl
 
 from . import resume, runs
-from .blocks import Plan, block_folder, shared_folders
-from .phases import BLOCKS, COMBINE
+from .block_plan import Plan
 from .decl import Declarations, StepDecl
-from .layout import Layout
+from .layout import Layout, block_folder, shared_folders
 from .options import STATE_OPTION
+from .phases import BLOCKS, COMBINE
 from .merge import merge, merge_steps, read_skipped, read_steps, write_skipped
 from .reasons import partitioned_entities
 from .store import World

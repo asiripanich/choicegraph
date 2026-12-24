@@ -8,11 +8,10 @@ import pytest
 from citydata import copy_loop
 
 from choicegraph.cli import main
-from choicegraph.core import board as boards
-from choicegraph.core import runlog
-from choicegraph.core.blocks import _left
+from choicegraph.core import board as boards, runlog
 from choicegraph.core.board import Board, Lines
 from choicegraph.core.decl import PackageDecl
+from choicegraph.core.phase_work import _left
 from choicegraph.core.progress import At
 from choicegraph.core.steps import PythonStep
 

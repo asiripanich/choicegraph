@@ -29,57 +29,21 @@ import shutil
 import time
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import TYPE_CHECKING
 
 import polars as pl
 
+from .block_plan import Plan, Planned
 from .board import Board
-from .blocks import Outcome, Plan, Planned, _shared, _together, block_folder, cut_threads, run_blocks, shared_folders
-from .phases import BLOCKS, COMBINE, ONCE, SHARED
+from .combine import finish
 from .depends import node_id
-from .layout import Layout
+from .layout import Layout, block_folder, shared_folders
 from .matrices import OdMatrices
 from .merge import merge_steps, read_skipped, read_steps
-from .progress import memory
+from .phase_work import Outcome, _once, _shared, _shared_pass, _together, run_blocks
+from .phases import BLOCKS, COMBINE, ONCE, SHARED
 from .progress import PeakWatch
 from .resume import Made
 from .team import PLACE, Job, run_alone, run_team, threads_for
-
-if TYPE_CHECKING:
-    from .project import Project
-
-
-# ===================================================================== what a pass saves
-def enter_pass(project: "Project", inside: dict, block: bool) -> int:
-    """Make a project that resumed a saved phase ready to run one pass of the loop: the loop's state at this pass,
-    the skim versions as the passes before left them, the households skipped so far out of every table and, in
-    the shared phase, the prices of the models of the pass before. Returns the position to stop before."""
-    import numpy as np
-
-    from .choice import ChoiceSummary
-    from .project import _LoopState
-    from .reasons import end_households
-
-    lp = next(lp for lp in project.plan.loops if lp.name == inside["loop"])
-    project._keep_versions = lp.keep_versions
-    project.world.skim_catalog.set_versions(inside["versions"], lp.keep_versions)
-    if not inside.get("after"):  # a step after the loop is not in it
-        state = _LoopState(lp, block=block)
-        state.begin(inside["k"])
-        project._loop = state
-        project.progress._at = (lp.name, inside["k"])
-    removed = np.asarray(sorted(inside["removed"]), np.int64)
-    if len(removed):
-        if block:  # the shared phase save had them taken out, unless the blocks load what came before the loop
-            end_households(project.world, removed.tolist())
-        else:
-            project._skip._skipped = set(removed.tolist())
-            project._skip.remove()
-    if not block and inside.get("shadow"):  # the pass before's shared save: with several processes, process 0's
-        folder = Layout(inside["shadow"], flat=True).shadow
-        for path in sorted(folder.glob("*.parquet")) if folder.exists() else []:
-            project.results[path.stem] = ChoiceSummary(path.stem, "", "", 0, shadow=pl.read_parquet(path))
-    return int(inside["stop"])
 
 
 def _versions_gone(before: list[dict], after: list[dict]) -> list[Path]:
@@ -87,91 +51,6 @@ def _versions_gone(before: list[dict], after: list[dict]) -> list[Path]:
     return [Path(v["folder"]) for v in before if v["folder"] not in kept]
 
 
-# ===================================================================== the processes of a pass
-def _shared_pass(rank: int, size: int, job: Job, team) -> dict:
-    """The shared phase of a pass: every household (on one process, or a keyed share on each of several that add up
-    where households meet), the loop's steps up to the last where households meet."""
-    from .project import Project
-
-    inside = job.extra["inside"]
-    where = shared_folders(inside["dest"], size, "")[rank] if size > 1 else Path(inside["dest"])
-    cut_threads(size)
-    # each process of the shared phase holds a keyed share of the households (the team gives it its slice)
-    project = Project._resume(inside["source"], where, shared=True, team=team, skims=inside["versions"])
-    if job.extra.get("graph") is not None:
-        project.graph = job.extra["graph"]
-    project._warm_prices = job.extra.get(
-        "warm_prices"
-    )  # the first pass's prices: the base run's (later: the pass before)
-    project._skip._total = float(job.extra["skip_total"])
-    stop = enter_pass(project, inside, block=False)
-    project._run_range(project._upto[0] if project._upto else 0, stop, job.mode)
-    project._upto = (stop, False)
-    project.save(where, final=False)
-    return {
-        "rows": project.log.count(),
-        "peak": memory().peak,
-        "households": _households(project),
-        "skipped": project._skip.summary(),
-        "skipped_ids": sorted(project._skip._skipped),
-        "steps": project.progress.rows,
-    }
-
-
-def _once(rank: int, size: int, job: Job, team) -> dict:
-    """What a pass does once for the whole region: add up the blocks' shares of the loop's matrices, average them
-    over the passes, run the steps that need them (the road assignment), and say how far the demand moved."""
-    from .project import Project, _LoopState
-
-    inside = job.extra["inside"]
-    project = Project._load(inside["base"], only=inside["tables"], run_dir=job.run_dir, skims=inside["versions"])
-    if job.extra.get("graph") is not None:
-        project.graph = job.extra["graph"]
-    plan = project.plan
-    lp = next(lp for lp in plan.loops if lp.name == inside["loop"])
-    state = _LoopState(lp)
-    state.msa = inside["msa"]
-    state.begin(inside["k"])
-    project._loop = state
-    project._keep_versions = lp.keep_versions
-    project.world.skim_catalog.set_versions(inside["versions"], lp.keep_versions)
-    project.progress._at = (lp.name, inside["k"])
-    project._mode = job.mode
-    packages = project.declarations.packages
-    for name, i in inside["blocks"]:
-        packages[name].steps[i].sum_blocks(project, [Path(p) for p in inside["saves"]])
-    for name, i in inside["once"]:
-        pkg = packages[name]
-        if name not in project._ran:
-            project._enter(name, job.mode)
-        with project.progress.step(pkg, i):
-            project._run_once(pkg, pkg.steps[i], job.mode)
-    change = state.change()
-    done = lp.demand_change is not None and change is not None and change < lp.demand_change
-    row = {
-        "demand_change": change,
-        "trips": state.trips(),
-        "skim_change": state.skim_change,
-        "converged": done,
-        "reported": dict(state.reported),
-    }
-    return {
-        "row": row,
-        "done": done,
-        "msa": state.msa,
-        "versions": project.world.skim_catalog.version_records(),
-        "peak": memory().peak,
-        "steps": project.progress.rows,
-        "made": project._made,
-    }
-
-
-def _households(project) -> int:
-    rows = project.world._rows.get("households")
-    return 0 if rows is None else rows.height
-
-
-# ===================================================================== the hub
 @dataclass
 class Looped:
     """What the passes leave for the combine phase: the loop's record, its final averages, the skim versions, the steps' rows
@@ -215,8 +94,6 @@ def _take(looped: Looped, saves: list[Path], steps: Path | None = None) -> None:
 def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, saving: bool, board: Board) -> Outcome:
     """Run the plan's loop pass by pass, then what is left of the run (core.blocks.run calls this when the
     plan has a loop that runs in blocks)."""
-    from .combine import finish
-
     lp = plan.loop
     assert lp is not None
     folder = Path(folder).resolve()

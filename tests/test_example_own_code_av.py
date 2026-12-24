@@ -12,9 +12,11 @@ from polars.testing import assert_frame_equal
 
 import choicegraph
 from choicegraph.core import blocks
+from choicegraph.core.block_plan import make_plan
 from choicegraph.core.choice import load_model
 from choicegraph.core.extensions import find_kind
 from choicegraph.core.graph import describe
+from choicegraph.core.phases import SHARED
 from choicegraph.core.project import Project, load
 from choicegraph.core.project_decl import ProjectDecl
 from choicegraph.errors import SpecError
@@ -89,9 +91,9 @@ def test_the_settings_are_the_targets_and_a_tolerance_of_a_tenth_of_a_point_when
 def test_lints_clean_and_in_blocks_the_step_is_in_the_shared_phase_with_the_location_models():
     d = describe(EXAMPLE)
     assert not d.problems, d.problems
-    plan = blocks.make_plan(Project(ProjectDecl.load(EXAMPLE), None, build=False), d)
+    plan = make_plan(Project(ProjectDecl.load(EXAMPLE), None, build=False), d)
     assert not plan.problems, plan.problems
-    shared = [str(s) for s in plan.in_phase(blocks.SHARED)]
+    shared = [str(s) for s in plan.in_phase(SHARED)]
     assert "mysteps.av_ownership" in shared and "activitysim.workplace_location" in shared
     assert str(plan.split) == "activitysim.auto_ownership"
 
@@ -133,9 +135,7 @@ def test_the_share_is_the_target_in_one_piece_and_in_blocks_and_no_other_choice_
             one.log.choices(model).sort("key", "option"), starter.log.choices(model).sort("key", "option")
         )
 
-    plan = blocks.make_plan(
-        Project(ProjectDecl.load(EXAMPLE), None, build=False, options=options), describe(EXAMPLE, None)
-    )
+    plan = make_plan(Project(ProjectDecl.load(EXAMPLE), None, build=False, options=options), describe(EXAMPLE, None))
     blocks.run(EXAMPLE, None, plan, 2, 1, out=tmp_path / "many", options=options, quiet=True)
     many = load(tmp_path / "many")
     assert_frame_equal(chosen.sort("key"), many.log.choices("av_ownership").sort("key"))

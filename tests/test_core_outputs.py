@@ -15,6 +15,7 @@ from choicegraph.cli import main as cli
 from choicegraph.core import blocks
 from choicegraph.core.graph import describe
 from choicegraph.core.outputs import parse_tables
+from choicegraph.core.phases import BLOCKS
 from choicegraph.core.project_decl import ProjectDecl
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
@@ -180,7 +181,7 @@ def test_a_run_in_blocks_writes_the_tables_a_run_of_one_process_writes(tmp_path)
     one = whole_run(proj, tmp_path / "one")
     plan = plan_of(proj)
     assert not plan.problems, plan.problems
-    assert plan.steps[-1].phase == blocks.BLOCKS and "the combine phase puts them together" in plan.steps[-1].why
+    assert plan.steps[-1].phase == BLOCKS and "the combine phase puts them together" in plan.steps[-1].why
     blocks.run(proj, None, plan, 3, 2, out=tmp_path / "many", quiet=True)
     assert not (tmp_path / "many" / "blocks").exists()
     for name in ("final_households", "tours", "persons", "zones"):

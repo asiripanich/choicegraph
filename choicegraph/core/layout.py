@@ -97,3 +97,22 @@ class Layout:
         for found in sorted(folder.glob("*/*.*")) if folder.exists() else ():
             if found.suffix in TABLE_SUFFIXES:
                 yield found
+
+
+def block_folder(base: str | Path, rank: int) -> Path:
+    return Path(base) / "blocks" / str(rank)
+
+
+def shared_folders(base: str | Path, processes: int, name: str = "shared") -> list[Path]:
+    """The saves of the shared phase: `name`/ for one process, `name`/<rank>/ for each of several (each a keyed share of the
+    households, saved as a checkpoint). A loop's pass saves its shared phase as passes/<k>/shared_steps."""
+    where = Path(base) / name
+    return [where] if processes == 1 else [where / str(r) for r in range(processes)]
+
+
+def block_source(source: str | list[str], rank: int, blocks: int) -> Path:
+    """The save of the shared phase that block `rank` of `blocks` loads its households from: `source` is one folder, or the
+    folders of the processes of the shared phase (which divide the blocks, so block b is inside process b // (blocks / N))."""
+    if isinstance(source, list):
+        return Path(source[rank // (blocks // len(source))])
+    return Path(source)
