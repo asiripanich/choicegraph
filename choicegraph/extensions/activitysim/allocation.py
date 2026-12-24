@@ -44,11 +44,10 @@ def allocation(step, model, compiled):
     if names != cars + [_OTHER]:
         raise SpecError(f"{where}: the alternatives must be {cars + [_OTHER]}, in that order")
 
-    if not step.table(model.choosers).height:
+    tours = step.table(model.choosers, small=True)
+    if not tours.height:
         return None
-    decl = step.project.declarations
-    key = decl.entities[model.choosers].key
-    types = _vehicle_types(step, len(cars), opts["keep"])
+    homes, vehicles = _homes(step, model, tours), _vehicles(step, len(cars), opts["keep"])
     levels = list(opts["levels"])
     # each chunk of tours is prepared once and bound once for each level, which is set in the column the spec's
     # prepare: block names (as a placeholder, which the level replaces)
@@ -85,7 +84,7 @@ def allocation(step, model, compiled):
             labels=names,
             margin=margin,
         )
-        _write(step, model, key, ids, chosen, types, f"{opts['prefix']}_{suffix}", len(cars), opts["keep"])
+        _write(step, model, homes, vehicles, ids, chosen, f"{opts['prefix']}_{suffix}", len(cars), opts["keep"])
     return None
 
 
@@ -109,56 +108,45 @@ def reads(model, options) -> list[str]:
 KIND = Kind(run=allocation, writes=writes, reads=reads, meets=never)
 
 
-def _vehicle_types(step, n: int, keep=()) -> pl.DataFrame:
-    """household, then veh_num1..veh_numN: the type of each of its vehicles, by number, and
-    veh_num1_<column>..: their kept columns."""
-    v = step.table("vehicles").select(
-        pl.col("household").cast(pl.Int64),
-        "vehicle_num",
-        pl.concat_str(
-            [pl.col("body_type"), pl.col("age").cast(pl.Int64).cast(pl.String), pl.col("fuel_type")], separator="_"
-        ).alias("type"),
-        *keep,
+def _homes(step, model, tours: pl.DataFrame) -> pl.DataFrame:
+    """The tours' key and household (their person's)."""
+    entities = step.project.declarations.entities
+    persons = step.table("persons", small=True).select(
+        pl.col(entities["persons"].key).cast(pl.Int64).alias("person"), pl.col("household").cast(pl.Int64)
     )
-    wide = pl.DataFrame({"household": v["household"].unique().sort()})
-    for k in range(1, n + 1):
-        wide = wide.join(
-            v.filter(pl.col("vehicle_num") == k).select(
-                "household",
-                pl.col("type").alias(f"veh_num{k}"),
-                *(pl.col(c).alias(f"veh_num{k}_{c}") for c in keep),
-            ),
-            on="household",
-            how="left",
+    tours = tours.select(pl.col(entities[model.choosers].key, "person").cast(pl.Int64))
+    return tours.join(persons, on="person", how="left").drop("person")
+
+
+def _vehicles(step, n: int, keep=()) -> pl.DataFrame:
+    """household, vehicle_num (1 to n), then the type of the vehicle and its kept columns."""
+    return (
+        step.table("vehicles")
+        .select(
+            pl.col("household", "vehicle_num").cast(pl.Int64),
+            pl.concat_str(
+                [pl.col("body_type"), pl.col("age").cast(pl.Int64).cast(pl.String), pl.col("fuel_type")], separator="_"
+            ).alias("type"),
+            *keep,
         )
-    return wide
+        .filter(pl.col("vehicle_num").is_between(1, n))
+    )
 
 
-def _write(step, model, key, ids, chosen, types, column, n, keep=()) -> None:
-    persons = step.table("persons").select(
-        pl.col("person_id").cast(pl.Int64).alias("person"), pl.col("household").cast(pl.Int64)
-    )
-    tours = (
-        step.table(model.choosers)
-        .select(pl.col(key).cast(pl.Int64), pl.col("person").cast(pl.Int64))
-        .join(persons, on="person", how="left")
-    )
+def _write(step, model, homes, vehicles, ids, chosen, column: str, n: int, keep=()) -> None:
+    """Give the tours `ids` the type and the kept columns of the vehicle each chose: 0 to n - 1 is the household's
+    vehicle of the next number, n one from outside the household."""
+    entity = step.project.declarations.entities[model.choosers]
     picked = (
-        pl.DataFrame({key: ids, "_alt": chosen}).join(tours, on=key, how="left").join(types, on="household", how="left")
+        pl.DataFrame({entity.key: ids, "vehicle_num": chosen + 1})
+        .join(homes, on=entity.key, how="left")
+        .join(vehicles, on=["household", "vehicle_num"], how="left")
     )
-
-    def of_chosen(none: pl.Expr, suffix: str = "") -> pl.Expr:
-        value = none
-        for k in range(n, 0, -1):
-            value = pl.when(pl.col("_alt") == k - 1).then(pl.col(f"veh_num{k}{suffix}")).otherwise(value)
-        return value
-
-    values = {column: of_chosen(pl.lit(_OTHER, dtype=pl.String))}
-    values |= {f"{column}_{c}": of_chosen(pl.lit(None), f"_{c}") for c in keep}
-    declared = step.project.declarations.entities[model.choosers].attrs
-    stored = [c for c in values if c in declared]
-    out = picked.select(key, **values)
+    values = {column: pl.when(pl.col("vehicle_num") > n).then(pl.lit(_OTHER)).otherwise("type")}
+    values |= {f"{column}_{c}": pl.col(c) for c in keep}
+    stored = [c for c in values if c in entity.attrs]
+    out = picked.select(entity.key, **values)
     if stored:
-        step.world.update(model.choosers, out.select(key, *stored))
+        step.world.update(model.choosers, out.select(entity.key, *stored))
     if len(stored) < len(values):
         step.attach(model.choosers, out.drop(stored))
