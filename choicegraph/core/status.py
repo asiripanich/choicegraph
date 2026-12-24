@@ -72,6 +72,9 @@ class _Light:
 
         return Project._compiled(self, step)
 
+    def _note(self, step):
+        """It runs no step, so it keeps no note of one."""
+
 
 def status(
     run: str | Path, project: str | Path | None = None, flow: str | None = None, scenario: str | None = None
@@ -128,12 +131,12 @@ def status(
             if moved:  # a formula of a table reads it, so any step may
                 own[sid] = f"constant changed: {moved}"
                 continue
-            have = {resume._shown(light, p): resume._digest(p) for p in step.files(light) if p.exists()}
-            diff = _diff(reads[key], have)
+            made = resume.made_of(light, step)
+            diff = _diff(reads[key], made.reads)
             if not diff and key in kept.get("steps", {}):
-                moved_now = resume.constants_changed(kept["steps"][key], step.constants(light))
+                moved_now = resume.constants_changed(kept["steps"][key], made.constants)
                 diff = f"constant changed: {moved_now}" if moved_now else ""
-            if not diff and settings.get(key, now_told := step.settings()) != now_told:
+            if not diff and settings.get(key, made.settings) != made.settings:
                 diff = "settings changed"
             if diff:
                 own[sid] = diff

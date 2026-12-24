@@ -71,6 +71,20 @@ def test_the_checkpoint_is_left_as_it_was_and_can_be_resumed_again(city, tmp_pat
     assert_same(one, two)
 
 
+def test_a_checkpoint_saved_after_an_edit_holds_what_its_steps_read_before_it(city, tmp_path):
+    cg = choicegraph.open(city, options={"households": 40}).run_until("accessibility")
+    spec = city / "packages" / "travel" / "models" / "tour_mode.yaml"
+    text = spec.read_text()
+    spec.write_text(text + "\n# edited\n")
+    cg.save(tmp_path / "ck")
+    with pytest.raises(SpecError, match="tour_mode.yaml changed, read by travel.tour_mode"):
+        choicegraph.resume(tmp_path / "ck")
+    spec.write_text(text)
+    done = choicegraph.resume(tmp_path / "ck", into=tmp_path / "rest").finish()
+    done.save(tmp_path / "rest")
+    assert status(tmp_path / "rest", city).stale == []  # the steps before the checkpoint and those after it
+
+
 def test_a_resume_can_be_saved_as_a_finished_run(city, tmp_path):
     choicegraph.open(city, options={"households": 40}).run_until("tour_mode", save=tmp_path / "ck")
     done = choicegraph.resume(tmp_path / "ck", into=tmp_path / "done").finish()

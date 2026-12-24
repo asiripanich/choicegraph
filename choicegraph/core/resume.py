@@ -7,6 +7,9 @@ the project would make. So a checkpoint records, for each step it holds the resu
 the files that step read, and a resume refuses a change to one, naming the file and the step.
 Steps still to run are free to change: editing downstream specs and carrying on is the use of it.
 
+A step's files are hashed as the step runs (`note`), not when the run is saved: a file edited in between is not what the
+saved results are made of.
+
 Recorded for every step that package.yaml lists by name: models/<step>.yaml. For a model step: its spec, every spec that
 one names (its logsums, its sample, the models of its members) and the files they name (coefficients, a table of
 probabilities or of alternatives), and the Python modules it names (prepare: python, then:). For a python step: its
@@ -33,7 +36,7 @@ import hashlib
 from collections.abc import Collection
 from dataclasses import asdict
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, NamedTuple
 
 from ..spec import CONSTANT_PREFIX, SpecError
 from . import expr as cexpr
@@ -128,40 +131,68 @@ def files_changed(saved: dict[str, str], now: dict[str, str]) -> tuple[str, str]
     return (new[0], NEW) if new else ("", "")
 
 
-def _steps_run(project: Project) -> list[tuple[str, StepDecl]]:
-    """(package, step) for every step the project has run before its stop, each once.
+class Made(NamedTuple):
+    """What a step is made of, by hash."""
+
+    reads: dict[str, str]  # its files
+    settings: str
+    constants: dict[str, str]
+
+
+def made_of(project: Project, step: StepDecl) -> Made:
+    """What the step is made of as its files are now."""
+    reads = {_shown(project, p): _digest(p) for p in step.files(project) if p.exists()}
+    return Made(reads, step.settings(), step.constants(project))
+
+
+def note(project: Project, step: StepDecl) -> None:
+    """Keep what the step is made of when it first runs, for every save after it (`record`)."""
+    key = f"{step.package}.{step.label}"
+    if key in project._made:
+        return
+    made = made_of(project, step)
+    for before in project._made.values():  # a package keeps the Python file it read first (PackageDecl.module)
+        made.reads.update({f: was for f, was in before.reads.items() if f in made.reads and f.endswith(".py")})
+    project._made[key] = made
+
+
+def noted(saved: dict) -> dict[str, Made]:
+    """What `note` kept of the steps of a saved run."""
+    settings, constants = saved.get("settings", {}), saved.get("constants", {}).get("steps", {})
+    return {k: Made(files, settings.get(k, ""), constants.get(k, {})) for k, files in saved.get("reads", {}).items()}
+
+
+def declared_files(project: Project) -> dict[str, str]:
+    """Each package's entities.yaml files, {file: hash}."""
+    files = [Path(f) for pkg in project.declarations.packages.values() for f in pkg.entity_files()]
+    return {_shown(project, f.resolve()): _digest(f) for f in files}
+
+
+def _steps_run(project: Project) -> list[str]:
+    """Every step the project has run before its stop, as "<package>.<label>".
     A project that is not stopped (a finished run) has run every step of the packages it ran."""
-    state = project._upto
-    plan = project.plan
     packages = project.declarations.packages
-    if state is None:
-        return [(name, packages[name].steps[i]) for name, i in plan.steps if name in project._ran]
-    seen: dict[tuple[str, str], tuple[str, StepDecl]] = {}
-    for name, i in plan.steps[: state[0]]:
-        step = packages[name].steps[i]
-        seen.setdefault((name, step.label), (name, step))
-    return list(seen.values())
+    if project._upto is None:
+        steps = [(name, i) for name, i in project.plan.steps if name in project._ran]
+    else:
+        steps = project.plan.steps[: project._upto[0]]
+    return [f"{name}.{packages[name].steps[i].label}" for name, i in steps]
 
 
 def record(project: Project) -> dict:
     """What a checkpoint keeps of the files its steps read (see the module's note)."""
-    reads, read_constants, settings = {}, {}, {}
-    for name, step in _steps_run(project):
-        reads[f"{name}.{step.label}"] = {_shown(project, p): _digest(p) for p in step.files(project) if p.exists()}
-        read_constants[f"{name}.{step.label}"] = step.constants(project)
-        settings[f"{name}.{step.label}"] = step.settings()
-    declared = {}
-    for name in project.declarations.packages:
-        for path in project.declarations.packages[name].entity_files():
-            declared[_shown(project, Path(path).resolve())] = _digest(Path(path))
     if project._upto is None and not any(name in project._ran for name in project.plan.packages):
         return {}  # nothing has run
+    made = {key: project._made[key] for key in _steps_run(project) if key in project._made}
     return {
-        "reads": reads,
-        "settings": settings,
+        "reads": {key: m.reads for key, m in made.items()},
+        "settings": {key: m.settings for key, m in made.items()},
         "project": project.settings,
-        "declared": declared,
-        "constants": {"steps": read_constants, "declared": declared_constants(project)},
+        "declared": project._declared,
+        "constants": {
+            "steps": {key: m.constants for key, m in made.items()},
+            "declared": declared_constants(project),
+        },
         "plan": runplan.saved(project.declarations, project.plan),
     }
 
@@ -212,13 +243,14 @@ def check(project: Project, saved: dict, folder: Path) -> None:
         if step is None:
             continue
         # the files are as they were, but the step may read others now: the project's own copy, or changed rows
-        shown, what = files_changed(files, {_shown(project, p): _digest(p) for p in step.files(project) if p.exists()})
+        now = made_of(project, step)
+        shown, what = files_changed(files, now.reads)
         if what:
             problems.setdefault(shown, []).append((step_key, what))
-        changed = constants_changed(constants.get(step_key, {}), step.constants(project))
+        changed = constants_changed(constants.get(step_key, {}), now.constants)
         if changed:
             problems.setdefault(f"constants.yaml {changed}", []).append((step_key, CHANGED))
-        if not what and saved.get("settings", {}).get(step_key, now := step.settings()) != now:
+        if not what and saved.get("settings", {}).get(step_key, now.settings) != now.settings:
             problems.setdefault(f"steps: {step.label} (its settings)", []).append((step_key, CHANGED))
     scenario = project.decl.scenario.name if project.decl.scenario else None
     now_decl = type(project.decl).load(project.decl.root, project.decl.config, project.decl.flow, scenario)

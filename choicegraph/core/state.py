@@ -125,6 +125,7 @@ def read(
     upto = saved["upto"]
     project._upto = None if upto is None else (int(upto[0]), bool(upto[1]))
     project._ran = list(saved["ran"])
+    project._made = resume.noted(saved)
     keep = keep or {}
     for entity in saved["extra"]:
         if only is not None and entity not in only:

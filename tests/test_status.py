@@ -94,6 +94,28 @@ def test_a_changed_setting_of_one_step_makes_it_stale(run):
     assert stale(proj, folder)["tour_mode"] == "settings changed"
 
 
+@pytest.mark.parametrize(
+    "file, step, why",
+    [
+        ("packages/travel/models/tour_mode.yaml", "tour_mode", "spec changed: tour_mode.yaml"),
+        ("packages/travel/models/tour_mode.csv", "tour_mode", "coefficients changed: tour_mode.csv"),
+        # the module that the project read for its first step, and kept for the ones after it
+        ("packages/travel/steps.py", "make_tours", "code changed: steps.py"),
+        ("packages/travel/steps.py", "accessibility", "code changed: steps.py"),
+        ("packages/travel/entities.yaml", "accessibility", "declarations changed: entities.yaml"),
+    ],
+)
+def test_an_edit_made_while_the_run_goes_makes_the_step_that_ran_before_it_stale(tmp_path, file, step, why):
+    proj = copy_city(tmp_path / "city")
+    cg = choicegraph.open(proj, options={"households": 30})
+    cg.run_until("accessibility")
+    edited = proj / file
+    text = edited.read_text()
+    edited.write_text(text.replace("-1.5", "-1.6", 1) if file.endswith(".csv") else text + "\n# edited\n")
+    cg.finish().save(tmp_path / "run")
+    assert stale(proj, tmp_path / "run")[step] == why
+
+
 def test_a_run_of_another_version_says_so_and_is_not_stale_for_it(run, capsys):
     proj, folder = run
     meta = json.loads((folder / "run.json").read_text())

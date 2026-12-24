@@ -215,6 +215,8 @@ class Project:
         self._saved_run: Path | None = None  # the folder of the saved run a project was loaded from
         self._extra: dict[str, pl.DataFrame] = {}  # entity -> columns python steps attached
         self._ran: list[str] = []  # the packages run so far, for the summaries
+        self._made: dict[str, saved_resume.Made] = {}  # step -> what it was made of when it ran (core.resume)
+        self._declared = saved_resume.declared_files(self)
         self._timetables: dict[tuple, Timetable] = {}  # (owner entity, alternatives) -> windows (sequence models)
         self._chains: dict[tuple, Chain] = {}  # (choosers, previous_by, alternatives) -> last choice per chain
         self.results: dict[str, ChoiceSummary] = {}
@@ -443,7 +445,12 @@ class Project:
                 _overlay_coefficients(m, pkg, step.target)
                 overlay_constants(m, self.decl.constants)
                 self._models[key] = (m, compile_any(m, _logsum_models(m, pkg, self.decl.constants)))
+            self._note(step)  # this is the model that runs, whenever its step does
         return self._models[key]
+
+    def _note(self, step: StepDecl) -> None:
+        """Keep what the step is made of, for the runs saved from here on to record."""
+        saved_resume.note(self, step)
 
     def _specs(self):
         """(spec file, spec) of every model step, loaded but not compiled."""
@@ -746,6 +753,8 @@ class Project:
         return result
 
     def _run_step(self, pkg: PackageDecl, step: StepDecl, mode: str) -> ChoiceResult | None:
+        if not isinstance(step, ModelStep):  # _compiled notes a model
+            self._note(step)
         return step.run(StepContext(self, pkg, step, mode))
 
     def _explain_stop(self, exc: NoAlternative, reason: str | None = None) -> NoAlternative:
@@ -1120,6 +1129,7 @@ class Project:
         """A python step that changes nothing in the world, run on its own: what a run in blocks puts off until
         every block has finished (core.blocks)."""
         assert isinstance(step, PythonStep)
+        self._note(step)
         step.call(replace(StepContext(self, pkg, step, mode), contract=self._contract(step)))
 
     # ---------------------------------------------------------------- storage
