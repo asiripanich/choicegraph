@@ -133,11 +133,19 @@ def make_tours(step):
 | `step.new_keys(name, parents)` | keys for new rows made from parent rows, one per parent key |
 | `step.world.new_keys(name, n)` | the next unused keys, for new rows with no parent |
 | `step.draw(name, keys)` | keyed random numbers, one per key |
+| `step.attach(name, table)` | add columns to the entity for the rest of the run, matched by its key; the world does not store them |
 | `step.publish(measure, table)` | publish a measure for other packages |
+| `step.timetable(owner, alternatives)` | the time windows that scheduling models fill, such as those of `persons` over `tdd_alts`: a step that adds or moves scheduled tours marks them there |
 | `step.log` | the choice log |
 | `step.key(name)` | the name of a table's key column |
 | `step.declarations` | the tables, links and constants the project declares: `step.declarations.entities["tours"].attrs` |
 | `step.outputs` | the folder for files the step writes: `outputs/<package>/` in the run's folder |
+| `step.options` | the step's settings (see [Options](#options)) |
+| `step.file(name)` | the path of a file that a setting names, from the folder of the step's own file; `None` when the package has none |
+| `step.skims` | the skims named under `skims:`: `step.skims.lookup("DIST", origins, destinations, "MD")` reads one between pairs of zones |
+| `step.write_skims()` | a new [skim version](../skims.md#skim-versions), which the steps after this one read |
+| `step.matrices(name)` | the trip matrices an `od_matrices` step summed (see [loops](loops.md)) |
+| `step.loop`, `step.report(...)` | the name of the [loop](loops.md) the step runs in (`None` outside one), and numbers for the iteration's row of `log.loops` |
 
 ### Keys of new rows
 

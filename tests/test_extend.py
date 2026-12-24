@@ -1,12 +1,15 @@
 """`choicegraph.extend` is the one module an extension imports: the shipped ones and the example keep to it."""
 
 import ast
+import re
+from dataclasses import fields
 from pathlib import Path
 
 import numpy as np
 import pytest
 
 from choicegraph import extend
+from choicegraph.core.steps.step_context import StepContext
 
 ROOT = Path(__file__).resolve().parents[1]
 OWN = "choicegraph.extensions"
@@ -75,3 +78,19 @@ def test_positions_are_the_rows_of_the_keys_and_an_unknown_key_stops():
     for keys, unknown in (([10, 30], 20), ([10, 30], 40), ([], 1)):  # between two keys, after the last, no keys
         with pytest.raises(extend.DataError, match=f"1 keys have no row, e.g. .{unknown}"):
             extend.positions(keys, [unknown])
+
+
+def test_the_docs_name_every_field_of_a_kind_and_a_step():
+    """The tables of develop/extensions.md have a row for each field of Kind and ExtensionStep, and no other."""
+    page = (ROOT / "docs" / "develop" / "extensions.md").read_text()
+    for cls, heading in ((extend.Kind, "## A kind: "), (extend.ExtensionStep, "## A step: ")):
+        section = page.partition(heading)[2].partition("\n## ")[0]
+        assert sorted(re.findall(r"^\| `(\w+)", section, re.M)) == sorted(f.name for f in fields(cls))
+
+
+def test_the_docs_name_everything_a_step_may_call():
+    pages = [ROOT / "docs" / page for page in ("models/steps.md", "develop/extensions.md", "develop/index.md")]
+    named = set(re.findall(r"\bstep\.(\w+)", "\n".join(page.read_text() for page in pages)))
+    inside = {"package", "step", "contract", "whole", "stream", "mode"}  # what choicegraph sets up, not calls to make
+    has = {n for n in [*dir(StepContext), *(f.name for f in fields(StepContext))] if not n.startswith("_")}
+    assert has - inside <= named

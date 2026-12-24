@@ -65,6 +65,9 @@ A hook that raises, or returns the wrong shape, is an error naming the kind. The
   same households choose the same way in one piece and in blocks.
 - **Keep derived columns true.** A kind that sets a column of rows it holds and writes them only at the end passes the
   rows through `step.rederive(table, columns, changed, where)`, which works out again the derived columns that read it.
+- **Store what comes with the choice** (a logsum) with `step.keep_columns(model, keys, values)`, and put the rounds of
+  shadow prices in the run log with `step.record_shadow(model, method, rounds)`. Inside a loop
+  `step.iteration_before(model)` is what the model chose in the pass before, or `None`, for prices to start from.
 - **Say what meets.** A kind that adds up over all households (`step.team.sum`, a share, capacity) gives a `meets` that returns the reason. Leaving `meets` out is an error, because a run in blocks would choose wrongly.
 - **Refuse a bad setting in `options`**, with a `SpecError` that starts at the setting (`target: is a share from 0 to 1, not
   10`): lint reports it, and a run stops with it before the step does anything. choicegraph puts the model and the kind in front.
@@ -85,6 +88,8 @@ road assignment. It runs as a Python step:
 | `description` | one line for lint and the graph |
 | `join` | for a step that writes files (to `step.outputs`) for the households it runs on: a run in blocks runs the step in every block and calls `join(options, saves, folder, partitioned, package)` in the combine phase to make the blocks' files the run's |
 | `check(options, decl, known)` | what lint reports about the names in the settings; `known(table)` is the columns the table has |
+| `skims(options)` | what it lists under `skims:`, the skims it reads through `step.skims` |
+| `rest` | the name of the setting that the file's other keys make up, for a step whose settings are mostly one list: `write_tables.yaml` is its `tables` |
 
 ```{literalinclude} ../../choicegraph/extensions/aequilibrae/steps.py
 :caption: choicegraph/extensions/aequilibrae/steps.py
@@ -92,9 +97,9 @@ road assignment. It runs as a Python step:
 ```
 
 A project lists it by name, `assign` in a package called `aequilibrae`, with its settings under `with:` in
-`models/assign.yaml`; in a package of another name the file says `use: aequilibrae.assign` too. A step whose settings are
-mostly one list can name it in `rest`: the file's other keys are then that setting, as `write_tables.yaml` is its
-`tables`. The step takes `with:` and `description:` and nothing else: what it reads and writes comes from `reads(options)` and `writes(options)`.
+`models/assign.yaml`; in a package of another name the file says `use: aequilibrae.assign` too. The step takes `with:` and
+`description:` and nothing else: what it reads and writes comes from `reads(options)`, `writes(options)` and
+`skims(options)`.
 
 ## A spec type: `SPEC_TYPES`
 
