@@ -254,6 +254,18 @@ def test_several_scenarios_run_each_in_a_process(loop, capsys, monkeypatch):
     assert main(["run", str(loop), "--scenario", "dear,dear"]) == 2 and ran == []
 
 
+def test_no_run_is_set_aside_when_the_folder_of_one_of_several_is_refused(loop, capsys, monkeypatch):
+    monkeypatch.setattr(side_by_side, "start", lambda argv, console: pytest.fail("a run started"))
+    runs = loop / "runs"
+    for name in ("dear", "cheap"):
+        (runs / name).mkdir(parents=True)
+    (runs / "dear" / "run.json").write_text('{"status": "finished"}')
+    (runs / "cheap" / "notes.txt").write_text("no run")
+    assert main(["run", str(loop), "--scenario", "dear,cheap", "--seeds", "2", "-q", "--no-compile"]) == 2
+    assert "cheap already holds files that are not a saved run" in capsys.readouterr().err
+    assert sorted(p.name for p in runs.iterdir()) == ["cheap", "dear"] and (runs / "dear" / "run.json").exists()
+
+
 @pytest.mark.slow
 def test_several_scenarios_and_a_warm_start_in_blocks(loop):
     assert main(["run", str(loop), *OPT]) == 0

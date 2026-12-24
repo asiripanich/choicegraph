@@ -434,7 +434,7 @@ def prepare(folder: str | Path, *, protect: tuple[Path, ...] = ()) -> Replaced |
     meta = _replaceable(folder, protect)
     if meta is None:
         return None
-    kept = folder.with_name(folder.name + BEFORE)
+    kept = _beside(folder)
     before = _replaceable(kept, protect)
     finished = _finished(meta)
     if before is not None and _finished(before) and not finished:
@@ -451,6 +451,19 @@ def prepare(folder: str | Path, *, protect: tuple[Path, ...] = ()) -> Replaced |
         state = f"{len(meta['seeds'])} seeds, {state}"
     note = f"replacing the run in {folder}" + (f" from {when}" if when else "") + f" ({state})"
     return Replaced(folder, kept, note, finished)
+
+
+def prepare_each(folders: list[Path]) -> list[Replaced | None]:
+    """`prepare` for each of several runs that go together: when one is refused, none is set aside."""
+    for folder in folders:
+        if _replaceable(folder, ()) is not None:
+            _replaceable(_beside(folder), ())
+    return [prepare(folder) for folder in folders]
+
+
+def _beside(folder: Path) -> Path:
+    """Where the run in `folder` is set aside."""
+    return folder.with_name(folder.name + BEFORE)
 
 
 def _finished(meta: dict) -> bool:

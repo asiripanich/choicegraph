@@ -163,9 +163,8 @@ def _set_aside(args, several: list[_Scenario]) -> None:
         ).problems
         if problems:
             raise NotRun("lint found problems, so nothing was run:", problems)
-    for s in several:
-        s.replaced = runs.prepare(s.folder)
-    for s in several:
+    for s, replaced in zip(several, runs.prepare_each([s.folder for s in several])):
+        s.replaced = replaced
         if s.replaced is not None:
             print(s.replaced.note, flush=True)
 
