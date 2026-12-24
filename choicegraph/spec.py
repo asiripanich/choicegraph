@@ -48,10 +48,10 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any, Protocol, cast
 
 from ._near import near
-from .errors import SpecError as SpecError
+from .errors import SpecError
 from .expressions import function_names
 
 if TYPE_CHECKING:
@@ -194,6 +194,11 @@ class Expr:
     source: str
     tree: ast.AST
 
+    @classmethod
+    def of(cls, tree: ast.AST) -> Expr:
+        """The expression of a tree, whose source is the tree written out."""
+        return cls(unparse(tree), tree)
+
     @functools.cached_property  # was recomputed per call (slow on big specs)
     def refs(self) -> frozenset[Ref]:
         return frozenset(_refs(self.tree))
@@ -236,8 +241,7 @@ class Alternative:
         tree: ast.AST = trees[0] if trees else ast.Constant(0.0)
         for extra in trees[1:]:
             tree = ast.BinOp(cast(ast.expr, tree), ast.Add(), cast(ast.expr, extra))
-        _fix_locations(tree)
-        return Expr(_unparse(tree), tree)
+        return Expr.of(tree)
 
 
 @dataclass(frozen=True)
@@ -448,7 +452,7 @@ class ChoiceModel:
         """attributes: as written out per alternative, {name: {alternative: expression}}; an alternative with no
         entry reads the attribute as 0. Made when first read, as only `choicegraph spec show` reads it."""
         return {
-            name: {alt: "0" if tree is None else _unparse(tree) for alt, tree in trees.items()}
+            name: {alt: "0" if tree is None else unparse(tree) for alt, tree in trees.items()}
             for name, trees in self.attribute_trees.items()
         }
 
@@ -912,8 +916,7 @@ def _parse_nests(raw, alts: list[str], sets: dict, where: str, effective: dict) 
     nests = []
     for name, ms in members.items():
         scale = ast.Subscript(ast.Attribute(ast.Name(PARAM, ast.Load()), SCALE, ast.Load()), ast.Constant(name))
-        _fix_locations(scale)
-        key = _coef_key(scale)
+        key = f"{SCALE}[{name}]"
         effective.setdefault(key, Expr(key, scale))
         nests.append(Nest(name, key, tuple(ms)))
     return nests
@@ -953,7 +956,7 @@ def _parse_keys(raw, attributes: set[str], where: str) -> dict[str, Key]:
     return out
 
 
-def _parse_shadow_price(raw, where: str, locals_, used: set[str], keys: dict[str, Key]) -> ShadowPrice | None:
+def _parse_shadow_price(raw, where: str, names: _View, keys: dict[str, Key]) -> ShadowPrice | None:
     if raw is None:
         return None
     if not isinstance(raw, dict) or "supply" not in raw:
@@ -966,14 +969,13 @@ def _parse_shadow_price(raw, where: str, locals_, used: set[str], keys: dict[str
     from .core.capacity import check_balance
 
     balance = check_balance(raw.get("balance", "match"), f"{where}.shadow_pricing")
-    tree = _parse_expr(raw["supply"], f"{where}.shadow_pricing.supply", locals_, None, used, keys=keys)
-    if not any(r.ns == "dest" for r in _refs(tree)):
+    supply = Expr.of(parse_expr(raw["supply"], f"{where}.shadow_pricing.supply", names, keys=keys))
+    if not any(r.ns == "dest" for r in supply.refs):
         raise SpecError(f"{where}.shadow_pricing.supply must read the zone's columns (dest.<name>), e.g. dest.jobs")
-    if any(r.ns in SKIM_NS or r.ns in ("orig", "logsum", "alt") for r in _refs(tree)):
+    if any(r.ns in SKIM_NS or r.ns in ("orig", "logsum", "alt") for r in supply.refs):
         raise SpecError(
             f"{where}.shadow_pricing.supply may read only the zone (dest.) and the chooser's segment, not skims or logsums"
         )
-    supply = Expr(_unparse(tree), tree)
     segment = None
     if raw.get("segment"):
         segment = _parse_ref(raw["segment"], f"{where}.shadow_pricing.segment")
@@ -1040,7 +1042,6 @@ def _parse_spec(raw: dict) -> ChoiceModel:
 
     attributes = _Attributes(raw, alts, sets, where)
     attributes.check_all()
-    used: set[str] = set()  # attributes the utilities, availability and filter read
     shared_names = attributes.view(None)  # filter and shadow_pricing: the same for every alternative
     keys = _parse_keys(raw.get("keys"), attributes.names, where)
 
@@ -1053,17 +1054,14 @@ def _parse_spec(raw: dict) -> ChoiceModel:
     made = _UTILITIES.get(same)
     if made is not None:
         _UTILITIES.move_to_end(same)
-        alternatives, made_effective, made_used, made_skims = made
-        effective = dict(made_effective)
-        used |= made_used
-        attributes.skims_read |= made_skims
     else:
-        alternatives, effective, made_skims = _parse_utilities(
-            raw, where, alts, written, availability, attributes, keys, by_name, used
-        )
-        _UTILITIES[same] = (alternatives, dict(effective), set(used), made_skims)
+        made = _parse_utilities(where, alts, written, availability, attributes, keys, by_name)
+        _UTILITIES[same] = made
         while len(_UTILITIES) > _UTILITIES_KEPT:
             _UTILITIES.popitem(last=False)
+    alternatives, effective, used, skims_read = made
+    effective = dict(effective)  # the nests' scales join these
+    attributes.skims_read |= skims_read
 
     nests = _parse_nests(raw.get("nests"), alts, sets, where, effective)
 
@@ -1075,8 +1073,7 @@ def _parse_spec(raw: dict) -> ChoiceModel:
 
     filt = None
     if raw.get("filter"):
-        f_tree = _parse_expr(raw["filter"], f"{where}.filter", shared_names, None, used)
-        filt = Expr(_unparse(f_tree), f_tree)
+        filt = Expr.of(parse_expr(raw["filter"], f"{where}.filter", shared_names))
 
     od = {}
     for key, value in (raw.get("od") or {}).items():
@@ -1103,7 +1100,7 @@ def _parse_spec(raw: dict) -> ChoiceModel:
     if isinstance(alt_from, dict):  # the spec builds its own alternatives table
         alt_from = alts[0]
         alt_table = build_grid(raw["alternatives_from"], alt_from, f"{where}.alternatives_from")
-    shadow_price = _parse_shadow_price(raw.get("shadow_pricing"), name, shared_names, used, keys)
+    shadow_price = _parse_shadow_price(raw.get("shadow_pricing"), name, shared_names, keys)
     prepare = _parse_prepare(raw.get("prepare"), f"{where}.prepare")
     if prepare:
         clash = sorted(attributes.names & (set(prepare.derived) | set(prepare.adds)))
@@ -1118,7 +1115,7 @@ def _parse_spec(raw: dict) -> ChoiceModel:
         od=od,
         coefficients=raw.get("coefficients"),
         effective=effective,
-        notes=attributes.notes(used),
+        notes=attributes.notes(used | shared_names.read),
         attribute_trees=attributes.by_name(),
         alternatives_from=alt_from,  # destination and other table-based models
         shadow_pricing=shadow_price,
@@ -1142,11 +1139,12 @@ _UTILITIES: OrderedDict[str, tuple] = OrderedDict()  # a spec's content -> what 
 _UTILITIES_KEPT = 8
 
 
-def _parse_utilities(raw, where, alts, written, availability, attributes, keys, by_name, used):
+def _parse_utilities(where, alts, written, availability, attributes, keys, by_name):
     """Each alternative's utility and availability: (the alternatives, their effective coefficients, the
-    skim_sets they read). Adds the attributes they read to used."""
+    attributes and the skim_sets they read)."""
     skims_before = set(attributes.skims_read)
     effective: dict[str, Expr] = {}
+    used: set[str] = set()
     alternatives = []
     for alt in alts:
         w = f"{where}.{alt}"
@@ -1154,18 +1152,19 @@ def _parse_utilities(raw, where, alts, written, availability, attributes, keys, 
         items = []
         for i, t in enumerate(written):
             item_where = f"{where}.utilities[{i}]" + (f" @ {alt}" if by_name else "")
-            item = _parse_expr(t, item_where, names, (ALT, alt) if by_name else None, used, terms=True, keys=keys)
-            tree = None if _is_zero(item) else item  # 0: an attribute the alternative lacks
-            items.append((tree, _terms(tree, effective, alt if by_name else None)))
+            item = parse_expr(t, item_where, names, (ALT, alt) if by_name else None, terms=True, keys=keys)
+            tree = None if is_zero(item) else item  # 0: an attribute the alternative lacks
+            items.append((tree, terms_of(tree, effective, alt if by_name else None)))
         avail = None
         if alt in availability:
             a_src, a_var = availability[alt]
-            a_tree = _parse_expr(a_src, f"{w}.available", names, (a_var, alt) if a_var else None, used)
-            if any(not is_constant_name(n) for n in _param_names(a_tree)):
+            a_tree = parse_expr(a_src, f"{w}.available", names, (a_var, alt) if a_var else None)
+            if reads_coefficients(a_tree):
                 raise SpecError(f"{w}.available: availability conditions are data only (constants, c.name, are data)")
-            avail = Expr(_unparse(a_tree), a_tree)
+            avail = Expr.of(a_tree)
         alternatives.append(_alternative(alt, items, avail))
-    return tuple(alternatives), effective, attributes.skims_read - skims_before
+        used |= names.read
+    return tuple(alternatives), effective, used, attributes.skims_read - skims_before
 
 
 @dataclass(frozen=True)
@@ -1275,16 +1274,16 @@ class _Attributes:
                 self.active.pop()
                 self.memo[alt, name] = seen[key]
                 return seen[key]
-        reads = set()
         names = self.view(alt)
         loop = (d.var, cast(str, alt)) if d.var else None
-        tree: ast.AST | None = _parse_expr(d.source, d.where, names, loop, reads)
+        tree: ast.AST | None = parse_expr(d.source, d.where, names, loop)
         self.active.pop()
         assert tree is not None
-        if any(not is_constant_name(n) for n in _param_names(tree)):  # a constant is a number, so it is data
+        if reads_coefficients(tree):
             raise SpecError(f"{d.where}: attributes are data only; put parameters in the utility")
+        reads = names.read
         self.reads.setdefault(name, set()).update(reads)
-        if names.dropped and _is_zero(tree):
+        if is_zero(tree) and any(self.memo[alt, n] is None for n in reads):  # 0 as the alternative lacks one of them
             tree = None
         else:
             signature = (
@@ -1336,17 +1335,25 @@ class _Attributes:
 
 
 class _View:
-    """The attributes as a mapping for one alternative, as _Expand reads it."""
+    """The attributes as one alternative's expressions read them (`Names`)."""
 
     def __init__(self, attributes: _Attributes, alt: str | None):
         self.attributes, self.alt = attributes, alt
-        self.dropped = False  # set when a name read as 0 because the alternative lacks it
+        self.read: set[str] = set()
 
-    def __contains__(self, name) -> bool:
+    def __contains__(self, name: str) -> bool:
         return name in self.attributes.names
 
     def __getitem__(self, name: str) -> ast.AST | None:
+        self.read.add(name)
         return self.attributes.value(self.alt, name)
+
+    def skim_prefix(self, leg: str, name: str) -> str:
+        legs = self.attributes.skims.get(name)
+        if legs is None:
+            return name
+        self.attributes.skims_read.add(name)
+        return legs.get(leg, name)
 
 
 def _alternative(
@@ -1363,12 +1370,13 @@ def template_alternative(
     """The one alternative of a model that chooses among the rows of a table, from its utility and availability as
     text, and its effective coefficients."""
     effective: dict[str, Expr] = {}
-    tree = _parse_expr(utility, where, {}, None, set())
+    names = _Attributes({}, [], {}, where).view(None)  # such a model has no attributes
+    tree = parse_expr(utility, where, names)
     avail = None
     if available is not None:
-        a_tree = _parse_expr(available, available_where, {}, None, set())
-        avail = Expr(_unparse(a_tree), a_tree)
-    return _alternative(name, [(tree, _terms(tree, effective, None))], avail), effective
+        a_tree = parse_expr(available, available_where, names)
+        avail = Expr.of(a_tree)
+    return _alternative(name, [(tree, terms_of(tree, effective, None))], avail), effective
 
 
 def prune(model: "ChoiceModel", blank: set[tuple[str, str]]) -> "ChoiceModel":
@@ -1381,38 +1389,45 @@ def prune(model: "ChoiceModel", blank: set[tuple[str, str]]) -> "ChoiceModel":
     for alt in model.alternatives:
         items: list[tuple[ast.AST | None, tuple[Term, ...]]] = []
         for item, terms in zip(alt.items, alt.item_terms):
-            pruned = None if item is None else _without(item, blank)
+            pruned = None if item is None else without(item, blank)
             if pruned is item:
                 for t in terms:
                     if t.coef is not None:
                         effective.setdefault(t.coef, model.effective[t.coef])
             else:
-                pruned = _drop_zeros(pruned)
-                _fix_locations(pruned)
-                pruned = None if _is_zero(pruned) else pruned
-                terms = _terms(pruned, effective, alt.name)
+                terms = terms_of(pruned, effective, alt.name)
             items.append((pruned, terms))
         alternatives.append(_alternative(alt.name, items, alt.available))
     return replace(model, alternatives=tuple(alternatives), effective=effective)
 
 
-def _without(node, blank: set[tuple[str, str]]):
+def without(tree: ast.AST, blank: set[tuple[str, str]]) -> ast.AST | None:
+    """tree without the coefficients p.name[..., alt] of every (name, alternative) in blank and what they multiply:
+    itself when it reads none of them, None when nothing is left."""
+    left = _blanked(tree, blank)
+    if left is tree:
+        return tree
+    left = _drop_zeros(left)
+    return None if is_zero(left) else left
+
+
+def _blanked(node, blank: set[tuple[str, str]]):
     """node with 0 for the blank [alt] coefficients: itself when it reads none, else a
     copy (attribute trees are shared, and hold no parameters)."""
     if getattr(node, "_local_key", None) is not None:
         return node
-    if _is_param_leaf(node):
-        if any((_param_name(node), getattr(i, "_alt", None)) in blank for i in _index_nodes(node)):
+    if is_param_leaf(node):
+        if any((_param_name(node), getattr(i, "_alt", None)) in blank for i in index_nodes(node)):
             return ast.Constant(0.0)
         return node
     changes = {}
     for field_name, value in ast.iter_fields(node):
         if isinstance(value, ast.AST):
-            new = _without(value, blank)
+            new = _blanked(value, blank)
             if new is not value:
                 changes[field_name] = new
         elif isinstance(value, list):
-            new_list = [_without(v, blank) if isinstance(v, ast.AST) else v for v in value]
+            new_list = [_blanked(v, blank) if isinstance(v, ast.AST) else v for v in value]
             if any(a is not b for a, b in zip(value, new_list)):
                 changes[field_name] = new_list
     if not changes:
@@ -1468,7 +1483,7 @@ def _check_via(model: "ChoiceModel", where: str) -> None:
         )
 
 
-def _terms(tree: ast.AST | None, effective: dict, alt: str | None) -> tuple[Term, ...]:
+def terms_of(tree: ast.AST | None, effective: dict, alt: str | None) -> tuple[Term, ...]:
     """The utility item in tree (None: it is 0) as terms, one per effective coefficient, which are added to
     effective. alt: the alternative they are for; they read `p.b[alt] * x @ alt` in explain."""
     if tree is None:
@@ -1485,10 +1500,9 @@ def _terms(tree: ast.AST | None, effective: dict, alt: str | None) -> tuple[Term
         data = parts[0]
         for extra in parts[1:]:
             data = ast.BinOp(data, ast.Add(), extra)
-        _fix_locations(data)
         shown = None if key is None else key.split(AT)[0]
         attribute = getattr(data, "_local_key", None)
-        source = _unparse(data)
+        source = unparse(data)
         bare = d_text = attribute[0] if attribute else source
         if not attribute and isinstance(data, ast.BinOp) and isinstance(data.op, (ast.Add, ast.Sub)):
             d_text = f"({d_text})"  # b * (x + 1), not b * x + 1
@@ -1731,12 +1745,24 @@ def _expand_block(block: dict, alts: list, sets: dict, where: str) -> dict:
     return out
 
 
+class Names(Protocol):
+    """The attributes an expression may read, by name."""
+
+    def __contains__(self, name: str) -> bool: ...
+
+    def __getitem__(self, name: str) -> ast.AST | None:
+        """The tree of an attribute; None: 0, as the alternative lacks it."""
+
+    def skim_prefix(self, leg: str, name: str) -> str:
+        """What od[name].X (leg: od) puts before _X."""
+
+
 class _Expand(ast.NodeTransformer):
     """Substitute loop variables and local names; rewrite od[alt].field and the other ALT_LEGS."""
 
-    def __init__(self, locals_, loop, used, terms=False, keys=None):
-        self.locals, self.loop, self.used, self.terms = locals_, loop, used, terms
-        self.keys = keys or {}
+    def __init__(self, names: Names, loop: tuple[str, str] | None, terms: bool, keys: dict[str, Key] | None):
+        self.names, self.loop, self.terms, self.keys = names, loop, terms, keys or {}
+        self.dropped = False  # whether an attribute was read as 0 because the alternative lacks it
 
     def visit_Name(self, node):
         if self.terms and node.id == ALT:
@@ -1746,13 +1772,12 @@ class _Expand(ast.NodeTransformer):
             )
         if self.loop and node.id == self.loop[0]:
             return self._constant(self.loop[1])
-        if node.id in self.locals:
-            self.used.add(node.id)
-            out = self.locals[node.id]
-            if out is None:  # an attribute this alternative does not have
-                self.locals.dropped = True
+        if node.id in self.names:
+            out = self.names[node.id]
+            if out is None:
+                self.dropped = True
                 return ast.Constant(0.0)
-            # share the local's tree (no deep copy) and tag it, so parsing stays linear
+            # share the local's tree (no deep copy) and tag it (attribute_key), so parsing stays linear
             # in spec size and the engine evaluates each local once per bind. Locals are data-only and
             # never mutated after parsing.
             out._local_key = (node.id, id(out))
@@ -1767,11 +1792,7 @@ class _Expand(ast.NodeTransformer):
             v.slice = self.visit(v.slice)
             if not (isinstance(v.slice, ast.Constant) and isinstance(v.slice.value, str | int)):
                 raise SpecError(f"{v.value.id}[...] needs a loop variable or a quoted name: {ast.unparse(node)!r}")
-            prefix = str(v.slice.value)
-            attributes = getattr(self.locals, "attributes", None)
-            if attributes is not None and prefix in attributes.skims:  # skim_sets: names another prefix
-                attributes.skims_read.add(prefix)
-                prefix = attributes.skims[prefix].get(v.value.id, prefix)
+            prefix = self.names.skim_prefix(v.value.id, str(v.slice.value))
             return ast.Attribute(ast.Name(v.value.id, ast.Load()), f"{prefix}_{node.attr}", ast.Load())
         return self.generic_visit(node)
 
@@ -1786,12 +1807,12 @@ class _Expand(ast.NodeTransformer):
             and node.value.value.id == CONSTANT
         ):
             node.value = _constant_leaf(node.value)  # c.name[...] is indexed as p.name[...] is
-        idx = _index_nodes(node)
-        if _is_param_leaf(node) and any(isinstance(i, ast.Name) and i.id in self.keys for i in idx):
+        idx = index_nodes(node)
+        if is_param_leaf(node) and any(isinstance(i, ast.Name) and i.id in self.keys for i in idx):
             idx = [_key_ref(self.keys[i.id]) if isinstance(i, ast.Name) and i.id in self.keys else i for i in idx]
             node.slice = ast.Tuple(idx, ast.Load()) if len(idx) > 1 else idx[0]
         marks = [isinstance(i, ast.Name) and i.id == ALT for i in idx]
-        if not (self.terms and _is_param_leaf(node) and any(marks)):
+        if not (self.terms and is_param_leaf(node) and any(marks)):
             return self.generic_visit(node)
         if self.loop is None:
             raise SpecError(
@@ -1842,37 +1863,41 @@ class _Expand(ast.NodeTransformer):
 def _constant_leaf(node: ast.Attribute) -> ast.Attribute:
     """c.name as the parameter leaf a model reads it by: p.<c.name>. A constant is looked up on the
     parameter path (the coefficients array of a compiled kernel), so a changed constant never
-    recompiles one; `_unparse` and the keys write it as c.name."""
-    return ast.copy_location(ast.Attribute(ast.Name(PARAM, ast.Load()), CONSTANT_PREFIX + node.attr, ast.Load()), node)
+    recompiles one; `unparse` and the keys write it as c.name."""
+    return ast.Attribute(ast.Name(PARAM, ast.Load()), CONSTANT_PREFIX + node.attr, ast.Load())
 
 
 def _key_ref(key: Key) -> ast.AST:
     return ast.Attribute(ast.Name(key.ref.ns, ast.Load()), key.ref.name, ast.Load())
 
 
-def _parse_expr(source, where, locals_, loop, used, terms: bool = False, keys=None) -> ast.AST:
-    """source as a checked tree, with loop variables and attributes put in. terms: an
-    item of utilities:, where alt only indexes a coefficient."""
+def parse_expr(
+    source: object,
+    where: str,
+    names: Names,
+    loop: tuple[str, str] | None = None,
+    terms: bool = False,
+    keys: dict[str, Key] | None = None,
+) -> ast.AST:
+    """source as a checked tree, with the attributes in names put in, and the value of the loop variable (loop: its
+    name and value). terms: an item of utilities:, where alt only indexes a coefficient. keys: what may index one."""
     text = " ".join(str(source).split())
     try:
         tree = ast.parse(text, mode="eval")
     except SyntaxError as exc:
         raise SpecError(f"{where}: cannot parse {text!r}: {exc.msg}") from None
-    if isinstance(locals_, _View):
-        locals_.dropped = False
+    expand = _Expand(names, loop, terms, keys)
     try:
-        body = _Expand(locals_, loop, used, terms, keys).visit(tree.body)
+        body = expand.visit(tree.body)
     except SpecError as exc:
         raise SpecError(f"{where}: {exc}") from None
-    if getattr(locals_, "dropped", False):
+    if expand.dropped:
         body = _drop_zeros(body)
-    nodes = _walk_own(body)
-    _fix_locations(body, nodes)
-    _check_expr(body, where, text, nodes)
+    _check_expr(body, where, text)
     return body
 
 
-def _is_zero(node) -> bool:
+def is_zero(node) -> bool:
     return isinstance(node, ast.Constant) and not isinstance(node.value, bool) and node.value == 0
 
 
@@ -1883,38 +1908,27 @@ def _drop_zeros(node):
         return node
     if isinstance(node, ast.BinOp):
         left, right = _drop_zeros(node.left), _drop_zeros(node.right)
-        if isinstance(node.op, ast.Mult) and (_is_zero(left) or _is_zero(right)):
+        if isinstance(node.op, ast.Mult) and (is_zero(left) or is_zero(right)):
             return ast.Constant(0.0)
-        if isinstance(node.op, ast.Div) and _is_zero(left):
+        if isinstance(node.op, ast.Div) and is_zero(left):
             return ast.Constant(0.0)
-        if isinstance(node.op, (ast.Add, ast.Sub)) and _is_zero(right):
+        if isinstance(node.op, (ast.Add, ast.Sub)) and is_zero(right):
             return left
-        if isinstance(node.op, ast.Add) and _is_zero(left):
+        if isinstance(node.op, ast.Add) and is_zero(left):
             return right
-        if isinstance(node.op, ast.Sub) and _is_zero(left):
+        if isinstance(node.op, ast.Sub) and is_zero(left):
             return ast.UnaryOp(ast.USub(), right)
         return ast.BinOp(left, node.op, right)
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.USub, ast.UAdd)):
         operand = _drop_zeros(node.operand)
-        return ast.Constant(0.0) if _is_zero(operand) else ast.UnaryOp(node.op, operand)
+        return ast.Constant(0.0) if is_zero(operand) else ast.UnaryOp(node.op, operand)
     return node
-
-
-def _fix_locations(body: ast.AST, nodes: list[ast.AST] | None = None) -> ast.AST:
-    """ast.fix_missing_locations without descending into shared locals (they already have them).
-    nodes: _walk_own(body), when the caller has it."""
-    for node in _walk_own(body) if nodes is None else nodes:
-        if node._attributes and not hasattr(node, "col_offset"):  # only a node made here lacks it
-            for attr in ("lineno", "col_offset", "end_lineno", "end_col_offset"):
-                if not hasattr(node, attr):
-                    setattr(node, attr, 1 if "lineno" in attr else 0)
-    return body
 
 
 _SHOWN = re.compile(r"\bp\.c\.(?=[A-Za-z_])")  # a constant is the parameter p.c.name inside; it is written c.name
 
 
-def _unparse(body: ast.AST) -> str:
+def unparse(body: ast.AST) -> str:
     """ast.unparse that prints a shared local by its name instead of expanding it."""
 
     def collapse(n):
@@ -1923,7 +1937,7 @@ def _unparse(body: ast.AST) -> str:
         if not isinstance(n, ast.AST):
             return n
         fields = {f: ([collapse(x) for x in v] if isinstance(v, list) else collapse(v)) for f, v in ast.iter_fields(n)}
-        return type(n)(**fields, **{a: getattr(n, a) for a in n._attributes if hasattr(n, a)})
+        return type(n)(**fields)
 
     shared = any(n is not body and getattr(n, "_local_key", None) is not None for n in _walk_own(body))
     # a utility of hundreds of terms is a left-nested sum as deep as it is long, and ast.unparse recurses
@@ -1986,12 +2000,11 @@ def _walk_own(body: ast.AST) -> list[ast.AST]:
     return out
 
 
-def _check_expr(body: ast.AST, where: str, text: str, nodes: list[ast.AST] | None = None) -> None:
-    """nodes: _walk_own(body), when the caller has it."""
+def _check_expr(body: ast.AST, where: str, text: str) -> None:
     allowed_names = set()
     lists = set()  # [1, 2] after in or not in
     names = []
-    for node in _walk_own(body) if nodes is None else nodes:
+    for node in _walk_own(body):
         if isinstance(node, ast.Name):
             names.append(node)
         if not isinstance(node, _ALLOWED_NODES):
@@ -2018,9 +2031,9 @@ def _check_expr(body: ast.AST, where: str, text: str, nodes: list[ast.AST] | Non
                 raise SpecError(f"{where}: {ast.unparse(node)!r} is not a data reference or parameter")
             allowed_names.add(id(node.value))
         elif isinstance(node, ast.Subscript):
-            if not _is_param_leaf(node):
+            if not is_param_leaf(node):
                 raise SpecError(f"{where}: only parameters can be indexed (p.name[...]): {ast.unparse(node)!r}")
-            for idx in _index_nodes(node):
+            for idx in index_nodes(node):
                 if isinstance(idx, ast.Name) and idx.id == ALT:
                     raise SpecError(
                         f"{where}: alt names each alternative only inside utilities: "
@@ -2048,7 +2061,7 @@ def _is_literal(node: ast.AST) -> bool:
 
 
 # ---------------------------------------------------------------- parameters
-def _is_param_leaf(node) -> bool:
+def is_param_leaf(node) -> bool:
     if isinstance(node, ast.Subscript):
         node = node.value
     return isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == PARAM
@@ -2060,18 +2073,24 @@ def _param_name(node) -> str:
     return leaf.attr
 
 
-def _index_nodes(node) -> list:
+def index_nodes(node) -> list:
     if not isinstance(node, ast.Subscript):
         return []
     s = node.slice
     return list(s.elts) if isinstance(s, ast.Tuple) else [s]
 
 
+def attribute_key(node: ast.AST) -> tuple[str, int] | None:
+    """What tells the tree of an attribute from any other, and None for a node that is none: every expression that
+    reads the attribute at an alternative holds the same tree, so its value can be computed once."""
+    return getattr(node, "_local_key", None)
+
+
 def param_read(node) -> ParamRead:
     """What a p.name or p.name[...] node reads, kept on the node: a run asks for it at every bind."""
     read = getattr(node, "_read", None)
     if read is None:
-        idx = _index_nodes(node)
+        idx = index_nodes(node)
         keys = tuple(i.value if isinstance(i, ast.Constant) else Ref(i.value.id, i.attr) for i in idx)
         by_alt = any(hasattr(i, "_alt") for i in idx)
         read = node._read = ParamRead(ast.unparse(node), _param_name(node), keys, by_alt)
@@ -2090,7 +2109,7 @@ def param_reads_in(tree: ast.AST) -> list[ParamRead]:
             if found is None:
                 found = node._reads = param_reads_in(node)  # type: ignore[attr-defined]
             out += found
-        elif _is_param_leaf(node):
+        elif is_param_leaf(node):
             out.append(param_read(node))
         else:
             stack += child_nodes(node)
@@ -2129,6 +2148,11 @@ def _ref_leaf(n):
     return None
 
 
+def reads_coefficients(tree: ast.AST) -> bool:
+    """Whether an expression reads a coefficient, so that it is not data only (a constant is data)."""
+    return any(not is_constant_name(n) for n in _param_names(tree))
+
+
 def _param_names(node) -> set[str]:
     return set(_walk_cached(node, "_param_cache", _param_leaf_name))
 
@@ -2140,7 +2164,7 @@ def _refs(node: ast.AST):
 def _has_data_outside_params(node) -> bool:
     if getattr(node, "_local_key", None) is not None:  # an attribute is data, a number or not
         return True
-    if _is_param_leaf(node):
+    if is_param_leaf(node):
         return False
     if isinstance(node, ast.Attribute):
         return True
@@ -2219,7 +2243,7 @@ def _coef_key(node) -> str:
     """Key of an effective coefficient: b_cost*wtp_ivt[train], or for
     p.asc[chooser.purpose, alt] at walk, asc[chooser.purpose,alt] @ walk."""
     alts = {
-        i._alt for n in _walk_all(node) if isinstance(n, ast.Subscript) for i in _index_nodes(n) if hasattr(i, "_alt")
+        i._alt for n in _walk_all(node) if isinstance(n, ast.Subscript) for i in index_nodes(n) if hasattr(i, "_alt")
     }
     key = _param_key(node)
     return f"{key}{AT}{alts.pop()}" if alts else key
@@ -2245,14 +2269,14 @@ def _operand(node, binds: int) -> str:
     if isinstance(node, ast.BinOp | ast.UnaryOp):
         own = _SIGNS.get(type(node.op), ("", 0))[1]
     else:
-        own = 9 if _is_param_leaf(node) or isinstance(node, ast.Constant | ast.Call) else 0
+        own = 9 if is_param_leaf(node) or isinstance(node, ast.Constant | ast.Call) else 0
     return f"({_param_key(node)})" if own <= binds else _param_key(node)
 
 
 def _param_key(node) -> str:
     """Readable key for an effective coefficient: b_cost*wtp_ivt[train]. Different expressions have different keys."""
-    if _is_param_leaf(node):
-        idx = _index_nodes(node)
+    if is_param_leaf(node):
+        idx = index_nodes(node)
         if not idx:
             return _param_name(node)
         parts = [

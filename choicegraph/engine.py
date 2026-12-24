@@ -67,7 +67,8 @@ from .spec import (
     ChoiceModel,
     Ref,
     Term,
-    _is_param_leaf,
+    attribute_key,
+    is_param_leaf,
     is_constant_name,
     kept,
     param_read,
@@ -1672,7 +1673,7 @@ class BoundModel:
         return ls[:, inverse]
 
     def _eval(self, node: ast.AST, template: bool):
-        key = getattr(node, "_local_key", None)  # a derived local, evaluated once per bind
+        key = attribute_key(node)  # an attribute is evaluated once per bind
         if key is not None:
             ck = ("local", key, template)
             if ck not in self._cache:
@@ -1686,7 +1687,7 @@ class BoundModel:
             return node.value
         if isinstance(node, ast.List):  # after in and not in
             return ast.literal_eval(node)
-        if _is_param_leaf(node):
+        if is_param_leaf(node):
             return self._param(node, template)
         if isinstance(node, ast.Attribute):
             assert isinstance(node.value, ast.Name)

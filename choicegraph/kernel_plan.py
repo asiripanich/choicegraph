@@ -20,7 +20,7 @@ import numpy as np
 
 from .data import CodedMatrix
 from .expressions import BINARY, BOOLEAN, COMPARE, FUNCTIONS, UNARY, Op
-from .spec import Alternative, ChoiceModel, Ref, _index_nodes, _is_param_leaf, split_period
+from .spec import Alternative, ChoiceModel, Ref, index_nodes, is_param_leaf, split_period
 
 # The skim legs a kernel reads: namespace -> (from, to, period). An end is "alt", the zone
 # being computed (a logsum's pair, a model's alternative), or the name of a chooser's zone
@@ -129,8 +129,8 @@ class Planner:
     def _kind_of(self, node: ast.AST) -> str:
         if isinstance(node, (ast.Constant, ast.List)):
             return CONST
-        if _is_param_leaf(node):  # the engine looks it up, once per chooser
-            if any(self.kind(i) not in (CONST, ROW) for i in _index_nodes(node)):
+        if is_param_leaf(node):  # the engine looks it up, once per chooser
+            if any(self.kind(i) not in (CONST, ROW) for i in index_nodes(node)):
                 self._refuse(node, "a parameter indexed by the destination")
             return ROW
         if isinstance(node, ast.Subscript):
