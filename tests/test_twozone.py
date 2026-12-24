@@ -1,12 +1,14 @@
 """Two zone levels: skims between large zones, and a few between near pairs of small
 zones, read as if every one had been copied out to all pairs of small zones."""
 
+import numba
 import numpy as np
 import polars as pl
 import pytest
 
 
 import choicegraph
+import choicegraph._gather
 from choicegraph import SkimStore
 from choicegraph.data import DataContext
 from choicegraph.engine import compile_model
@@ -17,7 +19,7 @@ from choicegraph.core.graph import describe
 from choicegraph.core.matrices import sum_trips
 from choicegraph.data import PARALLEL_GATHER_MIN, DataError, PeriodGroups
 from choicegraph.skimstore import store_digest, sync_store
-from choicegraph.twozone import SmallZones, SmallZonesWriter, TwoZoneSkims, _compiled_overlay, write_two_zone_store
+from choicegraph.twozone import SmallZones, SmallZonesWriter, TwoZoneSkims, write_two_zone_store
 
 LARGE = np.array([70, 10, 40, 20])
 SMALL = np.array([301, 105, 222, 110, 190, 404, 250, 333, 127, 180, 290, 111])
@@ -115,8 +117,8 @@ def test_lookups_equal_skims_copied_out_to_every_pair(two, copied):
 
 
 def test_the_search_for_large_lookups_finds_the_same_pairs(two, copied, monkeypatch):
-    search = _compiled_overlay().py_func  # as plain Python; the slow test below compiles it
-    monkeypatch.setattr("choicegraph.twozone._compiled_overlay", lambda: search)
+    # as plain Python; the slow test below compiles it
+    monkeypatch.setattr("choicegraph._gather.overlay", choicegraph._gather.overlay.py_func)
     monkeypatch.setattr("choicegraph.twozone.PARALLEL_GATHER_MIN", 1)
     o, d = np.repeat(SMALL, 12), np.tile(SMALL, 12)
     for name in ("DISTWALK", "BIKE", "MINUTES"):
@@ -129,6 +131,22 @@ def test_large_lookups_run_the_compiled_search(two, copied):
     o, d = rng.choice(SMALL, (2, PARALLEL_GATHER_MIN + 1))
     for name in ("DISTWALK", "BIKE"):
         assert np.array_equal(two.lookup(name, o, d, "AM"), copied.lookup(name, o, d, "AM"))
+
+
+def test_compile_builds_the_search_for_the_types_a_lookup_gives_it(folders, two, monkeypatch):
+    from choicegraph.compile_kernels import Helper, _helper_call, helpers
+
+    given = []
+    monkeypatch.setattr("choicegraph._gather.overlay", lambda *args: given.append(args))
+    monkeypatch.setattr("choicegraph.twozone.PARALLEL_GATHER_MIN", 1)
+    two.lookup("DISTWALK", SMALL[:, None], SMALL, "AM")
+    types = lambda args: [numba.typeof(a) for a in args]
+    assert types(given[0]) == types(_helper_call(Helper("overlay"))[1])
+
+    for skims, two_zones in ({"store": "large", "small_zones": "small"}, True), ({"store": "large"}, False):
+        catalog = build_catalog(parse_catalog(skims, "p"), folders[0].parent, {})
+        assert catalog.two_zones is two_zones
+        assert (Helper("overlay") in helpers({}, catalog.two_zones)) is two_zones
 
 
 OD = {"orig": "chooser.home_zone", "period": "chooser.period"}

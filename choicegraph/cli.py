@@ -361,7 +361,10 @@ def cmd_compile(args) -> int:
         return 0
     names = lambda k: k.label
     if args.list:  # looks at the store if it is built, and builds nothing
-        listed: list[Kernel | Helper] = [*kernels, *helpers(store_coding(project)[0])]
+        listed: list[Kernel | Helper] = [
+            *kernels,
+            *helpers(store_coding(project)[0], project.world.skim_catalog.two_zones),
+        ]
         for k in listed:
             print(f"  {names(k)}: {k.what}")
         print(f"{len(kernels)} kernels and their helpers, kept in {_cache.folder()}")
@@ -375,7 +378,7 @@ def cmd_compile(args) -> int:
             f"the skim store {unbuilt[0]} is not built and there is nothing to build it from. Kernels are"
             " built for the types of the skims a run reads, and the store keeps them as codes: compile once it exists"
         )
-    todo: list[Kernel | Helper] = [*kernels, *helpers(coding)]
+    todo: list[Kernel | Helper] = [*kernels, *helpers(coding, project.world.skim_catalog.two_zones)]
     print(f"{project.decl.name}: {len(kernels)} kernels and {len(todo) - len(kernels)} helpers to build", flush=True)
     start, fresh, failed = time.perf_counter(), 0, 0
     try:

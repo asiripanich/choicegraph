@@ -125,6 +125,11 @@ class SkimCatalog:
         """The store folder the entry names, whether or not it is built yet."""
         return [self._source.store] if self._source is not None and self._source.store is not None else []
 
+    @property
+    def two_zones(self) -> bool:
+        """The entry names small zones, laid over the store."""
+        return self._source is not None and self._source.small_zones is not None
+
     def refresh(self) -> None:
         """Convert the store's omx files again if they changed since it was made (`SkimSource.refresh`)."""
         if self._source is not None:

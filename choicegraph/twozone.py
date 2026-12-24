@@ -28,7 +28,6 @@ from .data import PARALLEL_GATHER_MIN, DataError, Skims
 from .skimstore import ALL, IndexedSkims, SkimStack, SkimStore, _check_name
 
 FORMAT = "choicegraph-small-zones/1"
-_overlay_kernel = None
 
 
 @dataclass
@@ -45,7 +44,9 @@ class PairSkim:
         if not len(self.dest):
             return
         if o.size >= PARALLEL_GATHER_MIN:
-            _compiled_overlay()(
+            from ._gather import overlay
+
+            overlay(
                 np.asarray(self.start),
                 np.asarray(self.dest),
                 np.asarray(self.values),
@@ -74,29 +75,6 @@ class PairSkim:
         v = self.values[at]
         ok = ~np.isnan(v)
         out[row[ok], self.dest[at][ok]] = v[ok]
-
-
-def _compiled_overlay():
-    global _overlay_kernel
-    if _overlay_kernel is None:
-        import numba
-
-        @numba.njit(parallel=True, cache=True, nogil=True)
-        def kernel(start, dest, values, o, d, out):
-            for i in numba.prange(o.size):
-                lo, end = start[o[i]], start[o[i] + 1]
-                hi = end
-                while lo < hi:
-                    mid = (lo + hi) >> 1
-                    if dest[mid] < d[i]:
-                        lo = mid + 1
-                    else:
-                        hi = mid
-                if lo < end and dest[lo] == d[i] and not np.isnan(values[lo]):
-                    out[i] = values[lo]
-
-        _overlay_kernel = kernel
-    return _overlay_kernel
 
 
 @dataclass

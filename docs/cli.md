@@ -336,8 +336,8 @@ region, so a run on a cold cache pays that inside its first steps, and so would 
 started together.
 
 - **What it builds.** The kernel of every model whose logsum has a plan, and the four small helper kernels every
-  run shares (skim lookups, draws of choices and of zone samples). Models whose specs give one source share a
-  kernel.
+  run shares (skim lookups, draws of choices and of zone samples), with a fifth for the pairs of small zones where
+  the skims have [two zone levels](two-zone.md). Models whose specs give one source share a kernel.
 - **How.** In separate processes at once: `--processes N`, default 4 or the number of cores if fewer.
   `--cores N` caps the processes and their threads at N.
 - **The skim store first.** `compile` builds the skim store if it is not built yet, as a run does, because a

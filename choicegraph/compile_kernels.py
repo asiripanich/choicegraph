@@ -11,8 +11,9 @@ A model whose logsum has no plan is listed with the reason; a run computes its u
 
 Besides the models' kernels, a run uses four small ones that every project shares (`Helper`): the
 lookup of a skim by origin and destination (`_gather`, once for each type of skim the store keeps),
-and the draws of choices and zone samples (`_pick`). They compile for the types the run gives them,
-so they are built here for the store's skims, which is why the store is built before anything compiles.
+and the draws of choices and zone samples (`_pick`). With two zone levels there is a fifth, the lookup
+of pairs of small zones. They compile for the types the run gives them, so they are built here for the
+store's skims, which is why the store is built before anything compiles.
 """
 
 from __future__ import annotations
@@ -67,9 +68,10 @@ class Kernel:
 class Helper:
     """A small kernel that every project's runs share, built for the types a run gives it: the lookup
     of a skim by origin and destination (`codes` says the type of the skim's codes, None for float32
-    skims) or the draw of choices (`inverse_cdf`) and of zone samples (`sample_rows`)."""
+    skims) or between small zones (`overlay`), or the draw of choices (`inverse_cdf`) and of zone samples
+    (`sample_rows`)."""
 
-    function: str  # gather, gather_coded, inverse_cdf or sample_rows
+    function: str  # gather, gather_coded, overlay, inverse_cdf or sample_rows
     codes: str | None = None  # gather_coded: "uint8" or "uint16"
 
     @property
@@ -81,6 +83,7 @@ class Helper:
         return {
             "gather": "skim lookups, float32 skims",
             "gather_coded": f"skim lookups, {self.codes} codes",
+            "overlay": "skim lookups, pairs of small zones",
             "inverse_cdf": "draws of choices",
             "sample_rows": "draws of zone samples",
         }[self.function]
@@ -184,10 +187,12 @@ def built_coding(project: Project) -> tuple[dict[str, str], list[str]]:
     return store_coding(project)
 
 
-def helpers(coding: dict[str, str] | None = None) -> list[Helper]:
-    """The helper kernels a run uses besides the models' own, for the skims a store keeps as `coding` says."""
+def helpers(coding: dict[str, str] | None = None, two_zones: bool = False) -> list[Helper]:
+    """The helper kernels a run uses besides the models' own, for the skims a store keeps as `coding` says.
+    two_zones: the project's skims have small zones too (`SkimCatalog.two_zones`)."""
     found = [Helper("gather")]
     found += [Helper("gather_coded", kind) for kind in sorted(set((coding or {}).values()))]
+    found += [Helper("overlay")] if two_zones else []
     return found + [Helper("inverse_cdf"), Helper("sample_rows")]
 
 
@@ -196,7 +201,8 @@ _READY: set[Helper] = set()  # helpers this process has made ready
 
 def _helper_call(helper: Helper) -> tuple[object, tuple]:
     """The kernel and a call over one row, with arrays of the types the run gives it (see `data.gather_od`,
-    `rng.pick` and `rng.sample_rows`): skims as a store holds them, read-only; the rest writable and contiguous."""
+    `twozone.PairSkim.overlay`, `rng.pick` and `rng.sample_rows`): skims as a store holds them, read-only; the
+    rest writable and contiguous."""
     from . import _gather, _pick
 
     def read_only(a: np.ndarray) -> np.ndarray:
@@ -210,6 +216,9 @@ def _helper_call(helper: Helper) -> tuple[object, tuple]:
     if helper.function == "gather_coded":
         codes = read_only(np.zeros((1, 1), dtype=str(helper.codes)))
         return _gather.gather_coded, (codes, values, ints, ints, ints, np.zeros(1))
+    if helper.function == "overlay":
+        dest = read_only(np.zeros(1, dtype=np.int32))
+        return _gather.overlay, (np.zeros(2, dtype=np.int64), dest, values, ints, ints, np.zeros(1))
     one = np.ones((1, 1))
     if helper.function == "inverse_cdf":
         return _pick.inverse_cdf, (one, floats.copy(), np.zeros((1, 1), dtype=np.int64), 1)
@@ -287,7 +296,8 @@ class Background:
     def _go(self, project: Project, processes: int | None, coding: dict[str, str] | None) -> None:
         try:
             kernels, _ = find(compiled_models(project))
-            self.kernels = missing([*kernels, *(helpers(coding) if kernels else [])], coding)
+            two_zones = project.world.skim_catalog.two_zones
+            self.kernels = missing([*kernels, *(helpers(coding, two_zones) if kernels else [])], coding)
             if self.kernels:
                 print(f"kernels: compiling the {len(self.kernels)} the cache lacks while the data loads", flush=True)
                 for done in compile_all(self.kernels, processes, coding):
