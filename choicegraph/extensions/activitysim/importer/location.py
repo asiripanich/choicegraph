@@ -297,12 +297,12 @@ def top_keys(yml: dict, cfgs: Configs, *, unit: str, model: str) -> dict:
     return top
 
 
-def chooser_block(
-    yml: dict, cfgs: Configs, base: dict, extra: dict, segment_col: str | None, ids: dict, *, unit: str
-) -> tuple[dict, dict]:
+def chooser_block(yml: dict, cfgs: Configs, columns: dict, *, unit: str) -> tuple[dict, dict]:
     """prepare: derived: of a destination choice, and its logsum_inputs: what ActivitySim sets on the
-    choosers before it computes the tour mode logsum of each zone. `base` is the fixed columns of
-    wiring.yaml, `extra` the person and household columns the logsum's spec reads."""
+    choosers before it computes the tour mode logsum of each zone. `columns` are the ones that the configs do not
+    give: those of wiring.yaml, and the person's and household's that the logsum's spec reads."""
+    segment_col = yml.get("CHOOSER_SEGMENT_COLUMN_NAME")
+    ids = {str(k): str(v) for k, v in (yml.get("SEGMENT_IDS") or {}).items()}
     out_hour, in_hour = (_one(yml.get(k)) for k in ("OUT_PERIOD", "IN_PERIOD"))
     by_segment = (
         isinstance(yml.get("OUT_PERIOD"), dict) and isinstance(yml.get("IN_PERIOD"), dict) and out_hour is None
@@ -349,8 +349,7 @@ def chooser_block(
             block["start"], block["end"] = out_hour, in_hour
         else:
             inputs = {"duration": in_hour - out_hour}
-    block.update(extra)
-    block.update(base)
+    block.update(columns)
     if unit == "tours":
         inputs["number_of_participants"] = 1
         block.pop("number_of_participants", None)

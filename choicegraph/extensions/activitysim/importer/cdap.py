@@ -113,11 +113,7 @@ def import_cdap(
     )
     indiv.yaml["coefficients"] = "cdap.csv"
     if "orig." in str(indiv.yaml):  # zone columns of the person's home zone
-        indiv.yaml = {
-            **{k: indiv.yaml[k] for k in ("model", "type", "unit") if k in indiv.yaml},
-            "od": {"orig": "chooser.home_zone_id"},
-            **{k: v for k, v in indiv.yaml.items() if k not in ("model", "type", "unit")},
-        }
+        indiv.insert({"od": {"orig": "chooser.home_zone_id"}})
     rows = interactions(inter_csv)
     for r in rows:  # a coefficient cell that is a number (MWCOG) is its own named coefficient
         if re.fullmatch(r"[-+]?\d*\.?\d+(e[-+]?\d+)?", r["coef"], re.IGNORECASE):

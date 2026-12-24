@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import copy
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from importlib import resources
 from pathlib import Path
@@ -110,6 +111,7 @@ def import_project(config_dirs: list, out: str | Path, name: str | None = None) 
 
     models_dir = out / "packages" / "activitysim" / "models"
     models_dir.mkdir(parents=True, exist_ok=True)
+    shared = Import(cfgs, tables, report, wiring, models_dir)
     steps = []
     before: set[tuple[str, str]] = set()
     for p in plan:
@@ -137,7 +139,7 @@ def import_project(config_dirs: list, out: str | Path, name: str | None = None) 
             label = f"{model}_{part}" if part else model
             line = ModelLine(asim, label, 0, 0)
             try:
-                import_model(line, p, ext[model], cfgs, tables, wiring, models_dir, report, part=part)
+                _Model(shared, p, line, part).convert()
             except UNREADABLE as exc:
                 _stub(models_dir / f"{label}.yaml", label, ext[model]["choosers"], str(exc))
                 line.note = f"not imported: {exc}"
@@ -170,410 +172,510 @@ def _parts_of(over: dict, yml: dict) -> dict:
     return out
 
 
-def import_model(
-    step: ModelLine,
-    planned: Planned,
-    entry: dict,
-    cfgs: Configs,
-    tables: Tables,
-    wiring: dict,
-    folder: Path,
-    report: Report,
-    part: str | None = None,
-) -> None:
-    """One model's spec and coefficients into folder/<model>.yaml and .csv, and its rows counted on `step`, its line of
-    the report. A model whose yaml lists a spec per tour type (SPEC_SEGMENTS: work, school) is imported once per
-    `part`, as <model>_<part>. Raises (UNREADABLE) why a model cannot be converted."""
-    asim, model, over, yml = planned.asim, planned.model, planned.over, planned.yml
-    unit = entry["choosers"]
-    if "SPEC" not in yml and "SPECIFICATION" in yml:  # ARC's trip_departure_choice names it so
-        yml = {**yml, "SPEC": yml["SPECIFICATION"]}
-    label = step.step
-    if part:
-        mine = _parts_of(over, yml)[part] or {}
-        over = {**over, "spec": {**(over.get("spec") or {}), **(mine.get("spec") or {})}}
-        yml = {**yml, **(yml.get("SPEC_SEGMENTS") or {}).get(part, {})}  # this part's SPEC and COEFFICIENTS
-    spec_csv = cfgs.path(yml.get("SPEC")) if yml.get("SPEC") else None
-    if over.get("cdap"):
-        constants = {**cfgs.yaml("constants"), **(yml.get("CONSTANTS") or {})}
-        indiv, n_inter, step.with_ = cdap.import_cdap(
-            yml, cfgs, constants=constants, names=tables.names_for(unit), folder=folder
+@dataclass
+class Import:
+    """What the models of one import share."""
+
+    cfgs: Configs
+    tables: Tables
+    report: Report
+    wiring: dict  # wiring.yaml
+    folder: Path  # the project's models folder
+
+
+class _Model:
+    """One model on its way from its files in the configs to its files in the project. A model whose yaml lists a spec
+    per tour type (SPEC_SEGMENTS: work, school) is imported once per `part`, as <model>_<part>.
+
+    `convert` runs the phases; each leaves what it found here for the ones after it."""
+
+    # what _find_files finds
+    csv: Path  # the spec's sheet, or the first segment's
+    coefs: Coefficients
+    segments: list[dict]  # those that have a spec or a column of a spec each: their SPEC, COEFFICIENTS and NAME
+    segment_column: str | None  # the chooser's column that holds a segment
+
+    def __init__(self, shared: Import, planned: Planned, line: ModelLine, part: str | None = None):
+        self.cfgs, self.tables, self.report, self.folder = shared.cfgs, shared.tables, shared.report, shared.folder
+        self.origins: dict[str, str] = shared.wiring.get("origin") or {}
+        self.asim, self.model, self.part = planned.asim, planned.model, part
+        self.line = line  # its line of the report, where its rows are counted
+        self.label = line.step
+        self.unit: str = extension_yaml("models.yaml")["models"][planned.model]["choosers"]
+        over, yml = planned.over, planned.yml
+        if "SPEC" not in yml and "SPECIFICATION" in yml:  # ARC's trip_departure_choice names it so
+            yml = {**yml, "SPEC": yml["SPECIFICATION"]}
+        if part:
+            mine = _parts_of(over, yml)[part] or {}
+            over = {**over, "spec": {**(over.get("spec") or {}), **(mine.get("spec") or {})}}
+            yml = {**yml, **(yml.get("SPEC_SEGMENTS") or {}).get(part, {})}  # this part's SPEC and COEFFICIENTS
+        self.over: dict = over  # what wiring.yaml says of it
+        self.yml: dict = yml
+        self.constants: dict = {**self.cfgs.yaml("constants"), **(yml.get("CONSTANTS") or {})}
+        self.names: dict[str, str] = {}  # a column that the spec names and its chooser does not hold -> ns.column
+        self.prepare: dict = {}  # the columns that the spec's prepare: makes
+        self.attributes: dict[str, str] = {}  # a mode choice's preprocessor
+        self.flags: dict = {}  # what a mode choice's expressions ask of ActivitySim's tables
+        self.skipped: list = []  # the rows of the preprocessor that were not converted
+
+    def convert(self) -> None:
+        """Write the model's spec and coefficients. Raises (UNREADABLE) why it cannot be converted."""
+        if self.over.get("cdap"):
+            return self._cdap()
+        if self.over.get("accessibility"):
+            return self._accessibility()
+        if self.over.get("probabilities"):
+            return self._probabilities()
+        self._find_files()
+        self._name_columns()
+        if self.over.get("mode"):
+            self._read_mode_preprocessor()
+        else:
+            self._read_preprocessor()
+        got = self._merged_segments() if self.segments else self._translate(self.csv, self.coefs)
+        if self.over.get("destination") is not None:
+            self._destination(got)
+        if self.over.get("logsum") is not None and self.part:
+            self._tdd_logsum(got)
+        self._count(self.csv.name, got.rows, got.skipped, got.unavailable)
+        self._share_columns()
+        self._add_prepare(got)
+        self._wire(got)
+        if got.skipped or self.skipped:
+            got.yaml["not_imported"] = _reasons([*self.skipped, *got.skipped])
+        got.write(self.folder, self.label)
+
+    def _count(self, file: str, rows: int, skipped: list, unavailable: Iterable[imp.Unavailable] = ()) -> None:
+        """The rows of one file, in the report."""
+        self.line.rows += rows
+        self.line.unconverted += len(skipped)
+        self.report.add_rows(self.asim, file, skipped)
+        self.report.unavailable += [(self.asim, file, u) for u in unavailable]
+
+    # ---- models that are not one spec
+    def _cdap(self) -> None:
+        names = self.tables.names_for(self.unit)
+        indiv, n_inter, self.line.with_ = cdap.import_cdap(
+            self.yml, self.cfgs, constants=self.constants, names=names, folder=self.folder
         )
-        step.rows, step.unconverted = indiv.rows, len(indiv.skipped)
-        report.add_rows(asim, str(yml["INDIV_AND_HHSIZE1_SPEC"]), indiv.skipped)
-        step.note = f"{n_inter} interaction rows; cdap.yaml, cdap_indiv.yaml, cdap_extra.yaml and cdap.csv"
-        return
-    if over.get("accessibility"):
-        constants = {**cfgs.yaml("constants"), **(yml.get("CONSTANTS") or {})}
-        csv = cfgs.path("accessibility.csv")
+        self._count(str(self.yml["INDIV_AND_HHSIZE1_SPEC"]), indiv.rows, indiv.skipped)
+        self.line.note = f"{n_inter} interaction rows; cdap.yaml, cdap_indiv.yaml, cdap_extra.yaml and cdap.csv"
+
+    def _accessibility(self) -> None:
+        csv = self.cfgs.path("accessibility.csv")
         if csv is None:
             raise ImportError_("accessibility.csv not found")
-        spec, skipped_rows, step.rows = accessibility.import_accessibility(
-            csv, cfgs.constants.plain_for(constants, "accessibility"), model=label
+        spec, skipped, rows = accessibility.import_accessibility(
+            csv, self.cfgs.constants.plain_for(self.constants, "accessibility"), model=self.label
         )
-        step.unconverted = len(skipped_rows)
-        report.add_rows(asim, csv.name, skipped_rows)
-        if skipped_rows:
-            spec["not_imported"] = [f"{t}: {why}" for t, _expr, why in skipped_rows]
-        (folder / f"{label}.yaml").write_text("# from ActivitySim's accessibility.csv\n" + imp.dump_yaml(spec))
-        return
-    if over.get("probabilities"):
-        _import_probabilities(asim, label, unit, yml, over, cfgs, tables, folder, report, step)
-        return
-    seg_col = yml.get("SEGMENT_COL")
-    seg_list = yml.get("SPEC_SEGMENTS") if isinstance(yml.get("SPEC_SEGMENTS"), list) and seg_col else None
-    if over.get("column_segments"):  # one spec whose columns are the segments (ARC's outbound and inbound)
-        seg_col = over["column_segments"]["by"]
-        seg_list = [{seg_col: value, "NAME": column} for value, column in over["column_segments"]["columns"].items()]
-    if seg_list and spec_csv is None:  # a spec file per segment: the first names the model's rows in the report
-        spec_csv = cfgs.path(seg_list[0].get("SPEC"))
-    if spec_csv is None:
-        raise ImportError_("no single SPEC csv (segmented or kind-specific models are imported with their wiring)")
-    files = [yml.get(k) for k in ("COEFFICIENTS", "COEFFICIENT_TEMPLATE", "LEGACY_COEFFICIENTS")]
-    files += [e.get(k) for e in seg_list or [] for k in ("SPEC", "COEFFICIENTS")]
-    if missing := [name for name in files if name and cfgs.path(name) is None]:
-        raise ImportError_(
-            f"{', '.join(missing)} not found in the configs folders (a folder that this one inherits from? --configs-dir)"
+        self._count(csv.name, rows, skipped)
+        if skipped:
+            spec["not_imported"] = _reasons(skipped)
+        (self.folder / f"{self.label}.yaml").write_text(
+            "# from ActivitySim's accessibility.csv\n" + imp.dump_yaml(spec)
         )
-    # ARC's legacy file is a template too: a column of numbers per segment, read by name inside an `@` expression
-    template = yml.get("COEFFICIENT_TEMPLATE") or yml.get("LEGACY_COEFFICIENTS")
-    if template and not over.get("segment"):
-        raise ImportError_("a coefficient template needs the column that segments it (wiring.yaml segment:)")
-    coefs = Coefficients.read(cfgs.path(yml.get("COEFFICIENTS")), cfgs.path(template), over.get("segment"))
-    constants = {**cfgs.yaml("constants"), **(yml.get("CONSTANTS") or {})}
-    constants |= {f"setting:{k}": v for k, v in cfgs.settings().items() if isinstance(v, (int, float, str, bool))}
-    links = tables.names_for(unit)
-    names = {**links, **(over.get("names") or {})}
-    if yml.get("ALT_DEST_COL_NAME"):  # a destination choice's spec reads the alternative zone by this column name
-        names.setdefault(str(yml["ALT_DEST_COL_NAME"]), "alt.zone_id")
-    if over.get("mode"):  # a mode choice is also computed for a person's or a trip's chooser, which has no `person`
-        # of its own: the columns of the merged tables are the chooser's (the callers' prepare: gives them)
-        # Their zone columns are the home zone's: an at-work subtour starts at the workplace, so orig. is not that zone.
-        names = {k: f"chooser.{k}" if re.match(r"(person|household|tour|orig)\.", v) else v for k, v in names.items()}
-    alts_pre = yml.get("ALTS_PREPROCESSOR") or {}  # columns of the alternatives (tdd_alts) that the spec reads
-    if part in alts_pre:
-        alts_pre = alts_pre[part]
-    elif "SPEC" in alts_pre:
-        pass
-    else:  # the tours' parts share one alternatives table: a part with no preprocessor reads what another part's makes
-        alts_pre = next((v for v in alts_pre.values() if isinstance(v, dict) and "SPEC" in v), {})
-    if (alts_csv := cfgs.path(alts_pre.get("SPEC"))) is not None:
-        alts_made = tables.preprocess(alts_csv, "tdd_alts", yml.get("CONSTANTS"), adds=["duration"])
-        tables.need("tdd_alts", alts_made.columns)
-        names |= {c: f"alt.{c}" for c in alts_made.columns}
-        report.add_rows(asim, str(alts_pre["SPEC"]), alts_made.skipped)
-    alt_file = cfgs.path(over.get("alternative_columns"))  # an alternatives table: its columns are the alternative's
-    if alt_file is not None:
-        names |= {c.strip(): f"alt.{c.strip()}" for c in alt_file.read_text().splitlines()[0].split(",")}
-    skipped: list = []
-    pre = yml.get("preprocessor") or yml.get("PREPROCESSOR") or {}  # ARC's trip_departure_choice writes it in capitals
-    prepare: dict = {}
-    if pre.get("SPEC") and not over.get("mode"):
-        pre_csv = cfgs.path(pre["SPEC"])
-        if pre_csv is not None:
-            result = tables.preprocess(
-                pre_csv,
-                unit,
-                yml.get("CONSTANTS"),
-                adds=(over.get("windows") or {}).get("adds", []),
-                skim_ends=tuple(over["skim_ends"].values()) if over.get("skim_ends") else None,
-                skim_pairs={k: (v[0], v[1]) for k, v in (over.get("skim_pairs") or {}).items()},
-                skip=set((over.get("windows") or {}).get("skip", [])) | set(over.get("skip") or []),
-                periods=Periods.read(cfgs),
-                accessibility=set(targets(str(cfgs.path("accessibility.csv"))))
-                if cfgs.path("accessibility.csv")
-                else set(),
-            )
-            prepare = result.columns
-            for column in result.derived:  # a column that the preprocessor makes hides the person's of the same name
-                if column in links and names.get(column) == links[column]:
-                    del names[column]
-            report.add_rows(asim, pre_csv.name, result.skipped)
-            skipped += result.skipped
-            step.rows += result.rows
-            step.unconverted += len(result.skipped)
 
-    mode = over.get("mode")
-    flags: dict = {}
-    made = imp.Preprocessed()
-    if mode:  # a mode choice: the preprocessor's rows are attributes that read the skims' zones
-        flags = {
-            "_DF_IS_TOUR": unit == "tours",
-            "_HAVE_PARENT_TOURS": unit == "tours",
+    def _probabilities(self) -> None:
+        """A model that draws from a table of observed shares (trip_purpose, trip_scheduling): there are no
+        utilities, so the spec is the preprocessor's columns and a probabilities: block over that table."""
+        spec, yml = self.over["probabilities"], self.yml
+        name = yml.get(spec["file"]) or spec.get("default")  # a config that leaves the key out: ActivitySim's file name
+        src = self.cfgs.path(name)
+        if src is None:
+            raise ImportError_(f"{name} is not in the configs folders")
+        derived: dict = dict(spec.get("prepare") or {})
+        skipped: list = []
+        pre_csv = self.cfgs.path((yml.get("preprocessor") or {}).get("SPEC"))
+        if pre_csv is not None:
+            result = self.tables.preprocess(pre_csv, self.unit, yml.get("CONSTANTS"))
+            derived = {**result.columns, **derived}
+            skipped = result.skipped
+            self._count(pre_csv.name, result.rows, skipped)
+        (self.folder / src.name).write_bytes(src.read_bytes())
+        out: dict = {"model": self.label, "unit": self.unit}
+        if derived:
+            out["prepare"] = {"derived": derived}
+        out["probabilities"] = {"table": src.name, **{k: v for k, v in spec.items() if k in ("match", "between")}}
+        if skipped:
+            out["not_imported"] = _reasons(skipped)
+        (self.folder / f"{self.label}.yaml").write_text(
+            f"# from ActivitySim's {src.name}\n" + yaml.dump(out, sort_keys=False, width=110)
+        )
+        self.line.note = f"{src.name} copied as the table of shares"
+        self.line.with_ = {k: yml[v] for k, v in (spec.get("with") or {}).items() if v in yml}
+
+    # ---- a spec: what it reads
+    def _find_files(self) -> None:
+        """The spec's sheet, its coefficients and constants, and its segments: a spec each, or a column each."""
+        cfgs, yml, over = self.cfgs, self.yml, self.over
+        self.segment_column = yml.get("SEGMENT_COL")
+        listed = yml.get("SPEC_SEGMENTS") if self.segment_column else None
+        if columns := over.get("column_segments"):  # one spec, a column per segment (ARC's outbound and inbound)
+            self.segment_column = columns["by"]
+            listed = [{columns["by"]: value, "NAME": name} for value, name in columns["columns"].items()]
+        listed = listed if isinstance(listed, list) else []
+        name = yml.get("SPEC")
+        if listed and cfgs.path(name) is None:  # a file per segment: the first names the model's rows in the report
+            name = listed[0].get("SPEC")
+        self.segments = [{**e, "SPEC": e.get("SPEC") or name} for e in listed]
+        csv = cfgs.path(name)
+        if csv is None:
+            raise ImportError_("no single SPEC csv (segmented or kind-specific models are imported with their wiring)")
+        self.csv = csv
+        files = [yml.get(k) for k in ("COEFFICIENTS", "COEFFICIENT_TEMPLATE", "LEGACY_COEFFICIENTS")]
+        files += [e.get(k) for e in self.segments for k in ("SPEC", "COEFFICIENTS")]
+        if missing := [name for name in files if name and cfgs.path(name) is None]:
+            raise ImportError_(
+                f"{', '.join(missing)} not found in the configs folders (a folder that this one inherits from? --configs-dir)"
+            )
+        # ARC's legacy file is a template too: a column of numbers per segment, read by name inside an `@` expression
+        template = yml.get("COEFFICIENT_TEMPLATE") or yml.get("LEGACY_COEFFICIENTS")
+        if template and not over.get("segment"):
+            raise ImportError_("a coefficient template needs the column that segments it (wiring.yaml segment:)")
+        self.coefs = Coefficients.read(cfgs.path(yml.get("COEFFICIENTS")), cfgs.path(template), over.get("segment"))
+        settings = {k: v for k, v in cfgs.settings().items() if isinstance(v, (int, float, str, bool))}
+        self.constants |= {f"setting:{k}": v for k, v in settings.items()}
+
+    def _name_columns(self) -> None:
+        """What the spec's plain column names read, where that is not the chooser's own column."""
+        cfgs, yml, over = self.cfgs, self.yml, self.over
+        names = {**self.tables.names_for(self.unit), **(over.get("names") or {})}
+        if yml.get("ALT_DEST_COL_NAME"):  # a destination choice's spec reads the alternative zone by this column name
+            names.setdefault(str(yml["ALT_DEST_COL_NAME"]), "alt.zone_id")
+        if over.get("mode"):
+            # A mode choice is also computed for a person's or a trip's chooser, which has no `person` of its own: the
+            # columns of the merged tables are the chooser's (the callers' prepare: gives them). Their zone columns are
+            # the home zone's: an at-work subtour starts at the workplace, so orig. is not that zone.
+            names = {
+                k: f"chooser.{k}" if re.match(r"(person|household|tour|orig)\.", v) else v for k, v in names.items()
+            }
+        alts_pre = yml.get("ALTS_PREPROCESSOR") or {}  # columns of the alternatives (tdd_alts) that the spec reads
+        if self.part in alts_pre:
+            alts_pre = alts_pre[self.part]
+        elif "SPEC" not in alts_pre:
+            # the tours' parts share one alternatives table: a part with no preprocessor reads what another part's makes
+            alts_pre = next((v for v in alts_pre.values() if isinstance(v, dict) and "SPEC" in v), {})
+        if (alts_csv := cfgs.path(alts_pre.get("SPEC"))) is not None:
+            made = self.tables.preprocess(alts_csv, "tdd_alts", yml.get("CONSTANTS"), adds=["duration"])
+            self.tables.need("tdd_alts", made.columns)
+            names |= {c: f"alt.{c}" for c in made.columns}
+            self.report.add_rows(self.asim, str(alts_pre["SPEC"]), made.skipped)
+        alt_file = cfgs.path(over.get("alternative_columns"))
+        if alt_file is not None:  # an alternatives table: its columns are the alternative's
+            names |= {c.strip(): f"alt.{c.strip()}" for c in alt_file.read_text().splitlines()[0].split(",")}
+        self.names = names
+
+    def _read_preprocessor(self) -> None:
+        """The preprocessor's rows as columns of the chooser."""
+        over, yml = self.over, self.yml
+        pre = yml.get("preprocessor") or yml.get("PREPROCESSOR") or {}  # ARC's trip_departure_choice writes it so
+        csv = self.cfgs.path(pre.get("SPEC"))
+        if csv is None:
+            return
+        windows = over.get("windows") or {}
+        zones = self.cfgs.path("accessibility.csv")
+        result = self.tables.preprocess(
+            csv,
+            self.unit,
+            yml.get("CONSTANTS"),
+            adds=windows.get("adds", []),
+            skim_ends=tuple(over["skim_ends"].values()) if over.get("skim_ends") else None,
+            skim_pairs={k: (v[0], v[1]) for k, v in (over.get("skim_pairs") or {}).items()},
+            skip={*windows.get("skip", []), *(over.get("skip") or [])},
+            periods=Periods.read(self.cfgs),
+            accessibility=set(targets(zones)) if zones else set(),
+        )
+        self.prepare = result.columns
+        links = self.tables.names_for(self.unit)
+        for column in result.derived:  # a column that the preprocessor makes hides the person's of the same name
+            if column in links and self.names.get(column) == links[column]:
+                del self.names[column]
+        self._count(csv.name, result.rows, result.skipped)
+        self.skipped += result.skipped
+
+    def _read_mode_preprocessor(self) -> None:
+        """A mode choice's preprocessor: its rows are attributes that read the skims' zones."""
+        mode, tours = self.over["mode"], self.unit == "tours"
+        self.flags = {
+            "_DF_IS_TOUR": tours,
+            "_HAVE_PARENT_TOURS": tours,
             "reindex:land_use:df[dest_col_name]": "dest",
             "reindex:land_use:df[orig_col_name]": "orig",
-            "has:tour_category": unit == "tours",
-            "has:start": unit == "tours",
-            "has:end": unit == "tours",
-            "has:land_use.access_dist_transit": "access_dist_transit" in tables.columns.get("zones", []),
+            "has:tour_category": tours,
+            "has:start": tours,
+            "has:end": tours,
+            "has:land_use.access_dist_transit": "access_dist_transit" in self.tables.columns.get("zones", []),
             "lognormal_sd_zero": True,  # waits are their means, as the starter does
             **mode.get("flags", {}),
         }
-        pre_csv = cfgs.path((yml.get("preprocessor") or {}).get("SPEC"))
-        if pre_csv is not None:
-            # a mode choice's logsum is also computed for a person's or a trip's chooser, which has no `person` of its
-            # own: the columns of the merged tables are the chooser's (the callers' prepare: gives them)
-            chooser_names = {
-                k: f"chooser.{k}" if re.match(r"(person|household|tour|orig)\.", v) else v for k, v in names.items()
-            }
+        csv = self.cfgs.path((self.yml.get("preprocessor") or {}).get("SPEC"))
+        reach: dict[str, str] = {}
+        if csv is not None:
             translator = Translator(
-                constants,
-                {**chooser_names, **mode.get("names", {})},
-                flags=flags,
-                coefficients=coefs.expressions(),  # ARC's reads some
+                self.constants,
+                {**self.names, **mode.get("names", {})},
+                flags=self.flags,
+                coefficients=self.coefs.expressions(),  # ARC's reads some
             )
-            skip = mode.get("skip", [])  # rows that the prepare: block below gives
-            made = imp.import_preprocessor(pre_csv, translator, skip)
-            if unit == "tours":
-                tables.not_tour.update(made.not_tour)
-            report.add_rows(asim, pre_csv.name, made.skipped)
-            skipped += made.skipped
-            step.rows += len(made.attributes) + len(made.skipped)
-            step.unconverted += len(made.skipped)
-        prepare = {**made.reach, **(mode.get("prepare") or {})}
-        persons_have = tables.all_columns("persons")
-        prepare = {  # a person column the wiring gives that these configs never make (ARC has no value_of_time)
-            k: v
-            for k, v in prepare.items()
-            if not (k == "value_of_time" and "value_of_time" not in persons_have and "person.value_of_time" in v)
-        }
+            made = imp.import_preprocessor(csv, translator, mode.get("skip", []))  # skip: the prepare: block gives them
+            if tours:
+                self.tables.not_tour.update(made.not_tour)
+            self._count(csv.name, len(made.attributes) + len(made.skipped), made.skipped)
+            self.skipped += made.skipped
+            self.attributes, reach = made.attributes, made.reach
+        self.prepare = {**reach, **(mode.get("prepare") or {})}
+        if "value_of_time" not in self.tables.all_columns("persons"):  # ARC has none
+            if "person.value_of_time" in self.prepare.get("value_of_time", ""):
+                del self.prepare["value_of_time"]
 
-    def run_segments() -> imp.Imported:
+    # ---- a spec: its terms
+    def _translate(
+        self, csv: Path, coefs: Coefficients, sheet: pl.DataFrame | None = None, column: str | None = None
+    ) -> imp.Imported:
+        """A spec's file. sheet: its rows, if they are not as the file has them; column: the only one to read."""
+        return imp.import_spec(
+            imp.read_spec(csv) if sheet is None else sheet,
+            coefs,
+            alternatives=[column] if column else None,
+            model=self.label,
+            unit=self.unit,
+            constants=self.constants,
+            names=self.names,
+            nests=self.yml.get("NESTS"),
+            header=f"from ActivitySim's {csv.name}",
+            derived=self.attributes,
+            flags=self.flags,
+            od=(self.over.get("mode") or {}).get("od"),
+        )
+
+    def _merged_segments(self) -> imp.Imported:
         """A spec per value of a chooser column, merged into one with coefficients indexed by that column."""
-        assert seg_list and seg_col
-        specs, frames, parts = {}, {}, []
-        named: dict = {}
-        if over.get("column_segments"):  # the columns hold numbers: each row's number is a coefficient of its own
-            assert spec_csv is not None
-            sheet, named = imp.name_cells(imp.read_spec(spec_csv), [e["NAME"] for e in seg_list])
-        for e in seg_list:
-            value = str(e.get(seg_col, e.get(seg_col.upper(), e.get("NAME"))))
-            column = e.get("NAME") if over.get("segment_columns") else None  # the spec column that is this segment's
-            one = run(
-                spec_csv if named else cfgs.path(e.get("SPEC") or yml.get("SPEC")),
-                Coefficients(named[e["NAME"]]) if named else Coefficients.read(cfgs.path(e.get("COEFFICIENTS"))),
-                [column] if column else None,
-                sheet if named else None,
-            )
+        by = str(self.segment_column)
+        sheet: pl.DataFrame | None = None
+        numbers: dict[str, dict[str, float]] = {}
+        if self.over.get("column_segments"):  # the columns hold numbers: each row's number is a coefficient of its own
+            sheet, numbers = imp.name_cells(imp.read_spec(self.csv), [e["NAME"] for e in self.segments])
+        parts: dict[str, imp.Imported] = {}
+        for e in self.segments:
+            csv, column = self.cfgs.path(e["SPEC"]), None
+            assert csv is not None  # _find_files looked for each
+            coefs = Coefficients.read(self.cfgs.path(e.get("COEFFICIENTS")))
+            if numbers:
+                coefs = Coefficients(numbers[e["NAME"]])
+            if self.over.get("segment_columns"):  # the spec column of this segment
+                column = e.get("NAME")
+            one = self._translate(csv, coefs, sheet, column)
             if column:  # every segment's column is the one alternative, alt
                 one.rename_alternatives({column: "alt"})
-            specs[value], frames[value] = one.yaml, one.coefficients
-            parts.append(one)
-        merged, table = segments.combine(specs, frames, f"chooser.{seg_col}")
-        skipped_rows: list = []
-        for o in parts:  # the rows a segment could not convert, each once
-            skipped_rows += [s for s in o.skipped if s not in skipped_rows]
+            parts[str(e.get(by, e.get(by.upper(), e.get("NAME"))))] = one
+        merged, table = segments.combine(
+            {value: one.yaml for value, one in parts.items()},
+            {value: one.coefficients for value, one in parts.items()},
+            f"chooser.{by}",
+        )
+        skipped: list = []
+        for one in parts.values():  # the rows a segment could not convert, each once
+            skipped += [s for s in one.skipped if s not in skipped]
         return imp.Imported(
             merged,
             table,
-            skipped_rows,
-            rows=sum(o.rows for o in parts),
-            unavailable=[u for o in parts for u in o.unavailable],
-            header=parts[0].header,
+            skipped,
+            rows=sum(one.rows for one in parts.values()),
+            unavailable=[u for one in parts.values() for u in one.unavailable],
+            header=next(iter(parts.values())).header,
         )
 
-    def run(
-        csv: Path | None,
-        coefficients: Coefficients = coefs,
-        alts: list | None = None,
-        sheet: pl.DataFrame | None = None,  # the file's rows, if they are not as it has them
-    ) -> imp.Imported:
-        assert csv is not None
-        return imp.import_spec(
-            imp.read_spec(csv) if sheet is None else sheet,
-            coefficients,
-            alternatives=alts,
-            model=label,
-            unit=unit,
-            constants=constants,
-            names=names,
-            nests=yml.get("NESTS"),
-            header=f"from ActivitySim's {csv.name}",
-            derived=made.attributes,
-            flags=flags,
-            od=mode.get("od") if mode else None,
-        )
+    # ---- a spec: what ActivitySim's engine makes for it
+    def _destination(self, got: imp.Imported) -> None:
+        """A destination choice, with its sample's spec in a file of its own."""
+        sample_csv = self.cfgs.path(self.yml.get("SAMPLE_SPEC"))
+        sample = self._translate(sample_csv, self.coefs) if sample_csv is not None else None
+        rewrite = self._trip_destination if self.over["destination"].get("trips") else self._zone_destination
+        corrected = rewrite(got, sample)
+        if "sample" in got.yaml and not corrected:
+            got.yaml["sample"]["correction"] = False
+            self.report.notes.append(
+                f"{self.asim}: the spec has no correction for the sample of zones (log(pick_count / prob) with a "
+                "coefficient of 1), so the import writes `correction: false` under `sample:`"
+            )
+        if sample is not None and sample_csv is not None:
+            if sample.skipped:
+                sample.yaml["not_imported"] = _reasons(sample.skipped)
+            self._count(sample_csv.name, sample.rows, sample.skipped, sample.unavailable)
+            (self.folder / f"{self.model}_sample.yaml").write_text(sample.text())
 
-    got = run_segments() if seg_list else run(spec_csv)
-    sample = None
-    sample_csv = cfgs.path(yml.get("SAMPLE_SPEC"))
-    if over.get("destination") is not None and sample_csv is not None:
-        sample = run(sample_csv)
-    if (over.get("destination") or {}).get("trips"):  # a stop's destination: the trip's purposes and two logsums
-        corrected = location.trip_destination(got, yml, cfgs)
-        top = location.trip_top_keys(yml, model)
+    def _trip_destination(self, got: imp.Imported, sample: imp.Imported | None) -> bool:
+        """A stop's destination: the trip's purposes and two logsums. Returns whether it corrects for its sample."""
+        corrected = location.trip_destination(got, self.yml, self.cfgs)
+        top = location.trip_top_keys(self.yml, self.model)
         if any("ov." in u for u in got.yaml.get("utilities", [])):  # ARC's op_skims: origin to the primary destination
             top["od"]["via"] = top["od"]["primary"]
-        got.yaml = _insert_after(got.yaml, "unit", top)
-        got.yaml = _insert_after(got.yaml, "logsums", {"logsum_inputs": {"trip_mode_back": {"origin": "alt.zone_id"}}})
+        got.insert(top)
+        got.insert({"logsum_inputs": {"trip_mode_back": {"origin": "alt.zone_id"}}}, after="logsums")
         if sample is not None:
-            location.trip_destination(sample, yml, cfgs)
-            sample.yaml = _insert_after(
-                sample.yaml, "unit", {k: v for k, v in top.items() if k in ("alternatives_from", "od")}
-            )
-            sample.yaml["model"] = f"{model}_sample"
-            sample.yaml["coefficients"] = f"{model}_sample.csv"  # its rows carry numbers, named by their labels
-            sample.coefficients.write_csv(folder / f"{model}_sample.csv")
-    elif over.get("destination") is not None:
+            location.trip_destination(sample, self.yml, self.cfgs)
+            sample.insert({k: top[k] for k in ("alternatives_from", "od")})
+            sample.yaml["model"] = f"{self.model}_sample"
+            sample.yaml["coefficients"] = f"{self.model}_sample.csv"  # its rows carry numbers, named by their labels
+            sample.coefficients.write_csv(self.folder / f"{self.model}_sample.csv")
+        return corrected
+
+    def _zone_destination(self, got: imp.Imported, sample: imp.Imported | None) -> bool:
+        """A person's or a tour's destination: the size term and the tour mode choice's logsum of each zone. Returns
+        whether it corrects for its sample."""
+        cfgs, yml = self.cfgs, self.yml
         if yml.get("DEST_CHOICE_LOGSUM_COLUMN_NAME"):
-            tables.dest_logsum[label] = str(yml["DEST_CHOICE_LOGSUM_COLUMN_NAME"])
+            self.tables.dest_logsum[self.label] = str(yml["DEST_CHOICE_LOGSUM_COLUMN_NAME"])
         # ActivitySim's atwork_subtour_destination sets the selector in its code
-        at_work = "atwork" if model == "atwork_subtour_destination" else None
+        at_work = "atwork" if self.model == "atwork_subtour_destination" else None
         selector = yml.get("SIZE_TERM_SELECTOR") or yml.get("MODEL_SELECTOR") or at_work
-        top = location.top_keys(yml, cfgs, unit=unit, model=model)
+        top = location.top_keys(yml, cfgs, unit=self.unit, model=self.model)
         corrected = location.destination(got, yml, cfgs, selector=selector)
-        got.yaml = _insert_after(got.yaml, "unit", top)
-        if unit in ("persons", "tours"):
-            ids = {str(k): str(v) for k, v in (yml.get("SEGMENT_IDS") or {}).items()}
-            spec = over["destination"]
-            owner = "household" if unit == "persons" else "person.household"
-            own = tables.columns.get("households", [])
-            extra = _logsum_columns(spec, tables, owner, unit)
-            segment = yml.get("CHOOSER_SEGMENT_COLUMN_NAME")
-            block, inputs = location.chooser_block(yml, cfgs, spec.get("chooser") or {}, extra, segment, ids, unit=unit)
-            prepare = {**block, **prepare}
-            if unit == "persons" and segment and segment not in tables.columns.get("persons", []):
-                if segment in own:  # a column of the household, as persons_merged has it
-                    prepare = {segment: f"household.{segment}", **prepare}
-            if inputs:
-                got.yaml = _insert_after(got.yaml, "logsums", {"logsum_inputs": {next(iter(top["logsums"])): inputs}})
+        got.insert(top)
+        block, inputs = self._logsum_chooser(self.over["destination"])
+        self.prepare = {**block, **self.prepare}
+        segment = yml.get("CHOOSER_SEGMENT_COLUMN_NAME")
+        if self.unit == "persons" and segment and segment not in self.tables.columns.get("persons", []):
+            if segment in self.tables.columns.get("households", []):  # as persons_merged has it
+                self.prepare = {segment: f"household.{segment}", **self.prepare}
+        if inputs:
+            got.insert({"logsum_inputs": {next(iter(top["logsums"])): inputs}}, after="logsums")
         if sample is not None:
-            sample_top = {k: v for k, v in top.items() if k in ("alternatives_from", "od")}
             location.destination(sample, yml, cfgs, selector=selector)
-            sample.yaml = _insert_after(sample.yaml, "unit", sample_top)
-            sample.yaml["model"] = f"{model}_sample"
-            sample.yaml["coefficients"] = f"{model}.csv"
+            sample.insert({k: top[k] for k in ("alternatives_from", "od")})
+            sample.yaml["model"] = f"{self.model}_sample"
+            sample.yaml["coefficients"] = f"{self.model}.csv"
             sample_only = sample.coefficients.filter(~pl.col("name").is_in(got.coefficients["name"].to_list()))
             if not sample_only.is_empty():
                 # a sample spec with rows of its own (ARC's, named by their labels): their numbers go in the file too
                 got.coefficients = pl.concat([got.coefficients, sample_only], how="diagonal_relaxed")
-    if over.get("destination") is not None:
-        if "sample" in got.yaml and not corrected:
-            got.yaml["sample"]["correction"] = False
-            report.notes.append(
-                f"{asim}: the spec has no correction for the sample of zones (log(pick_count / prob) with a "
-                "coefficient of 1), so the import writes `correction: false` under `sample:`"
+        return corrected
+
+    def _tdd_logsum(self, got: imp.Imported) -> None:
+        """A mandatory tour's logsum, computed for each start and end hour (tdd)."""
+        self.tables.need("tdd_alts", scheduling.tdd_columns(self.cfgs, list(self.over["parts"])))
+        has_segments = self.cfgs.path(scheduling.SEGMENTS_FILE) is not None
+        if not scheduling.logsum(got, self.yml, str(self.part), segments=has_segments):
+            return
+        block, _ = self._logsum_chooser(self.over["logsum"])
+        if (tours := self.yml.get("TOUR_SPEC_SEGMENTS")) and any(k != v for k, v in tours.items()):
+            univ = next(k for k, v in tours.items() if k != v)  # university students use the school spec
+            block["tour_purpose"] = f"where(tour_type == '{tours[univ]}' and person.is_university, '{univ}', tour_type)"
+        self.prepare = {**block, **self.prepare}
+
+    def _logsum_chooser(self, wired: dict) -> tuple[dict, dict]:
+        """The columns that a tour mode logsum reads of this chooser, and the logsum's inputs that are constants. wired:
+        what wiring.yaml says of them."""
+        tables, persons = self.tables, self.unit == "persons"
+        household = "household" if persons else "person.household"
+        own = tables.columns.get("households", [])
+        extra = {
+            c: f"{household}.{tables.as_read('households', c)}"
+            for c in wired.get("household", [])
+            if c in own or f"{c}_input" in own
+        }
+        if not persons:
+            extra |= {c: f"person.{c}" for c in wired.get("person", []) if c in tables.columns.get("persons", [])}
+        return location.chooser_block(self.yml, self.cfgs, {**extra, **(wired.get("chooser") or {})}, unit=self.unit)
+
+    # ---- a spec: its place in the project
+    def _share_columns(self) -> None:
+        """The columns that other models read off a table itself, which this model's configs or wiring.yaml make."""
+        for table, columns in (self.over.get("promote") or {}).items():
+            if not isinstance(columns, dict):  # a list: columns of this model's preprocessor
+                columns = {c: self.prepare.pop(c) for c in columns if c in self.prepare}
+            self.tables.need(table, columns)
+        # a count over the chooser's children is a column of the table itself, as the starter writes it
+        counts = re.compile(r"\b(?:count|sum)\(\s*(?:members|tours|joint_tours|trips)\b")
+        counted = [c for c, e in self.prepare.items() if counts.search(str(e))]
+        self.tables.need(self.unit, {c: self.prepare.pop(c) for c in counted})
+        for table, columns in (self.over.get("aggregates") or {}).items():  # counts of the household's tours
+            self.tables.need(table, columns)
+
+    def _household_columns(self, got: imp.Imported) -> dict[str, str]:
+        """A tour's or trip's spec reads its household's columns (hhsize, income) as the chooser's own, as
+        ActivitySim's merged tables have them: the link of a link is a prepare: column."""
+        tables, unit = self.tables, self.unit
+        if unit not in ("tours", "trips", "joint_tour_participants"):
+            return {}
+        read = set(re.findall(r"chooser\.(\w+)", str(got.yaml))) - {*tables.columns.get(unit, ()), *self.prepare}
+        out: dict[str, str] = {}
+        if unit == "joint_tour_participants":  # ActivitySim's participants: the persons' columns, merged
+            out = {c: f"person.{c}" for c in tables.columns.get("persons", []) if c in read}
+        households = [*tables.columns.get("households", []), *sorted(tables.done.get("households", set()))]
+        through = {c: f"person.household.{tables.as_read('households', c)}" for c in households if c in read}
+        return out | {c: e for c, e in through.items() if c not in out}
+
+    def _add_prepare(self, got: imp.Imported) -> None:
+        """The spec's prepare: block."""
+        over = self.over
+        windows = over.get("windows") or {}  # columns a python hook makes (the time windows' overlaps)
+        block: dict = {k: windows[k] for k in ("python", "adds") if k in windows}
+        derived = {**self._household_columns(got), **(over.get("prepare") or {}), **self.prepare}
+        if derived:
+            block["derived"] = derived
+        if block:
+            got.insert({"prepare": block})
+
+    def _wire(self, got: imp.Imported) -> None:
+        """What wiring.yaml says of the spec: its origin zone, its alternatives' names, the keys no config file holds
+        (filter, files, sequence ...), and the files those keys name, copied beside the spec."""
+        over, unit = self.over, self.unit
+        if "orig." in str(got.yaml) and "od" not in got.yaml and unit in self.origins:
+            got.insert({"od": {"orig": self.origins[unit]}})
+        alternatives = got.yaml["alternatives"]
+        if (strip := over.get("alternatives_strip")) and all(
+            re.fullmatch(rf"{strip}\d+(?:plus)?", a) for a in alternatives
+        ):  # car3plus is 3
+            got.rename_alternatives({a: int(re.findall(r"\d+", a)[0]) for a in alternatives})
+        if not self.yml.get("LOGSUM_SETTINGS") and "chooser.mode_choice_logsum" in str(got.yaml):
+            # ActivitySim computes mode_choice_logsum only for a model with LOGSUM_SETTINGS; elsewhere the column is not
+            # there to read, and a row that reads it can only be evaluated as nothing
+            got.yaml = _replace_text(got.yaml, "chooser.mode_choice_logsum", "0")
+            self.report.notes.append(
+                f"{self.asim}: reads mode_choice_logsum without LOGSUM_SETTINGS (ActivitySim does not set it): read as 0"
             )
-        if sample is not None:
-            assert sample_csv is not None
-            if sample.skipped:
-                sample.yaml["not_imported"] = [f"{label}: {why}" for label, _expr, why in sample.skipped]
-            step.rows += sample.rows
-            step.unconverted += len(sample.skipped)
-            report.add_rows(asim, sample_csv.name, sample.skipped)
-            report.unavailable += [(asim, sample_csv.name, u) for u in sample.unavailable]
-            (folder / f"{model}_sample.yaml").write_text(sample.text())
-    if over.get("logsum") is not None and part:  # a mandatory tour's logsum, computed for each tdd
-        tables.need("tdd_alts", scheduling.tdd_columns(cfgs, list(over["parts"])))
-        if scheduling.logsum(got, yml, part, segments=cfgs.path(scheduling.SEGMENTS_FILE) is not None):
-            spec = over["logsum"]
-            extra = _logsum_columns(spec, tables, "person.household", unit)
-            block, _ = location.chooser_block(yml, cfgs, spec.get("chooser") or {}, extra, None, {}, unit=unit)
-            if (tours := yml.get("TOUR_SPEC_SEGMENTS")) and any(k != v for k, v in tours.items()):
-                univ = next(k for k, v in tours.items() if k != v)  # university students use the school spec
-                block["tour_purpose"] = (
-                    f"where(tour_type == '{tours[univ]}' and person.is_university, '{univ}', tour_type)"
-                )
-            prepare = {**block, **prepare}
-    step.rows += got.rows
-    step.unconverted += len(got.skipped)
-    report.add_rows(asim, spec_csv.name, got.skipped)
-    report.unavailable += [(asim, spec_csv.name, u) for u in got.unavailable]
-    for table, columns in (over.get("promote") or {}).items():  # columns later models read off the table itself
-        if isinstance(columns, dict):  # a column of another table that is this one's (a trip's primary_purpose)
-            tables.need(table, columns)
+        if rename := over.get("alternatives_rename"):
+            got.rename_alternatives(rename)
+            if rename.get("alt") == "tdd" and "duration" not in self.tables.all_columns("tdd_alts"):
+                self.tables.need("tdd_alts", {"duration": "end - start"})  # tour scheduling reads alt.duration
+        for name in over.get("copy") or []:  # files a step reads that no spec names
+            self._copy(name, "copy")
+        for old, new in (over.get("rewrite") or {}).items():  # a name the spec reads that is not a column of anything
+            got.yaml = _replace_text(got.yaml, old, new)
+        spec = dict(over.get("spec") or {})
+        if "{max_duration}" in str(spec):  # the longest tour the start-and-end alternatives allow
+            spec = _replace_text(spec, "{max_duration}", str(scheduling.max_duration(self.cfgs)))
+        for column, extra in (over.get("exclude") or {}).items():  # a model that ran before marks who is left out
+            if column in self.tables.done.get(unit, set()) and spec.get("filter"):
+                spec["filter"] = f"{_bracketed(spec['filter'])} and {extra}"
+        if rules := spec.pop("availability", None):
+            have = got.yaml.setdefault("availability", {})
+            for alt, expr in rules.items():
+                have[alt] = f"{expr} and {_bracketed(have[alt])}" if alt in have else expr
+        got.insert({k: v for k, v in spec.items() if k not in got.yaml})
+        for name in (spec.get("files") or {}).values():
+            self._copy(name, "files")
+
+    def _copy(self, name: str, key: str) -> None:
+        """A file that the step reads, beside its spec. key: what names it in wiring.yaml."""
+        src = self.cfgs.path(name)
+        if src is not None:
+            (self.folder / name).write_bytes(src.read_bytes())
+        elif name in scheduling.GENERATED:  # ActivitySim's python makes it, not a config file
+            scheduling.GENERATED[name](self.cfgs).write_csv(self.folder / name)
         else:
-            tables.need(table, {c: prepare.pop(c) for c in columns if c in prepare})
-    counts = re.compile(r"\b(?:count|sum)\(\s*(?:members|tours|joint_tours|trips)\b")
-    # a count over the chooser's children is a column of the table itself, as the starter writes it
-    tables.need(unit, {c: prepare.pop(c) for c, e in list(prepare.items()) if counts.search(str(e))})
-    for table, columns in (over.get("aggregates") or {}).items():  # counts of the household's tours a later spec reads
-        tables.need(table, columns)
-    prepare = {**_household_columns(got.yaml, prepare, unit, tables), **(over.get("prepare") or {}), **prepare}
-    if prepare or over.get("windows"):
-        pblock: dict = {}
-        if over.get("windows"):  # columns a python hook makes (the time windows' overlaps)
-            pblock = {"python": over["windows"]["python"], "adds": over["windows"]["adds"]}
-        if prepare:
-            pblock["derived"] = prepare
-        got.yaml = _insert_after(got.yaml, "od" if "od" in got.yaml else "unit", {"prepare": pblock})
-    _finish(got, entry, tables, wiring, over)
-    if not yml.get("LOGSUM_SETTINGS") and "chooser.mode_choice_logsum" in str(got.yaml):
-        # ActivitySim computes mode_choice_logsum only for a model with LOGSUM_SETTINGS; elsewhere the column is not
-        # there to read, and a row that reads it can only be evaluated as nothing
-        got.yaml = _replace_text(got.yaml, "chooser.mode_choice_logsum", "0")
-        report.notes.append(
-            f"{asim}: reads mode_choice_logsum without LOGSUM_SETTINGS (ActivitySim does not set it): read as 0"
-        )
-    _wire(got, over, cfgs, folder, report, asim, tables)
-    if (over.get("alternatives_rename") or {}).get("alt") == "tdd":  # tour scheduling reads alt.duration
-        if "duration" not in tables.all_columns("tdd_alts"):
-            tables.need("tdd_alts", {"duration": "end - start"})
-    if got.skipped or skipped:
-        got.yaml["not_imported"] = [f"{label}: {why}" for label, _expr, why in [*skipped, *got.skipped]]
-    got.write(folder, label)
+            self.report.notes.append(f"{self.asim}: {name} (wiring.yaml {key}:) is not in the configs folders")
 
 
-def _import_probabilities(
-    asim: str,
-    label: str,
-    unit: str,
-    yml: dict,
-    over: dict,
-    cfgs: Configs,
-    tables: Tables,
-    folder: Path,
-    report: Report,
-    step: ModelLine,
-) -> None:
-    """A model that draws from a table of observed shares (trip_purpose, trip_scheduling): there are no
-    utilities, so the spec is the preprocessor's columns and a probabilities: block over that table."""
-    spec = over["probabilities"]
-    name = yml.get(spec["file"]) or spec.get("default")  # a config that leaves the key out gets ActivitySim's file name
-    src = cfgs.path(name)
-    if src is None:
-        raise ImportError_(f"{name} is not in the configs folders")
-    derived: dict = dict(spec.get("prepare") or {})
-    skipped: list = []
-    pre_csv = cfgs.path((yml.get("preprocessor") or {}).get("SPEC"))
-    if pre_csv is not None:
-        result = tables.preprocess(pre_csv, unit, yml.get("CONSTANTS"))
-        derived = {**result.columns, **derived}
-        skipped = result.skipped
-        step.rows, step.unconverted = result.rows, len(skipped)
-        report.add_rows(asim, pre_csv.name, skipped)
-    (folder / src.name).write_bytes(src.read_bytes())
-    probabilities = {"table": src.name, **{k: v for k, v in spec.items() if k in ("match", "between")}}
-    out: dict = {"model": label, "unit": unit}
-    if derived:
-        out["prepare"] = {"derived": derived}
-    out["probabilities"] = probabilities
-    if skipped:
-        out["not_imported"] = [f"{name}: {why}" for name, _expr, why in skipped]
-    (folder / f"{label}.yaml").write_text(
-        f"# from ActivitySim's {src.name}\n" + yaml.dump(out, sort_keys=False, width=110)
-    )
-    step.note = f"{src.name} copied as the table of shares"
-    step.with_ = {k: yml[v] for k, v in (spec.get("with") or {}).items() if v in yml}
+def _reasons(skipped: list) -> list[str]:
+    """The rows that were not converted, for not_imported: in a spec, on which lint fails."""
+    return [f"{label}: {why}" for label, _expr, why in skipped]
 
 
-def _household_columns(spec: dict, prepare: dict, unit: str, tables: Tables) -> dict[str, str]:
-    """A tour's or trip's spec reads its household's columns (hhsize, income) as the chooser's own, as
-    ActivitySim's merged tables have them: the link of a link is a prepare: column."""
-    if unit not in ("tours", "trips", "joint_tour_participants"):
-        return {}
-    text = str(spec)
-    own = set(tables.columns.get(unit, [])) | set(prepare)
-    out: dict[str, str] = {}
-    if unit == "joint_tour_participants":  # ActivitySim's participants: the persons' columns, merged
-        for column in tables.columns.get("persons", []):
-            if column not in own and re.search(rf"chooser\.{re.escape(column)}\b", text):
-                out[column] = f"person.{column}"
-        own |= set(out)
-    for column in [*tables.columns.get("households", []), *sorted(tables.done.get("households", set()))]:
-        if column not in own and column not in out and re.search(rf"chooser\.{re.escape(column)}\b", text):
-            out[column] = f"person.household.{tables.as_read('households', column)}"
-    return out
+def _bracketed(test: str) -> str:
+    """A condition, to put an `and` beside."""
+    return f"({test})" if " or " in test else test
 
 
 def _wiring_text(cfgs: Configs) -> str:
@@ -583,81 +685,6 @@ def _wiring_text(cfgs: Configs) -> str:
     if not periods.ends:
         periods = MTC
     return re.sub(r"\{period:(\w+)\}", lambda m: periods.expression(m[1]), text)
-
-
-def _logsum_columns(spec: dict, tables: Tables, owner: str, unit: str) -> dict[str, str]:
-    """The household and person columns a tour mode logsum reads, as the chooser's own columns."""
-    own = tables.columns.get("households", [])
-    extra = {
-        c: f"{owner}.{tables.as_read('households', c)}"
-        for c in spec.get("household", [])
-        if c in own or f"{c}_input" in own
-    }
-    if unit == "tours":
-        extra.update({c: f"person.{c}" for c in spec.get("person", []) if c in tables.columns.get("persons", [])})
-    return extra
-
-
-def _finish(got: imp.Imported, entry: dict, tables: Tables, wiring: dict, over: dict) -> None:
-    """The spec's od: block, when it reads zone columns, and alternatives named by numbers."""
-    unit = got.yaml["unit"]
-    if "orig." in str(got.yaml):
-        origin = (wiring.get("origin") or {}).get(unit)
-        if origin:
-            got.yaml = _insert_after(got.yaml, "unit", {"od": {"orig": origin}})
-    strip = over.get("alternatives_strip")
-    if strip:
-        alts = got.yaml["alternatives"]
-        if all(re.fullmatch(rf"{strip}\d+(?:plus)?", a) for a in alts):  # car3plus is 3
-            got.rename_alternatives({a: int(re.findall(r"\d+", a)[0]) for a in alts})
-
-
-def _wire(
-    got: imp.Imported, over: dict, cfgs: Configs, folder: Path, report: Report, asim: str, tables: Tables
-) -> None:
-    """What wiring.yaml says about this model: renamed alternatives, the spec keys no config file holds
-    (filter, files, sequence ...), and the files those keys name, copied beside the spec."""
-    if rename := over.get("alternatives_rename"):
-        got.rename_alternatives(rename)
-    for name in over.get("copy") or []:  # files a step reads that no spec names
-        src = cfgs.path(name)
-        if src is None:
-            report.notes.append(f"{asim}: {name} (wiring.yaml copy:) is not in the configs folders")
-        else:
-            (folder / name).write_bytes(src.read_bytes())
-    for old, new in (over.get("rewrite") or {}).items():  # a name the spec reads that is not a column of anything
-        got.yaml = _replace_text(got.yaml, old, new)
-    spec = dict(over.get("spec") or {})
-    if "{max_duration}" in str(spec):  # the longest tour the start-and-end alternatives allow
-        spec = _replace_text(spec, "{max_duration}", str(scheduling.max_duration(cfgs)))
-    for column, extra in (over.get("exclude") or {}).items():  # a model that ran before this one marks who is left out
-        if column in tables.done.get(got.yaml["unit"], set()) and spec.get("filter"):
-            spec["filter"] = (
-                f"({spec['filter']}) and {extra}" if " or " in spec["filter"] else f"{spec['filter']} and {extra}"
-            )
-    if not spec:
-        return
-    wired_av = spec.pop("availability", None)
-    if wired_av:
-        have = got.yaml.get("availability") or {}
-        for alt, expr in wired_av.items():
-            if alt in have:
-                rest = have[alt]
-                rest = f"({rest})" if " or " in rest else rest
-                have[alt] = f"{expr} and {rest}"
-            else:
-                have[alt] = expr
-        got.yaml["availability"] = have
-    anchor = "od" if "od" in got.yaml else "unit"
-    got.yaml = _insert_after(got.yaml, anchor, {k: v for k, v in spec.items() if k not in got.yaml})
-    for name in (spec.get("files") or {}).values():
-        src = cfgs.path(name)
-        if src is None and name in scheduling.GENERATED:  # ActivitySim's python makes it, not a config file
-            scheduling.GENERATED[name](cfgs).write_csv(folder / name)
-        elif src is None:
-            report.notes.append(f"{asim}: {name} (wiring.yaml files:) is not in the configs folders")
-        else:
-            (folder / name).write_bytes(src.read_bytes())
 
 
 def _replace_text(node, old: str, new: str):

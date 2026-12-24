@@ -47,6 +47,13 @@ class Imported:
     header: str = ""  # a comment above the spec: the file it comes from
     labels: list = field(default_factory=list)  # the label of the row each utility term comes from
 
+    def insert(self, keys: dict, after: str = "") -> None:
+        """More keys for the spec: after its od:, or its unit: when it has no od:, or after the key given."""
+        after = after or ("od" if "od" in self.yaml else "unit")
+        at = list(self.yaml).index(after) + 1
+        items = list(self.yaml.items())
+        self.yaml = dict([*items[:at], *keys.items(), *items[at:]])
+
     def rename_alternatives(self, new: Mapping[str, str | int]) -> None:
         """Every place that names an alternative says its new name: {old: new}."""
         self.yaml["alternatives"] = [new.get(a, a) for a in self.yaml["alternatives"]]

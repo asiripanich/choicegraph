@@ -73,7 +73,7 @@ class Tables:
         for table, link in reversed(LINKS.get(unit, {}).items()):  # of two parents' columns, the nearest one's
             # a participant's person and tour are merged onto it: a spec reads their columns as its own
             if "." not in link and unit != "joint_tour_participants":
-                names |= {column: f"{link}.{column}" for column in have(table) - own}
+                names |= {column: f"{link}.{column}" for column in sorted(have(table) - own)}
         return names
 
     def through(self, unit: str, column: str) -> str | None:
