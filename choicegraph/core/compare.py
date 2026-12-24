@@ -46,7 +46,6 @@ from ..spec import SpecError
 from . import runs, scenarios, seeds
 from .extends import Layer
 from .layout import Layout
-from .skip import FILE as SKIPPED
 
 if TYPE_CHECKING:
     from .scenarios import Scenario
@@ -70,7 +69,7 @@ class Side:
         return str(self.meta.get("name") or self.folder.name)
 
     def skipped(self) -> set[int]:
-        path = Layout(self.folder).outputs / SKIPPED
+        path = Layout(self.folder).skipped
         if not path.exists():
             return set()
         return set(pl.read_parquet(path, columns=["household"])["household"].to_list())

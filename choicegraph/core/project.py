@@ -27,7 +27,6 @@ from __future__ import annotations
 
 import contextlib
 import inspect
-import json
 import re
 import shutil
 import tempfile
@@ -1182,49 +1181,44 @@ class Project:
             for e, cols in self._views.items()
             for c, (m, label) in cols.items()
         ]
-        self._skip.flush(where.outputs)  # skipped_households.parquet
-        (folder / "run.json").write_text(
-            json.dumps(
-                {
-                    **runs.identity(
-                        self.decl.root,
-                        folder,
-                        self.name,
-                        self.decl.seed,
-                        self.started,
-                        git=final and self._upto is None,
-                    ),
-                    "run_id": self.run_id,
-                    "status": "finished" if final and self._upto is None else "checkpoint",
-                    "ended": runs.now(),
-                    "seconds": round(time.perf_counter() - self._t0, 1),
-                    "peak_gb": None if (peak := memory().peak) is None else round(peak / 1e9, 3),
-                    "packages": self.packages,
-                    "flow": self.decl.flow,  # the flow of run: the run ran (resume and status read it back)
-                    "scenario": self.decl.scenario.name if self.decl.scenario else None,  # --scenario
-                    "warm_start": None if self._warm is None else self._warm.record(),  # where the loop started
-                    "warm_prices": None
-                    if self._warm_prices is None
-                    else str(self._warm_prices),  # where prices started
-                    "extends": [layer.label for layer in self.decl.chain[1:]],  # the projects this one extends
-                    "saved_run": self._save_state,
-                    "options": self.options,
-                    "option_sources": {
-                        k: "--option" if k in self._data_options else self.decl.option_sources.get(k, "--option")
-                        for k in self.options
-                    },
-                    SKIP_OPTION: str(self._skip.limit),
-                    "skipped": self._skip.summary(),
-                    "sample_rates": self.world.sample_rates,
-                    "views": views,
-                    "state": saved_state.write(self, folder),
+        self._skip.flush(where)  # skipped_households.parquet
+        runs.write(
+            folder,
+            {
+                **runs.identity(
+                    self.decl.root,
+                    folder,
+                    self.name,
+                    self.decl.seed,
+                    self.started,
+                    git=final and self._upto is None,
+                ),
+                "run_id": self.run_id,
+                "status": "finished" if final and self._upto is None else "checkpoint",
+                "ended": runs.now(),
+                "seconds": round(time.perf_counter() - self._t0, 1),
+                "peak_gb": None if (peak := memory().peak) is None else round(peak / 1e9, 3),
+                "packages": self.packages,
+                "flow": self.decl.flow,  # the flow of run: the run ran (resume and status read it back)
+                "scenario": self.decl.scenario.name if self.decl.scenario else None,  # --scenario
+                "warm_start": None if self._warm is None else self._warm.record(),  # where the loop started
+                "warm_prices": None if self._warm_prices is None else str(self._warm_prices),  # where prices started
+                "extends": [layer.label for layer in self.decl.chain[1:]],  # the projects this one extends
+                "saved_run": self._save_state,
+                "options": self.options,
+                "option_sources": {
+                    k: "--option" if k in self._data_options else self.decl.option_sources.get(k, "--option")
+                    for k in self.options
                 },
-                indent=1,
-                default=str,
-            )
+                SKIP_OPTION: str(self._skip.limit),
+                "skipped": self._skip.summary(),
+                "sample_rates": self.world.sample_rates,
+                "views": views,
+                "state": saved_state.write(self, folder),
+            },
         )
         if self.progress.rows:  # none in a run that was loaded
-            self.progress.frame().write_csv(folder / "steps.csv")
+            self.progress.frame().write_csv(where.steps)
         if self._carried_shadow is not None:  # the prices of steps the checkpoint ran before this run took over
             where.shadow.mkdir(parents=True, exist_ok=True)
             for f in self._carried_shadow.glob("*.parquet"):

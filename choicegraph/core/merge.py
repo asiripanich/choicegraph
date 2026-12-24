@@ -26,6 +26,7 @@ import polars as pl
 
 from ..data import DataError
 from .decl import WEIGHT, Declarations
+from . import runs
 from . import state as state_files
 from .layout import Layout
 from .log import TABLES
@@ -45,7 +46,7 @@ def merge(
     where = Layout(out)
     _world([Layout(p, flat=True).world for p in saves], where.world, decl, partitioned)
     _log([Layout(p, flat=True) for p in [*(before or []), *saves]], where)
-    metas = [json.loads((p / "run.json").read_text()) for p in saves]
+    metas = [runs.read(p) for p in saves]
     meta = metas[0]
     views: dict[tuple[str, str], dict] = {}
     for view in (v for m in metas for v in m["views"]):
@@ -239,14 +240,17 @@ def _shadow(first: Layout, where: Layout) -> None:
         shutil.copytree(first.shadow, where.shadow)
 
 
-def merge_skipped(saves: list[Path], out: Path) -> None:
+def read_skipped(saves: list[Path]) -> list[pl.DataFrame]:
+    """The households that each block skipped, of those that skipped some."""
+    return [pl.read_parquet(f) for p in saves if (f := Layout(p, flat=True).skipped).exists()]
+
+
+def write_skipped(frames: list[pl.DataFrame], out: Path) -> None:
     """skipped_households.parquet: the households every block skipped."""
-    frames = [
-        pl.read_parquet(p / "skipped_households.parquet") for p in saves if (p / "skipped_households.parquet").exists()
-    ]
     if frames:
-        Layout(out).outputs.mkdir(parents=True, exist_ok=True)
-        pl.concat(frames).write_parquet(Layout(out).outputs / "skipped_households.parquet")
+        where = Layout(out)
+        where.outputs.mkdir(parents=True, exist_ok=True)
+        pl.concat(frames).write_parquet(where.skipped)
 
 
 def read_steps(path: Path) -> pl.DataFrame:
@@ -257,12 +261,12 @@ def read_steps(path: Path) -> pl.DataFrame:
 def merge_steps(saves: list[Path], out: Path) -> None:
     """steps.csv: a row for each step, as the slowest block took it: the time is the longest, the rows
     and the memory add up (a block's memory is its own, plus the shared skims it maps)."""
-    frames = [read_steps(p / "steps.csv") for p in saves if (p / "steps.csv").exists()]
+    frames = [read_steps(f) for p in saves if (f := Layout(p).steps).exists()]
     if not frames:
         return
     base = frames[0]
     if any(f.height != base.height for f in frames):
-        base.write_csv(out / "steps.csv")  # the blocks ran different steps: say block 0's
+        base.write_csv(Layout(out).steps)  # the blocks ran different steps: say block 0's
         return
 
     def column(name: str) -> pl.DataFrame:
@@ -282,4 +286,4 @@ def merge_steps(saves: list[Path], out: Path) -> None:
         added("memory_with_files_gb").alias("memory_with_files_gb"),
         added("peak_gb").alias("peak_gb"),
     )
-    merged.write_csv(out / "steps.csv")
+    merged.write_csv(Layout(out).steps)

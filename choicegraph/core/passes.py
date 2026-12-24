@@ -49,8 +49,9 @@ from .blocks import (
     run_blocks,
     shared_folders,
 )
+from .layout import Layout
 from .matrices import OdMatrices
-from .merge import merge_steps, read_steps
+from .merge import merge_steps, read_skipped, read_steps
 from .progress import memory
 from .progress import PeakWatch
 from .resume import Made
@@ -68,7 +69,6 @@ def enter_pass(project: "Project", inside: dict, block: bool) -> int:
     import numpy as np
 
     from .choice import ChoiceSummary
-    from .layout import Layout
     from .project import _LoopState
     from .reasons import end_households
 
@@ -213,16 +213,13 @@ def _take(looped: Looped, saves: list[Path], steps: Path | None = None) -> None:
     """Keep what the saves of a pass hold that no later phase has (they are deleted when the next pass is whole): the
     records of the households skipped and the rows of the steps run in them. `steps` is a folder to put the rows of
     several blocks together in, as the slowest block took them."""
-    for p in saves:
-        f = p / "skipped_households.parquet"
-        if f.exists():
-            looped.skipped.append(pl.read_parquet(f))
+    looped.skipped += read_skipped(saves)
     if steps is not None:
         steps.mkdir(parents=True, exist_ok=True)
         merge_steps(saves, steps)
-        frame = _csv(steps / "steps.csv")
+        frame = _csv(Layout(steps).steps)
     else:
-        frame = _csv(saves[0] / "steps.csv") if len(saves) == 1 else None
+        frame = _csv(Layout(saves[0]).steps) if len(saves) == 1 else None
     if frame is not None:
         looped.steps.append(frame)
 
@@ -268,8 +265,6 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
     looped.versions = first["versions"]
     warm = job.extra.get("warm")
     if warm is not None:  # a scenario's loop starts from the base run's final road times (core.warm)
-        from .layout import Layout
-
         n = max((int(v["iteration"]) for v in looped.versions), default=0) + 1
         here = warm.copy_to(Layout(folder).skims / f"iter_{n:02d}")
         looped.versions = [*looped.versions, {"iteration": n, "folder": str(here), "digest": warm.digest}]

@@ -200,6 +200,10 @@ def absolute(path: str | Path, folder: str | Path) -> Path:
 
 
 # --------------------------------------------------------------------------- run.json
+def write(folder: Path, meta: dict) -> None:
+    (folder / "run.json").write_text(json.dumps(meta, indent=1, default=str))
+
+
 def read(folder: str | Path) -> dict:
     try:
         return json.loads((Path(folder) / "run.json").read_text())
@@ -291,7 +295,7 @@ class Record:
         return record
 
     def _write(self) -> None:
-        (self.folder / "run.json").write_text(json.dumps(self.meta, indent=1, default=str))
+        write(self.folder, self.meta)
 
     def end(self, status: str, message: str | None = None, peak: float | None = None, no_step: bool = False) -> None:
         """Mark the run finished, failed (with the message) or stopped, keeping what run.json holds

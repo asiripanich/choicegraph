@@ -70,6 +70,16 @@ class Layout:
         return self.root if self.flat else self.root / OUTPUTS
 
     @property
+    def skipped(self) -> Path:
+        """The households the run left out, when there are any (core.skip)."""
+        return self.outputs / "skipped_households.parquet"
+
+    @property
+    def steps(self) -> Path:
+        """The time and memory of each step (core.progress)."""
+        return self.root / "steps.csv"
+
+    @property
     def record(self) -> Path:
         """Where loop.parquet goes: outputs, or a checkpoint's log."""
         return self.log if self.flat else self.outputs

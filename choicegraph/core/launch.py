@@ -499,11 +499,7 @@ def _walk(request: RunRequest, project: Project, saved: Saved, mode: str, go: Ca
 def _say_skipped(n: dict, saved: Saved) -> None:
     from .layout import Layout
 
-    where = (
-        f": {Layout(saved.folder).outputs / 'skipped_households.parquet'}"
-        if saved.folder
-        else " (--no-save keeps no list of them)"
-    )
+    where = f": {Layout(saved.folder).skipped}" if saved.folder else " (--no-save keeps no list of them)"
     print(f"skipped {n['households']:,} households ({n['share']:.4%}) with no available alternative{where}")
 
 

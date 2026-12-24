@@ -13,7 +13,6 @@ starts and ends, and prints the last lines of one that failed.
 
 from __future__ import annotations
 
-import json
 import os
 import subprocess
 import tempfile
@@ -24,6 +23,8 @@ from pathlib import Path
 from typing import IO
 
 from .._spawn import python
+from ..spec import SpecError
+from . import runs
 
 SPARE = 0.9  # runs at once keep 10% of the budget spare: they reach their peaks at much the same steps
 LAST_LINES = 15  # of the console of a run that failed
@@ -76,8 +77,8 @@ def _peak(folder: Path | None) -> float | None:
     if folder is None:
         return None
     try:
-        return json.loads((folder / "run.json").read_text()).get("peak_gb")
-    except (OSError, ValueError):
+        return runs.read(folder).get("peak_gb")
+    except (SpecError, ValueError):
         return None
 
 

@@ -27,7 +27,6 @@ if TYPE_CHECKING:
     from .project import Project
 
 OPTION = "skip_failed_households"
-FILE = "skipped_households.parquet"
 COLUMNS = {
     "household": pl.Int64,
     "model": pl.String,
@@ -156,11 +155,11 @@ class Skipper:
                 }
             )
 
-    def flush(self, folder: Path | None = None) -> Path | None:
-        """Write skipped_households.parquet to the run's outputs folder, or to folder (None when nothing was skipped)."""
+    def flush(self, saved: Layout | None = None) -> Path | None:
+        """Write skipped_households.parquet of the run, or of what is saved there (None when nothing was skipped)."""
         if not self.records:
             return None
-        path = (folder or Layout(self.project.run_dir).outputs) / FILE
+        path = (saved or Layout(self.project.run_dir)).skipped
         path.parent.mkdir(parents=True, exist_ok=True)
         pl.DataFrame(self.records, schema=COLUMNS).write_parquet(path)
         return path

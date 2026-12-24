@@ -13,7 +13,6 @@ the summaries that the blocks could not add up read (`needed`).
 
 from __future__ import annotations
 
-import json
 import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING, Sequence
@@ -25,7 +24,7 @@ from .blocks import BLOCKS, COMBINE, Plan, block_folder, shared_folders
 from .decl import Declarations, StepDecl
 from .layout import Layout
 from .options import STATE_OPTION
-from .merge import merge, merge_skipped, merge_steps, read_steps
+from .merge import merge, merge_steps, read_skipped, read_steps, write_skipped
 from .reasons import partitioned_entities
 from .store import World
 from .summaries import Summary, merged, partial, whole_region
@@ -183,7 +182,7 @@ def _finish(
     if saving:
         meta = merge(saves, folder, declarations, partitioned_entities(declarations), before=before)
         if looped is None:
-            merge_skipped([*firsts, *saves], folder)
+            write_skipped(read_skipped([*firsts, *saves]), folder)
             _steps(firsts, saves, folder)
             skipped = first["skipped"]["households"] + sum(r["skipped"]["households"] for r in results)
         else:
@@ -201,7 +200,7 @@ def _finish(
         meta["warm_start"] = None if warm is None else warm.record()  # where a scenario's loop started (core.warm)
         meta["status"] = "checkpoint"  # the caller marks it finished once the run is whole
         meta["saved_run"] = True  # until the project is loaded to work out its summaries
-        (folder / "run.json").write_text(json.dumps(meta, indent=1, default=str))
+        runs.write(folder, meta)
         base = folder
         sums = read_sums(declarations, job.packages or decl.packages, saves)
         later = [declarations.packages[p.package].steps[p.index] for p in plan.in_phase(COMBINE)]
@@ -241,7 +240,7 @@ def _finish(
             told = resume.record(project)
             meta["state"].update(ran=project._ran, **{k: told[k] for k in ("reads", "settings", "constants")})
         meta["saved_run"] = save_state
-        (folder / "run.json").write_text(json.dumps(meta, indent=1, default=str))
+        runs.write(folder, meta)
     peak = memory().peak
     del project
     if saving:
@@ -259,11 +258,9 @@ def _finish(
 def _looped_files(looped, meta: dict, folder: Path) -> None:
     """What the passes of a loop kept for the saved run: the households skipped, the rows of every step, and the skim
     versions the last pass left (in the run's own folder, named from it)."""
-    if looped.skipped:
-        Layout(folder).outputs.mkdir(parents=True, exist_ok=True)
-        pl.concat(looped.skipped).write_parquet(Layout(folder).outputs / "skipped_households.parquet")
+    write_skipped(looped.skipped, folder)
     if looped.steps:
-        pl.concat(looped.steps, how="diagonal_relaxed").write_csv(folder / "steps.csv")
+        pl.concat(looped.steps, how="diagonal_relaxed").write_csv(Layout(folder).steps)
     meta["state"]["upto"] = None  # the blocks stopped before the steps after the loop; the run did not
     inside = folder.resolve()
     meta["state"]["skim_versions"] = [
@@ -283,7 +280,7 @@ def _steps(firsts: list[Path], saves: list[Path], out: Path) -> None:
     merge_steps(saves, out)
     if len(firsts) > 1:
         merge_steps(firsts, firsts[0])  # the shared phase's rows, in the first save
-    first, rest = firsts[0] / "steps.csv", out / "steps.csv"
+    first, rest = Layout(firsts[0]).steps, Layout(out).steps
     if first.exists() and rest.exists():
         pl.concat([read_steps(first), read_steps(rest)], how="diagonal_relaxed").write_csv(rest)
     elif first.exists():
