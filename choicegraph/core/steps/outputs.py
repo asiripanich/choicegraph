@@ -271,14 +271,14 @@ def chunk_frame(
     wide = {c: (pl.col(c) if (t := wide_type(schema[c])) is None else pl.col(c).cast(t)) for c in df.columns}
     out: list[pl.Expr] = []
     used: set[str] = set()
-    snap = project.world.snapshot()
-    extras: dict[str, pl.Series] = {}
+    paths = {w: hops for _, w in columns if (hops := path_of(w)) is not None}
+    for path, hops in paths.items():
+        if hops[0] not in df.columns:
+            raise SpecError(f"{table}: {path}: {table} has no link {hops[0]!r}")
+    linked = project.world.snapshot().path_values(table, df, paths)
     for out_name, what in columns:
-        if (hops := path_of(what)) is not None:
-            if hops[0] not in df.columns:
-                raise SpecError(f"{table}: {what}: {table} has no link {hops[0]!r}")
-            extras[what] = snap.path_values(table, df, what)
-            out.append(pl.lit(extras[what]).alias(out_name or what))
+        if what in linked:
+            out.append(pl.lit(linked[what]).alias(out_name or what))
             continue
         if (named := logsum_of(what)) is not None:
             scan = (sums or {})[named] if sums and named in sums else logsums(project, named)

@@ -54,12 +54,10 @@ def _in_groups(layer: list[tuple[str, Any]], budget: int) -> Iterator[tuple[list
 
 
 class _Formulas:
-    """Formulas on the rows of a table, worked out for any slice of them, each after the ones it reads. The key index
-    of a table that a link path crosses is made once."""
+    """Formulas on the rows of a table, worked out for any slice of them, each after the ones it reads."""
 
     def __init__(self, project: "Project", snap, entity: str, trees: dict[str, Any], where: str):
         self.project, self.snap, self.entity = project, snap, entity
-        self.indexes: dict = {}
         self.layers: list[list[tuple[str, Any]]] = []  # each layer reads only the ones before
         pending = dict(trees)
         while pending:
@@ -78,8 +76,7 @@ class _Formulas:
         for layer in self.layers:
             for group, paths in _in_groups(layer, budget):
                 if paths:
-                    found = [self.snap.path_values(self.entity, df, q, table, self.indexes).alias(q) for q in paths]
-                    df = df.with_columns(found)
+                    df = df.with_columns(self.snap.path_values(self.entity, df, paths, table).values())
                 df = df.with_columns([cexpr.to_polars(tree, skims, df.schema, constants).alias(n) for n, tree in group])
                 if paths:
                     df = df.drop(paths)

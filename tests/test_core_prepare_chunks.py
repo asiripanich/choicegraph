@@ -10,7 +10,6 @@ import pytest
 import choicegraph
 from citydata import chunk_counts
 from choicegraph.core.packages import extensions
-from choicegraph.core.world.snapshot import KeyIndex
 
 ENTITIES = """
 entities:
@@ -173,19 +172,6 @@ def test_a_kind_keeps_prepare_columns_and_binds_prepared_chunks(tmp_path, kinds)
     assert all({"lucky", "adult", "hh_cars", "lucky_adult"} <= set(c.columns) for c in chunks)
 
 
-@pytest.mark.parametrize(
-    "ids", [[5, 3, 4, 1, 2], [10, 5_000_000, 70, 3, 99]]
-)  # near-consecutive: an array; sparse: a search
-def test_a_key_index_gives_what_a_left_join_gives(ids):
-    table = pl.DataFrame({"id": ids, "v": [1, 2, 3, 4, 5], "label": ["a", "b", "c", "d", "e"]})
-    keys = pl.Series("k", [ids[2], None, 12345678, ids[0], ids[2], -1], dtype=pl.Int64)
-    index = KeyIndex(table, "id")
-    joined = pl.DataFrame({"id": keys}).join(table, on="id", how="left", maintain_order="left")
-    assert index.values(table["v"], keys).to_list() == joined["v"].to_list()
-    assert index.values(table["label"], keys).to_list() == joined["label"].to_list()
-    assert index.values(table["v"], keys.slice(1, 1)).to_list() == [None]  # nothing found
-
-
 def test_a_handle_runs_often_on_all_rows_or_some_and_replaces_a_prepared_column(tmp_path, kinds):
     _run(make(tmp_path, chunk=0.003, kind="handle"))
     whole, again, some, chunks, contexts = sys.modules["prep_kinds"].SEEN[-1]
@@ -209,30 +195,43 @@ PATHS_DATA = """
 import polars as pl
 
 def build(world, **_):
-    hh = [7, 900_000_000, 12, 55]  # far apart: found by a search, not read off an array
-    people = [10, 4_000_000_000, 30, 77, 5]
-    world.add("households", pl.DataFrame({"hh_id": hh, "cars": [0, 1, 2, 3], "income": [1.5, 2.5, None, 4.5]}))
-    world.add("persons", pl.DataFrame({"person_id": people, "age": [30, 40, 50, 60, 70], "works": [True, False] * 2 + [True]}))
-    world.add("tours", pl.DataFrame({"tour_id": list(range(1, 9)), "stops": [0, 1, 2, 3, 0, 1, 2, 3]}))
-    world.link("persons.household", people[:4], [55, 7, 7, 900_000_000])  # the last person has no household
-    world.link("tours.person", [1, 2, 3, 4, 5, 6], [77, 5, 10, 10, 4_000_000_000, 30])  # two tours have no person
+    hh, people = {ids}
+    world.add("households", pl.DataFrame({{"hh_id": hh, "cars": [0, 1, 2, 3], "income": [1.5, 2.5, None, 4.5]}}))
+    world.add("persons", pl.DataFrame({{"person_id": people, "age": [30, 40, 50, 60, 70], "works": [True, False] * 2 + [True]}}))
+    world.add("tours", pl.DataFrame({{"tour_id": list(range(1, 9)), "stops": [0, 1, 2, 3, 0, 1, 2, 3]}}))
+    a, b, c, d, e = people  # the last person has no household, and tours 7 and 8 have no person
+    world.link("persons.household", [a, b, c, d], [hh[3], hh[0], hh[0], hh[1]])
+    world.link("tours.person", [1, 2, 3, 4, 5, 6], [d, e, a, a, b, c])
 """
 
 
-def test_link_paths_of_a_chunk_read_through_indexes_are_what_joins_give(tmp_path):
+@pytest.mark.parametrize(
+    "ids", ["[7, 9, 12, 5], [10, 4, 30, 7, 5]", "[7, 900_000_000, 12, 55], [10, 4_000_000_000, 30, 77, 5]"]
+)  # near each other: read off an array; far apart: found by a search
+def test_link_paths_of_a_chunk_of_rows_in_their_own_order(tmp_path, ids):
     pkg = tmp_path / "packages" / "travel"
     pkg.mkdir(parents=True)
     (tmp_path / "project.yaml").write_text("run: [travel]\ndata: data.py:build\n")
-    (tmp_path / "data.py").write_text(PATHS_DATA)
+    (tmp_path / "data.py").write_text(PATHS_DATA.format(ids=ids))
     (pkg / "entities.yaml").write_text(PATHS_ENTITIES)
     (pkg / "package.yaml").write_text("package: travel\nsteps: []\n")
     snap = choicegraph.open(tmp_path).world.snapshot()
-    df = snap.columns("tours", {"stops"}).sort("tour_id", descending=True).slice(1, 6)  # a chunk, in its own order
-    paths = ["person.age", "person.household.income", "person.works", "person.household.cars", "stops"]
-    got = [snap.path_values("tours", df, path, None, {}).alias(path) for path in paths]
-    assert [s.name for s in got] == paths
-    for path, series in zip(paths, got, strict=True):
-        alone = snap.path_values("tours", df, path)  # by joins
-        assert series.dtype == alone.dtype and series.to_list() == alone.to_list(), path
-    # tours 7 to 2: no person, persons 30, 4,000,000,000, 10 and 10, and person 5, who has no household
-    assert got[1].to_list() == [None, 1.5, 1.5, 4.5, 4.5, None]
+    df = snap.columns("tours", {"stops"}).sort("tour_id", descending=True).slice(1, 6)  # tours 7 to 2
+    want = {
+        "person.age": [None, 50, 40, 30, 30, 70],
+        "person.household.income": [None, 1.5, 1.5, 4.5, 4.5, None],
+        "person.works": [None, True, False, True, True, True],
+        "person.household.cars": [None, 0, 0, 3, 3, None],
+        "stops": [2, 1, 0, 3, 2, 1],
+    }
+    got = snap.path_values("tours", df, want)
+    assert {path: series.to_list() for path, series in got.items()} == want
+    assert [series.name for series in got.values()] == list(want)
+    assert got["person.household.cars"].dtype == snap.table("households")["cars"].dtype
+
+    def table(name):  # as a step hands it in: with a column of its own, and only some rows
+        return snap.table(name).with_columns(half=pl.col("age") / 2)[2:]
+
+    halves = snap.path_values("tours", df, ["person.half", "person.age"], table)
+    assert halves["person.half"].to_list() == [None, 25.0, None, None, None, 35.0]
+    assert halves["person.age"].to_list() == want["person.age"]

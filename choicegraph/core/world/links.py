@@ -17,13 +17,16 @@ if TYPE_CHECKING:
 _RESERVED = (NAMESPACES - {"person", "hh"}) | {PARAM}  # person and hh are ordinary names here
 
 
-def reached(world: World, entity: str, hops: list[LinkDecl]) -> tuple[np.ndarray, pl.Series]:
-    """Every row of entity, with the key it reaches through the links in hops."""
+def reached(world: World, entity: str, hops: list[LinkDecl], ids=None) -> tuple[np.ndarray, pl.Series]:
+    """The key of every row of entity (ids: of these rows), with the key it reaches through the links in hops."""
     # columns(..., set()) has the links but no derived columns: those may read skims,
     # which a saved run does not have
-    snap = world.snapshot()
+    snap, key = world.snapshot(), world.decl.entities[entity].key
     rows = snap.columns(entity, set())
-    return rows[world.decl.entities[entity].key].to_numpy(), snap.walk(entity, rows, hops)
+    if ids is not None:
+        rows = rows.filter(pl.col(key).is_in(pl.Series(np.asarray(ids, np.int64)).implode()))
+    path = ".".join(link.name for link in hops) or key
+    return rows[key].to_numpy(), snap.path_values(entity, rows, [path])[path]
 
 
 def households_of(world: World, entity: str, ids) -> dict[int, int] | None:
@@ -35,10 +38,8 @@ def households_of(world: World, entity: str, ids) -> dict[int, int] | None:
     hops = link_path(decl, entity, HOUSEHOLDS)
     if hops is None:
         return None
-    snap, key = world.snapshot(), decl.entities[entity].key
-    rows = snap.columns(entity, set()).filter(pl.col(key).is_in(pl.Series(np.asarray(ids, np.int64)).implode()))
-    roots = snap.walk(entity, rows, hops)
-    return {i: h for i, h in zip(rows[key].to_list(), roots.to_list(), strict=True) if h is not None}
+    keys, roots = reached(world, entity, hops, ids)
+    return {i: h for i, h in zip(keys.tolist(), roots.to_list(), strict=True) if h is not None}
 
 
 def household_links(decl: Declarations) -> dict[str, LinkDecl]:

@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import ast
 import functools
+from collections.abc import Collection
 from dataclasses import dataclass
 from typing import TYPE_CHECKING, cast
 
@@ -28,21 +29,6 @@ from .links import relations_of
 
 if TYPE_CHECKING:
     from .store import World
-
-
-class KeyIndex:
-    """Where each key of a table sits, built once for a table so that many lookups against it (one per chunk
-    of choosers) cost the size of what is looked up, not of the table."""
-
-    def __init__(self, table: pl.DataFrame, key: str):
-        self.rows = table.height  # an index serves the table's rows as they stand: another height, another index
-        self._index = RowIndex(table[key].cast(pl.Int64).to_numpy())
-
-    def values(self, column: pl.Series, keys: pl.Series) -> pl.Series:
-        """The column's value at each key's row; null where the key is null or no row has it."""
-        rows = self._index.find(keys.fill_null(0).cast(pl.Int64).to_numpy())
-        found = pl.Series(rows >= 0) & keys.is_not_null()
-        return column.gather(pl.Series(rows).set(~found, None))
 
 
 # Aggregates over the same related rows worked out together (bounds the transient copies).
@@ -71,7 +57,7 @@ class Snapshot:
         self._partial: dict[str, pl.DataFrame] = {}  # derived columns worked out so far
         self._counted: dict[tuple[str, str], pl.Series] = {}  # (entity, aggregate's text): worked out together
         self._building: set[tuple[str, str]] = set()  # (entity, derived column) being worked out
-        self._hopped: dict[tuple[str, tuple[str, ...]], pl.Series] = {}  # (entity, path's first links) -> keys there
+        self._indexes: dict[tuple[str, int], RowIndex] = {}  # (entity, its rows) -> where the row of each key is
 
     def links(self, name: str) -> pl.DataFrame:
         """Source and target of a link: from the source's column for a one-target link (rows
@@ -181,7 +167,8 @@ class Snapshot:
                     self._prepare(name, e.derived[d], extra)
                 finally:
                     self._building.discard((name, d))
-            self._paths_together(name, [e.derived[d] for d in ready], extra)
+            paths = {p for d in ready for p in cexpr.reads(e.derived[d], name).paths}
+            extra |= self.path_values(name, self._partial[name], sorted(paths))
             ready = [d for d in ready if d not in self._partial[name].columns]  # one a nested call worked out
             if not ready:
                 continue
@@ -243,7 +230,7 @@ class Snapshot:
         self.columns(name, set(cexpr.reads(source, name).names & set(e.derived)))
         extra: dict[str, pl.Series] = {}
         self._prepare(name, source, extra)
-        self._paths_together(name, [source], extra)
+        extra |= self.path_values(name, self._partial[name], sorted(cexpr.reads(source, name).paths))
         df = self._partial[name]
         if extra:
             df = df.with_columns([v.alias(k) for k, v in extra.items()])
@@ -328,8 +315,8 @@ class Snapshot:
         rows = self.columns(related, need)
         if link.many:  # this entity -> many related rows
             pairs = self.links(link.id).select(pl.col("source").alias("_owner"), pl.col("target").alias(rkey))
-        for p in sorted({p for inner in inners if inner is not None for p in cexpr.paths(inner)}):
-            rows = rows.with_columns(self.path_values(related, rows, p, own=True).alias(p))
+        paths = sorted({p for inner in inners if inner is not None for p in cexpr.paths(inner)})
+        rows = rows.with_columns(self.path_values(related, rows, paths).values())
         skims = self.world.current_skims()
         values = [
             (pl.lit(True) if inner is None else cexpr.to_polars(inner, skims, rows.schema, decl.constants)).alias(
@@ -368,30 +355,53 @@ class Snapshot:
             out.append(column)
         return out
 
-    def path_values(
-        self, name: str, df: pl.DataFrame, path: str, table=None, indexes: dict | None = None, own: bool = False
+    def path_values(self, name: str, df: pl.DataFrame, paths: Collection[str], table=None) -> dict[str, pl.Series]:
+        """The values at the end of link paths (parcel.zone_id), path -> its values, aligned to the rows of df, which are
+        rows of `name`. Null where a link is null or the row it names is not there. Ask for all the paths a caller needs
+        at once: those that share links find the rows they lead to once.
+
+        `table(entity)`, when given, is the entity with the columns earlier steps attached (zone accessibility); a path
+        may end at one of them."""
+        ends = {path: self._resolved(name, path, table) for path in paths}
+        need: dict[str, set[str]] = {}
+        for hops, last in ends.values():
+            if hops:
+                need.setdefault(hops[-1].target, set()).add(last)
+        tables = {target: self.columns(target, lasts) for target, lasts in need.items()}
+        found: dict[tuple, pl.Series] = {}
+        out = {}
+        for path, (hops, last) in ends.items():
+            if not hops:
+                out[path] = df[last]
+                continue
+            t = tables[hops[-1].target]
+            if last not in t.columns and table is not None:
+                t = table(hops[-1].target)
+            out[path] = t[last].gather(self._led_to(df, hops, t, found)).alias(path)
+        return out
+
+    def _led_to(
+        self, df: pl.DataFrame, hops: list[LinkDecl], t: pl.DataFrame, found: dict[tuple, pl.Series]
     ) -> pl.Series:
-        """Values of a link path (parcel.zone_id) aligned to the rows of df.
+        """The row of `t`, the rows of the last link's table, that these links lead to from each row of df, null for none.
+        found: the answers so far for the same df, by links and height."""
+        at = (*(link.name for link in hops), t.height)
+        if at not in found:
+            link = hops[-1]
+            if len(hops) == 1:
+                keys = df[link.name]
+            else:
+                before = self._stored(link.source)
+                keys = before[link.name].gather(self._led_to(df, hops[:-1], before, found))
+            index = self._indexes.get((link.target, t.height))  # a table a step hands in may have other rows
+            if index is None:
+                index = RowIndex(t[self.world._entity(link.target).key].cast(pl.Int64).to_numpy())
+                self._indexes[link.target, t.height] = index
+            rows = pl.Series(index.find(keys.fill_null(0).cast(pl.Int64).to_numpy()))
+            found[at] = rows.set((rows < 0) | keys.is_null(), None)
+        return found[at]
 
-        `table(entity)`, when given, is the entity with the columns earlier steps
-        attached (zone accessibility); the path may end at one of them. `indexes`: a dict the
-        key indexes of the tables on the path are kept in, for a caller that asks for the values of
-        many slices of rows (the chunks of a step), valid while the world does not change; left out, each hop
-        joins the whole table. own: df holds all the rows of `name` as this snapshot does (a derived column's
-        rows), so the keys a path's first links lead to are kept for the next path that starts the same."""
-        hops, last = self._resolved(name, path, table)
-        keys = self.walk(name, df, hops, indexes, own)
-        target = hops[-1].target if hops else name
-        t = self.columns(target, {last})
-        if last not in t.columns and table is not None:
-            t = table(target)
-        k = self.world._entity(target).key
-        if indexes is not None:
-            return self._index(indexes, target, t).values(t[last], keys).alias(last)
-        rows = t.select(pl.col(k).alias("_at"), last)  # the path may end at the key itself
-        return pl.DataFrame({"_at": keys}).join(rows, on="_at", how="left", maintain_order="left")[last]
-
-    def _resolved(self, name: str, path: str, table) -> tuple[list, str]:
+    def _resolved(self, name: str, path: str, table) -> tuple[list[LinkDecl], str]:
         """A link path's links and the column it ends at (see path_values)."""
         decl = self.world.decl
         resolved = decl.resolve_path(name, path)
@@ -405,61 +415,6 @@ class Snapshot:
         if resolved is None:
             raise DataError(f"{name}: link path {path!r} does not resolve")
         return resolved
-
-    def walk(
-        self, name: str, df: pl.DataFrame, hops: list[LinkDecl], indexes: dict | None = None, own: bool = False
-    ) -> pl.Series:
-        """The key that these links, one after another, lead to from each row of df, rows of `name`: its own key for
-        no links, null where a link is (indexes and own: see path_values)."""
-        keys = df[hops[0].name] if hops else df[self.world._entity(name).key]
-        for i, link in enumerate(hops[1:], 2):
-            memo = (name, tuple(h.name for h in hops[:i]))
-            if own and memo in self._hopped:
-                keys = self._hopped[memo]
-                continue
-            source_table = self.columns(link.source, set())
-            k = self.world._entity(link.source).key
-            if indexes is not None:
-                keys = self._index(indexes, link.source, source_table).values(source_table[link.name], keys)
-            else:
-                keys = pl.DataFrame({k: keys}).join(
-                    source_table.select(k, link.name), on=k, how="left", maintain_order="left"
-                )[link.name]
-            if own:
-                self._hopped[memo] = keys
-        return keys
-
-    def _paths_together(self, name: str, sources: list[str], extra: dict[str, pl.Series]) -> None:
-        """The link paths that formulas read, as columns of `extra` (see path_values): the paths that end at
-        columns of one table, by the same links, take one join between them."""
-        decl, df = self.world.decl, self._partial[name]
-        groups: dict[tuple[str, ...], list[tuple[str, str]]] = {}
-        for p in sorted({p for source in sources for p in cexpr.reads(source, name).paths} - extra.keys()):
-            resolved = decl.resolve_path(name, p)
-            if resolved is None:
-                extra[p] = self.path_values(name, df, p, own=True)  # says why
-                continue
-            groups.setdefault(tuple(h.name for h in resolved[0]), []).append((p, resolved[1]))
-        for found in groups.values():
-            if len(found) == 1:
-                extra[found[0][0]] = self.path_values(name, df, found[0][0], own=True)
-                continue
-            hops = decl.resolve_path(name, found[0][0])[0]  # type: ignore[index]
-            keys = self.walk(name, df, hops, own=True)
-            target = hops[-1].target if hops else name
-            lasts = list(dict.fromkeys(last for _, last in found))
-            t = self.columns(target, set(lasts))
-            k = self.world._entity(target).key
-            rows = t.select(pl.col(k).alias("_at"), *lasts)
-            joined = pl.DataFrame({"_at": keys}).join(rows, on="_at", how="left", maintain_order="left")
-            for p, last in found:
-                extra[p] = joined[last]
-
-    def _index(self, indexes: dict, name: str, table: pl.DataFrame) -> KeyIndex:
-        found = indexes.get(name)
-        if found is None or found.rows != table.height:
-            found = indexes[name] = KeyIndex(table, self.world._entity(name).key)
-        return found
 
     # ---------------------------------------------------------------- engine view
     def relations(self, chooser: str) -> dict[str, tuple[str, str]]:
