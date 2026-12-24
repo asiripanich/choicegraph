@@ -39,7 +39,7 @@ import polars as pl
 import yaml
 
 from ..errors import DataError
-from ..data import DataContext, Skims
+from ..data import DataContext, RowIndex, Skims
 from ..narrow import label_type, narrow, narrowable
 from ..rng import RandomStreams
 from ..spec import NAMESPACES, PARAM
@@ -56,49 +56,17 @@ _RESERVED = (NAMESPACES - {"person", "hh"}) | {PARAM}  # person and hh are ordin
 
 class KeyIndex:
     """Where each key of a table sits, built once for a table so that many lookups against it (one per chunk
-    of choosers) cost the size of what is looked up, not of the table: keys that are nearly consecutive whole
-    numbers are read straight off an array, others are searched in sorted order (16 bytes a row)."""
+    of choosers) cost the size of what is looked up, not of the table."""
 
     def __init__(self, table: pl.DataFrame, key: str):
         self.rows = table.height  # an index serves the table's rows as they stand: another height, another index
-        ids = table[key].cast(pl.Int64).to_numpy()
-        self.order = np.argsort(ids, kind="stable")
-        self.sorted = ids[self.order]
-        self.dense = None
-        if (
-            len(ids) and ids.min() >= 0 and ids.max() < 4 * len(ids) + 1024
-        ):  # a few ids per row: an array, else a search
-            self.dense = np.full(int(ids.max()) + 1, -1, np.int64)
-            self.dense[ids[self.order[::-1]]] = self.order[::-1]  # the first row of a key
+        self._index = RowIndex(table[key].cast(pl.Int64).to_numpy())
 
     def values(self, column: pl.Series, keys: pl.Series) -> pl.Series:
         """The column's value at each key's row; null where the key is null or no row has it."""
-        return self.take(column, self.positions(keys))
-
-    def positions(self, keys: pl.Series) -> np.ndarray:
-        """The row of each key, -1 where the key is null or no row has it."""
-        valid = keys.is_not_null().to_numpy()
-        k = keys.fill_null(0).cast(pl.Int64).to_numpy()
-        if self.dense is not None:
-            inside = valid & (k >= 0) & (k < len(self.dense))
-            pos = np.where(inside, self.dense[np.where(inside, k, 0)], -1)
-        elif len(self.sorted):
-            at = np.clip(np.searchsorted(self.sorted, k), 0, len(self.sorted) - 1)
-            pos = np.where(valid & (self.sorted[at] == k), self.order[at], -1)
-        else:
-            pos = np.full(len(k), -1, np.int64)
-        return pos
-
-    def take(self, column: pl.Series, pos: np.ndarray) -> pl.Series:
-        found = pos >= 0
-        if not found.any():
-            return pl.Series(column.name, [None] * len(pos), dtype=column.dtype)
-        got = column.gather(np.where(found, pos, 0))
-        return (
-            got
-            if found.all()
-            else pl.select(pl.when(pl.Series(found)).then(got).otherwise(None)).to_series().alias(column.name)
-        )
+        rows = self._index.find(keys.fill_null(0).cast(pl.Int64).to_numpy())
+        found = pl.Series(rows >= 0) & keys.is_not_null()
+        return column.gather(pl.Series(rows).set(~found, None))
 
 
 def _all_different(values: np.ndarray | pl.Series) -> bool:

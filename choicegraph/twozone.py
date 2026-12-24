@@ -26,7 +26,7 @@ import numpy as np
 
 from .errors import DataError
 from .data import PARALLEL_GATHER_MIN, Skims
-from .skimstore import ALL, IndexedSkims, SkimStack, SkimStore, _check_name
+from .skimstore import ALL, SkimStack, SkimStore, _check_name
 
 FORMAT = "choicegraph-small-zones/1"
 
@@ -127,7 +127,7 @@ class SmallZonesWriter:
             raise DataError("small zone ids are not unique")
         self.folder.mkdir(parents=True, exist_ok=True)
         (self.folder / "manifest.json").unlink(missing_ok=True)
-        self._index = IndexedSkims(self.zone_ids, {})
+        self._zones = Skims(self.zone_ids, {})
         self._entries: list[dict] = []
         self._files: list[str] = []
         self._lists = 0
@@ -144,7 +144,7 @@ class SmallZonesWriter:
             _check_name(name)
             if any(e["name"] == name for e in self._entries):
                 raise DataError(f"pair skim {name} added twice")
-        o, d = self._index.positions(orig), self._index.positions(dest)
+        o, d = self._zones.positions(orig), self._zones.positions(dest)
         if o.ndim != 1 or any(np.shape(v) != o.shape for v in (d, *skims.values())):
             raise DataError("pairs: orig, dest and every skim need one value per pair")
         order = np.lexsort((d, o))
@@ -238,7 +238,7 @@ def write_two_zone_store(
     return folder
 
 
-class TwoZoneSkims(IndexedSkims):
+class TwoZoneSkims(Skims):
     """Skims between small zones, read from skims between large zones and from pairs of
     small zones. A pair's own value comes first, then the value between the two large
     zones, then 0 when there is no skim of that name between large zones."""

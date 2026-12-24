@@ -6,6 +6,7 @@ import pytest
 
 
 from choicegraph import DataError
+from choicegraph.data import RowIndex
 from toy_data import build_context
 
 
@@ -15,6 +16,31 @@ def test_relations_resolve_through_id_columns_not_row_order():
     ctx2 = ctx.with_table("households", shuffled)
     tours = ctx.table("tours")
     assert np.array_equal(ctx.related(tours, "hh", "cars"), ctx2.related(tours, "hh", "cars"))
+
+
+@pytest.mark.parametrize(
+    "ids",
+    [
+        [3, 1, 2, 7, 1],  # near each other: read off an array
+        [3, 1, 10**9, 7, 1],  # far apart: searched for
+        [3, 1, -2, 7, 1],
+        np.array([3, 1, 2, 7, 1], np.uint8),
+        [3.0, 1.0, 2.5, 7.0, 1.0],
+        ["c", "a", "b", "g", "a"],
+    ],
+)
+def test_a_row_index_finds_the_first_row_of_an_id_or_minus_one(ids):
+    index = RowIndex(ids)
+    ids = np.asarray(ids)
+    assert index.find(ids).tolist() == [0, 1, 2, 3, 1]
+    assert index.find(ids[:4].reshape(2, 2)).tolist() == [[0, 1], [2, 3]]
+    assert index.find([]).tolist() == [] and index.find(ids[3]) == 3
+    if ids.dtype.kind == "U":
+        assert index.find(["g", "h", ""]).tolist() == [3, -1, -1]
+    else:
+        assert index.find([7, 8, -1, 10**12]).tolist() == [3, -1, -1, -1]
+        assert index.find([7.0, 3.5, np.nan]).tolist() == [3, -1, -1]  # a column with gaps is one of floats
+    assert RowIndex(ids[:0]).find(ids[:2]).tolist() == [-1, -1]
 
 
 def test_positions_are_the_rows_of_the_ids_whatever_their_type():

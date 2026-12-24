@@ -68,7 +68,7 @@ from . import _cores as _capped
 from ._cache import lock_file
 from ._limits import ensure_open_files
 from .errors import DataError
-from .data import CodedMatrix, Skims
+from .data import CodedMatrix, RowIndex, Skims
 
 ALIGN = 16384  # each matrix starts at a multiple of this many bytes in skims.bin
 VALUES_ALIGN = 64  # and each table of values at a multiple of this
@@ -77,32 +77,7 @@ ALL = "ALL"
 
 
 # ------------------------------------------------------------------ reading
-class IndexedSkims(Skims):
-    """Skims that find zones in a table indexed by id, when ids are small integers
-    (typical): O(1) and vectorised."""
-
-    def __init__(self, zone_ids, matrices: dict[tuple[str, str], np.ndarray]):
-        super().__init__(zone_ids, matrices)
-        ids = self.zone_ids
-        self._dense = None
-        if ids.dtype.kind in "iu" and len(ids) and ids.min() >= 0 and ids.max() < 50 * len(ids) + 1_000_000:
-            self._dense = np.full(int(ids.max()) + 1, -1, np.int64)
-            self._dense[ids] = np.arange(len(ids))
-
-    def positions(self, zones) -> np.ndarray:
-        zones = np.asarray(zones)
-        if self._dense is not None and zones.dtype.kind in "iu":
-            flat = zones.ravel()
-            if flat.size and (flat.min() < 0 or flat.max() >= len(self._dense)):
-                raise DataError(_bad_zones(flat, self._dense))
-            pos = self._dense[flat]
-            if (pos < 0).any():
-                raise DataError(_bad_zones(flat, self._dense))
-            return pos.reshape(zones.shape)
-        return super().positions(zones)
-
-
-class SkimStore(IndexedSkims):
+class SkimStore(Skims):
     """Lazy, read-only, shareable skims. Drop-in for ``Skims`` in a DataContext.
 
     Nothing is read when the store opens. ``matrix()`` maps the file the first
@@ -346,9 +321,6 @@ class SkimStack(Skims):
     def transposed(self, name: str, period: str) -> "np.ndarray | CodedMatrix":
         return self._layer(name, period).transposed(name, period)
 
-    def positions(self, zones) -> np.ndarray:
-        return self.version.positions(zones)
-
     def warm(self, names, periods=None) -> float:
         periods = list(periods) if periods else self.periods()
         t = 0.0
@@ -402,18 +374,6 @@ def _write_transposed(matrix: np.ndarray, path: Path) -> None:
     except BaseException:
         Path(scratch).unlink(missing_ok=True)
         raise
-
-
-def _bad_zones(flat, dense) -> str:
-    ok = (flat >= 0) & (flat < len(dense))
-    bad = ~ok
-    bad[ok] = dense[flat[ok]] < 0
-    vals = np.unique(flat[bad])
-    rows = np.flatnonzero(bad)[:5]
-    return (
-        f"zone ids not in skim zone system: {vals[:10].tolist()}"
-        f"{' ...' if len(vals) > 10 else ''} (first at positions {rows.tolist()})"
-    )
 
 
 @contextmanager
@@ -838,9 +798,8 @@ def convert_omx(
     rows = None  # with zones=: where each kept zone is in the files
     if zones is not None:
         zones = np.asarray(zones)
-        sort = np.argsort(zone_ids)
-        rows = sort[np.minimum(np.searchsorted(zone_ids, zones, sorter=sort), len(zone_ids) - 1)]
-        if (bad := zone_ids[rows] != zones).any():
+        rows = RowIndex(zone_ids).find(zones)
+        if (bad := rows < 0).any():
             raise DataError(f"{omx_paths[0].name}: no zone {zones[bad][:5].tolist()}")
         zone_ids = zones
     seen: dict[tuple[str, str], str] = {}

@@ -22,18 +22,52 @@ from .narrow import is_narrow, wide_numpy, widen_series
 from .spec import Ref, SKIM_NS
 
 
+class RowIndex:
+    """The row of each id of a table, for many lookups. `find` gives the rows of keys of any shape: the first one of
+    an id given twice, and -1 for a key that no row has.
+
+    Ids that are whole numbers near each other are read straight off an array with a place for every number up to
+    the largest; others are searched in sorted order, which is several times slower and takes 16 bytes a row.
+    That array may have 4 places of 8 bytes for each row, and 1,024 more; with roomy, for the few tables that are
+    looked up all the time, 50 for each row and a million more."""
+
+    def __init__(self, ids, roomy: bool = False):
+        ids = np.asarray(ids)
+        most = 50 * len(ids) + 1_000_000 if roomy else 4 * len(ids) + 1024
+        self._row_of: np.ndarray | None = None  # the row of each number, -1 where it is no id
+        self._sorted: tuple[np.ndarray, np.ndarray] | None = None  # the ids in order, and the row of each
+        if ids.dtype.kind in "iu" and len(ids) and ids.min() >= 0 and ids.max() < most:
+            self._row_of = np.full(int(ids.max()) + 1, -1, np.int64)
+            self._row_of[ids[::-1]] = np.arange(len(ids))[::-1]  # the first row of an id is written last
+        else:
+            order = np.argsort(ids, kind="stable")
+            self._sorted = ids[order], order
+
+    def find(self, keys) -> np.ndarray:
+        keys, row_of = np.asarray(keys), self._row_of
+        if row_of is not None and keys.dtype.kind in "iu":
+            if not keys.size or (keys.min() >= 0 and keys.max() < len(row_of)):
+                return row_of[keys]
+            inside = (keys >= 0) & (keys < len(row_of))
+            return np.where(inside, row_of[np.where(inside, keys, 0)], -1)
+        if self._sorted is None:  # keys of another type than the ids, such as whole numbers held as floats
+            assert row_of is not None
+            ids = np.flatnonzero(row_of >= 0)
+            self._sorted = ids, row_of[ids]
+        ids, rows = self._sorted
+        if not len(ids):
+            return np.full(keys.shape, -1, np.int64)
+        at = np.minimum(np.searchsorted(ids, keys), len(ids) - 1)
+        return np.where(ids[at] == keys, rows[at], -1)
+
+
 def positions(keys, wanted) -> np.ndarray:
     """The row of each `wanted` key in `keys`, which are in any order and all different. Stops with a DataError
     when one is not there."""
-    keys, wanted = np.asarray(keys), np.asarray(wanted)
-    order = np.argsort(keys, kind="stable")
-    ordered = keys[order]
-    at = np.searchsorted(ordered, wanted)
-    found = at < len(keys)
-    found[found] = ordered[at[found]] == wanted[found]
-    if not found.all():
-        raise DataError(f"{int((~found).sum())} keys have no row, e.g. {wanted[~found][:5].tolist()}")
-    return order[at]
+    at = RowIndex(keys).find(wanted)
+    if (at < 0).any():
+        raise DataError(f"{int((at < 0).sum())} keys have no row, e.g. {np.asarray(wanted)[at < 0][:5].tolist()}")
+    return at
 
 
 # ---------------------------------------------------------------- skims
@@ -145,8 +179,7 @@ class Skims:
 
     def __init__(self, zone_ids, matrices: dict[tuple[str, str], np.ndarray]):
         self.zone_ids = np.asarray(zone_ids)
-        self._order = np.argsort(self.zone_ids)
-        self._sorted = self.zone_ids[self._order]
+        self._index = RowIndex(self.zone_ids, roomy=True)
         self._m = matrices
 
     def names(self) -> set[str]:
@@ -173,12 +206,16 @@ class Skims:
         return held[(name, period)]
 
     def positions(self, zones) -> np.ndarray:
-        zones = np.asarray(zones)
-        pos = np.searchsorted(self._sorted, zones.ravel())
-        pos = np.clip(pos, 0, len(self._sorted) - 1)
-        if (self._sorted[pos] != zones.ravel()).any():
-            raise DataError("zone ids not in skim zone system")
-        return self._order[pos].reshape(zones.shape)
+        """The row of each zone in the matrices."""
+        pos = self._index.find(zones)
+        if (pos < 0).any():
+            bad = np.ravel(pos < 0)
+            ids = np.unique(np.ravel(zones)[bad])
+            raise DataError(
+                f"zone ids not in skim zone system: {ids[:10].tolist()}{' ...' if len(ids) > 10 else ''} "
+                f"(first at positions {np.flatnonzero(bad)[:5].tolist()})"
+            )
+        return pos
 
     @property
     def whole(self) -> "Skims":
@@ -268,27 +305,12 @@ class DataContext:
         """Row positions in `table` for the given ID values."""
         cached = self._pos_cache.get(table)
         if cached is None or cached[0] is not self.tables[table]:
-            ids = wide_numpy(self.table(table)[self.id_column(table)])
-            order = np.argsort(ids, kind="stable")
-            dense = None  # ids that are small whole numbers: each id's row, read straight off
-            if ids.dtype.kind in "iu" and len(ids) and ids.min() >= 0 and ids.max() < 50 * len(ids) + 1_000_000:
-                dense = np.full(int(ids.max()) + 1, -1, np.int64)
-                dense[ids[order[::-1]]] = order[::-1]  # the first row of an id, as the search below finds
-            cached = (self.tables[table], ids[order], order, dense)
-            self._pos_cache[table] = cached
-        _, sorted_ids, order, dense = cached
-        keys = np.asarray(keys)
-        if dense is not None and keys.dtype.kind in "iu":
-            inside = (keys >= 0) & (keys < len(dense))
-            pos = dense[keys] if inside.all() else np.where(inside, dense[np.where(inside, keys, 0)], -1)
-            if (pos < 0).any():
-                raise DataError(f"{int((pos < 0).sum())} keys have no match in {table}")
-            return pos
-        pos = np.clip(np.searchsorted(sorted_ids, keys), 0, len(sorted_ids) - 1)
-        bad = sorted_ids[pos] != keys
-        if bad.any():
-            raise DataError(f"{int(bad.sum())} keys have no match in {table}")
-        return order[pos]
+            index = RowIndex(wide_numpy(self.table(table)[self.id_column(table)]), roomy=True)
+            cached = self._pos_cache[table] = (self.tables[table], index)
+        pos = cached[1].find(keys)
+        if (pos < 0).any():
+            raise DataError(f"{int((pos < 0).sum())} keys have no match in {table}")
+        return pos
 
     def check(
         self, choosers: pl.DataFrame, refs: set[Ref], submodels: set[str] | frozenset[str] = frozenset()

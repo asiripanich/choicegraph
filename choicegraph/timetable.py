@@ -35,6 +35,8 @@ from typing import cast
 import numpy as np
 import polars as pl
 
+from .data import RowIndex
+
 I_EMPTY, I_START, I_END, I_START_END, I_MIDDLE = 0, 2, 4, 6, 7
 
 # (footprint state, window state) pairs that may not meet in one period
@@ -99,8 +101,7 @@ class Timetable:
             np.concatenate([self.fp == f for f in _COLLIDING], axis=1).astype(np.float32).T
         )
         self._col = {int(p): i for i, p in enumerate(self.periods)}
-        self._sorted = np.argsort(self.owners, kind="stable")
-        self._sorted_ids = self.owners[self._sorted]
+        self._rows = RowIndex(self.owners)
 
     @classmethod
     def from_alternatives(
@@ -126,16 +127,14 @@ class Timetable:
 
     # ---- rows -----------------------------------------------------------
     def rows(self, owner_ids) -> np.ndarray:
-        keys = np.asarray(owner_ids)
-        pos = np.clip(np.searchsorted(self._sorted_ids, keys), 0, len(self._sorted_ids) - 1)
-        if len(keys) and (self._sorted_ids[pos] != keys).any():
-            raise KeyError(f"{int((self._sorted_ids[pos] != keys).sum())} owners have no window row")
-        return self._sorted[pos]
+        pos = self._rows.find(owner_ids)
+        if (pos < 0).any():
+            raise KeyError(f"{int((pos < 0).sum())} owners have no window row")
+        return pos
 
     def alt_positions(self, alt_ids) -> np.ndarray:
-        order = np.argsort(self.alt_ids)
-        pos = order[np.searchsorted(self.alt_ids[order], np.asarray(alt_ids))]
-        if (self.alt_ids[pos] != np.asarray(alt_ids)).any():
+        pos = RowIndex(self.alt_ids).find(alt_ids)
+        if (pos < 0).any():
             raise KeyError("unknown alternative ids")
         return pos
 
