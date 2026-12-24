@@ -8,7 +8,7 @@ from choicegraph import _cores
 from choicegraph._spawn import python
 from choicegraph.core import budget
 from choicegraph.core.project_decl import ProjectDecl
-from choicegraph.core.team import threads_for
+from choicegraph.core.processes import threads_for
 from choicegraph.errors import SpecError
 from blockdata import city_project
 from test_blocks import shadow_with_tours

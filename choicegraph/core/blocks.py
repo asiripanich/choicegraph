@@ -30,7 +30,7 @@ from .hub import Hub, Outcome
 from .passes import run_passes
 from .phase_work import Block, shared
 from .phases import BLOCKS, COMBINE, SHARED
-from .team import Job, hand_over_specs
+from .processes import Job, hand_over_specs
 from .warm import COLD, Warm
 
 if TYPE_CHECKING:

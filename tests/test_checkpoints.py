@@ -8,7 +8,8 @@ import pytest
 import choicegraph
 from citydata import copy_city, copy_loop
 from choicegraph.cli import main
-from choicegraph.core.checkpoints import Checkpoint, find, parse
+from choicegraph.core.checkpoints import find
+from choicegraph.core.save import Checkpoint, parse_checkpoints
 from choicegraph.errors import SpecError
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
@@ -154,13 +155,13 @@ def test_the_command_keeps_the_latest_checkpoint_only(city, tmp_path):
 
 
 def test_project_yaml_sets_the_checkpoints_and_a_bad_one_is_refused(city, tmp_path):
-    assert parse("all", "x") == Checkpoint("all", "all")
-    assert parse(["a", "b"], "x") == Checkpoint(("a", "b"), "all")
-    assert parse({"steps": "all", "keep": "latest"}, "x") == Checkpoint("all", "latest")
-    assert parse("a,b", "x").steps == ("a", "b") and not parse(None, "x").on
+    assert parse_checkpoints("all", "x") == Checkpoint("all", "all")
+    assert parse_checkpoints(["a", "b"], "x") == Checkpoint(("a", "b"), "all")
+    assert parse_checkpoints({"steps": "all", "keep": "latest"}, "x") == Checkpoint("all", "latest")
+    assert parse_checkpoints("a,b", "x").steps == ("a", "b") and not parse_checkpoints(None, "x").on
     for bad in (3, {"steps": "all", "keep": "some"}, {"every": 1}, []):
         with pytest.raises(SpecError, match="save: checkpoints:"):
-            parse(bad, "project.yaml: save: checkpoints:")
+            parse_checkpoints(bad, "project.yaml: save: checkpoints:")
     yaml = city / "project.yaml"
     yaml.write_text(yaml.read_text().replace("save:\n", "save:\n  checkpoints: {steps: [tour_mode], keep: latest}\n"))
     assert choicegraph.open(city, options={"households": 20}).decl.save.checkpoints == Checkpoint(

@@ -5,7 +5,7 @@ from choicegraph.core.block_plan import Plan
 from choicegraph.core.launch import RunRequest
 from choicegraph.core.project import Project, load
 from choicegraph.core.project_decl import ProjectDecl
-from choicegraph.core.team import Job
+from choicegraph.core.processes import Job
 from citydata import copy_city
 
 # ------------------------------------------------------------------ a tiny project with shadow prices

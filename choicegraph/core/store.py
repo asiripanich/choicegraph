@@ -41,12 +41,12 @@ import yaml
 
 from ..errors import DataError
 from ..data import DataContext, RowIndex, Skims
-from ..narrow import label_type, narrow, narrowable
+from ..narrow import WEIGHT, label_type, narrow, narrowable
 from ..rng import RandomStreams
 from ..spec_tree import NAMESPACES, PARAM
 from . import expr as cexpr
 from .catalog import SkimCatalog, SkimSource
-from .decl import HOUSEHOLDS, WEIGHT, Declarations, EntityDecl, LinkDecl
+from .decl import HOUSEHOLDS, Declarations, EntityDecl, LinkDecl
 
 # A key made from a parent: parent * KEY_BASE + maker * KEY_ROWS + ordinal (child_keys)
 KEY_BASE = 1000

@@ -34,9 +34,9 @@ import polars as pl
 
 from .._near import near
 from ..errors import SpecError
-from .checkpoints import link_file
+from .stack import link_file
 from .matrices import DEMAND_SCHEMA
-from .reasons import link_target, linked_keys
+from .links import link_target, linked_keys
 
 if TYPE_CHECKING:
     from .choice import ChoiceResult

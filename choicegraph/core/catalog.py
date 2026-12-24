@@ -36,7 +36,10 @@ import numpy as np
 
 from ..errors import DataError, SpecError
 from ..data import Skims
-from .options import INPUTS_OPTION, SKIMS_OPTION
+
+# settings of local.yaml that a run takes as options, each with a flag of its own (--skims-dir)
+INPUTS_OPTION = "inputs_dir"  # the folder of the input files
+SKIMS_OPTION = "skims_dir"  # the folder of the skim stores
 
 
 @dataclass

@@ -21,7 +21,7 @@ from ..no_alternative import NoAlternative
 from ..errors import SpecError
 from .decl import HOUSEHOLDS
 from .layout import Layout
-from .reasons import end_households, households_of
+from .links import end_households, households_of
 
 if TYPE_CHECKING:
     from .project import Project

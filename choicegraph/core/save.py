@@ -15,13 +15,50 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 
 from ..errors import SpecError
-from .checkpoints import Checkpoint
-from .checkpoints import parse as parse_checkpoints
 from .options import STATE_OPTION
 from .reasons import NONE, Reasons, parse_reasons
 
 KEY = "save"
 KEYS = ("reasons", "state", "checkpoints")
+KEEP = ("all", "latest")  # how many checkpoints are kept
+
+
+@dataclass(frozen=True)
+class Checkpoint:
+    """What a run checkpoints: the steps (none, all, or their names) and how many folders are kept."""
+
+    steps: str | tuple[str, ...] = "none"
+    keep: str = "all"
+
+    @property
+    def on(self) -> bool:
+        return self.steps != "none"
+
+    @property
+    def names(self) -> tuple[str, ...]:
+        """The steps it names, as they were written; all and none name no step."""
+        return self.steps if isinstance(self.steps, tuple) else ()
+
+
+def parse_checkpoints(raw: object, where: str) -> Checkpoint:
+    """checkpoints: of save: in project.yaml, or --checkpoint: all, none, a list of steps, or {steps:, keep:}."""
+    if raw is None:
+        return Checkpoint()
+    keep = "all"
+    if isinstance(raw, dict):
+        if set(raw) - {"steps", "keep"}:
+            raise SpecError(f"{where} takes steps: and keep:")
+        keep = str(raw.get("keep", "all"))
+        raw = raw.get("steps", "none")
+    if keep not in KEEP:
+        raise SpecError(f"{where} keep: is {' or '.join(KEEP)}, got {keep!r}")
+    if isinstance(raw, str):
+        if raw in ("all", "none"):
+            return Checkpoint(raw, keep)
+        raw = [s.strip() for s in raw.split(",") if s.strip()]  # the command line's a,b
+    if isinstance(raw, list) and raw and all(isinstance(s, str) for s in raw):
+        return Checkpoint(tuple(raw), keep)
+    raise SpecError(f"{where} is all, none or a list of step names, got {raw!r}")
 
 
 @dataclass(frozen=True)

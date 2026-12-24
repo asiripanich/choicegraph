@@ -42,7 +42,8 @@ from ..errors import SpecError
 from ..spec_tree import CONSTANT_PREFIX
 from . import expr as cexpr, runplan
 from .decl import StepDecl
-from .options import INPUTS_OPTION, KERNELS_OPTION, REASONS_OPTION, SKIMS_OPTION, STATE_OPTION
+from .catalog import INPUTS_OPTION, SKIMS_OPTION
+from .options import KERNELS_OPTION, REASONS_OPTION, STATE_OPTION
 from .skip import OPTION as SKIP_OPTION
 
 if TYPE_CHECKING:

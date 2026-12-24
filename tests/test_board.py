@@ -11,7 +11,7 @@ from choicegraph.cli import main
 from choicegraph.core import board as boards, runlog
 from choicegraph.core.board import Board, Lines
 from choicegraph.core.decl import PackageDecl
-from choicegraph.core.team import _left
+from choicegraph.core.processes import _left
 from choicegraph.core.progress import At
 from choicegraph.core.steps import PythonStep
 

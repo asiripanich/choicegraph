@@ -24,9 +24,7 @@ project.yaml:   save: {checkpoints: all}          # or none, or [tour_mode, trav
 from __future__ import annotations
 
 import json
-import os
 import shutil
-from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -34,57 +32,11 @@ from .._near import near
 from ..errors import SpecError
 from . import runs
 from .layout import Layout
+from .save import Checkpoint
+from .stack import link_file
 
 if TYPE_CHECKING:
     from .project import Project
-
-KEEP = ("all", "latest")
-
-
-@dataclass(frozen=True)
-class Checkpoint:
-    """What a run checkpoints: the steps (none, all, or their names) and how many folders are kept."""
-
-    steps: str | tuple[str, ...] = "none"
-    keep: str = "all"
-
-    @property
-    def on(self) -> bool:
-        return self.steps != "none"
-
-    @property
-    def names(self) -> tuple[str, ...]:
-        """The steps it names, as they were written; all and none name no step."""
-        return self.steps if isinstance(self.steps, tuple) else ()
-
-
-def parse(raw: object, where: str) -> Checkpoint:
-    """checkpoints: of save: in project.yaml, or --checkpoint: all, none, a list of steps, or {steps:, keep:}."""
-    if raw is None:
-        return Checkpoint()
-    keep = "all"
-    if isinstance(raw, dict):
-        if set(raw) - {"steps", "keep"}:
-            raise SpecError(f"{where} takes steps: and keep:")
-        keep = str(raw.get("keep", "all"))
-        raw = raw.get("steps", "none")
-    if keep not in KEEP:
-        raise SpecError(f"{where} keep: is {' or '.join(KEEP)}, got {keep!r}")
-    if isinstance(raw, str):
-        if raw in ("all", "none"):
-            return Checkpoint(raw, keep)
-        raw = [s.strip() for s in raw.split(",") if s.strip()]  # the command line's a,b
-    if isinstance(raw, list) and raw and all(isinstance(s, str) for s in raw):
-        return Checkpoint(tuple(raw), keep)
-    raise SpecError(f"{where} is all, none or a list of step names, got {raw!r}")
-
-
-def link_file(src: str | Path, dst: str | Path) -> None:
-    """dst as the same file as src (a hard link), or a copy where the disk cannot link."""
-    try:
-        os.link(src, dst)
-    except OSError:
-        shutil.copy2(src, dst)
 
 
 class Reuse:

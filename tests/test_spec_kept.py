@@ -124,7 +124,7 @@ def test_a_block_starts_with_the_specs_the_hub_parsed_and_compiled(spec, tmp_pat
     import multiprocessing
 
     from choicegraph import spec_files as specs
-    from choicegraph.core.team import _block_main, hand_over_specs
+    from choicegraph.core.processes import _block_main, hand_over_specs
 
     monkeypatch.setattr(specs, "_KEPT", {})
     assert hand_over_specs() is None  # nothing kept, nothing handed over

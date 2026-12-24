@@ -35,9 +35,8 @@ import yaml
 
 from .._yaml import read_yaml
 from ..errors import SpecError
-from . import constants as constants_file
-from . import entity_files, extends, scenarios
-from .options import SAMPLE_OPTION
+from . import constants as constants_file, entity_files, extends, scenarios
+from .inputs import SAMPLE_OPTION
 from .runplan import DEFAULT_FLOW
 
 DEFAULT_NAME = "base"

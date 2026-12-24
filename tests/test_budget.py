@@ -19,20 +19,20 @@ def gb(n: float, asked: bool = False) -> budget.Budget:
 
 @pytest.mark.parametrize("value, want", [(None, None), (16, 16.0), ("12.5", 12.5), (0.5, 0.5)])
 def test_memory_is_gb_of_a_number(value, want):
-    assert budget.parse_memory(value, "project.yaml") == want
+    assert memory.parse_memory(value, "project.yaml") == want
 
 
 def test_memory_may_be_gb_with_a_unit_or_a_percent_of_the_machine():
     total = memory.machine_gb()
-    assert budget.parse_memory("16GB", "x") == 16.0
-    assert budget.parse_memory("8 gb", "x") == 8.0
-    assert budget.parse_memory("80%", "x") == pytest.approx(total * 0.8)
+    assert memory.parse_memory("16GB", "x") == 16.0
+    assert memory.parse_memory("8 gb", "x") == 8.0
+    assert memory.parse_memory("80%", "x") == pytest.approx(total * 0.8)
 
 
 @pytest.mark.parametrize("value", [0, -4, "lots", True, [16], "0%", "-5%", "%"])
 def test_memory_must_be_a_number_above_zero(value):
     with pytest.raises(SpecError, match="memory: is GB of memory"):
-        budget.parse_memory(value, "project.yaml")
+        memory.parse_memory(value, "project.yaml")
 
 
 def test_the_budget_is_what_is_asked_for_or_what_is_available_less_ten_percent(tmp_path, monkeypatch):

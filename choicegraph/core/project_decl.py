@@ -10,7 +10,15 @@ from ..errors import SpecError
 from .choice import (
     METHODS,
 )
-from . import local
+from . import (
+    coefficient_rows,
+    constants as constants_file,
+    extends,
+    local,
+    options as project_options,
+    scenarios,
+    step_changes,
+)
 from .catalog import Entry, parse_catalog
 from .decl import (
     DEFAULT_CHUNK_MB,
@@ -18,21 +26,16 @@ from .decl import (
     PackageDecl,
     load_package,
 )
-from . import constants as constants_file
-from . import coefficient_rows, extends, scenarios, step_changes
-from . import options as project_options
-from .options import KERNELS_OPTION, SAMPLE_OPTION
+from .inputs import SAMPLE_OPTION, InputDecl, parse_inputs
+from .options import KERNELS_OPTION
 from .constants import Constants
 from .scenarios import Scenario
 from .extends import Layer
 from .extensions import package_roots
 from ..yaml_lines import at_file, key_lines
-from .inputs import InputDecl, parse_inputs
 from .runplan import DEFAULT_FLOW, RunEntry, packages_of, parse_flows
 from .skip import NONE as NO_SKIP, OPTION as SKIP_OPTION, SkipLimit, parse_skip_limit
-from .save import KEY as SAVE
-from .save import Save
-from .save import parse as parse_save
+from .save import KEY as SAVE, Save, parse as parse_save
 
 # keys that save: took over: {key: how it is written now}
 MOVED = {

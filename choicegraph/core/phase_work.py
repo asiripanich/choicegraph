@@ -6,7 +6,7 @@ leaves.
     Block         one block's share of the households, from the shared phase's save on
     OncePass      the steps of a pass that run once for the whole region, on what its blocks add up
 
-Each is called as `work(rank, size, job, team)` in a process that core.team starts; the last three hold what else they
+Each is called as `work(rank, size, job, team)` in a process that core.processes starts; the last three hold what else they
 start from. It opens the project, runs its steps, saves under `job.base` (core.layout) and gives the hub (core.hub) a
 `PhaseResult` back.
 """
@@ -29,7 +29,8 @@ from .options import STATE_OPTION
 from .phases import BLOCKS, ONCE
 from .project import Project
 from .resume import Made
-from .team import Carried, Job, Team
+from .processes import Job
+from .team import Carried, Team
 
 
 @dataclass(frozen=True)

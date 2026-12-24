@@ -28,15 +28,15 @@ import polars as pl
 
 from ..errors import DataError, SpecError
 from ..engine import softmax
+from ..shadow import BALANCES
 
-MODES = ("match", "ceiling")
 METHODS = ("expected",)  # the methods the core solves with; extensions add their own
 
 
 def check_balance(value, where: str) -> str:
     """The spec's shadow_pricing.balance."""
-    if value not in MODES:
-        raise SpecError(f"{where}.balance must be one of {MODES}, got {value!r}")
+    if value not in BALANCES:
+        raise SpecError(f"{where}.balance must be one of {BALANCES}, got {value!r}")
     return str(value)
 
 
@@ -139,8 +139,8 @@ def balance(
     U0 is choosers x alternatives utilities (-inf where unavailable), demand the
     chooser sizes x weights, supply one value per alternative.
     """
-    if mode not in MODES:
-        raise ValueError(f"mode must be one of {MODES}")
+    if mode not in BALANCES:
+        raise ValueError(f"mode must be one of {BALANCES}")
     S = np.asarray(supply, float)
     d = np.asarray(demand, float)
     if not np.isfinite(S).all() or (S < 0).any():

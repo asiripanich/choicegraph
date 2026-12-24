@@ -1,4 +1,4 @@
-"""The hub of a run in blocks: the process that starts the processes of each phase (core.team). `Hub` keeps what goes on from
+"""The hub of a run in blocks: the process that starts the processes of each phase (core.processes). `Hub` keeps what goes on from
 one phase to the next (the households skipped, the skim versions), the most memory each held and what the last line of
 the run says, so that core.blocks and core.passes only say which phase does what."""
 
@@ -19,7 +19,7 @@ from .memory import PeakWatch
 from .phase_work import PhaseResult, together
 from .phases import COMBINE
 from .skip import skipped_share
-from .team import Job, Work, run_alone, run_blocks, run_team
+from .processes import Job, Work, run_alone, run_blocks, run_team
 
 if TYPE_CHECKING:
     from .loop import LoopState

@@ -4,13 +4,14 @@ table of the whole region. Each block wrote the types and labels its own rows ne
 
 from __future__ import annotations
 
+import os
 import shutil
 from pathlib import Path
 
 import polars as pl
 
 from ..errors import DataError
-from .decl import WEIGHT
+from ..narrow import WEIGHT
 
 
 def stack_files(files: list[Path], target: Path, fill: bool = False) -> None:
@@ -58,3 +59,11 @@ def stack_files(files: list[Path], target: Path, fill: bool = False) -> None:
             raise DataError(f"{f}: its columns differ from the other blocks' ({sorted(set(names) ^ have)})")
         lazies.append(lazy.select([(pl.col(c) if c in have else pl.lit(None).alias(c)).cast(types[c]) for c in names]))
     pl.concat(lazies, how="vertical").sink_parquet(target)
+
+
+def link_file(src: str | Path, dst: str | Path) -> None:
+    """dst as the same file as src (a hard link), or a copy where the disk cannot link."""
+    try:
+        os.link(src, dst)
+    except OSError:
+        shutil.copy2(src, dst)

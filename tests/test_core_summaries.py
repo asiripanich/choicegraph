@@ -265,7 +265,7 @@ def test_which_summaries_blocks_add_up(tmp_path):
     """A summary of a divided table is added up by blocks, unless it reads skims or a column that adds up rows of the
     whole region; a python summary that reads a divided table is worked out from every household's rows."""
     from choicegraph.core.project_decl import ProjectDecl
-    from choicegraph.core.reasons import partitioned_entities
+    from choicegraph.core.links import partitioned_entities
     from choicegraph.core.summaries import whole_region
 
     root = tmp_path / "city"

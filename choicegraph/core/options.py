@@ -21,6 +21,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from ..errors import SpecError
+from .catalog import INPUTS_OPTION, SKIMS_OPTION
+from .inputs import SAMPLE_OPTION
 from .skip import OPTION as SKIP_OPTION
 
 if TYPE_CHECKING:
@@ -31,9 +33,6 @@ REASONS_OPTION = "save.reasons"  # save: reasons: for one run
 STATE_OPTION = "save.state"  # save: state: for one run
 SHADOW_PRICES_OPTION = "shadow_prices"  # the run whose shadow prices this one starts from
 # settings of project.yaml and local.yaml that a run takes as options, each with a flag of its own (--sample 1000)
-SAMPLE_OPTION = "sample"  # sample: the households a run uses
-INPUTS_OPTION = "inputs_dir"  # inputs_dir: of local.yaml: the folder of the input files
-SKIMS_OPTION = "skims_dir"  # skims_dir: of local.yaml: the folder of the skim stores
 FLAGS = (SAMPLE_OPTION, INPUTS_OPTION, SKIMS_OPTION)
 RUN_OPTIONS = (*FLAGS, KERNELS_OPTION, REASONS_OPTION, STATE_OPTION, SHADOW_PRICES_OPTION, SKIP_OPTION)
 

@@ -18,7 +18,7 @@ from typing import TYPE_CHECKING
 from .depends import node_id
 from .matrices import OD_MATRICES
 from .phases import BLOCKS, COMBINE, ONCE, SHARED
-from .reasons import partitioned_entities
+from .links import partitioned_entities
 from .summaries import whole_region
 
 if TYPE_CHECKING:

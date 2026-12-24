@@ -439,7 +439,8 @@ def test_a_column_of_a_whole_table_that_adds_up_households_is_refused_in_blocks(
 
 
 def test_a_phase_that_holds_every_household_runs_in_one_process_and_gives_back_its_answer_or_its_error(tmp_path):
-    from choicegraph.core.team import ALONE, run_alone
+    from choicegraph.core.processes import run_alone
+    from choicegraph.core.team import ALONE
     from choicegraph.errors import DataError
 
     job = empty_job(tmp_path)
@@ -458,7 +459,7 @@ def test_a_misspelt_part_of_a_job_is_an_error_where_it_is_made_and_not_in_a_proc
 
 @pytest.mark.slow
 def test_a_team_of_processes_adds_up_gathers_and_runs_once_and_stops_on_different_calls(tmp_path):
-    from choicegraph.core.team import run_team
+    from choicegraph.core.processes import run_team
     from choicegraph.errors import TeamError
 
     job = empty_job(tmp_path)

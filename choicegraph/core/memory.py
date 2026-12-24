@@ -23,6 +23,8 @@ import time
 from pathlib import Path
 from typing import NamedTuple
 
+from ..errors import SpecError
+
 
 # ----------------------------------------------------------------------------------------- a process
 class _MacUsage(ctypes.Structure):  # rusage_info_v4 in macOS's sys/resource.h (flavor 4)
@@ -199,3 +201,33 @@ def available_gb() -> float | None:
         return pages * size / 1e9
     except (OSError, ValueError, AttributeError, subprocess.SubprocessError):
         return None
+
+
+def parse_memory(value, where: str) -> float | None:
+    """`memory:` of local.yaml, or `--memory`, as GB of own memory: a number above 0 (`16`), `16GB`, or a percent
+    of the machine's memory (`80%`). None when not given."""
+    if value is None:
+        return None
+    bad = SpecError(
+        f"{where}: memory: is GB of memory for the run (16 or 16GB) or a percent of the machine's memory (80%), "
+        f"a number above 0, not {value!r}"
+    )
+    percent = False
+    if isinstance(value, str):
+        text = value.strip().lower().replace(" ", "")
+        if text.endswith("%"):
+            percent, text = True, text[:-1]
+        elif text.endswith("gb"):
+            text = text[:-2]
+        try:
+            value = float(text)
+        except ValueError:
+            raise bad from None
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not value > 0:
+        raise bad
+    if percent:
+        total = machine_gb()
+        if total is None:
+            raise SpecError(f"{where}: memory: {value:g}% needs the machine's memory, which cannot be read; give GB")
+        return total * value / 100
+    return float(value)

@@ -50,21 +50,18 @@ from .choice import ChoiceResult, ChoiceSummary
 from .chunks import noting_all_at_once
 from .entity_choice import EntityChoice
 from . import resume as saved_resume, runs, state as saved_state
-from .checkpoints import Writer, parse as parse_checkpoint
+from .checkpoints import Writer
+from .save import parse_checkpoints
 from .layout import OUTPUTS, SKIMS, Layout
 from .catalog import build_catalog
 from .contract import Contract
 from .depends import StepReads
-from .decl import (
-    HOUSEHOLDS,
-    PackageDecl,
-    WEIGHT,
-    StepDecl,
-)
+from .decl import HOUSEHOLDS, PackageDecl, StepDecl
+from ..narrow import WEIGHT
 from .warm import COLD
 from ..yaml_lines import at_file
 from .checks import check_inputs, check_needed
-from .inputs import adapter, load_inputs
+from .inputs import SAMPLE_OPTION, adapter, load_inputs
 from .model_files import model_files, read_model_files
 from .models import Models
 from .log import ChoiceLog
@@ -74,26 +71,12 @@ from .memory import memory
 from .progress import Progress
 from .runplan import PlanLoop, Ref, RunPlan, make_run_plan
 from .skip import OPTION as SKIP_OPTION, Skipper, parse_skip_limit
-from .reasons import (
-    Reasons,
-    Scope,
-    end_households,
-    households_of,
-    link_path,
-    parse_reasons,
-)
+from .links import end_households, households_of, link_path
+from .reasons import Reasons, Scope, parse_reasons
 from .store import World
 from .team import ALONE, Carried, Team
 from .summaries import Summary, compute_all
-from .options import (
-    FLAGS,
-    KERNELS_OPTION,
-    REASONS_OPTION,
-    SAMPLE_OPTION,
-    STATE_OPTION,
-    check as check_options,
-    given as given_options,
-)
+from .options import FLAGS, KERNELS_OPTION, REASONS_OPTION, STATE_OPTION, check as check_options, given as given_options
 from .project_decl import ProjectDecl, parse_kernels
 from .steps import ModelStep, PythonStep
 from .why import explain
@@ -460,7 +443,7 @@ class Project:
         names of some steps. Each is a folder choicegraph.resume reads, and a table the step did
         not replace is linked to the checkpoint before's file, not written again (core.checkpoints).
         keep="latest" leaves only the newest folder. "none" stops checkpointing."""
-        spec = parse_checkpoint(
+        spec = parse_checkpoints(
             {"steps": list(steps) if isinstance(steps, tuple) else steps, "keep": keep}, "checkpoint"
         )
         self._checkpoints = Writer(self, Path(folder), spec) if spec.on else None

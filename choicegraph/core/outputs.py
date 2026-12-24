@@ -46,7 +46,7 @@ from ..errors import SpecError
 from .decl import HOUSEHOLDS, STREAM_CHUNK_MB
 from .layout import Layout
 from .progress import counted
-from .reasons import household_links
+from .links import household_links
 from .stack import stack_files
 
 if TYPE_CHECKING:

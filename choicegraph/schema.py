@@ -25,7 +25,7 @@ from typing import NamedTuple
 
 from ._near import near
 from ._yaml import SOLVE_KEYS, STEP_KEYS, parsed, split_step
-from .core.capacity import MODES
+from .shadow import BALANCES
 from .errors import SpecError
 from .spec import LEG_KEYS, SAMPLE_METHODS, SEQUENCE_KEYS
 from .spec_tree import ALT_LEGS
@@ -424,7 +424,7 @@ _UTILITY = {
     "minItems": 1,
     "description": "a list with one term per item",
 }
-_BALANCE = {"enum": list(MODES)}
+_BALANCE = {"enum": list(BALANCES)}
 CHOICE_SPEC = obj(
     {
         "model": described(STR, "the model's name"),

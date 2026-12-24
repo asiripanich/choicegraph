@@ -35,7 +35,7 @@ from .block_plan import Plan, make_plan
 from .board import Board
 from .graph import SystemGraph, describe
 from .layout import Layout
-from .memory import memory
+from .memory import memory, parse_memory
 from .options import given as given_options
 from .progress import parse_heartbeat, rows_to, working
 from .project import Project
@@ -44,6 +44,7 @@ from .runplan import LoopEntry
 from .screen import wanted
 from .side_by_side import Machine, Run, run_all
 from .seeds import Record as SeedsRecord
+from .save import Checkpoint, parse_checkpoints
 from .status import checkpoint_before_stale, format_text, status
 
 
@@ -207,7 +208,7 @@ def _say_base_seeds(several: list[_Scenario]) -> None:
 def _machine(args, decls: list[ProjectDecl]) -> Machine:
     """The memory and the cores that several runs share (core.side_by_side), and what one of them is estimated to
     take. A run that is given its own blocks or workers has the machine to itself."""
-    limit = budget.settle(budget.parse_memory(args.memory, "--memory"), decls[0])
+    limit = budget.settle(parse_memory(args.memory, "--memory"), decls[0])
     budget_gb = None if limit is None else limit.gb
     if args.at_once is None and (args.blocks is not None or args.workers is not None):
         return Machine(budget_gb, _cores.available(), None, 1)
@@ -387,9 +388,9 @@ def _check_steps(request: RunRequest, graph: SystemGraph) -> None:
         raise NotRun(str(exc)) from None
 
 
-def _checkpoints(request: RunRequest, decl: ProjectDecl) -> checkpoints.Checkpoint:
+def _checkpoints(request: RunRequest, decl: ProjectDecl) -> Checkpoint:
     """The checkpoints asked for: --checkpoint and --checkpoint-keep, else save: in project.yaml."""
-    every = checkpoints.parse(request.checkpoint, "--checkpoint") if request.checkpoint else decl.save.checkpoints
+    every = parse_checkpoints(request.checkpoint, "--checkpoint") if request.checkpoint else decl.save.checkpoints
     return replace(every, keep=request.checkpoint_keep) if request.checkpoint_keep else every
 
 
@@ -582,7 +583,7 @@ def _asked(request: RunRequest) -> tuple[float | None, int | str | None]:
     """The memory (GB) and the workers the request asks for, None where it does not; refused beside what only a run
     in one piece does."""
     try:
-        memory = budget.parse_memory(request.memory, "--memory")
+        memory = parse_memory(request.memory, "--memory")
         workers = parse_workers(request.workers)
     except SpecError as exc:
         raise NotRun(str(exc)) from None

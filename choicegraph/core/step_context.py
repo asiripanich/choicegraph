@@ -12,7 +12,7 @@ import polars as pl
 
 from ..errors import DataError, SpecError
 from ..data import DataContext
-from ..narrow import narrow_frame, widen
+from ..narrow import WEIGHT, narrow_frame, widen
 from ..engine import CompiledModel, compile_model
 from ..rng import RandomStreams
 from ..spec import ChoiceModel, Lookup
@@ -23,12 +23,7 @@ from .chunks import all_at_once, bound_chunks, model_chunks, row_chunks
 from . import expr as cexpr
 from .layout import Layout
 from .contract import LOG, Contract
-from .decl import (
-    Declarations,
-    PackageDecl,
-    WEIGHT,
-    StepDecl,
-)
+from .decl import Declarations, PackageDecl, StepDecl
 from .log import LOOP_COLUMNS, ChoiceLog
 from .matrices import OdMatrices
 from .steps import ModelStep

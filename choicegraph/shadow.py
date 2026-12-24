@@ -24,6 +24,7 @@ import numpy as np
 import polars as pl
 
 
+BALANCES = ("match", "ceiling")  # what a target is: met exactly, or not passed
 ALL = "*"  # segment label when the spec has no shadow_pricing.segment
 
 

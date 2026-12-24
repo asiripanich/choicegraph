@@ -472,7 +472,7 @@ def _recomputed(side: Side, households: set[int]) -> dict[str, pl.DataFrame]:
     """The run's summaries worked out again without these households."""
     from .combine import needed
     from .project import Project
-    from .reasons import end_households, partitioned_entities
+    from .links import end_households, partitioned_entities
 
     if not side.meta.get("saved_run", True):
         raise SpecError(

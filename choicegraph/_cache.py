@@ -26,7 +26,6 @@ this one inherit, and Numba's config when Numba is loaded already).
 
 from __future__ import annotations
 
-import errno
 import os
 import stat
 import sys
@@ -36,6 +35,8 @@ import warnings
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
+
+from ._locks import lock_file
 
 STALE_DAYS = 30  # a generated kernel not loaded for this long is removed
 PREFIX = "choicegraph_kernel_"
@@ -113,33 +114,6 @@ def prune_once() -> None:
         prune_kernels()
 
 
-def _try_lock(fd: int, wait: bool) -> bool:
-    """Take the exclusive lock on the file fd, waiting for it if `wait`; whether it was taken."""
-    if sys.platform == "win32":
-        import msvcrt
-
-        os.lseek(fd, 0, os.SEEK_SET)
-        while True:
-            try:
-                msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
-                return True
-            except OSError:
-                if not wait:
-                    return False
-                time.sleep(0.1)
-    import fcntl
-
-    try:
-        fcntl.flock(fd, fcntl.LOCK_EX | (0 if wait else fcntl.LOCK_NB))
-        return True
-    except BlockingIOError:
-        return False
-    except OSError as error:
-        if error.errno in (errno.ENOLCK, errno.EOPNOTSUPP):  # a network drive without locks: go on as if alone
-            return True
-        raise
-
-
 @contextmanager
 def lock(name: str, waiting=None) -> Iterator[None]:
     """Hold the lock called `name`, one file beside the kernel sources, so that processes
@@ -149,20 +123,6 @@ def lock(name: str, waiting=None) -> Iterator[None]:
     rest. `waiting()` is called once if the lock is taken already, before the wait."""
     with lock_file(folder() / "kernels" / f"{name}.lock", waiting):
         yield
-
-
-@contextmanager
-def lock_file(path: Path, waiting=None, mode: int = 0o600) -> Iterator[None]:
-    """`lock`, on any file: it is made if need be and stays when the lock is released."""
-    fd = os.open(path, os.O_RDWR | os.O_CREAT, mode)
-    try:
-        if not _try_lock(fd, wait=False):
-            if waiting is not None:
-                waiting()
-            _try_lock(fd, wait=True)
-        yield
-    finally:
-        os.close(fd)  # closing the file releases the lock
 
 
 def setup() -> Path:

@@ -54,6 +54,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 from .._yaml import SOLVE_KEYS, STEP_KEYS, model_file, read_yaml
 from ..errors import SpecError
+from ..narrow import WEIGHT
 from ..schema import expect
 from ..spec_files import file_names
 from ..yaml_lines import at_file, key_lines, shown
@@ -77,7 +78,6 @@ if TYPE_CHECKING:
     from .step_context import StepContext
     from .steps import ModelStep
 
-WEIGHT = "weight"
 HOUSEHOLDS = "households"  # the entity a run in blocks divides, and a skipped household ends
 
 

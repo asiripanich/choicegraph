@@ -15,7 +15,7 @@ import numpy as np
 import polars as pl
 
 from .decl import HOUSEHOLDS, Declarations
-from .reasons import household_links
+from .links import household_links
 
 
 def share_keys(folder: Path, decl: Declarations, in_slice: Callable[[np.ndarray], np.ndarray]) -> dict[str, np.ndarray]:

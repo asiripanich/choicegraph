@@ -63,7 +63,8 @@ from .core.launch import (
     say_extends,
     say_local,
 )
-from .core.options import INPUTS_OPTION, SKIMS_OPTION, check as check_options
+from .core.catalog import INPUTS_OPTION, SKIMS_OPTION
+from .core.options import check as check_options
 from .core.phases import PHASES
 from .core.project import Project
 from .core.project_decl import ProjectDecl

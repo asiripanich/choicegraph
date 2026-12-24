@@ -45,7 +45,8 @@ from .chunks import chunked, gated
 from .entity_choice import EntityChoice
 from .models import ExtensionModel, compile_any, constants_of, load_model, overlay_constants, specs_of
 from .contract import Contract, parse
-from .decl import WEIGHT, Declarations, StepDecl
+from .decl import Declarations, StepDecl
+from ..narrow import WEIGHT
 from .extensions import ExtensionStep, find_kind, find_step
 from .log import choice_column
 from .matrices import OD_MATRICES, OdMatrices, sum_trips

@@ -25,9 +25,10 @@ from .. import _cores
 from .._near import near
 from .._yaml import read_yaml
 from ..errors import SpecError
-from .budget import parse_memory
+from .memory import parse_memory
 from .decl import DEFAULT_CHUNK_MB, chunk_mb
-from .options import FLAGS, INPUTS_OPTION, SKIMS_OPTION, refuse_settings
+from .catalog import INPUTS_OPTION, SKIMS_OPTION
+from .options import FLAGS, refuse_settings
 from .progress import parse_heartbeat
 
 FILE = "local.yaml"

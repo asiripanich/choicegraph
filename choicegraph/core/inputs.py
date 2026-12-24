@@ -44,10 +44,11 @@ import polars as pl
 
 from .._near import near
 from ..errors import DataError, SpecError
-from .catalog import inputs_folder, skims_folder
+from .catalog import INPUTS_OPTION, SKIMS_OPTION, inputs_folder, skims_folder
 from .decl import HOUSEHOLDS
-from .options import INPUTS_OPTION, SAMPLE_OPTION, SKIMS_OPTION
 from .own_code import load_file
+
+SAMPLE_OPTION = "sample"  # the option that says which households a run uses, as sample: of the project does
 
 KEYS = ("file", "rename", "comment", "number_rows", "links", "python", "args")
 # what an entry held once, and where it is now

@@ -41,7 +41,7 @@ from .phase_work import Block, OncePass, SharedPass, shared
 from .phases import BLOCKS, COMBINE, ONCE, SHARED
 from .progress import SCHEMA
 from .resume import Made
-from .team import Job
+from .processes import Job
 
 
 @dataclass

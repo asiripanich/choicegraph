@@ -14,7 +14,7 @@ from citydata import copy_city, copy_loop
 from choicegraph.cli import main
 from choicegraph.core import failure, interrupt
 from choicegraph.core.project import Project
-from choicegraph.core.team import run_alone
+from choicegraph.core.processes import run_alone
 from choicegraph.errors import TeamError
 
 OPT = ["--option", "households=30", "--no-compile"]

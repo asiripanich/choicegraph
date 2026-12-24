@@ -7,7 +7,7 @@ import polars as pl
 import pytest
 
 from choicegraph.core.decl import Declarations, load_package
-from choicegraph.core.reasons import end_households, household_links
+from choicegraph.core.links import end_households, household_links
 from choicegraph.core.store import World, child_keys
 from choicegraph.errors import DataError, SpecError
 

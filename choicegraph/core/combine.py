@@ -26,12 +26,12 @@ from .options import STATE_OPTION
 from .phases import BLOCKS, COMBINE
 from .merge import merge, read_skipped, read_steps, write_skipped
 from .project import Project
-from .reasons import partitioned_entities
+from .links import partitioned_entities
 from .skip import skipped_share
 from .store import World
 from .summaries import Summary, merged, partial, whole_region
 from .progress import Tell
-from .team import Job
+from .processes import Job
 
 if TYPE_CHECKING:
     from .passes import Looped

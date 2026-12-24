@@ -27,8 +27,7 @@ from .. import _cores
 from ..errors import DataError, SpecError
 from . import memory
 from .decl import HOUSEHOLDS
-from .inputs import read_input, sample_file, table_file
-from .options import SAMPLE_OPTION
+from .inputs import SAMPLE_OPTION, read_input, sample_file, table_file
 from .store import parse_sample
 
 if TYPE_CHECKING:
@@ -119,36 +118,6 @@ def settle(asked_gb: float | None, decl: ProjectDecl) -> Budget | None:
     margin = MARGIN * total
     how = f"{free:.1f} GB available at start, less a 10% margin of {margin:.1f} GB on {total:.1f} GB"
     return Budget(max(free - margin, 0.5), how, asked=False)
-
-
-def parse_memory(value, where: str) -> float | None:
-    """`memory:` of local.yaml, or `--memory`, as GB of own memory: a number above 0 (`16`), `16GB`, or a percent
-    of the machine's memory (`80%`). None when not given."""
-    if value is None:
-        return None
-    bad = SpecError(
-        f"{where}: memory: is GB of memory for the run (16 or 16GB) or a percent of the machine's memory (80%), "
-        f"a number above 0, not {value!r}"
-    )
-    percent = False
-    if isinstance(value, str):
-        text = value.strip().lower().replace(" ", "")
-        if text.endswith("%"):
-            percent, text = True, text[:-1]
-        elif text.endswith("gb"):
-            text = text[:-2]
-        try:
-            value = float(text)
-        except ValueError:
-            raise bad from None
-    if isinstance(value, bool) or not isinstance(value, (int, float)) or not value > 0:
-        raise bad
-    if percent:
-        total = memory.machine_gb()
-        if total is None:
-            raise SpecError(f"{where}: memory: {value:g}% needs the machine's memory, which cannot be read; give GB")
-        return total * value / 100
-    return float(value)
 
 
 # ----------------------------------------------------------------------------------------- counting
