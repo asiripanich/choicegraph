@@ -139,7 +139,7 @@ def test_a_block_starts_with_the_specs_the_hub_parsed_and_compiled(spec, tmp_pat
             if not there:
                 path.unlink()
             mine, theirs = multiprocessing.Pipe()
-            _block_main(0, theirs, None, job, lambda *_: held.append(len(specs._KEPT)))
+            _block_main(theirs, 0, None, job, lambda *_: held.append(len(specs._KEPT)))
             assert mine.recv()[0] == "done"
             mine.close()
     finally:

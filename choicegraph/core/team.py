@@ -27,7 +27,7 @@ from __future__ import annotations
 import os
 import tempfile
 import time
-from collections.abc import Iterator
+from collections.abc import Collection, Iterator
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, replace
 from multiprocessing.connection import Connection, wait
@@ -81,18 +81,29 @@ class Team:
 ALONE = Team()
 
 
-class _Member(Team):
+class _Counting(Team):
+    """One of the processes that count the households they skip together."""
+
+    def __init__(self, rank: int, size: int, skipped) -> None:
+        """skipped: an integer that the processes share (multiprocessing.Value)."""
+        self.rank, self.size, self._skipped = rank, size, skipped
+
+    def add_skipped(self, n: int) -> int:
+        with self._skipped.get_lock():
+            self._skipped.value += int(n)
+            return int(self._skipped.value)
+
+
+class _Member(_Counting):
     """One process's end of the hub, in the shared phase on several processes."""
 
     def __init__(self, rank: int, size: int, conn: Connection, skipped) -> None:
-        self.rank, self.size, self._conn, self._skipped = rank, size, conn, skipped
+        super().__init__(rank, size, skipped)
+        self._conn = conn
 
     def _call(self, op: str, what: str, value: Any) -> Any:
         self._conn.send((op, what, value))
-        reply = self._conn.recv()
-        if isinstance(reply, _Stop):
-            raise TeamError(reply.why)
-        return reply
+        return self._conn.recv()
 
     def sum(self, what: str, value: Any) -> Any:
         return self._call("sum", what, value)
@@ -103,13 +114,8 @@ class _Member(Team):
     def once(self, what: str, fn: Callable[[], Any]) -> Any:
         return self._call("once", what, fn() if self.rank == 0 else None)
 
-    def add_skipped(self, n: int) -> int:
-        with self._skipped.get_lock():
-            self._skipped.value += int(n)
-            return int(self._skipped.value)
 
-
-class BlockTeam(Team):
+class BlockTeam(_Counting):
     """One block of a run in blocks (core.blocks): it never waits for another block. What the blocks add up
     it leaves for the combine phase, and a step that runs once is put off to the combine phase too.
 
@@ -120,7 +126,8 @@ class BlockTeam(Team):
     Any other call is a step whose households meet; the plan puts such a step in the shared phase, so this is a TeamError."""
 
     def __init__(self, rank: int, size: int, save_dir: Path, skipped) -> None:
-        self.rank, self.size, self.save_dir, self._skipped = rank, size, Path(save_dir), skipped
+        super().__init__(rank, size, skipped)
+        self.save_dir = Path(save_dir)
 
     @property
     def alone(self) -> bool:  # a run in one block is still a block: its sums and once-steps are put off too
@@ -141,18 +148,8 @@ class BlockTeam(Team):
     def once(self, what: str, fn: Callable[[], Any]) -> Any:
         return None  # put off to the combine phase
 
-    def add_skipped(self, n: int) -> int:
-        with self._skipped.get_lock():
-            self._skipped.value += int(n)
-            return int(self._skipped.value)
-
 
 OD_SUM = "od_matrices "
-
-
-@dataclass(frozen=True)
-class _Stop:
-    why: str
 
 
 def add(values: list) -> Any:
@@ -304,46 +301,96 @@ def _cut_threads(size: int) -> None:
         numba.set_num_threads(max(1, min(numba.get_num_threads(), _cores.available() // size)))
 
 
-def run_alone(job: Job, work: Work, env: dict[str, str] | None = None, board: Board | None = None) -> Any:
-    """Run `work(0, 1, job, ALONE)` in one new process (spawned, never forked: the Numba and Polars thread pools do
-    not survive a fork) and return what it returns, or raise its error. A phase that holds every household runs this
-    way, so that what it held is given back to the system when it ends.
-    env: environment variables the process starts with (this process keeps its own). board: what is told how far it is."""
-    if board is not None:
-        job = for_board(job, board)
-    mine, theirs = SPAWN.Pipe()
-    before = {k: os.environ.get(k) for k in env or {}}
+@contextmanager
+def _environment(values: dict[str, str]) -> Iterator[None]:
+    """The processes started inside have these variables: a spawned process starts with the hub's environment, which is
+    put back after."""
+    before = {k: os.environ.get(k) for k in values}
+    os.environ.update(values)
     try:
-        os.environ.update(env or {})  # a spawned process starts with this process's environment
-        proc = SPAWN.Process(target=_main, args=(theirs, job, work), name="phase")
-        proc.start()
+        yield
     finally:
         for k, v in before.items():
-            os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
-    theirs.close()
-    try:
-        at = None  # the step the process is in
-        while True:
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
+
+
+class _Process:
+    """A process that the hub starts (spawned, never forked: the Numba and Polars thread pools do not survive a fork), and
+    the hub's end of its pipe. `main` is called as main(conn, *args)."""
+
+    def __init__(self, main: Callable, args: tuple, name: str, called: str, place: str, who: str) -> None:
+        """name: the process's own. called, place: what an error calls it and where that was (core.failure). who: what
+        the board calls it."""
+        self.conn, theirs = SPAWN.Pipe()
+        self.proc = SPAWN.Process(target=main, args=(theirs, *args), name=name)
+        self.proc.start()
+        theirs.close()
+        self.called, self.place, self.who = called, place, who
+        self.began = time.perf_counter()
+        self.at: At | None = None  # the step it is in
+        self.done = False
+
+    def receive(self, ready: list) -> tuple[str, Any, Any] | None:
+        """What it says, when it is among the `ready`: ("died", "", None) once it has ended without a word."""
+        if self.conn in ready:
             try:
-                op, what, value = mine.recv()
+                return self.conn.recv()
             except EOFError:
-                proc.join(timeout=10)
-                raise failure.died("the process", proc.exitcode, place_of(job) or None, at) from None
+                return "died", "", None
+        return ("died", "", None) if self.proc.sentinel in ready and not self.conn.poll() else None
+
+
+def _messages(processes: dict[int, _Process], board: Board | None) -> Iterator[tuple[int, str, str, Any]]:
+    """What the processes say to the hub, as (rank, op, what, value), until each is done: its result ("done"), or a call to
+    its team. The step a process is in goes to the board, what it prints above the board, and the error of the first that
+    fails or dies is raised here. The caller may add processes as it goes."""
+    while alive := {rank: p for rank, p in processes.items() if not p.done}:
+        ready = wait([x for p in alive.values() for x in (p.conn, p.proc.sentinel)])
+        for rank, p in sorted(alive.items()):
+            message = p.receive(ready)
+            if message is None:
+                continue
+            op, what, value = message
             if op == "at":
-                at = value
+                p.at = value
                 if board is not None:
-                    board.tell("", at)
+                    board.tell(p.who, value)
             elif op == "print":
                 runlog.above(value)
             elif op == "failed":
                 raise failure.unpacked(what, value)
+            elif op == "died":
+                p.proc.join(timeout=10)
+                raise failure.died(p.called, p.proc.exitcode, p.place or None, p.at)
             else:
-                return value
+                p.done = op == "done"
+                yield rank, op, what, value
+
+
+def _stop(processes: Collection[_Process]) -> None:
+    for p in processes:
+        if p.proc.is_alive():
+            p.proc.terminate()
+    for p in processes:
+        p.proc.join(timeout=10)
+        p.conn.close()
+
+
+def run_alone(job: Job, work: Work, board: Board | None = None) -> Any:
+    """Run `work(0, 1, job, ALONE)` in one new process and return what it returns, or raise its error. A phase that holds
+    every household runs this way, so that what it held is given back to the system when it ends.
+    board: what is told how far it is."""
+    if board is not None:
+        job = for_board(job, board)
+    process = _Process(_main, (job, work), name="phase", called="the process", place=place_of(job), who="")
+    try:
+        ((_, _, _, value),) = _messages({0: process}, board)
+        return value
     finally:
-        if proc.is_alive():
-            proc.terminate()
-        proc.join(timeout=10)
-        mine.close()
+        _stop([process])
 
 
 def _main(conn: Connection, job: Job, work: Work) -> None:
@@ -351,210 +398,118 @@ def _main(conn: Connection, job: Job, work: Work) -> None:
         conn.send(("done", "", work(0, 1, job, ALONE)))
 
 
-def run_team(
-    size: int,
-    job: Job,
-    work: Work,
-    env: dict[str, str] | None = None,
-    board: Board | None = None,
-) -> list:
-    """Run `work(rank, size, job, team)` in `size` processes (spawned, never forked) and answer their calls to the team.
+def run_team(size: int, job: Job, work: Work, board: Board | None = None) -> list:
+    """Run `work(rank, size, job, team)` in `size` processes, which share the cores, and answer their calls to the team.
     Returns what each returned. The first to fail stops the others, and its error is raised here.
-    env: environment variables the processes start with (this process keeps its own). board: what is told how far they
-    are."""
+    board: what is told how far they are."""
     if board is not None:
         job = for_board(job, board)
     skipped = SPAWN.Value("q", job.skipped)
-    conns: list[Connection] = []
-    procs = []
-    before = {k: os.environ.get(k) for k in env or {}}
+    processes: dict[int, _Process] = {}
+    results: dict[int, Any] = {}
+    waiting: dict[int, tuple[str, str, Any]] = {}  # the call each process waits for the answer of
     try:
-        os.environ.update(env or {})  # a spawned process starts with this process's environment
-        for rank in range(size):
-            mine, theirs = SPAWN.Pipe()
-            p = SPAWN.Process(target=_member_main, args=(rank, size, theirs, skipped, job, work), name=f"part-{rank}")
-            p.start()
-            theirs.close()
-            conns.append(mine)
-            procs.append(p)
-        for k, v in before.items():
-            os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
-        return _serve(conns, procs, [place_of(job, rank, size) for rank in range(size)], board)
+        with _environment(threads_for(size)):
+            for rank in range(size):
+                processes[rank] = _Process(
+                    _member_main,
+                    (rank, size, skipped, job, work),
+                    name=f"part-{rank}",
+                    called=f"process {rank}",
+                    place=place_of(job, rank, size),
+                    who=f"process {rank + 1}",
+                )
+        for rank, op, what, value in _messages(processes, board):
+            if op == "done":
+                results[rank] = value
+            else:
+                waiting[rank] = (op, what, value)
+            if waiting and results:
+                names = ", ".join(f"{w[1]!r}" for w in waiting.values())
+                raise TeamError(
+                    f"process {min(results)} finished while processes {sorted(waiting)} waited at {names}: "
+                    "every process must make the same calls"
+                )
+            if len(waiting) == size:
+                reply = _answer(waiting)
+                waiting.clear()
+                for p in processes.values():
+                    p.conn.send(reply)
+        return [results[r] for r in range(size)]
     finally:
-        for k, v in before.items():
-            os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
-        for p in procs:
-            if p.is_alive():
-                p.terminate()
-        for p in procs:
-            p.join(timeout=10)
-        for c in conns:
-            c.close()
+        _stop(processes.values())
 
 
-def _member_main(rank: int, size: int, conn: Connection, skipped, job: Job, work: Work) -> None:
+def _member_main(conn: Connection, rank: int, size: int, skipped, job: Job, work: Work) -> None:
     # one process says its steps on the console: they are every process's steps
     with reporting(conn, job, place_of(job, rank, size), _short(job) if rank == 0 else None):
         _cut_threads(size)
         conn.send(("done", "", work(rank, size, job, _Member(rank, size, conn, skipped))))
 
 
-def _serve(conns: list[Connection], procs, places: list[str], board: Board | None) -> list:
-    size = len(conns)
-    at: dict[int, At | None] = {}  # the step each process is in
-    results: dict[int, Any] = {}
-    waiting: dict[int, tuple[str, str, Any]] = {}
-    alive = set(range(size))
-    while alive:
-        ready = wait([conns[r] for r in alive] + [procs[r].sentinel for r in alive])
-        for rank in sorted(alive):
-            conn, proc = conns[rank], procs[rank]
-            if conn in ready:
-                try:
-                    message = conn.recv()
-                except EOFError:
-                    message = ("died", "", None)
-            elif proc.sentinel in ready and not conn.poll():
-                message = ("died", "", None)
-            else:
-                continue
-            op, what, value = message
-            if op == "done":
-                results[rank] = value
-                alive.discard(rank)
-            elif op == "at":
-                at[rank] = value
-                if board is not None:
-                    board.tell(f"process {rank + 1}", value)
-            elif op == "print":
-                runlog.above(value)
-            elif op == "failed":
-                _stop_all(conns, alive - {rank}, f"process {rank} stopped")
-                raise failure.unpacked(what, value)
-            elif op == "died":
-                _stop_all(conns, alive - {rank}, f"process {rank} died")
-                proc.join(timeout=10)
-                raise failure.died(f"process {rank}", proc.exitcode, places[rank], at.get(rank))
-            else:
-                waiting[rank] = (op, what, value)
-        if waiting and len(waiting) == len(alive) and len(alive) == size:
-            _answer(conns, waiting)
-            waiting.clear()
-        elif waiting and len(alive) < size:
-            gone = sorted(set(range(size)) - alive)
-            names = ", ".join(f"{w[1]!r}" for w in waiting.values())
-            _stop_all(conns, alive, f"process {gone[0]} finished while the others waited at {names}")
-            raise TeamError(
-                f"process {gone[0]} finished while processes {sorted(waiting)} waited at {names}: "
-                "every process must make the same calls"
-            )
-    return [results[r] for r in range(size)]
-
-
-def _answer(conns: list[Connection], waiting: dict[int, tuple[str, str, Any]]) -> None:
-    ops = {(op, what) for op, what, _ in waiting.values()}
-    if len(ops) != 1:
+def _answer(waiting: dict[int, tuple[str, str, Any]]) -> Any:
+    """What every process gets back of the call they all wait at."""
+    if len({(op, what) for op, what, _ in waiting.values()}) != 1:
         why = "; ".join(f"process {r} is at {op} {what!r}" for r, (op, what, _) in sorted(waiting.items()))
-        _stop_all(conns, set(waiting), f"processes made different calls: {why}")
         raise TeamError(f"processes made different calls: {why}")
-    ((op, what),) = ops
+    op, what, _ = waiting[0]
     values = [waiting[r][2] for r in sorted(waiting)]
     try:
-        reply = add(values) if op == "sum" else (values if op == "gather" else values[0])
+        return add(values) if op == "sum" else (values if op == "gather" else values[0])
     except Exception as exc:  # noqa: BLE001
-        _stop_all(conns, set(waiting), f"the sum {what!r} failed: {exc}")
         raise TeamError(f"adding the processes' {what!r} failed: {type(exc).__name__}: {exc}") from exc
-    for rank in waiting:
-        conns[rank].send(reply)
-
-
-def _stop_all(conns: list[Connection], ranks: set[int], why: str) -> None:
-    for r in ranks:
-        try:
-            conns[r].send(_Stop(why))
-        except (OSError, BrokenPipeError):
-            pass
 
 
 # --------------------------------------------------------------------------- the blocks, a process each
 def run_blocks(job: Job, work: Callable[[int, int, Job, Team], PhaseResult], board: Board) -> list[PhaseResult]:
-    """Run `work(rank, job.blocks, job, team)` for every block, `job.at_once` alive at a time (a spawned process each,
-    so its memory goes back when it ends), with a `BlockTeam` each.
+    """Run `work(rank, job.blocks, job, team)` for every block, `job.at_once` alive at a time (a process each, so its memory
+    goes back when it ends), with a `BlockTeam` each.
     The first to fail stops the others and its error is raised here. Returns what each block returned, by block."""
     blocks, at_once, label = job.blocks, job.at_once, job.place
-    skipped = SPAWN.Value("q", job.skipped)
-    env = threads_for(at_once)
-    before = {k: os.environ.get(k) for k in env}
-    waiting = list(range(blocks))
-    alive: dict[int, tuple[Any, Connection, float]] = {}
-    at: dict[int, At | None] = {}  # the step each block is in
     job = for_board(job, board)
     assert board.phase_now is not None
-    board.phase_now.blocks = (0, blocks)
-    took: list[float] = []  # seconds, of the blocks that ended
+    phase = board.phase_now
+    phase.blocks = (0, blocks)
+    skipped = SPAWN.Value("q", job.skipped)
+    processes: dict[int, _Process] = {}
     results: dict[int, PhaseResult] = {}
+    took: list[float] = []  # seconds, of the blocks that ended
+
+    def start_next() -> None:
+        rank = len(processes)
+        processes[rank] = _Process(
+            _block_main,
+            (rank, skipped, job, work),
+            name=f"block-{rank}",
+            called=f"block {rank + 1}",
+            place=f"{label}block {rank + 1}",
+            who=f"b{rank + 1}",
+        )
+        board.say(f"{label}block {rank + 1} of {blocks} started", detail=True)
+
     try:
-        os.environ.update(env)
-        while waiting or alive:
-            while waiting and len(alive) < at_once:
-                rank = waiting.pop(0)
-                mine, theirs = SPAWN.Pipe()
-                p = SPAWN.Process(target=_block_main, args=(rank, theirs, skipped, job, work), name=f"block-{rank}")
-                p.start()
-                theirs.close()
-                board.say(f"{label}block {rank + 1} of {blocks} started", detail=True)
-                alive[rank] = (p, mine, time.perf_counter())
-            ready = wait([c for _, c, _ in alive.values()] + [p.sentinel for p, _, _ in alive.values()])
-            for rank in sorted(alive):
-                proc, conn, began = alive[rank]
-                if conn in ready:
-                    try:
-                        op, what, value = conn.recv()
-                    except EOFError:
-                        op, what, value = "died", None, None
-                elif proc.sentinel in ready and not conn.poll():
-                    op, what, value = "died", None, None
-                else:
-                    continue
-                if op == "at":
-                    at[rank] = value
-                    board.tell(f"b{rank + 1}", value)
-                    continue
-                if op == "print":
-                    runlog.above(value)
-                    continue
-                if op == "done":
-                    results[rank] = value
-                    del alive[rank]
-                    proc.join(timeout=30)
-                    peak = value.peak
-                    took.append(time.perf_counter() - began)
-                    board.gone(f"b{rank + 1}")
-                    board.phase_now.blocks = (len(results), blocks)
-                    running = [time.perf_counter() - b for _, _, b in alive.values()]
-                    left = _left(took, len(waiting), running, at_once)
-                    board.phase_now.due = time.perf_counter() + left
-                    board.say(
-                        f"{label}block {rank + 1} of {blocks} done in {took[-1]:.1f} s"
-                        + ("" if peak is None else f", {peak / 1e9:.2f} GB peak")
-                        + (f"; the other blocks need about {round(left / 60)}m" if left >= 60 else "")
-                    )
-                elif op == "failed":
-                    _stop_blocks(alive, rank)
-                    raise failure.unpacked(what, value)
-                else:
-                    _stop_blocks(alive, rank)
-                    proc.join(timeout=10)
-                    raise failure.died(f"block {rank + 1}", proc.exitcode, f"{label}block {rank + 1}", at.get(rank))
+        with _environment(threads_for(at_once)):
+            for _ in range(min(at_once, blocks)):
+                start_next()
+            for rank, _, _, result in _messages(processes, board):
+                results[rank], ended = result, processes[rank]
+                ended.proc.join(timeout=30)  # its memory is given back before another block starts
+                ended.conn.close()
+                took.append(time.perf_counter() - ended.began)
+                board.gone(ended.who)
+                phase.blocks = (len(results), blocks)
+                running = [time.perf_counter() - p.began for p in processes.values() if not p.done]
+                left = _left(took, blocks - len(processes), running, at_once)
+                phase.due = time.perf_counter() + left
+                board.say(
+                    f"{label}block {rank + 1} of {blocks} done in {took[-1]:.1f} s"
+                    + ("" if result.peak is None else f", {result.peak / 1e9:.2f} GB peak")
+                    + (f"; the other blocks need about {round(left / 60)}m" if left >= 60 else "")
+                )
+                if len(processes) < blocks:
+                    start_next()
     finally:
-        for p, c, _ in alive.values():
-            if p.is_alive():
-                p.terminate()
-        for p, c, _ in alive.values():
-            p.join(timeout=10)
-            c.close()
-        for k, v in before.items():
-            os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+        _stop(processes.values())
     return [results[r] for r in range(blocks)]
 
 
@@ -567,13 +522,7 @@ def _left(took: list[float], waiting: int, running: list[float], at_once: int) -
     return max((waiting * each + sum(max(each - r, 0) for r in running)) / at_once, *(each - r for r in running), 0)
 
 
-def _stop_blocks(alive: dict, failed: int) -> None:
-    for rank, (p, _, _) in alive.items():
-        if rank != failed and p.is_alive():
-            p.terminate()
-
-
-def _block_main(rank: int, conn: Connection, skipped, job: Job, work: Work) -> None:
+def _block_main(conn: Connection, rank: int, skipped, job: Job, work: Work) -> None:
     with reporting(conn, job, f"{job.place}block {rank + 1}", f"b{rank + 1}"):
         _cut_threads(job.at_once)
         if job.specs is not None:

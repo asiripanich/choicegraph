@@ -468,6 +468,8 @@ def test_a_team_of_processes_adds_up_gathers_and_runs_once_and_stops_on_differen
     assert max(g["skipped"] for g in got) == 6  # one counter (1 + 2 + 3): the last add sees the total
     with pytest.raises(TeamError, match="different calls"):
         run_team(2, job, _disagree)
+    with pytest.raises(TeamError, match=r"process 0 finished while processes \[1\] waited at 'late'"):
+        run_team(2, job, _leaves)
 
 
 def _meet(rank, size, job, team):
@@ -481,6 +483,10 @@ def _meet(rank, size, job, team):
 
 def _disagree(rank, size, job, team):
     return team.sum("a" if rank == 0 else "b", 1)
+
+
+def _leaves(rank, size, job, team):
+    return None if rank == 0 else team.gather("late", 1)
 
 
 def _answer(rank, size, job, team):

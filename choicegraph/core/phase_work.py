@@ -30,7 +30,7 @@ from .options import STATE_OPTION
 from .phases import BLOCKS, ONCE
 from .project import Project
 from .resume import Made
-from .team import Carried, Job, Team, Work, run_alone, run_team, threads_for
+from .team import Carried, Job, Team, Work, run_alone, run_team
 
 
 @dataclass
@@ -97,7 +97,7 @@ def run_shared(job: Job, work: Work, board: Board, processes: int) -> PhaseResul
     """The shared phase, on so many processes."""
     if processes == 1:
         return run_alone(job, work, board=board)
-    return together(run_team(processes, job, work, env=threads_for(processes), board=board))
+    return together(run_team(processes, job, work, board=board))
 
 
 def shared(rank: int, size: int, job: Job, team: Team) -> PhaseResult:
