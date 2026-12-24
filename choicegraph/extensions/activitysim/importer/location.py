@@ -127,7 +127,7 @@ def _size(
     that makes a zone available. None for a spec that reads no size term and a config that has none."""
     columns = sorted({c for s in sizes.values() for c in s})
     if not columns:
-        if any(SIZE in str(text) for text in (*got.yaml["utilities"], *got.conditions)):
+        if any(SIZE in str(text) for text in (*got.yaml["utilities"], *(u.condition for u in got.unavailable))):
             raise ImportError_(
                 f"it reads the size term, and destination_choice_size_terms.csv has no size terms for {which}"
             )
@@ -174,21 +174,23 @@ def _rewrite(
     columns = [str(a) for a in got.yaml["alternatives"]]
     rules: dict[str, list[str]] = {}  # what makes a zone unavailable -> the spec's columns it does so in
     kept: dict[tuple[str, str, str], list[str]] = {}  # the same, a row of the spec at a time
-    for row, condition in zip(got.unavailable, got.conditions, strict=True):
+    for u in got.unavailable:
+        condition = u.condition
         if size is not None and _needs_no_size(ast.parse(condition, mode="eval").body):
             continue  # a zone with no size, which is not available to anyone
         if ENGINE.search(condition):
-            left = (row[0], condition, f"-999 where {_why(condition)}")
+            left = (u.label, condition, f"-999 where {_why(condition)}")
             if left not in got.skipped:
                 got.skipped.append(left)
             continue
         condition = condition.replace("chooser.mode_choice_logsum", logsum) if logsum else condition
-        rules.setdefault(condition, []).append(str(row[1]))
-        kept.setdefault((row[0], str(row[2]), condition), []).append(str(row[1]))
-    got.unavailable = [
-        (label, "zone", coefficient, None if key is None or set(those) == set(columns) else tuple(dict.fromkeys(those)))
-        for (label, coefficient, _), those in kept.items()
-    ]
+        rules.setdefault(condition, []).append(str(u.alternative))
+        kept.setdefault((u.label, u.coefficient, condition), []).append(str(u.alternative))
+    got.unavailable = []
+    for (label, coefficient, condition), those in kept.items():
+        everywhere = key is None or set(those) == set(columns)
+        where = None if everywhere else tuple(dict.fromkeys(those))
+        got.unavailable.append(imp.Unavailable(label, "zone", coefficient, where, condition))
     available = [size[1]] if size is not None else []
     for condition, those in rules.items():
         if key is not None and set(those) != set(columns):  # only for the choosers of some of the spec's columns

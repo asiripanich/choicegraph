@@ -80,7 +80,7 @@ def test_a_999_row_is_a_rule_of_availability_for_the_segments_that_have_it(tmp_p
     got, _ = rewritten(tmp_path, rows, names={"DIST": "od.DIST"})
     rules = "not (od.DIST > 60) and not ((od.DIST > 9) and (chooser.segment == 1))"
     assert got.yaml["availability"] == {"zone": f"{SOME_JOBS} and {rules}"}
-    assert [(label, alt) for label, alt, *_ in got.unavailable] == [("far", "zone"), ("near", "zone")]
+    assert [(u.label, u.alternative) for u in got.unavailable] == [("far", "zone"), ("near", "zone")]
 
 
 @pytest.mark.parametrize(

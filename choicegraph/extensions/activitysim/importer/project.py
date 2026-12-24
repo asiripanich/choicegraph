@@ -482,7 +482,7 @@ def import_model(
             step.rows += sample.rows
             step.unconverted += len(sample.skipped)
             report.add_rows(asim, sample_csv.name, sample.skipped)
-            report.unavailable += [(asim, sample_csv.name, *u) for u in sample.unavailable]
+            report.unavailable += [(asim, sample_csv.name, u) for u in sample.unavailable]
             (folder / f"{model}_sample.yaml").write_text(sample.text())
     if over.get("logsum") is not None and part:  # a mandatory tour's logsum, computed for each tdd
         tables.alt_derived.setdefault("tdd_alts", {}).update(scheduling.tdd_columns(cfgs, list(over["parts"])))
@@ -499,7 +499,7 @@ def import_model(
     step.rows += got.rows
     step.unconverted += len(got.skipped)
     report.add_rows(asim, spec_csv.name, got.skipped)
-    report.unavailable += [(asim, spec_csv.name, *u) for u in got.unavailable]
+    report.unavailable += [(asim, spec_csv.name, u) for u in got.unavailable]
     for table, columns in (over.get("promote") or {}).items():  # columns later models read off the table itself
         if isinstance(columns, dict):  # a column of another table that is this one's (a trip's primary_purpose)
             tables.agg_derived.setdefault(table, {}).update(columns)

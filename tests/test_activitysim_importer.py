@@ -148,14 +148,15 @@ def test_a_coefficient_that_is_unavailable_in_some_segments_becomes_availability
     coefs = _coefficients({"coef_ivt": -0.1}, template)
     got = imp.import_spec(tmp_path / "s.csv", coefs, model="m", unit="tours")
     assert got.yaml["availability"] == {"car": "not (chooser.age > 20 and chooser.purpose == 'work')"}
-    assert got.unavailable == [("util_x", "car", "coef_x", ("work",))]
+    condition = "chooser.age > 20 and chooser.purpose == 'work'"
+    assert got.unavailable == [imp.Unavailable("util_x", "car", "coef_x", ("work",), condition)]
     assert any("coef_x" in t for t in got.yaml["utilities"])  # still a term for the other segment
 
     everywhere = {"coef_x": {"work": -999.0, "school": -999.0}, "coef_ivt": template["coef_ivt"]}
     coefs = _coefficients({"coef_ivt": -0.1}, everywhere)
     got = imp.import_spec(tmp_path / "s.csv", coefs, model="m", unit="tours")
     assert got.yaml["availability"] == {"car": "not (chooser.age > 20)"}
-    assert got.unavailable == [("util_x", "car", "coef_x", None)]
+    assert got.unavailable == [imp.Unavailable("util_x", "car", "coef_x", None, "chooser.age > 20")]
     assert not any("coef_x" in t for t in got.yaml["utilities"])
 
 

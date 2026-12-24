@@ -27,17 +27,25 @@ from .translator import ImportError_, Translator, inlined
 
 
 @dataclass
+class Unavailable:
+    """A cell of a spec that is worth -999 or less: a rule of `availability:`, not a term."""
+
+    label: str  # the row's
+    alternative: str
+    coefficient: str  # the cell: a name or a number
+    segments: tuple[str, ...] | None  # where the coefficient is -999; None: in all
+    condition: str  # when the alternative is not available
+
+
+@dataclass
 class Imported:
     yaml: dict
     coefficients: pl.DataFrame
     skipped: list = field(default_factory=list)  # (label, expression, reason)
-    unavailable: list = field(
-        default_factory=list
-    )  # (label, alternative, coefficient, segments or None): -999 made availability
+    unavailable: list[Unavailable] = field(default_factory=list)
     rows: int = 0
     header: str = ""  # a comment above the spec: the file it comes from
     labels: list = field(default_factory=list)  # the label of the row each utility term comes from
-    conditions: list = field(default_factory=list)  # what makes each of `unavailable` unavailable, as an expression
 
     def rename_alternatives(self, new: Mapping[str, str | int]) -> None:
         """Every place that names an alternative says its new name: {old: new}."""
@@ -165,9 +173,7 @@ def import_spec(
     nests: dict | None = None,
     alternatives: list | None = None,
     alternatives_from: str | None = None,
-    alt_name: str = "alt",
     od: dict | None = None,
-    drop_rows: set | None = None,
     header: str = "",
     derived: dict | None = None,
     flags: dict | None = None,
@@ -181,75 +187,58 @@ def import_spec(
     `value` when every alternative reads the same coefficient, else a column per
     alternative and `p.name[alt]`.
     """
-    df = read_spec(spec_csv)
-    cols = df.columns
-    label_col, expr_col = cols[0], "Expression"
-    interaction = "Coefficient" in cols
-    alts = (
-        [alt_name]
-        if interaction
-        else (alternatives or [c for c in cols if c not in (label_col, "Description", "Expression")])
-    )
-    cells: list[tuple[str, ast.AST, dict]] = []  # (row label, data, {alternative: (coefficient, factor)})
-    unavail: dict[str, list] = {a: [] for a in alts}
-    converted: list[tuple] = []  # (row label, alternative, coefficient or number, segments or None for all)
+    sheet = read_spec(spec_csv)
+    label_col, *others = sheet.columns
+    if "Coefficient" in others:
+        column_of = {"alt": "Coefficient"}
+    else:
+        column_of = {a: a for a in alternatives or [c for c in others if c not in ("Description", "Expression")]}
+    alts = list(column_of)
+    derived = derived or {}
     translator = Translator(constants or {}, names, flags=flags, coefficients=coefs.expressions())
-    translator.made = {name: ast.Name(name, ast.Load()) for name in derived or {}}
+    translator.made = {name: ast.Name(name, ast.Load()) for name in derived}
+    data: list[tuple[str, ast.expr, dict]] = []  # (row label, data, {alternative: (coefficient, factor)})
+    unavailable: list[Unavailable] = []
     skipped = []
     rows = 0
-    for r in df.iter_rows(named=True):
-        expr = (r.get(expr_col) or "").strip()
-        label = (r.get(label_col) or "").strip()
+    for r in sheet.iter_rows(named=True):
+        label, expr = ((r.get(c) or "").strip() for c in (label_col, "Expression"))
         if not expr:
             continue
-        if drop_rows and label in drop_rows:
-            skipped.append((label, expr, "dropped on purpose"))
-            continue
         rows += 1
-        m = re.match(r"^(_\w+)\s*@(.*)$", expr, re.S)
-        if not m and not any(((r.get("Coefficient") if interaction else r.get(a)) or "").strip() for a in alts):
+        cells = {a: cell for a, c in column_of.items() if (cell := (r.get(c) or "").strip())}
+        temporary = re.match(r"^(_\w+)\s*@(.*)$", expr, re.S)
+        if not (cells or temporary):
             continue  # a row with no coefficient in any column is no term, whatever its expression reads
         try:
-            if m:  # temporary variable
-                translator.made[m.group(1)] = translator.translate(m.group(2))
-                continue
-            tree = translator.translate(expr)
+            tree = translator.translate(temporary[2] if temporary else expr)
         except ImportError_ as exc:
             skipped.append((label, expr, str(exc)))
             continue
-        row: dict[str, tuple] = {}
-        for a in alts:
-            cell = (r.get("Coefficient") if interaction else r.get(a)) or ""
-            cell = cell.strip()
-            if not cell:
-                continue
+        if temporary:
+            translator.made[temporary[1]] = tree
+            continue
+        row = {}
+        for a, cell in cells.items():
             coef, factor = _cell(cell)
-            if isinstance(coef, str):
-                cell = coef
-                if coef not in coefs:
-                    raise ImportError_(f"{model}: coefficient {coef!r} not in the coefficients file")
-            low = coefs.unavailable(coef)
-            if low is None:  # in every segment
-                unavail[a].append(tree)
-                converted.append((label, a, cell, None))
-                continue
-            if low:  # unavailable in some segments: the row is a term for the others
-                unavail[a].append(ast.BoolOp(ast.And(), [tree, coefs.in_segments(low)]))
-                converted.append((label, a, cell, low))
-            if coef != 0:
+            if isinstance(coef, str) and coef not in coefs:
+                raise ImportError_(f"{model}: coefficient {coef!r} not in the coefficients file")
+            where = coefs.unavailable(coef)
+            if where != ():
+                condition = tree if where is None else ast.BoolOp(ast.And(), [tree, coefs.in_segments(where)])
+                name = coef if isinstance(coef, str) else cell
+                unavailable.append(Unavailable(label, a, name, where, ast.unparse(condition)))
+            if where is not None and coef != 0:  # the row is a term for the other segments
                 row[a] = coef, factor
         if row:
-            cells.append((label, tree, row))
+            data.append((label, tree, row))
 
-    listed = alts if not (interaction or alternatives_from) else []
+    listed = alts if not ("Coefficient" in others or alternatives_from) else []
     key = coefs.segment.split(".")[1] if coefs.segment else None  # the name the coefficients index by
-    if key in (derived or {}):
+    if key in derived:
         key = coefs.segment
-    utilities, labels, rows_out = _terms_and_rows(cells, listed, coefs, key)
-
-    def fmt(terms) -> list:
-        """The utility as written: one term per item."""
-        return [ast.unparse(t) for t in terms] or [0]
+    terms, labels, table = _terms_and_rows(data, listed, coefs, key)
+    utilities = [ast.unparse(t) for t in terms]
 
     out: dict = {"model": model, "type": "mnl", "unit": unit}
     if alternatives_from:
@@ -259,75 +248,61 @@ def import_spec(
     out["coefficients"] = f"{model}.csv"
     if coefs.segments and key != coefs.segment:
         out["keys"] = {key: {"from": coefs.segment, "values": coefs.segments}}
-    if derived:  # keep only what the utilities reach
-        text = " ".join(map(str, fmt(utilities))) + " " + " ".join(ast.unparse(t) for a in alts for t in unavail[a])
-        keep: set[str] = set()
-        frontier = set(re.findall(r"[A-Za-z_]\w*", text)) & set(derived)
-        while frontier:
-            keep |= frontier
-            nxt = set()
-            for n in frontier:
-                nxt |= set(re.findall(r"[A-Za-z_]\w*", derived[n])) & set(derived)
-            frontier = nxt - keep
-        out["attributes"] = {k: v for k, v in derived.items() if k in keep}
+    if derived:
+        out["attributes"] = _reached(derived, [*utilities, *(u.condition for u in unavailable)])
     out["alternatives"] = alts
-    out["utilities"] = fmt(utilities)
-    avail = {}
-    for a in alts:
-        if unavail[a]:
-            conds = [f"not ({ast.unparse(t)})" for t in unavail[a]]
-            avail[a] = " and ".join(conds)
-    if avail:
-        out["availability"] = avail
-
+    out["utilities"] = utilities or [0]
+    if unavailable:
+        rules = {a: [f"not ({u.condition})" for u in unavailable if u.alternative == a] for a in alts}
+        out["availability"] = {a: " and ".join(those) for a, those in rules.items() if those}
     if nests:
-        # ActivitySim nest coefficients are relative to the parent nest; choicegraph scales are
-        # absolute (Daly form). The absolute scale of a nest is the product down its path.
-        flat = {}
-        segments: list = coefs.segments or [None]
-
-        def walk(node, path, depth=0):
-            if isinstance(node, str):
-                return node
-            name, coef = node["name"], node["coefficient"]
-            here = path + [coef]
-            if depth == 0 and (scales := {coefs.value(coef, seg) for seg in segments}) != {1}:
-                given = ", ".join(f"{v:g}" for v in sorted(scales))
-                skipped.append(
-                    ("NESTS", f"{name}: {given}", "the coefficient of the top nest: divide every term by it")
-                )
-            members = [walk(ch, here, depth + 1) for ch in node["alternatives"]]
-            if depth > 0:
-                by_segment = set()
-                for seg in segments:
-                    v = 1.0
-                    for c in here:
-                        v *= coefs.value(c, seg)
-                    by_segment.add(v)
-                if len(by_segment) > 1:
-                    raise NotImplementedError(f"nest {name}: its scale differs by segment, and a nest has one p.mu row")
-                flat[name] = members
-                rows_out.append({"name": "mu", "index": name, "value": by_segment.pop()})
-            return name
-
-        walk(nests, [])
         out["type"] = "nested_logit"
-        out["nests"] = flat
-    used = [c for c in listed if any(c in r for r in rows_out)]
+        out["nests"], scales, top = _nests(nests, coefs)
+        table += scales
+        skipped += top
+    used = [c for c in listed if any(c in r for r in table)]
     schema = {"name": pl.String, "index": pl.String, "value": pl.Float64, **{c: pl.Float64 for c in used}}
-    coef_df = pl.DataFrame(rows_out, schema=schema).unique(subset=["name", "index"], keep="first", maintain_order=True)
-    each = {a: iter(trees) for a, trees in unavail.items()}
-    conditions = [ast.unparse(next(each[a])) for _, a, _, _ in converted]
-    return Imported(
-        out,
-        coef_df,
-        skipped,
-        rows=rows,
-        unavailable=converted,
-        header=header,
-        labels=labels,
-        conditions=conditions,
-    )
+    frame = pl.DataFrame(table, schema=schema).unique(subset=["name", "index"], keep="first", maintain_order=True)
+    return Imported(out, frame, skipped, unavailable, rows=rows, header=header, labels=labels)
+
+
+def _reached(attributes: dict[str, str], texts: list[str]) -> dict[str, str]:
+    """The attributes that the texts read, by themselves or through another attribute."""
+    keep: set[str] = set()
+    while texts:
+        new = set(re.findall(r"[A-Za-z_]\w*", " ".join(texts))) & attributes.keys() - keep
+        keep |= new
+        texts = [attributes[name] for name in new]
+    return {name: text for name, text in attributes.items() if name in keep}
+
+
+def _nests(top: dict, coefs: Coefficients) -> tuple[dict[str, list[str]], list[dict], list[tuple[str, str, str]]]:
+    """An ActivitySim NESTS block as `nests:`, the p.mu rows of their scales, and the coefficient of the top nest as a
+    row not converted if it is not 1. ActivitySim gives a nest's coefficient relative to the nest it is in;
+    choicegraph's scales are absolute (Daly form): the product down the nest's path."""
+    nests: dict[str, list[str]] = {}
+    rows = []
+    segments: list = coefs.segments or [None]
+
+    def walk(node: dict | str, above: list[float]) -> str:
+        """The member's name. above: the scale of the nest it is in, in each segment."""
+        if isinstance(node, str):
+            return node
+        name = node["name"]
+        scale = [mu * coefs.value(node["coefficient"], seg) for mu, seg in zip(above, segments, strict=True)]
+        members = [walk(child, scale) for child in node["alternatives"]]
+        if len(set(scale)) > 1:
+            raise NotImplementedError(f"nest {name}: its scale differs by segment, and a nest has one p.mu row")
+        nests[name] = members
+        rows.append({"name": "mu", "index": name, "value": scale[0]})
+        return name
+
+    scale = [coefs.value(top["coefficient"], seg) for seg in segments]
+    for child in top["alternatives"]:
+        walk(child, scale)
+    given = f"{top['name']}: {', '.join(f'{mu:g}' for mu in sorted(set(scale)))}"
+    why = "the coefficient of the top nest: divide every term by it"
+    return nests, rows, [("NESTS", given, why)] if set(scale) != {1} else []
 
 
 def _cell(text: str) -> tuple[str | float, float]:
@@ -341,12 +316,12 @@ def _cell(text: str) -> tuple[str | float, float]:
         return text, 1
 
 
-def _terms_and_rows(cells, listed, coefs: Coefficients, key) -> tuple[list[ast.AST], list[str], list[dict]]:
+def _terms_and_rows(data, listed, coefs: Coefficients, key) -> tuple[list[ast.expr], list[str], list[dict]]:
     """One term, its label and the coefficient rows for each spec row. `listed` are the
     alternatives that can have a column of their own (none for a table of alternatives
     or an interaction spec, which has one Coefficient column)."""
     groups = []  # (label, data, factor, {alternative: coefficient name or number})
-    for label, tree, row in cells:
+    for label, tree, row in data:
         by_factor: dict = {}
         for a, (coef, factor) in row.items():
             by_factor.setdefault(factor, {})[a] = coef
