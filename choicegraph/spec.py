@@ -2156,8 +2156,32 @@ def _coef_key(node) -> str:
     return f"{key}{AT}{alts.pop()}" if alts else key
 
 
+# how a key writes each operator, and how tightly it binds its operands
+_SIGNS: dict[type, tuple[str, int]] = {
+    ast.Add: ("+", 1),
+    ast.Sub: ("-", 1),
+    ast.Mult: ("*", 2),
+    ast.Div: ("/", 2),
+    ast.FloorDiv: ("//", 2),
+    ast.Mod: ("%", 2),
+    ast.UAdd: ("+", 3),
+    ast.USub: ("-", 3),
+    ast.Pow: ("**", 4),
+}
+
+
+def _operand(node, binds: int) -> str:
+    """The key of an operand, in brackets when its own operator binds no tighter than `binds`: without them two
+    different expressions would have the same key, and so the same value."""
+    if isinstance(node, ast.BinOp | ast.UnaryOp):
+        own = _SIGNS.get(type(node.op), ("", 0))[1]
+    else:
+        own = 9 if _is_param_leaf(node) or isinstance(node, ast.Constant | ast.Call) else 0
+    return f"({_param_key(node)})" if own <= binds else _param_key(node)
+
+
 def _param_key(node) -> str:
-    """Readable key for an effective coefficient: b_cost*wtp_ivt[train]."""
+    """Readable key for an effective coefficient: b_cost*wtp_ivt[train]. Different expressions have different keys."""
     if _is_param_leaf(node):
         idx = _index_nodes(node)
         if not idx:
@@ -2170,15 +2194,11 @@ def _param_key(node) -> str:
     if isinstance(node, ast.Constant):
         return repr(node.value)
     if isinstance(node, ast.BinOp):
-        sym = {ast.Mult: "*", ast.Div: "/", ast.Add: "+", ast.Sub: "-", ast.Pow: "**"}[type(node.op)]
-
-        def wrap(n):
-            k = _param_key(n)
-            return f"({k})" if isinstance(n, ast.BinOp) and isinstance(n.op, (ast.Add, ast.Sub)) else k
-
-        return f"{wrap(node.left)}{sym}{wrap(node.right)}"
+        sign, binds = _SIGNS[type(node.op)]
+        left = binds - 1 if binds == 2 else binds  # a/b*c is (a/b)*c, so only the right side needs brackets
+        return f"{_operand(node.left, left)}{sign}{_operand(node.right, binds)}"
     if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
-        return f"-{_param_key(node.operand)}"
+        return f"-{_operand(node.operand, _SIGNS[ast.USub][1] - 1)}"
     if isinstance(node, ast.Call):
         assert isinstance(node.func, ast.Name)
         return f"{node.func.id}({','.join(_param_key(a) for a in node.args)})"

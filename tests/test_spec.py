@@ -132,6 +132,23 @@ def test_wtp_space_equals_preference_space(ctx):
     assert set(wtp.effective) == {"asc_pt", "b_cost", "b_cost*wtp_time"}
 
 
+@pytest.mark.parametrize(
+    "utilities, utility, keys",
+    [
+        (["p.a / (p.b * p.c) * x", "p.a / p.b * p.c * y"], 82, ["a/(b*c)", "a/b*c"]),
+        (["-(p.a + p.b) * x", "(-p.a + p.b) * y"], -105, ["-(a+b)", "-a+b"]),
+        (["(-p.b) ** p.c * x", "-p.b ** p.c * y"], -81, ["(-b)**c", "-b**c"]),
+        (["(p.a > p.b) * p.c * x", "(p.a > p.b * p.c) * y"], 12, ["(p.a > p.b)*c", "p.a > p.b * p.c"]),
+        (["p.a // (p.b * p.c) * x", "p.a % (p.b + p.c) * y"], 22, ["a//(b*c)", "a%(b+c)"]),
+    ],
+)
+def test_different_coefficient_expressions_have_different_keys(ctx, utilities, utility, keys):
+    """A key is an effective coefficient's identity: two that share one would share a value."""
+    m = make_spec(utilities, attributes={"x": 1, "y": 10})
+    assert np.all(compile_model(m, {"a": 12, "b": 3, "c": 2}).bind(ctx).utilities() == utility)
+    assert list(m.effective) == keys
+
+
 def test_split_utilities_equal_the_expression_as_written(ctx, mode7):
     """Linearising into effective coefficient x data must not change any utility."""
     b = mode7.bind(ctx)
