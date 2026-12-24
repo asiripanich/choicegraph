@@ -171,6 +171,53 @@ def test_a_file_the_configs_do_not_have_is_reported_not_raised(tmp_path):
     assert "skims" not in yaml.safe_load((tmp_path / "out" / "project.yaml").read_text())
 
 
+@pytest.mark.parametrize(
+    "asim, files, why",
+    [
+        (
+            "auto_ownership_simulate",
+            {"auto_ownership_coefficients.csv": AUTO_COEFS + "coef_new,\n"},
+            "float() argument must be a string or a real number, not 'NoneType'",
+        ),
+        (
+            "trip_scheduling_choice",  # its alternatives are made of the longest tour, which this file gives
+            {
+                "trip_scheduling_choice.yaml": "SPEC: trip_scheduling_choice.csv\n",
+                "trip_scheduling_choice.csv": "Description,Expression,stage_one\nlength,main_leg_duration,1\n",
+            },
+            "tour_departure_and_duration_alternatives.csv is not in the configs folders",
+        ),
+        (
+            "trip_purpose",
+            {"trip_purpose.yaml": "PROBS_SPEC: shares.csv\n"},
+            "shares.csv is not in the configs folders",
+        ),
+        (
+            "stop_frequency",
+            {
+                "stop_frequency.yaml": "SEGMENT_COL: primary_purpose\n"
+                "SPEC_SEGMENTS: [{primary_purpose: work, SPEC: stops_work.csv}]\n",
+                "stops_work.csv": "Description,Expression,none,one\nthe same in both,1,0.5,0.5\n",
+            },
+            "cannot read term '0.5'",
+        ),
+        ("compute_accessibility", {}, "accessibility.csv not found"),
+    ],
+)
+def test_a_model_that_cannot_be_converted_is_a_line_of_the_report(tmp_path, asim, files, why):
+    configs = make_configs(tmp_path / "configs")
+    (configs / "settings.yaml").write_text(SETTINGS.replace("  - free_parking\n", f"  - free_parking\n  - {asim}\n"))
+    for name, text in files.items():
+        (configs / name).write_text(text)
+    out = tmp_path / "out"
+    report = import_project([configs], out)
+    assert asim in report.not_imported and "free_parking" not in report.not_imported
+    line = next(m for m in report.models if m.model == asim)
+    assert line.note == f"not imported: {why}"
+    stub = yaml.safe_load((out / f"packages/activitysim/models/{line.step}.yaml").read_text())
+    assert stub["not_imported"] == [why]
+
+
 def test_a_keep_columns_entry_the_data_file_lacks_is_reported(tmp_path):
     configs = make_configs(tmp_path / "ex" / "configs")
     data = tmp_path / "ex" / "data"

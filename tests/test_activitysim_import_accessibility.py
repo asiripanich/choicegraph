@@ -54,3 +54,11 @@ def test_each_column_is_the_jobs_times_the_decay_of_its_own_block(tmp_path):
     assert np.allclose(zones["parkingAccess"].to_numpy(), np.log1p(got))
     near = (m("dist", "AM") <= 5.0) * np.exp(m("dist", "AM") * -0.1) @ cost
     assert np.allclose(zones["nearParking"].to_numpy(), np.log1p(near))
+
+
+def test_a_row_that_cannot_be_read_is_left_out_with_the_reason(tmp_path):
+    csv = tmp_path / "accessibility.csv"
+    csv.write_text(ROWS + ',size,"pd.cut(df.TOTEMP, bins=BINS, labels=[1, 2])"\n')
+    spec, skipped, rows = import_accessibility(csv, {"disp": -0.1, "near": 5.0}, model="access")
+    assert [target for target, _expr, _why in skipped] == ["size"] and rows == 8
+    assert spec["alternatives"] == ["parkingAccess", "nearParking"]

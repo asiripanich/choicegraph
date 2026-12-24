@@ -36,7 +36,7 @@ def import_accessibility(csv: Path, constants: dict, *, model: str) -> tuple[dic
         expr = re.sub(r"(?<![\w.])(exp|log|sqrt)\(", r"np.\1(", expr)  # the rows call numpy's by their bare names
         try:
             tree = imp.translate(expr, constants, {}, temps, default_ns="dest")
-        except (imp.ImportError_, SyntaxError, KeyError) as exc:
+        except imp.ImportError_ as exc:
             skipped.append((target, expr, str(exc)))
             temps.pop(target, None)  # a row read by the next ones is no longer what they expect
             continue

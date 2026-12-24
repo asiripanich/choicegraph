@@ -828,7 +828,7 @@ def translate_file(
                 if again:
                     state.temps.pop(target, None)
             tree = ast.fix_missing_locations(tree)
-        except (imp.ImportError_, SyntaxError, KeyError, IndexError, AttributeError, ValueError, TypeError) as exc:
+        except imp.UNREADABLE as exc:
             result.skipped.append((target, expr, str(exc)))
             continue
         if target.startswith("_"):

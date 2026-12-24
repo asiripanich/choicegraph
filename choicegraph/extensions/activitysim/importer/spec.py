@@ -35,6 +35,7 @@ from pathlib import Path
 
 import polars as pl
 import yaml
+from polars.exceptions import PolarsError
 
 from choicegraph.expressions import BINARY
 
@@ -76,6 +77,10 @@ SKIM_NS = {
 
 class ImportError_(ValueError):
     pass
+
+
+# What a config that is not as expected raises on its way to a spec: its rows are any Python, its files any table.
+UNREADABLE = (ValueError, LookupError, AttributeError, TypeError, SyntaxError, NotImplementedError, PolarsError)
 
 
 @dataclass
@@ -747,6 +752,7 @@ def translate(
     segment=None,
     reach: dict | None = None,
 ) -> ast.AST:
+    """One expression of a spec or a preprocessor in choicegraph's names. An ImportError_ says why it has none."""
     text = expr.strip()
     python = text.startswith("@")  # an @ row is Python's; the others are pandas.eval's
     if python:
@@ -757,12 +763,14 @@ def translate(
     text = re.sub(
         r"\s*&\s*not\b", " and not", re.sub(r"\s*\|\s*not\b", " or not", text)
     )  # pandas' eval reads `a & not b`
-    tree = ast.parse(text, mode="eval").body
     tr = _Translate(constants, names, temps, default_ns, flags, locals_)
     tr.coef_values, tr.segment = coef_values or {}, segment
     if reach is not None:
         tr.reach = reach
-    return ast.fix_missing_locations(tr.visit(tree))
+    try:
+        return ast.fix_missing_locations(tr.visit(ast.parse(text, mode="eval").body))
+    except UNREADABLE as exc:
+        raise ImportError_(str(exc)) from exc
 
 
 def import_preprocessor(
@@ -804,7 +812,7 @@ def import_preprocessor(
             tree = translate(
                 expr, constants, names or {}, {}, default_ns, flags, set(derived), coef_values, segment, reach=reach
             )
-        except (ImportError_, SyntaxError, KeyError, IndexError, AttributeError, ValueError, TypeError) as exc:
+        except ImportError_ as exc:
             skipped.append((target, expr, str(exc)))
             continue
         if target in trees:  # x is given again: the rows so far, and f(x) in x = f(x), read the earlier definition
@@ -949,7 +957,7 @@ def import_spec(
             if label.startswith("_") and not interaction and all(not (r.get(a) or "").strip() for a in alts):
                 continue
             tree = translate(expr, constants, names, temps, default_ns, flags, locals_, coef_values, segment)
-        except (ImportError_, SyntaxError, KeyError, IndexError, AttributeError, ValueError, TypeError) as exc:
+        except ImportError_ as exc:
             skipped.append((label, expr, str(exc)))
             continue
         row: dict[str, tuple] = {}

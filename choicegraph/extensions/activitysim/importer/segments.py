@@ -39,7 +39,7 @@ def terms(utilities: list) -> list[tuple[str, bool, str | None]]:
             continue
         m = TERM.match(str(t).strip())
         if not m:
-            raise SystemExit(f"cannot read term {t!r}")
+            raise ValueError(f"cannot read term {t!r}")
         out.append((m.group(1), bool(m.group(2)), m.group(3)))
     return out
 
