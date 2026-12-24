@@ -67,6 +67,7 @@ from .spec import (
     Nest,
     Ref,
     SpecError,
+    Term,
     _param_name,
     is_constant_name,
     kept,
@@ -2264,77 +2265,39 @@ class BoundModel:
             draws=self._draws,
             sample_method=self._sample_method,
         )
-        rows = []
         template = bool(self.spec.alternatives_from)
         U, P = one.utilities()[0], one.probabilities()[0]
         E = None
         if errors is not None:
             keys = alt_keys(one.alt_ids if self.spec.alternatives_from else one.alt_names)
             E = error_terms(one.ids, keys, errors, one._nest_keys())[0]
-        names = one.alt_names if one.drawn is None else one.alt_ids[0].tolist()
-        for j, alt_name in enumerate(names):
+
+        def read(term: Term) -> tuple[Term, float, np.ndarray]:
+            """The term, its coefficient and its value for each alternative."""
+            beta = 1.0 if term.coef is None else float(one._coef(term.coef)[0])
+            x = np.asarray(one._eval(term.expr.tree, template), dtype=float)
+            return term, beta, np.broadcast_to(x, (1, one.J))[0]
+
+        terms = [[read(t) for t in alt.terms] for alt in self.spec.alternatives]  # the rows of a table share theirs
+        rows: list[dict] = []
+
+        def add(alt_name: Any, term: str, contribution: float, **more: Any) -> None:
+            rows.append({"alternative": str(alt_name), "term": term, "contribution": contribution, **more})
+
+        for j, name in enumerate(one.alt_names if one.drawn is None else one.alt_ids[0].tolist()):
             if one.drawn is not None and not one.picks[0, j]:  # type: ignore[index]  # a spare place in the sample
                 continue
-            alt = self.spec.alternatives[0 if template else j]
-            for term in alt.terms:
-                value = np.broadcast_to(
-                    np.asarray(one._eval(term.expr.tree, template), dtype=float), (1, one.J) if template else (1,)
-                )
-                x = float(value[0, j] if template else value[0])
-                b = 1.0 if term.coef is None else float(one._coef(term.coef)[0])
-                rows.append(
-                    {
-                        "alternative": str(alt_name),
-                        "term": term.source,
-                        "coefficient": term.coef,
-                        "beta": b,
-                        "x": x,
-                        "contribution": b * x,
-                        "available": None,
-                        "probability": None,
-                    }
-                )
+            for term, beta, values in terms[0 if template else j]:
+                x = float(values[j])
+                add(name, term.source, beta * x, coefficient=term.coef, beta=beta, x=x)
             if one._sp_term is not None:
-                sp = float(one._sp_term[0, j])
-                rows.append(
-                    {
-                        "alternative": str(alt_name),
-                        "term": "shadow_price",
-                        "coefficient": None,
-                        "beta": 1.0,
-                        "x": sp,
-                        "contribution": sp,
-                        "available": None,
-                        "probability": None,
-                    }
-                )
-            rows.append(
-                {
-                    "alternative": str(alt_name),
-                    "term": "= utility",
-                    "coefficient": None,
-                    "beta": None,
-                    "x": None,
-                    "contribution": float(U[j]),
-                    "available": bool(one.avail[0, j]),
-                    "probability": float(P[j]),
-                }
-            )
+                price = float(one._sp_term[0, j])
+                add(name, "shadow_price", price, beta=1.0, x=price)
+            add(name, "= utility", float(U[j]), available=bool(one.avail[0, j]), probability=float(P[j]))
             if E is not None and np.isfinite(U[j]):
-                for label, amount in (("error term", float(E[j])), ("= utility + error", float(U[j] + E[j]))):
-                    rows.append(
-                        {
-                            "alternative": str(alt_name),
-                            "term": label,
-                            "coefficient": None,
-                            "beta": None,
-                            "x": None,
-                            "contribution": amount,
-                            "available": None,
-                            "probability": None,
-                        }
-                    )
-        schema = {  # given: the first rows leave some columns empty
+                add(name, "error term", float(E[j]))
+                add(name, "= utility + error", float(U[j] + E[j]))
+        schema = {  # given: a row leaves out the columns it has no value for
             "alternative": pl.String,
             "term": pl.String,
             "coefficient": pl.String,
