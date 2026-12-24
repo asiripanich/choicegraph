@@ -271,12 +271,14 @@ def smaps() -> dict[str, int]:
 
 
 def digest(project: Project) -> dict[str, list[Any]]:
-    """Height and row hash of the four result tables, in key order, with the columns sorted by name:
+    """Height and row hash of the result tables the project has, in key order, with the columns sorted by name:
     the order of derived columns in a view depends on what the cache held, so the hash must not.
     Nor may it depend on a column's type: integers hash as Int64 and labels as text, so a
     run that stores columns narrower gives the same digest when its values are the same."""
     out = {}
     for name in ("households", "persons", "tours", "trips"):
+        if name not in project.declarations.entities:
+            continue
         t = project.view(name)
         t = t.sort(t.columns[0]).select(sorted(t.columns))
         t = t.with_columns(

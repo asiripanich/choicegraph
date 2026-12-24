@@ -4,14 +4,15 @@ How much memory a run holds, and by what. Memory is the limit on how many househ
 scenarios fit on a machine, so every change that stores, copies or keeps data runs this
 and records the figure.
 
-Two tools and a test:
+The tools and a test:
 
 | | What it does |
 |---|---|
 | `measure.py` | Runs a project as `choicegraph run` does and, after each step, records the process's own memory and an inventory of every Polars column and NumPy array the project holds. `held(project)` is the inventory in bytes by holder. |
 | `analyze.py` | Prints one step's inventory by holder, by table and by dtype. |
 | `peak.py` | Peak own memory inside each step (what `measure.py` misses between steps) and a trail of where it rose. See Peak inside steps below. |
-| `blocks.py` | Runs `choicegraph run` in one piece or in `--blocks B` or with `--workers N` and adds up the own memory of the command and every process it starts, every 20 ms: the peak over all live processes, the peak of each part (for a loop, of each pass's parts), wall time and the DIGEST. |
+| `digest.py` | Prints the DIGEST of saved runs, one line each: runs that made the same choices print the same. |
+| `blocks.py` | Runs `choicegraph run` in one piece or in `--blocks B` or with `--workers N` and adds up the own memory of the command and every process it starts, every 20 ms: the peak over all live processes, the peak of each phase (for a loop, of each pass's phases), wall time and the DIGEST. |
 | `tests/test_memory_held.py` | Runs the MTC starter on its 5,000 households and fails when held bytes per household, or the trip matrices, pass a ceiling. |
 
 ## Run it

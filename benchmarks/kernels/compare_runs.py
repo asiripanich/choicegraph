@@ -2,10 +2,10 @@
 
     python benchmarks/kernels/compare_runs.py BEFORE AFTER [--json OUT]
 
-BEFORE and AFTER are folders written by `choicegraph run PROJECT --out FOLDER` with
-`save: {state: true}` or the default of the starter projects, which keep the choice
-log. Every logged choice is matched by model and chooser. The script exits 1 when
-any choice differs, so a kernel PR can use it as its parity check.
+BEFORE and AFTER are the folders of saved runs (PROJECT/runs/NAME, or what --out named) that
+kept their choice log, as every run does unless its project says `save: {state: false}`.
+Every logged choice is matched by model and chooser. The script exits 1 when any choice
+differs, so a kernel PR can use it as its parity check.
 
 A step's seconds move by a tenth or more from one run to the next. Give several runs of
 each side, separated by commas (BEFORE1,BEFORE2,BEFORE3), to compare medians: the choices
@@ -13,19 +13,21 @@ are then compared between the first run of each side.
 """
 
 import argparse
-import glob
 import json
 import sys
 
 import polars as pl
 
+from choicegraph.core.layout import Layout
+
 KEY = ["model", "key"]
 
 
 def choices(folder: str) -> pl.DataFrame:
-    files = glob.glob(f"{folder}/log/choices/**/*.parquet", recursive=True)
+    log = Layout.of(folder).log / "choices"
+    files = sorted(log.rglob("*.parquet"))
     if not files:
-        raise SystemExit(f"{folder}: no choice log (log/choices); run with --out and a saved run")
+        raise SystemExit(f"{folder}: no choice log ({log}); give a saved run that kept its state")
     return pl.concat([pl.read_parquet(f) for f in files], how="diagonal_relaxed")
 
 
@@ -47,13 +49,13 @@ def steps(folders: list[str]) -> pl.DataFrame:
     )
 
 
-if __name__ == "__main__":
+def main(argv: list[str] | None = None) -> int:
     cli = argparse.ArgumentParser()
     cli.add_argument("before")
     cli.add_argument("after")
     cli.add_argument("--json")
     cli.add_argument("--least", type=float, default=0.5, help="list steps that take at least this many seconds")
-    args = cli.parse_args()
+    args = cli.parse_args(argv)
 
     before, after = args.before.split(","), args.after.split(",")
     a, b = choices(before[0]), choices(after[0])
@@ -91,4 +93,8 @@ if __name__ == "__main__":
         }
         with open(args.json, "w") as f:
             json.dump(out, f, indent=1)
-    sys.exit(1 if differ.height or a.height != b.height else 0)
+    return 1 if differ.height or a.height != b.height else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

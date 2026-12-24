@@ -106,7 +106,7 @@ values (`convert_omx(..., codes="exact")`; `"off"` keeps float32). Whole
 MTC region (1,454 zones, 826 matrices, 50,000 households, seed 0), one cloud machine (4 vCPU Xeon
 2.1 GHz, 15.6 GB, one session, nothing else running), `--option save.reasons=none`, page cache
 warmed for the store under test and emptied of the other. Raw files: `results/compact/`; scripts
-`bench_run.py`, `bench_lookup.py`, `digest_run.py` here and `benchmarks/kernels/compare_runs.py`.
+`bench_run.py`, `bench_lookup.py` here, `benchmarks/memory/digest.py` and `benchmarks/kernels/compare_runs.py`.
 
 **Result against the pass bar: all three pass.**
 
