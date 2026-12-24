@@ -81,7 +81,7 @@ road assignment. It runs as a Python step:
 | `writes(options)` | what it lists under `writes:` |
 | `description` | one line for lint and the graph |
 | `join` | for a step that writes files for the households it runs on: a run in blocks runs the step in every block and calls `join(options, saves, folder, partitioned, package)` in the combine phase to make the blocks' files the run's |
-| `check(options, decl, known, models)` | what lint reports about the names in the settings |
+| `check(options, decl, known)` | what lint reports about the names in the settings; `known(table)` is the columns the table has |
 
 ```{literalinclude} ../../choicegraph/extensions/aequilibrae/steps.py
 :caption: choicegraph/extensions/aequilibrae/steps.py

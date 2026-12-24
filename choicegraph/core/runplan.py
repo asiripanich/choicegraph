@@ -438,9 +438,9 @@ def compare(was: dict, now: dict, upto: int) -> str | None:
     old, new = was["steps"][:upto], now["steps"][:upto]
     for k, (a, b) in enumerate(zip(old, new)):
         if a != b:
-            return f"step {k + 1} was {a.replace(':', '.')} and is {b.replace(':', '.')}"
+            return f"step {k + 1} was {a} and is {b}"
     if len(new) < len(old):
-        return f"the run now has {len(new)} steps before it, not {len(old)} ({old[len(new)].replace(':', '.')} is gone)"
+        return f"the run now has {len(new)} steps before it, not {len(old)} ({old[len(new)]} is gone)"
     for n, rec in was["loops"].items():
         if rec["first"] in old and rec["last"] in old and now["loops"].get(n) != rec:
             return f"loop {n} changed"

@@ -232,8 +232,8 @@ class ExtensionStep:
     A step that writes files for the households it runs on (the tables of a run) gives `join`: a run in blocks then
     runs the step in every block, on that block's households, and the combine phase calls
     `join(options, saves, folder, partitioned, package)` with the blocks' save folders in block order, the run's
-    folder, the tables that blocks divide and the name of the package the step is in, so the blocks' files become the run's. `check(options, decl, known,
-    models)` returns what lint reports about the names in the settings (known(table): the columns the table has).
+    folder, the tables that blocks divide and the name of the package the step is in, so the blocks' files become the run's. `check(options, decl,
+    known)` returns what lint reports about the names in the settings (known(table): the columns the table has).
     `skims(options)` names the skims the step reads through `step.skims`, as a python step's skims: does.
     `rest` names the setting that models/<step>.yaml holds below the step's other settings (write_tables' tables)."""
 

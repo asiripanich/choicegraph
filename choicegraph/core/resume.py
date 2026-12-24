@@ -19,11 +19,11 @@ Constants (constants.yaml, c.name) are recorded by value, not by file: for each 
 (a hash of each), and apart the constants the tables' formulas read (entities.yaml derived columns and checks),
 which every step may depend on. So an edit to a constant marks only the steps that read it.
 
-    run.json state.reads    {"<package>:<step label>": {"<file>": "<sha256>"}}  (every step the run ran)
-    run.json state.settings {"<package>:<step label>": "<sha256>"}
+    run.json state.reads    {"<package>.<step label>": {"<file>": "<sha256>"}}  (every step the run ran)
+    run.json state.settings {"<package>.<step label>": "<sha256>"}
     run.json state.project  {"<setting>": "<value>", or null when the command gave it (--seed, --option)}
     run.json state.declared {"<entities.yaml>": "<sha256>"}  (not checked on resume; read by status)
-    run.json state.constants {"steps": {"<package>:<step label>": {"<name>": "<sha256>"}}, "declared": {"<name>": "<sha256>"}}
+    run.json state.constants {"steps": {"<package>.<step label>": {"<name>": "<sha256>"}}, "declared": {"<name>": "<sha256>"}}
     run.json state.plan     the run plan: the step ids (package.label) in order, and each loop's first and last step
 """
 

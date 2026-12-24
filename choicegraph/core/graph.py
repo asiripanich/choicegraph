@@ -50,10 +50,6 @@ from .model_files import model_files
 from .problems import Problem
 from .unread import missing_files, packages_never_run, unread_rows
 
-ZONE_NS = {"orig", "dest"}
-_WRITES = {"attach": "attach", "update": "update", "add": "add", "remove": "remove", "new_keys": "add"}
-_LINKS = {"link": "link", "unlink": "unlink"}
-
 
 @dataclass
 class Node:

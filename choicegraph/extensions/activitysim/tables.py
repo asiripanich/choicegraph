@@ -77,6 +77,6 @@ WRITE_TABLES = ExtensionStep(
     lambda options: [],
     "write ActivitySim's final tables (households, persons, tours, trips, ...) to the package's folder in the run's outputs",
     join=_join,
-    check=lambda options, decl, known, models: outputs.problems_of(options["tables"], decl, known, models),
+    check=lambda options, decl, known: outputs.problems_of(options["tables"], decl, known),
     rest="tables",
 )

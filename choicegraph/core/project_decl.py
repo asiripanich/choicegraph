@@ -4,8 +4,6 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from typing import TYPE_CHECKING
-
 
 from .._near import closest
 from ..spec import SpecError
@@ -35,9 +33,6 @@ from .skip import NONE as NO_SKIP, OPTION as SKIP_OPTION, SkipLimit, parse_skip_
 from .save import KEY as SAVE
 from .save import Save
 from .save import parse as parse_save
-
-if TYPE_CHECKING:
-    pass
 
 # keys that save: took over: {key: how it is written now}
 MOVED = {

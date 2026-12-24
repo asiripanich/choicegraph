@@ -67,7 +67,7 @@ def _classes(declarations, name: str) -> dict | None:
     return None if found is None else found.options["classes"]
 
 
-def check(opts: dict, decl, known, models) -> list[str]:
+def check(opts: dict, decl, known) -> list[str]:
     """What lint says about the settings: the od_matrices step they name and the classes their tables name."""
     classes = _classes(decl, opts["matrices"])
     if classes is None:

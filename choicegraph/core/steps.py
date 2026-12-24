@@ -731,7 +731,7 @@ class ShippedStep(PythonStep):
 
     def check_settings(self, checks: StepChecks) -> list[str]:
         check = self.shipped.check
-        return [] if check is None else check(self.options["with"], checks.decl, checks.known, None)
+        return [] if check is None else check(self.options["with"], checks.decl, checks.known)
 
     def function(self, ctx: StepContext) -> Callable:
         return self.shipped.run

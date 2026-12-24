@@ -33,6 +33,7 @@ from pathlib import Path
 from .._yaml import read_yaml
 from ..spec import SpecError
 from . import coefficient_rows, constants, entity_files, extensions, local, step_changes
+from .decl import DEFAULT_CHUNK_MB
 from .options import FLAGS
 from .runplan import packages_of, parse_flows
 
@@ -252,7 +253,13 @@ def _shown(files: list[str], most: int = 6) -> str:
 
 
 # --------------------------------------------------------------------------- choicegraph config
-_DEFAULTS = {"seed": 0, "method": "eet", "memory": "available memory less 10%", "cores": "every core", "chunk_mb": 256}
+_DEFAULTS = {
+    "seed": 0,
+    "method": "eet",
+    "memory": "available memory less 10%",
+    "cores": "every core",
+    "chunk_mb": int(DEFAULT_CHUNK_MB),
+}
 
 
 def _value(value: object, width: int = 60) -> str:
@@ -308,7 +315,7 @@ def config_rows(decl, overrides: dict | None = None) -> list[tuple[str, str, str
     for name, value in (overrides or {}).items():
         if name not in decl.options and name not in FLAGS:
             rows.append((f"options.{name}", _value(value), "--option"))
-    scenario = getattr(decl, "scenario", None)
+    scenario = decl.scenario
     if scenario is not None:  # what the scenario replaces, and the coefficient rows it changes
         changed = {f"inputs.{t}": e for t, e in scenario.inputs.items()}
         changed |= {"skims": scenario.skims} if scenario.skims is not None else {}
