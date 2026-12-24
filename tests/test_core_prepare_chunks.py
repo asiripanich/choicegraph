@@ -229,9 +229,13 @@ def test_link_paths_of_a_chunk_of_rows_in_their_own_order(tmp_path, ids):
     assert [series.name for series in got.values()] == list(want)
     assert got["person.household.cars"].dtype == snap.table("households")["cars"].dtype
 
-    def table(name):  # as a step hands it in: with a column of its own, and only some rows
-        return snap.table(name).with_columns(half=pl.col("age") / 2)[2:]
+    for rows in (slice(2, None), slice(None, None, -1), slice(None)):
 
-    halves = snap.path_values("tours", df, ["person.half", "person.age"], table)
-    assert halves["person.half"].to_list() == [None, 25.0, None, None, None, 35.0]
-    assert halves["person.age"].to_list() == want["person.age"]
+        def table(name, rows=rows):  # as a step hands it in: with a column of its own, and maybe other rows
+            return snap.table(name).with_columns(half=pl.col("age") / 2)[rows]
+
+        there = set(table("persons")["person_id"])
+        halves = snap.path_values("tours", df, ["person.half", "person.age"], table)
+        ages = [age if person in there else None for person, age in zip(df["person"], want["person.age"], strict=True)]
+        assert halves["person.half"].to_list() == [None if age is None else age / 2 for age in ages]
+        assert halves["person.age"].to_list() == want["person.age"]

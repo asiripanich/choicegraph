@@ -50,7 +50,7 @@ class Snapshot:
         self._tables: dict[str, pl.DataFrame] = {}
         self._partial: dict[str, pl.DataFrame] = {}  # derived columns worked out so far
         self._counted: dict[tuple[str, str], pl.Series] = {}  # (entity, aggregate's text): worked out together
-        self._indexes: dict[tuple[str, int], RowIndex] = {}  # (entity, its rows) -> where the row of each key is
+        self._indexes: dict[str, RowIndex] = {}  # entity -> the row of each key
 
     def links(self, name: str) -> pl.DataFrame:
         """Source and target of a link: from the source's column for a one-target link (rows
@@ -80,8 +80,7 @@ class Snapshot:
     def raw(self, name: str) -> pl.DataFrame:
         """The entity's rows: its key, attributes and weight, without the link columns. A weight of 1.0
         on every row is not stored; here it is made, for this call only."""
-        df = self._stored(name).drop(self.world._link_columns(name))
-        return weighted(df)
+        return weighted(self._stored(name).drop(self.world._link_columns(name)))
 
     def table(self, name: str) -> pl.DataFrame:
         """Attributes, one-target links as columns (the target key) and derived attributes, as stored:
@@ -307,32 +306,38 @@ class Snapshot:
             if not hops:
                 out[path] = df[last]
                 continue
-            t = tables[hops[-1].target]
+            t, given = tables[hops[-1].target], None
             if last not in t.columns and table is not None:
-                t = table(hops[-1].target)
-            out[path] = t[last].gather(self._led_to(df, hops, t, found)).alias(path)
+                t = given = table(hops[-1].target)
+            out[path] = t[last].gather(self._led_to(df, hops, given, found)).alias(path)
         return out
 
     def _led_to(
-        self, df: pl.DataFrame, hops: list[LinkDecl], t: pl.DataFrame, found: dict[tuple, pl.Series]
+        self, df: pl.DataFrame, hops: list[LinkDecl], given: pl.DataFrame | None, found: dict[tuple, pl.Series]
     ) -> pl.Series:
-        """The row of `t`, the rows of the last link's table, that these links lead to from each row of df, null for none.
-        found: the answers so far for the same df, by links and height."""
-        at = (*(link.name for link in hops), t.height)
+        """The row that these links lead to from each row of df, null for none: a row of `given`, the last link's table
+        as a step hands it in, or without one of that table as it is stored. found: the answers so far for the same df."""
+        at = (*(link.name for link in hops), given is None)
         if at not in found:
             link = hops[-1]
             if len(hops) == 1:
                 keys = df[link.name]
             else:
-                before = self._stored(link.source)
-                keys = before[link.name].gather(self._led_to(df, hops[:-1], before, found))
-            index = self._indexes.get((link.target, t.height))  # a table a step hands in may have other rows
-            if index is None:
-                index = RowIndex(t[self.world._entity(link.target).key].cast(pl.Int64).to_numpy())
-                self._indexes[link.target, t.height] = index
+                keys = self._stored(link.source)[link.name].gather(self._led_to(df, hops[:-1], None, found))
+            index = self._index(link.target, given)
             rows = pl.Series(index.find(keys.fill_null(0).cast(pl.Int64).to_numpy()))
             found[at] = rows.set((rows < 0) | keys.is_null(), None)
         return found[at]
+
+    def _index(self, entity: str, given: pl.DataFrame | None) -> RowIndex:
+        """Where the row of each key is, in the entity's table or in `given`, which may hold other rows of it."""
+        key = self.world._entity(entity).key
+        keys = self._stored(entity)[key]
+        if given is not None and not given[key].equals(keys):
+            return RowIndex(given[key].to_numpy())
+        if entity not in self._indexes:
+            self._indexes[entity] = RowIndex(keys.to_numpy())
+        return self._indexes[entity]
 
     def _resolved(self, name: str, path: str, table) -> tuple[list[LinkDecl], str]:
         """A link path's links and the column it ends at (see path_values)."""
