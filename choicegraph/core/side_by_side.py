@@ -37,6 +37,8 @@ class Run:
     what: str
     argv: list[str]
     folder: Path | None
+    scenario: str | None = None  # of the project, None: as it is
+    seed: int | None = None  # with --seeds: one of them
     code: int | None = None
     seconds: float = 0.0
     peak_gb: float | None = None

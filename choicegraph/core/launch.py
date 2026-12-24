@@ -21,13 +21,14 @@ from .options import given as given_options
 from .runplan import LoopEntry
 
 if TYPE_CHECKING:
-    from . import budget, runs
+    from . import budget, runs, side_by_side
     from .block_plan import Plan
     from .board import Board
     from .checkpoints import Checkpoint
     from .graph import SystemGraph
     from .project import Project
     from .project_decl import ProjectDecl
+    from .seeds import Record
     from .warm import Warm
 
 
@@ -58,13 +59,60 @@ def run_each(args) -> int:
     """`run --scenario a,b` and `run --seeds N`: each scenario with each seed in a process of its own, as many at
     once as fit the memory budget, else one after another (core.side_by_side). A run that fails is reported and the
     others still run; the exit code is 1 when any failed. NotRun, before any starts, when one of them is refused."""
-    from . import runs, seeds
-    from .graph import describe
-    from .project_decl import ProjectDecl
+    from . import seeds
     from .side_by_side import Run, run_all
-    from .warm import base_name
 
     names: list[str | None] = [n.strip() for n in args.scenario.split(",")] if args.scenario else [None]
+    _refuse(args, names)
+    several = [_scenario(args, n) for n in names]  # a misspelt name stops the lot before anything runs
+    todo = [run for s in several for run in _runs(args, s)]
+    of = {s.name: s for s in several}
+    if args.seeds is not None:
+        _set_aside(args, several)
+
+    def began(run: Run) -> None:
+        s = of[run.scenario]
+        if s.seeds and s.record is None:
+            s.record = seeds.Record(s.folder, s.decl.root, s.folder.name, s.name, s.seeds)
+
+    def ended(run: Run) -> None:
+        record = of[run.scenario].record
+        if record is not None and run.seed is not None:
+            record.add(run.seed, "finished" if run.code == 0 else "failed")
+
+    t = time.perf_counter()
+    try:
+        run_all(todo, _machine(args, [s.decl for s in several]), began=began, ended=ended)
+    except KeyboardInterrupt:
+        for s in several:
+            if s.record is not None and "pid" in s.record.meta:
+                s.record.end("stopped")
+        _settle_seeds(several)
+        raise
+    _settle_seeds(several)
+    print(f"== {len(todo)} runs in {time.perf_counter() - t:.0f} s:")
+    for run in todo:
+        ok = "finished" if run.code == 0 else f"failed (exit code {run.code})"
+        print(f"  {run.what}: {ok} in {run.seconds:.0f} s, {run.folder or 'not saved'}")
+    if args.seeds is not None and args.scenario:
+        _say_base_seeds(several)
+    return 0 if all(run.code == 0 for run in todo) else 1
+
+
+@dataclass
+class _Scenario:
+    """One of the scenarios of `run_each`."""
+
+    name: str | None  # None: the project as it is
+    decl: ProjectDecl
+    folder: Path  # of its run, or of the runs of its seeds
+    seeds: list[int]  # with --seeds
+    replaced: runs.Replaced | None = None  # the runs that those of its seeds replace
+    record: Record | None = None  # its seeds.json, once the first of them starts
+
+
+def _refuse(args, names: list[str | None]) -> None:
+    """What cannot go with several runs."""
     if args.scenario and (any(not n for n in names) or len(set(names)) < len(names)):
         raise NotRun(f"--scenario {args.scenario}: name each scenario once, separated by commas (a,b)")
     several = "several scenarios" if len(names) > 1 else "--seeds"
@@ -81,76 +129,57 @@ def run_each(args) -> int:
     if args.seeds is not None and (args.seeds < 1 or args.no_save):
         why = "is at least 1" if args.seeds < 1 else "needs the runs saved, so it cannot go with --no-save"
         raise NotRun(f"--seeds {args.seeds}: --seeds {why}")
-    # a misspelt name stops the lot before anything runs
-    decls = {n: ProjectDecl.load(args.project, flow=args.flow, scenario=n, seed=args.seed) for n in names}
-    folders = {n: runs.run_folder(d.root, args.name or runs.default_name(d)) for n, d in decls.items()}
-    own = _without(args.argv, "--scenario", "--seeds", "--seed", "--name", "--at-once")
-    todo: list[tuple[str, str | None, int | None, list[str]]] = []  # what it is, scenario, seed, command
-    for n, folder in folders.items():
-        chosen = [*own, "--scenario", n] if n else own
-        if args.seeds is None:
-            todo.append((f"scenario {n}", n, None, [*chosen, *_seed(args.seed)]))
-            continue
-        for seed in range(decls[n].seed, decls[n].seed + args.seeds):
-            out = ["--out", str(seeds.folder_of(folder, seed))]
-            todo.append((f"{folder.name}, seed {seed}", n, seed, [*chosen, *_seed(seed), *out]))
-    for n in names if args.seeds is not None else []:  # checked before the runs they replace are cleared
+
+
+def _scenario(args, name: str | None) -> _Scenario:
+    from . import runs
+    from .project_decl import ProjectDecl
+
+    decl = ProjectDecl.load(args.project, flow=args.flow, scenario=name, seed=args.seed)
+    folder = runs.run_folder(decl.root, args.name or runs.default_name(decl))
+    return _Scenario(name, decl, folder, list(range(decl.seed, decl.seed + (args.seeds or 0))))
+
+
+def _runs(args, s: _Scenario) -> list[side_by_side.Run]:
+    """The run of a scenario, or one for each of its seeds."""
+    from . import seeds
+    from .side_by_side import Run
+
+    argv = _without(args.argv, "--scenario", "--seeds", "--seed", "--name", "--at-once")
+    argv += ["--scenario", s.name] if s.name else []
+    if args.seeds is None:
+        return [Run(f"scenario {s.name}", [*argv, *_seed(args.seed)], None if args.no_save else s.folder, s.name)]
+    out = []
+    for k in s.seeds:
+        folder = seeds.folder_of(s.folder, k)
+        out.append(Run(f"{s.folder.name}, seed {k}", [*argv, *_seed(k), "--out", str(folder)], folder, s.name, k))
+    return out
+
+
+def _set_aside(args, several: list[_Scenario]) -> None:
+    """Make room for the runs of the seeds, once lint has found no problem in any scenario."""
+    from . import runs
+    from .graph import describe
+
+    for s in several:
         options = option_pairs(args.option, "--option")
-        problems = describe(args.project, package_list(args.packages), options, flow=args.flow, scenario=n).problems
+        problems = describe(
+            args.project, package_list(args.packages), options, flow=args.flow, scenario=s.name
+        ).problems
         if problems:
             raise NotRun("lint found problems, so nothing was run:", problems)
-    replaced = {n: runs.prepare(folders[n]) for n in names if args.seeds is not None}
-    for old in replaced.values():
-        if old is not None:
-            print(old.note, flush=True)
-    each = {}  # Run -> its scenario and seed
-    todo_runs = []
-    for what, n, k, argv in todo:
-        saved_to = None if args.no_save else folders[n] if k is None else seeds.folder_of(folders[n], k)
-        todo_runs.append(Run(what, argv, saved_to))
-        each[id(todo_runs[-1])] = (n, k)
-    records: dict[str | None, seeds.Record] = {}
-
-    def began(run: Run) -> None:
-        n, k = each[id(run)]
-        if k is not None and n not in records:
-            ks = [seed for _, m, seed, _ in todo if m == n and seed is not None]
-            records[n] = seeds.Record(folders[n], decls[n].root, folders[n].name, n, ks)
-
-    def ended(run: Run) -> None:
-        n, k = each[id(run)]
-        if k is not None:
-            records[n].add(k, "finished" if run.code == 0 else "failed")
-
-    t = time.perf_counter()
-    try:
-        run_all(todo_runs, _machine(args, list(decls.values())), began=began, ended=ended)
-    except KeyboardInterrupt:
-        for record in records.values():
-            if "pid" in record.meta:
-                record.end("stopped")
-        _settle_seeds(replaced)
-        raise
-    _settle_seeds(replaced)
-    print(f"== {len(todo_runs)} runs in {time.perf_counter() - t:.0f} s:")
-    for run in todo_runs:
-        ok = "finished" if run.code == 0 else f"failed (exit code {run.code})"
-        print(f"  {run.what}: {ok} in {run.seconds:.0f} s, {run.folder or 'not saved'}")
-    if args.seeds is not None and args.scenario:
-        base = runs.run_folder(decls[names[0]].root, base_name(decls[names[0]]))
-        have = set(seeds.finished(base)) if seeds.is_seeds(base) else set()
-        if not {k for _, _, k, _ in todo} <= have:
-            print(
-                f"{base} was not run with these seeds; choicegraph compare needs it: run the same --seeds without --scenario"
-            )
-    return 0 if all(run.code == 0 for run in todo_runs) else 1
+    for s in several:
+        s.replaced = runs.prepare(s.folder)
+    for s in several:
+        if s.replaced is not None:
+            print(s.replaced.note, flush=True)
 
 
-def _settle_seeds(replaced: dict[str | None, runs.Replaced | None]) -> None:
+def _settle_seeds(several: list[_Scenario]) -> None:
     """`Saved.end`, for the runs of several seeds that the new ones replace."""
     from . import seeds
 
-    for old in replaced.values():
+    for old in (s.replaced for s in several):
         if old is None:
             continue
         ended = seeds.run_metas(old.folder).values()
@@ -161,6 +190,20 @@ def _settle_seeds(replaced: dict[str | None, runs.Replaced | None]) -> None:
             old.delete()
         elif said := old.after_a_failure():
             print(said)
+
+
+def _say_base_seeds(several: list[_Scenario]) -> None:
+    """Whether the base run has every seed of the scenarios, as `choicegraph compare` needs."""
+    from . import runs, seeds
+    from .warm import base_name
+
+    decl = several[0].decl
+    base = runs.run_folder(decl.root, base_name(decl))
+    have = set(seeds.finished(base)) if seeds.is_seeds(base) else set()
+    if not {k for s in several for k in s.seeds} <= have:
+        print(
+            f"{base} was not run with these seeds; choicegraph compare needs it: run the same --seeds without --scenario"
+        )
 
 
 def _machine(args, decls: list):
