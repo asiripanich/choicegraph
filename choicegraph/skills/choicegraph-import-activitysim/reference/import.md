@@ -23,7 +23,7 @@ with them.
 | prototype_mtc | 4,037 of 4,037 | yes, as imported |
 | placeholder_psrc (two zones) | 4,022 of 4,022 | yes, as imported |
 | prototype_arc | 5,257 of 5,257 | after two edits that the report names: the skims file under `skims:` in `project.yaml`, and a column `auto_ownership` of 0 in `households.csv` |
-| prototype_mwcog | 4,890 of 4,890 | after two edits that the report names (the skims file, and a `rename` line for a column the persons file lacks) and one that it does not: delete the three `time_window_overlap_*` columns of households from `entities.yaml` and `models/write_tables.yaml` |
+| prototype_mwcog | 4,890 of 4,890 | after two edits that the report names: the skims file, and a `rename` line for a column the persons file lacks |
 | prototype_mtc_extended | 4,416 of 4,475 | not yet: school escorting and disaggregate accessibility run here (the MTC starter has them), but the import does not add them; 59 rows of vehicle type, vehicle allocation, mode choice and scheduling are left to write |
 | production_semcog | 4,773 of 4,779 | not as imported: 6 rows are left to write (text methods on NAICS codes, two `other_than` rows), and its data needs edits; its four university models and `input_checker` are not imported |
 
