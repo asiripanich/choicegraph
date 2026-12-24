@@ -48,10 +48,12 @@ from ..rng import RandomStreams, alt_keys, pick, pick_with_errors
 from ..yaml_lines import at_file
 from ..spec import (
     AT,
+    CONSTANT_PREFIX,
     ChoiceModel,
     FUNCTIONS,
     PARAM,
     SpecError,
+    is_constant_name,
     load_spec,
     model_name,
     named_file,
@@ -313,16 +315,33 @@ def _load_model(path: Path, filter: str | None, name: str | None, folders: tuple
     return load_spec(path, filter, name, folders)
 
 
+def specs_of(model) -> list:
+    """The specs a loaded model is made of."""
+    if isinstance(model, ExtensionModel):
+        return model.specs()
+    return [model.spec if isinstance(model, EntityChoice) else model]
+
+
+def constants_of(model) -> list[tuple[str, str]]:
+    """Each constant (c.name) a loaded model reads, with the filter or the formula of prepare: that names it, or ""
+    where a spec's own expressions do."""
+    formulas = [model.chooser_filter, model.alt_filter] if isinstance(model, EntityChoice) else []
+    out: list[tuple[str, str]] = []
+    for spec in specs_of(model):
+        if not isinstance(spec, ChoiceModel):  # an extension's own spec (a joint model's) holds its parts' specs
+            continue
+        out += [(n.removeprefix(CONSTANT_PREFIX), "") for n in spec.parameter_names() if is_constant_name(n)]
+        if spec.prepare is not None:
+            formulas += [str(src) for src in spec.prepare.derived.values()]
+    for src in filter(None, formulas):
+        out += [(name, src) for name in sorted(cexpr.constants_read(cexpr.parse(src)))]
+    return out
+
+
 def overlay_constants(model, constants) -> None:
     """Every spec of a loaded model reads the project's constants (c.name): the project, or lint, calls this before
     it compiles the model."""
-    if isinstance(model, ExtensionModel):
-        specs = model.specs()
-    elif isinstance(model, EntityChoice):
-        specs = [model.spec]
-    else:
-        specs = [model]
-    for spec in specs:
+    for spec in specs_of(model):
         object.__setattr__(spec, "constants", constants)
 
 

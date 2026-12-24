@@ -56,6 +56,7 @@ from .choice import (
     ExtensionModel,
     compile_any,
     overlay_constants,
+    specs_of,
     noting_all_at_once,
 )
 from . import resume as saved_resume
@@ -113,12 +114,7 @@ def _overlay_coefficients(model: ChoiceModel | EntityChoice | ExtensionModel, pk
     """The specs read the coefficients files whose rows the project changes (core.coefficient_rows)."""
     if not pkg.changed:
         return
-    specs: list
-    if isinstance(model, ExtensionModel):
-        specs = model.specs()
-    else:
-        specs = [model.spec if isinstance(model, EntityChoice) else model]
-    for spec in specs:
+    for spec in specs_of(model):
         if not spec.coefficients:
             continue
         rel = pkg.relative(spec_path).parent / Path(spec.coefficients).name

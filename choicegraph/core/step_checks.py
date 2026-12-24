@@ -14,19 +14,17 @@ from typing import TYPE_CHECKING
 
 from .._near import near
 from ..spec import (
-    CONSTANT_PREFIX,
     SKIM_NS,
     ChoiceModel,
     Ref,
     SpecError,
-    is_constant_name,
     load_logsum_spec,
     load_sample_spec,
 )
 from ..utility_plan import GIVEN_NS
 from ..yaml_lines import shown
 from . import expr as cexpr
-from .choice import EntityChoice
+from .choice import constants_of
 from .contract import LOG, Contract
 from .decl import OD_MATRICES, Declarations, PackageDecl, StepDecl
 from .depends import ALL, Touched, label, read_by
@@ -216,29 +214,15 @@ class StepChecks:
             if verb == "attach":
                 self.made.setdefault(table, set()).update(self.code.strings)
 
-    def note_constants(self, model, parts: list) -> None:
-        """What the model reads of constants.yaml: the names its specs and its formulas (prepare:, filters) read,
-        kept for the note about constants nothing reads, and a formula's unknown name is a problem here (a spec's
-        is raised when it compiles, with the nearest name)."""
-        formulas: list[str] = (
-            [f for f in (model.chooser_filter, model.alt_filter) if f] if isinstance(model, EntityChoice) else []
-        )
-        for part in parts:
-            if isinstance(part, ChoiceModel):
-                self.g.constants_read |= {
-                    n[len(CONSTANT_PREFIX) :] for n in part.parameter_names() if is_constant_name(n)
-                }
-                if part.prepare is not None:
-                    formulas += [str(src) for src in part.prepare.derived.values()]
-        for src in formulas:
-            if not src:
-                continue
-            for name in sorted(cexpr.constants_read(cexpr.parse(src, self.where))):
-                self.g.constants_read.add(name)
-                if name not in self.g.constants:
-                    self.report(
-                        f"{self.where}: {src!r} reads c.{name}, which constants.yaml does not have{self.g.constants.near(name)}"
-                    )
+    def note_constants(self, model) -> None:
+        """What the model reads of constants.yaml, kept for the note about constants nothing reads. An unknown name in
+        a formula (prepare:, filters) is a problem here; one in a spec is raised when it compiles, with the nearest name."""
+        for name, formula in constants_of(model):
+            self.g.constants_read.add(name)
+            if formula and name not in self.g.constants:
+                self.report(
+                    f"{self.where}: {formula!r} reads c.{name}, which constants.yaml does not have{self.g.constants.near(name)}"
+                )
 
     def draw_names(self, step: StepDecl) -> Contract:
         """Edges for what a python step or a then: hook names under reads: and writes:, and
@@ -351,6 +335,7 @@ class StepChecks:
                 self.report(f"{where} {model.name}: logsums: {name}: {exc}")
                 continue
             detail.append(f"logsum of {name}")
+            self.g.constants_read |= {constant for constant, _ in constants_of(sub)}
             self.note_without_kernel(where, model, name, sub)
             as_chooser = ChoiceModel(sub.name, model.choosers, sub.alternatives)
             dest = sub.od.get("dest")  # filled with each candidate destination
@@ -450,6 +435,7 @@ class StepChecks:
             self.report(f"{self.where} {model.name}: sample: {exc}")
             return
         detail.append(f"draws {model.sample.size} {model.alternatives_from} from {sub.name}")
+        self.g.constants_read |= {constant for constant, _ in constants_of(sub)}
         self.check_refs(f"{self.where} {model.name} sample", sub, set(sub.requires()))
         self.check_logsums(self.where, sub, [], (model.name,))
 

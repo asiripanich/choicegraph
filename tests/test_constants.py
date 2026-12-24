@@ -204,6 +204,18 @@ def test_lint_names_the_nearest_constant_and_notes_one_nothing_reads(tmp_path):
     assert cli.main(["lint", str(proj)]) == 1
 
 
+def test_lint_counts_a_constant_that_only_the_spec_of_a_logsum_reads(tmp_path):
+    proj = named_city(tmp_path / "city")
+    (proj / "constants.yaml").write_text((proj / "constants.yaml").read_text() + "spare: 1\n")
+    text = spec_path(proj).read_text()
+    other = text.replace("model: tour_mode", "model: other").replace("c.walk_limit", "c.spare")
+    (spec_path(proj).parent / "other.yaml").write_text(other)
+    text = text.replace("utilities:\n", "utilities:\n  - 0.1 * logsum.other\n")
+    spec_path(proj).write_text(f"{text}\nlogsums: {{other: other.yaml}}\n")
+    g = describe(proj)
+    assert g.problems == [] and not any("c.spare" in n for n in g.notes)
+
+
 def spec_with(utility: str, alternatives=("a", "z"), **extra):
     return parse_spec(
         {"model": "m", "unit": "tours", "alternatives": list(alternatives), "utilities": [utility], **extra}

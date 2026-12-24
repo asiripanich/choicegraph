@@ -27,7 +27,7 @@ import polars as pl
 from ..spec import ChoiceModel, SpecError, load_logsum_spec, load_sample_spec
 from ..yaml_lines import key_lines
 from .._near import closest, near
-from .choice import EntityChoice, ExtensionModel
+from .choice import ExtensionModel, specs_of
 from .decl import PackageDecl
 
 if TYPE_CHECKING:
@@ -140,7 +140,7 @@ def _parts(model, target, prefix: str, changes: pl.DataFrame, pkg: PackageDecl, 
         yield (*_sub(model, prefix, pkg, where), changes)
         return
     if not isinstance(model, ExtensionModel):
-        spec = model.spec if isinstance(model, EntityChoice) else model
+        (spec,) = specs_of(model)
         if not spec.coefficients:
             raise SpecError(f"{where}: the model has no coefficients file to change")
         yield spec, _place(pkg, target, spec), changes

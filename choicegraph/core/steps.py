@@ -33,19 +33,16 @@ import polars as pl
 from ..data import DataError
 from ..no_alternative import NoAlternative
 from ..spec import (
-    CONSTANT_PREFIX,
     SKIM_NS,
     ChoiceModel,
     Ref,
     SpecError,
     files_of_spec,
-    is_constant_name,
     with_named_specs,
 )
 from ..twozone import TwoZoneSkims
 from ..yaml_lines import at_file
 from . import expected
-from . import expr as cexpr
 from .capacity import Solve
 from .choice import (
     ChoiceResult,
@@ -54,10 +51,12 @@ from .choice import (
     choosing,
     chunked,
     compile_any,
+    constants_of,
     gated,
     load_model,
     overlay_constants,
     run_entity,
+    specs_of,
 )
 from .contract import Contract, parse
 from .decl import OD_MATRICES, WEIGHT, Declarations, StepDecl
@@ -109,7 +108,7 @@ class ModelStep(StepDecl):
         named = _resolved(files_of_spec(self.target, self.folders))
         changed = {_resolved([pkg.find(rel)])[0]: file for rel, file in pkg.changed.items()}  # with the project's rows
         found: list[str | Path | None] = [changed.get(f, f) for f in named]
-        for s in _specs(project._compiled(self)[0]):
+        for s in specs_of(project._compiled(self)[0]):
             prepare = getattr(s, "prepare", None)
             if prepare is not None:
                 found.append(self.module(project, prepare.python))
@@ -118,17 +117,8 @@ class ModelStep(StepDecl):
     def constants(self, project: Project) -> dict[str, str]:
         """Those of its specs, of the models it reads (logsums:, sample:) and of its formulas (prepare:, filters)."""
         model, compiled = project._compiled(self)
-        names: set[str] = set()
-        formulas = [model.chooser_filter, model.alt_filter] if isinstance(model, EntityChoice) else []
-        for spec in [*_specs(model), *(c.spec for c in getattr(compiled, "submodels", {}).values())]:
-            if not isinstance(spec, ChoiceModel):  # an extension's own spec (a joint model's) holds its parts' specs
-                continue
-            names |= {n[len(CONSTANT_PREFIX) :] for n in spec.parameter_names() if is_constant_name(n)}
-            if spec.prepare is not None:
-                formulas += [str(src) for src in spec.prepare.derived.values()]
-        for src in formulas:
-            if src:
-                names |= cexpr.constants_read(cexpr.parse(src))
+        models = [model, *(c.spec for c in getattr(compiled, "submodels", {}).values())]
+        names = {name for m in models for name, _ in constants_of(m)}
         have = project.decl.constants
         return {n: have.digest(n) for n in sorted(names) if n in have}
 
@@ -210,7 +200,7 @@ class ModelStep(StepDecl):
             checks.report(f"{where} {self.label}: {exc}")
         parts = [model, getattr(model, "spec", None)]
         parts += model.parts() if isinstance(model, ExtensionModel) else []
-        checks.note_constants(model, parts)
+        checks.note_constants(model)
         g.notes += [n for p in parts for n in getattr(p, "notes", ()) if n not in g.notes]
         for part in parts:
             if isinstance(part, ChoiceModel):
@@ -837,13 +827,6 @@ class MatricesStep(StepDecl):
         )
         raw = project._team.sum(f"{OD_SUM}{self.target}", raw)  # every block's households
         project._keep_matrices(self, raw)
-
-
-def _specs(model: Any) -> list:
-    """The specs a loaded model is made of."""
-    if hasattr(model, "specs"):
-        return model.specs()
-    return [model.spec if isinstance(model, EntityChoice) else model]
 
 
 def _resolved(paths: list) -> list[Path]:
