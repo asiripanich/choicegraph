@@ -157,8 +157,8 @@ class OdMatrices:
             parts.append(
                 pl.DataFrame(
                     {
-                        "class": np.full(len(cell), cls, dtype=object).astype(str),
-                        "period": np.full(len(cell), period, dtype=object).astype(str),
+                        "class": pl.repeat(cls, len(cell), dtype=pl.String, eager=True),
+                        "period": pl.repeat(period, len(cell), dtype=pl.String, eager=True),
                         "origin": self.zone_ids[cell // n].astype(np.int64),
                         "destination": self.zone_ids[cell % n].astype(np.int64),
                         "trips": c.trips[held],
@@ -243,24 +243,24 @@ def sum_trips(
                 if col not in picked.columns:
                     raise DataError(f"{where}: {options['from']} has no column {col!r}")
             oi, di = positions(o_col, picked[o_col]), positions(d_col, picked[d_col])
-            if p_col is None:
-                periods = np.full(picked.height, "all", dtype=object)
-            else:
-                p = picked[p_col]
+            periods, codes = ["all"] if picked.height else [], None
+            if p_col is not None:
+                p = picked[p_col].cast(pl.String)
                 if p.null_count():
                     raise DataError(f"{where}: {p.null_count()} rows of {options['from']} have no {p_col}")
-                periods = p.cast(pl.String).to_numpy()
-            for period in sorted(set(periods.tolist())) if picked.height else []:
-                sel = periods == period
+                periods = sorted(p.unique().to_list())
+                codes = p.cast(pl.Enum(periods)).to_physical().to_numpy()
+            for i, period in enumerate(periods):
+                sel = slice(None) if codes is None else codes == i
                 cell, at = np.unique(oi[sel].astype(np.int64) * size + di[sel], return_inverse=True)
                 got = Cells(
                     cell.astype(_cell_dtype(size)), np.bincount(at.ravel(), weights=w[sel], minlength=len(cell))
                 )
-                have = out.sparse.get((cls, str(period)))
+                have = out.sparse.get((cls, period))
                 if have is not None:
                     union, x, y = _aligned(have, got)
                     got = Cells(union.astype(_cell_dtype(size)), x + y)
-                out.sparse[(cls, str(period))] = got
+                out.sparse[(cls, period)] = got
     return out
 
 
