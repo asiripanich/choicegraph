@@ -26,7 +26,8 @@ draws a choice for each row and records it, and the next step reads the result.
 4. A plain model goes to `core/choice.py`; a step that names a kind goes to that kind's
    code in an extension, which calls the same machinery.
 5. `engine.py` binds the compiled model to the rows in chunks. A Numba kernel computes their
-   utilities when one fits (see [Kernels](https://cg.amarin.dev/stable/develop/kernels.html)); NumPy computes the rest.
+   utilities when one fits (see [Kernels](https://cg.amarin.dev/stable/develop/kernels.html)); NumPy computes the rest, from the values
+   `evaluator.py` reads. `zonesample.py` first draws the zones of a model with `sample:`.
 6. Draws come from `rng.py`: each is a function of the seed, the step, the chooser and
    the draw number, so a run repeats exactly.
 7. Choices go to the log (`core/log.py`) and the chosen values back to the store. The

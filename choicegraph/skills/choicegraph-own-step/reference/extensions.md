@@ -54,7 +54,7 @@ A kind runs a model step whose spec and coefficients the project owns. It is a `
 | `run(step, model, compiled)` | runs the step and returns the `ChoiceResult` to log, or `None` for a kind that only writes columns; `step.options` is the settings `options` returned |
 | `options(model, given, decl)` | the step's settings, checked and with the defaults filled in, from `given`: what the step has under `with:` and, when the step finds shadow prices, `shadow_pricing`, the block's `method:` and its settings. `decl` is what the project declares (`decl.entities`, `decl.link("tours", "person")`). It raises `SpecError` for a setting the kind cannot take. A kind without `options` takes no settings |
 | `writes(model, options)` | what the kind writes besides its choice, as a python step lists it under `writes:` (`["trips", "tours.stops"]`: new rows of trips, and one column of tours); lint checks the names, and the graph shows them |
-| `reads(model, options)` | the same, for what the kind reads that the spec does not name |
+| `reads(model, options)` | the same, for what the kind reads that the spec does not name; lint reports a column here that a setting names and no table has |
 | `chooses` | `False` for a kind that works out columns and chooses nothing (default `True`) |
 | `plain` | `True` when the kind makes one plain choice for each chooser, so `cg.model` can compute utilities for it alone |
 | `meets(model, options)` | required: the reason households meet inside the step (`"a target share of all households"`), or `None`; `meets=never` (from the same module) for a kind where they never do. A run in blocks runs such a step in the shared phase, on every household together, and everything before it |
@@ -80,6 +80,8 @@ KINDS = {"target_share": Kind(run=target_share, options=options, plain=True, mee
   `prepared.run(compiled.with_coefficients(...))` to choose once.
 - **Choose with the run's draws.** `prepared.run` draws with the run's own seed and the chooser's key, so the
   same households choose the same way in one piece and in blocks.
+- **Keep derived columns true.** A kind that sets a column of rows it holds and writes them only at the end passes the
+  rows through `step.rederive(table, columns, changed, where)`, which works out again the derived columns that read it.
 - **Say what meets.** A kind that adds up over all households (`step.team.sum`, a share, capacity) gives a `meets` that returns the reason. Leaving `meets` out is an error, because a run in blocks would choose wrongly.
 - **Refuse a bad setting in `options`**, with a `SpecError` that starts at the setting (`target: is a share from 0 to 1, not
   10`): lint reports it, and a run stops with it before the step does anything. choicegraph puts the model and the kind in front.
@@ -98,7 +100,7 @@ road assignment. It runs as a Python step:
 | `reads(options)` | what a Python step lists under `reads:`, from the settings |
 | `writes(options)` | what it lists under `writes:` |
 | `description` | one line for lint and the graph |
-| `join` | for a step that writes files for the households it runs on: a run in blocks runs the step in every block and calls `join(options, saves, folder, partitioned, package)` in the combine phase to make the blocks' files the run's |
+| `join` | for a step that writes files (to `step.outputs`) for the households it runs on: a run in blocks runs the step in every block and calls `join(options, saves, folder, partitioned, package)` in the combine phase to make the blocks' files the run's |
 | `check(options, decl, known)` | what lint reports about the names in the settings; `known(table)` is the columns the table has |
 
 `choicegraph/extensions/aequilibrae/steps.py`:

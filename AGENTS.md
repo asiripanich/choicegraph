@@ -214,7 +214,7 @@ households meet in it (`Kind.meets`, `never` when they do not; leaving it out is
 
 A loop that reaches past the shared phase runs in passes (`core/passes.py`, the hub: `run_passes`): steps before the loop in one child
 (`_shared` with `loop_first`); each pass is the shared phase in a child (`passes._shared_pass`, loop steps up to the last meeting step, saved to
-`passes/k/shared`), the blocks (`blocks._block` with `job.extra["block"]`, `Project._run_range`) to the first once-step, and a
+`passes/k/shared`), the blocks (`blocks._block` with `job.extra["block"]`, `Project._run_to`) to the first once-step, and a
 child for the once-steps (`passes._once`: adds the blocks' `sums/` shares, Msa average, `supply.assign`, returns the skim
 version records); the hub decides `done`. Carried between passes: skim versions (`SkimCatalog.set_versions`, children never
 delete them), averaged matrices, the shared phase's shadow prices (`iteration_before` raises in a block), skipped households. After the
