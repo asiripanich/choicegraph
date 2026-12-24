@@ -26,7 +26,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.extend import METHOD, Kind, SpecError, never
+from choicegraph.extend import METHOD, ChoiceResult, Kind, SpecError, combine, never
 
 _OPTS = {"levels": None, "prefix": "vehicle_occup", "column": "occup", "keep": ()}
 _OTHER = "non_hh_veh"
@@ -54,7 +54,7 @@ def allocation(step, model, compiled):
     variants = [{opts["column"]: float(level)} for level in levels]
     draws = [step.project.streams.step(f"{model.name}_{_suffix(level)}") for level in levels]
     eet = METHOD.get() == "eet"  # an error per tour and vehicle, new at each level (its own stream)
-    parts: list[list] = [[] for _ in levels]
+    parts: list[list[ChoiceResult]] = [[] for _ in levels]
     # the kind asks for no term values (it keeps no reasons), so a model worth one may compute in a kernel
     for bound in step.model_chunks(compiled, model, variants=variants, terms=False):
         ids = np.asarray(bound.ids).astype(np.int64)
@@ -66,25 +66,15 @@ def allocation(step, model, compiled):
             u = draws[bound.variant].uniform(ids)[:, 0]
             chosen = np.minimum((cum <= (u * cum[:, -1])[:, None]).sum(axis=1), len(names) - 1)
             margin = None
-        parts[bound.variant].append((ids, chosen, P[np.arange(len(ids)), chosen], logsum, margin))
+        prob, ones = P[np.arange(len(ids)), chosen], np.ones(len(ids))
+        parts[bound.variant].append(
+            ChoiceResult(model.name, model.choosers, ids, chosen, prob, logsum, ones, "micro", names, margin=margin)
+        )
         del bound, P, cum
     for level, level_parts in zip(levels, parts):
-        suffix = _suffix(level)
-        ids, chosen, prob, logsum = (np.concatenate([p[i] for p in level_parts]) for i in range(4))
-        margin = np.concatenate([p[4] for p in level_parts]) if eet else None
-        step.log.record(
-            run=step.project.run_id,
-            model=f"{model.name}_{suffix}",
-            chooser=model.choosers,
-            keys=ids,
-            options=chosen,
-            prob=prob,
-            logsum=logsum,
-            weight=np.ones(len(ids)),
-            labels=names,
-            margin=margin,
-        )
-        _write(step, model, homes, vehicles, ids, chosen, f"{opts['prefix']}_{suffix}", len(cars), opts["keep"])
+        result = combine(level_parts, model)
+        step.record(result, f"{model.name}_{_suffix(level)}")
+        _write(step, homes, vehicles, result, f"{opts['prefix']}_{_suffix(level)}", opts["keep"])
     return None
 
 
@@ -133,20 +123,21 @@ def _vehicles(step, n: int, keep=()) -> pl.DataFrame:
     )
 
 
-def _write(step, model, homes, vehicles, ids, chosen, column: str, n: int, keep=()) -> None:
-    """Give the tours `ids` the type and the kept columns of the vehicle each chose: 0 to n - 1 is the household's
-    vehicle of the next number, n one from outside the household."""
-    entity = step.project.declarations.entities[model.choosers]
+def _write(step, homes, vehicles, result: ChoiceResult, column: str, keep=()) -> None:
+    """Give the tours the type and the kept columns of the vehicle each chose."""
+    entity = step.project.declarations.entities[result.chooser]
     picked = (
-        pl.DataFrame({entity.key: ids, "vehicle_num": chosen + 1})
+        pl.DataFrame({entity.key: result.keys, "vehicle_num": result.options + 1})
         .join(homes, on=entity.key, how="left")
         .join(vehicles, on=["household", "vehicle_num"], how="left")
     )
-    values = {column: pl.when(pl.col("vehicle_num") > n).then(pl.lit(_OTHER)).otherwise("type")}
+    assert result.labels is not None
+    other = pl.col("vehicle_num") == len(result.labels)  # the last alternative: no vehicle of the household
+    values = {column: pl.when(other).then(pl.lit(_OTHER)).otherwise("type")}
     values |= {f"{column}_{c}": pl.col(c) for c in keep}
     stored = [c for c in values if c in entity.attrs]
     out = picked.select(entity.key, **values)
     if stored:
-        step.world.update(model.choosers, out.select(entity.key, *stored))
+        step.world.update(result.chooser, out.select(entity.key, *stored))
     if len(stored) < len(values):
-        step.attach(model.choosers, out.drop(stored))
+        step.attach(result.chooser, out.drop(stored))

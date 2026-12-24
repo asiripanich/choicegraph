@@ -458,21 +458,7 @@ class ModelStep(StepDecl):
     def _keep(self, ctx: StepContext, result: ChoiceResult) -> None:
         """Log what was chosen, then as:, link: and then:."""
         project = ctx.project
-        project.log.record(
-            run=project.run_id,
-            model=result.model,
-            chooser=result.chooser,
-            keys=result.keys,
-            options=result.options,
-            prob=result.prob,
-            logsum=result.logsum,
-            weight=result.weight,
-            labels=result.labels,
-            alternatives=result.alternatives,
-            kind=result.kind,
-            reasons=result.reasons,
-            margin=result.margin,
-        )
+        ctx.record(result)
         project.results[result.model] = result.summary()
         if "as" in self.options:
             self._as_column(ctx, result)

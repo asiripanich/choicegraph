@@ -210,21 +210,7 @@ class _Capacity:
             entity=self.zones,
             stream=name,
         )
-        step.log.record(
-            run=step.project.run_id,
-            model=name,
-            chooser=res.chooser,
-            keys=res.keys,
-            options=res.options,
-            prob=res.prob,
-            logsum=res.logsum,
-            weight=res.weight,
-            labels=res.labels,
-            alternatives=res.alternatives,
-            kind=res.kind,
-            reasons=res.reasons,
-            margin=res.margin,
-        )
+        step.record(res, name)
         chosen = pl.DataFrame({self.key: res.keys.astype(np.int64), self.link.name: res.options.astype(np.int64)})
         return pl.DataFrame({self.key: keys.cast(pl.Int64)}).join(chosen, on=self.key, how="left")
 

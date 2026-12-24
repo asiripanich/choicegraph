@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 
 import polars as pl
 
-from choicegraph.extend import ChoiceResult, SpecError, StepContext, combine, widen
+from choicegraph.extend import SpecError, StepContext, combine, widen
 from choicegraph.extensions.activitysim.stops import choose as stops_choose
 from choicegraph.extensions.activitysim.stops import plan as stops_plan
 
@@ -177,7 +177,7 @@ def _try(ctx, step, n: int, trips: pl.DataFrame, column: str | None, kept: _Kept
         kept.columns.setdefault("failed", []).append(trips.select(key, "failed"))
     if result is None or len(result.keys) == 0:
         return trips
-    _record(ctx, result, f"{result.model}.retry{n}")
+    ctx.record(result, f"{result.model}.retry{n}")
     if out is None:
         v = ctx.log.view(f"{result.model}.retry{n}", run=project.run_id, name=column)
         v = v.select("key", column).rename({"key": key})
@@ -199,24 +199,6 @@ def _flush(ctx, kept: _Kept) -> None:
     for link, rows in kept.links.items():
         both = kept.last(rows)
         ctx.world.link(link, both[kept.key].to_numpy(), both["target"].to_numpy())
-
-
-def _record(ctx, r: ChoiceResult, name: str) -> None:
-    ctx.log.record(
-        run=ctx.project.run_id,
-        model=name,
-        chooser=r.chooser,
-        keys=r.keys,
-        options=r.options,
-        prob=r.prob,
-        logsum=r.logsum,
-        weight=r.weight,
-        labels=r.labels,
-        alternatives=r.alternatives,
-        kind=r.kind,
-        reasons=r.reasons,
-        margin=r.margin,
-    )
 
 
 def _cleanup(ctx, key: str) -> None:

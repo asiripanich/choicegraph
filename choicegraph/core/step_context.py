@@ -508,6 +508,24 @@ class StepContext:
             return None
         return self.project.results.get(model)
 
+    def record(self, result: ChoiceResult, model: str | None = None) -> None:
+        """Put what `result` chose in the choice log, under the name `model` (left out: the result's own)."""
+        self.log.record(
+            run=self.project.run_id,
+            model=model or result.model,
+            chooser=result.chooser,
+            keys=result.keys,
+            options=result.options,
+            prob=result.prob,
+            logsum=result.logsum,
+            weight=result.weight,
+            labels=result.labels,
+            alternatives=result.alternatives,
+            kind=result.kind,
+            reasons=result.reasons,
+            margin=result.margin,
+        )
+
     def record_shadow(self, model: str, method: str, rounds: list[dict]) -> None:
         """A model's shadow pricing rounds for the run log (log.shadow_rounds, shadow_rounds.parquet): one dict per
         round with round, zones_off, worst_gap and converged."""
