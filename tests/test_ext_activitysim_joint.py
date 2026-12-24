@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT)]
 
 
-from choicegraph import SpecError
+from choicegraph import DataError, SpecError
 from choicegraph.data import DataContext
 from choicegraph.engine import compile_model
 from choicegraph.rng import RandomStreams
@@ -108,6 +108,30 @@ def test_unavailable_rule_and_min_group():
     l3 = b.alternative_labels(3)
     assert not np.isfinite(b.utilities(3)[0][l3.index("MMM")])  # member 5 (type 3) cannot take M
     assert b.member_probabilities().filter(pl.col("person_id") == 5)["M"][0] == 0
+
+
+def test_each_set_of_members_adds_the_rule_of_its_types():
+    rules = [("H", [1, 3]), ("M", [1, 2]), ("M", [3]), ("N", [3, 1, 3]), ("H", [1, 1]), ("M", [1, 3]), ("H", [3, 3])]
+    values = {f"c{i}": -999.0 if i == 2 else 0.1 * (i + 1) for i in range(len(rules))}
+    sp = joint(interactions=[{"alt": a, "types": t, "coef": f"c{i}"} for i, (a, t) in enumerate(rules)])
+    b = compile_joint(sp, member_model(), coefficients=coefs(**values)).bind(ctx(), MEMBERS)
+    base = compile_joint(joint(), member_model()).bind(ctx(), MEMBERS)
+    for s, c in b.classes.items():
+        types = MEMBERS["ptype"].to_numpy()[c["rows"]]
+        want = base.utilities(s).copy()
+        for g, j in np.ndindex(want.shape):
+            takes = [sp.member_alternatives[a] for a in c["alts"][j]]
+            for i, (alt, names) in enumerate(rules):
+                sets = itertools.combinations(range(s), len(names))
+                hits = sum(
+                    sorted(types[g, m] for m in S) == sorted(names) and {takes[m] for m in S} == {alt} for S in sets
+                )
+                if hits:
+                    want[g, j] += -np.inf if values[f"c{i}"] == -999 else hits * values[f"c{i}"]
+        assert b.utilities(s) == pytest.approx(want)
+    blank = MEMBERS.with_columns(ptype=pl.when(pl.col("person_id") != 4).then("ptype"))
+    with pytest.raises(DataError, match="j: 1 members have no ptype"):
+        compile_joint(sp, member_model(), coefficients=coefs(**values)).bind(ctx(blank), blank).utilities(3)
 
 
 def test_overflow_members_use_the_overflow_model():

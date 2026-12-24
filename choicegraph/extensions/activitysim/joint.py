@@ -645,35 +645,44 @@ class BoundJoint:
         return U
 
     def _interaction_terms(self, s: int):
-        """Yield (rule, group mask, alternative mask) for every interaction that applies in class s."""
+        """For each set of members of class s that has interactions, yield (the members' positions; the number of
+        the rule that applies when they all take an alternative, -1 for none: (groups, alternatives); the joint
+        alternatives where they all take it: (alternatives, joint alternatives))."""
         sp, c = self.spec, self.classes[s]
         if s < sp.interactions_min_group or not sp.interactions:
             return
-        alt_ix = {a: i for i, a in enumerate(sp.member_alternatives)}
-        by_key: dict[tuple, list[Interaction]] = {}
-        for r in sp.interactions:
-            if r.types is not None:
-                by_key.setdefault(r.types, []).append(r)
-        if sp.member_type:
-            T = self.modelled[sp.member_type].cast(pl.String).to_numpy()[c["rows"]]  # (G, s)
-        for k in range(1, min(s, sp.max_cardinality) + 1):
-            for S in itertools.combinations(range(s), k):
-                keys = np.sort(T[:, list(S)], axis=1)
-                joined = np.array(["\x1f".join(row) for row in keys]) if len(keys) else np.array([], dtype=str)
-                for key in set(joined.tolist()):
-                    rules = by_key.get(tuple(key.split("\x1f")))
-                    if not rules:
-                        continue
-                    gmask = joined == key
-                    for r in rules:
-                        amask = (c["alts"][:, list(S)] == alt_ix[r.alt]).all(axis=1)
-                        yield r, S, gmask, amask
-        for r in sp.interactions:
-            if r.types is None and r.size == s:
-                amask = (c["alts"] == alt_ix[r.alt]).all(axis=1)
-                if sp.option is not None and sp.option.skip_all_members:
-                    amask &= ~c["option"]
-                yield r, tuple(range(s)), np.ones(len(c["groups"]), bool), amask
+        alt = [sp.member_alternatives.index(r.alt) for r in sp.interactions]
+        typed = {i: r.types for i, r in enumerate(sp.interactions) if r.types is not None}
+        whole = {alt[i]: i for i, r in enumerate(sp.interactions) if r.types is None and r.size == s}
+
+        def all_take(S) -> np.ndarray:
+            return np.array([(c["alts"][:, list(S)] == a).all(axis=1) for a in range(self.A)])
+
+        if typed:
+            assert sp.member_type is not None  # parse_joint_spec checked it
+            types = self.modelled[sp.member_type].gather(c["rows"].ravel()).cast(pl.String)
+            if types.null_count():
+                raise DataError(f"{sp.name}: {types.null_count()} members have no {sp.member_type}")
+            # a type is its place among those the rules name, or after them; a set of types, in order, is one number
+            place = {t: i for i, t in enumerate(sorted({t for names in typed.values() for t in names}))}
+            T = types.replace_strict(place, default=len(place), return_dtype=pl.Int64).to_numpy().reshape(-1, s)
+            for k in sorted({len(names) for names in typed.values() if len(names) <= s}):
+                base = (len(place) + 1,) * k
+                rules = {
+                    (int(np.ravel_multi_index([place[t] for t in names], base)), alt[i]): i
+                    for i, names in typed.items()
+                    if len(names) == k
+                }
+                for S in itertools.combinations(range(s), k):
+                    sets = np.ravel_multi_index(np.sort(T[:, list(S)], axis=1).T, base)
+                    found, at = np.unique(sets, return_inverse=True)
+                    rule = np.array([[rules.get((n, a), -1) for a in range(self.A)] for n in found.tolist()])
+                    yield S, rule[at], all_take(S)
+        if whole:
+            takes = all_take(range(s))
+            if sp.option is not None and sp.option.skip_all_members:
+                takes &= ~c["option"]
+            yield tuple(range(s)), np.tile([whole.get(a, -1) for a in range(self.A)], (len(c["groups"]), 1)), takes
 
     def utilities(self, s: int) -> np.ndarray:
         """Joint utilities for size class s, shape (groups, A^s); -inf = unavailable."""
@@ -681,12 +690,14 @@ class BoundJoint:
             return self._U[s]
         U = self._member_part(s)
         avail = np.ones_like(U, dtype=bool)
-        for r, _S, gmask, amask in self._interaction_terms(s):
-            beta = self.compiled.coefficients[r.coef]
-            if beta <= UNAVAILABLE:
-                avail[np.ix_(gmask, amask)] = False
-            else:
-                U[np.ix_(gmask, amask)] += beta
+        betas = np.array([*(self.compiled.coefficients[r.coef] for r in self.spec.interactions), 0.0])  # last: no rule
+        for _S, rule, takes in self._interaction_terms(s):
+            for a in range(self.A):
+                beta = betas[rule[:, a], None]
+                closed = beta <= UNAVAILABLE
+                U[:, takes[a]] += np.where(closed, 0.0, beta)
+                if closed.any():
+                    avail[:, takes[a]] &= ~closed
         if self.spec.constraint:
             avail &= self._constraint(s)
         op = self.spec.option
@@ -882,12 +893,12 @@ class BoundJoint:
                         float(Um[i, c["alts"][j, i]]),
                     )
                 )
-        for r, S, gmask, amask in self._interaction_terms(s):
-            if gmask[g]:
-                beta = self.compiled.coefficients[r.coef]
-                who = ",".join(str(mids[i]) for i in S)
-                for jj in np.flatnonzero(amask):
-                    rows.append((labels[jj], f"{r} on members {who}", beta))
+        for S, rule, takes in self._interaction_terms(s):
+            who = ",".join(str(mids[i]) for i in S)
+            for n, a in sorted((n, a) for a, n in enumerate(rule[g].tolist()) if n >= 0):  # in the spec's order
+                r = sp.interactions[n]
+                for jj in np.flatnonzero(takes[a]):
+                    rows.append((labels[jj], f"{r} on members {who}", self.compiled.coefficients[r.coef]))
         op = self.spec.option
         if op is not None:
             opt = np.flatnonzero(c["option"])
