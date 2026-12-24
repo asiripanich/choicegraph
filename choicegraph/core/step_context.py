@@ -312,8 +312,9 @@ class StepContext:
 
     @property
     def options(self) -> dict[str, Any]:
-        """The step's own settings: what package.yaml gives it under ``with:``."""
-        return self.step.options.get("with") or {}
+        """The step's own settings: what its file gives it under ``with:``, checked and completed by the extension that
+        ships its kind or step."""
+        return self.step.own_options(self.project.declarations)
 
     @property
     def world(self) -> World:

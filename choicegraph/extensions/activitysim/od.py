@@ -46,17 +46,29 @@ from choicegraph.extend import (
     softmax,
 )
 
+from . import settings
+
 _OPTS = {"origins": None, "origin": "origin", "destination": "destination", "home": None}
+
+
+def options(model, given, decl) -> dict:
+    says = (
+        "origins (a zones column, true or above 0 where a tour may start), "
+        "origin and destination (the tours links to set) and home (a households link)"
+    )
+    settings.takes(given, _OPTS, says, needs=("origins",))
+    opts = {**_OPTS, **given}
+    ends = {"origin": "tours", "destination": "tours"} | ({"home": "households"} if opts["home"] else {})
+    for name, table in ends.items():
+        link = decl.link(table, opts[name])
+        if link is None or link.target != "zones":
+            raise SpecError(f"with: {name}: {opts[name]!r} must name a {table} link to zones")
+    return opts
 
 
 def od(step, model, compiled):
     where = f"{model.name} (kind activitysim.od)"
-    opts = {**_OPTS, **step.options}
-    if set(opts) - set(_OPTS) or not opts["origins"]:
-        raise SpecError(
-            f"{where}: with: takes origins (a zones column, true or above 0 where a tour may start), "
-            f"origin and destination (the tours links to set) and home (a households link)"
-        )
+    opts = step.options
     if step.mode != "micro":
         raise SpecError(f"{where}: each tour moves to one origin and destination, so it runs in micro mode only")
     spec = compiled.spec
@@ -68,14 +80,6 @@ def od(step, model, compiled):
     if spec.nests:
         raise SpecError(f"{where}: the pairs are one multinomial logit, so the spec has no nests")
     decl = step.project.declarations
-    links = {k: decl.link("tours", opts[k]) for k in ("origin", "destination")}
-    for k, link in links.items():
-        if link is None or link.target != "zones":
-            raise SpecError(f"{where}: with: {k}: {opts[k]!r} must name a tours link to zones")
-    home = decl.link("households", opts["home"]) if opts["home"] else None
-    if opts["home"] and (home is None or home.target != "zones"):
-        raise SpecError(f"{where}: with: home: {opts['home']!r} must name a households link to zones")
-
     zones = step.table("zones")
     zkey = decl.entities["zones"].key
     if opts["origins"] not in zones.columns:
@@ -117,27 +121,26 @@ def od(step, model, compiled):
     o, d = origins.to_numpy()[result.options // J], alt_ids[result.options % J]
 
     world = step.project.world
-    world.link(links["origin"].id, ids, o)
-    world.link(links["destination"].id, ids, d)
-    if home is not None:
-        _move_home(step, home, ids, o)
+    world.link(decl.link("tours", opts["origin"]).id, ids, o)
+    world.link(decl.link("tours", opts["destination"]).id, ids, d)
+    if opts["home"]:
+        _move_home(step, decl.link("households", opts["home"]), ids, o)
     labels, options = np.unique(np.char.add(np.char.add(o.astype(str), "_"), d.astype(str)), return_inverse=True)
     return replace(result, options=options.ravel(), labels=labels.tolist())
 
 
 def writes(model, options) -> list[str]:
     """The tours' ends and, with home:, the households' home zone, for lint and the graph."""
-    opts = {**_OPTS, **options}
-    home = [f"households.{opts['home']}"] if opts["home"] else []
-    return [f"tours.{opts['origin']}", f"tours.{opts['destination']}", *home]
+    home = [f"households.{options['home']}"] if options["home"] else []
+    return [f"tours.{options['origin']}", f"tours.{options['destination']}", *home]
 
 
 def reads(model, options) -> list[str]:
-    home = ["tours.person", "persons.household"] if options.get("home") else []
+    home = ["tours.person", "persons.household"] if options["home"] else []
     return [f"zones.{options['origins']}", *home]
 
 
-KIND = Kind(run=od, writes=writes, reads=reads, meets=never)
+KIND = Kind(run=od, options=options, writes=writes, reads=reads, meets=never)
 
 
 def _choose(compiled, data, choosers, origins: pl.Series, J: int, sample_draws, draws, pair_keys) -> ChoiceResult:

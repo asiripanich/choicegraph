@@ -37,7 +37,7 @@ module lists them in ``KINDS``, each a ``Kind``::
 and a model's file names one as ``<extension>.<kind>``, at its top::
 
     kind: av.target_share
-    with: {target: 0.1, constant: coef_av}   # the kind's own options
+    with: {target: 0.1, constant: coef_av}   # the kind's own options, which its options() checks
     model: av_ownership
 
 A kind's ``run(step, model, compiled)`` gets the step context, the parsed spec and
@@ -131,6 +131,7 @@ from ..errors import SpecError
 
 if TYPE_CHECKING:
     from .choice import ExtensionModel
+    from .decl import Declarations
 
 GROUP = "choicegraph.packages"
 _BUILTIN = Path(__file__).resolve().parent.parent / "extensions"
@@ -150,11 +151,19 @@ class Kind:
     """A model kind: code that runs a model step whose spec the project owns.
 
     `run(step, model, compiled)` returns the ChoiceResult to log, or None for a kind
-    that only writes columns (then `chooses` is False). `writes(model, options)` and
-    `reads(model, options)` list what the kind touches besides its spec and its choice, as a
-    python step's writes: and reads: do (`["trips", "tours.stops"]`: `trips` for new rows of it),
-    given the parsed spec and the step's `with:` options; lint, the graph and key numbering use them. `plain` says
-    the kind makes one plain choice per chooser, so `cg.model` may compute utilities for it alone.
+    that only writes columns (then `chooses` is False).
+
+    `options(model, given, decl)` checks the step's settings and returns them complete, the kind's defaults filled in;
+    everything else in the kind is given what it returns (`run` as `step.options`). `model` is the parsed spec, `given`
+    the step's `with:` and, when the step finds shadow prices, how as `shadow_pricing`, and `decl` what the project
+    declares (`decl.link("tours", "person")`). It raises SpecError for a setting the kind cannot take, in words that
+    start at the setting ("with: takes ..."): lint reports it, and a run stops with it before the step does anything.
+    A kind without `options` takes no settings.
+
+    `writes(model, options)` and `reads(model, options)` list what the kind touches besides its spec and its choice, as a
+    python step's writes: and reads: do (`["trips", "tours.stops"]`: `trips` for new rows of it); lint, the graph
+    and key numbering use them. `plain` says the kind makes one plain choice per chooser, so `cg.model` may compute
+    utilities for it alone.
 
     `call_inputs(call, shadow)` is for a plain kind that adds terms to the project's spec when it
     runs (shadow prices): it returns the extra keyword arguments `cg.model` binds the
@@ -164,11 +173,11 @@ class Kind:
 
     `meets(model, options)` says whether households meet inside the step (they share a target, a capacity or a
     price), so that a run in blocks (core.blocks) must run it on every household together: it returns the reason
-    (a short text, "shadow pricing") or None, given what `writes` is given and, when the step
-    finds shadow prices, their settings as `shadow_pricing`. Every kind says it, with `meets=never`
+    (a short text, "shadow pricing") or None. Every kind says it, with `meets=never`
     when they never do: a kind that left it out would run block by block, and choose wrongly if they did meet."""
 
     run: Callable[..., Any]
+    options: Callable[[Any, dict[str, Any], Declarations], dict[str, Any]] | None = None
     writes: Touches | None = None
     reads: Touches | None = None
     chooses: bool = True
@@ -188,37 +197,46 @@ class Kind:
     def _name(self) -> str:
         return str(getattr(self.run, "__name__", self.run))
 
-    def why_meet(self, model: Any, options: dict[str, Any]) -> str:
-        """Why households meet inside the step with this model and these `with:` options ("" when they do not).
-        A `meets` that fails, or answers in the wrong shape, is a spec error naming the kind."""
-        assert self.meets is not None
-        what = f"meets() of kind {self._name!r}"
+    def _ask(self, hook: str, *given: Any) -> Any:
+        """What the kind's function `hook` answers. One that fails is a spec error naming the kind: it is the extension's
+        code, and may raise anything."""
         try:
-            why = self.meets(model, options)
+            return getattr(self, hook)(*given)
         except SpecError:
             raise
-        except Exception as exc:  # a kind is the extension's code: report whatever it raised
-            raise SpecError(f"{what} failed: {type(exc).__name__}: {exc}") from exc
+        except Exception as exc:
+            raise SpecError(f"{hook}() of kind {self._name!r} failed: {type(exc).__name__}: {exc}") from exc
+
+    def settings(self, model: Any, given: dict[str, Any], decl: Declarations) -> dict[str, Any]:
+        """The settings `given` to a step, checked and complete (`options`)."""
+        if self.options is None:
+            if given:
+                raise SpecError(f"takes no with:; unknown: {', '.join(map(str, given))}")
+            return {}
+        found = self._ask("options", model, given, decl)
+        if not isinstance(found, dict):
+            raise SpecError(f"options() of kind {self._name!r} returned {found!r}; it returns the settings, a dict")
+        return found
+
+    def why_meet(self, model: Any, options: dict[str, Any]) -> str:
+        """Why households meet inside the step with this model and these settings ("" when they do not)."""
+        why = self._ask("meets", model, options)
         if why is not None and not isinstance(why, str):
-            raise SpecError(f"{what} returned {why!r}; it returns the reason households meet, or None")
+            raise SpecError(
+                f"meets() of kind {self._name!r} returned {why!r}; it returns the reason households meet, or None"
+            )
         return why or ""
 
     def touches(self, side: str, model: Any, options: dict[str, Any]) -> list[str]:
-        """What the kind says it `reads` or `writes` for this model and these options, [] when it
-        says nothing. A kind that fails, or answers in the wrong shape, is a spec
-        error naming the kind, never silence."""
-        says = getattr(self, side)
-        if says is None:
+        """What the kind says it `reads` or `writes` for this model and these settings, [] when it says nothing."""
+        if getattr(self, side) is None:
             return []
-        what = f"{side}() of kind {self._name!r}"
-        try:
-            found = says(model, options)
-        except SpecError:
-            raise
-        except Exception as exc:  # a kind is the extension's code: report whatever it raised
-            raise SpecError(f"{what} failed: {type(exc).__name__}: {exc}") from exc
+        found = self._ask(side, model, options)
         if not isinstance(found, (list, tuple)) or not all(isinstance(name, str) for name in found):
-            raise SpecError(f"{what} returned {found!r}; it returns a list of names, as {side}: does (tours.stops)")
+            raise SpecError(
+                f"{side}() of kind {self._name!r} returned {found!r}; it returns a list of names, as {side}: does "
+                "(tours.stops)"
+            )
         return list(found)
 
 

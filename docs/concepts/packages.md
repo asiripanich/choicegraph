@@ -400,11 +400,12 @@ steps can read them.
 
 An extension lists its kinds in its module's `KINDS`, each a `choicegraph.extend.Kind`.
 `run(step, model, compiled)` runs the step. A kind that reads or writes more than its spec
-says tells `graph` and `lint` so, with functions of the step's parsed spec and `with:` options:
+says tells `graph` and `lint` so, with functions of the step's parsed spec and its settings:
 
 | field of `Kind` | is |
 |---|---|
 | `run` | `(step, model, compiled)`: the ChoiceResult to log, or `None` for a kind that only writes columns |
+| `options` | `(model, given, decl)` to the step's settings, checked and with the defaults filled in, from what it has under `with:` (`given`); a `SpecError` it raises is a problem in `lint` and stops the run. `run` gets the settings as `step.options`, the functions below as `options`. A kind without it takes no `with:` |
 | `writes` | `(model, options)` to the names a python step lists under `writes:`: `tours.stops` for a column or a link, `tours` for new rows |
 | `reads` | the same, for what the kind reads that the spec doesn't name |
 | `chooses` | `False` for a kind that works out columns and chooses nothing (default `True`) |
@@ -425,7 +426,7 @@ def writes(model, options):
 KINDS = {"my_kind": Kind(run=run, writes=writes, meets=never)}
 ```
 
-A `writes` or `reads` that raises, or returns anything but `{table: [names]}`, is an error, and so is a kind without `meets`:
+A `writes` or `reads` that raises, or returns anything but a list of names, is an error, and so is a kind without `meets`:
 `lint` reports it against the step, and a run stops with it.
 
 An extension can also add a type of spec that the core does not run. The module lists

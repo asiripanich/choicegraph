@@ -76,16 +76,13 @@ def test_a_target_nobody_can_reach_is_refused():
         ({**OPTIONS, "when": "always"}, "with: takes target, constant and tolerance, not \\['when'\\]"),
     ],
 )
-def test_bad_settings_are_refused_naming_the_model_and_the_kind(given, message):
-    model = load_model(SPEC)
-    with pytest.raises(SpecError, match=r"av_ownership \(kind av.target_share\): .*" + message):
-        cg_av._options(model, given)
-    with pytest.raises(SpecError, match=message):  # lint reads them, before any data is loaded
-        find_kind("av.target_share").touches("reads", model, given)
+def test_bad_settings_are_refused(given, message):
+    with pytest.raises(SpecError, match=message):
+        cg_av.options(load_model(SPEC), given, None)
 
 
 def test_the_settings_are_the_targets_and_a_tolerance_of_a_tenth_of_a_point_when_none_is_given():
-    assert cg_av._options(load_model(SPEC), OPTIONS) == {**OPTIONS, "target": 0.1, "tolerance": 0.001}
+    assert cg_av.options(load_model(SPEC), OPTIONS, None) == {**OPTIONS, "target": 0.1, "tolerance": 0.001}
 
 
 @pytest.mark.slow  # reads the starter's 33 specs

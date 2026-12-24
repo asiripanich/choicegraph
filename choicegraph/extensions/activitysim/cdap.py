@@ -27,17 +27,21 @@ import polars as pl
 
 from choicegraph.extend import Kind, SpecError, never
 
+from . import settings
 from .joint import run_joint
 
-_KEYS = {"workers", "children"}
+_KEYS = ("workers", "children")
 OPTION_COLUMN = "has_joint_tour"  # ActivitySim's households column for the J pick
+
+
+def options(model, given, decl) -> dict:
+    settings.takes(given, _KEYS, "the person types, {workers: [1, 2], children: [6, 7, 8]}", needs=_KEYS)
+    return given
 
 
 def cdap(step, model, compiled):
     where = f"{model.name} (kind activitysim.cdap)"
     opts = step.options
-    if set(opts) != _KEYS:
-        raise SpecError(f"{where}: with: names the person types, {{workers: [1, 2], children: [6, 7, 8]}}")
     sp = model.spec
     if not (sp.order and sp.member_type and sp.max_members):
         raise SpecError(
@@ -99,7 +103,7 @@ def reads(model, options) -> list[str]:
     return [f"{model.choosers}.{c}" for c in (sp.group, sp.member_type, "age")]
 
 
-KIND = Kind(run=cdap, writes=writes, reads=reads, meets=never)
+KIND = Kind(run=cdap, options=options, writes=writes, reads=reads, meets=never)
 
 
 def cdap_rank(group, ptype, age, u, workers, children, max_members: int) -> np.ndarray:

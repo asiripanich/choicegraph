@@ -28,7 +28,7 @@ from typing import Any
 
 from choicegraph.extend import ExtensionStep, SpecError
 
-from . import disaggregate, escorting, external, matrices, summaries, trips, vehicles
+from . import disaggregate, escorting, external, matrices, settings, summaries, trips, vehicles
 from .tables import WRITE_TABLES
 
 Find = Callable[[str], Path | None]
@@ -38,15 +38,10 @@ def _settings(name: str, allowed: tuple[str, ...] = (), needs: tuple[str, ...] =
     """A check of a step's with: that allows `allowed` keys and needs `needs`; `says` says what they are."""
 
     def options(given: dict, find: Find, where: str) -> dict[str, Any]:
-        extra = sorted(set(given) - set(allowed))
-        missing = [k for k in needs if k not in given]
-        if extra or missing:
-            takes = f"with: takes {says}" if allowed else "takes no with:"
-            raise SpecError(
-                f"{where}: activitysim.{name} {takes}"
-                + (f"; unknown: {', '.join(extra)}" if extra else "")
-                + (f"; missing: {', '.join(missing)}" if missing else "")
-            )
+        try:
+            settings.takes(given, allowed, says, needs)
+        except SpecError as exc:
+            raise SpecError(f"{where}: activitysim.{name} {exc}") from None
         return dict(given)
 
     return options

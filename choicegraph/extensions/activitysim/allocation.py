@@ -28,15 +28,27 @@ import polars as pl
 
 from choicegraph.extend import METHOD, ChoiceResult, Kind, SpecError, combine, never
 
+from . import settings
+
 _OPTS = {"levels": None, "prefix": "vehicle_occup", "column": "occup", "keep": ()}
 _OTHER = "non_hh_veh"
 
 
+def options(model, given, decl) -> dict:
+    says = "levels (the occupancy levels to run, e.g. [1, 2, 3.5]), prefix, column and keep"
+    settings.takes(given, _OPTS, says, needs=("levels",))
+    opts = {**_OPTS, **given}
+    levels, keep = opts["levels"], opts["keep"]
+    if not levels or not isinstance(levels, list) or not all(isinstance(n, int | float) for n in levels):
+        raise SpecError(f"with: levels: lists the occupancy levels to run, e.g. [1, 2, 3.5], not {levels!r}")
+    if not isinstance(keep, list | tuple) or not all(isinstance(c, str) for c in keep):
+        raise SpecError(f"with: keep: lists vehicles columns, e.g. [auto_operating_cost], not {keep!r}")
+    return opts
+
+
 def allocation(step, model, compiled):
     where = f"{model.name} (kind activitysim.allocation)"
-    opts = {**_OPTS, **step.options}
-    if set(opts) - set(_OPTS) or not opts["levels"]:
-        raise SpecError(f"{where}: with: takes levels (the occupancy levels to run, e.g. [1, 2, 3.5]), prefix and keep")
+    opts = step.options
     if step.mode != "micro":
         raise SpecError(f"{where}: each tour takes one vehicle per level, so it runs in micro mode only")
     names = list(model.alternative_names)
@@ -48,7 +60,7 @@ def allocation(step, model, compiled):
     if not tours.height:
         return None
     homes, vehicles = _homes(step, model, tours), _vehicles(step, len(cars), opts["keep"])
-    levels = list(opts["levels"])
+    levels = opts["levels"]
     # each chunk of tours is prepared once and bound once for each level, which is set in the column the spec's
     # prepare: block names (as a placeholder, which the level replaces)
     variants = [{opts["column"]: float(level)} for level in levels]
@@ -84,18 +96,17 @@ def _suffix(level) -> str:
 
 def writes(model, options) -> list[str]:
     """The chosen vehicle's type and kept columns for each occupancy level, for lint and the graph."""
-    prefix = options.get("prefix", _OPTS["prefix"])
-    names = [f"{prefix}_{_suffix(level)}" for level in options["levels"]]
-    names += [f"{n}_{c}" for n in names for c in options.get("keep", ())]
+    names = [f"{options['prefix']}_{_suffix(level)}" for level in options["levels"]]
+    names += [f"{n}_{c}" for n in names for c in options["keep"]]
     return [f"{model.choosers}.{n}" for n in names]
 
 
 def reads(model, options) -> list[str]:
-    vehicles = ["household", "vehicle_num", "body_type", "age", "fuel_type", *options.get("keep", ())]
+    vehicles = ["household", "vehicle_num", "body_type", "age", "fuel_type", *options["keep"]]
     return [*(f"vehicles.{c}" for c in vehicles), f"{model.choosers}.person", "persons.household"]
 
 
-KIND = Kind(run=allocation, writes=writes, reads=reads, meets=never)
+KIND = Kind(run=allocation, options=options, writes=writes, reads=reads, meets=never)
 
 
 def _homes(step, model, tours: pl.DataFrame) -> pl.DataFrame:

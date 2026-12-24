@@ -50,7 +50,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import ModuleType
-from typing import TYPE_CHECKING, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar
 
 from .._yaml import SOLVE_KEYS, STEP_KEYS, model_file, read_yaml
 from ..errors import SpecError
@@ -148,6 +148,10 @@ class StepDecl:
         told = {k: v for k, v in self.options.items() if k not in ("description", "chunk_mb")}
         return hashlib.sha256(json.dumps(told, sort_keys=True, default=str).encode()).hexdigest()
 
+    def own_options(self, decl: Declarations) -> dict[str, Any]:
+        """The settings under its with:, as its code is given them (step.options)."""
+        return self.options.get("with") or {}
+
     def constants(self, models: Models) -> dict[str, str]:
         """The constants the step reads, {name: a hash of its value}."""
         return {}
@@ -157,7 +161,7 @@ class StepDecl:
         return frozenset()
 
     # a run in blocks (core.blocks)
-    def meets(self, partitioned: frozenset[str]) -> str:
+    def meets(self, decl: Declarations, partitioned: frozenset[str]) -> str:
         """Why households meet inside the step, so that every one of them has to be there; "" when they do not."""
         return ""
 

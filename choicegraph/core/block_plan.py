@@ -189,7 +189,7 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
     reasons: dict[int, str] = {}
     for k, (pkg, i) in enumerate(order):
         step = pkg.steps[i]
-        why = step.meets(partitioned)
+        why = step.meets(decl, partitioned)
         if why:
             reasons[k] = why
     last = max(reasons, default=-1)

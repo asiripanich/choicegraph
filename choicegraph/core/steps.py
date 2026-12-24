@@ -127,18 +127,28 @@ class ModelStep(StepDecl):
         own = self.of_kind(decl)[0].rows if "kind" in self.options else frozenset()
         return own | (self.contract(decl)[0].rows if "then" in self.options else frozenset())
 
+    def own_options(self, decl: Declarations) -> dict[str, Any]:
+        """Its kind's settings, checked and complete: its with:, and how it finds shadow prices (shadow_pricing)."""
+        if "kind" not in self.options:
+            return super().own_options(decl)
+        name, model = self.options["kind"], self.load()
+        prices = {"shadow_pricing": self.options["shadow_pricing"]} if "shadow_pricing" in self.options else {}
+        try:
+            return find_kind(name).settings(model, {**super().own_options(decl), **prices}, decl)
+        except SpecError as exc:
+            raise SpecError(f"{model.name} (kind {name}): {exc}") from exc
+
     def of_kind(self, decl: Declarations, where: str = "") -> tuple[Contract, list[str]]:
         """What its kind says the step touches besides its spec and its choice, and the problems with the names."""
-        kind, model, settings = find_kind(self.options["kind"]), self.load(), self.options.get("with") or {}
+        kind, model, settings = find_kind(self.options["kind"]), self.load(), self.own_options(decl)
         label = f"{where} {self.label}: kind {self.options['kind']}"
         reads, writes = (kind.touches(side, model, settings) for side in ("reads", "writes"))
         return parse(decl, self.package, label, reads, writes)
 
-    def meets(self, partitioned: frozenset[str]) -> str:
+    def meets(self, decl: Declarations, partitioned: frozenset[str]) -> str:
         model, name = self.load(), self.options.get("kind")
         if name:
-            prices = {"shadow_pricing": self.options["shadow_pricing"]} if "shadow_pricing" in self.options else {}
-            said = find_kind(name).why_meet(model, {**(self.options.get("with") or {}), **prices})
+            said = find_kind(name).why_meet(model, self.own_options(decl))
             if said:
                 return said
         if isinstance(model, EntityChoice) and model.chooser in partitioned:
@@ -172,7 +182,8 @@ class ModelStep(StepDecl):
         try:
             says, problems = self.of_kind(checks.decl, checks.where)
         except SpecError as exc:
-            checks.report(f"{checks.where}: kind {self.options['kind']}: {exc}")
+            kind = f"kind {self.options['kind']}"  # a bad setting's error names it already
+            checks.report(f"{checks.where}: {exc}" if kind in str(exc) else f"{checks.where}: {kind}: {exc}")
             return Contract(checks.where)
         checks.report(*problems)
         return says
@@ -416,6 +427,7 @@ class ModelStep(StepDecl):
         model, compiled = project._compiled(self)
         snap = project.world.snapshot()
         if "kind" in self.options:  # an extension's model kind runs the project's spec
+            self.own_options(project.declarations)  # a bad setting stops the step here, whatever the kind reads
             return find_kind(self.options["kind"]).run(ctx, model, compiled)
         if isinstance(model, ExtensionModel):
             raise SpecError(f"{model.name}: {self.target} is run by a model kind; name one with kind: in the step")

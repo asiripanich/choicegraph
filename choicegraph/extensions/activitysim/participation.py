@@ -32,18 +32,26 @@ import polars as pl
 
 from choicegraph.extend import Kind, SpecError, never, positions
 
+from . import settings
+
 TABLE = "joint_tour_participants"
 MAX_PNUM = 100  # ActivitySim's MAX_PARTICIPANT_PNUM
+
+
+def options(model, given, decl) -> dict:
+    says = "participate (the alternative that means taking part), max_iterations and, if wanted, force"
+    needs = ("participate", "max_iterations")
+    settings.takes(given, (*needs, "force"), says, needs)
+    settings.whole(given, "max_iterations")
+    settings.yes_no(given, "force")
+    if str(given["participate"]) not in map(str, model.alternative_names):
+        raise SpecError(f"participate: {given['participate']!r} is not an alternative of the spec")
+    return {"force": False, **given, "participate": str(given["participate"])}
 
 
 def participation(step, model, compiled):
     where = f"{model.name} (kind activitysim.participation)"
     opts = step.options
-    if set(opts) - {"force"} != {"participate", "max_iterations"}:
-        raise SpecError(
-            f"{where}: with: takes participate (the alternative that means taking part), max_iterations "
-            f"and, if wanted, force"
-        )
     if model.choosers != TABLE:
         raise SpecError(f"{where}: the spec's unit is {TABLE}, the candidates this kind makes")
     if step.mode != "micro":
@@ -55,13 +63,8 @@ def participation(step, model, compiled):
     step.world.link(f"{TABLE}.tour", cand["participant_id"].to_numpy(), cand["tour_id"].to_numpy())
     step.world.link(f"{TABLE}.person", cand["participant_id"].to_numpy(), cand["person_id"].to_numpy())
 
-    labels = [str(a) for a in model.alternative_names]
-    if str(opts["participate"]) not in labels:
-        raise SpecError(f"{where}: participate: {opts['participate']!r} is not an alternative of the spec")
-    yes = labels.index(str(opts["participate"]))
-    redraw = _until_parties_fit(
-        cand, yes, int(opts["max_iterations"]), model.name, where, force=bool(opts.get("force", False))
-    )
+    yes = [str(a) for a in model.alternative_names].index(opts["participate"])
+    redraw = _until_parties_fit(cand, yes, opts["max_iterations"], model.name, where, force=opts["force"])
     result = step.run(
         model,
         compiled,
@@ -83,7 +86,7 @@ def reads(model, options) -> list[str]:
     return [*(f"tours.{c}" for c in tours), *(f"persons.{c}" for c in persons)]
 
 
-KIND = Kind(run=participation, writes=writes, reads=reads, meets=never)
+KIND = Kind(run=participation, options=options, writes=writes, reads=reads, meets=never)
 
 
 def candidates(step) -> pl.DataFrame:

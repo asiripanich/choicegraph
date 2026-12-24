@@ -25,10 +25,11 @@ from typing import Any
 import numpy as np
 import polars as pl
 
-from choicegraph.extend import ChoiceResult, Kind, SpecError, combine, never
-from choicegraph.extend import expr as cexpr
+from choicegraph.extend import ChoiceResult, Kind, SpecError, combine, expr as cexpr, never
 
-_KEYS = {"round", "leg", "next"}
+from . import settings
+
+_KEYS = ("round", "leg", "next")
 
 
 @dataclass
@@ -59,15 +60,22 @@ class Stops:
     starts: pl.DataFrame
 
 
+def options(model, given, decl) -> dict:
+    says = (
+        "round (the column that orders the stops), leg (the columns "
+        "a trip shares with the next one) and next (the next trip's link that starts at the stop)"
+    )
+    settings.takes(given, _KEYS, says, needs=_KEYS)
+    if decl.link(model.choosers, str(given["next"])) is None:
+        raise SpecError(f"{given['next']!r} is not a link of {model.choosers}")
+    leg = given["leg"] if isinstance(given["leg"], list) else [given["leg"]]
+    return {"round": str(given["round"]), "leg": [str(c) for c in leg], "next": str(given["next"])}
+
+
 def plan(step, model, compiled) -> Plan:
-    """Check the step's with: and links; ready the compiled model for stops that find no zone."""
+    """Check the step's links; ready the compiled model for stops that find no zone."""
     where = f"{model.name} (kind activitysim.stops)"
     opts = step.options
-    if set(opts) != _KEYS:
-        raise SpecError(
-            f"{where}: with: takes round (the column that orders the stops), leg (the columns "
-            f"a trip shares with the next one) and next (the next trip's link that starts at the stop)"
-        )
     if step.mode != "micro":
         raise SpecError(f"{where}: each stop starts where the one before ended, so it runs in micro mode only")
     link_name = step.step.options.get("link")
@@ -75,18 +83,16 @@ def plan(step, model, compiled) -> Plan:
         raise SpecError(f"{where}: names no link: for the chosen zone (e.g. destination)")
     decl = step.project.declarations
     chooser = model.choosers
-    out_link, next_link = decl.link(chooser, link_name), decl.link(chooser, str(opts["next"]))
-    for name, link in ((link_name, out_link), (opts["next"], next_link)):
-        if link is None:
-            raise SpecError(f"{where}: {name!r} is not a link of {chooser}")
+    out_link, next_link = decl.link(chooser, link_name), decl.link(chooser, opts["next"])
+    if out_link is None:
+        raise SpecError(f"{where}: {link_name!r} is not a link of {chooser}")
     entity = model.alternatives_from
     if entity not in decl.entities:
         raise SpecError(f"{where}: the spec's alternatives_from must be a table (e.g. zones)")
     compiled.allow_stranded = True  # a stop with no zone available fails
     for sub in compiled.submodels.values():
         sub.allow_stranded = True  # a leg with no mode available: logsum -inf
-    leg = [str(c) for c in (opts["leg"] if isinstance(opts["leg"], list) else [opts["leg"]])]
-    return Plan(where, chooser, decl.entities[chooser].key, out_link, next_link, entity, leg, str(opts["round"]))
+    return Plan(where, chooser, decl.entities[chooser].key, out_link, next_link, entity, opts["leg"], opts["round"])
 
 
 def choose(step, model, compiled, p: Plan, rows: pl.DataFrame, changed: frozenset[str] = frozenset()) -> Stops:
@@ -233,11 +239,10 @@ def writes(model, options) -> list[str]:
 
 
 def reads(model, options) -> list[str]:
-    leg = options["leg"]
-    return [f"{model.choosers}.{c}" for c in (options["round"], *(leg if isinstance(leg, list) else [leg]))]
+    return [f"{model.choosers}.{c}" for c in (options["round"], *options["leg"])]
 
 
-KIND = Kind(run=stops, writes=writes, reads=reads, meets=never)
+KIND = Kind(run=stops, options=options, writes=writes, reads=reads, meets=never)
 
 
 def _subset(res: ChoiceResult, keep: np.ndarray) -> ChoiceResult:

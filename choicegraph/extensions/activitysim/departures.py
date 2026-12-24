@@ -36,17 +36,23 @@ import polars as pl
 
 from choicegraph.extend import ChoiceResult, Kind, SpecError, never, positions
 
+from . import settings
+
 _OPTS = {"first_hour": 5, "max_iterations": 1, "relative": False}
+
+
+def options(model, given, decl) -> dict:
+    says = "first_hour (the hour of the table's first column), max_iterations and relative"
+    settings.takes(given, _OPTS, says)
+    settings.whole(given, "first_hour")
+    settings.whole(given, "max_iterations", 1)
+    settings.yes_no(given, "relative")
+    return {**_OPTS, **given}
 
 
 def departures(step, model, compiled):
     where = f"{model.name} (kind activitysim.departures)"
-    opts = {**_OPTS, **step.options}
-    unknown = sorted(set(opts) - set(_OPTS))
-    if unknown:
-        raise SpecError(
-            f"{where}: with: takes first_hour (the hour of the table's first column), max_iterations and relative"
-        )
+    opts = step.options
     if step.mode != "micro":
         raise SpecError(f"{where}: each trip leaves after the one before, so it runs in micro mode only")
     if model.prepare is None or model.prepare.lookup is None:
@@ -54,7 +60,7 @@ def departures(step, model, compiled):
     trips = legs(step)
     if not trips.height:
         return None
-    hours = int(opts["first_hour"]) + np.arange(len(model.alternative_names))
+    hours = opts["first_hour"] + np.arange(len(model.alternative_names))
     if opts["relative"]:
         depart = relative(step, model, trips, hours, where)
         return _result(model, trips, depart)
@@ -77,7 +83,7 @@ def departures(step, model, compiled):
     rows = np.full(trips.height, -1)  # each trip's row of P, -1 for the trips that do not draw
     rows[positions(trips["trip_id"].to_numpy(), ids)] = np.arange(len(ids))
 
-    depart = schedule(trips, P, rows, hours, int(opts["max_iterations"]), step.project.streams, model.name)
+    depart = schedule(trips, P, rows, hours, opts["max_iterations"], step.project.streams, model.name)
     return _result(model, trips, depart)
 
 
@@ -156,7 +162,7 @@ def reads(model, options) -> list[str]:
     return [*(f"tours.{c}" for c in tours), *(f"trips.{c}" for c in trips)]
 
 
-KIND = Kind(run=departures, reads=reads, meets=never)
+KIND = Kind(run=departures, options=options, reads=reads, meets=never)
 
 
 def legs(step) -> pl.DataFrame:

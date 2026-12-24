@@ -38,6 +38,8 @@ import polars as pl
 from choicegraph.extend import ChoiceResult, Kind, SpecError, extension_model, positions
 from choicegraph.extensions.activitysim.location import merge_results
 
+from . import settings
+
 LOT_MODEL = "activitysim.park_and_ride_lot_choice"
 _PNR = {
     "modes": None,
@@ -50,26 +52,35 @@ _PNR = {
 }
 
 
+def options(model, given, decl) -> dict:
+    settings.takes(given, ("pnr",), "pnr: (park and ride lot capacity) only")
+    if "pnr" not in given:
+        return {}
+    lots = given["pnr"] or {}
+    unknown = sorted(set(lots) - set(_PNR))
+    pnr = {**_PNR, **lots}
+    if unknown or not (pnr["modes"] and pnr["spaces"] and pnr["full"]):
+        raise SpecError(
+            "pnr: needs modes, spaces and full, and takes max_iterations, tolerance, "
+            "resample and sample_rate" + (f"; unknown: {unknown}" if unknown else "")
+        )
+    if pnr["resample"] not in ("latest", "random"):
+        raise SpecError(f"pnr.resample is latest or random, not {pnr['resample']!r}")
+    for name in ("max_iterations", "tolerance", *(["sample_rate"] if pnr["sample_rate"] is not None else [])):
+        if isinstance(pnr[name], bool) or not isinstance(pnr[name], int | float):
+            raise SpecError(f"pnr.{name} is a number, not {pnr[name]!r}")
+    return {"pnr": pnr}
+
+
 def mode(step, model, compiled):
     where = f"{model.name} (kind activitysim.mode)"
     opts = step.options
-    if set(opts) - {"pnr"}:
-        raise SpecError(f"{where}: with: takes pnr: (park and ride lot capacity) only")
     prepared = step.prepare(model)
     if "pnr" not in opts:
         return prepared.run(compiled)
-    pnr = {**_PNR, **(opts["pnr"] or {})}
-    unknown = sorted(set(pnr) - set(_PNR))
-    if unknown or not (pnr["modes"] and pnr["spaces"] and pnr["full"]):
-        raise SpecError(
-            f"{where}: pnr: needs modes, spaces and full, and takes max_iterations, tolerance, "
-            f"resample and sample_rate" + (f"; unknown: {unknown}" if unknown else "")
-        )
-    if pnr["resample"] not in ("latest", "random"):
-        raise SpecError(f"{where}: pnr.resample is latest or random, not {pnr['resample']!r}")
     if step.mode != "micro":
         raise SpecError(f"{where}: lot capacity counts each tour at one lot, so it runs in micro mode only")
-    return _Capacity(step, model, compiled, prepared, pnr, where).run()
+    return _Capacity(step, model, compiled, prepared, opts["pnr"], where).run()
 
 
 def writes(model, options) -> list[str]:
@@ -101,7 +112,7 @@ def meets(model, options: dict) -> str | None:
     return "park and ride lot capacity" if "pnr" in options else None
 
 
-KIND = Kind(run=mode, writes=writes, reads=reads, plain=True, call_inputs=call_inputs, meets=meets)
+KIND = Kind(run=mode, options=options, writes=writes, reads=reads, plain=True, call_inputs=call_inputs, meets=meets)
 
 
 class _Capacity:
