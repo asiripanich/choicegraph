@@ -15,6 +15,7 @@ from choicegraph.core.steps import step_context
 from choicegraph.core.packages.decl import DEFAULT_CHUNK_MB
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import SpecError
+from projects import write_project
 
 CITY = Path(__file__).resolve().parent / "data" / "city"
 ZONE = "alternatives_from: zones\nalternatives: [zone]\nutilities: [log(dest.jobs)]\ncoefficients: coef.csv\n"
@@ -22,35 +23,27 @@ ZONE = "alternatives_from: zones\nalternatives: [zone]\nutilities: [log(dest.job
 
 def _project(tmp_path, chunk=None, step_chunk=None):
     """A sampled destination model then a plain mode choice, on 2,000 persons."""
-    pkg = tmp_path / "packages" / "travel"
-    (pkg / "models").mkdir(parents=True, exist_ok=True)
-    head = "data: data.py:build\nrun: [travel]\nsave: {reasons: all}\n"
-    (tmp_path / "project.yaml").write_text(head)
-    (tmp_path / "local.yaml").write_text("" if chunk is None else f"chunk_mb: {chunk}\n")
-    (tmp_path / "data.py").write_text(
+    data = (
         "import polars as pl\n\ndef build(world, **_):\n"
         "    world.add('zones', pl.DataFrame({'zone_id': [1, 2, 3, 4, 5], 'jobs': [1.0, 2.0, 3.0, 4.0, 5.0]}))\n"
         "    world.add('persons', pl.DataFrame({'person_id': list(range(1, 2001)), "
         "'age': [20 + i % 50 for i in range(2000)]}))\n"
     )
-    (pkg / "entities.yaml").write_text(
+    entities = (
         "entities:\n  zones: {key: zone_id, attrs: [jobs]}\n"
         "  persons: {key: person_id, attrs: [age], links: {work_zone: {to: zones}}}\n"
     )
-    (pkg / "models" / "place.yaml").write_text(
-        "model: place\nunit: persons\nsample: {size: 3, spec: place_sample.yaml}\n" + ZONE
-    )
-    (pkg / "models" / "place_sample.yaml").write_text("model: place_sample\nunit: persons\n" + ZONE)
-    (pkg / "models" / "mode.yaml").write_text(
-        "model: mode\nunit: persons\nalternatives: [walk, car]\n"
-        "attributes: {walk: {walks: 1}}\nutilities: [walks * p.b_age * chooser.age]\ncoefficients: coef.csv\n"
-    )
-    (pkg / "models" / "coef.csv").write_text("name,value\nb_age,-0.02\n")
-    own = "" if step_chunk is None else f"\n    chunk_mb: {step_chunk}"
-    (pkg / "package.yaml").write_text(
-        "package: travel\nsteps:\n  - model: models/place.yaml\n    link: work_zone" + own + "\n"
-        "  - model: models/mode.yaml\n"
-    )
+    own = "" if step_chunk is None else f"    chunk_mb: {step_chunk}\n"
+    steps = f"  - model: models/place.yaml\n    link: work_zone\n{own}  - model: models/mode.yaml\n"
+    models = {
+        "place.yaml": "model: place\nunit: persons\nsample: {size: 3, spec: place_sample.yaml}\n" + ZONE,
+        "place_sample.yaml": "model: place_sample\nunit: persons\n" + ZONE,
+        "mode.yaml": "model: mode\nunit: persons\nalternatives: [walk, car]\n"
+        "attributes: {walk: {walks: 1}}\nutilities: [walks * p.b_age * chooser.age]\ncoefficients: coef.csv\n",
+        "coef.csv": "name,value\nb_age,-0.02\n",
+    }
+    write_project(tmp_path, data, entities, steps, models, project="save: {reasons: all}\n")
+    (tmp_path / "local.yaml").write_text("" if chunk is None else f"chunk_mb: {chunk}\n")
     return tmp_path
 
 

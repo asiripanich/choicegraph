@@ -10,6 +10,7 @@ from choicegraph.cli import main as cli
 from choicegraph.core.world.checks import column_problems
 from choicegraph.core.packages.columns import ColumnDecl, parse_attrs, parse_checks
 from choicegraph.core.lint.graph import describe
+from projects import write_project
 
 ENTITIES = """
 entities:
@@ -41,22 +42,15 @@ PEOPLE = {
 
 
 def project(tmp_path, households=(), persons=(), homes=(1, 1, 2), entities=ENTITIES):
-    pkg = tmp_path / "packages" / "p"
-    pkg.mkdir(parents=True, exist_ok=True)
-    (tmp_path / "project.yaml").write_text("run: [p]\ndata: data.py:build\n")
-    (pkg / "package.yaml").write_text("package: p\n")
-    (pkg / "entities.yaml").write_text(entities)
     hh, people = {**HH, **dict(households)}, {**PEOPLE, **dict(persons)}
-    (tmp_path / "data.py").write_text(
-        f"""import polars as pl
+    data = f"""import polars as pl
 
 def build(world, **_):
     world.add("households", pl.DataFrame({hh!r}, strict=False))
     world.add("persons", pl.DataFrame({people!r}, strict=False))
     world.link("persons.household", {people["person_id"]!r}, {list(homes)!r})
 """
-    )
-    return tmp_path
+    return write_project(tmp_path, data, entities, package="p")
 
 
 def report(tmp_path, **kw):

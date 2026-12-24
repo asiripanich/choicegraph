@@ -20,7 +20,7 @@ sys.path[:0] = [str(HERE.parent), str(HERE.parent / "examples"), str(HERE)]
 import choicegraph  # noqa: E402
 from choicegraph.kernels import utility_plan  # noqa: E402
 from choicegraph import SpecError, engine
-from choicegraph.kernels import utility_numba
+from choicegraph.kernels import runtime, utility_numba
 from choicegraph.engine import compile_model
 from choicegraph.rng import RandomStreams
 from choicegraph.shadow import ShadowPrices
@@ -29,7 +29,6 @@ from choicegraph.engine import SAMPLE_KEY, BoundModel  # noqa: E402
 from choicegraph.evaluator import Evaluator  # noqa: E402
 from choicegraph.kernels.report import KernelRefused, collecting  # noqa: E402
 from choicegraph.kernels.plan import NotPlanned  # noqa: E402
-from choicegraph.kernels import runtime
 from choicegraph import zonesample  # noqa: E402
 from choicegraph.kernels.utility_numba import source  # noqa: E402
 from choicegraph.kernels.utility_plan import plan_utilities, utility_inputs  # noqa: E402
@@ -38,6 +37,7 @@ from test_timetable import tdd_alts  # noqa: E402
 from test_zone_sampling import PLACE, _dest, _mode, _sampler  # noqa: E402
 from choicegraph.data import DataContext  # noqa: E402
 from choicegraph.timetable import Timetable  # noqa: E402
+from projects import write_project
 
 
 @pytest.fixture(autouse=True)
@@ -325,25 +325,23 @@ def test_a_sampled_destination_model_draws_the_same_sample_and_makes_the_same_ch
 
 def _project(tmp_path):
     """A project with one destination model drawing its sample, over 4,000 persons."""
-    pkg = tmp_path / "packages" / "travel"
-    (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("data: data.py:build\nrun: [travel]\n")
-    (tmp_path / "data.py").write_text(
+    data = (
         "import polars as pl\n\ndef build(world, **_):\n"
         "    world.add('zones', pl.DataFrame({'zone_id': [1, 2, 3, 4, 5], 'jobs': [1.0, 2.0, 3.0, 4.0, 5.0]}))\n"
         "    world.add('persons', pl.DataFrame({'person_id': list(range(1, 4001))}))\n"
     )
-    (pkg / "entities.yaml").write_text(
+    entities = (
         "entities:\n  zones: {key: zone_id, attrs: [jobs]}\n"
         "  persons: {key: person_id, attrs: [], links: {work_zone: {to: zones}}}\n"
     )
     zone = "alternatives_from: zones\nalternatives: [zone]\nutilities: [log(dest.jobs)]\ncoefficients: coef.csv\n"
-    (pkg / "models" / "place.yaml").write_text(
-        "model: place\nunit: persons\nsample: {size: 2, spec: place_sample.yaml}\n" + zone
-    )
-    (pkg / "models" / "place_sample.yaml").write_text("model: place_sample\nunit: persons\n" + zone)
-    (pkg / "models" / "coef.csv").write_text("name,value\n")
-    (pkg / "package.yaml").write_text("package: travel\nsteps:\n  - model: models/place.yaml\n    link: work_zone\n")
+    models = {
+        "place.yaml": "model: place\nunit: persons\nsample: {size: 2, spec: place_sample.yaml}\n" + zone,
+        "place_sample.yaml": "model: place_sample\nunit: persons\n" + zone,
+        "coef.csv": "name,value\n",
+    }
+    steps = "  - model: models/place.yaml\n    link: work_zone\n"
+    write_project(tmp_path, data, entities, steps, models)
 
 
 def test_a_chunk_with_a_kept_chooser_is_computed_with_terms_and_the_choices_do_not_change(tmp_path, plain, monkeypatch):

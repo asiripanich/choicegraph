@@ -3,6 +3,7 @@
 import polars as pl
 
 import choicegraph
+from projects import write_project
 
 ENTITIES = """
 entities:
@@ -30,15 +31,8 @@ def build(world, **_):
 
 
 def make(tmp_path, step):
-    pkg = tmp_path / "packages" / "travel"
-    (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("data: data.py:build\nrun: [travel]\n")
-    (tmp_path / "data.py").write_text(DATA)
-    (pkg / "entities.yaml").write_text(ENTITIES)
-    (pkg / "models" / "work_place.yaml").write_text(MODEL)
-    (pkg / "models" / "coef.csv").write_text("name,value\nb_jobs,1.0\n")
-    (pkg / "package.yaml").write_text(f"package: travel\nsteps:\n  - model: models/work_place.yaml\n{step}")
-    return tmp_path
+    models = {"work_place.yaml": MODEL, "coef.csv": "name,value\nb_jobs,1.0\n"}
+    return write_project(tmp_path, DATA, ENTITIES, f"  - model: models/work_place.yaml\n{step}", models)
 
 
 def test_link_moves_each_chooser_to_the_chosen_zone(tmp_path):

@@ -11,6 +11,7 @@ from choicegraph.core.steps.package_files import load_package
 from choicegraph.core.choices.rounds import Chain
 from choicegraph.core.world.store import World
 from choicegraph.narrow import label_type, narrow, wide_numpy, widen
+from projects import write_project
 
 
 # ===================================================================== narrow
@@ -170,15 +171,8 @@ def build(world, **_):
 
 
 def test_a_spec_term_a_derived_formula_a_prepare_formula_and_a_python_step_compute_in_64_bits(tmp_path):
-    pkg = tmp_path / "packages" / "travel"
-    (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("data: data.py:build\nrun: [travel]\n")
-    (tmp_path / "data.py").write_text(DATA)
-    (pkg / "entities.yaml").write_text(ENTITIES)
-    (pkg / "steps.py").write_text(STEPS)
-    (pkg / "package.yaml").write_text("package: travel\nsteps:\n  - model: models/go.yaml\n    as: going\n")
-    (pkg / "models" / "go.yaml").write_text(MODEL)
-    (pkg / "models" / "coef.csv").write_text("name,index,value,note\n")
+    models = {"go.yaml": MODEL, "coef.csv": "name,index,value,note\n"}
+    write_project(tmp_path, DATA, ENTITIES, "  - model: models/go.yaml\n    as: going\n", models, code=STEPS)
     cg = choicegraph.open(tmp_path)
     assert cg.world._rows["persons"]["age"].dtype == pl.Int8
     cg.simulate()

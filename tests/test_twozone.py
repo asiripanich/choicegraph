@@ -10,17 +10,16 @@ import pytest
 import choicegraph
 import choicegraph.kernels.gather
 from choicegraph import SkimStore
-from choicegraph.data import DataContext
+from choicegraph.data import PARALLEL_GATHER_MIN, DataContext, PeriodGroups
 from choicegraph.engine import compile_model
-from choicegraph.skimstore import SkimStoreWriter
+from choicegraph.skimstore import SkimStoreWriter, store_digest, sync_store
 from choicegraph.spec import parse_spec
 from choicegraph.core.world.catalog import build_catalog, parse_catalog
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.tables.matrices import sum_trips
 from choicegraph.errors import DataError
-from choicegraph.data import PARALLEL_GATHER_MIN, PeriodGroups
-from choicegraph.skimstore import store_digest, sync_store
 from choicegraph.twozone import SmallZones, SmallZonesWriter, TwoZoneSkims, write_two_zone_store
+from projects import write_project
 
 LARGE = np.array([70, 10, 40, 20])
 SMALL = np.array([301, 105, 222, 110, 190, 404, 250, 333, 127, 180, 290, 111])
@@ -248,34 +247,30 @@ def test_trips_between_small_zones_are_summed_between_the_large_ones(two):
 def test_a_project_reads_writes_and_lints_two_zone_levels(folders, tmp_path):
     """small_zones: in project.yaml, through a model step and a step that writes skims."""
     large, small = folders
-    pkg = tmp_path / "packages" / "travel"
-    (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text(
-        f"data: data.py:build\nrun: [travel]\nskims: {{store: '{large}', small_zones: '{small}'}}\n"
-    )
-    (tmp_path / "data.py").write_text(
+    data = (
         "import polars as pl\n\ndef build(world, **_):\n"
         f"    zones = {SMALL.tolist()}\n"
         "    world.add('zones', pl.DataFrame({'zone_id': zones}))\n"
         "    world.add('persons', pl.DataFrame({'person_id': range(300), 'home': [zones[i % 12] for i in range(300)]}))\n"
     )
-    (pkg / "entities.yaml").write_text(
+    entities = (
         "entities:\n  zones: {key: zone_id, attrs: []}\n"
         "  persons: {key: person_id, attrs: [home], links: {work_zone: {to: zones}}}\n"
     )
-    (pkg / "steps.py").write_text(
+    code = (
         "import numpy as np\n\ndef assign(step):\n    with step.write_skims() as w:\n"
         "        w.add('TIME', 'AM', np.full((4, 4), 7.0))\n"
     )
-    (pkg / "models" / "place.yaml").write_text(
+    place = (
         "model: place\nunit: persons\nod: {orig: chooser.home, period: AM}\nalternatives_from: zones\n"
         "alternatives: [zone]\nutilities: [p.b * od.TIME, p.b * od.BIKE]\ncoefficients: coef.csv\n"
     )
-    (pkg / "models" / "coef.csv").write_text("name,value\nb,-0.1\n")
-    (pkg / "package.yaml").write_text(
-        "package: travel\nsteps:\n  - {python: steps.assign, reads: [], writes: [skims.TIME]}\n"
-        "  - {model: models/place.yaml, link: work_zone}\n"
+    steps = (
+        "  - {python: steps.assign, reads: [], writes: [skims.TIME]}\n  - {model: models/place.yaml, link: work_zone}\n"
     )
+    skims = f"skims: {{store: '{large}', small_zones: '{small}'}}\n"
+    models = {"place.yaml": place, "coef.csv": "name,value\nb,-0.1\n"}
+    write_project(tmp_path, data, entities, steps, models, code=code, project=skims)
     assert not describe(tmp_path).problems
     cg = choicegraph.open(tmp_path, run_dir=tmp_path / "run")
     cg.run_package("travel")

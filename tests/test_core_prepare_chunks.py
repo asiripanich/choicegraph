@@ -10,6 +10,7 @@ import pytest
 import choicegraph
 from citydata import chunk_counts
 from choicegraph.core.packages import extensions
+from projects import write_project
 
 ENTITIES = """
 entities:
@@ -108,21 +109,16 @@ KINDS = {n: Kind(run=f, meets=never) for n, f in (("keeping", keeping), ("bindin
 
 
 def make(tmp_path, chunk=None, kind=None):
-    pkg = tmp_path / "packages" / "travel"
-    (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("data: data.py:build\nrun: [travel]\n")
-    (tmp_path / "local.yaml").write_text("" if chunk is None else f"chunk_mb: {chunk}\n")
-    (tmp_path / "data.py").write_text(DATA)
-    (pkg / "entities.yaml").write_text(ENTITIES)
-    (pkg / "steps.py").write_text(STEPS)
     go = "  - model: models/go.yaml\n    as: going\n" + ("" if kind is None else f"    kind: prep.{kind}\n")
-    (pkg / "package.yaml").write_text(
-        "package: travel\nsteps:\n" + go + "  - model: models/purpose.yaml\n    as: purpose\n"
-    )
-    (pkg / "models" / "go.yaml").write_text(GO)
-    (pkg / "models" / "purpose.yaml").write_text(PURPOSE)
-    (pkg / "models" / "coef.csv").write_text("name,index,value,note\nbig,*,2,\nsmall,*,-0.05,\n")
-    (pkg / "models" / "purpose.csv").write_text("adult,age_from,age_to,work,shop\nTrue,18,40,3,1\nTrue,41,120,1,3\n")
+    models = {
+        "go.yaml": GO,
+        "purpose.yaml": PURPOSE,
+        "coef.csv": "name,index,value,note\nbig,*,2,\nsmall,*,-0.05,\n",
+        "purpose.csv": "adult,age_from,age_to,work,shop\nTrue,18,40,3,1\nTrue,41,120,1,3\n",
+    }
+    steps = go + "  - model: models/purpose.yaml\n    as: purpose\n"
+    write_project(tmp_path, DATA, ENTITIES, steps, models, code=STEPS)
+    (tmp_path / "local.yaml").write_text("" if chunk is None else f"chunk_mb: {chunk}\n")
     return tmp_path
 
 
@@ -209,12 +205,7 @@ def build(world, **_):
     "ids", ["[7, 9, 12, 5], [10, 4, 30, 7, 5]", "[7, 900_000_000, 12, 55], [10, 4_000_000_000, 30, 77, 5]"]
 )  # near each other: read off an array; far apart: found by a search
 def test_link_paths_of_a_chunk_of_rows_in_their_own_order(tmp_path, ids):
-    pkg = tmp_path / "packages" / "travel"
-    pkg.mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("run: [travel]\ndata: data.py:build\n")
-    (tmp_path / "data.py").write_text(PATHS_DATA.format(ids=ids))
-    (pkg / "entities.yaml").write_text(PATHS_ENTITIES)
-    (pkg / "package.yaml").write_text("package: travel\nsteps: []\n")
+    write_project(tmp_path, PATHS_DATA.format(ids=ids), PATHS_ENTITIES)
     snap = choicegraph.open(tmp_path).world.snapshot()
     df = snap.columns("tours", {"stops"}).sort("tour_id", descending=True).slice(1, 6)  # tours 7 to 2
     want = {

@@ -6,6 +6,7 @@ import polars as pl
 
 import choicegraph
 from citydata import chunk_counts
+from projects import write_project
 
 ENTITIES = """
 entities:
@@ -51,15 +52,9 @@ def build(world, **_):
 
 
 def make(tmp_path, chunk=None):
-    pkg = tmp_path / "packages" / "travel"
-    (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("data: data.py:build\nrun: [travel]\n")
+    models = {"go.yaml": GO, "coef.csv": "name,index,value,note\n"}
+    write_project(tmp_path, DATA, ENTITIES, "  - model: models/go.yaml\n    as: going\n", models)
     (tmp_path / "local.yaml").write_text("" if chunk is None else f"chunk_mb: {chunk}\n")
-    (tmp_path / "data.py").write_text(DATA)
-    (pkg / "entities.yaml").write_text(ENTITIES)
-    (pkg / "package.yaml").write_text("package: travel\nsteps:\n  - model: models/go.yaml\n    as: going\n")
-    (pkg / "models" / "go.yaml").write_text(GO)
-    (pkg / "models" / "coef.csv").write_text("name,index,value,note\n")
     return tmp_path
 
 

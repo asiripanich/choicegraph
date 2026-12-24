@@ -7,13 +7,13 @@ import pytest
 
 
 from choicegraph import SpecError, zonesample
-from choicegraph.engine import compile_model
+from choicegraph.engine import SAMPLE_KEY, compile_model
 from choicegraph.spec import parse_spec
 from choicegraph.errors import DataError
-from choicegraph.engine import SAMPLE_KEY
 from choicegraph.rng import RandomStreams
 from choicegraph.spec_files import load_sample_spec, load_spec
 from toy_data import build_context
+from projects import write_project
 
 OD = {"orig": "chooser.home_zone", "period": "chooser.period"}
 PLACE = ["log(dest.jobs)", "p.b_dist * od.dist"]
@@ -216,25 +216,23 @@ def test_a_project_step_draws_its_sample(tmp_path, monkeypatch):
     import choicegraph
     from choicegraph.core.lint.graph import describe
 
-    pkg = tmp_path / "packages" / "travel"
-    (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("data: data.py:build\nrun: [travel]\nmethod: monte_carlo\n")
-    (tmp_path / "data.py").write_text(
+    data = (
         "import polars as pl\n\ndef build(world, **_):\n"
         "    world.add('zones', pl.DataFrame({'zone_id': [1, 2, 3, 4, 5], 'jobs': [1.0, 2.0, 3.0, 4.0, 5.0]}))\n"
         "    world.add('persons', pl.DataFrame({'person_id': list(range(1, 4001))}))\n"
     )
-    (pkg / "entities.yaml").write_text(
+    entities = (
         "entities:\n  zones: {key: zone_id, attrs: [jobs]}\n"
         "  persons: {key: person_id, attrs: [], links: {work_zone: {to: zones}}}\n"
     )
     zone = "alternatives_from: zones\nalternatives: [zone]\nutilities: [log(dest.jobs)]\ncoefficients: coef.csv\n"
-    (pkg / "models" / "place.yaml").write_text(
-        "model: place\nunit: persons\nsample: {size: 2, spec: place_sample.yaml}\n" + zone
-    )
-    (pkg / "models" / "place_sample.yaml").write_text("model: place_sample\nunit: persons\n" + zone)
-    (pkg / "models" / "coef.csv").write_text("name,value\n")
-    (pkg / "package.yaml").write_text("package: travel\nsteps:\n  - model: models/place.yaml\n    link: work_zone\n")
+    models = {
+        "place.yaml": "model: place\nunit: persons\nsample: {size: 2, spec: place_sample.yaml}\n" + zone,
+        "place_sample.yaml": "model: place_sample\nunit: persons\n" + zone,
+        "coef.csv": "name,value\n",
+    }
+    steps = "  - model: models/place.yaml\n    link: work_zone\n"
+    write_project(tmp_path, data, entities, steps, models, project="method: monte_carlo\n")
     g = describe(tmp_path)
     assert not g.problems
     assert any("draws 2 zones from place_sample" in line for n in g.nodes.values() for line in n.detail)

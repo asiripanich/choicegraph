@@ -13,61 +13,10 @@ sys.path[:0] = [str(ROOT)]
 
 
 from choicegraph import DataError, SpecError
-from choicegraph.data import DataContext
-from choicegraph.engine import compile_model
 from choicegraph.rng import RandomStreams
-from choicegraph.spec import parse_spec
 from choicegraph.extensions.activitysim.joint import compile_joint
 from choicegraph.extensions.activitysim.joint_spec import parse_joint_spec
-
-
-def coefs(**kv):
-    return pl.DataFrame({"name": list(kv), "index": [""] * len(kv), "value": [float(v) for v in kv.values()]})
-
-
-MEMBERS = pl.DataFrame(
-    {
-        "person_id": [1, 2, 3, 4, 5, 6, 7, 8, 9],
-        "household_id": [10, 10, 20, 20, 20, 30, 30, 30, 30],
-        "rank": [1, 2, 1, 2, 3, 1, 2, 3, 4],
-        "ptype": [1, 2, 1, 1, 3, 1, 2, 3, 3],
-        "x": [0.5, -0.2, 0.1, 0.3, -0.4, 0.0, 0.2, 0.7, -0.1],
-        "adult": [True, True, True, True, False, True, True, False, False],
-    }
-)
-
-
-def member_model(alts=("M", "N", "H")):
-    terms = {"M": "p.b_m * chooser.x", "N": "p.asc_n"}  # the others have utility 0
-    spec = parse_spec(
-        {
-            "model": "mem",
-            "unit": "persons",
-            "alternatives": list(alts),
-            "attributes": {a: {f"is_{a.lower()}": 1} for a in terms if a in alts},
-            "utilities": [f"is_{a.lower()} * {terms[a]}" for a in terms if a in alts] or [0],
-        }
-    )
-    return compile_model(spec, coefficients=coefs(b_m=1.5, asc_n=-0.3))
-
-
-def ctx(df=MEMBERS):
-    return DataContext(tables={"persons": df}, ids={"persons": "person_id"}, relations={})
-
-
-def joint(**extra):
-    raw = {
-        "model": "j",
-        "type": "activitysim.joint",
-        "group": "household_id",
-        "member": "person_id",
-        "order": "rank",
-        "member_type": "ptype",
-        "member_alternatives": ["M", "N", "H"],
-        "member_model": "mem",
-        **extra,
-    }
-    return parse_joint_spec(raw)
+from joint_project import MEMBERS, coefs, ctx, joint, member_model
 
 
 def test_alternatives_are_member_combinations_and_member_terms_add_up():

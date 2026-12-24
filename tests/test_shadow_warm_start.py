@@ -11,8 +11,7 @@ from choicegraph.cli import main
 from choicegraph.core.choices.shadow_targets import ShadowTargets
 from choicegraph.shadow import same_targets
 
-from test_core_shadow_expected import core
-from test_ext_activitysim_shadow import make
+from shadow_project import core, make
 
 QUIET = ["-q", "--no-compile"]
 

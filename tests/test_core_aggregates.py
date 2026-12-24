@@ -5,6 +5,7 @@ import pytest
 import choicegraph
 from choicegraph.core.lint.graph import describe
 from choicegraph.errors import SpecError
+from projects import write_project
 
 ENTITIES = """
 entities:
@@ -45,13 +46,7 @@ def build(world, **_):
 
 
 def make(tmp_path, entities=ENTITIES):
-    pkg = tmp_path / "packages" / "travel"
-    pkg.mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("run: [travel]\ndata: data.py:build\n")
-    (tmp_path / "data.py").write_text(DATA)
-    (pkg / "entities.yaml").write_text(entities)
-    (pkg / "package.yaml").write_text("package: travel\nsteps: []\n")
-    return tmp_path
+    return write_project(tmp_path, DATA, entities)
 
 
 def test_aggregates_over_back_and_many_links(tmp_path):
@@ -161,10 +156,7 @@ def test_float_sum_and_mean_do_not_depend_on_row_order(tmp_path):
     ids = list(range(1, len(ages) + 1))
     answers = []
     for order in (ids, ids[::-1], [3, 1, 8, 5, 2, 7, 4, 6]):
-        root = tmp_path / f"order{len(answers)}"
-        (root / "packages" / "travel").mkdir(parents=True)
-        (root / "project.yaml").write_text("run: [travel]\ndata: data.py:build\n")
-        (root / "data.py").write_text(
+        data = (
             "import polars as pl\n"
             "def build(world, **_):\n"
             '    world.add("households", pl.DataFrame({"hh_id": [1]}))\n'
@@ -172,13 +164,13 @@ def test_float_sum_and_mean_do_not_depend_on_row_order(tmp_path):
             '    world.add("persons", pl.DataFrame({"person_id": ids, "age": [ages[i] for i in ids]}))\n'
             '    world.link("persons.household", ids, [1] * len(ids))\n'
         )
-        (root / "packages" / "travel" / "entities.yaml").write_text(
+        entities = (
             "entities:\n  households:\n    key: hh_id\n    attrs: []\n"
             "    derived: {total: 'sum(members, age)', avg: 'mean(members, age)'}\n"
             "  persons:\n    key: person_id\n    attrs: [age]\n"
             "    links: {household: {to: households, back: members}}\n"
         )
-        (root / "packages" / "travel" / "package.yaml").write_text("package: travel\nsteps: []\n")
+        root = write_project(tmp_path / f"order{len(answers)}", data, entities)
         hh = choicegraph.open(root).world.snapshot().table("households")
         answers.append((hh["total"][0], hh["avg"][0]))
     assert answers[0] == answers[1] == answers[2]

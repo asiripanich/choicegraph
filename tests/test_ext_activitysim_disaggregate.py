@@ -10,6 +10,7 @@ import choicegraph
 from choicegraph.core.lint.graph import describe
 from choicegraph.errors import SpecError
 from choicegraph.extensions.activitysim import disaggregate
+from projects import write_project
 
 DIST = np.array([[1.0, 2.0, 4.0], [2.0, 1.0, 3.0], [4.0, 3.0, 1.0]])
 ZONES = [11, 12, 13]
@@ -97,7 +98,7 @@ TEMPLATES = {
     "tours": "tour_id,person,tour_type\n1,1,shopping\n2,3,shopping\n3,4,other\n",
 }
 
-STEP = """
+STEP = """\
   - use: activitysim.disaggregate_accessibility
     with:
       templates: {{households: models/hh.csv, persons: models/per.csv, tours: models/tours.csv}}
@@ -116,20 +117,17 @@ STEP = """
 
 
 def make(tmp_path, size=0, pop=(1, 1, 1), step=STEP, templates=TEMPLATES):
-    pkg = tmp_path / "packages" / "activitysim"
-    (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("data: data.py:build\nrun: [activitysim]\n")
-    (tmp_path / "data.py").write_text(
-        DATA.format(dist=DIST.tolist(), jobs=JOBS.tolist(), shops=SHOPS.tolist(), pop=list(pop))
-    )
-    (pkg / "entities.yaml").write_text(ENTITIES)
-    for name, text in {"work_place": WORK, "work_sample": WORK_SAMPLE, "shop_place": SHOP}.items():
-        (pkg / "models" / f"{name}.yaml").write_text(text)
-    (pkg / "models" / "coef.csv").write_text("name,value\nb_dist,-0.5\nb_inc,0.2\n")
-    for name, file in {"households": "hh", "persons": "per", "tours": "tours"}.items():
-        (pkg / "models" / f"{file}.csv").write_text(templates[name])
-    (pkg / "package.yaml").write_text("package: activitysim\nsteps:" + step.format(size=size))
-    return tmp_path
+    data = DATA.format(dist=DIST.tolist(), jobs=JOBS.tolist(), shops=SHOPS.tolist(), pop=list(pop))
+    models = {
+        "work_place.yaml": WORK,
+        "work_sample.yaml": WORK_SAMPLE,
+        "shop_place.yaml": SHOP,
+        "coef.csv": "name,value\nb_dist,-0.5\nb_inc,0.2\n",
+        "hh.csv": templates["households"],
+        "per.csv": templates["persons"],
+        "tours.csv": templates["tours"],
+    }
+    return write_project(tmp_path, data, ENTITIES, step.format(size=size), models, package="activitysim")
 
 
 def logsum(utility) -> np.ndarray:

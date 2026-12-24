@@ -4,6 +4,7 @@ person and one tour each, tours 3 and 7 are the bad ones. The model step is `cho
 second step `after` reads tours (a choice among the same two alternatives, for every tour)."""
 
 from pathlib import Path
+from projects import write_project
 
 DATA = """
 import polars as pl
@@ -61,17 +62,14 @@ utilities:
 
 
 def make(tmp_path: Path, extra_project: str = "", loop: bool = False, blank: bool = False) -> Path:
-    pkg = tmp_path / "packages" / "t"
-    (pkg / "models").mkdir(parents=True)
-    # both steps in a loop of two iterations: each one starts from the tables as they were before it
-    run = "run:\n  - loop: {name: l, max_iterations: 2, steps: [t]}\n" if loop else "run: [t]\n"
-    (tmp_path / "project.yaml").write_text("seed: 1\ndata: data.py:build\n" + run + extra_project)
-    (tmp_path / "data.py").write_text(DATA)
-    (pkg / "entities.yaml").write_text(ENTITIES)
-    steps = ""
+    models, steps = {}, ""
     for name in ("choose", "after"):
-        (pkg / "models" / f"{name}.yaml").write_text((BLANK_SPEC if blank else SPEC).format(name=name))
-        (pkg / "models" / f"{name}.csv").write_text("name,index,value\nk,,1.0\n")
+        models[f"{name}.yaml"] = (BLANK_SPEC if blank else SPEC).format(name=name)
+        models[f"{name}.csv"] = "name,index,value\nk,,1.0\n"
         steps += f"  - model: models/{name}.yaml\n"
-    (pkg / "package.yaml").write_text("package: t\nsteps:\n" + steps)
+    write_project(tmp_path, DATA, ENTITIES, steps, models, project=f"seed: 1\n{extra_project}", package="t")
+    if loop:  # both steps in a loop of two iterations: each one starts from the tables as they were before it
+        text = (tmp_path / "project.yaml").read_text()
+        run = "run:\n  - loop: {name: l, max_iterations: 2, steps: [t]}\n"
+        (tmp_path / "project.yaml").write_text(text.replace("run: [t]\n", run))
     return tmp_path

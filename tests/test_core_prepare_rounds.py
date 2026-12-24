@@ -5,6 +5,7 @@ import pytest
 
 import choicegraph
 from citydata import chunk_counts
+from projects import write_project
 
 ENTITIES = """
 entities:
@@ -104,26 +105,18 @@ AGE = {"work": "person.age", "joint": "tour_household.hhsize * 10"}
 
 
 def make(tmp_path, chunk=None):
-    pkg = tmp_path / "packages" / "travel"
-    (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("seed: 4\ndata: data.py:build\nrun: [travel]\n")
-    (tmp_path / "local.yaml").write_text("" if chunk is None else f"chunk_mb: {chunk}\n")
-    (tmp_path / "data.py").write_text(DATA)
-    (pkg / "entities.yaml").write_text(ENTITIES)
-    (pkg / "steps.py").write_text(STEPS)
-    steps = [*SEQS, "vehicles"]
-    (pkg / "package.yaml").write_text(
-        "package: travel\nsteps:\n" + "".join(f"  - model: models/{k}.yaml\n" for k in steps)
-    )
-    for k, seq in SEQS.items():
-        (pkg / "models" / f"{k}.yaml").write_text(
-            SCHEDULE.format(name=k, kind=k, seq=seq, age=AGE[k], extra=EXTRA.get(k, ""))
-        )
-    (pkg / "models" / "vehicles.yaml").write_text(VEHICLES)
-    (pkg / "models" / "coef.csv").write_text(
+    models = {
+        f"{k}.yaml": SCHEDULE.format(name=k, kind=k, seq=seq, age=AGE[k], extra=EXTRA.get(k, ""))
+        for k, seq in SEQS.items()
+    }
+    models["vehicles.yaml"] = VEHICLES
+    models["coef.csv"] = (
         "name,index,value,note\nb_dur,*,0.4,\nb_late,*,-3.0,\nb_free,*,0.1,\nb_lucky,*,0.3,\n"
         "b_van,*,1.5,\nb_small,*,0.5,\n"
     )
+    steps = "".join(f"  - model: models/{k}.yaml\n" for k in [*SEQS, "vehicles"])
+    write_project(tmp_path, DATA, ENTITIES, steps, models, code=STEPS, project="seed: 4\n")
+    (tmp_path / "local.yaml").write_text("" if chunk is None else f"chunk_mb: {chunk}\n")
     return tmp_path
 
 

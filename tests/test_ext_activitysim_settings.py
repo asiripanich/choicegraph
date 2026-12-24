@@ -4,15 +4,15 @@ import re
 
 import pytest
 
-import test_ext_activitysim_allocation as allocation
-import test_ext_activitysim_departures as departures
-import test_ext_activitysim_generation as generation
-import test_ext_activitysim_leg_departures as leg_departures
-import test_ext_activitysim_od as od
-import test_ext_activitysim_participation as participation
-import test_ext_activitysim_pnr_capacity as pnr
-import test_ext_activitysim_shadow as location
-import test_ext_activitysim_stops as stops
+import allocation_project as allocation
+import departures_project as departures
+import generation_project as generation
+import leg_departures_project as leg_departures
+import od_project as od
+import participation_project as participation
+import pnr_capacity_project as pnr
+import shadow_project as location
+import stops_project as stops
 from choicegraph.core.lint.graph import describe
 
 GEN = generation.WITH[:-1]  # the closing brace left off, for one setting more
@@ -51,6 +51,7 @@ LOTS = "{pnr: {modes: [PNR], spaces: pnr_spaces, full: pnr_lot_full"
         (generation, generation.WITH.replace("link: person", "link: nobody"), "link must name a link from tours"),
         (generation, generation.WITH.replace("counts: mtf_alts", "counts: alts"), "counts table alts is not declared"),
     ],
+    ids=lambda v: None if isinstance(v, str) else f"test_ext_activitysim_{v.__name__.removesuffix('_project')}",
 )
 def test_lint_reports_a_wrong_setting(tmp_path, tests, with_, says):
     _reports(tests.make(tmp_path, with_=with_), says)

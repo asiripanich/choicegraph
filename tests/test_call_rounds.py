@@ -6,7 +6,7 @@ import pytest
 
 import choicegraph
 from choicegraph.errors import DataError
-from test_core_sequence import make  # the scheduling project: work tours, then the other tours, in rounds
+from sequence_project import make, make_group  # the scheduling project: work tours, then the other tours, in rounds
 
 
 @pytest.fixture()
@@ -103,8 +103,6 @@ def test_under_error_terms_a_call_still_matches_the_run(tmp_path):
 
 @pytest.mark.parametrize("model", ["work", "joint", "atwork"])
 def test_joint_tours_and_subtours_replay_too(tmp_path, model):  # the joint tour reads its participants windows
-    from test_core_sequence import make_group
-
     cg = choicegraph.open(make_group(tmp_path))
     cg.simulate()
     got = chosen_probability(cg, model)
@@ -112,8 +110,6 @@ def test_joint_tours_and_subtours_replay_too(tmp_path, model):  # the joint tour
 
 
 def test_a_chain_of_subtours_starts_empty_in_a_call(tmp_path):  # the first round reads no choice of a later one
-    from test_core_sequence import make_group
-
     root = make_group(tmp_path, kinds=("work", "atwork"))
     data = root / "data.py"
     data.write_text(

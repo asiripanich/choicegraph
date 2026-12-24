@@ -7,7 +7,7 @@ import pytest
 import choicegraph
 from choicegraph.core.choices.choice import ChoiceResult
 from choicegraph.core.world.log import ChoiceLog, choice_column
-from test_core_prepare import MODEL, make
+from prepare_project import MODEL, make
 
 
 def _run(tmp_path, as_="going", second=None):

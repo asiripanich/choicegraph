@@ -7,6 +7,7 @@ import pytest
 import choicegraph
 from choicegraph.errors import DataError, SpecError
 from choicegraph.core.project import load
+from projects import write_project
 
 ENTITIES = """
 entities:
@@ -46,14 +47,9 @@ OD = "{name: %s, from: %s, origin: origin, destination: destination, classes: {a
 
 
 def project(tmp_path, seed=1, expand=""):
-    pkg = tmp_path / "packages" / "base"
-    pkg.mkdir(parents=True, exist_ok=True)
-    (tmp_path / "project.yaml").write_text(f"run: [base]\nseed: {seed}\ndata: data.py:build\n")
-    (tmp_path / "data.py").write_text(DATA)
-    (pkg / "entities.yaml").write_text(ENTITIES)
-    steps = [OD % ("people", "trips", expand), OD % ("freight", "trucks", "")]
-    (pkg / "package.yaml").write_text("package: base\nsteps:\n" + "".join(f"  - od_matrices: {s}\n" for s in steps))
-    return tmp_path
+    matrices = [OD % ("people", "trips", expand), OD % ("freight", "trucks", "")]
+    steps = "".join(f"  - od_matrices: {s}\n" for s in matrices)
+    return write_project(tmp_path, DATA, ENTITIES, steps, project=f"seed: {seed}\n", package="base")
 
 
 def ids(cg):

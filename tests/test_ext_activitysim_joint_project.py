@@ -6,73 +6,7 @@ import pytest
 import choicegraph
 from choicegraph.core.lint.graph import describe
 from choicegraph.errors import SpecError
-
-ENTITIES = """
-entities:
-  households: {key: household_id, attrs: []}
-  persons: {key: person_id, attrs: [ptype, cdap_rank, x, age], links: {household: {to: households}}}
-"""
-
-CDAP = """
-model: cdap
-type: activitysim.joint
-group: household
-member: person_id
-order: cdap_rank
-member_type: ptype
-member_alternatives: [M, N, H]
-max_members: 3
-member_model: cdap_indiv.yaml
-overflow_model: cdap_extra.yaml
-coefficients: cdap.csv
-interactions:
-  - {alt: H, types: [1, 1], coef: coef_H_11}
-"""
-
-INDIV = """
-model: cdap_indiv
-unit: persons
-alternatives: [M, N, H]
-attributes:
-  M: {is_M: 1}
-  N: {is_N: 1}
-utilities:
-  - is_M * p.b_m * chooser.x
-  - is_N * p.asc_n
-coefficients: cdap.csv
-"""
-
-EXTRA = INDIV.replace("cdap_indiv", "cdap_extra")
-
-DATA = """
-import polars as pl
-
-def build(world, **_):
-    world.add("households", pl.DataFrame({"household_id": [10, 20, 30]}))
-    world.add("persons", pl.DataFrame({"person_id": [1, 2, 3, 4, 5, 6, 7, 8, 9],
-                                       "ptype": [1, 2, 1, 1, 3, 1, 2, 3, 3],
-                                       "cdap_rank": [1, 2, 1, 2, 3, 1, 2, 3, 4],
-                                       "x": [0.5, -0.2, 0.1, 0.3, -0.4, 0.0, 0.2, 0.7, -0.1],
-                                       "age": [40, 38, 35, 33, 8, 45, 12, 9, 5]}))
-    world.link("persons.household", [1, 2, 3, 4, 5, 6, 7, 8, 9], [10, 10, 20, 20, 20, 30, 30, 30, 30])
-"""
-
-
-KIND = "    kind: activitysim.cdap\n    with: {workers: [1], children: [3]}\n"
-
-
-def make(tmp_path, cdap=CDAP, step_extra="    as: cdap_activity\n" + KIND):
-    pkg = tmp_path / "packages" / "travel"
-    (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("seed: 2\ndata: data.py:build\nrun: [travel]\n")
-    (tmp_path / "data.py").write_text(DATA)
-    (pkg / "entities.yaml").write_text(ENTITIES)
-    (pkg / "package.yaml").write_text(f"package: travel\nsteps:\n  - model: models/cdap.yaml\n{step_extra}")
-    (pkg / "models" / "cdap.yaml").write_text(cdap)
-    (pkg / "models" / "cdap_indiv.yaml").write_text(INDIV)
-    (pkg / "models" / "cdap_extra.yaml").write_text(EXTRA)
-    (pkg / "models" / "cdap.csv").write_text("name,index,value,note\nb_m,*,1.5,\nasc_n,*,-0.3,\ncoef_H_11,*,4.0,\n")
-    return tmp_path
+from joint_project import CDAP, KIND, make
 
 
 def test_members_choose_and_the_pattern_lands_on_persons(tmp_path):

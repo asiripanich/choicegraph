@@ -15,6 +15,7 @@ from choicegraph.core.lint.graph import describe
 from choicegraph.core.tables.matrices import Cells, Msa, OdMatrices, sum_trips
 from choicegraph.core.project import load
 from choicegraph.errors import DataError, SpecError
+from sequence_project import make
 
 
 # ------------------------------------------------------------------ trips to matrices
@@ -601,8 +602,6 @@ AGAIN = (
 
 
 def test_time_windows_start_each_iteration_as_they_stood_before_the_loop(tmp_path):
-    from test_core_sequence import make
-
     runs = []
     for n in (1, 3):
         root = make(tmp_path / str(n))

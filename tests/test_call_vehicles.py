@@ -6,7 +6,7 @@ import pytest
 
 import choicegraph
 from choicegraph.errors import DataError
-from test_core_sequence import make_vehicles
+from sequence_project import make_vehicles
 
 COEFS = "name,index,value,note\nb_van,*,0.5,\nb_second_van,*,1.0,\n"  # a real chance for both kinds
 

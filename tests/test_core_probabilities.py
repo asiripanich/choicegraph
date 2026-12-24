@@ -8,6 +8,7 @@ import choicegraph
 from choicegraph.core.lint.graph import describe
 from choicegraph.errors import SpecError
 from choicegraph.spec_files import load_spec
+from projects import write_project
 
 ENTITIES = """
 entities:
@@ -50,15 +51,7 @@ def build(world, **_):
 
 
 def make(tmp_path, model=MODEL, table=TABLE, step="  - model: models/purpose.yaml\n    as: purpose\n"):
-    pkg = tmp_path / "packages" / "travel"
-    (pkg / "models").mkdir(parents=True)
-    (tmp_path / "project.yaml").write_text("data: data.py:build\nrun: [travel]\n")
-    (tmp_path / "data.py").write_text(DATA)
-    (pkg / "entities.yaml").write_text(ENTITIES)
-    (pkg / "package.yaml").write_text("package: travel\nsteps:\n" + step)
-    (pkg / "models" / "purpose.yaml").write_text(model)
-    (pkg / "models" / "purpose.csv").write_text(table)
-    return tmp_path
+    return write_project(tmp_path, DATA, ENTITIES, step, {"purpose.yaml": model, "purpose.csv": table})
 
 
 def test_each_chooser_draws_from_its_row(tmp_path):

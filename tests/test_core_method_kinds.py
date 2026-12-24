@@ -11,13 +11,12 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-import test_ext_activitysim_joint_project as core_joint
-import test_ext_activitysim_allocation as allocation
-import test_ext_activitysim_leg_departures as legs
-import test_ext_activitysim_od as od
-import test_ext_activitysim_participation as participation
-import test_ext_activitysim_pnr_capacity as pnr
-import test_ext_activitysim_joint as joint
+import allocation_project as allocation
+import leg_departures_project as legs
+import od_project as od
+import participation_project as participation
+import pnr_capacity_project as pnr
+import joint_project as joint
 
 import choicegraph
 from citydata import copy_city
@@ -112,7 +111,7 @@ def test_overflow_members_draw_their_own_errors():
 
 
 def test_a_joint_model_step_logs_each_members_margin(tmp_path):
-    a, b = run(eet(core_joint.make(tmp_path / "a"))), run(eet(core_joint.make(tmp_path / "b")))
+    a, b = run(eet(joint.make(tmp_path / "a"))), run(eet(joint.make(tmp_path / "b")))
     log = a.log.frame.filter(pl.col("model") == "cdap").sort("key")
     assert log.height == 9 and log["margin"].null_count() == 0 and (log["margin"] > 0).all()
     assert log.equals(b.log.frame.filter(pl.col("model") == "cdap").sort("key"))

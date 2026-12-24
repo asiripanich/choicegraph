@@ -10,10 +10,9 @@ import pytest
 import choicegraph
 from choicegraph.shadow import ShadowPrices
 from choicegraph.errors import SpecError
-from test_ext_activitysim_pnr_capacity import PNR
-from test_ext_activitysim_pnr_capacity import make as make_pnr
-from test_ext_activitysim_od import make as make_od
-from test_ext_activitysim_shadow import make as make_location
+from pnr_capacity_project import PNR, make as make_pnr
+from od_project import make as make_od
+from shadow_project import make as make_location
 
 CITY = Path(__file__).resolve().parent / "data" / "city"
 SOLVE = "method: %s, max_iterations: 8"

@@ -7,7 +7,7 @@ from polars.testing import assert_frame_equal
 from choicegraph.core.packages.depends import StepReads
 from choicegraph.core.packages.runplan import LoopDecl, PlanLoop
 from choicegraph.core.world.store import World
-from test_core_step_columns import project
+from derived_project import project
 
 
 def watch(cg, monkeypatch) -> list[set[str]]:
