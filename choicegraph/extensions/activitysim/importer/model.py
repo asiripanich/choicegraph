@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 import polars as pl
@@ -18,7 +18,7 @@ import yaml
 from . import accessibility, cdap, location, scheduling, segments
 from . import spec as imp
 from .coefficients import Coefficients
-from .configs import Configs, extension_yaml
+from .configs import Configs
 from .periods import Periods
 from .report import ModelLine, Report
 from .tables import Tables, targets
@@ -27,12 +27,21 @@ from .translator import ImportError_, Translator
 
 @dataclass
 class Planned:
-    """A model of settings.yaml that becomes a step."""
+    """A model of settings.yaml that becomes a step: one that the extension ships whole, or one of the extension's
+    models, whose spec is imported."""
 
     asim: str  # ActivitySim's name
-    model: str  # the extension's model, or "" for a step the extension ships whole
-    over: dict  # what wiring.yaml says of the model
     yml: dict  # its yaml, whose name may be wiring.yaml's, ActivitySim's or the extension's
+    shipped: dict | None = None  # the step that the extension ships for it; the fields below are then empty
+    model: str = ""  # the extension's name
+    entry: dict = field(default_factory=dict)  # what models.yaml says of it
+    over: dict = field(default_factory=dict)  # what wiring.yaml says of it
+
+    @property
+    def writes(self) -> list[str]:
+        """The columns the model writes on its choosers (models.yaml `as:`)."""
+        as_ = self.entry.get("as")
+        return [str(k) for k in as_] if isinstance(as_, dict) else [str(as_)] if as_ else []
 
 
 def parts_of(over: dict, yml: dict) -> dict:
@@ -75,11 +84,11 @@ class Model:
 
     def __init__(self, shared: Import, planned: Planned, line: ModelLine, part: str | None = None):
         self.cfgs, self.tables, self.report, self.folder = shared.cfgs, shared.tables, shared.report, shared.folder
-        self.origins: dict[str, str] = shared.wiring.get("origin") or {}
+        self.origins: dict[str, str] = shared.wiring["origin"]
         self.asim, self.model, self.part = planned.asim, planned.model, part
         self.line = line  # its line of the report, where its rows are counted
         self.label = line.step
-        self.unit: str = extension_yaml("models.yaml")["models"][planned.model]["choosers"]
+        self.unit: str = planned.entry["choosers"]
         over, yml = planned.over, planned.yml
         if "SPEC" not in yml and "SPECIFICATION" in yml:  # ARC's trip_departure_choice names it so
             yml = {**yml, "SPEC": yml["SPECIFICATION"]}

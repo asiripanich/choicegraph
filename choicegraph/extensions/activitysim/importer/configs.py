@@ -19,6 +19,8 @@ from choicegraph._yaml import load_foreign_yaml, load_yaml
 
 from .constants import Book
 
+NOT_MODELS = {"settings", "constants", "network_los", "logging"}  # their values are never named constants
+
 
 class Configs:
     def __init__(self, dirs: list[str | Path]):
@@ -26,7 +28,21 @@ class Configs:
         missing = [str(d) for d in self.dirs if not d.is_dir()]
         if missing:
             raise FileNotFoundError(f"no configs folder: {', '.join(missing)}")
-        self.constants = Book.scan(self.dirs)  # the numbers of the models' CONSTANTS that become c.name
+        self.constants = Book.of(self._model_constants())  # the numbers that become c.name
+
+    def _model_constants(self) -> dict[str, dict]:
+        """The CONSTANTS of each model's yaml, by the yaml's name."""
+        found: dict[str, dict] = {}
+        for d in self.dirs:
+            for file in sorted(d.glob("*.yaml")):
+                if file.stem in found or file.stem in NOT_MODELS:
+                    continue
+                try:
+                    constants = load_yaml_file(file).get("CONSTANTS")
+                except yaml.YAMLError:
+                    constants = None
+                found[file.stem] = constants if isinstance(constants, dict) else {}
+        return found
 
     def path(self, name: str | None, suffixes: tuple[str, ...] = ("", ".csv")) -> Path | None:
         """The first folder's file called `name` (with or without its extension)."""

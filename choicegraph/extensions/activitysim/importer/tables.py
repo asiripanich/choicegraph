@@ -27,9 +27,7 @@ class Tables:
     and then each model add to it, and `entities` writes it all down."""
 
     inputs: dict = field(default_factory=dict)  # project.yaml's inputs: block
-    columns: dict[str, list[str]] = field(
-        default_factory=dict
-    )  # table -> its file's and annotate files', the key first
+    columns: dict[str, list[str]] = field(default_factory=dict)  # table -> its files' columns, the key first
     input_columns: dict[str, set[str]] = field(default_factory=dict)  # the ones the input file has
     open: set[str] = field(default_factory=set)  # input tables with no keep_columns in settings: any column may be read
     discovered: dict[str, list[str]] = field(default_factory=dict)  # table -> columns an expression read from those
