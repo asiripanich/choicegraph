@@ -1156,10 +1156,14 @@ class Declarations:
                 out += self.unknown_codes(related, arg)
         return out
 
+    def codes_of(self, entity: str, column: str) -> list:
+        """The codes a table's column is declared with, if any."""
+        e = self.entities.get(entity)
+        return list(e.attrs[column].codes) if e is not None and column in e.attrs else []
+
     def code_problem(self, entity: str, column: str, value: object, written: str) -> list[str]:
         """One line when `column` of `entity` has codes and `value` is not one of them."""
-        e = self.entities.get(entity)
-        codes = list(e.attrs[column].codes) if e is not None and column in e.attrs else []
+        codes = self.codes_of(entity, column)
         if not codes or value in codes:
             return []
         known = ", ".join(map(str, codes[:12])) + (", ..." if len(codes) > 12 else "")

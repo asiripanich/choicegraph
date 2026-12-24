@@ -149,6 +149,26 @@ def test_lint_reports_codes_in_a_spec(tmp_path):
     assert "chooser.ptype with 7" in " ".join(problems) and "chooser.plan with 'Q'" in " ".join(problems)
 
 
+@pytest.mark.parametrize("wrong, right", [("a", "b"), ("b", "a")])
+def test_lint_reports_codes_in_an_attribute_of_any_alternative(tmp_path, wrong, right):
+    """Every alternative's utility has the same text; the attribute it names differs."""
+    proj = project(tmp_path)
+    pkg = proj / "packages" / "p"
+    (pkg / "package.yaml").write_text("package: p\nsteps:\n  - {model: m.yaml, as: choice}\n")
+    spec = {
+        "model": "m",
+        "unit": "persons",
+        "alternatives": ["a", "b"],
+        "attributes": {wrong: {"x": "chooser.ptype == 9"}, right: {"x": "chooser.ptype == 2"}},
+        "utilities": ["p.b * where(x, 1, 2)"],
+        "coefficients": "m.csv",
+    }
+    (pkg / "m.yaml").write_text(yaml.safe_dump(spec))
+    (pkg / "m.csv").write_text("name,value\nb,1\n")
+    problems = describe(proj).problems
+    assert len(problems) == 1 and "compares chooser.ptype with 9, which is not one of the codes" in problems[0]
+
+
 def test_packages_share_a_column(tmp_path):
     proj = project(tmp_path)
     other = proj / "packages" / "q"

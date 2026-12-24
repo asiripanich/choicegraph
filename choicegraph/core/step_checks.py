@@ -527,15 +527,17 @@ class StepChecks:
 
     def check_codes(self, where: str, model: ChoiceModel) -> None:
         """Comparisons in a spec with a value the column never holds (person.ptype == 9)."""
+        coded = {r for r in model.requires() if self.decl.codes_of(self._table_of(model, r.ns) or "", r.name)}
         exprs = [e for a in model.alternatives for e in (a.available, *(t.expr for t in a.terms))]
         exprs += [model.filter, *model.effective.values()]
-        for source, tree in {e.source: e.tree for e in exprs if e is not None}.items():
-            for node, value in cexpr.compared(tree):
+        # by value_key, not by the text: an attribute it names can stand for another formula in each alternative
+        for e in {e.value_key: e for e in exprs if e is not None and not coded.isdisjoint(e.refs)}.values():
+            for node, value in cexpr.compared(e.tree):
                 if not (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)):
                     continue
                 entity = self._table_of(model, node.value.id)
                 for problem in self.decl.code_problem(entity or "", node.attr, value, ast.unparse(node)):
-                    line = f"{where} {model.name}: {source!r} {problem}"
+                    line = f"{where} {model.name}: {e.source!r} {problem}"
                     if line not in self.g.problems:
                         self.report(line)
 
