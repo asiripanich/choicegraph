@@ -13,7 +13,8 @@ import pytest
 
 
 from choicegraph.engine import compile_model
-from choicegraph.spec import load_spec
+from choicegraph.shadow import ShadowPrices
+from choicegraph.spec import load_spec, parse_spec
 from choicegraph.data import DataContext, PeriodGroups
 from choicegraph.engine import BoundModel
 from choicegraph.spec import Ref
@@ -161,8 +162,6 @@ def test_grouped_period_lookup_broadcasts_over_alternatives(ctx):
 
 # ---------------------------------------------------------------- a block of the matrix
 def _zone_model(period, back_period, terms):
-    from choicegraph.spec import parse_spec
-
     spec = parse_spec(
         {
             "model": "m",
@@ -256,3 +255,21 @@ def test_two_zone_levels_are_never_read_as_a_block():
     ref = next(r for r in model.spec.requires() if r.ns == "od")
     assert bound._skim_block(ref, bound._od("period"), True) is None
     assert np.array_equal(bound.utilities(), model.bind(ctx).utilities())
+
+
+@pytest.mark.parametrize("text", [False, True])
+def test_each_chooser_gets_the_prices_of_their_segment(ctx, text):
+    seg = np.random.default_rng(3).integers(0, 12, 1500)
+    tours = ctx.table("tours").with_columns(size=pl.Series(seg), seg=pl.Series(seg.astype(str) if text else seg))
+    raw = {"model": "place", "unit": "tours", "od": {"orig": "chooser.home_zone", "period": "AM"}}
+    raw |= {"alternatives_from": "zones", "alternatives": ["zone"], "utilities": ["-od.dist"]}
+    raw |= {"shadow_pricing": {"segment": "chooser.seg", "supply": "dest.jobs * chooser.size"}}
+    bound = compile_model(parse_spec(raw), {}).bind(ctx.with_table("tours", tours))
+    zones, segments = ctx.table("zones"), tuple(str(s) for s in range(12, -1, -1))  # nobody is in segment 12
+    prices = ShadowPrices(zones["zone_id"].to_numpy(), segments, np.random.default_rng(4).normal(0, 1, (13, bound.J)))
+    assert bound.shadow_segments().tolist() == seg.astype(str).tolist()
+    assert np.array_equal(bound.with_shadow(prices).utilities(), bound.utilities() + prices.values[12 - seg])
+    supply = np.outer([0, *range(11, -1, -1)], zones["jobs"].to_numpy())
+    assert np.array_equal(bound.shadow_supply_rows(segments), supply)
+    with pytest.raises(ValueError, match="shadow prices have no segment"):
+        bound.with_shadow(ShadowPrices.zeros(prices.zone_ids, segments[2:]))

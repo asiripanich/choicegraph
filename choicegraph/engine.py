@@ -1225,7 +1225,7 @@ class BoundModel:
         ends = np.searchsorted(group[order], np.arange(len(first) + 1))
         # the prices stay (segments, zones); a block of groups takes its rows from them below, so no row per chooser is held
         prices = None if shadow is None else shadow.aligned(self.alt_ids)
-        seg = None if shadow is None else shadow.segment_codes(self.shadow_segments())
+        seg = None if shadow is None else self._price_rows(shadow)
         size, cap = min(self.J, self.spec.sample.size), self.spec.sample.cap_at_available
         step = max(int(SAMPLE_BLOCK_MB * 2**20 // (8 * 10 * self.J)), 1)
         fused = self._fused_sample(
@@ -1379,7 +1379,7 @@ class BoundModel:
         chunk of choosers). A sample model that reads a logsum or a timetable computes utilities for each
         chooser on their own, and its groups have no names."""
         pre = BoundModel(sampler, self.ctx, self.choosers, build=False, unit=self.unit)
-        columns = [] if shadow is None else [shadow.segment_codes(self.shadow_segments())]
+        columns = [] if shadow is None else [self._price_rows(shadow)]
         for ref in sorted(sampler.spec.requires(), key=str):
             if ref.ns in ("dest", "orig", ALT, *SKIM_NS):  # by zone, or by the origin and period od: names
                 continue
@@ -2065,14 +2065,24 @@ class BoundModel:
         return np.where(np.isfinite(self._sp_term), self._U0, -np.inf)
 
     # ---- shadow pricing --------------------------------------------------
-    def shadow_segments(self) -> np.ndarray:
-        """Shadow price segment label of every chooser ("*" when unsegmented)."""
+    def _segments(self) -> tuple[np.ndarray, np.ndarray]:
+        """(the shadow price segment labels of these choosers, which of them each has); "*" when unsegmented."""
         sp = self.spec.shadow_pricing
         if sp is None:
             raise SpecError(f"{self.spec.name}: the spec has no shadow_pricing block")
         if sp.segment is None:
-            return np.full(self.n, ALL, dtype=object)
-        return self._resolve(sp.segment, template=False).astype(str).astype(object)
+            return np.array([ALL]), np.zeros(self.n, dtype=np.int64)
+        return self._factor(sp.segment)
+
+    def shadow_segments(self) -> np.ndarray:
+        """Shadow price segment label of every chooser ("*" when unsegmented)."""
+        labels, codes = self._segments()
+        return labels.astype(object)[codes]
+
+    def _price_rows(self, prices: ShadowPrices) -> np.ndarray:
+        """The row of `prices` for each chooser, by their segment."""
+        labels, codes = self._segments()
+        return prices.segment_codes(labels)[codes]
 
     def shadow_supply_rows(self, segments) -> np.ndarray:
         """The spec's shadow_pricing.supply per segment and zone, shape (segments, zones),
@@ -2081,11 +2091,9 @@ class BoundModel:
         sp = self.spec.shadow_pricing
         if sp is None:
             raise SpecError(f"{self.spec.name}: the spec has no shadow_pricing block")
-        labels = self.shadow_segments().astype(str)
+        labels, codes = self._segments()
         out = np.zeros((len(segments), len(self.every_alt_id)))
-        first: dict[str, int] = {}
-        for i, lab in enumerate(labels.tolist()):
-            first.setdefault(lab, i)
+        first = dict(zip(labels.tolist(), np.unique(codes, return_index=True)[1].tolist()))
         rows = [first[str(s)] for s in segments if str(s) in first]
         if rows:
             one = BoundModel(self.compiled, self.ctx, self.choosers[rows], build=False, unit=self.unit)
@@ -2098,7 +2106,7 @@ class BoundModel:
 
     def _shadow_term(self, prices: ShadowPrices) -> np.ndarray:
         """Each chooser's shadow price per alternative, by the chooser's segment."""
-        values, codes = prices.aligned(self.every_alt_id), prices.segment_codes(self.shadow_segments())
+        values, codes = prices.aligned(self.every_alt_id), self._price_rows(prices)
         return values[codes] if self.drawn is None else values[codes[:, None], self.drawn]
 
     def with_shadow(self, prices: ShadowPrices | None) -> "BoundModel":

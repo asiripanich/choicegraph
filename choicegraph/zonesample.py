@@ -98,7 +98,7 @@ def draw(parts: Split, sampler: CompiledModel, main: BoundModel, uniform, shadow
     first = np.sort(first)  # a small zone of each large one: all read the same large-zone skims
     starts = np.searchsorted(rank[order], np.arange(len(first) + 1))
     prices = None if shadow is None else shadow.aligned(main.alt_ids)[:, order]
-    segment = None if shadow is None else shadow.segment_codes(main.shadow_segments())
+    segment = None if shadow is None else main._price_rows(shadow)
     step = max(int(BLOCK_MB * 2**20 // (8 * 6 * len(first))), 1)
     out = [np.empty((main.n, size), t) for t in (np.int64, np.int64, np.float64)]
     for lo in range(0, main.n, step):
