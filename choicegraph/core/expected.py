@@ -52,7 +52,7 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from ..data import DataError
+from ..data import DataError, positions
 from ..shadow import ShadowPrices, same_targets
 from ..spec import SpecError
 from .capacity import Solve
@@ -254,8 +254,7 @@ def _modelled(final: ChoiceResult, of: tuple[np.ndarray, np.ndarray], prices: Sh
     out = np.zeros(prices.values.shape)
     if len(final.keys):
         rows = codes[np.searchsorted(keys, final.keys.astype(np.int64))].astype(np.int64)
-        pos = {int(z): j for j, z in enumerate(prices.zone_ids.tolist())}
-        cols = np.array([pos[int(z)] for z in final.options.tolist()], np.int64)
+        cols = positions(prices.zone_ids, final.options)
         np.add.at(out, (rows, cols), np.asarray(final.weight, float))
     return out
 

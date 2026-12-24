@@ -83,6 +83,7 @@ from choicegraph.extend import (
     Solve,
     SpecError,
     expected,
+    positions,
     same_targets,
 )
 
@@ -205,12 +206,12 @@ class _ShadowPricing:
         self.step, self.compiled, self.prepared, self.zones, self.sp = step, compiled, prepared, zones, sp
         self.method = sp["method"]
         self.key = step.project.declarations.entities[compiled.spec.choosers].key
-        ids, labels, targets, bound = self._scan()
-        self.segment_ids, self.segment_labels = ids, labels  # each kept chooser's segment, by key
+        self.keys, labels, targets, bound = self._scan()  # keys: the kept choosers
         self.team = step.project._team
         # in a run split across workers every worker has the same segments and targets: a worker with
         # no chooser of a segment has zeros for its target, and the others have the target itself
         self.segments = tuple(sorted(set().union(*self.team.gather("shadow segments", set(labels.tolist())))))
+        self.codes = positions(np.array(self.segments, str), labels)  # each kept chooser's segment, by number
         self.zone_ids = np.asarray(bound.alt_ids)
         self.target = np.zeros((len(self.segments), len(self.zone_ids)))  # (segments, zones), as given
         for i, segment in enumerate(self.segments):
@@ -230,7 +231,7 @@ class _ShadowPricing:
 
     def _scan(self):
         """Each kept chooser's shadow price segment and each segment's target, one chunk of choosers at a
-        time: (keys sorted, their segments, target by segment, a bound model for the zones)."""
+        time: (their keys, their segments, target by segment, a bound model for the zones)."""
         compiled = self.compiled
         keys, labels, targets, bound = [], [], {}, None
         for choosers, data in self.prepared.row_chunks(1024):
@@ -243,9 +244,7 @@ class _ShadowPricing:
             if new:
                 for segment, row in zip(new, bound.shadow_supply_rows(new), strict=True):
                     targets[segment] = row
-        ids, text = np.concatenate(keys), np.concatenate(labels)
-        order = np.argsort(ids)
-        return ids[order], text[order], targets, bound
+        return np.concatenate(keys), np.concatenate(labels), targets, bound
 
     # ---- saved prices ----------------------------------------------------
     def _saved(self) -> pl.DataFrame | None:
@@ -295,8 +294,8 @@ class _ShadowPricing:
     def run(self) -> ChoiceResult:
         name = self.compiled.spec.name
         final = _choose(self.compiled, self.prepared, self.zones, shadow=self._prices())
+        modelled = self._modelled(final)
         for i in range(2, self.iterations + 1):
-            modelled = self._modelled(final)
             if self._converged(modelled, i - 1):
                 break
             again = self._update(final, modelled, i)
@@ -314,8 +313,9 @@ class _ShadowPricing:
                     final = merge_results(final, res)
             else:  # the simulation method has no one left to move
                 break
+            modelled = self._modelled(final)
         else:
-            self._converged(self._modelled(final), self.iterations)
+            self._converged(modelled, self.iterations)
         self.step.record_shadow(
             name,
             self.method,
@@ -329,7 +329,7 @@ class _ShadowPricing:
                 for h in self.history
             ],
         )
-        return dataclasses.replace(final, shadow=self._frame(self._modelled(final)))
+        return dataclasses.replace(final, shadow=self._frame(modelled))
 
     def _prices(self) -> ShadowPrices:
         """The adjustments as utility terms, for the engine."""
@@ -337,17 +337,14 @@ class _ShadowPricing:
 
     def _modelled(self, result: ChoiceResult) -> np.ndarray:
         """Choices by segment and zone (weights in fractional mode)."""
-        seg = {s: i for i, s in enumerate(self.segments)}
-        pos = {int(z): j for j, z in enumerate(self.zone_ids.tolist())}
-        out = np.zeros(self.target.shape)
-        rows = np.array([seg[s] for s in self._segment_of(result.keys).tolist()], np.int64)
-        cols = np.array([pos[int(z)] for z in result.options.tolist()], np.int64)
-        np.add.at(out, (rows, cols), np.asarray(result.weight, float))
+        S, Z = self.target.shape
+        cell = self._segment_of(result.keys) * Z + positions(self.zone_ids, result.options)
+        out = np.bincount(cell, weights=result.weight, minlength=S * Z).astype(float).reshape(S, Z)
         return self.team.sum("shadow: modelled", out)  # every worker's choosers
 
     def _segment_of(self, keys: np.ndarray) -> np.ndarray:
-        """The shadow price segment of each of these choosers."""
-        return self.segment_labels[np.searchsorted(self.segment_ids, keys)]
+        """The number of each of these choosers' shadow price segment."""
+        return self.codes[positions(self.keys, keys)]
 
     def _goal(self, modelled: np.ndarray) -> np.ndarray:
         """What each zone should attract: the target, scaled to each segment's choosers
@@ -418,12 +415,11 @@ class _ShadowPricing:
 
     def _resample(self, final: ChoiceResult, M: np.ndarray, i: int) -> list:
         tol = float(self.sp["percent_tolerance"]) / 100.0
-        pos = {int(z): j for j, z in enumerate(self.zone_ids.tolist())}
-        at = np.array([pos[int(z)] for z in final.options.tolist()], np.int64)  # each chooser's zone, as a column
+        at = positions(self.zone_ids, final.options)  # each chooser's zone, as a column
         of = self._segment_of(final.keys)
         again: list = []
         stream = self.step.project.streams.step(f"{self.compiled.spec.name}.shadow_{i}")
-        for s, seg in enumerate(self.segments):
+        for s in range(len(self.segments)):
             d, m = self.target[s], self._together(M, s)
             with np.errstate(divide="ignore", invalid="ignore"):
                 ratio = (d / d.sum()) / (m / m.sum())
@@ -434,7 +430,7 @@ class _ShadowPricing:
                 continue
             rate = 1 - ratio
             movable = (self.values[s] == CLOSED) & (rate > tol) & ~(d <= float(self.sp["target_threshold"]))
-            mine = (of == seg) & movable[at]
+            mine = (of == s) & movable[at]
             if not mine.any():
                 continue
             ids = final.keys[mine].astype(np.int64)
@@ -464,8 +460,7 @@ class _ShadowPricing:
 def merge_results(final: ChoiceResult, again: ChoiceResult) -> ChoiceResult:
     """final with the rows of the choosers who chose again taken from again.
     Everything else final carries (alternatives, capacity, alt_ids, groups, shadow) stays."""
-    pos = {int(k): r for r, k in enumerate(final.keys)}
-    rows = np.array([pos[int(k)] for k in again.keys], np.int64)
+    rows = positions(final.keys, again.keys)
     options, prob, logsum = final.options.copy(), final.prob.copy(), final.logsum.copy()
     options[rows], prob[rows], logsum[rows] = again.options, again.prob, again.logsum
     reasons = final.reasons

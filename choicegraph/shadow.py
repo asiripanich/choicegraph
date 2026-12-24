@@ -61,12 +61,13 @@ class ShadowPrices:
     # ---- alignment -----------------------------------------------------
     def segment_codes(self, labels) -> np.ndarray:
         """Row index into `values` for each label; every label must be known."""
-        labels = np.asarray(labels).astype(str)
+        labels = np.asarray(labels).astype(str).tolist()
         lookup = {s: i for i, s in enumerate(self.segments)}
-        unknown = sorted(set(np.unique(labels)) - set(lookup))
-        if unknown:
+        codes = np.array([lookup.get(x, -1) for x in labels], dtype=np.int64)
+        if (codes < 0).any():
+            unknown = sorted(set(labels) - set(lookup))
             raise ValueError(f"shadow prices have no segment {unknown}; known: {list(self.segments)}")
-        return np.array([lookup[x] for x in labels], dtype=np.int64)
+        return codes
 
     def aligned(self, zone_ids) -> np.ndarray:
         """`values` with columns in the given zone order."""

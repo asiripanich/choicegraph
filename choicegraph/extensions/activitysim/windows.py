@@ -31,7 +31,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.extend import SpecError
+from choicegraph.extend import SpecError, positions
 
 _PAIRS_AT_ONCE = 100_000  # pairs of persons whose hours are compared in one block (a few MB)
 _TOURS_AT_ONCE = 100_000  # tours whose busy hours are marked in one block
@@ -156,8 +156,7 @@ def free_hours(person_ids: np.ndarray, tours: pl.DataFrame, hours: np.ndarray) -
     t = tours.filter(pl.col("start").is_not_null() & pl.col("end").is_not_null() & pl.col("person").is_not_null())
     if not t.height:
         return free
-    order = np.argsort(person_ids)
-    row = order[np.searchsorted(person_ids, t["person"].to_numpy(), sorter=order)]
+    row = positions(person_ids, t["person"].to_numpy())
     start, end = t["start"].to_numpy(), t["end"].to_numpy()
     cols = np.arange(len(hours))
     for a in range(0, len(row), _TOURS_AT_ONCE):  # a block of tours x hours at a time

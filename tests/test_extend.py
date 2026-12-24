@@ -3,6 +3,7 @@
 import ast
 from pathlib import Path
 
+import numpy as np
 import pytest
 
 from choicegraph import extend
@@ -45,3 +46,12 @@ def test_an_extension_imports_from_extend_alone(path):
 def test_every_name_is_public_and_described():
     assert not [n for n in extend.__all__ if n.startswith("_") or not hasattr(extend, n)]
     assert not [n for n in extend.__all__ if f"`{n}`" not in extend.__doc__]
+
+
+def test_positions_are_the_rows_of_the_keys_and_an_unknown_key_stops():
+    assert extend.positions([30, 10, 20], [20, 30, 20]).tolist() == [2, 0, 2]
+    assert extend.positions(np.array(["b", "a"]), ["a", "b"]).tolist() == [1, 0]
+    assert extend.positions([30, 10], []).tolist() == extend.positions([], []).tolist() == []
+    for keys, unknown in (([10, 30], 20), ([10, 30], 40), ([], 1)):  # between two keys, after the last, no keys
+        with pytest.raises(extend.DataError, match=f"1 keys have no row, e.g. .{unknown}"):
+            extend.positions(keys, [unknown])

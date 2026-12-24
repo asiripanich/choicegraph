@@ -22,6 +22,20 @@ from .narrow import is_narrow, wide_numpy, widen_series
 from .spec import Ref, SKIM_NS
 
 
+def positions(keys, wanted) -> np.ndarray:
+    """The row of each `wanted` key in `keys`, which are in any order and all different. Stops with a DataError
+    when one is not there."""
+    keys, wanted = np.asarray(keys), np.asarray(wanted)
+    order = np.argsort(keys, kind="stable")
+    ordered = keys[order]
+    at = np.searchsorted(ordered, wanted)
+    found = at < len(keys)
+    found[found] = ordered[at[found]] == wanted[found]
+    if not found.all():
+        raise DataError(f"{int((~found).sum())} keys have no row, e.g. {wanted[~found][:5].tolist()}")
+    return order[at]
+
+
 # ---------------------------------------------------------------- skims
 class CodedMatrix:
     """A skim matrix held as small integer codes and a table of its distinct values (a skim store

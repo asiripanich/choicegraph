@@ -35,7 +35,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.extend import ChoiceResult, Kind, SpecError, extension_model
+from choicegraph.extend import ChoiceResult, Kind, SpecError, extension_model, positions
 from choicegraph.extensions.activitysim.location import merge_results
 
 LOT_MODEL = "activitysim.park_and_ride_lot_choice"
@@ -172,9 +172,7 @@ class _Capacity:
         )
 
     def _count(self, lots: pl.Series) -> np.ndarray:
-        order = np.argsort(self.zone_ids)
-        pos = order[np.searchsorted(self.zone_ids, lots.to_numpy().astype(np.int64), sorter=order)]
-        return np.bincount(pos, minlength=len(self.zone_ids))
+        return np.bincount(positions(self.zone_ids, lots.to_numpy()), minlength=len(self.zone_ids))
 
     def _give_up(self, parked: pl.DataFrame, full: np.ndarray, i: int) -> pl.DataFrame:
         """key, lot: the tours at full lots that choose a lot again."""

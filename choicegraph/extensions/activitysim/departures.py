@@ -34,7 +34,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.extend import ChoiceResult, Kind, SpecError, never
+from choicegraph.extend import ChoiceResult, Kind, SpecError, never, positions
 
 _OPTS = {"first_hour": 5, "max_iterations": 1, "relative": False}
 
@@ -74,12 +74,8 @@ def departures(step, model, compiled):
             f"{where}: the spec's filter: must pick the trips that draw an hour: all but the first "
             f"trip out, the last trip back and the trips of at-work subtours"
         )
-    # each trip's row of P, -1 for the trips that do not draw (the keys sorted, searched)
-    order = np.argsort(ids, kind="stable")
-    sorted_ids = ids[order]
-    trip_ids = trips["trip_id"].to_numpy()
-    at = np.minimum(np.searchsorted(sorted_ids, trip_ids), max(len(ids) - 1, 0))
-    rows = np.where(sorted_ids[at] == trip_ids, order[at], -1) if len(ids) else np.full(len(trip_ids), -1)
+    rows = np.full(trips.height, -1)  # each trip's row of P, -1 for the trips that do not draw
+    rows[positions(trips["trip_id"].to_numpy(), ids)] = np.arange(len(ids))
 
     depart = schedule(trips, P, rows, hours, int(opts["max_iterations"]), step.project.streams, model.name)
     return _result(model, trips, depart)

@@ -30,7 +30,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.extend import Kind, SpecError, never
+from choicegraph.extend import Kind, SpecError, never, positions
 
 TABLE = "joint_tour_participants"
 MAX_PNUM = 100  # ActivitySim's MAX_PARTICIPANT_PNUM
@@ -138,12 +138,12 @@ def fits(tour: np.ndarray, adult: np.ndarray, composition: np.ndarray, going: np
 
 
 def _until_parties_fit(cand, yes: int, max_iterations: int, name: str, where: str, force: bool = False):
-    by_id = {k: i for i, k in enumerate(cand["participant_id"].to_numpy())}
+    candidate = cand["participant_id"].to_numpy()
     tour_all, adult_all = cand["tour_id"].to_numpy(), cand["adult"].to_numpy().astype(bool)
     comp_all = cand["composition"].to_numpy()
 
     def redraw(again, j, ids, P):
-        rows = np.array([by_id[k] for k in ids])
+        rows = positions(candidate, ids)
         tour, adult, comp = tour_all[rows], adult_all[rows], comp_all[rows]
         j = j.copy()
         todo = np.unique(tour)

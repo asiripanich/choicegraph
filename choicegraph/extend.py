@@ -16,6 +16,7 @@ Settled: `Kind`, `never`, `ExtensionStep`, `StepContext`, `ChoiceResult`, `SpecE
   `as_coef_table`, `logsumexp`, `apply_numpy`, `row_chunks`, `WORKING_COPIES`, `KEY_ROWS`, `SAMPLE_KEY`, `widen`.
 - Read a spec format of its own (`SPEC_TYPES`): `ExtensionModel`, `ChoiceModel`, `load_spec`, `named_file` (a file the spec
   names, from the package's folders), `read_spec_yaml` (a model's file without the step's settings), `read_yaml`, and the schema pieces `obj`, `described`, `STR`, `INT`, `BOOL`.
+- Find rows by key: `positions`.
 - Meet a target or a capacity: `ShadowPrices`, `same_targets`, `Solve`, and the module `expected`.
 - Read expressions and write files: the modules `expr` and `outputs`, and `write_omx`.
 """
@@ -29,7 +30,7 @@ from .core.layout import Layout
 from .core.rounds import combine
 from .core.step_context import StepContext
 from .core.store import KEY_ROWS
-from .data import DataContext, DataError
+from .data import DataContext, DataError, positions
 from .engine import SAMPLE_KEY, BoundModel, CompiledModel, as_coef_table, check_bind, compile_model, logsumexp
 from .expressions import apply_numpy
 from .narrow import widen
@@ -84,6 +85,7 @@ __all__ = [
     "pick",
     "pick_counts",
     "pick_with_errors",
+    "positions",
     "row_chunks",
     "same_targets",
     "widen",

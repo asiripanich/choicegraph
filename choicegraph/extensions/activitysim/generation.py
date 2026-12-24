@@ -62,7 +62,7 @@ from __future__ import annotations
 import numpy as np
 import polars as pl
 
-from choicegraph.extend import KEY_ROWS, DataError, Kind, SpecError, never
+from choicegraph.extend import KEY_ROWS, DataError, Kind, SpecError, never, positions
 
 _KEYS = {
     "makes",
@@ -192,9 +192,8 @@ def _link(opts) -> tuple[str, str | None]:
 
 def _rows_at(step, model, choosers, rows) -> np.ndarray:
     """Each new row's chooser, as a row number of choosers."""
-    by_key = choosers[step.project.declarations.entities[model.choosers].key].to_numpy()
-    order = np.argsort(by_key)
-    return order[np.searchsorted(by_key, rows["_parent"].to_numpy(), sorter=order)]
+    key = step.project.declarations.entities[model.choosers].key
+    return positions(choosers[key].to_numpy(), rows["_parent"].to_numpy())
 
 
 def _chooser_values(model, choosers, at, column) -> pl.Series:

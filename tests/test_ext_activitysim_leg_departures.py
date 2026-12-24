@@ -2,6 +2,7 @@
 its stops out and back, then the leg_departures kind splits each leg's hours among its
 stops and gives every trip its hour (trip_departure_choice)."""
 
+import numpy as np
 import polars as pl
 import pytest
 
@@ -122,7 +123,7 @@ def test_trips_leave_from_the_tours_ends_and_after_the_stops_before_them():
         }
     )
     # trip 2 leaves after 3 hours at the first stop; the last trip out when the 4 are spent
-    assert _departs(trips, {2: 3}).tolist() == [8, 11, 12, 16, 18]
+    assert _departs(trips, np.array([0, 3, 0, 0, 0])).tolist() == [8, 11, 12, 16, 18]
 
 
 def test_both_stages_give_every_trip_an_hour_in_its_tours_legs(tmp_path):
