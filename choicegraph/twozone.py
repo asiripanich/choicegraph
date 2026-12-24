@@ -26,7 +26,7 @@ import numpy as np
 
 from .errors import DataError
 from .data import PARALLEL_GATHER_MIN, Skims
-from .skimstore import ALL, SkimStack, SkimStore, _check_name
+from .skimstore import ALL, SkimStack, SkimStore, check_name
 
 FORMAT = "choicegraph-small-zones/1"
 
@@ -141,7 +141,7 @@ class SmallZonesWriter:
         """Skims known for the same pairs of small zones, each pair listed once, in any
         order. A NaN is a pair that skim lacks."""
         for name in skims:
-            _check_name(name)
+            check_name(name)
             if any(e["name"] == name for e in self._entries):
                 raise DataError(f"pair skim {name} added twice")
         o, d = self._zones.positions(orig), self._zones.positions(dest)

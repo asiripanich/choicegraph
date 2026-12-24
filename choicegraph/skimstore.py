@@ -463,9 +463,9 @@ class SkimStoreWriter:
 
     def target(self, name: str, period: str | None, source: str | None = None) -> np.memmap:
         """A writable, file-backed (Z, Z) array to fill in place."""
-        _check_name(name)
+        check_name(name)
         period = period or ALL
-        _check_name(period)
+        check_name(period)
         if any(e.name == name and e.period == period for e in self.entries):
             raise DataError(f"skim {name}/{period} added twice")
         fname = f"{name}__{period}.npy"
@@ -584,7 +584,8 @@ def _pad_to(out, pos: int, align: int) -> int:
     return pos + gap
 
 
-def _check_name(s: str) -> None:
+def check_name(s: str) -> None:
+    """Stop for a skim or period name that can't be part of a file's name."""
     if not s or any(c in s for c in '/\\:*?"<>|') or s.startswith("."):
         raise DataError(f"{s!r} can't be used as a skim or period name")
 
