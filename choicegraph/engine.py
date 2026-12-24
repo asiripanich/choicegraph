@@ -850,7 +850,7 @@ def _constant_table(spec: ChoiceModel, wanted: set[str]) -> pl.DataFrame:
 
 
 def _read_by_alt(spec: ChoiceModel, names: set[str]) -> dict[str, bool]:
-    """Which of these parameters the spec reads, each with whether it reads it with [alt]."""
+    """Whether the spec reads each of these parameters with [alt]."""
     out: dict[str, bool] = {}
     for read in spec.param_reads:
         if read.name in names and out.setdefault(read.name, read.by_alt) != read.by_alt:
@@ -864,7 +864,7 @@ def _blank_cells(spec: ChoiceModel, table: pl.DataFrame, needed: set[str]) -> se
     alternative in any row, after checking that each coefficient fills value or
     alternative columns as the spec reads it."""
     where = Path(spec.coefficients).name if spec.coefficients else f"{spec.name} coefficients"
-    by_alt = dict.fromkeys(needed, False) | _read_by_alt(spec, needed)  # shadow_pricing: reads some with no [alt]
+    by_alt = _read_by_alt(spec, needed)
     alts = spec.alternative_names
     filled: dict[str, set[str]] = {}
     for name, index, _, column in table.iter_rows():

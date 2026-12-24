@@ -20,6 +20,7 @@ from choicegraph.core.constants import Constants
 from choicegraph.core.graph import describe
 from choicegraph.core.project_decl import ProjectDecl
 from choicegraph.core.status import status
+from choicegraph.data import DataContext
 from choicegraph.engine import compile_model
 from choicegraph.schema import check
 from choicegraph.errors import SpecError
@@ -295,6 +296,30 @@ def test_a_constant_in_a_term_with_a_coefficient_is_one_effective_coefficient():
     model = compiled(spec, Constants({"scale": 4}))
     assert model.parameter("c.scale") == 4.0 and model.parameter("b") == 0.1
     assert "c.scale" not in set(model.coefficients["name"])  # never a coefficient: calibration cannot move it
+
+
+def test_a_constant_in_the_supply_of_a_shadow_price():
+    raw = {
+        "model": "work",
+        "unit": "persons",
+        "alternatives": ["zone"],
+        "alternatives_from": "zones",
+        "utilities": ["p.b * dest.jobs"],
+        "shadow_pricing": {
+            "segment": "chooser.kind",
+            "supply": "dest.jobs * c.filled * c.share[chooser.kind] * p.scale[chooser.kind]",
+        },
+    }
+    table = pl.DataFrame({"name": ["b", "scale"], "index": ["", "u|v"], "value": [0.1, 1.0]})
+    model = compiled(parse_spec(raw), Constants({"filled": 0.5, "share": {"u": 1, "v": 2}}), table)
+    persons = pl.DataFrame({"id": [1, 2], "kind": ["u", "v"]})
+    zones = pl.DataFrame({"zone_id": [1, 2], "jobs": [10.0, 30.0]})
+    ctx = DataContext({"persons": persons, "zones": zones}, {"persons": "id", "zones": "zone_id"})
+    assert model.bind(ctx).shadow_supply_rows(["u", "v"]).tolist() == [[5.0, 15.0], [10.0, 30.0]]
+    with pytest.raises(SpecError, match="c.share is a table of numbers by code"):
+        compiled(
+            parse_spec({**raw, "shadow_pricing": {"supply": "dest.jobs * c.share"}}), Constants({"share": {"u": 1}})
+        )
 
 
 # ------------------------------------------------------------------ in a formula of a table

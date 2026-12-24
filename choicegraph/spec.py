@@ -467,12 +467,13 @@ class ChoiceModel:
 
     @functools.cached_property
     def param_reads(self) -> tuple[ParamRead, ...]:
-        """Every different p.name and p.name[...] of the coefficients, the data they multiply (a Box-Cox lambda),
-        the availability and the filter."""
+        """Every different p.name and p.name[...] the spec reads: in its coefficients, inside the data they multiply
+        (a Box-Cox lambda), in the availability, the filter and the supply of a shadow price."""
         trees = [e.tree for e in self.effective.values()]
         trees += [t.expr.tree for a in self.alternatives for t in a.terms]
         trees += [a.available.tree for a in self.alternatives if a.available is not None]
         trees += [] if self.filter is None else [self.filter.tree]
+        trees += [] if self.shadow_pricing is None else [self.shadow_pricing.supply.tree]
         found: dict[str, ParamRead] = {}
         for tree in trees:
             for read in param_reads_in(tree):
@@ -481,8 +482,7 @@ class ChoiceModel:
 
     def parameter_names(self) -> set[str]:
         """Names the coefficients file must provide."""
-        names = {read.name for read in self.param_reads}
-        return names | self.shadow_pricing.supply.params if self.shadow_pricing else names
+        return {read.name for read in self.param_reads}
 
     def requires(self) -> set[Ref]:
         """Every data reference the model needs, derived from the expressions."""
