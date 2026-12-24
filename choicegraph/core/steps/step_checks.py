@@ -25,7 +25,7 @@ from ..tables import expr as cexpr
 from ..choices.models import constants_of
 from ..packages.contract import LOG, Contract
 from ..packages.decl import Declarations, PackageDecl, StepDecl
-from ..packages.depends import ALL, Touched, label, read_by
+from ..packages.depends import ALL, Touched, label, measure_id, read_by, table_id
 from ..tables.matrices import OD_MATRICES
 from ..world.links import relations_of
 
@@ -121,14 +121,6 @@ def read_code(pkg: PackageDecl, dotted: str) -> Code:
         elif verb in ("matrix", "lookup"):
             out.skims.append(arg)
     return out
-
-
-def table_id(name: str) -> str:
-    return f"e:{name}"
-
-
-def measure_id(name: str) -> str:
-    return f"m:{name}"
 
 
 def these(what: str, names) -> str:

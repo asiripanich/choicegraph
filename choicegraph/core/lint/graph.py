@@ -38,9 +38,20 @@ from ..tables import expr as cexpr
 from ..tables.constants import Constants
 from ..world.catalog import store_folders
 from ..packages.decl import Declarations, PackageDecl
-from ..steps.step_checks import StepChecks, known, measure_id, read_at, read_code, table_id, these
+from ..steps.step_checks import StepChecks, known, read_at, read_code, these
 from ..packages.runplan import DEFAULT_FLOW, RunPlan, make_run_plan
-from ..packages.depends import ALL, Dependency, Need, Touched, dependencies, label, needed_from_inputs, node_id
+from ..packages.depends import (
+    ALL,
+    Dependency,
+    Need,
+    Touched,
+    dependencies,
+    label,
+    measure_id,
+    needed_from_inputs,
+    node_id,
+    table_id,
+)
 from ..packages.extensions import package_roots
 from ..world.inputs import InputDecl, input_problems, need_notes, need_problems
 from ..tables.matrices import OD_MATRICES

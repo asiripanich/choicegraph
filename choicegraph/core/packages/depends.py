@@ -51,6 +51,16 @@ def node_id(package: str, i: int) -> str:
     return f"s:{package}:{i}"
 
 
+def table_id(name: str) -> str:
+    """The id of a table in the graph."""
+    return f"e:{name}"
+
+
+def measure_id(name: str) -> str:
+    """The id of a published measure (travel.logsum) in the graph."""
+    return f"m:{name}"
+
+
 @dataclass
 class Dependency:
     src: str  # node id of the step that writes

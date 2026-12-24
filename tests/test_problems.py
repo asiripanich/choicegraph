@@ -9,7 +9,7 @@ from citydata import copy_city
 
 
 def _step(graph, label):
-    return next(n.id for n in graph.nodes.values() if n.id.startswith("s:") and n.label == label)
+    return next(n.id for n in graph.nodes.values() if n.order and n.label == label)
 
 
 def test_a_problem_names_its_step_file_and_line(tmp_path):

@@ -48,6 +48,7 @@ from ..choices.entity_choice import EntityChoice
 from ..choices.models import ExtensionModel, compile_any, constants_of, load_model, overlay_constants, specs_of
 from ..packages.contract import Contract, parse
 from ..packages.decl import Declarations, StepDecl
+from ..packages.depends import measure_id, table_id
 from ...narrow import WEIGHT
 from ..packages.extensions import ExtensionStep, find_kind, find_step
 from ..world.log import choice_column
@@ -55,7 +56,7 @@ from ..tables.matrices import OD_MATRICES, OdMatrices, sum_trips
 from ..packages.phases import COMBINE, ONCE, InBlocks
 from ..choices.reasons import logging_reasons
 from ..choices.skip import skipping
-from .step_checks import MODELS, measure_id, table_id
+from .step_checks import MODELS
 from .team import OD_SUM
 
 # the way out for a python step that reads a divided table and changes nothing or writes a whole table
