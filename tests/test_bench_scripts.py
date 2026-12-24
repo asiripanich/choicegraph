@@ -42,6 +42,16 @@ def test_compare_runs_counts_the_choices_that_differ(saved, tmp_path, capsys):
     assert not capsys.readouterr().out.splitlines()[0].endswith(" 0 differ")
 
 
+def test_a_step_in_a_loop_counts_every_pass(tmp_path):
+    head = "name,seconds,rows,memory_gb,peak_gb\n"
+    for run, slower in (("one", 0), ("two", 2)):
+        (tmp_path / run).mkdir()
+        passes = f"tours,1,5,0.1,0.1\nmode,{2 + slower},7,0.2,0.3\nmode,{3 + slower},7,0.4,0.3\n"
+        (tmp_path / run / "steps.csv").write_text(head + passes)
+    table = _compare_runs().steps([str(tmp_path / "one"), str(tmp_path / "two")])
+    assert table.rows() == [("tours", 1.0, 5, 0.1, 0.1), ("mode", 7.0, 7, 0.4, 0.3)]  # the median of 5 and 9 seconds
+
+
 def test_compare_runs_refuses_a_folder_without_a_choice_log(tmp_path):
     with pytest.raises(SystemExit, match="no choice log"):
         _compare_runs().choices(str(tmp_path))

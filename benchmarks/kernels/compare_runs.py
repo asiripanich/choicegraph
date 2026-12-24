@@ -32,20 +32,21 @@ def choices(folder: str) -> pl.DataFrame:
 
 
 def steps(folders: list[str]) -> pl.DataFrame:
-    """Each step's median seconds and memory over the runs, in the first run's order."""
-    runs = [pl.read_csv(f"{folder}/steps.csv").with_row_index("order") for folder in folders]
+    """Each step's seconds (its passes of a loop added up) and highest memory, the median over the runs, in the
+    first run's order."""
+    runs = [
+        pl.read_csv(f"{folder}/steps.csv")
+        .with_row_index("order")
+        .group_by("name")
+        .agg(pl.col("order", "rows").first(), pl.col("seconds").sum(), pl.col("memory_gb", "peak_gb").max())
+        for folder in folders
+    ]
     return (
         pl.concat(runs)
         .group_by("name")
-        .agg(
-            pl.col("order").first(),
-            pl.col("seconds").median(),
-            pl.col("rows").first(),
-            pl.col("memory_gb").median(),
-            pl.col("peak_gb").median(),
-        )
+        .agg(pl.col("order", "rows").first(), pl.col("seconds", "memory_gb", "peak_gb").median())
         .sort("order")
-        .drop("order")
+        .select("name", "seconds", "rows", "memory_gb", "peak_gb")
     )
 
 
