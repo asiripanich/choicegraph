@@ -71,26 +71,13 @@ _KEYS = {
 _CLASS_KEYS = ("modes", "occupancy", "where", "from")
 
 
-def _class_keys(where: str, name: str, c: dict, shared: bool) -> None:
-    """Refuse a key that od_matrices doesn't know. shared: the classes are in a file that an assignment step reads
-    too, with keys of its own (its step refuses the ones it doesn't know), so only a misspelt key is refused here."""
-    for k in c:
-        if k in _CLASS_KEYS:
-            continue
-        meant = near(k, _CLASS_KEYS)
-        if meant or not shared:
-            raise SpecError(
-                f"{where}: od_matrices class {name} has an unknown key {k!r}{meant or f'; it takes {sorted(_CLASS_KEYS)}'}"
-            )
-
-
-def settings(s: dict, where: str, find: Callable[[str], Path | None]) -> tuple[str, dict]:
+def settings(step: dict, where: str, find: Callable[[str], Path | None]) -> tuple[str, dict]:
     """An od_matrices step as written, checked: the matrices' name, and the settings that `sum_trips` and the step
     read. find: a file by the name the step gives it."""
-    extra = set(s) - {OD_MATRICES, "description"}
+    extra = set(step) - {OD_MATRICES, "description"}
     if extra:
         raise SpecError(f"{where}: an od_matrices step holds its settings inside od_matrices:, not {sorted(extra)}")
-    body = s[OD_MATRICES]
+    body = step[OD_MATRICES]
     if not isinstance(body, dict):
         raise SpecError(f"{where}: od_matrices: must be a mapping (from, origin, destination, classes)")
     unknown = set(body) - _KEYS
@@ -110,20 +97,37 @@ def settings(s: dict, where: str, find: Callable[[str], Path | None]) -> tuple[s
     name = str(body.get("name", "demand"))
     if not name.isidentifier():
         raise SpecError(f"{where}: od_matrices name {name!r} must be a plain name such as demand")
-    period = body.get("period")
-    origin, destination = body["origin"], body["destination"]
-    if period is None or isinstance(period, str):  # one leg
-        legs = [(origin, destination, period)]
-    elif isinstance(period, dict) and set(period) == {"outbound", "return"}:
-        legs = [(origin, destination, str(period["outbound"])), (destination, origin, str(period["return"]))]
-    else:
-        raise SpecError(
-            f"{where}: od_matrices period: is a column, or {{outbound: column, return: column}} for a "
-            f"tour's two legs (the return leg runs destination to origin)"
-        )
-    classes = body["classes"]
+    return name, {
+        "from": body["from"],
+        "mode": body.get("mode"),
+        "mode_column": body.get("mode_column"),
+        "weight": body.get("weight"),
+        "expand": expand,
+        "legs": _legs(body, where),
+        "classes": _classes(body, where, find),
+        "description": body.get("description", step.get("description", "")),
+    }
+
+
+def _legs(body: dict, where: str) -> list[tuple[str, str, str | None]]:
+    """The columns that say where from, where to and when (None: no periods), for each time a row is added."""
+    origin, destination, period = body["origin"], body["destination"], body.get("period")
+    if period is None or isinstance(period, str):
+        return [(origin, destination, period)]
+    if isinstance(period, dict) and set(period) == {"outbound", "return"}:
+        return [(origin, destination, str(period["outbound"])), (destination, origin, str(period["return"]))]
+    raise SpecError(
+        f"{where}: od_matrices period: is a column, or {{outbound: column, return: column}} for a "
+        f"tour's two legs (the return leg runs destination to origin)"
+    )
+
+
+def _classes(body: dict, where: str, find: Callable[[str], Path | None]) -> dict[str, dict]:
+    """The classes summed from the step's table, {class: {modes, occupancy, where}}: written in the step, or in the
+    file it names (supply.yaml#classes)."""
+    classes, table = body["classes"], body["from"]
     shared = isinstance(classes, str)
-    if isinstance(classes, str):  # supply.yaml#classes
+    if shared:
         file, _, key = classes.partition("#")
         path = find(file)
         if path is None or not key:
@@ -133,46 +137,42 @@ def settings(s: dict, where: str, find: Callable[[str], Path | None]) -> tuple[s
             raise SpecError(f"{where}: od_matrices classes: {file} has no {key}:")
     if not isinstance(classes, dict) or not classes:
         raise SpecError(f"{where}: od_matrices classes: maps each class to its modes, {{car: {{modes: [DRIVE]}}}}")
-    table = body["from"]
-    mine = {}
-    for cls, c in classes.items():
+    out = {}
+    for name, c in classes.items():
+        at = f"{where}: od_matrices class {name}"
         if not isinstance(c, dict):
-            raise SpecError(f"{where}: od_matrices class {cls}: must be a mapping (modes, occupancy)")
-        _class_keys(where, cls, c, shared)
-        if c.get("from", table) != table:  # summed by the od_matrices step that reads its own table
-            continue
-        modes = c.get("modes")
-        modes = [] if modes is None else [modes] if isinstance(modes, str) else [str(m) for m in modes]
-        if modes and "mode" not in body and "mode_column" not in body:
-            raise SpecError(
-                f"{where}: od_matrices class {cls} lists modes; name the mode model with mode:, or the column with mode_column:"
-            )
-        occupancy = c.get("occupancy") or {}
-        if not isinstance(occupancy, dict) or not all(
-            str(m) in modes and isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0
-            for m, v in occupancy.items()
-        ):
-            raise SpecError(
-                f"{where}: od_matrices class {cls}: occupancy: maps some of its modes to people per vehicle above 0"
-            )
-        only = c.get("where")
-        if only is not None and not isinstance(only, str):
-            raise SpecError(f"{where}: od_matrices class {cls}: where: names a true or false column of {table}")
-        mine[str(cls)] = {"modes": modes, "occupancy": {str(m): float(v) for m, v in occupancy.items()}}
-        if only is not None:
-            mine[str(cls)]["where"] = only
-    if not mine:
+            raise SpecError(f"{at}: must be a mapping (modes, occupancy)")
+        for k in c:
+            meant = near(k, _CLASS_KEYS)
+            # an assignment step reads the shared file too, with keys of its own: only a misspelt one is refused here
+            if k not in _CLASS_KEYS and (meant or not shared):
+                raise SpecError(f"{at} has an unknown key {k!r}{meant or f'; it takes {sorted(_CLASS_KEYS)}'}")
+        if c.get("from", table) == table:  # any other is summed by the od_matrices step that reads its table
+            out[str(name)] = _class(c, at, body)
+    if not out:
         raise SpecError(f"{where}: od_matrices: no class is summed from {table}")
-    return name, {
-        "from": table,
-        "mode": body.get("mode"),
-        "mode_column": body.get("mode_column"),
-        "weight": body.get("weight"),
-        "expand": expand,
-        "legs": legs,
-        "classes": mine,
-        "description": body.get("description", s.get("description", "")),
-    }
+    return out
+
+
+def _class(c: dict, at: str, body: dict) -> dict:
+    """What a class sums, checked: the modes it counts, their occupancy, and the column that picks its rows."""
+    modes = c.get("modes")
+    modes = [] if modes is None else [modes] if isinstance(modes, str) else [str(m) for m in modes]
+    if modes and "mode" not in body and "mode_column" not in body:
+        raise SpecError(f"{at} lists modes; name the mode model with mode:, or the column with mode_column:")
+    occupancy = c.get("occupancy") or {}
+    if not isinstance(occupancy, dict) or not all(
+        str(m) in modes and isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0
+        for m, v in occupancy.items()
+    ):
+        raise SpecError(f"{at}: occupancy: maps some of its modes to people per vehicle above 0")
+    out = {"modes": modes, "occupancy": {str(m): float(v) for m, v in occupancy.items()}}
+    only = c.get("where")
+    if only is None:
+        return out
+    if not isinstance(only, str):
+        raise SpecError(f"{at}: where: names a true or false column of {body['from']}")
+    return {**out, "where": only}
 
 
 class Cells(NamedTuple):
