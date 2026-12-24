@@ -138,7 +138,7 @@ class _Rewrite(ast.NodeTransformer):
                     break
             else:
                 self.measures.append(ref)
-            return ast.copy_location(ast.Attribute(ast.Name("dest", ast.Load()), ref.column, ast.Load()), node)
+            return ast.Attribute(ast.Name("dest", ast.Load()), ref.column, ast.Load())
         return self.generic_visit(node)
 
     def visit_Attribute(self, node):
@@ -147,7 +147,7 @@ class _Rewrite(ast.NodeTransformer):
     def visit_Name(self, node):
         if node.id in FUNCTIONS or node.id == PARAM:
             return node
-        return ast.copy_location(ast.Attribute(ast.Name("dest", ast.Load()), node.id, ast.Load()), node)
+        return ast.Attribute(ast.Name("dest", ast.Load()), node.id, ast.Load())
 
 
 def _entity_spec(

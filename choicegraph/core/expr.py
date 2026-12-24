@@ -183,6 +183,7 @@ def aggregates(tree: ast.AST) -> list[ast.Call]:
 
 @functools.lru_cache(maxsize=None)
 def _inside_aggregates(tree: ast.AST) -> frozenset[int]:
+    """ids of nodes inside an aggregate's arguments (they read another table)."""
     return frozenset(id(c) for a in _aggregates(tree) for arg in a.args for c in ast.walk(arg))
 
 
@@ -199,11 +200,6 @@ def reads(source: str, where: str = "") -> Reads:
     """`names`, `aggregates` and `paths` of a formula, worked out once per text (the trees are shared)."""
     tree = parse(source, where)
     return Reads(frozenset(names(tree)), tuple(aggregates(tree)), frozenset(paths(tree)))
-
-
-def _outside_aggregates(tree: ast.AST) -> set[int]:
-    """ids of nodes inside an aggregate's arguments (they read another table)."""
-    return set(_inside_aggregates(tree))
 
 
 @functools.lru_cache(maxsize=None)
@@ -252,7 +248,7 @@ def _walk(tree: ast.AST) -> list[ast.AST]:
 def compared(tree: ast.AST) -> list[tuple[ast.AST, object]]:
     """(column or link path, value) for every == or != in an expression that compares one
     with a written-out value, aggregates' insides excluded."""
-    skip = _outside_aggregates(tree)
+    skip = _inside_aggregates(tree)
     out: list[tuple[ast.AST, object]] = []
     for n in _walk(tree):
         if not isinstance(n, ast.Compare) or id(n) in skip:
