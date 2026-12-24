@@ -204,16 +204,26 @@ def test_lint_names_the_nearest_constant_and_notes_one_nothing_reads(tmp_path):
     assert cli.main(["lint", str(proj)]) == 1
 
 
-def test_lint_counts_a_constant_that_only_the_spec_of_a_logsum_reads(tmp_path):
+def test_a_constant_that_only_the_specs_of_logsums_read_counts_as_read(tmp_path):
     proj = named_city(tmp_path / "city")
-    (proj / "constants.yaml").write_text((proj / "constants.yaml").read_text() + "spare: 1\n")
+    (proj / "constants.yaml").write_text((proj / "constants.yaml").read_text() + "inner: 1\ninnermost: 1\n")
     text = spec_path(proj).read_text()
-    other = text.replace("model: tour_mode", "model: other").replace("c.walk_limit", "c.spare")
-    (spec_path(proj).parent / "other.yaml").write_text(other)
-    text = text.replace("utilities:\n", "utilities:\n  - 0.1 * logsum.other\n")
-    spec_path(proj).write_text(f"{text}\nlogsums: {{other: other.yaml}}\n")
+
+    def spec(name, constant, logsum=None):
+        out = text.replace("model: tour_mode", f"model: {name}").replace("c.walk_limit", f"c.{constant}")
+        if logsum is not None:
+            out = out.replace("utilities:\n", f"utilities:\n  - 0.1 * logsum.{logsum}\n")
+            out += f"\nlogsums: {{{logsum}: {logsum}.yaml}}\n"
+        (spec_path(proj).parent / f"{name}.yaml").write_text(out)
+
+    spec("tour_mode", "walk_limit", logsum="inner")
+    spec("inner", "inner", logsum="innermost")
+    spec("innermost", "innermost")
     g = describe(proj)
-    assert g.problems == [] and not any("c.spare" in n for n in g.notes)
+    assert g.problems == [] and not any("c.inner" in n for n in g.notes)
+    project = choicegraph.open(proj, options={"households": 40})
+    (step,) = [s for s in project.declarations.packages["travel"].steps if s.label == "tour_mode"]
+    assert {"walk_limit", "inner", "innermost"} <= set(step.constants(project))  # what run.json keeps of the step
 
 
 def spec_with(utility: str, alternatives=("a", "z"), **extra):

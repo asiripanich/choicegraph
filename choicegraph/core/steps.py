@@ -22,7 +22,7 @@ A new type of step is a class here and its keys in core.decl. Code elsewhere may
 from __future__ import annotations
 
 import inspect
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, ClassVar
@@ -115,10 +115,10 @@ class ModelStep(StepDecl):
         return _resolved([*found, *super().files(project)])
 
     def constants(self, project: Project) -> dict[str, str]:
-        """Those of its specs, of the models it reads (logsums:, sample:) and of its formulas (prepare:, filters)."""
+        """Those of its specs, of the models it reads (logsums:, sample:) and those read in turn, and of its formulas
+        (prepare:, filters)."""
         model, compiled = project._compiled(self)
-        models = [model, *(c.spec for c in getattr(compiled, "submodels", {}).values())]
-        names = {name for m in models for name, _ in constants_of(m)}
+        names = {name for m in (model, *_submodels(compiled)) for name, _ in constants_of(m)}
         have = project.decl.constants
         return {n: have.digest(n) for n in sorted(names) if n in have}
 
@@ -827,6 +827,13 @@ class MatricesStep(StepDecl):
         )
         raw = project._team.sum(f"{OD_SUM}{self.target}", raw)  # every block's households
         project._keep_matrices(self, raw)
+
+
+def _submodels(compiled: Any) -> Iterator[ChoiceModel]:
+    """The specs a compiled model reads through logsums: and sample:, and those that they read."""
+    for sub in getattr(compiled, "submodels", {}).values():
+        yield sub.spec
+        yield from _submodels(sub)
 
 
 def _resolved(paths: list) -> list[Path]:
