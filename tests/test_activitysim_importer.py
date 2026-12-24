@@ -31,7 +31,9 @@ COEFS = {"coef_ivt": -0.1, "coef_asc_bus": 0.4, "coef_asc_walk": 0.6, "coef_cars
 
 def _import(tmp_path, coefs=COEFS, template=None, **extra):
     (tmp_path / "s.csv").write_text(SPEC)
-    return imp.import_spec(tmp_path / "s.csv", _coefficients(coefs, template), model="m", unit="tours", **extra)
+    return imp.import_spec(
+        imp.read_spec(tmp_path / "s.csv"), _coefficients(coefs, template), model="m", unit="tours", **extra
+    )
 
 
 def _coefficients(coefs, template=None):
@@ -148,7 +150,7 @@ def test_a_coefficient_that_is_unavailable_in_some_segments_becomes_availability
     )
     template = {"coef_x": {"work": -999.0, "school": -0.5}, "coef_ivt": {"work": "coef_ivt", "school": "coef_ivt"}}
     coefs = _coefficients({"coef_ivt": -0.1}, template)
-    got = imp.import_spec(tmp_path / "s.csv", coefs, model="m", unit="tours")
+    got = imp.import_spec(imp.read_spec(tmp_path / "s.csv"), coefs, model="m", unit="tours")
     assert got.yaml["availability"] == {"car": "not (chooser.age > 20 and chooser.purpose == 'work')"}
     condition = "chooser.age > 20 and chooser.purpose == 'work'"
     assert got.unavailable == [imp.Unavailable("util_x", "car", "coef_x", ("work",), condition)]
@@ -156,7 +158,7 @@ def test_a_coefficient_that_is_unavailable_in_some_segments_becomes_availability
 
     everywhere = {"coef_x": {"work": -999.0, "school": -999.0}, "coef_ivt": template["coef_ivt"]}
     coefs = _coefficients({"coef_ivt": -0.1}, everywhere)
-    got = imp.import_spec(tmp_path / "s.csv", coefs, model="m", unit="tours")
+    got = imp.import_spec(imp.read_spec(tmp_path / "s.csv"), coefs, model="m", unit="tours")
     assert got.yaml["availability"] == {"car": "not (chooser.age > 20)"}
     assert got.unavailable == [imp.Unavailable("util_x", "car", "coef_x", None, "chooser.age > 20")]
     assert not any("coef_x" in t for t in got.yaml["utilities"])
@@ -217,7 +219,7 @@ def test_a_row_with_no_coefficient_in_any_column_is_no_term_and_is_not_translate
         "util_ivt,time,time,coef_ivt,coef_ivt\n"
         'util_blank,nothing,"@reindex(land_use.area_type, df.dest_taz) < 2",,\n'
     )
-    got = imp.import_spec(tmp_path / "s.csv", Coefficients(COEFS), model="m", unit="tours")
+    got = imp.import_spec(imp.read_spec(tmp_path / "s.csv"), Coefficients(COEFS), model="m", unit="tours")
     assert got.skipped == []
     assert got.yaml["utilities"] == ["p.coef_ivt * chooser.time"]
 
@@ -232,7 +234,7 @@ def test_a_number_coefficient_is_a_coefficient_of_its_own_when_segments_merge(tm
     specs, tables = {}, {}
     for seg, extra in (("a", "\nutil_fixed,fixed,0.5 * (age > 3),coef_ivt,,"), ("b", "")):
         (tmp_path / f"{seg}.csv").write_text(SPEC.splitlines()[0] + "\n" + SPEC.splitlines()[1] + extra + "\n")
-        got = imp.import_spec(tmp_path / f"{seg}.csv", Coefficients(COEFS), model="m", unit="tours")
+        got = imp.import_spec(imp.read_spec(tmp_path / f"{seg}.csv"), Coefficients(COEFS), model="m", unit="tours")
         specs[seg], tables[seg] = got.yaml, got.coefficients
     specs["a"]["utilities"].append("0.5 * (chooser.age > 3)")
     utilities, table = asim_segments.merge(specs, tables, "chooser.purpose")

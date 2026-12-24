@@ -103,7 +103,7 @@ def import_cdap(
         raise ImportError_("cdap needs INDIV_AND_HHSIZE1_SPEC, COEFFICIENTS and INTERACTION_COEFFICIENTS files")
     coefs = Coefficients.read(coef_csv)
     indiv = imp.import_spec(
-        indiv_csv,
+        imp.read_spec(indiv_csv),
         coefs,
         model="cdap_indiv",
         unit="persons",

@@ -11,11 +11,8 @@ are listed in the report. A step whose spec has rows the importer could not conv
 
 from __future__ import annotations
 
-import atexit
 import copy
 import re
-import shutil
-import tempfile
 from dataclasses import dataclass
 from importlib import resources
 from pathlib import Path
@@ -366,16 +363,15 @@ def import_model(
         named: dict = {}
         if over.get("column_segments"):  # the columns hold numbers: each row's number is a coefficient of its own
             assert spec_csv is not None
-            tmp = Path(tempfile.mkdtemp())
-            atexit.register(shutil.rmtree, tmp, ignore_errors=True)
-            named_csv, named = imp.name_cells(spec_csv, [e["NAME"] for e in seg_list], tmp)
+            sheet, named = imp.name_cells(imp.read_spec(spec_csv), [e["NAME"] for e in seg_list])
         for e in seg_list:
             value = str(e.get(seg_col, e.get(seg_col.upper(), e.get("NAME"))))
             column = e.get("NAME") if over.get("segment_columns") else None  # the spec column that is this segment's
             one = run(
-                named_csv if named else cfgs.path(e.get("SPEC") or yml.get("SPEC")),
+                spec_csv if named else cfgs.path(e.get("SPEC") or yml.get("SPEC")),
                 Coefficients(named[e["NAME"]]) if named else Coefficients.read(cfgs.path(e.get("COEFFICIENTS"))),
                 [column] if column else None,
+                sheet if named else None,
             )
             if column:  # every segment's column is the one alternative, alt
                 one.rename_alternatives({column: "alt"})
@@ -394,10 +390,15 @@ def import_model(
             header=parts[0].header,
         )
 
-    def run(csv: Path | None, coefficients: Coefficients = coefs, alts: list | None = None) -> imp.Imported:
+    def run(
+        csv: Path | None,
+        coefficients: Coefficients = coefs,
+        alts: list | None = None,
+        sheet: pl.DataFrame | None = None,  # the file's rows, if they are not as it has them
+    ) -> imp.Imported:
         assert csv is not None
         return imp.import_spec(
-            csv,
+            imp.read_spec(csv) if sheet is None else sheet,
             coefficients,
             alternatives=alts,
             model=label,

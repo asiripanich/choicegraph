@@ -40,7 +40,7 @@ def main(argv=None):
     names = dict(n.split("=", 1) for n in o.name)
     od = dict(n.split("=", 1) for n in o.od) or None
     got = imp.import_spec(
-        o.spec,
+        imp.read_spec(o.spec),
         Coefficients.read(o.coefficients),
         model=o.model,
         unit=o.unit,

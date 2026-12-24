@@ -200,22 +200,17 @@ def stage_spec(cfg: Path, stage: str, settings: dict, out: Path, source: str) ->
     prev = {f"{c}_{s}": f"escort_{s}.{c}" for s in ("outbound", "inbound") for c in ALT_COLS}
     spec_csv = cfg / settings[f"{stage.upper()}_SPEC"]
     coefs = Coefficients.read(cfg / settings[f"{stage.upper()}_COEFFICIENTS"])
-    raw = pl.read_csv(spec_csv, infer_schema=False, truncate_ragged_lines=True)
-    tmp = out / f".{stage}_spec.csv"
-    raw.with_columns(pl.col("Expression").map_elements(_spec_text, return_dtype=pl.String)).write_csv(tmp)
+    sheet = imp.read_spec(spec_csv)
     model = f"school_escorting_{stage}"
-    try:
-        got = imp.import_spec(
-            tmp,
-            coefs,
-            model=model,
-            unit="households",
-            constants=constants,
-            names={c: f"alt.{c}" for c in ALT_COLS} | {k: f"chooser.{v}" for k, v in LINKS.items()},
-            alternatives_from="escort_alts",
-        )
-    finally:
-        tmp.unlink()
+    got = imp.import_spec(
+        sheet.with_columns(pl.col("Expression").map_elements(_spec_text, return_dtype=pl.String)),
+        coefs,
+        model=model,
+        unit="households",
+        constants=constants,
+        names={c: f"alt.{c}" for c in ALT_COLS} | {k: f"chooser.{v}" for k, v in LINKS.items()},
+        alternatives_from="escort_alts",
+    )
     if got.skipped:
         raise SystemExit(f"{model}: rows not converted: {got.skipped}")
     spec = got.yaml

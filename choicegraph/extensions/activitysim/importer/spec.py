@@ -130,23 +130,23 @@ def import_preprocessor(csv, translator: Translator, skip: Collection[str] = ())
     return out
 
 
-def read_spec(path) -> pl.DataFrame:
+def read_spec(path: str | Path) -> pl.DataFrame:
+    """A spec sheet as it is written, all text, without the rows that are commented out (#)."""
     df = pl.read_csv(path, infer_schema=False, truncate_ragged_lines=True)
     df = df.rename({c: c.strip() for c in df.columns})
     lab = df.columns[0]
     return df.filter(pl.col(lab).is_null() | ~pl.col(lab).str.strip_chars().str.starts_with("#"))
 
 
-def name_cells(spec_csv, columns: list[str], folder) -> tuple[Path, dict[str, dict]]:
+def name_cells(sheet: pl.DataFrame, columns: list[str]) -> tuple[pl.DataFrame, dict[str, dict[str, float]]]:
     """A spec whose columns hold the coefficients as numbers (ARC's trip_departure_choice: a column per direction),
-    written to `folder` with each row's numbers named after the row, the same name in every column, so the columns
-    merge into one term each. Returns the new file and each column's named values."""
-    df = read_spec(spec_csv)
-    label = df.columns[0]
+    with each row's numbers named after the row, the same name in every column, so the columns merge into one term
+    each. Returns the new sheet and each column's named values."""
+    label = sheet.columns[0]
     seen: dict[str, int] = {}
     rows: list = []
-    values: dict[str, dict] = {c: {} for c in columns}
-    for r in df.iter_rows(named=True):
+    values: dict[str, dict[str, float]] = {c: {} for c in columns}
+    for r in sheet.iter_rows(named=True):
         if (r.get("Expression") or "").strip():
             base = re.sub(r"\W+", "_", (r.get(label) or "row").strip()).strip("_").lower() or "row"
             seen[base] = seen.get(base, 0) + 1
@@ -157,13 +157,11 @@ def name_cells(spec_csv, columns: list[str], folder) -> tuple[Path, dict[str, di
                     values[c][name] = float(cell)
                     r[c] = name
         rows.append(r)
-    out = Path(folder) / Path(spec_csv).name
-    pl.DataFrame(rows, schema=df.schema).write_csv(out)
-    return out, values
+    return pl.DataFrame(rows, schema=sheet.schema), values
 
 
 def import_spec(
-    spec_csv,
+    sheet: pl.DataFrame,
     coefs: Coefficients,
     *,
     model: str,
@@ -180,6 +178,7 @@ def import_spec(
 ) -> Imported:
     """Import a simple_simulate (alternatives as columns) or interaction spec (one Coefficient column).
 
+    sheet:     the spec's rows (read_spec)
     names:     column name -> 'ns.column' (e.g. {'start': 'alt.start', 'size_term': 'dest.size_work'})
     nests:     ActivitySim NESTS block (nested logit)
 
@@ -187,7 +186,6 @@ def import_spec(
     `value` when every alternative reads the same coefficient, else a column per
     alternative and `p.name[alt]`.
     """
-    sheet = read_spec(spec_csv)
     label_col, *others = sheet.columns
     if "Coefficient" in others:
         column_of = {"alt": "Coefficient"}

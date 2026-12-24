@@ -32,7 +32,7 @@ def rewritten(folder, rows, selector="workplace", yml=YML, columns="low,high", t
     (folder / "destination_choice_size_terms.csv").write_text(SIZES)
     (folder / "settings.yaml").write_text("models: []\n")
     (folder / "s.csv").write_text(f"Label,Description,Expression,{columns}\n" + "\n".join(rows) + "\n")
-    got = imp.import_spec(folder / "s.csv", Coefficients(), model="m", unit="persons", **more)
+    got = imp.import_spec(imp.read_spec(folder / "s.csv"), Coefficients(), model="m", unit="persons", **more)
     corrected = then(got, yml, Configs([folder]), **({"selector": selector} if selector else {}))
     return got, corrected
 
