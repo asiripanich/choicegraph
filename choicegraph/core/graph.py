@@ -23,7 +23,7 @@ from __future__ import annotations
 import json
 from collections.abc import Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
@@ -380,7 +380,7 @@ def _describe(
                 f"loop {lp.name}: no step in it writes skims or a measure that an earlier step of it reads, "
                 f"so nothing feeds back from one pass to the next"
             )
-    g.needs = needed_from_inputs(decl, ran)
+    g.needs = [replace(n, first=g.nodes[n.first].label) for n in needed_from_inputs(decl, ran)]
     if set(names) == set(pdecl.packages):
         g.details += need_notes(g.needs) if pdecl.inputs else []
         entries = dict(pdecl.inputs)

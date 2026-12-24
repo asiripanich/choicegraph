@@ -171,13 +171,7 @@ def merge(have: ColumnDecl, new: ColumnDecl, where: str) -> ColumnDecl:
     raise SpecError(f"{where}: two packages say different things about this column; keep it in one, or make them agree")
 
 
-def _first(need, nodes: dict) -> str:
-    """The step that first reads a needed column."""
-    node = nodes.get(need.first)
-    return node.label if node is not None else need.first
-
-
-def to_markdown(decl: Declarations, needs: list | None = None, nodes: dict | None = None) -> str:
+def to_markdown(decl: Declarations, needs: list | None = None) -> str:
     """Every table as a Markdown section: its stored columns, links and derived columns.
 
     `needs` (SystemGraph.needs) marks what the inputs must fill: the columns and links that a step
@@ -194,11 +188,7 @@ def to_markdown(decl: Declarations, needs: list | None = None, nodes: dict | Non
                 missing = "" if c.type is None else "ok" if c.missing else "no"
                 cells = [f"`{name}`", c.type or "not checked", c.unit, values, missing, c.description]
                 if needs:
-                    cells.append(
-                        f"yes, first read by {_first(needed[e.name, name], nodes or {})}"
-                        if (e.name, name) in needed
-                        else ""
-                    )
+                    cells.append(f"yes, first read by {needed[e.name, name].first}" if (e.name, name) in needed else "")
                 out.append("| " + " | ".join(cell.replace("|", "\\|") for cell in cells) + " |")
             out.append("")
         links = [link for link in decl.links.values() if link.source == e.name]
@@ -206,7 +196,7 @@ def to_markdown(decl: Declarations, needs: list | None = None, nodes: dict | Non
             out += [
                 f"- `{k.name}` links to {'many ' if k.many else ''}`{k.target}`"
                 + (
-                    f" (input must fill it, first read by {_first(needed[e.name, k.name], nodes or {})})"
+                    f" (input must fill it, first read by {needed[e.name, k.name].first})"
                     if (e.name, k.name) in needed
                     else ""
                 )

@@ -256,7 +256,7 @@ def test_tables_marks_what_an_input_must_fill(tmp_path):
 
     root = project(tmp_path)
     g = describe(root)
-    text = to_markdown(ProjectDecl.load(root).declarations(), g.needs, g.nodes)
+    text = to_markdown(ProjectDecl.load(root).declarations(), g.needs)
     assert "| `income` |" in text and "yes, first read by use" in text
     assert "`work_zone` links to `zones` (input must fill it, first read by use)" in text
     assert "input must fill" not in to_markdown(ProjectDecl.load(root).declarations())

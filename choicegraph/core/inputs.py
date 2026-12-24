@@ -403,23 +403,22 @@ def need_problems(
     return out
 
 
-def missing_columns(world, needs, graph_nodes) -> list[str]:
+def missing_columns(world, needs) -> list[str]:
     """The needed columns the loaded tables lack, or hold nothing in: one line each."""
     out = []
     snap = world.snapshot()
     for n in needs:
-        first = graph_nodes[n.first].label if n.first in graph_nodes else n.first
         what = f"link {n.name}" if n.link else n.name
         try:
             df = snap.raw(n.entity)
         except (DataError, KeyError):
-            out.append(f"{what}: no input fills table {n.entity}; {first} reads it")
+            out.append(f"{what}: no input fills table {n.entity}; {n.first} reads it")
             continue
         if n.link:
             if df.height and not snap.links(f"{n.entity}.{n.column}").height:
-                out.append(f"{what}: no row has one; {first} reads it")
+                out.append(f"{what}: no row has one; {n.first} reads it")
         elif n.column not in df.columns:
-            out.append(f"{what}: no input fills it; {first} reads it")
+            out.append(f"{what}: no input fills it; {n.first} reads it")
         elif df.height and df[n.column].null_count() == df.height:
-            out.append(f"{what}: no row has a value; {first} reads it")
+            out.append(f"{what}: no row has a value; {n.first} reads it")
     return out

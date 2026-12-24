@@ -529,7 +529,7 @@ def cmd_tables(args) -> int:
 
     packages = package_list(args.packages)
     g = describe(args.project, packages, {})  # what the steps read, for the columns an input must fill
-    text = to_markdown(ProjectDecl.load(args.project).declarations(packages), g.needs, g.nodes)
+    text = to_markdown(ProjectDecl.load(args.project).declarations(packages), g.needs)
     if args.out:
         Path(args.out).write_text(text, encoding="utf-8")
         print(f"wrote {args.out}", file=sys.stderr)

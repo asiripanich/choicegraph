@@ -45,7 +45,7 @@ def check_needed(world: World, graph) -> None:
     far into the run, as blank utilities."""
     from .inputs import missing_columns
 
-    errors = missing_columns(world, graph.needs, graph.nodes) if graph.touched else []
+    errors = missing_columns(world, graph.needs) if graph.touched else []
     if errors:
         raise DataError(_report(errors))
 

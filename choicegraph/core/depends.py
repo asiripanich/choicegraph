@@ -235,7 +235,7 @@ class Need:
     entity: str
     column: str
     link: bool = False  # a link of the entity, not a stored column
-    first: str = ""  # node id of the first step that reads it
+    first: str = ""  # the first step that reads it: its node's id, or its label in SystemGraph.needs
     readers: int = 0  # how many steps read it
 
     @property
