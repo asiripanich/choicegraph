@@ -10,7 +10,7 @@ import signal
 import polars as pl
 import pytest
 from blockdata import empty_job
-from citydata import copy_city, copy_loop
+from citydata import copy_loop
 
 from choicegraph.cli import main
 from choicegraph.core.reporting import failure
@@ -20,11 +20,6 @@ from choicegraph.core.parallel.processes import run_alone
 from choicegraph.errors import TeamError
 
 OPT = ["--option", "households=30", "--no-compile"]
-
-
-@pytest.fixture()
-def city(tmp_path):
-    return copy_city(tmp_path / "city")
 
 
 @pytest.fixture()

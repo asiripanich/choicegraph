@@ -8,7 +8,6 @@ import polars as pl
 import pytest
 
 import choicegraph
-from citydata import copy_city, copy_loop
 from choicegraph.core.packages.depends import Touched, later_writes
 from choicegraph.core.choices.rounds import Chain
 from choicegraph.timetable import Timetable
@@ -16,18 +15,6 @@ from choicegraph.timetable import Timetable
 
 def sort(df):
     return df.sort("key", "alternative")
-
-
-@pytest.fixture()
-def city(tmp_path):
-    proj = tmp_path / "city"
-    return copy_city(proj)
-
-
-@pytest.fixture()
-def loop(tmp_path):
-    proj = tmp_path / "loop"
-    return copy_loop(proj)
 
 
 def test_a_checkpoint_calls_the_model_as_the_run_stood(city, tmp_path):

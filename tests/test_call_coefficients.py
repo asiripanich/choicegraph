@@ -21,11 +21,7 @@ CHANGES = {
 
 
 def project(tmp_path):
-    proj = tmp_path / "proj"
-    copy_city(proj)
-    y = (proj / "project.yaml").read_text()
-    (proj / "project.yaml").write_text(y)
-    return proj
+    return copy_city(tmp_path / "proj")
 
 
 def stopped(folder):

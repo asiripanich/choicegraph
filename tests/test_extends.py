@@ -2,7 +2,6 @@
 
 import json
 import shutil
-from pathlib import Path
 
 import pytest
 import yaml
@@ -14,21 +13,9 @@ from choicegraph.core.lint.graph import describe
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.choices.reasons import NONE
 from choicegraph.errors import SpecError
-from citydata import copy_city
+from citydata import child_of
 
 OPT = ["-q", "--no-compile"]
-
-
-def child_of(parent: Path, folder: Path, **top) -> Path:
-    """A project at `folder` that extends `parent` and sets only `top`."""
-    folder.mkdir(parents=True)
-    (folder / "project.yaml").write_text(yaml.safe_dump({"extends": str(parent), **top}, sort_keys=False))
-    return folder
-
-
-@pytest.fixture()
-def parent(tmp_path):
-    return copy_city(tmp_path / "parent")
 
 
 @pytest.fixture()

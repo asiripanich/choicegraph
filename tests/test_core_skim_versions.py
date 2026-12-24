@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 import choicegraph
-from citydata import copy_city
+from citydata import add_step, copy_city
 from choicegraph.core.world.catalog import SkimCatalog, SkimSource
 from choicegraph.core.lint.graph import describe
 from choicegraph.errors import DataError, SpecError
@@ -79,20 +79,8 @@ def congest(step):
 
 
 def project(tmp_path, writes="[skims.car_time]", name="car_time"):
-    proj = tmp_path / "proj"
-    copy_city(proj)
-    pkg = proj / "packages" / "travel"
-    code = (pkg / "steps.py").read_text()
-    code = code if "import numpy as np" in code else "import numpy as np\n" + code
-    (pkg / "steps.py").write_text(code + STEP.replace("{name}", name))
     step = f"  - python: steps.congest\n    reads: [tours]\n    writes: {writes}\n"
-    text = (pkg / "package.yaml").read_text()
-    (pkg / "package.yaml").write_text(
-        text.replace("  - model: models/tour_mode.yaml", step + "  - model: models/tour_mode.yaml")
-    )
-    y = (proj / "project.yaml").read_text()
-    (proj / "project.yaml").write_text(y)
-    return proj
+    return add_step(copy_city(tmp_path / "proj"), step, STEP.replace("{name}", name))
 
 
 def test_a_step_writes_a_version_the_next_model_reads(tmp_path):

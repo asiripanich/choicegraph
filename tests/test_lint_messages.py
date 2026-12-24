@@ -12,11 +12,6 @@ from choicegraph.errors import SpecError
 from citydata import copy_city
 
 
-@pytest.fixture()
-def city(tmp_path):
-    return copy_city(tmp_path / "city")
-
-
 def _edit(path, old, new):
     text = path.read_text()
     assert old in text

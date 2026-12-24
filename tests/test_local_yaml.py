@@ -9,14 +9,8 @@ from choicegraph.cli import main
 from choicegraph.core.world.catalog import inputs_folder, skims_folder
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import SpecError
-from citydata import copy_city
 
 OPT = ["-q", "--no-compile"]
-
-
-@pytest.fixture()
-def city(tmp_path):
-    return copy_city(tmp_path / "city")
 
 
 def test_local_options_win_over_project_yaml_and_lose_to_the_command_line(city, capsys):

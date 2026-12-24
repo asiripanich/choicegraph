@@ -8,8 +8,8 @@ import pytest
 
 import choicegraph
 from choicegraph.errors import DataError
+from citydata import copy_with_destination
 
-from test_call_destination import DEST, project
 
 CITY = Path(__file__).resolve().parent / "data" / "city"
 
@@ -55,7 +55,7 @@ def test_an_alternative_nobody_took_still_has_a_row():
 
 
 def test_a_destination_model_streams_through_check(tmp_path):
-    cg = choicegraph.open(project(tmp_path, DEST), options={"households": 1500})
+    cg = choicegraph.open(copy_with_destination(tmp_path / "proj", b_cbd=0.3), options={"households": 1500})
     cg.run_package("travel")
     got = cg.model("tour_destination").check(by="period")
     assert got["alternative"].dtype == pl.Int64 and got["z"].abs().max() < 5

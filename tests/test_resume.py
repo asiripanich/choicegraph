@@ -7,43 +7,10 @@ import polars as pl
 import pytest
 
 import choicegraph
-from citydata import copy_city, copy_loop
 from choicegraph.core.project import Project
 from choicegraph.core.status import status
 from choicegraph.errors import SpecError
-
-
-@pytest.fixture()
-def city(tmp_path):
-    proj = tmp_path / "city"
-    return copy_city(proj)
-
-
-@pytest.fixture()
-def loop(tmp_path):
-    proj = tmp_path / "loop"
-    return copy_loop(proj)
-
-
-def tables(project):
-    """Every table, and the choice log, in a fixed order."""
-    out = {}
-    for entity in sorted({v["entity"] for v in project._held.chosen()}):
-        df = project.view(entity)
-        out[entity] = df.sort(df.columns[0])
-    return out
-
-
-def assert_same(a, b):
-    ta, tb = tables(a), tables(b)
-    assert ta.keys() == tb.keys()
-    assert [k for k in ta if not ta[k].equals(tb[k])] == []
-    key = ["model", "key"]
-    la = a.log.choices().sort(key)
-    assert la.height > 0 and la.equals(b.log.choices().sort(key))
-    assert {n: df.to_dicts() for n, df in a.summaries().items()} == {
-        n: df.to_dicts() for n, df in b.summaries().items()
-    }
+from citydata import assert_same
 
 
 def test_a_resumed_run_equals_one_that_never_stopped(city, tmp_path):

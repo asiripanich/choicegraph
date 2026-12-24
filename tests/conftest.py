@@ -45,6 +45,9 @@ os.environ.setdefault("CHOICEGRAPH_CACHE", str(Path(tempfile.gettempdir()) / "ch
 # inherited by the workers.
 os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
 
+# the asserts of the helper modules say what differed too
+pytest.register_assert_rewrite("citydata", "kerneldata", "pnr_capacity_project")
+
 QUICK_LIMIT = 3.0  # CPU seconds, for the setup and call phases of an unmarked test
 
 
@@ -199,3 +202,27 @@ def nan_is_compared(monkeypatch):
     from choicegraph import no_alternative
 
     monkeypatch.setattr(no_alternative, "BLANK_STOPS", False)
+
+
+@pytest.fixture
+def city(tmp_path) -> Path:
+    """A copy of the test city's travel package, to edit and run."""
+    from citydata import copy_city
+
+    return copy_city(tmp_path / "city")
+
+
+@pytest.fixture
+def loop(tmp_path) -> Path:
+    """A copy of the city's travel package with its steps in a demand and supply loop."""
+    from citydata import copy_loop
+
+    return copy_loop(tmp_path / "loop")
+
+
+@pytest.fixture
+def parent(tmp_path) -> Path:
+    """A copy of the city for other projects of the test to extend."""
+    from citydata import copy_city
+
+    return copy_city(tmp_path / "parent")

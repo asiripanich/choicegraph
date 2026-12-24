@@ -7,8 +7,7 @@ from choicegraph.core.settings import extends
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.saved.runs import write_config
 from choicegraph.errors import SpecError
-from citydata import copy_city
-from test_extends import child_of
+from citydata import child_of, copy_city
 
 
 def add_entities(child, text: str) -> None:

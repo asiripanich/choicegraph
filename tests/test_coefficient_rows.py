@@ -33,11 +33,6 @@ def child_of(parent: Path, folder: Path, rows: dict[str, str | None], **top) -> 
     return folder
 
 
-@pytest.fixture()
-def parent(tmp_path):
-    return copy_city(tmp_path / "parent")
-
-
 def values(project: Path, name: str) -> list[float]:
     changed = ProjectDecl.load(project).load_package("travel").changed
     table = load_coefficients(changed[TOUR_MODE])

@@ -10,22 +10,11 @@ from choicegraph.core.packages import step_changes
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import SpecError
-from citydata import copy_city
-
-
-def child_of(parent: Path, folder: Path, **top) -> Path:
-    folder.mkdir(parents=True)
-    (folder / "project.yaml").write_text(yaml.safe_dump({"extends": str(parent), **top}, sort_keys=False))
-    return folder
+from citydata import child_of
 
 
 def steps_of(project: Path) -> dict:
     return {s.label: s for s in ProjectDecl.load(project).declarations().packages["travel"].steps}
-
-
-@pytest.fixture()
-def parent(tmp_path):
-    return copy_city(tmp_path / "parent")
 
 
 def test_merge_is_json_merge_patch():

@@ -4,7 +4,7 @@ names and the code, and the step can touch nothing else while it runs."""
 import pytest
 
 import choicegraph
-from citydata import CITY, copy_city
+from citydata import CITY, add_step, copy_city
 from choicegraph.core.steps.package_files import load_package
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.steps.steps import PythonStep
@@ -63,18 +63,8 @@ def bare_tours(tours):
 
 def project(tmp_path, target: str, reads: str, writes: str):
     """The city's travel package with one more python step before tour mode."""
-    proj = tmp_path / "proj"
-    copy_city(proj)
-    pkg = proj / "packages" / "travel"
-    (pkg / "steps.py").write_text((pkg / "steps.py").read_text() + STEPS)
-    extra = f"  - python: steps.{target}\n    reads: {reads}\n    writes: {writes}\n"
-    text = (pkg / "package.yaml").read_text()
-    (pkg / "package.yaml").write_text(
-        text.replace("  - model: models/tour_mode.yaml", extra + "  - model: models/tour_mode.yaml")
-    )
-    y = (proj / "project.yaml").read_text()
-    (proj / "project.yaml").write_text(y)
-    return proj
+    step = f"  - python: steps.{target}\n    reads: {reads}\n    writes: {writes}\n"
+    return add_step(copy_city(tmp_path / "proj"), step, STEPS)
 
 
 def run(proj):

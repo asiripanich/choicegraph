@@ -7,7 +7,7 @@ import sys
 
 import polars as pl
 import pytest
-from citydata import copy_city
+from citydata import add_step, copy_city
 
 import choicegraph
 from choicegraph import ChoicegraphError, DataError, NotRun, SpecError
@@ -125,18 +125,13 @@ def test_one_name_where_a_list_is_taken_is_a_list_of_one(tmp_path):
 
 
 def test_a_step_reads_its_own_settings_as_step_options(tmp_path):
-    city = copy_city(tmp_path / "city")
-    package = city / "packages" / "travel"
-    (package / "steps.py").write_text(
-        (package / "steps.py").read_text() + "\n\ndef near(step):\n"
+    code = (
+        "\n\ndef near(step):\n"
         "    t = step.table('tours')\n"
         "    step.attach('tours', t.select('tour_id', near=t['tour_id'] < step.options['below']))\n"
     )
-    text = (package / "package.yaml").read_text()
-    model = "  - model: models/tour_mode.yaml"
-    assert model in text
     step = "  - python: steps.near\n    reads: [tours]\n    writes: [tours.near]\n    with: {below: 5}\n"
-    (package / "package.yaml").write_text(text.replace(model, step + model))
+    city = add_step(copy_city(tmp_path / "city"), step, code)
     project = choicegraph.open(city, options={"households": 30})
     project.simulate()
     tours = project.view("tours")

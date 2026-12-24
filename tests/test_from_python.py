@@ -13,16 +13,11 @@ import choicegraph
 from choicegraph.core.packages import extensions
 from choicegraph.core.packages.own_code import load_file
 from choicegraph.errors import SpecError
-from citydata import copy_city, copy_loop
+from citydata import copy_loop
 
 
 def everything(folder: Path) -> dict[str, tuple[int, int]]:
     return {str(f): (f.stat().st_mtime_ns, f.stat().st_size) for f in folder.rglob("*") if f.is_file()}
-
-
-@pytest.fixture()
-def city(tmp_path):
-    return copy_city(tmp_path / "city")
 
 
 # ------------------------------------------------------------------------------------------- what it writes

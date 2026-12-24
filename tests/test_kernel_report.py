@@ -15,9 +15,9 @@ from choicegraph.kernels import plan, report as kernel_report, logsum_plan, util
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.settings.project_decl import parse_kernels
 from choicegraph.errors import SpecError
-from test_core_logsums import project
 from kerneldata import A_Z, every_pair, named_context, named_model
 from toy_models import OD
+from citydata import copy_with_destination
 
 
 @pytest.fixture(scope="module")
@@ -95,7 +95,9 @@ def test_the_kernels_option():
 
 def test_a_run_shows_the_engine_of_each_step(tmp_path, plain_logsums, caplog, monkeypatch):
     monkeypatch.setattr(engine, "UTILITY_KERNEL_MIN_CELLS", 1)  # a refusal is only noted where a kernel is asked for
-    cg = choicegraph.open(project(tmp_path), options={**{"save.reasons": "none"}, "households": 150})
+    cg = choicegraph.open(
+        copy_with_destination(tmp_path / "proj"), options={**{"save.reasons": "none"}, "households": 150}
+    )
     with caplog.at_level(logging.INFO, logger="choicegraph.run"):
         cg.run_package("travel")
     steps = cg.progress.frame()
@@ -128,7 +130,7 @@ def _refuse(monkeypatch, why="a term nobody can read"):
 
 def test_a_refused_sub_model_runs_in_numpy_and_says_why(tmp_path, monkeypatch, plain_logsums):
     _refuse(monkeypatch)
-    cg = choicegraph.open(project(tmp_path), options={"households": 150})
+    cg = choicegraph.open(copy_with_destination(tmp_path / "proj"), options={"households": 150})
     cg.run_package("travel")
     dest = cg.progress.frame().filter(name="tour_destination").row(0, named=True)
     assert dest["engine"] == "numpy" and dest["kernel_pairs"] == 0 and dest["numpy_pairs"] > 0
@@ -137,7 +139,7 @@ def test_a_refused_sub_model_runs_in_numpy_and_says_why(tmp_path, monkeypatch, p
 
 def test_kernels_require_stops_a_run_at_the_refused_model(tmp_path, monkeypatch, plain_logsums):
     _refuse(monkeypatch)
-    cg = choicegraph.open(project(tmp_path), options={"households": 150, "kernels": "require"})
+    cg = choicegraph.open(copy_with_destination(tmp_path / "proj"), options={"households": 150, "kernels": "require"})
     with pytest.raises(kernel_report.KernelRefused, match="tour_mode: no kernel .*a term nobody can read"):
         cg.run_package("travel")
 
@@ -148,7 +150,7 @@ def test_kernels_require_leaves_a_small_step_alone(tmp_path, monkeypatch, plain_
 
     monkeypatch.setattr(engine, "KERNEL_MIN_PAIRS", 10**9)
     _refuse(monkeypatch)
-    cg = choicegraph.open(project(tmp_path), options={"households": 150, "kernels": "require"})
+    cg = choicegraph.open(copy_with_destination(tmp_path / "proj"), options={"households": 150, "kernels": "require"})
     cg.run_package("travel")
     dest = cg.progress.frame().filter(name="tour_destination").row(0, named=True)
     assert dest["engine"] == "numpy" and dest["kernel_note"] is None
@@ -157,16 +159,16 @@ def test_kernels_require_leaves_a_small_step_alone(tmp_path, monkeypatch, plain_
 def test_lint_names_the_expressions_a_kernel_is_given(tmp_path, monkeypatch):
     with monkeypatch.context() as m:  # it plans no kernel before someone asks
         m.setattr(utility_plan, "plan_utilities", None)
-        g = describe(project(tmp_path / "ok"))
+        g = describe(copy_with_destination(tmp_path / "ok"))
     (note,) = [n for n in g.details if "given from NumPy" in n]
     assert "tour_destination: its kernel is given from NumPy: logsum.tour_mode" in note
 
 
 def test_lint_names_the_sub_models_with_no_plan(tmp_path):
-    g = describe(project(tmp_path / "ok"))
+    g = describe(copy_with_destination(tmp_path / "ok"))
     assert not g.problems and not [n for n in g.details if "kernel plan" in n]
     # a mode model whose destination is not a chooser column has no logsum kernel
-    proj = project(tmp_path / "bad")
+    proj = copy_with_destination(tmp_path / "bad")
     mode = proj / "packages" / "travel" / "models" / "tour_mode.yaml"
     mode.write_text(mode.read_text().replace("dest: chooser.dest_zone", "dest: hh.home_zone"))
     g = describe(proj)
@@ -177,7 +179,7 @@ def test_lint_names_the_sub_models_with_no_plan(tmp_path):
 
 def test_a_described_project_can_be_handed_to_a_process(tmp_path):
     """A run in blocks gives each of its processes the graph, without the lines on kernels that lint prints."""
-    g = describe(project(tmp_path / "ok"))
+    g = describe(copy_with_destination(tmp_path / "ok"))
     handed = pickle.loads(pickle.dumps(g))
     assert handed.nodes == g.nodes and handed.depends == g.depends and handed.touched == g.touched
     assert g.details and not handed.details

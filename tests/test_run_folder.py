@@ -9,19 +9,8 @@ import pytest
 import choicegraph
 from choicegraph.cli import main
 from choicegraph.core.saved import runs
-from citydata import copy_city, copy_loop
 
 OPT = ["--option", "households=30", "-q", "--no-compile"]
-
-
-@pytest.fixture()
-def city(tmp_path):
-    return copy_city(tmp_path / "city")
-
-
-@pytest.fixture()
-def loop(tmp_path):
-    return copy_loop(tmp_path / "loop")
 
 
 def meta(folder):

@@ -11,7 +11,7 @@ from choicegraph.cli import main
 from choicegraph.core.lint.graph import describe
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.spec_files import load_spec
-from citydata import copy_city
+from citydata import add_step, copy_city
 
 DEST = """\
 model: tour_destination
@@ -41,17 +41,12 @@ MODELS = Path("packages/travel/models")
 
 @pytest.fixture()
 def parent(tmp_path):
-    folder = copy_city(tmp_path / "parent")
-    for name, text in (
-        ("tour_destination.yaml", DEST),
-        ("tour_destination_sample.yaml", SAMPLE),
-        ("tour_destination.csv", "name,index,value\nb_ls,,1.0\nb_dist,,-0.1\n"),
-    ):
-        (folder / MODELS / name).write_text(text)
-    package = folder / "packages" / "travel" / "package.yaml"
-    mode = "  - model: models/tour_mode.yaml"
-    package.write_text(package.read_text().replace(mode, f"  - model: models/tour_destination.yaml\n{mode}"))
-    return folder
+    models = {
+        "tour_destination.yaml": DEST,
+        "tour_destination_sample.yaml": SAMPLE,
+        "tour_destination.csv": "name,index,value\nb_ls,,1.0\nb_dist,,-0.1\n",
+    }
+    return add_step(copy_city(tmp_path / "parent"), "  - model: models/tour_destination.yaml\n", models=models)
 
 
 @pytest.fixture()
