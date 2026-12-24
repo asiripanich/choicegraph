@@ -23,7 +23,8 @@ import time
 from typing import TYPE_CHECKING, Any, TextIO
 
 from . import runlog
-from .progress import own_bytes, span
+from .memory import own_bytes
+from .progress import span
 
 if TYPE_CHECKING:
     from rich.console import Console, RenderableType

@@ -15,7 +15,8 @@ from citydata import copy_loop
 from choicegraph.core import progress
 from choicegraph.core.decl import PackageDecl
 from choicegraph.core.steps import PythonStep
-from choicegraph.core.progress import Progress, logger, memory, rows_to
+from choicegraph.core.memory import memory
+from choicegraph.core.progress import Progress, logger, rows_to
 
 
 def project(tmp_path):

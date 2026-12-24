@@ -71,7 +71,8 @@ from .model_files import model_files, read_model_files
 from .models import Models
 from .log import ChoiceLog
 from .matrices import Msa, OdMatrices
-from .progress import Progress, memory
+from .memory import memory
+from .progress import Progress
 from .runplan import PlanLoop, Ref, RunPlan, make_run_plan
 from .skip import OPTION as SKIP_OPTION, Skipper, parse_skip_limit
 from .reasons import (

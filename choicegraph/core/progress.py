@@ -19,21 +19,13 @@ process of a run in blocks tells the hub which step it is in (`working`), so tha
 A step still going after WAIT seconds says so once. Every row is also kept, printed or not:
 Progress.frame(), which Project.save writes as steps.csv.
 
-memory is the run's own: without the parts of files that are in memory, mostly memory-mapped
-skims that other runs on the machine share. peak is the most of that own memory the process has
-held (a sampler thread on Linux, the system's lifetime maximum on macOS). On macOS, memory can be far too
-high: it counts memory the program has freed and the system keeps for it, unless the run
-starts with MallocLargeCache=0. On Linux, and probably on macOS, it also counts memory Polars'
-allocator has freed and not yet returned (about a third between steps at 50,000 households);
-benchmarks/memory/ reports what is held. docs/performance.md says how to have it returned.
+memory is the process's own, without the files mapped into it, and peak the most of that it has held (core.memory).
 """
 
 from __future__ import annotations
 
-import ctypes
 import logging
 import os
-import sys
 import threading
 import time
 from collections.abc import Callable, Iterator, Sequence
@@ -44,6 +36,7 @@ from typing import TYPE_CHECKING, NamedTuple, TextIO, TypeVar
 import polars as pl
 
 from . import failure, interrupt
+from .memory import memory
 
 if TYPE_CHECKING:
     from .board import Lines
@@ -72,129 +65,6 @@ SCHEMA: dict[str, pl.DataType | type[pl.DataType]] = {
     "memory_with_files_gb": pl.Float64,
     "peak_gb": pl.Float64,
 }
-
-
-class _MacUsage(ctypes.Structure):  # rusage_info_v4 in macOS's sys/resource.h (flavor 4)
-    _fields_ = [
-        ("uuid", ctypes.c_uint8 * 16),
-        *[(name, ctypes.c_uint64) for name in ("user", "system", "idle_wakeups", "wakeups", "pageins", "wired")],
-        ("resident", ctypes.c_uint64),
-        *[(name, ctypes.c_uint64) for name in ("footprint", "start", "exit")],
-        *[(f"v1_{i}", ctypes.c_uint64) for i in range(6)],  # children's times, pageins, elapsed
-        *[(f"v2_{i}", ctypes.c_uint64) for i in range(2)],  # disk io
-        *[(f"v3_{i}", ctypes.c_uint64) for i in range(9)],  # cpu time by QoS, billed and serviced system time
-        ("logical_writes", ctypes.c_uint64),
-        ("lifetime_max_footprint", ctypes.c_uint64),
-        *[(f"v4_{i}", ctypes.c_uint64) for i in range(6)],
-    ]
-
-
-class Memory(NamedTuple):
-    """Bytes the process holds; None where the system doesn't say."""
-
-    own: int | None = None  # without the files mapped into memory
-    total: int | None = None  # with them
-    peak: int | None = None  # the most own has been (not counting the mapped files)
-
-
-def _mac_usage(pid: int) -> _MacUsage | None:
-    usage = _MacUsage()
-    if ctypes.CDLL(None).proc_pid_rusage(pid, 4, ctypes.byref(usage)) == 0:
-        return usage
-    return None
-
-
-def own_bytes(pid: int) -> int | None:
-    """Own memory of a process now: macOS's footprint; on Linux its anonymous resident memory (resident minus the
-    parts of files and shared memory, which is what the skims are)."""
-    if sys.platform == "win32":
-        return None
-    if sys.platform == "darwin":
-        usage = _mac_usage(pid)
-        return None if usage is None else int(usage.footprint)
-    try:
-        with open(f"/proc/{pid}/status") as f:
-            for line in f:
-                if line.startswith("RssAnon:"):
-                    return int(line.split()[1]) * 1024
-    except OSError:
-        pass
-    return None
-
-
-_SAMPLE_SECONDS = 0.05
-_mine: dict = {"peak": 0, "thread": None}
-
-
-def _watch_self() -> None:
-    """Start, once in this process, the thread that keeps the most own memory it has held (Linux has no such
-    counter without the mapped files; macOS has, and `memory` reads it)."""
-    if sys.platform in ("win32", "darwin") or _mine["thread"] is not None:
-        return
-    import threading
-
-    def loop() -> None:
-        pid = os.getpid()
-        while True:
-            now = own_bytes(pid) or 0
-            if now > _mine["peak"]:
-                _mine["peak"] = now
-            time.sleep(_SAMPLE_SECONDS)
-
-    _mine["thread"] = t = threading.Thread(target=loop, name="choicegraph-memory", daemon=True)
-    t.start()
-
-
-class PeakWatch:
-    """The most own memory the processes alive together held: this one and its children, summed at each sample.
-    `with PeakWatch() as w:` then `w.peak` (bytes, or None where the system does not say)."""
-
-    def __init__(self) -> None:
-        self.peak: int | None = None
-        self._stop = threading.Event()
-
-    def _total(self) -> int | None:
-        import multiprocessing
-
-        pids = [os.getpid()] + [p.pid for p in multiprocessing.active_children() if p.pid]
-        held = [own_bytes(pid) for pid in pids]
-        return None if held[0] is None else sum(h or 0 for h in held)
-
-    def _loop(self) -> None:
-        while not self._stop.wait(_SAMPLE_SECONDS):
-            now = self._total()
-            if now is not None and now > (self.peak or 0):
-                self.peak = now
-
-    def __enter__(self) -> "PeakWatch":
-        self._thread = threading.Thread(target=self._loop, name="choicegraph-peak", daemon=True)
-        self._thread.start()
-        return self
-
-    def __exit__(self, *exc) -> None:
-        self._stop.set()
-        self._thread.join()
-
-
-def memory() -> Memory:
-    if sys.platform == "win32":
-        return Memory()
-    _watch_self()
-    own = total = peak = None
-    if sys.platform == "darwin":
-        usage = _mac_usage(os.getpid())
-        if usage is not None:
-            own, total, peak = int(usage.footprint), int(usage.resident), int(usage.lifetime_max_footprint)
-    else:
-        try:
-            with open("/proc/self/statm") as f:
-                _, resident, shared = (int(x) * os.sysconf("SC_PAGE_SIZE") for x in f.read().split()[:3])
-            own, total = resident - shared, resident
-            _mine["peak"] = max(_mine["peak"], own)
-            peak = _mine["peak"]
-        except OSError:  # a Unix without /proc
-            pass
-    return Memory(own, total, peak)
 
 
 HEARTBEAT = 120.0  # seconds between the lines a run in blocks says how far it is (heartbeat:, --heartbeat; 0: none)

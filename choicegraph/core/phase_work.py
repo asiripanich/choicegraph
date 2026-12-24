@@ -24,9 +24,9 @@ from .choice import ChoiceSummary
 from .combine import write_sums
 from .depends import node_id
 from .layout import Layout, block_saves, shared_saves
+from .memory import memory
 from .options import STATE_OPTION
 from .phases import BLOCKS, ONCE
-from .progress import memory
 from .project import Project, _LoopState
 from .reasons import end_households
 from .team import Job, Team, Work, run_alone, run_team, threads_for

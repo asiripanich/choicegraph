@@ -458,7 +458,8 @@ def _resumed(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_ready
 def _walk(request: RunRequest, project: Project, saved: Saved, mode: str, go: Callable[[], object]) -> _Done:
     """Run a project that is ready, in this process, say how it went and save it."""
     from .layout import Layout
-    from .progress import memory, rows_to, working
+    from .memory import memory
+    from .progress import rows_to, working
 
     project.name = saved.name
     project._config_kept = None if saved.folder is None or saved.checkpoint else saved.folder

@@ -32,7 +32,7 @@ import numpy as np
 import polars as pl
 
 from choicegraph.core.graph import describe
-from choicegraph.core.progress import memory
+from choicegraph.core.memory import memory
 from choicegraph.core.project import Project
 from choicegraph.core.project_decl import ProjectDecl
 

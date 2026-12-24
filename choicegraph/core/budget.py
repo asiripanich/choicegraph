@@ -18,14 +18,12 @@ figure to put in `FIGURES` for this project.
 
 from __future__ import annotations
 
-import os
-import re
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import TYPE_CHECKING, ClassVar
 
 from .. import _cores
 from ..errors import DataError, SpecError
+from . import memory
 
 if TYPE_CHECKING:
     from .block_plan import Plan
@@ -89,73 +87,16 @@ MIN_AT_ONCE_HOUSEHOLDS = 100_000  # blocks run at once are not made smaller than
 MIN_BLOCK_HOUSEHOLDS = 1_000  # no block is made smaller: the fixed cost of a block is not worth it
 
 
-# ----------------------------------------------------------------------------------------- the machine
-def machine_gb() -> float | None:
-    """The memory this process may use, GB: the machine's, or the container's limit when that is lower."""
-    try:
-        total = os.sysconf("SC_PHYS_PAGES") * os.sysconf("SC_PAGE_SIZE") / 1e9
-    except (ValueError, OSError, AttributeError):
-        return None
-    for limit in ("/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory/memory.limit_in_bytes"):
-        try:
-            text = Path(limit).read_text().strip()
-        except OSError:
-            continue
-        if text.isdigit():
-            total = min(total, int(text) / 1e9)
-    return total
-
-
+# ----------------------------------------------------------------------------------------- the budget
 MARGIN = 0.10  # the default budget leaves this share of the machine's memory free for the rest of the system
 _default_how = ""  # how the last default budget was worked out, for the line the run prints
-
-
-def available_gb() -> float | None:
-    """The memory free for new work right now, GB, as the OS reports it as available (page cache that can be
-    dropped counts), and within the container's limit when there is one. None when it cannot be read."""
-    try:  # Linux
-        for line in Path("/proc/meminfo").read_text().splitlines():
-            if line.startswith("MemAvailable:"):
-                free = int(line.split()[1]) * 1024 / 1e9
-                break
-        else:
-            free = None
-    except (OSError, ValueError, IndexError):
-        free = None
-    if free is not None:
-        for limit, used in (
-            ("/sys/fs/cgroup/memory.max", "/sys/fs/cgroup/memory.current"),
-            ("/sys/fs/cgroup/memory/memory.limit_in_bytes", "/sys/fs/cgroup/memory/memory.usage_in_bytes"),
-        ):
-            try:
-                cap = Path(limit).read_text().strip()
-                if cap.isdigit() and int(cap) < 1 << 60:
-                    free = min(free, (int(cap) - int(Path(used).read_text().strip())) / 1e9)
-            except (OSError, ValueError):
-                continue
-        return max(free, 0.0)
-    import subprocess
-
-    try:  # macOS: free, file-backed (the cache that can be dropped) and purgeable pages; "inactive" holds app memory
-        out = subprocess.run(["vm_stat"], capture_output=True, text=True, timeout=5, check=True).stdout
-        found = re.search(r"page size of (\d+) bytes", out)
-        if found is None:
-            return None
-        size = int(found.group(1))
-        pages = 0
-        for name in ("Pages free", "File-backed pages", "Pages purgeable"):
-            m = re.search(rf"{name}:\s+(\d+)", out)
-            pages += int(m.group(1)) if m else 0
-        return pages * size / 1e9
-    except (OSError, ValueError, AttributeError, subprocess.SubprocessError):
-        return None
 
 
 def default_budget_gb() -> float | None:
     """With no `memory:` and no `--memory`: the memory available now, less 10% of the machine's memory (the margin
     is for the skims' file cache, the system and anything started after). Sets `_default_how` to say how."""
     global _default_how
-    total, free = machine_gb(), available_gb()
+    total, free = memory.machine_gb(), memory.available_gb()
     if total is None or free is None:
         return None
     margin = MARGIN * total
@@ -187,7 +128,7 @@ def parse_memory(value, where: str) -> float | None:
     if isinstance(value, bool) or not isinstance(value, (int, float)) or not value > 0:
         raise bad
     if percent:
-        total = machine_gb()
+        total = memory.machine_gb()
         if total is None:
             raise SpecError(f"{where}: memory: {value:g}% needs the machine's memory, which cannot be read; give GB")
         return total * value / 100

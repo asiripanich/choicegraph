@@ -29,10 +29,10 @@ from .block_plan import Plan
 from .board import Board
 from .combine import finish
 from .layout import block_saves, shared_saves
+from .memory import PeakWatch
 from .passes import run_passes
 from .phase_work import Block, Outcome, run_shared, shared
 from .phases import BLOCKS, COMBINE, SHARED
-from .progress import PeakWatch
 from .skip import skipped_share
 from .team import Job, hand_over_specs, run_blocks
 

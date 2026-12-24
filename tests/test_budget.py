@@ -3,7 +3,7 @@
 import polars as pl
 import pytest
 
-from choicegraph.core import blocks, budget
+from choicegraph.core import blocks, budget, memory
 from choicegraph.core.phase_work import Outcome
 from choicegraph.core.project_decl import ProjectDecl
 from choicegraph.errors import SpecError
@@ -17,7 +17,7 @@ def test_memory_is_gb_of_a_number(value, want):
 
 
 def test_memory_may_be_gb_with_a_unit_or_a_percent_of_the_machine():
-    total = budget.machine_gb()
+    total = memory.machine_gb()
     assert budget.parse_memory("16GB", "x") == 16.0
     assert budget.parse_memory("8 gb", "x") == 8.0
     assert budget.parse_memory("80%", "x") == pytest.approx(total * 0.8)
@@ -30,18 +30,18 @@ def test_memory_must_be_a_number_above_zero(value):
 
 
 def test_the_machine_has_memory_and_the_default_is_available_less_ten_percent(monkeypatch):
-    total = budget.machine_gb()
+    total = memory.machine_gb()
     assert total is not None and total > 0
-    monkeypatch.setattr(budget, "available_gb", lambda: total * 0.6)
+    monkeypatch.setattr(memory, "available_gb", lambda: total * 0.6)
     assert budget.default_budget_gb() == pytest.approx(total * 0.5)
     assert "10% margin" in budget._default_how
-    monkeypatch.setattr(budget, "available_gb", lambda: 0.0)
+    monkeypatch.setattr(memory, "available_gb", lambda: 0.0)
     assert budget.default_budget_gb() == 0.5  # never below a floor
 
 
 def test_available_memory_is_read_from_the_os():
-    free = budget.available_gb()
-    assert free is None or 0 <= free <= budget.machine_gb() + 1e-6
+    free = memory.available_gb()
+    assert free is None or 0 <= free <= memory.machine_gb() + 1e-6
 
 
 # ------------------------------------------------------------------ the pick
@@ -370,16 +370,16 @@ File-backed pages:                        300000.
 def test_macos_available_is_free_file_backed_and_purgeable_not_inactive(monkeypatch):
     import subprocess
 
-    real_read = budget.Path.read_text
+    real_read = memory.Path.read_text
 
     def no_meminfo(self, *a, **k):
         if str(self) == "/proc/meminfo":
             raise OSError
         return real_read(self, *a, **k)
 
-    monkeypatch.setattr(budget.Path, "read_text", no_meminfo)
+    monkeypatch.setattr(memory.Path, "read_text", no_meminfo)
     monkeypatch.setattr(subprocess, "run", lambda *a, **k: subprocess.CompletedProcess(a, 0, stdout=VM_STAT, stderr=""))
-    assert budget.available_gb() == pytest.approx((100000 + 300000 + 20000) * 16384 / 1e9)
+    assert memory.available_gb() == pytest.approx((100000 + 300000 + 20000) * 16384 / 1e9)
 
 
 def test_a_run_that_stops_at_a_step_still_says_its_memory(tmp_path, monkeypatch, capsys):

@@ -36,10 +36,11 @@ from .board import Board
 from .combine import finish
 from .layout import Layout, block_saves, shared_saves
 from .matrices import Msa, OdMatrices
+from .memory import PeakWatch
 from .merge import merge_steps, read_skipped, read_steps
 from .phase_work import Block, OncePass, Outcome, SharedPass, Turn, run_shared, shared
 from .phases import BLOCKS, COMBINE, ONCE, SHARED
-from .progress import PeakWatch
+from .progress import SCHEMA
 from .project import _LoopState
 from .resume import Made
 from .skip import skipped_share
@@ -67,12 +68,6 @@ class Looped:
             if v["folder"] not in kept:
                 shutil.rmtree(v["folder"], ignore_errors=True)
         self.versions = versions
-
-
-def _frame(rows: list[dict]) -> pl.DataFrame:
-    from .progress import SCHEMA
-
-    return pl.DataFrame(rows, schema=SCHEMA)
 
 
 def _csv(path: Path) -> pl.DataFrame | None:
@@ -206,7 +201,7 @@ def run_passes(job: Job, board: Board) -> Outcome:
         keep("loop once-steps", watch.peak)
         looped.keep_versions(got["versions"])
         looped.made = got["made"]
-        looped.steps.append(_frame(got["steps"]))
+        looped.steps.append(pl.DataFrame(got["steps"], schema=SCHEMA))
         change = state.change()
         done = lp.demand_change is not None and change is not None and change < lp.demand_change
         looped.rows.append(
