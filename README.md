@@ -9,6 +9,7 @@
   <a href="https://github.com/asiripanich/choicegraph/actions/workflows/tests.yml"><img src="https://github.com/asiripanich/choicegraph/actions/workflows/tests.yml/badge.svg?branch=main" alt="tests"></a>
   <a href="https://pypi.org/project/choicegraph/"><img src="https://img.shields.io/pypi/v/choicegraph" alt="PyPI"></a>
   <a href="https://pypi.org/project/choicegraph/"><img src="https://img.shields.io/badge/python-3.11%2B-blue" alt="Python 3.11+"></a>
+  <a href="https://cg.amarin.dev/stable/"><img src="https://img.shields.io/badge/docs-stable-blue" alt="docs"></a>
 </p>
 
 Choice simulation for strategic transport models, built to be faster than ActivitySim and to use
