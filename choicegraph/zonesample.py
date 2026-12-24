@@ -37,7 +37,7 @@ import numpy as np
 
 from . import no_alternative
 from .errors import DataError
-from .evaluator import Evaluator
+from .evaluator import Evaluator, factorise
 from .kernel_report import computed
 from .no_alternative import BlankUtilities, NoAlternative, blank_availability
 from .rng import PARALLEL_PICK_MIN, StepStream, alt_keys, sample_rows, tally
@@ -251,8 +251,8 @@ class _Sampling:
             columns.append(np.asarray(values.resolve(ref, template=False)))
         code = np.zeros(main.n, dtype=np.int64)
         for column in columns:
-            inv = np.unique(column if column.dtype.kind in "iubf" else column.astype(str), return_inverse=True)[1]
-            code = np.unique(code * (int(np.max(inv, initial=0)) + 1) + inv.ravel(), return_inverse=True)[1].ravel()
+            found, at = np.unique(column, return_inverse=True) if column.dtype.kind == "f" else factorise(column)
+            code = np.unique(code * max(len(found), 1) + at.ravel(), return_inverse=True)[1].ravel()
         _, first, group = np.unique(code, return_index=True, return_inverse=True)
         names = list(zip(*[c[first].tolist() for c in columns], strict=True)) if columns else [()] * len(first)
         order = np.argsort(group.ravel(), kind="stable")

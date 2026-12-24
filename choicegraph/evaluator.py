@@ -67,6 +67,20 @@ def _leg_lookup(skims: Skims, name: str, o: np.ndarray, d: np.ndarray, period) -
     return out
 
 
+def factorise(values: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """(the distinct values as text, in the order of the numbers or of the text; the position in them of each value)."""
+    if values.dtype.kind == "O":  # a text column: Polars finds the few distinct texts and sorts only those
+        text = pl.Series(values)
+        if text.dtype == pl.String and not text.null_count():
+            distinct = text.unique().sort()
+            coded = text.cast(pl.Enum(distinct)).to_physical().to_numpy()
+            return distinct.to_numpy().astype(str), coded.astype(np.int64)
+    if values.dtype.kind not in "iub":
+        values = values.astype(str)
+    labels, codes = np.unique(values, return_inverse=True)
+    return labels.astype(str), codes.ravel()
+
+
 def varies_for(sub: ChoiceModel, given: dict, id_column: str | None = None) -> str | None:
     """ "orig" when a parent's logsum_inputs `given` for sub-model `sub` set only the sub-model's
     origin column to the zone being computed (alt.<id_column>), so its logsum from each zone is
@@ -191,8 +205,7 @@ class Evaluator:
             if ck not in self._cache:
                 value = self.spec.od.get(key)
                 raw = self.resolve(value, template=False) if isinstance(value, Ref) else np.full(self.n, value)
-                labels, codes = np.unique(np.asarray(raw).astype(str), return_inverse=True)
-                self._cache[ck] = PeriodGroups(labels, codes.ravel())
+                self._cache[ck] = PeriodGroups(*factorise(np.asarray(raw)))
             return self._cache[ck]
         value = self.spec.od.get(key)
         if isinstance(value, Ref):
@@ -397,13 +410,7 @@ class Evaluator:
         """(labels, codes) for a data reference, computed once per bind (tuned)."""
         key = ("factor", ref)
         if key not in self._cache:
-            values = np.asarray(self.resolve(ref, template=False))
-            if values.dtype.kind in "iub":  # sort the numbers, then write out only the distinct ones
-                labels, codes = np.unique(values, return_inverse=True)
-                labels = labels.astype(str)
-            else:
-                labels, codes = np.unique(values.astype(str), return_inverse=True)
-            self._cache[key] = (labels, codes.ravel())
+            self._cache[key] = factorise(np.asarray(self.resolve(ref, template=False)))
         return self._cache[key]
 
     def coef(self, name: str) -> np.ndarray:

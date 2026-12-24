@@ -18,7 +18,7 @@ from choicegraph.spec import parse_spec
 from choicegraph.spec_files import load_spec
 from choicegraph.errors import DataError
 from choicegraph.data import DataContext, PeriodGroups
-from choicegraph.evaluator import Evaluator
+from choicegraph.evaluator import Evaluator, factorise
 from choicegraph.spec_tree import Ref
 from toy_data import MODE7, SPECS, build_context, build_fractional_context
 
@@ -283,6 +283,24 @@ def test_two_zone_levels_are_never_read_as_a_block():
     ref = next(r for r in model.spec.requires() if r.ns == "od")
     assert bound._skim_block(ref, bound.od("period"), True) is None
     assert np.array_equal(bound.utilities(), model.bind(ctx).utilities())
+
+
+@pytest.mark.parametrize(
+    "values",
+    [["work", "Work", "eat", "", "work"], ["\uffff", "\U0001f600", "z", "\xe9"], ["b", None, "a"], [True, None, 3], []],
+    ids=["text", "code points", "a null", "mixed", "empty"],
+)
+def test_text_is_coded_in_the_order_numpy_sorts_it(values):
+    column = np.array(values, dtype=object)
+    labels, codes = np.unique(column.astype(str), return_inverse=True)
+    found, at = factorise(column)
+    assert found.tolist() == labels.tolist() and found.dtype.kind == "U"
+    assert at.tolist() == codes.tolist() and at.dtype == np.int64
+
+
+def test_numbers_are_coded_in_the_order_of_the_numbers():
+    labels, codes = factorise(np.array([10, 2, 10, -1]))
+    assert labels.tolist() == ["-1", "2", "10"] and codes.tolist() == [2, 1, 2, 0]
 
 
 @pytest.mark.parametrize("text", [False, True])
