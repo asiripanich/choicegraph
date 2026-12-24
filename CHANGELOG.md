@@ -30,7 +30,7 @@ can change between releases, and no compatibility shims are kept.
   a column no step of the run makes) is left out, with a note in lint and in the run's output, instead of stopping
   lint. Lint warns when a project writes again a summary that a parent's Python summary takes.
 
-## 0.1.0 (2026-12-22)
+## 0.1.0 (2026-12-25)
 
 First release on PyPI. Python 3.11 and newer, tested on 3.11 to 3.14.
 

@@ -1,5 +1,8 @@
 # Command line
 
+**Every `choicegraph` command, with its options.** The ones you use most are `lint` (check a project without
+data), `run`, and `explain` (why a choice was made). `choicegraph COMMAND --help` prints the same options.
+
 ```console
 $ choicegraph --help
 ```
@@ -167,7 +170,7 @@ $ choicegraph import activitysim CONFIGS_DIR OUT_DIR [--configs-dir MORE ...] [-
 
 Makes a project folder from an ActivitySim configs folder, and writes `OUT_DIR/import_report.md` with
 what it could not convert and why. `OUT_DIR` is a new folder: one that holds files is refused, so an import never writes
-over an edit. [Importing a configs folder](extensions/activitysim/index.md#importing-a-configs-folder)
+over an edit. [Import your ActivitySim configs](import-activitysim.md)
 says what becomes what.
 
 ## compare
@@ -329,33 +332,37 @@ activitysim_mtc: 2 kernels and 5 helpers to build
 7 of 7 kernels compiled in 39.4 s, kept in ~/.cache/choicegraph; a run on this machine now loads them (a new CPU model compiles them again)
 ```
 
-Builds, before a run, every compiled [kernel](models/spec.md) the project's models use.
-The first call of a kernel compiles it, about 40 s and 0.7 GB for the mode choice of a
-large region, so a run on a cold cache pays that inside its first steps, and so would each
-of several scenarios started together. `compile` builds the skim store first if it is not built
-yet, as a run does, because a kernel is built for the types of the skims a run reads and a store keeps
-them as small codes (with no store and nothing to build it from, it stops and says so). It reads the
-specs (no data is loaded), plans the kernel of every model whose logsum has one, and compiles them in separate
-processes at once, with the four small helper kernels every run shares (skim lookups, draws of choices
-and of zone samples) (`--processes N`, default 4 or the number of cores if fewer; `--cores N` caps the processes and their threads at N). Models
-whose specs give one source share a kernel. The kernels are kept in the
-[cache folder](install.md), so the runs that follow load them in a fraction of a second:
-the first run of the MTC project takes as long as the second. Run it again after
-a spec edit, to see the compile cost of the edit once, up front; a kernel already in the
-cache is reported as such. A model whose logsum has no plan is listed with the reason, and
-a run computes its utilities in NumPy (`--list` says what there is and compiles nothing).
+Builds, before a run, every compiled [kernel](models/spec.md) the project's models use. It reads the specs and
+loads no data. The first call of a kernel compiles it, about 40 s and 0.7 GB for the mode choice of a large
+region, so a run on a cold cache pays that inside its first steps, and so would each of several scenarios
+started together.
 
-`run` does this itself before its steps (`--no-compile` skips it): it compiles the
-kernels the cache lacks, in separate processes at once, while it loads the data, and
-starts its steps when they are done. When the cache holds them all, no process starts and it adds about two seconds
-to a run of two minutes. Compiling in advance, in parallel, takes about a third of the time of compiling
-each kernel inside the first step that needs it (MTC's 29 kernels: 47 s on 4 cores, against about 150 s). A skim store not built yet is built
-first, because a kernel compiles for the types of its skims. With `--no-compile`, a run
-says when a kernel compiles inside it, in one line with the model and the seconds, so a
-cold cache on a new machine is not taken for a slow model.
-Scenarios started together on a cold cache take a lock on a file beside the kernel's
-source, so each kernel compiles once, in the first of them, and the others wait for it
-and load it.
+- **What it builds.** The kernel of every model whose logsum has a plan, and the four small helper kernels every
+  run shares (skim lookups, draws of choices and of zone samples). Models whose specs give one source share a
+  kernel.
+- **How.** In separate processes at once: `--processes N`, default 4 or the number of cores if fewer.
+  `--cores N` caps the processes and their threads at N.
+- **The skim store first.** `compile` builds the skim store if it is not built yet, as a run does, because a
+  kernel is built for the types of the skims a run reads and a store keeps them as small codes. With no store
+  and nothing to build it from, it stops and says so.
+- **Where they go.** The [cache folder](install.md), so the runs that follow load them in a fraction of a
+  second: the first run of the MTC project takes as long as the second.
+- **After a spec edit.** Run it again to see the compile cost of the edit once, up front. A kernel already in
+  the cache is reported as such.
+- **Models with no plan.** Each is listed with the reason, and a run computes its utilities in NumPy. `--list`
+  says what there is and compiles nothing.
+
+`run` does this itself before its steps (`--no-compile` skips it). It compiles the kernels the cache lacks, in
+separate processes at once, while it loads the data, and starts its steps when they are done. A skim store not
+built yet is built first, because a kernel compiles for the types of its skims.
+
+- When the cache holds them all, no process starts, and it adds about two seconds to a run of two minutes.
+- Compiling in advance, in parallel, takes about a third of the time of compiling each kernel inside the first
+  step that needs it (MTC's 29 kernels: 47 s on 4 cores, against about 150 s).
+- With `--no-compile`, a run says when a kernel compiles inside it, in one line with the model and the seconds,
+  so a cold cache on a new machine is not taken for a slow model.
+- Scenarios started together on a cold cache take a lock on a file beside the kernel's source, so each kernel
+  compiles once, in the first of them, and the others wait for it and load it.
 
 ## run
 
