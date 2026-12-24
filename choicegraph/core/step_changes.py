@@ -41,9 +41,13 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
 
 from .._near import closest
 from ..errors import SpecError
+
+if TYPE_CHECKING:
+    from .decl import StepDecl
 
 KEY = "steps"  # the project.yaml key
 FIXED = ("stage", "loop")  # what a change can't set: a stage and a loop are package.yaml's and run:'s
@@ -200,6 +204,7 @@ class Item:
     line: int | None = None
     folder: str = ""
     added: bool = False  # by steps:
+    step: StepDecl | None = None  # the step as read; None: steps: writes it out, and the caller reads it
 
 
 def arrange(

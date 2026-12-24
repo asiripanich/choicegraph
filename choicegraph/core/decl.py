@@ -46,6 +46,7 @@ from __future__ import annotations
 import ast
 import hashlib
 import json
+from collections.abc import Iterator
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from types import ModuleType
@@ -397,242 +398,247 @@ def load_package(
     steps: (core.step_changes), which take steps out, move and add them and change their settings
     before they are read. added: {label: (file, line)} of the project.yaml that adds a step."""
     roots = [Path(r) for r in (roots if isinstance(roots, (list, tuple)) else [roots])]
-
-    def find(rel):
-        return next((r / rel for r in roots if (r / rel).exists()), None)
-
-    path = find("package.yaml")
+    path = next((r / "package.yaml" for r in roots if (r / "package.yaml").exists()), None)
     if path is None:
         raise SpecError(f"{roots[0]}: no package.yaml")
     # entities.yaml is not looked up first-wins like the other files: every folder's file is united
     # (core/entity_files.py), so a project adds its region's columns without repeating the extension's file
     entity_files = [r / "entities.yaml" for r in roots if (r / "entities.yaml").exists()]
     with at_file(path, *entity_files):
-        return _load_package(roots, path, find, entity_files, dict(changes or {}), added or {})
+        return _load_package(roots, path, entity_files, dict(changes or {}), added or {})
 
 
 def _load_package(
     roots: list[Path],
     path: Path,
-    find,
     entity_files: list[Path],
     changes: dict[str, dict | None],
     added: dict[str, tuple[str, int | None]],
 ) -> PackageDecl:
-    from .steps import ModelStep, PythonStep, ShippedStep  # here to avoid an import cycle
-
     text = path.read_text()
     raw = read_yaml(path, text) or {}
-    lines = key_lines(text)
     name = raw.get("package") or path.parent.name
-    decl_raw = dict(raw)
-    loaded = [read_yaml(p) or {} for p in entity_files]
-    if entity_files:
-        extra = merge_files([f.get("entities") or {} for f in loaded], name)
-        clash = set(extra) & set(decl_raw.get("entities") or {})
+    pkg = PackageDecl(name, roots, *_entities(raw, entity_files, name), steps=[])
+    pkg.steps = _steps(pkg, raw.get("steps"), key_lines(text), changes, added)
+    for m, body in (raw.get("publishes") or {}).items():
+        pkg.publishes[m] = MeasureDecl(name, m, body["key"], _as_list(body.get("by")))
+    stray = pkg.find("summaries.yaml")
+    if stray is not None:  # it would be read by nothing
+        raise SpecError(f"{stray}: summaries.yaml belongs in the package's models/: move it to models/summaries.yaml")
+    summaries = pkg.find("models/summaries.yaml")
+    if summaries is not None:
+        with at_file(summaries):
+            pkg.summaries = parse_summaries(read_yaml(summaries) or {}, f"{name}/models/summaries.yaml")
+    pkg.reads = _as_list(raw.get("reads"))
+    pkg.description = raw.get("description", "")
+    return pkg
+
+
+def _entities(raw: dict, files: list[Path], package: str) -> tuple[dict[str, EntityDecl], dict[str, LinkDecl]]:
+    """The entities and links a package declares: in its package.yaml (raw), and in the entities.yaml of each of its
+    folders (files), united."""
+    loaded = [read_yaml(p) or {} for p in files]
+    bodies = raw.get("entities") or {}
+    if files:
+        extra = merge_files([f.get("entities") or {} for f in loaded], package)
+        clash = set(extra) & set(bodies)
         if clash:
-            raise SpecError(f"{name}: entities {sorted(clash)} are declared in both package.yaml and entities.yaml")
-        decl_raw["entities"] = {**(decl_raw.get("entities") or {}), **extra}
-    if "links" in decl_raw or any("links" in f for f in loaded):
+            raise SpecError(f"{package}: entities {sorted(clash)} are declared in both package.yaml and entities.yaml")
+        bodies = {**bodies, **extra}
+    if "links" in raw or any("links" in f for f in loaded):
         raise SpecError(
-            f"{name}: links are declared under the entity that holds them "
+            f"{package}: links are declared under the entity that holds them "
             f"(entities: {{persons: {{links: {{household: {{to: households}}}}}}}}), not in a links: list"
         )
-    raw_entities = decl_raw.get("entities") or {}
-    entities = {n: _entity(n, b, name) for n, b in raw_entities.items()}
-    links = {link.id: link for n, b in raw_entities.items() for link in _links(n, b, name)}
+    entities = {n: _entity(n, b, package) for n, b in bodies.items()}
+    return entities, {link.id: link for n, b in bodies.items() for link in _links(n, b, package)}
 
-    def parse(s, where: str, folder: str = "", solve: object = _AS_WRITTEN) -> StepDecl:
-        """A step as written (a mapping) checked and read. folder: where its file names start from in the package.
-        solve: what project.yaml's steps: changes in how the spec's shadow prices are found (None: no shadow prices)."""
 
-        def beside(rel):
-            return find(f"{folder}{rel}")
+MODELS = "models/"  # the folder of a package's specs and of the files of the steps it lists by name
+_AS_WRITTEN = object()  # project.yaml's steps: says nothing of the step's shadow prices
 
-        if isinstance(s, str):
-            s = {"use": s}  # the bare form of a use: step, `- activitysim.school_location`
-        if not isinstance(s, dict) or len({"model", "python", "use", OD_MATRICES} & set(s)) != 1:
-            raise SpecError(f"{where}: each step needs exactly one of 'model', 'python', 'use', or 'od_matrices'")
-        if OD_MATRICES in s:
-            if solve is not _AS_WRITTEN:
-                raise SpecError(f"{where}: shadow_pricing: is for a model step")
-            return replace(_od_step(name, s, where, beside), folder=folder)
-        if "use" in s:
-            s = _use_step(s, where, find, beside)
-        kind = "model" if "model" in s else "python"
-        target = s[kind]
-        if kind == "model":
-            found = find(target)
-            if found is None:
-                raise SpecError(f"{where}: model spec {s['model']!r} not found")
-            target = str(found.resolve())
-            prices = _solve(found, solve, where)
-        elif solve is not _AS_WRITTEN:
-            raise SpecError(f"{where}: shadow_pricing: is for a model step")
-        unknown = set(s) - {
-            kind,
-            "as",
-            "link",
-            "then",
-            "description",
-            "skims",
-            "kind",
-            "with",
-            "use",
-            "choosers",
-            "filter",
-            "reads",
-            "writes",
-            "chunk_mb",
-        }
-        if unknown:
-            raise SpecError(f"{where}: unknown keys {sorted(unknown)}")
-        if "filter" in s and "use" not in s:
-            raise SpecError(f"{where}: filter: belongs in the model's spec")
-        if "choosers" in s and "use" not in s:
-            raise SpecError(f"{where}: choosers: the model's spec says who chooses, with unit:")
-        for k in ("kind", "as", "link", "then", "chunk_mb"):
-            if k in s and kind != "model":
-                raise SpecError(f"{where}: {k}: is for model steps")
-        if "chunk_mb" in s:
-            s = {**s, "chunk_mb": chunk_mb(s["chunk_mb"], where)}
-        if "with" in s and not isinstance(s["with"], dict):
-            raise SpecError(f"{where}: with: must be a mapping of the step's options")
-        if "shadow_pricing" in (s.get("with") or {}):
-            raise SpecError(
-                f"{where}: with: shadow_pricing: how the prices are found goes in the spec's shadow_pricing: block, "
-                f"beside supply: (shadow_pricing: {{method: simulation, supply: dest.jobs}}); to change it in "
-                f"project.yaml, give the step shadow_pricing: there"
-            )
-        if s.get("with") and kind == "model" and "kind" not in s:
-            raise SpecError(f"{where}: with: gives a kind's options; name the kind with kind:")
-        if "skims" in s:
-            if kind != "python":
-                raise SpecError(
-                    f"{where}: skims: is for python steps; a model names its skims with od./do. terms in its spec"
-                )
-            s = {**s, "skims": [str(x) for x in _as_list(s["skims"])]}
-        if kind == "python" or "then" in s:
-            what = "a python step" if kind == "python" else "a then: hook"
-            for k in ("reads", "writes"):
-                if k not in s:
-                    raise SpecError(
-                        f"{where}: {what} names what it touches under reads: and writes: "
-                        f"(tables, table.column, links, measures, log); {k}: is missing"
-                    )
-                s = {**s, k: [str(x) for x in _as_list(s[k])]}
-        elif "reads" in s or "writes" in s:
-            raise SpecError(
-                f"{where}: reads: and writes: are for python steps and then: hooks; a model's spec says what it reads"
-            )
-        settings = {k: v for k, v in s.items() if k != kind}
-        if kind == "model" and prices:
-            settings["shadow_pricing"] = prices
-        made = ModelStep if kind == "model" else ShippedStep if "use" in s else PythonStep
-        return made(name, target, settings, folder=folder, folders=tuple(roots))
 
-    def named(label: str, where: str, stage: str = "", *, added: bool = False) -> step_changes.Item:
-        """The step package.yaml lists by its name, as the step it stands for."""
-        s, file, line = _named_step(label, name, where, find)
-        got = parse(s, where, MODELS).label
-        if got not in (label, f"{OD_MATRICES}.{label}"):
-            raise SpecError(
-                f"{where}: the step listed as {label!r} is the step {got!r} (a model step goes by its spec's file "
-                f"name, a python step by its function's); list it as {got}, with its settings in models/{got}.yaml"
-            )
-        if file is not None:
-            own.add(file.resolve())
-        return step_changes.Item(got, stage, s, where, str(file or path), line, MODELS, added)
+def _steps(
+    pkg: PackageDecl,
+    raw: object,
+    lines: dict[tuple, int],
+    changes: dict[str, dict | None],
+    added: dict[str, tuple[str, int | None]],
+) -> list[StepDecl]:
+    """The package's steps in the order they run: those its package.yaml lists (raw), with project.yaml's steps:
+    (changes) taking steps out, moving and adding them, then changing their settings."""
+    file = str(pkg.find("package.yaml"))
+    items: list[step_changes.Item] = []
+    for where, s, stage, line in _staged(raw, pkg.name, lines):
+        if isinstance(s, str) and "." not in s:
+            items.append(_by_name(pkg, s, where, stage))
+        else:
+            step = _read_step(pkg, s, where)
+            items.append(step_changes.Item(step.label, stage, s, where, file, line, step=step))
 
-    def adds(label: str) -> step_changes.Item | None:
+    def ready(label: str) -> step_changes.Item | None:
         """The step project.yaml's steps: adds by its name alone; None when the package has nothing of that name."""
         label = label.removeprefix(f"{OD_MATRICES}.")
-        if find(f"{MODELS}{label}.yaml") is None and not offers(name, label):
+        if pkg.find(f"{MODELS}{label}.yaml") is None and not offers(pkg.name, label):
             return None
-        return named(label, f"project.yaml: steps: {name}.{label}", added=True)
+        return _by_name(pkg, label, f"project.yaml: steps: {pkg.name}.{label}", added=True)
 
-    own: set[Path] = set()  # the files of the steps listed by name, whose settings are read
+    items, settings = step_changes.arrange(pkg.name, items, changes, ready)
+    steps = []
+    for item in items:
+        st = item.step or _read_step(pkg, item.raw, item.where, item.folder)
+        if st.label != item.label:
+            raise SpecError(f"{item.where}: the step it adds goes by {st.label!r}; name it {pkg.name}.{st.label}")
+        if item.label in settings:  # project.yaml's steps: changes this step; read it as changed
+            change = dict(settings[item.label])
+            solve = change.pop("shadow_pricing", _AS_WRITTEN)
+            where = item.where if item.added else f"{item.where} (with project.yaml steps: {pkg.name}.{item.label})"
+            if isinstance(change.get("spec"), str):  # a file name, from the step's own folder as its with: has them
+                change["spec"] = item.folder + change["spec"]
+            st = _read_step(pkg, step_changes.apply(item.raw, change), where, item.folder, solve)
+        st.file, st.line = (item.file, item.line) if item.file else added.get(item.label, (None, None))
+        st.stage = item.stage
+        steps.append(st)
+    _check_read(pkg, steps)
+    check_labels(pkg.name, steps)
+    return steps
 
-    items: list[step_changes.Item] = []
-    stage = name  # steps before the first stage: go by the package's name
-    stages: set[str] = set()
 
-    def start(new: object, where: str) -> str:
-        if not isinstance(new, str) or not STAGE_ID.match(new):
+def _by_name(pkg: PackageDecl, label: str, where: str, stage: str = "", *, added: bool = False) -> step_changes.Item:
+    """The step a list names, as the step it stands for."""
+    s, file, line = _named_step(label, pkg.name, where, pkg.find)
+    step = _read_step(pkg, s, where, MODELS)
+    got = step.label
+    if got not in (label, f"{OD_MATRICES}.{label}"):
+        raise SpecError(
+            f"{where}: the step listed as {label!r} is the step {got!r} (a model step goes by its spec's file "
+            f"name, a python step by its function's); list it as {got}, with its settings in models/{got}.yaml"
+        )
+    file = file or pkg.find("package.yaml")
+    return step_changes.Item(got, stage, s, where, str(file), line, MODELS, added, step)
+
+
+def _read_step(pkg: PackageDecl, s: object, where: str, folder: str = "", solve: object = _AS_WRITTEN) -> StepDecl:
+    """A step as written (a mapping) checked and read. folder: where its file names start from in the package.
+    solve: what project.yaml's steps: changes in how the spec's shadow prices are found (None: no shadow prices)."""
+    from .steps import ModelStep, PythonStep, ShippedStep  # here to avoid an import cycle
+
+    def beside(rel: str) -> Path | None:
+        return pkg.find(f"{folder}{rel}")
+
+    if isinstance(s, str):
+        s = {"use": s}  # the bare form of a use: step, `- activitysim.school_location`
+    if not isinstance(s, dict) or len({"model", "python", "use", OD_MATRICES} & set(s)) != 1:
+        raise SpecError(f"{where}: each step needs exactly one of 'model', 'python', 'use', or 'od_matrices'")
+    if "use" in s:
+        s = _use_step(s, where, pkg.find, beside)
+    if "model" in s:
+        found = pkg.find(s["model"])
+        if found is None:
+            raise SpecError(f"{where}: model spec {s['model']!r} not found")
+        prices = _solve(found, solve, where)
+        settings = _settings(s, "model", where)
+        if prices:
+            settings["shadow_pricing"] = prices
+        return ModelStep(pkg.name, str(found.resolve()), settings, folder=folder, folders=tuple(pkg.roots))
+    if solve is not _AS_WRITTEN:
+        raise SpecError(f"{where}: shadow_pricing: is for a model step")
+    if OD_MATRICES in s:
+        return replace(_od_step(pkg.name, s, where, beside), folder=folder)
+    made = ShippedStep if "use" in s else PythonStep
+    return made(pkg.name, s["python"], _settings(s, "python", where), folder=folder, folders=tuple(pkg.roots))
+
+
+def _settings(s: dict, kind: str, where: str) -> dict:
+    """The settings of a step of this kind (model or python), checked: which keys it takes, and what they hold."""
+    unknown = set(s) - {
+        kind,
+        "as",
+        "link",
+        "then",
+        "description",
+        "skims",
+        "kind",
+        "with",
+        "use",
+        "choosers",
+        "filter",
+        "reads",
+        "writes",
+        "chunk_mb",
+    }
+    if unknown:
+        raise SpecError(f"{where}: unknown keys {sorted(unknown)}")
+    if "filter" in s and "use" not in s:
+        raise SpecError(f"{where}: filter: belongs in the model's spec")
+    if "choosers" in s and "use" not in s:
+        raise SpecError(f"{where}: choosers: the model's spec says who chooses, with unit:")
+    for k in ("kind", "as", "link", "then", "chunk_mb"):
+        if k in s and kind != "model":
+            raise SpecError(f"{where}: {k}: is for model steps")
+    if "chunk_mb" in s:
+        s = {**s, "chunk_mb": chunk_mb(s["chunk_mb"], where)}
+    if "with" in s and not isinstance(s["with"], dict):
+        raise SpecError(f"{where}: with: must be a mapping of the step's options")
+    if "shadow_pricing" in (s.get("with") or {}):
+        raise SpecError(
+            f"{where}: with: shadow_pricing: how the prices are found goes in the spec's shadow_pricing: block, "
+            f"beside supply: (shadow_pricing: {{method: simulation, supply: dest.jobs}}); to change it in "
+            f"project.yaml, give the step shadow_pricing: there"
+        )
+    if s.get("with") and kind == "model" and "kind" not in s:
+        raise SpecError(f"{where}: with: gives a kind's options; name the kind with kind:")
+    if "skims" in s:
+        if kind != "python":
             raise SpecError(
-                f"{where}: a stage's name is made of lowercase letters, digits and underscores, "
-                f"such as long_term; got {new!r}"
+                f"{where}: skims: is for python steps; a model names its skims with od./do. terms in its spec"
             )
-        if new in stages:
-            raise SpecError(f"{where}: two stages are named {new!r}; a stage's steps follow one another")
-        stages.add(new)
-        return new
+        s = {**s, "skims": [str(x) for x in _as_list(s["skims"])]}
+    if kind == "python" or "then" in s:
+        what = "a python step" if kind == "python" else "a then: hook"
+        for k in ("reads", "writes"):
+            if k not in s:
+                raise SpecError(
+                    f"{where}: {what} names what it touches under reads: and writes: "
+                    f"(tables, table.column, links, measures, log); {k}: is missing"
+                )
+            s = {**s, k: [str(x) for x in _as_list(s[k])]}
+    elif "reads" in s or "writes" in s:
+        raise SpecError(
+            f"{where}: reads: and writes: are for python steps and then: hooks; a model's spec says what it reads"
+        )
+    return {k: v for k, v in s.items() if k != kind}
 
-    for where, s, listed, line in _listed(raw.get("steps"), name, lines):
+
+def _staged(raw: object, package: str, lines: dict[tuple, int]) -> Iterator[tuple[str, object, str, int | None]]:
+    """Each entry of steps:, in order, with the stage it runs in: (where, the entry, its stage, its line)."""
+    stage = None  # of the entry before
+    seen: set[str] = set()
+    for where, s, listed, line in _listed(raw, package, lines):
         if isinstance(s, dict) and "loop" in s:
             raise SpecError(
                 f"{where}: loop: is not part of a package; put it in project.yaml, under run:, "
                 f"over the packages and stages it repeats (docs/models/loops.md)"
             )
-        if listed is not None:  # steps: {stage: [steps]}
-            if isinstance(s, dict) and "stage" in s:
-                raise SpecError(f"{where}: the step is under the stage {listed!r} already; take stage: out")
-            if listed != stage or stage not in stages:
-                stage = start(listed, where)
-        elif isinstance(s, dict) and "stage" in s:
-            stage = start(s["stage"], where)
+        starts = isinstance(s, dict) and "stage" in s
+        if starts and listed is not None:
+            raise SpecError(f"{where}: the step is under the stage {listed!r} already; take stage: out")
+        if starts:
+            new = s["stage"]
             s = {k: v for k, v in s.items() if k != "stage"}
-        elif stage not in stages:
-            start(stage, where)
-        if isinstance(s, str) and "." not in s:
-            items.append(named(s, where, stage))
-        else:
-            items.append(step_changes.Item(parse(s, where).label, stage, s, where, str(path), line))
-    # project.yaml's steps: takes steps out, moves and adds them, then changes their settings
-    items, settings = step_changes.arrange(name, items, changes, adds) if changes else (items, {})
-    steps: list[StepDecl] = []
-    for item in items:
-        st = parse(item.raw, item.where, item.folder)
-        if item.added and st.label != item.label:
-            raise SpecError(f"{item.where}: the step it adds goes by {st.label!r}; name it {name}.{st.label}")
-        if item.label in settings:  # project.yaml's steps: changes this step; read it as changed
-            change = dict(settings[item.label])
-            solve = change.pop("shadow_pricing", _AS_WRITTEN)
-            where = item.where if item.added else f"{item.where} (with project.yaml steps: {name}.{item.label})"
-            if isinstance(change.get("spec"), str):  # a file name, from the step's own folder as its with: has them
-                change["spec"] = item.folder + change["spec"]
-            st = parse(step_changes.apply(item.raw, change), where, item.folder, solve)
-        st.file, st.line = (item.file, item.line) if item.file else added.get(item.label, (None, None))
-        st.stage = item.stage
-        steps.append(st)
-    _check_read(name, steps, own, find)
-    check_labels(name, steps)
-    publishes = {}
-    for m, body in (raw.get("publishes") or {}).items():
-        publishes[m] = MeasureDecl(name, m, body["key"], _as_list(body.get("by")))
-    summaries = {}
-    stray = find("summaries.yaml")
-    if stray is not None:  # it would be read by nothing
-        raise SpecError(f"{stray}: summaries.yaml belongs in the package's models/: move it to models/summaries.yaml")
-    path = find("models/summaries.yaml")
-    if path is not None:
-        with at_file(path):
-            summaries = parse_summaries(read_yaml(path) or {}, f"{name}/models/summaries.yaml")
-    return PackageDecl(
-        name,
-        roots,
-        entities,
-        links,
-        steps,
-        _as_list(raw.get("reads")),
-        publishes,
-        raw.get("description", ""),
-        summaries,
-    )
-
-
-MODELS = "models/"  # the folder of a package's specs and of the files of the steps it lists by name
-_AS_WRITTEN = object()  # project.yaml's steps: says nothing of the step's shadow prices
+        else:  # steps before the first stage: go by the package's name
+            new = listed if listed is not None else stage or package
+        if starts or new != stage:
+            if not isinstance(new, str) or not STAGE_ID.match(new):
+                raise SpecError(
+                    f"{where}: a stage's name is made of lowercase letters, digits and underscores, "
+                    f"such as long_term; got {new!r}"
+                )
+            if new in seen:
+                raise SpecError(f"{where}: two stages are named {new!r}; a stage's steps follow one another")
+            seen.add(new)
+            stage = new
+        yield where, s, new, line
 
 
 def _listed(raw: object, name: str, lines: dict[tuple, int]):
@@ -788,18 +794,19 @@ def _with_like(other: object, mine: object, seen: tuple[str, ...], where: str, f
     return step_changes.merge(start, mine or {})  # type: ignore[return-value]
 
 
-def _check_read(package: str, steps: list[StepDecl], own: set[Path], find) -> None:
+def _check_read(pkg: PackageDecl, steps: list[StepDecl]) -> None:
     """A step written out in package.yaml has its settings there: settings in its models/ file would be read by nothing."""
     from .steps import ModelStep  # here to avoid an import cycle
 
+    own = {Path(st.file).resolve() for st in steps if st.folder and st.file}  # listed by name: read from their files
     for st in steps:
-        for path in (Path(st.target) if isinstance(st, ModelStep) else None, find(f"{MODELS}{st.label}.yaml")):
+        for path in (Path(st.target) if isinstance(st, ModelStep) else None, pkg.find(f"{MODELS}{st.label}.yaml")):
             if path is None or path.resolve() in own:
                 continue
             unread = sorted(model_file(path)[0])
             if unread:
                 raise SpecError(
-                    f"{package}: {st.label}: nothing reads {', '.join(f'{k}:' for k in unread)} in {shown(path)}, since "
+                    f"{pkg.name}: {st.label}: nothing reads {', '.join(f'{k}:' for k in unread)} in {shown(path)}, since "
                     f"package.yaml writes the step out; list the step by its name alone, {path.stem}, or move them there"
                 )
 
