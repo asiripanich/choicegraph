@@ -1,14 +1,17 @@
-"""How a generated kernel gets from its source to a run on every core.
+"""A generated kernel from its source to a run on every core: `CompiledKernel`.
+
+Its callers write the source and give the arrays. Hidden from them here: where the source and the
+machine code are kept, that a kernel compiles once, and how a loop is shared out over threads.
 
 The source is kept in the kernels folder of the cache (see `_cache`) under a name made
 from its own text, and Numba keeps the machine code in its folder beside it, so a model
 compiles once on a machine: about 17 s for a 21-mode nested logit, then well under a
 second to load.
 
-Numba compiles a kernel when it is first called, for the types of the arrays it is given. That
-first call is made here, under a lock on a file beside the source (`_cache.lock`), so that
+Numba compiles a kernel when it is first called, for the types of the arrays it is given. `warm`
+makes that first call, under a lock on a file beside the source (`_cache.lock`), so that
 scenarios started together on a cold cache compile each kernel once: the first compiles, the
-others wait and load what it saved. A compile that happens inside a run is said in the run's log.
+others wait and load what it saved.
 """
 
 from __future__ import annotations
@@ -34,7 +37,7 @@ from numba.core.dispatcher import Dispatcher
 from . import _cache
 
 _LOADED: dict[tuple[str, str], Callable] = {}  # (kernel, function) -> the function
-_READY: set[tuple] = set()  # (kernel, types of its arrays) compiled or loaded by this process
+_READY: set[tuple] = set()  # (the function, types of its arguments) compiled or loaded by this process
 _LOG = logging.getLogger("choicegraph.run")  # where a run's rows go (core.progress)
 
 
@@ -65,7 +68,7 @@ def _write(path: Path, text: str) -> None:
         raise
 
 
-def _load(text: str, function: str = "compute") -> Callable:
+def _load(text: str, function: str) -> Callable:
     """The function `function` of the kernel source `text`, written to the cache folder and loaded."""
     path = _kernel_path(text)
     name = path.stem
@@ -96,50 +99,43 @@ def _types(args: Any) -> Any:
     return numba.typeof(args)
 
 
-def _in_cache(compiled: Dispatcher, types: tuple) -> bool | None:
-    """Whether Numba's cache holds the kernel built for arguments of these types, read from
+def _in_cache(compiled: Dispatcher, args: tuple) -> bool | None:
+    """Whether Numba's cache holds the kernel built for arguments of the types of `args`, read from
     its index alone (nothing is loaded or compiled): None when it cannot be told, which is
     Numba changing the way it keeps its index."""
     try:
         cache = compiled._cache  # type: ignore[attr-defined]  # not in the stubs
-        key = cache._index_key(types, compiled.targetctx.codegen())  # type: ignore[attr-defined]  # not in the stubs
+        key = cache._index_key(tuple(numba.typeof(a) for a in args), compiled.targetctx.codegen())  # type: ignore[attr-defined]  # not in the stubs
         return key in cache._cache_file._load_index()
     except Exception:
         return None
 
 
-def _compile_once(compiled: Callable, name: str, model: str, args: tuple, check: bool = False) -> tuple[float, bool]:
-    """Make the kernel ready for arrays of these types, once in this process: the seconds
-    it took, and whether it had to compile (it was not in Numba's cache). Under the lock of
-    the kernel, so that of several processes asking for a new one only the first compiles.
-    A call over no pairs makes Numba compile or load it and computes no utilities.
+def warm(
+    compiled: Callable, name: str, args: tuple, check: bool = False, waiting: Callable[[], None] | None = None
+) -> tuple[float, bool]:
+    """Make `compiled` ready for arguments of the types of `args`, once in this process: the seconds
+    it took, and whether it had to compile (it was not in Numba's cache). A call with `args`, chosen to
+    do next to nothing, makes Numba compile or load it. The call is made under the lock called `name`, so that of
+    several processes asking for a new kernel only the first compiles; `waiting` is called when this one has to wait.
 
     `check` only looks: (0, whether it would have to compile), with nothing loaded or compiled."""
-    key = (name, _types(args))
+    key = (compiled, _types(args))
     if key in _READY or not isinstance(compiled, Dispatcher):  # a plain function: a test's
         return 0.0, False
     if check:
-        types = (numba.typeof(0), numba.typeof(0), *(numba.typeof(a) for a in args))
-        return 0.0, _in_cache(compiled, types) is not True
-    waited = lambda: _LOG.info("    kernel %s is being compiled by another process; waiting for it", model)
-    with _cache.lock(name, waited):
+        return 0.0, _in_cache(compiled, args) is not True
+    with _cache.lock(name, waiting):
         start = time.perf_counter()
         before = sum(compiled.stats.cache_misses.values())
-        compiled(0, 0, *args)
+        compiled(*args)
         seconds, fresh = time.perf_counter() - start, sum(compiled.stats.cache_misses.values()) > before
     _READY.add(key)
-    if fresh:
-        _LOG.info(
-            "    compiled the kernel of %s in %.1f s; it is kept, and `choicegraph compile` does this before a run",
-            model,
-            seconds,
-        )
     return seconds, fresh
 
 
 _POOLS: dict[int, ThreadPoolExecutor] = {}  # by thread count, so a pool in use is never resized
 _POOLS_LOCK = threading.Lock()
-_SLICE = 4096, 65536  # pairs a thread takes at a time: enough of them that quick cores take more
 
 
 def _pool(threads: int) -> ThreadPoolExecutor:
@@ -160,3 +156,44 @@ def shutdown() -> None:
 
 
 atexit.register(shutdown)
+
+
+_SLICE = 4096, 65536  # cells a thread takes at a time: enough of them that quick cores take more
+
+
+class CompiledKernel:
+    """The function `function` of the kernel source `text`, a loop over items: `function(first, last, *args)`
+    works on the items from first to last, holds no lock, and gives a count or nothing. A run's log calls it the kernel
+    of `model`."""
+
+    def __init__(self, text: str, function: str, model: str):
+        self._compiled, self._name, self._model = _load(text, function), _name(text), model
+
+    def warm(self, args: tuple, check: bool = False) -> tuple[float, bool]:
+        """Compile the function for arguments of these types, or load it from the cache: (seconds, whether it was
+        compiled), as `warm` above. A run's log says when it compiles, or waits for another process that does."""
+        waiting = lambda: _LOG.info("    kernel %s is being compiled by another process; waiting for it", self._model)
+        seconds, fresh = warm(self._compiled, self._name, (0, 0, *args), check, waiting)
+        if fresh and not check:
+            _LOG.info(
+                "    compiled the kernel of %s in %.1f s; it is kept, and `choicegraph compile` does this before a run",
+                self._model,
+                seconds,
+            )
+        return seconds, fresh
+
+    def run(self, n: int, args: tuple, width: int | None = None) -> int:
+        """Run the function over all n items, and give the sum of its counts. An item is one cell (a pair), or
+        `width` cells (a chooser and each of its alternatives). Plain threads each take slices of the items, on every
+        core Numba would use (NUMBA_NUM_THREADS): a Numba parallel loop cannot take the skims, more than a hundred
+        matrices for a model with transit modes."""
+        self.warm(args)
+        threads = numba.get_num_threads()
+        if width is None:  # only slices of pairs have an upper limit
+            step = min(max(n // (8 * threads), _SLICE[0]), _SLICE[1])
+        else:
+            step = max(-(-_SLICE[0] // max(width, 1)), n // (8 * threads))
+        if threads == 1 or n <= step:
+            return self._compiled(0, n, *args) or 0
+        part = lambda first: self._compiled(first, min(first + step, n), *args) or 0
+        return sum(_pool(threads).map(part, range(0, n, step)))

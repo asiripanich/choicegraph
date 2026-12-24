@@ -95,15 +95,16 @@ The MTC project has 29, and `compile_kernels.helpers` adds the small ones every 
 alone. A lock stops two processes compiling the same kernel at once. `choicegraph run` does
 this too, unless `--no-compile`: `compile_kernels.start` plans the kernels, builds the skim stores
 (the kernels compile for their types), asks Numba's cache index which kernels are missing
-(`kernel_runtime._in_cache`, nothing loaded) and compiles those in the background while the data loads.
+(`compile_kernels.missing`, nothing loaded) and compiles those in the background while the data loads.
 
 </details>
 
 <details>
 <summary>Adding a value or a model to a kernel</summary>
 
-1. Teach the plan the new value, in `utility_plan.py` or `logsum_plan.py`.
-2. Write its source in `kernel_source.py`, so both kernels share it.
+1. Teach the plan the new value: in `kernel_plan.py` for both kernels, in `utility_plan.py` or `logsum_plan.py` for one.
+2. Write its source in `kernel_source.py`, so both kernels share it. A source compiles and runs on every core
+   through `kernel_runtime.CompiledKernel`.
 3. Report which engine ran through `kernel_report.computed` or `refused`.
 4. Show that no choice changed: run the MTC project with the kernel off and on, and
    compare with `benchmarks/kernels/compare_runs.py`.

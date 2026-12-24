@@ -282,7 +282,7 @@ def test_a_check_looks_at_the_cache_and_compiles_nothing(tmp_path):
         "say('before', logsum_numba.warm(plan, check=True))\n"
         "say('warm', logsum_numba.warm(plan)[1])\n"
         "say('after', logsum_numba.warm(plan, check=True)[1])\n"
-        "say('once more', kernel_runtime._in_cache(kernel_runtime._load(logsum_numba.source(plan)), ()))\n"
+        "say('once more', kernel_runtime._in_cache(kernel_runtime._load(logsum_numba.source(plan), 'compute'), ()))\n"
     )
     env = {**os.environ, "CHOICEGRAPH_CACHE": str(tmp_path / "root")}
     env.pop("NUMBA_CACHE_DIR", None)
@@ -390,11 +390,11 @@ def test_a_run_compiles_no_helper_after_compile_has_warmed_them(tmp_path):
     env = {**os.environ, "CHOICEGRAPH_CACHE": str(root)}
     env.pop("NUMBA_CACHE_DIR", None)
     warm = (
-        "from choicegraph import compile_kernels as ck\n"
+        "from choicegraph import compile_kernels as ck, kernel_runtime\n"
         "hs = ck.helpers({'a': 'uint8', 'b': 'uint16'})\n"
         "print('missing before', len(ck.missing(hs)), 'of', len(hs), flush=True)\n"
         "print('compiled', sum(ck._warm(h).compiled for h in hs), flush=True)\n"
-        "ck._READY.clear()\n"
+        "kernel_runtime._READY.clear()\n"
         "print('missing after', len(ck.missing(hs)), flush=True)\n"
     )
     first = subprocess.run([sys.executable, "-I", "-c", warm], env=env, capture_output=True, text=True, check=True)

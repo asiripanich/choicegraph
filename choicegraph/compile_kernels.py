@@ -20,14 +20,13 @@ from __future__ import annotations
 
 import threading
 import time
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from concurrent.futures import Future, ProcessPoolExecutor, as_completed
 from dataclasses import dataclass, field
 
-import numba
 import numpy as np
 
-from . import _cache, _cores
+from . import _cores
 from ._spawn import SPAWN
 from .core.project import Project
 from .engine import SAMPLE_KEY, CompiledModel
@@ -197,10 +196,7 @@ def helpers(coding: dict[str, str] | None = None, two_zones: bool = False) -> li
     return found + [Helper("inverse_cdf"), Helper("sample_rows")]
 
 
-_READY: set[Helper] = set()  # helpers this process has made ready
-
-
-def _helper_call(helper: Helper) -> tuple[object, tuple]:
+def _helper_call(helper: Helper) -> tuple[Callable, tuple]:
     """The kernel and a call over one row, with arrays of the types the run gives it (see `data.gather_od`,
     `twozone.PairSkim.overlay`, `rng.pick` and `rng.sample_rows`): skims as a store holds them, read-only; the
     rest writable and contiguous."""
@@ -223,33 +219,16 @@ def _helper_call(helper: Helper) -> tuple[object, tuple]:
     return _pick.sample_rows, (one, one.copy(), ints, floats.copy(), ints + 1, taken, taken.copy(), floats.copy())
 
 
-def _warm_helper(helper: Helper, check: bool = False) -> Result:
-    """Compile the helper's kernel for a run's types or load it; with `check`, only look at Numba's index."""
-    if helper in _READY:
-        return Result(helper, 0.0, False)
-    compiled, args = _helper_call(helper)
-    if check:
-        return Result(helper, 0.0, kernel_runtime._in_cache(compiled, tuple(numba.typeof(a) for a in args)) is not True)  # type: ignore[arg-type]
-    with _cache.lock(f"helper-{helper.function}-{helper.codes or 'float32'}"):
-        start = time.perf_counter()
-        before = sum(compiled.stats.cache_misses.values())  # type: ignore[attr-defined]  # not in the stubs
-        compiled(*args)  # type: ignore[operator]  # one row: it compiles or loads, and computes nothing of use
-        seconds = time.perf_counter() - start
-        fresh = sum(compiled.stats.cache_misses.values()) > before  # type: ignore[attr-defined]
-    _READY.add(helper)
-    return Result(helper, seconds, fresh)
-
-
 def _warm(kernel: "Kernel | Helper", coding: dict[str, str] | None = None, check: bool = False) -> Result:
     """Compile the kernel or load it; with `check`, only say (in `compiled`) whether it would compile."""
     if isinstance(kernel, Helper):
-        return _warm_helper(kernel, check)
+        compiled, args = _helper_call(kernel)
+        name = f"helper-{kernel.function}-{kernel.codes or 'float32'}"
+        return Result(kernel, *kernel_runtime.warm(compiled, name, args, check))
     if isinstance(kernel.plan, LogsumPlan):
-        seconds, compiled = logsum_numba.warm(kernel.plan, coding, check)
-    else:
-        warm = utility_numba.warm_sample if kernel.sample else utility_numba.warm
-        seconds, compiled = warm(kernel.plan, coding, check)
-    return Result(kernel, seconds, compiled)
+        return Result(kernel, *logsum_numba.warm(kernel.plan, coding, check))
+    warm = utility_numba.warm_sample if kernel.sample else utility_numba.warm
+    return Result(kernel, *warm(kernel.plan, coding, check))
 
 
 def missing(kernels: "list[Kernel | Helper]", coding: dict[str, str] | None = None) -> "list[Kernel | Helper]":

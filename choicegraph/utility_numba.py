@@ -49,12 +49,11 @@ import re
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 
-import numba
 import numpy as np
 
-from .kernel_source import CELL, TOP, ValueWriter
-from . import kernel_runtime
 from .kernel_plan import ALT_END, Value, example_legs
+from .kernel_runtime import CompiledKernel
+from .kernel_source import CELL, TOP, ValueWriter
 from .utility_plan import (
     ALT_KIND,
     TABLE_KIND,
@@ -551,13 +550,6 @@ def sample_source(plan: UtilityPlan) -> str:
     return _head(plan, _SAMPLE_HELPERS) + _SAMPLE + "\n".join(lines) + "\n"
 
 
-def _in_ranges(compiled: Callable, args: tuple, n: int, step: int, threads: int) -> None:
-    """compiled(first, last, *args) for each range of `step` choosers among n, on the threads."""
-    list(
-        kernel_runtime._pool(threads).map(lambda first: compiled(first, min(first + step, n), *args), range(0, n, step))
-    )
-
-
 # ---------------------------------------------------------------- the tables
 def _inverse(a: np.ndarray) -> np.ndarray:
     """The place of each value of `a` among its distinct values, sorted."""
@@ -594,14 +586,7 @@ def _factorize(values: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
 
 
 def _table_blocks(
-    plan: UtilityPlan,
-    compiled: Callable | None,
-    name: str,
-    rows: np.ndarray,
-    alts: np.ndarray,
-    tcode: np.ndarray,
-    first: int,
-    last: int,
+    plan: UtilityPlan, tables: CompiledKernel | None, data: UtilityData, tcode: np.ndarray, first: int, last: int
 ) -> Iterator[tuple[int, int, np.ndarray]]:
     """The ranges of choosers [first, last) the tables are worked out for, with each range's
     tables (tables, distinct row values, table rows). `tcode` gets each chooser's row of them. A
@@ -609,26 +594,20 @@ def _table_blocks(
     values (a purpose, a segment) that is all of them, and with a row value of their own for every
     chooser it is the cost of working each cell out on the spot, in blocks. A plan with no tables
     is one range, with none."""
-    if not plan.tables or compiled is None:
+    if tables is None:
         yield first, last, np.empty((0, 0, 0))
         return
+    rows, alts = data.row_values, data.alt_values
     codes, reps = _factorize(rows[first:last][:, table_rows(plan)])
     cells = len(plan.tables) * len(reps) * alts.shape[0]
     if cells * 8 > TABLE_BYTES and last - first > MIN_BLOCK:
         middle = (first + last) // 2
-        yield from _table_blocks(plan, compiled, name, rows, alts, tcode, first, middle)
-        yield from _table_blocks(plan, compiled, name, rows, alts, tcode, middle, last)
+        yield from _table_blocks(plan, tables, data, tcode, first, middle)
+        yield from _table_blocks(plan, tables, data, tcode, middle, last)
         return
     ru = np.ascontiguousarray(rows[first:last][reps], dtype=np.float64)
     out = np.empty((len(plan.tables), len(reps), alts.shape[0]))
-    args = (ru, np.ascontiguousarray(alts, dtype=np.float64), out)
-    kernel_runtime._compile_once(compiled, name, plan.model, args)
-    threads, width = numba.get_num_threads(), max(alts.shape[0], 1)
-    step = max(-(-kernel_runtime._SLICE[0] // width), len(reps) // (8 * threads))
-    if threads == 1 or len(reps) <= step:
-        compiled(0, len(reps), *args)
-    else:
-        _in_ranges(compiled, args, len(reps), step, threads)
+    tables.run(len(reps), (ru, np.ascontiguousarray(alts, dtype=np.float64), out), width=alts.shape[0])
     tcode[first:last] = codes
     yield first, last, out
 
@@ -674,20 +653,25 @@ def _arguments(
     )
 
 
-def _warm_tables(plan: UtilityPlan, text: str, check: bool = False) -> tuple[float, bool]:
-    """Compile the tables' function, or load it from the cache: (seconds, whether it was compiled)."""
-    if not plan.tables:
-        return 0.0, False
+def _kernels(plan: UtilityPlan, text: str, function: str) -> tuple[CompiledKernel, CompiledKernel | None]:
+    """The function of the source `text`, and the one that works out the plan's tables, when it has any."""
+    tables = CompiledKernel(text, "tables", plan.model) if plan.tables else None
+    return CompiledKernel(text, function, plan.model), tables
+
+
+def _warm(plan: UtilityPlan, text: str, function: str, args: tuple, check: bool) -> tuple[float, bool]:
+    """Compile the `_kernels`, or load them from the cache: (seconds, whether one was compiled)."""
+    compiled, tables = _kernels(plan, text, function)
     floats = np.zeros((1, 1))
-    compiled, name = kernel_runtime._load(text, "tables"), kernel_runtime._name(text) + ".tables"
-    return kernel_runtime._compile_once(compiled, name, plan.model, (floats, floats, np.zeros((1, 1, 1))), check)
+    spent, made = (0.0, False) if tables is None else tables.warm((floats, floats, np.zeros((1, 1, 1))), check)
+    seconds, fresh = compiled.warm(args, check)
+    return seconds + spent, fresh or made
 
 
 def warm(plan: UtilityPlan, coding: Mapping[str, str] | None = None, check: bool = False) -> tuple[float, bool]:
     """Compile the plan's kernel for the skims of a store, or load it from the cache, as a
     run would on its first call: (seconds, whether it was compiled). `coding` says which of
     the store's skims are coded, and `check` only looks, as `logsum_numba.warm` takes them. `choicegraph compile`."""
-    text = source(plan)
     ints, floats = np.zeros(1, dtype=np.int64), np.zeros((1, 1))
     data = UtilityData(floats, floats, ints, np.zeros((1, 1), dtype=np.int64), None, [])
     given = np.zeros((1, 1))
@@ -706,11 +690,7 @@ def warm(plan: UtilityPlan, coding: Mapping[str, str] | None = None, check: bool
         ints,
         by_term(plan),
     )
-    spent, made = _warm_tables(plan, text, check)
-    seconds, fresh = kernel_runtime._compile_once(
-        kernel_runtime._load(text, "utilities"), kernel_runtime._name(text), plan.model, args, check
-    )
-    return seconds + spent, fresh or made
+    return _warm(plan, source(plan), "utilities", args, check)
 
 
 def kernel(plan: UtilityPlan) -> Callable[[UtilityInputs, np.ndarray, np.ndarray, np.ndarray], None]:
@@ -721,14 +701,11 @@ def kernel(plan: UtilityPlan) -> Callable[[UtilityInputs, np.ndarray, np.ndarray
     are, as the logsum kernel reads them. A plan with givens runs a block of choosers at a
     time, the block's givens worked out just before (`Givens.block`); a plan with tables, a
     block for each set of tables."""
-    text = source(plan)
-    compiled, name = kernel_runtime._load(text, "utilities"), kernel_runtime._name(text)
-    tables = kernel_runtime._load(text, "tables") if plan.tables else None
+    compiled, tables = _kernels(plan, source(plan), "utilities")
     flipped = by_term(plan)
 
     def run(inputs: UtilityInputs, linear: np.ndarray, fixed: np.ndarray, avail: np.ndarray) -> None:
         data, coefs = inputs.data, inputs.coefs
-        threads, width = numba.get_num_threads(), max(linear.shape[1], 1)
         givens = data.givens
         step_rows = linear.shape[0] if givens is None else givens.block_rows
         tcode = np.zeros(linear.shape[0], dtype=np.int64)
@@ -736,26 +713,17 @@ def kernel(plan: UtilityPlan) -> Callable[[UtilityInputs, np.ndarray, np.ndarray
         for first in range(0, max(linear.shape[0], 1), max(step_rows, 1)):
             last = min(first + step_rows, linear.shape[0])
             given = () if givens is None else givens.block(first, last)
-            blocks = _table_blocks(plan, tables, name + ".tables", data.row_values, data.alt_values, tcode, first, last)
-            for lo, hi, table in blocks:
+            for lo, hi, table in _table_blocks(plan, tables, data, tcode, first, last):
                 for part in data.parts:
                     rows = part.rows
                     if not whole:  # the part's choosers in this block (rows are in order)
                         rows = rows[np.searchsorted(rows, lo) : np.searchsorted(rows, hi)]
-                    n = len(rows)
-                    if not n:
+                    if not len(rows):
                         continue
                     args = _arguments(
                         data, coefs, rows, part.skims, given, first, linear, fixed, avail, table, tcode, flipped
                     )
-                    kernel_runtime._compile_once(compiled, name, plan.model, args)
-                    step = max(
-                        -(-kernel_runtime._SLICE[0] // width), n // (8 * threads)
-                    )  # choosers, about 4,096 cells at least
-                    if threads == 1 or n <= step:
-                        compiled(0, n, *args)
-                    else:
-                        _in_ranges(compiled, args, n, step, threads)
+                    compiled.run(len(rows), args, width=linear.shape[1])
 
     return run
 
@@ -831,7 +799,6 @@ def _sample_arguments(
 
 def warm_sample(plan: UtilityPlan, coding: Mapping[str, str] | None = None, check: bool = False) -> tuple[float, bool]:
     """`warm` for the sample kernel of the plan."""
-    text = sample_source(plan)
     ints, floats = np.zeros(1, dtype=np.int64), np.zeros((1, 1))
     data = UtilityData(floats, floats, ints, np.zeros((1, 1), dtype=np.int64), None, [])
     args = _sample_arguments(
@@ -853,11 +820,7 @@ def warm_sample(plan: UtilityPlan, coding: Mapping[str, str] | None = None, chec
         floats.copy(),
         ints.copy(),
     )
-    spent, made = _warm_tables(plan, text, check)
-    seconds, fresh = kernel_runtime._compile_once(
-        kernel_runtime._load(text, "sample"), kernel_runtime._name(text), plan.model, args, check
-    )
-    return seconds + spent, fresh or made
+    return _warm(plan, sample_source(plan), "sample", args, check)
 
 
 def sample_kernel(plan: UtilityPlan) -> Callable:
@@ -873,22 +836,18 @@ def sample_kernel(plan: UtilityPlan) -> Callable:
     `prices` the shadow prices, (segments, rows of the table), with each group's segment.
     The plan has no givens: a sample model that reads a logsum is computed by the utility kernel."""
     assert not plan.givens
-    text = sample_source(plan)
-    compiled, name = kernel_runtime._load(text, "sample"), kernel_runtime._name(text)
-    tables = kernel_runtime._load(text, "tables") if plan.tables else None
+    compiled, tables = _kernels(plan, sample_source(plan), "sample")
 
     def pass_over(inputs, mstart, uniform, poisson, cap, limit, prices, width):
         data, coefs = inputs.data, inputs.coefs
-        n, threads, zones = len(mstart) - 1, numba.get_num_threads(), max(data.alt_values.shape[0], 1)
+        n = len(mstart) - 1
         members = int(mstart[-1])
         navail = np.zeros(n, dtype=np.int64)
         at, prob = np.empty((members, width), dtype=np.int64), np.empty((members, width))
         counts = np.empty((members, width) if poisson is _NO_POISSON else (0, 0), dtype=np.int64)
         took = np.zeros(members if poisson is not _NO_POISSON else 0, dtype=np.int64)
         tcode = np.zeros(n, dtype=np.int64)
-        for lo, hi, table in _table_blocks(
-            plan, tables, name + ".tables", data.row_values, data.alt_values, tcode, 0, n
-        ):
+        for lo, hi, table in _table_blocks(plan, tables, data, tcode, 0, n):
             for part in data.parts:
                 rows = part.rows[np.searchsorted(part.rows, lo) : np.searchsorted(part.rows, hi)]
                 if not len(rows):
@@ -912,13 +871,7 @@ def sample_kernel(plan: UtilityPlan) -> Callable:
                     prob,
                     took,
                 )
-                kernel_runtime._compile_once(compiled, name, plan.model, args)
-                count = len(rows)
-                step = max(-(-kernel_runtime._SLICE[0] // zones), count // (8 * threads))
-                if threads == 1 or count <= step:
-                    compiled(0, count, *args)
-                else:
-                    _in_ranges(compiled, args, count, step, threads)
+                compiled.run(len(rows), args, width=data.alt_values.shape[0])
         return navail, at, counts, prob, took
 
     def run(

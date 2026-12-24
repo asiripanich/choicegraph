@@ -25,11 +25,10 @@ from __future__ import annotations
 import re
 from collections.abc import Callable, Iterator, Mapping
 
-import numba
 import numpy as np
 
-from . import kernel_runtime
 from .kernel_plan import Value, example_legs
+from .kernel_runtime import CompiledKernel
 from .kernel_source import CELL, TOP, ValueWriter
 from .logsum_plan import LogsumInputs, LogsumPlan
 
@@ -216,10 +215,10 @@ def warm(plan: LogsumPlan, coding: Mapping[str, str] | None = None, check: bool 
     run would on its first call: (seconds, whether it was compiled). `coding` says which of
     the store's skims are coded (`SkimStore.coding`); without it they are all float32.
     `check` only looks: (0, whether it would compile). `choicegraph compile`."""
-    text = source(plan)
-    return kernel_runtime._compile_once(
-        kernel_runtime._load(text), kernel_runtime._name(text), plan.model, _example_arrays(plan, coding), check
-    )
+    return CompiledKernel(source(plan), "compute", plan.model).warm(_example_arrays(plan, coding), check)
+
+
+_SORT_MIN = 4096  # pairs it pays to sort by origin
 
 
 def _by_origin(a: LogsumInputs) -> np.ndarray | None:
@@ -243,38 +242,28 @@ _NO_ROWS = (np.empty((0, 0)), np.empty((0, 0)), np.empty((0, 0), dtype=bool))  #
 _NO_PAIRS = np.empty(0)  # and a utilities run no logsums
 
 
+def _over_pairs(kernel: CompiledKernel, a: LogsumInputs, *filled: np.ndarray) -> tuple[np.ndarray | None, int]:
+    """Run the kernel over the pairs of `a`, to fill out, linear, fixed and avail: (the order of the pairs in out, None
+    for their own; how many pairs have no alternative available)."""
+    # pairs from one origin read the same row of each skim: taken one origin after another,
+    # the rows stay in the processor's cache, where pairs in any order miss at every read
+    order = _by_origin(a) if a.skims and len(a.row) >= _SORT_MIN else None
+    row, zone = (a.row, a.zone) if order is None else (a.row[order], a.zone[order])
+    pairs = (row, zone, a.orig, a.dest, a.group, a.row_values, a.zone_values, a.coefs, a.skims)
+    return order, kernel.run(len(row), (*pairs, *filled))
+
+
 def kernel(plan: LogsumPlan) -> Callable[[LogsumInputs], tuple[np.ndarray, int]]:
     """The plan's kernel: inputs -> (the logsum of each pair, how many pairs have no
-    alternative available; their logsum is -inf). It runs on every core Numba would use
-    (NUMBA_NUM_THREADS): the compiled loop holds no lock, so plain threads each take
-    slices of the pairs. A Numba parallel loop cannot take the skims, more than a
-    hundred matrices for a model with transit modes."""
-    text = source(plan)
-    compiled, name = kernel_runtime._load(text), kernel_runtime._name(text)
+    alternative available; their logsum is -inf)."""
+    compiled = CompiledKernel(source(plan), "compute", plan.model)
 
     def run(a: LogsumInputs) -> tuple[np.ndarray, int]:
-        n, threads = len(a.row), numba.get_num_threads()
-        out = np.empty(n)
-        # pairs from one origin read the same row of each skim: taken one origin after another,
-        # the rows stay in the processor's cache, where pairs in any order miss at every read
-        order = _by_origin(a) if a.skims and n >= kernel_runtime._SLICE[0] else None
-        row, zone = (a.row, a.zone) if order is None else (a.row[order], a.zone[order])
-        args = (row, zone, a.orig, a.dest, a.group, a.row_values, a.zone_values, a.coefs, a.skims, out, *_NO_ROWS)
-        kernel_runtime._compile_once(compiled, name, plan.model, args)
-        step = min(max(n // (8 * threads), kernel_runtime._SLICE[0]), kernel_runtime._SLICE[1])
-        if threads == 1 or n <= step:
-            stranded = int(compiled(0, n, *args))
-        else:
-            stranded = int(
-                sum(
-                    kernel_runtime._pool(threads).map(
-                        lambda first: compiled(first, min(first + step, n), *args), range(0, n, step)
-                    )
-                )
-            )
+        out = np.empty(len(a.row))
+        order, stranded = _over_pairs(compiled, a, out, *_NO_ROWS)
         if order is None:
             return out, stranded
-        back = np.empty(n)
+        back = np.empty(len(out))
         back[order] = out
         return back, stranded
 
@@ -286,39 +275,11 @@ def row_kernel(plan: LogsumPlan) -> Callable[[LogsumInputs, np.ndarray, np.ndarr
     the choosers of the inputs, whose pair q is chooser row[q] at its own zone. `linear` and
     `fixed` are (alternatives, choosers) and `avail` (choosers, alternatives), all made of zeros:
     only an available alternative is written. It is the logsum kernel's function, run to write
-    utilities, so a mode choice that is also a logsum sub-model compiles once. It runs on every
-    core like `kernel`; each chooser writes its own column, so the slices of pairs do not meet."""
-    text = source(plan)
-    compiled, name = kernel_runtime._load(text), kernel_runtime._name(text)
+    utilities, so a mode choice that is also a logsum sub-model compiles once. Each chooser writes
+    its own column, so the slices of pairs do not meet."""
+    compiled = CompiledKernel(source(plan), "compute", plan.model)
 
     def run(a: LogsumInputs, linear: np.ndarray, fixed: np.ndarray, avail: np.ndarray) -> None:
-        n, threads = len(a.row), numba.get_num_threads()
-        order = _by_origin(a) if a.skims and n >= kernel_runtime._SLICE[0] else None  # as `kernel` takes its pairs
-        row, zone = (a.row, a.zone) if order is None else (a.row[order], a.zone[order])
-        args = (
-            row,
-            zone,
-            a.orig,
-            a.dest,
-            a.group,
-            a.row_values,
-            a.zone_values,
-            a.coefs,
-            a.skims,
-            _NO_PAIRS,
-            linear,
-            fixed,
-            avail,
-        )
-        kernel_runtime._compile_once(compiled, name, plan.model, args)
-        step = min(max(n // (8 * threads), kernel_runtime._SLICE[0]), kernel_runtime._SLICE[1])
-        if threads == 1 or n <= step:
-            compiled(0, n, *args)
-        else:
-            list(
-                kernel_runtime._pool(threads).map(
-                    lambda first: compiled(first, min(first + step, n), *args), range(0, n, step)
-                )
-            )
+        _over_pairs(compiled, a, _NO_PAIRS, linear, fixed, avail)
 
     return run

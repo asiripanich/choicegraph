@@ -403,9 +403,8 @@ def test_the_arrays_of_a_warm_up_have_the_types_of_a_run(ctx, monkeypatch):
     model = _model(CASES["outbound"])
     plan = plan_utilities(model.spec)
     seen: list = []
-    monkeypatch.setattr(
-        kernel_runtime, "_compile_once", lambda c, name, m, args, check=False: seen.append(args) or (0.0, False)
-    )
+    warm = lambda self, args, check=False: seen.append(args) or (0.0, False)
+    monkeypatch.setattr(kernel_runtime.CompiledKernel, "warm", warm)
     monkeypatch.setattr(kernel_runtime, "_load", _plain)
     utility_numba.warm(plan)
     bound = BoundModel(model, ctx, ctx.table("tours"), build=False, terms=False)
@@ -564,9 +563,8 @@ def test_warm_up_arrays_with_givens_have_the_types_of_a_run(ctx, monkeypatch):
     model = _logsum_model()
     plan = plan_utilities(model.spec)
     seen: list = []
-    monkeypatch.setattr(
-        kernel_runtime, "_compile_once", lambda c, name, m, args, check=False: seen.append(args) or (0.0, False)
-    )
+    warm = lambda self, args, check=False: seen.append(args) or (0.0, False)
+    monkeypatch.setattr(kernel_runtime.CompiledKernel, "warm", warm)
     monkeypatch.setattr(kernel_runtime, "_load", _plain)
     utility_numba.warm(plan)
     bound = BoundModel(model, ctx, ctx.table("tours"), build=False, terms=False)
@@ -798,9 +796,8 @@ def test_the_arrays_of_a_sample_and_table_warm_up_have_the_types_of_a_run(ctx, m
     plan = plan_utilities(model.spec)
     assert plan.tables and plan.legs
     seen: list = []
-    monkeypatch.setattr(
-        kernel_runtime, "_compile_once", lambda c, name, m, args, check=False: seen.append((name, args)) or (0.0, False)
-    )
+    warm = lambda self, args, check=False: seen.append(((self._name, self._compiled.__name__), args)) or (0.0, False)
+    monkeypatch.setattr(kernel_runtime.CompiledKernel, "warm", warm)
     monkeypatch.setattr(kernel_runtime, "_load", _plain)
     utility_numba.warm_sample(plan)
     utility_numba.warm(plan)

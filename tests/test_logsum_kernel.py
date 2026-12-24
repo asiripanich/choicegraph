@@ -459,6 +459,7 @@ def test_compiled_kernel_matches_the_engine(ctx, monkeypatch, tmp_path):
     monkeypatch.setattr(_cache, "_FOLDER", tmp_path)  # a folder of its own for the source it writes
     (tmp_path / "kernels").mkdir()
     monkeypatch.setattr(kernel_runtime, "_SLICE", (64, 64))  # several slices, so the threads run
+    monkeypatch.setattr(logsum_numba, "_SORT_MIN", 64)
     monkeypatch.setattr(kernel_runtime, "_LOADED", {})  # another test may have loaded this kernel
     mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
     tours = ctx.table("tours")
@@ -723,6 +724,7 @@ def test_compiled_utilities_match_the_engine(ctx, monkeypatch, tmp_path):
     monkeypatch.setattr(_cache, "_FOLDER", tmp_path)
     (tmp_path / "kernels").mkdir()
     monkeypatch.setattr(kernel_runtime, "_SLICE", (16, 16))  # several slices, so the threads run
+    monkeypatch.setattr(logsum_numba, "_SORT_MIN", 16)
     monkeypatch.setattr(kernel_runtime, "_LOADED", {})
     monkeypatch.setattr(engine, "UTILITY_KERNEL_MIN_CELLS", 1)
     monkeypatch.setattr(logsum_plan, "ROW_KERNEL_MIN_WORK", 0)
