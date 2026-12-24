@@ -1,6 +1,7 @@
 """A run in blocks (core.blocks): the shared phase on every household together, blocks that load their share of
 the save and leave, the combine phase over the blocks' saves. The run is the run of one process, whatever the number of blocks."""
 
+import json
 import re
 
 import numpy as np
@@ -13,7 +14,7 @@ from choicegraph.core.graph import describe
 from choicegraph.core.project import Project, load
 from choicegraph.core.project_decl import ProjectDecl
 from citydata import copy_city, copy_loop
-from blockdata import CITY_STEPS, ENTITIES, city_project, shadow_project, solved, whole_run
+from blockdata import CITY_STEPS, ENTITIES, NOTE, city_project, shadow_project, solved, whole_run
 
 
 def plan_of(project, **options):
@@ -737,8 +738,6 @@ LOOP_RUN = """run:
 
 def loop_with_shared_phase(tmp_path, method="ctramp"):
     """The test city's loop with a shadow priced work location first in it, and trip matrices and a note after it."""
-    from blockdata import NOTE
-
     project = copy_loop(tmp_path / "city")
     travel = project / "packages" / "travel"
     for f in [
@@ -791,6 +790,62 @@ def test_a_loop_in_blocks_is_the_loop_of_one_process(tmp_path, blocks_at_once):
         assert not (tmp_path / "many" / gone).exists()
     # one saved skim version per pass the catalog keeps, inside the run's own folder
     assert all((tmp_path / "many" / v["folder"]).is_dir() for v in many.world.skim_catalog.version_records())
+
+
+ROADS = """package: roads
+steps:
+  - python: steps.assign
+    description: car time to a zone rises with the cars arriving there
+    reads: [od_matrices.demand]
+    writes: [skims.car_time]
+"""
+NOTE_AFTER = """  - stage: outputs
+    python: steps.note
+    description: writes the trips of all the households to a file
+    reads: [od_matrices.demand]
+    writes: []
+"""
+
+
+@pytest.mark.slow
+def test_a_loop_in_blocks_records_the_steps_that_no_block_ran(tmp_path):
+    """The road assignment, a package of its own, runs once a pass; the note after the loop runs in the combine phase."""
+    from choicegraph.core.status import status
+
+    project = copy_loop(tmp_path / "city")
+    run = project / "project.yaml"
+    text = run.read_text().replace("max_iterations: 12", "max_iterations: 2")
+    run.write_text(text.replace("[travel.demand_supply]", "[travel.demand_supply, roads]") + "  - travel.outputs\n")
+    travel, roads = project / "packages" / "travel", project / "packages" / "roads"
+    package = travel / "package.yaml"
+    package.write_text(package.read_text().split("  - python: steps.assign")[0] + NOTE_AFTER)
+    (roads / "models").mkdir(parents=True)
+    (roads / "package.yaml").write_text(ROADS)
+    (roads / "steps.py").write_text((travel / "steps.py").read_text())
+    (roads / "models" / "summaries.yaml").write_text("summaries:\n  zones: {from: zones, stat: count}\n")
+    with (travel / "steps.py").open("a") as f:
+        f.write(NOTE)
+    plan = plan_of(project)
+    assert not plan.problems and plan.steps_in(blocks.BLOCKS, "after") == []
+    whole_run(project, tmp_path / "one")
+    blocks.run(project, None, plan, 2, 2, out=tmp_path / "many", quiet=True)
+    one, many = (json.loads((tmp_path / k / "run.json").read_text())["state"] for k in ("one", "many"))
+    assert list(one["reads"]) == [
+        "travel.make_tours",
+        "travel.tour_mode",
+        "travel.od_matrices.demand",
+        "roads.assign",
+        "travel.note",
+    ]
+    for told in ("reads", "settings", "constants", "ran", "plan"):
+        assert many[told] == one[told], told
+    assert status(tmp_path / "many", project).stale == []
+    for package in ("travel", "roads"):
+        summaries = [
+            {f.name: f.read_text() for f in (tmp_path / k / "outputs" / package).rglob("*.csv")}
+            for k in ("one", "many")
+        ]
+        assert summaries[0] == summaries[1] != {}
 
 
 @pytest.mark.slow

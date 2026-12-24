@@ -52,6 +52,7 @@ from .matrices import OdMatrices
 from .merge import merge_steps, read_steps
 from .progress import memory
 from .progress import PeakWatch
+from .resume import Made
 from .team import PLACE, Job, run_alone, run_team, threads_for
 
 if TYPE_CHECKING:
@@ -174,6 +175,7 @@ def _once(rank: int, size: int, job: Job, team) -> dict:
         "versions": project.world.skim_catalog.version_records(),
         "peak": memory().peak,
         "steps": project.progress.rows,
+        "made": project._made,
     }
 
 
@@ -191,6 +193,7 @@ class Looped:
     rows: list[dict] = field(default_factory=list)  # a row of log.loops per pass
     averages: dict[str, OdMatrices] = field(default_factory=dict)
     versions: list[dict] = field(default_factory=list)
+    made: dict[str, Made] = field(default_factory=dict)  # what the last pass's once-steps were made of
     steps: list[pl.DataFrame] = field(default_factory=list)
     skipped: list[pl.DataFrame] = field(default_factory=list)  # the records of the households skipped
     skipped_ids: set[int] = field(default_factory=set)
@@ -376,7 +379,7 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
         keep("loop once-steps", watch.peak)
         for gone in _versions_gone(looped.versions, got["versions"]):  # the catalog keeps the newest few
             shutil.rmtree(gone, ignore_errors=True)
-        looped.versions = got["versions"]
+        looped.versions, looped.made = got["versions"], got["made"]
         looped.rows.append({"iteration": k, **got["row"]})
         looped.steps.append(_frame(got["steps"]))
         done = got["done"]
