@@ -25,23 +25,13 @@ from .runs import CONFIG, write_config
 GITIGNORE = "inputs/\nruns/\nlocal.yaml\n.choicegraph/\n__pycache__/\n"
 
 
-def starters() -> dict[str, Path]:
-    """`extension/starter` -> folder, for every starter of every installed extension."""
-    return {
-        f"{name}/{p.name}": p
-        for name, path in extensions.installed().items()
-        for p in sorted((path / "projects").glob("*"))
-        if (p / "project.yaml").is_file()
-    }
-
-
 def find_starter(ref: str) -> tuple[Path, str]:
     """The project folder `--from ref` names, and the text for `extends:`. ref is a path to a project
     folder, `extension/starter`, or a starter's own name when one extension has it (`mtc`)."""
     here = Path(ref).expanduser()
     if (here / "project.yaml").is_file():
         return here.resolve(), ""
-    known = starters()
+    known = extensions.starters()
     if ref in known:
         return known[ref], ref
     named = [full for full in known if full.partition("/")[2] == ref]

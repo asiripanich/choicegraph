@@ -70,19 +70,12 @@ def parent_folder(ref: object, folder: Path) -> Path:
     as_path = (folder / ref).expanduser()
     if (as_path / OWN).is_file():
         return as_path
-    ext, _, starter = ref.partition("/")
-    where = extensions.installed().get(ext)
-    if starter and "/" not in starter and where is not None and (where / "projects" / starter / OWN).is_file():
-        return where / "projects" / starter
-    starters = sorted(
-        f"{name}/{p.name}"
-        for name, path in extensions.installed().items()
-        for p in (path / "projects").glob("*")
-        if (p / OWN).is_file()
-    )
+    starters = extensions.starters()
+    if ref in starters:
+        return starters[ref]
     raise SpecError(
         f"{folder / OWN}: extends: {ref!r} is no project folder (no {as_path / OWN}) and no starter of an "
-        f"installed extension (starters: {', '.join(starters) or 'none'})"
+        f"installed extension (starters: {', '.join(sorted(starters)) or 'none'})"
     )
 
 

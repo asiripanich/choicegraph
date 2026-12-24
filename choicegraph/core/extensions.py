@@ -262,8 +262,15 @@ def _entry_points_on(path: tuple[str, ...]) -> tuple[importlib.metadata.EntryPoi
 def installed() -> dict[str, Path]:
     """name -> folder of every installed extension. None of them is imported here: one that no longer works must not stop
     a project that does not use it (`_module`)."""
+    return dict(_installed(tuple(sys.path), _entry_points(), _BUILTIN))
+
+
+@functools.lru_cache(maxsize=4)  # a project asks for each of its steps, several times
+def _installed(
+    path: tuple[str, ...], entry_points: tuple[importlib.metadata.EntryPoint, ...], builtin: Path
+) -> dict[str, Path]:
     found: dict[str, Path] = {}
-    for ep in _entry_points():
+    for ep in entry_points:
         if ep.name in found:
             continue
         try:
@@ -273,8 +280,8 @@ def installed() -> dict[str, Path]:
         if spec is not None and spec.origin is not None:
             found[ep.name] = Path(spec.origin).resolve().parent
     # the extensions that ship with choicegraph have no entry points
-    if _BUILTIN.is_dir():
-        for p in sorted(_BUILTIN.iterdir()):
+    if builtin.is_dir():
+        for p in sorted(builtin.iterdir()):
             if (p / "package.yaml").exists() and p.name not in found:
                 found[p.name] = p
     return found
@@ -282,14 +289,29 @@ def installed() -> dict[str, Path]:
 
 def modules() -> dict[str, str]:
     """name -> importable module of every installed extension (entry points, then built-ins)."""
+    return dict(_modules(_entry_points(), _BUILTIN))
+
+
+@functools.lru_cache(maxsize=4)
+def _modules(entry_points: tuple[importlib.metadata.EntryPoint, ...], builtin: Path) -> dict[str, str]:
     found: dict[str, str] = {}
-    for ep in _entry_points():
+    for ep in entry_points:
         found.setdefault(ep.name, ep.value.split(":")[0])
-    if _BUILTIN.is_dir():
-        for p in sorted(_BUILTIN.iterdir()):
+    if builtin.is_dir():
+        for p in sorted(builtin.iterdir()):
             if (p / "__init__.py").exists() and p.name not in found:
                 found[p.name] = f"choicegraph.extensions.{p.name}"
     return found
+
+
+def starters() -> dict[str, Path]:
+    """`extension/starter` -> project folder, for every starter of every installed extension."""
+    return {
+        f"{name}/{p.name}": p
+        for name, path in installed().items()
+        for p in sorted((path / "projects").glob("*"))
+        if (p / "project.yaml").is_file()
+    }
 
 
 def _module(name: str) -> ModuleType:
