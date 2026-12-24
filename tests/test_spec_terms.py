@@ -86,3 +86,42 @@ def test_a_utility_of_hundreds_of_terms_parses():
         }
     )
     assert len(spec.alternatives[0].terms) == 900
+
+
+def test_an_item_is_read_for_each_alternative_as_if_it_were_the_only_one():
+    """An item is parsed for the first alternative and given to the ones that read it alike, so whichever comes first,
+    each alternative has the same terms."""
+    raw = {
+        "model": "m",
+        "unit": "tours",
+        "alternatives": ["walk", "bus", "rail", "car"],
+        "sets": {"transit": ["bus", "rail"]},
+        "keys": {"purpose": "chooser.purpose"},
+        "attributes": {
+            "far": "od.DIST > 3",
+            "for alt in transit": {"wait": "od[alt].WAIT", "minutes": "wait + 5"},
+            "car": {"minutes": "od.TIME"},
+        },
+        "utilities": [
+            "p.asc[purpose, alt]",
+            "p.b * p.c[alt] * minutes",
+            "p.d[alt] * boxcox(minutes, p.lam[alt])",
+            "p.e * (far and wait > 2)",
+            "p.f[alt] * far",
+            "minutes",
+        ],
+        "availability": {"for alt in transit": "od[alt].WAIT > 0"},
+    }
+
+    def read(alternatives):
+        m = parse_spec({**raw, "alternatives": alternatives})
+        terms = {a.name: [(t.coef, t.expr.source, t.source) for t in a.terms] for a in m.alternatives}
+        reads = {a.name: (a.utility.source, a.utility.params, a.utility.refs) for a in m.alternatives}
+        return terms, reads, {k: e.source for k, e in m.effective.items()}, m.requires()
+
+    names = raw["alternatives"]
+    first = read(names)
+    assert first[0]["rail"][0] == ("asc[chooser.purpose,alt] @ rail", "1.0", "asc[chooser.purpose,alt] @ rail")
+    assert first[0]["walk"][-1] == ("f[alt] @ walk", "od.DIST > 3", "f[alt] * far @ walk")
+    for i in range(1, len(names)):
+        assert read(names[i:] + names[:i]) == first

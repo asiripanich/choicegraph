@@ -171,6 +171,14 @@ def test_a_key_written_twice_is_an_error(tmp_path, text, where):
     assert read_yaml(f)["c"] == {"j": 1, "k": 3}
 
 
+def test_each_reader_of_a_yaml_file_gets_its_own_copy(tmp_path):
+    path = tmp_path / "project.yaml"
+    path.write_text("name: p\nseed: 3\nrun: [travel]\n")
+    first = read_yaml(path, kind="project")
+    first["run"].append("mine")
+    assert read_yaml(path, kind="project")["run"] == ["travel"]
+
+
 def test_a_broken_yaml_file_says_where(tmp_path):
     f = tmp_path / "m.yaml"
     f.write_text("model: m\nunit: [\n")

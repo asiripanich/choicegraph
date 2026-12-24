@@ -150,9 +150,10 @@ def _forget_parsed() -> None:
     """Drop the specs, compiled models and expression trees choicegraph keeps for files it read. A run reads one
     project, but a test worker reads hundreds from temporary folders, and the ActivitySim imports alone would
     leave millions of objects for every full garbage collection after them to walk."""
-    from choicegraph import spec_files
+    from choicegraph import spec, spec_files
     from choicegraph.core.tables import expr
 
+    spec._ALTERNATIVES.clear()
     spec_files._KEPT.clear()
     for name in ("parse", "reads", "_constants_read", "_aggregates", "_inside_aggregates", "_names", "_paths"):
         getattr(expr, name).cache_clear()

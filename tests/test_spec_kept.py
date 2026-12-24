@@ -5,9 +5,10 @@ import os
 import pytest
 from blockdata import empty_job
 
+from choicegraph import engine
 from choicegraph.engine import compile_model
 from choicegraph.errors import SpecError
-from choicegraph.spec_files import load_spec
+from choicegraph.spec_files import load_spec, reuse_loaded_specs
 
 SPEC = """
 model: mode
@@ -33,6 +34,19 @@ def test_an_unchanged_spec_is_compiled_once_and_callers_get_their_own_copy(spec)
     a.submodels["other"] = b
     assert "mine" not in b.warnings and b.submodels == {}
     assert compile_model(load_spec(spec)).submodels == {}
+
+
+def test_a_lint_reads_a_coefficients_file_once(spec, monkeypatch):
+    read = []
+    monkeypatch.setattr(
+        engine, "_read_coefficients", lambda path, load=engine._read_coefficients: read.append(path) or load(path)
+    )
+    with reuse_loaded_specs():
+        tables = [engine.load_coefficients(spec.parent / "c.csv") for _ in range(2)]
+        assert compile_model(load_spec(spec)).parameter("b", ()) == 1.0
+    assert len(read) == 1 and tables[0] is tables[1]
+    engine.load_coefficients(spec.parent / "c.csv")
+    assert len(read) == 2
 
 
 def test_an_edited_spec_or_coefficient_is_read_again(spec):
@@ -77,12 +91,16 @@ def test_a_filter_or_name_reads_the_utilities_once(spec):
     assert named.requires() == plain.requires()
 
 
-def test_an_error_in_the_utilities_names_the_model_that_reads_them(tmp_path):
+def test_what_is_wrong_names_the_model_that_reads_the_spec(tmp_path):
     (tmp_path / "c.csv").write_text("name,value\nb,1.0\n")
     (tmp_path / "bad.yaml").write_text(SPEC.replace("chooser.age]", "nobody]"))
+    (tmp_path / "unused.yaml").write_text(SPEC.replace("{walks: 1}", "{walks: 1, runs: 2}"))
     for name in ("first", "second"):
         with pytest.raises(SpecError, match=f"{name}.utilities"):
             load_spec(tmp_path / "bad.yaml", name=name)
+        with pytest.raises(SpecError, match=f"{name}.filter"):
+            load_spec(tmp_path / "unused.yaml", name=name, filter="nobody > 1")
+        assert f"{name}: attribute 'runs' is never used" in load_spec(tmp_path / "unused.yaml", name=name).notes
 
 
 # ---------------------------------------------------------------- handed to the processes a run starts
