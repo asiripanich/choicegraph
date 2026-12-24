@@ -39,6 +39,7 @@ from ..errors import TeamError
 from ..spec_files import save_kept, take_kept
 from . import failure, runlog
 from .layout import block_saves
+from .warm import COLD, Warm
 from typing import TYPE_CHECKING, Any, Callable
 
 if TYPE_CHECKING:
@@ -46,7 +47,6 @@ if TYPE_CHECKING:
     from .board import Board
     from .launch import RunRequest
     from .progress import At
-    from .warm import WarmStart
 
 
 class Team:
@@ -177,8 +177,7 @@ class Job:
     blocks: int = 1
     at_once: int = 1  # how many of the blocks run side by side
     out: Path | None = None  # the folder the run is saved in; None: it is not saved
-    warm: WarmStart | None = None  # the base run's final road times, which a scenario's loop starts from
-    warm_prices: Path | None = None  # the base run's shadow prices, which a scenario's start from
+    warm: Warm = COLD  # where a scenario's loop and its shadow prices start
     specs: Path | None = None  # the file of the specs the hub parsed and compiled (`hand_over_specs`)
     skip_total: float = 0.0  # the weight of the region's households before any is skipped, as the first phase says it
     # ---- of one phase

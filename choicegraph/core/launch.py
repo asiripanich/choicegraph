@@ -28,6 +28,7 @@ if TYPE_CHECKING:
     from .graph import SystemGraph
     from .project import Project
     from .project_decl import ProjectDecl
+    from .warm import Warm
 
 
 def package_list(text: str | None) -> list[str] | None:
@@ -463,7 +464,7 @@ def _walk(request: RunRequest, project: Project, saved: Saved, mode: str, go: Ca
 
     project.name = saved.name
     project._config_kept = None if saved.folder is None or saved.checkpoint else saved.folder
-    project._warm = warm_start(request, project, mode, saved.folder)
+    project.warm = warm_start(request, project, mode, saved.folder)
     every = _checkpoints(request, project.decl)
     if every.on and not request.until:
         if saved.folder is not None:
@@ -752,7 +753,6 @@ def _in_blocks(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_rea
             out=saved.folder,
             name=saved.name,
             warm=warm,
-            warm_prices=probe._warm_prices,
             board=board,
         )
     print(f"done in {saved.seconds():.1f} s: {blocks.describe(outcome)}")
@@ -767,20 +767,21 @@ def _in_blocks(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_rea
 
 
 # ----------------------------------------------------------------------------------------- shared pieces
-def warm_start(request: RunRequest, project: Project, mode: str, into: Path | None):
-    """Where a scenario's loop starts (core.warm): the base run's final road times, or the project's skims with
-    --cold or when there is no base to start from; and where its shadow prices start (project._warm_prices). Says
-    which on the run's first lines."""
+def warm_start(request: RunRequest, project: Project, mode: str, into: Path | None) -> Warm:
+    """Where a scenario's loop and its shadow prices start (core.warm). Says so on the run's first lines."""
     from . import warm
 
-    about = (project.decl, project.packages, project.options, mode)
-    found, line = warm.find(*about, loop=bool(project.plan.loops), cold=request.cold, into=into)
-    if line:
+    found, lines = warm.find(
+        project.decl,
+        project.packages,
+        project.options,
+        mode,
+        loop=bool(project.plan.loops),
+        cold=request.cold,
+        into=into,
+    )
+    for line in lines:
         print(line, flush=True)
-    prices, said = warm.base_prices(*about, cold=request.cold, into=into)
-    if said:
-        print(said, flush=True)
-    project._warm_prices = prices
     return found
 
 

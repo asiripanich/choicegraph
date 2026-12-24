@@ -11,7 +11,7 @@ when the loop begins: the steps before the loop read the skims the base's read, 
 `--cold` starts from the project's skims, as the base did. The run says on its first lines which it does, and why
 when it starts cold, and run.json keeps it under "warm_start".
 
-Shadow prices start warm the same way, a loop or not (`base_prices`): each model with shadow prices starts from the
+Shadow prices start warm the same way, a loop or not: each model with shadow prices starts from the
 prices the base saved (state/shadow_prices/), for each zone whose target is the same in the scenario; a zone whose
 target changed (a scenario that moves jobs) starts afresh. A model the scenario leaves alone fits in its first round and
 makes the base's choices. The simulation method always starts afresh. run.json keeps the folder under "warm_prices".
@@ -22,11 +22,15 @@ from __future__ import annotations
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from ..errors import SpecError
 from . import runs, seeds
 from .layout import Layout
 from .runplan import DEFAULT_FLOW
+
+if TYPE_CHECKING:
+    from .project_decl import ProjectDecl
 
 
 @dataclass(frozen=True)
@@ -65,6 +69,24 @@ class WarmStart:
         return folder
 
 
+@dataclass(frozen=True)
+class Warm:
+    """Where a run starts from what its base run ended on."""
+
+    times: WarmStart | None = None  # the road times its first loop starts from; None: the project's skims
+    prices: Path | None = None  # the folder of the shadow prices its models start from; None: they start afresh
+
+    def record(self) -> dict:
+        """What run.json keeps of it."""
+        return {
+            "warm_start": None if self.times is None else self.times.record(),
+            "warm_prices": None if self.prices is None else str(self.prices),
+        }
+
+
+COLD = Warm()  # a run with no scenario, or with no base run to start from
+
+
 def base_name(decl) -> str:
     """The name of the run a scenario's run is compared with and warm started from: its flow's run without the
     scenario (base, or the flow's name for a flow that is not the default)."""
@@ -79,7 +101,7 @@ def base_run(decl) -> Path:
 
 
 def find(
-    decl,
+    decl: ProjectDecl,
     packages: list[str] | None,
     options: dict,
     mode: str,
@@ -87,50 +109,43 @@ def find(
     loop: bool,
     cold: bool = False,
     into: Path | None = None,
-) -> tuple[WarmStart | None, str]:
-    """Whether a scenario's loop starts warm, and the line the run says about it ('' for a run with no scenario or
-    no loop). decl: the scenario's project; packages, options, mode: what the run runs with, as the Project has them;
-    loop: whether the run has a loop; into: the folder the run is saved to."""
-    scenario = getattr(decl, "scenario", None)
-    if scenario is None or not loop:
-        return None, ""
-    if cold:
-        return None, "loop: starts from the project's skims (--cold)"
-    folder = base_run(decl)
-    meta, why = _base(decl, folder, packages, options, mode, into)
-    if not why and scenario.skims is not None:
-        why = f"{scenario.label} names its own skims, so the base's road times are not its roads'"
-    if why:
-        return None, f"loop: starts from the project's skims: {why}"
-    state = meta.get("state") or {}
-    versions = state.get("skim_versions") or []
-    if not versions:
-        return None, f"loop: starts from the project's skims: {_shown(folder)} kept no road times"
-    newest = max(versions, key=lambda v: int(v["iteration"]))
-    warm = WarmStart(folder, int(newest["iteration"]), runs.absolute(newest["folder"], folder), str(newest["digest"]))
-    return warm, warm.line()
+) -> tuple[Warm, list[str]]:
+    """Where a run starts, and the lines it says of it (none for a run with no scenario). decl: the scenario's project;
+    packages, options, mode: what the run runs with, as the Project has them; loop: whether the run has a loop; into:
+    the folder the run is saved to.
 
-
-def base_prices(
-    decl, packages: list[str] | None, options: dict, mode: str, *, cold: bool = False, into: Path | None = None
-) -> tuple[Path | None, str]:
-    """Where a scenario's shadow prices start: the folder of prices the base run saved (state/shadow_prices/), or
-    None to start afresh, and the line the run says about it ('' for a run with no scenario, or a base with no
-    prices). A loop or not, the same checks as for the road times hold. Each model then takes the base's price of
-    a zone only where the zone's target is the same in the scenario (core.expected, the activitysim location kind):
-    a scenario that moves jobs starts those zones afresh."""
-    if getattr(decl, "scenario", None) is None:
-        return None, ""
-    folder = base_run(decl)
+    A model takes the base's price of a zone only where the zone's target is the same in the scenario
+    (core.shadow_targets): a scenario that moves jobs starts those zones afresh."""
+    if decl.scenario is None:
+        return COLD, []
+    folder, lines = base_run(decl), []
+    meta, why = ({}, "") if cold else _base(decl, folder, packages, options, mode, into)
+    afresh = " (--cold)" if cold else f": {why}" if why else ""
+    times = prices = None
+    if loop:
+        times, line = (None, f"loop: starts from the project's skims{afresh}") if afresh else _times(decl, folder, meta)
+        lines.append(line)
     saved = Layout.of(folder).shadow
-    if not saved.is_dir() or not any(saved.glob("*.parquet")):
-        return None, ""
-    if cold:
-        return None, "shadow prices: start afresh (--cold)"
-    _, why = _base(decl, folder, packages, options, mode, into)
-    if why:
-        return None, f"shadow prices: start afresh: {why}"
-    return saved, f"shadow prices: start from those of {_shown(folder)}; --cold starts afresh"
+    if saved.is_dir() and any(saved.glob("*.parquet")):
+        prices = None if afresh else saved
+        start = f"start afresh{afresh}" if afresh else f"start from those of {_shown(folder)}; --cold starts afresh"
+        lines.append(f"shadow prices: {start}")
+    return Warm(times, prices), lines
+
+
+def _times(decl: ProjectDecl, folder: Path, meta: dict) -> tuple[WarmStart | None, str]:
+    """The road times that the base run in `folder` ended on, and the line that says so, or why there are none."""
+    versions = (meta.get("state") or {}).get("skim_versions") or []
+    if decl.scenario is not None and decl.scenario.skims is not None:
+        why = f"{decl.scenario.label} names its own skims, so the base's road times are not its roads'"
+    elif not versions:
+        why = f"{_shown(folder)} kept no road times"
+    else:
+        newest = max(versions, key=lambda v: int(v["iteration"]))
+        at = runs.absolute(newest["folder"], folder)
+        warm = WarmStart(folder, int(newest["iteration"]), at, str(newest["digest"]))
+        return warm, warm.line()
+    return None, f"loop: starts from the project's skims: {why}"
 
 
 def _base(decl, folder: Path, packages, options: dict, mode: str, into: Path | None) -> tuple[dict, str]:

@@ -120,10 +120,6 @@ def run_passes(job: Job, board: Board) -> Outcome:
     _take(looped, [start])
     job = replace(job, skip_total=first["skip_total"])
     looped.versions = first["versions"]
-    if job.warm is not None:  # a scenario's loop starts from the base run's final road times (core.warm)
-        n = max((int(v["iteration"]) for v in looped.versions), default=0) + 1
-        here = job.warm.copy_to(Layout(folder).skims / f"iter_{n:02d}")
-        looped.versions = [*looped.versions, {"iteration": n, "folder": str(here), "digest": job.warm.digest}]
     looped.skipped_ids = set(first["skipped_ids"])
     prices: Path | None = None
     msa: dict[str, Msa] = {}  # the loop's matrices, averaged over the passes so far

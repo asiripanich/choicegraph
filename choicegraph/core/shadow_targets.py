@@ -99,10 +99,10 @@ class ShadowTargets:
             if not path.exists():
                 raise DataError(f"{self.model}: the shadow_prices option names {folder}, which has no {path}")
             return self._of_method(pl.read_parquet(path), f"{who}{path}")
-        base = getattr(project, "_warm_prices", None)  # core.warm.base_prices
-        if base is None or not (Path(base) / file).exists():
+        base = project.warm.prices
+        if base is None or not (base / file).exists():
             return None
-        saved = pl.read_parquet(Path(base) / file)
+        saved = pl.read_parquet(base / file)
         if saved["method"].unique().to_list() != [self.method]:  # the base solved it another way: start afresh
             return None
         return same_targets(saved, self.segments, self.zone_ids, self.target, scaled=scaled)

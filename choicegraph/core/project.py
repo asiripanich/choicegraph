@@ -58,7 +58,7 @@ from .decl import (
     WEIGHT,
     StepDecl,
 )
-from .warm import WarmStart
+from .warm import COLD
 from ..yaml_lines import at_file
 from .checks import check_inputs, check_needed
 from .inputs import adapter, load_inputs
@@ -134,12 +134,9 @@ class Project:
         self.run_dir = Path(run_dir) if run_dir is not None else runs.run_folder(decl.root, run_id)
         self._temporary = False  # run_dir is a temporary folder: what is in it goes where the project is saved
         self._keep_versions: int | None = 2  # skim versions kept: the final one and the one before
-        self._warm: WarmStart | None = None  # a scenario's loop starts from the base run's final road times (core.warm)
+        self.warm = COLD  # where a scenario's loop and its shadow prices start: what its base run ended on
+        self._warmed = False  # a loop has started from there
         self._clean_up: weakref.finalize | None = None  # removes that folder
-        self._warmed = False  # the warm start was laid over the skims
-        self._warm_prices: Path | None = (
-            None  # a scenario's shadow prices start from the base run's (core.warm.base_prices)
-        )
         self.packages = [packages] if isinstance(packages, str) else packages or decl.packages
         self.declarations = decl.declarations(self.packages)
         self.streams = RandomStreams(decl.seed)
@@ -624,11 +621,7 @@ class Project:
         versions and the averaged matrices of that iteration come back."""
         keep, state = self._keep_versions, LoopState(loop)
         self._keep_versions, self._loop = loop.keep_versions, state
-        if self._warm is not None and not self._warmed:  # the base run's final road times, over the skims read before
-            self._warmed = True  # the first loop starts there; a later loop from where the one before ended
-            cat = self.world.skim_catalog
-            here = Layout(self.run_dir).skims / f"iter_{cat.next_iteration():02d}"
-            cat.add_version(self._warm.copy_to(here), keep=self._keep_versions)
+        self._start_loop(loop)
         out: list[ChoiceResult] = []
         start = self._checkpoint()
         held = None
@@ -678,6 +671,16 @@ class Project:
             self._restore(held[0])
             self.world.skim_catalog, self._matrices = held[1], held[2]
         return out
+
+    def _start_loop(self, loop: PlanLoop) -> None:
+        """Lay the base run's final road times over the skims read before: a scenario's first loop starts there, and a
+        later loop from where the one before ended."""
+        if self.warm.times is None or self._warmed:
+            return
+        self._warmed = True
+        skims = self.world.skim_catalog
+        here = Layout(self.run_dir).skims / f"iter_{skims.next_iteration():02d}"
+        skims.add_version(self.warm.times.copy_to(here), keep=loop.keep_versions)
 
     def _checkpoint(self) -> tuple:
         """What steps change in the tables: the world's rows and links, and what the run holds besides."""
@@ -894,8 +897,7 @@ class Project:
                 "packages": self.packages,
                 "flow": self.decl.flow,  # the flow of run: the run ran (resume and status read it back)
                 "scenario": self.decl.scenario.name if self.decl.scenario else None,  # --scenario
-                "warm_start": None if self._warm is None else self._warm.record(),  # where the loop started
-                "warm_prices": None if self._warm_prices is None else str(self._warm_prices),  # where prices started
+                **self.warm.record(),
                 "extends": [layer.label for layer in self.decl.chain[1:]],  # the projects this one extends
                 "saved_run": self._save_state,
                 "options": self.options,

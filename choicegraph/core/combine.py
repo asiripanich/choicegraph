@@ -159,7 +159,7 @@ def _finish(job: Job, skipped: dict, before: list[Path], saves: list[Path], loop
         if not (folder / runs.CONFIG).exists():
             runs.write_config(decl, folder)
         meta["name"] = job.name
-        meta["warm_start"] = None if job.warm is None else job.warm.record()  # where a scenario's loop started
+        meta.update(job.warm.record())
         meta["status"] = "checkpoint"  # the caller marks it finished once the run is whole
         meta["saved_run"] = True  # until the project is loaded to work out its summaries
         runs.write(folder, meta)

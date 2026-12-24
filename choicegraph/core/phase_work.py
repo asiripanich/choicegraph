@@ -86,7 +86,7 @@ def shared(rank: int, size: int, job: Job, team: Team) -> dict:
         team=team,
         graph=plan.graph,
     )
-    project._warm_prices = job.warm_prices
+    project.warm = job.warm
     project.log._stream_to(where / "log")
     if size > 1 and project._skip._total is None:  # a project with no inputs: every process still adds its share up
         project._skip.share_total(team)
@@ -95,6 +95,8 @@ def shared(rank: int, size: int, job: Job, team: Team) -> dict:
     project._walk(project.plan, 0, stop, job.mode)
     project._upto = (stop, False)
     project.save(where)
+    if plan.loop is not None:
+        project._start_loop(plan.loop)
     return {
         **_counts(project),
         "skip_total": skip_total,
@@ -156,7 +158,7 @@ class SharedPass:
         if rank == 0:  # as `shared` does: what the steps write as they run is the run's
             project.run_dir = job.folder
         project.graph = job.plan.graph
-        project._warm_prices = job.warm_prices  # the first pass's prices: the base run's (later: the pass before)
+        project.warm = job.warm  # the first pass's prices: the base run's (later: the pass before)
         project._skip._total = job.skip_total
         _enter(project, job.plan, self.turn)
         project._skip._skipped = set(self.turn.skipped)

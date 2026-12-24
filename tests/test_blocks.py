@@ -906,9 +906,8 @@ def test_what_the_shared_phase_of_a_pass_makes_is_the_loops(tmp_path, made):
     assert (tmp_path / "many" / "toll.txt").exists()
 
 
-@pytest.mark.slow
-def test_a_loop_before_the_loop_in_blocks_runs_whole(tmp_path):
-    project = loop_with_shared_phase(tmp_path)
+def with_a_loop_before(project):
+    """The project of `loop_with_shared_phase` with its first step in a loop of its own, before the other."""
     package, run = project / "packages" / "travel" / "package.yaml", project / "project.yaml"
     text = package.read_text().replace("stage: demand_supply", "stage: places")
     package.write_text(
@@ -916,6 +915,12 @@ def test_a_loop_before_the_loop_in_blocks_runs_whole(tmp_path):
     )
     first = "run:\n  - loop: {name: places, max_iterations: 3, steps: [travel.places]}\n"
     run.write_text(run.read_text().replace("run:\n", first).replace("max_iterations: 12", "max_iterations: 2"))
+    return project
+
+
+@pytest.mark.slow
+def test_a_loop_before_the_loop_in_blocks_runs_whole(tmp_path):
+    project = with_a_loop_before(loop_with_shared_phase(tmp_path))
     plan = plan_of(project)
     assert not plan.problems and plan.loop.name == "demand_supply"
     one = whole_run(project, tmp_path / "one")
@@ -923,6 +928,47 @@ def test_a_loop_before_the_loop_in_blocks_runs_whole(tmp_path):
     many = load(tmp_path / "many")
     assert one.log.loops.filter(loop="places").height == 3 and outcome.rows == one.log.count() > 1000
     check_loop_run(one, many, [("persons", "person_id"), ("tours", "tour_id")])
+
+
+LOOK_STEP = """python: steps.look
+    description: the mean car time that the loop starts with
+    reads: [zones]
+    writes: []
+    skims: [car_time]
+"""
+LOOK = """
+
+def look(step):
+    step.report(car_time=float(step.skims.matrix("car_time", "AM").mean()))
+"""
+
+
+@pytest.mark.slow
+def test_a_scenario_in_blocks_starts_its_first_loop_and_its_prices_from_the_base_run(tmp_path):
+    """The loop that runs whole in the shared phase starts from the base's final road times, as on one process, and the
+    loop in blocks from where that one ended; run.json says where the prices start too."""
+    from choicegraph.cli import main
+
+    project = with_a_loop_before(loop_with_shared_phase(tmp_path))
+    travel = project / "packages" / "travel"
+    package = travel / "package.yaml"
+    package.write_text(package.read_text().replace("stage: places\n    ", f"stage: places\n    {LOOK_STEP}  - ", 1))
+    with (travel / "steps.py").open("a") as f:
+        f.write(LOOK)
+    (project / "scenarios").mkdir()
+    (project / "scenarios" / "dear.yaml").write_text("coefficients: {tour_mode: dear.csv}\n")
+    (project / "scenarios" / "dear.csv").write_text("name,index,value\nb_cost,,-0.7\n")
+    quiet = ["-q", "--no-compile"]
+    assert main(["run", str(project), *quiet]) == 0
+    assert main(["run", str(project), "--scenario", "dear", "--name", "one", *quiet]) == 0
+    assert main(["run", str(project), "--scenario", "dear", "--name", "many", "--blocks", "2", *quiet]) == 0
+    runs = project / "runs"
+    base, one, many = (load(runs / name).log.loops.drop("run") for name in ("base", "one", "many"))
+    assert one["car_time"][0] != base["car_time"][0]
+    assert_frame_equal(one, many)
+    one, many = (json.loads((runs / name / "run.json").read_text()) for name in ("one", "many"))
+    for start in ("warm_start", "warm_prices"):
+        assert many[start] == one[start] is not None, start
 
 
 @pytest.mark.slow

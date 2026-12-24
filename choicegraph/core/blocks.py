@@ -35,10 +35,10 @@ from .phase_work import Block, Outcome, run_shared, shared
 from .phases import BLOCKS, COMBINE, SHARED
 from .skip import skipped_share
 from .team import Job, hand_over_specs, run_blocks
+from .warm import COLD, Warm
 
 if TYPE_CHECKING:
     from .launch import RunRequest
-    from .warm import WarmStart
 
 
 def run(
@@ -49,13 +49,12 @@ def run(
     *,
     out: Path | None = None,
     name: str | None = None,
-    warm: WarmStart | None = None,
-    warm_prices: Path | None = None,
+    warm: Warm = COLD,
     board: Board | None = None,
 ) -> Outcome:
     """Run what `request` asks for in `blocks` blocks, `at_once` of them at a time, by `plan` (which must have a split).
     With out, the saved run goes there as a run in one process saves it, under `name` (left out: the request's, or the
-    default of its flow and scenario). warm, warm_prices: where a scenario's loop and its shadow prices start (core.warm)."""
+    default of its flow and scenario). warm: where a scenario's loop and its shadow prices start."""
     assert plan.split is not None, "a plan with no split runs in one piece"
     assert request.project is not None
     run_id = request.name or runs.default_name(request.decl())
@@ -69,7 +68,6 @@ def run(
         at_once=at_once,
         out=out,
         warm=warm,
-        warm_prices=warm_prices,
         specs=hand_over_specs(),  # every block starts with what this process parsed and compiled
     )
     board = board or Board(show=not request.quiet)

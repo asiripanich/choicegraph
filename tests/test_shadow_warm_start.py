@@ -1,5 +1,5 @@
 """Shadow prices start warm: a scenario's run from the prices its base run saved, each zone only where its target
-is the same in the scenario (core.warm.base_prices, shadow.same_targets); a choice among entities in a loop from
+is the same in the scenario (core.warm.find, shadow.same_targets); a choice among entities in a loop from
 the prices of its iteration before."""
 
 import json
