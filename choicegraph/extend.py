@@ -13,7 +13,7 @@ Settled: `Kind`, `never`, `ExtensionStep`, `StepContext`, `ChoiceResult`, `SpecE
 - Run a step: `StepContext`, `ChoiceResult`, `METHOD`, `combine`, `extension_model`, `Layout` (the run folder).
 - Draw: `RandomStreams`, `StepStream`, `alt_keys`, `pick`, `pick_counts`, `pick_with_errors`.
 - Compute utilities in a way of its own: `compile_model`, `CompiledModel`, `BoundModel`, `DataContext`, `check_bind`,
-  `as_coef_table`, `logsumexp`, `apply_numpy`, `row_chunks`, `WORKING_COPIES`, `KEY_ROWS`, `SAMPLE_KEY`, `widen`.
+  `as_coef_table`, `logsumexp`, `softmax`, `apply_numpy`, `row_chunks`, `WORKING_COPIES`, `KEY_ROWS`, `SAMPLE_KEY`, `widen`.
 - Read a spec format of its own (`SPEC_TYPES`): `ExtensionModel`, `ChoiceModel`, `load_spec`, `named_file` (a file the spec
   names, from the package's folders), `read_spec_yaml` (a model's file without the step's settings), `read_yaml`, and the schema pieces `obj`, `described`, `STR`, `INT`, `BOOL`.
 - Find rows by key: `positions`.
@@ -24,14 +24,22 @@ Settled: `Kind`, `never`, `ExtensionStep`, `StepContext`, `ChoiceResult`, `SpecE
 from ._yaml import read_spec_yaml, read_yaml
 from .core import expected, expr, outputs
 from .core.capacity import Solve
-from .core.choice import METHOD, WORKING_COPIES, ChoiceModel, ChoiceResult, ExtensionModel, row_chunks
+from .core.choice import METHOD, WORKING_COPIES, ChoiceModel, ChoiceResult, ExtensionModel, combine, row_chunks
 from .core.extensions import ExtensionStep, Kind, extension_model, never
 from .core.layout import Layout
-from .core.rounds import combine
 from .core.step_context import StepContext
 from .core.store import KEY_ROWS
 from .data import DataContext, DataError, positions
-from .engine import SAMPLE_KEY, BoundModel, CompiledModel, as_coef_table, check_bind, compile_model, logsumexp
+from .engine import (
+    SAMPLE_KEY,
+    BoundModel,
+    CompiledModel,
+    as_coef_table,
+    check_bind,
+    compile_model,
+    logsumexp,
+    softmax,
+)
 from .expressions import apply_numpy
 from .narrow import widen
 from .rng import RandomStreams, StepStream, alt_keys, pick, pick_counts, pick_with_errors
@@ -88,6 +96,7 @@ __all__ = [
     "positions",
     "row_chunks",
     "same_targets",
+    "softmax",
     "widen",
     "write_omx",
 ]

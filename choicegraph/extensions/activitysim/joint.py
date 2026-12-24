@@ -99,6 +99,7 @@ from choicegraph.extend import (
     apply_numpy,
     as_coef_table,
     check_bind,
+    combine,
     compile_model,
     described,
     load_spec,
@@ -403,28 +404,10 @@ def run_joint(
         if col not in members.columns:
             raise SpecError(f"{sp.name}: joint choice reads {model.choosers}.{col}, which is missing")
     members = members.filter(pl.col(sp.group).is_not_null())
-    labels = list(sp.member_alternatives)
-    if not members.height:
-        return ChoiceResult.empty(sp.name, model.choosers, kind, labels=labels)
-    eet = METHOD.get() == "eet"
     stream = streams.step(sp.name)
-    parts = [
-        _joint_part(sp, compiled.bind(ctx, part), part, stream, eet)
-        for part in row_chunks(members.sort(sp.group), _member_bytes(compiled), together=sp.group)
-    ]
-    return ChoiceResult(
-        sp.name,
-        model.choosers,
-        np.concatenate([p[0] for p in parts]),
-        np.concatenate([p[1] for p in parts]),
-        np.concatenate([p[2] for p in parts]),
-        np.concatenate([p[3] for p in parts]),
-        np.concatenate([p[4] for p in parts]),
-        kind,
-        labels=labels,
-        groups=pl.concat([p[5] for p in parts]),
-        margin=np.concatenate([p[6] for p in parts]) if eet else None,
-    )
+    chunks = row_chunks(members.sort(sp.group), _member_bytes(compiled), together=sp.group) if members.height else []
+    parts = [_joint_part(model, compiled.bind(ctx, part), part, stream) for part in chunks]
+    return combine(parts, model, labels=list(sp.member_alternatives))
 
 
 def _member_bytes(compiled: CompiledJoint) -> int:
@@ -436,8 +419,9 @@ def _member_bytes(compiled: CompiledJoint) -> int:
     return 8 * (WORKING_COPIES * max(A, A**m // m) + 64)
 
 
-def _joint_part(sp, bound, members: pl.DataFrame, stream, eet: bool) -> tuple:
-    """One chunk of whole groups chosen: the member arrays of the result and the groups' frame."""
+def _joint_part(model: JointModel, bound, members: pl.DataFrame, stream) -> ChoiceResult:
+    """One chunk of whole groups chosen."""
+    sp, eet = model.spec, METHOD.get() == "eet"
     chosen, groups = bound.choose(stream, METHOD.get())
     P = bound.member_probabilities()
     t = (
@@ -450,14 +434,18 @@ def _joint_part(sp, bound, members: pl.DataFrame, stream, eet: bool) -> tuple:
     option = t["_member_alt"].replace_strict({a: i for i, a in enumerate(labels)}, return_dtype=pl.Int64).to_numpy()
     prob = t.select(pl.coalesce([pl.when(pl.col("_member_alt") == a).then(pl.col(a)) for a in labels]))
     w = t["weight"].to_numpy().astype(float) if "weight" in t.columns else np.ones(t.height)
-    return (
+    return ChoiceResult(
+        sp.name,
+        model.choosers,
         t[sp.member].to_numpy().astype(np.int64),
         option,
         prob.to_series().to_numpy().astype(float),
         t["logsum"].fill_null(0.0).to_numpy(),
         w,
-        groups,
-        t["margin"].to_numpy() if eet else None,
+        "micro",
+        labels=labels,
+        groups=groups,
+        margin=t["margin"].to_numpy() if eet else None,
     )
 
 

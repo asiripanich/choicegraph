@@ -23,6 +23,8 @@ their home zone. The step's with: names the options:
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 import numpy as np
 import polars as pl
 
@@ -33,10 +35,13 @@ from choicegraph.extend import (
     ChoiceResult,
     Kind,
     SpecError,
+    combine,
+    logsumexp,
     never,
     pick,
     pick_counts,
     pick_with_errors,
+    softmax,
 )
 
 _OPTS = {"origins": None, "origin": "origin", "destination": "destination", "home": None}
@@ -74,8 +79,8 @@ def od(step, model, compiled):
     if opts["origins"] not in zones.columns:
         raise SpecError(f"{where}: with: origins: {opts['origins']!r} is not a zones column")
     flag = zones[opts["origins"]]
-    origins = zones.filter(flag if flag.dtype == pl.Boolean else flag > 0)[zkey].to_numpy()
-    if not origins.size:
+    origins = zones.filter(flag if flag.dtype == pl.Boolean else flag > 0)[zkey]
+    if not len(origins):
         raise SpecError(f"{where}: no zone has {opts['origins']} set, so no tour can start anywhere")
 
     prepared = step.prepare(model)
@@ -96,30 +101,15 @@ def od(step, model, compiled):
     for choosers, data in prepared.row_chunks(per_tour):
         choosers = choosers.filter(pl.Series(compiled.keeps(data, choosers)))
         if choosers.height:
-            parts.append(
-                _choose(
-                    compiled,
-                    data,
-                    choosers,
-                    origins,
-                    orig.name,
-                    zones[zkey].dtype,
-                    J,
-                    spec,
-                    sample_draws,
-                    draws,
-                    pair_keys,
-                )
-            )
+            parts.append(_choose(compiled, data, choosers, origins, J, sample_draws, draws, pair_keys))
     if not parts:
         return None
-    stranded = np.concatenate([p[5] for p in parts])
+    result = combine(parts, spec)
+    stranded = result.keys[~np.isfinite(result.logsum)]
     if stranded.size:
         raise SpecError(f"{where}: {stranded.size} tours have no available pair, e.g. {stranded[:5].tolist()}")
-    ids, j, prob, logsum = (np.concatenate([p[i] for p in parts]) for i in range(4))
-    margin = np.concatenate([p[4] for p in parts]) if pair_keys is not None else None
-    n = len(ids)
-    o, d = origins[j // J], alt_ids[j % J]
+    ids = result.keys
+    o, d = origins.to_numpy()[result.options // J], alt_ids[result.options % J]
 
     world = step.project.world
     world.link(links["origin"].id, ids, o)
@@ -127,18 +117,7 @@ def od(step, model, compiled):
     if home is not None:
         _move_home(step, home, ids, o)
     labels, options = np.unique(np.char.add(np.char.add(o.astype(str), "_"), d.astype(str)), return_inverse=True)
-    return ChoiceResult(
-        model.name,
-        model.choosers,
-        ids,
-        options.ravel(),
-        prob,
-        logsum,
-        np.ones(n),
-        "micro",
-        labels=labels.tolist(),
-        margin=margin,
-    )
+    return replace(result, options=options.ravel(), labels=labels.tolist())
 
 
 def writes(model, options) -> list[str]:
@@ -156,17 +135,17 @@ def reads(model, options) -> list[str]:
 KIND = Kind(run=od, writes=writes, reads=reads, meets=never)
 
 
-def _choose(compiled, data, choosers, origins, column, dtype, J, spec, sample_draws, draws, pair_keys) -> tuple:
-    """One chunk of tours chooses its pairs: (ids, chosen pair, its probability, logsum, margin,
-    the ids of tours with no available pair). Every draw is keyed by tour, so the choices are
-    the same for any chunk."""
-    O = len(origins)
-    at = [choosers.with_columns(pl.lit(o).cast(dtype).alias(column)) for o in origins]
+def _choose(compiled, data, choosers, origins: pl.Series, J: int, sample_draws, draws, pair_keys) -> ChoiceResult:
+    """One chunk of tours chooses among the pairs of every origin and the J destinations: an option is its pair's
+    place, origin by origin, and a tour with no available pair has a logsum of -inf. Every draw is keyed by tour,
+    so the choices are the same for any chunk."""
+    spec, O = compiled.spec, len(origins)
+    at = [choosers.with_columns(pl.lit(o, origins.dtype).alias(spec.od["orig"].name)) for o in origins]
     ids = np.asarray(choosers[data.id_column(spec.choosers)].to_numpy()).astype(np.int64)
     picks = None
     if spec.sample:  # draw the pairs from every origin at once
         sampler = compiled.submodels[SAMPLE_KEY]
-        Q = _softmax(np.hstack([sampler.bind(data, df, apply_filter=False).utilities() for df in at]))
+        Q = softmax(np.hstack([sampler.bind(data, df, apply_filter=False).utilities() for df in at]))
         k = min(spec.sample.size, Q.shape[1])
         picks = (pick_counts(Q, sample_draws.uniform(ids, k)), Q)
         del Q
@@ -185,18 +164,13 @@ def _choose(compiled, data, choosers, origins, column, dtype, J, spec, sample_dr
                 )
                 U[rows, cols] = b.utilities()
     del picks, at
-    stranded = ~np.isfinite(U).any(axis=1)
-    if stranded.any():
-        return ids, None, None, None, None, ids[stranded]
-    P = _softmax(U)
-    top = U.max(axis=1)
-    logsum = top + np.log(np.exp(U - top[:, None]).sum(axis=1))
-    margin = None
+    P, margin = softmax(U), None
     if pair_keys is not None:  # an error per tour and pair, keyed by the pair's origin and destination
         j, margin = pick_with_errors(U, ids, pair_keys, draws)
     else:
         j = pick(P, draws.uniform(ids)[:, 0])
-    return ids, j, P[np.arange(len(ids)), j], logsum, margin, ids[:0]
+    prob, ones = P[np.arange(len(ids)), j], np.ones(len(ids))
+    return ChoiceResult(spec.name, spec.choosers, ids, j, prob, logsumexp(U), ones, "micro", margin=margin)
 
 
 def _move_home(step, home, tour_ids: np.ndarray, origin: np.ndarray) -> None:
@@ -215,13 +189,6 @@ def _move_home(step, home, tour_ids: np.ndarray, origin: np.ndarray) -> None:
     if first["household"].null_count():
         raise SpecError(f"{home.name}: some tours have no person in a household")
     step.project.world.link(home.id, first["household"].to_numpy(), first["zone"].to_numpy())
-
-
-def _softmax(U: np.ndarray) -> np.ndarray:
-    top = U.max(axis=1, keepdims=True)
-    E = np.exp(U - np.where(np.isfinite(top), top, 0.0))
-    total = E.sum(axis=1, keepdims=True)
-    return np.divide(E, total, out=np.zeros_like(E), where=total > 0)
 
 
 def _pair_keys(origins: np.ndarray, destinations: np.ndarray, where: str) -> np.ndarray:

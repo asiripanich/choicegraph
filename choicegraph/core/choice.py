@@ -405,6 +405,7 @@ class ChoiceResult:
         rows = lambda name: np.concatenate([getattr(p, name) for p in parts])
         reasons = [p.reasons for p in parts if p.reasons is not None]
         kept = [p.kept for p in parts if p.kept is not None]
+        groups = [p.groups for p in parts if p.groups is not None]
         return cls(
             first.model,
             first.chooser,
@@ -420,6 +421,7 @@ class ChoiceResult:
             alt_ids=first.alt_ids,
             margin=rows("margin") if all(p.margin is not None for p in parts) else None,
             kept=pl.concat(kept) if kept else None,
+            groups=pl.concat(groups) if groups else None,
         )
 
     def summary(self) -> ChoiceSummary:
@@ -807,6 +809,14 @@ def noting_all_at_once() -> Iterator[list[str]]:
         yield reasons
     finally:
         ALL_AT_ONCE.reset(token)
+
+
+def combine(parts: list[ChoiceResult], spec, labels=None, alternatives=None) -> ChoiceResult:
+    """One model's choices made in parts (chunks of its choosers, or rounds) as one result: every part chose among
+    the same alternatives. No parts: a result with no choices, of `labels` or `alternatives`."""
+    if not parts:
+        return ChoiceResult.empty(spec.name, spec.choosers, labels=labels, alternatives=alternatives)
+    return ChoiceResult.joined(parts)
 
 
 def _stream(compiled: CompiledModel, streams: RandomStreams, kind: str, stream: str | None) -> tuple[bool, str, Any]:

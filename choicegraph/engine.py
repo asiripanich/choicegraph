@@ -2293,3 +2293,11 @@ def logsumexp(a: np.ndarray) -> np.ndarray:
     safe = np.where(np.isfinite(m), m, 0.0)
     with np.errstate(divide="ignore"):
         return safe + np.log(np.sum(np.exp(a - safe[:, None]), axis=1))
+
+
+def softmax(U: np.ndarray) -> np.ndarray:
+    """Each row's logit probabilities; a row with nothing available gets zeros."""
+    top = U.max(axis=1, keepdims=True)
+    e = np.exp(U - np.where(np.isfinite(top), top, 0.0))
+    total = e.sum(axis=1, keepdims=True)
+    return e / np.where(total > 0, total, 1.0)

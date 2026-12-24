@@ -26,12 +26,13 @@ the rounds are logged together as one record of the model.
 
 from __future__ import annotations
 
+
 import numpy as np
 import polars as pl
 
 from ..spec import SpecError
 from ..timetable import Timetable
-from .choice import ChoiceResult, run_prepared
+from .choice import ChoiceResult, combine, run_prepared
 
 
 def owner_link(model, decl):
@@ -220,10 +221,3 @@ def run_rounds(
         last.update(chosen[seq.previous_by].to_numpy(), chosen["_pos"].to_numpy())
         parts.append(res)
     return combine(parts, spec, labels=[str(a) for a in tt.alt_ids])
-
-
-def combine(parts: list[ChoiceResult], spec, labels=None, alternatives=None) -> ChoiceResult:
-    """The rounds' results as one record of the model (no rounds: an empty one)."""
-    if not parts:
-        return ChoiceResult.empty(spec.name, spec.choosers, labels=labels, alternatives=alternatives)
-    return ChoiceResult.joined(parts)

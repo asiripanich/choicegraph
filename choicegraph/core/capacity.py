@@ -27,6 +27,7 @@ import numpy as np
 import polars as pl
 
 from ..data import DataError
+from ..engine import softmax
 from ..spec import SpecError
 
 MODES = ("match", "ceiling")
@@ -123,14 +124,6 @@ class CapacityResult:
         )
 
 
-def _softmax(U: np.ndarray) -> np.ndarray:
-    m = U.max(axis=1, keepdims=True)
-    m = np.where(np.isfinite(m), m, 0.0)
-    e = np.exp(U - m)
-    s = e.sum(axis=1, keepdims=True)
-    return e / np.where(s > 0, s, 1.0)
-
-
 def balance(
     U0: np.ndarray,
     demand: np.ndarray,
@@ -165,7 +158,7 @@ def balance(
     c = np.where(S > 0, np.nan_to_num(c, neginf=0.0), -np.inf)
     history, converged, D = [], False, None
     for it in range(max_iter + 1):
-        D = d @ _softmax(U0 + c[None, :])
+        D = d @ softmax(U0 + c[None, :])
         if mode == "match":
             ok = S > 0
             err = float(np.max(np.abs(D[ok] - S[ok]) / S[ok])) if ok.any() else 0.0
