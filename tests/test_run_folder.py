@@ -47,7 +47,8 @@ def test_a_name_keeps_runs_side_by_side_and_a_rerun_replaces_its_own(city, capsy
     stale = city / "runs" / "base" / "left_over.txt"
     stale.write_text("x")
     assert main(["run", str(city), *OPT]) == 0
-    assert "replacing the run in" in capsys.readouterr().out and "(finished)" in capsys.readouterr().out + "(finished)"
+    said = capsys.readouterr().out
+    assert "replacing the run in" in said and "(finished)" in said
     assert not stale.exists() and (city / "runs" / "second" / "run.json").exists()
     assert meta(city / "runs" / "second")["name"] == "second"
 
