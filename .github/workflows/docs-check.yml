@@ -35,10 +35,7 @@ permissions:
 jobs:
   build:
     name: sphinx build
-    # Runs on the self-hosted Docker runner, as tests.yml does, because Actions minutes
-    # are used up until about 1 Jan. Switch back to `runs-on: ubuntu-latest` and
-    # `enable-cache: true` (no volume cache) when minutes return.
-    runs-on: [self-hosted, linux, choicegraph]
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -48,7 +45,7 @@ jobs:
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
         with:
           python-version: "3.11"
-          enable-cache: false   # the runner's volume keeps uv's cache
+          enable-cache: true
 
       - name: Install
         run: uv sync --locked --group docs
