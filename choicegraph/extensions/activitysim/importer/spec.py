@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import ast
 import re
-from collections.abc import Mapping
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -22,7 +22,7 @@ import polars as pl
 import yaml
 
 from .configs import expression_rows
-from .translator import ImportError_, _isin, inlined, translate
+from .translator import ImportError_, Translator, attribute, call, inlined, isin
 
 UNAVAILABLE = -999.0
 
@@ -82,55 +82,45 @@ def dump_yaml(d: dict) -> str:
     return yaml.dump(blocks(d), sort_keys=False, width=110, allow_unicode=True)
 
 
-def import_preprocessor(
-    csv,
-    *,
-    constants: dict,
-    names: dict | None = None,
-    flags: dict | None = None,
-    default_ns="chooser",
-    skip: set | frozenset = frozenset(),
-    reach: dict | None = None,
-    not_tour: dict | None = None,
-    coef_values: dict | None = None,
-    segment: str | None = None,
-) -> tuple[dict, list]:
-    """An ActivitySim annotate/preprocessor CSV (Description, Target, Expression) -> attributes: block.
+@dataclass
+class Preprocessed:
+    """A mode choice's preprocessor as attributes of its spec."""
+
+    attributes: dict[str, str] = field(default_factory=dict)  # name -> expression, in the order they are read
+    skipped: list[tuple[str, str, str]] = field(default_factory=list)  # (target, expression, reason)
+    reach: dict[str, str] = field(default_factory=dict)  # chooser columns they read that a link gives: 'link.column'
+    not_tour: dict[str, float] = field(default_factory=dict)  # the number a target is for a chooser that is no tour
+
+
+def import_preprocessor(csv, translator: Translator, skip: Collection[str] = ()) -> Preprocessed:
+    """The rows of an ActivitySim preprocessor CSV (Description, Target, Expression), but for the targets to skip.
 
     Each target becomes a local name; later rows may use earlier ones. Targets that are
     assigned more than once get the last definition with earlier ones inlined.
     """
-    derived: dict[str, str] = {}
-    trees: dict[str, ast.AST] = {}
-    skipped = []
+    out = Preprocessed(reach=translator.reach)
+    trees: dict[str, ast.expr] = {}
     for target, expr in expression_rows(csv):
-        if not expr or target in skip:
+        if not expr or target in skip or target in translator.flags:  # a flag is known (e.g. _DF_IS_TOUR)
             continue
-        if flags and target in flags:  # resolved at import time (e.g. _DF_IS_TOUR)
-            continue
-        if not_tour is not None and (
-            m := re.fullmatch(rf"df\.{re.escape(target)} if _DF_IS_TOUR else (-?[\d.]+)", expr)
-        ):
-            not_tour[target] = float(m.group(1)) if "." in m.group(1) else int(m.group(1))  # a person's logsum: this
+        if m := re.fullmatch(rf"df\.{re.escape(target)} if _DF_IS_TOUR else (-?[\d.]+)", expr):
+            out.not_tour[target] = float(m[1]) if "." in m[1] else int(m[1])  # a person's logsum: this
         try:
-            tree = translate(
-                expr, constants, names or {}, {}, default_ns, flags, set(derived), coef_values, segment, reach=reach
-            )
+            tree = translator.translate(expr)
         except ImportError_ as exc:
-            skipped.append((target, expr, str(exc)))
+            out.skipped.append((target, expr, str(exc)))
             continue
         if target in trees:  # x is given again: the rows so far, and f(x) in x = f(x), read the earlier definition
             old = trees[target]
             tree = inlined(tree, target, old)
-            for other in [t for t in trees if t != target and t in derived]:
-                trees[other] = inlined(trees[other], target, old)
-                derived[other] = ast.unparse(trees[other])
-        if isinstance(tree, ast.Attribute) and ast.unparse(tree) == f"{default_ns}.{target}":
+            trees = {t: inlined(other, target, old) for t, other in trees.items()}
+        if ast.unparse(tree) == f"{translator.default_ns}.{target}":
             continue  # df.ptype -> ptype: the chooser already has the column (a prepare: column of the same name)
+        trees.pop(target, None)  # a redefinition moves to its new place
         trees[target] = tree
-        derived.pop(target, None)  # a redefinition moves to its new place
-        derived[target] = ast.unparse(tree)
-    return derived, skipped
+        translator.made[target] = ast.Name(target, ast.Load())
+    out.attributes = {target: ast.unparse(tree) for target, tree in trees.items()}
+    return out
 
 
 def read_spec(path) -> pl.DataFrame:
@@ -170,11 +160,19 @@ def name_cells(spec_csv, columns: list[str], folder) -> tuple[Path, dict[str, di
     return out, values
 
 
-def coefficient_values(coefs: dict, template: dict | None) -> dict:
-    """The coefficients an expression may read by name: a number, or a number per segment (a template's)."""
-    out: dict = dict(coefs)
-    for c, segs in (template or {}).items():
-        out[c] = {k: (coefs[t] if isinstance(t, str) else t) for k, t in segs.items()}
+def coefficient_expressions(coefs: dict, template: dict | None, segment: str | None) -> dict[str, ast.expr]:
+    """What an expression reads that names a coefficient: its number, or a template's number for the segment."""
+    out: dict[str, ast.expr] = {c: ast.Constant(v) for c, v in coefs.items()}
+    for c, cells in (template or {}).items():
+        assert segment is not None
+        segments: dict[float, list] = {}
+        for k, t in cells.items():
+            segments.setdefault(coefs[t] if isinstance(t, str) else t, []).append(ast.Constant(k))
+        *rest, (value, _) = sorted(segments.items(), key=lambda kv: len(kv[1]))  # the most common number is the default
+        expr: ast.expr = ast.Constant(value)
+        for value, those in reversed(rest):
+            expr = call("where", isin(attribute(*segment.split(".", 1)), those), ast.Constant(value), expr)
+        out[c] = expr
     return out
 
 
@@ -190,7 +188,6 @@ def import_spec(
     template: dict | None = None,
     segment: str | None = None,
     alternatives: list | None = None,
-    default_ns="chooser",
     alternatives_from: str | None = None,
     alt_name: str = "alt",
     od: dict | None = None,
@@ -211,7 +208,6 @@ def import_spec(
     `value` when every alternative reads the same coefficient, else a column per
     alternative and `p.name[alt]`.
     """
-    constants, names = dict(constants or {}), dict(names or {})
     df = read_spec(spec_csv)
     cols = df.columns
     label_col, expr_col = cols[0], "Expression"
@@ -224,9 +220,10 @@ def import_spec(
     cells: list[tuple[str, ast.AST, dict]] = []  # (row label, data, {alternative: (coefficient, factor)})
     unavail: dict[str, list] = {a: [] for a in alts}
     converted: list[tuple] = []  # (row label, alternative, coefficient or number, segments or None for all)
-    temps: dict[str, ast.AST] = {}
-    locals_ = set(derived or {})
-    coef_values = coefficient_values(coefs, template)  # coefficient names used as numbers in expressions
+    translator = Translator(
+        constants or {}, names, flags=flags, coefficients=coefficient_expressions(coefs, template, segment)
+    )
+    translator.made = {name: ast.Name(name, ast.Load()) for name in derived or {}}
     skipped = []
     rows = 0
     for r in df.iter_rows(named=True):
@@ -243,13 +240,9 @@ def import_spec(
             continue  # a row with no coefficient in any column is no term, whatever its expression reads
         try:
             if m:  # temporary variable
-                temps[m.group(1)] = translate(
-                    m.group(2), constants, names, temps, default_ns, flags, locals_, coef_values, segment
-                )
+                translator.made[m.group(1)] = translator.translate(m.group(2))
                 continue
-            if label.startswith("_") and not interaction and all(not (r.get(a) or "").strip() for a in alts):
-                continue
-            tree = translate(expr, constants, names, temps, default_ns, flags, locals_, coef_values, segment)
+            tree = translator.translate(expr)
         except ImportError_ as exc:
             skipped.append((label, expr, str(exc)))
             continue
@@ -285,7 +278,7 @@ def import_spec(
                 if low:  # unavailable in some segments: the row is a term for the others
                     seg_expr = ast.parse(segment, mode="eval").body
                     assert isinstance(tree, ast.expr)
-                    both: list[ast.expr] = [tree, _isin(seg_expr, [ast.Constant(k) for k in low])]
+                    both: list[ast.expr] = [tree, isin(seg_expr, [ast.Constant(k) for k in low])]
                     unavail[a].append(ast.BoolOp(ast.And(), both))
                     converted.append((label, a, coef, tuple(low)))
             if value is not None:

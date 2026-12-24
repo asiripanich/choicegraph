@@ -34,7 +34,7 @@ from .outputs import STEPS as OUTPUTS
 from .outputs import add_outputs
 from .report import ModelLine, Report
 from .tables import TABLES, Tables, identity_targets, read_tables, self_reads, targets
-from .translator import UNREADABLE, ImportError_
+from .translator import UNREADABLE, ImportError_, Translator
 
 PARENTS = {
     "persons": {"households": "household"},
@@ -324,8 +324,7 @@ def import_model(
 
     mode = over.get("mode")
     flags: dict = {}
-    mode_derived: dict = {}
-    reach: dict[str, str] = {}  # chooser columns a preprocessor row reads from the chooser's person or tour
+    made = imp.Preprocessed()
     if mode:  # a mode choice: the preprocessor's rows are attributes that read the skims' zones
         flags = {
             "_DF_IS_TOUR": unit == "tours",
@@ -346,22 +345,21 @@ def import_model(
             chooser_names = {
                 k: f"chooser.{k}" if re.match(r"(person|household|tour|orig)\.", v) else v for k, v in names.items()
             }
-            mode_derived, mode_skipped = imp.import_preprocessor(
-                pre_csv,
-                constants=constants,
-                names={**chooser_names, **mode.get("names", {})},
+            translator = Translator(
+                constants,
+                {**chooser_names, **mode.get("names", {})},
                 flags=flags,
-                skip=set(mode.get("skip", [])),  # rows that the prepare: block below gives
-                reach=reach,
-                not_tour=tables.not_tour if unit == "tours" else None,
-                coef_values=imp.coefficient_values(coefs, template),  # ARC's preprocessor reads coefficients
-                segment=over.get("segment"),
+                coefficients=imp.coefficient_expressions(coefs, template, over.get("segment")),  # ARC's reads some
             )
-            report.add_rows(asim, pre_csv.name, mode_skipped)
-            skipped += mode_skipped
-            step.rows += len(mode_derived) + len(mode_skipped)
-            step.unconverted += len(mode_skipped)
-        prepare = {**reach, **(mode.get("prepare") or {})}
+            skip = mode.get("skip", [])  # rows that the prepare: block below gives
+            made = imp.import_preprocessor(pre_csv, translator, skip)
+            if unit == "tours":
+                tables.not_tour.update(made.not_tour)
+            report.add_rows(asim, pre_csv.name, made.skipped)
+            skipped += made.skipped
+            step.rows += len(made.attributes) + len(made.skipped)
+            step.unconverted += len(made.skipped)
+        prepare = {**made.reach, **(mode.get("prepare") or {})}
         persons_have = tables.known.get("persons", set())
         prepare = {  # a person column the wiring gives that these configs never make (ARC has no value_of_time)
             k: v
@@ -422,8 +420,8 @@ def import_model(
             template=template,
             segment=over.get("segment"),
             header=f"from ActivitySim's {csv.name}",
-            derived=mode_derived or None,
-            flags=flags or None,
+            derived=made.attributes,
+            flags=flags,
             od=mode.get("od") if mode else None,
         )
 

@@ -12,7 +12,7 @@ import pytest
 import yaml
 from mtcdata import asim_configs
 
-from choicegraph.extensions.activitysim.importer.translator import ImportError_, translate
+from choicegraph.extensions.activitysim.importer.translator import ImportError_, Translator
 
 pytestmark = pytest.mark.slow
 
@@ -55,7 +55,7 @@ def test_every_spec_row_of_arc_translates_except_what_is_listed():
     fixed = 0
     for name, expr, constants in _rows(_configs()):
         try:
-            tree = translate(expr, constants, {}, {}, "chooser", {}, ())
+            tree = Translator(constants).translate(expr)
         except (ImportError_, SyntaxError, KeyError):
             refused[name] += 1
             continue

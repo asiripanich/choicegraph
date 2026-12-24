@@ -24,9 +24,10 @@ import re
 from collections.abc import Collection
 from dataclasses import dataclass, field
 
-from . import translator as imp
+from . import translator
 from .configs import expression_rows
-from .constants import Named, NamedTable, plain
+from .constants import NamedTable, plain
+from .translator import NP_FUNCS, UNREADABLE, ImportError_, Translator, call, inlined, parse
 
 CHILDREN = {"households": ("persons", "members"), "persons": ("tours", "tours")}  # table -> (child table, name)
 PARENTS = {  # (table, parent table) -> the link that reaches the parent
@@ -68,48 +69,34 @@ class Annotated:
         return {**self.implied, **self.derived}
 
 
-class _Annot(imp._Translate):
-    """Translates one expression in the context of one table."""
+class _Annot(Translator):
+    """Translates the expressions of one table's file."""
 
     BLANK = ast.Constant(None)
+    BARE = ("df", "np", "pd", "persons", "households", "land_use", "tours")
 
-    def __init__(self, table: str, state: "State", flags=None):
-        super().__init__(state.constants, {}, {}, "", flags or {}, set())
+    def __init__(self, table: str, state: "State"):
+        super().__init__(state.constants)
         self.table, self.state = table, state
+        self.made = state.temps
 
     # ---- names
-    def _data(self, name: str, column: bool = False) -> ast.AST:
-        if name in self.state.temps:
-            return copy.deepcopy(self.state.temps[name])
-        if not column and name in self.state.constants:
-            v = self.state.constants[name]
-            if isinstance(v, (list, tuple)):
-                return ast.List([ast.Constant(x) for x in v], ast.Load())
-            if isinstance(v, dict):
-                raise imp.ImportError_(f"constant {name} is a mapping")
-            if isinstance(v, Named):
-                return self._named(v)
-            return ast.Constant(v)
+    def own_column(self, name: str) -> ast.expr:
         if self.state.has(self.table, name):
             return ast.Name(self.state.rename(self.table, name), ast.Load())
         if (reach := self._parent_column(name)) is not None:  # persons_merged: the household's columns
             return reach
         if self.state.discover(self.table, name):
             return ast.Name(self.state.rename(self.table, name), ast.Load())
-        raise imp.ImportError_(f"unknown name {name}")
+        raise ImportError_(f"unknown name {name}")
 
-    def visit_Name(self, node):
-        if node.id in ("True", "False"):
-            return ast.Constant(node.id == "True")
-        if node.id in ("df", "np", "pd", "persons", "households", "land_use", "tours"):
-            raise imp.ImportError_(f"bare {node.id}")
-        return self._data(node.id)
-
-    def _has(self, name: str) -> bool:
+    def has_column(self, name: str) -> bool:
         """A column made so far or one the table reaches (not an open table's file column nothing made)."""
-        s = self.state
         return (
-            name in s.temps or name in s.constants or s.has(self.table, name) or self._parent_column(name) is not None
+            name in self.made
+            or name in self.constants
+            or self.state.has(self.table, name)
+            or self._parent_column(name) is not None
         )
 
     def _table(self, node) -> str | None:
@@ -143,8 +130,8 @@ class _Annot(imp._Translate):
         if name == "destination" and table == "tours" == self.table:  # a link, not a column
             return ast.Name("destination", ast.Load())
         if table == self.table:
-            if name in self.state.temps:
-                return copy.deepcopy(self.state.temps[name])
+            if name in self.made:
+                return self.made[name]
             if name == "home_zone_id" and table == "persons" and name not in self.state.columns.get(table, set()):
                 self.state.implied.setdefault(table, {})[name] = "household.home_zone_id"
                 self.state.columns.setdefault(table, set()).add(name)
@@ -154,18 +141,18 @@ class _Annot(imp._Translate):
                 ) is not None:  # tours_merged: the person's and household's columns
                     return reach
                 if not self.state.discover(table, name):
-                    raise imp.ImportError_(f"unknown column {table}.{name}")
+                    raise ImportError_(f"unknown column {table}.{name}")
             if table == "tours" and name == "composition":  # empty on tours that are not joint, as ActivitySim has it
                 return ast.parse("where(tour_category == 'joint', composition, '')", mode="eval").body
             return ast.Name(self.state.rename(table, name), ast.Load())
         link = PARENTS.get((self.table, table))
         if link is None:
-            raise imp.ImportError_(f"{table}.{name} from {self.table}")
+            raise ImportError_(f"{table}.{name} from {self.table}")
         if not self.state.discover(table, name):
-            raise imp.ImportError_(f"unknown column {table}.{name}")
+            raise ImportError_(f"unknown column {table}.{name}")
         return _link(link, self.state.rename(table, name))
 
-    def _parent_column(self, name: str) -> ast.AST | None:
+    def _parent_column(self, name: str) -> ast.expr | None:
         """A column of a table this one links to (a tour's person, the person's household), as ActivitySim's
         merged choosers (tours_merged) hold it: person.age, person.household.auto_ownership."""
         if name in self.state.accessibility and self.table in ("tours", "trips"):  # the person's home zone's
@@ -176,7 +163,7 @@ class _Annot(imp._Translate):
         return None
 
     def _in(self, table: str) -> "_Annot":
-        return _Annot(table, self.state, self.flags)
+        return _Annot(table, self.state)
 
     def visit_Compare(self, node):
         """'tour_type' in df.columns, and 'x' in land_use: whether the table has the column, settled here."""
@@ -190,20 +177,20 @@ class _Annot(imp._Translate):
             if table is not None:
                 has = node.left.value in self.state.columns.get(table, set())
                 return ast.Constant(has != isinstance(node.ops[0], ast.NotIn))
-        nxt = self._next_tour_type(node)
+        nxt = self.next_tour_type(node)
         if nxt is not None:
             return nxt
         return super().visit_Compare(node)
 
-    def _next_tour_type(self, node) -> ast.AST | None:
-        return super()._next_tour_type(node) if self.table == "tours" else None
+    def next_tour_type(self, node) -> ast.AST | None:
+        return super().next_tour_type(node) if self.table == "tours" else None
 
     # ---- calls
     def visit_Call(self, node):
         f = node.func
         text = ast.unparse(node)
         if isinstance(f, ast.Attribute) and f.attr == "astype":
-            return imp._as_type(self.visit(f.value), node)
+            return translator._as_type(self.visit(f.value), node)
         if isinstance(f, ast.Attribute) and f.attr == "isin" and (cond := self._zones_where(node.args[0])) is not None:
             return self.in_zones(f.value, cond)
         if isinstance(f, ast.Name) and f.id == "other_than":
@@ -225,7 +212,7 @@ class _Annot(imp._Translate):
                 else (node.args[0].value, PERIOD)
             )
             origin, destination = (ast.parse(e, mode="eval").body for e in self.state.skim_ends)
-            return imp._call("skim", ast.Constant(name), ast.Constant(period), destination, origin)
+            return call("skim", ast.Constant(name), ast.Constant(period), destination, origin)
         if isinstance(f, ast.Name) and f.id in self.state.lambdas:
             return self.counted(node, f.id)
         if isinstance(f, ast.Attribute) and f.attr == "lookup" and ast.unparse(f.value).endswith("skim_dict"):
@@ -244,7 +231,7 @@ class _Annot(imp._Translate):
             return self.mapped(node)
         if isinstance(f, ast.Attribute) and f.attr == "where" and len(node.args) == 2:
             # series.where(cond, other): the series where cond holds, other elsewhere
-            return imp._call("where", self.visit(node.args[0]), self.visit(f.value), self.visit(node.args[1]))
+            return call("where", self.visit(node.args[0]), self.visit(f.value), self.visit(node.args[1]))
         if (
             isinstance(f, ast.Attribute)
             and isinstance(f.value, ast.Name)
@@ -257,10 +244,10 @@ class _Annot(imp._Translate):
         if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id == "np":
             if (
                 f.attr in ("log1p", "log10", "fmin", "fmax", "int8", "int16", "int32", "int64", "float32", "float64")
-                or f.attr in imp.NP_FUNCS
+                or f.attr in NP_FUNCS
             ):
                 return super().visit_Call(node)
-            raise imp.ImportError_(f"np.{f.attr}")
+            raise ImportError_(f"np.{f.attr}")
         return super().visit_Call(node)
 
     @staticmethod
@@ -287,14 +274,14 @@ class _Annot(imp._Translate):
         self.state.columns.setdefault("zones", set()).add(name)
         link = self.visit(key)
         if not isinstance(link, ast.Name):
-            raise imp.ImportError_(f"isin of zones read by {ast.unparse(key)}")
+            raise ImportError_(f"isin of zones read by {ast.unparse(key)}")
         return ast.Attribute(link, name, ast.Load())
 
     def other_than(self, node):
         """other_than(persons.household_id, cond): is there another person in the household for whom cond holds."""
         key, cond = node.args
         if ast.unparse(key) not in ("persons.household_id", "df.household_id") or self.table != "persons":
-            raise imp.ImportError_(f"other_than over {ast.unparse(key)}")
+            raise ImportError_(f"other_than over {ast.unparse(key)}")
         test = self.visit(cond)
         name = self.state.aggregate("households", "n", test)
         return ast.Compare(ast.BinOp(_link("household", name), ast.Sub(), test), [ast.Gt()], [ast.Constant(0)])
@@ -308,15 +295,15 @@ class _Annot(imp._Translate):
         if self.table == "persons" and (count := self._household_tours(src)) is not None:
             return count
         if not isinstance(src, ast.Attribute):
-            raise imp.ImportError_(f"reindex of {ast.unparse(src)}")
+            raise ImportError_(f"reindex of {ast.unparse(src)}")
         table, col = self._table(src.value), src.attr
         if table == "tours" and col == "origin" and self.table == "trips" and self.state.skim_ends:
             return ast.parse(self.state.skim_ends[0], mode="eval").body  # where the tour starts: the wiring's origin
         if table is None or not isinstance(key, ast.Attribute):
-            raise imp.ImportError_(f"reindex({ast.unparse(src)}, {ast.unparse(key)})")
+            raise ImportError_(f"reindex({ast.unparse(src)}, {ast.unparse(key)})")
         owner, link = self._table(key.value), key.attr
         if owner != self.table:
-            raise imp.ImportError_(f"reindex key {ast.unparse(key)} is not this table's")
+            raise ImportError_(f"reindex key {ast.unparse(key)} is not this table's")
         link = self.state.aliases.get((owner, link), link)  # TAZ = home_zone_id: the link is the zone column
         link = {"household_id": "household", "person_id": "person", "tour_id": "tour"}.get(
             link, link
@@ -325,11 +312,11 @@ class _Annot(imp._Translate):
             link == "origin" and self.table == "tours" and self.state.skim_ends
         ):  # the wiring's origin: a column of its zone
             col = self.state.rename(table, col)
-            return ast.fix_missing_locations(_through(ast.parse(self.state.skim_ends[0], mode="eval").body, col))
+            return _through(ast.parse(self.state.skim_ends[0], mode="eval").body, col)
         if not self.state.discover(table, col) and not (
             isinstance(src.value, ast.Name) and src.value.id == "accessibility" and col in self.state.accessibility
         ):
-            raise imp.ImportError_(f"unknown column {table}.{col}")
+            raise ImportError_(f"unknown column {table}.{col}")
         return ast.Attribute(ast.Name(link, ast.Load()), self.state.rename(table, col), ast.Load())
 
     def _person_participants(self, src) -> ast.AST | None:
@@ -384,7 +371,7 @@ class _Annot(imp._Translate):
             else:
                 return super().visit_Subscript(node)
             origin, destination = (ast.parse(e, mode="eval").body for e in ends)
-            return imp._call("skim", ast.Constant(name), ast.Constant(period), origin, destination)
+            return call("skim", ast.Constant(name), ast.Constant(period), origin, destination)
         return super().visit_Subscript(node)
 
     def _skim_ends(self, v: ast.AST) -> tuple[str, str] | None:
@@ -410,12 +397,12 @@ class _Annot(imp._Translate):
             def visit_Name(self, node):
                 return Replace().visit(copy.deepcopy(defs[node.id])) if node.id in defs else node
 
-        return ast.fix_missing_locations(Replace().visit(copy.deepcopy(tree)))
+        return Replace().visit(copy.deepcopy(tree))
 
     def period_label(self, node):
         """network_los.skim_time_period_label(hour): the period an hour ends in (3 < hour <= 5 is EA)."""
         if not self.state.periods:
-            raise imp.ImportError_("network_los.yaml has no skim_time_periods")
+            raise ImportError_("network_los.yaml has no skim_time_periods")
         hour = self.visit(node.args[0])
         text = ast.unparse(hour)
         pairs = [(hi, repr(label)) for hi, label in self.state.periods]
@@ -430,17 +417,17 @@ class _Annot(imp._Translate):
         as a column of that household or person that the tour reads through its links."""
         f = src.func
         if isinstance(f, ast.Name) and f.id in self.state.lambdas:
-            cond = self._in(self.state.lambdas[f.id]).visit(ast.parse(self.state.query_of(f.id, src), mode="eval").body)
+            cond = self._in(self.state.lambdas[f.id]).visit(self.state.query_of(f.id, src))
             return _link("person.household", self.state.aggregate("households", "n", cond))
         g = _groups(src)
         if self.table != "tours" or g is None or g.how != "size" or g.by not in ("'person_id'", "'household_id'"):
-            raise imp.ImportError_(f"reindex of {ast.unparse(src)}")
+            raise ImportError_(f"reindex of {ast.unparse(src)}")
         if g.cond is not None:  # the count is a column of the person: no preprocessor column in it
             cond = self._inline(self.visit(g.cond))
         elif g.name == "df":
             cond = ast.Constant(True)
         else:
-            raise imp.ImportError_(f"size of {ast.unparse(g.source)}")
+            raise ImportError_(f"size of {ast.unparse(g.source)}")
         col = self.state.aggregate("persons", "n", cond, over="tours")
         return _link("person", col) if g.by == "'person_id'" else _link("person.household", self._household_sum(col))
 
@@ -449,38 +436,36 @@ class _Annot(imp._Translate):
         child_table = self.state.lambdas[name]
         if child_table == "trips" and self.table == "tours":  # a tour's stops: its trips that match, less the one
             # that is not a stop (ARC's _STOP_COUNT: a tour with no match has none)
-            cond = self._in("trips").visit(ast.parse(self.state.query_of(name, node), mode="eval").body)
-            return imp._call(
+            cond = self._in("trips").visit(self.state.query_of(name, node))
+            return call(
                 "max",
-                ast.BinOp(imp._call("count", ast.Name("trips", ast.Load()), cond), ast.Sub(), ast.Constant(1)),
+                ast.BinOp(call("count", ast.Name("trips", ast.Load()), cond), ast.Sub(), ast.Constant(1)),
                 ast.Constant(0),
             )
         if self.table in ("tours", "trips"):  # a household column, read through the person
             return self.counted_for_owner(node)
-        text = self.state.query_of(name, node)
-        sub = self._in(child_table)
-        cond = sub.visit(ast.parse(text, mode="eval").body)
-        return imp._call("count", ast.Name(CHILDREN[self.table][1], ast.Load()), cond)
+        cond = self._in(child_table).visit(self.state.query_of(name, node))
+        return call("count", ast.Name(CHILDREN[self.table][1], ast.Load()), cond)
 
     def grouped(self, node):
         """x.groupby(persons.household_id).sum() or tours[cond].groupby('person_id').size()."""
         g = _groups(node)
         if g is None:
-            raise imp.ImportError_(f"call {ast.unparse(node)}")
+            raise ImportError_(f"call {ast.unparse(node)}")
         child = CHILDREN.get(self.table)
         if child is None:
-            raise imp.ImportError_(f"groupby from {self.table}")
+            raise ImportError_(f"groupby from {self.table}")
         sub = self._in(child[0])
         name = ast.Name(child[1], ast.Load())
         if g.how == "sum":
-            return imp._call("sum", name, sub.visit(g.source))
+            return call("sum", name, sub.visit(g.source))
         if g.cond is not None:
-            return imp._call("count", name, sub.visit(g.cond))
+            return call("count", name, sub.visit(g.cond))
         if g.name == "joint_tour_participants":
-            return imp._call("count", ast.Name("joint_tours", ast.Load()))
+            return call("count", ast.Name("joint_tours", ast.Load()))
         if g.name not in ("tours", "persons"):
-            raise imp.ImportError_(f"size of {ast.unparse(g.source)}")
-        return imp._call("count", name)
+            raise ImportError_(f"size of {ast.unparse(g.source)}")
+        return call("count", name)
 
     def skim(self, node):
         a, b, which = node.args
@@ -489,7 +474,7 @@ class _Annot(imp._Translate):
             skim, period = (ast.Constant(e.value) for e in which.elts)
         else:
             skim, period = ast.Constant(which.value), ast.Constant(PERIOD)
-        return imp._call("skim", skim, period, o, d)
+        return call("skim", skim, period, o, d)
 
     def lognormal(self, node):
         """rng.lognormal_for_df(df, mu=M, sigma=S): exp(M + S z), z a standard normal drawn once per row."""
@@ -497,14 +482,14 @@ class _Annot(imp._Translate):
         stream = self.state.draw()
         mu, sigma = self.visit(kw["mu"]), self.visit(kw["sigma"])
         z = ast.Name(stream, ast.Load())
-        return imp._call("exp", ast.BinOp(mu, ast.Add(), ast.BinOp(sigma, ast.Mult(), z)))
+        return call("exp", ast.BinOp(mu, ast.Add(), ast.BinOp(sigma, ast.Mult(), z)))
 
     def cut(self, node):
         kw = {k.arg: k.value for k in node.keywords}
         bins = [_value(b, self.state) for b in kw["bins"].elts]
         labels = [_value(b, self.state) for b in kw["labels"].elts]
         x = self.visit(node.args[0])
-        return imp._cut(x, bins, labels, kw)
+        return translator._cut(x, bins, labels, kw)
 
     def mapped(self, node):
         """x.map({k: v for k, v in setting('name').items()}) or x.map(CONSTANT)."""
@@ -520,11 +505,11 @@ class _Annot(imp._Translate):
         elif isinstance(arg, ast.Name):
             mapping = self.state.constants.get(arg.id)
         if not isinstance(mapping, dict):
-            raise imp.ImportError_(f"map over {ast.unparse(arg)}")
+            raise ImportError_(f"map over {ast.unparse(arg)}")
         x = self.visit(node.func.value)
         if isinstance(mapping, NamedTable) and (found := self._lookup(mapping, x)) is not None:
             return found
-        return imp._mapped(x, mapping, self.BLANK)
+        return translator._mapped(x, mapping, self.BLANK)
 
 
 @dataclass
@@ -604,7 +589,7 @@ def _query_text(node, state: "State") -> str:
             return str(node.left.value) % f"'{word}'"
         if isinstance(arg, ast.Name) and arg.id in state.constants:  # 'ptype == %s' % PEMPLOY_FULL
             return str(node.left.value) % state.constants[arg.id]
-    raise imp.ImportError_(f"query {ast.unparse(node)}")
+    raise ImportError_(f"query {ast.unparse(node)}")
 
 
 @dataclass
@@ -614,8 +599,8 @@ class State:
     constants: dict
     columns: dict[str, set[str]]  # table -> column names (own and made so far)
     renames: dict[str, dict[str, str]] = field(default_factory=dict)  # table -> {input column: its _input name}
-    temps: dict[str, ast.AST] = field(default_factory=dict)
-    defs: dict[str, ast.AST] = field(default_factory=dict)  # the columns this file made, to read inside a count
+    temps: dict[str, ast.expr] = field(default_factory=dict)
+    defs: dict[str, ast.expr] = field(default_factory=dict)  # the columns this file made, to read inside a count
     periods: list[tuple[int, str]] = field(default_factory=list)  # network_los skim periods: (last hour, label)
     accessibility: set[str] = field(default_factory=set)  # the zone columns the accessibility model makes
     skip: set[str] = field(default_factory=set)  # targets a python hook makes (wiring.yaml windows:), not translated
@@ -661,15 +646,15 @@ class State:
             return self.renames[table][name]
         return name
 
-    def query_of(self, name: str, call: ast.Call) -> str:
+    def query_of(self, name: str, node: ast.Call) -> ast.expr:
         """The query a counting lambda runs for this call: its own template filled with the call's arguments
         (lambda ptype, activity, ...: persons.query('ptype == %s and ...' % (ptype, activity))), or the
         first argument when the lambda takes the query itself."""
         if name not in self.lambda_queries:
-            return imp._pandas_precedence(_query_text(call.args[0], self))  # a query is pandas.eval's
+            return parse(_query_text(node.args[0], self))
         params, template = self.lambda_queries[name]
         values = {}
-        for param, arg in zip(params, call.args, strict=False):
+        for param, arg in zip(params, node.args, strict=False):
             if isinstance(arg, ast.Constant):
                 values[param] = arg.value
             elif isinstance(arg, ast.Name) and arg.id in self.constants:
@@ -681,8 +666,8 @@ class State:
         names = [ast.unparse(e) for e in right.elts] if isinstance(right, ast.Tuple) else [ast.unparse(right)]
         picked = [values.get(n) for n in names]
         if any(v is None for v in picked):
-            raise imp.ImportError_(f"query of {name}({', '.join(ast.unparse(a) for a in call.args)})")
-        return imp._pandas_precedence(str(left) % tuple(picked))
+            raise ImportError_(f"query of {name}({', '.join(ast.unparse(a) for a in node.args)})")
+        return parse(str(left) % tuple(picked))
 
     def aggregate(self, table: str, prefix: str, test: ast.AST | None, over: str = "members", fn: str = "count") -> str:
         """A column of `table` that counts its children (`over`: a household's members, a person's tours)
@@ -718,7 +703,7 @@ def _slug(text: str) -> str:
     return re.sub(r"_+", "_", re.sub(r"\W+", "_", text)).strip("_")[:40]
 
 
-def _write_out(name: str, old: ast.AST, table: str, state: State, result: Annotated) -> None:
+def _write_out(name: str, old: ast.expr, table: str, state: State, result: Annotated) -> None:
     """The rows that read `name` before the file gives it again, with what it was then written out."""
 
     def reads(tree: ast.AST) -> bool:
@@ -727,18 +712,19 @@ def _write_out(name: str, old: ast.AST, table: str, state: State, result: Annota
     for trees in (state.temps, state.defs):
         for key, tree in trees.items():
             if key != name and reads(tree):
-                trees[key] = imp.inlined(copy.deepcopy(tree), name, old)
+                trees[key] = inlined(tree, name, old)
     parents = [parent for parent, (child, _) in CHILDREN.items() if child == table]  # what they count of this table
     for texts in (result.derived, *(state.aggregates.get(parent, {}) for parent in parents)):
         for key, text in texts.items():
             if key != name and reads(tree := ast.parse(text, mode="eval").body):
-                texts[key] = ast.unparse(imp.inlined(tree, name, old))
+                texts[key] = ast.unparse(inlined(tree, name, old))
 
 
 def translate_file(csv: str, table: str, state: State, into: Annotated | None = None) -> Annotated:
     """What the rows of one annotate CSV make of `table`, in order; the columns are added to state too. into: what the
     table's files before this one gave, which this one's rows read, change and add to."""
     result = into if into is not None else Annotated()
+    translator = _Annot(table, state)
     for target, expr in expression_rows(csv):
         if not expr or target in state.skip:  # skip: the python hook of the step makes it
             continue
@@ -762,14 +748,14 @@ def translate_file(csv: str, table: str, state: State, into: Annotated | None = 
                 elif "persons" in args:  # lambda exp, persons: persons.query(exp).groupby('household_id').size()
                     state.lambdas[target] = "persons"
                 continue
-            subset = ast.parse(expr.replace("\n", " "), mode="eval").body
+            row = ast.parse(expr.replace("\n", " "), mode="eval").body
             if (
                 target.startswith("_")
-                and isinstance(subset, ast.Subscript)
-                and isinstance(subset.value, ast.Name)
-                and subset.value.id == "tours"
+                and isinstance(row, ast.Subscript)
+                and isinstance(row.value, ast.Name)
+                and row.value.id == "tours"
             ):  # a set of tours: what the counts of it read, on the tours' side
-                state.subsets[target] = subset.slice
+                state.subsets[target] = row.slice
                 continue
             if target.startswith("_") and expr.startswith("pd.merge(joint_tour_participants"):
                 state.participant_sets.add(target)  # the participants with their tour's columns
@@ -778,12 +764,11 @@ def translate_file(csv: str, table: str, state: State, into: Annotated | None = 
             if again:  # x = f(x): the earlier definition is what the row reads
                 state.temps[target] = ast.parse(result.derived[target], mode="eval").body
             try:
-                tree = _Annot(table, state).visit(ast.parse(expr.replace("\n", " "), mode="eval").body)
+                tree = translator.visit(row)
             finally:
                 if again:
                     state.temps.pop(target, None)
-            tree = ast.fix_missing_locations(tree)
-        except imp.UNREADABLE as exc:
+        except UNREADABLE as exc:
             result.skipped.append((target, expr, str(exc)))
             continue
         if target.startswith("_"):

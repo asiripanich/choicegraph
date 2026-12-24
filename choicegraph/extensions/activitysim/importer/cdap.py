@@ -19,7 +19,7 @@ import polars as pl
 
 from . import spec as imp
 from .configs import Configs, extension_yaml
-from .translator import ImportError_, translate
+from .translator import ImportError_, Translator
 
 
 def interactions(csv: Path) -> list[dict]:
@@ -42,6 +42,7 @@ def fixed_proportions(csv: Path, constants: dict, names: dict) -> dict:
     """FIXED_RELATIVE_PROPORTIONS_SPEC as a spec of log shares: a person's alternative is
     chosen in proportion to the row that its expression selects."""
     df = imp.read_spec(csv)
+    translator = Translator(constants, names)
     alts = [c for c in df.columns if c not in ("Description", "Expression")]
     attributes, availability = {}, {}
     for alt in alts:
@@ -50,7 +51,7 @@ def fixed_proportions(csv: Path, constants: dict, names: dict) -> dict:
             value = (row[alt] or "").strip()
             if value in ("", "0", "0.0"):
                 continue
-            cond = ast.unparse(translate(row["Expression"], constants, names, {}))
+            cond = ast.unparse(translator.translate(row["Expression"]))
             terms.append(f"{value} * ({cond})")
         total = " + ".join(terms) or "0"
         attributes[alt] = {"fixed": f"log(max({total}, 1e-300))"}

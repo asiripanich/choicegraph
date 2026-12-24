@@ -22,7 +22,9 @@ from . import spec as imp
 from .configs import Configs
 from .translator import ImportError_
 
-SIZE = "chooser.size_term"  # as spec.py writes the column; a trip's is by its purpose, size_terms.get(zone, purpose)
+SIZE = (
+    "chooser.size_term"  # as translator.py writes the column; a trip's is by its purpose, size_terms.get(zone, purpose)
+)
 _SIZE = r"chooser\.size_term\b(?: \* chooser\.shadow_price_size_term_adjustment\b)?"
 SHADOW_PRICE = "chooser.shadow_price_utility_adjustment"
 CORRECTION = "log(chooser.pick_count / chooser.prob)"

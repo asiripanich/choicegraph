@@ -21,6 +21,8 @@ import ast
 import copy
 import math
 import re
+from collections.abc import Mapping
+from typing import Any
 
 from polars.exceptions import PolarsError
 
@@ -69,70 +71,81 @@ class ImportError_(ValueError):
 UNREADABLE = (ValueError, LookupError, AttributeError, TypeError, SyntaxError, NotImplementedError, PolarsError)
 
 
-class _Translate(ast.NodeTransformer):
+class Translator(ast.NodeTransformer):
+    """Translates the expressions of one file, a row at a time.
+
+    constants:    name -> a number, a list or a table; one with a name of its own (constants.py) is written c.name
+    names:        column -> 'ns.column', or the value it has in every row (e.g. {'start': 'alt.start'})
+    default_ns:   the namespace of every other column
+    flags:        what the import knows of the chooser: 'has:column' -> whether it has it, 'reindex:table:key' -> the
+                  namespace of the table's row that the key names ...
+    coefficients: a coefficient that an expression may read by name -> what it reads there
+
+    made:  what the rows before this one made, name -> what it reads as: the caller adds each row's
+    reach: the columns that reindex made of the chooser, read through a link: name -> 'link.column'
+    """
+
     BLANK: ast.expr = ast.BinOp(ast.Constant(0), ast.Div(), ast.Constant(0))  # a missing number, which stops a run
+    BARE: tuple[str, ...] = ("df", "np", "pd")  # a row may only read something of these
 
-    def __init__(self, constants, names, temps, default_ns="chooser", flags=None, locals_=()):
-        self.constants, self.names, self.temps, self.default_ns = constants, names, temps, default_ns
-        self.flags = flags or {}
-        self.locals = set(locals_)
-        self.coef_values, self.segment = {}, None
-        self.reach: dict[str, str] = {}  # chooser columns a reindex made, read through a link: name -> 'link.column'
-        self._codes = False  # a named constant read as its plain number (it is being compared)
+    def __init__(
+        self,
+        constants: Mapping,
+        names: Mapping[str, str | float] | None = None,
+        *,
+        default_ns: str = "chooser",
+        flags: Mapping[str, Any] | None = None,
+        coefficients: Mapping[str, ast.expr] | None = None,
+    ):
+        self.constants, self.names, self.default_ns = constants, names or {}, default_ns
+        self.flags, self.coefficients = flags or {}, coefficients or {}
+        self.made: dict[str, ast.expr] = {}
+        self.reach: dict[str, str] = {}
 
-    def _data(self, name: str, column: bool = False) -> ast.AST:
-        """A name of a row: one made by a row before it, a column or a constant. column: it is written df.name, so it
-        is no constant."""
-        if name in self.temps:
-            return self.temps[name]
-        if name in self.locals:  # a derived variable of the same spec
-            return ast.Name(name, ast.Load())
+    def translate(self, text: str) -> ast.expr:
+        """One row's expression in choicegraph's names. An ImportError_ says why it has none."""
+        text = text.strip()
+        try:  # an @ row is Python's; the others are pandas.eval's
+            return self.visit(parse(text.removeprefix("@"), python=text.startswith("@")))
+        except UNREADABLE as exc:
+            raise ImportError_(str(exc)) from exc
+
+    # ---- names
+    def _data(self, name: str, *, column: bool = False, code: bool = False) -> ast.expr:
+        """What a name reads as. column: it is written df.name, so it is no coefficient and no constant; code: it is
+        only compared for being equal, so a constant is its plain number."""
+        if name in self.made:
+            return self.made[name]
         if name in self.names:
             target = self.names[name]
-            if isinstance(target, (int, float, bool)):
-                return ast.Constant(target)
-            ns, col = target.split(".", 1)
-            return ast.Attribute(ast.Name(ns, ast.Load()), col, ast.Load())
-        if not column and name in self.coef_values:  # a (fixed) coefficient used inside an expression
-            v = self.coef_values[name]
-            if not isinstance(v, dict):
-                return ast.Constant(v)
-            seg_ns, seg_col = self.segment.split(".", 1)
-            seg = ast.Attribute(ast.Name(seg_ns, ast.Load()), seg_col, ast.Load())
-            groups: dict = {}
-            for k, x in v.items():
-                groups.setdefault(x, []).append(k)
-            ordered = sorted(groups.items(), key=lambda kv: len(kv[1]))  # most common value is the default
-            out: ast.expr = ast.Constant(ordered[-1][0])
-            for x, keys in reversed(ordered[:-1]):
-                test = (
-                    ast.Compare(seg, [ast.Eq()], [ast.Constant(keys[0])])
-                    if len(keys) == 1
-                    else _isin(seg, [ast.Constant(k) for k in keys])
-                )  # specs have no 'in'
-                out = _call("where", test, ast.Constant(x), out)
-            return out
-        if not column and name in self.constants:
-            v = self.constants[name]
-            if isinstance(v, (list, tuple)):
-                return ast.List([ast.Constant(x) for x in v], ast.Load())
-            if isinstance(v, dict):
-                raise ImportError_(f"constant {name} is a mapping")
-            if isinstance(v, Named):
-                return self._named(v)
+            return ast.Constant(target) if isinstance(target, (int, float)) else attribute(*target.split(".", 1))
+        if not column and name in self.coefficients:
+            return self.coefficients[name]
+        if column or name not in self.constants:
+            return self.own_column(name)
+        v = self.constants[name]
+        if isinstance(v, (list, tuple)):
+            return ast.List([ast.Constant(x) for x in v], ast.Load())
+        if isinstance(v, dict):
+            raise ImportError_(f"constant {name} is a mapping")
+        if not isinstance(v, Named):
             return ast.Constant(v)
-        return ast.Attribute(ast.Name(self.default_ns, ast.Load()), name, ast.Load())
-
-    def _named(self, v) -> ast.AST:
-        """A named constant as c.name, or as its number when it is only being compared."""
-        if self._codes:
+        if code:
             v.book.inline(v)
             return ast.Constant(plain(v))
-        return ast.Attribute(ast.Name("c", ast.Load()), v.book.use(v), ast.Load())
+        return attribute("c", v.book.use(v))
+
+    def own_column(self, name: str) -> ast.expr:
+        """A column of the chooser."""
+        return attribute(self.default_ns, name)
+
+    def has_column(self, name: str) -> bool:
+        """Does the chooser have a column of this name (df.get reads it only then)."""
+        return name in self.made or name in self.names or bool(self.flags.get(f"has:{name}"))
 
     def _named_table(self, name: str) -> "NamedTable | None":
         """The named table a bare name stands for (a data name of the same spec takes its place)."""
-        if name in self.temps or name in self.locals or name in self.names or name in self.coef_values:
+        if name in self.made or name in self.names or name in self.coefficients:
             return None
         v = self.constants.get(name)
         return v if isinstance(v, NamedTable) else None
@@ -143,23 +156,20 @@ class _Translate(ast.NodeTransformer):
         if not (isinstance(key, ast.Attribute) and isinstance(key.value, ast.Name)):
             table.book.computed_key(table)
             return None
-        name = ast.Attribute(ast.Name("c", ast.Load()), table.book.use(table), ast.Load())
-        return ast.Subscript(name, key, ast.Load())
+        return ast.Subscript(attribute("c", table.book.use(table)), key, ast.Load())
 
-    def visit_Name(self, node):
-        if node.id in ("True", "False"):
-            return ast.Constant(node.id == "True")
-        if node.id in ("df", "np", "pd"):
+    def visit_Name(self, node, code: bool = False):
+        if node.id in self.BARE:
             raise ImportError_(f"bare {node.id}")
         if node.id in self.flags:
             return ast.Constant(self.flags[node.id])
-        return self._data(node.id)
+        return self._data(node.id, code=code)
 
     def visit_IfExp(self, node):
         test = self.visit(node.test)
         if isinstance(test, ast.Constant):  # resolved at import time (e.g. 'tour_type' in df.columns)
             return self.visit(node.body) if test.value else self.visit(node.orelse)
-        return _call("where", test, self.visit(node.body), self.visit(node.orelse))
+        return call("where", test, self.visit(node.body), self.visit(node.orelse))
 
     def visit_Attribute(self, node):
         if isinstance(node.value, ast.Name) and node.value.id == "df":
@@ -183,7 +193,7 @@ class _Translate(ast.NodeTransformer):
             name = _skim_key(key)
             if name is None:
                 raise ImportError_(f"skim lookup that is not a name or a (name, period) pair {ast.unparse(node)}")
-            return ast.Attribute(ast.Name(SKIM_NS[v.id], ast.Load()), name, ast.Load())
+            return attribute(SKIM_NS[v.id], name)
         raise ImportError_(f"subscript {ast.unparse(node)}")
 
     def visit_BinOp(self, node):
@@ -207,7 +217,7 @@ class _Translate(ast.NodeTransformer):
         return ast.UnaryOp(node.op, operand)
 
     def visit_Compare(self, node):
-        if (nxt := self._next_tour_type(node)) is not None:
+        if (nxt := self.next_tour_type(node)) is not None:
             return self.visit(nxt)
         if (
             len(node.ops) == 1
@@ -230,35 +240,26 @@ class _Translate(ast.NodeTransformer):
             if key not in self.flags:
                 raise ImportError_(f"no flag for {ast.unparse(node)}")
             return ast.Constant(self.flags[key])
-        exact = (ast.Eq, ast.NotEq, ast.In, ast.NotIn)  # a constant that is compared like this is a code
-        operands = [node.left, *node.comparators]
-        seen = [
-            any(isinstance(op, exact) for op in node.ops[max(i - 1, 0) : i + 1]) and isinstance(o, ast.Name)
-            for i, o in enumerate(operands)
-        ]
-
-        def visit_operand(o, codes):
-            before, self._codes = self._codes, codes
-            try:
-                return self.visit(o)
-            finally:
-                self._codes = before
-
-        left = visit_operand(node.left, seen[0])
-        comps = [visit_operand(c, codes) for c, codes in zip(node.comparators, seen[1:], strict=True)]
+        exact = [isinstance(op, (ast.Eq, ast.NotEq, ast.In, ast.NotIn)) for op in node.ops]
+        left, *comps = (  # a constant that is compared like this is a code
+            self.visit_Name(o, code=True)
+            if isinstance(o, ast.Name) and any(exact[max(i - 1, 0) : i + 1])
+            else self.visit(o)
+            for i, o in enumerate([node.left, *node.comparators])
+        )
         out = []
         for op, c in zip(node.ops, comps):
             if isinstance(op, (ast.In, ast.NotIn)):
                 if not isinstance(c, (ast.List, ast.Tuple)):
                     raise ImportError_("'in' needs a list")
-                eq = _isin(left, c.elts)
+                eq = isin(left, c.elts)
                 out.append(ast.UnaryOp(ast.Not(), eq) if isinstance(op, ast.NotIn) else eq)
             else:
                 out.append(ast.Compare(left, [op], [c]))
             left = c
         return out[0] if len(out) == 1 else ast.BoolOp(ast.And(), out)
 
-    def _next_tour_type(self, node) -> ast.AST | None:
+    def next_tour_type(self, node) -> ast.AST | None:
         """df.tour_type.shift(-1) == 'work' on a person's mandatory tours (ActivitySim lists them in order: the
         tour after one of a type that has more is of that type, the tour after the last of its type is the other
         type): whether the person's next tour is of that type."""
@@ -293,28 +294,22 @@ class _Translate(ast.NodeTransformer):
         if not (isinstance(src, ast.Attribute) and isinstance(src.value, ast.Name)):
             raise ImportError_(f"reindex of {ast.unparse(src)}")
         table, col = src.value.id, src.attr
-        keyname = self.flags.get(ast.unparse(key), ast.unparse(key))
+        keyname = ast.unparse(key)
         ns = self.flags.get(f"reindex:{table}:{keyname}")
         if ns is None:
             raise ImportError_(f"no namespace for reindex({table}, {keyname})")
-        if ns.startswith(
-            "link:"
-        ):  # the chooser's person or tour: a column of the chooser that reads it through the link
+        if ns.startswith("link:"):  # the chooser's person or tour: a chooser column that reads it through the link
             name = f"{ns[5:]}_{col}"
             self.reach[name] = f"{ns[5:]}.{col}"
-            return ast.Attribute(ast.Name(self.default_ns, ast.Load()), name, ast.Load())
-        return ast.Attribute(ast.Name(ns, ast.Load()), col, ast.Load())
-
-    def _has(self, name: str) -> bool:
-        """Does the chooser have a column of this name (df.get reads it only then)."""
-        return name in self.temps or name in self.locals or name in self.names or bool(self.flags.get(f"has:{name}"))
+            return attribute(self.default_ns, name)
+        return attribute(ns, col)
 
     def _get(self, node):
         """df.get('col', default=X): the column where the table has it, X where it does not (a column that only a
         model this project does not import would add)."""
         name = node.args[0].value
         default = node.args[1] if len(node.args) > 1 else next(k.value for k in node.keywords if k.arg == "default")
-        return self._data(name) if self._has(name) else self.visit(default)
+        return self._data(name) if self.has_column(name) else self.visit(default)
 
     def visit_Call(self, node):
         f = node.func
@@ -331,7 +326,7 @@ class _Translate(ast.NodeTransformer):
         if isinstance(f, ast.Attribute) and f.attr == "get" and ast.unparse(f.value) == "size_terms":
             if len(node.args) != 2 or ast.unparse(node.args[1]) != "df.purpose":
                 raise ImportError_("a size term that is not by the trip's purpose")
-            return ast.parse("chooser.size_term", mode="eval").body  # location.py writes it out
+            return attribute("chooser", "size_term")  # location.py writes it out
         if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id == "tt":
             return _timetable_call(node)  # tt.<method>(owner, start/end) -> tt.<feature>
         if isinstance(f, ast.Name) and f.id == "setting":
@@ -370,10 +365,10 @@ class _Translate(ast.NodeTransformer):
             and _skim_key(node.args[0]) is not None
         ):
             name = _skim_key(node.args[0])  # od_skims.reverse('X') / od_skims.max(('X', 'MD'))
-            back = ast.Attribute(ast.Name("do", ast.Load()), name, ast.Load())
+            back = attribute("do", name)
             if f.attr == "reverse":
                 return back
-            return _call("max", ast.Attribute(ast.Name("od", ast.Load()), name, ast.Load()), back)
+            return call("max", attribute("od", name), back)
         if isinstance(f, ast.Attribute) and f.attr == "lognormal_for_df":
             kw = {k.arg: k.value for k in node.keywords}
             # MTC's TNC/taxi wait-time sd are all zero: the draw is the mean (scale=True), so it is deterministic
@@ -399,16 +394,16 @@ class _Translate(ast.NodeTransformer):
         kw = {k.arg: self.visit(k.value) for k in node.keywords}
         if isinstance(f, ast.Attribute) and isinstance(f.value, ast.Name) and f.value.id == "np":
             if f.attr == "log1p":
-                return _call("log", ast.BinOp(ast.Constant(1), ast.Add(), args[0]))
+                return call("log", ast.BinOp(ast.Constant(1), ast.Add(), args[0]))
             if f.attr == "log10" and len(args) == 1:
-                return ast.BinOp(_call("log", args[0]), ast.Div(), ast.Constant(math.log(10)))
+                return ast.BinOp(call("log", args[0]), ast.Div(), ast.Constant(math.log(10)))
             if f.attr in ("fmin", "fmax") and len(args) == 2 and not kw:  # a blank on one side gives the other
                 x, y = args
-                return _call(f.attr[1:], _filled(x, y), _filled(y, x))
+                return call(f.attr[1:], _filled(x, y), _filled(y, x))
             if f.attr in NP_FUNCS:
                 if kw:
                     raise ImportError_(f"np.{f.attr} with keywords")
-                return _call(NP_FUNCS[f.attr], *args)
+                return call(NP_FUNCS[f.attr], *args)
             if re.fullmatch(r"(int|float)\d+", f.attr) and len(args) == 1 and not kw:
                 return _truncated(args[0]) if f.attr.startswith("int") else args[0]
             raise ImportError_(f"np.{f.attr}")
@@ -419,7 +414,7 @@ class _Translate(ast.NodeTransformer):
                 lst = args[0]
                 if not isinstance(lst, (ast.List, ast.Tuple)):
                     raise ImportError_(".isin needs a literal list")
-                return _isin(obj, lst.elts)
+                return isin(obj, lst.elts)
             if m == "between":
                 ends = {**dict(zip(("left", "right", "inclusive"), args, strict=False)), **kw}
                 which = getattr(ends.get("inclusive", ast.Constant("both")), "value", None)
@@ -431,23 +426,23 @@ class _Translate(ast.NodeTransformer):
                 lo = kw.get("lower", args[0] if args else None)
                 hi = kw.get("upper", args[1] if len(args) > 1 else None)
                 if lo is not None:
-                    obj = _call("max", obj, lo)
+                    obj = call("max", obj, lo)
                 if hi is not None:
-                    obj = _call("min", obj, hi)
+                    obj = call("min", obj, hi)
                 return obj
             if m in ("isna", "isnull"):
-                return _call("isnull", obj)
+                return call("isnull", obj)
             if m in ("notna", "notnull"):
-                return ast.UnaryOp(ast.Not(), _call("isnull", obj))
+                return ast.UnaryOp(ast.Not(), call("isnull", obj))
             if m == "fillna":
                 if len(args) != 1 or kw:
                     raise ImportError_(f"call {ast.unparse(node)}")
                 return _filled(obj, args[0])
             if m == "where" and len(args) == 2:  # Series.where(cond, other): keep where cond
-                return _call("where", args[0], obj, args[1])
+                return call("where", args[0], obj, args[1])
             raise ImportError_(f"method .{m}")
         if isinstance(f, ast.Name) and f.id in ("abs", "min", "max"):
-            return _call(f.id, *args)
+            return call(f.id, *args)
         raise ImportError_(f"call {ast.unparse(node)}")
 
     def visit_List(self, node):
@@ -491,11 +486,15 @@ def _timetable_call(node):
     got = tuple(a.attr if isinstance(a, ast.Attribute) else getattr(a, "id", "?") for a in node.args[1:])
     if got != hours:
         raise ImportError_(f"tt.{name} with hours {got}, expected {hours}")
-    return ast.Attribute(ast.Name("tt", ast.Load()), feature, ast.Load())
+    return attribute("tt", feature)
 
 
-def _call(name: str, *args) -> ast.Call:
+def call(name: str, *args: ast.expr) -> ast.Call:
     return ast.Call(ast.Name(name, ast.Load()), list(args), [])
+
+
+def attribute(owner: str, name: str) -> ast.Attribute:
+    return ast.Attribute(ast.Name(owner, ast.Load()), name, ast.Load())
 
 
 def _is_flag(x: ast.expr) -> bool:
@@ -566,7 +565,7 @@ def _truncated(x: ast.expr) -> ast.expr:
         return x
     one = ast.Constant(1)
     up = ast.UnaryOp(ast.USub(), ast.BinOp(ast.UnaryOp(ast.USub(), x), ast.FloorDiv(), one))
-    return _call("where", ast.Compare(x, [ast.GtE()], [ast.Constant(0)]), ast.BinOp(x, ast.FloorDiv(), one), up)
+    return call("where", ast.Compare(x, [ast.GtE()], [ast.Constant(0)]), ast.BinOp(x, ast.FloorDiv(), one), up)
 
 
 def _as_type(x: ast.expr, node: ast.Call) -> ast.expr:
@@ -589,8 +588,8 @@ def _filled(x: ast.expr, value: ast.expr) -> ast.expr:
     if (whole := _with_other(x, value)) is not None:
         return whole
     if isinstance(value, ast.Constant) and isinstance(value.value, str):  # isnull is of numbers
-        return _call("where", ast.Compare(x, [ast.Eq()], [x]), x, value)
-    return _call("where", _call("isnull", x), value, x)
+        return call("where", ast.Compare(x, [ast.Eq()], [x]), x, value)
+    return call("where", call("isnull", x), value, x)
 
 
 BLANKS = ("None", "0 / 0")
@@ -602,7 +601,7 @@ def _with_other(x: ast.expr, value: ast.expr) -> ast.expr | None:
         return value
     if isinstance(x, ast.Call) and ast.unparse(x.func) == "where" and isinstance(x.args[1], ast.Constant):
         other = _with_other(x.args[2], value)
-        return None if other is None else _call("where", x.args[0], x.args[1], other)
+        return None if other is None else call("where", x.args[0], x.args[1], other)
     return None
 
 
@@ -610,7 +609,7 @@ def _mapped(x: ast.expr, mapping: dict, other: ast.expr) -> ast.expr:
     """x.map(mapping): the value of each key, and `other`, a blank, for a key the mapping does not have."""
     out = other
     for k, v in reversed(list(mapping.items())):
-        out = _call("where", ast.Compare(x, [ast.Eq()], [ast.Constant(k)]), ast.Constant(v), out)
+        out = call("where", ast.Compare(x, [ast.Eq()], [ast.Constant(k)]), ast.Constant(v), out)
     return out
 
 
@@ -624,12 +623,13 @@ def _cut(x: ast.expr, bins: list, labels: list, options: dict) -> ast.expr:
     out: ast.expr = ast.Constant(labels[-1])
     for b, label in reversed(list(zip(bins[1:-1], labels[:-1], strict=True))):
         test = ast.Compare(x, [ast.LtE() if right else ast.Lt()], [ast.Constant(b)])
-        out = _call("where", test, ast.Constant(label), out)
+        out = call("where", test, ast.Constant(label), out)
     return out
 
 
-def _isin(obj, elts):
-    eqs = [ast.Compare(obj, [ast.Eq()], [e]) for e in elts]
+def isin(obj: ast.expr, elts: list[ast.expr]) -> ast.expr:
+    """obj == a or obj == b ...: specs have no `in`."""
+    eqs: list[ast.expr] = [ast.Compare(obj, [ast.Eq()], [e]) for e in elts]
     return eqs[0] if len(eqs) == 1 else ast.BoolOp(ast.Or(), eqs)
 
 
@@ -676,44 +676,20 @@ def _closes_at_end(text: str) -> bool:
     return False
 
 
-def translate(
-    expr: str,
-    constants: dict,
-    names: dict,
-    temps: dict,
-    default_ns="chooser",
-    flags=None,
-    locals_=(),
-    coef_values=None,
-    segment=None,
-    reach: dict | None = None,
-) -> ast.AST:
-    """One expression of a spec or a preprocessor in choicegraph's names. An ImportError_ says why it has none."""
-    text = expr.strip()
-    python = text.startswith("@")  # an @ row is Python's; the others are pandas.eval's
-    if python:
-        text = text[1:]
+def parse(text: str, *, python: bool = False) -> ast.expr:
+    """The tree of an expression as pandas.eval reads it, or as Python does."""
     text = " ".join(text.split())
     if not python and ("&" in text or "|" in text):
         text = _pandas_precedence(text)
-    text = re.sub(
-        r"\s*&\s*not\b", " and not", re.sub(r"\s*\|\s*not\b", " or not", text)
-    )  # pandas' eval reads `a & not b`
-    tr = _Translate(constants, names, temps, default_ns, flags, locals_)
-    tr.coef_values, tr.segment = coef_values or {}, segment
-    if reach is not None:
-        tr.reach = reach
-    try:
-        return ast.fix_missing_locations(tr.visit(ast.parse(text, mode="eval").body))
-    except UNREADABLE as exc:
-        raise ImportError_(str(exc)) from exc
+    text = re.sub(r"\s*&\s*not\b", " and not", re.sub(r"\s*\|\s*not\b", " or not", text))  # as in `a & not b`
+    return ast.parse(text, mode="eval").body
 
 
-def inlined(tree: ast.AST, name: str, old: ast.AST) -> ast.AST:
+def inlined(tree: ast.expr, name: str, old: ast.expr) -> ast.expr:
     """tree with `name` written out as the expression `old`."""
 
     class Inline(ast.NodeTransformer):
         def visit_Name(self, node):
             return copy.deepcopy(old) if node.id == name else node
 
-    return ast.fix_missing_locations(Inline().visit(tree))
+    return Inline().visit(copy.deepcopy(tree))

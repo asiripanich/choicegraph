@@ -6,7 +6,7 @@ import yaml
 
 from choicegraph.extensions.activitysim.importer.configs import Configs
 from choicegraph.extensions.activitysim.importer.constants import NamedFloat, NamedTable
-from choicegraph.extensions.activitysim.importer.translator import translate
+from choicegraph.extensions.activitysim.importer.translator import Translator
 
 
 def _configs(tmp_path, **files):
@@ -18,8 +18,8 @@ def _configs(tmp_path, **files):
     return Configs([folder])
 
 
-def _text(constants: dict, expr: str, default_ns: str = "chooser") -> str:
-    return ast.unparse(translate(expr, constants, {}, {}, default_ns=default_ns))
+def _text(constants: dict, expr: str) -> str:
+    return ast.unparse(Translator(constants).translate(expr))
 
 
 def test_a_name_with_one_value_is_one_constant_and_a_name_that_disagrees_is_one_per_model(tmp_path):
