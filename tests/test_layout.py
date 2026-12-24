@@ -8,10 +8,6 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent / "choicegraph"
 CORE = ROOT / "core"
 FRONT = {"__init__", "__main__", "cli", "extend", "testing"}  # of the package's own folder: these may use all of core
-# imports inside a function that go to a later layer: (module, folder) -> why
-LATER = {
-    ("core.packages.decl", "steps"): "a declared step is an object of its type's class, which is in steps/steps.py",
-}
 
 
 def _listed() -> list[str]:
@@ -60,19 +56,15 @@ def test_the_docstring_of_core_lists_every_folder():
 
 def test_a_folder_of_core_imports_only_from_those_before_it():
     rank = {"reporting": -1} | {layer: i for i, layer in enumerate(_listed())} | {"commands": 99}
-    wrong, used = [], set()
+    wrong = []
     for path in CORE.rglob("*.py"):
         me = ".".join(path.relative_to(ROOT).with_suffix("").parts)
         if path.name == "__init__.py":
             continue
-        for module, at_top in _imports(path):
+        for module, _ in _imports(path):
             if module.startswith("core.") and rank[_place(module)] > rank[_place(me)]:
-                if not at_top and (me, _place(module)) in LATER:
-                    used.add((me, _place(module)))
-                else:
-                    wrong.append(f"{me} imports {module}")
+                wrong.append(f"{me} imports {module}")
     assert not wrong
-    assert used == set(LATER), "an exception that nothing needs any more"
 
 
 def test_the_library_of_choice_models_does_not_need_core():

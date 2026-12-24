@@ -75,6 +75,8 @@ if TYPE_CHECKING:
 class ModelStep(StepDecl):
     """A step with a spec, the project's own or one for an extension's model. Its target is the spec's path."""
 
+    has_spec: ClassVar[bool] = True
+
     @property
     def spec_key(self) -> tuple[str, str | None, str | None]:
         """What load_model takes: the spec's path, and the filter and name an extension's model with filter: adds. It

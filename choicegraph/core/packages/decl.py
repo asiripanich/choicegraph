@@ -22,22 +22,23 @@ import json
 from dataclasses import dataclass, field
 from pathlib import Path
 from types import ModuleType
-from typing import TYPE_CHECKING, Any, ClassVar
+from typing import TYPE_CHECKING, Any, ClassVar, cast
 
 from ...errors import SpecError
 from ...narrow import WEIGHT
 from ...spec_files import file_names
 from ...yaml_lines import shown
 from ..tables import expr as cexpr
+from ..tables.matrices import OD_MATRICES
+from ..tables.summaries import Summary
 from .columns import CheckDecl, ColumnDecl, merge
+from .contract import Contract, parse
 from .own_code import load_file
 from .phases import InBlocks
-from ..tables.summaries import Summary
 
 if TYPE_CHECKING:
     from ..choices.choice import ChoiceResult
     from ..tables.constants import Constants
-    from .contract import Contract
     from ..choices.models import Models
     from ..project import Project
     from ..steps.step_checks import StepChecks
@@ -82,6 +83,7 @@ class LinkDecl:
 class StepDecl:
     """A step a package lists: what its types (core.steps.steps) have in common."""
 
+    has_spec: ClassVar[bool] = False  # whether it runs a spec, its target (core.steps.steps.ModelStep)
     writes_skims: ClassVar[bool] = False  # whether skims.NAME may be under its writes:
 
     package: str
@@ -154,8 +156,6 @@ class StepDecl:
 
     def contract(self, decl: Declarations, where: str = "") -> tuple[Contract, list[str]]:
         """What its reads: and writes: name, and the problems with the names (empty when they all fit)."""
-        from .contract import parse  # here to avoid an import cycle
-
         reads, writes = (self.options.get(side) or [] for side in ("reads", "writes"))
         return parse(decl, self.package, f"{where} {self.title}", reads, writes, skims=self.writes_skims)
 
@@ -220,16 +220,7 @@ class PackageDecl:
     @property
     def models(self) -> list[ModelStep]:
         """Its model steps, in order."""
-        from ..steps.steps import ModelStep  # here to avoid an import cycle
-
-        return [s for s in self.steps if isinstance(s, ModelStep)]
-
-    @property
-    def matrices(self) -> dict[str, StepDecl]:
-        """Its od_matrices steps, by the name of the matrices each sums."""
-        from ..steps.steps import MatricesStep  # here to avoid an import cycle
-
-        return {s.target: s for s in self.steps if isinstance(s, MatricesStep)}
+        return cast("list[ModelStep]", [s for s in self.steps if s.has_spec])
 
     @property
     def stage_ids(self) -> dict[str, list[int]]:
@@ -483,8 +474,9 @@ class Declarations:
 
     def matrix_classes(self, name: str) -> dict[str, Any] | None:
         """The classes of the od_matrices step that sums `name`, with their settings, or None when no step does."""
-        step = next((p.matrices[name] for p in self.packages.values() if name in p.matrices), None)
-        return None if step is None else step.options["classes"]
+        label = f"{OD_MATRICES}.{name}"
+        step = next((s for p in self.packages.values() for s in p.steps if s.label == label), None)
+        return None if step is None else step.options.get("classes")
 
     def one_links(self, entity: str) -> list[LinkDecl]:
         return [link for link in self.links.values() if link.source == entity and not link.many]

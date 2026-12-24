@@ -20,7 +20,6 @@ from .._yaml import read_yaml
 from ..errors import SpecError
 from .packages.decl import PackageDecl
 from .steps.package_files import MODELS
-from .steps.steps import ModelStep
 
 
 @dataclass
@@ -74,7 +73,7 @@ def _start(pkg: PackageDecl, label: str) -> Path | None:
     own = Path(f"{MODELS}{label}.yaml")
     if pkg.find(own):
         return own
-    specs = [s.target for s in pkg.steps if s.label == label and isinstance(s, ModelStep)]
+    specs = [s.target for s in pkg.models if s.label == label]
     return pkg.relative(specs[0]) if specs else None
 
 

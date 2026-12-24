@@ -54,6 +54,7 @@ from ..packages.runplan import STAGE_ID, check_labels
 from ..tables import matrices
 from ..tables.matrices import OD_MATRICES
 from ..tables.summaries import parse_summaries
+from .steps import MatricesStep, ModelStep, PythonStep, ShippedStep
 
 MODELS = "models/"  # the folder of a package's specs and of the files of the steps it lists by name
 _AS_WRITTEN = object()  # project.yaml's steps: says nothing of the step's shadow prices
@@ -171,7 +172,6 @@ def _by_name(pkg: PackageDecl, label: str, where: str, stage: str = "", *, added
 def _read_step(pkg: PackageDecl, s: object, where: str, folder: str = "", solve: object = _AS_WRITTEN) -> StepDecl:
     """A step as written (a mapping) checked and read. folder: where its file names start from in the package.
     solve: what project.yaml's steps: changes in how the spec's shadow prices are found (None: no shadow prices)."""
-    from .steps import MatricesStep, ModelStep, PythonStep, ShippedStep  # here to avoid an import cycle
 
     def beside(rel: str) -> Path | None:
         return pkg.find(f"{folder}{rel}")
@@ -450,8 +450,6 @@ def _with_like(other: object, mine: object, seen: tuple[str, ...], where: str, f
 
 def _check_read(pkg: PackageDecl, steps: list[StepDecl]) -> None:
     """A step written out in package.yaml has its settings there: settings in its models/ file would be read by nothing."""
-    from .steps import ModelStep  # here to avoid an import cycle
-
     own = {Path(st.file).resolve() for st in steps if st.folder and st.file}  # listed by name: read from their files
     for st in steps:
         for path in (Path(st.target) if isinstance(st, ModelStep) else None, pkg.find(f"{MODELS}{st.label}.yaml")):

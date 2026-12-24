@@ -30,12 +30,15 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
 import polars as pl
 
 from ...errors import SpecError
-from .decl import Declarations
 from ..tables.matrices import OD_MATRICES
+
+if TYPE_CHECKING:
+    from .decl import Declarations
 
 LOG = "log"
 SKIMS = "skims"  # writes: skims.CAR_TIME
@@ -130,7 +133,7 @@ def parse(
         elif head in decl.entities and rest and "." not in rest:
             named.setdefault(head, set()).add(rest)
         elif head == OD_MATRICES:
-            if not any(rest in p.matrices for p in decl.packages.values()):
+            if decl.matrix_classes(rest) is None:
                 problems.append(f"{label}: reads {name}, but no od_matrices step is named {rest!r}")
             whole.add(name)
         else:
