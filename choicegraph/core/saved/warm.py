@@ -107,12 +107,12 @@ def find(
     mode: str,
     *,
     loop: bool,
-    cold: bool = False,
+    cold: str = "",
     into: Path | None = None,
 ) -> tuple[Warm, list[str]]:
     """Where a run starts, and the lines it says of it (none for a run with no scenario). decl: the scenario's project;
-    packages, options, mode: what the run runs with, as the Project has them; loop: whether the run has a loop; into:
-    the folder the run is saved to.
+    packages, options, mode: what the run runs with, as the Project has them; loop: whether the run has a loop; cold:
+    why it starts cold whatever the base run is ('' when it does not have to); into: the folder the run is saved to.
 
     A model takes the base's price of a zone only where the zone's target is the same in the scenario
     (core.choices.shadow_targets): a scenario that moves jobs starts those zones afresh."""
@@ -120,7 +120,7 @@ def find(
         return COLD, []
     folder, lines = base_run(decl), []
     meta, why = ({}, "") if cold else _base(decl, folder, packages, options, mode, into)
-    afresh = " (--cold)" if cold else f": {why}" if why else ""
+    afresh = f" ({cold})" if cold else f": {why}" if why else ""
     times = prices = None
     if loop:
         times, line = (None, f"loop: starts from the project's skims{afresh}") if afresh else _times(decl, folder, meta)
@@ -131,6 +131,11 @@ def find(
         start = f"start afresh{afresh}" if afresh else f"start from those of {_shown(folder)}; --cold starts afresh"
         lines.append(f"shadow prices: {start}")
     return Warm(times, prices), lines
+
+
+def started_cold(meta: dict) -> str:
+    """`cold` of `find`, for a run that carries on from a checkpoint with this run.json: it starts as that run did."""
+    return "" if meta.get("warm_start") or meta.get("warm_prices") else "as the run it carries on from did"
 
 
 def _times(decl: ProjectDecl, folder: Path, meta: dict) -> tuple[WarmStart | None, str]:

@@ -240,13 +240,16 @@ get the model's own view back:
   model reads. A model whose `prepare:` runs Python gets a softer warning, as what that
   function reads is not known. `m.warnings` keeps the same texts.
 
-Not saved: the averaged matrices of a loop, and random streams (a draw depends only on
-the seed, the step and the chooser).
+Not saved: random streams (a draw depends only on the seed, the step and the chooser), and,
+of a finished run, the matrices its `od_matrices` steps summed, for a step to read (a loop's
+last are in the choice log, `cg.log.demand`).
 
 ## Carrying on from a checkpoint
 
 A checkpoint can also be run on: the run that results equals one that never stopped, bit
-for bit (the tests compare every table, the choice log and the summaries).
+for bit (the tests compare every file). It has the outputs the steps before the checkpoint
+wrote, their rows in `steps.csv` and the households they skipped, and a scenario's loop
+starts where its first run's would have.
 
 ```python
 cg.run_until("accessibility", save="runs/ck")
@@ -308,13 +311,12 @@ save: {checkpoints: all}                     # or none, or [tour_mode, accessibi
   not replace is a hard link to the checkpoint before's file (a copy where the disk cannot
   link), so it costs no disk, and deleting an older checkpoint never harms a newer one.
   A table is one file, so a step that adds a column to `persons` writes `persons` again;
-  small tables, the time windows and chains of scheduling models and the columns python
-  steps attached are written each time. The run holds the tables of the last checkpoint
+  small tables, the time windows and chains of scheduling models, the matrices of
+  `od_matrices` steps and the columns python steps attached are written each time. The run holds the tables of the last checkpoint
   in memory until the next one, which costs only the columns the step replaced.
 - `--checkpoint-keep latest` deletes each checkpoint when the next is written, for tight
   disks. What the newest links stays, as those files are its own.
 - `--resume-after STEP` picks the checkpoint made after that step; without it, `run --from RUN` starts at the latest checkpoint before the first step `choicegraph status` calls stale (and does nothing if none is). A resume is checked as any other (see above).
-- No checkpoint is made inside a loop, once a loop has averaged matrices (they
-  are not saved), or after the run's last step, which is the finished run.
+- No checkpoint is made inside a loop, or after the run's last step, which is the finished run.
 - Checkpoints need the world and the choice log, so not `save: {state: false}`, and
   the run's folder to put them in (not `--no-save`). `--until` saves one checkpoint and cannot go with `--checkpoint`.

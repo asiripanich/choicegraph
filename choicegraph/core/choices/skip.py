@@ -124,7 +124,7 @@ class Skipper:
         (`summary`). Its tables hold none of these households."""
         if said["households"]:
             self.records = pl.read_parquet(saved.skipped).to_dicts()
-            self._skipped, self._total = {r["household"] for r in self.records}, said["total"]
+            self._skipped, self._total = {r["household"] for r in self.records}, said.get("total")
 
     def total(self) -> float:
         """The households' weight (their count, with no weight column), over every household of the run."""

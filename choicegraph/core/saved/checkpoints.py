@@ -9,13 +9,14 @@ not written again: its file is a hard link to the same file of the checkpoint be
 where the disk cannot link), so a checkpoint costs the disk of what the step changed, and
 deleting an older checkpoint never harms a newer one. The choice log's partitions are linked
 the same way. What is written afresh each time: the small tables, the time windows and chains
-of scheduling models, the columns python steps attached, and any table a step replaced (a
-table is one file, so a step that adds a column to persons writes persons again).
+of scheduling models, the matrices of od_matrices steps, the columns python steps attached, and any table a step
+replaced (a table is one file, so a step that adds a column to persons writes persons again).
 
-A checkpoint is not made inside a loop, nor once a loop has averaged matrices
-(they are not saved, so a run could not carry on from there), nor after the last step of the
-run (that is the finished run). checkpoint.json in each folder says what the step wrote and
-what it linked.
+What the steps wrote under outputs/ is copied into the checkpoint; a file that is as it was at the checkpoint before
+is a link to the copy there.
+
+A checkpoint is not made inside a loop, nor after the last step of the run (that is the finished run).
+checkpoint.json in each folder says what the step wrote and what it linked.
 
 project.yaml:   save: {checkpoints: all}          # or none, or [tour_mode, travel.accessibility]
                 save: {checkpoints: {steps: all, keep: latest}}
@@ -23,6 +24,7 @@ project.yaml:   save: {checkpoints: all}          # or none, or [tour_mode, trav
 
 from __future__ import annotations
 
+import filecmp
 import json
 import shutil
 from pathlib import Path
@@ -31,7 +33,7 @@ from typing import TYPE_CHECKING, Any
 from ..._near import near
 from ...errors import SpecError
 from . import runs
-from ..world.layout import Layout
+from ..world.layout import OUTPUTS, Layout
 from ..settings.save import Checkpoint
 from ..tables.stack import link_file
 
@@ -40,7 +42,7 @@ if TYPE_CHECKING:
 
 
 class Reuse:
-    """The tables of the checkpoint before, so a save links the ones that were not replaced."""
+    """The files of the checkpoint before, so a save links the ones that did not change."""
 
     def __init__(self, folder: Path | None = None, frames: dict[tuple[str, str], Any] | None = None) -> None:
         self.folder = folder
@@ -63,6 +65,26 @@ class Reuse:
         else:
             df.write_parquet(path)
             self.wrote.append(f"{kind}/{name}")
+
+    def file(self, path: Path, relative: Path, target: Path) -> None:
+        """Copy a file a step wrote to target, or link the copy of the checkpoint before when it is the same. The file
+        itself is never linked: a step that writes it again would change the checkpoint."""
+        old = None if self.folder is None else self.folder / relative
+        if old is not None and old.exists() and filecmp.cmp(old, path):
+            link_file(old, target)
+        else:
+            shutil.copy2(path, target)
+
+
+def copy_outputs(run: Path, folder: Path, reuse: Reuse | None = None) -> None:
+    """Copy what a run's steps wrote under outputs/ so far to the same place in `folder`."""
+    kept = reuse or Reuse()
+
+    def copy(src: str, dst: str) -> None:
+        kept.file(Path(src), Path(src).relative_to(run), Path(dst))
+
+    if (run / OUTPUTS).is_dir() and run.resolve() != folder.resolve():
+        shutil.copytree(run / OUTPUTS, folder / OUTPUTS, copy_function=copy, dirs_exist_ok=True)
 
 
 class Writer:
@@ -92,8 +114,6 @@ class Writer:
             return None
         if done == len(plan):
             return None  # the run is over: that is the finished run, saved as the run is
-        if project._matrices:
-            return None  # the loop's averaged matrices are not saved, so a run could not go on from here
         self.seq += 1
         folder = self.root / f"{self.seq:03d}_{pkg}_{label}"
         reuse = self.reuse

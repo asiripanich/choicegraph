@@ -451,9 +451,10 @@ def _in_one_piece(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_
         print(f"running {decl.name} ({mode})", flush=True)
         flows = f"flow {decl.flow} of {', '.join(decl.flows)}: " if len(decl.flows) > 1 else ""
         print(f"run order: {flows}{project.plan.order(project.declarations)}", flush=True)
+        project.warm = warm_start(request, project, mode, saved.folder)
         if request.until:
-            return _walk(request, project, saved, mode, partial(project.run_until, request.until, mode=mode))
-        return _walk(request, project, saved, mode, partial(project.simulate, mode=mode))
+            return _walk(request, project, saved, partial(project.run_until, request.until, mode=mode))
+        return _walk(request, project, saved, partial(project.simulate, mode=mode))
 
 
 def _resumed(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_ready, *, checkpoint: Path) -> _Done:
@@ -461,17 +462,18 @@ def _resumed(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_ready
     project = Project.resume(checkpoint, saved.folder)
     try:
         print(f"resuming {project.decl.name} from {checkpoint}", flush=True)
-        return _walk(request, project, saved, project._mode, project.finish)
+        cold = warm.started_cold(runs.read(checkpoint))
+        project.warm = warm_start(request, project, project._mode, saved.folder, cold)
+        return _walk(request, project, saved, project.finish)
     finally:
         if saved.folder is None:  # it made a temporary folder: gone when this ends
             shutil.rmtree(project.run_dir, ignore_errors=True)
 
 
-def _walk(request: RunRequest, project: Project, saved: Saved, mode: str, go: Callable[[], object]) -> _Done:
+def _walk(request: RunRequest, project: Project, saved: Saved, go: Callable[[], object]) -> _Done:
     """Run a project that is ready, in this process, say how it went and save it."""
     project.name = saved.name
     project.config_kept = None if saved.folder is None or saved.checkpoint else saved.folder
-    project.warm = warm_start(request, project, mode, saved.folder)
     every = _checkpoints(request, project.decl)
     if every.on and not request.until:
         if saved.folder is not None:
@@ -751,15 +753,16 @@ def _in_blocks(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_rea
 
 
 # ----------------------------------------------------------------------------------------- shared pieces
-def warm_start(request: RunRequest, project: Project, mode: str, into: Path | None) -> warm.Warm:
-    """Where a scenario's loop and its shadow prices start (core.saved.warm). Says so on the run's first lines."""
+def warm_start(request: RunRequest, project: Project, mode: str, into: Path | None, cold: str = "") -> warm.Warm:
+    """Where a scenario's loop and its shadow prices start (core.saved.warm). Says so on the run's first lines.
+    cold: why it starts cold without --cold."""
     found, lines = warm.find(
         project.decl,
         project.packages,
         project.options,
         mode,
         loop=bool(project.plan.loops),
-        cold=request.cold,
+        cold="--cold" if request.cold else cold,
         into=into,
     )
     for line in lines:

@@ -9,14 +9,16 @@ part that is small and not tables in run.json under "state":
     state/extra/<table>.parquet              columns python steps attached
     state/timetables.npz                     the windows, one set of arrays per timetable
     state/chains/<n>.parquet                 key, pos: the last choice of each chain
+    state/matrices/<name>.npz                what od_matrices steps summed (in a loop: its average), of a run that is not
+                                             finished; a finished run's loops keep theirs in the log (demand.parquet)
     run.json state.upto                      the step the run stopped before (run_until), or null
     run.json state.given                     what the command set for the run over project.yaml (--option save.reasons)
     state/skims/iter_NN/                     the skim versions the run wrote and still has, reopened from there
     run.json state.skim_versions             their folders, relative to the save's own
     run.json state.reads, state.steps        what the steps run so far read (core.saved.resume), checked on resume
 
-Not saved: the loop's averaged matrices (a checkpoint inside a loop cannot be carried on from) and
-random streams (a draw depends only on the seed, the step and the chooser).
+Not saved: what a loop's earlier iterations left (a checkpoint inside a loop cannot be carried on from) and random
+streams (a draw depends only on the seed, the step and the chooser).
 
 This module alone knows these files: a run in blocks puts its blocks' states together with `merge`.
 """
@@ -40,6 +42,7 @@ from . import resume, runs
 from ..packages.decl import Declarations
 from ..choices.rounds import Chain
 from ..settings.options import STATE_OPTION
+from ..tables.matrices import OdMatrices
 from ..tables.stack import link_file, stack_files
 from ..world.layout import Layout
 
@@ -221,6 +224,10 @@ def write(project: Project, folder: Path, part: bool) -> dict:
     """Write the state files under folder/state and return what run.json keeps of it. part: this is a part of a run in
     blocks, whose skim versions stay in the run's folder (core.steps.team.Carried lists them)."""
     versions = project.world.skim_catalog.version_records()
+    matrices = {} if part or project._upto is None else project._matrices
+    for name, summed in matrices.items():
+        (folder / "state" / "matrices").mkdir(parents=True, exist_ok=True)
+        summed.save(folder / "state" / "matrices" / f"{name}.npz")
     return {
         **resume.record(project),
         "given": {k: v for k, v in project._given.items() if k != STATE_OPTION},
@@ -228,6 +235,7 @@ def write(project: Project, folder: Path, part: bool) -> dict:
         "upto": project._upto,
         "ran": list(project._ran),
         **project._held.write(folder / "state"),
+        "matrices": list(matrices),
         "skims": project.world.skim_catalog.digest(),
         "skim_versions": rebase(versions if part else _link_skims(versions, folder), folder, folder),
     }
@@ -312,6 +320,8 @@ def read(
     versions: the skim versions to lay over the skims, every one of which has to be there, instead of the ones the save
     lists, of which those that are gone are a warning (a run in blocks keeps its own list, which moves on after a save)."""
     project._held.read(folder / "state", saved, keep or {}, only)
+    for name in saved.get("matrices", ()):
+        project._matrices[name] = OdMatrices.load(folder / "state" / "matrices" / f"{name}.npz")
     if not project._team.alone and saved["skims"] not in (None, now := project.world.skim_catalog.digest()):
         raise DataError(
             f"the skim store changed while the run was going (it was {saved['skims']} and is now {now}), so the "

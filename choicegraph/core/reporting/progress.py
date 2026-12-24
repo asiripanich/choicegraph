@@ -32,6 +32,7 @@ import time
 from collections.abc import Callable, Iterator, Sequence
 from contextlib import contextmanager
 from datetime import datetime
+from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple, TextIO, TypeVar
 
 import polars as pl
@@ -241,6 +242,12 @@ class Progress:
 
     def __init__(self) -> None:
         self.rows: list[dict] = []
+        self._before: pl.DataFrame | None = None  # the rows of the checkpoint this run carries on from
+
+    def carry_on(self, file: Path) -> None:
+        """The run goes on from a checkpoint, whose steps.csv this is: `frame` starts with its rows."""
+        if file.exists():
+            self._before = pl.read_csv(file, schema_overrides=SCHEMA)
 
     def package(self, pkg: "PackageDecl") -> None:
         """Head the rows of a package's steps."""
@@ -322,7 +329,8 @@ class Progress:
             lines.ended(pkg, name, seconds, row["memory_gb"], chunks)
 
     def frame(self) -> pl.DataFrame:
-        return pl.DataFrame(self.rows, schema=SCHEMA)
+        rows = pl.DataFrame(self.rows, schema=SCHEMA)
+        return rows if self._before is None else pl.concat([self._before, rows])
 
     def slowest(self, n: int = 3) -> str:
         """The steps that took longest, each over all its passes."""

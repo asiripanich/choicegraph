@@ -49,16 +49,14 @@ from ..spec import ChoiceModel
 from .choices.choice import ChoiceResult, ChoiceSummary
 from .choices.chunks import noting_all_at_once
 from .choices.entity_choice import EntityChoice
-from .saved import resume as saved_resume, runs, state as saved_state
-from .saved.checkpoints import Writer
+from .saved import checkpoints, resume as saved_resume, runs, state as saved_state, warm
 from .settings.save import parse_checkpoints
-from .world.layout import OUTPUTS, Layout
+from .world.layout import Layout
 from .world.catalog import build_catalog
 from .packages.contract import Contract
 from .packages.depends import StepReads
 from .packages.decl import HOUSEHOLDS, PackageDecl, StepDecl
 from ..narrow import WEIGHT
-from .saved.warm import COLD
 from ..yaml_lines import at_file
 from .world.checks import check_inputs, check_needed
 from .world.inputs import SAMPLE_OPTION, adapter, load_inputs
@@ -127,8 +125,7 @@ class Project:
         # where the run writes files while it runs (skim versions); runs/<run_id> by default (run_id: the run's name)
         self.run_dir = Path(run_dir) if run_dir is not None else runs.run_folder(decl.root, run_id)
         self._temporary = False  # run_dir is a temporary folder: what is in it goes where the project is saved
-        self.warm = COLD  # where a scenario's loop and its shadow prices start: what its base run ended on
-        self._warmed = False  # a loop has started from there
+        self.warm = warm.COLD  # where a scenario's loop and its shadow prices start: what its base run ended on
         self._clean_up: weakref.finalize | None = None  # removes that folder
         self.packages = [packages] if isinstance(packages, str) else packages or decl.packages
         self.declarations = decl.declarations(self.packages)
@@ -159,8 +156,8 @@ class Project:
         self._graph: SystemGraph | None = graph  # describe() of this project, made when first needed
         self._step_reads_made: StepReads | None = None  # _step_reads, made from the graph when first needed
         self._mode = "micro"  # micro or fractional, as the steps run so far ran
-        self._checkpoints: Writer | None = None  # saves a checkpoint after the steps wanted (checkpoint_to)
-        self._carried_shadow: Path | None = None  # a resumed checkpoint's shadow_prices/, kept in what is saved next
+        self._checkpoints: checkpoints.Writer | None = None  # saves a checkpoint after the steps wanted (checkpoint_to)
+        self._carried: Layout | None = None  # the checkpoint this run carries on from
         self._upto: tuple[int, bool] | None = (
             None  # where run_until stopped: (position in the run plan of the next step, in a loop)
         )
@@ -462,7 +459,7 @@ class Project:
         spec = parse_checkpoints(
             {"steps": list(steps) if isinstance(steps, tuple) else steps, "keep": keep}, "checkpoint"
         )
-        self._checkpoints = Writer(self, Path(folder), spec) if spec.on else None
+        self._checkpoints = checkpoints.Writer(self, Path(folder), spec) if spec.on else None
         return self
 
     def run_until(self, name: str, mode: str = "micro", save: str | Path | None = None) -> "Project":
@@ -658,9 +655,8 @@ class Project:
     def _start_loop(self, loop: PlanLoop) -> None:
         """Lay the base run's final road times over the skims read before: a scenario's first loop starts there, and a
         later loop from where the one before ended."""
-        if self.warm.times is None or self._warmed:
+        if self.warm.times is None or loop.name != self.plan.loops[0].name:
             return
-        self._warmed = True
         skims = self.world.skim_catalog
         here = Layout(self.run_dir).skims / f"iter_{skims.next_iteration():02d}"
         skims.add_version(self.warm.times.copy_to(here), keep=loop.keep_versions)
@@ -863,18 +859,20 @@ class Project:
         folder: left out, runs/<name> of the project. A run that is there is replaced, once this one is written.
         A finished run has the layout of core.world.layout (outputs/ and state/); a checkpoint, and a part of a
         run in blocks, keep world/, log/ and state/ at the top of their folder."""
-        if not self._temporary:
-            return self._save(self.run_dir if folder is None else Path(folder), reuse, final)
-        folder = runs.run_folder(self.decl.root, self.run_id) if folder is None else Path(folder)
-        whole = final and self._upto is None
-        read_from = () if self._saved_run is None else (self._saved_run,)
+        if folder is None:
+            folder = runs.run_folder(self.decl.root, self.run_id) if self._temporary else self.run_dir
+        folder = Path(folder)
+        if not final:
+            return self._save(folder, reuse, final)
+        written, replaced = self.run_dir, None  # where the files are that the steps wrote as they ran
+        if self._saved_run is not None and self._carried is None:  # a run read back
+            written = self._saved_run
         streamed = self.log.folder is not None and folder.resolve() in self.log.folder.resolve().parents
-        # (log._stream_to: the choices of this run are in the folder already)
-        replaced = runs.prepare(folder, protect=read_from) if whole and not streamed else None
-        self.config_kept = None  # what an earlier save wrote there is set aside
+        if folder.resolve() != written.resolve() and not streamed:  # else what is there is this run's already
+            replaced = runs.prepare(folder, protect=() if self._saved_run is None else (self._saved_run,))
+            self.config_kept = None  # what an earlier save wrote there is set aside
         try:
-            if whole and (self.run_dir / OUTPUTS).is_dir():  # what the steps wrote as they ran
-                shutil.copytree(self.run_dir / OUTPUTS, folder / OUTPUTS, dirs_exist_ok=True)
+            checkpoints.copy_outputs(written, folder, reuse)
             self._save(folder, reuse, final)
         except BaseException:
             if replaced is not None:
@@ -935,13 +933,10 @@ class Project:
                 "state": saved_state.write(self, folder, part=not final),
             },
         )
-        if self.progress.rows:  # none in a run that was loaded
-            self.progress.frame().write_csv(where.steps)
-        if self._carried_shadow is not None:  # the prices of steps the checkpoint ran before this run took over
-            where.shadow.mkdir(parents=True, exist_ok=True)
-            for f in self._carried_shadow.glob("*.parquet"):
-                if f.parent.resolve() != where.shadow.resolve():
-                    shutil.copy2(f, where.shadow / f.name)
+        if (steps := self.progress.frame()).height:  # none in a run that was loaded
+            steps.write_csv(where.steps)
+        if self._carried is not None and self._carried.shadow.exists():  # of the steps before the checkpoint
+            shutil.copytree(self._carried.shadow, where.shadow, dirs_exist_ok=True)
         for model, result in self.results.items():
             if result.shadow is not None:
                 where.shadow.mkdir(parents=True, exist_ok=True)
@@ -1056,8 +1051,18 @@ class Project:
             raise
         if temporary:
             project._write_to_scratch(into)
-        shadow = Layout.of(folder).shadow
-        project._carried_shadow = shadow if shadow.exists() else None
+        project._carried = Layout.of(folder)
+        if carried is None:  # a run of its own from here on: what the steps before the checkpoint left is its own too
+            checkpoints.copy_outputs(folder, into)
+            project.progress.carry_on(project._carried.steps)
+            project.warm, _ = warm.find(
+                project.decl,
+                project.packages,
+                project.options,
+                project._mode,
+                loop=bool(project.plan.loops),
+                cold=warm.started_cold(meta),
+            )
         return project
 
     @classmethod

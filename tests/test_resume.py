@@ -2,9 +2,9 @@
 
 import json
 import shutil
-import warnings
 from pathlib import Path
 
+import polars as pl
 import pytest
 
 import choicegraph
@@ -155,44 +155,88 @@ def test_a_checkpoint_before_a_loop_resumes_and_a_stop_inside_one_cannot(loop, t
         inside.finish()
 
 
-TOLL = """
+STEPS = """
 
 def toll(step):
     n = step.table("zones").height
     with step.write_skims() as w:
         for period in ("AM", "IP"):
             w.add("car_time", period, np.full((n, n), 9.0))
-"""
-TOLL_STEP = """steps:
-  - stage: before
-    python: steps.toll
-    description: sets every car time
-    reads: [zones]
-    writes: [skims.car_time]
-"""
+    (step.outputs / "toll.txt").write_text("9.0")
 
 
-def test_a_checkpoint_keeps_the_skims_of_a_step_before_the_loop(loop, tmp_path):
-    """The loop writes newer versions of the skims, and deletes the oldest as it goes."""
-    package, steps, project = (
-        loop / "packages/travel/package.yaml",
-        loop / "packages/travel/steps.py",
-        loop / "project.yaml",
-    )
-    package.write_text(package.read_text().replace("steps:\n", TOLL_STEP, 1))
-    steps.write_text(steps.read_text() + TOLL)
-    text = project.read_text().replace("run:\n", "run:\n  - travel.before\n")
+def count_tours(step):
+    with open(step.outputs / "toll.txt", "a") as f:
+        f.write(f" for {step.table('tours').height} tours")
+
+
+def count_cars(step):
+    (step.outputs / "cars.txt").write_text(str(step.matrices("demand").total()))
+"""
+BEFORE = """steps:
+  - {stage: before, python: steps.toll, reads: [zones], writes: [skims.car_time]}
+"""
+AFTER = """
+  - {stage: after, python: steps.count_tours, reads: [tours], writes: []}
+  - {python: steps.count_cars, reads: [od_matrices.demand], writes: []}
+"""
+NOW = ["started", "ended", "seconds", "peak_gb", "memory_gb", "memory_with_files_gb"]  # differ from run to run
+
+
+def loop_between_steps(loop):
+    """The loop's project with a step before it that writes skims, and two after it, one of which reads its matrices."""
+    travel = loop / "packages" / "travel"
+    package, steps, project = travel / "package.yaml", travel / "steps.py", loop / "project.yaml"
+    package.write_text(package.read_text().replace("steps:\n", BEFORE, 1).rstrip() + AFTER)
+    steps.write_text(steps.read_text() + STEPS)
+    text = project.read_text().replace("run:\n", "run:\n  - travel.before\n").rstrip() + "\n  - travel.after\n"
     project.write_text(text.replace("demand_change: 0.05", "demand_change: 0.001"))
-    whole = choicegraph.open(loop, run_dir=tmp_path / "run", options={"households": 60})
+    return loop
+
+
+def files_of(run):
+    """What each file of a saved run says, but for its checkpoints and what differs between two runs that are the same:
+    times, memory and, as a store's manifest has its time in it, the digests of the skims."""
+    said = {}
+    for path in (p for p in run.rglob("*") if p.is_file() and "checkpoints" not in p.parts):
+        name = path.relative_to(run).as_posix()
+        if path.suffix == ".parquet":
+            said[name] = pl.read_parquet(path).drop("version", "version_digest", strict=False).to_dicts()
+        elif name == "steps.csv":
+            said[name] = pl.read_csv(path).drop(NOW, strict=False).to_dicts()
+        elif name == "run.json":
+            meta = json.loads(path.read_text())
+            said[name] = {k: v for k, v in meta.items() if k not in (*NOW, "name")}
+            said[name]["state"]["skim_versions"] = [v["folder"] for v in meta["state"]["skim_versions"]]
+        else:
+            said[name] = None if path.name == "manifest.json" else path.read_bytes()
+    return said
+
+
+def test_a_run_carried_on_from_any_checkpoint_has_the_files_of_one_that_never_stopped(loop, tmp_path):
+    whole = choicegraph.open(loop_between_steps(loop), run_dir=tmp_path / "run", options={"households": 60})
     whole.checkpoint_to(tmp_path / "ck")
     whole.simulate()
-    assert whole.world.skim_catalog.versions()[0].iteration > 1  # the toll's is gone from the run
-    for ck in sorted((tmp_path / "ck").iterdir()):
-        with warnings.catch_warnings():
-            warnings.simplefilter("error")
-            resumed = choicegraph.resume(ck).finish()
-        assert_same(resumed, whole)
-        assert resumed.log.loops.equals(whole.log.loops)
+    whole.save()
+    assert whole.world.skim_catalog.versions()[0].iteration > 1  # the toll's skims are gone from the run
+    want = files_of(tmp_path / "run")
+    assert {"outputs/travel/toll.txt", "outputs/travel/cars.txt", "state/skims/iter_03/skims.bin"} < want.keys()
+    made = sorted(p.name for p in (tmp_path / "ck").iterdir())
+    assert made == ["001_travel_toll", "002_travel_make_tours", "003_travel_count_tours"]
+    for ck in made:
+        choicegraph.resume(tmp_path / "ck" / ck).finish().save(tmp_path / ck)
+        got = files_of(tmp_path / ck)
+        assert got.keys() == want.keys()
+        assert [name for name in want if got[name] != want[name]] == []
+    assert (tmp_path / "ck" / made[1] / "outputs/travel/toll.txt").read_text() == "9.0"  # the checkpoint's own copy
+
+
+def test_a_checkpoint_replaces_the_one_in_its_folder(city, tmp_path):
+    for before in ("tour_mode", "make_tours"):
+        choicegraph.open(city, options={"households": 30}).run_until(before, save=tmp_path / "ck")
+    assert "tours" not in choicegraph.load(tmp_path / "ck").world._rows  # those of the first are gone
+    with pytest.raises(SpecError, match="which this run carries on from, so it cannot replace it"):
+        choicegraph.resume(tmp_path / "ck").run_until("tour_mode", save=tmp_path / "ck")
 
 
 def test_a_checkpoint_taken_inside_a_loop_is_refused_at_the_resume(loop, tmp_path):

@@ -214,6 +214,20 @@ def test_a_scenario_loop_starts_from_the_base_run_final_road_times(loop, capsys)
     assert "run the base again, or this run with --cold" in capsys.readouterr().err
 
 
+def test_a_scenario_carried_on_from_a_checkpoint_starts_its_loop_where_its_run_did(loop, capsys):
+    runs, first = loop / "runs", "state/checkpoints/001_travel_make_tours"
+    scenario = ["run", str(loop), "--scenario", "dear", "--checkpoint", "make_tours", *OPT]
+    assert main(["run", str(loop), *OPT]) == 0
+    assert main([*scenario, "--name", "warm"]) == main([*scenario, "--name", "cold", "--cold"]) == 0
+    capsys.readouterr()
+    choicegraph.resume(runs / "warm" / first).finish().save(runs / "warm2")
+    assert main(["run", "--from", str(runs / "cold" / first), "--name", "cold2", "-q"]) == 0
+    assert "starts from the project's skims (as the run it carries on from did)" in capsys.readouterr().out
+    started = {n: json.loads((runs / n / "run.json").read_text())["warm_start"] for n in ("warm", "warm2", "cold2")}
+    assert started["warm"] == started["warm2"] and started["cold2"] is None
+    assert passes(runs / "warm2") == passes(runs / "warm") < passes(runs / "cold") == passes(runs / "cold2")
+
+
 def test_a_scenario_starts_cold_when_the_base_ran_otherwise(loop, capsys):
     assert main(["run", str(loop), *OPT]) == 0
     assert main(["run", str(loop), "--scenario", "dear", "--no-save", "--option", "households=20", "-q"]) == 0
