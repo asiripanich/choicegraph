@@ -104,32 +104,29 @@ def test_mandatory_tour_frequency_reads_the_projects_counts_table():
     assert Path(spec.files["mtf_alts"]).exists()
 
 
-def test_initialize_vehicles_makes_one_row_per_car():
+def test_initialize_vehicles_makes_one_row_per_car(tmp_path):
     from types import SimpleNamespace
 
     import polars as pl
 
+    from choicegraph.core.decl import Declarations, load_package
+    from choicegraph.core.store import World
     from choicegraph.extensions.activitysim.vehicles import initialize_vehicles
 
-    calls = []
-    world = SimpleNamespace(
-        add=lambda *a: calls.append(("add", *a)),
-        link=lambda *a: calls.append(("link", *a)),
+    (tmp_path / "package.yaml").write_text(
+        "package: p\nentities:\n  households: {key: household_id, attrs: [auto_ownership]}\n"
+        "  vehicles: {key: vehicle_id, attrs: [vehicle_num, body_type], links: {household: {to: households}}}\n"
     )
+    decl = Declarations()
+    decl.add(load_package(tmp_path))
+    world = World(decl)
     hh = pl.DataFrame({"household_id": [1, 2, 3], "auto_ownership": [2, 0, 1], "weight": [1.0, 1.0, 2.0]})
-    vehicles = SimpleNamespace(attrs=["vehicle_num", "body_type"])
-    ctx = SimpleNamespace(
-        table=lambda name: hh,
-        world=world,
-        project=SimpleNamespace(declarations=SimpleNamespace(entities={"vehicles": vehicles})),
-    )
-    initialize_vehicles(ctx)
-    assert [c[0] for c in calls] == ["add", "link"]  # the rows stay
-    (_, table, df), (_, link, ids, parents) = calls
-    assert (table, link) == ("vehicles", "vehicles.household")
+    world.add("households", hh)
+    initialize_vehicles(SimpleNamespace(table=lambda name: hh, world=world))
+    df = world.snapshot().table("vehicles")
     assert df["vehicle_id"].to_list() == [11, 12, 31] and df["vehicle_num"].to_list() == [1, 2, 1]
     assert df["body_type"].null_count() == 3 and df["weight"].to_list() == [1.0, 1.0, 2.0]
-    assert parents.tolist() == [1, 1, 3] and ids.tolist() == [11, 12, 31]
+    assert df["household"].to_list() == [1, 1, 3]
 
 
 def test_joint_tour_frequency_composition_spec_compiles():

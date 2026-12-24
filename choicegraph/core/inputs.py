@@ -252,10 +252,8 @@ def load_inputs(
                 if target in listed:
                     stays |= ~pl.col(column).is_in(listed[target].implode())
                 df = df.filter(stays)
-        world.add(table, _declared(entity, df))
-        for link, column in links.items():
-            linked = df.filter(pl.col(column).is_not_null())
-            world.link(f"{table}.{link}", linked[entity.key], linked[column])
+        declared = df.select(c for c in df.columns if c in entity.columns)
+        world.add_rows(table, declared, {link: df[column] for link, column in links.items()})
         if table == HOUSEHOLDS or d.python is not None:
             kept[table] = df[entity.key]
 
@@ -282,15 +280,6 @@ def _links(world, table: str, d: InputDecl, df: pl.DataFrame, at: str) -> dict[s
 def _link_column(d: InputDecl, link: str, columns: Collection[str]) -> str:
     """The column that fills a link: the one links: names, else the link's own name, or that with _id."""
     return d.links.get(link) or (f"{link}_id" if link not in columns and f"{link}_id" in columns else link)
-
-
-def _declared(entity, df: pl.DataFrame) -> pl.DataFrame:
-    """The declared columns of the table; those the input lacks start empty (a model's choices), but for the
-    columns of random draws, which World.add makes."""
-    keep = df.select([c for c in df.columns if c in entity.columns])
-    return keep.with_columns(
-        pl.lit(None).alias(a) for a, c in entity.attrs.items() if a not in keep.columns and c.draw is None
-    )
 
 
 def input_problems(entries: dict[str, InputDecl], decl, folders: Sequence[Path], options: dict) -> list[str]:

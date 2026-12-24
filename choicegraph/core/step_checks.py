@@ -32,7 +32,14 @@ if TYPE_CHECKING:
     from .graph import SystemGraph
 
 ZONE_NS = {"orig", "dest"}
-_WRITES = {"attach": "attach", "update": "update", "add": "add", "remove": "remove", "new_keys": "add"}
+_WRITES = {
+    "attach": "attach",
+    "update": "update",
+    "add": "add",
+    "add_rows": "add",
+    "remove": "remove",
+    "new_keys": "add",
+}
 _LINKS = {"link": "link", "unlink": "unlink"}
 MODELS = "@models"  # made[MODELS]: names of the models that run before a step
 UNAVAILABLE_AT = -999.0  # a coefficient at or below this reads as ActivitySim's way to mark an alternative unavailable

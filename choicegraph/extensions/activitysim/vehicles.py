@@ -38,19 +38,13 @@ def initialize_vehicles(ctx) -> None:
     if (n > 9).any():
         raise SpecError("initialize_vehicles keys vehicles household_id * 10 + vehicle_num, so at most 9 cars")
     parent = np.repeat(hh["household_id"].to_numpy(), n)
-    num = np.concatenate([np.arange(1, k + 1) for k in n]) if n.sum() else np.array([], dtype=np.int64)
-    entity = ctx.project.declarations.entities["vehicles"]
-    df = pl.DataFrame({"vehicle_id": parent * 10 + num, "vehicle_num": num})
-    weight = np.repeat(hh["weight"].to_numpy(), n) if "weight" in hh.columns else None
-    for a in entity.attrs:  # filled later, by vehicle_type_choice
-        if a not in df.columns:
-            df = df.with_columns(pl.lit(None).alias(a))
-    if weight is not None:
-        df = df.with_columns(pl.Series("weight", weight))
-    if not df.height:
+    if not parent.size:
         return
-    ctx.world.add("vehicles", df)
-    ctx.world.link("vehicles.household", df["vehicle_id"].to_numpy(), parent)
+    num = np.concatenate([np.arange(1, k + 1) for k in n])
+    df = pl.DataFrame({"vehicle_id": parent * 10 + num, "vehicle_num": num})
+    if "weight" in hh.columns:
+        df = df.with_columns(pl.Series("weight", np.repeat(hh["weight"].to_numpy(), n)))
+    ctx.world.add_rows("vehicles", df, {"household": parent})
 
 
 def scale_operating_cost(ctx) -> None:

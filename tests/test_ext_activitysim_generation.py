@@ -105,6 +105,19 @@ def test_a_rows_key_is_its_choosers_key_and_its_place_among_the_types(tmp_path):
     assert set(digits) == {0, 1}
 
 
+def test_a_column_of_random_draws_holds_draws_on_the_new_rows(tmp_path):
+    proj = make(tmp_path)
+    entities = proj / "packages" / "travel" / "entities.yaml"
+    attrs = "tour_type, tour_category, tour_num, tour_count, tour_type_num, tour_type_count, label"
+    drawn = f"attrs: {{{attrs}, luck: {{draw: {{uniform: luck}}}}}}"
+    entities.write_text(entities.read_text().replace(f"attrs: [{attrs}]", drawn))
+    cg = choicegraph.open(proj)
+    cg.simulate()
+    tours = cg.view("tours")
+    assert tours.height and tours["label"].null_count() == tours.height  # a column with no draw waits for its step
+    assert np.array_equal(tours["luck"], cg.world.draw("luck", tours["tour_id"]))
+
+
 def test_a_chooser_with_more_rows_of_a_type_than_the_keys_hold_is_refused(tmp_path):
     root = make(tmp_path)
     (root / "packages" / "travel" / "models" / "counts.csv").write_text(COUNTS.replace("work1,1,0", "work1,50,0"))

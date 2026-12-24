@@ -172,6 +172,17 @@ def test_rows_added_again_replace_the_earlier_ones_and_their_links(world):
     assert world.snapshot().links("firms.sites").height == 0
 
 
+def test_add_rows_takes_the_links_and_leaves_what_the_rows_lack_empty(world):
+    links = {"building": pl.Series([3, None], dtype=pl.Int64)}
+    world.add_rows("firms", pl.DataFrame({"firm_id": [7, 8]}), links)
+    f = world.snapshot().table("firms").filter(pl.col("firm_id") > 2)
+    assert f.select("firm_id", "employees", "building").rows() == [(7, None, 3), (8, None, None)]
+    world.add_rows("firms", pl.DataFrame({"firm_id": [9], "employees": [4.0]}), {"building": np.array([1])})
+    assert world.snapshot().table("firms").filter(pl.col("firm_id") == 9)["building"].to_list() == [1]
+    with pytest.raises(DataError, match="columns .'staff'. are not declared"):
+        world.add_rows("firms", pl.DataFrame({"firm_id": [10], "staff": [1]}))
+
+
 def test_a_link_needs_a_row_for_its_source(world):
     with pytest.raises(DataError, match="1 keys to link in firms.building have no row"):
         world.link("firms.building", [1, 77], [1, 2])

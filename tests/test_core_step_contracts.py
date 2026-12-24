@@ -26,11 +26,14 @@ def more_tours(step):
     step.world.add("tours", step.table("tours").head(0))
 
 
+def more_rows(step):
+    step.world.add_rows("tours", step.table("tours").head(0))
+
+
 def second_tours(step):
     t = step.table("tours").unique("person", keep="first", maintain_order=True)
     keys = step.new_keys("tours", t["person"])
-    step.world.add("tours", t.select(pl.Series("tour_id", keys), "purpose", "period", "weight"))
-    step.world.link("tours.person", keys, t["person"].to_numpy())
+    step.world.add_rows("tours", t.select(pl.Series("tour_id", keys), "purpose", "period", "weight"), {"person": t["person"]})
 
 
 def relink(step):
@@ -116,6 +119,7 @@ def test_a_measure_of_another_package_is_not_written(tmp_path):
         ("sneaky_read", "[tours]", "[]", "reads 'households', which is not under reads:"),
         ("renumber", "[tours]", "[tours.purpose]", r"updates tours.period, not under writes:"),
         ("more_tours", "[tours]", "[tours.period]", "adds rows of 'tours'"),
+        ("more_rows", "[tours]", "[tours.period]", "adds rows of 'tours'"),
         ("second_tours", "[tours]", "[tours.period]", "makes keys for rows of 'tours'"),
         ("relink", "[tours]", "[tours.period]", "sets link tours.person"),
         ("peek", "[]", "[]", "reads the choice log"),
@@ -131,8 +135,9 @@ def test_lint_compares_the_code_with_the_names(tmp_path):
     problems = describe(project(tmp_path, "renumber", "[persons]", "[persons.worker]")).problems
     assert any("its code reads tours, which is not under reads:" in p for p in problems)
     assert any("its code writes columns of tours, which is not under writes:" in p for p in problems)
-    problems = describe(project(tmp_path / "b", "more_tours", "[tours]", "[tours.period]")).problems
-    assert any("its code adds rows of tours" in p for p in problems)
+    for step in ("more_tours", "more_rows"):
+        problems = describe(project(tmp_path / step, step, "[tours]", "[tours.period]")).problems
+        assert any("its code adds rows of tours" in p for p in problems)
     problems = describe(project(tmp_path / "c", "relink", "[tours]", "[]")).problems
     assert any("its code sets link tours.person" in p for p in problems)
     problems = describe(project(tmp_path / "d", "peek", "[]", "[]")).problems

@@ -15,6 +15,7 @@ it first.
 
     world.add("firms", df)
     world.link("firms.building", firm_ids, bldg_ids)       # sets the column; a move overwrites it
+    world.add_rows("firms", df, {"building": bldg_ids})    # both; the columns that df lacks start empty
     world.update("buildings", df_with_new_price)           # rows keep their place
     world.remove("persons", dead_ids)                      # also nulls and drops the links to them
     snap = world.snapshot()
@@ -29,7 +30,7 @@ import copy
 import functools
 import json
 import re
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, cast
@@ -444,6 +445,18 @@ class World:
         if df.height:
             self._max_key[name] = max(self._max_key.get(name, 0), int(df[e.key].max()))
         self._changed(f"rows:{name}", *self._touching(name))
+
+    def add_rows(self, name: str, rows: pl.DataFrame, links: Mapping[str, Any] | None = None) -> None:
+        """New entities with their links, as `add` and `link` make them. A declared column that rows does not have
+        starts empty, for a later step to fill. links: by the name of a link to one row, the key each row is linked
+        to, in the order of rows; null: no link."""
+        e = self._entity(name)
+        empty = [a for a, c in e.attrs.items() if a not in rows.columns and c.draw is None]  # add makes the draws
+        self.add(name, rows.with_columns(pl.lit(None).alias(a) for a in empty))
+        for link, targets in (links or {}).items():
+            targets = pl.Series(targets)
+            linked = targets.is_not_null()
+            self.link(f"{name}.{link}", rows[e.key].filter(linked), targets.filter(linked))
 
     def new_keys(self, name: str, n: int | None = None, *, parents=None, ordinals=None, maker: int = 0) -> np.ndarray:
         """Keys for new entities.

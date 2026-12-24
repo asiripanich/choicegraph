@@ -59,9 +59,7 @@ def participation(step, model, compiled):
     cand = candidates(step)
     if not cand.height:
         return None
-    step.world.add(TABLE, cand.select("participant_id", pl.lit(None).alias("participant_num")))
-    step.world.link(f"{TABLE}.tour", cand["participant_id"].to_numpy(), cand["tour_id"].to_numpy())
-    step.world.link(f"{TABLE}.person", cand["participant_id"].to_numpy(), cand["person_id"].to_numpy())
+    step.world.add_rows(TABLE, cand.select("participant_id"), {"tour": cand["tour_id"], "person": cand["person_id"]})
 
     yes = [str(a) for a in model.alternative_names].index(opts["participate"])
     redraw = _until_parties_fit(cand, yes, opts["max_iterations"], model.name, where, force=opts["force"])

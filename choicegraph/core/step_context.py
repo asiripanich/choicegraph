@@ -636,6 +636,10 @@ class DeclaredWorld:
         self._c.rows_of(name, "adds")
         self._w.add(name, df)
 
+    def add_rows(self, name: str, rows: pl.DataFrame, links: Mapping[str, Any] | None = None) -> None:
+        self._c.rows_of(name, "adds")  # a step that may add rows may link them (Contract.may_link)
+        self._w.add_rows(name, rows, links)
+
     def new_keys(self, name: str, n: int) -> np.ndarray:
         """The next unused keys. Keys made from parent rows come from step.new_keys."""
         self._c.rows_of(name, "makes keys for")

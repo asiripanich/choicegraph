@@ -120,15 +120,15 @@ def make_tours(step):
     persons = step.table("persons").filter(pl.col("worker"))
     keys = step.new_keys("tours", persons["person_id"])
     tours = pl.DataFrame({"tour_id": keys, "purpose": "work", "weight": persons["weight"]})
-    step.world.add("tours", tours)
-    step.world.link("tours.person", keys, persons["person_id"].to_numpy())
+    step.world.add_rows("tours", tours, {"person": persons["person_id"]})
 ```
 
 | on `step` | what it does |
 |---|---|
 | `step.table(name)` | the entity as it stands, with derived columns |
 | `step.table(name, columns)` | the same with only these columns, the key, the links and the weight; no other derived column is worked out, which saves time and memory on a large table |
-| `step.world.add / update / remove` | add rows, set columns of rows (rows keep their places), or remove rows and the links to them |
+| `step.world.add_rows(name, rows, links)` | add rows, and link each one: `links` has a key for each row (null for none), by the link's name. A declared column that `rows` lacks starts empty, for a later step to fill |
+| `step.world.update / remove` | set columns of rows (rows keep their places), or remove rows and the links to them |
 | `step.world.link / unlink` | set or clear links, named by entity and link: `tours.person` |
 | `step.new_keys(name, parents)` | keys for new rows made from parent rows, one per parent key |
 | `step.world.new_keys(name, n)` | the next unused keys, for new rows with no parent |

@@ -113,20 +113,13 @@ def generation(step, model, compiled):
         keys = step.new_keys(opts["makes"], rows["_parent"].to_numpy(), _ordinals(step, model, rows))
         new = rows.drop("_parent", "_last", "_ordinal", "_type").with_columns(pl.Series(entity.key, keys))
         at = _rows_at(step, model, choosers, rows)
-        new = new.with_columns(_last_values(step, model, opts, choosers, rows, at))
-        new = new.with_columns(
-            pl.lit(None).alias(a) for a in entity.attrs if a not in new.columns
-        )  # filled later (start, end)
-        step.world.add(opts["makes"], new)
+        new = new.with_columns(_by_type(model, opts, "last", choosers, rows, at))
         name, column = _link(opts)
-        link = step.project.declarations.link(opts["makes"], name)
-        if column is None:
-            step.world.link(link.id, keys, rows["_parent"].to_numpy().astype(np.int64))
-        else:
-            parent = _chooser_values(model, choosers, at, column)  # a Series: no NumPy copy of the whole column
-            ok = parent.is_not_null().to_numpy()
-            step.world.link(link.id, keys[ok], parent.filter(ok).cast(pl.Int64).to_numpy())
-        _set_links(step, model, opts, choosers, rows, keys, at)
+        parents = rows["_parent"] if column is None else _chooser_values(model, choosers, at, column)
+        links = {name: parents}
+        for own in _by_type(model, opts, "links", choosers, rows, at):  # may set the same link for some types
+            links[own.name] = own.fill_null(links[own.name].cast(pl.Int64)) if own.name in links else own
+        step.world.add_rows(opts["makes"], new, links)
     return result
 
 
@@ -194,37 +187,22 @@ def _chooser_values(model, choosers, at, column) -> pl.Series:
     return choosers[column].gather(at)
 
 
-def _set_links(step, model, opts, choosers, rows, keys, at) -> None:
-    """links: each new row's link takes its chooser's value of the column its type names."""
-    decl = step.project.declarations
-    types = rows["_type"]
-    for name, by_type in (opts.get("links") or {}).items():
-        link = decl.link(opts["makes"], name)
-        src, dst = [], []
-        for typ, col in by_type.items():
-            if col not in choosers.columns:
-                raise SpecError(f"{model.name}: {_unknown_source(model, 'links', name, typ, col)}")
-            m = (types == typ).to_numpy()
-            v = choosers[col].gather(at[m])  # only the rows of this type, typed: no object array
-            ok = v.is_not_null().to_numpy()
-            src.append(keys[m][ok])
-            dst.append(v.filter(ok).cast(pl.Int64).to_numpy())
-        if src and sum(len(a) for a in src):
-            step.world.link(link.id, np.concatenate(src), np.concatenate(dst))
-
-
-def _last_values(step, model, opts, choosers, rows, at) -> list[pl.Series]:
-    """last: the last new row of each type takes its chooser's value of the column its type
-    names; the other rows are left empty."""
+def _by_type(model, opts, key: str, choosers, rows, at) -> list[pl.Series]:
+    """links: and last: (`key`), a column for each name in them: each new row (last: only the last one of each type)
+    has its chooser's value of the column that its type names, and the others are empty."""
     types, last = rows["_type"], rows["_last"].to_numpy()
     out = []
-    for name, by_type in (opts.get("last") or {}).items():
+    for name, by_type in (opts.get(key) or {}).items():
         values = None
         for typ, col in by_type.items():
             if col not in choosers.columns:
-                raise SpecError(f"{model.name}: {_unknown_source(model, 'last', name, typ, col)}")
-            m = (types == typ).to_numpy() & last
-            got = choosers[col].gather(at[m])
+                raise SpecError(f"{model.name}: {_unknown_source(model, key, name, typ, col)}")
+            m = (types == typ).to_numpy()
+            if key == "last":
+                m &= last
+            got = choosers[col].gather(at[m])  # only the rows of this type, typed: no object array
+            if key == "links":
+                got = got.cast(pl.Int64)
             if values is None:
                 values = pl.repeat(None, rows.height, dtype=got.dtype, eager=True).alias(name)
             values = values.scatter(np.flatnonzero(m), got.cast(values.dtype))

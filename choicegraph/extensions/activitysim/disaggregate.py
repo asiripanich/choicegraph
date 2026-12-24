@@ -190,14 +190,10 @@ def _proto_population(ctx, sandbox, templates: dict, link, origins: np.ndarray, 
                 rows = rows.join(up, on=f"_to_{lk.name}", how="left", maintain_order="left")
         if HOUSEHOLD not in rows.columns:
             raise SpecError(f"{where}: templates: {name} has no link up to {link.source}")
-        table = rows.select(pl.col("_new").alias(e.key), *[c for c in t.columns if c in e.attrs]).with_columns(
-            pl.lit(None).alias(a) for a in e.attrs if a not in t.columns
-        )
-        sandbox.world.add(name, table)
-        if name == link.source:
-            sandbox.world.link(link.id, keys, rows[ORIGIN].to_numpy())
-        for lk in tlinks.values():
-            sandbox.world.link(lk.id, keys, rows[f"_to_{lk.name}"].to_numpy())
+        table = rows.select(pl.col("_new").alias(e.key), *[c for c in t.columns if c in e.attrs])
+        links = {link.name: rows[ORIGIN]} if name == link.source else {}
+        links |= {lk: rows[f"_to_{lk}"] for lk in tlinks}
+        sandbox.world.add_rows(name, table, links)
         owner[name] = rows.select(pl.col("_new").alias("key"), HOUSEHOLD, ORIGIN)
     return owner
 

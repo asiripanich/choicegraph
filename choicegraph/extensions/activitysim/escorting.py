@@ -138,7 +138,6 @@ def participants(ctx) -> None:
 # ---- escort bundles, pure escort tours and the school tours' times (school_escort_tours) ----
 
 STAGES = (("outbound", "school_escorting_outbound_cond"), ("inbound", "school_escorting_inbound"))
-ESCORT_TYPES = ("ride_share", "pure_escort")  # odd chauf codes ride share, even pure escort
 TDD = "tdd_alts"  # the start-end alternatives the persons' time windows are over
 
 
@@ -185,10 +184,7 @@ def tours(ctx) -> None:
             for c in ("escortees", "school_destinations", "school_starts", "school_ends", "school_tour_ids")
         ),
     )
-    ids = b["bundle_id"].to_numpy()
-    ctx.world.add("escort_bundles", rows)
-    for link, col in (("household", "household"), ("chauffeur", "chauffeur"), ("chauffeur_tour", "chauffeur_tour")):
-        ctx.world.link(f"escort_bundles.{link}", ids, b[col].to_numpy())
+    ctx.world.add_rows("escort_bundles", rows, {c: b[c] for c in ("household", "chauffeur", "chauffeur_tour")})
     _move_tours(ctx, b, tkey)
     _fill_windows(ctx, tkey)
 
@@ -304,12 +300,7 @@ def _pure_escort_tours(ctx, b: pl.DataFrame) -> pl.DataFrame:
         school_escort_direction=pl.col("direction"),
         next_pure_escort_start=pl.col("next_pure_escort_start"),
     )
-    attrs = ctx.project.declarations.entities["tours"].attrs
-    rows = rows.with_columns(pl.lit(None).alias(a) for a in attrs if a not in rows.columns)
-    ids = pe[tkey].to_numpy()
-    ctx.world.add("tours", rows)
-    ctx.world.link("tours.person", ids, pe["chauffeur"].to_numpy())
-    ctx.world.link("tours.destination", ids, pe["destination"].to_numpy())
+    ctx.world.add_rows("tours", rows, {"person": pe["chauffeur"], "destination": pe["destination"]})
     return pe
 
 
@@ -471,11 +462,8 @@ def trips(ctx) -> None:
         escort_participants=pl.col("escort_participants"),
         num_escortees=pl.col("num_escortees"),
     )
-    attrs = ctx.project.declarations.entities["trips"].attrs
-    rows = rows.with_columns(pl.lit(None).alias(a) for a in attrs if a not in rows.columns)
-    ctx.world.add("trips", rows)
-    for link in ("tour", "person", "origin", "destination", "bundle"):
-        ctx.world.link(f"trips.{link}", ids, new[link].to_numpy())
+    links = ("tour", "person", "origin", "destination", "bundle")
+    ctx.world.add_rows("trips", rows, {link: new[link] for link in links})
     _stop_frequency(ctx, tkey, new["tour"].unique())
 
 
