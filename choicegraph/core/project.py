@@ -97,7 +97,7 @@ from .options import (
 )
 from .project_decl import ProjectDecl, parse_kernels
 from .steps import ModelStep, PythonStep
-from .step_context import StepContext, _Prepare, handed, weighted
+from .step_context import StepContext, handed, weighted
 
 if TYPE_CHECKING:
     from .call import ModelCall
@@ -764,12 +764,6 @@ class Project:
             raise SpecError("\n  ".join(problems))
         return c
 
-    def _prepare(self, model: ChoiceModel, ctx: "StepContext", snap, df: pl.DataFrame | None = None) -> pl.DataFrame:
-        """The choosers (df, or the whole table) with the columns in the model's prepare: block, for this
-        run only, all at once. A model step prepares a chunk at a time instead (StepContext.run)."""
-        prep = _Prepare(self, model, ctx, snap, df, ctx.table)
-        return prep.chunk(prep.rows)
-
     def _round_setup(self, model, snap, ctx: "StepContext", held: saved_state.Held) -> tuple:
         """What a timetable `sequence:` model's rounds work on: (the owners' windows, the alternatives
         table, the (owner, member) rows of a many link, the chains' last choices).
@@ -831,18 +825,14 @@ class Project:
         first = ctx.table(chooser)
         if seq.rounds not in first.columns:
             raise SpecError(f"{model.name}: sequence reads chooser column {seq.rounds!r}, which {chooser} lacks")
-        entity = (
-            model.alternatives_from
-            if model.alternatives_table is None and model.alternatives_from in self.declarations.entities
-            else None
-        )
+        entity = model.alternatives_entity
         values = sorted(first[seq.rounds].drop_nulls().unique().to_list())
         del first
         parts = []
         for r in values:
             # the table as the rounds before left it: a round's rows are cut out of it, and only they are prepared
             rows = ctx.table(chooser).filter(pl.col(seq.rounds) == r)
-            res = ctx.run(model, compiled, rows, entity=entity)
+            res = ctx.run(model, compiled, rows)
             del rows
             if len(res.keys) == 0:
                 continue

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Collection, Iterator, Mapping, Sequence
+from collections.abc import Callable, Collection, Iterator, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -11,6 +11,7 @@ import numpy as np
 import polars as pl
 
 from ..errors import DataError, SpecError
+from ..data import DataContext
 from ..narrow import narrow_frame, widen
 from ..engine import CompiledModel, compile_model
 from ..rng import RandomStreams
@@ -130,7 +131,13 @@ class _Prepare:
 
     def context(self, choosers: pl.DataFrame):
         """The data context of one chunk of prepared choosers."""
-        return self.snap.context(self.model.choosers, choosers=choosers, table=self.table, positions=self.positions)
+        return self.snap.context(
+            self.model.choosers,
+            choosers=choosers,
+            table=self.table,
+            positions=self.positions,
+            also=self.model.alternatives_entity,
+        )
 
     def chunk(self, rows: pl.DataFrame) -> pl.DataFrame:
         """The rows, widened (integers as Int64, labels as text) and with their prepare: columns."""
@@ -211,25 +218,25 @@ class PreparedRows:
         """The same handle on the rows whose key is in `keys`."""
         return self.with_rows(self.rows.filter(pl.col(self._prep.key).is_in(pl.Series(keys).implode())))
 
-    def _prepare(self, part: pl.DataFrame, entity: str | None = None, replace: pl.DataFrame | None = None, after=None):
-        choosers = self._prep.chunk(part)
-        if after is not None:  # a model in rounds adds what the rounds before left (core.rounds)
+    def ready(
+        self,
+        rows: pl.DataFrame | None = None,
+        *,
+        replace: pl.DataFrame | None = None,
+        after: Callable[[pl.DataFrame], pl.DataFrame] | None = None,
+    ) -> tuple[pl.DataFrame, DataContext]:
+        """(the prepared choosers, the data context that holds them) of some of the rows, all of them when left out:
+        what a compiled model is bound to. replace: as in row_chunks(). after: adds columns to the prepared choosers
+        (what the rounds before left, core.rounds)."""
+        choosers = self._prep.chunk(self.rows if rows is None else rows)
+        if after is not None:
             choosers = after(choosers)
-        if replace is not None:  # the key and the columns that take the place of the prepared choosers'
+        if replace is not None:
             key = self._prep.key
             choosers = choosers.drop(*(c for c in replace.columns if c != key), strict=False).join(
                 replace, on=key, how="left", maintain_order="left"
             )
-        ctx = self._prep.context(choosers)
-        if entity is not None and entity not in ctx.tables:  # alternatives from a table like vehicle_types
-            ctx = ctx.with_table(entity, self._prep.table(entity), self.ctx.project.declarations.entities[entity].key)
-        return choosers, ctx
-
-    def for_rounds(self, entity: str | None = None):
-        """The function core.rounds.run_rounds prepares each chunk of a round with: (part of the rows, a function
-        that adds columns to its prepared choosers) -> (prepared choosers, data context). `entity` names a
-        declared table the alternatives come from (tdd_alts), added to the context."""
-        return lambda part, after=None: self._prepare(part, entity, None, after)
+        return choosers, self._prep.context(choosers)
 
     def run(
         self,
@@ -237,7 +244,6 @@ class PreparedRows:
         *,
         keep: tuple[str, ...] | list[str] = (),
         together: str | None = None,
-        entity: str | None = None,
         redraw=None,
         shadow=None,
         stream: str | None = None,
@@ -245,12 +251,12 @@ class PreparedRows:
         """StepContext.run() on these rows."""
         return run_prepared(
             compiled,
-            lambda part: self._prepare(part, entity),
+            self.ready,
             self.rows,
             streams=self.ctx.streams,
             kind=self.ctx.mode,
             keep=keep,
-            entity=entity,
+            entity=self.model.alternatives_entity,
             redraw=redraw,
             together=together,
             shadow=shadow,
@@ -266,10 +272,10 @@ class PreparedRows:
         columns that take the place of those columns in the prepared choosers, for every row (a column a kind
         has just chosen, which a prepare: formula must not overwrite)."""
         if not self.rows.height:  # one empty chunk, so a kind can bind its model to no rows
-            yield self._prepare(self.rows, None, replace)
+            yield self.ready(replace=replace)
             return
         for part in row_chunks(self.rows, bytes_per_row, together=together):
-            yield self._prepare(part, None, replace)
+            yield self.ready(part, replace=replace)
 
     def model_chunks(
         self,
@@ -281,7 +287,7 @@ class PreparedRows:
         **bind,
     ) -> Iterator:
         """StepContext.model_chunks() on these rows."""
-        return model_chunks(compiled, self._prepare, self.rows, together=together, keep=keep, variants=variants, **bind)
+        return model_chunks(compiled, self.ready, self.rows, together=together, keep=keep, variants=variants, **bind)
 
     def columns(self, names: Sequence[str]) -> pl.DataFrame:
         """The key and the named columns of the rows with their prepare: columns (the ones named, or
@@ -446,7 +452,8 @@ class StepContext:
         """Run the model on its choosers, one chunk at a time: ``prepare(model, rows, table=table).run(
         compiled, **options)``. `keep` names chooser columns (prepare: columns too) to hand back in
         `result.kept` with the key, for the rows chosen for. `together` names a column of `rows` whose runs
-        of equal values stay in one chunk. `entity`, `redraw`, `shadow` and `stream` are run_prepared's."""
+        of equal values stay in one chunk. `redraw`, `shadow` and `stream` are run_prepared's. A choice among the
+        rows of a table is given as their keys (`result.alternatives` names it), so a step can move each chooser."""
         return self.prepare(model, rows, table=table).run(compiled, **options)
 
     def model_chunks(

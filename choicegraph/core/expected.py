@@ -80,7 +80,7 @@ class _Held:
 def solve(ctx, model, compiled, how: Solve, prepared=None) -> ChoiceResult:
     """The zone model run with shadow prices found by the expected method (see the module's docstring).
     `prepared`: the step's rows, when the caller has made them ready already."""
-    name, zones = model.name, model.alternatives_from
+    name = model.name
     if model.shadow_pricing is None:
         raise SpecError(f"{name}: the spec has no shadow_pricing: block (supply:, segment:)")
     if model.nests:
@@ -130,7 +130,7 @@ def solve(ctx, model, compiled, how: Solve, prepared=None) -> ChoiceResult:
         )
     # each segment has its group's prices; in_sample: the sample the prices were found on
     prices = ShadowPrices(zone_ids, targets.segments, prices.values[group], in_sample=False)
-    final = prepared.run(compiled, entity=zones, shadow=prices)
+    final = prepared.run(compiled, shadow=prices)
     modelled = targets.chosen(final)
     aim = S if ceiling else scaled(S, modelled)
     return dataclasses.replace(final, shadow=targets.table(prices.values, aim, modelled, rounds, converged))

@@ -1190,6 +1190,7 @@ class Snapshot:
         alt_table: pl.DataFrame | None = None,
         table=None,
         positions: dict | None = None,
+        also: str | None = None,
     ) -> DataContext:
         """A DataContext for the engine, with namespaces from the declared links.
 
@@ -1198,14 +1199,14 @@ class Snapshot:
         seen through links too (person.household.cars).
 
         `positions`: a dict the context keeps the row positions of its tables' keys in; contexts that
-        share one (the chunks of a step) work out the positions in a related table once."""
+        share one (the chunks of a step) work out the positions in a related table once.
+
+        `also`: a table that no link reaches, whose rows a model's alternatives are (vehicle_types)."""
         table = table or self.table
         decl = self.world.decl
         rel = self.relations(chooser)
-        names = {chooser, *(t for t, _ in rel.values())}
         zones = alternatives or self.world.zones
-        if zones in decl.entities:
-            names.add(zones)
+        names = {chooser, *(t for t, _ in rel.values()), *(t for t in (zones, also) if t in decl.entities)}
         tables = {n: table(n) for n in names}
         if choosers is not None:
             tables[chooser] = choosers

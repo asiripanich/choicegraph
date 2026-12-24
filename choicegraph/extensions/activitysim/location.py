@@ -194,26 +194,20 @@ def _logsum_at(step, compiled, prepared, final: ChoiceResult, name: str) -> np.n
 
 def _simulate(step, model, compiled, prepared, solve: Solve | dict | None, where) -> ChoiceResult:
     """solve: how the spec's shadow prices are found (_solve_options); None for a run without them."""
-    zones = model.alternatives_from
     if solve is None:
-        return _choose(compiled, prepared, zones)
+        return prepared.run(compiled)
     if isinstance(solve, Solve):
         return expected.solve(step, model, compiled, solve, prepared)
     if solve["method"] == "simulation" and step.mode != "micro":
         raise SpecError(f"{where}: the simulation method chooses again for some choosers, so it runs in micro mode")
-    return _ShadowPricing(step, compiled, prepared, zones, solve).run()
-
-
-def _choose(compiled, prepared, zones, *, shadow=None, stream=None) -> ChoiceResult:
-    """The model on the prepared rows, as a plain destination step runs it."""
-    return prepared.run(compiled, entity=zones, shadow=shadow, stream=stream)
+    return _ShadowPricing(step, compiled, prepared, solve).run()
 
 
 class _ShadowPricing:
     """ActivitySim's ways of finding the prices: how each one moves them, and when the fit is good enough."""
 
-    def __init__(self, step, compiled, prepared, zones, sp):
-        self.step, self.compiled, self.prepared, self.zones, self.sp = step, compiled, prepared, zones, sp
+    def __init__(self, step, compiled, prepared, sp):
+        self.step, self.compiled, self.prepared, self.sp = step, compiled, prepared, sp
         self.method, name = sp["method"], compiled.spec.name
         self.targets = ShadowTargets(step, name, self.method)
         for choosers, data in prepared.row_chunks(1024):
@@ -237,23 +231,18 @@ class _ShadowPricing:
     # ---- the loop --------------------------------------------------------
     def run(self) -> ChoiceResult:
         name = self.compiled.spec.name
-        final = _choose(self.compiled, self.prepared, self.zones, shadow=self._prices())
+        final = self.prepared.run(self.compiled, shadow=self._prices())
         modelled = self.targets.chosen(final)
         for i in range(2, self.iterations + 1):
             if self._converged(modelled, i - 1):
                 break
             again = self._update(final, modelled, i)
             if again is None:  # everyone chooses again, on the same draws
-                final = _choose(self.compiled, self.prepared, self.zones, shadow=self._prices())
+                final = self.prepared.run(self.compiled, shadow=self._prices())
             elif self.step.project._team.sum("shadow: choosers to move", len(again)):
                 if again:  # this worker's share of them
-                    res = _choose(
-                        self.compiled,
-                        self.prepared.only(again),
-                        self.zones,
-                        shadow=self._prices(),
-                        stream=f"{name}_{i}",
-                    )
+                    moving = self.prepared.only(again)
+                    res = moving.run(self.compiled, shadow=self._prices(), stream=f"{name}_{i}")
                     final = merge_results(final, res)
             else:  # the simulation method has no one left to move
                 break

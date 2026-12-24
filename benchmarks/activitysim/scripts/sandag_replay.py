@@ -326,15 +326,12 @@ class Replay:
         pkg = self.packages["activitysim"]
         step = next(s for s in pkg.steps if s.label == label)
         model, compiled = self.cg._compiled(step)
-        ctx, snap = StepContext(self.cg, pkg, step, "micro"), self.cg.world.snapshot()
-        choosers = self.cg._prepare(model, ctx, snap)
+        ctx = StepContext(self.cg, pkg, step, "micro")
+        choosers, data = ctx.prepare(model, table=ctx.table).ready()
         if draws is not None:
             ids = choosers[self.cg.declarations.entities[model.choosers].key].to_numpy()
             choosers = choosers.with_columns(pl.Series(name, v) for name, v in draws(ids).items())
-        data = snap.context(model.choosers, choosers=choosers, table=ctx.table)
-        if model.alternatives_from and model.alternatives_from not in data.tables:
-            e = self.cg.declarations.entities[model.alternatives_from]
-            data = data.with_table(e.name, ctx.table(e.name), e.key)
+            data = data.with_table(model.choosers, choosers)
         if picks is not None or only is not None:
             choosers = choosers.filter(pl.Series(compiled.keeps(data, choosers)))
         if only is not None:
@@ -683,7 +680,7 @@ def schedule(step_name: str, skips: dict[str, int]):
             prep = ctx.prepare(spec, choosers)
             cg.streams = ActivitySimStreams("tours", step_name, skip)
             try:
-                result = cg._run_rounds(spec, compiled, snap, prep.for_rounds(spec.alternatives_from), prep.rows, ctx)
+                result = cg._run_rounds(spec, compiled, snap, prep.ready, prep.rows, ctx)
             finally:
                 cg.streams = streams
             times = ctx.table("tdd_alts")[result.options].select(our_start="start", our_end="end")

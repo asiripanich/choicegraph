@@ -178,19 +178,14 @@ class ModelCall:
         with self._skims_as_read():
             if self.entity is not None:
                 return self._entity_inputs(ctx, snap, logged)
-            # rounds prepare their rows a round (and a chunk) at a time (core.replay), so none are made here
-            rows = ctx.table(model.choosers) if self._replayed else p._prepare(model, ctx, snap)
+            if self._replayed:  # rounds prepare their rows a round (and a chunk) at a time (core.replay)
+                rows = ctx.table(model.choosers)
+                data = snap.context(model.choosers, choosers=rows, table=ctx.table, also=model.alternatives_entity)
+            else:
+                rows, data = ctx.prepare(model, table=ctx.table).ready()
             if logged is not None:  # a finished run: the rows that chose, not the ones made since
                 rows = rows.join(logged, on=self._key, how="semi", maintain_order="left")
-            data = snap.context(model.choosers, choosers=rows, table=ctx.table)
-            alts = model.alternatives_from
-            if (
-                alts
-                and model.alternatives_table is None
-                and alts in p.declarations.entities
-                and alts not in data.tables
-            ):
-                data = data.with_table(alts, ctx.table(alts), p.declarations.entities[alts].key)  # as a run adds it
+                data = data.with_table(model.choosers, rows)
             if self._replayed:  # the rounds bind each group themselves, with the windows they have then
                 return data, rows, None
             problems = data.check(rows, model.requires(), set(self.compiled.submodels))

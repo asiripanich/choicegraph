@@ -318,6 +318,12 @@ class ChoiceModel:
     def alternative_names(self) -> tuple[str, ...]:
         return tuple(a.name for a in self.alternatives)
 
+    @property
+    def alternatives_entity(self) -> str | None:
+        """The project's table whose rows are the alternatives (alternatives_from: zones); None when they are named or
+        the spec makes its own table (grid:)."""
+        return self.alternatives_from if self.alternatives_table is None else None
+
     def effective_keys(self) -> list[str]:
         return sorted(self.effective)
 

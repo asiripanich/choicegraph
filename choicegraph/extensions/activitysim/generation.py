@@ -86,18 +86,17 @@ _COLUMNS = {"type", "num", "count", "type_num", "type_count"}
 def generation(step, model, compiled):
     opts = step.options
     entities = step.project.declarations.entities
-    entity = model.alternatives_from if model.alternatives_from in entities else None
     # the columns of the choosers the new rows copy or count from: all that is kept of them after the run
     prepared = step.prepare(model)
     key = entities[model.choosers].key
     known = {*prepared.rows.columns, *(model.prepare.columns if model.prepare else ())}
     wanted = dict.fromkeys(c for c in _chooser_columns(opts) if c in known and c != key)
-    result = prepared.run(compiled, keep=list(wanted), entity=entity)
+    result = prepared.run(compiled, keep=list(wanted))
     choosers = result.kept if result.kept is not None else pl.DataFrame({key: result.keys})  # aligned to result.keys
-    if entity is None:
+    if (table := result.alternatives) is None:
         labels, chosen = result.labels, result.options
     else:  # the choice is logged as the alternatives table's key
-        keys = np.sort(step.table(entity)[entities[entity].key].to_numpy())
+        keys = np.sort(step.table(table)[entities[table].key].to_numpy())
         labels, chosen = [str(k) for k in keys], np.searchsorted(keys, result.options)
     if "slots" in opts:
         rows = make_slot_rows(result, _slots(step, model, opts, labels, chosen), opts)

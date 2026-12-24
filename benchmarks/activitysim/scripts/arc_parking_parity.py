@@ -100,9 +100,8 @@ pdecl = p.declarations.packages["trips"]
 step = pdecl.steps[0]
 model, compiled = p._compiled(step)
 ctx = StepContext(p, pdecl, step, "micro")
-snap = p.world.snapshot()
-choosers = p._prepare(model, ctx, snap)
-bound = compiled.bind(snap.context(model.choosers, choosers=choosers, table=ctx.table), choosers)
+choosers, data = ctx.prepare(model, table=ctx.table).ready()
+bound = compiled.bind(data, choosers)
 mine = pl.DataFrame({"trip_id": bound.ids.astype(np.int64)}).with_columns(
     pl.Series(str(z), bound.probabilities()[:, j]) for j, z in enumerate(bound.alt_ids)
 )

@@ -139,7 +139,6 @@ def choose(step, model, compiled, p: Plan, rows: pl.DataFrame, changed: frozense
             compiled,
             mine,
             table=lambda name, mine=mine: others(name) if name != p.chooser else mine,
-            entity=p.entity,
         )
         if len(res.keys) == 0:
             continue

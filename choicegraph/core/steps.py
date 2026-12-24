@@ -454,15 +454,10 @@ class ModelStep(StepDecl):
         chooser = model.choosers
         if chooser not in project.declarations.entities:
             raise SpecError(f"{model.name}: chooser {chooser!r} is not a declared entity")
-        entity = (
-            model.alternatives_from
-            if model.alternatives_table is None and model.alternatives_from in project.declarations.entities
-            else None
-        )
         if model.sequence is not None:
             prep = ctx.prepare(model)
-            return project._run_rounds(model, compiled, snap, prep.for_rounds(entity), prep.rows, ctx)
-        return ctx.run(model, compiled, entity=entity)
+            return project._run_rounds(model, compiled, snap, prep.ready, prep.rows, ctx)
+        return ctx.run(model, compiled)
 
     def _keep(self, ctx: StepContext, result: ChoiceResult) -> None:
         """Log what was chosen, then as:, link: and then:."""

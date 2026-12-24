@@ -163,8 +163,8 @@ def run_rounds(
     """Choose round by round, filling `tt` and the `<carry>_previous` columns as it goes.
 
     rows: the chooser rows as the table has them, without the model's prepare: columns. A round takes its
-    rows, and each chunk of them is given its `<carry>_previous` columns and its prepare: columns (prepare(rows)
-    -> (prepared choosers, data context), core.choice.run_prepared's), so nothing the size of the whole table
+    rows, and each chunk of them is given its `<carry>_previous` columns and its prepare: columns (prepare(rows, after=...)
+    -> (prepared choosers, data context), PreparedRows.ready), so nothing the size of the whole table
     is prepared; the windows a chunk reads are set on its own context.
     members: (owner, member) rows when the timetable link goes to many rows: each round
     reads the union of the members' windows and the choice fills every member's.
@@ -197,7 +197,7 @@ def run_rounds(
             return choosers.with_columns(**{f"{c}_previous": pl.Series(v[prev]) for c, v in carry.items()})
 
         def round_chunk(part: pl.DataFrame):
-            choosers, ctx = prepare(part, add_carry)
+            choosers, ctx = prepare(part, after=add_carry)
             if members is not None:  # the union of the participants' windows
                 ids = choosers[id_col]
                 m = members.filter(pl.col("owner").is_in(ids.implode()))

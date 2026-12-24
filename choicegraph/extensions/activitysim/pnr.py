@@ -218,7 +218,6 @@ class _Capacity:
             self.lot_compiled,
             tours,
             table=lambda e: zones if e == self.zones else step.table(e),
-            entity=self.zones,
             stream=name,
         )
         step.record(res, name)
