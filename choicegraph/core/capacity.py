@@ -21,7 +21,7 @@ supply by sampling noise.
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 
 import numpy as np
 import polars as pl
@@ -33,10 +33,10 @@ MODES = ("match", "ceiling")
 METHODS = ("expected",)  # the methods the core solves with; extensions add their own
 
 
-def check_balance(value, where: str, allowed: tuple[str, ...] = MODES) -> str:
-    """The spec's shadow_pricing.balance, with a pointer to the new name for an old one."""
-    if value not in allowed:
-        raise SpecError(f"{where}.balance must be one of {allowed}, got {value!r}")
+def check_balance(value, where: str) -> str:
+    """The spec's shadow_pricing.balance."""
+    if value not in MODES:
+        raise SpecError(f"{where}.balance must be one of {MODES}, got {value!r}")
     return str(value)
 
 
@@ -53,7 +53,7 @@ class EntityShadowPrice:
         where = f"{where}.shadow_pricing"
         if not isinstance(raw, dict) or "supply" not in raw:
             raise SpecError(f"{where}: needs at least 'supply'")
-        unknown = set(raw) - {"supply", "demand", "balance"}
+        unknown = set(raw) - {f.name for f in fields(cls)}
         if unknown:
             raise SpecError(f"{where}: unknown keys {sorted(unknown)}")
         out = cls(**{k: raw[k] for k in raw})
@@ -78,7 +78,7 @@ class Solve:
             return cls()
         if not isinstance(raw, dict):
             raise SpecError(f"{where} must be a mapping, e.g. {{method: expected, max_iterations: 200}}")
-        unknown = set(raw) - {"method", "max_iterations", "damping", "tolerance"}
+        unknown = set(raw) - {f.name for f in fields(cls)}
         if unknown:
             raise SpecError(f"{where}: the core's method does not take {sorted(unknown)}")
         out = cls(**raw)

@@ -22,7 +22,8 @@ from pathlib import Path
 
 from ._near import near
 from ._yaml import SOLVE_KEYS, read_yaml, split_step
-from .spec import LEG_KEYS, SpecError
+from .core.capacity import MODES
+from .spec import ALT_LEGS, LEG_KEYS, SAMPLE_METHODS, SEQUENCE_KEYS, SpecError
 
 NO_FORM = "is not one of the forms this key takes"
 DRAFT = "http://json-schema.org/draft-07/schema#"
@@ -409,6 +410,7 @@ _UTILITY = {
     "minItems": 1,
     "description": "a list with one term per item",
 }
+_BALANCE = {"enum": list(MODES)}
 CHOICE_SPEC = obj(
     {
         "model": described(STR, "the model's name"),
@@ -440,7 +442,7 @@ CHOICE_SPEC = obj(
         },
         "skim_sets": {
             "type": "object",
-            "additionalProperties": {"anyOf": [STR, obj({"od": STR, "do": STR, "od_back": STR, "do_out": STR})]},
+            "additionalProperties": {"anyOf": [STR, obj({leg: STR for leg in ALT_LEGS})]},
             "description": "the skim prefix od[alt], do[alt], od_back[alt] and do_out[alt] read, by alternative or for x in set",
         },
         "utilities": {
@@ -471,28 +473,18 @@ CHOICE_SPEC = obj(
         ),
         "logsum_inputs": {"type": "object", "additionalProperties": {"type": ["object", "null"]}},
         "logsums": {"type": "object", "additionalProperties": STR},
-        "sequence": obj(
-            {
-                "rounds": {},
-                "timetable": {},
-                "previous_by": {},
-                "carry": {},
-                "keep": {},
-                "inside": {},
-            },
-            ("rounds",),
-        ),
+        "sequence": obj({k: {} for k in SEQUENCE_KEYS}, ("rounds",)),
         "sample": obj(
             {
                 "size": INT,
                 "spec": STR,
                 "cap_at_available": BOOL,
                 "correction": BOOL,
-                "method": {"enum": ["replacement", "poisson"]},
+                "method": {"enum": list(SAMPLE_METHODS)},
             },
             ("size", "spec"),
         ),
-        "shadow_pricing": obj({"supply": STR, "segment": STR, "balance": {"enum": ["match", "ceiling"]}}, ("supply",)),
+        "shadow_pricing": obj({"supply": STR, "segment": STR, "balance": _BALANCE}, ("supply",)),
         "prepare": obj({"derived": EXPRS, "python": NAMES, "adds": NAMES}),
         "probabilities": obj(
             {"table": STR, "match": NAMES, "between": {"type": "object", "additionalProperties": {"type": "array"}}},
@@ -511,7 +503,7 @@ ENTITY_SPEC = obj(
         "utility": _UTILITY,
         "available": EXPR,
         "shadow_pricing": obj(
-            {"supply": STR, "demand": STR, "balance": {"enum": ["match", "ceiling"]}},
+            {"supply": STR, "demand": STR, "balance": _BALANCE},
             ("supply",),
         ),
         "coefficients": STR,

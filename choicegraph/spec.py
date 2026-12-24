@@ -385,6 +385,13 @@ class Sample:
 
 
 SAMPLE_METHODS = ("replacement", "poisson")
+# the keys each block of a spec takes; schema.py gives editors and lint the same ones
+GRID_KEYS = ("grid", "columns")
+PREPARE_KEYS = ("derived", "python", "adds")
+PROBABILITY_KEYS = ("table", "match", "between")
+SAMPLE_KEYS = ("size", "spec", "cap_at_available", "correction", "method")
+SEQUENCE_KEYS = ("rounds", "timetable", "previous_by", "carry", "keep", "inside")
+SHADOW_KEYS = ("supply", "segment", "balance")
 
 
 @dataclass(frozen=True)
@@ -797,7 +804,7 @@ def _parse_probabilities(raw: dict, find: Callable[[str], Path]) -> tuple[dict, 
     if clash:
         raise SpecError(f"{where}: the model draws from its table, so it takes no {clash}")
     body = raw["probabilities"]
-    if not isinstance(body, dict) or not {"table", "match"} <= set(body) or set(body) - {"table", "match", "between"}:
+    if not isinstance(body, dict) or not {"table", "match"} <= set(body) or set(body) - set(PROBABILITY_KEYS):
         raise SpecError(
             f"{where}: expected table:, match: and optionally between:, e.g. "
             f"{{table: probs.csv, match: [purpose], between: {{start: [start_from, start_to]}}}}"
@@ -942,12 +949,12 @@ def _parse_shadow_price(raw, where: str, locals_, used: set[str], keys: dict[str
         raise SpecError(
             f"{where}.shadow_pricing: needs a mapping with 'supply' (and optionally 'segment' and 'balance')"
         )
-    unknown = set(raw) - {"supply", "segment", "balance"}
+    unknown = set(raw) - set(SHADOW_KEYS)
     if unknown:
         raise SpecError(f"{where}.shadow_pricing: unknown keys {sorted(unknown)}")
     from .core.capacity import check_balance
 
-    balance = check_balance(raw.get("balance", "match"), f"{where}.shadow_pricing", ("match", "ceiling"))
+    balance = check_balance(raw.get("balance", "match"), f"{where}.shadow_pricing")
     tree = _parse_expr(raw["supply"], f"{where}.shadow_pricing.supply", locals_, None, used, keys=keys)
     if not any(r.ns == "dest" for r in _refs(tree)):
         raise SpecError(f"{where}.shadow_pricing.supply must read the zone's columns (dest.<name>), e.g. dest.jobs")
@@ -1484,13 +1491,7 @@ def _terms(tree: ast.AST | None, effective: dict, alt: str | None) -> tuple[Term
 def _parse_sample(raw, where: str) -> Sample | None:
     if raw is None:
         return None
-    if not isinstance(raw, dict) or not {"size", "spec"} <= set(raw) <= {
-        "size",
-        "spec",
-        "cap_at_available",
-        "correction",
-        "method",
-    }:
+    if not isinstance(raw, dict) or not {"size", "spec"} <= set(raw) <= set(SAMPLE_KEYS):
         raise SpecError(f"{where}: expected size: and spec:, e.g. sample: {{size: 30, spec: x_sample.yaml}}")
     size, spec = raw["size"], str(raw["spec"])
     if isinstance(size, bool) or not isinstance(size, int) or size < 1:
@@ -1527,7 +1528,7 @@ def _parse_prepare(raw, where: str) -> Prepare | None:
         return None
     if not isinstance(raw, dict):
         raise SpecError(f"{where}: expected derived:, python: and adds:")
-    unknown = set(raw) - {"derived", "python", "adds"}
+    unknown = set(raw) - set(PREPARE_KEYS)
     if unknown:
         raise SpecError(f"{where}: unknown keys {sorted(unknown)}; use derived:, python: and adds:")
     from .core import expr as cexpr  # here to avoid an import cycle
@@ -1552,11 +1553,9 @@ def _parse_sequence(raw, alt_from, alt_table, where: str) -> Sequence | None:
         return None
     if not isinstance(raw, dict):
         raise SpecError(f"{where}: write a mapping, e.g. {{rounds: tour_num, timetable: person, carry: [start, end]}}")
-    unknown = set(raw) - {"rounds", "timetable", "previous_by", "carry", "keep", "inside"}
+    unknown = set(raw) - set(SEQUENCE_KEYS)
     if unknown:
-        raise SpecError(
-            f"{where}: unknown keys {sorted(unknown)}; use rounds, timetable, previous_by, carry, keep, inside"
-        )
+        raise SpecError(f"{where}: unknown keys {sorted(unknown)}; use {', '.join(SEQUENCE_KEYS)}")
     for key in ("rounds", "timetable"):
         if (key == "rounds" or key in raw) and (not isinstance(raw.get(key), str) or not raw[key].isidentifier()):
             raise SpecError(f"{where}.{key}: name one chooser column")
@@ -1610,7 +1609,7 @@ def build_grid(raw: dict, id_name: str, where: str):
     import polars as pl
     from .core import expr as cexpr
 
-    unknown = set(raw) - {"grid", "columns"}
+    unknown = set(raw) - set(GRID_KEYS)
     if unknown:
         raise SpecError(f"{where}: unknown keys {sorted(unknown)}; use grid: and columns:")
     grid = raw.get("grid")

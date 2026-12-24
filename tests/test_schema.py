@@ -2,6 +2,7 @@
 
 import json
 import shutil
+from dataclasses import fields
 from importlib.resources import files
 from pathlib import Path
 
@@ -9,11 +10,20 @@ import pytest
 from citydata import CITY, copy_city
 import yaml
 
-from choicegraph._yaml import read_yaml
+from choicegraph._yaml import SOLVE_KEYS, read_yaml
 from choicegraph.cli import main as cli
+from choicegraph.core.capacity import EntityShadowPrice, Solve
 from choicegraph.core.graph import describe
-from choicegraph.schema import GLOBS, KINDS, NOT_MODELS, check, problems, schema
-from choicegraph.spec import SpecError, with_named_specs
+from choicegraph.schema import CHOICE_SPEC, ENTITY_SPEC, GLOBS, KINDS, NOT_MODELS, check, problems, schema
+from choicegraph.spec import (
+    GRID_KEYS,
+    PREPARE_KEYS,
+    PROBABILITY_KEYS,
+    SAMPLE_KEYS,
+    SHADOW_KEYS,
+    SpecError,
+    with_named_specs,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 NAMED = {
@@ -96,6 +106,21 @@ def test_each_schema_is_a_draft_7_schema_with_a_title():
 def test_problems_name_the_key_and_what_is_wrong(data, kind, expected):
     found = problems(data, kind)
     assert any(expected in p for p in found), found
+
+
+def test_the_schema_names_the_keys_the_loaders_take():
+    choice, entity = CHOICE_SPEC["properties"], ENTITY_SPEC["properties"]
+    grid = choice["alternatives_from"]["anyOf"][1]
+    for block, keys in (
+        (grid, GRID_KEYS),
+        (choice["prepare"], PREPARE_KEYS),
+        (choice["probabilities"], PROBABILITY_KEYS),
+        (choice["sample"], SAMPLE_KEYS),
+        (choice["shadow_pricing"], SHADOW_KEYS),
+        (entity["shadow_pricing"], [f.name for f in fields(EntityShadowPrice)]),
+    ):
+        assert list(block["properties"]) == list(keys)
+    assert {f.name for f in fields(Solve)} <= set(SOLVE_KEYS)
 
 
 def test_every_form_of_step_takes_a_stage():
