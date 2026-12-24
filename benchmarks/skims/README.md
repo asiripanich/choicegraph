@@ -61,7 +61,7 @@ Mode shares are identical to 4 decimals.
 
 - **Disk space:** the store is 6.0 GB against 4.9 GB of OMX here (+22%). Real double-precision OMX compresses worse, so the gap may close. At 300 matrices that's about 30 GB per scenario on local disk.
 - **Network drive:** I couldn't measure a real SMB share. This container's shared folder is a remote mount with a local cache, so its reads came back at local speed and say nothing about a real network drive. On a share, a memory map turns every cold lookup into a small network read, which is exactly what latency punishes. Hence: sync once to local disk per machine (one sequential copy, then every process uses the local copy), or run `store.prefetch()` to read the needed matrices sequentially first. At an assumed 1 Gbit/s, moving 6 GB takes about 50 s, against about 40 s plus 51 s to decompress for the 4.9 GB OMX. Copying the store to local disk is the decided route; time one real copy from a network drive to confirm it.
-- **Read-ahead:** turning it off (`access="random"`) sounded right for scattered OD lookups but measured 10 times slower (59 s vs 6 s for 1M tours cold), so the store leaves it on.
+- **Read-ahead:** turning it off (`madvise`'s random access) sounded right for scattered OD lookups but measured 10 times slower (59 s vs 6 s for 1M tours cold), so the store leaves it on.
 - **Tooling that still needs OMX:** `export_omx()` writes a standard chunked, gzip OMX from the store, with the original matrix names and zone mapping. Emme, Cube, TransCAD, ActivitySim and OMX viewers keep working off OMX. Each `.npy` also opens on its own in NumPy, R (`RcppCNPy`) and others.
 - **Why not Feather or Parquet:** a wide table (one column per matrix, 25M rows) works but adds nothing over `.npy`, and rewriting one matrix means rewriting the file. Parquet can't be memory-mapped. ActivitySim 1.6 can read Parquet skims, which helps exchange only.
 - **Why not HDF5 contiguous:** nearly as fast as `.npy`, but it fails the OMX validator anyway, so it loses OMX's main benefit and keeps the HDF5 dependency.
@@ -75,7 +75,6 @@ from choicegraph import convert_omx, SkimStore, export_omx
 
 convert_omx(["highway.omx", "transit.omx"], "skims/2026_base")  # one-off; names split on "__" into (name, period)
 skims = SkimStore.open("skims/2026_base", local_copy="/local/skims")  # sync from a share, then open lazily
-skims.memory_plan(names={"CAR_TIME", "PT_IVT"})  # bytes a run will touch
 skims.prefetch(periods={"AM"})  # optional sequential warm-up
 ctx = DataContext(..., skims=skims)  # drop-in for any Skims
 export_omx(skims, "for_emme.omx")  # back to standard OMX

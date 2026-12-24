@@ -116,9 +116,7 @@ def test_a_converted_store_reads_like_the_float_store_and_is_smaller(tmp_path):
         assert np.array_equal(
             coded.block(name, "AM", [1, 5], [2, 7, 9]), plain_store.block(name, "AM", [1, 5], [2, 7, 9])
         )
-    assert coded.memory_plan()["bytes"] < 0.6 * plain_store.memory_plan()["bytes"]
-    assert coded.memory_plan(["A"])["bytes"] == 300 * 300 + 4 * 40  # codes and the table of values
-    assert plain_store.memory_plan(["A"])["bytes"] == 300 * 300 * 4
+    assert coded.manifest["data"]["bytes"] < 0.7 * plain_store.manifest["data"]["bytes"]
     assert coded.prefetch() >= 0  # reads every file
     copy = sync_store(tmp_path / "coded", tmp_path / "copy")  # a copy keeps the tables of values
     assert np.array_equal(_bits(SkimStore(copy).matrix("A", "AM")[:]), _bits(mats["A__AM"]))

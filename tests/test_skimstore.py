@@ -232,20 +232,19 @@ def test_one_of_several_that_want_a_store_makes_it_and_the_others_wait(omx, tmp_
     assert np.allclose(SkimStore(tmp_path / "store").matrix("DIST", "AM"), mats["DIST"])
 
 
-def test_memory_plan_and_prefetch(omx, tmp_path):
+def test_prefetch_reads_the_skims_asked_for(omx, tmp_path):
     path, *_ = omx
     s = SkimStore(convert_omx(path, tmp_path / "store", codes="off"))
-    plan = s.memory_plan(names={"CAR_TIME", "DIST"}, periods={"AM"})
-    assert plan["matrices"] == 2 and plan["bytes"] == 2 * 36 * 4
+    assert s.keys_for({"CAR_TIME", "DIST"}, {"AM"}) == [("CAR_TIME", "AM"), ("DIST", "ALL")]
     assert s.prefetch(names={"CAR_TIME"}) >= 0
     with pytest.raises(DataError, match="not in store"):
-        s.memory_plan(names={"NOPE"})
+        s.prefetch(names={"NOPE"})
 
 
 def test_store_and_in_memory_skims_give_the_same_engine_results(tmp_path):
     ctx = build_context(n_tours=300)
-    zones = ctx.skims.zone_ids
-    with SkimStoreWriter(tmp_path / "store", zones, dtype="float64") as w:
+    ctx.skims = Skims(ctx.skims.zone_ids, {k: m.astype(np.float32) for k, m in ctx.skims._m.items()})
+    with SkimStoreWriter(tmp_path / "store", ctx.skims.zone_ids) as w:
         for (n, p), m in ctx.skims._m.items():
             w.add(n, p, m)
     store = SkimStore.open(tmp_path / "store")
@@ -259,7 +258,7 @@ def test_store_and_in_memory_skims_give_the_same_engine_results(tmp_path):
 
 def test_float32_store_changes_probabilities_negligibly(tmp_path):
     ctx = build_context(n_tours=300)
-    with SkimStoreWriter(tmp_path / "store", ctx.skims.zone_ids) as w:  # float32 default
+    with SkimStoreWriter(tmp_path / "store", ctx.skims.zone_ids) as w:
         for (n, p), m in ctx.skims._m.items():
             w.add(n, p, m)
     ctx2 = DataContext(ctx.tables, ctx.ids, ctx.relations, SkimStore(tmp_path / "store"), ctx.zones)
@@ -448,7 +447,7 @@ def test_every_matrix_starts_on_a_boundary_and_regions_do_not_overlap(tmp_path):
     assert all(a_end <= b_start for (_, a_end), (b_start, _) in zip(spans, spans[1:])) and spans[-1][1] <= data["bytes"]
     for (n, p), want in mats.items():  # every cell, bit for bit, coded or not
         assert np.array_equal(np.asarray(store.matrix(n, p)).view(np.uint32), want.view(np.uint32))
-    assert store.memory_plan()["matrices"] == len(mats)
+    assert len(store.manifest["matrices"]) == len(mats)
 
 
 def test_a_view_of_the_pack_has_the_type_a_memory_mapped_file_had(tmp_path):
