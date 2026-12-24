@@ -296,16 +296,21 @@ STAGE = described(
 _STEP_COMMON = {
     "stage": STAGE,
     "description": STR,
-    "as": AS,
-    "link": STR,
-    "then": STR,
     "with": described(ANY_MAP, "the kind's options"),
-    "choosers": STR,
     "reads": NAMES,
     "writes": NAMES,
 }
 MODEL_STEP = obj(
-    {"model": described(STR, "the spec file"), "kind": STR, "chunk_mb": CHUNK_MB, **_STEP_COMMON}, ("model",)
+    {
+        "model": described(STR, "the spec file"),
+        "kind": STR,
+        "chunk_mb": CHUNK_MB,
+        "as": AS,
+        "link": STR,
+        "then": STR,
+        **_STEP_COMMON,
+    },
+    ("model",),
 )
 PYTHON_STEP = obj(
     {"python": described(STR, "module.function in the package folder"), "skims": NAMES, **_STEP_COMMON},

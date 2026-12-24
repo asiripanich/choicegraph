@@ -488,11 +488,12 @@ def _load_package(
             raise SpecError(f"{where}: unknown keys {sorted(unknown)}")
         if "filter" in s and "use" not in s:
             raise SpecError(f"{where}: filter: belongs in the model's spec")
-        if "kind" in s and kind != "model":
-            raise SpecError(f"{where}: kind: is for model steps")
+        if "choosers" in s and "use" not in s:
+            raise SpecError(f"{where}: choosers: the model's spec says who chooses, with unit:")
+        for k in ("kind", "as", "link", "then", "chunk_mb"):
+            if k in s and kind != "model":
+                raise SpecError(f"{where}: {k}: is for model steps")
         if "chunk_mb" in s:
-            if kind != "model":
-                raise SpecError(f"{where}: chunk_mb: is for model steps")
             s = {**s, "chunk_mb": chunk_mb(s["chunk_mb"], where)}
         if "with" in s and not isinstance(s["with"], dict):
             raise SpecError(f"{where}: with: must be a mapping of the step's options")

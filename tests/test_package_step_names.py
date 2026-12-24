@@ -173,6 +173,11 @@ def test_project_yaml_adds_a_step_the_package_holds_and_does_not_list(tmp_path):
         ("[{stage: b, use: activitysim.school_location}]", {"school_location": ""}, "activitysim", "take stage: out"),
         ("[both]", {"both": "python: steps.a\nuse: activitysim.write_tables\n"}, "pkg", "not both"),
         ("[s]", {"s": "python: steps.s\nreads: [a]\nwrites: []\nwth: {x: 1}\n"}, "pkg", r"unknown keys \['wth'\]"),
+        *(  # settings that say what happens to a choice, on a step that makes none
+            ("[s]", {"s": f"python: steps.s\nreads: []\nwrites: []\n{key}: b\n"}, "pkg", f"{key}: is for model steps")
+            for key in ("as", "link", "then")
+        ),
+        ("[{model: models/m.yaml, choosers: b}]", {"m": "model: m\n"}, "pkg", "says who chooses, with unit:"),
         ("[s]", {"s": "with: {x: 1\nmodel: s\n"}, "pkg", r"models/s.yaml:\d+: not valid YAML"),
         ("[a, b]", {"a": "like: b\npython: s.a\n", "b": "like: a\npython: s.b\n"}, "pkg", "round in a circle"),
         (  # the name a step is listed by is the name a run, status and project.yaml's steps: know it by

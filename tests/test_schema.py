@@ -89,6 +89,7 @@ def test_each_schema_is_a_draft_7_schema_with_a_title():
             "steps[0].skims: unknown key 'skims'; steps[0] takes",
         ),
         ({"steps": [{"python": "s.f", "reads": 3}]}, "package", "steps[0].reads: a name, or a list of names"),
+        ({"steps": [{"python": "s.f", "link": "home"}]}, "package", "steps[0].link: unknown key 'link'"),
         ({"model": "m", "type": "activitysim.joint", "group": "g"}, "model", "needs member:"),
         ({"model": "m", "chooser": "firms", "alternatives": "zones"}, "model", "needs utility:"),
         ({"run": 3}, "project", "run: "),
