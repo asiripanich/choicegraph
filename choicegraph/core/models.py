@@ -27,6 +27,8 @@ if TYPE_CHECKING:
 
 
 class Models:
+    """The compiled model of each step of a project's packages."""
+
     def __init__(self, decl: ProjectDecl, declarations: Declarations):
         self.decl, self.declarations = decl, declarations
         self._compiled: dict[tuple[str, str | None, str | None], tuple[Any, Any]] = {}

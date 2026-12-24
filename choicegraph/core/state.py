@@ -88,7 +88,7 @@ class Held:
         self.attach(entity, df)
 
     def fill(self, entity: str, df: pl.DataFrame) -> None:
-        """attach() for some rows only: the others keep what these columns held, when all of them were there."""
+        """attach() for some of the rows: where every one of the columns is there already, the others keep theirs."""
         have = self._frames.get(entity)
         if have is not None and set(df.columns) <= set(have.columns):
             df = have.select(df.columns).update(df, on=self._key(entity), how="full")
@@ -121,8 +121,8 @@ class Held:
 
     # ---------------------------------------------------------------- copies
     def copy(self) -> Held:
-        """What steps do to the copy does not show here. Only the windows are copied: a frame is never changed in
-        place."""
+        """A copy that steps can change and leave this one as it is. A frame is never changed in place, so only the
+        windows and the chains take memory."""
         out = Held(self._declarations)
         out._frames, out._chosen = dict(self._frames), dict(self._chosen)
         out.timetables = {k: tt.fork() for k, tt in self.timetables.items()}

@@ -877,7 +877,7 @@ class Project:
         wide: bool = True,
     ) -> pl.DataFrame:
         """The entity, with the columns that the run's choices made.
-        derived: the derived columns to work out (None: those among `columns`); others may be there.
+        derived: the derived columns to work out (None: those `columns` names, or all); others may be there.
         columns: the only columns to give besides the key, the links and the weight (None: every column).
         wide: narrow integers as Int64 and labels as text, as a step is handed a table; False: as stored,
         for core's own reads, which widen the rows they compute with (a chunk) and not the whole table."""
