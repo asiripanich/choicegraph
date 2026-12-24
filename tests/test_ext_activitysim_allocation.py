@@ -4,6 +4,7 @@ import polars as pl
 import pytest
 
 import choicegraph
+from choicegraph.core.graph import describe
 from choicegraph.spec import SpecError
 
 ENTITIES = """
@@ -90,6 +91,22 @@ def test_each_level_writes_the_chosen_vehicle_type_or_non_hh_veh(tmp_path):
     assert by_level["vehicle_allocation_3_5"] == [0, 1, 2]
     step = cg.progress.frame().filter(name="va").row(0, named=True)
     assert step["engine"] == "numpy" and step["numpy_pairs"] > 0 and step["kernel_note"] is None  # not blank
+
+
+def test_the_log_has_the_logsum_of_each_tours_vehicles(tmp_path):
+    cg = choicegraph.open(make(tmp_path))
+    cg.simulate()
+    log = cg.log.frame.sort("key")
+    level = lambda name: log.filter(pl.col("model") == f"vehicle_allocation_{name}")["logsum"].to_list()
+    # the best vehicle's utility is far above the others': 45 for the one the level favours, 15 for the other
+    assert level("1") == pytest.approx([45, 45, 0])
+    assert level("2") == level("3_5") == pytest.approx([45, 15, 0], abs=1e-6)
+
+
+@pytest.mark.parametrize("with_", ["{levels: [1, 2]}", "{levels: [1, 2], prefix: car, keep: [age]}"])
+def test_lints_clean(tmp_path, with_):
+    g = describe(make(tmp_path, with_=with_))
+    assert not g.problems, g.problems
 
 
 def test_keep_writes_columns_of_the_chosen_vehicle(tmp_path):

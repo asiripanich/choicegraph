@@ -59,7 +59,7 @@ def allocation(step, model, compiled):
     # the kind asks for no term values (it keeps no reasons), so a model worth one may compute in a kernel
     for bound in step.model_chunks(compiled, model, variants=variants, terms=False):
         ids = np.asarray(bound.ids).astype(np.int64)
-        P = np.asarray(bound.probabilities(), dtype=np.float64)
+        P, logsum = bound.probabilities_and_logsums()
         cum = np.cumsum(P, axis=1)
         if eet:
             chosen, margin = bound.pick_with_errors(draws[bound.variant])
@@ -67,9 +67,7 @@ def allocation(step, model, compiled):
             u = draws[bound.variant].uniform(ids)[:, 0]
             chosen = np.minimum((cum <= (u * cum[:, -1])[:, None]).sum(axis=1), len(names) - 1)
             margin = None
-        parts[bound.variant].append(
-            (ids, chosen, P[np.arange(len(ids)), chosen], np.log(np.maximum(cum[:, -1], 1e-300)), margin)
-        )
+        parts[bound.variant].append((ids, chosen, P[np.arange(len(ids)), chosen], logsum, margin))
         del bound, P, cum
     for level, level_parts in zip(levels, parts):
         suffix = _suffix(level)
@@ -97,7 +95,8 @@ def _suffix(level) -> str:
 
 def writes(model, options) -> list[str]:
     """The chosen vehicle's type and kept columns for each occupancy level, for lint and the graph."""
-    names = [f"{options['prefix']}_{_suffix(level)}" for level in options["levels"]]
+    prefix = options.get("prefix", _OPTS["prefix"])
+    names = [f"{prefix}_{_suffix(level)}" for level in options["levels"]]
     names += [f"{n}_{c}" for n in names for c in options.get("keep", ())]
     return [f"{model.choosers}.{n}" for n in names]
 
