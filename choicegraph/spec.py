@@ -37,10 +37,10 @@ The expressions themselves are read in `spec_tree`, the files of specs in `spec_
 from __future__ import annotations
 
 import ast
+import copy
 import functools
 import operator
 import re
-from collections import OrderedDict
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -648,28 +648,17 @@ def _parse_spec(raw: dict) -> ChoiceModel:
         if unknown:
             raise SpecError(f"{where}.sets.{s}: lists unknown alternatives {unknown}")
 
-    attributes = _Attributes(raw, alts, sets, where)
-    attributes.check_all()
-    shared_names = attributes.view(None)  # filter and shadow_pricing: the same for every alternative
-    keys = _parse_keys(raw.get("keys"), attributes.names, where)
-
-    availability = _expand_block(raw.get("availability") or {}, alts, sets, f"{where}.availability")
-
-    by_name = not raw.get("alternatives_from")  # listed alternatives can have columns of their own
-    # The utilities of one spec file are the same whatever model name and extra filter a step gives it (a mode
-    # choice spec serves several steps); they are most of the parse, so they are made once for each content.
+    # One spec file can serve several steps, each with a model name and an extra filter of its own (a mode choice spec
+    # does). What it says of the alternatives is the same for them and most of the parse, so it is read once.
     same = repr([(k, raw[k]) for k in sorted(raw, key=str) if k not in ("model", "filter")])
-    made = _UTILITIES.get(same)
-    if made is not None:
-        _UTILITIES.move_to_end(same)
-    else:
-        made = _parse_utilities(where, alts, written, availability, attributes, keys, by_name)
-        _UTILITIES[same] = made
-        while len(_UTILITIES) > _UTILITIES_KEPT:
-            _UTILITIES.popitem(last=False)
-    alternatives, effective, used, skims_read = made
+    made = _ALTERNATIVES.pop(same, None) or _parse_alternatives(raw, alts, written, sets, where)
+    _ALTERNATIVES[same] = made  # at the end: the one read last
+    while len(_ALTERNATIVES) > _ALTERNATIVES_KEPT:
+        del _ALTERNATIVES[next(iter(_ALTERNATIVES))]
+    alternatives, effective, keys, attributes, used = made
     effective = dict(effective)  # the nests' scales join these
-    attributes.skims_read |= skims_read
+    attributes = attributes.named(name)
+    shared_names = attributes.view(None)  # filter and shadow_pricing: the same for every alternative
 
     nests = _parse_nests(raw.get("nests"), alts, sets, where, effective)
 
@@ -743,14 +732,20 @@ def _parse_spec(raw: dict) -> ChoiceModel:
     return model
 
 
-_UTILITIES: OrderedDict[str, tuple] = OrderedDict()  # a spec's content -> what _parse_utilities made of it
-_UTILITIES_KEPT = 8
+_ALTERNATIVES: dict[str, tuple] = {}  # a spec's content -> what _parse_alternatives made of it
+_ALTERNATIVES_KEPT = 8
 
 
-def _parse_utilities(where, alts, written, availability, attributes, keys, by_name):
-    """Each alternative's utility and availability: (the alternatives, their effective coefficients, the
-    attributes and the skim_sets they read)."""
-    skims_before = set(attributes.skims_read)
+def _parse_alternatives(
+    raw: dict, alts: list[str], written: list, sets: dict, where: str
+) -> tuple[tuple[Alternative, ...], dict[str, Expr], dict[str, Key], _Attributes, set[str]]:
+    """Each alternative's utility and availability: (the alternatives, their effective coefficients, the keys: that
+    index them, the attributes, and the names of those they read)."""
+    attributes = _Attributes(raw, alts, sets, where)
+    attributes.check_all()
+    keys = _parse_keys(raw.get("keys"), attributes.names, where)
+    availability = _expand_block(raw.get("availability") or {}, alts, sets, f"{where}.availability")
+    by_name = not raw.get("alternatives_from")  # listed alternatives can have columns of their own
     effective: dict[str, Expr] = {}
     used: set[str] = set()
     items = [_Item(t, f"{where}.utilities[{i}]", attributes, keys, by_name) for i, t in enumerate(written)]
@@ -768,7 +763,7 @@ def _parse_utilities(where, alts, written, availability, attributes, keys, by_na
             used |= names.read
         alternatives.append(_alternative(alt, utility, avail))
     used.update(*(item.reads for item in items))
-    return tuple(alternatives), effective, used, attributes.skims_read - skims_before
+    return tuple(alternatives), effective, keys, attributes, used
 
 
 class _Item:
@@ -808,7 +803,7 @@ class _Item:
 class _Definition:
     source: object  # the expression as written
     var: str | None  # the loop variable of a `for alt in set:` entry
-    where: str
+    at: str  # its place under attributes:
     entry: str | None  # the attributes: key it sits under; None: given for every alternative
 
 
@@ -826,7 +821,6 @@ class _Attributes:
     utility, so it takes names and expressions only."""
 
     def __init__(self, raw: dict, alts: list[str], sets: dict, model: str):
-        self.where = f"{model}.attributes"
         self.model, self.alts = model, alts
         self.skims = _parse_skim_sets(raw.get("skim_sets"), alts, sets, model)
         self.skims_read: set[str] = set()
@@ -842,7 +836,7 @@ class _Attributes:
                 if key in alts:
                     raise SpecError(f"{self.where}.{key}: {key!r} is an alternative; give it a mapping of names")
                 self._check_name(key, sets)
-                common[key] = _Definition(value, None, f"{self.where}.{key}", None)
+                common[key] = _Definition(value, None, key, None)
                 continue
             if raw.get("alternatives_from"):
                 raise SpecError(
@@ -861,11 +855,11 @@ class _Attributes:
                 raise SpecError(f"{self.where}.{key}: {key!r} is not one of the alternatives {alts}")
             for name, source in value.items():
                 self._check_name(str(name), sets)
-                d = _Definition(source, var, f"{self.where}.{key}.{name}", key)
+                d = _Definition(source, var, f"{key}.{name}", key)
                 for alt in targets:
                     if str(name) in level[alt]:
                         raise SpecError(
-                            f"{d.where}: {alt!r} gets {name!r} from {level[alt][str(name)].entry!r} too; "
+                            f"{self.where}.{d.at}: {alt!r} gets {name!r} from {level[alt][str(name)].entry!r} too; "
                             f"give it once, or in {alt}'s own entry"
                         )
                     level[alt][str(name)] = d
@@ -880,6 +874,16 @@ class _Attributes:
         self.parsed: dict[int, tuple[set[str], dict]] = {}  # definition -> what it reads, trees by those values
         self.reads: dict[str, set[str]] = {}  # attribute -> the attributes its values read
         self.active: list[tuple] = []
+
+    @property
+    def where(self) -> str:
+        return f"{self.model}.attributes"
+
+    def named(self, model: str) -> _Attributes:
+        """These attributes in a spec under another model name, which only the messages say."""
+        out = copy.copy(self)
+        out.model, out.skims_read, out.active = model, set(self.skims_read), []
+        return out
 
     def _check_name(self, name: str, sets: dict) -> None:
         if not name.isidentifier() or name in FUNCTIONS or name in (PARAM, ALT, CONSTANT) or name in NAMESPACES:
@@ -901,7 +905,7 @@ class _Attributes:
             return None
         if (alt, name) in self.active:
             chain = " -> ".join(n for _, n in self.active[self.active.index((alt, name)) :])
-            raise SpecError(f"{d.where}: attributes read each other in a loop: {chain} -> {name}")
+            raise SpecError(f"{self.where}.{d.at}: attributes read each other in a loop: {chain} -> {name}")
         per_alt = d.var and re.search(rf"\b{d.var}\b", str(d.source))
         self.active.append((alt, name))
         if not per_alt and id(d) in self.parsed:  # parsed already: the same if what it reads is
@@ -913,11 +917,11 @@ class _Attributes:
                 return seen[key]
         names = self.view(alt)
         loop = (d.var, cast(str, alt)) if d.var else None
-        tree: ast.AST | None = parse_expr(d.source, d.where, names, loop)
+        tree: ast.AST | None = parse_expr(d.source, f"{self.where}.{d.at}", names, loop)
         self.active.pop()
         assert tree is not None
         if reads_coefficients(tree):
-            raise SpecError(f"{d.where}: attributes are data only; put parameters in the utility")
+            raise SpecError(f"{self.where}.{d.at}: attributes are data only; put parameters in the utility")
         reads = names.read
         self.reads.setdefault(name, set()).update(reads)
         if is_zero(tree) and any(self.memo[alt, n] is None for n in reads):  # 0 as the alternative lacks one of them
@@ -1268,6 +1272,8 @@ def utility_terms(value, where: str) -> list:
 def split_terms(text: str) -> list[str]:
     """text split at its top-level + and -, each part as its own term (a part after a
     - gets the minus). Text that does not parse comes back whole."""
+    if "+" not in text and "-" not in text:
+        return [text]
     flat = " ".join(text.split())
     try:
         node = ast.parse(flat, mode="eval").body
