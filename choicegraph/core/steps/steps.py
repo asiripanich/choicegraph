@@ -24,7 +24,6 @@ is.
 from __future__ import annotations
 
 import inspect
-import re
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -48,7 +47,7 @@ from ..choices.entity_choice import EntityChoice
 from ..choices.models import ExtensionModel, compile_any, constants_of, load_model, overlay_constants, specs_of
 from ..packages.contract import Contract, parse
 from ..packages.decl import Declarations, StepDecl
-from ..packages.depends import measure_id, table_id
+from ..packages.depends import lacking, measure_id, table_id
 from ...narrow import WEIGHT
 from ..packages.extensions import ExtensionStep, find_kind, find_step
 from ..world.log import choice_column
@@ -635,16 +634,14 @@ class PythonStep(StepDecl):
         """A step that reads a table by column (reads: [persons.age]) is given those columns and no
         others. When it then lacks one, say so, naming the step, the table and the column, instead of a bare
         missing column: name it under reads:, or read the table whole."""
-        text = str(exc)
-        asked = re.sub(r"valid columns: \[[^\]]*\]", "", text)  # polars lists the columns that are there
         for entity, named in c.read_columns.items():
-            for col in sorted(_columns_now(project, entity) - named):
-                if re.search(rf"[\"']{re.escape(col)}[\"']", asked):
-                    return DataError(
-                        f"{c.where}: {entity}.{col} is a column the step is not given, because reads: names "
-                        f"{', '.join(f'{entity}.{n}' for n in sorted(named))} and not {entity}.{col}; "
-                        f"add {entity}.{col} to reads:, or read {entity} whole ({text})"
-                    )
+            col = lacking(exc, sorted(_columns_now(project, entity) - named))
+            if col is not None:
+                return DataError(
+                    f"{c.where}: {entity}.{col} is a column the step is not given, because reads: names "
+                    f"{', '.join(f'{entity}.{n}' for n in sorted(named))} and not {entity}.{col}; "
+                    f"add {entity}.{col} to reads:, or read {entity} whole ({exc})"
+                )
         return exc
 
     def _after_every_block(self, c: Contract) -> bool:

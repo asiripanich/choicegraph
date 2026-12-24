@@ -107,6 +107,14 @@ def test_a_derived_column_the_step_was_not_given_is_named_with_its_step_and_tabl
     assert cg._step_reads.left_out(pkg.steps[0], other) is other
 
 
+def test_a_column_that_an_error_says_is_there_is_not_the_one_the_step_lacks(tmp_path):
+    """Polars lists the columns of the frame it looked in, and another table can have one of the same name."""
+    cg = project(tmp_path, ["senior"])
+    with pytest.raises(pl.exceptions.ColumnNotFoundError, match="valid columns.*young") as e:
+        pl.DataFrame({"trip_id": [1], "young": [True]}).select("nobody")
+    assert cg._step_reads.left_out(cg.declarations.packages["p"].steps[0], e.value) is e.value
+
+
 def test_a_spec_reads_a_derived_column_of_a_linked_table_by_the_links_name(tmp_path):
     """household.big, from a person, goes by the link persons.household: describe lists the read."""
     pkg = tmp_path / "packages" / "p"

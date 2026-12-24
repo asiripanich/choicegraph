@@ -238,19 +238,24 @@ class StepReads:
         When it then lacks one, say so, naming the step, the table and the column, instead of a bare
         missing column: a column that describe does not list is a gap in what the spec, kind or hook
         declares."""
-        text = str(exc)
         for entity, e in self._decl.entities.items():
             _, given = self.given(step, entity)
             if given is None:
                 continue
-            for c in (*e.attrs, *e.derived):
-                if c not in given and re.search(rf"[\"']{re.escape(c)}[\"']", text):
-                    return DataError(
-                        f"{step.package}.{step.label}: {entity}.{c} is a column the step is not given, because "
-                        f"nothing declares that it reads it (the spec, or the kind's reads); "
-                        f"declare the read so lint, the run order and the tables agree ({text})"
-                    )
+            c = lacking(exc, [c for c in (*e.attrs, *e.derived) if c not in given])
+            if c is not None:
+                return DataError(
+                    f"{step.package}.{step.label}: {entity}.{c} is a column the step is not given, because "
+                    f"nothing declares that it reads it (the spec, or the kind's reads); "
+                    f"declare the read so lint, the run order and the tables agree ({exc})"
+                )
         return exc
+
+
+def lacking(exc: Exception, columns: Iterable[str]) -> str | None:
+    """The first of `columns` that an error says is missing. Polars lists the columns that are there too."""
+    text = re.sub(r"valid columns: \[[^\]]*\]", "", str(exc))
+    return next((c for c in columns if re.search(rf"[\"']{re.escape(c)}[\"']", text)), None)
 
 
 def later_writes(decl: Declarations, steps: list[Touched], at: int) -> dict[str, list[str]]:
