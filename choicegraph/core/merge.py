@@ -45,8 +45,13 @@ def merge(
     where = Layout(out)
     _world([Layout(p, flat=True).world for p in saves], where.world, decl, partitioned)
     _log([Layout(p, flat=True) for p in [*(before or []), *saves]], where)
-    meta = json.loads((saves[0] / "run.json").read_text())
-    meta["state"] = _state(saves, out, meta["state"], partitioned)
+    metas = [json.loads((p / "run.json").read_text()) for p in saves]
+    meta = metas[0]
+    views: dict[tuple[str, str], dict] = {}
+    for view in (v for m in metas for v in m["views"]):
+        views.setdefault((view["entity"], view["column"]), view)
+    meta["views"] = list(views.values())
+    meta["state"] = _state(saves, out, [m["state"] for m in metas], partitioned)
     meta["state"]["skim_versions"] = state_files.rebase(meta["state"]["skim_versions"], saves[0], out)
     _shadow(Layout(saves[0], flat=True), where)
     return meta
@@ -69,10 +74,10 @@ def stack_frames(frames: list[pl.DataFrame]) -> pl.DataFrame:
     return _stack(frames)
 
 
-def stack_files(files: list[Path], target: Path) -> None:
+def stack_files(files: list[Path], target: Path, fill: bool = False) -> None:
     """The parquet files one after another in target, as stack_frames would stack their tables, without holding a
     table in memory: every column has one type, the weight is in every file or none, and the rows are written
-    as they are read."""
+    as they are read. fill: a column that a file lacks is null in its rows, not an error."""
     target.parent.mkdir(parents=True, exist_ok=True)
     if len(files) == 1:
         shutil.copy2(files[0], target)
@@ -109,9 +114,9 @@ def stack_files(files: list[Path], target: Path) -> None:
         if weighted and WEIGHT not in sc:
             lazy = lazy.with_columns(pl.lit(1.0).alias(WEIGHT))
         have = {*sc, *([WEIGHT] if weighted else [])}
-        if have != set(names) or any(c not in have for c in names):
+        if not fill and have != set(names):
             raise DataError(f"{f}: its columns differ from the other blocks' ({sorted(set(names) ^ have)})")
-        lazies.append(lazy.select([pl.col(c).cast(types[c]) for c in names]))
+        lazies.append(lazy.select([(pl.col(c) if c in have else pl.lit(None).alias(c)).cast(types[c]) for c in names]))
     pl.concat(lazies, how="vertical").sink_parquet(target)
 
 
@@ -188,38 +193,43 @@ def _log(saves: list[Layout], where: Layout) -> None:
 _TIMETABLE_ARRAYS = ("owners", "alt_ids", "starts", "ends", "periods", "windows")
 
 
-def _state(saves: list[Path], out: Path, saved: dict, partitioned: frozenset[str]) -> dict:
+def _state(saves: list[Path], out: Path, states: list[dict], partitioned: frozenset[str]) -> dict:
+    """Put the saves' state files together in out, and return what its run.json says of them. states: what the saves'
+    say. A step may return early in a block where it has nothing to do, so an attached table, a timetable or a chain is
+    put together from the saves that have it."""
     state = out / "state"
     for old in ("extra", "chains"):  # an earlier save of this folder; state/world and state/log are the new run's
         shutil.rmtree(state / old, ignore_errors=True)
     (state / "timetables.npz").unlink(missing_ok=True)
-    for entity in saved["extra"]:
-        (state / "extra").mkdir(parents=True, exist_ok=True)
-        files = [p / "state" / "extra" / f"{entity}.parquet" for p in saves]
-        stack_files(files if entity in partitioned else files[:1], state / "extra" / f"{entity}.parquet")
-    if saved["timetables"]:
+    extra: dict[str, list[Path]] = {}
+    chains: dict[tuple, list[Path]] = {}
+    timetables: dict[tuple, list[list[np.ndarray]]] = {}
+    n = len(_TIMETABLE_ARRAYS)
+    for folder, saved in zip((p / "state" for p in saves), states):
+        for entity in saved["extra"]:
+            extra.setdefault(entity, []).append(folder / "extra" / f"{entity}.parquet")
+        for c, key in enumerate(saved["chains"]):
+            chains.setdefault(tuple(key), []).append(folder / "chains" / f"{c}.parquet")
+        if saved["timetables"]:
+            with np.load(folder / "timetables.npz") as z:
+                for t, key in enumerate(saved["timetables"]):
+                    timetables.setdefault(tuple(key), []).append([z[f"arr_{t * n + k}"] for k in range(n)])
+    for entity, files in extra.items():
+        stack_files(files if entity in partitioned else files[:1], state / "extra" / f"{entity}.parquet", fill=True)
+    arrays: list[np.ndarray] = []
+    for key, found in timetables.items():
+        owners, *alternatives, windows = found[0]
+        if key[0] in partitioned:
+            owners, windows = (np.concatenate([own[k] for own in found]) for k in (0, -1))
+        arrays += [owners, *alternatives, windows]
+    if arrays:
         state.mkdir(parents=True, exist_ok=True)
-        loaded = []
-        for p in saves:
-            with np.load(p / "state" / "timetables.npz") as z:
-                loaded.append({k: z[k] for k in z.files})
-        arrays: list[np.ndarray] = []
-        n = len(_TIMETABLE_ARRAYS)
-        for t, key in enumerate(saved["timetables"]):
-            own = [f"arr_{t * n + k}" for k in range(n)]
-            if key[0] in partitioned:
-                owners = np.concatenate([z[own[0]] for z in loaded])
-                windows = np.concatenate([z[own[5]] for z in loaded])
-                arrays += [owners, *(loaded[0][own[k]] for k in range(1, 5)), windows]
-            else:
-                arrays += [loaded[0][name] for name in own]
         np.savez(state / "timetables.npz", *arrays)
-    for c, key in enumerate(saved["chains"]):
+    for c, (key, files) in enumerate(chains.items()):
         (state / "chains").mkdir(parents=True, exist_ok=True)
-        frames = [pl.read_parquet(p / "state" / "chains" / f"{c}.parquet") for p in saves]
-        merged = stack_frames(frames) if key[0] in partitioned else frames[0]
-        merged.write_parquet(state / "chains" / f"{c}.parquet")
-    return saved
+        frames = [pl.read_parquet(f) for f in (files if key[0] in partitioned else files[:1])]
+        stack_frames(frames).sort("key").write_parquet(state / "chains" / f"{c}.parquet")  # a Chain's keys are sorted
+    return {**states[0], "extra": list(extra), "timetables": list(timetables), "chains": list(chains)}
 
 
 def _shadow(first: Layout, where: Layout) -> None:

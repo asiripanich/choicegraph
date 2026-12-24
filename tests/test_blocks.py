@@ -12,8 +12,8 @@ from choicegraph.core import blocks, combine
 from choicegraph.core.graph import describe
 from choicegraph.core.project import Project, load
 from choicegraph.core.project_decl import ProjectDecl
-from citydata import copy_loop
-from blockdata import ENTITIES, city_project, shadow_project, solved, whole_run
+from citydata import copy_city, copy_loop
+from blockdata import CITY_STEPS, ENTITIES, city_project, shadow_project, solved, whole_run
 
 
 def plan_of(project, **options):
@@ -323,6 +323,36 @@ def test_a_run_in_blocks_saves_to_the_run_folder_and_does_the_sums_and_the_step_
     assert note.exists() and len(note.read_text().split()) == 1
 
 
+LATE_STEP = """  - python: steps.late
+    description: whether the tour is late
+    reads: [tours]
+    writes: [tours.late]
+"""
+LATE = """
+
+def late(step):
+    tours = step.table("tours")
+    if tours.height:
+        step.attach("tours", tours.select("tour_id", late=pl.col("period") == "IP"))
+"""
+
+
+@pytest.mark.slow
+@pytest.mark.parametrize("households", [4, 6])  # of 4 blocks: the first has no tours, and a later one has none
+def test_a_column_that_a_step_attaches_in_some_blocks_only_is_in_the_run(tmp_path, households):
+    project = copy_city(tmp_path / "city")
+    travel = project / "packages" / "travel"
+    (travel / "package.yaml").write_text(CITY_STEPS.split("  - model:")[0] + LATE_STEP)
+    with (travel / "steps.py").open("a") as f:
+        f.write(LATE)
+    one = whole_run(project, tmp_path / "one", households=households)
+    plan, options = plan_of(project), {"households": households}
+    blocks.run(project, None, plan, 4, 2, out=tmp_path / "many", quiet=True, options=options)
+    tours = one.view("tours").sort("tour_id")
+    assert tours.height > 0 and "late" in tours.columns
+    assert_frame_equal(tours, load(tmp_path / "many").view("tours").sort("tour_id"))
+
+
 # ------------------------------------------------------------------ the command
 def test_blocks_and_workers_do_not_go_with_checkpoints(tmp_path, capsys):
     from choicegraph.cli import main
@@ -507,6 +537,72 @@ def test_a_table_that_only_some_blocks_made_is_stacked_from_those(tmp_path):
     _world(saves, tmp_path / "out", Declarations(), frozenset({"household", "joint_tour"}))
     assert pl.read_parquet(tmp_path / "out/entity/joint_tour.parquet")["tour_id"].to_list() == [7]
     assert pl.read_parquet(tmp_path / "out/entity/household.parquet")["household_id"].to_list() == [0, 1]
+
+
+def a_block_left(save, extra=None, timetables=(), chains=()):
+    """The state files of one block's save, and what its run.json says of them. extra: {table: frame}; timetables:
+    [(key, owners)]; chains: [(key, frame)]."""
+    state = save / "state"
+    for folder in ("extra", "chains"):
+        (state / folder).mkdir(parents=True)
+    for table, df in (extra or {}).items():
+        df.write_parquet(state / "extra" / f"{table}.parquet")
+    alts = [np.array(x) for x in ([1, 2], [5, 6], [7, 8], [5, 6, 7, 8])]  # ids, starts, ends, periods
+    arrays = [a for _, owners in timetables for a in (np.array(owners), *alts, np.array([[o] * 4 for o in owners]))]
+    if arrays:
+        np.savez(state / "timetables.npz", *arrays)
+    for n, (_, df) in enumerate(chains):
+        df.write_parquet(state / "chains" / f"{n}.parquet")
+    return {
+        "extra": list(extra or {}),
+        "timetables": [list(key) for key, _ in timetables],
+        "chains": [list(key) for key, _ in chains],
+    }
+
+
+def test_the_state_that_only_some_blocks_have_is_put_together_from_those(tmp_path):
+    """A step that returns early in a block where it has nothing to do attaches no column and fills no windows there."""
+    from choicegraph.core.merge import _state
+
+    tdd, chain = "tdd_alts", ("tours", "person", "tdd_alts")
+    saves = [tmp_path / str(r) for r in range(3)]
+    states = [
+        a_block_left(saves[0], {"zones": pl.DataFrame({"zone_id": [1], "x": [0.5]})}, [(("persons", tdd), [10, 11])]),
+        a_block_left(
+            saves[1],
+            {
+                "tours": pl.DataFrame({"tour_id": [7], "late": [True]}),
+                "zones": pl.DataFrame({"zone_id": [1], "x": [0.5]}),
+            },
+            [(("households", tdd), [3]), (("persons", tdd), [12])],
+            [(chain, pl.DataFrame({"key": [12], "pos": [1]}))],
+        ),
+        a_block_left(
+            saves[2],
+            {"tours": pl.DataFrame({"tour_id": [8], "late": [False], "stops": pl.Series([2], dtype=pl.Int8)})},
+            [(("households", tdd), [4])],
+            [(chain, pl.DataFrame({"key": [9], "pos": [3]}))],
+        ),
+    ]
+    out = tmp_path / "out"
+    state = _state(saves, out, states, frozenset({"tours", "persons", "households"}))
+    assert state["extra"] == ["zones", "tours"] and state["chains"] == [chain]
+    tours = pl.read_parquet(out / "state" / "extra" / "tours.parquet")
+    # a column that a block did not make is null in its rows, as in one process for a row that no step gave a value
+    assert tours.to_dicts() == [
+        {"tour_id": 7, "late": True, "stops": None},
+        {"tour_id": 8, "late": False, "stops": 2},
+    ]
+    assert pl.read_parquet(out / "state" / "extra" / "zones.parquet").height == 1  # every block holds the same zones
+    assert pl.read_parquet(out / "state" / "chains" / "0.parquet").rows() == [
+        (9, 3),
+        (12, 1),
+    ]  # by key, as in one process
+    assert state["timetables"] == [("persons", tdd), ("households", tdd)]
+    with np.load(out / "state" / "timetables.npz") as z:
+        assert [z[f"arr_{k}"].tolist() for k in (0, 6)] == [[10, 11, 12], [3, 4]]  # the owners, each with its windows
+        assert [z[f"arr_{k}"][:, 0].tolist() for k in (5, 11)] == [[10, 11, 12], [3, 4]]
+        assert z["arr_1"].tolist() == z["arr_7"].tolist() == [1, 2]
 
 
 def test_matrices_save_and_load(tmp_path):
