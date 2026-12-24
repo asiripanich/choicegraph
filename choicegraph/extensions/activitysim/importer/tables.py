@@ -10,10 +10,8 @@ from typing import Any
 
 import re
 
-import polars as pl
-
 from .annotate import Annotated, State, translate_file
-from .configs import Configs
+from .configs import Configs, expression_rows
 from .report import Report
 
 TABLES = {"land_use": "zones"}  # ActivitySim's table name -> choicegraph's
@@ -67,58 +65,30 @@ class Tables:
         return made
 
 
-def targets(csv: str | None) -> list[str]:
+def targets(csv: str | Path) -> list[str]:
     """The columns an annotate or preprocessor CSV makes (its Target column; `_name` are temporaries)."""
-    if csv is None:
-        return []
-    df = pl.read_csv(csv, infer_schema=False, comment_prefix=None, truncate_ragged_lines=True)
-    df = df.rename({c: c.strip() for c in df.columns})
-    if "Target" not in df.columns:
-        return []
-    out: list[str] = []
-    for row in df.iter_rows(named=True):
-        target = (row.get("Target") or "").strip()
-        desc = (row.get("Description") or "").strip()
-        if target and not target.startswith("_") and not desc.startswith("#") and target not in out:
-            out.append(target)
-    return out
+    return list(dict.fromkeys(target for target, _ in expression_rows(csv) if not target.startswith("_")))
 
 
-def identity_targets(csv: str | None) -> set[str]:
+def identity_targets(csv: str | Path) -> set[str]:
     """Targets of an annotate CSV that copy the column of the same name (`home_zone_id = households.home_zone_id`,
     `sex = persons['sex']`): they change nothing, and the input column keeps its name."""
-    if csv is None:
-        return set()
-    df = pl.read_csv(csv, infer_schema=False, comment_prefix=None, truncate_ragged_lines=True)
-    df = df.rename({c: c.strip() for c in df.columns})
-    if "Target" not in df.columns or "Expression" not in df.columns:
-        return set()
-    out = set()
-    for row in df.iter_rows(named=True):
-        target = (row.get("Target") or "").strip()
-        expr = row.get("Expression") or ""
-        if target and re.fullmatch(rf"\s*\w+(?:\.{re.escape(target)}|\[['\"]{re.escape(target)}['\"]\])\s*", expr):
-            out.add(target)
-    return out
+    return {
+        target
+        for target, expr in expression_rows(csv)
+        if re.fullmatch(rf"\w+(?:\.{re.escape(target)}|\[['\"]{re.escape(target)}['\"]\])", expr)
+    }
 
 
-def self_reads(csv: str | None, table: str = "") -> list[str]:
+def self_reads(csv: str | Path, table: str = "") -> list[str]:
     """Targets of an annotate CSV whose expression reads the column before the file assigns it (GC_Acres =
     where(LANDAREA == 0, 0, land_use.GC_Acres)): input columns, on a table whose settings list none. `table`
     is the table's ActivitySim name: another table's column of the same name is not a read of this one's."""
-    if csv is None:
-        return []
-    df = pl.read_csv(csv, infer_schema=False, comment_prefix=None, truncate_ragged_lines=True)
-    df = df.rename({c: c.strip() for c in df.columns})
-    if "Target" not in df.columns or "Expression" not in df.columns:
-        return []
     seen: set[str] = set()
     out: list[str] = []
-    for row in df.iter_rows(named=True):
-        target = (row.get("Target") or "").strip()
-        expr = row.get("Expression") or ""
-        identity = re.fullmatch(rf"\s*\w+\.{re.escape(target)}\s*", expr)  # x = households.x changes nothing
-        if target and not target.startswith("_") and target not in seen and not identity:
+    for target, expr in expression_rows(csv):
+        identity = re.fullmatch(rf"\w+\.{re.escape(target)}", expr)  # x = households.x changes nothing
+        if not target.startswith("_") and target not in seen and not identity:
             own = rf"(?:{re.escape(table)}\.)?" if table else r"(?:\w+\.)?"  # another table's column is not it
             if re.search(rf"(?<![\w.]){own}{re.escape(target)}\b", expr):
                 out.append(target)

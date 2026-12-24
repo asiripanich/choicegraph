@@ -41,7 +41,7 @@ def interactions(csv: Path) -> list[dict]:
 def fixed_proportions(csv: Path, constants: dict, names: dict) -> dict:
     """FIXED_RELATIVE_PROPORTIONS_SPEC as a spec of log shares: a person's alternative is
     chosen in proportion to the row that its expression selects."""
-    df = pl.read_csv(csv, infer_schema=False)
+    df = imp.read_spec(csv)
     alts = [c for c in df.columns if c not in ("Description", "Expression")]
     attributes, availability = {}, {}
     for alt in alts:

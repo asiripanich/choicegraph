@@ -321,6 +321,20 @@ def test_self_reads_are_the_columns_an_expression_reads_before_it_assigns_them(t
     assert self_reads(str(csv), "persons") == []
 
 
+def test_a_commented_out_row_is_not_read(tmp_path):
+    from choicegraph.extensions.activitysim.importer.tables import identity_targets, self_reads, targets
+
+    csv = tmp_path / "annotate.csv"
+    csv.write_text(
+        "Description,Target,Expression\n"
+        "#old,pstudent,persons.pstudent\n"
+        '#old,grade,"np.where(persons.grade > 5, 5, persons.grade)"\n'
+        ',home is urban,"reindex(land_use.area_type, persons.home_zone_id) < 4"\n'
+    )
+    assert targets(csv) == ["home_is_urban"]
+    assert identity_targets(csv) == set() and self_reads(csv, "persons") == []
+
+
 def test_a_row_that_copies_its_own_column_is_no_derived_column(tmp_path):
     """ARC's `home_zone_id = households.home_zone_id`: the table has the column, and it is also a link's name."""
     got = run(tmp_path, "households", [",home_zone_id,households.home_zone_id", ",big,households.hhsize > 2"])

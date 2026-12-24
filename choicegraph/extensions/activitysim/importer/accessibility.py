@@ -13,24 +13,18 @@ import ast
 import re
 from pathlib import Path
 
-import polars as pl
-
 from . import spec as imp
+from .configs import expression_rows
 
 
 def import_accessibility(csv: Path, constants: dict, *, model: str) -> tuple[dict, list, int]:
     """The accessibility spec, the rows not converted as (target, expression, reason), and the rows read."""
-    df = pl.read_csv(csv, infer_schema=False, comment_prefix=None, truncate_ragged_lines=True)
-    df = df.rename({c: c.strip() for c in df.columns})
     temps: dict[str, ast.AST] = {}
     options: dict[str, str] = {}
     skipped: list = []
     rows = 0
-    for r in df.iter_rows(named=True):
-        desc = (r.get("Description") or "").strip()
-        target = (r.get("Target") or "").strip()
-        expr = (r.get("Expression") or "").strip()
-        if desc.startswith("#") or not target or not expr:
+    for target, expr in expression_rows(csv):
+        if not expr:
             continue
         rows += 1
         expr = re.sub(r"(?<![\w.])(exp|log|sqrt)\(", r"np.\1(", expr)  # the rows call numpy's by their bare names

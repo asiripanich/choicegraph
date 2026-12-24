@@ -23,9 +23,8 @@ import copy
 import re
 from dataclasses import dataclass, field
 
-import polars as pl
-
 from . import spec as imp
+from .configs import expression_rows
 from .constants import NamedTable, plain
 
 CHILDREN = {"households": ("persons", "members"), "persons": ("tours", "tours")}  # table -> (child table, name)
@@ -779,15 +778,8 @@ def translate_file(csv: str, table: str, state: State, into: Annotated | None = 
     """What the rows of one annotate CSV make of `table`, in order; the columns are added to state too. into: what the
     table's files before this one gave, which this one's rows read, change and add to."""
     result = into if into is not None else Annotated()
-    df = pl.read_csv(csv, infer_schema=False, comment_prefix=None, truncate_ragged_lines=True)
-    df = df.rename({c: c.strip() for c in df.columns})
-    for r in df.iter_rows(named=True):
-        desc = (r.get("Description") or "").strip()
-        target = "_".join((r.get("Target") or "").split())  # a label may have spaces (ARC: "home is urban")
-        expr = (r.get("Expression") or "").strip()
-        if desc.startswith("#") or not target or not expr:
-            continue
-        if target in state.skip:  # the python hook of the step makes it
+    for target, expr in expression_rows(csv):
+        if not expr or target in state.skip:  # the python hook of the step makes it
             continue
         result.rows += 1
         try:

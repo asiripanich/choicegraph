@@ -10,6 +10,7 @@ from choicegraph.data import DataContext
 from choicegraph.engine import compile_model
 from choicegraph.no_alternative import BlankUtilities
 from choicegraph.spec import parse_spec
+from choicegraph.extensions.activitysim.importer import cdap
 from choicegraph.extensions.activitysim.importer import segments as asim_segments
 from choicegraph.extensions.activitysim.importer import spec as imp
 
@@ -305,3 +306,12 @@ def test_the_coefficient_of_the_top_nest_is_reported(tmp_path):
     got = _import(tmp_path, nests=nests)
     assert [(label, expr) for label, expr, _ in got.skipped] == [("NESTS", "root: 0.5")]
     assert _import(tmp_path, nests={**nests, "coefficient": 1.0}).skipped == []
+
+
+def test_a_commented_out_row_of_cdaps_fixed_proportions_is_not_read(tmp_path):
+    csv = tmp_path / "p.csv"
+    csv.write_text("Description,Expression,M,N\nworker,ptype == 1,0.8,0.2\n#worker,ptype == 1,0.7,0.3\n")
+    assert cdap.fixed_proportions(csv, {}, {})["availability"] == {
+        "M": "0.8 * (chooser.ptype == 1)",
+        "N": "0.2 * (chooser.ptype == 1)",
+    }

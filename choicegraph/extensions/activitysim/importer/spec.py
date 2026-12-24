@@ -39,6 +39,7 @@ from polars.exceptions import PolarsError
 
 from choicegraph.expressions import BINARY
 
+from .configs import expression_rows
 from .constants import Named, NamedTable, plain
 
 UNAVAILABLE = -999.0
@@ -791,16 +792,11 @@ def import_preprocessor(
     Each target becomes a local name; later rows may use earlier ones. Targets that are
     assigned more than once get the last definition with earlier ones inlined.
     """
-    df = pl.read_csv(csv, infer_schema=False, comment_prefix=None, truncate_ragged_lines=True)
-    df = df.rename({c: c.strip() for c in df.columns})
     derived: dict[str, str] = {}
     trees: dict[str, ast.AST] = {}
     skipped = []
-    for r in df.iter_rows(named=True):
-        desc = (r.get("Description") or "").strip()
-        target = "_".join((r.get("Target") or "").split())
-        expr = (r.get("Expression") or "").strip()
-        if desc.startswith("#") or not target or not expr or target in skip:
+    for target, expr in expression_rows(csv):
+        if not expr or target in skip:
             continue
         if flags and target in flags:  # resolved at import time (e.g. _DF_IS_TOUR)
             continue
@@ -840,7 +836,7 @@ def inlined(tree: ast.AST, name: str, old: ast.AST) -> ast.AST:
 
 
 # ---------------------------------------------------------------- specs
-def _read_spec(path) -> pl.DataFrame:
+def read_spec(path) -> pl.DataFrame:
     df = pl.read_csv(path, infer_schema=False, truncate_ragged_lines=True)
     df = df.rename({c: c.strip() for c in df.columns})
     lab = df.columns[0]
@@ -856,7 +852,7 @@ def name_cells(spec_csv, columns: list[str], folder) -> tuple[Path, dict[str, di
     """A spec whose columns hold the coefficients as numbers (ARC's trip_departure_choice: a column per direction),
     written to `folder` with each row's numbers named after the row, the same name in every column, so the columns
     merge into one term each. Returns the new file and each column's named values."""
-    df = _read_spec(spec_csv)
+    df = read_spec(spec_csv)
     label = df.columns[0]
     seen: dict[str, int] = {}
     rows: list = []
@@ -919,7 +915,7 @@ def import_spec(
     alternative and `p.name[alt]`.
     """
     constants, names = dict(constants or {}), dict(names or {})
-    df = _read_spec(spec_csv)
+    df = read_spec(spec_csv)
     cols = df.columns
     label_col, expr_col = cols[0], "Expression"
     interaction = "Coefficient" in cols

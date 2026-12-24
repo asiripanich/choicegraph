@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import polars as pl
 import yaml
 
 from .constants import Book
@@ -66,3 +67,16 @@ def load_yaml_file(path: Path) -> dict:
     except yaml.YAMLError:
         kept = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("%"))
         return yaml.safe_load(kept.replace("\t", "    ")) or {}
+
+
+def expression_rows(csv: str | Path) -> list[tuple[str, str]]:
+    """The (target, expression) of each row of a Description, Target, Expression file, in order, without the rows that
+    are commented out (#). A target may be written with spaces (ARC: "home is urban"), which become underscores."""
+    df = pl.read_csv(csv, infer_schema=False, truncate_ragged_lines=True)
+    df = df.rename({c: c.strip() for c in df.columns})
+    out = []
+    for r in df.iter_rows(named=True):
+        desc, target, expr = ((r.get(c) or "").strip() for c in ("Description", "Target", "Expression"))
+        if target and not desc.startswith("#"):
+            out.append(("_".join(target.split()), expr))
+    return out
