@@ -67,12 +67,12 @@ region with the road assignment loop.
 On prototype_mtc's 5,000 households, one thread: see [Performance](performance.md) for
 time and memory against ActivitySim and sharrow, and how they were measured.
 
-The v0.1.0 benchmark (an Apple M3 Pro in Docker, 8 cores, 32 GB limit; choicegraph measured on 23 December 2026 at commit `bd2cfa4d`, ActivitySim on 17 and 18 December): the whole MTC region
+The v0.1.0 benchmark (an Apple M3 Pro in Docker, 8 cores, 32 GB limit; choicegraph measured on 23 December 2026 at commit `bd2cfa4d`, ActivitySim on 17 and 18 December; the whole region with shadow pricing off was measured again on 24 December with #579): the whole MTC region
 (1,454 zones, 2,875,192 households, shadow pricing on) runs in 31 min on 1 core (19.4 GB peak with
 skim files) and 6.3 min on 8 cores (25 GB). On 100,000 households choicegraph is 6.7 times faster than
 ActivitySim with sharrow on 1 core (65 s against 437 s) and 6.9 times on 4 cores; on SANDAG's
-50,000 households it is 3.1 times faster. On the whole region with shadow pricing off, 8 cores, it takes 6.5 min
-against ActivitySim's 2 hours (which had to run in ten slices; about 18 times faster). [Performance](performance.md#v0-1-0-benchmark) has the
+50,000 households it is 3.1 times faster. On the whole region with shadow pricing off, 8 cores, it takes 6.3 min
+against ActivitySim's 2 hours (which had to run in ten slices; about 19 times faster). [Performance](performance.md#v0-1-0-benchmark) has the
 table and what was found.
 
 The choices are the same however the run is split. `benchmarks/memory/` measures what a

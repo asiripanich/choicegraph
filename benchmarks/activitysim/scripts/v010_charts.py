@@ -1,6 +1,6 @@
 """Draw the v0.1.0 benchmark bar charts (docs/_static/performance/v010-*.svg).
 
-Usage: python v010_charts.py OUT_DIR. The choicegraph figures are the median runs of the benchmark at commit bd2cfa4d (23 December 2026); the ActivitySim figures are the
+Usage: python v010_charts.py OUT_DIR. The choicegraph figures are the median runs of the benchmark at commit bd2cfa4d (23 December 2026), except the whole region with shadow pricing off, which is the median of three runs with #579 (24 December 2026); the ActivitySim figures are the
 median runs of 17 and 18 December 2026.
 """
 
@@ -373,7 +373,7 @@ def region_vs(path):
         (
             "Both measured here, shadow pricing off",
             [
-                ("choicegraph 0.1", 6.5, CG, "6.5 min"),
+                ("choicegraph 0.1", 6.3, CG, "6.3 min"),
                 ("ActivitySim 1.6, in ten slices", 119.75, ASIM, "2 hours"),
             ],
         ),

@@ -16,7 +16,7 @@ two costs. The figures below are all from runs at that scale.
 | MTC, 100,000 households, 1 core | 65 s, 5.1 GB | 437 s, 13.6 GB | 6.7 times faster |
 | MTC, 100,000 households, 4 cores | 32 s, 7.1 GB | 222 s, 14.3 GB | 6.9 times faster |
 | SANDAG ABM3, 50,000 households, 1 core | 122 s, 2.5 GB | 375 s, 11.8 GB | 3.1 times faster, 5 times less memory |
-| MTC whole region, 2.9 million households, 8 cores, no shadow pricing | 6.5 min, 26 to 28 GB | 2 hours, in ten runs of a tenth, 18 to 19 GB each | 18 times faster, 9 times less CPU time |
+| MTC whole region, 2.9 million households, 8 cores, no shadow pricing | 6.3 min, 23 to 24 GB | 2 hours, in ten runs of a tenth, 18 to 19 GB each | 19 times faster, 9 times less CPU time |
 | MTC whole region, 1 core, shadow pricing on | 31 min, 19.4 GB | not run | |
 | MTC whole region, 8 cores, shadow pricing on | 6.3 min, 25 GB | not run | |
 

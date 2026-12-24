@@ -17,7 +17,7 @@ measured again on the released code. The ActivitySim figures are from 17 and 18 
 | MTC, 100,000 households, 1 core | 65 s, 5.1 GB | 437 s, 13.6 GB | 6.7 times faster |
 | MTC, 100,000 households, 4 cores | 32 s, 7.1 GB | 222 s, 14.3 GB | 6.9 times faster |
 | SANDAG ABM3, 50,000 households, 1 core | 122 s, 2.5 GB | 375 s, 11.8 GB | 3.1 times faster |
-| MTC whole region, 2.9 million households, 8 cores, no shadow pricing | 6.5 min, 26 to 28 GB | 2 hours (ten runs of a tenth), 18 to 19 GB each | 18 times faster, 9 times less CPU time |
+| MTC whole region, 2.9 million households, 8 cores, no shadow pricing | 6.3 min, 23 to 24 GB | 2 hours (ten runs of a tenth), 18 to 19 GB each | 19 times faster, 9 times less CPU time |
 | MTC whole region, 1 core, shadow pricing on | 31 min, 19.4 GB | not run | |
 | MTC whole region, 8 cores, shadow pricing on | 6.3 min, 25 GB | 160.6 min, [ActivitySim's published figure](https://activitysim.github.io/activitysim/v1.6.0/users-guide/example_performance.html) (not run by us) | about 25 times faster, not like for like |
 
@@ -34,7 +34,7 @@ The first whole-region row is the only one with ActivitySim beside it, so read i
 ```
 
 ```{image} _static/performance/v010-region-vs.svg
-:alt: Whole MTC region on 8 cores. choicegraph 6.3 minutes with shadow pricing on, against ActivitySim's published 160.6 minutes (a pre-release of 1.3, a different machine). With shadow pricing off, choicegraph 6.5 minutes against ActivitySim 1.6 at 2 hours, run in ten slices.
+:alt: Whole MTC region on 8 cores. choicegraph 6.3 minutes with shadow pricing on, against ActivitySim's published 160.6 minutes (a pre-release of 1.3, a different machine). With shadow pricing off, choicegraph 6.3 minutes against ActivitySim 1.6 at 2 hours, run in ten slices.
 :width: 100%
 ```
 
@@ -59,24 +59,24 @@ Against 1 core, 8 cores is 4.9 times faster (6.3 min against 31) for 5.0 GB more
 :width: 100%
 ```
 
-The charts show one run each (1 core: the first of two, 8 cores: the middle of three), sampled every second. With shadow pricing off the processes peaked at 19.1 to 20.7 GB and the container at 26.2 to 27.9 GB over three runs. Combine writes the trip matrices and the combined tables after the blocks and takes about 40 s.
+The charts show one run each (1 core: the first of two, 8 cores: the middle of three), sampled every second. With shadow pricing off (and #579, which holds less memory) the processes peaked at 14.4 to 14.9 GB and the container at 23.0 to 23.6 GB over three runs; the charts above are from the earlier shadow-pricing-on runs. Combine writes the trip matrices and the combined tables after the blocks and takes about 40 s.
 
 <details>
 <summary>The whole region against ActivitySim</summary>
 
-Both tools ran all 2,875,192 households on 8 cores with shadow pricing off (choicegraph on 23 December 2026 at `bd2cfa4d`, ActivitySim on 18 December 2026).
+Both tools ran all 2,875,192 households on 8 cores with shadow pricing off (choicegraph on 24 December 2026 with #579, ActivitySim on 18 December 2026).
 
 | | choicegraph | ActivitySim |
 | --- | --- | --- |
 | How it ran | all households in one run, in blocks | 10 runs of a tenth of the households, one after another |
-| Time | 6.5 min (357, 392, 434 s) | 2 hours (7,185 s, the ten added up) |
-| CPU time | 50 min | 7.2 hours |
-| Own memory | 19.1 to 20.7 GB | 16.0 to 17.6 GB per run |
-| Peak memory with files | 26.2 to 27.9 GB | 18.1 to 18.9 GB per run |
+| Time | 6.3 min (376, 380, 382 s) | 2 hours (7,185 s, the ten added up) |
+| CPU time | 48 min | 7.2 hours |
+| Own memory | 14.4 to 14.9 GB | 16.0 to 17.6 GB per run |
+| Peak memory with files | 23.0 to 23.6 GB | 18.1 to 18.9 GB per run |
 
 choicegraph's peak with files is the higher of the two, and each ActivitySim figure is for a tenth of the households.
 
-- On this run choicegraph is level with the 0.1.0 benchmark commit (`6069dc1`): run again on 23 December beside the three runs above, it took 383 s, inside their 357 to 434 s (so the spread between runs is about 10%, and seeds 0, 1 and 2 were the three runs). Its own memory was 16.0 GB there, so the current code holds 3 to 4 GB more.
+- choicegraph's figures are three runs (seeds 0, 1 and 2) of main with #579 on 24 December, which reads a chunk's link paths one at a time. Before it, on 23 December at `bd2cfa4d`, three runs took 357, 392 and 434 s and held 19.1 to 20.7 GB of their own memory (26.2 to 27.9 GB with files), 3 to 4 GB more than the 0.1.0 benchmark commit (`6069dc1`: 383 s, 16.0 GB). The rest of this page is still from `bd2cfa4d`.
 - ActivitySim could not run the region in one process: at 20% of the households location choice already held 23.6 GB, because it joins all households before it splits them into chunks. The ten runs give the same values as one run (on 287,519 households run both ways, every value matched except the sample rate and 181 logsums that differ by less than 5e-7).
 - ActivitySim used 8 threads in one process, not its multiprocessing, so this is not its best possible time.
 - ActivitySim ran with the stop frequency fix (see below) and did not write trip matrices. choicegraph did.
