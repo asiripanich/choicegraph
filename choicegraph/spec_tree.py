@@ -469,7 +469,7 @@ def terms_at(
         if t.expr.params and _with_params(t.expr.tree, own) is not t.expr.tree:  # p.name[alt] in a Box-Cox lambda
             return tree, terms_of(tree, effective, alt)
         key = t.coef
-        if key is not None and AT in key:
+        if key is not None and key.endswith(f"{AT}{was}"):
             key = f"{key.removesuffix(was)}{alt}"
             if key not in effective:
                 effective[key] = Expr(key, _with_params(effective[t.coef].tree, own))

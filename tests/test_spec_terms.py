@@ -108,6 +108,7 @@ def test_an_item_is_read_for_each_alternative_as_if_it_were_the_only_one():
             "p.d[alt] * boxcox(minutes, p.lam[alt])",
             "p.e * (far and wait > 2)",
             "p.f[alt] * far",
+            "p.g['@ walk @ bus'] * far",
             "minutes",
         ],
         "availability": {"for alt in transit": "od[alt].WAIT > 0"},
@@ -122,6 +123,6 @@ def test_an_item_is_read_for_each_alternative_as_if_it_were_the_only_one():
     names = raw["alternatives"]
     first = read(names)
     assert first[0]["rail"][0] == ("asc[chooser.purpose,alt] @ rail", "1.0", "asc[chooser.purpose,alt] @ rail")
-    assert first[0]["walk"][-1] == ("f[alt] @ walk", "od.DIST > 3", "f[alt] * far @ walk")
+    assert first[0]["walk"][-2] == ("f[alt] @ walk", "od.DIST > 3", "f[alt] * far @ walk")
     for i in range(1, len(names)):
         assert read(names[i:] + names[:i]) == first
