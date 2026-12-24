@@ -37,7 +37,7 @@ from ..spec import ChoiceModel
 from . import expected, expr as cexpr
 from .capacity import Solve, balance
 from .choice import EntityChoice, _with_measures, chunk_rows, cut, opened, reasons_of, weights_of
-from .decl import PackageDecl
+from .decl import STREAM_CHUNK_MB, PackageDecl
 from .extensions import find_kind
 from .steps import ModelStep
 
@@ -45,7 +45,6 @@ if TYPE_CHECKING:
     from .project import Project
 
 MAX_CELLS = 20_000_000  # chooser x zone cells utilities() or probabilities() will return in one table
-DEFAULT_CHUNK_MB = 256.0  # the memory a streamed call works in when neither the step nor the project sets chunk_mb
 
 
 class ModelCall:
@@ -275,7 +274,7 @@ class ModelCall:
 
     def _pieces(self, rows: pl.DataFrame) -> list[pl.DataFrame]:
         """The rows in chunks that fit the step's chunk_mb (a chooser's own cells and a few more)."""
-        mb = self.project._step_chunk_mb(self.step) or DEFAULT_CHUNK_MB
+        mb = self.project._step_chunk_mb(self.step) or STREAM_CHUNK_MB
         n = rows.height
         if n > 1:
             with self._skims_as_read(), opened():

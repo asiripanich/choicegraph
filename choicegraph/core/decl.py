@@ -316,6 +316,8 @@ class PackageDecl:
 
 
 DEFAULT_CHUNK_MB = 256.0  # the memory budget of a model step where project.yaml gives none
+# what a call and write_tables work in where chunk_mb: is null: that lets a step take one chunk, and these never do
+STREAM_CHUNK_MB = 256.0
 
 
 def chunk_mb(value, where: str) -> float | None:

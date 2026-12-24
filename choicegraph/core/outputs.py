@@ -44,7 +44,7 @@ import polars as pl
 
 from ..narrow import wide_type
 from ..errors import SpecError
-from .decl import HOUSEHOLDS
+from .decl import HOUSEHOLDS, STREAM_CHUNK_MB
 from .layout import Layout
 from .progress import counted
 from .reasons import household_links
@@ -349,10 +349,8 @@ def write_tables(
     it, so a household's derived columns are worked out once for all the tables that read them (persons and trips read
     their household's), and the copy is let go before the next chunk. What the step holds above the world is then one
     chunk's, whatever the number of households."""
-    from .call import DEFAULT_CHUNK_MB
-
     folder.mkdir(parents=True, exist_ok=True)
-    chunks = household_chunks(project, chunk_mb or DEFAULT_CHUNK_MB)
+    chunks = household_chunks(project, chunk_mb or STREAM_CHUNK_MB)
     specs = []
     for spec in tables.values():
         if spec["table"] not in project.declarations.entities:
