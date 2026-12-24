@@ -16,13 +16,13 @@ h5py = pytest.importorskip("h5py")
 
 def step(tmp_path: Path, files: dict | None = None, **more) -> SimpleNamespace:
     od = OdMatrices("trips", np.array([10, 20]), {("car", "AM"): Cells(np.array([1]), np.array([2.0]))})
-    od_step = SimpleNamespace(options={"classes": {"car": {}, "walk": {}}})
+    od_step = SimpleNamespace(label="od_matrices.trips", options={"classes": {"car": {}, "walk": {}}})
     given = {"matrices": "trips", **({"files": files} if files is not None else {}), **more}
     options = checked(given, lambda rel: None, "p.steps[1]")  # as the package's use: step is read
     return SimpleNamespace(
         step=SimpleNamespace(label="write_trip_matrices"),
         options=options,
-        declarations=Declarations(packages={"p": SimpleNamespace(matrices={"trips": od_step})}),
+        declarations=Declarations(packages={"p": SimpleNamespace(steps=[od_step])}),
         outputs=tmp_path,
         package=SimpleNamespace(name="p"),
         matrices=lambda name: od,
