@@ -225,8 +225,8 @@ choicegraph.load("runs/base").model("tour_mode")  # a finished run
 
 A **checkpoint** is a saved project stopped before a step. It holds the tables, the
 columns python steps attached, the time windows and chains that scheduling fills in, and
-the skim versions a loop wrote (as paths with digests, reopened on load), so a call on it
-is exact. Loading a project rebuilds its skims from `skims:` in project.yaml, or from its
+the skim versions the run wrote and still has (links to its files, checked by digest on
+load), so a call on it is exact. Loading a project rebuilds its skims from `skims:` in project.yaml, or from its
 data adapter when that builds them in memory.
 
 A **finished run** holds the tables as the run ended, so the call does three things to
@@ -262,8 +262,8 @@ $ choicegraph run --from runs/ck --out runs/rest
 ![A checkpoint, and what a resume checks before it runs on](call-resume.svg)
 
 - **The checkpoint is not touched.** The resume copies the choice log to `into/log`,
-  writes its own skim versions under `into`, and only reads the skim versions the
-  checkpoint holds, so one checkpoint can be resumed again and again, for example with
+  writes its own skim versions under `into`, and only reads those the checkpoint holds,
+  so one checkpoint can be resumed again and again, for example with
   another coefficient file for the steps still to run. Without `into` the rest goes to a
   temporary folder.
 - **What the saved steps read must be as it was.** A checkpoint records a hash of each

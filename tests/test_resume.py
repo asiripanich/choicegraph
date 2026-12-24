@@ -2,6 +2,7 @@
 
 import json
 import shutil
+import warnings
 from pathlib import Path
 
 import pytest
@@ -152,6 +153,46 @@ def test_a_checkpoint_before_a_loop_resumes_and_a_stop_inside_one_cannot(loop, t
     inside.run_until("tour_mode")  # the loop runs to its end, and the project stops inside it
     with pytest.raises(SpecError, match="inside a loop"):
         inside.finish()
+
+
+TOLL = """
+
+def toll(step):
+    n = step.table("zones").height
+    with step.write_skims() as w:
+        for period in ("AM", "IP"):
+            w.add("car_time", period, np.full((n, n), 9.0))
+"""
+TOLL_STEP = """steps:
+  - stage: before
+    python: steps.toll
+    description: sets every car time
+    reads: [zones]
+    writes: [skims.car_time]
+"""
+
+
+def test_a_checkpoint_keeps_the_skims_of_a_step_before_the_loop(loop, tmp_path):
+    """The loop writes newer versions of the skims, and deletes the oldest as it goes."""
+    package, steps, project = (
+        loop / "packages/travel/package.yaml",
+        loop / "packages/travel/steps.py",
+        loop / "project.yaml",
+    )
+    package.write_text(package.read_text().replace("steps:\n", TOLL_STEP, 1))
+    steps.write_text(steps.read_text() + TOLL)
+    text = project.read_text().replace("run:\n", "run:\n  - travel.before\n")
+    project.write_text(text.replace("demand_change: 0.05", "demand_change: 0.001"))
+    whole = choicegraph.open(loop, run_dir=tmp_path / "run", options={"households": 60})
+    whole.checkpoint_to(tmp_path / "ck")
+    whole.simulate()
+    assert whole.world.skim_catalog.versions()[0].iteration > 1  # the toll's is gone from the run
+    for ck in sorted((tmp_path / "ck").iterdir()):
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            resumed = choicegraph.resume(ck).finish()
+        assert_same(resumed, whole)
+        assert resumed.log.loops.equals(whole.log.loops)
 
 
 def test_a_checkpoint_taken_inside_a_loop_is_refused_at_the_resume(loop, tmp_path):

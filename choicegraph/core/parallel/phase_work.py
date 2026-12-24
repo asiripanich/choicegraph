@@ -93,7 +93,7 @@ def shared(rank: int, size: int, job: Job, team: Team) -> PhaseResult:
     project.log._stream_to(where / "log")
     project._skip.total()  # worked out before any household is skipped, for the phases after this one
     project._run_to(plan.split.position if plan.loop is None else plan.loop.first, job.mode)
-    project.save(where)
+    project.save(where, final=False)
     if plan.loop is not None:
         project._start_loop(plan.loop)
     return _result(project)

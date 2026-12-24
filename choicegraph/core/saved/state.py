@@ -11,8 +11,8 @@ part that is small and not tables in run.json under "state":
     state/chains/<n>.parquet                 key, pos: the last choice of each chain
     run.json state.upto                      the step the run stopped before (run_until), or null
     run.json state.given                     what the command set for the run over project.yaml (--option save.reasons)
-    run.json state.skim_versions             the skim versions written, reopened from their folders (relative to
-                                             the run folder when they are inside the run's own folders)
+    state/skims/iter_NN/                     the skim versions the run wrote and still has, reopened from there
+    run.json state.skim_versions             their folders, relative to the save's own
     run.json state.reads, state.steps        what the steps run so far read (core.saved.resume), checked on resume
 
 Not saved: the loop's averaged matrices (a checkpoint inside a loop cannot be carried on from) and
@@ -23,6 +23,7 @@ This module alone knows these files: a run in blocks puts its blocks' states tog
 
 from __future__ import annotations
 
+import shutil
 import warnings
 from collections.abc import Callable, Iterable
 from dataclasses import replace
@@ -39,7 +40,8 @@ from . import resume, runs
 from ..packages.decl import Declarations
 from ..choices.rounds import Chain
 from ..settings.options import STATE_OPTION
-from ..tables.stack import stack_files
+from ..tables.stack import link_file, stack_files
+from ..world.layout import Layout
 
 if TYPE_CHECKING:
     from ..project import Project
@@ -215,8 +217,10 @@ class Held:
             self.chains[choosers, previous_by, alternatives] = Chain(df["key"].to_numpy(), df["pos"].to_numpy())
 
 
-def write(project: Project, folder: Path) -> dict:
-    """Write the state files under folder/state and return what run.json keeps of it."""
+def write(project: Project, folder: Path, part: bool) -> dict:
+    """Write the state files under folder/state and return what run.json keeps of it. part: this is a part of a run in
+    blocks, whose skim versions stay in the run's folder (core.steps.team.Carried lists them)."""
+    versions = project.world.skim_catalog.version_records()
     return {
         **resume.record(project),
         "given": {k: v for k, v in project._given.items() if k != STATE_OPTION},
@@ -225,7 +229,7 @@ def write(project: Project, folder: Path) -> dict:
         "ran": list(project._ran),
         **project._held.write(folder / "state"),
         "skims": project.world.skim_catalog.digest(),
-        "skim_versions": _versions_in(project, folder),
+        "skim_versions": rebase(versions if part else _link_skims(versions, folder), folder, folder),
     }
 
 
@@ -271,30 +275,27 @@ def merge(saves: list[Path], states: list[dict], out: Path, partitioned: frozens
     return {**states[0], **named, "extra": list(extra), "skim_versions": versions}
 
 
-def _versions_in(project: Project, folder: Path) -> list[dict]:
-    """The skim versions written so far, with each folder relative to the run folder when it lies in the
-    run's own folder tree (project.run_dir), so that the run can be moved; else absolute."""
-    inside = project.run_dir.resolve()
+def _link_skims(records: list[dict], folder: Path) -> list[dict]:
+    """The records of these skim versions as `folder` keeps them: each version is under its state/skims, a link to the
+    files its step wrote, which the run deletes once newer versions follow."""
     out = []
-    for v in project.world.skim_catalog.version_records():
-        where = Path(v["folder"]).resolve()
-        if project._temporary and inside in where.parents:  # save took it along, to the same place
-            shown = str(where.relative_to(inside))
-        else:
-            shown = _shown(where, inside, folder)
-        out.append({**v, "folder": shown})
+    for v in records:
+        written, here = Path(v["folder"]), Layout(folder.resolve()).skims / Path(v["folder"]).name
+        if written.is_dir() and written.resolve() != here.resolve():
+            shutil.rmtree(here, ignore_errors=True)
+            shutil.copytree(written, here, copy_function=link_file)
+        out.append({**v, "folder": str(here)})
     return out
-
-
-def _shown(where: Path, inside: Path, folder: Path) -> str:
-    return runs.relative_to(where, folder) if where == inside or inside in where.parents else str(where)
 
 
 def rebase(records: list[dict], old: Path, new: Path) -> list[dict]:
     """Skim version records written for run folder `old`, written again for `new` (the parts of a run in
     blocks become one run in another folder): a version in `new` is relative to it, whatever its record says."""
-    inside = new.resolve()
-    return [{**v, "folder": _shown(runs.absolute(v["folder"], old).resolve(), inside, new)} for v in records]
+    folders = [runs.absolute(v["folder"], old).resolve() for v in records]
+    return [
+        {**v, "folder": runs.relative_to(at, new) if new.resolve() in at.parents else str(at)}
+        for v, at in zip(records, folders)
+    ]
 
 
 def read(

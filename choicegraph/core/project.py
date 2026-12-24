@@ -52,7 +52,7 @@ from .choices.entity_choice import EntityChoice
 from .saved import resume as saved_resume, runs, state as saved_state
 from .saved.checkpoints import Writer
 from .settings.save import parse_checkpoints
-from .world.layout import OUTPUTS, SKIMS, Layout
+from .world.layout import OUTPUTS, Layout
 from .world.catalog import build_catalog
 from .packages.contract import Contract
 from .packages.depends import StepReads
@@ -873,9 +873,8 @@ class Project:
         replaced = runs.prepare(folder, protect=read_from) if whole and not streamed else None
         self.config_kept = None  # what an earlier save wrote there is set aside
         try:
-            for part in (OUTPUTS, SKIMS) if whole else (SKIMS,):  # what the steps wrote as they ran
-                if (self.run_dir / part).is_dir():
-                    shutil.copytree(self.run_dir / part, folder / part, dirs_exist_ok=True)
+            if whole and (self.run_dir / OUTPUTS).is_dir():  # what the steps wrote as they ran
+                shutil.copytree(self.run_dir / OUTPUTS, folder / OUTPUTS, dirs_exist_ok=True)
             self._save(folder, reuse, final)
         except BaseException:
             if replaced is not None:
@@ -933,7 +932,7 @@ class Project:
                 "skipped": self._skip.summary(),
                 "sample_rates": self.world.sample_rates,
                 "views": self._held.chosen(),
-                "state": saved_state.write(self, folder),
+                "state": saved_state.write(self, folder, part=not final),
             },
         )
         if self.progress.rows:  # none in a run that was loaded
@@ -1004,7 +1003,7 @@ class Project:
 
         The checkpoint stays as it was, so it can be resumed again: the choice log is copied to
         into/log and the run writes there, with its skim versions (into: a new temporary folder when
-        left out), and the skim versions the checkpoint holds are read from where they were written, never deleted.
+        left out).
         A change to a file that a step the checkpoint holds read (a spec, a coefficient file, a
         Python module) is refused, naming the file and the step; core.saved.resume says what is covered."""
         return cls._resume(folder, into)
