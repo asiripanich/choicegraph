@@ -18,10 +18,10 @@ from citydata import Ended, copy_city
 OPT = ["--option", "households=30", "-q", "--no-compile"]
 
 
-@pytest.fixture()
-def city(tmp_path):
+@pytest.fixture(scope="module")
+def two_runs(tmp_path_factory):
     """The test city run as it is (runs/base) and with walking made rare (runs/short_walks)."""
-    proj = copy_city(tmp_path / "city")
+    proj = copy_city(tmp_path_factory.mktemp("two_runs") / "city")
     spec = proj / "packages" / "travel" / "models" / "tour_mode.yaml"
     spec.write_text(spec.read_text().replace("od.dist <= 3", "od.dist <= c.walk_limit"))
     (proj / "constants.yaml").write_text("walk_limit: 3\n")
@@ -30,6 +30,12 @@ def city(tmp_path):
     assert main(["run", str(proj), *OPT]) == 0
     assert main(["run", str(proj), "--scenario", "short_walks", *OPT]) == 0
     return proj
+
+
+@pytest.fixture()
+def city(two_runs, tmp_path):
+    """A copy of the project and its two runs: a saved run does not know the folder it is in."""
+    return shutil.copytree(two_runs, tmp_path / "city")
 
 
 def test_compare_puts_every_summary_beside_the_base(city, capsys):
