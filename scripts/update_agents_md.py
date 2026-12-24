@@ -92,12 +92,7 @@ def commands() -> str:
     ]
     lines += [(f"uv run pytest {flag}", help_) for flag, help_ in _pytest_options()]
     tests = _workflow("tests.yml")
-    lines.append(
-        ("uv run pytest -q --runslow", "every test, as CI runs them on main (a PR runs the affected ones, below)")
-    )
-    lines.append(
-        (_step_run(tests, "Run tests"), "what CI runs: only the tests a PR's change affects, or every test (below)")
-    )
+    lines.append((_step_run(tests, "Run tests"), "every test, as CI runs them (Python versions below)"))
     lines += [(run, note) for name, note in CHECKS.items() if (run := _step_run(tests, name, required=False))]
 
     sys.path.insert(0, str(ROOT))
