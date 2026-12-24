@@ -23,11 +23,10 @@ it first.
 
 from __future__ import annotations
 
-import ast
 import copy
 import json
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -39,7 +38,7 @@ from ...errors import DataError
 from ...data import Skims
 from ...narrow import WEIGHT, label_type, narrow, narrowable
 from ...rng import RandomStreams
-from ..tables import expr as cexpr
+from ..packages.depends import ALL, Names, stored
 from .catalog import SkimCatalog, SkimSource
 from .snapshot import Snapshot
 from ..packages.decl import HOUSEHOLDS, Declarations, EntityDecl
@@ -192,11 +191,9 @@ class World:
         self._measures: dict[str, pl.DataFrame] = {}
         self._max_key: dict[str, int] = {}
         self._snapshot: Snapshot | None = None
-        # Derived columns outlive a snapshot: each is kept with the version of every table
-        # column and link it read, and worked out again only when one of those has changed.
-        self._versions: dict[str, int] = {}
-        self._derived: dict[tuple[str, str], tuple] = {}  # (entity, column) -> stamp, skims, values
-        self._reads: dict[tuple[str, str], frozenset[str]] = {}
+        # Derived columns outlive a snapshot: each is kept until something it is worked out from is written.
+        self._derived: dict[tuple[str, str], tuple] = {}  # (entity, column) -> skims, values
+        self._reads: dict[tuple[str, str], Names] = {}  # (entity, column) -> all it is worked out from
         self._wanted: frozenset[tuple[str, str]] | None = None  # None: keep every derived column
         self.sample_rates: dict[str, float] = {}  # table -> the share of its input rows that sample kept
         self._slice: tuple[int, int] | None = None  # (block, blocks): this world holds one share of the households
@@ -309,58 +306,27 @@ class World:
                 del self._derived[key]
 
     # ---------------------------------------------------------------- writes
-    def _changed(self, *what: str) -> None:
-        """what: the columns (persons.age), rows (rows:persons) and links (link:persons.household)
-        written. Name everything written: derived columns that read none of it are kept."""
+    def _changed(self, written: Collection[tuple[str, str]] = ()) -> None:
+        """written: the columns and links written, as (table, name), and (table, ALL) for a table that gained or lost
+        rows. Name everything written: derived columns that read none of it are kept."""
         self._snapshot = None
-        for w in what:
-            self._versions[w] = self._versions.get(w, 0) + 1
+        for at in list(self._derived):
+            if any(read in written or (read[0], ALL) in written for read in self._reads[at]):
+                del self._derived[at]
 
-    def _derived_reads(self, name: str, d: str) -> frozenset[str]:
-        """Everything stored that derived column d of an entity is worked out from, through
-        other derived columns, aggregates and link paths."""
-        if (name, d) in self._reads:
-            return self._reads[name, d]
-        out: set[str] = set()
-        seen: set[tuple[str, str]] = set()
+    def _kept(self, name: str, d: str) -> pl.Series | None:
+        """Derived column d of an entity as an earlier snapshot worked it out, if nothing it reads has changed."""
+        skims, values = self._derived.get((name, d), (None, None))
+        return values if skims is self.current_skims() else None
 
-        def expression(entity: str, tree: ast.AST) -> None:
-            for n in cexpr.names(tree):
-                column(entity, n)
-            for p in cexpr.paths(tree):
-                resolved = self.decl.resolve_path(entity, p)
-                if resolved is not None:
-                    hops, last = resolved
-                    out.update(f"link:{h.id}" for h in hops)
-                    column(hops[-1].target if hops else entity, last)
-
-        def column(entity: str, c: str) -> None:
-            if (entity, c) in seen:
-                return
-            seen.add((entity, c))
-            out.add(f"rows:{entity}")
-            e = self._entity(entity)
-            link = self.decl.link(entity, c)
-            if link is not None:
-                out.add(f"link:{link.id}")
-            elif c not in e.derived:
-                out.add(f"{entity}.{c}")
-            else:
-                tree = cexpr.parse(e.derived[c], f"{entity}.{c}")
-                expression(entity, tree)
-                for agg in cexpr.aggregates(tree):
-                    assert isinstance(agg.args[0], ast.Name)
-                    via, related = self.decl.rows_of(entity, agg.args[0].id)
-                    out.update((f"link:{via.id}", f"rows:{related}"))
-                    for arg in agg.args[1:]:
-                        expression(related, arg)
-
-        column(name, d)
-        self._reads[name, d] = frozenset(out)
-        return self._reads[name, d]
-
-    def _stamp(self, name: str, d: str) -> tuple:
-        return tuple(self._versions.get(r, 0) for r in sorted(self._derived_reads(name, d)))
+    def _keep(self, name: str, values: pl.Series, by: Snapshot) -> None:
+        """Keep a derived column for the snapshots after the one it was worked out by."""
+        at = (name, values.name)
+        if by is not self._snapshot or not (self._wanted is None or at in self._wanted):
+            return  # a snapshot from before the last write may hold older columns
+        if at not in self._reads:
+            self._reads[at] = stored(self.decl, {at})
+        self._derived[at] = (self.current_skims(), values)
 
     def _entity(self, name: str):
         try:
@@ -424,7 +390,7 @@ class World:
         self._rows[name] = _stack([df] if current is None else [current, df])
         if df.height:
             self._max_key[name] = max(self._max_key.get(name, 0), int(df[e.key].max()))
-        self._changed(f"rows:{name}", *self._touching(name))
+        self._changed(self._rows_of(name))
 
     def add_rows(self, name: str, rows: pl.DataFrame, links: Mapping[str, Any] | None = None) -> None:
         """New entities with their links, as `add` and `link` make them. A declared column that rows does not have
@@ -459,9 +425,9 @@ class World:
             raise DataError(f"{name}: new_keys was asked for {n} keys and given {len(keys)} parents")
         return keys
 
-    def _touching(self, name: str) -> list[str]:
-        """The stamps of the links that start or end at an entity."""
-        return [f"link:{n}" for n, k in self.decl.links.items() if name in (k.source, k.target)]
+    def _rows_of(self, name: str) -> Names:
+        """What changes when an entity gains or loses rows: all of it, and the links to it."""
+        return {(name, ALL), *((k.source, k.name) for k in self.decl.links.values() if k.target == name)}
 
     def _put(self, name: str, df: pl.DataFrame, what: str) -> None:
         """Set the columns of df (after its key) for the rows with its keys. Rows keep their
@@ -509,7 +475,7 @@ class World:
         if not df.height:
             return
         self._put(name, df, "update")
-        self._changed(*(f"{name}.{c}" for c in df.columns if c != e.key))
+        self._changed({(name, c) for c in df.columns if c != e.key})
 
     def remove(self, name: str, keys) -> None:
         """Remove entities (a death, a demolition) and every link that touches them: the links
@@ -544,7 +510,7 @@ class World:
                     self._rows[link.source] = table.with_columns(
                         pl.when(~pointing).then(table[link.name]).otherwise(None).alias(link.name)
                     )
-        self._changed(f"rows:{name}", *self._touching(name))
+        self._changed(self._rows_of(name))
 
     def link(self, name: str, sources, targets) -> None:
         """Set links; `name` is the link's entity and name, persons.household. A one-target link
@@ -575,7 +541,7 @@ class World:
             if decl.source not in self._rows:
                 raise DataError(f"link {name}: {decl.source} has no rows, so the sources have none")
             self._put(decl.source, pl.DataFrame({key: sources, decl.name: targets}), f"link in {name}")
-        self._changed(f"link:{name}")
+        self._changed({(decl.source, decl.name)})
 
     def unlink(self, name: str, sources) -> None:
         """Take away the links of these sources: a one-target link becomes null, and a link to
@@ -600,7 +566,7 @@ class World:
             self._rows[decl.source] = rows.with_columns(
                 pl.when(~drop).then(rows[decl.name]).otherwise(None).alias(decl.name)
             )
-        self._changed(f"link:{name}")
+        self._changed({(decl.source, decl.name)})
 
     def publish(self, measure: str, df: pl.DataFrame) -> None:
         """A measure other packages read, such as travel.logsum by zone and purpose."""
@@ -633,7 +599,7 @@ class World:
 
         world = copy.copy(self)
         world._rows, world._links = kept(self._rows, rows), kept(self._links, links)
-        world._snapshot, world._derived, world._versions = None, {}, dict(self._versions)
+        world._snapshot, world._derived = None, {}
         world._wanted = frozenset()
         return world
 
@@ -642,11 +608,7 @@ class World:
         with the derived columns worked out so far."""
         world = copy.copy(self)
         world._rows, world._links, world._measures = dict(self._rows), dict(self._links), dict(self._measures)
-        world._max_key, world._versions, world._derived = (
-            dict(self._max_key),
-            dict(self._versions),
-            dict(self._derived),
-        )
+        world._max_key, world._derived = dict(self._max_key), dict(self._derived)
         return world
 
     # ---------------------------------------------------------------- storage

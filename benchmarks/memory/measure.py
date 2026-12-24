@@ -211,7 +211,7 @@ def inventory(project: Project) -> dict[str, Any]:
         inv.walk("world.links", n, df)
     for n, df in w._measures.items():
         inv.walk("world.measures", n, df)
-    for (e, _), (_, _, values) in w._derived.items():
+    for (e, _), (_, values) in w._derived.items():
         inv.walk("world.derived", e, values)
     for snap in [w._snapshot] if w._snapshot is not None else []:
         for n, df in snap._partial.items():

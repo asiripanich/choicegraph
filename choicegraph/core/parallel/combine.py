@@ -24,13 +24,13 @@ from ..reporting import runlog
 from ..packages.decl import Declarations, StepDecl
 from ..world.layout import Layout
 from ..settings.options import STATE_OPTION
+from ..packages.depends import stored
 from ..packages.phases import BLOCKS, COMBINE
 from .merge import merge, read_skipped, read_steps, write_skipped
 from ..project import Project
 from ..world.links import partitioned_entities
 from ..world.log import drop_choices
 from ..choices.skip import skipped_share
-from ..world.store import World
 from ..tables.summaries import Summary, merged, partial, whole_region
 from ..reporting.progress import Tell
 from .processes import Job
@@ -87,36 +87,21 @@ def needed(
     columns that is worked out from); a python summary that names a table alone reads it whole, with the columns every
     derived column of it is worked out from. done: the summaries the blocks added up
     (`read_sums`), which read nothing here. steps: those put off to this phase, which read each of their tables whole."""
-    world = World(decl)
     want: dict[str, set[str] | None] = {}
 
-    def reads(entity: str, c: str) -> None:
-        """What derived column `c` of `entity` is worked out from."""
-        for r in world._derived_reads(entity, c):
-            if r.startswith("rows:"):
-                add(r[5:], set())
-            elif r.startswith("link:"):
-                add(r[5:].partition(".")[0], set())  # the table that holds the link: its links come with it
-            else:
-                ent, _, col = r.partition(".")
-                add(ent, {col})
-
     def add(entity: str, columns: set[str] | None) -> None:
+        """columns: None for a whole table, every derived column too."""
         if columns is None:
-            if entity in want and want[entity] is None:
-                return
             want[entity] = None
-            for c in decl.entities[entity].derived:  # a whole table: every derived column too, and what it reads
-                reads(entity, c)
-            return
-        have = want.setdefault(entity, set())
-        if have is None:
-            return
-        for c in columns:
-            if c in decl.entities[entity].derived:
-                reads(entity, c)
-            else:
-                have.add(c)
+            columns = set(decl.entities[entity].derived)
+        want.setdefault(entity, set())
+        for table, name in stored(
+            decl, {(entity, c) for c in columns}
+        ):  # and what the derived ones are worked out from
+            if table in decl.entities:  # not a skim
+                have = want.setdefault(table, set())
+                if have is not None and name not in decl.entities[table].derived:
+                    have.add(name)
 
     for step in steps:
         for t in step.contract(decl)[0].reads:

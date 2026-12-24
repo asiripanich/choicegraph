@@ -388,6 +388,14 @@ def test_a_write_keeps_the_derived_columns_that_do_not_read_it(world):
     assert world._derived["buildings", "big"] is not big
 
 
+def test_a_snapshot_from_before_a_write_keeps_nothing_for_those_after_it(world):
+    old = world.snapshot()
+    old.columns("buildings", set())
+    world.update("buildings", pl.DataFrame({"bldg_id": [1], "floorspace": [500.0]}))
+    old.columns("buildings", {"big"})  # worked out from the rows it holds, of before the write
+    assert world.snapshot().table("buildings")["big"].to_list() == [True, True, True]
+
+
 def test_a_part_of_the_world_has_its_own_derived_columns(world):
     world.link("firms.sites", [1, 2, 2], [1, 2, 3])
     whole = world.snapshot().table("buildings")

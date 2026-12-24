@@ -16,7 +16,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
-from ..packages.depends import node_id
+from ..packages.depends import node_id, stored
 from ..tables.matrices import OD_MATRICES
 from ..packages.phases import BLOCKS, COMBINE, ONCE, SHARED
 from ..world.links import partitioned_entities
@@ -179,8 +179,7 @@ def make_plan(project: Project, graph: SystemGraph) -> Plan:
         if name in partitioned:
             continue
         for d in e.derived:
-            split = sorted(r.partition(":")[2] for r in project.world._derived_reads(name, d) if r.startswith("rows:"))
-            split = [t for t in split if t in partitioned]
+            split = sorted(partitioned.intersection(table for table, _ in stored(decl, {(name, d)})))
             if split:
                 plan.problems.append(
                     f"--blocks: {name}.{d} works out from {', '.join(split)}, which blocks divide between them, so "

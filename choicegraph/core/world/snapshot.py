@@ -141,13 +141,7 @@ class Snapshot:
         return self._partial[name]
 
     def _kept(self, name: str, d: str) -> pl.Series | None:
-        """Derived column d as an earlier snapshot worked it out, if nothing it read has changed."""
-        found = self.world._derived.get((name, d))
-        if found is None or (name, d) in self._building:
-            return None
-        stamp, skims, values = found
-        same = skims is self.world.current_skims() and stamp == self.world._stamp(name, d)
-        return values if same else None
+        return None if (name, d) in self._building else self.world._kept(name, d)
 
     def _derive_many(self, name: str, wanted: list[str]) -> None:
         """Add derived columns (and the derived columns they read) to the entity's partial table. The
@@ -203,10 +197,8 @@ class Snapshot:
             ).select(ready)
             made = [narrow(v) if narrowable(v.dtype) else v for v in values.get_columns()]
             self._partial[name] = self._partial[name].with_columns(made)
-            stamp = world.current_skims()
             for v in made:
-                if world._wanted is None or (name, v.name) in world._wanted:
-                    world._derived[name, v.name] = (world._stamp(name, v.name), stamp, v)
+                world._keep(name, v, by=self)
 
     def _in_order(self, name: str, df: pl.DataFrame, wanted: list[str], before: list[str]) -> pl.DataFrame:
         """df with the columns worked out since `before` in the order one at a time would have added them: each
