@@ -21,6 +21,7 @@ import polars as pl
 from . import spec as imp
 from .configs import Configs
 from .periods import Periods, by_value
+from .segments import segment_value
 from .translator import ImportError_
 
 # as translator.py writes the column; a trip's is by its purpose, size_terms.get(zone, purpose)
@@ -83,12 +84,12 @@ def destination(got: imp.Imported, yml: dict, cfgs: Configs, *, selector: str | 
     if by_segment and key:  # one spec column per segment: the coefficient is indexed by it
         got.coefficients = to_long(got.coefficients, index_of)
         got.yaml["utilities"] = [_by_key(u, str(segment_col)) for u in got.yaml["utilities"]]
-        got.yaml["keys"] = {segment_col: {**key, "values": [_number(i) for i in index_of.values()]}}
+        got.yaml["keys"] = {segment_col: {**key, "values": [segment_value(i) for i in index_of.values()]}}
     elif one_column:
         got.coefficients = to_long(got.coefficients, {alts[0]: ""})
         got.yaml["utilities"] = [u.replace("[alt]", "") for u in got.yaml["utilities"]]
     elif len(names) > 1 and key:
-        got.yaml["keys"] = {segment_col: {**key, "values": [_number(i) for i in index_of.values()]}}
+        got.yaml["keys"] = {segment_col: {**key, "values": [segment_value(i) for i in index_of.values()]}}
     else:
         got.coefficients = got.coefficients.with_columns(pl.col("index").fill_null(""))
     got.coefficients = got.coefficients.select("name", "index", "value")
@@ -194,7 +195,7 @@ def _rewrite(
     available = [size[1]] if size is not None else []
     for condition, those in rules.items():
         if key is not None and set(those) != set(columns):  # only for the choosers of some of the spec's columns
-            picked = " or ".join(f"chooser.{key} == {_number(str(value_of.get(a, a)))!r}" for a in those)
+            picked = " or ".join(f"chooser.{key} == {segment_value(str(value_of.get(a, a)))!r}" for a in those)
             condition = f"({condition}) and ({picked})"
         available.append(f"not ({condition})")
 
@@ -258,10 +259,6 @@ def trip_top_keys(yml: dict, model: str) -> dict:
     return top
 
 
-def _number(value: str):
-    return int(value) if re.fullmatch(r"-?\d+", value) else value
-
-
 def _by_key(utility: str, segment_col: str) -> str:
     return re.sub(r"\[alt\]", f"[{segment_col}]", utility)
 
@@ -277,7 +274,7 @@ def _available(sizes: dict, index_of: dict, segment_col: str | None) -> str:
     items = [(" + ".join(f"dest.{c}" for c in cols), values) for cols, values in by_set.items()]
     expr = items[-1][0]
     for total, values in reversed(items[:-1]):
-        cond = " or ".join(f"chooser.{segment_col} == {_number(v)!r}" for v in values)
+        cond = " or ".join(f"chooser.{segment_col} == {segment_value(v)!r}" for v in values)
         expr = f"where({cond}, {total}, {expr})"
     return expr + " > 0"
 
@@ -315,7 +312,7 @@ def chooser_block(yml: dict, cfgs: Configs, columns: dict, *, unit: str) -> tupl
         items = list(groups.items())
         expr = f"'{items[-1][0]}'"
         for p, values in reversed(items[:-1]):
-            cond = " or ".join(f"{segment_col} == {_number(v)}" for v in values)
+            cond = " or ".join(f"{segment_col} == {segment_value(v)}" for v in values)
             expr = f"where({cond}, '{p}', {expr})"
     elif purpose:
         expr = f"'{purpose}'"
