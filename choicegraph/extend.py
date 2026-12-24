@@ -20,11 +20,11 @@ Settled: `Kind`, `never`, `ExtensionStep`, `StepContext`, `ChoiceResult`, `SpecE
   names, from the package's folders), `read_spec_yaml` (a model's file without the step's settings), `read_yaml`, and the schema pieces `obj`, `described`, `STR`, `INT`, `BOOL`.
 - Find rows by key: `positions`.
 - Meet a target or a capacity: `ShadowPrices`, `ShadowTargets`, `Solve`, and the module `expected`.
-- Read expressions and write files: the modules `expr` and `outputs`, and `write_omx`.
+- Write files: the module `outputs`, and `write_omx`.
 """
 
 from ._yaml import read_spec_yaml, read_yaml
-from .core import expected, expr, outputs
+from .core import expected, outputs
 from .core.capacity import Solve
 from .core.choice import METHOD, ChoiceResult, combine
 from .core.chunks import WORKING_COPIES, row_chunks
@@ -92,7 +92,6 @@ __all__ = [
     "compile_model",
     "described",
     "expected",
-    "expr",
     "extension_model",
     "load_spec",
     "read_spec_yaml",

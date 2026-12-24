@@ -155,3 +155,18 @@ def test_a_derived_column_that_reads_the_origin_is_worked_out_again_for_each_rou
     # (read from its first origin, zone 6, it would have gone on to zone 3)
     assert t["origin"].to_list() == [1, 2, 2, 4, 5]
     assert t["failed"].to_list() == [False, True, False, False, False]
+
+
+def test_a_derived_column_that_the_spec_does_not_read_is_left_alone(tmp_path):
+    root = make(tmp_path)
+    entities = root / "packages" / "travel" / "entities.yaml"
+    entities.write_text(
+        entities.read_text()
+        .replace("trip_count, failed]", "trip_count, failed, note]")
+        .replace("    links:", "    derived: {origin_note: origin.open + note}\n    links:")
+    )
+    data = root / "data.py"
+    data.write_text(data.read_text().replace('"failed": [False] * 5', '"failed": [False] * 5, "note": [0] * 5'))
+    cg = choicegraph.open(root)
+    cg.simulate()
+    assert trips(cg)["origin"].to_list() == [1, 2, 3, 4, 5]

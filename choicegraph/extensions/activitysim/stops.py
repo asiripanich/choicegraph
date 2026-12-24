@@ -25,7 +25,7 @@ from typing import Any
 import numpy as np
 import polars as pl
 
-from choicegraph.extend import ChoiceResult, Kind, SpecError, combine, expr as cexpr, never
+from choicegraph.extend import ChoiceResult, Kind, SpecError, combine, never
 
 from . import settings
 
@@ -95,30 +95,27 @@ def plan(step, model, compiled) -> Plan:
     return Plan(where, chooser, decl.entities[chooser].key, out_link, next_link, entity, opts["leg"], opts["round"])
 
 
-def choose(step, model, compiled, p: Plan, rows: pl.DataFrame, changed: frozenset[str] = frozenset()) -> Stops:
+def choose(step, model, compiled, p: Plan, rows: pl.DataFrame) -> Stops:
     """Choose the stops of `rows`, round by round, each starting where the one before ended.
 
-    rows: the trips taking part, as the project's table has them, except for the columns
-    named in `changed` (what an earlier try set in them). The world is not written to, so
-    the table views are built once, not after each round: the only column a round changes
-    for the next is the origin, kept here, and only the round's own rows are prepared. The
-    derived columns that read a changed column or the origin are worked out again."""
+    rows: the trips taking part, which need not be as the project's table has them. The world is not written to, so
+    the table views are built once, not after each round: the only column a round changes for the next is the origin,
+    kept here, and only the round's own rows are prepared, with the derived columns that read the origin worked out
+    again."""
     missing = [c for c in [p.rnd, *p.leg] if c not in rows.columns]
     if missing:
         raise SpecError(f"{p.where}: with: names {missing}, which {p.chooser} lacks")
     key, nxt_name = p.key, p.next_link.name
     order = rows.select(pl.col(key).cast(pl.Int64), p.rnd, *p.leg)
-    snap = step.snapshot
     seen: dict[str, pl.DataFrame] = {}  # the other tables, which no round changes
-    indexes: dict = {}  # the key index of each table a link path crosses, built once for every round
-    wide = {snap.world.zones, p.entity}  # the engine reads the zones' columns whole: they are handed wide
+    wide = {step.world.zones, p.entity}  # the engine reads the zones' columns whole: they are handed wide
 
     def others(name: str) -> pl.DataFrame:
         if name not in seen:
             seen[name] = step.table(name, small=name not in wide)  # as stored: a chunk is widened when it is cut
         return seen[name]
 
-    stale = {True: _reading(step, p, changed | {nxt_name}), False: _reading(step, p, changed)}
+    rederive = step.rederive(p.chooser, rows.columns, {nxt_name}, p.where)
     parts: list[ChoiceResult] = []
     failed: list[np.ndarray] = []
     zones: list[tuple[np.ndarray, np.ndarray]] = []
@@ -132,7 +129,7 @@ def choose(step, model, compiled, p: Plan, rows: pl.DataFrame, changed: frozense
                 .with_columns(pl.coalesce(pl.col("_at"), pl.col(nxt_name).cast(pl.Int64)).alias(nxt_name))
                 .drop("_at")
             )
-        mine = _derive(step, p, mine, stale[bool(starts)], snap, others, indexes)
+            mine = rederive(mine)
         # the round's trips are prepared a chunk at a time as they are bound; the trips table the links read is theirs
         res = step.run(
             model,
@@ -169,46 +166,6 @@ def choose(step, model, compiled, p: Plan, rows: pl.DataFrame, changed: frozense
         (cat(zones, 0), cat(zones, 1)),
         pl.concat(starts) if starts else pl.DataFrame(schema={key: pl.Int64, "_at": pl.Int64}),
     )
-
-
-def _reading(step, p: Plan, columns: frozenset[str] | set[str]) -> dict[str, Any]:
-    """The chooser's derived columns that read any of `columns`, directly or through other
-    derived columns, as parsed formulas."""
-    derived = step.declarations.entities[p.chooser].derived
-    trees = {n: cexpr.parse(src, f"{p.chooser}.{n}") for n, src in derived.items()}
-    hit: dict[str, Any] = {}
-    grew = True
-    while grew:
-        grew = False
-        for n, tree in trees.items():
-            reads = cexpr.names(tree) | {q.split(".")[0] for q in cexpr.paths(tree)}
-            if n not in hit and reads & (set(columns) | set(hit)):
-                if cexpr.aggregates(tree):
-                    raise SpecError(
-                        f"{p.where}: {p.chooser}.{n} counts or sums other rows and reads "
-                        f"{sorted(reads & (set(columns) | set(hit)))}, which change from round to round; "
-                        f"derive it from the chooser's own columns and links"
-                    )
-                hit[n], grew = tree, True
-    return hit
-
-
-def _derive(step, p: Plan, df: pl.DataFrame, stale: dict[str, Any], snap, table, indexes: dict) -> pl.DataFrame:
-    """The derived columns in `stale` worked out again over the rows of df."""
-    skims = step.world.current_skims()
-    constants = step.declarations.constants
-    pending = dict(stale)
-    while pending:
-        ready = [n for n, tree in pending.items() if not cexpr.names(tree) & set(pending)]
-        if not ready:
-            raise SpecError(f"{p.where}: derived columns {sorted(pending)} read each other in a loop")
-        for n in ready:
-            tree = pending.pop(n)
-            paths = sorted(cexpr.paths(tree))
-            for path in paths:
-                df = df.with_columns(snap.path_values(p.chooser, df, path, table, indexes).alias(path))
-            df = df.with_columns(cexpr.to_polars(tree, skims, df.schema, constants).alias(n)).drop(paths)
-    return df
 
 
 def write(step, p: Plan, out: Stops) -> None:

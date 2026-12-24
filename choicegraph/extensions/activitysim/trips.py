@@ -108,6 +108,11 @@ class _Kept:
     columns: dict[str, list[pl.DataFrame]] = field(default_factory=dict)  # name -> (key, value) per try
     links: dict[str, list[pl.DataFrame]] = field(default_factory=dict)  # link id -> (key, target) per try
 
+    @property
+    def changed(self) -> set[str]:
+        """The columns of the trips it holds values for."""
+        return {*self.columns, *(link.removeprefix(f"{TRIPS}.") for link in self.links)}
+
     def last(self, rows: list[pl.DataFrame]) -> pl.DataFrame:
         return pl.concat(rows).unique(self.key, keep="last", maintain_order=True)
 
@@ -131,12 +136,11 @@ def _try(ctx: StepContext, step: str, n: int, trips: pl.DataFrame, column: str |
     the stops' destinations, origins and failed flags), and puts what it chose in `kept`."""
     key = kept.key
     sub, model, compiled = ctx.other_step(step, stream=f"retry{n}")
+    trips = ctx.rederive(TRIPS, trips.columns, kept.changed, "activitysim.trip_purpose_and_destination")(trips)
     plan = out = None
     if column is None:
         plan = stops_plan(sub, model, compiled)
-        moved = {plan.out_link.name, plan.next_link.name} if kept.links else set()
-        changed = frozenset(kept.columns) | moved
-        out = stops_choose(sub, model, compiled, plan, trips, changed)
+        out = stops_choose(sub, model, compiled, plan, trips)
         result = combine(out.parts, model, alternatives=plan.entity)
     else:
         wide = {ctx.world.zones, model.alternatives_from}  # the engine reads the zones' columns whole

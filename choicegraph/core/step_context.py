@@ -58,6 +58,39 @@ def _in_groups(layer: list[tuple[str, Any]], budget: int) -> Iterator[tuple[list
         yield group, sorted(paths)
 
 
+class _Formulas:
+    """Formulas on the rows of a table, worked out for any slice of them, each after the ones it reads. The key index
+    of a table that a link path crosses is made once."""
+
+    def __init__(self, project: "Project", snap, entity: str, trees: dict[str, Any], where: str):
+        self.project, self.snap, self.entity = project, snap, entity
+        self.indexes: dict = {}
+        self.layers: list[list[tuple[str, Any]]] = []  # each layer reads only the ones before
+        pending = dict(trees)
+        while pending:
+            ready = [n for n, tree in pending.items() if not cexpr.names(tree) & set(pending)]
+            if not ready:
+                raise SpecError(f"{where}: derived columns {sorted(pending)} read each other in a loop")
+            self.layers.append([(n, pending.pop(n)) for n in ready])
+
+    def over(self, df: pl.DataFrame, table=None) -> pl.DataFrame:
+        """df with the formulas' columns. `table(name)`: a table a path ends in, with the columns that steps attached
+        (Snapshot.path_values)."""
+        skims, constants = self.project.world.current_skims(), self.project.declarations.constants
+        # a few calls over many columns (a call costs the same whether the slice is large or small), but the
+        # link paths held at once stay under PATH_COLUMNS_MB, so a whole table is not worked out with them all
+        budget = max(int(PATH_COLUMNS_MB * 2**20 // (8 * max(df.height, 1))), 1)
+        for layer in self.layers:
+            for group, paths in _in_groups(layer, budget):
+                if paths:
+                    found = [self.snap.path_values(self.entity, df, q, table, self.indexes).alias(q) for q in paths]
+                    df = df.with_columns(found)
+                df = df.with_columns([cexpr.to_polars(tree, skims, df.schema, constants).alias(n) for n, tree in group])
+                if paths:
+                    df = df.drop(paths)
+        return df
+
+
 class _Prepare:
     """How a model step makes its choosers' `prepare:` columns, a chunk of rows at a time.
 
@@ -86,9 +119,7 @@ class _Prepare:
         self._table = table or (lambda name: ctx.table(name, small=name in kept_narrow))
         self.key = project.declarations.entities[model.choosers].key
         self.positions: dict = {}  # the data contexts' row positions, shared by every chunk
-        self.indexes: dict = {}  # the key index of each table a link path crosses
         self.adds: pl.DataFrame | None = None
-        self.layers: list[list[tuple[str, Any]]] = []  # derived formulas, each layer reading only the ones before
         self._compiled: CompiledModel | None = None
         p = model.prepare
         if p is None:
@@ -97,12 +128,8 @@ class _Prepare:
         clash = sorted(set(p.columns) & set(self.rows.columns))
         if clash:
             raise SpecError(f"{where}: {clash} already exist on {model.choosers}; prepare: only adds columns")
-        pending = {n: cexpr.parse(src, f"{where}.derived.{n}") for n, src in p.derived.items()}
-        while pending:
-            ready = [n for n, tree in pending.items() if not cexpr.names(tree) & set(pending)]
-            if not ready:
-                raise SpecError(f"{where}: derived columns {sorted(pending)} read each other in a loop")
-            self.layers.append([(n, pending.pop(n)) for n in ready])
+        trees = {n: cexpr.parse(src, f"{where}.derived.{n}") for n, src in p.derived.items()}
+        self.derived = _Formulas(project, snap, model.choosers, trees, where)
         if p.python:
             self.adds = self._python(ctx, p.python, p.adds)
 
@@ -134,28 +161,14 @@ class _Prepare:
 
     def chunk(self, rows: pl.DataFrame) -> pl.DataFrame:
         """The rows, widened (integers as Int64, labels as text) and with their prepare: columns."""
-        model, p = self.model, self.model.prepare
+        p = self.model.prepare
         df = rows = widen(rows)  # a no-op for rows a kind made wide
         if p is None:
             return rows
         if self.adds is not None:
             added = rows.select(self.key).join(self.adds, on=self.key, how="left", maintain_order="left")
             df = df.hstack(widen(added.drop(self.key)))
-        skims = self.project.world.current_skims()
-        # a few calls over many columns (a call costs the same whether the chunk is large or small), but the
-        # link paths held at once stay under PATH_COLUMNS_MB, so a whole table is not worked out with them all
-        budget = max(int(PATH_COLUMNS_MB * 2**20 // (8 * max(df.height, 1))), 1)
-        for layer in self.layers:
-            for group, paths in _in_groups(layer, budget):
-                if paths:
-                    found = [
-                        self.snap.path_values(model.choosers, df, q, self.table, self.indexes).alias(q) for q in paths
-                    ]
-                    df = df.with_columns(found)
-                constants = self.project.declarations.constants
-                df = df.with_columns([cexpr.to_polars(tree, skims, df.schema, constants).alias(n) for n, tree in group])
-                if paths:
-                    df = df.drop(paths)
+        df = self.derived.over(df, self.table)
         if p.lookup is not None:
             try:
                 df = self._lookup(df)
@@ -422,6 +435,32 @@ class StepContext:
             table = p.view(entity, derived, columns, wide=False)
             self._tables[at] = (stamp, table)
         return table if small else widen(table)
+
+    def rederive(
+        self, entity: str, columns: Collection[str], changed: Collection[str], where: str
+    ) -> Callable[[pl.DataFrame], pl.DataFrame]:
+        """For a kind that sets columns of rows it holds and has not written them: what works out again the derived
+        columns that read one of the `changed` columns, directly or through each other, on a frame of rows of
+        `entity`. columns: those the frame has; `where` starts the message about a derived column that counts or sums
+        other rows, which cannot be worked out from the frame."""
+        derived = self.declarations.entities[entity].derived
+        trees = {n: cexpr.parse(src, f"{entity}.{n}") for n, src in derived.items() if n in columns}
+        stale: dict[str, Any] = {}
+        grew = True
+        while grew:
+            grew = False
+            for n, tree in trees.items():
+                reads = cexpr.names(tree) | {q.split(".")[0] for q in cexpr.paths(tree)}
+                reads &= {*changed, *stale}
+                if n in stale or not reads:
+                    continue
+                if cexpr.aggregates(tree):
+                    raise SpecError(
+                        f"{where}: {entity}.{n} counts or sums other rows and reads {sorted(reads)}, which change from "
+                        f"round to round; derive it from the chooser's own columns and links"
+                    )
+                stale[n], grew = tree, True
+        return _Formulas(self.project, self.snapshot, entity, stale, where).over
 
     def _cut(self, entity: str) -> frozenset[str] | None:
         """The columns a python step or hook that reads the table by column is given (None: not by column),

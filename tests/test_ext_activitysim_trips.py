@@ -142,3 +142,17 @@ def test_the_world_is_written_once_however_many_tries_there_are(tmp_path, monkey
         return count["n"]
 
     assert writes(2) == writes(5)  # each try used to write its purposes, zones, origins and failed flags
+
+
+def test_a_try_draws_purposes_from_where_the_stops_start_now(tmp_path):
+    """A purpose model that reads the origin through a derived column chooses as one that reads the origin itself."""
+    found = []
+    for i, reads in enumerate(("chooser.at_home", "chooser.origin == 1")):
+        proj = make(tmp_path / str(i))
+        pkg = proj / "packages" / "travel"
+        (pkg / "entities.yaml").write_text(
+            ENTITIES.replace("    links:", "    derived: {at_home: origin == 1}\n    links:")
+        )
+        (pkg / "models" / "purpose.yaml").write_text(PURPOSE + f"availability: {{shopping: {reads}}}\n")
+        found.append(run(proj)[1].drop("at_home"))
+    assert found[0].equals(found[1])

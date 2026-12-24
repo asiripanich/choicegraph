@@ -63,6 +63,8 @@ A hook that raises, or returns the wrong shape, is an error naming the kind. The
   `prepared.run(compiled.with_coefficients(...))` to choose once.
 - **Choose with the run's draws.** `prepared.run` draws with the run's own seed and the chooser's key, so the
   same households choose the same way in one piece and in blocks.
+- **Keep derived columns true.** A kind that sets a column of rows it holds and writes them only at the end passes the
+  rows through `step.rederive(table, columns, changed, where)`, which works out again the derived columns that read it.
 - **Say what meets.** A kind that adds up over all households (`step.team.sum`, a share, capacity) gives a `meets` that returns the reason. Leaving `meets` out is an error, because a run in blocks would choose wrongly.
 - **Refuse a bad setting in `options`**, with a `SpecError` that starts at the setting (`target: is a share from 0 to 1, not
   10`): lint reports it, and a run stops with it before the step does anything. choicegraph puts the model and the kind in front.
