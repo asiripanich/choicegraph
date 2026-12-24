@@ -21,9 +21,15 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, ClassVar
 
+import polars as pl
+
 from .. import _cores
 from ..errors import DataError, SpecError
 from . import memory
+from .decl import HOUSEHOLDS
+from .inputs import read_input, sample_file, table_file
+from .options import SAMPLE_OPTION
+from .store import parse_sample
 
 if TYPE_CHECKING:
     from .block_plan import Plan
@@ -149,13 +155,6 @@ def parse_memory(value, where: str) -> float | None:
 def count_households(decl: ProjectDecl, options: dict) -> int | None:
     """How many households a run will have, from the households file of inputs: and `sample:`, without
     loading it. None when the project does not say (an adapter or a data function makes the table)."""
-    import polars as pl
-
-    from .decl import HOUSEHOLDS
-    from .inputs import read_input, sample_file, table_file
-    from .options import SAMPLE_OPTION
-    from .store import parse_sample
-
     options = {**decl.options, **options}  # project.yaml's options (through extends:), then --option on top
     entry = decl.inputs.get(HOUSEHOLDS)
     if entry is None or entry.file is None or entry.python is not None:

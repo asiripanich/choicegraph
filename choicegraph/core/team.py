@@ -38,13 +38,13 @@ from .._spawn import SPAWN
 from ..errors import TeamError
 from ..spec_files import save_kept, take_kept
 from . import failure, runlog
+from .board import Board, Lines
 from .layout import block_saves
 from .warm import COLD, Warm
 from typing import TYPE_CHECKING, Any, Callable
 
 if TYPE_CHECKING:
     from .block_plan import Plan
-    from .board import Board
     from .launch import RunRequest
     from .loop import LoopState
     from .phase_work import PhaseResult
@@ -257,18 +257,16 @@ def reporting(conn: Connection, job: Job, place: str, who: str | None) -> Iterat
     """In a new process, around its work: its prints and steps go to the run's log, it tells the hub each step it
     starts, and its error goes to the hub, with what is known of where it was raised, in place of being raised.
     who: what heads the lines this process prints of its steps (board.Lines); None: another process says them."""
-    from .board import Lines
-    from .runlog import Sent, logged, phase, terminal
-
-    lines = None if who is None or job.request.quiet or job.live else Lines(terminal(), who, job.steps, job.verbose)
-    sent = Sent(lambda text: conn.send(("print", "", text)))
+    said = who is not None and not job.request.quiet and not job.live
+    lines = Lines(runlog.terminal(), str(who), job.steps, job.verbose) if said else None
+    sent = runlog.Sent(lambda text: conn.send(("print", "", text)))
 
     def tell(at: At | None) -> None:
         sent.flush()
         conn.send(("at", "", at))
 
     try:
-        with sent if job.live else nullcontext(), logged(job.log), phase(place, job.log, tell, lines):
+        with sent if job.live else nullcontext(), runlog.logged(job.log), runlog.phase(place, job.log, tell, lines):
             yield
     except BaseException as exc:  # noqa: BLE001 - reported to the hub, which raises it
         try:
@@ -296,7 +294,7 @@ def _cut_threads(size: int) -> None:
     """The cores shared out among `size` processes alive together (Numba's threads; Polars' and BLAS's are cut by the
     environment the processes start with, `threads_for`)."""
     if size > 1 and _cores.share_numba_threads():
-        import numba
+        import numba  # here: 0.2 s that the commands which run no model do without
 
         numba.set_num_threads(max(1, min(numba.get_num_threads(), _cores.available() // size)))
 

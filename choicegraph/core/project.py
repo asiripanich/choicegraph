@@ -39,6 +39,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import polars as pl
 
+from .. import _limits
 from .._near import near
 from ..errors import DataError, SpecError
 from ..no_alternative import NoAlternative
@@ -95,6 +96,7 @@ from .options import (
 )
 from .project_decl import ProjectDecl, parse_kernels
 from .steps import ModelStep, PythonStep
+from .why import explain
 from .step_context import StepContext, handed, weighted
 
 if TYPE_CHECKING:
@@ -350,8 +352,6 @@ class Project:
         """Why the choosers of a model chose what they chose: `project.explain("tour_mode_choice", option="BIKE")`.
         where filters as `project.log.where` does. Reasons the run did not keep (`save: reasons:`) are worked out
         now, from its tables (core.why)."""
-        from .why import explain
-
         return explain(self, self.log.where(model=model, **where), top)
 
     # ---------------------------------------------------------------- running
@@ -388,9 +388,7 @@ class Project:
 
     def _enter(self, package: str, mode: str) -> None:
         """The run reaches a package (a step of it is next): it counts as run, and the progress log heads its steps."""
-        from .._limits import raise_open_file_limit
-
-        raise_open_file_limit()  # run, simulate and run_until all start here
+        _limits.raise_open_file_limit()  # run, simulate and run_until all start here
         if mode not in KINDS:
             raise ValueError(f"mode must be one of {KINDS}")
         if package not in self._ran:

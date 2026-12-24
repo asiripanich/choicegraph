@@ -18,6 +18,7 @@ from typing import TYPE_CHECKING
 from .depends import node_id
 from .matrices import OD_MATRICES
 from .phases import BLOCKS, COMBINE, ONCE, SHARED
+from .reasons import partitioned_entities
 from .summaries import whole_region
 
 if TYPE_CHECKING:
@@ -159,8 +160,6 @@ class Plan:
 
 def make_plan(project: Project, graph: SystemGraph) -> Plan:
     """The phase of every step of a project, from its declarations alone (no data is loaded)."""
-    from .reasons import partitioned_entities
-
     plan = Plan(graph)
     decl = project.declarations
     partitioned = partitioned_entities(decl)

@@ -13,23 +13,38 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field, fields, replace
 from functools import partial
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, TextIO
+from typing import Any, TextIO
 
-from ..errors import SpecError
-from . import interrupt, runlog
+from .. import _cores
+from ..errors import DataError, SpecError
+from . import (
+    blocks,
+    budget,
+    checkpoints,
+    coefficient_rows,
+    extends,
+    failure,
+    interrupt,
+    local,
+    runlog,
+    runs,
+    seeds,
+    warm,
+)
+from .block_plan import Plan, make_plan
+from .board import Board
+from .graph import SystemGraph, describe
+from .layout import Layout
+from .memory import memory
 from .options import given as given_options
+from .progress import parse_heartbeat, rows_to, working
+from .project import Project
+from .project_decl import ProjectDecl
 from .runplan import LoopEntry
-
-if TYPE_CHECKING:
-    from . import budget, runs, side_by_side
-    from .block_plan import Plan
-    from .board import Board
-    from .checkpoints import Checkpoint
-    from .graph import SystemGraph
-    from .project import Project
-    from .project_decl import ProjectDecl
-    from .seeds import Record
-    from .warm import Warm
+from .screen import wanted
+from .side_by_side import Machine, Run, run_all
+from .seeds import Record as SeedsRecord
+from .status import checkpoint_before_stale, format_text, status
 
 
 def package_list(text: str | None) -> list[str] | None:
@@ -59,9 +74,6 @@ def run_each(args) -> int:
     """`run --scenario a,b` and `run --seeds N`: each scenario with each seed in a process of its own, as many at
     once as fit the memory budget, else one after another (core.side_by_side). A run that fails is reported and the
     others still run; the exit code is 1 when any failed. NotRun, before any starts, when one of them is refused."""
-    from . import seeds
-    from .side_by_side import Run, run_all
-
     names: list[str | None] = [n.strip() for n in args.scenario.split(",")] if args.scenario else [None]
     _refuse(args, names)
     several = [_scenario(args, n) for n in names]  # a misspelt name stops the lot before anything runs
@@ -108,7 +120,7 @@ class _Scenario:
     folder: Path  # of its run, or of the runs of its seeds
     seeds: list[int]  # with --seeds
     replaced: runs.Replaced | None = None  # the runs that those of its seeds replace
-    record: Record | None = None  # its seeds.json, once the first of them starts
+    record: SeedsRecord | None = None  # its seeds.json, once the first of them starts
 
 
 def _refuse(args, names: list[str | None]) -> None:
@@ -132,19 +144,13 @@ def _refuse(args, names: list[str | None]) -> None:
 
 
 def _scenario(args, name: str | None) -> _Scenario:
-    from . import runs
-    from .project_decl import ProjectDecl
-
     decl = ProjectDecl.load(args.project, flow=args.flow, scenario=name, seed=args.seed)
     folder = runs.run_folder(decl.root, args.name or runs.default_name(decl))
     return _Scenario(name, decl, folder, list(range(decl.seed, decl.seed + (args.seeds or 0))))
 
 
-def _runs(args, s: _Scenario) -> list[side_by_side.Run]:
+def _runs(args, s: _Scenario) -> list[Run]:
     """The run of a scenario, or one for each of its seeds."""
-    from . import seeds
-    from .side_by_side import Run
-
     argv = _without(args.argv, "--scenario", "--seeds", "--seed", "--name", "--at-once")
     argv += ["--scenario", s.name] if s.name else []
     if args.seeds is None:
@@ -158,9 +164,6 @@ def _runs(args, s: _Scenario) -> list[side_by_side.Run]:
 
 def _set_aside(args, several: list[_Scenario]) -> None:
     """Make room for the runs of the seeds, once lint has found no problem in any scenario."""
-    from . import runs
-    from .graph import describe
-
     for s in several:
         options = option_pairs(args.option, "--option")
         problems = describe(
@@ -177,8 +180,6 @@ def _set_aside(args, several: list[_Scenario]) -> None:
 
 def _settle_seeds(several: list[_Scenario]) -> None:
     """`Saved.end`, for the runs of several seeds that the new ones replace."""
-    from . import seeds
-
     for old in (s.replaced for s in several):
         if old is None:
             continue
@@ -194,11 +195,8 @@ def _settle_seeds(several: list[_Scenario]) -> None:
 
 def _say_base_seeds(several: list[_Scenario]) -> None:
     """Whether the base run has every seed of the scenarios, as `choicegraph compare` needs."""
-    from . import runs, seeds
-    from .warm import base_name
-
     decl = several[0].decl
-    base = runs.run_folder(decl.root, base_name(decl))
+    base = runs.run_folder(decl.root, warm.base_name(decl))
     have = set(seeds.finished(base)) if seeds.is_seeds(base) else set()
     if not {k for s in several for k in s.seeds} <= have:
         print(
@@ -206,13 +204,9 @@ def _say_base_seeds(several: list[_Scenario]) -> None:
         )
 
 
-def _machine(args, decls: list):
+def _machine(args, decls: list[ProjectDecl]) -> Machine:
     """The memory and the cores that several runs share (core.side_by_side), and what one of them is estimated to
     take. A run that is given its own blocks or workers has the machine to itself."""
-    from .. import _cores
-    from . import budget
-    from .side_by_side import Machine
-
     limit = budget.settle(budget.parse_memory(args.memory, "--memory"), decls[0])
     budget_gb = None if limit is None else limit.gb
     if args.at_once is None and (args.blocks is not None or args.workers is not None):
@@ -295,8 +289,6 @@ class RunRequest:
         )
 
     def decl(self) -> ProjectDecl:
-        from .project_decl import ProjectDecl
-
         assert self.project is not None
         return ProjectDecl.load(self.project, flow=self.flow, scenario=self.scenario, seed=self.seed)
 
@@ -343,8 +335,6 @@ class RunResult:
 
     def load(self) -> Project:
         """The saved run, opened, as `choicegraph.load(folder)` opens it."""
-        from .project import Project
-
         if self.folder is None:
             raise SpecError("the run was not saved, so there is nothing to load")
         return Project.load(self.folder)
@@ -374,8 +364,6 @@ def execute(request: RunRequest) -> RunResult:
 
 
 def _lint(request: RunRequest) -> SystemGraph:
-    from .graph import describe
-
     assert request.project is not None
     options = None if request.resume_from else request.options  # a checkpoint's were checked when it ran
     graph = describe(request.project, request.packages, options, flow=request.flow, scenario=request.scenario)
@@ -387,8 +375,6 @@ def _lint(request: RunRequest) -> SystemGraph:
 def _check_steps(request: RunRequest, graph: SystemGraph) -> None:
     """The steps that --until and --checkpoint (or save: checkpoints:) name are in the run. Said before it starts, so
     a misspelt name neither replaces a finished run nor leaves out a checkpoint."""
-    from .project import Project
-
     decl = request.decl()
     named = [("--until", request.until)] if request.until else []
     try:
@@ -401,11 +387,9 @@ def _check_steps(request: RunRequest, graph: SystemGraph) -> None:
         raise NotRun(str(exc)) from None
 
 
-def _checkpoints(request: RunRequest, decl: ProjectDecl) -> Checkpoint:
+def _checkpoints(request: RunRequest, decl: ProjectDecl) -> checkpoints.Checkpoint:
     """The checkpoints asked for: --checkpoint and --checkpoint-keep, else save: in project.yaml."""
-    from .checkpoints import parse
-
-    every = parse(request.checkpoint, "--checkpoint") if request.checkpoint else decl.save.checkpoints
+    every = checkpoints.parse(request.checkpoint, "--checkpoint") if request.checkpoint else decl.save.checkpoints
     return replace(every, keep=request.checkpoint_keep) if request.checkpoint_keep else every
 
 
@@ -456,10 +440,6 @@ def _carry_out(
 def _in_one_piece(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_ready, *, graph: SystemGraph) -> _Done:
     """Every household in this process. Choices and reasons go to disk as each step logs them, so memory holds one
     step; when the run doesn't keep them, they go to a folder that is deleted when it ends."""
-    from . import runs
-    from .layout import Layout
-    from .project import Project
-
     mode = request.mode or "micro"
     with tempfile.TemporaryDirectory(prefix="choicegraph-run-", ignore_cleanup_errors=True) as scratch:
         project = Project(
@@ -486,8 +466,6 @@ def _in_one_piece(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_
 
 def _resumed(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_ready, *, checkpoint: Path) -> _Done:
     """The rest of a run, from a checkpoint of it."""
-    from .project import Project
-
     project = Project.resume(checkpoint, saved.folder)
     try:
         print(f"resuming {project.decl.name} from {checkpoint}", flush=True)
@@ -499,10 +477,6 @@ def _resumed(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_ready
 
 def _walk(request: RunRequest, project: Project, saved: Saved, mode: str, go: Callable[[], object]) -> _Done:
     """Run a project that is ready, in this process, say how it went and save it."""
-    from .layout import Layout
-    from .memory import memory
-    from .progress import rows_to, working
-
     project.name = saved.name
     project.config_kept = None if saved.folder is None or saved.checkpoint else saved.folder
     project.warm = warm_start(request, project, mode, saved.folder)
@@ -541,8 +515,6 @@ def _walk(request: RunRequest, project: Project, saved: Saved, mode: str, go: Ca
 
 
 def _say_skipped(n: dict, saved: Saved) -> None:
-    from .layout import Layout
-
     where = f": {Layout(saved.folder).skipped}" if saved.folder else " (--no-save keeps no list of them)"
     print(f"skipped {n['households']:,} households ({n['share']:.4%}) with no available alternative{where}")
 
@@ -550,9 +522,6 @@ def _say_skipped(n: dict, saved: Saved) -> None:
 def _checkpoint(request: RunRequest) -> tuple[RunRequest, Path] | None:
     """The checkpoint to carry on from, and the request with the project, flow and scenario its run ran. None when it
     is to start at the first stale step and nothing is stale (it says so)."""
-    from . import checkpoints, runs
-    from .layout import Layout
-
     source = Path(request.resume_from or "")
     try:
         if request.save:
@@ -582,8 +551,6 @@ def _checkpoint(request: RunRequest) -> tuple[RunRequest, Path] | None:
 def _before_stale(run: Path) -> Path | None:
     """The checkpoint to carry on from after an edit: the latest before the first stale step. None when nothing is
     stale. Says which steps are."""
-    from .status import checkpoint_before_stale, format_text, status
-
     st = status(run)
     print(format_text(st))
     if not st.stale:
@@ -614,9 +581,6 @@ class _Split:
 def _asked(request: RunRequest) -> tuple[float | None, int | str | None]:
     """The memory (GB) and the workers the request asks for, None where it does not; refused beside what only a run
     in one piece does."""
-    from .. import _cores
-    from . import budget
-
     try:
         memory = budget.parse_memory(request.memory, "--memory")
         workers = parse_workers(request.workers)
@@ -647,9 +611,6 @@ def _split(request: RunRequest, memory: float | None, workers: int | str | None)
     piece that fits the budget is not announced unless the budget was asked for (`--memory`, `memory:`).
     `--workers N` runs N blocks at once, in blocks even when one piece would fit; `--blocks` overrides the number of
     blocks."""
-    from . import budget
-    from ..errors import DataError
-
     if request.blocks is not None and request.blocks < 1:
         raise NotRun("--blocks is at least 1")
     try:
@@ -695,10 +656,6 @@ def _divide(
 ) -> _Split | None:
     """How many blocks, and how many at once. None: the plan cannot split (or blocks would not help), so the run goes
     on in one piece."""
-    from . import budget
-    from .block_plan import make_plan
-    from .project import Project
-    from ..errors import DataError
 
     def say_plan(plan: Plan) -> None:
         for line in plan.lines():  # what each phase runs is a detail
@@ -764,9 +721,6 @@ def _divide(
 
 def _in_blocks(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_ready, *, split: _Split) -> _Done:
     """The project in three phases (core.blocks), each in processes of its own."""
-    from . import blocks, budget
-    from .project import Project
-
     kernels_ready()  # compiled before the blocks start, so that they do not all compile
     mode = request.mode or "micro"
     print(f"running {decl.name} ({mode}) in {split.blocks} blocks, {split.at_once} at once", flush=True)
@@ -805,10 +759,8 @@ def _in_blocks(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_rea
 
 
 # ----------------------------------------------------------------------------------------- shared pieces
-def warm_start(request: RunRequest, project: Project, mode: str, into: Path | None) -> Warm:
+def warm_start(request: RunRequest, project: Project, mode: str, into: Path | None) -> warm.Warm:
     """Where a scenario's loop and its shadow prices start (core.warm). Says so on the run's first lines."""
-    from . import warm
-
     found, lines = warm.find(
         project.decl,
         project.packages,
@@ -843,8 +795,7 @@ def compile_ahead(request: RunRequest):
     """Start compiling the kernels the cache lacks, in the background, while the run loads its data
     (`--no-compile` skips it). None when the store cannot be built or looked at: then the kernels
     compile when a step first needs them."""
-    from ..compile_kernels import start
-    from .project import Project
+    from ..compile_kernels import start  # here: it loads Numba, 0.2 s that the commands which run no model do without
 
     try:
         return start(Project(request.decl(), request.packages, request.options, build=False))
@@ -855,8 +806,6 @@ def compile_ahead(request: RunRequest):
 
 def heartbeat(request: RunRequest, decl: ProjectDecl) -> float | None:
     """`--heartbeat`, else `heartbeat:` in local.yaml (None: the default, 120 s). A wrong value raises SpecError."""
-    from .progress import parse_heartbeat
-
     return decl.heartbeat if request.heartbeat is None else parse_heartbeat(request.heartbeat, "--heartbeat")
 
 
@@ -865,8 +814,6 @@ class Saved:
     then finished, failed or stopped (core.runs). No folder when the run is not saved (--no-save)."""
 
     def __init__(self, request: RunRequest, decl: ProjectDecl, protect: tuple[Path, ...] = ()):
-        from . import runs, seeds
-
         if request.name:
             runs.check_name(request.name)
         default = runs.default_name(decl)  # the flow's name, unless it is the default flow: then base
@@ -897,8 +844,6 @@ class Saved:
     def begin(self) -> None:
         """Set the run this one replaces aside, say so, and write run.json as running. run.log keeps what
         is printed from here (core.runlog)."""
-        from . import runs
-
         if self.folder is None:
             return
         say_local(self.root)
@@ -914,9 +859,6 @@ class Saved:
 
     def board(self, how: str = "", budget: float | None = None, ahead: Sequence[str] = ()) -> Board:
         """What says how far the run is: a screen on a terminal, else lines. how: the way it runs."""
-        from .board import Board
-        from .screen import wanted
-
         self._board = Board(
             show=not self.quiet,
             verbose=self.verbose,
@@ -969,8 +911,6 @@ class Saved:
     def failed(self, exc: BaseException) -> None:
         """Say where the run stopped and why (core.failure), mark it failed, and keep the traceback in run.log. A run
         that is not saved prints it, unless the error's text says all."""
-        from . import failure
-
         sys.stdout.flush()
         print(failure.report(exc, self.root), file=sys.stderr, flush=True)
         trace, offered = failure.trace(exc), not failure.of(exc).expected
@@ -1017,9 +957,6 @@ def run(
 
     Returns a RunResult: `folder`, `seconds`, `peak_gb`, and `load()` for the saved run opened as a Project. Raises
     what stopped the run, or NotRun when it was refused before it started."""
-    from .. import _cores
-    from .project_decl import ProjectDecl
-
     _, note = _cores.apply(ProjectDecl.load(project, flow=flow, scenario=scenario).cores, None)
     if note:
         print(note, flush=True)
@@ -1050,8 +987,6 @@ def run(
 
 def say_local(root) -> None:
     """The first line of a run or lint: what this machine's local.yaml sets."""
-    from . import local
-
     here = local.read(root)
     if sets := {**here.options, **here.given}:
         print(f"local.yaml sets {', '.join(f'{k}={v}' for k, v in sets.items())}")
@@ -1061,7 +996,5 @@ def say_local(root) -> None:
 
 def say_extends(decl, say: Callable[[str], None] = print) -> None:
     """The first lines of a run or lint about extends: the chain, and every file the project replaces or adds."""
-    from . import coefficient_rows, extends
-
     for line in extends.report(decl.chain, decl.packages, decl.step_changes) + coefficient_rows.said(decl.changed_rows):
         say(line)

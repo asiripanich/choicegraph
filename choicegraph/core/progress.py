@@ -35,6 +35,7 @@ from typing import TYPE_CHECKING, NamedTuple, TextIO, TypeVar
 
 import polars as pl
 
+from ..errors import SpecError
 from . import failure, interrupt
 from .memory import memory
 
@@ -74,8 +75,6 @@ HEARTBEAT = 120.0  # seconds between the lines a run in blocks says how far it i
 def parse_heartbeat(value, where: str) -> float | None:
     """`heartbeat:` of local.yaml, or `--heartbeat`: seconds between the lines a run in blocks says how far it is, a
     number from 0 (no such lines). None when not given."""
-    from ..errors import SpecError
-
     if value is None:
         return None
     try:

@@ -29,8 +29,30 @@ import time
 from pathlib import Path
 from typing import Any
 
+import polars as pl
+
+from . import __version__, _cache, _cores, _limits, schema
 from ._near import near
-from .core import interrupt
+from .core import (
+    agent_skills,
+    budget,
+    compare,
+    extends,
+    interrupt,
+    new,
+    own_files,
+    render,
+    runs,
+    seeds,
+    status,
+    trace,
+    why,
+)
+from .core.block_plan import make_plan
+from .core.models import overlay_constants
+from .core.columns import to_markdown
+from .core.extensions import package_roots
+from .core.graph import describe
 from .core.launch import (
     NotRun,
     RunRequest,
@@ -38,21 +60,25 @@ from .core.launch import (
     option_pairs,
     package_list,
     run_each,
+    say_extends,
     say_local,
 )
-from .core.options import INPUTS_OPTION, SKIMS_OPTION
-from .errors import ChoicegraphError, SpecError
+from .core.options import INPUTS_OPTION, SKIMS_OPTION, check as check_options
+from .core.phases import PHASES
+from .core.project import Project
+from .core.project_decl import ProjectDecl
+from .core.warm import base_name
+from .engine import compile_model
+from .errors import ChoicegraphError, DataError, SpecError
+from .spec_files import load_spec
 
 
 def cmd_graph(args) -> int:
-    from .core.graph import describe
-    from .core.render import FORMATS, SUFFIX, to_svg
-
     g = describe(args.project, package_list(args.packages), flow=args.flow)
-    fmt = args.format or (SUFFIX.get(Path(args.out).suffix.lower()) if args.out else "mermaid")
+    fmt = args.format or (render.SUFFIX.get(Path(args.out).suffix.lower()) if args.out else "mermaid")
     if fmt is None:
-        raise SpecError(f"cannot tell the format from {args.out!r}; pass --format ({', '.join(FORMATS)})")
-    text = to_svg(g, io=True) if args.io and fmt == "svg" else FORMATS[fmt](g)
+        raise SpecError(f"cannot tell the format from {args.out!r}; pass --format ({', '.join(render.FORMATS)})")
+    text = render.to_svg(g, io=True) if args.io and fmt == "svg" else render.FORMATS[fmt](g)
     if args.out and Path(args.out).suffix.lower() == ".md":
         text = f"```mermaid\n{text}```\n"
     if args.out:
@@ -70,11 +96,6 @@ def cmd_graph(args) -> int:
 
 
 def cmd_compare(args) -> int:
-    from .core import runs, seeds
-    from .core.compare import FOLDER, compare
-    from .core.project_decl import ProjectDecl
-    from .core.warm import base_name
-
     if args.project and not args.base and not (Path(args.project) / "project.yaml").exists():
         root = runs.find_project()  # compare A B: B is a run, not a project
         if root is not None and runs.run_folder(root, args.project).exists():
@@ -90,8 +111,8 @@ def cmd_compare(args) -> int:
         base = home.parent / base_name(decl)
         if not any((base / marker).exists() for marker in runs.MARKERS):
             raise SpecError(f"there is no base run at {base} to compare {scenario.name} with: run it, or give --base")
-    result = compare(scenario, base, anyway=args.anyway)
-    folder = result.write(scenario / FOLDER)
+    result = compare.compare(scenario, base, anyway=args.anyway)
+    folder = result.write(scenario / compare.FOLDER)
     print(f"{result.scenario.name} beside {result.base.name} ({result.base.folder}); the tables are in {folder}")
     for line in result.told:
         print(f"note: {line}")
@@ -107,8 +128,6 @@ def cmd_compare(args) -> int:
 
 
 def cmd_list(args) -> int:
-    from .core import runs
-
     root = Path(args.project) if args.project else runs.find_project()
     if root is None:
         raise SpecError("no project.yaml in this folder or above: give the project folder")
@@ -121,8 +140,6 @@ def cmd_list(args) -> int:
 
 
 def cmd_new(args) -> int:
-    from .core import new
-
     folder = new.make(args.name, args.source, args.copy)
     print(f"made {folder}: {'a copy of' if args.copy else 'extends'} {args.source}")
     print(
@@ -135,8 +152,6 @@ def cmd_new(args) -> int:
 
 
 def cmd_copy(args) -> int:
-    from .core import own_files
-
     for name in args.steps:
         got = own_files.copy(args.project, name)
         for path in got.made:
@@ -153,18 +168,15 @@ def _few(names: list[str], most: int = 3) -> str:
 
 
 def cmd_skills(args) -> int:
-    from . import __version__
-    from .core import agent_skills as skills
-
-    folder = skills.target(args.project, args.user, args.dir)
+    folder = agent_skills.target(args.project, args.user, args.dir)
     if args.action == "install":
-        for name in skills.install(folder):
+        for name in agent_skills.install(folder):
             print(f"installed {name} into {folder} (choicegraph {__version__})")
         print("run choicegraph skills install again after each upgrade, so the skills match the commands")
         return 0
-    have = skills.installed(folder)
+    have = agent_skills.installed(folder)
     print(f"choicegraph {__version__} ships these skills; {folder}:")
-    for name in skills.bundled():
+    for name in agent_skills.bundled():
         if name not in have:
             state = "not installed"
         elif have[name] == __version__:
@@ -176,6 +188,7 @@ def cmd_skills(args) -> int:
 
 
 def cmd_import(args) -> int:
+    # here and not at the top, like compile_kernels below: they take 0.02 and 0.2 s to load, and few commands need them
     from .extensions.activitysim.importer.project import import_project
 
     out = Path(args.out)
@@ -192,43 +205,33 @@ def cmd_import(args) -> int:
 
 
 def cmd_trace(args) -> int:
-    from .core.graph import describe
-    from .core.project_decl import ProjectDecl
-    from .core.trace import format_text, trace
-
     if (Path(args.column) / "project.yaml").exists():
         raise SpecError(f"the column comes first: choicegraph trace tours.tour_mode {args.column}")
     packages = package_list(args.packages)
-    t = trace(describe(args.project, packages), args.column, ProjectDecl.load(args.project).declarations(packages))
-    print(json.dumps(t.to_json(), indent=1) if args.json else format_text(t))
+    t = trace.trace(
+        describe(args.project, packages), args.column, ProjectDecl.load(args.project).declarations(packages)
+    )
+    print(json.dumps(t.to_json(), indent=1) if args.json else trace.format_text(t))
     return 0
 
 
 def cmd_status(args) -> int:
-    from .core.status import format_text, status
-
-    s = status(args.run, args.project, flow=args.flow, scenario=args.scenario)
+    s = status.status(args.run, args.project, flow=args.flow, scenario=args.scenario)
     if args.json:
         print(json.dumps(s.to_json(), indent=1))
     else:
-        print(format_text(s))
+        print(status.format_text(s))
     return 1 if s.stale or s.gone else 0
 
 
 def _say_skills(project) -> None:
     """A warning line when the project's agent skills were installed by another choicegraph version."""
-    from .core import agent_skills
-
     line = agent_skills.warn(project)
     if line:
         print(line, file=sys.stderr)
 
 
 def cmd_lint(args) -> int:
-    from .core import coefficient_rows, extends
-    from .core.graph import describe
-    from .core.project_decl import ProjectDecl
-
     say_local(args.project)
     _say_skills(args.project)
     g = describe(
@@ -239,9 +242,12 @@ def cmd_lint(args) -> int:
         scenario=args.scenario,
     )
     decl = ProjectDecl.load(args.project, flow=args.flow, scenario=args.scenario)
-    for line in extends.report(decl.chain, decl.packages, decl.step_changes) + coefficient_rows.said(decl.changed_rows):
+
+    def say(line: str) -> None:
         if args.verbose or line.startswith(("extends ", "note: ")):
             print(line)
+
+    say_extends(decl, say)
     n_models = sum(n.kind == "model" for n in g.nodes.values())
     if len(decl.flows) > 1:
         print(f"{g.name}: flows {', '.join(decl.flows)}; this checks {decl.flow} (--flow NAME checks another)")
@@ -286,10 +292,6 @@ def cmd_lint(args) -> int:
 
 def cmd_config(args) -> int:
     """Print what project.yaml resolves to, and which file each value came from. Nothing is run or loaded."""
-    from .core import extends
-    from .core.options import check as check_options
-    from .core.project_decl import ProjectDecl
-
     decl = ProjectDecl.load(args.project, scenario=args.scenario)
     options = option_pairs(args.option, "--option")
     check_options(options, decl, "--option")
@@ -307,12 +309,6 @@ def cmd_config(args) -> int:
 def _lint_blocks(args, g) -> int:
     """`lint --blocks`: the phase each step runs in under blocks (core.blocks), what that run would refuse, and the blocks
     the memory budget would pick."""
-    from .core import budget
-    from .core.block_plan import make_plan
-    from .core.phases import PHASES
-    from .core.project import Project
-    from .core.project_decl import ProjectDecl
-
     packages, options = package_list(args.packages), option_pairs(args.option, "--option")
     decl = ProjectDecl.load(args.project, flow=args.flow, scenario=args.scenario)
     plan = make_plan(Project(decl, packages, options, build=False), g)
@@ -331,10 +327,6 @@ def _lint_blocks(args, g) -> int:
 
 def cmd_compile(args) -> int:
     from .compile_kernels import Helper, Kernel, built_coding, compile_all, compiled_models, find, helpers, store_coding
-    from .core.graph import describe
-    from .core.project import Project
-    from .core.project_decl import ProjectDecl
-    from . import _cache
 
     options = option_pairs(args.option, "--option")
     problems = describe(args.project, package_list(args.packages), options, flow=args.flow).problems
@@ -347,8 +339,8 @@ def cmd_compile(args) -> int:
         kernels, refused = find(compiled_models(project))
     except (KeyError, ValueError) as exc:
         raise SpecError(str(exc)) from exc
-    for model, why in refused.items():
-        print(f"  {model}: no kernel plan, so NumPy computes its utilities: {why}")
+    for model, reason in refused.items():
+        print(f"  {model}: no kernel plan, so NumPy computes its utilities: {reason}")
     if not kernels:
         print(f"{project.decl.name}: no model has a kernel to compile")
         return 0
@@ -406,11 +398,6 @@ def cmd_run(args) -> int:
 
 
 def cmd_explain(args) -> int:
-    import polars as pl
-
-    from .core.project import Project
-    from .core.why import explain
-
     project = Project.load(args.run)
     if (args.analytic or args.by) and not args.shares:
         raise SpecError("--analytic and --by go with --shares")
@@ -443,7 +430,7 @@ def cmd_explain(args) -> int:
         with pl.Config(tbl_rows=-1):  # every option, however many
             print(q.shares())
         return 0
-    print(explain(project, q, top=args.top))
+    print(why.explain(project, q, top=args.top))
     return 0
 
 
@@ -451,13 +438,6 @@ def _load_spec_in_project(path):
     """The spec at path, reading the constants (c.name) of the project it sits in, the nearest folder above it with a
     project.yaml, and the files it names from the folders of its package, as a run does. A spec outside any project
     loads on its own."""
-    from pathlib import Path
-
-    from .core.models import overlay_constants
-    from .core.extensions import package_roots
-    from .core.project_decl import ProjectDecl
-    from .spec_files import load_spec
-
     path = Path(path).resolve()
     home = next((f for f in path.parents if (f / "project.yaml").exists()), None)
     if home is None:
@@ -471,10 +451,6 @@ def _load_spec_in_project(path):
 
 
 def cmd_coefficients(args) -> int:
-    import polars as pl
-
-    from .engine import compile_model
-
     compiled = compile_model(_load_spec_in_project(args.spec))
     names = args.names or sorted({n for n in compiled.coefficients["name"].to_list()})
     with pl.Config(tbl_rows=-1, tbl_cols=-1, tbl_hide_dataframe_shape=True, tbl_hide_column_data_types=True):
@@ -485,10 +461,6 @@ def cmd_coefficients(args) -> int:
 
 
 def cmd_spec_show(args) -> int:
-    import polars as pl
-
-    from .engine import compile_model
-
     spec = _load_spec_in_project(args.spec)
     compiled = compile_model(spec)
     alts = list(spec.alternative_names)
@@ -516,10 +488,6 @@ def cmd_spec_show(args) -> int:
 
 
 def cmd_tables(args) -> int:
-    from .core.columns import to_markdown
-    from .core.graph import describe
-    from .core.project_decl import ProjectDecl
-
     packages = package_list(args.packages)
     g = describe(args.project, packages, {})  # what the steps read, for the columns an input must fill
     text = to_markdown(ProjectDecl.load(args.project).declarations(packages), g.needs)
@@ -532,17 +500,13 @@ def cmd_tables(args) -> int:
 
 
 def cmd_schema(args) -> int:
-    import json
-
-    from .schema import vscode_settings, write
-
     project = Path(args.project)
     if not (project / "project.yaml").exists():
         raise SpecError(f"{project}: no project.yaml")
     folder = Path(args.out) if args.out else project / ".choicegraph" / "schemas"
-    files = write(folder)
+    files = schema.write(folder)
     print(f"wrote {len(files)} schemas to {folder}")
-    setting = vscode_settings(project, files)
+    setting = schema.vscode_settings(project, files)
     if not args.vscode:
         print("VS Code (YAML extension): add this to .vscode/settings.json, or run again with --vscode")
         print(json.dumps(setting, indent=2))
@@ -565,8 +529,6 @@ def cmd_schema(args) -> int:
 
 def _find_what_was_left_out(args) -> None:
     """A project left out is the one this folder is in; a run given by name is that project's runs/NAME."""
-    from .core import runs
-
     if hasattr(args, "project") and args.project is None and args.command not in ("list", "status", "skills"):
         if not (args.command == "run" and args.resume_from):  # --from knows its project
             found = runs.find_project()
@@ -636,8 +598,6 @@ class _Parser(argparse.ArgumentParser):
 
 def build_parser() -> argparse.ArgumentParser:
     """The command line's parser, without running anything."""
-    from . import __version__
-
     ap = _Parser(prog="choicegraph", description="Declare, check, draw, run and explain choice models.")
     ap.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = ap.add_subparsers(dest="command", required=True)
@@ -978,10 +938,6 @@ def build_parser() -> argparse.ArgumentParser:
 
 def _wanted_cores(args) -> int | None:
     """The cores a run or compile may use: `--cores`, else `cores:` in local.yaml (None: not asked for)."""
-    from . import _cores
-    from .core.project_decl import ProjectDecl
-    from .errors import DataError
-
     if getattr(args, "cores", None) is not None:
         return _cores.parse(args.cores, "--cores")
     if args.command in ("run", "compile") and args.project:
@@ -995,10 +951,7 @@ def _wanted_cores(args) -> int | None:
 def main(argv: list[str] | None = None) -> int:
     """Run the command line. The exit code: 0 it did what was asked; 1 the run failed, or a check (lint, status) found
     something; 2 the command was refused and nothing was done; 130 Ctrl-C. Errors go to stderr."""
-    from . import _cores
-    from ._limits import raise_open_file_limit
-
-    raise_open_file_limit()  # before any store is opened: each matrix holds a file handle
+    _limits.raise_open_file_limit()  # before any store is opened: each matrix holds a file handle
     args = build_parser().parse_args(argv)
     args.argv = list(sys.argv[1:] if argv is None else argv)  # a run of several scenarios runs each with it
     for stream in (sys.stdout, sys.stderr):  # graph labels use arrows; Windows pipes default to cp1252
