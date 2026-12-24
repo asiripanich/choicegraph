@@ -34,6 +34,7 @@ from .outputs import STEPS as OUTPUTS
 from .outputs import add_outputs
 from .report import ModelLine, Report
 from .tables import TABLES, Tables, identity_targets, read_tables, self_reads, targets
+from .translator import UNREADABLE, ImportError_
 
 PARENTS = {
     "persons": {"households": "household"},
@@ -155,7 +156,7 @@ def import_project(config_dirs: list, out: str | Path, name: str | None = None) 
             line = ModelLine(asim, label, 0, 0)
             try:
                 import_model(line, p, ext[model], cfgs, tables, wiring, models_dir, report, part=part)
-            except imp.UNREADABLE as exc:
+            except UNREADABLE as exc:
                 _stub(models_dir / f"{label}.yaml", label, ext[model]["choosers"], str(exc))
                 line.note = f"not imported: {exc}"
             report.models.append(line)
@@ -200,7 +201,7 @@ def import_model(
 ) -> None:
     """One model's spec and coefficients into folder/<model>.yaml and .csv, and its rows counted on `step`, its line of
     the report. A model whose yaml lists a spec per tour type (SPEC_SEGMENTS: work, school) is imported once per
-    `part`, as <model>_<part>. Raises (imp.UNREADABLE) why a model cannot be converted."""
+    `part`, as <model>_<part>. Raises (UNREADABLE) why a model cannot be converted."""
     asim, model, over, yml = planned.asim, planned.model, planned.over, planned.yml
     unit = entry["choosers"]
     if "SPEC" not in yml and "SPECIFICATION" in yml:  # ARC's trip_departure_choice names it so
@@ -224,7 +225,7 @@ def import_model(
         constants = {**cfgs.yaml("constants"), **(yml.get("CONSTANTS") or {})}
         csv = cfgs.path("accessibility.csv")
         if csv is None:
-            raise imp.ImportError_("accessibility.csv not found")
+            raise ImportError_("accessibility.csv not found")
         spec, skipped_rows, step.rows = accessibility.import_accessibility(
             csv, cfgs.constants.plain_for(constants, "accessibility"), model=label
         )
@@ -245,17 +246,17 @@ def import_model(
     if seg_list and spec_csv is None:  # a spec file per segment: the first names the model's rows in the report
         spec_csv = cfgs.path(seg_list[0].get("SPEC"))
     if spec_csv is None:
-        raise imp.ImportError_("no single SPEC csv (segmented or kind-specific models are imported with their wiring)")
+        raise ImportError_("no single SPEC csv (segmented or kind-specific models are imported with their wiring)")
     if missing := [
         yml[k]
         for k in ("COEFFICIENTS", "COEFFICIENT_TEMPLATE", "LEGACY_COEFFICIENTS")
         if yml.get(k) and cfgs.path(yml[k]) is None
     ] + [e["COEFFICIENTS"] for e in seg_list or [] if e.get("COEFFICIENTS") and cfgs.path(e["COEFFICIENTS"]) is None]:
-        raise imp.ImportError_(
+        raise ImportError_(
             f"{', '.join(missing)} not found in the configs folders (a folder that this one inherits from? --configs-dir)"
         )
     if (yml.get("COEFFICIENT_TEMPLATE") or yml.get("LEGACY_COEFFICIENTS")) and not over.get("segment"):
-        raise imp.ImportError_("a coefficient template needs the column that segments it (wiring.yaml segment:)")
+        raise ImportError_("a coefficient template needs the column that segments it (wiring.yaml segment:)")
     coef_csv = cfgs.path(yml.get("COEFFICIENTS")) if yml.get("COEFFICIENTS") else None
     coefs = imp.read_coefficients(coef_csv) if coef_csv else {}
     constants = {**cfgs.yaml("constants"), **(yml.get("CONSTANTS") or {})}
@@ -567,7 +568,7 @@ def _import_probabilities(
     name = yml.get(spec["file"]) or spec.get("default")  # a config that leaves the key out gets ActivitySim's file name
     src = cfgs.path(name)
     if src is None:
-        raise imp.ImportError_(f"{name} is not in the configs folders")
+        raise ImportError_(f"{name} is not in the configs folders")
     derived: dict = dict(spec.get("prepare") or {})
     skipped: list = []
     pre_csv = cfgs.path((yml.get("preprocessor") or {}).get("SPEC"))
@@ -635,7 +636,7 @@ def _wiring_text(cfgs: Configs) -> str:
 def _periods(cfgs: Configs) -> list[tuple[int, str]]:
     try:
         return scheduling.period_edges(cfgs)
-    except imp.ImportError_:
+    except ImportError_:
         return []
 
 

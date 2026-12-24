@@ -20,6 +20,7 @@ import polars as pl
 
 from . import spec as imp
 from .configs import Configs
+from .translator import ImportError_
 
 SIZE = "chooser.size_term"  # as spec.py writes the column; a trip's is by its purpose, size_terms.get(zone, purpose)
 _SIZE = r"chooser\.size_term\b(?: \* chooser\.shadow_price_size_term_adjustment\b)?"
@@ -76,7 +77,7 @@ def destination(got: imp.Imported, yml: dict, cfgs: Configs, *, selector: str | 
     one_column = len(alts) == 1 and alts[0] in sizes  # the only segment: its coefficients are plain
     key = {"from": f"chooser.{segment_col}"} if segment_col else None
     if by_segment and not key:
-        raise imp.ImportError_("a destination spec with a column per segment needs CHOOSER_SEGMENT_COLUMN_NAME")
+        raise ImportError_("a destination spec with a column per segment needs CHOOSER_SEGMENT_COLUMN_NAME")
     if by_segment and key:  # one spec column per segment: the coefficient is indexed by it
         got.coefficients = to_long(got.coefficients, index_of)
         got.yaml["utilities"] = [_by_key(u, str(segment_col)) for u in got.yaml["utilities"]]
@@ -125,7 +126,7 @@ def _size(
     columns = sorted({c for s in sizes.values() for c in s})
     if not columns:
         if any(SIZE in str(text) for text in (*got.yaml["utilities"], *got.conditions)):
-            raise imp.ImportError_(
+            raise ImportError_(
                 f"it reads the size term, and destination_choice_size_terms.csv has no size terms for {which}"
             )
         return None
@@ -285,7 +286,7 @@ def period_label(cfgs: Configs, hour: int) -> str:
     for label, lo, hi in zip(labels, edges, edges[1:]):
         if lo < hour <= hi or (hour == lo == edges[0]):
             return str(label)
-    raise imp.ImportError_(f"hour {hour} is in no skim period of network_los.yaml")
+    raise ImportError_(f"hour {hour} is in no skim period of network_los.yaml")
 
 
 def top_keys(yml: dict, cfgs: Configs, *, unit: str, model: str) -> dict:

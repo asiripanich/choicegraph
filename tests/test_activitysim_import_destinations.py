@@ -13,6 +13,7 @@ from choicegraph.extensions.activitysim.importer import location
 from choicegraph.extensions.activitysim.importer import spec as imp
 from choicegraph.extensions.activitysim.importer.configs import Configs
 from choicegraph.extensions.activitysim.importer.project import import_project
+from choicegraph.extensions.activitysim.importer.translator import ImportError_
 
 SIZES = """model_selector,segment,JOBS,SHOPS,PUPILS
 workplace,low,1,0.5,0
@@ -95,7 +96,7 @@ def test_a_row_the_engine_has_no_place_for_is_reported(tmp_path, row, why):
 
 
 def test_a_size_term_that_the_configs_do_not_have_stops_the_model(tmp_path):
-    with pytest.raises(imp.ImportError_, match="no size terms for the selector 'jobs'"):
+    with pytest.raises(ImportError_, match="no size terms for the selector 'jobs'"):
         rewritten(tmp_path, STANDARD, selector="jobs")
 
 

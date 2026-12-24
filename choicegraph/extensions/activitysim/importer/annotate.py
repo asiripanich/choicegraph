@@ -24,9 +24,9 @@ import re
 from collections.abc import Collection
 from dataclasses import dataclass, field
 
-from . import spec as imp
+from . import translator as imp
 from .configs import expression_rows
-from .constants import NamedTable, plain
+from .constants import Named, NamedTable, plain
 
 CHILDREN = {"households": ("persons", "members"), "persons": ("tours", "tours")}  # table -> (child table, name)
 PARENTS = {  # (table, parent table) -> the link that reaches the parent
@@ -87,7 +87,7 @@ class _Annot(imp._Translate):
                 return ast.List([ast.Constant(x) for x in v], ast.Load())
             if isinstance(v, dict):
                 raise imp.ImportError_(f"constant {name} is a mapping")
-            if isinstance(v, imp.Named):
+            if isinstance(v, Named):
                 return self._named(v)
             return ast.Constant(v)
         if self.state.has(self.table, name):

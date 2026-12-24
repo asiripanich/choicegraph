@@ -13,8 +13,8 @@ import ast
 import re
 from pathlib import Path
 
-from . import spec as imp
 from .configs import expression_rows
+from .translator import ImportError_, translate
 
 
 def import_accessibility(csv: Path, constants: dict, *, model: str) -> tuple[dict, list, int]:
@@ -29,8 +29,8 @@ def import_accessibility(csv: Path, constants: dict, *, model: str) -> tuple[dic
         rows += 1
         expr = re.sub(r"(?<![\w.])(exp|log|sqrt)\(", r"np.\1(", expr)  # the rows call numpy's by their bare names
         try:
-            tree = imp.translate(expr, constants, {}, temps, default_ns="dest")
-        except imp.ImportError_ as exc:
+            tree = translate(expr, constants, {}, temps, default_ns="dest")
+        except ImportError_ as exc:
             skipped.append((target, expr, str(exc)))
             temps.pop(target, None)  # a row read by the next ones is no longer what they expect
             continue

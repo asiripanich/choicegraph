@@ -13,6 +13,7 @@ from choicegraph.spec import parse_spec
 from choicegraph.extensions.activitysim.importer import cdap
 from choicegraph.extensions.activitysim.importer import segments as asim_segments
 from choicegraph.extensions.activitysim.importer import spec as imp
+from choicegraph.extensions.activitysim.importer.translator import ImportError_, translate
 
 SPEC = """Label,Description,Expression,car,bus,walk
 util_ivt,time,time,coef_ivt,coef_ivt,coef_ivt
@@ -135,7 +136,7 @@ def test_a_coefficient_that_is_unavailable_in_some_segments_becomes_availability
 
 # ---------------------------------------------------------------- fixed-period skims and numpy values
 def _t(text, **flags):
-    return ast.unparse(imp.translate(text, {}, {}, {}, "chooser", flags or None))
+    return ast.unparse(translate(text, {}, {}, {}, "chooser", flags or None))
 
 
 @pytest.mark.parametrize(
@@ -160,7 +161,7 @@ def test_a_skim_lookup_with_a_period_pair_is_the_skim_fixed_to_that_period(asim,
 
 @pytest.mark.parametrize("key", ["('A', 'MD', 'X')", "(1, 'MD')", "df.col", "('A', col)"])
 def test_other_skim_keys_are_refused(key):
-    with pytest.raises(imp.ImportError_, match="not a name or a"):
+    with pytest.raises(ImportError_, match="not a name or a"):
         _t(f"od_skims[{key}]")
 
 
@@ -195,7 +196,7 @@ def test_a_row_with_no_coefficient_in_any_column_is_no_term_and_is_not_translate
 
 def test_pandas_eval_reads_and_not_as_a_condition():
     """cdap_fixed_relative_proportions.csv of SEMCOG has `ptype == 1 & not work_from_home`, which pandas' eval accepts."""
-    tree = imp.translate("ptype == 1 & not work_from_home", {}, {}, {})
+    tree = translate("ptype == 1 & not work_from_home", {}, {}, {})
     assert ast.unparse(tree) == "chooser.ptype == 1 and (not chooser.work_from_home)"
 
 
@@ -214,22 +215,22 @@ def test_a_number_coefficient_is_a_coefficient_of_its_own_when_segments_merge(tm
 
 
 def test_isna_and_notna_are_isnull():
-    assert ast.unparse(imp.translate("df.parking_hourly.isna()", {}, {}, {})) == "isnull(chooser.parking_hourly)"
-    assert ast.unparse(imp.translate("df.parking_hourly.notna()", {}, {}, {})) == "not isnull(chooser.parking_hourly)"
+    assert ast.unparse(translate("df.parking_hourly.isna()", {}, {}, {})) == "isnull(chooser.parking_hourly)"
+    assert ast.unparse(translate("df.parking_hourly.notna()", {}, {}, {})) == "not isnull(chooser.parking_hourly)"
 
 
 def test_pandas_eval_precedence_joins_whole_comparisons():
     """Without @ a row is pandas.eval's: `ptype == 1 & x` is `(ptype == 1) & x`, not `ptype == (1 and x)`."""
-    tree = imp.translate("ptype == 1 & work_from_home", {}, {}, {})
+    tree = translate("ptype == 1 & work_from_home", {}, {}, {})
     assert ast.unparse(tree) == "chooser.ptype == 1 and chooser.work_from_home"
-    with pytest.raises(imp.ImportError_, match="work on their bits"):  # an @ row keeps Python's: 1 & x comes first
-        imp.translate("@df.ptype == 1 & df.work_from_home", {}, {}, {})
+    with pytest.raises(ImportError_, match="work on their bits"):  # an @ row keeps Python's: 1 & x comes first
+        translate("@df.ptype == 1 & df.work_from_home", {}, {}, {})
 
 
 def test_df_get_reads_the_column_or_gives_the_default():
-    tree = imp.translate("@df.get('umich_worker', default=0)", {}, {}, {}, flags={"has:umich_worker": True})
+    tree = translate("@df.get('umich_worker', default=0)", {}, {}, {}, flags={"has:umich_worker": True})
     assert ast.unparse(tree) == "chooser.umich_worker"
-    assert ast.unparse(imp.translate("@df.get('umich_worker', default=0)", {}, {}, {})) == "0"
+    assert ast.unparse(translate("@df.get('umich_worker', default=0)", {}, {}, {})) == "0"
 
 
 def test_a_preprocessor_identity_row_is_not_a_column(tmp_path):
@@ -284,7 +285,7 @@ def test_a_key_that_a_map_does_not_have_stops_the_run():
 
 def _values(asim: str) -> list[float]:
     """An @ row's value for each row of TABLE, as the engine works out what the import makes of it."""
-    tree = imp.translate("@" + asim, {"cars": 40, "FARE": {1: 1.5, 2: 2.5, 3: 3.5}}, {}, {})
+    tree = translate("@" + asim, {"cars": 40, "FARE": {1: 1.5, 2: 2.5, 3: 3.5}}, {}, {})
     spec = {"model": "m", "unit": "rows", "alternatives": ["a", "b"], "utilities": [f"p.one * ({ast.unparse(tree)})"]}
     model = compile_model(parse_spec(spec), {"one": 1.0})
     ctx = DataContext({"rows": pl.DataFrame(TABLE)}, {"rows": "id"}, {}, None, None)
@@ -304,7 +305,7 @@ def _values(asim: str) -> list[float]:
     ],
 )
 def test_an_expression_that_would_change_its_meaning_is_refused(asim):
-    with pytest.raises(imp.ImportError_):
+    with pytest.raises(ImportError_):
         _t("@" + asim)
 
 

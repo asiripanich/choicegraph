@@ -11,6 +11,7 @@ import polars as pl
 
 from . import spec as imp
 from .configs import Configs
+from .translator import ImportError_
 
 SEGMENTS_FILE = "tour_departure_and_duration_segments.csv"
 
@@ -21,7 +22,7 @@ def period_edges(cfgs: Configs) -> list[tuple[int, str]]:
     spec = cfgs.yaml("network_los").get("skim_time_periods") or {}
     edges, labels = spec.get("periods") or [], spec.get("labels") or []
     if not edges or len(edges) != len(labels) + 1:
-        raise imp.ImportError_("network_los.yaml has no skim_time_periods")
+        raise ImportError_("network_los.yaml has no skim_time_periods")
     out: list[tuple[int, str]] = []
     for hi, label in zip(edges[1:], labels):
         if out and out[-1][1] == label:
@@ -54,12 +55,12 @@ def tdd_columns(cfgs: Configs, parts: list[str]) -> dict[str, str]:
     for part in parts:
         mine = {r["time_period"]: r for r in rows.iter_rows(named=True) if r["tour_purpose"].strip() == part}
         if not mine:
-            raise imp.ImportError_(f"{SEGMENTS_FILE} has no rows for {part} tours")
+            raise ImportError_(f"{SEGMENTS_FILE} has no rows for {part} tours")
         try:
             end = [(label, str(int(mine[label]["end"]))) for _, label in periods]
             start = [(label, str(int(mine[label]["start"]))) for _, label in periods]
         except KeyError as exc:
-            raise imp.ImportError_(f"{SEGMENTS_FILE} has no {part} row for period {exc}") from None
+            raise ImportError_(f"{SEGMENTS_FILE} has no {part} row for period {exc}") from None
         out[f"ls_duration_{part}"] = f"{_chain('in_period', end, '==')}\n- {_chain('out_period', start, '==')}"
     return out
 
@@ -86,7 +87,7 @@ def max_duration(cfgs: Configs) -> int:
     """The longest tour the start-and-end alternatives allow: the hours (or half hours) a leg's stops can take."""
     path = cfgs.path("tour_departure_and_duration_alternatives.csv")
     if path is None:
-        raise imp.ImportError_("tour_departure_and_duration_alternatives.csv is not in the configs folders")
+        raise ImportError_("tour_departure_and_duration_alternatives.csv is not in the configs folders")
     table = pl.read_csv(path, comment_prefix="#", infer_schema=False).select(pl.all().cast(pl.Int64))
     return int((table["end"] - table["start"]).max())  # type: ignore[arg-type]
 

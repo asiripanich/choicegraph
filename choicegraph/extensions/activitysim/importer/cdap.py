@@ -11,6 +11,7 @@ four files of the extension's `activitysim.joint` kind.
 
 from __future__ import annotations
 
+import ast
 import re
 from pathlib import Path
 
@@ -18,6 +19,7 @@ import polars as pl
 
 from . import spec as imp
 from .configs import Configs, extension_yaml
+from .translator import ImportError_, translate
 
 
 def interactions(csv: Path) -> list[dict]:
@@ -32,7 +34,7 @@ def interactions(csv: Path) -> list[dict]:
         elif re.fullmatch(r"\*+", kind):
             out.append({"alt": alt, "all_members": len(kind), "coef": coef})
         else:
-            raise imp.ImportError_(f"cdap interaction {kind!r} of {coef}")
+            raise ImportError_(f"cdap interaction {kind!r} of {coef}")
     return out
 
 
@@ -48,7 +50,7 @@ def fixed_proportions(csv: Path, constants: dict, names: dict) -> dict:
             value = (row[alt] or "").strip()
             if value in ("", "0", "0.0"):
                 continue
-            cond = imp.ast.unparse(imp.translate(row["Expression"], constants, names, {}))
+            cond = ast.unparse(translate(row["Expression"], constants, names, {}))
             terms.append(f"{value} * ({cond})")
         total = " + ".join(terms) or "0"
         attributes[alt] = {"fixed": f"log(max({total}, 1e-300))"}
@@ -96,7 +98,7 @@ def import_cdap(
         yml.get("INTERACTION_COEFFICIENTS", "cdap_interaction_coefficients.csv")
     )  # ActivitySim's default name
     if indiv_csv is None or coef_csv is None or inter_csv is None:
-        raise imp.ImportError_("cdap needs INDIV_AND_HHSIZE1_SPEC, COEFFICIENTS and INTERACTION_COEFFICIENTS files")
+        raise ImportError_("cdap needs INDIV_AND_HHSIZE1_SPEC, COEFFICIENTS and INTERACTION_COEFFICIENTS files")
     coefs = imp.read_coefficients(coef_csv)
     indiv = imp.import_spec(
         indiv_csv,

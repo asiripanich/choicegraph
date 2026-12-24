@@ -47,6 +47,7 @@ import polars as pl
 import yaml
 
 from choicegraph.extensions.activitysim.importer import spec as imp
+from choicegraph.extensions.activitysim.importer import translator
 
 STAGES = ("outbound", "inbound", "outbound_cond")
 ALT_COLS = ["bundle1", "bundle2", "bundle3", "chauf1", "chauf2", "chauf3", "nbund1", "nbund2", "nbundles"]
@@ -87,12 +88,12 @@ def _tour_column(m: re.Match) -> str:
     return f"reindex(persons.{col}, {who})"
 
 
-class _Translate(imp._Translate):
+class _Translate(translator._Translate):
     """The importer's translation, plus skim('NAME', 'PERIOD', o, d) calls."""
 
     def visit_Call(self, node):
         if isinstance(node.func, ast.Name) and node.func.id == "skim":
-            return imp._call("skim", *node.args[:2], *[self.visit(a) for a in node.args[2:]])
+            return translator._call("skim", *node.args[:2], *[self.visit(a) for a in node.args[2:]])
         return super().visit_Call(node)
 
 
@@ -123,8 +124,8 @@ class _Nulls(ast.NodeTransformer):
     def visit_Compare(self, node):
         if len(node.ops) == 1 and isinstance(node.ops[0], ast.NotEq):
             eq = ast.Compare(node.left, [ast.Eq()], node.comparators)
-            return ast.UnaryOp(ast.Not(), imp._call("where", eq, ast.Constant(True), ast.Constant(False)))
-        return imp._call("where", node, ast.Constant(True), ast.Constant(False))
+            return ast.UnaryOp(ast.Not(), translator._call("where", eq, ast.Constant(True), ast.Constant(False)))
+        return translator._call("where", node, ast.Constant(True), ast.Constant(False))
 
 
 def preprocessor(csv: Path, constants: dict) -> dict[str, str]:
