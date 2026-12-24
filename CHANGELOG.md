@@ -3,6 +3,68 @@
 All notable changes to choicegraph are listed here. This is an early release: interfaces
 can change between releases, and no compatibility shims are kept.
 
+## Unreleased
+
+A review of the whole code: bugs put right, faster start and lookups, and modules in folders. Models choose as they did in 0.1.0,
+except where a fix below says otherwise. The first run after the update compiles the kernels once more.
+
+### Results that change
+
+- Runs in blocks (`--workers`, `--blocks`, `--memory`) with loops: a loop before the one that runs in passes is iterated (it ran
+  once); skims and trip matrices made in the shared phase count in the same pass; a scenario's loop starts from the base run's
+  road times. The choices are now those of the run in one piece.
+- `activitysim.allocation` logs each tour's logsum over the vehicles; it logged 0.
+- A column declared with `draw:` holds its draws on rows a step makes (tours, trips, vehicles); it was empty.
+- The od kind no longer stops at a tour that can go nowhere from one origin: the tour chooses a pair with another origin.
+- The later tries of `trip_purpose_and_destination` read derived columns worked out from where the trips start in that try.
+- When two `sequence:` steps for one table name different columns in `keep:`, the second no longer empties those of the first.
+
+### Fixed
+
+- Location models: a sample with nothing to draw, or a logsum with nothing to choose, names who and why, and
+  `skip_failed_households` and `allow_zero_probs` work there, with one zone level and with two.
+- `status`, `--from` and a resume see a file that was edited while the run was going, and a changed constant that only the logsum of
+  a logsum or of a sample reads. After a loop in blocks they no longer call its steps stale.
+- Runs in blocks keep a column that a Python step attached in only some of the blocks, and the files and skims that a step of the
+  shared phase wrote.
+- `cg.model` on a finished run: scheduling models with `inside:` and `carry:` start from the right times, and vehicle type models
+  work when vehicles were added after the step ran.
+- `lint` checks codes in the attributes of every alternative, and accepts an `activitysim.allocation` step without `prefix:`.
+- A constant can be read in the `supply:` of `shadow_pricing:`. Two different expressions of coefficients in one spec, such as
+  `p.a / (p.b * p.c)` and `p.a / p.b * p.c`, no longer share a value.
+- `choicegraph import activitysim` reports a model it cannot convert and writes the rest, where it stopped with a traceback; it
+  skips commented-out rows everywhere, and reads a person, household or tour column as the annotate files leave it.
+
+### Checks
+
+- A value of the wrong type in a project's YAML (`entities: [a]`, `reads: 3`) is named with its file, line and key, what was
+  found and what is expected, by every command that loads the file.
+- `lint` checks the settings under `with:` and `shadow_pricing:` of every ActivitySim kind, and the columns they name.
+- `as:`, `link:` and `then:` on a python step, and `choosers:` on a model step, are errors; they did nothing. So is a whole number
+  written as text or as 5.0 in the settings of an ActivitySim kind.
+
+### Faster
+
+- Finding the rows of ids, coding text columns, storing a column of a large table, trip matrices, shadow price rounds, vehicle
+  allocation, the transit assignment's graph, and `explain` on a model with many alternatives.
+- With `skip_failed_households:`, steps after the first skipped household no longer walk every table again.
+- `choicegraph import activitysim` takes about a quarter to a third less time.
+
+### Python
+
+- For steps and kinds: `step.record(result, name)` logs choices (`step.log.record` is gone), and `step.team`, `step.streams`,
+  `step.declarations`, `step.key(table)`, `step.outputs`, `step.rederive(...)`, `step.other_step(name)`, `step.sandbox()`,
+  `step.table(name, columns)` and `step.world.add_rows(name, rows, links)` are new. `step.run` has no `entity=`: the
+  model's `alternatives_from:` says it.
+- For extensions: a `Kind` checks its settings in `options(model, given, decl)`, and one without `options` takes no `with:`. The
+  `check` of an `ExtensionStep` takes `(options, decl, known)`. `choicegraph.extend` has `Evaluator` in place of `BoundModel`, and also
+  `Declarations`, `OdMatrices`, `ShadowTargets`, `positions` and `softmax`; `expr` and `same_targets` are gone.
+- `load_spec` is in `choicegraph.spec_files`, the parts of an expression in `choicegraph.spec_tree`, and what moves OMX files in
+  `choicegraph.omx`. Modules that only choicegraph uses moved into `kernels/`, `machine/` and the folders of `core/`.
+- `log.choices(model, run=..., columns=[...])` reads only the run and the columns named.
+- Removed, as nothing used them: `access=` of `SkimStore`; `dtype=`, `sep=` and `check_precision=` of `convert_omx`; `sep=`,
+  `compression=` and `dtype=` of `export_omx`; `compression=` of `write_omx`; and `SkimStore.memory_plan`.
+
 ## 0.1.0 (2026-12-25)
 
 First release on PyPI. Python 3.11 and newer, tested on 3.11 to 3.14.
