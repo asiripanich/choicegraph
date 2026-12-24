@@ -414,16 +414,15 @@ class _Maker:
         self.link = kind.made(call.spec, call.step.options.get("with") or {})[1]
         self.key = project.declarations.entities[self.table].key
         self.ctx = StepContext(project, call.package, call.step, "micro")
-        made = call.__dict__.get("_made")  # the keys of the rows the step made in this pass (_walk)
+        made = call.__dict__.get("_made")  # key, __parent: the rows the step made in this pass (_walk)
         if made is None:
             raise DataError(f"{driver.name}: the rows it made are not known; it must run in the pass")
-        self.rows = self.parents(made)  # key, __parent: every row the step made, with its chooser
-        if self.rows.height != made.size:
-            raise DataError(
-                f"{driver.name}: a later step took away or renumbered some of the {self.table} rows it made before "
-                f"the pass stopped, so they cannot be made again for each alternative; a calibration cannot fit a "
-                f"summary of these rows yet: report it with objective: false"
-            )
+        now = self.parents(made[self.key].to_numpy())
+        # a later step took some away or gave them new keys (school escort trips in place of a half tour's, the
+        # stops that found no zone): their choosers' rows count as they are now and answer no shift
+        gone = made.filter(~pl.col(self.key).is_in(now[self.key].implode()))
+        self.held = np.unique(gone["__parent"].to_numpy().astype(np.int64))
+        self.rows = now.filter(~pl.col("__parent").is_in(self.held))  # key, __parent: the rows made again
         self.gone = np.empty(0, np.int64)
         self.entity = call.spec.alternatives_from in project.declarations.entities
 
@@ -563,6 +562,8 @@ class View:
                 d.own = d.keys[np.isin(d.keys, d.own) & d.fresh[d.at]]
             else:
                 d.fresh = np.isin(d.ids, d.own)
+            if d.maker is not None and d.maker.held.size:  # their rows count as they are now
+                d.fresh &= ~np.isin(d.ids, d.maker.held)
         factors: list[tuple[str, pl.DataFrame]] = []  # (model, key, cell, p0): the rows it weights
         for d in found:
             if not d.held_by.size:
@@ -1258,10 +1259,10 @@ def plan(project: Any, cal: Calibration) -> Plan:
             if d.makes is not None and whole:
                 notes.append(
                     f"{m.name}: {d.name} makes the {d.makes} rows the target reads, and {_and(whole)} "
-                    f"{'writes' if len(whole) == 1 else 'write'} {d.makes} whole after it; should "
-                    f"{'it' if len(whole) == 1 else 'they'} take some of those rows away or give them new keys, the "
-                    f"calibration stops after its first pass, as the rows cannot then be made again for each "
-                    f"alternative"
+                    f"{'writes' if len(whole) == 1 else 'write'} {d.makes} whole after it: where "
+                    f"{'it takes' if len(whole) == 1 else 'they take'} some of those rows away or "
+                    f"{'gives' if len(whole) == 1 else 'give'} them new keys, the {d.makes} of that "
+                    f"{d.table[:-1] if d.table.endswith('s') else d.table} count as they are now and answer no shift"
                 )
     _check_rows(project, wanted, found_drivers, later, steps, notes)
     stop = _stop(project, cal, found_drivers, later, start, notes)
@@ -1738,7 +1739,7 @@ def _walk(
         _bound(call)
         if before is not None:
             assert d.makes is not None
-            call.__dict__["_made"] = np.setdiff1d(_keys(project, d.makes), before)
+            call.__dict__["_made"] = _made_rows(project, d.makes, call, before)
         calls[d.name] = call
         if d.name in keep:
             chosen[d.name] = _column(project, d)
@@ -1748,6 +1749,19 @@ def _walk(
         else:
             project._run_to(stop)
     return calls, chosen
+
+
+def _made_rows(project: "Project", table: str, call: Any, before: np.ndarray) -> pl.DataFrame:
+    """key, __parent: the rows of the table that the call's step has just made, each with its chooser."""
+    from .extensions import find_kind
+
+    made = find_kind(call.step.options["kind"]).made
+    assert made is not None
+    link = made(call.spec, call.step.options.get("with") or {})[1]
+    key = project.declarations.entities[table].key
+    rows = project.view(table, derived=set(), columns=frozenset({key, link}))
+    rows = rows.filter(~pl.col(key).is_in(pl.Series(before, dtype=pl.Int64).implode()))
+    return rows.select(pl.col(key).cast(pl.Int64), pl.col(link).cast(pl.Int64).alias("__parent"))
 
 
 # ---------------------------------------------------------------------------- the calibration

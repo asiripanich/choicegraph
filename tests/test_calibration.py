@@ -1377,6 +1377,66 @@ def test_summaries_of_the_rows_a_frequency_makes_are_worked_out_from_its_probabi
     assert cg.view("tours").equals(before)
 
 
+DROPS = """import polars as pl
+
+
+def drops(step):
+    \"\"\"Person 1's tours are taken away, as school escorting replaces a half tour's trips.\"\"\"
+    tours = step.table("tours")
+    step.project.world.remove("tours", tours.filter(pl.col("person") == 1)["tour_id"].to_numpy())
+"""
+
+
+def test_the_rows_of_a_chooser_that_a_later_step_took_away_count_as_they_are_now(tmp_path, capsys):
+    """Trips per tour after school escorting: the choosers whose rows a later step took away or gave new keys count
+    as the run left them and answer no shift; the others' rows are made again for each alternative."""
+    from test_ext_activitysim_generation import ENTITIES, make
+
+    root = make(tmp_path)
+    pkg = root / "packages" / "travel"
+    (pkg / "entities.yaml").write_text(
+        ENTITIES.replace(
+            "persons: {key: person_id, attrs: [worker]}",
+            "persons: {key: person_id, attrs: [worker], derived: {work_tours: \"count(tours, tour_type == 'work')\"}}",
+        ).replace("links: {person: {to: persons}}", "links: {person: {to: persons, back: tours}}")
+    )
+    package = pkg / "package.yaml"
+    package.write_text(package.read_text() + "  - python: dropping.drops\n    reads: [tours]\n    writes: [tours]\n")
+    (pkg / "dropping.py").write_text(DROPS)
+    (pkg / "models" / "summaries.yaml").write_text(
+        "summaries:\n  per_person: {from: persons, value: work_tours, stat: mean}\n"
+    )
+    cg = choicegraph.open(root)
+    wanted = {"per_person": cg.declarations.packages["travel"].summaries["per_person"]}
+    found, _ = calibrate.drivers(cg, wanted)
+    later = calibrate.later_changes(cg, wanted, found)
+    assert [(s.label, s.changes) for s in later["per_person"]] == [("drops", "tours")]
+    calls = calibrate._walk(cg, found["per_person"], len(cg.plan))[0]
+    call = calls["mtf"]
+    bound = calibrate._bound(call)
+    probs = call.probabilities().filter(pl.col("key") != 1).group_by("alternative").agg(pl.col("prob").sum())
+    share = dict(zip(probs["alternative"], probs["prob"]))
+    view = calibrate.View(cg, "travel", wanted["per_person"], [(found["per_person"][0], call)])
+    p = bound.probabilities()
+    # person 1 has no tours now, whatever its choice; persons 2 to 4 by their chances of a work tour
+    assert np.isclose(view.table({"mtf": p})["mean"][0], (share["work1"] + share["work_and_school"]) / 4)
+    one = np.flatnonzero(bound.ids == 1)[0]
+    moved = p.copy()
+    moved[one] = [0.0, 1.0, 0.0]  # person 1 sure of a work tour: it answers no shift
+    assert np.isclose(view.table({"mtf": moved})["mean"][0], view.table({"mtf": p})["mean"][0])
+    # lint says so, where it used to say the calibration stops after its first pass
+    folder = root / "calibrations" / "c"
+    folder.mkdir(parents=True)
+    (folder / "t.csv").write_text("target\n0.5\n")
+    (folder / "calibration.yaml").write_text(
+        "targets:\n  per_person: {file: t.csv, tolerance: 0.05}\nparameters:\n- {rows: {mtf: b_work}}\n"
+    )
+    capsys.readouterr()
+    assert main(["lint", str(root), "--calibration", "c"]) == 0
+    out = capsys.readouterr().out
+    assert "where it takes some of those rows away or gives them new keys, the tours of that person count as" in out
+
+
 # ------------------------------------------------------------------ choosers who choose together
 def test_a_day_pattern_chosen_together_is_fitted_from_each_members_own_probabilities(tmp_path, capsys):
     from test_ext_activitysim_cdap import CDAP, DATA, ENTITIES, INDIV

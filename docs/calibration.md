@@ -831,10 +831,11 @@ The `noise` column of `outputs/<package>/targets/` says for one run how large th
   read only what the frequency step gives its tours (type, numbers, `set:` and `links:` columns), not what
   later models choose for them; a count of tours of another category (`tour_category == 'joint'`) is left to
   the model that makes those. A pass runs past a later model that makes more of the rows (at-work subtours
-  for all tours per person), and those rows count as the run drew them. Trips or stops per tour cannot be
-  fitted yet: later steps take trips away or renumber them, so the trips cannot be made again for each
-  alternative. Lint warns of a later step that writes the rows' table whole, and the calibration stops after
-  its first pass if that step changed them.
+  for all tours per person), and those rows count as the run drew them. Trips per tour (a count of a tour's
+  trips) and stops by direction are worked out the same way from stop frequency. Where a later step takes some
+  of the rows away or gives them new keys (school escorting puts its own trips in place of an escorted half
+  tour's, and trip destination drops the stops that found no zone), those choosers' rows count as the run left
+  them and answer no shift; lint says which steps can do it.
 - **Time of day is fitted round by round.** A summary of what a scheduling model keeps on its tours (`start`,
   `end`) is worked out from each round's probabilities, each round on the hours the run drew for the rounds
   before it, so a later round answers a shift of an earlier one only through the next pass.
