@@ -197,13 +197,12 @@ class Chunks:
         sliced.world = project.world._part(
             {name: ids == c for name, ids in self.ids.items()}, {name: ids == c for name, ids in self.links.items()}
         )
-        sliced._extra = {}
-        for name, frame in project._extra.items():
-            if name in self.ids:
-                key = project.declarations.entities[name].key
-                mine = sliced.world.snapshot().columns(name, set())[key].cast(frame.schema[key])
-                frame = frame.filter(pl.col(key).is_in(mine.implode()))
-            sliced._extra[name] = frame
+
+        def keys(entity: str) -> pl.Series | None:
+            key = project.declarations.entities[entity].key
+            return sliced.world.snapshot().columns(entity, set())[key] if entity in self.ids else None
+
+        sliced._held = project._held.part(keys)
         return sliced
 
 

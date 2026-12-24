@@ -613,7 +613,7 @@ def test_time_windows_start_each_iteration_as_they_stood_before_the_loop(tmp_pat
         runs.append(cg)
     once, thrice = runs
     assert thrice.log.frame.equals(once.log.frame)  # the work tours' windows kept, the others' chosen again
-    a, b = (cg._timetables[("persons", "tdd")].windows for cg in runs)
+    a, b = (cg._held.timetables[("persons", "tdd")].windows for cg in runs)
     assert a.any() and (a == b).all()
 
 

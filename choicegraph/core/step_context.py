@@ -351,21 +351,10 @@ class StepContext:
         # the columns attached or the skims change. Only the narrow table is kept (a few bytes a value):
         # a wide one is made for the caller and is gone when the caller is.
         p = self.project
-        stamp = (
-            p.world.snapshot(),
-            tuple(p._views.get(entity, {}).items()),
-            p._extra.get(entity),
-            p.world.current_skims(),
-        )
+        stamp = (p.world.snapshot(), *p._held.stamp(entity), p.world.current_skims())
         at = (entity, whole, self._cut(entity))
         found = self._tables.get(at)
-        if (
-            found is not None
-            and found[0][0] is stamp[0]
-            and found[0][1] == stamp[1]
-            and found[0][2] is stamp[2]
-            and found[0][3] is stamp[3]
-        ):
+        if found is not None and all(was is now for was, now in zip(found[0], stamp)):
             table = found[1]
         else:
             named = None if whole else p._named_columns(self.package, self.step)
@@ -571,7 +560,7 @@ class StepContext:
         alts = self.table(alternatives)
         owners = self.table(owner)[decl.entities[owner].key].to_numpy()
         return timetable_for(
-            self.project._timetables,
+            self.project._held.timetables,
             (owner, alternatives),
             alts,
             decl.entities[alternatives].key,

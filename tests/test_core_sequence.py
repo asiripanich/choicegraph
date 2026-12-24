@@ -80,7 +80,7 @@ def test_rounds_fill_windows_across_steps(tmp_path):
         spans = sorted(zip(g["start"], g["end"]))
         for (s1, e1), (s2, e2) in zip(spans, spans[1:]):
             assert s2 >= e1  # later tours start where earlier ones end
-    windows = cg._timetables[("persons", "tdd")]
+    windows = cg._held.timetables[("persons", "tdd")]
     assert (windows.windows[windows.rows([2])] > 0).sum() > 0
 
 
@@ -134,7 +134,7 @@ def test_rounds_choose_among_a_declared_table(tmp_path):
     cg.simulate()
     rec = cg.log.frame.filter(pl.col("model") == "work_schedule")
     assert sorted(rec["key"].to_list()) == [10, 11, 20, 32]
-    assert cg._timetables[("persons", "tdds")] is not None
+    assert cg._held.timetables[("persons", "tdds")] is not None
 
 
 def test_sequence_lints_clean(tmp_path):
@@ -259,7 +259,7 @@ def test_joint_tours_read_and_fill_every_participant(tmp_path):
     tours = cg.view("tours").sort("tour_id")
     (ws, we), (js, je) = [(r["start"], r["end"]) for r in tours.filter(pl.col("tour_id") < 60).iter_rows(named=True)]
     assert js >= we or je <= ws  # the joint tour fits around person 1's work tour
-    tt = cg._timetables[("persons", "tdd")]
+    tt = cg._held.timetables[("persons", "tdd")]
     w1, w2 = (tt.windows[tt.rows([p])][0] for p in (1, 2))
     assert (w2 > 0).sum() > 0  # person 2's windows were filled by the joint tour
     assert (w1 > 0).sum() > (w2 > 0).sum()  # person 1 has both tours

@@ -1,9 +1,8 @@
-"""What a project holds in memory besides the world and the log, saved with a run.
+"""What a run holds in memory besides the world, the log and the skims, and how it is saved.
 
-A step changes more than the world's rows: python steps attach columns
-(`_extra`), scheduling models fill time windows (`_timetables`) and the last choice of each
-chain (`_chains`), and a loop's iterations write skim versions. A run saved after all of its
-steps does not need them, but a run saved before a step does, to call the model as it stood
+A step changes more than the world's rows: it makes columns that last the run (`attach`, `as:`, a sequence's `keep:`),
+fills time windows, and leaves the last choice of each chain. Held keeps these for the steps after it. A run saved
+after all of its steps does not need them, but a run saved before a step does, to call the model as it stood
 or to carry on from there. They go in `state/` (with `world/` and `log/` in a finished run, core.layout), and the part
 that is small and not tables in run.json under "state":
 
@@ -22,6 +21,7 @@ random streams (a draw depends only on the seed, the step and the chooser).
 from __future__ import annotations
 
 import warnings
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -29,8 +29,10 @@ import numpy as np
 import polars as pl
 
 from ..errors import DataError
+from ..narrow import narrow_frame
 from ..timetable import Timetable
 from . import resume, runs
+from .decl import Declarations
 from .rounds import Chain
 
 if TYPE_CHECKING:
@@ -39,41 +41,180 @@ if TYPE_CHECKING:
 _TIMETABLE_ARRAYS = ("owners", "alt_ids", "starts", "ends", "periods", "windows")
 
 
+class Held:
+    """The columns made for the run, the time windows and the chains.
+
+    columns: attached by a python step, chosen by a model with `as:` or kept by one that chooses in rounds. They are
+        joined to their table each time it is read (`onto`), and are not in the world.
+    timetables: (owner entity, alternatives) -> the windows that scheduling models fill, in place.
+    chains: (choosers, previous_by, alternatives) -> the last choice of each chain, changed in place."""
+
+    def __init__(self, declarations: Declarations, chosen: Iterable[dict] = ()):
+        """chosen: the columns `as:` made, as run.json lists them (`chosen`)."""
+        self._declarations = declarations
+        self._frames: dict[str, pl.DataFrame] = {}  # entity -> its key and columns, narrow
+        self._chosen: dict[str, dict[str, tuple[str, str | None]]] = {}  # entity -> {column: (model, label)}
+        for v in chosen:
+            self._chosen.setdefault(v["entity"], {})[v["column"]] = (v["model"], v["label"])
+        self.timetables: dict[tuple[str, str], Timetable] = {}
+        self.chains: dict[tuple[str, str | None, str], Chain] = {}
+
+    def _key(self, entity: str) -> str:
+        return self._declarations.entities[entity].key
+
+    # ---------------------------------------------------------------- columns
+    def columns(self, entity: str) -> set[str]:
+        """The names of the columns made for the entity's table."""
+        frame = self._frames.get(entity)
+        made = set() if frame is None else set(frame.columns) - {self._key(entity)}
+        return made | set(self._chosen.get(entity, ()))
+
+    def attach(self, entity: str, df: pl.DataFrame) -> None:
+        """The key and columns of df, in place of what those columns held for any row."""
+        key = self._key(entity)
+        if key not in df.columns:
+            raise DataError(f"attach {entity}: needs the key column {key!r}")
+        have = self._frames.get(entity)
+        if have is not None:
+            df = have.drop([c for c in df.columns if c != key], strict=False).join(
+                df, on=key, how="full", coalesce=True
+            )
+        self._frames[entity] = narrow_frame(df, {key})
+
+    def attach_choice(self, entity: str, column: str, df: pl.DataFrame, model: str, label: str | None) -> None:
+        """attach() for the column `as:` makes of a model's choices. label: the option a flag is True for, so that it is
+        False, not null, in the rows the model did not choose for."""
+        self._chosen[entity] = {**self._chosen.get(entity, {}), column: (model, label)}
+        self.attach(entity, df)
+
+    def fill(self, entity: str, df: pl.DataFrame) -> None:
+        """attach() for some rows only: the others keep what these columns held, when all of them were there."""
+        have = self._frames.get(entity)
+        if have is not None and set(df.columns) <= set(have.columns):
+            df = have.select(df.columns).update(df, on=self._key(entity), how="full")
+        self.attach(entity, df)
+
+    def clear(self, entity: str, keys: pl.Series, columns: Iterable[str]) -> None:
+        """Empty these columns, those there are, in the rows with these keys."""
+        have = self._frames.get(entity)
+        if have is not None:
+            hit = pl.col(self._key(entity)).is_in(keys.implode())
+            self._frames[entity] = have.with_columns(
+                pl.when(hit).then(None).otherwise(pl.col(c)).alias(c) for c in columns if c in have.columns
+            )
+
+    def onto(self, entity: str, df: pl.DataFrame, columns: frozenset[str] | None = None) -> pl.DataFrame:
+        """df, rows of the entity, with the columns made for them: those asked for, or all."""
+        key, have = self._key(entity), self._frames.get(entity)
+        if have is not None:
+            use = [c for c in have.columns if c != key and (columns is None or c in columns)]
+            if use:
+                df = df.drop(use, strict=False).join(have.select(key, *use), on=key, how="left", maintain_order="left")
+        for column, (_, label) in self._chosen.get(entity, {}).items():
+            if label is not None and column in df.columns:
+                df = df.with_columns(pl.col(column).fill_null(False))
+        return df
+
+    def stamp(self, entity: str) -> tuple:
+        """The same objects as long as onto() gives the same."""
+        return self._frames.get(entity), self._chosen.get(entity)
+
+    # ---------------------------------------------------------------- copies
+    def copy(self) -> Held:
+        """What steps do to the copy does not show here. Only the windows are copied: a frame is never changed in
+        place."""
+        out = Held(self._declarations)
+        out._frames, out._chosen = dict(self._frames), dict(self._chosen)
+        out.timetables = {k: tt.fork() for k, tt in self.timetables.items()}
+        out.chains = {k: chain.copy() for k, chain in self.chains.items()}
+        return out
+
+    def part(self, keys: Callable[[str], pl.Series | None]) -> Held:
+        """The columns made for some rows of each entity: those whose keys `keys` gives (None: every row)."""
+        out = Held(self._declarations)
+        out._chosen = dict(self._chosen)
+        for entity, frame in self._frames.items():
+            out._frames[entity] = self._rows(entity, frame, keys(entity))
+        return out
+
+    def _rows(self, entity: str, frame: pl.DataFrame, keys: pl.Series | None) -> pl.DataFrame:
+        key = self._key(entity)
+        return frame if keys is None else frame.filter(pl.col(key).is_in(keys.cast(frame.schema[key]).implode()))
+
+    # ---------------------------------------------------------------- files
+    def chosen(self) -> list[dict]:
+        """The columns `as:` made, as run.json lists them."""
+        return [
+            {"entity": e, "column": c, "model": m, "label": label}
+            for e, columns in self._chosen.items()
+            for c, (m, label) in columns.items()
+        ]
+
+    def write(self, state: Path) -> dict:
+        """Write the files under `state` and return what run.json says of them."""
+        for old in (state / "extra", state / "chains"):  # an earlier save of this folder, replaced
+            if old.exists():
+                for f in old.glob("*.parquet"):
+                    f.unlink()
+        for entity, df in self._frames.items():
+            (state / "extra").mkdir(parents=True, exist_ok=True)
+            df.write_parquet(state / "extra" / f"{entity}.parquet")
+        # six arrays per timetable, in the order of _TIMETABLE_ARRAYS
+        arrays = [np.asarray(getattr(tt, name)) for tt in self.timetables.values() for name in _TIMETABLE_ARRAYS]
+        if arrays:
+            state.mkdir(exist_ok=True)
+            np.savez(state / "timetables.npz", *arrays)
+        elif (state / "timetables.npz").exists():
+            (state / "timetables.npz").unlink()
+        for n, last in enumerate(self.chains.values()):
+            (state / "chains").mkdir(parents=True, exist_ok=True)
+            pl.DataFrame({"key": last.keys, "pos": last.positions}).write_parquet(state / "chains" / f"{n}.parquet")
+        return {
+            "extra": list(self._frames),
+            "timetables": [list(key) for key in self.timetables],
+            "chains": [list(key) for key in self.chains],
+        }
+
+    def read(
+        self,
+        state: Path,
+        saved: dict,
+        keep: dict[str, np.ndarray],
+        only: dict[str, set[str] | None] | None = None,
+    ) -> None:
+        """Take in the files write() made, with what it returned. keep: the keys of the rows wanted, by table; every row
+        of a table not in it. only: the tables wanted, and the columns of each besides its key (None: every column)."""
+        for entity in saved["extra"]:
+            if only is not None and entity not in only:
+                continue
+            frame = pl.read_parquet(state / "extra" / f"{entity}.parquet")
+            wanted = None if only is None else only[entity]
+            if wanted is not None:
+                frame = frame.select([c for c in frame.columns if c == self._key(entity) or c in wanted])
+            self._frames[entity] = self._rows(entity, frame, pl.Series(keep[entity]) if entity in keep else None)
+        if saved["timetables"]:
+            with np.load(state / "timetables.npz") as z:
+                for n, (owner, alternatives) in enumerate(saved["timetables"]):
+                    got = {name: z[f"arr_{n * len(_TIMETABLE_ARRAYS) + k}"] for k, name in enumerate(_TIMETABLE_ARRAYS)}
+                    if owner in keep:  # the windows of these owners
+                        mine = np.isin(got["owners"], keep[owner])
+                        got["owners"], got["windows"] = got["owners"][mine], got["windows"][mine]
+                    self.timetables[owner, alternatives] = Timetable(**got)
+        for n, (choosers, previous_by, alternatives) in enumerate(saved["chains"]):
+            df = pl.read_parquet(state / "chains" / f"{n}.parquet")
+            if choosers in keep:
+                df = df.filter(pl.col("key").is_in(pl.Series(keep[choosers]).implode()))
+            self.chains[choosers, previous_by, alternatives] = Chain(df["key"].to_numpy(), df["pos"].to_numpy())
+
+
 def write(project: Project, folder: Path) -> dict:
     """Write the state files under folder/state and return what run.json keeps of it."""
-    state = folder / "state"
-    for old in (state / "extra", state / "chains"):  # an earlier save of this folder, replaced
-        if old.exists():
-            for f in old.glob("*.parquet"):
-                f.unlink()
-    extra = []
-    for entity, df in project._extra.items():
-        (state / "extra").mkdir(parents=True, exist_ok=True)
-        df.write_parquet(state / "extra" / f"{entity}.parquet")
-        extra.append(entity)
-    timetables = []
-    arrays: list[np.ndarray] = []  # six per timetable, in the order of _TIMETABLE_ARRAYS
-    for key, tt in project._timetables.items():
-        timetables.append(list(key))
-        arrays += [np.asarray(getattr(tt, name)) for name in _TIMETABLE_ARRAYS]
-    if arrays:
-        state.mkdir(exist_ok=True)
-        np.savez(state / "timetables.npz", *arrays)
-    elif (state / "timetables.npz").exists():
-        (state / "timetables.npz").unlink()
-    chains = []
-    for n, (key, last) in enumerate(project._chains.items()):
-        (state / "chains").mkdir(parents=True, exist_ok=True)
-        pl.DataFrame({"key": last.keys, "pos": last.positions}).write_parquet(state / "chains" / f"{n}.parquet")
-        chains.append(list(key))
     return {
         **resume.record(project),
         "mode": project._mode,
         "upto": project._upto,
         "ran": list(project._ran),
-        "extra": extra,
-        "timetables": timetables,
-        "chains": chains,
+        **project._held.write(folder / "state"),
         "skims": project.world.skim_catalog.digest(),
         "skim_versions": _versions_in(project, folder),
     }
@@ -118,7 +259,6 @@ def read(
     rows is left out.
     versions: the skim versions to lay over the skims instead of the ones the save lists (a run in blocks keeps its
     own list, which the passes after the save have moved on from)."""
-    state = folder / "state"
     saved = meta.get("state")
     if saved is None:  # a run saved before state was kept
         return
@@ -126,32 +266,7 @@ def read(
     project._upto = None if upto is None else (int(upto[0]), bool(upto[1]))
     project._ran = list(saved["ran"])
     project._made = resume.noted(saved)
-    keep = keep or {}
-    for entity in saved["extra"]:
-        if only is not None and entity not in only:
-            continue
-        extra = pl.read_parquet(state / "extra" / f"{entity}.parquet")
-        if only is not None and only[entity] is not None:
-            key = project.declarations.entities[entity].key
-            extra = extra.select([c for c in extra.columns if c == key or c in only[entity]])  # type: ignore[operator]
-        if entity in keep:
-            extra = extra.filter(
-                pl.col(project.declarations.entities[entity].key).is_in(pl.Series(keep[entity]).implode())
-            )
-        project._extra[entity] = extra
-    if saved["timetables"]:
-        with np.load(state / "timetables.npz") as z:
-            for n, key in enumerate(saved["timetables"]):
-                got = {name: z[f"arr_{n * len(_TIMETABLE_ARRAYS) + k}"] for k, name in enumerate(_TIMETABLE_ARRAYS)}
-                if key[0] in keep:  # the windows of this block's owners
-                    mine = np.isin(got["owners"], keep[key[0]])
-                    got["owners"], got["windows"] = got["owners"][mine], got["windows"][mine]
-                project._timetables[key[0], key[1]] = Timetable(**got)
-    for n, key in enumerate(saved["chains"]):
-        df = pl.read_parquet(state / "chains" / f"{n}.parquet")
-        if key[0] in keep:
-            df = df.filter(pl.col("key").is_in(pl.Series(keep[key[0]]).implode()))
-        project._chains[key[0], key[1], key[2]] = Chain(df["key"].to_numpy(), df["pos"].to_numpy())
+    project._held.read(folder / "state", saved, keep or {}, only)
     if not project._team.alone and saved["skims"] not in (None, now := project.world.skim_catalog.digest()):
         raise DataError(
             f"the skim store changed while the run was going (it was {saved['skims']} and is now {now}), so the "

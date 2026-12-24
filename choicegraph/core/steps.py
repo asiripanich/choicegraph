@@ -483,9 +483,8 @@ class ModelStep(StepDecl):
         v = v.rename({"key": e.key})
         if column in e.attrs:  # a declared column is stored, so formulas over it see it
             project.world.update(result.chooser, v)
-        else:  # kept for the run, in the columns steps attached; view fills in a flag's rows with no choice
-            project._views.setdefault(result.chooser, {})[column] = (result.model, label)
-            project.attach(result.chooser, v)
+        else:
+            project._held.attach_choice(result.chooser, column, v, result.model, label)
 
     def _move(self, ctx: StepContext, result: ChoiceResult) -> None:
         """link: moves each chooser to the entity it chose."""
@@ -672,15 +671,8 @@ class PythonStep(StepDecl):
             if c.columns_read(table) is None:
                 have = set(ctx.table(table).columns)
             else:  # read by column: the table's columns, without reading them all
-                extra = project._extra.get(table)
-                have = {
-                    ent.key,
-                    WEIGHT,
-                    *ent.attrs,
-                    *ent.derived,
-                    *(link.name for link in project.declarations.one_links(table)),
-                }
-                have |= {*project._views.get(table, ()), *(extra.columns if extra is not None else ())}
+                links = (link.name for link in project.declarations.one_links(table))
+                have = {ent.key, WEIGHT, *ent.attrs, *ent.derived, *links, *project._held.columns(table)}
             keep = [col for col in df.columns if col in ent.attrs or col not in have]
         else:
             wanted = c.columns[table]

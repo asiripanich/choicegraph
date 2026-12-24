@@ -219,14 +219,14 @@ def inventory(project: Project) -> dict[str, Any]:
         for n, df in snap._tables.items():
             inv.walk("snapshot.tables", n, df)
         inv.walk("snapshot.counted", "counted", snap._counted)
-    for e, df in project._extra.items():
+    for e, df in project._held._frames.items():
         inv.walk("project.extra", e, df)
     for key, r in project.results.items():
         inv.walk("project.results", key, r)
     for key, m in project._matrices.items():
         inv.walk("project.matrices", key, m)
-    inv.walk("project.timetables", "timetables", project._timetables)
-    inv.walk("project.chains", "chains", project._chains)
+    inv.walk("project.timetables", "timetables", project._held.timetables)
+    inv.walk("project.chains", "chains", project._held.chains)
     inv.walk("project.models", "models", project._models._compiled)
     inv.walk("project.log", "log", project.log)
     inv.walk("world.other", "world", w)
@@ -324,9 +324,9 @@ def teardown(project: Project, out: Path) -> None:
         ("results", project.results.clear),
         ("links", w._links.clear),
         ("rows", w._rows.clear),
-        ("extra", project._extra.clear),
-        ("timetables", project._timetables.clear),
-        ("chains", project._chains.clear),
+        ("extra", project._held._frames.clear),
+        ("timetables", project._held.timetables.clear),
+        ("chains", project._held.chains.clear),
         ("matrices", project._matrices.clear),
         ("compiled models", project._models._compiled.clear),
     ]

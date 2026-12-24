@@ -42,10 +42,8 @@ from .._near import near
 from ..errors import DataError, SpecError
 from ..no_alternative import NoAlternative
 from ..kernel_report import collecting
-from ..narrow import narrow_frame
 from ..rng import RandomStreams
 from ..spec import ChoiceModel
-from ..timetable import Timetable
 from .rounds import Chain, inside_timetable, owner_link, run_rounds, timetable_for
 from .choice import (
     ChoiceResult,
@@ -165,17 +163,12 @@ class Project:
         self._t0 = time.perf_counter()
         self._models = Models(decl, self.declarations)
         self._key_makers: dict[str, list[StepDecl]] = {}  # entity -> the steps that may add its rows (key_maker)
-        self._views: dict[
-            str, dict[str, tuple]
-        ] = {}  # entity -> {as: column: (model, label)}; its values are in _extra
+        self._held = saved_state.Held(self.declarations)  # the columns, windows and chains the steps so far made
         self._saved_from: Path | None = None  # the shadow_prices folder of the run a loaded project was read from
         self._saved_run: Path | None = None  # the folder of the saved run a project was loaded from
-        self._extra: dict[str, pl.DataFrame] = {}  # entity -> columns python steps attached
         self._ran: list[str] = []  # the packages run so far, for the summaries
         self._made: dict[str, saved_resume.Made] = {}  # step -> what it was made of when it ran (core.resume)
         self._declared = saved_resume.declared_files(self._models)
-        self._timetables: dict[tuple, Timetable] = {}  # (owner entity, alternatives) -> windows (sequence models)
-        self._chains: dict[tuple, Chain] = {}  # (choosers, previous_by, alternatives) -> last choice per chain
         self.results: dict[str, ChoiceSummary] = {}
         self._matrices: dict[str, OdMatrices] = {}  # name -> od_matrices steps read
         self._loop: _LoopState | None = None  # the loop running now
@@ -357,9 +350,8 @@ class Project:
         asked = re.sub(r"valid columns: \[[^\]]*\]", "", text)  # polars lists the columns that are there
         for entity, named in c.read_columns.items():
             e = self.declarations.entities[entity]
-            extra = self._extra.get(entity)
             candidates = {*e.attrs, *e.derived, *(link.name for link in self.declarations.one_links(entity))}
-            candidates |= {*self._views.get(entity, ()), *(extra.columns if extra is not None else ())}
+            candidates |= self._held.columns(entity)
             for col in sorted(candidates - named - {e.key}):
                 if re.search(rf"[\"']{re.escape(col)}[\"']", asked):
                     return DataError(
@@ -789,36 +781,27 @@ class Project:
         return out
 
     def _checkpoint(self) -> tuple:
-        """What steps change in the tables: the world's rows and links, the columns made,
-        and the time windows and chains that scheduling models fill."""
-        return (
-            self.world._checkpoint(),
-            {k: dict(v) for k, v in self._views.items()},
-            dict(self._extra),
-            {k: tt.copy() for k, tt in self._timetables.items()},
-            {k: v.copy() for k, v in self._chains.items()},
-        )
+        """What steps change in the tables: the world's rows and links, and what the run holds besides."""
+        return self.world._checkpoint(), self._held.copy()
 
     def _restore(self, checkpoint: tuple) -> None:
-        """Back to a checkpoint, which can be restored again: what steps fill in place is copied."""
-        world, views, extra, timetables, chains = checkpoint
+        """Back to a checkpoint, which can be restored again."""
+        world, held = checkpoint
         self.world._restore(world)
         self._skip.remove()  # households skipped since the checkpoint stay out
-        self._views = {k: dict(v) for k, v in views.items()}
-        self._extra = dict(extra)
-        self._timetables = {k: tt.copy() for k, tt in timetables.items()}
-        self._chains = {k: v.copy() for k, v in chains.items()}
+        self._held = held.copy()
 
     @contextlib.contextmanager
     def _scratch(self):
         """Tables a call may write to (the rounds of a model keep what they chose on the chooser rows);
-        put back on exit. Frames are never changed in place, so this copies no data."""
-        world, views, extra = self.world._checkpoint(), dict(self._views), dict(self._extra)
+        put back on exit."""
+        world, held = self.world._checkpoint(), self._held
+        self._held = held.copy()
         try:
             yield
         finally:
             self.world._restore(world)
-            self._views, self._extra = views, extra
+            self._held = held
 
     def _keep_matrices(self, step: StepDecl, raw: OdMatrices) -> None:
         """The matrices of an od_matrices step, once every household's trips are added up: scaled by the share
@@ -884,10 +867,10 @@ class Project:
         prep = _Prepare(self, model, ctx, snap, df, ctx.table)
         return prep.chunk(prep.rows)
 
-    def _round_setup(self, model, snap, ctx: "StepContext", timetables: dict, chains: dict) -> tuple:
+    def _round_setup(self, model, snap, ctx: "StepContext", held: saved_state.Held) -> tuple:
         """What a timetable `sequence:` model's rounds work on: (the owners' windows, the alternatives
         table, the (owner, member) rows of a many link, the chains' last choices).
-        The windows and chains are looked up in (and, first time, made in) the dicts given."""
+        The windows and chains are those of `held`, made there the first time."""
         if ctx.mode != "micro":
             raise SpecError(
                 f"{model.name}: sequence: chooses round by round, each round seeing the "
@@ -905,17 +888,17 @@ class Project:
             tt = inside_timetable(alts, alt_id, ctx.table(owner), own_key, seq.inside, model.name)
         else:
             owners = snap.columns(owner, set())[own_key].to_numpy()
-            tt = timetable_for(timetables, (owner, model.alternatives_from), alts, alt_id, owners, model.name)
+            tt = timetable_for(held.timetables, (owner, model.alternatives_from), alts, alt_id, owners, model.name)
         members = None
         if link.many:
             members = snap.links(link.id).select(pl.col("source").alias("owner"), pl.col("target").alias("member"))
-        last = chains.setdefault((model.choosers, seq.previous_by, model.alternatives_from), Chain())
+        last = held.chains.setdefault((model.choosers, seq.previous_by, model.alternatives_from), Chain())
         return tt, alts, members, last
 
     def _run_rounds(self, model, compiled, snap, prepare, rows: pl.DataFrame, ctx: "StepContext") -> ChoiceResult:
         """A `sequence:` model: round by round, on the windows of the timetable owner. `rows` are the
         choosers without their prepare: columns, which each chunk of a round is given by `prepare`."""
-        tt, alts, members, last = self._round_setup(model, snap, ctx, self._timetables, self._chains)
+        tt, alts, members, last = self._round_setup(model, snap, ctx, self._held)
         result = run_rounds(
             compiled,
             prepare,
@@ -982,11 +965,7 @@ class Project:
             self.world.update(model.choosers, new.select(e.key, *stored))
         rest = [c for c in values if c not in e.attrs]
         if rest:
-            new = new.select(e.key, *rest)
-            have = self._extra.get(model.choosers)
-            if have is not None and all(c in have.columns for c in rest):  # another step kept them for other rows
-                new = have.select(e.key, *rest).update(new, on=e.key, how="full")
-            self.attach(model.choosers, new)
+            self._held.fill(model.choosers, new.select(e.key, *rest))  # another step may have kept them for other rows
 
     def view(
         self,
@@ -1006,16 +985,7 @@ class Project:
         e = entities[entity]
         snap = self.world.snapshot()
         df = snap.table(entity) if derived is None else snap.columns(entity, derived)
-        extra = self._extra.get(entity)
-        if extra is not None:  # the columns made in this run: only those asked for, none: no join
-            use = [c for c in extra.columns if c != e.key and (columns is None or c in columns)]
-            if use:
-                df = df.drop(use, strict=False).join(
-                    extra.select(e.key, *use), on=e.key, how="left", maintain_order="left"
-                )
-        for column, (_, label) in self._views.get(entity, {}).items():
-            if label is not None and column in df.columns:  # a flag is False where the model chose nothing
-                df = df.with_columns(pl.col(column).fill_null(False))
+        df = self._held.onto(entity, df, columns)
         if columns is not None:
             keep = {e.key, WEIGHT, *(link.name for link in self.declarations.one_links(entity))} | columns
             df = df.select([c for c in df.columns if c in keep])
@@ -1024,15 +994,7 @@ class Project:
     def attach(self, entity: str, df: pl.DataFrame) -> None:
         """Columns a python step works out for this run only (vacant floorspace):
         later steps see them, nothing is stored in the world."""
-        key = self.declarations.entities[entity].key
-        if key not in df.columns:
-            raise DataError(f"attach {entity}: needs the key column {key!r}")
-        have = self._extra.get(entity)
-        if have is not None:
-            df = have.drop([c for c in df.columns if c != key], strict=False).join(
-                df, on=key, how="full", coalesce=True
-            )
-        self._extra[entity] = narrow_frame(df, {key})
+        self._held.attach(entity, df)
 
     def summaries(self) -> dict[str, pl.DataFrame]:
         """Each package's models/summaries.yaml, over the packages that ran: name -> table."""
@@ -1121,11 +1083,6 @@ class Project:
             if where.world.exists():  # an earlier run's, which this one replaces
                 shutil.rmtree(where.world)
             self.log._save_record(where.log, record=where.record)
-        views = [
-            {"entity": e, "column": c, "model": m, "label": label}
-            for e, cols in self._views.items()
-            for c, (m, label) in cols.items()
-        ]
         self._skip.flush(where)  # skipped_households.parquet
         runs.write(
             folder,
@@ -1158,7 +1115,7 @@ class Project:
                 SKIP_OPTION: str(self._skip.limit),
                 "skipped": self._skip.summary(),
                 "sample_rates": self.world.sample_rates,
-                "views": views,
+                "views": self._held.chosen(),
                 "state": saved_state.write(self, folder),
             },
         )
@@ -1364,8 +1321,7 @@ class Project:
         project.log.world = project.world
         project._saved_from = here.shadow  # the folder a call reads the run's shadow prices from
         project._saved_run = folder
-        for v in meta["views"]:
-            project._views.setdefault(v["entity"], {})[v["column"]] = (v["model"], v["label"])
+        project._held = saved_state.Held(project.declarations, meta["views"])
         saved_state.read(project, folder, meta, project.world._share, only, skims)
         return project, meta
 

@@ -233,8 +233,8 @@ class Replay:
         """Set the persons' time windows to what they were just before a step, and forget the tours
         that earlier checks scheduled."""
         cg, df = self.cg, self.ref.table("person_windows", step, before=True)
-        cg._timetables.clear()
-        cg._chains.clear()
+        cg._held.timetables.clear()
+        cg._held.chains.clear()
         ctx = StepContext(cg, self.packages["activitysim"], self.packages["activitysim"].steps[0], "micro")
         ctx.timetable("persons", "tdd_alts").set_windows(df["person_id"], df.drop("person_id").to_numpy())
 

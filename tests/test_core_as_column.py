@@ -37,7 +37,7 @@ def test_the_column_is_made_without_reading_the_log(tmp_path, monkeypatch):
     persons = cg.view("persons").sort("person_id")
     assert persons["going"].to_list() == ["go", "stay", "stay", "stay"]
     # kept narrow in the columns the run attached, and given to steps as text
-    assert isinstance(cg._extra["persons"]["going"].dtype, pl.Enum)
+    assert isinstance(cg.view("persons", wide=False)["going"].dtype, pl.Enum)
     assert persons["going"].dtype == pl.String
 
 
@@ -56,7 +56,7 @@ def test_a_flag_column_is_true_for_the_label_and_false_elsewhere(tmp_path):
     assert persons["going"].dtype == pl.Boolean
     assert persons["going"].to_list() == [True, False, False, False]
     # a person the model did not choose for is False, not null
-    cg._extra["persons"] = cg._extra["persons"].filter(pl.col("person_id") != 2)
+    cg._held = cg._held.part(lambda entity: pl.Series([1, 3, 4]))
     assert cg.view("persons").sort("person_id")["going"].to_list() == [True, False, False, False]
 
 

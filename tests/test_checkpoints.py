@@ -29,7 +29,7 @@ def loop(tmp_path):
 
 def tables(project):
     out = {}
-    for entity in sorted(project._views):
+    for entity in sorted({v["entity"] for v in project._held.chosen()}):
         df = project.view(entity)
         out[entity] = df.sort(df.columns[0])
     return out

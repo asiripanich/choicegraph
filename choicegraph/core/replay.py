@@ -60,15 +60,8 @@ def replay(call: ModelCall, make: Callable[[Any], Any]) -> list:
     seq = _seq(model)
     if seq.timetable is None:
         return _replay_plain(call, ctx, make)
-    timetables, chains = dict(p._timetables), dict(p._chains)
-    key = (owner_link(model, p.declarations).target, model.alternatives_from)
-    if key in timetables and not seq.inside:
-        timetables[key] = timetables[key].fork()  # scratch windows; the project's stay as they are
-    chain_key = (model.choosers, seq.previous_by, model.alternatives_from)
-    chains[chain_key] = chains[chain_key].copy() if chain_key in chains else Chain()
-    tt, alts, members, last = p._round_setup(model, snap, ctx, timetables, chains)
-    if tt is p._timetables.get(key):  # cannot happen (forked above); a guard for what shares state
-        raise SpecError(f"{model.name}: a call would change the project's windows")
+    # scratch windows and chains; the project's stay as they are
+    tt, alts, members, last = p._round_setup(model, snap, ctx, p._held.copy())
     logged = _logged(call)
     if not seq.inside:
         _rewind(call, tt, last, members, snap, ctx)
@@ -121,12 +114,7 @@ def _unkeep(call: ModelCall, keep) -> None:
         empty = alive.with_columns(*(pl.lit(None, dtype=now.schema[c]).alias(c) for c in stored))
         if empty.height:
             p.world.update(model.choosers, empty)
-    have = p._extra.get(model.choosers)
-    rest = [c for c in keep if c not in e.attrs and have is not None and c in have.columns]
-    if have is not None and rest:
-        hit = pl.col(e.key).is_in(keys.implode())
-        cols = (pl.when(hit).then(None).otherwise(pl.col(c)).alias(c) for c in rest)
-        p._extra[model.choosers] = have.with_columns(*cols)
+    p._held.clear(model.choosers, keys, [c for c in keep if c not in e.attrs])
 
 
 def _logged(call: ModelCall) -> pl.DataFrame:

@@ -42,7 +42,7 @@ def test_the_probability_of_each_logged_choice_is_the_one_the_run_logged(done):
 def test_a_call_leaves_no_trace(done):
     p = done
     frames = dict(p.world._rows)
-    extra, views = dict(p._extra), {k: dict(v) for k, v in p._views.items()}
+    made = {name: p._held.stamp(name) for name in ("vehicles", "households")}
     vehicles = p.view("vehicles").sort("vehicle_id")
     households = p.view("households").sort("household_id")
     rows = p.log.frame.height
@@ -53,7 +53,7 @@ def test_a_call_leaves_no_trace(done):
     assert p.view("vehicles").sort("vehicle_id").equals(vehicles)
     assert p.view("households").sort("household_id").equals(households)
     assert p.world._rows.keys() == frames.keys() and all(p.world._rows[n] is df for n, df in frames.items())
-    assert p._extra == extra and {k: dict(v) for k, v in p._views.items()} == views
+    assert all(is_ is was for name in made for is_, was in zip(p._held.stamp(name), made[name]))
     assert p.log.frame.height == rows
 
 

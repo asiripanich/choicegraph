@@ -219,7 +219,7 @@ def test_shadow_prices_among_entities_are_found_as_a_run_finds_them():
     zones = cg.view("zones").select("zone_id")
     movers = cg.model("residential_location").choosers.height
     tight = zones.with_columns(vacant_dwellings=pl.lit(np.ceil(movers / zones.height * 1.3)))
-    cg._extra["zones"] = tight  # the column the python step wrote, tighter
+    cg.attach("zones", tight)  # the column the python step wrote, tighter
     m = cg.model("residential_location")
     demand = lambda c: c.shares(weight=None).join(tight, left_on="alternative", right_on="zone_id")  # noqa: E731
     free = ModelCall(m.project, m.package, m.step, m.spec, m.compiled, replace(m.entity, shadow_pricing=None))
