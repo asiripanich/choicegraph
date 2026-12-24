@@ -282,8 +282,9 @@ def assign_roads(step: StepContext) -> None:
                     w.add(names[measure], period, m)
             if transit is not None:  # the lines on the roads as assigned: a bus on a road takes its time
                 segments, near = lines
-                timed = {period: with_road_times(segments, links.table["link_id"].to_numpy(), done.time, where)}
-                for (_, name), found in skim_transit(timed, near, zones.astype(np.int64), transit, int(opts["cores"])):
+                timed = with_road_times(segments, links.table["link_id"].to_numpy(), done.time, where)
+                skims = skim_transit(timed, period, near, zones.astype(np.int64), transit, int(opts["cores"]))
+                for name, found in skims:
                     for measure, names in transit["classes"][name]["skims"].items():  # written as each is found
                         m = found[measure] * (1.0 if measure == "boardings" else float(transit.get("per_minute", 1)))
                         for skim_name in skim_names(names):
