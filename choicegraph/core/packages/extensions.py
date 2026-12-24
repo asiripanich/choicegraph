@@ -128,6 +128,7 @@ from typing import TYPE_CHECKING, Any
 from ..._near import near
 from ..._yaml import read_yaml
 from ...errors import SpecError
+from ...yaml_lines import at_file
 
 if TYPE_CHECKING:
     from ..choices.models import ExtensionModel
@@ -430,7 +431,8 @@ def _models_of(folder: Path) -> dict[str, Any]:
 
 @functools.lru_cache(maxsize=32)
 def _models_in(path: Path, stamp: tuple[int, int]) -> dict[str, Any]:
-    return (read_yaml(path) or {}).get("models") or {}
+    with at_file(path):
+        return (read_yaml(path, kind="extension_models") or {}).get("models") or {}
 
 
 _MODEL_KEYS = {"spec", "description", "choosers", "filter", "as", "link", "kind", "with"}
@@ -453,14 +455,10 @@ def extension_model(name: str) -> dict:
         )
     body = models[model]
     where = f"{ext}/models.yaml: {model}"
-    if not isinstance(body, dict) or "choosers" not in body:
-        raise SpecError(f"{where}: needs a mapping with at least choosers:")
     unknown = set(body) - _MODEL_KEYS
     if unknown:
         raise SpecError(f"{where}: unknown keys {sorted(unknown)}; use {sorted(_MODEL_KEYS)}")
-    if "filter" in body and not isinstance(body["filter"], str):
-        raise SpecError(f"{where}: filter: is an expression on the choosers, e.g. chooser.tour_category == 'atwork'")
-    if "with" in body and ("kind" not in body or not isinstance(body["with"], dict)):
+    if "with" in body and "kind" not in body:
         raise SpecError(f"{where}: with: is a mapping of the kind's options, so it needs kind:")
     out = copy.deepcopy(body)
     if "kind" in out:

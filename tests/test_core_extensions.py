@@ -132,6 +132,24 @@ def test_use_step_names_a_model_the_extension_has(ext_project):
         extensions.extension_model("travel.tour_mode")
 
 
+@pytest.mark.parametrize(
+    "models, says",
+    [
+        ("  tour_mode:\n    choosers: tours\n    filter: [1]\n", r"models.yaml:4: .*filter: "),
+        ("  tour_mode:\n    choosers: tours\n    kind: location\n    with: 3\n", r"models.yaml:5: .*with: "),
+        ("  tour_mode:\n    as: mode\n", r"models.yaml:2: .*tour_mode.*choosers"),
+        ("  tour_mode: tours\n", r"models.yaml:2: .*tour_mode"),
+        ("  - tour_mode\n", r"models.yaml:\d: .*models: "),
+    ],
+)
+def test_a_models_yaml_of_another_shape_names_the_file_line_and_key(ext_project, models, says):
+    proj, ext = ext_project
+    _use_tour_mode(proj, ext, "models:\n" + models)
+    for read in (lambda: extensions.extension_model("travel.tour_mode"), lambda: choicegraph.open(proj)):
+        with pytest.raises(SpecError, match=says):
+            read()
+
+
 def test_an_extension_model_filters_its_choosers(ext_project):
     """filter: in models.yaml joins the spec's filter, so two models can share one spec;
     each is logged under its own name."""
@@ -153,6 +171,3 @@ def test_an_extension_model_filters_its_choosers(ext_project):
     shutil.rmtree(proj / "packages")
     _use_tour_mode(proj, ext, "models:\n  tour_mode: {choosers: tours, filter: chooser.no_such_column > 0}\n")
     assert any("no_such_column" in p for p in describe(proj).problems)
-    (ext / "models.yaml").write_text("models:\n  tour_mode: {choosers: tours, filter: [1]}\n")
-    with pytest.raises(SpecError, match="filter: is an expression"):
-        extensions.extension_model("travel.tour_mode")
