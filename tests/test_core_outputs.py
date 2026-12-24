@@ -19,7 +19,6 @@ from choicegraph.core.steps.outputs import parse_tables
 from choicegraph.core.packages.phases import BLOCKS
 from choicegraph.core.settings.project_decl import ProjectDecl
 
-EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
 STEP = """  - stage: outputs
     use: activitysim.write_tables
@@ -283,11 +282,6 @@ def test_bad_settings_are_refused(raw, says):
 
 
 # ------------------------------------------------------------------ the MTC starter's final tables
-LEFT_OUT = {  # what ActivitySim's final tables hold that choicegraph's do not (docs/extensions/activitysim/final-tables.md)
-    "final_households": {"sample_rate"},
-    "final_tours": {"tdd", "destination_logsum", "origin"},
-    "final_trips": {"destination_logsum"},
-}
 ENTITY = {
     "final_joint_tour_participants": "joint_tour_participants",
     "final_land_use": "zones",

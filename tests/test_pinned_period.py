@@ -3,29 +3,24 @@
 ActivitySim's fixed-period lookups, od_skims[('SOV_TIME', 'MD')], are written this way, as the OMX file names
 the matrix. The engine, the utility plan and the kernel all read it."""
 
-import sys
-from pathlib import Path
-
 import numpy as np
 import polars as pl
 import pytest
 
-HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE.parent), str(HERE.parent / "examples"), str(HERE)]
 
 from choicegraph.engine import compile_model
 from choicegraph.spec import parse_spec
-from choicegraph.spec_tree import split_period  # noqa: E402
-from choicegraph.kernels.utility_plan import plan_utilities, utility_data  # noqa: E402
-from test_utility_kernel import _both, _equal, plain  # noqa: E402, F401
-from test_utility_plan import COEFS, OD, _engine_uncomputed, _model, ctx  # noqa: E402, F401
+from choicegraph.spec_tree import split_period
+from choicegraph.kernels.utility_plan import plan_utilities, utility_data
+from kerneldata import COEFS, assert_same_bind, bind_both, table_context, table_model
+from choicegraph.evaluator import Evaluator
+
+pytestmark = pytest.mark.usefixtures("nan_is_compared")
 
 
-@pytest.fixture(autouse=True)
-def nan_is_compared(monkeypatch):
-    from choicegraph import no_alternative
-
-    monkeypatch.setattr(no_alternative, "BLANK_STOPS", False)
+@pytest.fixture(scope="module")
+def ctx():
+    return table_context()
 
 
 def _at(ctx, name, period, orig, dest):
@@ -135,7 +130,7 @@ PINNED = {
 
 
 def test_the_legs_name_the_skim_and_its_fixed_period():
-    plan = plan_utilities(_model(["p.b * od.asym__IP", "p.c * od.asym", "p.c * do.asym__AM"]).spec)
+    plan = plan_utilities(table_model(["p.b * od.asym__IP", "p.c * od.asym", "p.c * do.asym__AM"]).spec)
     assert [(leg.name, leg.period, leg.pinned) for leg in plan.legs] == [
         ("asym", "period", "IP"),
         ("asym", "period", None),
@@ -144,9 +139,9 @@ def test_the_legs_name_the_skim_and_its_fixed_period():
 
 
 def test_a_model_of_pinned_legs_makes_one_part_and_the_fixed_matrices(ctx):
-    model = _model(PINNED["only pinned"])
+    model = table_model(PINNED["only pinned"])
     plan = plan_utilities(model.spec)
-    data = utility_data(plan, _engine_uncomputed(model, ctx))
+    data = utility_data(plan, Evaluator(model, ctx, ctx.table("tours")))
     assert len(data.parts) == 1 and len(data.parts[0].rows) == ctx.table("tours").height
     for leg, matrix in zip(plan.legs, data.parts[0].skims):
         assert leg.pinned is not None
@@ -156,19 +151,19 @@ def test_a_model_of_pinned_legs_makes_one_part_and_the_fixed_matrices(ctx):
 
 
 def test_pinned_legs_make_no_part_of_their_own_with_the_choosers_periods(ctx):
-    model = _model(PINNED["pinned with the choosers' own"])
-    data = utility_data(plan_utilities(model.spec), _engine_uncomputed(model, ctx))
+    model = table_model(PINNED["pinned with the choosers' own"])
+    data = utility_data(plan_utilities(model.spec), Evaluator(model, ctx, ctx.table("tours")))
     tours = ctx.table("tours")
     pairs = set(zip(tours["period"].to_list(), tours["back_period"].to_list()))
     assert len(data.parts) == len(pairs)
 
 
 @pytest.mark.parametrize("name", PINNED)
-def test_the_kernel_gives_the_engines_utilities_with_pinned_legs(ctx, plain, name):
-    _equal(*_both(_model(PINNED[name]), ctx))
+def test_the_kernel_gives_the_engines_utilities_with_pinned_legs(ctx, plain_utilities, name):
+    assert_same_bind(*bind_both(table_model(PINNED[name]), ctx))
 
 
-def test_a_pinned_leg_needs_no_od_period_in_the_plan(ctx, plain):
+def test_a_pinned_leg_needs_no_od_period_in_the_plan(ctx, plain_utilities):
     od = {"orig": "chooser.home_zone"}
     model = compile_model(
         parse_spec(
@@ -183,4 +178,4 @@ def test_a_pinned_leg_needs_no_od_period_in_the_plan(ctx, plain):
         ),
         COEFS,
     )
-    _equal(*_both(model, ctx))
+    assert_same_bind(*bind_both(model, ctx))

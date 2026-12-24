@@ -169,3 +169,33 @@ def _numpy_logsums_in_quick_tests(request, monkeypatch):
         from choicegraph import engine
 
         monkeypatch.setattr(engine, "KERNEL_MIN_PAIRS", sys.maxsize)
+
+
+@pytest.fixture
+def plain_logsums(monkeypatch):
+    """Logsum kernels run as plain Python, which needs no compiling, for any number of pairs."""
+    from choicegraph import engine
+    from choicegraph.kernels import runtime
+    from kerneldata import run_plain
+
+    monkeypatch.setattr(runtime, "_load", run_plain)
+    monkeypatch.setattr(engine, "KERNEL_MIN_PAIRS", 0)
+
+
+@pytest.fixture
+def plain_utilities(monkeypatch):
+    """Utility kernels run as plain Python, which needs no compiling, for any number of cells."""
+    from choicegraph import engine
+    from choicegraph.kernels import runtime
+    from kerneldata import run_plain
+
+    monkeypatch.setattr(runtime, "_load", run_plain)
+    monkeypatch.setattr(engine, "UTILITY_KERNEL_MIN_CELLS", 1)
+
+
+@pytest.fixture
+def nan_is_compared(monkeypatch):
+    """A blank (NaN) utility does not stop a bind, for tests that compare engines on such values too."""
+    from choicegraph import no_alternative
+
+    monkeypatch.setattr(no_alternative, "BLANK_STOPS", False)

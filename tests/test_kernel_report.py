@@ -1,54 +1,56 @@
 """Which engine computed what (kernels.report): the counts and reasons a run keeps for each
 step, `kernels=require`, and `lint` naming the sub-models that have no kernel plan. The
-kernels run as plain Python here (the `plain` fixture), which gives the same numbers."""
+kernels run as plain Python here (the `plain_logsums` fixture), which gives the same numbers."""
 
 import logging
 import pickle
 import re
-import sys
-from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 
-import choicegraph  # noqa: E402
+import choicegraph
 from choicegraph import engine
-from choicegraph.kernels import plan, report as kernel_report, logsum_plan, utility_plan  # noqa: E402
-from choicegraph.core.lint.graph import describe  # noqa: E402
-from choicegraph.core.settings.project_decl import parse_kernels  # noqa: E402
-from choicegraph.errors import SpecError  # noqa: E402
-from test_core_logsums import project  # noqa: E402
-from test_logsum_kernel import A_Z, OD, _every_pair, _model, ctx, plain  # noqa: E402,F401  (fixtures)
+from choicegraph.kernels import plan, report as kernel_report, logsum_plan, utility_plan
+from choicegraph.core.lint.graph import describe
+from choicegraph.core.settings.project_decl import parse_kernels
+from choicegraph.errors import SpecError
+from test_core_logsums import project
+from kerneldata import A_Z, every_pair, named_context, named_model
+from toy_models import OD
+
+
+@pytest.fixture(scope="module")
+def ctx():
+    return named_context()
 
 
 def _refused_model():
     """A model with no plan: a leg through a third zone (dp.)."""
-    return _model(["is_a * p.b * dp.dist"], od={**OD, "primary": "chooser.home_zone"}, **A_Z)
+    return named_model(["is_a * p.b * dp.dist"], od={**OD, "primary": "chooser.home_zone"}, **A_Z)
 
 
 def _compute_utilities(m, ctx):
     tours = ctx.table("tours")
-    zone_ids, row, zone = _every_pair(ctx, tours.height)
+    zone_ids, row, zone = every_pair(ctx, tours.height)
     return m.kernel_logsums(ctx, tours, row, zone_ids, zone), len(row)
 
 
-def test_outside_a_step_nothing_is_counted_or_required(ctx, plain):
+def test_outside_a_step_nothing_is_counted_or_required(ctx, plain_logsums):
     m = _refused_model()
     assert _compute_utilities(m, ctx)[0] is None
     kernel_report.computed("m", 10, kernel=True)
 
 
-def test_a_model_with_a_plan_counts_its_rows_as_kernel(ctx, plain):
-    m = _model(["is_a * p.b * od.dist"], **A_Z)
+def test_a_model_with_a_plan_counts_its_rows_as_kernel(ctx, plain_logsums):
+    m = named_model(["is_a * p.b * od.dist"], **A_Z)
     with kernel_report.collecting() as report:
         got, n = _compute_utilities(m, ctx)
     assert got is not None
     assert report.row() == {"engine": "kernel", "kernel_pairs": n, "numpy_pairs": 0, "kernel_note": None}
 
 
-def test_a_refused_model_keeps_the_reason(ctx, plain):
+def test_a_refused_model_keeps_the_reason(ctx, plain_logsums):
     m = _refused_model()
     with kernel_report.collecting() as report:
         assert _compute_utilities(m, ctx)[0] is None
@@ -58,7 +60,7 @@ def test_a_refused_model_keeps_the_reason(ctx, plain):
     assert row["kernel_note"].startswith("m: ") and "kernel" in row["kernel_note"]
 
 
-def test_require_turns_a_refusal_into_an_error(ctx, plain):
+def test_require_turns_a_refusal_into_an_error(ctx, plain_logsums):
     m = _refused_model()
     with kernel_report.collecting(require=True):
         with pytest.raises(kernel_report.KernelRefused, match=r"m: no kernel \(.*kernel.*\); .*kernels=require"):
@@ -91,7 +93,7 @@ def test_the_kernels_option():
         parse_kernels("always")
 
 
-def test_a_run_shows_the_engine_of_each_step(tmp_path, plain, caplog, monkeypatch):
+def test_a_run_shows_the_engine_of_each_step(tmp_path, plain_logsums, caplog, monkeypatch):
     monkeypatch.setattr(engine, "UTILITY_KERNEL_MIN_CELLS", 1)  # a refusal is only noted where a kernel is asked for
     cg = choicegraph.open(project(tmp_path), options={**{"save.reasons": "none"}, "households": 150})
     with caplog.at_level(logging.INFO, logger="choicegraph.run"):
@@ -124,7 +126,7 @@ def _refuse(monkeypatch, why="a term nobody can read"):
     monkeypatch.setattr(logsum_plan, "plan_logsums", refuse)
 
 
-def test_a_refused_sub_model_runs_in_numpy_and_says_why(tmp_path, monkeypatch, plain):
+def test_a_refused_sub_model_runs_in_numpy_and_says_why(tmp_path, monkeypatch, plain_logsums):
     _refuse(monkeypatch)
     cg = choicegraph.open(project(tmp_path), options={"households": 150})
     cg.run_package("travel")
@@ -133,14 +135,14 @@ def test_a_refused_sub_model_runs_in_numpy_and_says_why(tmp_path, monkeypatch, p
     assert dest["kernel_note"] == "tour_mode: a term nobody can read"
 
 
-def test_kernels_require_stops_a_run_at_the_refused_model(tmp_path, monkeypatch, plain):
+def test_kernels_require_stops_a_run_at_the_refused_model(tmp_path, monkeypatch, plain_logsums):
     _refuse(monkeypatch)
     cg = choicegraph.open(project(tmp_path), options={"households": 150, "kernels": "require"})
     with pytest.raises(kernel_report.KernelRefused, match="tour_mode: no kernel .*a term nobody can read"):
         cg.run_package("travel")
 
 
-def test_kernels_require_leaves_a_small_step_alone(tmp_path, monkeypatch, plain):
+def test_kernels_require_leaves_a_small_step_alone(tmp_path, monkeypatch, plain_logsums):
     """Below the threshold NumPy is the plan, not a refusal."""
     from choicegraph import engine
 

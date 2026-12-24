@@ -1,14 +1,8 @@
 """`choicegraph lint` points at a coefficient of -999 or lower that a spec uses: such a term computes
 utilities for an alternative that can never win, where `availability:` skips it."""
 
-import sys
-from pathlib import Path
-
-ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
-
-from choicegraph.core.lint.graph import describe  # noqa: E402
-from test_core_logsums import project  # noqa: E402
+from choicegraph.core.lint.graph import describe
+from test_core_logsums import project
 
 
 def _notes(g) -> list[str]:

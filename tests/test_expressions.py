@@ -9,25 +9,29 @@ fails for an entry that has no case here, so a function added to the table comes
 forms for every backend or the suite fails."""
 
 import itertools
-import sys
-from pathlib import Path
 from types import SimpleNamespace
 
 import numpy as np
 import polars as pl
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 
 from choicegraph.engine import compile_model
 from choicegraph.spec import parse_spec
-from choicegraph.core.tables import expr  # noqa: E402
-from choicegraph.core.tables.constants import Constants  # noqa: E402
-from choicegraph.data import DataContext  # noqa: E402
-from choicegraph.expressions import BINARY, BOOLEAN, COMPARE, FUNCTIONS, NODES, OPERATIONS, UNARY  # noqa: E402
-from choicegraph.errors import SpecError  # noqa: E402
-from test_logsum_kernel import A_Z, _by_numpy, _every_pair, _model, ctx, plain  # noqa: E402,F401  (fixtures)
+from choicegraph.core.tables import expr
+from choicegraph.core.tables.constants import Constants
+from choicegraph.data import DataContext
+from choicegraph.expressions import BINARY, BOOLEAN, COMPARE, FUNCTIONS, NODES, OPERATIONS, UNARY
+from choicegraph.errors import SpecError
+from kerneldata import A_Z, every_pair, named_context, named_model, numpy_logsums
+
+pytestmark = pytest.mark.usefixtures("nan_is_compared")
+
+
+@pytest.fixture(scope="module")
+def ctx():
+    return named_context()
+
 
 NAN, INF = float("nan"), float("inf")
 NUMBERS = [0.0, 1.0, -1.0, 2.5, 0.5, 3.0, -0.25, NAN, INF, -INF]
@@ -231,14 +235,6 @@ def test_min_and_max_take_any_number_of_values_in_polars():
     assert got["lo"].to_list() == [2.0, 0.0] and got["hi"].to_list() == [4.0, 5.0]
 
 
-@pytest.fixture(autouse=True)
-def nan_is_compared(monkeypatch):
-    """These tests compare engines on blank (NaN) values too, so one must not stop the bind."""
-    from choicegraph import no_alternative
-
-    monkeypatch.setattr(no_alternative, "BLANK_STOPS", False)
-
-
 # ---------------------------------------------------------------- the NumPy engine
 def bind(text: str, df: pl.DataFrame):
     table = df.with_columns(id=pl.int_range(1, df.height + 1))
@@ -301,26 +297,26 @@ def kernel_arguments(kinds: str) -> list[list[str]]:
 
 
 @pytest.mark.parametrize("name", [n for n, op in OPERATIONS.items() if op.scalar is not None or op.lower is not None])
-def test_the_kernel_reads_each_entry_as_the_engine_does(ctx, plain, name):  # noqa: F811  (fixtures)
+def test_the_kernel_reads_each_entry_as_the_engine_does(ctx, plain_logsums, name):
     template, kinds = CASES[name]
     tours = ctx.table("tours")
-    zone_ids, row, zone = _every_pair(ctx, tours.height)
+    zone_ids, row, zone = every_pair(ctx, tours.height)
     for args in kernel_arguments(kinds):
-        m = _model([f"is_a * p.b * ({template.format(*args)})", "is_z * p.b * do.dist"], **A_Z)
+        m = named_model([f"is_a * p.b * ({template.format(*args)})", "is_z * p.b * do.dist"], **A_Z)
         got = m.kernel_logsums(ctx, tours, row, zone_ids, zone)
         assert got is not None, f"{name} has no kernel form: {args}"
         with np.errstate(all="ignore"):
-            want = _by_numpy(m, ctx, tours, zone_ids, row, zone)
+            want = numpy_logsums(m, ctx, tours, zone_ids, row, zone)
         np.testing.assert_allclose(got, want, rtol=1e-12, atol=0, equal_nan=True, err_msg=f"{name} {args}")
 
 
 @pytest.mark.parametrize("name", sorted(LIST_CASES))
-def test_the_kernel_reads_the_list_after_in(ctx, plain, name):  # noqa: F811
+def test_the_kernel_reads_the_list_after_in(ctx, plain_logsums, name):
     tours = ctx.table("tours")
-    zone_ids, row, zone = _every_pair(ctx, tours.height)
-    m = _model([f"is_a * p.b * od.dist * ({'dest.is_cbd'} {name} [0, 1])", "is_z * p.b * do.dist"], **A_Z)
+    zone_ids, row, zone = every_pair(ctx, tours.height)
+    m = named_model([f"is_a * p.b * od.dist * ({'dest.is_cbd'} {name} [0, 1])", "is_z * p.b * do.dist"], **A_Z)
     assert np.array_equal(
-        m.kernel_logsums(ctx, tours, row, zone_ids, zone), _by_numpy(m, ctx, tours, zone_ids, row, zone)
+        m.kernel_logsums(ctx, tours, row, zone_ids, zone), numpy_logsums(m, ctx, tours, zone_ids, row, zone)
     )
 
 

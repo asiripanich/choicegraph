@@ -1,7 +1,5 @@
 """Projects on the core: the entity choice grammar, running packages, logs and saved runs (travel only)."""
 
-from pathlib import Path
-
 import numpy as np
 import polars as pl
 import pytest
@@ -11,8 +9,6 @@ from citydata import CITY
 from choicegraph.core.choices.entity_choice import parse_entity_choice
 from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import SpecError
-
-CITY = Path(__file__).resolve().parent / "data" / "city"
 
 
 # ===================================================================== entity choice grammar

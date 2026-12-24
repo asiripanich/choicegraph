@@ -18,7 +18,6 @@ from choicegraph.core.status import status
 from choicegraph.errors import SpecError
 from citydata import Ended, copy_city, copy_loop
 
-TESTS = Path(__file__).resolve().parent
 OPT = ["--option", "households=30", "-q", "--no-compile"]
 
 

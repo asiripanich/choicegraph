@@ -18,7 +18,6 @@ from choicegraph.core.steps.steps import ShippedStep
 from choicegraph.errors import DataError, SpecError
 from choicegraph.extensions.aequilibrae.roads import RoadClass, Roads, check, equilibrium, skim
 
-CITY = Path(__file__).resolve().parent / "data" / "city"
 # skipped on a Mac only: on Linux a missing AequilibraE must fail, not skip
 needs_aequilibrae = pytest.mark.skipif(
     sys.platform == "darwin" and importlib.util.find_spec("aequilibrae") is None,

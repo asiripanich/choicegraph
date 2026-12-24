@@ -2,7 +2,6 @@
 
 import json
 import shutil
-from pathlib import Path
 
 import polars as pl
 import pytest
@@ -12,9 +11,6 @@ from citydata import copy_city, copy_loop
 from choicegraph.core.project import Project
 from choicegraph.core.status import status
 from choicegraph.errors import SpecError
-
-EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
-CITY = Path(__file__).resolve().parent / "data" / "city"
 
 
 @pytest.fixture()

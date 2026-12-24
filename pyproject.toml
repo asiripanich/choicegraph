@@ -104,9 +104,6 @@ ignore = [
     "B905",   # zip() without strict=: too noisy for array code
 ]
 
-[tool.ruff.lint.per-file-ignores]
-"tests/**" = ["F811"]   # pytest fixtures imported and then named as arguments
-
 [tool.mypy]
 python_version = "3.11"
 files = ["choicegraph"]

@@ -1,7 +1,6 @@
 """Checkpoints written as a run goes: choicegraph run --checkpoint, and resuming from any of them."""
 
 import json
-from pathlib import Path
 
 import pytest
 
@@ -12,9 +11,6 @@ from choicegraph.core.project import Project
 from choicegraph.core.saved.checkpoints import find
 from choicegraph.core.settings.save import Checkpoint, parse_checkpoints
 from choicegraph.errors import SpecError
-
-EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
-CITY = Path(__file__).resolve().parent / "data" / "city"
 
 
 @pytest.fixture()

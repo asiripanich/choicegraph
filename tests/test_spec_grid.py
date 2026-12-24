@@ -1,14 +1,9 @@
 """alternatives_from: {grid: ...}: a spec builds its own alternatives table."""
 
-import sys
-from pathlib import Path
-
 import numpy as np
 import polars as pl
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT)]
 
 from choicegraph import SpecError
 from choicegraph.data import DataContext

@@ -6,11 +6,18 @@ spec loading grow with the size of the expanded tree (seconds per model in the p
 import time
 
 import numpy as np
+import pytest
 
 
 from choicegraph.engine import compile_model
 from choicegraph.spec import parse_spec
-from test_return_leg import OD, ctx  # noqa: F401  (fixture)
+from toy_models import OD, legs_context
+
+
+@pytest.fixture(scope="module")
+def ctx():
+    return legs_context()
+
 
 DEPTH = 24  # 2**24 nodes if each local were inlined as a copy
 

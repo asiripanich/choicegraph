@@ -2,14 +2,12 @@
 entities, the activitysim joint model and its kinds. Each runs its own test project (the
 make() of its test file) with error terms."""
 
-import sys
 from pathlib import Path
 
 import numpy as np
 import polars as pl
 import pytest
 
-sys.path.insert(0, str(Path(__file__).parent))
 
 import allocation_project as allocation
 import leg_departures_project as legs
@@ -22,8 +20,6 @@ import choicegraph
 from citydata import copy_city
 from choicegraph.rng import RandomStreams
 from choicegraph.extensions.activitysim.joint import compile_joint
-
-CITY = Path(__file__).resolve().parent / "data" / "city"
 
 
 def method(proj: Path, name: str) -> Path:

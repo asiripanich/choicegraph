@@ -16,8 +16,8 @@ from choicegraph.rng import RandomStreams
 from choicegraph.shadow import ShadowPrices
 from choicegraph.spec import parse_spec
 from choicegraph.spec_tree import Ref
-from test_zone_sampling import OD, _dest, _mode, _sampler
 from toy_data import build_context
+from toy_models import PLACE_OD, mode_model, place_sampler, place_spec
 
 pytestmark = [
     pytest.mark.filterwarnings("ignore:divide by zero"),
@@ -75,9 +75,9 @@ def test_plus_infinity_stops_and_names_the_term(terms):
 
 
 def sampled(method):
-    raw = {"model": "place_sample", "unit": "tours", "od": OD, "alternatives_from": "zones"}
+    raw = {"model": "place_sample", "unit": "tours", "od": PLACE_OD, "alternatives_from": "zones"}
     sampler = compile_model(parse_spec({**raw, "alternatives": ["zone"], "utilities": [SIZE, DIST]}), COEFS)
-    return compile_model(_dest([SIZE, DIST], sample=4, method=method), COEFS, {SAMPLE_KEY: sampler})
+    return compile_model(place_spec([SIZE, DIST], sample=4, method=method), COEFS, {SAMPLE_KEY: sampler})
 
 
 @pytest.mark.parametrize(
@@ -91,7 +91,7 @@ def sampled(method):
 )
 def test_a_size_of_zero_everywhere_stops_a_zone_model_and_its_sample(ctx, monkeypatch, method, cells):
     monkeypatch.setattr("choicegraph.engine.UTILITY_KERNEL_MIN_CELLS", cells)
-    model = compile_model(_dest([SIZE, DIST]), COEFS) if method is None else sampled(method)
+    model = compile_model(place_spec([SIZE, DIST]), COEFS) if method is None else sampled(method)
     draws = RandomStreams(1).step("s")
     with pytest.raises(NoAlternative, match="choosers have no available alternative") as e:
         model.bind(ctx, draws=draws, terms=False)
@@ -104,10 +104,10 @@ def test_a_size_of_zero_everywhere_stops_a_zone_model_and_its_sample(ctx, monkey
 
 
 def sampled_with_logsum(utilities, **more):
-    raw = {"model": "place", "unit": "tours", "od": OD, "alternatives_from": "zones", "alternatives": ["zone"]}
+    raw = {"model": "place", "unit": "tours", "od": PLACE_OD, "alternatives_from": "zones", "alternatives": ["zone"]}
     raw |= {"sample": {"size": 4, "spec": "place_sample.yaml"}, "logsums": {"mode": "mode.yaml"}}
     spec = parse_spec({**raw, "utilities": utilities, **more})
-    return compile_model(spec, COEFS, {"mode": _mode(), SAMPLE_KEY: _sampler()})
+    return compile_model(spec, COEFS, {"mode": mode_model(), SAMPLE_KEY: place_sampler()})
 
 
 @pytest.mark.parametrize("cells", [4_000_000, 100])  # in a block of the diagnosis: every chooser, or 25 of them
@@ -134,7 +134,7 @@ def test_a_sampled_model_that_reads_a_logsum_says_who_has_nothing_to_choose(ctx,
 @pytest.mark.parametrize("sample", [False, True])
 def test_shadow_prices_that_close_every_zone_in_reach_stop_and_say_so(ctx, sample):
     zones = ctx.table("zones")[ctx.id_column("zones")].to_numpy()
-    raw = {"model": "place", "unit": "tours", "od": OD, "alternatives_from": "zones", "alternatives": ["zone"]}
+    raw = {"model": "place", "unit": "tours", "od": PLACE_OD, "alternatives_from": "zones", "alternatives": ["zone"]}
     raw |= {"utilities": [DIST], "shadow_pricing": {"supply": "dest.jobs"}}
     raw |= {"sample": {"size": 2, "spec": "place_sample.yaml"}} if sample else {"availability": {"zone": "od.dist < 4"}}
     subs = {}

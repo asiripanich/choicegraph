@@ -2,7 +2,6 @@
 
 import shutil
 import warnings
-from pathlib import Path
 
 import numpy as np
 import polars as pl
@@ -13,9 +12,6 @@ from citydata import copy_city, copy_loop
 from choicegraph.core.packages.depends import Touched, later_writes
 from choicegraph.core.choices.rounds import Chain
 from choicegraph.timetable import Timetable
-
-EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
-CITY = Path(__file__).resolve().parent / "data" / "city"
 
 
 def sort(df):

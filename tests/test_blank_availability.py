@@ -14,8 +14,8 @@ from choicegraph.no_alternative import BlankAvailability, BlankUtilities
 from choicegraph.rng import RandomStreams
 from choicegraph.spec import parse_spec
 from choicegraph.spec_files import load_spec
-from test_zone_sampling import OD, _dest
 from toy_data import build_context
+from toy_models import PLACE_OD, place_spec
 
 PROJECTS = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects"
 DIST, COEFS = "p.b_dist * od.dist", {"b_dist": -0.3}
@@ -101,7 +101,7 @@ def city():
 
 
 def zone_model(name, rule):
-    raw = {"model": name, "unit": "tours", "od": OD, "alternatives_from": "zones", "alternatives": ["zone"]}
+    raw = {"model": name, "unit": "tours", "od": PLACE_OD, "alternatives_from": "zones", "alternatives": ["zone"]}
     return {**raw, "utilities": [DIST], "availability": {"zone": rule}}
 
 
@@ -115,7 +115,7 @@ def test_a_zone_model_and_its_sample_model_stop_too(city, monkeypatch, method, c
     else:
         raw = zone_model("place_sample", rule)
         model = compile_model(
-            _dest([DIST], sample=4, method=method), COEFS, {SAMPLE_KEY: compile_model(parse_spec(raw), COEFS)}
+            place_spec([DIST], sample=4, method=method), COEFS, {SAMPLE_KEY: compile_model(parse_spec(raw), COEFS)}
         )
     with pytest.raises(BlankAvailability, match=reads):
         model.bind(city, draws=RandomStreams(1).step("s"), terms=False)
@@ -123,7 +123,7 @@ def test_a_zone_model_and_its_sample_model_stop_too(city, monkeypatch, method, c
 
 @pytest.mark.parametrize("rule, reads", [("dest.seats > 0", "dest.seats"), ("od.dist < chooser.limit", "limit")])
 def test_a_logsum_kernel_stops_too(city, rule, reads):
-    od = {**OD, "dest": "chooser.dest_zone"}
+    od = {**PLACE_OD, "dest": "chooser.dest_zone"}
     raw = {"model": "mode", "unit": "tours", "od": od, "alternatives": ["a", "b"], "utilities": [DIST]}
     model = compile_model(parse_spec({**raw, "availability": {"b": rule}}), COEFS)
     tours, zones = city.table("tours"), city.table("zones")[city.id_column("zones")].to_numpy()

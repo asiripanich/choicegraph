@@ -8,7 +8,12 @@ from choicegraph import SpecError
 from choicegraph.engine import compile_model
 from choicegraph.spec import parse_spec
 from choicegraph.cli import main
-from test_return_leg import OD, ctx  # noqa: F401  (fixture)
+from toy_models import OD, legs_context
+
+
+@pytest.fixture(scope="module")
+def ctx():
+    return legs_context()
 
 
 def _spec(attributes, utilities, **extra):

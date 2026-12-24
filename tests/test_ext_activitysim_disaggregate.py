@@ -13,7 +13,6 @@ from choicegraph.extensions.activitysim import disaggregate
 from projects import write_project
 
 DIST = np.array([[1.0, 2.0, 4.0], [2.0, 1.0, 3.0], [4.0, 3.0, 1.0]])
-ZONES = [11, 12, 13]
 JOBS = np.array([10.0, 20.0, 40.0])
 SHOPS = np.array([5.0, 1.0, 1.0])
 

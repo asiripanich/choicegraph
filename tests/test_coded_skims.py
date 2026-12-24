@@ -7,12 +7,17 @@ import pytest
 
 from choicegraph import SkimStore, convert_omx, export_omx
 from choicegraph.engine import compile_model
-from choicegraph.skimstore import SkimStoreWriter
+from choicegraph.skimstore import MAX_CODES, SkimStoreWriter, store_digest, sync_store
 from choicegraph.spec_files import load_spec
 from choicegraph.data import CodedMatrix, DataContext
-from choicegraph.skimstore import MAX_CODES, store_digest, sync_store
-from test_logsum_kernel import _binds, ctx, plain  # noqa: F401
 from toy_data import SPECS
+from kerneldata import bind_both, named_context
+
+
+@pytest.fixture(scope="module")
+def ctx():
+    return named_context()
+
 
 h5py = pytest.importorskip("h5py")
 
@@ -139,7 +144,7 @@ def test_a_skim_version_written_by_a_run_stays_float32(tmp_path):
     assert "codes" not in SkimStore(tmp_path / "v").manifest["matrices"][0]
 
 
-def test_the_kernels_read_coded_skims_and_give_the_same_numbers(ctx, plain, tmp_path):  # noqa: F811
+def test_the_kernels_read_coded_skims_and_give_the_same_numbers(ctx, plain_logsums, tmp_path):
     """A mode choice's utilities and logsums, computed by the kernel, are the same bits whether the
     skims are float32 or (the ones with few values) uint8 or uint16 codes, and none is decoded whole."""
     zones = ctx.skims.zone_ids
@@ -159,7 +164,7 @@ def test_the_kernels_read_coded_skims_and_give_the_same_numbers(ctx, plain, tmp_
     for folder in folders.values():
         context = DataContext(ctx.tables, ctx.ids, ctx.relations, SkimStore(folder), ctx.zones)
         before = CodedMatrix.decoded
-        _, kernel = _binds(mode, context)
+        _, kernel = bind_both(mode, context)
         results.append((*kernel._accumulate(), kernel.logsums()))
         assert CodedMatrix.decoded == before
     for a, b in zip(*results):

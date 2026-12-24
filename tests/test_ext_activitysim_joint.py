@@ -1,15 +1,10 @@
 """Joint choices over group members."""
 
 import itertools
-import sys
-from pathlib import Path
 
 import numpy as np
 import polars as pl
 import pytest
-
-ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT)]
 
 
 from choicegraph import DataError, SpecError

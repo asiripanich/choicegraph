@@ -1,15 +1,12 @@
 """Timetable features (tt namespace), round-by-round scheduling and
 sub-model logsums per alternative attributes (logsum_inputs)."""
 
-import sys
 from pathlib import Path
 
 import numpy as np
 import polars as pl
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path[:0] = [str(ROOT)]
 
 from choicegraph import DataError, SpecError
 from choicegraph.data import DataContext
@@ -20,14 +17,9 @@ from choicegraph.timetable import (
     Timetable,
     footprints,
 )
+from toy_data import tdd_alts
 
 DATA = Path(__file__).parent / "data"
-
-
-def tdd_alts(first=5, last=23):
-    rows = [(s, e) for s in range(first, last + 1) for e in range(s, last + 1)]
-    df = pl.DataFrame({"start": [r[0] for r in rows], "end": [r[1] for r in rows]})
-    return df.with_row_index("tdd").with_columns(pl.col("tdd").cast(pl.Int64), duration=pl.col("end") - pl.col("start"))
 
 
 # ---------------------------------------------------------------- timetable object
