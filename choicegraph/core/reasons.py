@@ -242,7 +242,7 @@ def link_path(decl: Declarations, entity: str, target: str) -> list[LinkDecl] | 
 
 
 # The scope of the model step running now, set by the project around each step, so every
-# kind that logs reasons (run_prepared, run_entity) keeps the same choosers.
+# kind that logs reasons (core.choice, core.entity_choice) keeps the same choosers.
 SCOPE: ContextVar[Scope | None] = ContextVar("reasons_scope", default=None)
 
 
