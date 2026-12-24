@@ -44,7 +44,6 @@ so travel can declare the persons it needs and another package can add attribute
 from __future__ import annotations
 
 import ast
-import functools
 import hashlib
 import json
 from dataclasses import dataclass, field, replace
@@ -53,7 +52,7 @@ from types import ModuleType
 from typing import TYPE_CHECKING, ClassVar
 
 from .._near import near
-from .._yaml import SOLVE_KEYS, STEP_KEYS, read_yaml, split_step
+from .._yaml import SOLVE_KEYS, STEP_KEYS, model_file, read_yaml
 from ..spec import SpecError, file_names
 from ..yaml_lines import at_file, key_lines, shown
 from . import expr as cexpr
@@ -666,26 +665,11 @@ def step_names(package: str, roots: list[Path]) -> step_changes.Names:
     )
 
 
-@functools.lru_cache(maxsize=512)
-def _parts(path: Path, stamp: tuple[int, int]) -> tuple[dict, dict, dict]:
-    raw = read_yaml(path) or {}
-    if not isinstance(raw, dict):
-        raise SpecError(f"{shown(path)}: is not a mapping")
-    return split_step(raw)
-
-
-def _model_file(path: Path) -> tuple[dict, dict, dict]:
-    """A models/ file: the step's settings, the spec, and how the spec's shadow prices are found. Not to be changed:
-    the file is parsed once for as long as it stays as it is."""
-    stat = path.stat()
-    return _parts(path, (stat.st_mtime_ns, stat.st_size))
-
-
 def _solve(path: Path, change: object, where: str) -> dict:
     """How a model step finds its spec's shadow prices: the method and its settings, which the spec's shadow_pricing:
     block holds beside what the prices fit, with project.yaml's change merged in. Empty: the step has none to find
     (a choice among entities then takes the core's defaults)."""
-    _, spec, solve = _model_file(path)
+    _, spec, solve = model_file(path)
     block = spec.get("shadow_pricing")
     if change is not _AS_WRITTEN:
         if not isinstance(block, dict):
@@ -722,7 +706,7 @@ def _named_step(label: str, package: str, where: str, find) -> tuple[dict, Path 
     named after; the spec the file holds."""
     rel = f"{MODELS}{label}.yaml"
     path = find(rel)
-    settings, spec, _ = _model_file(path) if path is not None else ({}, {}, {})
+    settings, spec, _ = model_file(path) if path is not None else ({}, {}, {})
     s = dict(settings)
     says = [k for k in ("use", "python", OD_MATRICES) if k in s]
     if len(says) > 1:
@@ -775,8 +759,10 @@ def _named_step(label: str, package: str, where: str, find) -> tuple[dict, Path 
         spec = {k: v for k, v in spec.items() if k != "classes"}
     if spec:  # a file with no spec holds nothing but settings
         raise SpecError(f"{where}: {rel}: unknown keys {sorted(map(str, spec))}; {_takes(s)}")
-    line = min(key_lines(path.read_text()).get((k,), 1) for k in settings) if path is not None and settings else None
-    return s, path, line if line is not None or path is None else 1
+    if path is None:
+        return s, None, None
+    lines = key_lines(path.read_text()) if settings else {}
+    return s, path, min((lines.get((k,), 1) for k in settings), default=1)
 
 
 def _takes(s: dict) -> str:
@@ -791,7 +777,7 @@ def _with_like(other: object, mine: object, seen: tuple[str, ...], where: str, f
     path = find(f"{MODELS}{other}.yaml")
     if path is None:
         raise SpecError(f"{where}: like: {other}: there is no {MODELS}{other}.yaml in the package")
-    theirs = _model_file(path)[0]
+    theirs = model_file(path)[0]
     start = theirs.get("with")
     if "like" in theirs:
         start = _with_like(theirs["like"], start, (*seen, str(other)), where, find)
@@ -808,7 +794,7 @@ def _check_read(package: str, steps: list[StepDecl], own: set[Path], find) -> No
         for path in (Path(st.target) if isinstance(st, ModelStep) else None, find(f"{MODELS}{st.label}.yaml")):
             if path is None or path.resolve() in own:
                 continue
-            unread = sorted(_model_file(path)[0])
+            unread = sorted(model_file(path)[0])
             if unread:
                 raise SpecError(
                     f"{package}: {st.label}: nothing reads {', '.join(f'{k}:' for k in unread)} in {shown(path)}, since "

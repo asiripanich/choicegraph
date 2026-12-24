@@ -6,10 +6,13 @@ faster, which matters because a project's lint reads every spec and package file
 
 from __future__ import annotations
 
+import functools
 from pathlib import Path
 from typing import Any
 
 import yaml
+
+from .errors import SpecError
 
 NOT_YAML = "not valid YAML:"
 
@@ -116,6 +119,22 @@ def read_spec_yaml(path: str | Path) -> Any:
     return split_step(raw)[1] if isinstance(raw, dict) else raw
 
 
+def model_file(path: Path) -> tuple[dict, dict, dict]:
+    """A model's file in its three parts (`split_step`), parsed once for as long as its text stays the same. Everyone
+    who asks gets the same mappings: read them, never change them (`read_spec_yaml` gives a copy to change)."""
+    return _parts(path, path.read_text())
+
+
+@functools.lru_cache(maxsize=512)
+def _parts(path: Path, text: str) -> tuple[dict, dict, dict]:
+    raw = read_yaml(path, text) or {}
+    if not isinstance(raw, dict):
+        from .yaml_lines import shown  # here, as it reads YAML too
+
+        raise SpecError(f"{shown(path)}: is not a mapping")
+    return split_step(raw)
+
+
 def read_yaml(path: str | Path, text: str | None = None) -> Any:
     """What a YAML file holds. A file that is not valid YAML is a SpecError of one line, `file:line: not valid YAML:
     what is wrong there`. text: the file's content, when it is read already."""
@@ -123,8 +142,7 @@ def read_yaml(path: str | Path, text: str | None = None) -> Any:
     try:
         return load_yaml(path.read_text() if text is None else text)
     except yaml.YAMLError as exc:
-        from .spec import SpecError  # here, as spec reads YAML too
-        from .yaml_lines import shown
+        from .yaml_lines import shown  # here, as it reads YAML too
 
         mark = getattr(exc, "problem_mark", None)
         line = mark.line + 1 if mark is not None else None

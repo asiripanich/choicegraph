@@ -550,17 +550,17 @@ def named_file(spec_path: Path, name: str, folders: tuple[Path, ...] = ()) -> Pa
 def with_named_specs(path: str | Path, folders: tuple[Path, ...] = ()) -> list[Path]:
     """The spec at path and the specs it names, and those that they name: its logsums, its sample, the models of its
     members. Each is a value that ends in .yaml and a file with model: in it, so an extension's own keys count too."""
-    from ._yaml import read_spec_yaml
+    from ._yaml import model_file
 
     out: list[Path] = []
     left = [Path(path)]
     while left:
         f = left.pop(0)
         try:
-            raw = read_spec_yaml(f)
+            raw = model_file(f)[1]
         except (SpecError, OSError):
-            raw = None  # reported where the spec is loaded
-        if not out or (isinstance(raw, dict) and "model" in raw):
+            raw = {}  # reported where the spec is loaded
+        if not out or "model" in raw:
             out.append(f)
             named = [named_file(f, name, folders) for name in file_names(raw) if name.endswith(".yaml")]
             left += [n for n in dict.fromkeys(named) if n not in out and n not in left and n.exists()]
@@ -570,14 +570,14 @@ def with_named_specs(path: str | Path, folders: tuple[Path, ...] = ()) -> list[P
 def files_of_spec(path: str | Path, folders: tuple[Path, ...] = ()) -> list[Path]:
     """Every file the choices of a spec come from: the spec, the specs it names, and the other files that each of them
     names (coefficients, a table of probabilities or of alternatives)."""
-    from ._yaml import read_spec_yaml
+    from ._yaml import model_file
 
     out: list[Path] = []
     for f in with_named_specs(path, folders):
         try:
-            raw = read_spec_yaml(f)
+            raw = model_file(f)[1]
         except (SpecError, OSError):
-            raw = None
+            raw = {}
         out += [f, *(p for name in file_names(raw) if (p := named_file(f, name, folders)).is_file())]
     return list(dict.fromkeys(out))
 
