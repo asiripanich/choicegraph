@@ -89,8 +89,10 @@ def parse_skip_limit(raw: object, where: str) -> SkipLimit:
 
 def skipped_share(households: int, total: float) -> dict:
     """What run.json and the run's last line say: how many households were skipped, and which share of `total`
-    (`Skipper.total`)."""
-    return {"households": households, "share": households / total if total else 0.0}
+    (`Skipper.total`), which is kept beside them for a run that carries on from this one."""
+    if not households:
+        return {"households": 0, "share": 0.0}
+    return {"households": households, "share": households / total if total else 0.0, "total": total}
 
 
 class Skipper:
@@ -116,6 +118,13 @@ class Skipper:
         households, and the households skipped, which leave the tables if a save made before that still holds them."""
         self._total, self._skipped = total, set(skipped)
         self.remove()
+
+    def read(self, saved: Layout, said: dict) -> None:
+        """Go on from what a saved run skipped: its skipped_households.parquet, and what run.json says of it
+        (`summary`). Its tables hold none of these households."""
+        if said["households"]:
+            self.records = pl.read_parquet(saved.skipped).to_dicts()
+            self._skipped, self._total = {r["household"] for r in self.records}, said["total"]
 
     def total(self) -> float:
         """The households' weight (their count, with no weight column), over every household of the run."""

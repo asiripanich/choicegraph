@@ -1134,7 +1134,9 @@ class Project:
         if saved is not None:
             versions = None if carried is None else carried.versions
             saved_state.read(project, folder, saved, project.world._share, only, versions)
-        if carried is not None:
+        if carried is None:
+            project._skip.read(here, meta["skipped"])
+        else:
             project._loop = carried.loop
             project._skip.carry(carried.skip_total, carried.skipped)
         return project, meta
