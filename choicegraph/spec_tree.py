@@ -2,7 +2,7 @@
 
 `parse_expr` reads an expression with the attributes it names put in, `terms_of` splits a utility into effective
 coefficient x data expression, and `without` takes out what a blank cell of the coefficients CSV multiplies. What a tree
-reads comes from `Expr.refs`, `Expr.params` and `param_reads_in`, and its text from `unparse`.
+reads comes from `Expr.refs`, `Expr.params` and `Expr.param_reads`, and its text from `unparse`.
 
 What stays in here: that expressions share the tree of an attribute, which is therefore marked, printed by its name,
 walked once and never changed; how a coefficient by alternative is marked; and how the key of a coefficient is written.
@@ -141,6 +141,10 @@ class Expr:
     @functools.cached_property
     def params(self) -> frozenset[str]:
         return frozenset(_param_names(self.tree))
+
+    @functools.cached_property
+    def param_reads(self) -> tuple[ParamRead, ...]:
+        return tuple(param_reads_in(self.tree))
 
     @functools.cached_property
     def value_key(self) -> tuple:
