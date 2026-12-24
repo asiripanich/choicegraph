@@ -244,6 +244,16 @@ def test_a_step_is_told_the_declarations_its_keys_and_where_its_files_go(tmp_pat
     assert step.outputs == cg.run_dir / "outputs" / "p" and step.outputs.is_dir()
 
 
+def test_the_derived_columns_that_read_a_changed_one_are_worked_out_again(tmp_path):
+    cg = project(tmp_path, ["senior"])
+    pkg = cg.declarations.packages["p"]
+    step = StepContext(cg, pkg, pkg.steps[0], "micro")
+    rows = cg.view("persons").select("person_id", "elder", age=pl.lit(80))  # elder reads age through two others
+    assert not rows["elder"][0]
+    assert step.rederive("persons", rows.columns, {"age"}, "here")(rows)["elder"].to_list() == [True] * 4
+    assert step.rederive("persons", rows.columns, {"person_id"}, "here")(rows).equals(rows)
+
+
 def _got(root):
     """What the python steps of the project saw, from its steps module (they ran in this process)."""
 

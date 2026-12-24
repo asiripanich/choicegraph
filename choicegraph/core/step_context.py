@@ -444,19 +444,27 @@ class StepContext:
         `entity`. columns: those the frame has; `where` starts the message about a derived column that counts or sums
         other rows, which cannot be worked out from the frame."""
         derived = self.declarations.entities[entity].derived
-        trees = {n: cexpr.parse(src, f"{entity}.{n}") for n, src in derived.items() if n in columns}
+
+        def reads(tree) -> set[str]:
+            return cexpr.names(tree) | {path.split(".")[0] for path in cexpr.paths(tree)}
+
+        trees: dict[str, Any] = {}
+        todo = [n for n in derived if n in columns]
+        while todo:  # the frame's derived columns and those they read
+            trees |= {n: cexpr.parse(derived[n], f"{entity}.{n}") for n in todo}
+            read = set().union(*(reads(trees[n]) for n in todo))
+            todo = [n for n in derived if n in read and n not in trees]
         stale: dict[str, Any] = {}
         grew = True
         while grew:
             grew = False
             for n, tree in trees.items():
-                reads = cexpr.names(tree) | {q.split(".")[0] for q in cexpr.paths(tree)}
-                reads &= {*changed, *stale}
-                if n in stale or not reads:
+                moved = reads(tree) & {*changed, *stale}
+                if n in stale or not moved:
                     continue
                 if cexpr.aggregates(tree):
                     raise SpecError(
-                        f"{where}: {entity}.{n} counts or sums other rows and reads {sorted(reads)}, which change from "
+                        f"{where}: {entity}.{n} counts or sums other rows and reads {sorted(moved)}, which change from "
                         f"round to round; derive it from the chooser's own columns and links"
                     )
                 stale[n], grew = tree, True
