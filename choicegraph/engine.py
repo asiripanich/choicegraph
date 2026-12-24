@@ -1084,10 +1084,10 @@ class BoundModel:
                 self._stop(error)
 
     def _compute_utilities(self) -> None:
-        """Sum the terms into utilities (fixed, avail, and the linear part utilities() adds)."""
-        self.fixed, self.avail = self._accumulate()
+        """Sum the terms into the utilities `utilities()` gives, and stop when a chooser can't choose."""
+        linear, self.fixed, self.avail = self._accumulate()
         check_nest_scales(self.spec, {n.scale: self._coef(n.scale) for n in self.spec.nests})
-        self._U0 = np.where(self.avail, self._linear + self.fixed, -np.inf)
+        self._U0 = np.where(self.avail, linear + self.fixed, -np.inf)
         # each chooser's largest utility says whether they can choose, in one pass over the sum. Without the stop
         # their probabilities would all be 0, and the first alternative would be picked: NaN is a blank utility,
         # +inf has no probability, and -inf is a chooser with nothing available, or nothing with a utility above
@@ -1777,8 +1777,9 @@ class BoundModel:
                         self._cache[key] = value
                 yield cols, term.coef, value
 
-    def _accumulate(self):
-        """(fixed, available), with the utilities summed term by term into self._linear."""
+    def _accumulate(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """(linear, fixed, available): the sum of the terms with a coefficient, the sum of the rest (with a
+        sample's correction), and what each chooser can take."""
         from_kernel = self._kernel_utilities()
         if from_kernel is not None:
             linear, fixed, avail = from_kernel
@@ -1793,8 +1794,7 @@ class BoundModel:
             avail &= self.picks > 0
             if self.corrected:
                 fixed += self.sample_correction()
-        self._linear = linear
-        return fixed, avail
+        return linear, fixed, avail
 
     def _numpy_utilities(self) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
         """(linear, fixed, available) summed term by term with NumPy: the reference."""
@@ -2043,7 +2043,6 @@ class BoundModel:
         added as their own term; shadow=False leaves the price out but keeps
         zones with a zero target unavailable (used to strip it from logsums)."""
         assert self._U0 is not None  # summed when the model was bound
-        self.__dict__.pop("_linear", None)  # the sum is kept, its part is not (a test may read it before)
         if self._sp_term is None:
             return self._U0
         if shadow:

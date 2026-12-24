@@ -83,9 +83,8 @@ def _both(model, ctx, drawn=None):
 
 def _equal(numpy_, kernel):
     assert (kernel.avail == numpy_.avail).all()
-    assert np.allclose(
-        kernel._linear[kernel.avail], numpy_._linear[numpy_.avail], rtol=1e-12, atol=1e-12, equal_nan=True
-    )
+    got, want = kernel._accumulate()[0][kernel.avail], numpy_._accumulate()[0][numpy_.avail]
+    assert np.allclose(got, want, rtol=1e-12, atol=1e-12, equal_nan=True)
     assert np.allclose(kernel.fixed[kernel.avail], numpy_.fixed[numpy_.avail], rtol=1e-12, atol=1e-12, equal_nan=True)
     assert np.allclose(kernel.probabilities(), numpy_.probabilities(), rtol=1e-12, atol=1e-14)
 
@@ -205,13 +204,13 @@ def test_a_term_that_is_zero_adds_nothing_unless_the_other_factor_is_not_a_numbe
         coefs = {**COEFS, "b": np.inf}
     rows = _drawn(40, 6, width=5) if drawn else None
     numpy_, kernel = _both(_long_model(coefs), data, rows)
-    by_term = (kernel._linear.tobytes(), kernel.fixed.tobytes())
+    by_term = [a.tobytes() for a in kernel._accumulate()]
     if what != "plain":
-        assert not np.isfinite(numpy_._linear).all()
+        assert not np.isfinite(numpy_._accumulate()[0]).all()
     _equal(numpy_, kernel)
     monkeypatch.setattr(utility_numba, "BY_TERM_MIN", 10_000)  # the cell at a time
     _, by_cell = _both(_long_model(coefs), data, rows)
-    assert by_term == (by_cell._linear.tobytes(), by_cell.fixed.tobytes())
+    assert by_term == [a.tobytes() for a in by_cell._accumulate()]
 
 
 def test_an_unavailable_alternative_whose_term_divides_by_zero_is_not_read(ctx, plain):
@@ -541,12 +540,12 @@ def test_timetable_features_are_givens_and_a_block_boundary_changes_nothing(plai
     monkeypatch.setattr(utility_plan.Givens, "block", lambda self, a, b: blocks.append((a, b)) or real(self, a, b))
     one = bind(False)
     assert len(blocks) == 1
+    _equal(bind(True), one)
     monkeypatch.setattr(utility_plan, "GIVEN_BLOCK_BYTES", 8 * 190 * 5 * 7)  # five held givens: seven choosers a block
     blocks.clear()
     many = bind(False)
     assert len(blocks) > 5 and blocks[0] == (0, 7) and blocks[-1][1] == 60
-    for kernel in (one, many):
-        _equal(bind(True), kernel)  # a bind's linear part is dropped once it has made probabilities
+    _equal(bind(True), many)
 
 
 def test_text_compared_across_chooser_and_alternative_is_a_given_once_the_data_shows_it_in_a_run(ctx, plain):
@@ -616,13 +615,15 @@ def test_tables_are_worked_out_in_blocks_when_they_would_be_large(ctx, plain, mo
     calls = []
     real = utility_numba._factorize
     monkeypatch.setattr(utility_numba, "_factorize", lambda v: calls.append(len(v)) or real(v))
-    _equal(*_both(_model(EVERY), ctx))
+    whole = _both(_model(EVERY), ctx)
     assert calls == [40]  # a table row for each of the 40 choosers fits
-    calls.clear()
+    _equal(*whole)
     monkeypatch.setattr(utility_numba, "TABLE_BYTES", 1)
     monkeypatch.setattr(utility_numba, "MIN_BLOCK", 5)
-    _equal(*_both(_model(EVERY), ctx))
+    calls.clear()
+    blocks = _both(_model(EVERY), ctx)
     assert len(calls) > 4 and min(calls) <= 5  # split in halves, down to MIN_BLOCK
+    _equal(*blocks)
 
 
 def test_choosers_with_the_same_row_values_share_a_row_of_the_table():

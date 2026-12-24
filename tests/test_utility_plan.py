@@ -181,7 +181,7 @@ def _same_as_engine(model, ctx, drawn=None):
     linear, fixed, avail = evaluate(plan, inputs.data, inputs.coefs, bound.n, bound.J)
     assert (avail == bound.avail).all()
     assert np.allclose(fixed[avail], bound.fixed[avail], rtol=1e-12, atol=1e-12, equal_nan=True)
-    assert np.allclose(linear[avail], bound._linear[avail], rtol=1e-12, atol=1e-12, equal_nan=True)
+    assert np.allclose(linear[avail], bound._accumulate()[0][avail], rtol=1e-12, atol=1e-12, equal_nan=True)
     return plan, bound
 
 
@@ -360,7 +360,7 @@ def test_a_leg_with_no_zone_is_nan_and_an_alternative_that_needs_it_is_unavailab
         assert (
             (~bound.avail[no_lot]).any()
             and bound.avail[no_lot].any()
-            and (bound._linear[no_lot][bound.avail[no_lot]] != 0).any()
+            and (bound._accumulate()[0][no_lot][bound.avail[no_lot]] != 0).any()
         )
 
 
@@ -416,7 +416,7 @@ def test_coefficients_are_apart_from_the_data(ctx):
     assert np.array_equal(again.alt_values, data.alt_values) and np.array_equal(again.row_values, data.row_values)
     # and the new coefficients give the other model's utilities
     linear, _, _ = evaluate(plan, data, changed, bound.n, bound.J)
-    assert np.allclose(linear, _engine(other, ctx)._linear)
+    assert np.allclose(linear, _engine(other, ctx)._accumulate()[0])
 
 
 def test_coefficients_indexed_by_data_have_a_row_for_each_value(ctx):

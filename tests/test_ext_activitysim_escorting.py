@@ -133,7 +133,7 @@ def _inbound_availability(text: str, **chooser) -> np.ndarray:
     hh = pl.DataFrame({"household_id": [1], **{k: [v] for k, v in row.items()}})
     ctx = DataContext({"households": hh, "escort_alts": alts}, {"households": "household_id", "escort_alts": "Alt"})
     empty = pl.DataFrame({"name": [], "value": []}, schema={"name": pl.String, "value": pl.Float64})
-    return compile_model(spec, empty).bind(ctx)._accumulate()[1][0]
+    return compile_model(spec, empty).bind(ctx)._accumulate()[2][0]
 
 
 def test_inbound_pure_escort_cannot_end_before_the_same_chauffeurs_ride_share():

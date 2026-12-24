@@ -583,12 +583,13 @@ def _binds(model, ctx, choosers=None):
 def _same(numpy_, kernel):
     """The three arrays `_accumulate` makes, where an alternative is available, and what follows from them."""
     assert (kernel.avail == numpy_.avail).all()
-    got, want = np.where(kernel.avail, kernel._linear, 0.0), np.where(numpy_.avail, numpy_._linear, 0.0)
+    linear, reference = kernel._accumulate()[0], numpy_._accumulate()[0]
+    got, want = np.where(kernel.avail, linear, 0.0), np.where(numpy_.avail, reference, 0.0)
     np.testing.assert_allclose(got, want, rtol=1e-12, atol=1e-12)
     got, want = np.where(kernel.avail, kernel.fixed, 0.0), np.where(numpy_.avail, numpy_.fixed, 0.0)
     np.testing.assert_allclose(got, want, rtol=1e-12, atol=1e-12)
     assert kernel.fixed.flags.f_contiguous == numpy_.fixed.flags.f_contiguous  # the sums that follow round alike
-    assert kernel._linear.flags.f_contiguous == numpy_._linear.flags.f_contiguous
+    assert linear.flags.f_contiguous == reference.flags.f_contiguous
     with np.errstate(all="ignore"):
         np.testing.assert_allclose(kernel.probabilities(), numpy_.probabilities(), rtol=1e-12, atol=1e-14)
         np.testing.assert_allclose(kernel.logsums(), numpy_.logsums(), rtol=1e-12, atol=1e-12)

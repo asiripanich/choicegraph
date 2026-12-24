@@ -162,7 +162,7 @@ def test_the_kernels_read_coded_skims_and_give_the_same_numbers(ctx, plain, tmp_
         context = DataContext(ctx.tables, ctx.ids, ctx.relations, SkimStore(folder), ctx.zones)
         before = CodedMatrix.decoded
         _, kernel = _binds(mode, context)
-        results.append((kernel._linear, kernel.fixed, kernel.avail, kernel.logsums()))
+        results.append((*kernel._accumulate(), kernel.logsums()))
         assert CodedMatrix.decoded == before
     for a, b in zip(*results):
         assert np.array_equal(a, b, equal_nan=True)
