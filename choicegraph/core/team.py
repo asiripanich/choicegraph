@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import os
 import tempfile
+import time
 from collections.abc import Iterator
 from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass, field, replace
@@ -271,10 +272,19 @@ def threads_for(size: int, cores: int | None = None) -> dict[str, str]:
     """The thread settings of each block: the cores shared out, so that blocks do not compete (a block
     that is told nothing starts a thread for every core). A variable the user already set is left alone, except
     under `--cores`, which set them all to the cap and which are cut to the share here.
-    Numba's threads are cut in the block, not here (blocks.py), and OpenMP's are left at every core,
+    Numba's threads are cut in the block, not here (`cut_threads`), and OpenMP's are left at every core,
     because a step that runs in one process alone, such as the road assignment, should have them all."""
     each = str(max(1, (cores or _cores.available()) // size))
     return {v: each for v in THREAD_VARIABLES if v not in os.environ or _cores.capped()}
+
+
+def cut_threads(size: int) -> None:
+    """The cores shared out among `size` processes alive together (Numba's threads; Polars' and BLAS's are cut by the
+    environment the processes start with, `threads_for`)."""
+    if size > 1 and _cores.share_numba_threads():
+        import numba
+
+        numba.set_num_threads(max(1, min(numba.get_num_threads(), _cores.available() // size)))
 
 
 def run_alone(
@@ -448,3 +458,108 @@ def _stop_all(conns: list[Connection], ranks: set[int], why: str) -> None:
             conns[r].send(_Stop(why))
         except (OSError, BrokenPipeError):
             pass
+
+
+# --------------------------------------------------------------------------- the blocks phase, a process for each block
+def run_blocks(
+    blocks: int, at_once: int, job: Job, work: Callable[..., dict], board: Board, label: str = ""
+) -> list[dict]:
+    """Run `work(rank, blocks, at_once, skipped, job)` for every block, `at_once` alive at a time (a spawned process each, so its memory goes back when it ends).
+    The first to fail stops the others and its error is raised here. Returns what each block returned, by block."""
+    skipped = SPAWN.Value("q", int(job.extra.get("skipped", 0)))
+    env = threads_for(at_once)
+    before = {k: os.environ.get(k) for k in env}
+    waiting = list(range(blocks))
+    alive: dict[int, tuple[Any, Connection, float]] = {}
+    at: dict[int, At | None] = {}  # the step each block is in
+    job = for_board(job, board, **{PLACE: label})
+    assert board.phase_now is not None
+    board.phase_now.blocks = (0, blocks)
+    took: list[float] = []  # seconds, of the blocks that ended
+    results: dict[int, dict] = {}
+    try:
+        os.environ.update(env)
+        while waiting or alive:
+            while waiting and len(alive) < at_once:
+                rank = waiting.pop(0)
+                mine, theirs = SPAWN.Pipe()
+                p = SPAWN.Process(
+                    target=_block_main, args=(rank, blocks, at_once, theirs, skipped, job, work), name=f"block-{rank}"
+                )
+                p.start()
+                theirs.close()
+                board.say(f"{label}block {rank + 1} of {blocks} started", detail=True)
+                alive[rank] = (p, mine, time.perf_counter())
+            ready = wait([c for _, c, _ in alive.values()] + [p.sentinel for p, _, _ in alive.values()])
+            for rank in sorted(alive):
+                proc, conn, began = alive[rank]
+                if conn in ready:
+                    try:
+                        op, what, value = conn.recv()
+                    except EOFError:
+                        op, what, value = "died", None, None
+                elif proc.sentinel in ready and not conn.poll():
+                    op, what, value = "died", None, None
+                else:
+                    continue
+                if op == "at":
+                    at[rank] = value
+                    board.tell(f"b{rank + 1}", value)
+                    continue
+                if op == "print":
+                    runlog.above(value)
+                    continue
+                if op == "done":
+                    results[rank] = value
+                    del alive[rank]
+                    proc.join(timeout=30)
+                    peak = value["peak"]
+                    took.append(time.perf_counter() - began)
+                    board.gone(f"b{rank + 1}")
+                    board.phase_now.blocks = (len(results), blocks)
+                    running = [time.perf_counter() - b for _, _, b in alive.values()]
+                    left = _left(took, len(waiting), running, at_once)
+                    board.phase_now.due = time.perf_counter() + left
+                    board.say(
+                        f"{label}block {rank + 1} of {blocks} done in {took[-1]:.1f} s"
+                        + ("" if peak is None else f", {peak / 1e9:.2f} GB peak")
+                        + (f"; the other blocks need about {round(left / 60)}m" if left >= 60 else "")
+                    )
+                elif op == "failed":
+                    _stop_blocks(alive, rank)
+                    raise failure.unpacked(what, value)
+                else:
+                    _stop_blocks(alive, rank)
+                    proc.join(timeout=10)
+                    raise failure.died(f"block {rank + 1}", proc.exitcode, f"{label}block {rank + 1}", at.get(rank))
+    finally:
+        for p, c, _ in alive.values():
+            if p.is_alive():
+                p.terminate()
+        for p, c, _ in alive.values():
+            p.join(timeout=10)
+            c.close()
+        for k, v in before.items():
+            os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
+    return [results[r] for r in range(blocks)]
+
+
+def _left(took: list[float], waiting: int, running: list[float], at_once: int) -> float:
+    """The seconds until every block is done: what the blocks that ended took, for those that wait and what is left of
+    those that run."""
+    if not waiting and not running:
+        return 0.0
+    each = sum(took) / len(took)
+    return max((waiting * each + sum(max(each - r, 0) for r in running)) / at_once, *(each - r for r in running), 0)
+
+
+def _stop_blocks(alive: dict, failed: int) -> None:
+    for rank, (p, _, _) in alive.items():
+        if rank != failed and p.is_alive():
+            p.terminate()
+
+
+def _block_main(rank: int, blocks: int, at_once: int, conn: Connection, skipped, job: Job, work) -> None:
+    with reporting(conn, job, f"{job.extra.get(PLACE, '')}block {rank + 1}", f"b{rank + 1}"):
+        take_specs(job)
+        conn.send(("done", "", work(rank, blocks, at_once, skipped, job)))

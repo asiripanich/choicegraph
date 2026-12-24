@@ -28,11 +28,11 @@ from .board import Board
 from .combine import finish
 from .options import STATE_OPTION
 from .passes import run_passes
-from .phase_work import Outcome, _shared, _together, run_blocks
+from .phase_work import Outcome, _block, _shared, _together
 from .phases import BLOCKS, COMBINE, SHARED
 from .progress import PeakWatch
 from .runs import DEFAULT_NAME
-from .team import LOG, PLACE, Job, hand_over_specs, run_alone, run_team, threads_for
+from .team import LOG, PLACE, Job, hand_over_specs, run_alone, run_blocks, run_team, threads_for
 
 
 def run(
@@ -111,7 +111,7 @@ def run(
         t1 = time.perf_counter()
         board.phase("blocks", len(plan.in_phase(BLOCKS)) + len(plan.in_phase(COMBINE)))  # it passes those it puts off
         with PeakWatch() as watch:
-            results = run_blocks(blocks, at_once, job, board)
+            results = run_blocks(blocks, at_once, job, _block, board)
         seconds["blocks"] = round(time.perf_counter() - t1, 1)
         peaks["blocks"] = watch.peak  # the hub and the blocks alive together, summed
         # ---- the combine phase

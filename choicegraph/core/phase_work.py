@@ -1,32 +1,26 @@
-"""The work of each phase of a run in blocks (core.blocks), and the processes that do it.
+"""The work of each phase of a run in blocks (core.blocks).
 
     _shared        every household, up to where the blocks start (or up to the loop, core.passes)
     _shared_pass   the same for one pass of a loop, from what the steps before the loop left
     _block         one block's share of the households: the steps after the shared phase, or those of a pass
     _once          the steps of a pass that need the whole region
 
-Each runs in a new process, opens the project from its files or from the save of the phase before, runs its steps, saves
-to its own folder and returns the few numbers and records the hub needs."""
+Each runs in a new process that core.team starts, opens the project from its files or from the save of the phase before,
+runs its steps, saves to its own folder and returns the few numbers and records the hub needs."""
 
 from __future__ import annotations
 
-import os
-import time
 from dataclasses import dataclass, field
-from multiprocessing.connection import Connection, wait
 from pathlib import Path
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import polars as pl
 
 from .. import _cores
-from .._spawn import SPAWN
-from . import failure, runlog
-from .board import Board
 from .combine import write_sums
 from .layout import Layout, block_folder, block_source, shared_folders
-from .progress import At, memory
-from .team import PLACE, BlockTeam, Job, for_board, reporting, take_specs, threads_for
+from .progress import memory
+from .team import BlockTeam, Job, cut_threads
 
 if TYPE_CHECKING:
     from .project import Project
@@ -130,15 +124,6 @@ def _shared(rank: int, size: int, job: Job, team) -> dict:
     }
 
 
-def cut_threads(size: int) -> None:
-    """The cores shared out among `size` processes alive together (Numba's threads; Polars' and BLAS's are cut by the
-    environment the processes start with, team.threads_for)."""
-    if size > 1 and _cores.share_numba_threads():
-        import numba
-
-        numba.set_num_threads(max(1, min(numba.get_num_threads(), _cores.available() // size)))
-
-
 def _together(firsts: list[dict]) -> dict:
     """What the shared phase on several processes returns, as one process would: counts add up, the rest is every
     process's own."""
@@ -233,103 +218,7 @@ def _once(rank: int, size: int, job: Job, team) -> dict:
     }
 
 
-# --------------------------------------------------------------------------- the blocks phase, a process for each block
-def run_blocks(blocks: int, at_once: int, job: Job, board: Board, label: str = "") -> list[dict]:
-    """The blocks, `at_once` alive at a time (a spawned process each, so its memory goes back when it ends).
-    The first to fail stops the others and its error is raised here. Returns what each block returned, by block."""
-    skipped = SPAWN.Value("q", int(job.extra.get("skipped", 0)))
-    env = threads_for(at_once)
-    before = {k: os.environ.get(k) for k in env}
-    waiting = list(range(blocks))
-    alive: dict[int, tuple[Any, Connection, float]] = {}
-    at: dict[int, At | None] = {}  # the step each block is in
-    job = for_board(job, board, **{PLACE: label})
-    assert board.phase_now is not None
-    board.phase_now.blocks = (0, blocks)
-    took: list[float] = []  # seconds, of the blocks that ended
-    results: dict[int, dict] = {}
-    try:
-        os.environ.update(env)
-        while waiting or alive:
-            while waiting and len(alive) < at_once:
-                rank = waiting.pop(0)
-                mine, theirs = SPAWN.Pipe()
-                p = SPAWN.Process(
-                    target=_block_main, args=(rank, blocks, at_once, theirs, skipped, job), name=f"block-{rank}"
-                )
-                p.start()
-                theirs.close()
-                board.say(f"{label}block {rank + 1} of {blocks} started", detail=True)
-                alive[rank] = (p, mine, time.perf_counter())
-            ready = wait([c for _, c, _ in alive.values()] + [p.sentinel for p, _, _ in alive.values()])
-            for rank in sorted(alive):
-                proc, conn, began = alive[rank]
-                if conn in ready:
-                    try:
-                        op, what, value = conn.recv()
-                    except EOFError:
-                        op, what, value = "died", None, None
-                elif proc.sentinel in ready and not conn.poll():
-                    op, what, value = "died", None, None
-                else:
-                    continue
-                if op == "at":
-                    at[rank] = value
-                    board.tell(f"b{rank + 1}", value)
-                    continue
-                if op == "print":
-                    runlog.above(value)
-                    continue
-                if op == "done":
-                    results[rank] = value
-                    del alive[rank]
-                    proc.join(timeout=30)
-                    peak = value["peak"]
-                    took.append(time.perf_counter() - began)
-                    board.gone(f"b{rank + 1}")
-                    board.phase_now.blocks = (len(results), blocks)
-                    running = [time.perf_counter() - b for _, _, b in alive.values()]
-                    left = _left(took, len(waiting), running, at_once)
-                    board.phase_now.due = time.perf_counter() + left
-                    board.say(
-                        f"{label}block {rank + 1} of {blocks} done in {took[-1]:.1f} s"
-                        + ("" if peak is None else f", {peak / 1e9:.2f} GB peak")
-                        + (f"; the other blocks need about {round(left / 60)}m" if left >= 60 else "")
-                    )
-                elif op == "failed":
-                    _stop_blocks(alive, rank)
-                    raise failure.unpacked(what, value)
-                else:
-                    _stop_blocks(alive, rank)
-                    proc.join(timeout=10)
-                    raise failure.died(f"block {rank + 1}", proc.exitcode, f"{label}block {rank + 1}", at.get(rank))
-    finally:
-        for p, c, _ in alive.values():
-            if p.is_alive():
-                p.terminate()
-        for p, c, _ in alive.values():
-            p.join(timeout=10)
-            c.close()
-        for k, v in before.items():
-            os.environ.pop(k, None) if v is None else os.environ.__setitem__(k, v)
-    return [results[r] for r in range(blocks)]
-
-
-def _left(took: list[float], waiting: int, running: list[float], at_once: int) -> float:
-    """The seconds until every block is done: what the blocks that ended took, for those that wait and what is left of
-    those that run."""
-    if not waiting and not running:
-        return 0.0
-    each = sum(took) / len(took)
-    return max((waiting * each + sum(max(each - r, 0) for r in running)) / at_once, *(each - r for r in running), 0)
-
-
-def _stop_blocks(alive: dict, failed: int) -> None:
-    for rank, (p, _, _) in alive.items():
-        if rank != failed and p.is_alive():
-            p.terminate()
-
-
+# --------------------------------------------------------------------------- the blocks
 def shared_of_block(job: Job, rank: int, blocks: int) -> Path:
     """The save of the shared phase that block `rank` of `blocks` loads its households from. The shared phase ran on `processes`
     processes, which divide the blocks: the keyed split is nested (block b of B is inside process
@@ -337,12 +226,6 @@ def shared_of_block(job: Job, rank: int, blocks: int) -> Path:
     return block_source(
         [str(p) for p in shared_folders(job.folder, int(job.extra.get("shared_procs", 1)))], rank, blocks
     )
-
-
-def _block_main(rank: int, blocks: int, at_once: int, conn: Connection, skipped, job: Job) -> None:
-    with reporting(conn, job, f"{job.extra.get(PLACE, '')}block {rank + 1}", f"b{rank + 1}"):
-        take_specs(job)
-        conn.send(("done", "", _block(rank, blocks, at_once, skipped, job)))
 
 
 def _block(rank: int, blocks: int, at_once: int, skipped, job: Job) -> dict:

@@ -123,8 +123,7 @@ def test_a_block_starts_with_the_specs_the_hub_parsed_and_compiled(spec, tmp_pat
     import multiprocessing
 
     from choicegraph import spec_files as specs
-    from choicegraph.core import phase_work
-    from choicegraph.core.team import SPECS, Job, hand_over_specs
+    from choicegraph.core.team import SPECS, Job, _block_main, hand_over_specs
 
     monkeypatch.setattr(specs, "_KEPT", {})
     job = Job("p", None, "run", "micro", {}, str(tmp_path), "")
@@ -133,14 +132,13 @@ def test_a_block_starts_with_the_specs_the_hub_parsed_and_compiled(spec, tmp_pat
     path = hand_over_specs(job)
     assert path is not None and path.exists() and job.extra[SPECS] == str(path)
     held = []
-    monkeypatch.setattr(phase_work, "_block", lambda *_: held.append(len(specs._KEPT)) or {})
     try:
         for there in (True, False):  # without the file a block starts with nothing, and parses
             monkeypatch.setattr(specs, "_KEPT", {})  # a process that has just started
             if not there:
                 path.unlink()
             mine, theirs = multiprocessing.Pipe()
-            phase_work._block_main(0, 1, 1, theirs, None, job)
+            _block_main(0, 1, 1, theirs, None, job, lambda *_: held.append(len(specs._KEPT)))
             assert mine.recv()[0] == "done"
             mine.close()
     finally:

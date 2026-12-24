@@ -39,11 +39,11 @@ from .depends import node_id
 from .layout import Layout, block_folder, shared_folders
 from .matrices import OdMatrices
 from .merge import merge_steps, read_skipped, read_steps
-from .phase_work import Outcome, _once, _shared, _shared_pass, _together, run_blocks
+from .phase_work import Outcome, _block, _once, _shared, _shared_pass, _together
 from .phases import BLOCKS, COMBINE, ONCE, SHARED
 from .progress import PeakWatch
 from .resume import Made
-from .team import PLACE, Job, run_alone, run_team, threads_for
+from .team import PLACE, Job, run_alone, run_blocks, run_team, threads_for
 
 
 def _versions_gone(before: list[dict], after: list[dict]) -> list[Path]:
@@ -206,6 +206,7 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
                         folder=str(pass_base),
                         extra={**job.extra, "skipped": len(looped.skipped_ids), "block": block},
                     ),
+                    _block,
                     board,
                     label=f"pass {k}, ",
                 )
@@ -287,6 +288,7 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
                     folder=str(folder / "tail"),
                     extra={**job.extra, "skipped": len(looped.skipped_ids), "block": block},
                 ),
+                _block,
                 board,
                 label="after the loop, ",
             )
