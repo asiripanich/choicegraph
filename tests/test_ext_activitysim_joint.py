@@ -17,7 +17,8 @@ from choicegraph.data import DataContext
 from choicegraph.engine import compile_model
 from choicegraph.rng import RandomStreams
 from choicegraph.spec import parse_spec
-from choicegraph.extensions.activitysim.joint import compile_joint, parse_joint_spec
+from choicegraph.extensions.activitysim.joint import compile_joint
+from choicegraph.extensions.activitysim.joint_spec import parse_joint_spec
 
 
 def coefs(**kv):
