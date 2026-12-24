@@ -281,6 +281,44 @@ def test_a_column_annotate_starts_at_a_number_and_a_model_sets_is_reported(tmp_p
     assert "auto_ownership_input" not in (out / "project.yaml").read_text()
 
 
+def test_a_column_that_a_second_annotate_file_changes_is_the_input_files_under_another_name(tmp_path):
+    """The first file only copies it, which changes nothing."""
+    configs = make_configs(tmp_path / "configs")
+    more = "  - {tablename: households, annotate: {SPEC: annotate_more}}\n"
+    (configs / "initialize_households.yaml").write_text(ANNOTATE_YAML + more)
+    (configs / "annotate_households.csv").write_text("Description,Target,Expression\n,income,households.income\n")
+    (configs / "annotate_more.csv").write_text(
+        'Description,Target,Expression\n,income,"np.where(households.income < 0, 0, households.income)"\n'
+    )
+    out = tmp_path / "out"
+    import_project([configs], out, name="small")
+    inputs = yaml.safe_load((out / "project.yaml").read_text())["inputs"]
+    assert inputs["households"]["rename"]["income"] == "income_input"
+    households = yaml.safe_load((out / "packages/activitysim/entities.yaml").read_text())["entities"]["households"]
+    assert "income_input" in households["attrs"]
+    assert households["derived"]["income"] == "where(income_input < 0, 0, income_input)"
+
+
+def test_a_column_that_a_persons_and_a_households_model_read_is_the_households(tmp_path):
+    """The settings list no columns of either table, and no file says which of them has num_workers."""
+    configs = make_configs(tmp_path / "configs")
+    settings = yaml.safe_load(SETTINGS)
+    for table in settings["input_table_list"][:2]:
+        del table["keep_columns"]
+    settings["models"] = ["free_parking", "joint_tour_frequency"]
+    (configs / "settings.yaml").write_text(yaml.safe_dump(settings))
+    (configs / "free_parking.csv").write_text(FREE_SPEC + "util_w,workers,num_workers > 1,coef_age,0\n")
+    (configs / "joint_tour_frequency.yaml").write_text(AUTO_YAML)
+    (configs / "auto_ownership.csv").write_text(AUTO_SPEC + "util_w,workers,num_workers,,coef_inc1,coef_inc2\n")
+    out = tmp_path / "out"
+    import_project([configs], out, name="small")
+    data = out / "packages/activitysim"
+    entities = yaml.safe_load((data / "entities.yaml").read_text())["entities"]
+    assert "num_workers" in entities["households"]["attrs"] and "num_workers" not in entities["persons"]["attrs"]
+    spec = yaml.safe_load((data / "models/free_parking.yaml").read_text())
+    assert spec["prepare"]["derived"]["num_workers"] == "household.num_workers"
+
+
 def test_a_trip_purpose_reads_what_the_annotate_files_and_its_own_counts_make(tmp_path):
     """A column that annotate_persons.csv changes is read as it leaves it, and a count of the household's persons is a
     column of the household."""

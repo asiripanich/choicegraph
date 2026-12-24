@@ -3,43 +3,168 @@ columns each table has, so a spec's plain column names find their table."""
 
 from __future__ import annotations
 
+import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-import re
-
-from .annotate import Annotated, State, translate_file
-from .configs import Configs, expression_rows
-from .report import Report
+from .annotate import LINKS, Annotated, State, translate_file
+from .configs import Configs, expression_rows, extension_yaml
+from .report import ModelLine, Report
 
 TABLES = {"land_use": "zones"}  # ActivitySim's table name -> choicegraph's
 KEYS = {"zones": "zone_id", "households": "household_id", "persons": "person_id"}
+CHOOSER_PARENTS = {  # a chooser's table -> the tables it reads through links: LINKS, and the home zone's columns
+    "households": {"zones": "home_zone_id"},
+    **{table: {**links, "zones": f"{links['households']}.home_zone_id"} for table, links in LINKS.items()},
+}
 
 
 @dataclass
 class Tables:
+    """What the import knows of every table's columns so far. read_tables starts it from the settings, the annotate files
+    and then each model add to it, and `entities` writes it all down."""
+
     inputs: dict = field(default_factory=dict)  # project.yaml's inputs: block
-    draws: dict[str, str] = field(default_factory=dict)  # households column -> the name of its standard normal draw
-    columns: dict[str, list[str]] = field(default_factory=dict)  # table -> its columns, the key first
+    columns: dict[str, list[str]] = field(
+        default_factory=dict
+    )  # table -> its file's and annotate files', the key first
     input_columns: dict[str, set[str]] = field(default_factory=dict)  # the ones the input file has
-    annotate: dict[str, list[tuple[str, str]]] = field(default_factory=dict)  # table -> [(csv name, its path)]
-    constants: dict = field(default_factory=dict)  # constants.yaml and settings as setting:name, for expressions
-    known: dict[str, set[str]] = field(default_factory=dict)  # every table's columns, with the extension's and models'
-    renames: dict[str, dict[str, str]] = field(default_factory=dict)  # input columns read as <name>_input
-    assigned: set[tuple[str, str]] = field(default_factory=set)  # (table, column) of the annotate files run so far
+    open: set[str] = field(default_factory=set)  # input tables with no keep_columns in settings: any column may be read
+    discovered: dict[str, list[str]] = field(default_factory=dict)  # table -> columns an expression read from those
     attached: dict[str, set[str]] = field(default_factory=dict)  # columns a step attaches (accessibility), no attrs
+    annotate: dict[str, list[tuple[str, str]]] = field(default_factory=dict)  # table -> [(csv name, its path)]
+    assigned: set[tuple[str, str]] = field(default_factory=set)  # (table, column) of the annotate files run so far
+    derived: dict[str, dict[str, str]] = field(default_factory=dict)  # table -> what the annotate files make of it
+    draws: dict[str, str] = field(default_factory=dict)  # households column -> the name of its standard normal draw
+    written: dict[str, list[str]] = field(default_factory=dict)  # table -> the columns the project's models write
     done: dict[str, set[str]] = field(default_factory=dict)  # table -> the columns the models imported so far write
-    agg_derived: dict[str, dict[str, str]] = field(default_factory=dict)  # table -> counts a model's preprocessor adds
-    alt_derived: dict[str, dict[str, str]] = field(default_factory=dict)  # alternatives table -> columns models need
+    needed: dict[str, dict[str, str]] = field(default_factory=dict)  # table -> the derived columns models read of it
     not_tour: dict[str, float] = field(
         default_factory=dict
     )  # a mode choice column that a logsum's person has as a fixed number
-    open: set[str] = field(default_factory=set)  # input tables with no keep_columns in settings: any column may be read
-    aliases: dict[tuple[str, str], str] = field(default_factory=dict)  # (table, column) -> the column it copies
     dest_logsum: dict[str, str] = field(default_factory=dict)  # location model -> DEST_CHOICE_LOGSUM_COLUMN_NAME
-    discovered: dict[str, list[str]] = field(default_factory=dict)  # table -> columns an expression read from those
+    # what the expressions of every file share (annotate.State)
+    constants: dict = field(default_factory=dict)  # constants.yaml and settings as setting:name
+    known: dict[str, set[str]] = field(default_factory=dict)  # table -> the columns an expression can name
+    renames: dict[str, dict[str, str]] = field(default_factory=dict)  # input columns read as <name>_input
+    aliases: dict[tuple[str, str], str] = field(default_factory=dict)  # (table, column) -> the column it copies
+
+    # ---- which columns a table has
+    def all_columns(self, table: str) -> set[str]:
+        """Every column that the table is known to have by now, wherever it comes from. One that is only `discovered` is
+        not: a spec may read a parent's column by its plain name."""
+        entity = _entity(table)
+        return set().union(
+            *(entity.get(part) or () for part in ("attrs", "links", "derived")),
+            *(have.get(table, ()) for have in (self.known, self.columns, self.done, self.needed)),
+        )
+
+    def names_for(self, unit: str) -> dict[str, str]:
+        """Plain column name -> `namespace.column`, for the columns a chooser of this table does not hold
+        itself: its parent tables by link name (household.income, tour.tour_type) and the zones (orig.TOTHH)."""
+
+        def have(table: str) -> set[str]:  # with what the models before this one wrote to it
+            return {*self.columns.get(table, ()), *(_entity(table).get("attrs") or ()), *self.done.get(table, ())}
+
+        own = have(unit)
+        names = {column: f"orig.{column}" for column in self.columns.get("zones", ()) if column not in own}
+        for table, link in reversed(LINKS.get(unit, {}).items()):  # of two parents' columns, the nearest one's
+            # a participant's person and tour are merged onto it: a spec reads their columns as its own
+            if "." not in link and unit != "joint_tour_participants":
+                names |= {column: f"{link}.{column}" for column in have(table) - own}
+        return names
+
+    def through(self, unit: str, column: str) -> str | None:
+        """A parent's column as a chooser of `unit` reads it (person.household.hhsize); None: no parent has it."""
+        for parent, link in CHOOSER_PARENTS.get(unit, {}).items():
+            if column in self.all_columns(parent) or column in self.discovered.get(parent, ()):
+                return f"{link}.{column}"
+        return None
+
+    def as_read(self, table: str, column: str) -> str:
+        """The column's name for a model that runs now: <column>_input, the file's, until a model has written it."""
+        given = f"{column}_input"
+        return given if given in self.columns.get(table, ()) and column not in self.done.get(table, ()) else column
+
+    # ---- what adds to them
+    def add_annotate(self, table: str, name: str, csv: Path) -> set[tuple[str, str]]:
+        """Another annotate file for a table, `name` in the configs. Returns what it assigns: `assigned`, once it ran."""
+        self.annotate.setdefault(table, []).append((name, str(csv)))
+        made = targets(csv)
+        have = self.columns.setdefault(table, [])
+        have += [t for t in made if t not in have]
+        return {(table, t) for t in made}
+
+    def models_write(self, written: dict[str, list[str]]) -> None:
+        """The columns that the project's models write. An input column of the same name is a model's input."""
+        self.written = written
+        for table, columns in written.items():
+            for column in columns:
+                if table not in self.inputs or column not in self.columns.get(table, []):
+                    continue
+                if table not in self.open and column not in self.input_columns.get(table, set()):
+                    continue  # the settings keep a list of columns and this one is not in it: the file's is never read
+                self._read_as_input(table, column)
+                self.columns[table] = [c if c != column else f"{column}_input" for c in self.columns[table]]
+
+    def _read_as_input(self, table: str, column: str) -> None:
+        """The input file's column gets the name <column>_input."""
+        rename = self.inputs[table].setdefault("rename", {})
+        original = next((a for a, b in rename.items() if b == column), column)
+        rename[original] = f"{column}_input"
+
+    def run_annotate_files(self, cfgs: Configs, settings: dict, report: Report) -> None:
+        """Every annotate file as derived columns of its table.
+
+        An input column that an annotate file assigns (ActivitySim's pstudent) is read as `<column>_input`."""
+        self.constants = {**cfgs.yaml("constants"), **{f"setting:{k}": v for k, v in settings.items()}}
+        self.known = {t: {*columns, *self.written.get(t, ())} for t, columns in self.columns.items()}
+        for table, entity in extension_yaml("entities.yaml")["entities"].items():  # tours, trips ...: the extension's
+            self.known.setdefault(table, set()).update(entity.get("attrs") or (), entity.get("links") or ())
+        for table, csvs in self.annotate.items():
+            if table in self.open:  # a column the file has and its annotate file changes: the file's is `<name>_input`
+                for _name, path in csvs:
+                    for column in self_reads(path, {v: k for k, v in TABLES.items()}.get(table, table)):
+                        self.input_columns.setdefault(table, set()).add(column)
+                        if column not in self.columns.setdefault(table, []):
+                            self.columns[table].append(column)
+            for column in sorted(self._annotated(table) & self.input_columns.get(table, set())):
+                self.renames.setdefault(table, {})[column] = f"{column}_input"
+                if f"{column}_input" not in self.inputs[table].get("rename", {}).values():  # not already read so
+                    self._read_as_input(table, column)
+                    self.columns[table] = [c for c in self.columns[table] if c != column] + [f"{column}_input"]
+                self.known[table].add(f"{column}_input")
+        state = State(
+            constants=self.constants,
+            columns=self.known,
+            renames=self.renames,
+            open=self.open,
+            discovered=self.discovered,
+            aliases=self.aliases,
+        )
+        for table, csvs in self.annotate.items():
+            result = Annotated()
+            for csv_name, path in csvs:
+                rows, skipped = result.rows, len(result.skipped)
+                translate_file(path, table, state, into=result)
+                bad = result.skipped[skipped:]
+                report.models.append(ModelLine(csv_name, "", result.rows - rows, len(bad), f"annotate of {table}"))
+                report.add_rows(csv_name, csv_name, bad)
+            self.derived[table] = result.columns
+            for parent, aggs in result.aggregates.items():
+                self.derived.setdefault(parent, {}).update(aggs)
+            for column, stream in result.draws.items():
+                self.draws[column] = stream
+                self.columns.setdefault("households", []).append(column)
+
+    def _annotated(self, table: str) -> set[str]:
+        """Columns the annotate files make (not read from the input file)."""
+        made: set[str] = set()
+        for _name, path in self.annotate.get(table, []):
+            made |= set(targets(path)) - identity_targets(path)
+        return made
 
     def preprocess(
         self, csv: Path, unit: str, constants: dict | None, adds: Iterable[str] = (), **more: Any
@@ -61,8 +186,51 @@ class Tables:
         )
         made = translate_file(str(csv), unit, state)
         for parent, aggs in made.aggregates.items():
-            self.agg_derived.setdefault(parent, {}).update(aggs)
+            self.need(parent, aggs)
         return made
+
+    def need(self, table: str, columns: dict[str, str]) -> None:
+        """A model reads these columns of a table, which each expression gives."""
+        if columns:
+            self.needed.setdefault(table, {}).update(columns)
+
+    # ---- what they come to
+    def entities(self, report: Report) -> dict[str, dict]:
+        """The tables of the project's entities.yaml: the columns of the input files and what the annotate files and the
+        models add to them."""
+        out: dict[str, dict] = {}
+        for table, made in self.derived.items():  # a column annotate starts at a number and a model sets later
+            for column, expr in made.items():
+                if column in self.written.get(table, []) and re.fullmatch(r"'?-?\d+(?:\.\d+)?'?", str(expr)):
+                    start = str(expr).strip("'")
+                    report.notes.append(
+                        f"{table}.{column}: ActivitySim's annotate starts it at {start} and a model sets it "
+                        f"later. choicegraph reads a column that a step reads before it is set from the {table} input file: "
+                        f"add a column {column} of {start} to it"
+                    )
+        for table, columns in self.columns.items():
+            entity = _entity(table)
+            links = set(entity.get("links") or ())
+            links |= {f"{link}_id" for link in links} - {entity.get("key")}
+            links |= set((self.inputs.get(table) or {}).get("links", {}).values())
+            elsewhere = links | self._annotated(table) | self.attached.get(table, set())
+            declared = [c for c in dict.fromkeys([*columns, *self.discovered.get(table, ())]) if c not in elsewhere]
+            key = declared[0] if declared else None
+            attrs: list | dict = declared[1:] + [c for c in self.written.get(table, []) if c not in declared]
+            if table == "households" and self.draws:
+                attrs = {c: {"draw": {"normal": self.draws[c]}} if c in self.draws else None for c in attrs}
+            out[table] = {"key": key, "attrs": attrs}
+            if self.derived.get(table):
+                out[table]["derived"] = dict(self.derived[table])
+        for table in sorted(self.needed, key=lambda t: t.endswith("_alts")):  # the alternatives' tables last
+            entry = out.setdefault(table, {"key": _entity(table).get("key")})
+            entry.setdefault("derived", {}).update(self.needed[table])
+        return out
+
+
+def _entity(table: str) -> dict:
+    """The table in the extension's entities.yaml."""
+    return extension_yaml("entities.yaml")["entities"].get(table) or {}
 
 
 def targets(csv: str | Path) -> list[str]:
@@ -142,10 +310,7 @@ def read_tables(cfgs: Configs, settings: dict, report: Report) -> Tables:
             table = TABLES.get(entry.get("tablename"), entry.get("tablename"))
             csv = cfgs.path(spec.get("SPEC"))
             if csv is not None:
-                out.annotate.setdefault(table, []).append((str(spec["SPEC"]), str(csv)))
-                have = out.columns.setdefault(table, [])
-                have += [t for t in targets(str(csv)) if t not in have]
-                out.assigned |= {(table, t) for t in targets(str(csv))}
+                out.assigned |= out.add_annotate(table, str(spec["SPEC"]), csv)
     acc = cfgs.path(cfgs.yaml("accessibility").get("SPEC", "accessibility"))
     if acc is not None:
         have = out.columns.setdefault("zones", [])

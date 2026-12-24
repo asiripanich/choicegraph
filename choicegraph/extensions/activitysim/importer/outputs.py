@@ -55,7 +55,7 @@ class _Skip(Exception):
     """Why an output is not made: a line of the report."""
 
 
-def add_outputs(out: Path, cfgs: Configs, settings: dict, tables: Tables, written: dict, report: Report) -> None:
+def add_outputs(out: Path, cfgs: Configs, settings: dict, tables: Tables, report: Report) -> None:
     """The steps that write the run's outputs, at the end of the package's list, with the files they read."""
     package = out / "packages" / "activitysim"
     asked = {m for m in settings.get("models") or [] if m in STEPS}
@@ -73,7 +73,7 @@ def add_outputs(out: Path, cfgs: Configs, settings: dict, tables: Tables, writte
         (
             "write_tables",
             bool(settings.get("output_tables")) or "write_tables" in asked,
-            lambda: _tables(out, decl, settings, tables, written, report),
+            lambda: _tables(out, decl, settings, tables, report),
         ),
         ("summarize", True, lambda: _summaries(out, decl, "summarize" in asked)),
     ]
@@ -281,9 +281,7 @@ def _fields(cfgs: Configs, config: dict, periods: dict, report: Report) -> dict[
 
 
 # ===================================================================== the final tables
-def _tables(
-    out: Path, decl: Declarations, settings: dict, tables: Tables, written: dict, report: Report
-) -> tuple[str, list[str]]:
+def _tables(out: Path, decl: Declarations, settings: dict, tables: Tables, report: Report) -> tuple[str, list[str]]:
     given = settings.get("output_tables") or {}
     names: list[str] = []
     for t in given.get("tables") or []:
@@ -294,7 +292,7 @@ def _tables(
         names = [n for n in starter if n not in names]
     own = load_yaml((out / "packages/activitysim/entities.yaml").read_text())["entities"]
     prefix = str(given.get("prefix", "final_"))
-    made = sorted({*tables.attached.get(ZONES, ()), *written.get(ZONES, [])})  # what the run writes on the zones
+    made = sorted({*tables.attached.get(ZONES, ()), *tables.written.get(ZONES, [])})  # what the run writes on the zones
     body: dict[str, dict] = {}
     for name in names:
         entity = TABLES.get(name, ZONES if name == "accessibility" else name)
@@ -310,7 +308,7 @@ def _tables(
             columns.insert(0, key)
         listed = {c if isinstance(c, str) else next(iter(c)) for c in columns}
         mine = own.get(entity) or {}
-        helpers = {*tables.agg_derived.get(entity, ()), *((PERIOD, *TRIP_COLUMNS) if entity == "trips" else ())}
+        helpers = {*tables.needed.get(entity, ()), *((PERIOD, *TRIP_COLUMNS) if entity == "trips" else ())}
         helpers |= {c for c in mine.get("derived") or () if c.startswith("n_")}  # the import's own names for counts
         rest = [c for c in (*(mine.get("attrs") or ()), *(mine.get("derived") or ())) if c not in {*listed, *helpers}]
         if name == "accessibility":
