@@ -8,7 +8,7 @@ import numpy as np
 import polars as pl
 
 from choicegraph.cli import main
-from choicegraph.core import expected
+from choicegraph.core.shadow_targets import ShadowTargets
 from choicegraph.shadow import same_targets
 
 from test_core_shadow_expected import core
@@ -28,6 +28,18 @@ def with_jobs_option(proj):
 def scenario(proj, name, body):
     (proj / "scenarios").mkdir(exist_ok=True)
     (proj / "scenarios" / f"{name}.yaml").write_text(body)
+
+
+def starts(monkeypatch):
+    """The prices each model starts from, (segments, zones) and nan where a zone starts afresh, as the runs ask."""
+    started, real = [], ShadowTargets.saved_prices
+
+    def spy(self, **kw):
+        started.append(real(self, **kw))
+        return started[-1]
+
+    monkeypatch.setattr(ShadowTargets, "saved_prices", spy)
+    return started
 
 
 def saved(proj, run):
@@ -55,13 +67,11 @@ def test_a_scenario_starts_from_the_base_runs_prices(tmp_path, capsys, monkeypat
     (proj / "scenarios" / "pull.csv").write_text("name,index,value\npull,,1.6\n")
     assert main(["run", str(proj), "--scenario", "pull", "--name", "early", *QUIET]) == 0  # no base yet: afresh
     assert main(["run", str(proj), *QUIET]) == 0
-    started = []
-    real = expected._start_from
-    monkeypatch.setattr(expected, "_start_from", lambda p, s, rows: started.append(s) or real(p, s, rows))
+    started = starts(monkeypatch)
     capsys.readouterr()
     assert main(["run", str(proj), "--scenario", "pull", *QUIET]) == 0
     assert "shadow prices: start from those of runs/base; --cold starts afresh" in capsys.readouterr().out
-    assert len(started) == 1 and started[0].height == 10  # every zone of both segments
+    assert len(started) == 1 and np.isfinite(started[0]).sum() == 10  # every zone of both segments
     base, warm, cold = (saved(proj, run) for run in ("base", "pull", "early"))
     assert warm["iterations"][0] < cold["iterations"][0]
     assert json.loads((proj / "runs" / "pull" / "run.json").read_text())["warm_prices"].endswith("shadow_prices")
@@ -80,12 +90,9 @@ def test_a_scenario_that_moves_jobs_starts_those_zones_afresh(tmp_path, monkeypa
     proj = with_jobs_option(core(tmp_path / "p"))
     scenario(proj, "more", "options:\n  z3_jobs: 400\n")
     assert main(["run", str(proj), *QUIET]) == 0
-    started = []
-    real = expected._start_from
-    monkeypatch.setattr(expected, "_start_from", lambda p, s, rows: started.append(s) or real(p, s, rows))
+    started = starts(monkeypatch)
     assert main(["run", str(proj), "--scenario", "more", *QUIET]) == 0
-    kept = started[0].select("segment", "zone").rows()
-    assert ("1", 3) not in kept and ("2", 3) in kept and len(kept) == 9  # segment 1's zone 3 alone starts afresh
+    assert np.argwhere(np.isnan(started[0])).tolist() == [[0, 2]]  # segment 1's zone 3 alone starts afresh
 
 
 def test_the_location_kind_starts_ctramp_from_the_base_and_simulation_afresh(tmp_path, capsys):

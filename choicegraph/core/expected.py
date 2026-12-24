@@ -52,12 +52,11 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from ..errors import DataError, SpecError
-from ..data import positions
-from ..shadow import ShadowPrices, same_targets
+from ..errors import SpecError
+from ..shadow import ShadowPrices
 from .capacity import Solve
 from .choice import ChoiceResult, _stream, weights_of
-from .layout import Layout
+from .shadow_targets import ShadowTargets, saved_values
 
 METHOD = "expected"
 HOLD_GB = 4.0  # the most a model with no sample may hold of every chooser's utilities, in GB
@@ -70,13 +69,12 @@ GRAIN = 2.0**-24
 class _Held:
     """One chunk of choosers, as the rounds need them."""
 
-    keys: np.ndarray  # (n,) int64: the choosers
     U: np.ndarray  # (n, J) float32: utilities without prices, sample correction included; -inf where not available
     cols: (
         np.ndarray | None
     )  # (n, J) int32: the zone (a column of the prices) of each utility; None: every zone in order
-    labels: np.ndarray  # (n,) each chooser's segment, as text (the row of its prices once every segment is known)
     weight: np.ndarray  # (n,) float32
+    row: np.ndarray  # (n,) int64: the row of the prices each chooser's segment has
 
 
 def solve(ctx, model, compiled, how: Solve, prepared=None) -> ChoiceResult:
@@ -89,30 +87,19 @@ def solve(ctx, model, compiled, how: Solve, prepared=None) -> ChoiceResult:
         raise SpecError(f"{name}: the expected method needs a multinomial model; this one has nests")
     team = ctx.team
     prepared = ctx.prepare(model) if prepared is None else prepared
-    held, zone_ids, supply = _hold(ctx, compiled, prepared)
-    segments = tuple(sorted(set().union(*team.gather("shadow segments", set(supply)))))
-    S = np.zeros((len(segments), len(zone_ids)))  # the supply by segment and zone, as the spec gives it
-    for i, segment in enumerate(segments):
-        if segment in supply:
-            S[i] = supply[segment]
-    if not team.alone:  # a worker with no chooser of a segment has zeros for its supply
-        S = np.max(team.gather("shadow supply", S), axis=0)
-    code = {s: i for i, s in enumerate(segments)}
-    for part in held:
-        part.labels = np.array([code[s] for s in part.labels.tolist()], np.int32)
-    keys = np.concatenate([part.keys for part in held]) if held else np.zeros(0, np.int64)
-    order = np.argsort(keys)
-    of = (keys[order], np.concatenate([p.labels for p in held])[order] if held else np.zeros(0, np.int32))
-    group = _groups(S)  # the rounds have one row of prices per group of segments that share their supply
-    for part in held:
-        part.labels = group[part.labels]
+    held, targets = _hold(ctx, compiled, prepared)
+    zone_ids, S, group = targets.zone_ids, targets.target, targets.group
+    # the rounds have one row of prices per group of segments that share their supply (the MTC work place model's
+    # income groups, whose supply is every job)
     shared = np.zeros((int(group.max(initial=-1)) + 1, len(zone_ids)))
     shared[group] = S
     prices = ShadowPrices(zone_ids, tuple(str(g) for g in range(len(shared))), np.where(shared > 0, 0.0, -np.inf))
     ceiling = model.shadow_pricing.balance == "ceiling"
-    saved = _saved(ctx, name, segments, zone_ids, S, scaled=not ceiling)
-    if saved is not None:
-        prices = _start_from(prices, saved, dict(zip(segments, group.tolist(), strict=True)))
+    saved = targets.saved_prices(scaled=not ceiling)
+    if saved is not None:  # a closed zone stays closed; segments that share a row saved the same prices
+        for row, was in zip(group, saved, strict=True):
+            values = prices.values[row]
+            values[:] = np.where(np.isfinite(values) & np.isfinite(was), was, values)
     converged, rounds, log = False, 0, []
     for rounds in range(1, how.max_iterations + 1):
         demand = team.sum("shadow: expected demand", _demand(held, prices.values))
@@ -142,18 +129,11 @@ def solve(ctx, model, compiled, how: Solve, prepared=None) -> ChoiceResult:
             stacklevel=2,
         )
     # each segment has its group's prices; in_sample: the sample the prices were found on
-    prices = ShadowPrices(zone_ids, segments, prices.values[group], in_sample=False)
+    prices = ShadowPrices(zone_ids, targets.segments, prices.values[group], in_sample=False)
     final = prepared.run(compiled, entity=zones, shadow=prices)
-    modelled = team.sum("shadow: modelled", _modelled(final, of, prices))
-    target = S if ceiling else scaled(S, modelled)
-    return dataclasses.replace(final, shadow=_frame(prices, target, modelled, rounds, converged))
-
-
-def _groups(supply: np.ndarray) -> np.ndarray:
-    """(segments,) each segment's group: segments with the same supply in every zone share it (the MTC work place
-    model's income groups, whose supply is every job), as the simulation method has them (location.py `_together`)."""
-    of: dict[bytes, int] = {}
-    return np.array([of.setdefault(row.tobytes(), len(of)) for row in supply], np.int32)
+    modelled = targets.chosen(final)
+    aim = S if ceiling else scaled(S, modelled)
+    return dataclasses.replace(final, shadow=targets.table(prices.values, aim, modelled, rounds, converged))
 
 
 def scaled(supply: np.ndarray, demand: np.ndarray) -> np.ndarray:
@@ -191,39 +171,33 @@ def _off_gaps(demand: np.ndarray, target: np.ndarray) -> np.ndarray:
     return gaps
 
 
-def _hold(ctx, compiled, prepared) -> tuple[list[_Held], np.ndarray, dict[str, np.ndarray]]:
-    """Every chooser's utilities of their sampled zones, a chunk at a time, with no prices: (the chunks, the zone ids,
-    the supply of each segment seen)."""
+def _hold(ctx, compiled, prepared) -> tuple[list[_Held], ShadowTargets]:
+    """Every chooser's utilities of their sampled zones, a chunk at a time, with no prices, and what the zones supply."""
     spec = compiled.spec
     eet, _, draws = _stream(compiled, ctx.streams, ctx.mode, None)
     held: list[_Held] = []
-    supply: dict[str, np.ndarray] = {}
-    zone_ids = None
+    targets = ShadowTargets(ctx, spec.name, METHOD)
     total = prepared.rows.height
     for bound in prepared.model_chunks(
         compiled, draws=draws, sample_method="poisson" if eet else None, terms=False, skip_stranded=True
     ):
-        if zone_ids is None:
-            zone_ids = np.asarray(bound.every_alt_id)
-            if bound.drawn is None and total * len(zone_ids) * 4 > HOLD_GB * 2**30:
-                raise SpecError(
-                    f"{spec.name}: the expected method would hold {total:,} choosers' utilities for all "
-                    f"{len(zone_ids):,} zones ({total * len(zone_ids) * 4 / 2**30:.1f} GB); give the spec "
-                    f"sample: so each chooser holds only the zones they drew"
-                )
-        if not bound.n:
-            continue
-        labels = bound.shadow_segments().astype(str)
-        new = tuple(dict.fromkeys(labels.tolist()) - supply.keys())
-        if new:
-            for segment, row in zip(new, bound.shadow_supply_rows(new), strict=True):
-                supply[segment] = row
+        zones = len(bound.every_alt_id)
+        if not held and bound.drawn is None and total * zones * 4 > HOLD_GB * 2**30:
+            raise SpecError(
+                f"{spec.name}: the expected method would hold {total:,} choosers' utilities for all "
+                f"{zones:,} zones ({total * zones * 4 / 2**30:.1f} GB); give the spec "
+                f"sample: so each chooser holds only the zones they drew"
+            )
+        targets.add(bound)
         U = np.asarray(bound.utilities(shadow=False), np.float32)
         cols = None if bound.drawn is None else np.asarray(bound.drawn, np.int32)
-        held.append(_Held(np.asarray(bound.ids, np.int64), U, cols, labels, weights_of(bound).astype(np.float32)))
+        held.append(_Held(U, cols, weights_of(bound).astype(np.float32), row=np.zeros(bound.n, np.int64)))
         del bound
-    assert zone_ids is not None  # model_chunks binds at least one (empty) chunk
-    return held, zone_ids, supply
+    targets.agree()
+    ends = np.cumsum([len(part.weight) for part in held])
+    for part, codes in zip(held, np.split(targets.codes, ends[:-1]), strict=True):
+        part.row = targets.group[codes]
+    return held, targets
 
 
 def _demand(held: list[_Held], values: np.ndarray) -> np.ndarray:
@@ -231,8 +205,8 @@ def _demand(held: list[_Held], values: np.ndarray) -> np.ndarray:
     S, Z = values.shape
     out = np.zeros(S * Z)
     for part in held:
-        seg = part.labels.astype(np.int64)
-        price = values[seg] if part.cols is None else values[seg[:, None], part.cols]
+        row = part.row
+        price = values[row] if part.cols is None else values[row[:, None], part.cols]
         V = part.U.astype(np.float64) + price
         top = V.max(axis=1, keepdims=True)
         reach = np.isfinite(top[:, 0])  # a chooser with no zone open to them chooses nothing
@@ -241,81 +215,9 @@ def _demand(held: list[_Held], values: np.ndarray) -> np.ndarray:
         total = E.sum(axis=1, keepdims=True)
         P = np.divide(E, total, out=np.zeros_like(E), where=total > 0) * part.weight[:, None]
         cols = np.broadcast_to(np.arange(Z), P.shape) if part.cols is None else part.cols
-        part_demand = np.bincount((seg[:, None] * Z + cols).ravel(), weights=P.ravel(), minlength=S * Z)
+        part_demand = np.bincount((row[:, None] * Z + cols).ravel(), weights=P.ravel(), minlength=S * Z)
         out += np.round(part_demand / GRAIN) * GRAIN
     return out.reshape(S, Z)
-
-
-def _modelled(final: ChoiceResult, of: tuple[np.ndarray, np.ndarray], prices: ShadowPrices) -> np.ndarray:
-    """The final run's choices by segment and zone (weights in fractional mode); `of` is (choosers in key order,
-    their segment codes)."""
-    keys, codes = of
-    out = np.zeros(prices.values.shape)
-    if len(final.keys):
-        rows = codes[np.searchsorted(keys, final.keys.astype(np.int64))].astype(np.int64)
-        cols = positions(prices.zone_ids, final.options)
-        np.add.at(out, (rows, cols), np.asarray(final.weight, float))
-    return out
-
-
-def _saved(ctx, name: str, segments, zone_ids, supply: np.ndarray, *, scaled: bool) -> pl.DataFrame | None:
-    """The prices to start from: the loop's iteration before, else the run folder that the shadow_prices option
-    names, else (a scenario's run) the base run's, where a zone's supply is the same in the scenario. Prices of
-    another method are not a start for this one."""
-    before = ctx.iteration_before(name)
-    if before is not None and before.shadow is not None:
-        return _of_method(before.shadow, f"{name}: the loop's iteration before")
-    folder = ctx.project.options.get("shadow_prices")
-    if not folder:
-        base = ctx.project._warm_prices
-        path = None if base is None else Path(base) / f"{name}.parquet"
-        if path is None or not path.exists():
-            return None
-        saved = pl.read_parquet(path)
-        if saved["method"].unique().to_list() != [METHOD]:  # the base solved it another way: start afresh
-            return None
-        return same_targets(saved, segments, zone_ids, supply, scaled=scaled)
-    path = Layout.of(ctx.project.decl.root / Path(folder)).shadow / f"{name}.parquet"
-    if not path.exists():
-        raise DataError(f"{name}: the shadow_prices option names {folder}, which has no {path}")
-    return _of_method(pl.read_parquet(path), str(path))
-
-
-def _of_method(saved: pl.DataFrame, where: str) -> pl.DataFrame:
-    methods = saved["method"].unique().to_list()
-    if methods and methods != [METHOD]:
-        raise DataError(f"{where} holds prices of the method {methods[0]}, and this step uses {METHOD}")
-    return saved
-
-
-def _start_from(prices: ShadowPrices, saved: pl.DataFrame, seg: dict[str, int]) -> ShadowPrices:
-    """The saved prices where they have the segment and zone; a closed zone stays closed. `seg` is the row of
-    `prices` of each segment; segments that share a row saved the same prices."""
-    values = prices.values.copy()
-    pos = {int(z): j for j, z in enumerate(prices.zone_ids.tolist())}
-    for s, z, v in saved.select("segment", "zone", "value").iter_rows():
-        if s in seg and z in pos and np.isfinite(values[seg[s], pos[z]]) and np.isfinite(v):
-            values[seg[s], pos[z]] = v
-    return ShadowPrices(prices.zone_ids, prices.segments, values)
-
-
-def _frame(
-    prices: ShadowPrices, target: np.ndarray, modelled: np.ndarray, rounds: int, converged: bool
-) -> pl.DataFrame:
-    """The prices and the fit, by segment and zone, in the columns of the ActivitySim methods' table."""
-    S, Z = prices.values.shape
-    return pl.DataFrame(
-        {
-            "segment": np.repeat(np.asarray(prices.segments, dtype=object), Z).astype(str),
-            "zone": np.tile(prices.zone_ids, S),
-            "method": np.full(S * Z, METHOD),
-            "target": target.ravel(),
-            "modelled": modelled.ravel(),
-            "value": prices.values.ravel(),
-            "iterations": np.full(S * Z, rounds),
-            "converged": np.full(S * Z, converged),
-        }
-    )
 
 
 # ---------------------------------------------------------------- calls (cg.model) on a step with shadow prices
@@ -330,12 +232,8 @@ def prices_from(saved: pl.DataFrame, bound, term=as_terms) -> ShadowPrices:
     segments = tuple(dict.fromkeys(saved["segment"].to_list()))
     methods = saved["method"].unique().to_list()
     zones = np.asarray(bound.alt_ids)
-    values = np.zeros((len(segments), len(zones)))
-    seg = {s: i for i, s in enumerate(segments)}
-    pos = {int(z): j for j, z in enumerate(zones.tolist())}
-    for s, z, v in saved.select("segment", "zone", "value").iter_rows():
-        if z in pos:
-            values[seg[s], pos[z]] = v
+    values = saved_values(saved, segments, zones)
+    values[np.isnan(values)] = 0.0
     terms = term(methods[0], values, bound.shadow_supply_rows(segments))
     return ShadowPrices(zones, segments, terms, in_sample=methods[0] != METHOD)
 

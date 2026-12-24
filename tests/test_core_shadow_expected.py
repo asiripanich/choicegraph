@@ -128,11 +128,10 @@ def test_a_model_with_no_sample_too_big_to_hold_is_told_to_sample(tmp_path, monk
 def test_demand_is_each_choosers_probabilities_summed():
     held = [
         expected._Held(
-            keys=np.array([1, 2]),
             U=np.log(np.array([[1.0, 3.0], [1.0, 1.0]], np.float32)),
             cols=np.array([[0, 2], [1, 2]], np.int32),
-            labels=np.array([0, 0], np.int32),
             weight=np.ones(2, np.float32),
+            row=np.array([0, 0]),
         )
     ]
     d = expected._demand(held, np.zeros((1, 3)))
