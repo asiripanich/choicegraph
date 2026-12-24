@@ -22,7 +22,7 @@ two costs. The figures below are all from runs at that scale.
 
 Times are the middle of three runs and memory is the peak of the whole run, including the
 skim files. Everything ran on one Apple M3 Pro in Docker (8 cores, 31 GB, a 32 GB limit for
-every run), choicegraph at commit `bd2cfa4d` and ActivitySim 1.6.0 with sharrow, one run at a
+every run), choicegraph at commit `bd2cfa4d` (the whole region without shadow pricing: `9c59d103`, with the memory fix #579) and ActivitySim 1.6.0 with sharrow, one run at a
 time, and both tools got the same households, models and cores. choicegraph ran on 23 December 2026, on mains power with Low Power Mode off, and ActivitySim on 17 and 18 December 2026.
 
 The whole-region ActivitySim run could not be done in one go (location choice alone held 23.6 GB at a

@@ -9,8 +9,8 @@ and [whether the two simulate the same thing](#parity-with-activitysim).
 
 choicegraph is 3 to 7 times faster than ActivitySim 1.6.0 with sharrow, and on the smaller tests its peak memory is a half to a fifth of ActivitySim's. On the whole MTC region it is about 18 times faster, and ActivitySim could not run the region in one go.
 
-The choicegraph figures were measured on 23 December 2026 at commit `bd2cfa4d`, on mains power with Low Power Mode off. They have not been
-measured again on the released code. The ActivitySim figures are from 17 and 18 December 2026, and we did not run it again.
+The choicegraph figures were measured on 23 December 2026 at commit `bd2cfa4d`, on mains power with Low Power Mode off. The one exception is the whole region on 8 cores with shadow pricing off, measured on 24 December at commit `9c59d103` (main at `6bcaf9b2` plus the memory fix that became #579). The other rows have not been
+measured again with that fix. The ActivitySim figures are from 17 and 18 December 2026, and we did not run it again.
 
 | Test | choicegraph | ActivitySim | choicegraph is |
 | --- | --- | --- | --- |
@@ -64,7 +64,7 @@ The charts show one run each (1 core: the first of two, 8 cores: the middle of t
 <details>
 <summary>The whole region against ActivitySim</summary>
 
-Both tools ran all 2,875,192 households on 8 cores with shadow pricing off (choicegraph on 24 December 2026 with #579, ActivitySim on 18 December 2026).
+Both tools ran all 2,875,192 households on 8 cores with shadow pricing off (choicegraph on 24 December 2026 at commit `9c59d103`, with #579, ActivitySim on 18 December 2026).
 
 | | choicegraph | ActivitySim |
 | --- | --- | --- |
