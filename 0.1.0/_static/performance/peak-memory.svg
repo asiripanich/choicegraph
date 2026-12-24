@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 142" width="720" height="142" font-family="-apple-system,Segoe UI,Helvetica,Arial,sans-serif" font-size="13" fill="#444">
+<rect width="720" height="142" rx="6" fill="#fff"/>
+<text x="16.0" y="24.0" text-anchor="start" font-weight="600">Peak resident memory</text>
+<text x="222.0" y="55.0" text-anchor="end" font-weight="400">choicegraph</text>
+<rect x="230" y="43" width="308.4" height="17" rx="3" fill="#257de0"/>
+<path d="M534.7 51.5H538.4" stroke="#222" stroke-width="1.5"/>
+<text x="545.4" y="56.0" text-anchor="start" font-weight="400">0.82 GB</text>
+<text x="222.0" y="85.0" text-anchor="end" font-weight="400">ActivitySim</text>
+<rect x="230" y="73" width="289.6" height="17" rx="3" fill="#f47230"/>
+<path d="M519.6 81.5H523.4" stroke="#222" stroke-width="1.5"/>
+<text x="530.4" y="86.0" text-anchor="start" font-weight="400">0.77 GB</text>
+<text x="222.0" y="115.0" text-anchor="end" font-weight="400">ActivitySim with sharrow</text>
+<rect x="230" y="103" width="406.2" height="17" rx="3" fill="#00b894"/>
+<path d="M632.5 111.5H640.0" stroke="#222" stroke-width="1.5"/>
+<text x="647.0" y="116.0" text-anchor="start" font-weight="400">1.08 GB</text>
+</svg>

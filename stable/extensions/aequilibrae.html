@@ -1,0 +1,677 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="../">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="API reference" href="../api/index.html"><link rel="prev" title="Kinds" href="activitysim/kinds.html">
+        <link rel="canonical" href="https://cg.amarin.dev/stable/extensions/aequilibrae.html">
+        <link rel="prefetch" href="../_static/logo/choicegraph-light.svg" as="image">
+        <link rel="prefetch" href="../_static/logo/choicegraph-dark.svg" as="image">
+
+    <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
+        <title>Road and transit assignment with AequilibraE - choicegraph 0.1.0</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=a57fbe77" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #f2f2f2;
+  --color-code-foreground: #1e1e1e;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="../index.html"><div class="brand">choicegraph 0.1.0</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><div class="sidebar-scroll"><a class="sidebar-brand" href="../index.html">
+  <div class="sidebar-logo-container">
+    <img class="sidebar-logo only-light" src="../_static/logo/choicegraph-light.svg" alt="Light Logo"/>
+    <img class="sidebar-logo only-dark" src="../_static/logo/choicegraph-dark.svg" alt="Dark Logo"/>
+  </div>
+  
+  
+</a><p class="cg-version">Version 0.1.0</p>
+<div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Get started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../install.html">Install</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../quickstart.html">Quickstart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../activitysim-users.html">Coming from ActivitySim</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../status.html">Status</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Examples</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../mtc-loop.html">Run the MTC loop example</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../examples.html">Examples</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../import-activitysim.html">Import your ActivitySim configs</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../models/spec.html">Choice model specs</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/coefficients.html">Coefficients</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/prepare.html">Preparing data for a model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/group-and-scheduling.html">Group choices and scheduling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/shadow-pricing.html">Shadow pricing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/summaries.html">Summaries and targets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/write-your-own-step.html">Write your own step</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/steps.html">Python steps</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/call.html">Calling one model</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Run it</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../concepts/packages.html">Projects and packages</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../models/inputs.html">Inputs and constants</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../scenarios.html">Scenarios</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../models/loops.html">Demand and supply loops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../workers-memory-chunks.html">Workers, memory and chunks</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../cli.html">Command line</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">How it works</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../concepts/index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../concepts/entities.html">Entities and links</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../concepts/choice-log.html">The choice log</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../concepts/micro-fractional.html">Micro and fractional runs</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../skims.html">The skim store</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../two-zone.html">Two zone levels</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../why-faster.html">Why choicegraph is faster</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../performance.html">Performance and parity</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Model reference</span></p>
+<ul class="current">
+<li class="toctree-l1 has-children"><a class="reference internal" href="activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="activitysim/coverage.html">Coverage of ActivitySim 1.6.0</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim/location-models.html">Location models and accessibility</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim/vehicles.html">Vehicles</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim/school-escorting.html">School escorting</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim/tours.html">Tour scheduling, cross-border and joint tours</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim/stops-and-trips.html">Stops and trips</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim/final-tables.html">Final tables</a></li>
+<li class="toctree-l2"><a class="reference internal" href="activitysim/kinds.html">Kinds</a></li>
+</ul>
+</li>
+<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Road and transit assignment with AequilibraE</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../api/run.html">Run and read a project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/model.html">Compute one model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/step.html">Write your own step</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/extend.html">Write an extension</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/skims.html">Skim store</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/engine.html">Engine</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Developer guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../develop/index.html">Developer guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../develop/kernels.html">Kernels</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../develop/workflow.html">Making a change</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../develop/extensions.html">Writing an extension</a></li>
+</ul>
+
+</div>
+</div>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          <div class="view-this-page">
+  <a class="muted-link" href="https://github.com/asiripanich/choicegraph/blob/main/docs/extensions/aequilibrae.md?plain=true" title="View this page">
+    <svg><use href="#svg-eye"></use></svg>
+    <span class="visually-hidden">View this page</span>
+  </a>
+</div><div class="edit-this-page">
+  <a class="muted-link" href="https://github.com/asiripanich/choicegraph/edit/main/docs/extensions/aequilibrae.md" rel="edit" title="Edit this page">
+    <svg><use href="#svg-pencil"></use></svg>
+    <span class="visually-hidden">Edit this page</span>
+  </a>
+</div><div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section class="tex2jax_ignore mathjax_ignore" id="road-and-transit-assignment-with-aequilibrae">
+<h1>Road and transit assignment with AequilibraE<a class="headerlink" href="#road-and-transit-assignment-with-aequilibrae" title="Link to this heading">¶</a></h1>
+<p><code class="docutils literal notranslate"><span class="pre">choicegraph.extensions.aequilibrae</span></code> is the supply half of a
+<a class="reference internal" href="../models/loops.html"><span class="std std-doc">demand and supply loop</span></a>: it assigns the loop's trip matrices to a
+road network with <a class="reference external" href="https://www.aequilibrae.com">AequilibraE</a> and writes the congested
+times back as a new <a class="reference internal" href="../skims.html#skim-versions"><span class="std std-ref">skim version</span></a>, which the models read in
+the next iteration. The same step can skim the transit lines on those roads
+(<a class="reference internal" href="#transit-skims">transit skims</a>), and another assigns transit trips to the lines
+(<a class="reference internal" href="#transit-assignment">transit assignment</a>), to count each line's riders.</p>
+<p><strong>Coming from ActivitySim:</strong> ActivitySim writes trip matrices for an assignment tool that runs outside it.
+Here the assignment is a step of the run, so the models and the assignment repeat inside one
+<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span></code>.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>pip<span class="w"> </span>install<span class="w"> </span><span class="s2">"choicegraph[aequilibrae]"</span>
+</pre></div>
+</div>
+<p>The extension needs AequilibraE 2. AequilibraE publishes wheels for Linux and Windows. On
+a Mac it is compiled from source, which needs Apple's command line tools and OpenMP:
+<code class="docutils literal notranslate"><span class="pre">brew</span> <span class="pre">install</span> <span class="pre">libomp</span></code>, then install as above.
+Its licence asks that work using it references AequilibraE, so cite it in reports made
+with this extension.</p>
+<section id="the-network">
+<h2>The network<a class="headerlink" href="#the-network" title="Link to this heading">¶</a></h2>
+<p>The network is one table, <code class="docutils literal notranslate"><span class="pre">links</span></code>, with a row per direction of travel: <code class="docutils literal notranslate"><span class="pre">link_id</span></code>,
+<code class="docutils literal notranslate"><span class="pre">from_node</span></code>, <code class="docutils literal notranslate"><span class="pre">to_node</span></code>, and whatever columns the project's assignment needs. Zones are
+nodes numbered by their zone id. The project declares its own columns:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># packages/roads/entities.yaml</span>
+<span class="nt">entities</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">links</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">key</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">link_id</span>
+<span class="w">    </span><span class="nt">attrs</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">free_flow_time</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">capacity</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">toll_AM</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">toll_PM</span><span class="p p-Indicator">]</span>
+</pre></div>
+</div>
+<p>and <code class="docutils literal notranslate"><span class="pre">inputs:</span></code> in <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code> names the file (Parquet or CSV):</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">inputs</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">links</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">file</span><span class="p">:</span><span class="w"> </span><span class="nv">network/links</span><span class="p p-Indicator">}</span>
+</pre></div>
+</div>
+<p>A run on some of a network's zones adds an adapter that calls <code class="docutils literal notranslate"><span class="pre">clip_links(table,</span> <span class="pre">zones=,</span> <span class="pre">centroids=)</span></code>: <code class="docutils literal notranslate"><span class="pre">zones</span></code> are the ones it has and <code class="docutils literal notranslate"><span class="pre">centroids</span></code> the first and last node number the
+network keeps for zones. Links to the other zones are then left out, so no path cuts
+through a zone (<code class="docutils literal notranslate"><span class="pre">examples/mtc_small/adapters.py</span></code>).</p>
+</section>
+<section id="the-assignment-step">
+<h2>The assignment step<a class="headerlink" href="#the-assignment-step" title="Link to this heading">¶</a></h2>
+<p>The project has a package of its own for the roads, <code class="docutils literal notranslate"><span class="pre">packages/aequilibrae/</span></code>, and lists the
+extension's steps in it by name. The extension's <code class="docutils literal notranslate"><span class="pre">aequilibrae.assign</span></code> loads a matrices step
+onto the links, and <code class="docutils literal notranslate"><span class="pre">aequilibrae.free_flow</span></code> is the same step with no trips, for the skims of
+the empty roads. There is no Python to write, and no <code class="docutils literal notranslate"><span class="pre">reads:</span></code> or <code class="docutils literal notranslate"><span class="pre">writes:</span></code>: the step reads
+<code class="docutils literal notranslate"><span class="pre">links</span></code> and <code class="docutils literal notranslate"><span class="pre">od_matrices.&lt;matrices&gt;</span></code>, and writes one skim for each name a class gives under <code class="docutils literal notranslate"><span class="pre">skims:</span></code>.</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># packages/aequilibrae/package.yaml</span>
+<span class="nt">steps</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">assign</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">demand</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">assign</span><span class="p p-Indicator">]</span>
+</pre></div>
+</div>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># packages/aequilibrae/models/demand.yaml: the trips of the classes that drive, summed in the loop</span>
+<span class="nt">od_matrices</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">from</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tours</span>
+<span class="w">  </span><span class="nt">mode</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tour_mode</span>
+<span class="w">  </span><span class="nt">origin</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">home_zone</span>
+<span class="w">  </span><span class="nt">destination</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">dest_zone</span>
+<span class="w">  </span><span class="nt">period</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">period</span>
+<span class="w">  </span><span class="nt">classes</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">classes.yaml#classes</span>
+</pre></div>
+</div>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># packages/aequilibrae/models/assign.yaml: the assignment</span>
+<span class="nt">with</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">matrices</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">demand</span>
+<span class="w">  </span><span class="nt">periods</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">AM</span><span class="p">:</span><span class="w"> </span><span class="nv">2</span><span class="p p-Indicator">,</span><span class="nt"> PM</span><span class="p">:</span><span class="w"> </span><span class="nv">3</span><span class="p p-Indicator">}</span><span class="w">              </span><span class="c1"># the skims' periods, and how many hours each lasts</span>
+<span class="w">  </span><span class="nt">links</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">time</span><span class="p">:</span><span class="w"> </span><span class="nv">free_flow_time</span><span class="p p-Indicator">,</span><span class="nt"> capacity</span><span class="p">:</span><span class="w"> </span><span class="nv">capacity</span><span class="p p-Indicator">,</span><span class="nt"> distance</span><span class="p">:</span><span class="w"> </span><span class="nv">distance</span><span class="p p-Indicator">}</span><span class="w">   </span><span class="c1"># minutes, vehicles an hour; distance optional</span>
+<span class="w">  </span><span class="nt">bpr</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">alpha</span><span class="p">:</span><span class="w"> </span><span class="nv">0.15</span><span class="p p-Indicator">,</span><span class="nt"> beta</span><span class="p">:</span><span class="w"> </span><span class="nv">4</span><span class="p p-Indicator">}</span><span class="w">          </span><span class="c1"># numbers, or columns of links</span>
+<span class="w">  </span><span class="nt">classes</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">classes.yaml#classes</span><span class="w">        </span><span class="c1"># or the classes written out here</span>
+<span class="w">  </span><span class="nt">algorithm</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">bfw</span>
+<span class="w">  </span><span class="nt">gap</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1.0e-4</span>
+<span class="w">  </span><span class="nt">max_iterations</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">500</span>
+<span class="w">  </span><span class="nt">cores</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">4</span>
+</pre></div>
+</div>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># packages/aequilibrae/models/classes.yaml: one file for the matrices step and the assignment</span>
+<span class="nt">classes</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">car</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">modes</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">drive_alone</span><span class="p p-Indicator">]</span><span class="w">               </span><span class="c1"># what od_matrices sums into the class (occupancy: for people per vehicle)</span>
+<span class="w">    </span><span class="nt">cost</span><span class="p">:</span><span class="w"> </span><span class="s">"toll_{period}"</span><span class="w">              </span><span class="c1"># minutes added to the time when choosing a path</span>
+<span class="w">    </span><span class="nt">skims</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">time</span><span class="p">:</span><span class="w"> </span><span class="nv">CAR_TIME</span><span class="p p-Indicator">,</span><span class="nt"> distance</span><span class="p">:</span><span class="w"> </span><span class="nv">CAR_DIST</span><span class="p p-Indicator">}</span>
+</pre></div>
+</div>
+<p>and project.yaml puts the step where it belongs in the loop (<code class="docutils literal notranslate"><span class="pre">steps:</span> <span class="pre">[travel,</span> <span class="pre">aequilibrae.assign]</span></code>,
+<a class="reference internal" href="../models/loops.html"><span class="std std-doc">loops</span></a>). <code class="docutils literal notranslate"><span class="pre">aequilibrae.free_flow</span></code> takes the same <code class="docutils literal notranslate"><span class="pre">with:</span></code> but no <code class="docutils literal notranslate"><span class="pre">matrices:</span></code> or <code class="docutils literal notranslate"><span class="pre">scale:</span></code>,
+so a package with both steps writes the settings once and has the other step start from them, <code class="docutils literal notranslate"><span class="pre">like:</span> <span class="pre">free_flow</span></code>.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>setting</p></th>
+<th class="head"><p>what it is</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">matrices</span></code></p></td>
+<td><p>the <code class="docutils literal notranslate"><span class="pre">od_matrices</span></code> step to assign (<code class="docutils literal notranslate"><span class="pre">aequilibrae.assign</span></code> needs it; <code class="docutils literal notranslate"><span class="pre">aequilibrae.free_flow</span></code> takes none and writes the skims of the empty network)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">classes</span></code></p></td>
+<td><p>the matrices' classes that drive. A class may also have <code class="docutils literal notranslate"><span class="pre">closed</span></code> (a column, true on links it can't use) and <code class="docutils literal notranslate"><span class="pre">pce</span></code> (how many cars its vehicles count as). Other classes are ignored</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">skims</span></code></p></td>
+<td><p>for each class, the skims it writes: <code class="docutils literal notranslate"><span class="pre">time</span></code>, or a column of links added up along the path</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">scale</span></code></p></td>
+<td><p>multiplies the trips, for traffic the model doesn't make. A random sample of households is scaled up before this, by <code class="docutils literal notranslate"><span class="pre">od_matrices</span></code></p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>There are no defaults for the delay curve, gap, iterations or cores: each changes the
+result or the run time, so the project states them.</p>
+<p>Each period is assigned on its own, with its classes together on the same roads. Times
+follow AequilibraE's BPR curve, <code class="docutils literal notranslate"><span class="pre">time</span> <span class="pre">x</span> <span class="pre">(1</span> <span class="pre">+</span> <span class="pre">alpha</span> <span class="pre">x</span> <span class="pre">(volume</span> <span class="pre">/</span> <span class="pre">capacity)^beta)</span></code>. A link
+with alpha 0 never slows. A time within a zone is half the time to the nearest other
+zone. A pair of zones with no open path stops the run, and an assignment that ends above
+its gap gives a warning.</p>
+<p>Put an <code class="docutils literal notranslate"><span class="pre">aequilibrae.free_flow</span></code> step before the first model when the project's own
+skims come from another network or another program. Otherwise the first iteration reads
+one network's times and the second another's, and part of the change in demand is only
+that switch.</p>
+<p>Sum only the trips the step assigns in the loop's <code class="docutils literal notranslate"><span class="pre">od_matrices</span></code>, and sum the others after
+the loop. <code class="docutils literal notranslate"><span class="pre">until:</span></code> counts every trip the loop sums, so walking and transit trips in it
+can hide car trips that still move.</p>
+</section>
+<section id="transit-skims">
+<h2>Transit skims<a class="headerlink" href="#transit-skims" title="Link to this heading">¶</a></h2>
+<p>With <code class="docutils literal notranslate"><span class="pre">transit:</span></code>, <code class="docutils literal notranslate"><span class="pre">aequilibrae.assign</span></code> (and <code class="docutils literal notranslate"><span class="pre">aequilibrae.free_flow</span></code>) also skims the transit lines in each period, on the
+roads as it just assigned them, and writes the transit skims into the same skim version as the road skims (the models
+read one version at a time, so the two always come from the same pass):</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># packages/aequilibrae/models/assign.yaml</span>
+<span class="nt">with</span><span class="p">:</span>
+<span class="w">  </span><span class="c1"># ... the road settings</span>
+<span class="w">  </span><span class="nt">transit</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">classes</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">classes.yaml#transit</span><span class="w">   </span><span class="c1"># each class: the line types it rides, and its skims</span>
+<span class="w">    </span><span class="nt">walk</span><span class="p">:</span>
+<span class="w">      </span><span class="nt">speed</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span>
+<span class="w">      </span><span class="nt">access</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.75</span><span class="w">     </span><span class="c1"># miles to a stop</span>
+<span class="w">      </span><span class="nt">transfer</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.75</span>
+<span class="w">      </span><span class="nt">access_by_type</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">heavy_rail</span><span class="p">:</span><span class="w"> </span><span class="nv">1.1</span><span class="p p-Indicator">}</span><span class="w">   </span><span class="c1"># farther to a stop of these line types</span>
+<span class="w">    </span><span class="nt">wait</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.5</span><span class="w">          </span><span class="c1"># the share of the headway a rider waits on average</span>
+<span class="w">    </span><span class="nt">per_minute</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">100</span><span class="w">    </span><span class="c1"># the skims' units a minute (MTC's are hundredths); boardings are counts</span>
+<span class="w">    </span><span class="nt">ride_share</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.4</span><span class="w">    </span><span class="c1"># an `in_vehicle on` time counts where this many boardings a rider are on those lines</span>
+<span class="w">    </span><span class="nt">key_within</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">3</span><span class="w">      </span><span class="c1"># or where riding a class's key lines alone feels at most 3 minutes slower</span>
+<span class="w">    </span><span class="nt">perceived</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">walk</span><span class="p">:</span><span class="w"> </span><span class="nv">2</span><span class="p p-Indicator">,</span><span class="nt"> wait</span><span class="p">:</span><span class="w"> </span><span class="nv">2</span><span class="p p-Indicator">,</span><span class="nt"> transfer</span><span class="p">:</span><span class="w"> </span><span class="nv">5</span><span class="p p-Indicator">}</span><span class="w">   </span><span class="c1"># how minutes feel when riders pick a strategy</span>
+</pre></div>
+</div>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># packages/aequilibrae/models/classes.yaml</span>
+<span class="nt">transit</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">bus</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">lines</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">local</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">skims</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">in_vehicle</span><span class="p">:</span><span class="w"> </span><span class="nv">BUS_IVT</span><span class="p p-Indicator">,</span><span class="nt"> first_wait</span><span class="p">:</span><span class="w"> </span><span class="nv">BUS_IWAIT</span><span class="p p-Indicator">,</span><span class="nt"> boardings</span><span class="p">:</span><span class="w"> </span><span class="nv">BUS_BOARDS</span><span class="p p-Indicator">}</span>
+<span class="w">  </span><span class="nt">rail</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">lines</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">local</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">heavy_rail</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">skims</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">in_vehicle</span><span class="p">:</span><span class="w"> </span><span class="nv">RAIL_TOTIVT</span><span class="p p-Indicator">,</span><span class="nt"> in_vehicle on heavy_rail</span><span class="p">:</span><span class="w"> </span><span class="nv">RAIL_KEYIVT</span><span class="p p-Indicator">,</span><span class="nt"> total</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">RAIL_TIME</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">ANY_TIME</span><span class="p p-Indicator">]}</span>
+<span class="w">    </span><span class="nt">perceived</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">ride</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">local</span><span class="p">:</span><span class="w"> </span><span class="nv">1.5</span><span class="p p-Indicator">}}</span><span class="w">   </span><span class="c1"># for rail riders, a minute on a bus feels like 1.5</span>
+<span class="w">    </span><span class="nt">key</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">heavy_rail</span><span class="p p-Indicator">]</span><span class="w">                 </span><span class="c1"># the lines that make this class what it is</span>
+</pre></div>
+</div>
+<p>A skim is what a rider can expect over the lines of the class's best strategy (optimal strategies, below): <code class="docutils literal notranslate"><span class="pre">total</span></code>
+(walks, waits and rides), <code class="docutils literal notranslate"><span class="pre">in_vehicle</span></code>, <code class="docutils literal notranslate"><span class="pre">in_vehicle</span> <span class="pre">on</span> <span class="pre">TYPE,</span> <span class="pre">TYPE</span></code> (on those line types alone), <code class="docutils literal notranslate"><span class="pre">wait</span></code>, <code class="docutils literal notranslate"><span class="pre">first_wait</span></code>,
+<code class="docutils literal notranslate"><span class="pre">transfer_wait</span></code>, <code class="docutils literal notranslate"><span class="pre">access</span></code>, <code class="docutils literal notranslate"><span class="pre">egress</span></code>, <code class="docutils literal notranslate"><span class="pre">transfer_walk</span></code> (minutes) and <code class="docutils literal notranslate"><span class="pre">boardings</span></code>. A measure may go to several skims. Within a
+zone, and between zones no line joins within the walks, every skim is 0, as in MTC's skims. A strategy may wait for any
+of several lines at a stop, so a line type most riders never take still adds a little time on average; <code class="docutils literal notranslate"><span class="pre">ride_share</span></code>
+writes <code class="docutils literal notranslate"><span class="pre">in_vehicle</span> <span class="pre">on</span></code> only where at least that many boardings a rider are on those types, as one best path would.
+A class with <code class="docutils literal notranslate"><span class="pre">key:</span></code> lines is also worked out a second time on those lines alone (walking on to them, say, past a
+quicker bus). Between zones where that strategy feels at most <code class="docutils literal notranslate"><span class="pre">key_within</span></code> minutes slower than the best one and the
+best one rides the key lines too little for <code class="docutils literal notranslate"><span class="pre">ride_share</span></code>, every skim of the class is the key lines' strategy, as
+MTC's best path by mode is (a mode is there for riders who choose it, even if the bus is a little quicker). This
+doubles the class's skim time; left out, <code class="docutils literal notranslate"><span class="pre">key_within</span></code> is 0. <code class="docutils literal notranslate"><span class="pre">access_by_type</span></code> lets riders walk farther to the stops
+of some line types (MTC's scripts allow 1.1 miles to rail and ferry stops, 0.75 to buses).
+The waits are split between the first and the later ones by the lines a rider could board at each stop.</p>
+<p><code class="docutils literal notranslate"><span class="pre">perceived</span></code> sets how the minutes feel when riders pick their strategy: <code class="docutils literal notranslate"><span class="pre">walk</span></code> and <code class="docutils literal notranslate"><span class="pre">wait</span></code> multiply walking and waiting
+minutes, <code class="docutils literal notranslate"><span class="pre">ride</span></code> multiplies the minutes on each line type, and <code class="docutils literal notranslate"><span class="pre">transfer</span></code> adds minutes to every boarding after the first.
+A class's own <code class="docutils literal notranslate"><span class="pre">perceived</span></code> is laid over the step's (its <code class="docutils literal notranslate"><span class="pre">ride</span></code> factors merged by line type). Riders pick by the felt
+minutes, but the skims are the real minutes of the strategy they picked. Left out, every factor is 1 and there is no
+penalty. <code class="docutils literal notranslate"><span class="pre">aequilibrae.transit_assign</span></code> takes the same <code class="docutils literal notranslate"><span class="pre">perceived</span></code>, <code class="docutils literal notranslate"><span class="pre">ride_share</span></code>, <code class="docutils literal notranslate"><span class="pre">key_within</span></code> and <code class="docutils literal notranslate"><span class="pre">access_by_type</span></code>,
+so riders are assigned to the lines they would pick: a class's trips between zones where its skims are the key lines'
+ride those lines alone.</p>
+<p>A piece of a line whose <code class="docutils literal notranslate"><span class="pre">road_link</span></code> names a link of the road network takes that link's time in the period plus its
+<code class="docutils literal notranslate"><span class="pre">delay</span></code> (the minutes a bus adds to a car's), so buses on streets slow down with the traffic; other pieces keep
+their <code class="docutils literal notranslate"><span class="pre">minutes</span></code>. Each class in each period is a run of optimal strategies to every zone, so the skims cost about
+1 s a class and period on 25 zones and about 9 s on 4 cores on MTC's 1,454 zones (MTC's 1,369 lines): five classes
+in five periods add close to 4 minutes to each pass of the region. Each class and period is written as soon as it is
+found, so the skims never sit in memory together (the region run peaks at 2.1 GB with 50,000 households).</p>
+</section>
+<section id="transit-assignment">
+<h2>Transit assignment<a class="headerlink" href="#transit-assignment" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">aequilibrae.transit_assign</span></code> puts a matrices step's transit trips on the lines, by optimal strategies (Spiess and
+Florian, AequilibraE's hyperpaths): at each stop a rider boards whichever of the useful lines comes first, so lines
+that run more often get more riders. Transit times don't change with the riders (there is no crowding), so the step
+writes no skims and needs to run only once, after the loop, on its last trips. With <code class="docutils literal notranslate"><span class="pre">buses:</span> <span class="pre">assigned</span></code>, buses on
+streets take the times of the package's last road assignment (its <code class="docutils literal notranslate"><span class="pre">links.parquet</span></code>), as the skims did:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># packages/aequilibrae/package.yaml</span>
+<span class="nt">steps</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">assign</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">demand</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">assign</span><span class="p p-Indicator">]</span>
+<span class="w">  </span><span class="nt">transit</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">transit_trips</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">transit_assign</span><span class="p p-Indicator">]</span>
+</pre></div>
+</div>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># packages/aequilibrae/models/transit_trips.yaml: the trips of the classes that ride, summed after the loop</span>
+<span class="nt">od_matrices</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">from</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">trips</span>
+<span class="w">  </span><span class="nt">mode_column</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">trip_mode</span>
+<span class="w">  </span><span class="nt">origin</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">origin</span>
+<span class="w">  </span><span class="nt">destination</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">destination</span>
+<span class="w">  </span><span class="nt">period</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">depart_period</span>
+<span class="w">  </span><span class="nt">classes</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">classes.yaml#transit</span>
+</pre></div>
+</div>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># packages/aequilibrae/models/transit_assign.yaml</span>
+<span class="nt">with</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">matrices</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">transit_trips</span>
+<span class="w">  </span><span class="nt">periods</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">AM</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">MD</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">PM</span><span class="p p-Indicator">]</span><span class="w">                </span><span class="c1"># a line runs in a period when its headway_&lt;period&gt; is above 0</span>
+<span class="w">  </span><span class="nt">classes</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">classes.yaml#transit</span>
+<span class="w">  </span><span class="nt">walk</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">speed</span><span class="p">:</span><span class="w"> </span><span class="nv">3</span><span class="p p-Indicator">,</span><span class="nt"> access</span><span class="p">:</span><span class="w"> </span><span class="nv">0.75</span><span class="p p-Indicator">,</span><span class="nt"> transfer</span><span class="p">:</span><span class="w"> </span><span class="nv">0.75</span><span class="p p-Indicator">}</span><span class="w">   </span><span class="c1"># miles an hour; the farthest walks to a stop and between stops</span>
+<span class="w">  </span><span class="nt">wait</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">0.5</span><span class="w">                            </span><span class="c1"># the share of the headway a rider waits on average</span>
+<span class="w">  </span><span class="nt">buses</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">assigned</span><span class="w">                      </span><span class="c1"># buses on streets: the last road assignment's times</span>
+<span class="w">  </span><span class="nt">cores</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">4</span>
+</pre></div>
+</div>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># packages/aequilibrae/models/classes.yaml, beside the road classes</span>
+<span class="nt">transit</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">bus</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">modes</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">WALK_BUS</span><span class="p p-Indicator">],</span><span class="nt"> lines</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">local</span><span class="p p-Indicator">]}</span><span class="w">         </span><span class="c1"># the line types the class may ride</span>
+<span class="w">  </span><span class="nt">rail</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">modes</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">WALK_RAIL</span><span class="p p-Indicator">]}</span><span class="w">                       </span><span class="c1"># every line type</span>
+</pre></div>
+</div>
+<p>and <code class="docutils literal notranslate"><span class="pre">run:</span></code> names the stage after the loop (<code class="docutils literal notranslate"><span class="pre">run:</span> <span class="pre">[...,</span> <span class="pre">loop:</span> <span class="pre">{...},</span> <span class="pre">aequilibrae.transit,</span> <span class="pre">...]</span></code>). The step reads two
+tables that the extension declares and the project's <code class="docutils literal notranslate"><span class="pre">inputs:</span></code> fill:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>table</p></th>
+<th class="head"><p>a row is</p></th>
+<th class="head"><p>columns</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">transit_segments</span></code></p></td>
+<td><p>a piece of a line between two nodes, in the line's order</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">segment_id</span></code>, <code class="docutils literal notranslate"><span class="pre">line</span></code>, <code class="docutils literal notranslate"><span class="pre">type</span></code>, <code class="docutils literal notranslate"><span class="pre">seq</span></code> (from 0), <code class="docutils literal notranslate"><span class="pre">from_node</span></code>, <code class="docutils literal notranslate"><span class="pre">to_node</span></code>, <code class="docutils literal notranslate"><span class="pre">board</span></code> and <code class="docutils literal notranslate"><span class="pre">alight</span></code> (whether riders get on at <code class="docutils literal notranslate"><span class="pre">from_node</span></code> and off at <code class="docutils literal notranslate"><span class="pre">to_node</span></code>), <code class="docutils literal notranslate"><span class="pre">minutes</span></code>, and a <code class="docutils literal notranslate"><span class="pre">headway_&lt;period&gt;</span></code> (minutes between vehicles, 0 when it doesn't run) for each period, which the project declares; optionally <code class="docutils literal notranslate"><span class="pre">road_link</span></code> and <code class="docutils literal notranslate"><span class="pre">delay</span></code> (a bus on a street)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">walk_links</span></code></p></td>
+<td><p>a direction of a street or path people walk on</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">walk_id</span></code>, <code class="docutils literal notranslate"><span class="pre">from_node</span></code>, <code class="docutils literal notranslate"><span class="pre">to_node</span></code>, <code class="docutils literal notranslate"><span class="pre">distance</span></code> (miles)</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A zone is the node of its number. A rider walks from the zone to a stop within <code class="docutils literal notranslate"><span class="pre">access</span></code> miles, boards, rides, and
+gets off, then walks to another stop within <code class="docutils literal notranslate"><span class="pre">transfer</span></code> miles (the same stop too) or to the zone within <code class="docutils literal notranslate"><span class="pre">access</span></code>
+miles. Every trip boards at least once, and a trip between zones that no line joins within these walks rides
+nowhere: the step counts those trips in a warning. Only the zones a class's trips start or end in are worked out,
+so a sample's trips cost less than a full matrix. <code class="docutils literal notranslate"><span class="pre">benchmarks/aequilibrae/transit.py</span></code> makes the two tables from MTC's
+2015 transit network (Travel Model One's line files), with the rules of MTC's own scripts.</p>
+</section>
+<section id="what-a-run-keeps">
+<h2>What a run keeps<a class="headerlink" href="#what-a-run-keeps" title="Link to this heading">¶</a></h2>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">log.loops</span></code> gets the assignment's <code class="docutils literal notranslate"><span class="pre">gap</span></code>, <code class="docutils literal notranslate"><span class="pre">assignment_iterations</span></code> (the worst period's)
+and <code class="docutils literal notranslate"><span class="pre">vehicle_hours</span></code> for each iteration of the loop.</p></li>
+<li><p>The run's <code class="docutils literal notranslate"><span class="pre">outputs/aequilibrae/links.parquet</span></code> holds the last assignment: each link's
+time, volume and volume over capacity by period, its volume by class, and its distance when
+<code class="docutils literal notranslate"><span class="pre">links:</span></code> names a <code class="docutils literal notranslate"><span class="pre">distance</span></code> column. <a class="reference internal" href="../scenarios.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code></span></a> sums vehicle
+distance and vehicle hours from it.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">outputs/aequilibrae/transit.parquet</span></code> holds the transit assignment: for each piece of a line and period it runs
+in, its minutes (and <code class="docutils literal notranslate"><span class="pre">distance</span></code> when <code class="docutils literal notranslate"><span class="pre">transit_segments</span></code> has one), the riders who board at its first node
+(<code class="docutils literal notranslate"><span class="pre">boardings</span></code>), get off at its last (<code class="docutils literal notranslate"><span class="pre">alightings</span></code>) and ride it (<code class="docutils literal notranslate"><span class="pre">load</span></code>), in all and by class (<code class="docutils literal notranslate"><span class="pre">load_&lt;class&gt;</span></code>).
+<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code> sums boardings, passenger hours and passenger distance from it.</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">benchmarks/aequilibrae</span></code> runs ActivitySim's MTC example this way on MTC's 2015 roads, and
+<code class="docutils literal notranslate"><span class="pre">examples/mtc_small</span></code> adds MTC's 2015 transit lines.</p>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="../api/index.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">API reference</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="activitysim/kinds.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">Kinds</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2026, Amarin
+            </div>
+            Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
+            
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">Road and transit assignment with AequilibraE</a><ul>
+<li><a class="reference internal" href="#the-network">The network</a></li>
+<li><a class="reference internal" href="#the-assignment-step">The assignment step</a></li>
+<li><a class="reference internal" href="#transit-skims">Transit skims</a></li>
+<li><a class="reference internal" href="#transit-assignment">Transit assignment</a></li>
+<li><a class="reference internal" href="#what-a-run-keeps">What a run keeps</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="../_static/documentation_options.js?v=01f34227"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../_static/copybutton.js?v=a5fa425f"></script>
+    <script src="../_static/versions.js?v=312e0c1a"></script>
+    </body>
+</html>

@@ -1,0 +1,1267 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="./">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="ActivitySim models" href="extensions/activitysim/index.html"><link rel="prev" title="Why choicegraph is faster" href="why-faster.html">
+        <link rel="canonical" href="https://cg.amarin.dev/stable/performance.html">
+        <link rel="prefetch" href="_static/logo/choicegraph-light.svg" as="image">
+        <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
+
+    <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
+        <title>Performance and parity - choicegraph 0.1.0</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
+    <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=a57fbe77" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #f2f2f2;
+  --color-code-foreground: #1e1e1e;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="index.html"><div class="brand">choicegraph 0.1.0</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><div class="sidebar-scroll"><a class="sidebar-brand" href="index.html">
+  <div class="sidebar-logo-container">
+    <img class="sidebar-logo only-light" src="_static/logo/choicegraph-light.svg" alt="Light Logo"/>
+    <img class="sidebar-logo only-dark" src="_static/logo/choicegraph-dark.svg" alt="Dark Logo"/>
+  </div>
+  
+  
+</a><p class="cg-version">Version 0.1.0</p>
+<div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Get started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="install.html">Install</a></li>
+<li class="toctree-l1"><a class="reference internal" href="quickstart.html">Quickstart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="activitysim-users.html">Coming from ActivitySim</a></li>
+<li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Examples</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="mtc-loop.html">Run the MTC loop example</a></li>
+<li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="import-activitysim.html">Import your ActivitySim configs</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="models/spec.html">Choice model specs</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/coefficients.html">Coefficients</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/prepare.html">Preparing data for a model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/group-and-scheduling.html">Group choices and scheduling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/shadow-pricing.html">Shadow pricing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/summaries.html">Summaries and targets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/write-your-own-step.html">Write your own step</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/steps.html">Python steps</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/call.html">Calling one model</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Run it</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="concepts/packages.html">Projects and packages</a></li>
+<li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
+<li class="toctree-l1"><a class="reference internal" href="scenarios.html">Scenarios</a></li>
+<li class="toctree-l1"><a class="reference internal" href="models/loops.html">Demand and supply loops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="workers-memory-chunks.html">Workers, memory and chunks</a></li>
+<li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">How it works</span></p>
+<ul class="current">
+<li class="toctree-l1 has-children"><a class="reference internal" href="concepts/index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="concepts/entities.html">Entities and links</a></li>
+<li class="toctree-l2"><a class="reference internal" href="concepts/choice-log.html">The choice log</a></li>
+<li class="toctree-l2"><a class="reference internal" href="concepts/micro-fractional.html">Micro and fractional runs</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="skims.html">The skim store</a></li>
+<li class="toctree-l1"><a class="reference internal" href="two-zone.html">Two zone levels</a></li>
+<li class="toctree-l1"><a class="reference internal" href="why-faster.html">Why choicegraph is faster</a></li>
+<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Performance and parity</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Model reference</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="extensions/activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/coverage.html">Coverage of ActivitySim 1.6.0</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/location-models.html">Location models and accessibility</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/vehicles.html">Vehicles</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/school-escorting.html">School escorting</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/tours.html">Tour scheduling, cross-border and joint tours</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/stops-and-trips.html">Stops and trips</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/final-tables.html">Final tables</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/kinds.html">Kinds</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="api/run.html">Run and read a project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/model.html">Compute one model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/step.html">Write your own step</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/extend.html">Write an extension</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/skims.html">Skim store</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/engine.html">Engine</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Developer guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="develop/index.html">Developer guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/kernels.html">Kernels</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/workflow.html">Making a change</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/extensions.html">Writing an extension</a></li>
+</ul>
+
+</div>
+</div>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          <div class="view-this-page">
+  <a class="muted-link" href="https://github.com/asiripanich/choicegraph/blob/main/docs/performance.md?plain=true" title="View this page">
+    <svg><use href="#svg-eye"></use></svg>
+    <span class="visually-hidden">View this page</span>
+  </a>
+</div><div class="edit-this-page">
+  <a class="muted-link" href="https://github.com/asiripanich/choicegraph/edit/main/docs/performance.md" rel="edit" title="Edit this page">
+    <svg><use href="#svg-pencil"></use></svg>
+    <span class="visually-hidden">Edit this page</span>
+  </a>
+</div><div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section class="tex2jax_ignore mathjax_ignore" id="performance-and-parity">
+<h1>Performance and parity<a class="headerlink" href="#performance-and-parity" title="Link to this heading">¶</a></h1>
+<p>How choicegraph's <a class="reference internal" href="extensions/activitysim/index.html"><span class="std std-doc">MTC starter project</span></a> compares with
+ActivitySim 1.6.0: <a class="reference internal" href="#v0-1-0-benchmark">how long a run takes and how much memory it uses</a>,
+and <a class="reference internal" href="#parity-with-activitysim">whether the two simulate the same thing</a>.</p>
+<section id="v0-1-0-benchmark">
+<span id="the-v0-1-0-benchmark"></span><span id="the-v010-benchmark"></span><h2>The v0.1.0 benchmark<a class="headerlink" href="#v0-1-0-benchmark" title="Link to this heading">¶</a></h2>
+<p>choicegraph is 3 to 7 times faster than ActivitySim 1.6.0 with sharrow, and on the smaller tests its peak memory is a half to a fifth of ActivitySim's. On the whole MTC region it is about 18 times faster, and ActivitySim could not run the region in one go.</p>
+<p>The choicegraph figures were measured on 23 December 2026 at commit <code class="docutils literal notranslate"><span class="pre">bd2cfa4d</span></code>, on mains power with Low Power Mode off. The one exception is the whole region on 8 cores with shadow pricing off, measured on 24 December at commit <code class="docutils literal notranslate"><span class="pre">9c59d103</span></code> (main at <code class="docutils literal notranslate"><span class="pre">6bcaf9b2</span></code> plus the memory fix that became #579). The other rows have not been
+measured again with that fix. The ActivitySim figures are from 17 and 18 December 2026, and we did not run it again.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Test</p></th>
+<th class="head"><p>choicegraph</p></th>
+<th class="head"><p>ActivitySim</p></th>
+<th class="head"><p>choicegraph is</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>MTC, 100,000 households, 1 core</p></td>
+<td><p>65 s, 5.1 GB</p></td>
+<td><p>437 s, 13.6 GB</p></td>
+<td><p>6.7 times faster</p></td>
+</tr>
+<tr class="row-odd"><td><p>MTC, 100,000 households, 4 cores</p></td>
+<td><p>32 s, 7.1 GB</p></td>
+<td><p>222 s, 14.3 GB</p></td>
+<td><p>6.9 times faster</p></td>
+</tr>
+<tr class="row-even"><td><p>SANDAG ABM3, 50,000 households, 1 core</p></td>
+<td><p>122 s, 2.5 GB</p></td>
+<td><p>375 s, 11.8 GB</p></td>
+<td><p>3.1 times faster</p></td>
+</tr>
+<tr class="row-odd"><td><p>MTC whole region, 2.9 million households, 8 cores, no shadow pricing</p></td>
+<td><p>6.3 min, 23 to 24 GB</p></td>
+<td><p>2 hours (ten runs of a tenth), 18 to 19 GB each</p></td>
+<td><p>19 times faster, 9 times less CPU time</p></td>
+</tr>
+<tr class="row-even"><td><p>MTC whole region, 1 core, shadow pricing on</p></td>
+<td><p>31 min, 19.4 GB</p></td>
+<td><p>not run</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p>MTC whole region, 8 cores, shadow pricing on</p></td>
+<td><p>6.3 min, 25 GB</p></td>
+<td><p>160.6 min, <a class="reference external" href="https://activitysim.github.io/activitysim/v1.6.0/users-guide/example_performance.html">ActivitySim's published figure</a> (not run by us)</p></td>
+<td><p>about 25 times faster, not like for like</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The first whole-region row is the only one with ActivitySim beside it, so read it with the caveats in &quot;The whole region against ActivitySim&quot; below. Times are the middle of three runs. Memory is the peak of the whole run, including skim files. Every run had a 32 GB limit.</p>
+<a class="reference internal image-reference" href="_images/v010-time.svg"><img alt="Run time. MTC 100,000 households on 1 core: choicegraph 65 s, ActivitySim 437 s. On 4 cores: 32 s and 222 s. SANDAG 50,000 on 1 core: 122 s and 375 s." src="_images/v010-time.svg" style="width: 100%;" />
+</a>
+<a class="reference internal image-reference" href="_images/v010-memory.svg"><img alt="Peak memory. MTC 100,000 households on 1 core: choicegraph 4.9 GB, ActivitySim 13.6 GB. On 4 cores: 7.3 and 14.3 GB. SANDAG 50,000 on 1 core: 2.0 and 11.8 GB." src="_images/v010-memory.svg" style="width: 100%;" />
+</a>
+<a class="reference internal image-reference" href="_images/v010-region-vs.svg"><img alt="Whole MTC region on 8 cores. choicegraph 6.3 minutes with shadow pricing on, against ActivitySim's published 160.6 minutes (a pre-release of 1.3, a different machine). With shadow pricing off, choicegraph 6.3 minutes against ActivitySim 1.6 at 2 hours, run in ten slices." src="_images/v010-region-vs.svg" style="width: 100%;" />
+</a>
+<a class="reference internal image-reference" href="_images/v010-region.svg"><img alt="Whole MTC region in choicegraph with shadow pricing on. 1 core: 31 min, 19 GB peak. 8 cores: 6.3 min, 25 GB peak." src="_images/v010-region.svg" style="width: 100%;" />
+</a>
+<section id="memory-over-a-whole-region-run">
+<h3>Memory over a whole-region run<a class="headerlink" href="#memory-over-a-whole-region-run" title="Link to this heading">¶</a></h3>
+<p>On 8 cores choicegraph's processes peak at <strong>19.3 GB</strong>, and the whole container (which adds file cache, mostly the 3.2 GB of skims and the output files being written) at 25.9 GB, inside the 32 GB limit.</p>
+<a class="reference internal image-reference" href="_images/v010-memory-profile.svg"><img alt="Memory over time for the whole MTC region on 8 cores, shadow pricing on. choicegraph's processes rise to 19.3 GB, and the whole container reaches 25.9 GB, under the 32 GB limit. The run has shared steps, then 8 blocks at once, then combine." src="_images/v010-memory-profile.svg" style="width: 100%;" />
+</a>
+<p>Against 1 core, 8 cores is 4.9 times faster (6.3 min against 31) for 5.0 GB more peak (19.3 GB against 14.3 GB):</p>
+<a class="reference internal image-reference" href="_images/v010-memory-1v8.svg"><img alt="Memory of choicegraph's processes over time, whole region, shadow pricing on. 1 core peaks at 14.3 GB and ends at 31 minutes. 8 cores peaks at 19.3 GB and ends at 6 minutes." src="_images/v010-memory-1v8.svg" style="width: 100%;" />
+</a>
+<p>The charts show one run each (1 core: the first of two, 8 cores: the middle of three), sampled every second. With shadow pricing off (and #579, which holds less memory) the processes peaked at 14.4 to 14.9 GB and the container at 23.0 to 23.6 GB over three runs; the charts above are from the earlier shadow-pricing-on runs. Combine writes the trip matrices and the combined tables after the blocks and takes about 40 s.</p>
+<details>
+<summary>The whole region against ActivitySim</summary>
+<p>Both tools ran all 2,875,192 households on 8 cores with shadow pricing off (choicegraph on 24 December 2026 at commit <code class="docutils literal notranslate"><span class="pre">9c59d103</span></code>, with #579, ActivitySim on 18 December 2026).</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p></p></th>
+<th class="head"><p>choicegraph</p></th>
+<th class="head"><p>ActivitySim</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>How it ran</p></td>
+<td><p>all households in one run, in blocks</p></td>
+<td><p>10 runs of a tenth of the households, one after another</p></td>
+</tr>
+<tr class="row-odd"><td><p>Time</p></td>
+<td><p>6.3 min (376, 380, 382 s)</p></td>
+<td><p>2 hours (7,185 s, the ten added up)</p></td>
+</tr>
+<tr class="row-even"><td><p>CPU time</p></td>
+<td><p>48 min</p></td>
+<td><p>7.2 hours</p></td>
+</tr>
+<tr class="row-odd"><td><p>Own memory</p></td>
+<td><p>14.4 to 14.9 GB</p></td>
+<td><p>16.0 to 17.6 GB per run</p></td>
+</tr>
+<tr class="row-even"><td><p>Peak memory with files</p></td>
+<td><p>23.0 to 23.6 GB</p></td>
+<td><p>18.1 to 18.9 GB per run</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>choicegraph's peak with files is the higher of the two, and each ActivitySim figure is for a tenth of the households.</p>
+<ul class="simple">
+<li><p>choicegraph's figures are three runs (seeds 0, 1 and 2) of main with #579 on 24 December, which reads a chunk's link paths one at a time. Before it, on 23 December at <code class="docutils literal notranslate"><span class="pre">bd2cfa4d</span></code>, three runs took 357, 392 and 434 s and held 19.1 to 20.7 GB of their own memory (26.2 to 27.9 GB with files), 3 to 4 GB more than the 0.1.0 benchmark commit (<code class="docutils literal notranslate"><span class="pre">6069dc1</span></code>: 383 s, 16.0 GB). The rest of this page is still from <code class="docutils literal notranslate"><span class="pre">bd2cfa4d</span></code>.</p></li>
+<li><p>ActivitySim could not run the region in one process: at 20% of the households location choice already held 23.6 GB, because it joins all households before it splits them into chunks. The ten runs give the same values as one run (on 287,519 households run both ways, every value matched except the sample rate and 181 logsums that differ by less than 5e-7).</p></li>
+<li><p>ActivitySim used 8 threads in one process, not its multiprocessing, so this is not its best possible time.</p></li>
+<li><p>ActivitySim ran with the stop frequency fix (see below) and did not write trip matrices. choicegraph did.</p></li>
+<li><p>The whole-region rows with shadow pricing on (31 and 6.3 min) are a different test and are not comparable with these.</p></li>
+<li><p>The 160.6 minutes is ActivitySim's own published figure for the full MTC region (1,454 zones, 100% of households) on 8 cores with sharrow: a pre-release of ActivitySim 1.3, run in spring 2024 (the page is in the ActivitySim 1.6.0 documentation, and its figures have not been rerun for 1.6.0) on a Windows server with 24 cores and 500 GB of memory. Its table also gives 253.8 min on 4 cores, 141.4 on 12 and 144 on 20, and 318.9 on 8 cores with sharrow off. It is a different machine and an older version from our runs, so it is a rough guide only.</p></li>
+</ul>
+</details>
+<details>
+<summary>Every run, and the memory without skim files</summary>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Test</p></th>
+<th class="head"><p>Tool</p></th>
+<th class="head"><p>Run 1</p></th>
+<th class="head"><p>Run 2</p></th>
+<th class="head"><p>Run 3</p></th>
+<th class="head"><p>Peak memory</p></th>
+<th class="head"><p>Own memory, without files</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>MTC 100,000, 1 core</p></td>
+<td><p>choicegraph</p></td>
+<td><p>66 s</p></td>
+<td><p>65 s</p></td>
+<td><p>64 s</p></td>
+<td><p>5.1 GB</p></td>
+<td><p>1.0 to 1.2 GB</p></td>
+</tr>
+<tr class="row-odd"><td><p>MTC 100,000, 1 core</p></td>
+<td><p>ActivitySim</p></td>
+<td><p>434 s</p></td>
+<td><p>443 s</p></td>
+<td><p>437 s</p></td>
+<td><p>13.6 GB</p></td>
+<td><p>11.0 to 11.6 GB</p></td>
+</tr>
+<tr class="row-even"><td><p>MTC 100,000, 4 cores</p></td>
+<td><p>choicegraph</p></td>
+<td><p>33 s</p></td>
+<td><p>32 s</p></td>
+<td><p>32 s</p></td>
+<td><p>7.1 GB</p></td>
+<td><p>3.3 to 3.4 GB</p></td>
+</tr>
+<tr class="row-odd"><td><p>MTC 100,000, 4 cores</p></td>
+<td><p>ActivitySim</p></td>
+<td><p>225 s</p></td>
+<td><p>221 s</p></td>
+<td><p>222 s</p></td>
+<td><p>14.3 GB</p></td>
+<td><p>12.9 GB</p></td>
+</tr>
+<tr class="row-even"><td><p>SANDAG 50,000, 1 core</p></td>
+<td><p>choicegraph</p></td>
+<td><p>123 s</p></td>
+<td><p>122 s</p></td>
+<td><p>120 s</p></td>
+<td><p>2.5 GB</p></td>
+<td><p>1.2 to 1.3 GB</p></td>
+</tr>
+<tr class="row-odd"><td><p>SANDAG 50,000, 1 core</p></td>
+<td><p>ActivitySim</p></td>
+<td><p>379 s</p></td>
+<td><p>368 s</p></td>
+<td><p>375 s</p></td>
+<td><p>11.8 GB</p></td>
+<td><p>10.2 to 10.7 GB</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The whole region (all 2,875,192 households, shadow pricing on, so not comparable with the rows above, where it is off):</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Cores</p></th>
+<th class="head"><p>Run 1</p></th>
+<th class="head"><p>Run 2</p></th>
+<th class="head"><p>Run 3</p></th>
+<th class="head"><p>Own memory</p></th>
+<th class="head"><p>Peak memory with files</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>1</p></td>
+<td><p>31.0 min</p></td>
+<td><p>31.0 min</p></td>
+<td><p></p></td>
+<td><p>12.7 to 14.3 GB</p></td>
+<td><p>19.1 to 19.4 GB</p></td>
+</tr>
+<tr class="row-odd"><td><p>8</p></td>
+<td><p>6.4 min</p></td>
+<td><p>6.3 min</p></td>
+<td><p>6.3 min</p></td>
+<td><p>18.8 to 19.3 GB</p></td>
+<td><p>25.4 to 25.9 GB</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Every run made the same 174,156,672 choices. The &quot;own memory&quot; figures are measured slightly differently for the two tools, so compare the peak memory column.</p>
+</details>
+<details>
+<summary>How the two tools compare in what they simulate, and what was found</summary>
+<p>At 100,000 households the counts agree within 0.5%.</p>
+<ul class="simple">
+<li><p><strong>ActivitySim's stop frequency step has a bug</strong> that explains the 0.3 to 0.4% trip gap (choicegraph makes 949,399 trips against 953,082). It looks up a household's shopping and maintenance tour counts by person ID, so they are usually missing. The times above were measured with the bug in place. The benchmark fix is <a class="reference external" href="https://github.com/asiripanich/choicegraph/pull/430">PR 430</a> (issue 429).</p></li>
+<li><p><strong>Joint tour participants are 3.7% lower in choicegraph</strong> (15,819 against 16,427). The stop frequency bug cannot cause this, because stop frequency runs after the joint tour models. Those models give the same choices as ActivitySim's on the same draws, so the gap is chance.</p></li>
+<li><p><strong>SANDAG skipped 12 of 50,000 households (0.02%)</strong> in the choicegraph run. A trip with no parking zone in walking distance stopped the whole run; ActivitySim only drops that trip's parking choice. Fixed since by <a class="reference external" href="https://github.com/asiripanich/choicegraph/pull/427">PR 427</a>, so the SANDAG times above are from the run before the fix.</p></li>
+</ul>
+</details>
+<details>
+<summary>How it was measured</summary>
+<ul class="simple">
+<li><p>Apple M3 Pro with 36 GB. Everything ran in Docker with 8 cores and 31 GB, one run at a time, with nothing else running.</p></li>
+<li><p>choicegraph at commit <code class="docutils literal notranslate"><span class="pre">bd2cfa4d</span></code>, measured on 23 December 2026 on mains power with Low Power Mode off. ActivitySim 1.6.0 with sharrow 2.16.2, run through <a class="reference external" href="https://github.com/ActivitySim/abench">abench</a> with a small local change so both tools read and write data the same way. ActivitySim's chunking was off.</p></li>
+<li><p>Both tools got the same households, the same list of models and the same number of cores. ActivitySim ran on 17 and 18 December 2026, choicegraph on 23 December 2026.</p></li>
+<li><p>Compiling is done beforehand and is not in the times. Both tools started with the data files cleared from the cache.</p></li>
+</ul>
+</details>
+</section>
+</section>
+<section id="a-small-test-5-000-households-on-a-cloud-machine">
+<span id="a-small-test-5000-households-on-a-cloud-machine"></span><h2>A small test: 5,000 households on a cloud machine<a class="headerlink" href="#a-small-test-5-000-households-on-a-cloud-machine" title="Link to this heading">¶</a></h2>
+<p>An earlier, smaller test, from 15 December 2026 and on a different machine from the benchmark above. Every model for all 5,000 households of prototype_mtc, on one thread of an idle Linux
+cloud machine. choicegraph is the quickest of the three. It takes under a third of
+ActivitySim's time, and 0.39 of its time with sharrow. Its memory is close to
+ActivitySim's and below sharrow's.</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>one thread</p></th>
+<th class="head"><p>total time</p></th>
+<th class="head"><p>peak memory</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>choicegraph</p></td>
+<td><p>26.9 s</p></td>
+<td><p>0.82 GB</p></td>
+</tr>
+<tr class="row-odd"><td><p>ActivitySim</p></td>
+<td><p>92.4 s</p></td>
+<td><p>0.77 GB</p></td>
+</tr>
+<tr class="row-even"><td><p>ActivitySim with sharrow</p></td>
+<td><p>69.8 s</p></td>
+<td><p>1.08 GB</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>Each figure is the median of three runs, after one warm-up run, with choicegraph at
+commit <code class="docutils literal notranslate"><span class="pre">1e0a12d</span></code> (15 December 2026, before the memory and blocks work). The first run of a fresh checkout is slower, because Numba compiles
+the kernels once and caches them: 61.6 s and 1.21 GB in a run measured for this page.
+This is one small model on one machine, so treat it as a reading of this setup rather
+than of a full region.</p>
+<a class="reference internal image-reference" href="_images/total-time.svg"><img alt="Total run time. choicegraph 26.9 s, ActivitySim 92.4 s, ActivitySim with sharrow 69.8 s." src="_images/total-time.svg" style="width: 100%;" />
+</a>
+<a class="reference internal image-reference" href="_images/peak-memory.svg"><img alt="Peak resident memory. choicegraph 0.82 GB, ActivitySim 0.77 GB, ActivitySim with sharrow 1.08 GB." src="_images/peak-memory.svg" style="width: 100%;" />
+</a>
+<a class="reference internal image-reference" href="_images/memory-over-time.svg"><img alt="Resident memory over one run of each setup. choicegraph stays below 0.8 GB and finishes first. ActivitySim stays below 0.8 GB, and with sharrow near or below 1.1 GB." src="_images/memory-over-time.svg" style="width: 100%;" />
+</a>
+<section id="many-cores-workers">
+<span id="id1"></span><span id="many-cores---workers"></span><h3>Many cores: <code class="docutils literal notranslate"><span class="pre">--workers</span></code><a class="headerlink" href="#many-cores-workers" title="Link to this heading">¶</a></h3>
+<p>The options and how they fit together are on <a class="reference internal" href="workers-memory-chunks.html"><span class="std std-doc">Workers, memory and chunks</span></a>.</p>
+<p>Threads help only the compiled kernels (1.85x on 4 cores on the MTC region, 50,000 households). The rest of
+a run is NumPy, Polars and Python that runs one call at a time, so threads stop near 1.6x however many cores
+there are. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span> <span class="pre">--workers</span> <span class="pre">N</span></code> runs N blocks of households at the same time instead, so it is the
+same thing as the blocks below: <code class="docutils literal notranslate"><span class="pre">--workers</span></code> says how many run at once, <code class="docutils literal notranslate"><span class="pre">--blocks</span></code> says how many blocks there are,
+and <code class="docutils literal notranslate"><span class="pre">--memory</span></code> bounds the run. <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">auto</span></code> takes what the memory budget picks.</p>
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 366" role="img" aria-label="A run with four workers. In the shared phase four processes each hold a quarter of the households and add up zone counts every shadow price round. In the blocks phase each of four blocks loads its quarter and runs the steps left. Combine puts the blocks together into one saved run.">
+  <defs><marker id="cg-wkhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <text class="cg-code" x="424" y="22" text-anchor="middle">choicegraph run --workers 4</text>
+  <text class="cg-name" x="24" y="74" text-anchor="start">Shared</text>
+  <rect class="cg-cmd" x="120" y="40" width="140" height="56" rx="10"/>
+  <text class="cg-name" x="190.0" y="65" text-anchor="middle">process 0</text>
+  <text class="cg-sub" x="190.0" y="84" text-anchor="middle">25% of households</text>
+  <rect class="cg-cmd" x="276" y="40" width="140" height="56" rx="10"/>
+  <text class="cg-name" x="346.0" y="65" text-anchor="middle">process 1</text>
+  <text class="cg-sub" x="346.0" y="84" text-anchor="middle">25% of households</text>
+  <rect class="cg-cmd" x="432" y="40" width="140" height="56" rx="10"/>
+  <text class="cg-name" x="502.0" y="65" text-anchor="middle">process 2</text>
+  <text class="cg-sub" x="502.0" y="84" text-anchor="middle">25% of households</text>
+  <rect class="cg-cmd" x="588" y="40" width="140" height="56" rx="10"/>
+  <text class="cg-name" x="658.0" y="65" text-anchor="middle">process 3</text>
+  <text class="cg-sub" x="658.0" y="84" text-anchor="middle">25% of households</text>
+  <text class="cg-sub" x="120" y="114" text-anchor="start">each process holds a quarter of the households; together they add up zone counts every shadow price round</text>
+  <text class="cg-name" x="24" y="184" text-anchor="start">Blocks</text>
+  <rect class="cg-cmd" x="120" y="150" width="140" height="56" rx="10"/>
+  <text class="cg-name" x="190.0" y="175" text-anchor="middle">block 0</text>
+  <text class="cg-sub" x="190.0" y="194" text-anchor="middle">25% of households</text>
+  <rect class="cg-cmd" x="276" y="150" width="140" height="56" rx="10"/>
+  <text class="cg-name" x="346.0" y="175" text-anchor="middle">block 1</text>
+  <text class="cg-sub" x="346.0" y="194" text-anchor="middle">25% of households</text>
+  <rect class="cg-cmd" x="432" y="150" width="140" height="56" rx="10"/>
+  <text class="cg-name" x="502.0" y="175" text-anchor="middle">block 2</text>
+  <text class="cg-sub" x="502.0" y="194" text-anchor="middle">25% of households</text>
+  <rect class="cg-cmd" x="588" y="150" width="140" height="56" rx="10"/>
+  <text class="cg-name" x="658.0" y="175" text-anchor="middle">block 3</text>
+  <text class="cg-sub" x="658.0" y="194" text-anchor="middle">25% of households</text>
+  <text class="cg-sub" x="120" y="224" text-anchor="start">each block loads its quarter of the households and runs every step left on it</text>
+  <path class="cg-arrow" d="M424,122 L424,146" marker-end="url(#cg-wkhead)"/>
+  <path class="cg-arrow" d="M424,232 L424,256" marker-end="url(#cg-wkhead)"/>
+  <text class="cg-name" x="24" y="294" text-anchor="start">Combine</text>
+  <rect class="cg-box" x="120" y="260" width="608" height="56" rx="10"/>
+  <text class="cg-name" x="134" y="285" text-anchor="start">One process</text>
+  <text class="cg-sub" x="134" y="304" text-anchor="start">puts the blocks' files together, adds up trip matrices, runs the steps that run once</text>
+  <path class="cg-arrow" d="M424,318 L424,338" marker-end="url(#cg-wkhead)"/>
+  <text class="cg-sub" x="424" y="356" text-anchor="middle">one saved run, as from one process</text>
+</svg>
+</div>
+<p>A household goes to a block by a keyed draw, so the split is the same in every run, and every draw in a run
+depends only on the seed, the step and the chooser: <strong>the choices are the same whatever the number of blocks and
+how many run at once</strong> (on 50,000 MTC households, 0 of 3,026,371 choices differ between one piece and 4 workers).
+The memory-mapped skim store is shared through the page cache, so each block costs about 0.5 GB beyond its own
+households. The blocks share the cores for their threads. With <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">N</span></code> the run goes in blocks even when one piece
+would fit, because you asked for the cores; the number of blocks is the smallest one that is at least N and keeps the
+run inside the memory budget, and if N blocks at once do not fit the budget, fewer run at once and the run says so.</p>
+<p>Where households meet inside a step, the step runs in the shared phase. With <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">N</span></code>, the shared phase runs on N
+processes, as ActivitySim's multiprocessing does: each process holds the keyed share of the households that a block
+would, chooses for them, and every shadow price round adds up the zone counts of all N (a few small arrays), so each
+process works out the same prices, and the choices are those of one process (as are the saved shadow prices, but for
+rounding). Each process
+saves its share, and a block loads from the save of the one process that holds its households, so the number of blocks
+is a multiple of N (the run rounds it up when the memory budget picks it; with <code class="docutils literal notranslate"><span class="pre">--blocks</span></code> you give, the shared phase
+uses the most processes up to N that divide your blocks). In a <a class="reference internal" href="models/loops.html"><span class="std std-doc">demand and supply loop</span></a> the shared
+phase of every pass runs on the N processes the same way, and each pass reads the shadow prices that the pass before
+saved (every process saved the same ones). The shared phase runs in one process, and the plan says why, when it has a
+step where households meet that processes cannot add up yet (<code class="docutils literal notranslate"><span class="pre">shadow_pricing:</span></code> on a choice among entities, <code class="docutils literal notranslate"><span class="pre">with:</span> <span class="pre">pnr</span></code>), or a python step that
+writes skims or reads household tables and writes whole ones.
+A project whose every step has households meet cannot be split, so <code class="docutils literal notranslate"><span class="pre">--workers</span></code> runs it in one piece and says so. A step that changes nothing in the
+world, such as the trip matrices file, runs once in the combine phase. In a <a class="reference internal" href="models/loops.html"><span class="std std-doc">demand and supply loop</span></a> each pass
+runs the three phases again (see below). <code class="docutils literal notranslate"><span class="pre">--workers</span></code> is not for checkpoints (<code class="docutils literal notranslate"><span class="pre">--until</span></code>, <code class="docutils literal notranslate"><span class="pre">--checkpoint</span></code>, <code class="docutils literal notranslate"><span class="pre">--from</span></code>).</p>
+</section>
+<section id="less-memory-say-how-much-you-have">
+<span id="id2"></span><h3>Less memory: say how much you have<a class="headerlink" href="#less-memory-say-how-much-you-have" title="Link to this heading">¶</a></h3>
+<p>A run's peak memory grows with the number of households, because every step holds its tables. Tell choicegraph how
+much memory the run may use and it works out how to stay under it:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># local.yaml</span>
+<span class="nt">memory</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">16</span><span class="w">          </span><span class="c1"># GB of the run's own memory (16, 16GB, or a percent of the machine's: 80%); the skims, which every process shares, are not counted</span>
+</pre></div>
+</div>
+<p>or <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span> <span class="pre">PROJECT</span> <span class="pre">--memory</span> <span class="pre">16</span></code> (also <code class="docutils literal notranslate"><span class="pre">16GB</span></code> or <code class="docutils literal notranslate"><span class="pre">80%</span></code>). With neither, the run is given the memory available when it starts (as the OS reports it) less a margin of 10% of the machine's memory; the run prints the figure and how it was worked out. If the whole
+run fits in one process it runs in one piece, as always. If it does not, the households are divided into blocks and
+only a few blocks are alive at a time, so the peak is set by the size of a block and not by the size of the region.
+A run has three phases: <strong>shared</strong>, <strong>blocks</strong> and <strong>combine</strong>.</p>
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 440" role="img" aria-label="How a run is split. Phase 1, shared: one process with every household runs the steps where households meet. Phase 2, blocks: households are split into B blocks, each a process, and N run at a time. Phase 3, combine: the blocks' files are merged and trip matrices added up. Inside a block, each step works through its choosers one chunk at a time, each chunk kept within chunk_mb. A run that fits the memory budget is one block, one process.">
+  <defs><marker id="cg-wmchead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <rect class="cg-box" x="24" y="40" width="168" height="136" rx="10"/>
+  <text class="cg-name" x="38" y="66" text-anchor="start">1  Shared</text>
+  <text class="cg-sub" x="38" y="88" text-anchor="start">one process,</text>
+  <text class="cg-sub" x="38" y="104" text-anchor="start">every household</text>
+  <text class="cg-sub" x="38" y="128" text-anchor="start">steps where households</text>
+  <text class="cg-sub" x="38" y="144" text-anchor="start">meet: shadow prices,</text>
+  <text class="cg-sub" x="38" y="160" text-anchor="start">capacity, match</text>
+  <path class="cg-arrow" d="M194,108 L214,108" marker-end="url(#cg-wmchead)"/>
+  <rect class="cg-zone" x="216" y="24" width="330" height="216" rx="14"/>
+  <text class="cg-name" x="232" y="50" text-anchor="start">2  Blocks</text>
+  <text class="cg-sub" x="530" y="50" text-anchor="end">each block is a process</text>
+  <rect class="cg-cmd" x="226" y="98" width="56" height="64" rx="8"/>
+  <text class="cg-sub cg-strong" x="254.0" y="126" text-anchor="middle">block 0</text>
+  <text class="cg-sub" x="254.0" y="144" text-anchor="middle">runs</text>
+  <rect class="cg-cmd" x="290" y="98" width="56" height="64" rx="8"/>
+  <text class="cg-sub cg-strong" x="318.0" y="126" text-anchor="middle">block 1</text>
+  <text class="cg-sub" x="318.0" y="144" text-anchor="middle">runs</text>
+  <rect class="cg-cmd" x="354" y="98" width="56" height="64" rx="8"/>
+  <text class="cg-sub cg-strong" x="382.0" y="126" text-anchor="middle">block 2</text>
+  <text class="cg-sub" x="382.0" y="144" text-anchor="middle">runs</text>
+  <rect class="cg-wait" x="418" y="98" width="56" height="64" rx="8"/>
+  <text class="cg-sub cg-strong" x="446.0" y="126" text-anchor="middle">block 3</text>
+  <text class="cg-sub" x="446.0" y="144" text-anchor="middle">waits</text>
+  <rect class="cg-wait" x="482" y="98" width="56" height="64" rx="8"/>
+  <text class="cg-sub cg-strong" x="510.0" y="126" text-anchor="middle">block 4</text>
+  <text class="cg-sub" x="510.0" y="144" text-anchor="middle">waits</text>
+  <path class="cg-bracket" d="M226,88 L226,80 L410,80 L410,88"/>
+  <text class="cg-sub" x="318.0" y="74" text-anchor="middle">N at a time: --workers</text>
+  <text class="cg-sub" x="232" y="228" text-anchor="start">B blocks in all: --memory picks B</text>
+  <path class="cg-arrow" d="M548,108 L566,108" marker-end="url(#cg-wmchead)"/>
+  <rect class="cg-box" x="568" y="40" width="168" height="136" rx="10"/>
+  <text class="cg-name" x="582" y="66" text-anchor="start">3  Combine</text>
+  <text class="cg-sub" x="582" y="88" text-anchor="start">one process</text>
+  <text class="cg-sub" x="582" y="112" text-anchor="start">merge the blocks' files,</text>
+  <text class="cg-sub" x="582" y="128" text-anchor="start">add up trip matrices,</text>
+  <text class="cg-sub" x="582" y="144" text-anchor="start">run steps that run once,</text>
+  <text class="cg-sub" x="582" y="160" text-anchor="start">such as road assignment</text>
+  <path class="cg-zoomline" d="M226,162 L24,272"/>
+  <path class="cg-zoomline" d="M282,162 L736,272"/>
+  <rect class="cg-zone" x="24" y="272" width="712" height="150" rx="14"/>
+  <text class="cg-name" x="40" y="298" text-anchor="start">Inside a block: each step works through its choosers a chunk at a time</text>
+  <rect class="cg-done" x="40" y="330" width="80" height="46" rx="6"/>
+  <text class="cg-sub" x="80.0" y="358" text-anchor="middle">done</text>
+  <rect class="cg-done" x="124" y="330" width="80" height="46" rx="6"/>
+  <text class="cg-sub" x="164.0" y="358" text-anchor="middle">done</text>
+  <rect class="cg-done" x="208" y="330" width="80" height="46" rx="6"/>
+  <text class="cg-sub" x="248.0" y="358" text-anchor="middle">done</text>
+  <rect class="cg-cmd" x="292" y="330" width="80" height="46" rx="6"/>
+  <text class="cg-sub" x="332.0" y="358" text-anchor="middle">now</text>
+  <rect class="cg-box" x="376" y="330" width="80" height="46" rx="6"/>
+  <text class="cg-sub" x="416.0" y="358" text-anchor="middle">next</text>
+  <rect class="cg-box" x="460" y="330" width="80" height="46" rx="6"/>
+  <text class="cg-sub" x="500.0" y="358" text-anchor="middle">next</text>
+  <rect class="cg-box" x="544" y="330" width="80" height="46" rx="6"/>
+  <text class="cg-sub" x="584.0" y="358" text-anchor="middle">next</text>
+  <rect class="cg-box" x="628" y="330" width="80" height="46" rx="6"/>
+  <text class="cg-sub" x="668.0" y="358" text-anchor="middle">next</text>
+  <path class="cg-bracket" d="M292,384 L292,390 L372,390 L372,384"/>
+  <text class="cg-sub" x="332.0" y="406" text-anchor="middle">one chunk: its arrays stay within chunk_mb (256 MB)</text>
+  <text class="cg-sub" x="40" y="316" text-anchor="start">the choosers of one step, such as every tour for tour mode choice</text>
+</svg>
+</div>
+<p>The picker prefers one piece when its estimate fits. When it does not, it runs as many blocks at once as the cores
+(up to 8) and 85% of the budget allow, with at least 100,000 households in each block (each block pays a fixed cost
+to load its share and start its kernels); with no such pick it runs one block at a time, in the fewest blocks that
+fit. It counts all three phases, not only the blocks. Measured on the MTC region's 2,875,192 households with shadow
+pricing on, in an earlier measurement before the v0.1.0 benchmark (the MTC starter, no summaries, an 11-core Mac, memory summed over every live process; the v0.1.0 whole-region runs are in the table at the top):</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>how it ran</p></th>
+<th class="head"><p>peak memory</p></th>
+<th class="head"><p>the shared, blocks and combine phases</p></th>
+<th class="head"><p>time</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>one piece</p></td>
+<td><p>15.6 GB</p></td>
+<td><p></p></td>
+<td><p>1,212 s</p></td>
+</tr>
+<tr class="row-odd"><td><p>2 blocks, one at a time</p></td>
+<td><p>9.1 GB</p></td>
+<td><p>6.2, 9.1, 3.1 GB</p></td>
+<td><p>1,217 s</p></td>
+</tr>
+<tr class="row-even"><td><p>16 blocks, 4 at once</p></td>
+<td><p>8.9 GB</p></td>
+<td><p>5.7, 8.9, 2.9 GB</p></td>
+<td><p>602 s</p></td>
+</tr>
+<tr class="row-odd"><td><p>16 blocks, 4 at once, <code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">4</span></code> (shared phase on 4 processes)</p></td>
+<td><p>10.0 GB</p></td>
+<td><p>9.2 GB for the shared phase</p></td>
+<td><p>577 s</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--memory</span> <span class="pre">16</span></code>: it picked 24 blocks, 7 at once</p></td>
+<td><p>11.7 GB</p></td>
+<td><p>4.1, 11.7, 3.0 GB</p></td>
+<td><p>not comparable (on battery)</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The choices, tables and shadow prices were the same as in one piece in every row.</p>
+<p>Below about 6 GB more blocks cannot help: the shared phase holds every household while location choice with shadow prices
+runs on one process, and the run prints that the shared phase alone is over the budget instead of refusing to start. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span> <span class="pre">--blocks</span></code> prints the pick without running anything, and after a run in blocks <code class="docutils literal notranslate"><span class="pre">run</span></code> prints each phase's real peak
+beside its estimate, which phase set the peak, and the memory a household took in the busiest block, so that a
+budget can be set with the real figure.</p>
+<p>The estimates are lines through measured runs of the MTC region (<code class="docutils literal notranslate"><span class="pre">FIGURES</span></code> in <code class="docutils literal notranslate"><span class="pre">core/budget.py</span></code>: a block costs 0.45 GB
+and 12 KB a household until its steps fill their chunks, then 1.7 GB and 5 KB a household). They are meant to be a
+little high, and a project whose steps are bigger or smaller than MTC's will see the real figures differ.</p>
+<p><code class="docutils literal notranslate"><span class="pre">--workers</span> <span class="pre">N</span></code> sets how many blocks run at once and <code class="docutils literal notranslate"><span class="pre">--blocks</span> <span class="pre">B</span></code> sets how many there are, whatever the budget picks:
+<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span> <span class="pre">--blocks</span> <span class="pre">4</span> <span class="pre">--workers</span> <span class="pre">2</span></code> runs in four blocks, two at a time. <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span> <span class="pre">--blocks</span> <span class="pre">4</span></code> prints the plan first: which steps run together,
+which in blocks and which once. A step where households meet (shadow pricing, <code class="docutils literal notranslate"><span class="pre">with:</span> <span class="pre">pnr</span></code>) ends the shared phase; if the shared phase makes tour or trip rows, the plan says that blocks will not bound the peak and which
+step does it, and the picker keeps the run in one piece.</p>
+<p>The choices are the same as in one process whatever B and K (on 50,000 MTC households, with shadow pricing on and
+off, the saved tables hash the same for B = 1, 4 and 7 and K = 1 and 2). Blocks pay off when the households, not the
+zones, set the peak: at 100,000 households two blocks at once are no better than one piece. Each block adds up its
+share of the summaries, and the combine phase puts the shares together. A python summary that reads a household table
+keeps the columns it reads whole in the combine phase: have it take other summaries instead (<code class="docutils literal notranslate"><span class="pre">summaries:</span> <span class="pre">[trips_by_zone]</span></code>,
+<a class="reference internal" href="models/summaries.html"><span class="std std-doc">Summaries</span></a>), or name the columns it needs (<code class="docutils literal notranslate"><span class="pre">reads:</span> <span class="pre">[trips.auto_distance]</span></code>) so that the combine
+phase loads only those. Blocks do not go with <code class="docutils literal notranslate"><span class="pre">--from</span></code>, <code class="docutils literal notranslate"><span class="pre">--until</span></code> or <code class="docutils literal notranslate"><span class="pre">--checkpoint</span></code>.</p>
+<p>The households are counted before the run from the file <code class="docutils literal notranslate"><span class="pre">inputs:</span></code> names for <code class="docutils literal notranslate"><span class="pre">households</span></code> and <code class="docutils literal notranslate"><span class="pre">sample:</span></code>. A project
+whose households come from a python adapter or a <code class="docutils literal notranslate"><span class="pre">data:</span></code> function cannot be counted, so a budget picks nothing for
+it: give <code class="docutils literal notranslate"><span class="pre">--blocks</span></code>.</p>
+</section>
+<section id="a-demand-and-supply-loop-in-blocks">
+<h3>A demand and supply loop in blocks<a class="headerlink" href="#a-demand-and-supply-loop-in-blocks" title="Link to this heading">¶</a></h3>
+<p>A <a class="reference internal" href="models/loops.html"><span class="std std-doc">loop</span></a> runs in blocks pass by pass. Each pass repeats the shared and blocks phases, and only what the next pass needs
+is carried from one to the next:</p>
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 200" role="img" aria-label="A loop in blocks. Steps before the loop run once, together. Each pass runs the shared phase, then blocks K at a time, then the steps that run once, such as road assignment, and the next pass starts again from the same tables. After the last pass the blocks phase runs the steps after the loop, then combine makes one saved run.">
+  <defs><marker id="cg-lphead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <rect class="cg-box" x="24" y="40" width="150" height="92" rx="10"/>
+  <text class="cg-name" x="38" y="65" text-anchor="start">Before the loop</text>
+  <text class="cg-sub" x="38" y="84" text-anchor="start">steps before the loop,</text>
+  <text class="cg-sub" x="38" y="100" text-anchor="start">together, once</text>
+  <rect class="cg-zone" x="196" y="24" width="368" height="168" rx="14"/>
+  <text class="cg-name" x="212" y="46" text-anchor="start">Each pass of the loop</text>
+  <rect class="cg-cmd" x="212" y="62" width="104" height="64" rx="10"/>
+  <text class="cg-name" x="264.0" y="87" text-anchor="middle">Shared</text>
+  <text class="cg-sub" x="264.0" y="106" text-anchor="middle">together</text>
+  <rect class="cg-cmd" x="336" y="62" width="104" height="64" rx="10"/>
+  <text class="cg-name" x="388.0" y="87" text-anchor="middle">Blocks</text>
+  <text class="cg-sub" x="388.0" y="106" text-anchor="middle">K at a time</text>
+  <rect class="cg-box" x="460" y="62" width="92" height="64" rx="10"/>
+  <text class="cg-name" x="506.0" y="87" text-anchor="middle">Once-steps</text>
+  <text class="cg-sub" x="506.0" y="106" text-anchor="middle">assign roads</text>
+  <path class="cg-arrow" d="M318,94 L334,94" marker-end="url(#cg-lphead)"/>
+  <path class="cg-arrow" d="M442,94 L458,94" marker-end="url(#cg-lphead)"/>
+  <path class="cg-arrow" d="M506,128 C506,170 264,170 264,130" marker-end="url(#cg-lphead)"/>
+  <text class="cg-sub" x="385" y="182" text-anchor="middle">pass 2, 3 ... from the same tables as before the loop</text>
+  <rect class="cg-box" x="586" y="40" width="150" height="92" rx="10"/>
+  <text class="cg-name" x="600" y="65" text-anchor="start">After the last pass</text>
+  <text class="cg-sub" x="600" y="84" text-anchor="start">blocks for the steps</text>
+  <text class="cg-sub" x="600" y="100" text-anchor="start">after the loop, then</text>
+  <text class="cg-sub" x="600" y="116" text-anchor="start">combine</text>
+  <path class="cg-arrow" d="M176,86 L194,86" marker-end="url(#cg-lphead)"/>
+  <path class="cg-arrow" d="M566,86 L584,86" marker-end="url(#cg-lphead)"/>
+  <text class="cg-sub" x="661" y="152" text-anchor="middle">one saved run</text>
+</svg>
+</div>
+<p>The steps before the loop run once. In a pass, the shared phase runs the loop's steps up to the last step where households
+meet, the blocks run the household steps (each loads its share of the shared phase's save and leaves, so a pass needs the memory
+of a block, never of the region), and one more process adds up the trip matrices of the blocks, averages them with the
+earlier passes and runs the steps that run once a pass (the road assignment). It holds no household table. The run
+decides in the main process whether to go round again, and the blocks' saves of the last pass are put together once: the steps
+that come after the loop run in blocks from the last pass's save, so they see the roads of the last pass.</p>
+<p>What passes between the passes is only the skim versions, the averaged matrices, the shared phase's shadow prices and the
+households skipped so far. Every pass starts from the tables as they were before the loop, and the draws belong to the
+step and the household, so each pass's <code class="docutils literal notranslate"><span class="pre">demand_change</span></code> and the final tables are what one process makes (the sums of
+trips differ in the last digit, the order in which blocks are added). The saved blocks of a pass are replaced by those of
+the next, so a run keeps the blocks of one pass on disk at a time. A step that asks in a block for a result that only
+the shared phase holds (<code class="docutils literal notranslate"><span class="pre">iteration_before</span></code>) is refused, and so is a loop whose household steps come after a step that runs
+once a pass, or a project with two loops that both run after the shared phase. <code class="docutils literal notranslate"><span class="pre">lint</span> <span class="pre">--blocks</span></code> says which.</p>
+</section>
+<section id="time-by-stage">
+<h3>Time by stage<a class="headerlink" href="#time-by-stage" title="Link to this heading">¶</a></h3>
+<a class="reference internal image-reference" href="_images/time-by-stage.svg"><img alt="Seconds in each model stage. choicegraph is quicker than both ActivitySim setups at every stage except start-up, where both are quicker." src="_images/time-by-stage.svg" style="width: 100%;" />
+</a>
+<p>The two engines split the work into different steps, so the stages group them.
+choicegraph takes about 8 s to start, against 2 to 3 s for ActivitySim.</p>
+</section>
+<section id="sharrow-s-first-run">
+<span id="sharrows-first-run"></span><h3>Sharrow's first run<a class="headerlink" href="#sharrow-s-first-run" title="Link to this heading">¶</a></h3>
+<p>The sharrow figures are for runs with its code already compiled. Compiling took about
+32 minutes over two runs. The first ran out of memory at 14.3 GB after 21 minutes. The
+second finished in 11 minutes and peaked at 6.7 GB.</p>
+</section>
+<section id="memory-on-macos">
+<h3>Memory on macOS<a class="headerlink" href="#memory-on-macos" title="Link to this heading">¶</a></h3>
+<p>On a Mac, the footprint that Activity Monitor shows includes large freed blocks that
+macOS keeps cached for reuse. In a run of the earlier commit <code class="docutils literal notranslate"><span class="pre">319700d</span></code> on an Apple M3 Pro
+it peaked at 0.76 GB, and at 0.38 GB with that cache off:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nv">MallocLargeCache</span><span class="o">=</span><span class="m">0</span><span class="w"> </span>choicegraph<span class="w"> </span>run<span class="w"> </span>PROJECT
+</pre></div>
+</div>
+</section>
+<section id="memory-that-polars-has-freed-but-not-returned">
+<h3>Memory that Polars has freed but not returned<a class="headerlink" href="#memory-that-polars-has-freed-but-not-returned" title="Link to this heading">¶</a></h3>
+<p>On Linux too, and on macOS as far as the wheel shows, the step table's memory counts memory
+that Polars' allocator (jemalloc) has freed but not yet given back to the system. At 50,000
+households about a third of the table's figure between steps is this slack, so the table
+overstates what a run holds. <code class="docutils literal notranslate"><span class="pre">benchmarks/memory/</span></code> reports what is really held, table by
+table. The slack does not raise the run's peak.</p>
+<p>Setting the variable before Python starts makes jemalloc return it at once:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nv">_RJEM_MALLOC_CONF</span><span class="o">=</span>dirty_decay_ms:0,muzzy_decay_ms:0<span class="w"> </span>choicegraph<span class="w"> </span>run<span class="w"> </span>PROJECT
+</pre></div>
+</div>
+<p>At 50,000 households this took memory at <code class="docutils literal notranslate"><span class="pre">trip_modes</span></code> from 1.25 to 0.86 GB, for about 7%
+more run time, and it did not lower the peak. It is worth it only when several scenarios
+share a machine that is short of memory. choicegraph does not set it. The effect on macOS
+has not been measured.</p>
+</section>
+<section id="how-it-was-measured">
+<h3>How it was measured<a class="headerlink" href="#how-it-was-measured" title="Link to this heading">¶</a></h3>
+<ul class="simple">
+<li><p><strong>Machine:</strong> Intel Xeon (model 173) at 2.3 GHz, 4 vCPU, 15.6 GB RAM, no swap,
+Linux, with nothing else running.</p></li>
+<li><p><strong>Versions:</strong> Python 3.13 and numba 0.68.1 for both; ActivitySim 1.6.0 with sharrow
+2.16.2 and openmatrix 0.3.5. openmatrix 0.4.0 breaks sharrow, and ActivitySim 1.6.0
+needs <code class="docutils literal notranslate"><span class="pre">numpy.NaN</span></code> put back under numpy 2.</p></li>
+<li><p><strong>Models:</strong> ActivitySim ran prototype_mtc's specs plus the models the starter project
+takes from prototype_mtc_extended, written by
+<code class="docutils literal notranslate"><span class="pre">benchmarks/activitysim/scripts/mtc_reference_configs.py</span></code>. Neither engine ran
+disaggregate accessibility, since no model reads it.</p></li>
+<li><p><strong>Settings:</strong> one process, one thread, shadow pricing on. choicegraph ran with its
+default settings, which give each step a 256 MB memory budget, and ActivitySim with
+chunking off. The three setups took turns, one run at a time.</p></li>
+<li><p><strong>Timing:</strong> the whole process, from launch to exit. Memory is resident memory (RSS).</p></li>
+<li><p><strong>Outputs:</strong> choicegraph logs every choice (reasons only when a run asks for them) and saves the world.
+ActivitySim saves checkpoints and writes CSV tables. With 25 zones
+the <a class="reference internal" href="skims.html"><span class="std std-doc">skims</span></a> are tiny, so a real region would change both time and memory.
+The outputs of the timed runs were not compared; parity is checked separately.</p></li>
+</ul>
+<p>The figures, with ranges, stage times and memory samples, are in
+<a class="reference external" href="https://github.com/asiripanich/choicegraph/blob/main/benchmarks/activitysim/results/mtc_time_memory.json"><code class="docutils literal notranslate"><span class="pre">mtc_time_memory.json</span></code></a>.</p>
+</section>
+</section>
+<section id="parity-with-activitysim">
+<h2>Parity with ActivitySim<a class="headerlink" href="#parity-with-activitysim" title="Link to this heading">¶</a></h2>
+<p>choicegraph is built to make the same choices as ActivitySim 1.6.0 from the same specs, so a
+faster run is only worth having if the results agree. Three checks, from the closest to the
+widest:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Check</p></th>
+<th class="head"><p>Result</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><strong>Same random draws</strong>, 10,000 households, every step</p></td>
+<td><p>20 of 24 steps give exactly ActivitySim's choices. The other 4 differ in a few choices (7 to 55): three because of ActivitySim, one not explained yet (55 of 95,634 trips). The check also found two small choicegraph bugs, now fixed</p></td>
+</tr>
+<tr class="row-odd"><td><p><strong>Whole region</strong>, 2.9 million households, 10 choicegraph runs against 1 ActivitySim run</p></td>
+<td><p>About 3,780 figures compared. Four causes explain every gap; with them removed, the gaps are no bigger than chance</p></td>
+</tr>
+<tr class="row-even"><td><p><strong>40 seeds a side</strong>, 5,000 households</p></td>
+<td><p>336 of 377 summaries within two standard errors; the gaps beyond that are small</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<section id="same-random-draws-every-step">
+<h3>Same random draws, every step<a class="headerlink" href="#same-random-draws-every-step" title="Link to this heading">¶</a></h3>
+<p>Chance hides small differences, so this check removes it. ActivitySim ran 10,000 households of
+the MTC region with seed 0 and saved its tables after every step. For each step choicegraph
+loaded ActivitySim's tables from just before it, used ActivitySim's own random draw for every
+chooser, and compared each choice. If the specs and the code agree, every choice is the same.
+They are the same in 20 of the 24 steps, including all the location,
+scheduling, tour mode and trip mode choices (logsums within 1e-6).</p>
+<p>The check found two real bugs in choicegraph's MTC starter, fixed in
+<a class="reference external" href="https://github.com/asiripanich/choicegraph/pull/437">PR 437</a>: school location computed its
+logsum for the wrong period (3% of school choices moved), and the logsum for at-work
+subtours left drive-to-transit available (19 of 2,954 choices moved). Four steps still differ. Three do so
+because of ActivitySim, and stop frequency is not explained yet:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Step</p></th>
+<th class="head"><p>Choices that differ</p></th>
+<th class="head"><p>Why</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Trip mode, trips in school escort bundles</p></td>
+<td><p>14 of 12,024</p></td>
+<td><p>ActivitySim gives the driver the last child's mode (the second cause below), and labels 14 university trips &quot;school&quot;</p></td>
+</tr>
+<tr class="row-odd"><td><p>School escorting</p></td>
+<td><p>9 of 30,673</p></td>
+<td><p>ActivitySim tests that a work zone is above 0 after zone numbers start at 0, so a worker in the first zone looks like they have no work location</p></td>
+</tr>
+<tr class="row-even"><td><p>Non-mandatory tour frequency</p></td>
+<td><p>7 persons of 58,628</p></td>
+<td><p>ActivitySim keeps a person's old time windows when escorting moved their tour</p></td>
+</tr>
+<tr class="row-odd"><td><p>Stop frequency</p></td>
+<td><p>55 of 95,634 trips (origin only)</p></td>
+<td><p>Inbound escort trips, not chased further</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<section id="the-whole-region">
+<h3>The whole region<a class="headerlink" href="#the-whole-region" title="Link to this heading">¶</a></h3>
+<p>All 2,875,192 households, shadow pricing off, 10 choicegraph runs (different seeds) against
+one ActivitySim run, on about 3,780 figures: shares, means and counts per model. With one
+ActivitySim run, a very small real gap could still hide in the noise.</p>
+<p>Four causes explain every gap that is bigger than chance. Three are ActivitySim's, one is
+shared:</p>
+<ol class="arabic simple">
+<li><p><strong>A school pick-up of two or more children goes to the wrong school first, in both tools.</strong>
+28,253 tours in the full run. ActivitySim never visits the first school; choicegraph's trip chain jumped from one
+school to the other. choicegraph's side is fixed in <a class="reference external" href="https://github.com/asiripanich/choicegraph/pull/438">PR 438</a>:
+on the full region, broken trip chains went from 28,253 to 0, in 393 s instead of 388 s and with the same 15.5 GB
+of own memory. The comparison above was made before the fix and has not been repeated.</p></li>
+<li><p><strong>ActivitySim copies escort trip modes the wrong way.</strong> The driver takes the last child's mode
+and the children keep their own. Walk is 11.79% of trips in ActivitySim and 11.05% in
+choicegraph. Leave out escorted trips and no mode share differs by more than 0.024 points.</p></li>
+<li><p><strong>ActivitySim leaves tour durations out of date after school escorting</strong> (255,638 tours), and its
+stop frequency step reads them.</p></li>
+<li><p><strong>ActivitySim labels some university students' escort trips &quot;school&quot;.</strong> Count the two
+purposes together and no stop purpose differs.</p></li>
+</ol>
+<a class="reference internal image-reference" href="_images/v010-gaps.svg"><img alt="Figures differing from ActivitySim by more than 3, 4, 5 and 8 standard errors. Expected by chance 56, 12, 3 and 0. As run 99, 50, 36 and 21. With the four causes removed 57, 13, 3 and 0." src="_images/v010-gaps.svg" style="width: 100%;" />
+</a>
+<p>Where chance alone would give 56 figures over 3 standard errors, the run has 99 and, with the four
+causes removed, 57. Over 5 it is 36 against 3 expected, then 3. Over 8 it is 21, then none.</p>
+<details>
+<summary>One figure per model, ActivitySim against choicegraph</summary>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Model</p></th>
+<th class="head"><p>Figure</p></th>
+<th class="head"><p>ActivitySim</p></th>
+<th class="head"><p>choicegraph</p></th>
+<th class="head"><p>Widest gap among its figures</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Work and school location</p></td>
+<td><p>Mean miles to work</p></td>
+<td><p>11.49</p></td>
+<td><p>11.50</p></td>
+<td><p>0.2%</p></td>
+</tr>
+<tr class="row-odd"><td><p>Car ownership</p></td>
+<td><p>Households with no car</p></td>
+<td><p>9.68%</p></td>
+<td><p>9.70%</p></td>
+<td><p>0.02 points</p></td>
+</tr>
+<tr class="row-even"><td><p>Vehicle type</p></td>
+<td><p>Vehicles per household</p></td>
+<td><p>1.743</p></td>
+<td><p>1.742</p></td>
+<td><p>0.02 points</p></td>
+</tr>
+<tr class="row-odd"><td><p>Daily activity pattern</p></td>
+<td><p>Full-time workers going to work</p></td>
+<td><p>82.7%</p></td>
+<td><p>82.7%</p></td>
+<td><p>0.20 points</p></td>
+</tr>
+<tr class="row-even"><td><p>Work and school timing</p></td>
+<td><p>Mean work tour start hour</p></td>
+<td><p>7.97</p></td>
+<td><p>7.97</p></td>
+<td><p>0.1%</p></td>
+</tr>
+<tr class="row-odd"><td><p>School escorting</p></td>
+<td><p>Households escorting in the morning</p></td>
+<td><p>18.65%</p></td>
+<td><p>18.68%</p></td>
+<td><p>0.03 points</p></td>
+</tr>
+<tr class="row-even"><td><p>Joint tours</p></td>
+<td><p>Participants per household</p></td>
+<td><p>0.160</p></td>
+<td><p>0.159</p></td>
+<td><p>0.9%</p></td>
+</tr>
+<tr class="row-odd"><td><p>Other tours</p></td>
+<td><p>Shopping tours per household</p></td>
+<td><p>0.401</p></td>
+<td><p>0.401</p></td>
+<td><p>0.2%</p></td>
+</tr>
+<tr class="row-even"><td><p>Tour mode</p></td>
+<td><p>Work and school tours by walking</p></td>
+<td><p>4.63%</p></td>
+<td><p>4.61%</p></td>
+<td><p>0.06 points</p></td>
+</tr>
+<tr class="row-odd"><td><p>Stops</p></td>
+<td><p>Work and school tours with no stop</p></td>
+<td><p>62.3%</p></td>
+<td><p>62.3%</p></td>
+<td><p>0.11 points</p></td>
+</tr>
+<tr class="row-even"><td><p>Trips</p></td>
+<td><p>Trips in total</p></td>
+<td><p>27,372,876</p></td>
+<td><p>27,378,494</p></td>
+<td><p>0.4%</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The widest gaps in trip mode (the whole day, all trips) are the escort ones: walk 11.79% against
+11.05%, single ride-hail 3.70% against 4.07%, two-person car 18.51% against 18.86%.</p>
+</details>
+<details>
+<summary>Earlier check: 40 seeds a side, 5,000 households</summary>
+<p>Every model, from accessibility to trip mode choice, was run 40 times with independent
+seeds in each engine, on the same 5,000 households, against ActivitySim 1.6.0. That
+gives 377 summaries (zone shares, shares by alternative, means and counts per
+household), each compared as the difference of the two means in standard errors.</p>
+<a class="reference internal image-reference" href="_images/parity.svg"><img alt="Summaries in each model by how many standard errors apart the two engines are. Of 377, 336 are within 2, 34 between 2 and 3, and 7 over 3." src="_images/parity.svg" style="width: 100%;" />
+</a>
+<p>41 summaries are over 2 standard errors apart and 7 over 3, where chance alone would
+give about 18 and 1. So there is more difference than noise explains, though every
+remaining gap over 3 is small in absolute terms:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>over 3 standard errors</p></th>
+<th class="head"><p>ActivitySim</p></th>
+<th class="head"><p>choicegraph</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>grade school students at school in zone 9</p></td>
+<td><p>0.174</p></td>
+<td><p>0.178</p></td>
+</tr>
+<tr class="row-odd"><td><p>non-mandatory tours by shared ride 3+, no toll</p></td>
+<td><p>0.048</p></td>
+<td><p>0.051</p></td>
+</tr>
+<tr class="row-even"><td><p>non-mandatory tours with no stops</p></td>
+<td><p>0.787</p></td>
+<td><p>0.793</p></td>
+</tr>
+<tr class="row-odd"><td><p>eating out stops on school tours</p></td>
+<td><p>0.081</p></td>
+<td><p>0.096</p></td>
+</tr>
+<tr class="row-even"><td><p>trips by shared ride 3+</p></td>
+<td><p>0.0045</p></td>
+<td><p>0.0048</p></td>
+</tr>
+<tr class="row-odd"><td><p>trips by TNC alone</p></td>
+<td><p>0.0128</p></td>
+<td><p>0.0135</p></td>
+</tr>
+<tr class="row-even"><td><p>trips by walking</p></td>
+<td><p>0.660</p></td>
+<td><p>0.658</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The one large gap found earlier, mean distance to school for high school students
+(0.962 miles against ActivitySim's 0.934), came from how many zones each student's
+sample drew. With that matched, the 40-seed runs gave 0.942 against 0.934, and 240
+seeds of school location gave 0.9385 against 0.9386, so what was left was chance.</p>
+<p>Two output steps were checked a different way, by applying ActivitySim's own
+expressions to the trips of one choicegraph run: the 24 <code class="docutils literal notranslate"><span class="pre">summarize</span></code> outputs agree to
+within 6e-7, and all 115 trip matrices agree exactly.</p>
+<p>The 40-seed comparison was last run at commit <code class="docutils literal notranslate"><span class="pre">ff0beb2</span></code>. The numbers are in
+<a class="reference external" href="https://github.com/asiripanich/choicegraph/blob/main/benchmarks/activitysim/results/mtc_full_parity.json"><code class="docutils literal notranslate"><span class="pre">mtc_full_parity.json</span></code></a>,
+and the
+<a class="reference external" href="https://github.com/asiripanich/choicegraph/tree/main/choicegraph/extensions/activitysim/projects/mtc">starter project's README</a>
+says how to rerun it.</p>
+</details>
+</section>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="extensions/activitysim/index.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">ActivitySim models</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="why-faster.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">Why choicegraph is faster</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2026, Amarin
+            </div>
+            Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
+            
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">Performance and parity</a><ul>
+<li><a class="reference internal" href="#v0-1-0-benchmark">The v0.1.0 benchmark</a><ul>
+<li><a class="reference internal" href="#memory-over-a-whole-region-run">Memory over a whole-region run</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#a-small-test-5-000-households-on-a-cloud-machine">A small test: 5,000 households on a cloud machine</a><ul>
+<li><a class="reference internal" href="#many-cores-workers">Many cores: <code class="docutils literal notranslate"><span class="pre">--workers</span></code></a></li>
+<li><a class="reference internal" href="#less-memory-say-how-much-you-have">Less memory: say how much you have</a></li>
+<li><a class="reference internal" href="#a-demand-and-supply-loop-in-blocks">A demand and supply loop in blocks</a></li>
+<li><a class="reference internal" href="#time-by-stage">Time by stage</a></li>
+<li><a class="reference internal" href="#sharrow-s-first-run">Sharrow's first run</a></li>
+<li><a class="reference internal" href="#memory-on-macos">Memory on macOS</a></li>
+<li><a class="reference internal" href="#memory-that-polars-has-freed-but-not-returned">Memory that Polars has freed but not returned</a></li>
+<li><a class="reference internal" href="#how-it-was-measured">How it was measured</a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#parity-with-activitysim">Parity with ActivitySim</a><ul>
+<li><a class="reference internal" href="#same-random-draws-every-step">Same random draws, every step</a></li>
+<li><a class="reference internal" href="#the-whole-region">The whole region</a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="_static/documentation_options.js?v=01f34227"></script>
+    <script src="_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="_static/copybutton.js?v=a5fa425f"></script>
+    <script src="_static/versions.js?v=312e0c1a"></script>
+    </body>
+</html>

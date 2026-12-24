@@ -1,0 +1,615 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="../">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="prev" title="Making a change" href="workflow.html">
+        <link rel="canonical" href="https://cg.amarin.dev/stable/develop/extensions.html">
+        <link rel="prefetch" href="../_static/logo/choicegraph-light.svg" as="image">
+        <link rel="prefetch" href="../_static/logo/choicegraph-dark.svg" as="image">
+
+    <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
+        <title>Writing an extension - choicegraph 0.1.0</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=a57fbe77" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #f2f2f2;
+  --color-code-foreground: #1e1e1e;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="../index.html"><div class="brand">choicegraph 0.1.0</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><div class="sidebar-scroll"><a class="sidebar-brand" href="../index.html">
+  <div class="sidebar-logo-container">
+    <img class="sidebar-logo only-light" src="../_static/logo/choicegraph-light.svg" alt="Light Logo"/>
+    <img class="sidebar-logo only-dark" src="../_static/logo/choicegraph-dark.svg" alt="Dark Logo"/>
+  </div>
+  
+  
+</a><p class="cg-version">Version 0.1.0</p>
+<div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Get started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../install.html">Install</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../quickstart.html">Quickstart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../activitysim-users.html">Coming from ActivitySim</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../status.html">Status</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Examples</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../mtc-loop.html">Run the MTC loop example</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../examples.html">Examples</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../import-activitysim.html">Import your ActivitySim configs</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../models/spec.html">Choice model specs</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/coefficients.html">Coefficients</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/prepare.html">Preparing data for a model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/group-and-scheduling.html">Group choices and scheduling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/shadow-pricing.html">Shadow pricing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/summaries.html">Summaries and targets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/write-your-own-step.html">Write your own step</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/steps.html">Python steps</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/call.html">Calling one model</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Run it</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../concepts/packages.html">Projects and packages</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../models/inputs.html">Inputs and constants</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../scenarios.html">Scenarios</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../models/loops.html">Demand and supply loops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../workers-memory-chunks.html">Workers, memory and chunks</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../cli.html">Command line</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">How it works</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../concepts/index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../concepts/entities.html">Entities and links</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../concepts/choice-log.html">The choice log</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../concepts/micro-fractional.html">Micro and fractional runs</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../skims.html">The skim store</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../two-zone.html">Two zone levels</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../why-faster.html">Why choicegraph is faster</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../performance.html">Performance and parity</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Model reference</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../extensions/activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/coverage.html">Coverage of ActivitySim 1.6.0</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/location-models.html">Location models and accessibility</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/vehicles.html">Vehicles</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/school-escorting.html">School escorting</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/tours.html">Tour scheduling, cross-border and joint tours</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/stops-and-trips.html">Stops and trips</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/final-tables.html">Final tables</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/kinds.html">Kinds</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../api/run.html">Run and read a project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/model.html">Compute one model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/step.html">Write your own step</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/extend.html">Write an extension</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/skims.html">Skim store</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../api/engine.html">Engine</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Developer guide</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="index.html">Developer guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="kernels.html">Kernels</a></li>
+<li class="toctree-l1"><a class="reference internal" href="workflow.html">Making a change</a></li>
+<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Writing an extension</a></li>
+</ul>
+
+</div>
+</div>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          <div class="view-this-page">
+  <a class="muted-link" href="https://github.com/asiripanich/choicegraph/blob/main/docs/develop/extensions.md?plain=true" title="View this page">
+    <svg><use href="#svg-eye"></use></svg>
+    <span class="visually-hidden">View this page</span>
+  </a>
+</div><div class="edit-this-page">
+  <a class="muted-link" href="https://github.com/asiripanich/choicegraph/edit/main/docs/develop/extensions.md" rel="edit" title="Edit this page">
+    <svg><use href="#svg-pencil"></use></svg>
+    <span class="visually-hidden">Edit this page</span>
+  </a>
+</div><div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section class="tex2jax_ignore mathjax_ignore" id="writing-an-extension">
+<h1>Writing an extension<a class="headerlink" href="#writing-an-extension" title="Link to this heading">¶</a></h1>
+<p>An extension is a Python package that adds steps, model kinds or spec types to choicegraph without
+changing choicegraph. It ships what a project cannot say in YAML and one project's <code class="docutils literal notranslate"><span class="pre">steps.py</span></code> should not
+carry: road assignment, or a choice that must come out at a target share. A project of one person's own code
+needs no extension: see <a class="reference internal" href="../models/write-your-own-step.html"><span class="std std-doc">Write your own step</span></a>, which starts with a
+<code class="docutils literal notranslate"><span class="pre">steps.py</span></code> in the project and has a worked extension to read.</p>
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 150" role="img" aria-label="An extension is a pip package that registers itself under the choicegraph.packages entry point group; a project step then names its kinds and steps as av.target_share or aequilibrae.assign.">
+  <defs><marker id="cg-exhead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <rect class="cg-box" x="24" y="16" width="360" height="118" rx="10"/>
+  <text class="cg-name" x="204" y="40" text-anchor="middle">Your pip package</text>
+  <text class="cg-sub" x="44" y="66">pyproject.toml, entry point group choicegraph.packages:</text>
+  <text class="cg-code" x="44" y="86">av = "cg_av"</text>
+  <text class="cg-sub" x="44" y="108">cg_av/__init__.py holds three tables:</text>
+  <text class="cg-code" x="44" y="126">KINDS    STEPS    SPEC_TYPES</text>
+  <path class="cg-arrow" d="M386,75 L474,75" marker-end="url(#cg-exhead)"/>
+  <text class="cg-sub" x="430" y="64" text-anchor="middle">found by name</text>
+  <rect class="cg-cmd" x="476" y="16" width="360" height="118" rx="10"/>
+  <text class="cg-name" x="656" y="40" text-anchor="middle">A project step</text>
+  <text class="cg-sub" x="496" y="66">a model of your kind:</text>
+  <text class="cg-code" x="496" y="86">kind: av.target_share</text>
+  <text class="cg-sub" x="496" y="108">or a step from any extension:</text>
+  <text class="cg-code" x="496" y="126">use: aequilibrae.assign</text>
+</svg>
+</div>
+<section id="register-it">
+<h2>Register it<a class="headerlink" href="#register-it" title="Link to this heading">¶</a></h2>
+<p>The package's <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code> names it under the entry point group <code class="docutils literal notranslate"><span class="pre">choicegraph.packages</span></code>. The value is an
+importable module, and the name before the <code class="docutils literal notranslate"><span class="pre">=</span></code> is what a project writes before the dot:</p>
+<div class="literal-block-wrapper docutils container" id="id1">
+<div class="code-block-caption"><span class="caption-text">examples/own_code/cg_av/pyproject.toml</span><a class="headerlink" href="#id1" title="Link to this code">¶</a></div>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="p">[</span><span class="n">project</span><span class="p">]</span>
+<span class="n">name</span> <span class="o">=</span> <span class="s2">"cg-av"</span>
+<span class="n">version</span> <span class="o">=</span> <span class="s2">"0.0.1"</span>
+<span class="n">description</span> <span class="o">=</span> <span class="s2">"An extension for choicegraph: the model kind av.target_share, a choice whose share is set by a target"</span>
+<span class="n">requires</span><span class="o">-</span><span class="n">python</span> <span class="o">=</span> <span class="s2">"&gt;=3.11"</span>
+<span class="n">dependencies</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"choicegraph"</span><span class="p">]</span>
+
+<span class="p">[</span><span class="n">project</span><span class="o">.</span><span class="n">entry</span><span class="o">-</span><span class="n">points</span><span class="o">.</span><span class="s2">"choicegraph.packages"</span><span class="p">]</span>
+<span class="n">av</span> <span class="o">=</span> <span class="s2">"cg_av"</span>
+
+<span class="p">[</span><span class="n">build</span><span class="o">-</span><span class="n">system</span><span class="p">]</span>
+<span class="n">requires</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"setuptools&gt;=69"</span><span class="p">]</span>
+<span class="n">build</span><span class="o">-</span><span class="n">backend</span> <span class="o">=</span> <span class="s2">"setuptools.build_meta"</span>
+
+<span class="p">[</span><span class="n">tool</span><span class="o">.</span><span class="n">setuptools</span><span class="p">]</span>
+<span class="n">packages</span> <span class="o">=</span> <span class="p">[</span><span class="s2">"cg_av"</span><span class="p">]</span>
+</pre></div>
+</div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">kind:</span> <span class="pre">av.target_share</span></code> finds the installed extension <code class="docutils literal notranslate"><span class="pre">av</span></code>, imports <code class="docutils literal notranslate"><span class="pre">cg_av</span></code>, and takes <code class="docutils literal notranslate"><span class="pre">target_share</span></code> from its
+<code class="docutils literal notranslate"><span class="pre">KINDS</span></code>. <code class="docutils literal notranslate"><span class="pre">use:</span> <span class="pre">aequilibrae.assign</span></code> takes <code class="docutils literal notranslate"><span class="pre">assign</span></code> from <code class="docutils literal notranslate"><span class="pre">STEPS</span></code> the same way. choicegraph's own extensions
+(<code class="docutils literal notranslate"><span class="pre">activitysim</span></code>, <code class="docutils literal notranslate"><span class="pre">aequilibrae</span></code>) need no entry point: they are found in choicegraph's <code class="docutils literal notranslate"><span class="pre">extensions</span></code> folder.
+The search is <code class="docutils literal notranslate"><span class="pre">core/extensions.find_kind</span></code> and <code class="docutils literal notranslate"><span class="pre">find_step</span></code>: entry points first, then the built-ins.
+A name that nothing registers is an error that lists what is installed.</p>
+<p>A project does not name the extension in <code class="docutils literal notranslate"><span class="pre">run:</span></code> to use a kind or a step of it. A package that an
+extension ships, with its own <code class="docutils literal notranslate"><span class="pre">package.yaml</span></code> and models, is named in <code class="docutils literal notranslate"><span class="pre">run:</span></code> like any other.</p>
+</section>
+<section id="a-kind-kinds">
+<h2>A kind: <code class="docutils literal notranslate"><span class="pre">KINDS</span></code><a class="headerlink" href="#a-kind-kinds" title="Link to this heading">¶</a></h2>
+<p>A kind runs a model step whose spec and coefficients the project owns. It is a <code class="docutils literal notranslate"><span class="pre">Kind</span></code> (from
+<code class="docutils literal notranslate"><span class="pre">choicegraph.extend</span></code>):</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>field</p></th>
+<th class="head"><p>is</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">run(step,</span> <span class="pre">model,</span> <span class="pre">compiled)</span></code></p></td>
+<td><p>runs the step and returns the <code class="docutils literal notranslate"><span class="pre">ChoiceResult</span></code> to log, or <code class="docutils literal notranslate"><span class="pre">None</span></code> for a kind that only writes columns</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">writes(model,</span> <span class="pre">options)</span></code></p></td>
+<td><p>what the kind writes besides its choice, as a python step lists it under <code class="docutils literal notranslate"><span class="pre">writes:</span></code> (<code class="docutils literal notranslate"><span class="pre">[&quot;trips&quot;,</span> <span class="pre">&quot;tours.stops&quot;]</span></code>: new rows of trips, and one column of tours); lint checks the names, and the graph shows them</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">reads(model,</span> <span class="pre">options)</span></code></p></td>
+<td><p>the same, for what the kind reads that the spec does not name</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">chooses</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">False</span></code> for a kind that works out columns and chooses nothing (default <code class="docutils literal notranslate"><span class="pre">True</span></code>)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">plain</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">True</span></code> when the kind makes one plain choice for each chooser, so <code class="docutils literal notranslate"><span class="pre">cg.model</span></code> can compute utilities for it alone</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">meets(model,</span> <span class="pre">options)</span></code></p></td>
+<td><p>required: the reason households meet inside the step (<code class="docutils literal notranslate"><span class="pre">&quot;a</span> <span class="pre">target</span> <span class="pre">share</span> <span class="pre">of</span> <span class="pre">all</span> <span class="pre">households&quot;</span></code>), or <code class="docutils literal notranslate"><span class="pre">None</span></code>; <code class="docutils literal notranslate"><span class="pre">meets=never</span></code> (from the same module) for a kind where they never do. A run in blocks runs such a step in the shared phase, on every household together, and everything before it</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">call_inputs(call,</span> <span class="pre">shadow)</span></code></p></td>
+<td><p>extra arguments <code class="docutils literal notranslate"><span class="pre">cg.model</span></code> binds the model with, for a kind that adds terms of its own, such as shadow prices</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">writes</span></code>, <code class="docutils literal notranslate"><span class="pre">reads</span></code> and <code class="docutils literal notranslate"><span class="pre">meets</span></code> get the step's <code class="docutils literal notranslate"><span class="pre">with:</span></code> settings; <code class="docutils literal notranslate"><span class="pre">meets</span></code> also gets <code class="docutils literal notranslate"><span class="pre">shadow_pricing</span></code>, the block's <code class="docutils literal notranslate"><span class="pre">method:</span></code> and
+its settings, when the step finds shadow prices.
+A hook that raises, or returns the wrong shape, is an error naming the kind. The AV ownership kind:</p>
+<div class="literal-block-wrapper docutils container" id="id2">
+<div class="code-block-caption"><span class="caption-text">examples/own_code/cg_av/cg_av/<strong>init</strong>.py</span><a class="headerlink" href="#id2" title="Link to this code">¶</a></div>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">KINDS</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"target_share"</span><span class="p">:</span> <span class="n">Kind</span><span class="p">(</span><span class="n">run</span><span class="o">=</span><span class="n">target_share</span><span class="p">,</span> <span class="n">reads</span><span class="o">=</span><span class="n">reads_and_writes</span><span class="p">,</span> <span class="n">writes</span><span class="o">=</span><span class="n">reads_and_writes</span><span class="p">,</span> <span class="n">plain</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span> <span class="n">meets</span><span class="o">=</span><span class="n">meets</span><span class="p">)</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">run</span></code> is where the work is, and the same rules as a core step bind it:</p>
+<ul class="simple">
+<li><p><strong>Bind the choosers in chunks.</strong> <code class="docutils literal notranslate"><span class="pre">step.run(model,</span> <span class="pre">compiled)</span></code> binds and chooses a chunk at a time within the
+step's <code class="docutils literal notranslate"><span class="pre">chunk_mb</span></code>. A kind that needs the utilities, not a choice, iterates <code class="docutils literal notranslate"><span class="pre">step.model_chunks(compiled,</span> <span class="pre">model)</span></code>;
+a kind that calls the model more than once makes <code class="docutils literal notranslate"><span class="pre">prepared</span> <span class="pre">=</span> <span class="pre">step.prepare(model)</span></code> once and calls
+<code class="docutils literal notranslate"><span class="pre">prepared.run(...)</span></code>. <code class="docutils literal notranslate"><span class="pre">target_share</span></code> does the second: one pass over the chunks to compute the
+utilities and keep a probability gap and a weight for every chooser, a bisection on that, then
+<code class="docutils literal notranslate"><span class="pre">prepared.run(compiled.with_coefficients(...))</span></code> to choose once.</p></li>
+<li><p><strong>Choose with the run's draws.</strong> <code class="docutils literal notranslate"><span class="pre">prepared.run</span></code> draws with the run's own seed and the chooser's key, so the
+same households choose the same way in one piece and in blocks.</p></li>
+<li><p><strong>Say what meets.</strong> A kind that adds up over all households (<code class="docutils literal notranslate"><span class="pre">team.sum</span></code>, a share, capacity) gives a <code class="docutils literal notranslate"><span class="pre">meets</span></code> that returns the reason. Leaving <code class="docutils literal notranslate"><span class="pre">meets</span></code> out is an error, because a run in blocks would choose wrongly.</p></li>
+<li><p><strong>Refuse a bad setting with <code class="docutils literal notranslate"><span class="pre">SpecError</span></code></strong>, naming the step. <code class="docutils literal notranslate"><span class="pre">target_share</span></code> checks <code class="docutils literal notranslate"><span class="pre">with:</span></code> and the spec in
+<code class="docutils literal notranslate"><span class="pre">_options</span></code>, and lint calls it through <code class="docutils literal notranslate"><span class="pre">reads</span></code> and <code class="docutils literal notranslate"><span class="pre">writes</span></code>, so a mistake shows before a run.</p></li>
+</ul>
+<p><a class="reference internal" href="index.html"><span class="std std-doc">Developer guide: kinds</span></a> has every call on <code class="docutils literal notranslate"><span class="pre">step</span></code> that binds a model.</p>
+</section>
+<section id="a-step-steps">
+<h2>A step: <code class="docutils literal notranslate"><span class="pre">STEPS</span></code><a class="headerlink" href="#a-step-steps" title="Link to this heading">¶</a></h2>
+<p>An <code class="docutils literal notranslate"><span class="pre">ExtensionStep</span></code> is a whole step with settings of its own and no spec, such as
+road assignment. It runs as a Python step:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>field</p></th>
+<th class="head"><p>is</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">run(step)</span></code></p></td>
+<td><p>the step's function, with the step context</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">options(with,</span> <span class="pre">find,</span> <span class="pre">where)</span></code></p></td>
+<td><p>returns the checked settings from <code class="docutils literal notranslate"><span class="pre">with:</span></code>; <code class="docutils literal notranslate"><span class="pre">find(file)</span></code> looks a file up in the package (None if it has none); raise <code class="docutils literal notranslate"><span class="pre">SpecError</span></code> naming <code class="docutils literal notranslate"><span class="pre">where</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">reads(options)</span></code></p></td>
+<td><p>what a Python step lists under <code class="docutils literal notranslate"><span class="pre">reads:</span></code>, from the settings</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">writes(options)</span></code></p></td>
+<td><p>what it lists under <code class="docutils literal notranslate"><span class="pre">writes:</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">description</span></code></p></td>
+<td><p>one line for lint and the graph</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">join</span></code></p></td>
+<td><p>for a step that writes files for the households it runs on: a run in blocks runs the step in every block and calls <code class="docutils literal notranslate"><span class="pre">join(options,</span> <span class="pre">saves,</span> <span class="pre">folder,</span> <span class="pre">partitioned,</span> <span class="pre">package)</span></code> in the combine phase to make the blocks' files the run's</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">check(options,</span> <span class="pre">decl,</span> <span class="pre">known,</span> <span class="pre">models)</span></code></p></td>
+<td><p>what lint reports about the names in the settings</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="literal-block-wrapper docutils container" id="id3">
+<div class="code-block-caption"><span class="caption-text">choicegraph/extensions/aequilibrae/steps.py</span><a class="headerlink" href="#id3" title="Link to this code">¶</a></div>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">STEPS</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="s2">"assign"</span><span class="p">:</span> <span class="n">ExtensionStep</span><span class="p">(</span>
+        <span class="n">assign_roads</span><span class="p">,</span>
+        <span class="n">_settings</span><span class="p">(</span><span class="kc">True</span><span class="p">),</span>
+        <span class="n">_reads</span><span class="p">,</span>
+        <span class="n">_writes</span><span class="p">,</span>
+        <span class="s2">"assign the road trips the loop summed to the roads and write the congested times as skims "</span>
+        <span class="s2">"(and, with transit:, the transit skims on those roads)"</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="s2">"free_flow"</span><span class="p">:</span> <span class="n">ExtensionStep</span><span class="p">(</span>
+        <span class="n">assign_roads</span><span class="p">,</span>
+        <span class="n">_settings</span><span class="p">(</span><span class="kc">False</span><span class="p">),</span>
+        <span class="n">_reads</span><span class="p">,</span>
+        <span class="n">_writes</span><span class="p">,</span>
+        <span class="s2">"skims of the empty roads, so that every model reads skims of one network"</span><span class="p">,</span>
+    <span class="p">),</span>
+    <span class="s2">"transit_assign"</span><span class="p">:</span> <span class="n">ExtensionStep</span><span class="p">(</span>
+        <span class="n">assign_transit</span><span class="p">,</span>
+        <span class="n">_transit_settings</span><span class="p">,</span>
+        <span class="n">_transit_reads</span><span class="p">,</span>
+        <span class="k">lambda</span> <span class="n">opts</span><span class="p">:</span> <span class="p">[],</span>
+        <span class="s2">"assign the transit trips to the lines and write each line's boardings and riders"</span><span class="p">,</span>
+    <span class="p">),</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+</div>
+<p>A project lists it by name, <code class="docutils literal notranslate"><span class="pre">assign</span></code> in a package called <code class="docutils literal notranslate"><span class="pre">aequilibrae</span></code>, with its settings under <code class="docutils literal notranslate"><span class="pre">with:</span></code> in
+<code class="docutils literal notranslate"><span class="pre">models/assign.yaml</span></code>; in a package of another name the file says <code class="docutils literal notranslate"><span class="pre">use:</span> <span class="pre">aequilibrae.assign</span></code> too. A step whose settings are
+mostly one list can name it in <code class="docutils literal notranslate"><span class="pre">rest</span></code>: the file's other keys are then that setting, as <code class="docutils literal notranslate"><span class="pre">write_tables.yaml</span></code> is its
+<code class="docutils literal notranslate"><span class="pre">tables</span></code>. The step takes <code class="docutils literal notranslate"><span class="pre">with:</span></code> and <code class="docutils literal notranslate"><span class="pre">description:</span></code> and nothing else: what it reads and writes comes from <code class="docutils literal notranslate"><span class="pre">reads(options)</span></code> and <code class="docutils literal notranslate"><span class="pre">writes(options)</span></code>.</p>
+</section>
+<section id="a-spec-type-spec-types">
+<span id="a-spec-type-spec_types"></span><h2>A spec type: <code class="docutils literal notranslate"><span class="pre">SPEC_TYPES</span></code><a class="headerlink" href="#a-spec-type-spec-types" title="Link to this heading">¶</a></h2>
+<p>A model that a spec cannot list alternatives for, a household's whole day, is a class of
+<code class="docutils literal notranslate"><span class="pre">choicegraph.extend.ExtensionModel</span></code>. The module lists them in <code class="docutils literal notranslate"><span class="pre">SPEC_TYPES</span></code>, a spec names one with
+<code class="docutils literal notranslate"><span class="pre">type:</span> <span class="pre">&lt;extension&gt;.&lt;type&gt;</span></code>, and a kind runs it (so <code class="docutils literal notranslate"><span class="pre">kind:</span></code> is required). The class loads and compiles the
+spec and tells lint and the graph what it reads. Its <code class="docutils literal notranslate"><span class="pre">load(path,</span> <span class="pre">folders)</span></code> gets the folders of the spec's package,
+nearest first: find each file the spec names with <code class="docutils literal notranslate"><span class="pre">named_file(path,</span> <span class="pre">name,</span> <span class="pre">folders)</span></code>, so that a project can hold its own
+copy of one of them. The activitysim extension's <code class="docutils literal notranslate"><span class="pre">type:</span> <span class="pre">activitysim.joint</span></code> is the
+example, in <code class="docutils literal notranslate"><span class="pre">choicegraph/extensions/activitysim/joint.py</span></code>.</p>
+</section>
+<section id="a-package-inside-an-extension">
+<h2>A package inside an extension<a class="headerlink" href="#a-package-inside-an-extension" title="Link to this heading">¶</a></h2>
+<p>An extension that ships models, as ActivitySim's does, has the folder of a package beside its <code class="docutils literal notranslate"><span class="pre">__init__.py</span></code>:
+<code class="docutils literal notranslate"><span class="pre">package.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">entities.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">models.yaml</span></code> (what each model is, who chooses and which kind runs it) and the
+default specs. A project that names the package uses them and overlays any file with one of the same
+name under its own <code class="docutils literal notranslate"><span class="pre">packages/&lt;name&gt;/</span></code>. <a class="reference internal" href="../concepts/packages.html"><span class="std std-doc">Packages</span></a> has the search order.</p>
+</section>
+<section id="test-it">
+<h2>Test it<a class="headerlink" href="#test-it" title="Link to this heading">¶</a></h2>
+<p>Test the pieces without a run: a function that solves for a value, with synthetic arrays (<code class="docutils literal notranslate"><span class="pre">tests/test_example_own_code_av.py</span></code>
+does it for <code class="docutils literal notranslate"><span class="pre">solve_shift</span></code>), and <code class="docutils literal notranslate"><span class="pre">find_kind(&quot;av.target_share&quot;)</span></code> once the package is installed. An extension's own
+tests can call <code class="docutils literal notranslate"><span class="pre">choicegraph.testing.assert_chunking(project)</span></code> on a small project, which checks that the same
+choices come out in one chunk as in tiny ones. In this repository, <code class="docutils literal notranslate"><span class="pre">uv</span> <span class="pre">sync</span></code> installs <code class="docutils literal notranslate"><span class="pre">cg_av</span></code> as a
+development dependency (a path source in <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code>) so the tests see a real entry point.</p>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          
+          <a class="prev-page" href="workflow.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">Making a change</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2026, Amarin
+            </div>
+            Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
+            
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">Writing an extension</a><ul>
+<li><a class="reference internal" href="#register-it">Register it</a></li>
+<li><a class="reference internal" href="#a-kind-kinds">A kind: <code class="docutils literal notranslate"><span class="pre">KINDS</span></code></a></li>
+<li><a class="reference internal" href="#a-step-steps">A step: <code class="docutils literal notranslate"><span class="pre">STEPS</span></code></a></li>
+<li><a class="reference internal" href="#a-spec-type-spec-types">A spec type: <code class="docutils literal notranslate"><span class="pre">SPEC_TYPES</span></code></a></li>
+<li><a class="reference internal" href="#a-package-inside-an-extension">A package inside an extension</a></li>
+<li><a class="reference internal" href="#test-it">Test it</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="../_static/documentation_options.js?v=01f34227"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../_static/copybutton.js?v=a5fa425f"></script>
+    <script src="../_static/versions.js?v=312e0c1a"></script>
+    </body>
+</html>

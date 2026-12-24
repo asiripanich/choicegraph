@@ -1,0 +1,737 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="./">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="Index" href="genindex.html"><link rel="search" title="Search" href="search.html"><link rel="next" title="Demand and supply loops" href="models/loops.html"><link rel="prev" title="Inputs and constants" href="models/inputs.html">
+        <link rel="canonical" href="https://cg.amarin.dev/stable/scenarios.html">
+        <link rel="prefetch" href="_static/logo/choicegraph-light.svg" as="image">
+        <link rel="prefetch" href="_static/logo/choicegraph-dark.svg" as="image">
+
+    <link rel="shortcut icon" href="_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
+        <title>Scenarios - choicegraph 0.1.0</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=d111a655" />
+    <link rel="stylesheet" type="text/css" href="_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="_static/showcase.css?v=a57fbe77" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #f2f2f2;
+  --color-code-foreground: #1e1e1e;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="index.html"><div class="brand">choicegraph 0.1.0</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><div class="sidebar-scroll"><a class="sidebar-brand" href="index.html">
+  <div class="sidebar-logo-container">
+    <img class="sidebar-logo only-light" src="_static/logo/choicegraph-light.svg" alt="Light Logo"/>
+    <img class="sidebar-logo only-dark" src="_static/logo/choicegraph-dark.svg" alt="Dark Logo"/>
+  </div>
+  
+  
+</a><p class="cg-version">Version 0.1.0</p>
+<div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Get started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="install.html">Install</a></li>
+<li class="toctree-l1"><a class="reference internal" href="quickstart.html">Quickstart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="activitysim-users.html">Coming from ActivitySim</a></li>
+<li class="toctree-l1"><a class="reference internal" href="status.html">Status</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Examples</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="mtc-loop.html">Run the MTC loop example</a></li>
+<li class="toctree-l1"><a class="reference internal" href="examples.html">Examples</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="import-activitysim.html">Import your ActivitySim configs</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="models/spec.html">Choice model specs</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/coefficients.html">Coefficients</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/prepare.html">Preparing data for a model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/group-and-scheduling.html">Group choices and scheduling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/shadow-pricing.html">Shadow pricing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/summaries.html">Summaries and targets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/write-your-own-step.html">Write your own step</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/steps.html">Python steps</a></li>
+<li class="toctree-l2"><a class="reference internal" href="models/call.html">Calling one model</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Run it</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="concepts/packages.html">Projects and packages</a></li>
+<li class="toctree-l1"><a class="reference internal" href="models/inputs.html">Inputs and constants</a></li>
+<li class="toctree-l1 current current-page"><a class="current reference internal" href="#">Scenarios</a></li>
+<li class="toctree-l1"><a class="reference internal" href="models/loops.html">Demand and supply loops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="workers-memory-chunks.html">Workers, memory and chunks</a></li>
+<li class="toctree-l1"><a class="reference internal" href="cli.html">Command line</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">How it works</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="concepts/index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="concepts/entities.html">Entities and links</a></li>
+<li class="toctree-l2"><a class="reference internal" href="concepts/choice-log.html">The choice log</a></li>
+<li class="toctree-l2"><a class="reference internal" href="concepts/micro-fractional.html">Micro and fractional runs</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="skims.html">The skim store</a></li>
+<li class="toctree-l1"><a class="reference internal" href="two-zone.html">Two zone levels</a></li>
+<li class="toctree-l1"><a class="reference internal" href="why-faster.html">Why choicegraph is faster</a></li>
+<li class="toctree-l1"><a class="reference internal" href="performance.html">Performance and parity</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Model reference</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="extensions/activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/coverage.html">Coverage of ActivitySim 1.6.0</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/location-models.html">Location models and accessibility</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/vehicles.html">Vehicles</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/school-escorting.html">School escorting</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/tours.html">Tour scheduling, cross-border and joint tours</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/stops-and-trips.html">Stops and trips</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/final-tables.html">Final tables</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extensions/activitysim/kinds.html">Kinds</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="api/run.html">Run and read a project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/model.html">Compute one model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/step.html">Write your own step</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/extend.html">Write an extension</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/skims.html">Skim store</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/engine.html">Engine</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Developer guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="develop/index.html">Developer guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/kernels.html">Kernels</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/workflow.html">Making a change</a></li>
+<li class="toctree-l1"><a class="reference internal" href="develop/extensions.html">Writing an extension</a></li>
+</ul>
+
+</div>
+</div>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          <div class="view-this-page">
+  <a class="muted-link" href="https://github.com/asiripanich/choicegraph/blob/main/docs/scenarios.md?plain=true" title="View this page">
+    <svg><use href="#svg-eye"></use></svg>
+    <span class="visually-hidden">View this page</span>
+  </a>
+</div><div class="edit-this-page">
+  <a class="muted-link" href="https://github.com/asiripanich/choicegraph/edit/main/docs/scenarios.md" rel="edit" title="Edit this page">
+    <svg><use href="#svg-pencil"></use></svg>
+    <span class="visually-hidden">Edit this page</span>
+  </a>
+</div><div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section class="tex2jax_ignore mathjax_ignore" id="scenarios">
+<h1>Scenarios<a class="headerlink" href="#scenarios" title="Link to this heading">¶</a></h1>
+<p>A scenario is the project run with a few things changed. You write only the changes, in one small file
+under <code class="docutils literal notranslate"><span class="pre">scenarios/</span></code>, and run it beside the base run:</p>
+<div class="cg-figure">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 860 215" role="img" aria-label="The base run reads the project. A scenario run reads the same project with one small file of changes laid over it, and the same seed and households. choicegraph compare puts the two runs side by side.">
+  <defs><marker id="cg-schead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+
+  <rect class="cg-box" x="10" y="16" width="234" height="64" rx="10"/>
+  <text class="cg-name" x="24" y="40">The project</text>
+  <text class="cg-sub" x="24" y="58">project.yaml, constants.yaml,</text>
+  <text class="cg-sub" x="24" y="73">specs, inputs</text>
+  <rect class="cg-on" x="10" y="116" width="234" height="64" rx="10"/>
+  <text class="cg-name" x="24" y="140">+ only the changes</text>
+  <text class="cg-code" x="20" y="160">scenarios/dearer_driving.yaml</text>
+
+  <rect class="cg-cmd" x="257" y="22" width="245" height="52" rx="10"/>
+  <text class="cg-mono" x="379" y="53" text-anchor="middle">run .</text>
+  <rect class="cg-cmd" x="257" y="122" width="245" height="52" rx="10"/>
+  <text class="cg-code cg-strong" x="379" y="153" text-anchor="middle">run . --scenario dearer_driving</text>
+
+  <rect class="cg-box" x="525" y="22" width="150" height="52" rx="10"/>
+  <text class="cg-code" x="600" y="53" text-anchor="middle">runs/base/</text>
+  <rect class="cg-box" x="525" y="122" width="150" height="52" rx="10"/>
+  <text class="cg-code" x="600" y="153" text-anchor="middle">runs/dearer_driving/</text>
+
+  <rect class="cg-cmd" x="710" y="60" width="140" height="76" rx="10"/>
+  <text class="cg-code cg-strong" x="780" y="88" text-anchor="middle">compare</text>
+  <text class="cg-sub" x="780" y="106" text-anchor="middle">summaries, trips, VMT,</text>
+  <text class="cg-sub" x="780" y="121" text-anchor="middle">time and memory</text>
+
+  <path class="cg-arrow" d="M244,48 L255,48" marker-end="url(#cg-schead)"/>
+  <path class="cg-arrow" d="M235,80 C245,100 245,130 260,140" marker-end="url(#cg-schead)"/>
+  <path class="cg-arrow" d="M244,148 L255,148" marker-end="url(#cg-schead)"/>
+  <path class="cg-arrow" d="M502,48 L523,48" marker-end="url(#cg-schead)"/>
+  <path class="cg-arrow" d="M502,148 L523,148" marker-end="url(#cg-schead)"/>
+  <path class="cg-arrow" d="M675,48 C695,48 695,70 708,82" marker-end="url(#cg-schead)"/>
+  <path class="cg-arrow" d="M675,148 C695,148 695,126 708,114" marker-end="url(#cg-schead)"/>
+  <text class="cg-sub" x="10" y="206">Same seed, same households: the runs differ only by the changes</text>
+</svg>
+</div>
+<p>The two runs use the same seed and the same households, so they differ only by what the scenario changes.</p>
+<p><strong>Coming from ActivitySim:</strong> there, a scenario is usually a copy of the configs folder with a few files changed.
+Here it is one file with only the changes, and <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">compare</span></code> puts its results beside the base run's.</p>
+<section id="write-one">
+<h2>Write one<a class="headerlink" href="#write-one" title="Link to this heading">¶</a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">examples/mtc_small/scenarios/dearer_driving.yaml</span></code> makes driving dearer:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># scenarios/dearer_driving.yaml</span>
+<span class="nt">description</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">driving costs 25 cents a mile instead of 18.29</span>
+<span class="nt">constants</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">costPerMile</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">25</span>
+</pre></div>
+</div>
+<p>A scenario file holds any of these keys, and only what it changes:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Key</p></th>
+<th class="head"><p>What it changes</p></th>
+<th class="head"><p>How</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">constants:</span></code></p></td>
+<td><p>a constant of <code class="docutils literal notranslate"><span class="pre">constants.yaml</span></code> (<code class="docutils literal notranslate"><span class="pre">c.costPerMile</span></code>)</p></td>
+<td><p>the new value; a table may give only the keys it changes, as <code class="docutils literal notranslate"><span class="pre">fare_factor:</span> <span class="pre">{bus:</span> <span class="pre">0.0}</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">coefficients:</span></code></p></td>
+<td><p>coefficient rows of a model</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">model:</span> <span class="pre">file.csv</span></code>: a CSV beside the scenario file with only the changed rows</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">inputs:</span></code></p></td>
+<td><p>an input file</p></td>
+<td><p>an <code class="docutils literal notranslate"><span class="pre">inputs:</span></code> entry, which replaces the base's entry for that table whole</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">skims:</span></code></p></td>
+<td><p>the skims</p></td>
+<td><p>a <code class="docutils literal notranslate"><span class="pre">skims:</span></code> block, which replaces the base's whole</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">options:</span></code></p></td>
+<td><p>an option the project has (any other name is an error)</p></td>
+<td><p>the new value</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">description:</span></code></p></td>
+<td><p>nothing</p></td>
+<td><p>one line saying what the scenario is</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A coefficient CSV has the columns <code class="docutils literal notranslate"><span class="pre">name</span></code>, <code class="docutils literal notranslate"><span class="pre">index</span></code> and <code class="docutils literal notranslate"><span class="pre">value</span></code>, and names a row the way the model's own CSV does,
+with the alternative last in the slash form of the index:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span># scenarios/dearer_driving.csv: the rows that change, nothing else
+name,index,value
+coef_ivt,work,-0.03
+walk_light_rail_ASC,work/WALK_LRF,1.2
+</pre></div>
+</div>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># scenarios/dearer_driving.yaml</span>
+<span class="nt">constants</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">costPerMile</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">25</span>
+<span class="nt">coefficients</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">tour_mode_choice</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">dearer_driving.csv</span>
+</pre></div>
+</div>
+<p>The rows change the model's CSV itself, so every step that reads it gets them: with a new <code class="docutils literal notranslate"><span class="pre">coef_ivt</span></code> in tour mode
+choice, the logsum that work location takes from tour mode choice changes too. They go over the rows that
+<code class="docutils literal notranslate"><span class="pre">coefficients:</span></code> in project.yaml changes.</p>
+<p>Settings are read in this order, each over the one before: <code class="docutils literal notranslate"><span class="pre">project.yaml</span></code>, <code class="docutils literal notranslate"><span class="pre">local.yaml</span></code>, the scenario file,
+the command's own flags. A project that <code class="docutils literal notranslate"><span class="pre">extends:</span></code> another can run its parent's scenarios.</p>
+</section>
+<section id="run-it">
+<h2>Run it<a class="headerlink" href="#run-it" title="Link to this heading">¶</a></h2>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>lint<span class="w"> </span>.<span class="w"> </span>--scenario<span class="w"> </span>dearer_driving
+<span class="gp">$ </span>choicegraph<span class="w"> </span>config<span class="w"> </span>.<span class="w"> </span>--scenario<span class="w"> </span>dearer_driving
+<span class="gp">$ </span>choicegraph<span class="w"> </span>run<span class="w"> </span>.<span class="w"> </span>--scenario<span class="w"> </span>dearer_driving
+<span class="gp">$ </span>choicegraph<span class="w"> </span>status<span class="w"> </span>dearer_driving
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">lint</span></code> checks the changes, the coefficient rows too. <code class="docutils literal notranslate"><span class="pre">config</span></code> shows every setting with the file it came from. <code class="docutils literal notranslate"><span class="pre">status</span></code>
+says which steps an edit to the scenario made stale.</p>
+<p>The run is saved to <code class="docutils literal notranslate"><span class="pre">runs/&lt;scenario&gt;/</span></code> unless <code class="docutils literal notranslate"><span class="pre">--name</span></code> gives another name. Its <code class="docutils literal notranslate"><span class="pre">run.json</span></code> names the scenario,
+<code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">list</span></code> shows it in the scenario column, and its <code class="docutils literal notranslate"><span class="pre">config/</span></code> keeps a copy of the scenario file and its
+CSVs, so the run reads back with the changes that made it. A step is stale when a scenario's coefficient rows for
+it change, as when its own CSV changes.</p>
+<p>In Python, <code class="docutils literal notranslate"><span class="pre">choicegraph.run(folder,</span> <span class="pre">scenario=&quot;dearer_driving&quot;)</span></code> runs it the same way, and
+<code class="docutils literal notranslate"><span class="pre">choicegraph.open(folder,</span> <span class="pre">scenario=&quot;dearer_driving&quot;)</span></code> opens the project with the scenario applied.</p>
+</section>
+<section id="compare-it-with-the-base">
+<h2>Compare it with the base<a class="headerlink" href="#compare-it-with-the-base" title="Link to this heading">¶</a></h2>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>compare<span class="w"> </span>dearer_driving
+<span class="go">dearer_driving beside base (runs/base); the tables are in runs/dearer_driving/compare</span>
+<span class="go">                                     base  dearer_driving              change</span>
+<span class="go">seconds                             267.8           248.4       -19.4 (-7.2%)</span>
+<span class="go">loop passes: demand_supply              3               4         +1 (+33.3%)</span>
+<span class="go">vehicle distance                497,761.8       471,049.5   -26,712.2 (-5.4%)</span>
+<span class="go">vehicle hours                    26,445.1        24,871.7    -1,573.4 (-5.9%)</span>
+<span class="go">transit boardings                72,743.4        72,685.1      -58.29 (-0.1%)</span>
+<span class="go">trips in the matrices            23,929.1        23,927.2      -1.901 (-0.0%)</span>
+<span class="go">total_vmt                           962.6           936.0      -26.61 (-2.8%)</span>
+<span class="go">trips_by_mode_count (sum)</span>
+<span class="go">  WALK                             16,273          16,281          +8 (+0.0%)</span>
+<span class="go">  WALK_LOC                          4,498           4,495          -3 (-0.1%)</span>
+<span class="go">  DRIVEALONEFREE                      243             231         -12 (-4.9%)</span>
+<span class="go">  ...</span>
+<span class="go">9 more summaries changed; every table is in summaries/</span>
+<span class="go">6 of 29 summaries are the same in both runs</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">compare</span></code> reads two saved runs and loads no model. The base is the run of the scenario's flow without a scenario
+(<code class="docutils literal notranslate"><span class="pre">runs/base</span></code>); <code class="docutils literal notranslate"><span class="pre">--base</span> <span class="pre">RUN</span></code> names another. It writes <code class="docutils literal notranslate"><span class="pre">runs/&lt;scenario&gt;/compare/</span></code>:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>file</p></th>
+<th class="head"><p>what it holds</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">summaries/&lt;name&gt;.csv</span></code></p></td>
+<td><p>every <a class="reference internal" href="models/summaries.html"><span class="std std-doc">summary</span></a> both runs wrote: its group columns, then each value as <code class="docutils literal notranslate"><span class="pre">&lt;value&gt;_base</span></code>, <code class="docutils literal notranslate"><span class="pre">&lt;value&gt;_scenario</span></code> and <code class="docutils literal notranslate"><span class="pre">&lt;value&gt;_change</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">trips.csv</span></code></p></td>
+<td><p>the total of each trip matrix the runs wrote (<code class="docutils literal notranslate"><span class="pre">.omx</span></code>): <code class="docutils literal notranslate"><span class="pre">file</span></code>, <code class="docutils literal notranslate"><span class="pre">matrix</span></code>, <code class="docutils literal notranslate"><span class="pre">base</span></code>, <code class="docutils literal notranslate"><span class="pre">scenario</span></code>, <code class="docutils literal notranslate"><span class="pre">change</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">roads.csv</span></code></p></td>
+<td><p>vehicle distance (VMT) and vehicle hours (VHT) by period and over all of them, from the road assignment's <code class="docutils literal notranslate"><span class="pre">links.parquet</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">transit.csv</span></code></p></td>
+<td><p>transit boardings, passenger hours and passenger distance by period and line type and over all of them, from the <a class="reference internal" href="extensions/aequilibrae.html#transit-assignment"><span class="std std-ref">transit assignment's</span></a> <code class="docutils literal notranslate"><span class="pre">transit.parquet</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">runs.csv</span></code></p></td>
+<td><p>each run's time, peak memory, households skipped and loop passes</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">seeds.csv</span></code></p></td>
+<td><p>with <a class="reference internal" href="#is-the-change-real-or-chance">several seeds</a>: each seed's totals</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>The printed table starts with the totals: what each run cost, the roads, the transit lines, the trips, and each
+summary of one row. Then come the small tables by one column of names, such as trips by mode, and last the other
+summaries that changed most, each with the row that changed most. A table by zone is counted, not printed, because
+one zone holds few trips and moves the most by chance. A summary's rows are matched on its
+group columns (<code class="docutils literal notranslate"><span class="pre">by:</span></code>, <code class="docutils literal notranslate"><span class="pre">within:</span></code>, <code class="docutils literal notranslate"><span class="pre">share_of:</span></code>, or a histogram's <code class="docutils literal notranslate"><span class="pre">lo</span></code> and <code class="docutils literal notranslate"><span class="pre">hi</span></code>); a group only one run has counts 0
+in the other. Vehicle distance needs <code class="docutils literal notranslate"><span class="pre">distance:</span></code> among the <a class="reference internal" href="extensions/aequilibrae.html"><span class="std std-doc">road assignment's</span></a>
+<code class="docutils literal notranslate"><span class="pre">links:</span></code> settings; it is in the unit of that column (miles on MTC's roads).</p>
+<p><code class="docutils literal notranslate"><span class="pre">compare</span></code> stops when the runs drew different households or ran with different seeds, because most of the change
+would then be the sample's or the random draws', not the scenario's. <code class="docutils literal notranslate"><span class="pre">--anyway</span></code> compares them all the same. When the runs differ in an option, a flow or their packages, or the
+project was edited between them, <code class="docutils literal notranslate"><span class="pre">compare</span></code> goes on and says so in a <code class="docutils literal notranslate"><span class="pre">note:</span></code> line.</p>
+<p>Households that either run <a class="reference internal" href="models/spec.html#utilities"><span class="std std-ref">skipped</span></a> (<code class="docutils literal notranslate"><span class="pre">skip_failed_households</span></code>) are left out of both: each run is loaded again without them and
+its summaries are worked out afresh, so a skipped household is not counted as a change. The trip matrices, the
+road volumes and the transit riders stay as the runs wrote them.</p>
+</section>
+<section id="is-the-change-real-or-chance">
+<h2>Is the change real, or chance?<a class="headerlink" href="#is-the-change-real-or-chance" title="Link to this heading">¶</a></h2>
+<p>One run is one set of random draws. A small change, such as walking up 0.1%, may be only those draws. Run the base
+and the scenario with several seeds, and <code class="docutils literal notranslate"><span class="pre">compare</span></code> gives the range each change lies in:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>run<span class="w"> </span>.<span class="w"> </span>--seeds<span class="w"> </span><span class="m">5</span>
+<span class="gp">$ </span>choicegraph<span class="w"> </span>run<span class="w"> </span>.<span class="w"> </span>--scenario<span class="w"> </span>dearer_driving<span class="w"> </span>--seeds<span class="w"> </span><span class="m">5</span>
+<span class="gp">$ </span>choicegraph<span class="w"> </span>compare<span class="w"> </span>dearer_driving
+</pre></div>
+</div>
+<p>The runs are saved to <code class="docutils literal notranslate"><span class="pre">runs/base/seed_0</span></code> to <code class="docutils literal notranslate"><span class="pre">seed_4</span></code>, and the same under <code class="docutils literal notranslate"><span class="pre">runs/dearer_driving/</span></code>.</p>
+<p>This is the MTC starter on a made-up city of 200 households with driving twice as dear, over 4 seeds:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>                         base  dearer            change         95% range
+person_trips              954   953.5      -0.5 (-0.1%)  -0.4% to +0.3% ?
+total_vmt               41.95   41.08    -0.865 (-2.1%)  -9.6% to +5.4% ?
+trips_by_mode_count (sum)
+  WALK                    642   641.8     -0.25 (-0.0%)  -0.6% to +0.5% ?
+  DRIVEALONEFREE         10.5    9.25   -1.25 (-11.9%)  -31.0% to +7.2% ?
+means over 4 seeds; the range holds the change 95 times in 100, and ? marks one that may be zero
+</pre></div>
+</div>
+<p>Every line has a <code class="docutils literal notranslate"><span class="pre">?</span></code>: 200 households are too few to say that dearer driving cut driving at all. More households, or
+more seeds, narrow the range.</p>
+<p>Seed 3 of the scenario is paired with seed 3 of the base, so each pair differs only by what the scenario changes.
+The change is the mean over the pairs, and the range is that mean plus or minus Student's t times the standard error
+of the pairs' changes. It needs 3 seeds or more. In the CSVs each <code class="docutils literal notranslate"><span class="pre">&lt;value&gt;_change</span></code> then has <code class="docutils literal notranslate"><span class="pre">&lt;value&gt;_low</span></code> and
+<code class="docutils literal notranslate"><span class="pre">&lt;value&gt;_high</span></code> beside it, and <code class="docutils literal notranslate"><span class="pre">seeds.csv</span></code> has the totals of every seed.</p>
+<p><code class="docutils literal notranslate"><span class="pre">--seeds</span> <span class="pre">N</span></code> runs the project's <code class="docutils literal notranslate"><span class="pre">seed:</span></code> and the ones after it; <code class="docutils literal notranslate"><span class="pre">--seed</span> <span class="pre">K</span></code> sets the first, or the seed of one run. A
+sampled run draws its households again with each seed, so the range covers the sample too. Each seed is an
+ordinary run folder: <code class="docutils literal notranslate"><span class="pre">Project.load(&quot;runs/base/seed_3&quot;)</span></code> opens one, and <code class="docutils literal notranslate"><span class="pre">compare</span> <span class="pre">dearer_driving/seed_3</span></code> compares one
+pair.</p>
+</section>
+<section id="why-a-change-is-the-scenario-s">
+<span id="why-a-change-is-the-scenarios"></span><h2>Why a change is the scenario's<a class="headerlink" href="#why-a-change-is-the-scenario-s" title="Link to this heading">¶</a></h2>
+<p>Each random draw belongs to one chooser, one step and one alternative: it depends on the seed, the step, the
+chooser and the alternative, not on the order in which choosers are run. A scenario keeps the base's seed, so a
+chooser whose utilities did not change draws the same numbers and makes the same choice in both runs. A difference
+between the runs is then the scenario's doing and not the noise of another draw.</p>
+<p>That is why a scenario can't change what would change the draws or the households:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">seed:</span></code> and <code class="docutils literal notranslate"><span class="pre">method:</span></code>, which set the draws.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">run:</span></code>, steps and specs, which set what is drawn.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">sample:</span></code>, the households a run uses.</p></li>
+</ul>
+<p><code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">lint</span></code> names the key and says why.</p>
+</section>
+<section id="memory-and-time">
+<h2>Memory and time<a class="headerlink" href="#memory-and-time" title="Link to this heading">¶</a></h2>
+<p>Several scenarios, or several seeds, run at the same time when they fit in memory:</p>
+<div class="highlight-console notranslate"><div class="highlight"><pre><span></span><span class="gp">$ </span>choicegraph<span class="w"> </span>run<span class="w"> </span>.<span class="w"> </span>--scenario<span class="w"> </span>dearer_driving,free_transit<span class="w"> </span>--seeds<span class="w"> </span><span class="m">5</span><span class="w"> </span>--memory<span class="w"> </span><span class="m">24</span>
+</pre></div>
+</div>
+<ol class="arabic simple">
+<li><p>One run's memory is estimated. If two or more fit <code class="docutils literal notranslate"><span class="pre">--memory</span></code>, as many start as fit, sharing the cores evenly.</p></li>
+<li><p>When the first run ends, the memory it really took replaces the estimate, and the next runs start to fit that.</p></li>
+<li><p>If two don't fit, the runs go one after another, each with all the memory and every core.</p></li>
+</ol>
+<p>Without <code class="docutils literal notranslate"><span class="pre">--memory</span></code> the budget is the memory available when the command starts, less 10% of the machine's. A tenth of
+the budget stays spare. Runs at once map the same skim files, so the skims are in memory once. <code class="docutils literal notranslate"><span class="pre">--at-once</span> <span class="pre">N</span></code> sets the
+number yourself, and <code class="docutils literal notranslate"><span class="pre">--at-once</span> <span class="pre">1</span></code> runs them in turn. A run given <code class="docutils literal notranslate"><span class="pre">--blocks</span></code> or <code class="docutils literal notranslate"><span class="pre">--workers</span></code> has the machine to itself.
+Four seeds of a 200-household city took 19 seconds at once on 4 cores, and 53 seconds in turn.</p>
+<p>Each run is a process of its own and keeps what it prints in <code class="docutils literal notranslate"><span class="pre">run.log</span></code> in its folder. Runs that go one after another
+each draw their <a class="reference internal" href="cli.html#run"><span class="std std-ref">screen</span></a> on a terminal; of runs at the same time you see a line when each starts and ends. A run that fails is reported
+and the others still run. A misspelt scenario stops them all before any runs.</p>
+<p>A <a class="reference internal" href="models/loops.html"><span class="std std-doc">loop</span></a> between demand and supply costs the most. A scenario's loop starts from the base run's final
+road times, which fit its demand better than the project's own skims do. Passes on <code class="docutils literal notranslate"><span class="pre">examples/mtc_small</span></code> (5,000
+households), measured on 2026-12-21:</p>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>run</p></th>
+<th class="head"><p>the loop starts from</p></th>
+<th class="head"><p>passes</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>the base</p></td>
+<td><p>the project's skims</p></td>
+<td><p>3</p></td>
+</tr>
+<tr class="row-odd"><td><p>a scenario that changes nothing</p></td>
+<td><p>the base run's final road times</p></td>
+<td><p>2</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">--scenario</span> <span class="pre">dearer_driving</span></code></p></td>
+<td><p>the base run's final road times</p></td>
+<td><p>4</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">--scenario</span> <span class="pre">dearer_driving</span> <span class="pre">--cold</span></code></p></td>
+<td><p>the project's skims</p></td>
+<td><p>3</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>So a warm start helps when the scenario leaves the roads much as they were. This example has only about 350 car
+trips and the loop stops when under 1% of them move, so a handful of trips can add a pass. The two
+<code class="docutils literal notranslate"><span class="pre">dearer_driving</span></code> runs ended 0.2% apart in vehicle hours.</p>
+<p>When <code class="docutils literal notranslate"><span class="pre">runs/base</span></code> finished with the same seed, flow, packages, mode and options, the scenario's loop starts from its
+newest skim version, and the run says so on its first lines:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>loop: starts from the final road times of runs/base (its skim version 4); --cold starts from the project's skims
+</pre></div>
+</div>
+<p>Only the loop starts there: the steps before the loop read the skims the base's read, so the warm start changes
+none of their choices. The version is copied into the scenario's own run folder, so the base can be run again later, and
+<code class="docutils literal notranslate"><span class="pre">run.json</span></code> names it under <code class="docutils literal notranslate"><span class="pre">warm_start</span></code>. Without a base to start from the run says why and starts cold. <code class="docutils literal notranslate"><span class="pre">--cold</span></code>
+starts cold anyway, as the base did.</p>
+<p>Shadow prices start from the base run's too, with or without a loop. Each model with
+<a class="reference internal" href="models/shadow-pricing.html"><span class="std std-doc">shadow prices</span></a> starts from the prices the base saved, zone by zone where the zone's target
+is the same in the scenario; a zone whose target changed, because the scenario moves jobs or school places, starts
+afresh. A model the scenario leaves alone fits in its first round and makes the base's choices. The run says so on its
+first lines, and <code class="docutils literal notranslate"><span class="pre">run.json</span></code> names the folder under <code class="docutils literal notranslate"><span class="pre">warm_prices</span></code>:</p>
+<div class="highlight-text notranslate"><div class="highlight"><pre><span></span>shadow prices: start from those of runs/base; --cold starts afresh
+</pre></div>
+</div>
+</section>
+<section id="scenario-or-extends">
+<h2>Scenario or <code class="docutils literal notranslate"><span class="pre">extends:</span></code><a class="headerlink" href="#scenario-or-extends" title="Link to this heading">¶</a></h2>
+<div class="table-wrapper colwidths-auto docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Use</p></th>
+<th class="head"><p>When</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>a scenario</p></td>
+<td><p>the same model with other numbers or other data: a cost, a fare, a coefficient, a land use file, a skim set</p></td>
+</tr>
+<tr class="row-odd"><td><p>a project that <code class="docutils literal notranslate"><span class="pre">extends:</span></code> the base</p></td>
+<td><p>another model: other steps, specs or packages, or a calibration that becomes the new base</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<p>A scenario of a scenario is a project that <code class="docutils literal notranslate"><span class="pre">extends:</span></code> the base and holds its own <code class="docutils literal notranslate"><span class="pre">scenarios/</span></code>.</p>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="models/loops.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">Demand and supply loops</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="models/inputs.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">Inputs and constants</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2026, Amarin
+            </div>
+            Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
+            
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">Scenarios</a><ul>
+<li><a class="reference internal" href="#write-one">Write one</a></li>
+<li><a class="reference internal" href="#run-it">Run it</a></li>
+<li><a class="reference internal" href="#compare-it-with-the-base">Compare it with the base</a></li>
+<li><a class="reference internal" href="#is-the-change-real-or-chance">Is the change real, or chance?</a></li>
+<li><a class="reference internal" href="#why-a-change-is-the-scenario-s">Why a change is the scenario's</a></li>
+<li><a class="reference internal" href="#memory-and-time">Memory and time</a></li>
+<li><a class="reference internal" href="#scenario-or-extends">Scenario or <code class="docutils literal notranslate"><span class="pre">extends:</span></code></a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="_static/documentation_options.js?v=01f34227"></script>
+    <script src="_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="_static/copybutton.js?v=a5fa425f"></script>
+    <script src="_static/versions.js?v=312e0c1a"></script>
+    </body>
+</html>

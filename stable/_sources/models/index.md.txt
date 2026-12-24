@@ -1,0 +1,80 @@
+# Writing a model
+
+**YAML says what the model is, CSV holds tables of numbers, and Python runs only
+where a YAML file names it and says what it may touch.**
+
+So a reviewer, a new modeller or an AI tool can read a whole model system from its
+files, and `choicegraph lint` can check it before anything runs.
+
+## A project's files
+
+```
+myregion/
+  project.yaml            what runs, and which files fill the tables (or extends: a starter)
+  inputs/                 input files: households, persons, zones, skims
+  packages/travel/
+    package.yaml          the names of the steps, in order
+    entities.yaml         entities, links, shared derived columns
+    models/tour_mode.yaml + tour_mode.csv: one file for each step, with its settings and spec
+    models/summaries.yaml what every run reports
+    steps.py              the package's Python steps
+  local.yaml              this machine's settings, not in Git
+  runs/base/              a saved run: outputs/<package>/ to open, state/ for choicegraph
+```
+
+`choicegraph new myregion --from mtc` starts such a folder: a project.yaml that extends the MTC
+starter, `inputs/` and `runs/`. `choicegraph copy tour_mode_choice` brings one model's files into its `packages/`, to edit
+there. A package of your own, such as
+`packages/travel/` above, holds only the models you add or change.
+
+:::{note}
+**Planned:** targets (observed values with their source) are designed, not built. `scenarios/` holds
+[scenarios](../scenarios.md): only what differs from the base.
+:::
+
+## Where Python is allowed
+
+Python runs in four places only, each named in a YAML file:
+
+| place | what it may do |
+|---|---|
+| [steps](steps.md) with `reads:` and `writes:` ([write your own](write-your-own-step.md)) | make rows (tours from frequencies), add shared columns, publish measures |
+| a model's [`prepare:` function](prepare.md) | add columns for that one model |
+| [input adapters](inputs.md) | turn an awkward source into a table that is checked against its schema |
+| [summary functions](summaries.md) | a summary that YAML can't say |
+
+There are no spec builders, preprocessors or run scripts. YAML is the only way to
+write a model.
+
+## In this section
+
+Read them in this order: the spec first, then what feeds it, then what runs around it.
+
+| Page | What it is for | In ActivitySim |
+| --- | --- | --- |
+| [Choice model specs](spec.md) | write a model: its alternatives, utilities, nests and sampling | a model's settings YAML and spec CSV |
+| [Coefficients](coefficients.md) | the CSV of values beside each spec | the coefficients CSV and its templates |
+| [Preparing data for a model](prepare.md) | where a column a model needs is made | annotate files and preprocessors |
+| [Group choices and scheduling](group-and-scheduling.md) | CDAP, joint tours, and tour and trip timing | `cdap_simulate`, the scheduling models |
+| [Shadow pricing](shadow-pricing.md) | hold each zone's workers and pupils to its jobs and places | `shadow_pricing.yaml` |
+| [Summaries and targets](summaries.md) | what every run reports | `summarize.csv` |
+| [Write your own step](write-your-own-step.md) | add Python, a summary or a new kind of model, worked through | `extensions/` and `@workflow.step` |
+| [Python steps](steps.md) | the rules every Python step follows | (none: ActivitySim steps can touch anything) |
+| [Calling one model](call.md) | compute one model's utilities from Python, on a saved run | (none) |
+
+The project around the models (`project.yaml`, inputs, loops) is under **Run it** in the menu.
+
+```{toctree}
+:hidden:
+:maxdepth: 1
+
+spec
+coefficients
+prepare
+group-and-scheduling
+shadow-pricing
+summaries
+write-your-own-step
+steps
+call
+```

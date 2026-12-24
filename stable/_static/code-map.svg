@@ -1,0 +1,53 @@
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 520" role="img" aria-label="Where the code lives. The command line and the Python API call the project, which runs steps. A step goes through the spec compiler, plans and generated kernels, the choice engine, or an extension kind. All of them read and write the world store, the choice log and the skim store.">
+  <defs><marker id="cg-codehead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
+  <rect class="cg-box" x="40" y="20" width="680" height="56" rx="10"/>
+  <text class="cg-name" x="54" y="45">Command line and Python API</text>
+  <text class="cg-sub" x="54" y="65">cli.py: lint, graph, compile, run, explain   ·   cg.run, cg.open, cg.model, cg.resume</text>
+  <rect class="cg-cmd" x="40" y="112" width="680" height="72" rx="10"/>
+  <text class="cg-name" x="54" y="137">Project: core/project.py</text>
+  <text class="cg-sub" x="54" y="157">reads project.yaml and packages (project_decl.py, decl.py), runs steps in order (runplan.py, steps.py),</text>
+  <text class="cg-sub" x="54" y="173">draws and lints them (graph.py, step_checks.py), loops demand and supply, blocks (blocks.py, phases.py)</text>
+  <rect class="cg-box" x="40" y="220" width="216" height="136" rx="10"/>
+  <text class="cg-name" x="54" y="245">Specs to kernels</text>
+  <text class="cg-sub" x="54" y="265">spec.py: YAML to model IR</text>
+  <text class="cg-sub" x="54" y="281">expressions.py: every function</text>
+  <text class="cg-sub" x="54" y="297">*_plan.py: what to compute</text>
+  <text class="cg-sub" x="54" y="313">*_numba.py: generated Numba</text>
+  <text class="cg-sub" x="54" y="329">compile_kernels.py, _cache.py</text>
+  <rect class="cg-box" x="272" y="220" width="216" height="136" rx="10"/>
+  <text class="cg-name" x="286" y="245">Choosing</text>
+  <text class="cg-sub" x="286" y="265">core/choice.py: runs a model</text>
+  <text class="cg-sub" x="286" y="281">  on the snapshot, in chunks</text>
+  <text class="cg-sub" x="286" y="297">engine.py: CompiledModel,</text>
+  <text class="cg-sub" x="286" y="313">  BoundModel, NumPy path</text>
+  <text class="cg-sub" x="286" y="329">rng.py: keyed random draws</text>
+  <rect class="cg-box" x="504" y="220" width="216" height="136" rx="10"/>
+  <text class="cg-name" x="518" y="245">Kinds (extensions)</text>
+  <text class="cg-sub" x="518" y="265">extensions/activitysim/*.py:</text>
+  <text class="cg-sub" x="518" y="281">  location, generation, stops,</text>
+  <text class="cg-sub" x="518" y="297">  cdap, allocation ...</text>
+  <text class="cg-sub" x="518" y="313">core/rounds.py: scheduling</text>
+  <text class="cg-sub" x="518" y="329">extensions/aequilibrae: roads</text>
+  <rect class="cg-box" x="40" y="392" width="216" height="104" rx="10"/>
+  <text class="cg-name" x="54" y="417">World store</text>
+  <text class="cg-sub" x="54" y="437">core/store.py: the tables</text>
+  <text class="cg-sub" x="54" y="453">core/decl.py: entities, links</text>
+  <text class="cg-sub" x="54" y="469">core/expr.py: derived columns</text>
+  <rect class="cg-box" x="272" y="392" width="216" height="104" rx="10"/>
+  <text class="cg-name" x="286" y="417">Choice log</text>
+  <text class="cg-sub" x="286" y="437">core/log.py: one record</text>
+  <text class="cg-sub" x="286" y="453">core/outputs.py, summaries.py</text>
+  <text class="cg-sub" x="286" y="469">core/matrices.py: OD trips</text>
+  <rect class="cg-box" x="504" y="392" width="216" height="104" rx="10"/>
+  <text class="cg-name" x="518" y="417">Skim store</text>
+  <text class="cg-sub" x="518" y="437">skimstore.py: mapped skims.bin</text>
+  <text class="cg-sub" x="518" y="453">core/catalog.py: which version</text>
+  <text class="cg-sub" x="518" y="469">twozone.py: small zones</text>
+  <path class="cg-arrow" d="M380,76 L380,110" marker-end="url(#cg-codehead)"/>
+  <path class="cg-arrow" d="M148,184 L148,218" marker-end="url(#cg-codehead)"/>
+  <path class="cg-arrow" d="M380,184 L380,218" marker-end="url(#cg-codehead)"/>
+  <path class="cg-arrow" d="M612,184 L612,218" marker-end="url(#cg-codehead)"/>
+  <path class="cg-arrow" d="M148,356 L148,390" marker-end="url(#cg-codehead)"/>
+  <path class="cg-arrow" d="M380,356 L380,390" marker-end="url(#cg-codehead)"/>
+  <path class="cg-arrow" d="M612,356 L612,390" marker-end="url(#cg-codehead)"/>
+</svg>
