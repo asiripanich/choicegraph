@@ -11,6 +11,7 @@ import ast
 import re
 from collections.abc import Iterable
 from dataclasses import dataclass, field
+from functools import partial
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -162,6 +163,24 @@ def read_at(text: str, files) -> str:
             if word.search(line.split(" #")[0]):
                 return f"{shown(f)}:{k}"
     return ""
+
+
+def _utilities_without_kernel(where: str, model: ChoiceModel) -> list[str]:
+    """What to say, from the spec alone, of what a model over an alternatives table does not give its
+    kernel: no plan at all (a run computes its utilities in NumPy and stops under kernels=require), or the
+    expressions NumPy works out for the kernel (a sub-model's logsum, a timetable feature, a
+    comparison of text), which a spec author may want to know are not compiled."""
+    if not model.alternatives_from:
+        return []
+    from ...kernels.utility_plan import plan_utilities
+
+    try:
+        plan = plan_utilities(model)
+    except NotPlanned as exc:
+        return [f"{where} {model.name}: no utility kernel plan, so NumPy computes its utilities: {exc}"]
+    if not plan.givens:
+        return []
+    return [f"{where} {model.name}: its kernel is given from NumPy: {', '.join(ast.unparse(t) for t in plan.givens)}"]
 
 
 def _leaves(value) -> list:
@@ -339,7 +358,7 @@ class StepChecks:
         """Each logsum.<name> a spec reads names its spec under logsums:; that model computes utilities for
         the same choosers, so its chooser columns are checked on them too."""
         wanted = {r.name for r in model.requires() if r.ns == "logsum"}
-        self.note_utilities_without_kernel(where, model)
+        self.g.make_details.append(partial(_utilities_without_kernel, where, model))
         for name in sorted(wanted - set(model.logsums)):
             self.report(f"{where} {model.name}: reads logsum.{name}; name its spec under logsums:")
         for name in model.logsums:
@@ -353,7 +372,7 @@ class StepChecks:
                 continue
             detail.append(f"logsum of {name}")
             self.g.constants_read |= {constant for constant, _ in constants_of(sub)}
-            self.note_without_kernel(where, model, name, sub)
+            self.g.make_details.append(partial(self._logsum_without_kernel, where, model, name, sub))
             as_chooser = ChoiceModel(sub.name, model.choosers, sub.alternatives)
             dest = sub.od.get("dest")  # filled with each candidate destination
             given = set(model.logsum_inputs.get(name, {}))  # filled from each alternative's columns
@@ -371,26 +390,6 @@ class StepChecks:
             if name not in wanted:
                 self.report(f"{where} {model.name}: logsums: names {name}, but no utility reads logsum.{name}")
             self.check_logsums(where, sub, [], (*seen, model.name))
-
-    def note_utilities_without_kernel(self, where: str, model: ChoiceModel) -> None:
-        """Say, from the spec alone, what a model over an alternatives table does not give its
-        kernel: no plan at all (a run computes its utilities in NumPy and stops under kernels=require), or the
-        expressions NumPy works out for the kernel (a sub-model's logsum, a timetable feature, a
-        comparison of text), which a spec author may want to know are not compiled."""
-        if not model.alternatives_from:
-            return
-        from ...kernels.utility_plan import plan_utilities
-
-        try:
-            plan = plan_utilities(model)
-        except NotPlanned as exc:
-            note = f"{where} {model.name}: no utility kernel plan, so NumPy computes its utilities: {exc}"
-        else:
-            if not plan.givens:
-                return
-            note = f"{where} {model.name}: its kernel is given from NumPy: {', '.join(ast.unparse(t) for t in plan.givens)}"
-        if note not in self.g.details:
-            self.g.details.append(note)
 
     def note_unavailable_coefficients(self, model: ChoiceModel) -> None:
         """Warn, from the specs alone, about a coefficient the spec uses whose value is -999 or lower: such a term
@@ -416,8 +415,8 @@ class StepChecks:
         if note not in self.g.notes:
             self.g.notes.append(note)
 
-    def note_without_kernel(self, where: str, model: ChoiceModel, name: str, sub: ChoiceModel) -> None:
-        """Say, from the specs alone, when a sub-model whose logsum a model reads has no
+    def _logsum_without_kernel(self, where: str, model: ChoiceModel, name: str, sub: ChoiceModel) -> list[str]:
+        """What to say, from the specs alone, of a sub-model whose logsum a model reads and that has no
         kernel plan: a run then computes its utilities in NumPy, shows engine numpy in steps.csv with this
         reason, and stops under --option kernels=require."""
         from ...kernels.logsum_plan import plan_logsums
@@ -430,12 +429,11 @@ class StepChecks:
             except NotPlanned as exc:
                 why = str(exc)
             planned = self.g.logsum_plans[id(sub)] = (sub, why)
-        if planned[1] is not None:
-            note = (
-                f"{where} {model.name}: logsum.{name} has no kernel plan, so NumPy computes its utilities: {planned[1]}"
-            )
-            if note not in self.g.details:
-                self.g.details.append(note)
+        if planned[1] is None:
+            return []
+        return [
+            f"{where} {model.name}: logsum.{name} has no kernel plan, so NumPy computes its utilities: {planned[1]}"
+        ]
 
     def check_sample(self, model: ChoiceModel, detail: list[str]) -> None:
         """A sample model computes utilities for the same choosers, so its columns are checked on them too."""

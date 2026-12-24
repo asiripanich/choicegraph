@@ -664,25 +664,15 @@ def _blanked(node, blank: set[tuple[str, str]]):
 
 
 def _with_params(node, change: Callable[[ast.AST], ast.AST]):
-    """node with change(leaf) for each p.name and p.name[...] in it: itself when that changes none of them, else a copy
-    of what changed (attribute trees are shared, and hold no coefficients)."""
-    if getattr(node, "_local_key", None) is not None:
-        return node
-    if is_param_leaf(node):
-        return change(node)
-    out = node
-    for name in _child_fields(node):
-        value = getattr(node, name)
-        if isinstance(value, list):
-            new: Any = [_with_params(v, change) for v in value]
-            same = all(a is b for a, b in zip(value, new))
-        else:
-            new = _with_params(value, change)
-            same = new is value
-        if not same:
-            out = copy.copy(node) if out is node else out
-            setattr(out, name, new)
-    return out
+    """node with change(leaf) for each p.name and p.name[...] in it (attribute trees are shared, and hold no
+    coefficients)."""
+
+    def found(n):
+        if getattr(n, "_local_key", None) is not None:
+            return n
+        return change(n) if is_param_leaf(n) else None
+
+    return _changed(node, found)
 
 
 # ---------------------------------------------------------------- what a tree reads
@@ -801,6 +791,27 @@ def child_nodes(n: ast.AST) -> list[ast.AST]:
     return out
 
 
+def _changed(node, change: Callable[[ast.AST], ast.AST | None]):
+    """node with change(n) in place of each node n below it, or node itself, for which that is not None: node itself
+    when nothing changes, else a copy of what does. It goes no further into what change gives."""
+    new: Any = change(node)
+    if new is not None:
+        return new
+    out = node
+    for name in _child_fields(node):
+        value = getattr(node, name)
+        if isinstance(value, list):
+            new = [_changed(v, change) for v in value]
+            same = all(a is b for a, b in zip(value, new))
+        else:
+            new = _changed(value, change)
+            same = new is value
+        if not same:
+            out = copy.copy(node) if out is node else out
+            setattr(out, name, new)
+    return out
+
+
 def _child_fields(n: ast.AST) -> tuple[str, ...]:
     """The fields of n that can hold nodes."""
     fields = _CHILD_FIELDS.get(type(n))
@@ -843,15 +854,9 @@ def _walk_own(body: ast.AST) -> list[ast.AST]:
 def unparse(body: ast.AST) -> str:
     """ast.unparse that prints a shared local by its name instead of expanding it."""
 
-    def collapse(n):
-        if n is not body and getattr(n, "_local_key", None) is not None:
-            return ast.Name(n._local_key[0], ast.Load())
-        if not isinstance(n, ast.AST):
-            return n
-        fields = {f: ([collapse(x) for x in v] if isinstance(v, list) else collapse(v)) for f, v in ast.iter_fields(n)}
-        return type(n)(**fields)
+    def name(n):
+        return ast.Name(n._local_key[0], ast.Load()) if getattr(n, "_local_key", None) and n is not body else None
 
-    shared = any(n is not body and getattr(n, "_local_key", None) is not None for n in _walk_own(body))
     # a utility of hundreds of terms is a left-nested sum as deep as it is long, and ast.unparse recurses
     depth, node = 0, body
     while isinstance(node, ast.BinOp):
@@ -859,7 +864,7 @@ def unparse(body: ast.AST) -> str:
     keep = sys.getrecursionlimit()
     sys.setrecursionlimit(max(keep, 8 * depth + 2000))
     try:
-        return _SHOWN.sub("c.", ast.unparse(collapse(body) if shared else body))
+        return _SHOWN.sub("c.", ast.unparse(_changed(body, name)))
     finally:
         sys.setrecursionlimit(keep)
 

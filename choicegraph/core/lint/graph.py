@@ -20,8 +20,9 @@ right, inputs on the left), so drawing needs no Graphviz and no network. The HTM
 
 from __future__ import annotations
 
+import functools
 import json
-from collections.abc import Collection, Iterable, Iterator
+from collections.abc import Callable, Collection, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -101,14 +102,22 @@ class SystemGraph:
     needs: list[Need] = field(default_factory=list)  # what the inputs must fill, in the order steps first read it
     problems: list[Problem] = field(default_factory=list)  # each is its text, and says its step, file and line
     notes: list[str] = field(default_factory=list)  # lint prints these; they don't fail it
-    details: list[str] = field(default_factory=list)  # how the engine will compute it: `lint --verbose` prints these
     constants: Constants = field(default_factory=Constants)  # constants.yaml of the project and its parents
     constants_read: set[str] = field(default_factory=set)  # names of the constants (c.name) something reads
     spec_files: dict[str, list[Path]] = field(default_factory=dict)  # model step's id -> the spec files it reads
     not_loaded: list[str] = field(default_factory=list)  # model steps whose spec does not load
     # id of a logsum sub-model -> (the model, why it has no kernel plan or None): many steps read one logsum
     logsum_plans: dict[int, tuple] = field(default_factory=dict, repr=False)
+    make_details: list[Callable[[], list[str]]] = field(
+        default_factory=list, repr=False
+    )  # what `details` puts together
     _about: str | None = field(default=None, repr=False)  # the step being read (about)
+
+    @functools.cached_property
+    def details(self) -> list[str]:
+        """How the engine will compute it: `lint --verbose` prints these. Made when first read, as it takes the plan of
+        each model's kernel."""
+        return list(dict.fromkeys(line for make in self.make_details for line in make()))
 
     def add(self, *args, **kw) -> None:
         node = Node(*args, **kw)
@@ -417,7 +426,7 @@ def _check_needs(g: SystemGraph, decl: Declarations, pdecl: ProjectDecl, options
     """Whether the inputs hold what the steps read before any step writes it (g.needs)."""
     entries = dict(pdecl.inputs)
     if entries:  # the files the specs name (files:) fill their tables too
-        g.details += need_notes(g.needs)
+        g.make_details.append(lambda: need_notes(g.needs))
         entries.update(_spec_files(g, decl))
     missing = need_problems(g.needs, entries, decl, pdecl.root, options, bool(pdecl.data))
     if g.not_loaded and missing:  # a column such a step writes would look like one the inputs lack
