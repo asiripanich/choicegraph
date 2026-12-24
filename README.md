@@ -5,6 +5,10 @@
   </picture>
 </h1>
 
+<p align="center">
+  <a href="https://github.com/asiripanich/choicegraph/actions/workflows/tests.yml"><img src="https://github.com/asiripanich/choicegraph/actions/workflows/tests.yml/badge.svg?branch=main" alt="tests"></a>
+</p>
+
 Choice simulation for strategic transport models, built to be faster than ActivitySim and to use
 less memory. The demand models are YAML specs and CSV coefficients, with a road assignment that
 repeats until trips settle. In the v0.1.0 benchmark it ran 100,000 MTC households 6 times faster than
