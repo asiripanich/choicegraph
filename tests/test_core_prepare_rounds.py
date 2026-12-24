@@ -78,7 +78,7 @@ DATA = """
 import polars as pl
 
 def build(world, **_):
-    n_hh, n = 20, 60
+    n_hh, n = 10, 30
     world.add("households", pl.DataFrame({"hh_id": list(range(1, n_hh + 1)), "hhsize": [1 + i % 4 for i in range(n_hh)]}))
     world.add("persons", pl.DataFrame({"person_id": list(range(1, n + 1)), "age": [20 + (7 * i) % 50 for i in range(n)]}))
     world.link("persons.household", list(range(1, n + 1)), [1 + i % n_hh for i in range(n)])
@@ -89,7 +89,7 @@ def build(world, **_):
     joint = [10000 + h for h in range(1, n_hh + 1)]
     world.add("tours", pl.DataFrame({"tour_id": joint, "kind": ["joint"] * n_hh, "tour_num": [1] * n_hh}))
     world.link("tours.tour_household", joint, list(range(1, n_hh + 1)))
-    world.link("tours.participants", [j for j in joint for _ in (0, 1)], [h + 20 * k for h in range(1, n_hh + 1) for k in (0, 1)])
+    world.link("tours.participants", [j for j in joint for _ in (0, 1)], [h + n_hh * k for h in range(1, n_hh + 1) for k in (0, 1)])
     v = list(range(1, 3 * n_hh + 1))
     world.add("vehicles", pl.DataFrame({"vehicle_id": v, "vehicle_num": [1 + i % 3 for i in range(len(v))],
                                         "kind": pl.Series([None] * len(v), dtype=pl.Int64)}))
@@ -145,5 +145,5 @@ def test_rounds_choose_the_same_in_any_chunk_size(tmp_path, monkeypatch):
 @pytest.mark.parametrize("model", ["joint"])
 def test_probabilities_of_a_call_do_not_depend_on_chunk_size(tmp_path, model):
     a = _run(make(tmp_path / "a")).model(model).probabilities().sort("key", "alternative")
-    b = _run(make(tmp_path / "b", chunk=0.01)).model(model).probabilities().sort("key", "alternative")  # 7 chunks
+    b = _run(make(tmp_path / "b", chunk=0.005)).model(model).probabilities().sort("key", "alternative")  # 10 chunks
     assert a.height > 0 and a.equals(b)
