@@ -66,6 +66,7 @@ from .spec_tree import (
     param_reads_in,
     parse_expr,
     reads_coefficients,
+    terms_at,
     terms_of,
     unparse,
     without,
@@ -754,26 +755,55 @@ def _parse_utilities(where, alts, written, availability, attributes, keys, by_na
     skims_before = set(attributes.skims_read)
     effective: dict[str, Expr] = {}
     used: set[str] = set()
+    items = [_Item(t, f"{where}.utilities[{i}]", attributes, keys, by_name) for i, t in enumerate(written)]
     alternatives = []
     for alt in alts:
-        w = f"{where}.{alt}"
-        names = attributes.view(alt)
-        items = []
-        for i, t in enumerate(written):
-            item_where = f"{where}.utilities[{i}]" + (f" @ {alt}" if by_name else "")
-            item = parse_expr(t, item_where, names, (ALT, alt) if by_name else None, terms=True, keys=keys)
-            tree = None if is_zero(item) else item  # 0: an attribute the alternative lacks
-            items.append((tree, terms_of(tree, effective, alt if by_name else None)))
+        utility = [item.at(alt, effective) for item in items]
         avail = None
         if alt in availability:
+            names, at = attributes.view(alt), f"{where}.{alt}.available"
             a_src, a_var = availability[alt]
-            a_tree = parse_expr(a_src, f"{w}.available", names, (a_var, alt) if a_var else None)
+            a_tree = parse_expr(a_src, at, names, (a_var, alt) if a_var else None)
             if reads_coefficients(a_tree):
-                raise SpecError(f"{w}.available: availability conditions are data only (constants, c.name, are data)")
+                raise SpecError(f"{at}: availability conditions are data only (constants, c.name, are data)")
             avail = Expr.of(a_tree)
-        alternatives.append(_alternative(alt, items, avail))
-        used |= names.read
+            used |= names.read
+        alternatives.append(_alternative(alt, utility, avail))
+    used.update(*(item.reads for item in items))
     return tuple(alternatives), effective, used, attributes.skims_read - skims_before
+
+
+class _Item:
+    """One item of utilities:, for each alternative. It is parsed once for all the alternatives that have the same
+    values of the attributes in it: most of them, in a spec with many alternatives."""
+
+    def __init__(self, source: object, where: str, attributes: _Attributes, keys: dict[str, Key], by_name: bool):
+        self.source, self.where, self.attributes, self.keys = source, where, attributes, keys
+        self.by_name = by_name  # whether the alternatives are listed, so that a coefficient can have one value for each
+        self.reads: tuple[str, ...] = ()  # the attributes in it, known once it is parsed
+        # the values of those -> the tree, its terms and the alternative both are for
+        self.parsed: dict[tuple[int, ...], tuple[ast.AST | None, tuple[Term, ...], str]] = {}
+
+    def at(self, alt: str, effective: dict[str, Expr]) -> tuple[ast.AST | None, tuple[Term, ...]]:
+        """The item as alternative alt has it (None: 0, an attribute it lacks) and its terms, whose coefficients are
+        added to effective."""
+        same = self.parsed.get(self._values(alt))
+        if same is not None:
+            tree, terms, was = same
+            return terms_at(tree, terms, was, alt, effective)
+        names = self.attributes.view(alt)
+        where = f"{self.where} @ {alt}" if self.by_name else self.where
+        loop = (ALT, alt) if self.by_name else None
+        item = parse_expr(self.source, where, names, loop, terms=True, keys=self.keys)
+        tree = None if is_zero(item) else item
+        terms = terms_of(tree, effective, alt if self.by_name else None)
+        self.reads = tuple(names.read)
+        self.parsed[self._values(alt)] = tree, terms, alt
+        return tree, terms
+
+    def _values(self, alt: str) -> tuple[int, ...]:
+        """Which tree each attribute in the item has at alt."""
+        return tuple(id(self.attributes.value(alt, name)) for name in self.reads)
 
 
 @dataclass(frozen=True)

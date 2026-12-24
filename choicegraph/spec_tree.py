@@ -15,6 +15,7 @@ import sys
 import copy
 import functools
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -248,7 +249,7 @@ class _Expand(ast.NodeTransformer):
                 "alternative a name under attributes:"
             )
         if self.loop and node.id == self.loop[0]:
-            return self._constant(self.loop[1])
+            return _alternative_name(self.loop[1])
         if node.id in self.names:
             out = self.names[node.id]
             if out is None:
@@ -298,18 +299,14 @@ class _Expand(ast.NodeTransformer):
             )
         if marks.index(True) != len(idx) - 1:
             raise SpecError(f"{ast.unparse(node)}: alt comes last, after the other keys")
-        column = self._constant(self.loop[1])
-        column._alt = str(self.loop[1])  # tag read by _coef_key, _param_key and the coefficients
-        keys = [self.visit(i) for i in idx[:-1]] + [column]
+        keys = [self.visit(i) for i in idx[:-1]] + [_alternative_column(self.loop[1])]
         node.slice = ast.Tuple(keys, ast.Load()) if len(keys) > 1 else keys[0]
         return node
 
     def generic_visit(self, node):
-        """ast.NodeTransformer.generic_visit over the fields that can hold nodes (child_nodes'), skipping the
-        Load/Store contexts and the text fields: it is run on every node of every term of every alternative."""
-        if type(node) not in _CHILD_FIELDS:
-            child_nodes(node)  # learns the node type's fields
-        for name in _CHILD_FIELDS[type(node)]:
+        """ast.NodeTransformer.generic_visit over the fields that can hold nodes (`_child_fields`), skipping the
+        Load/Store contexts and the text fields: it is run on every node of every term."""
+        for name in _child_fields(node):
             old = getattr(node, name, None)
             if isinstance(old, list):
                 new = []
@@ -331,10 +328,18 @@ class _Expand(ast.NodeTransformer):
                     setattr(node, name, new_node)
         return node
 
-    def _constant(self, value):
-        """The alternative's name as a constant; alternatives [5, 6, 7] are numbers."""
-        number = isinstance(value, str) and value.lstrip("-").isdigit()
-        return ast.Constant(int(value) if number else value)
+
+def _alternative_name(alt: str) -> ast.Constant:
+    """An alternative's name as a constant; alternatives [5, 6, 7] are numbers."""
+    return ast.Constant(int(alt) if alt.lstrip("-").isdigit() else alt)
+
+
+def _alternative_column(alt: str) -> ast.Constant:
+    """What stands for alt in p.name[..., alt]: the alternative's name, with a tag that says it is the column of the
+    coefficients CSV (`_coef_key`, `_param_key` and `param_read` read it)."""
+    column = _alternative_name(alt)
+    column._alt = alt  # type: ignore[attr-defined]
+    return column
 
 
 def _constant_leaf(node: ast.Attribute) -> ast.Attribute:
@@ -437,6 +442,35 @@ def terms_of(tree: ast.AST | None, effective: dict, alt: str | None) -> tuple[Te
             text = f"{text}{AT}{alt}"
         terms.append(Term(key, Expr(source, data), text))
     return tuple(terms)
+
+
+def terms_at(
+    tree: ast.AST | None, terms: tuple[Term, ...], was: str, alt: str, effective: dict
+) -> tuple[ast.AST | None, tuple[Term, ...]]:
+    """(tree, terms) of a utility item at alternative `was`, as `terms_of` made them, for alternative alt, where the
+    attributes in it have the same values: only the coefficients p.name[..., alt] differ, and are added to effective."""
+
+    def own(leaf):
+        *keys, last = index_nodes(leaf) or [None]
+        if not hasattr(last, "_alt"):
+            return leaf
+        column = _alternative_column(alt)
+        return ast.Subscript(leaf.value, ast.Tuple([*keys, column], ast.Load()) if keys else column, ast.Load())
+
+    if tree is None:
+        return None, ()
+    tree = _with_params(tree, own)
+    out = []
+    for t in terms:
+        if _with_params(t.expr.tree, own) is not t.expr.tree:  # p.name[alt] inside the data (a Box-Cox lambda)
+            return tree, terms_of(tree, effective, alt)
+        key = t.coef
+        if key is not None and AT in key:
+            key = f"{key.removesuffix(was)}{alt}"
+            if key not in effective:
+                effective[key] = Expr(key, _with_params(effective[t.coef].tree, own))
+        out.append(Term(key, t.expr, f"{t.source.removesuffix(was)}{alt}"))
+    return tree, tuple(out)
 
 
 def _linearise(node, memo: dict | None = None) -> list[tuple]:
@@ -616,29 +650,34 @@ def without(tree: ast.AST, blank: set[tuple[str, str]]) -> ast.AST | None:
 
 
 def _blanked(node, blank: set[tuple[str, str]]):
-    """node with 0 for the blank [alt] coefficients: itself when it reads none, else a
-    copy (attribute trees are shared, and hold no parameters)."""
+    """node with 0 for the blank [alt] coefficients: itself when it reads none."""
+
+    def cell(leaf):
+        is_blank = any((_param_name(leaf), getattr(i, "_alt", None)) in blank for i in index_nodes(leaf))
+        return ast.Constant(0.0) if is_blank else leaf
+
+    return _with_params(node, cell)
+
+
+def _with_params(node, change: Callable[[ast.AST], ast.AST]):
+    """node with change(leaf) for each p.name and p.name[...] in it: itself when that changes none of them, else a copy
+    of what changed (attribute trees are shared, and hold no coefficients)."""
     if getattr(node, "_local_key", None) is not None:
         return node
     if is_param_leaf(node):
-        if any((_param_name(node), getattr(i, "_alt", None)) in blank for i in index_nodes(node)):
-            return ast.Constant(0.0)
-        return node
-    changes = {}
-    for field_name, value in ast.iter_fields(node):
-        if isinstance(value, ast.AST):
-            new = _blanked(value, blank)
-            if new is not value:
-                changes[field_name] = new
-        elif isinstance(value, list):
-            new_list = [_blanked(v, blank) if isinstance(v, ast.AST) else v for v in value]
-            if any(a is not b for a, b in zip(value, new_list)):
-                changes[field_name] = new_list
-    if not changes:
-        return node
-    out = copy.copy(node)
-    for field_name, value in changes.items():
-        setattr(out, field_name, value)
+        return change(node)
+    out = node
+    for name in _child_fields(node):
+        value = getattr(node, name)
+        if isinstance(value, list):
+            new: Any = [_with_params(v, change) for v in value]
+            same = all(a is b for a, b in zip(value, new))
+        else:
+            new = _with_params(value, change)
+            same = new is value
+        if not same:
+            out = copy.copy(node) if out is node else out
+            setattr(out, name, new)
     return out
 
 
@@ -747,12 +786,8 @@ def _ref_leaf(n):
 def child_nodes(n: ast.AST) -> list[ast.AST]:
     """ast.iter_child_nodes(n) as a list, in the same order, without the Load/Store contexts (they hold nothing).
     Spec trees are walked millions of times on a big spec; the generators of ast were most of that time."""
-    fields = _CHILD_FIELDS.get(type(n))
-    if fields is None:  # a Constant's value is never a node
-        fields = () if isinstance(n, ast.Constant) else tuple(f for f in n._fields if f not in _NOT_CHILDREN)
-        _CHILD_FIELDS[type(n)] = fields
     out = []
-    for name in fields:
+    for name in _child_fields(n):
         v = getattr(n, name, None)
         if isinstance(v, ast.AST):
             if not isinstance(v, ast.expr_context):
@@ -762,7 +797,16 @@ def child_nodes(n: ast.AST) -> list[ast.AST]:
     return out
 
 
-_CHILD_FIELDS: dict[type, tuple[str, ...]] = {}  # each node type's fields that can hold nodes
+def _child_fields(n: ast.AST) -> tuple[str, ...]:
+    """The fields of n that can hold nodes."""
+    fields = _CHILD_FIELDS.get(type(n))
+    if fields is None:  # a Constant's value is never a node
+        fields = () if isinstance(n, ast.Constant) else tuple(f for f in n._fields if f not in _NOT_CHILDREN)
+        _CHILD_FIELDS[type(n)] = fields
+    return fields
+
+
+_CHILD_FIELDS: dict[type, tuple[str, ...]] = {}  # node type -> `_child_fields` of its nodes
 _NOT_CHILDREN = {"ctx", "id", "attr", "kind", "arg"}  # a context or text, never a node
 
 
