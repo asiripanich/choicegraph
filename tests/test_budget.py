@@ -4,7 +4,7 @@ import polars as pl
 import pytest
 
 from choicegraph.core import blocks, budget, memory
-from choicegraph.core.phase_work import Outcome
+from choicegraph.core.hub import Outcome
 from choicegraph.core.project_decl import ProjectDecl
 from choicegraph.errors import SpecError
 from test_blocks import plan_of, shadow_with_tours
@@ -189,9 +189,14 @@ def fake_blocks(monkeypatch):
     def run(request, plan, nblocks, at_once, **kw):
         asked.append((nblocks, at_once))
         return Outcome(
-            nblocks, at_once, 0, {"shared": 0.5, "blocks": 0.6, "combine": 0.4}, {"households": 0, "share": 0.0}, "x",
-            kw["out"], {}, 100_000, [0.6] * nblocks, [100_000 // nblocks] * nblocks,
-        )  # fmt: skip
+            nblocks,
+            at_once,
+            rows=0,
+            skipped={"households": 0, "share": 0.0},
+            phase_peaks_gb={"shared": 0.5, "blocks": 0.6, "combine": 0.4},
+            block_peaks_gb=[0.6] * nblocks,
+            block_households=[100_000 // nblocks] * nblocks,
+        )
 
     monkeypatch.setattr(blocks, "run", run)
     return asked

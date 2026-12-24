@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import shutil
 import tempfile
-import time
 from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -27,14 +26,11 @@ from typing import TYPE_CHECKING
 from . import runs
 from .block_plan import Plan
 from .board import Board
-from .combine import finish
-from .layout import block_saves, shared_saves
-from .memory import PeakWatch
+from .hub import Hub, Outcome
 from .passes import run_passes
-from .phase_work import Block, Outcome, run_shared, shared, together
+from .phase_work import Block, shared
 from .phases import BLOCKS, COMBINE, SHARED
-from .skip import skipped_share
-from .team import Job, hand_over_specs, run_blocks
+from .team import Job, hand_over_specs
 from .warm import COLD, Warm
 
 if TYPE_CHECKING:
@@ -82,50 +78,21 @@ def run(
 
 def _run_phases(job: Job, board: Board) -> Outcome:
     """The three phases of a plan with no loop in passes: any loop it has runs whole in the shared phase."""
-    plan = job.plan
-    t0 = time.perf_counter()
-    seconds: dict = {}
-    peaks: dict = {}
-    # ---- the shared phase
-    procs = plan.shared_processes(job.at_once, job.blocks)
-    note = f" (in one process: {plan.shared_alone})" if job.at_once > 1 and plan.shared_alone else ""
-    board.phase("shared", len(plan.in_phase(SHARED)), note if procs == 1 else f", on {procs} processes")
-    with PeakWatch() as watch:
-        first = run_shared(replace(job, place="shared phase"), shared, board, procs)
-    seconds["shared"] = round(time.perf_counter() - t0, 1)
-    peaks["shared"] = watch.peak  # the hub and the process that runs the shared phase
-    board.say(f"shared done in {seconds['shared']} s ({len(first.steps)} steps)")
-    # ---- the blocks phase
-    t1 = time.perf_counter()
-    board.phase("blocks", len(plan.in_phase(BLOCKS)) + len(plan.in_phase(COMBINE)))  # it passes those it puts off
-    before = shared_saves(job.folder, procs)
-    with PeakWatch() as watch:
-        results = run_blocks(replace(job, carried=first.carried), Block(before), board)
-    done = together(results)
-    seconds["blocks"] = round(time.perf_counter() - t1, 1)
-    peaks["blocks"] = watch.peak  # the hub and the blocks alive together, summed
-    # ---- the combine phase
-    t2 = time.perf_counter()
-    board.phase("combine", len(plan.in_phase(COMBINE)))
-    told = skipped_share(len(done.carried.skipped), done.carried.skip_total)
-    with PeakWatch() as watch:
-        finish(job, told, before, block_saves(job.folder, job.blocks), lambda at: board.tell("", at))
-    seconds["combine"] = round(time.perf_counter() - t2, 1)
-    peaks["combine"] = watch.peak
-    return Outcome(
-        job.blocks,
-        job.at_once,
-        first.rows + done.rows,
-        {k: (None if v is None else v / 1e9) for k, v in peaks.items()},
-        told,
-        "",
-        job.out,
-        seconds,
-        first.households,
-        [None if r.peak is None else r.peak / 1e9 for r in results],
-        [r.households for r in results],
-        shared_procs=procs,
+    plan, hub = job.plan, Hub(job, board)
+    alone = f" (in one process: {plan.shared_alone})" if job.at_once > 1 and plan.shared_alone else ""
+    first, before = hub.run(
+        shared,
+        "shared",
+        len(plan.in_phase(SHARED)),
+        note=alone if hub.shared_procs == 1 else f", on {hub.shared_procs} processes",
+        place="shared phase",
+        processes=hub.shared_procs,
     )
+    board.say(f"shared done in {hub.seconds} s ({len(first.steps)} steps)")
+    steps = len(plan.in_phase(BLOCKS)) + len(plan.in_phase(COMBINE))  # a block passes those it puts off
+    done, saves = hub.blocks(Block(before), "blocks", steps)
+    hub.combine(before, saves)
+    return hub.outcome(first.rows + done.rows)
 
 
 def describe(outcome: Outcome) -> str:

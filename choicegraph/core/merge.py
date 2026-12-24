@@ -131,21 +131,18 @@ def write_skipped(frames: list[pl.DataFrame], out: Path) -> None:
         pl.concat(frames).write_parquet(where.skipped)
 
 
-def read_steps(path: Path) -> pl.DataFrame:
-    """A steps.csv, a column of counts read as such when a run left all of it blank."""
-    return pl.read_csv(path, try_parse_dates=True, schema_overrides={"rows": pl.Int64, "chunks": pl.Int64})
-
-
-def merge_steps(saves: list[Path], out: Path) -> None:
-    """steps.csv: a row for each step, as the slowest block took it: the time is the longest, the rows
-    and the memory add up (a block's memory is its own, plus the shared skims it maps)."""
-    frames = [read_steps(f) for p in saves if (f := Layout(p).steps).exists()]
+def read_steps(saves: list[Path]) -> pl.DataFrame | None:
+    """The rows of the blocks' steps.csv as one: a row for each step, as the slowest block took it. The time is the
+    longest, the rows and the memory add up (a block's memory is its own, plus the shared skims it maps).
+    None when no block ran a step."""
+    counts = {"rows": pl.Int64, "chunks": pl.Int64}  # read as such when a run left all of it blank
+    files = [f for p in saves if (f := Layout(p).steps).exists()]
+    frames = [pl.read_csv(f, try_parse_dates=True, schema_overrides=counts) for f in files]
     if not frames:
-        return
+        return None
     base = frames[0]
     if any(f.height != base.height for f in frames):
-        base.write_csv(Layout(out).steps)  # the blocks ran different steps: say block 0's
-        return
+        return base  # the blocks ran different steps: say block 0's
 
     def column(name: str) -> pl.DataFrame:
         return pl.DataFrame({str(i): f[name] for i, f in enumerate(frames)})
@@ -156,7 +153,7 @@ def merge_steps(saves: list[Path], out: Path) -> None:
         none = table.select(pl.all_horizontal(pl.all().is_null()))[:, 0]  # a step with no value in any block
         return total.zip_with(~none, pl.Series([None] * len(total), dtype=total.dtype))
 
-    merged = base.with_columns(
+    return base.with_columns(
         column("seconds").select(pl.max_horizontal(pl.all()))[:, 0].alias("seconds"),
         added("rows").alias("rows"),
         added("chunks").alias("chunks"),
@@ -164,4 +161,3 @@ def merge_steps(saves: list[Path], out: Path) -> None:
         added("memory_with_files_gb").alias("memory_with_files_gb"),
         added("peak_gb").alias("peak_gb"),
     )
-    merged.write_csv(Layout(out).steps)

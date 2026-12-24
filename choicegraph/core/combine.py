@@ -24,9 +24,10 @@ from .decl import Declarations, StepDecl
 from .layout import Layout
 from .options import STATE_OPTION
 from .phases import BLOCKS, COMBINE
-from .merge import merge, merge_steps, read_skipped, read_steps, write_skipped
+from .merge import merge, read_skipped, read_steps, write_skipped
 from .project import Project
 from .reasons import partitioned_entities
+from .skip import skipped_share
 from .store import World
 from .summaries import Summary, merged, partial, whole_region
 from .progress import Tell
@@ -131,30 +132,32 @@ def needed(
     return want
 
 
-def finish(
-    job: Job, skipped: dict, before: list[Path], saves: list[Path], tell: Tell, looped: Looped | None = None
-) -> None:
+def finish(job: Job, before: list[Path], saves: list[Path], tell: Tell, looped: Looped | None = None) -> None:
     """Put the saves together in the run's folder, unless the run is not saved, then do what blocks left for the whole.
-    skipped: how many households were skipped, and their share (core.skip). before: the shared phase's saves, whose choices
-    were made before the blocks began. saves: the blocks' own. tell: called with the steps run here as they go
-    (core.board). looped: what a loop that ran in passes left (core.passes)."""
+    before: the shared phase's saves, whose choices were made before the blocks began. saves: the blocks' own. tell: called
+    with the steps run here as they go (core.board). looped: what a loop that ran in passes left (core.passes)."""
     with runlog.phase("combine phase", job.log, tell):
-        _finish(job, skipped, before, saves, looped)
+        _finish(job, before, saves, looped)
 
 
-def _finish(job: Job, skipped: dict, before: list[Path], saves: list[Path], looped: Looped | None) -> None:
-    plan, folder, saving = job.plan, job.folder, job.out is not None
+def _finish(job: Job, before: list[Path], saves: list[Path], looped: Looped | None) -> None:
+    plan, folder, saving, carried = job.plan, job.folder, job.out is not None, job.carried
+    assert carried is not None  # the phases before this one ran
     decl = job.request.decl()
     declarations = decl.declarations(job.request.packages)
     save_state = decl.save.keeps_state(job.request.options.get(STATE_OPTION))
     if saving:
         meta = merge(saves, folder, declarations, partitioned_entities(declarations), before=before)
         if looped is None:
-            write_skipped(read_skipped([*before, *saves]), folder)
-            _steps(before, saves, folder)
-        else:
-            _looped_files(looped, meta, folder)
-        meta["skipped"] = skipped
+            skipped, steps = read_skipped([*before, *saves]), [read_steps(before), read_steps(saves)]
+        else:  # the passes before the last are gone, and no block saw the last skim version
+            skipped, steps = looped.skipped, looped.steps
+            meta["state"]["upto"] = None  # the blocks stopped before the steps after the loop; the run did not
+            meta["state"]["skim_versions"] = state.rebase(carried.versions, folder, folder)
+        write_skipped(skipped, folder)
+        if rows := [f for f in steps if f is not None]:
+            pl.concat(rows, how="diagonal_relaxed").write_csv(Layout(folder).steps)
+        meta["skipped"] = skipped_share(len(carried.skipped), carried.skip_total)
         meta["project"] = runs.project_ref(decl.root, folder)  # the first block's was written for its own folder
         if not (folder / runs.CONFIG).exists():
             runs.write_config(decl, folder)
@@ -201,26 +204,3 @@ def _finish(job: Job, skipped: dict, before: list[Path], saves: list[Path], loop
             for kind in ("choices", "reasons"):
                 shutil.rmtree(here.log / kind, ignore_errors=True)
             (here.log / "models.json").unlink(missing_ok=True)
-
-
-def _looped_files(looped: Looped, meta: dict, folder: Path) -> None:
-    """What the passes of a loop kept for the saved run: the households skipped, the rows of every step, and the skim
-    versions the last pass left (in the run's own folder, named from it)."""
-    write_skipped(looped.skipped, folder)
-    if looped.steps:
-        pl.concat(looped.steps, how="diagonal_relaxed").write_csv(Layout(folder).steps)
-    meta["state"]["upto"] = None  # the blocks stopped before the steps after the loop; the run did not
-    meta["state"]["skim_versions"] = state.rebase(looped.versions, folder, folder)
-
-
-def _steps(firsts: list[Path], saves: list[Path], out: Path) -> None:
-    """steps.csv: the rows of the shared phase (as the slowest of its processes took each step), then a row for each
-    step of the blocks as the slowest block took it."""
-    merge_steps(saves, out)
-    if len(firsts) > 1:
-        merge_steps(firsts, firsts[0])  # the shared phase's rows, in the first save
-    first, rest = Layout(firsts[0]).steps, Layout(out).steps
-    if first.exists() and rest.exists():
-        pl.concat([read_steps(first), read_steps(rest)], how="diagonal_relaxed").write_csv(rest)
-    elif first.exists():
-        shutil.copy2(first, rest)

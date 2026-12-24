@@ -7,19 +7,18 @@ leaves.
     OncePass      the steps of a pass that run once for the whole region, on what its blocks add up
 
 Each is called as `work(rank, size, job, team)` in a process that core.team starts; the last three hold what else they
-start from. It opens the project, runs its steps, saves under `job.base` (core.layout) and returns the few numbers and
-records the hub needs. `run_shared` runs either of the first two, on one process or on several.
+start from. It opens the project, runs its steps, saves under `job.base` (core.layout) and gives the hub (core.hub) a
+`PhaseResult` back.
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 import polars as pl
 
 from .block_plan import Plan
-from .board import Board
 from .choice import ChoiceSummary
 from .combine import write_sums
 from .decl import HOUSEHOLDS
@@ -30,27 +29,7 @@ from .options import STATE_OPTION
 from .phases import BLOCKS, ONCE
 from .project import Project
 from .resume import Made
-from .team import Carried, Job, Team, Work, run_alone, run_team
-
-
-@dataclass
-class Outcome:
-    """What a run in blocks did, as the last line of `run` says it."""
-
-    blocks: int
-    at_once: int
-    rows: int  # choice rows
-    phase_peaks_gb: dict  # the shared phase, the blocks phase, the combine phase: own memory at its peak, summed over the processes alive together (hub included)
-    skipped: dict  # households and share
-    slowest: str
-    folder: Path | None
-    seconds: dict = field(default_factory=dict)  # per phase
-    households: int = 0  # the run's households, as the shared phase loaded them
-    block_peaks_gb: list = field(default_factory=list)  # each block's peak, by block
-    block_households: list = field(default_factory=list)  # each block's households, by block
-    passes: list = field(default_factory=list)  # a loop in blocks: each pass's seconds and peak by phase (core.passes)
-    loop_passes: int = 0  # a loop in blocks: how many passes it ran
-    shared_procs: int = 1  # the processes the shared phase ran on, each with a keyed share of the households
+from .team import Carried, Job, Team
 
 
 @dataclass(frozen=True)
@@ -93,13 +72,6 @@ def together(results: list[PhaseResult]) -> PhaseResult:
 
 
 # --------------------------------------------------------------------------- the shared phase
-def run_shared(job: Job, work: Work, board: Board, processes: int) -> PhaseResult:
-    """The shared phase, on so many processes."""
-    if processes == 1:
-        return run_alone(job, work, board=board)
-    return together(run_team(processes, job, work, board=board))
-
-
 def shared(rank: int, size: int, job: Job, team: Team) -> PhaseResult:
     """Every household, or a keyed share of them on each of several processes: the steps up to where the blocks start.
     With a loop in passes, the steps before the loop, which run once whatever they are (a loop among them runs whole);
