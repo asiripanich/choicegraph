@@ -1067,7 +1067,9 @@ def _discover_inputs(models: Path, tables: Tables) -> None:
     for path in sorted(models.glob("*.yaml")):
         text = path.read_text()
         spec = yaml.safe_load(text) or {}
-        made = set(((spec.get("prepare") or {}).get("derived") or {})) | set(spec.get("names") or {})
+        prepare = spec.get("prepare") or {}
+        # a python hook's columns (the time windows' overlaps) are the step's own, not the input file's
+        made = set(prepare.get("derived") or {}) | set(prepare.get("adds") or []) | set(spec.get("names") or {})
         reads: list[tuple[str, str]] = []
         for table, pattern in _READS:
             reads += [(table, c) for c in pattern.findall(text)]
