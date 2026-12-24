@@ -406,15 +406,15 @@ class Declarations:
                         continue
                     r_known = set(r.columns) | set(r.derived) | {link.name for link in self.one_links(related)}
                     for arg in agg.args[1:]:
-                        for n in cexpr.names(arg):
+                        for n in sorted(cexpr.names(arg)):
                             if n not in r_known:
                                 problems.append(
                                     f"{e.name}.{d}: {rows.id} rows read {n!r}, which {related} does not declare"
                                 )
-                for n in cexpr.names(tree):
+                for n in sorted(cexpr.names(tree)):
                     if n not in known:
                         problems.append(f"{e.name}.{d}: reads {n!r}, which {e.name} does not declare")
-                for p in cexpr.paths(tree):
+                for p in sorted(cexpr.paths(tree)):
                     if self.resolve_path(e.name, p) is None:
                         problems.append(f"{e.name}.{d}: link path {p!r} does not resolve")
         for pkg in self.packages.values():

@@ -48,6 +48,16 @@ def test_a_misspelt_column_points_at_the_spec_with_the_nearest_name(city):
     assert problem.endswith("which persons does not declare; did you mean 'has_transit_pass'?")
 
 
+def test_the_columns_a_formula_lacks_are_named_in_the_same_order_in_every_run(city):
+    _edit(
+        city / "packages" / "travel" / "entities.yaml",
+        "age >= 17 and has_licence",
+        "zinc + tin + iron + gold + lead > 0",
+    )
+    found = [p.split("reads ")[1].split(",")[0] for p in describe(city).problems if "persons.licensed_adult" in p]
+    assert found == ["'gold'", "'iron'", "'lead'", "'tin'", "'zinc'"]
+
+
 def test_a_link_the_choosers_do_not_have_names_the_one_that_has_the_column(city):
     spec = city / "packages" / "travel" / "models" / "tour_mode.yaml"
     line = _edit(spec, "(hh.cars == 1)", "(home.cars == 1)")
