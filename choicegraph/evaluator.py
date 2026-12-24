@@ -40,6 +40,7 @@ if TYPE_CHECKING:
 
 
 def has_zone(a: np.ndarray) -> np.ndarray:
+    """Which of these zone ids are there: a tour without a lot has none."""
     if a.dtype.kind in "iu":
         return np.ones(a.shape, dtype=bool)
     if a.dtype.kind == "f":

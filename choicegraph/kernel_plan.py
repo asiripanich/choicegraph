@@ -22,10 +22,9 @@ from .data import CodedMatrix
 from .evaluator import Evaluator
 from .expressions import BINARY, BOOLEAN, COMPARE, FUNCTIONS, UNARY, Op
 from .spec import Alternative, ChoiceModel
-from .spec_tree import Ref
-from .spec_tree import index_nodes, is_param_leaf, split_period
+from .spec_tree import ALT, Ref, index_nodes, is_param_leaf, split_period
 
-ALT_END = "alt"  # the end of a skim leg that is the zone being computed: a logsum's pair, a model's alternative
+ALT_END = ALT  # the end of a skim leg that is the zone being computed: a logsum's pair, a model's alternative
 
 CONST, ROW, ZONE, PAIR = "const", "row", "zone", "pair"
 GIVEN = "given"  # a leaf only the engine can work out (utility_plan lifts these into givens)

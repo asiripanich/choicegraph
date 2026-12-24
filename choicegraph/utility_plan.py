@@ -321,9 +321,8 @@ def _positions(skims, zones: np.ndarray, whole: bool) -> np.ndarray:
 
 
 def utility_data(plan: UtilityPlan, bound: Evaluator) -> UtilityData:
-    """The arrays a kernel reads for the choosers of `bound`, a bind or an evaluator of the plan's model:
-    everything but the coefficients. One that
-    holds only the rows each chooser drew (`bound.drawn`) says so in the result.
+    """The arrays a kernel reads for the choosers of `bound`, an evaluator of the plan's model: everything
+    but the coefficients. One that holds only the rows each chooser drew (`bound.drawn`) says so in the result.
 
     Raises NotPlanned when a value turns out to be text, or the skims are not whole matrices
     (two zone levels)."""
