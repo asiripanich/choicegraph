@@ -2213,9 +2213,16 @@ def logsumexp(a: np.ndarray) -> np.ndarray:
         return safe + np.log(np.sum(np.exp(a - safe[:, None]), axis=1))
 
 
+def probabilities_and_logsums(U: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Each row's logit probabilities and its logsum, from one pass; zeros and -inf in a row with nothing available."""
+    top = U.max(axis=1, keepdims=True, initial=-np.inf)  # initial: a table may have no alternatives
+    top = np.where(np.isfinite(top), top, 0.0)
+    e = np.exp(U - top)
+    total = e.sum(axis=1, keepdims=True)
+    with np.errstate(divide="ignore"):
+        return e / np.where(total > 0, total, 1.0), (top + np.log(total))[:, 0]
+
+
 def softmax(U: np.ndarray) -> np.ndarray:
     """Each row's logit probabilities; a row with nothing available gets zeros."""
-    top = U.max(axis=1, keepdims=True)
-    e = np.exp(U - np.where(np.isfinite(top), top, 0.0))
-    total = e.sum(axis=1, keepdims=True)
-    return e / np.where(total > 0, total, 1.0)
+    return probabilities_and_logsums(U)[0]

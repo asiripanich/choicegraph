@@ -42,7 +42,15 @@ import polars as pl
 
 from .._yaml import read_spec_yaml
 from ..errors import DataError, SpecError
-from ..engine import BIND_GATE, OPEN, BoundModel, CompiledModel, compile_model, keeping_sample_rows
+from ..engine import (
+    BIND_GATE,
+    OPEN,
+    BoundModel,
+    CompiledModel,
+    compile_model,
+    keeping_sample_rows,
+    probabilities_and_logsums,
+)
 from ..rng import RandomStreams, alt_keys, pick, pick_with_errors
 from ..yaml_lines import at_file
 from ..spec import ChoiceModel, model_name, template_alternative, utility_terms
@@ -1106,13 +1114,11 @@ def _entity_part(
         U = U0 + cap_result.constants[None, :]
     else:
         U = U0
-    m = U.max(axis=1, keepdims=True, initial=-np.inf)
-    if np.isneginf(m).any():  # the bind stopped for utilities of -inf, so prices closed what was left
+    P, LS = probabilities_and_logsums(U)
+    closed = np.isneginf(LS)
+    if closed.any():  # the bind stopped for utilities of -inf, so prices closed what was left
         assert cap_result is not None
-        raise closed_by_prices(bound, np.isneginf(m[:, 0]), cap_result.constants)
-    e = np.exp(U - m)
-    s = e.sum(axis=1, keepdims=True)
-    P, LS = e / s, (m + np.log(s))[:, 0]
+        raise closed_by_prices(bound, closed, cap_result.constants)
     ids = bound.ids.astype(np.int64)
     return _finish(
         bound,
