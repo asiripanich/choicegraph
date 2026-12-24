@@ -37,6 +37,7 @@ def build(docs: Path, root: Path) -> None:
         "loop",
         "mtc-cycle",
         "run-flow",
+        "model-step",
         "code-map",
         "workers-blocks",
         "quickstart-steps",

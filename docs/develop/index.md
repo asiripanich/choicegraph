@@ -1,14 +1,19 @@
 # Developer guide
 
 choicegraph is one Python package. Specs become plans, plans become generated Numba
-kernels, and a project runs them as steps over a world store with one state of every table. Most changes touch
-one box of the map below.
-
-```{raw} html
-:file: ../_generated/showcase/code-map.html
-```
+kernels, and a project runs them as steps over a world store with one state of every table.
 
 ## How one model step runs
+
+```{raw} html
+:file: ../_generated/showcase/model-step.html
+```
+
+A spec is turned into a compiled kernel once. After that, every step reads its tables, computes utilities,
+draws a choice for each row and records it, and the next step reads the result.
+
+<details>
+<summary>The same flow, file by file</summary>
 
 1. `core/launch.py` starts the run, whoever asked for it (`choicegraph run` or `choicegraph.run`): the run's folder, the
    kernels, and whether it runs in one piece or in blocks. `core/runplan.py` turns `run:` into one list of steps and loops.
@@ -27,6 +32,8 @@ one box of the map below.
 7. Choices go to the log (`core/log.py`) and the chosen values back to the store. The
    step's time, memory and engine go to the run table (`core/progress.py`).
 
+</details>
+
 ## Rules that shape the code
 
 | Rule | Why |
@@ -40,6 +47,12 @@ one box of the map below.
 
 <details>
 <summary>Where every file lives</summary>
+
+Most changes touch one part: specs to kernels, choosing, a kind, or one of the three stores.
+
+```{raw} html
+:file: ../_generated/showcase/code-map.html
+```
 
 `AGENTS.md` in the repository keeps a generated map of every folder and the commands
 that go with it. `python scripts/update_agents_md.py` rewrites it, and a test fails while
