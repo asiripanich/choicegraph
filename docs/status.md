@@ -47,19 +47,27 @@ region with the road assignment loop.
 - **Checkpoints and resume.** Off by default: `--checkpoint`, `--from`, `--resume-after`.
 - **Choosers with no alternative, or blank utilities.** The run stops and names the clause or the term.
   `skip_failed_households` is opt-in.
+- **Import ActivitySim configs.** [`choicegraph import activitysim`](import-activitysim.md) converts every spec and
+  preprocessor row of ActivitySim 1.6's prototype_mtc, prototype_arc, prototype_mwcog and placeholder_psrc (two
+  zones). MTC and PSRC run every step as imported, ARC and MWCOG after a few edits
+  ([which examples import](import-activitysim.md#which-activitysim-examples-import)).
 - **Unavailable alternatives.** `availability:` skips an alternative (no utilities, no skim reads). The shipped
   specs use it in place of -999 terms, and `lint` notes coefficients at or below -999.
-
-## In progress
-
-- **Import ActivitySim configs.** [`choicegraph import activitysim`](import-activitysim.md) makes a project from a
-  configs folder. Its report lists what is not converted yet.
 
 ## Not yet
 
 - **Full region with the loop.** The road assignment loop has run on 50,000 households, not on the whole
   region.
 - **Targets.** Designed, not built.
+- **The rest of the ActivitySim import.**
+  - prototype_mwcog: the import makes three households columns (`time_window_overlap_*`) inputs, though a model
+    makes them, so the run stops before its first step until they are deleted.
+  - prototype_mtc_extended: school escorting and disaggregate accessibility run here, but the import does not add
+    them, and 59 rows of vehicle type, vehicle allocation, mode choice and scheduling are not converted.
+  - production_semcog: 6 rows are not converted, and its data needs edits before a run. Its four university models
+    are left out on purpose.
+  - `recode_columns` is not applied: zone ids are read as they are in the file.
+  - Three-zone transit (TVPB) and models in a region's own Python are not imported.
 
 <details>
 <summary>Speed and memory in numbers</summary>
