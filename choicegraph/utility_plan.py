@@ -59,7 +59,6 @@ import numpy as np
 from .kernel_plan import (
     ALT_END,
     GIVEN,
-    LEGS,
     PAIR,
     ROW,
     KernelPlan,
@@ -72,8 +71,7 @@ from .kernel_plan import (
     coefficient_rows,
 )
 from .spec import ChoiceModel
-from .spec_tree import ALT
-from .spec_tree import PARAM, VIA_NS
+from .spec_tree import ALT, LEGS, PARAM, VIA_NS, leg_by_alternative
 
 ALT_KIND = "alt"  # the kind and the tag of a value per row of the alternatives table
 TABLE_KIND = "table"  # the tag of a value read from a table of (distinct row values) by (table rows)
@@ -219,23 +217,8 @@ class _UtilityPlanner(Planner):
 
     # ---- legs ----------------------------------------------------------------
     def _leg_of(self, ns: str) -> Leg | None:
-        """The skim leg `ns.X` reads, with no name yet, or None when ns is not a leg. In a
-        model over a table the destination of every leg is the alternative; the legs
-        through od.via end at each alternative (or at the chooser's zone) as the engine says."""
-        if ns in LEGS:
-            return Leg("", *LEGS[ns])
-        if ns == "dp":  # the second leg of a detour: from the alternative to od.primary
-            return Leg("", ALT_END, "primary", "period")
-        if ns in VIA_NS:
-            frm, to, period = VIA_NS[ns]
-            return Leg("", self._via_end(frm), self._via_end(to), period, partial=True)
-        return None
-
-    def _via_end(self, key: str) -> str:
-        od = self.spec.od
-        if (key == "via" and od.get("via") == ALT) or (key == "dest" and od.get("dest") is None):
-            return ALT_END
-        return key
+        """The skim leg `ns.X` reads, with no name yet, or None when ns is not a leg."""
+        return Leg("", *leg_by_alternative(ns, self.spec.od), partial=ns in VIA_NS) if ns in LEGS else None
 
     def _attribute_kind(self, node: ast.Attribute, ns: str) -> str:
         if ns in ("dest", ALT):

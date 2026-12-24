@@ -63,6 +63,7 @@ from .spec_tree import (
     CONSTANT_PREFIX,
     SCALE,
     ALT,
+    LEGS,
     SKIM_NS,
     VIA_NS,
     Ref,
@@ -70,6 +71,7 @@ from .spec_tree import (
     attribute_key,
     is_param_leaf,
     is_constant_name,
+    leg_by_alternative,
     param_read,
     param_reads_in,
 )
@@ -1441,13 +1443,25 @@ class BoundModel:
             return self._resolve(value, template=False)
         return np.full(self.n, value, dtype=object)
 
-    def _end(self, key: str, template: bool) -> tuple[np.ndarray, bool]:
-        """A leg's end: the chooser's zones, or each alternative zone (od.via: alt, or the
-        destination of a destination model without od.dest)."""
-        alt_via = key == "via" and self.spec.od.get("via") == ALT
-        if alt_via or (template and key == "dest" and self.spec.od.get("dest") is None):
-            return self.alt_ids, True
-        return self._od(key), False
+    def _leg(self, ref: Ref, template: bool) -> np.ndarray:
+        """The skim `ref` between the ends of its leg, for each chooser or for each of their alternatives."""
+        frm, to, key = leg_by_alternative(ref.ns, self.spec.od) if template else LEGS[ref.ns]
+        period = self._od(key)
+        if {frm, to} == {"orig", ALT} and (block := self._skim_block(ref, period, frm == "orig")) is not None:
+            return block
+        shape = (self.n, self.J) if template else (self.n,)
+
+        def zones(end: str) -> np.ndarray:
+            if end == ALT:
+                return np.broadcast_to(self._per_row(self.alt_ids), shape)
+            own = self._od(end)
+            return np.broadcast_to(own[:, None] if template else own, shape)
+
+        o, d = zones(frm), zones(to)
+        skims, period = self._skims(ref), _pinned(ref, period.broadcast(shape) if template else period, shape)
+        if ref.ns in VIA_NS:
+            return _leg_lookup(skims, ref.skim, o, d, period)
+        return skims.lookup(ref.skim, o, d, period)
 
     def _resolve(self, ref: Ref, template: bool) -> np.ndarray:
         key = (ref, template)
@@ -1466,66 +1480,14 @@ class BoundModel:
                 out = self._per_row(ctx.zone_values(ref.name, self.alt_ids))
             else:
                 out = ctx.zone_values(ref.name, self._od("dest"))
-        elif ref.ns == "od":
-            orig, period = self._od("orig"), self._od("period")
-            if template:
-                shape = (self.n, self.J)
-                out = self._skim_block(ref, period, True)
-                if out is None:
-                    out = self._skims(ref).lookup(
-                        ref.skim,
-                        np.broadcast_to(orig[:, None], shape),
-                        np.broadcast_to(self._per_row(self.alt_ids), shape),
-                        _pinned(ref, period.broadcast(shape), shape),
-                    )
-            else:
-                out = self._skims(ref).lookup(ref.skim, orig, self._od("dest"), _pinned(ref, period, (self.n,)))
+        elif ref.ns in LEGS:
+            out = self._leg(ref, template)
         elif ref.ns == "alt":  # a column of the alternatives table
             if not self.spec.alternatives_from:
                 raise SpecError(f"{ref} needs alternatives_from")
             vals = ctx.table(self.spec.alternatives_from)[ref.name].to_numpy()
             vals = vals[None, :] if self.drawn is None else vals[self.drawn]
             out = vals if template else np.broadcast_to(vals, (self.n, self.J))
-        elif ref.ns in ("do", "od_back", "do_out"):  # the return leg and the other two direction x period legs
-            back = ref.ns in ("do", "od_back")
-            per = self._od("back_period" if back else "period")
-            outbound = ref.ns == "od_back"  # origin -> destination, else destination -> origin
-            if template:  # each alternative is the destination
-                out = self._skim_block(ref, per, outbound)
-                if out is None:
-                    shape = (self.n, self.J)
-                    o, d = (
-                        np.broadcast_to(self._od("orig")[:, None], shape),
-                        np.broadcast_to(self._per_row(self.alt_ids), shape),
-                    )
-                    o, d = (o, d) if outbound else (d, o)
-                    out = self._skims(ref).lookup(ref.skim, o, d, _pinned(ref, per.broadcast(shape), shape))
-            else:
-                o, d = (self._od("orig"), self._od("dest")) if outbound else (self._od("dest"), self._od("orig"))
-                out = self._skims(ref).lookup(ref.skim, o, d, _pinned(ref, per, (self.n,)))
-        elif ref.ns == "dp":  # second leg of a detour: dest (or each alternative) -> primary at period
-            primary, period = self._od("primary"), self._od("period")
-            if template:
-                shape = (self.n, self.J)
-                out = self._skims(ref).lookup(
-                    ref.skim,
-                    np.broadcast_to(self._per_row(self.alt_ids), shape),
-                    np.broadcast_to(primary[:, None], shape),
-                    _pinned(ref, period.broadcast(shape), shape),
-                )
-            else:
-                out = self._skims(ref).lookup(ref.skim, self._od("dest"), primary, _pinned(ref, period, (self.n,)))
-        elif ref.ns in VIA_NS:  # a leg through od.via (a park and ride lot), or each alternative zone
-            frm, to, per_key = VIA_NS[ref.ns]
-            per = self._od(per_key)
-            leg_shape: tuple[int, ...] = (self.n, self.J) if template else (self.n,)
-            o, d = (
-                np.broadcast_to(self._per_row(e) if is_alt else (e[:, None] if template else e), leg_shape)
-                for e, is_alt in (self._end(frm, template), self._end(to, template))
-            )
-            out = _leg_lookup(
-                self._skims(ref), ref.skim, o, d, _pinned(ref, per.broadcast(leg_shape) if template else per, leg_shape)
-            )
         elif ref.ns in getattr(ctx, "timetables", {}):  # chooser x alternative timetable feature
             tt, owner = ctx.timetables[ref.ns]
             if not template:

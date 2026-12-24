@@ -22,36 +22,32 @@ from ._near import near
 from .errors import SpecError
 from .expressions import function_names
 
+# the namespaces read from the skims, the legs of a trip or tour: the ends and the period of the matrix, each a key
+# of the spec's od: block
+LEGS = {
+    "od": ("orig", "dest", "period"),
+    "do": ("dest", "orig", "back_period"),
+    "od_back": ("orig", "dest", "back_period"),  # e.g. a toll charged one way
+    "do_out": ("dest", "orig", "period"),
+    "dp": ("dest", "primary", "period"),  # the second leg of a detour
+    "ov": ("orig", "via", "period"),  # through od.via, a park and ride lot
+    "vd": ("via", "dest", "period"),
+    "dv": ("dest", "via", "back_period"),
+    "vo": ("via", "orig", "back_period"),
+}
 NAMESPACES = {
     "chooser",  # the chooser table itself (e.g. tours)
     "person",  # related tables, declared in the data layer
     "hh",
     "orig",  # zone attributes at the origin
     "dest",  # zone attributes at the destination / candidate zone
-    "od",  # level of service, origin to destination at the outbound period
-    "do",  # level of service, destination to origin at the return period (back_period)
-    "od_back",  # origin to destination at the return period (e.g. a toll charged one way)
-    "do_out",  # destination to origin at the outbound period
     "logsum",  # logsum of another compiled model
     "alt",  # columns of the alternatives table (alternatives_from)
-    "dp",  # second leg of a detour: dest (or each alternative) to od.primary at the period
-    "ov",  # origin to the via zone (od.via: a park and ride lot) at the period
-    "vd",  # via zone to destination at the period
-    "dv",  # destination to the via zone at back_period
-    "vo",  # via zone to origin at back_period
+    *LEGS,
 }
-# namespaces read from the skims: (from, to, period) = od (orig, dest, period), do (dest, orig,
-# back_period), od_back (orig, dest, back_period), do_out (dest, orig, period), dp (dest, primary, period),
-# and the via legs below
-SKIM_NS = ("od", "do", "od_back", "do_out", "dp", "ov", "vd", "dv", "vo")
+SKIM_NS = tuple(LEGS)
 ALT_LEGS = ("od", "do", "od_back", "do_out")  # legs a spec may read by alternative: od[alt].X
-# the four legs through od.via: namespace -> (from, to, period key)
-VIA_NS = {
-    "ov": ("orig", "via", "period"),
-    "vd": ("via", "dest", "period"),
-    "dv": ("dest", "via", "back_period"),
-    "vo": ("via", "orig", "back_period"),
-}
+VIA_NS = tuple(ns for ns, leg in LEGS.items() if "via" in leg)
 PARAM = "p"
 CONSTANT = (
     "c"  # c.name reads a named constant of the project (constants.yaml); a model keeps it as the parameter "c.name"
@@ -61,6 +57,17 @@ SCALE = "mu"  # p.mu[<nest>] is a nest's scale
 ALT = "alt"  # in utilities, p.asc[alt]: the coefficients CSV has a column per alternative
 AT = " @ "  # explain lines, and an [alt] coefficient's key, end in " @ <alternative>"
 FUNCTIONS = function_names()  # one table for every evaluator: expressions.py
+
+
+def leg_by_alternative(ns: str, od: dict) -> tuple[str, str, str]:
+    """The leg `ns` in a model whose alternatives are the rows of a table: ALT stands for the end that is each
+    alternative. It is the destination, except that a leg through od.via keeps the chooser's own od.dest where the spec
+    gives one; with `via: alt` it is the via zone."""
+    each = {"via"} if od.get("via") == ALT else set()
+    if ns not in VIA_NS or od.get("dest") is None:
+        each.add("dest")
+    frm, to, period = LEGS[ns]
+    return ALT if frm in each else frm, ALT if to in each else to, period
 
 
 def is_constant_name(parameter_name: str) -> bool:

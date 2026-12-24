@@ -22,7 +22,7 @@ from choicegraph.spec_files import load_spec
 from choicegraph import _cache, engine, kernel_report, kernel_runtime, logsum_numba, logsum_plan
 from choicegraph.data import DataContext, Skims
 from choicegraph.spec_tree import Ref
-from choicegraph.kernel_plan import LEGS, Leg, NotPlanned
+from choicegraph.kernel_plan import Leg, NotPlanned
 from choicegraph.logsum_plan import LogsumInputs, plan_logsums, varies_for
 from choicegraph.no_alternative import BlankUtilities, NoAlternative
 from toy_data import SPECS, build_context
@@ -108,7 +108,8 @@ def test_plan_sorts_values_by_what_they_vary_with():
 
 def test_plan_keeps_the_four_legs_apart():
     m = _model(["is_a * p.b * (od.asym + do.asym + od_back.asym + do_out.asym)"], **A_Z)
-    assert set(plan_logsums(m.spec).legs) == {Leg("asym", *LEGS[ns]) for ns in LEGS}
+    ways = [("orig", "alt", "period"), ("alt", "orig", "back_period"), ("orig", "alt", "back_period")]
+    assert plan_logsums(m.spec).legs == [Leg("asym", *way) for way in (*ways, ("alt", "orig", "period"))]
 
 
 @pytest.mark.parametrize(

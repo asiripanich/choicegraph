@@ -179,14 +179,14 @@ def test_grouped_period_lookup_broadcasts_over_alternatives(ctx):
 
 
 # ---------------------------------------------------------------- a block of the matrix
-def _zone_model(period, back_period, terms):
+def _zone_model(period, back_period, terms, **od):
     spec = parse_spec(
         {
             "model": "m",
             "unit": "tours",
             "alternatives_from": "zones",
             "alternatives": ["zone"],
-            "od": {"orig": "chooser.home", "period": period, "back_period": back_period},
+            "od": {"orig": "chooser.home", "period": period, "back_period": back_period, **od},
             "utilities": [f"p.one * ({t})" for t in terms],
         }
     )
@@ -256,6 +256,16 @@ def test_skims_to_every_alternative_read_as_a_block_are_the_cells_read_one_by_on
     monkeypatch.setattr(BoundModel, "_skim_block", lambda *a: None)
     assert np.array_equal(fast, model.bind(ctx).utilities())
     assert fast.shape == (40, 6)
+
+
+@pytest.mark.parametrize("coded", [False, True], ids=["float32", "coded"])
+def test_legs_to_every_via_zone_read_as_a_block_are_the_cells_read_one_by_one(monkeypatch, coded):
+    ends = {"via": "alt", "dest": "chooser.home"}
+    model = _zone_model("chooser.am", "IP", ["ov.time", "2 * vd.time", "4 * dv.time", "8 * vo.time"], **ends)
+    ctx = _zone_context(coded)
+    fast = model.bind(ctx).utilities()
+    monkeypatch.setattr(BoundModel, "_skim_block", lambda *a: None)
+    assert np.array_equal(fast, model.bind(ctx).utilities())
 
 
 def test_two_zone_levels_are_never_read_as_a_block():

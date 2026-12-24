@@ -24,17 +24,7 @@ from .spec import Alternative, ChoiceModel
 from .spec_tree import Ref
 from .spec_tree import index_nodes, is_param_leaf, split_period
 
-# The skim legs a kernel reads: namespace -> (from, to, period). An end is "alt", the zone
-# being computed (a logsum's pair, a model's alternative), or the name of a chooser's zone
-# column in the spec's od: (orig, primary, via, dest). The period is the od: key that
-# names it, period (outbound) or back_period (return).
-ALT_END = "alt"
-LEGS = {
-    "od": ("orig", ALT_END, "period"),
-    "do": (ALT_END, "orig", "back_period"),
-    "od_back": ("orig", ALT_END, "back_period"),
-    "do_out": (ALT_END, "orig", "period"),
-}
+ALT_END = "alt"  # the end of a skim leg that is the zone being computed: a logsum's pair, a model's alternative
 
 CONST, ROW, ZONE, PAIR = "const", "row", "zone", "pair"
 GIVEN = "given"  # a leaf only the engine can work out (utility_plan lifts these into givens)
@@ -60,7 +50,7 @@ class Leg:
     """One skim a kernel reads for each pair."""
 
     name: str
-    frm: str  # an end of the leg: ALT_END or the name of a chooser's zone column (orig, primary, via, dest)
+    frm: str  # an end of the leg: ALT_END, or the od: key of a chooser's zone column (orig, primary, via, dest)
     to: str
     period: str  # the od: key that names its period: period or back_period
     partial: bool = False  # an end may have no zone (a tour with no park and ride lot): the value is NaN

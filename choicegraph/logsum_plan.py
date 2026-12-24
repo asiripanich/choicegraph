@@ -45,7 +45,6 @@ from .errors import DataError
 from .data import DataContext
 from .kernel_plan import (
     ALT_END,
-    LEGS,
     PAIR,
     ROW,
     ZONE,
@@ -59,9 +58,7 @@ from .kernel_plan import (
     coefficient_rows,
 )
 from .spec import ChoiceModel
-from .spec_tree import Ref
-
-_NOT_ROW = {"alt", "logsum", "dp", "ov", "vd", "dv", "vo"}
+from .spec_tree import ALT, ALT_LEGS, LEGS, Ref
 
 
 @dataclass(frozen=True)
@@ -124,24 +121,22 @@ class _LogsumPlanner(Planner):
         super().__init__(spec, plan, plan.zones)
 
     def _attribute_kind(self, node: ast.Attribute, ns: str) -> str:
-        if ns in LEGS and (self.dest is None or self.spec.od.get("orig") is None):
+        if ns in ALT_LEGS and (self.dest is None or self.spec.od.get("orig") is None):
             self._refuse(node, "the model's od: has no orig and dest")
         if ns == "dest" and self.dest is None:
             self._refuse(node, "the model's od: has no dest")
-        if ns in LEGS:
+        if ns in ALT_LEGS:
             return PAIR
         if ns == self.varies or (ns == "chooser" and node.attr == self.zone_column):
             return ZONE
-        if ns in _NOT_ROW:
+        if ns in (ALT, "logsum", *LEGS):  # the legs that are left go through a third zone
             self._refuse(node, self.NOT_READ)
         return ROW
 
     def _leg_of(self, ns: str) -> Leg:
-        frm, to, period = LEGS[ns]
-        if self.varies == "orig":  # "orig" now names the chooser's fixed zone (its dest) and ALT the varying origin
-            swap = {"orig": ALT_END, ALT_END: "orig"}
-            frm, to = swap.get(frm, frm), swap.get(to, to)
-        return Leg("", frm, to, period)
+        # "orig" names the chooser's own end of a pair: their destination when it is the origin that varies
+        frm, to = (ALT_END if end == self.varies else "orig" for end in LEGS[ns][:2])
+        return Leg("", frm, to, LEGS[ns][2])
 
     # ---- the model -------------------------------------------------------
     def build(self) -> LogsumPlan:
