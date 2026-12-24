@@ -48,7 +48,7 @@ from typing import Any
 import numpy as np
 import polars as pl
 
-from choicegraph.extend import DataError, Layout, SpecError, StepContext
+from choicegraph.extend import DataError, Layout, SpecError, StepContext, positions
 
 _SETTINGS = {"matrices", "periods", "classes", "walk", "cores"}
 _OPTIONAL = {"wait", "scale", "buses", "perceived", "ride_share", "key_within"}
@@ -109,6 +109,18 @@ def walks(
     return Walks(out, (back[1], back[0], back[2]), across)
 
 
+# an edge of the graph; piece: 0 for a walk, else the place of the line's piece among those that run
+_EDGE = {
+    "tail": pl.Int64,
+    "head": pl.Int64,
+    "minutes": pl.Float64,
+    "freq": pl.Float64,
+    "kind": pl.String,
+    "segment_id": pl.Int64,
+    "piece": pl.Int64,
+}
+
+
 def graph_edges(
     segments: pl.DataFrame, period: str, walk: Walks, zones: np.ndarray, wait: float
 ) -> tuple[pl.DataFrame, int]:
@@ -120,72 +132,44 @@ def graph_edges(
     is told from the waits to change. Also returns the node of the first zone's end (the others follow
     in the zones' order)."""
     live = segments.filter(pl.col(f"headway_{period}") > 0).sort("line", "seq")
-    stops = np.unique(np.concatenate([walk.access[1], walk.egress[0], walk.transfer[0], walk.transfer[1]]))
-    stops = np.union1d(stops, np.concatenate([live["from_node"].to_numpy(), live["to_node"].to_numpy()]))
-    first = int(zones.max()) + 1
-    n = len(stops)
-    board_node = {int(s): first + i for i, s in enumerate(stops)}  # where riders from a zone wait to board
-    again_node = {int(s): first + n + i for i, s in enumerate(stops)}  # where riders who changed wait
-    off_node = {int(s): first + 2 * n + i for i, s in enumerate(stops)}  # where riders get off
+    starts, ends, m = live["from_node"].to_numpy(), live["to_node"].to_numpy(), live.height
+    stops = np.unique(np.concatenate([walk.access[1], walk.egress[0], *walk.transfer[:2], starts, ends]))
+    first, n = int(zones.max()) + 1, len(stops)
     dest_node = first + 3 * n  # + the zone's position: where trips end
     on_line = dest_node + len(zones)  # + the piece's position: the line at the piece's first node
-    rows: list[tuple] = []  # tail, head, minutes, frequency, kind, segment_id
 
-    def add(tails, heads, minutes, freq, kind, seg):
-        rows.extend(zip(tails, heads, minutes, freq, [kind] * len(tails), seg, strict=True))
+    def waits(stop: np.ndarray) -> np.ndarray:  # where riders from a zone wait to board
+        return first + np.searchsorted(stops, stop)
 
-    zpos = {int(z): i for i, z in enumerate(zones)}
-    nz = len(walk.access[0])
-    add(walk.access[0], [board_node[int(s)] for s in walk.access[1]], walk.access[2], [np.inf] * nz, "access", [0] * nz)
-    ne = len(walk.egress[0])
-    add(
-        [off_node[int(s)] for s in walk.egress[0]],
-        [dest_node + zpos[int(z)] for z in walk.egress[1]],
-        walk.egress[2],
-        [np.inf] * ne,
-        "egress",
-        [0] * ne,
-    )
-    nt = len(walk.transfer[0])
-    add(
-        [off_node[int(s)] for s in walk.transfer[0]],
-        [again_node[int(s)] for s in walk.transfer[1]],
-        walk.transfer[2],
-        [np.inf] * nt,
-        "transfer",
-        [0] * nt,
-    )
-    seg_ids = live["segment_id"].to_numpy()
-    lines, seqs = live["line"].to_numpy(), live["seq"].to_numpy()
-    starts = live["from_node"].to_numpy()
-    ends = live["to_node"].to_numpy()
-    minutes = live["minutes"].to_numpy().astype(np.float64)
-    board, alight = live["board"].to_numpy(), live["alight"].to_numpy()
+    def waits_again(stop: np.ndarray) -> np.ndarray:  # where riders who changed wait
+        return waits(stop) + n
+
+    def gets_off(stop: np.ndarray) -> np.ndarray:
+        return waits(stop) + 2 * n
+
+    def edges(kind: str, tail, head, minutes=0.0, freq=np.inf, segment_id=0, piece=0) -> pl.DataFrame:
+        columns = (tail, head, minutes, freq, kind, segment_id, piece)
+        return pl.DataFrame(dict(zip(_EDGE, columns, strict=True)), schema=_EDGE)
+
+    here = on_line + np.arange(m)
+    # the line at the piece's last node is the next piece's first, or a node of its own at the line's end
+    goes_on = (pl.col("line") == pl.col("line").shift(-1)) & (pl.col("seq") + 1 == pl.col("seq").shift(-1))
+    there = np.where(live.select(goes_on.fill_null(False)).to_series().to_numpy(), here + 1, here + m)
+    of = {"segment_id": live["segment_id"], "piece": np.arange(1, m + 1)}
+    board, alight = live["board"], live["alight"]
     freq = 1.0 / (wait * live[f"headway_{period}"].to_numpy().astype(np.float64))
-    for k in range(live.height):
-        here = on_line + k
-        # the line at the piece's last node is the next piece's first, or a node of its own at the line's end
-        last = k + 1 == live.height or lines[k + 1] != lines[k] or seqs[k + 1] != seqs[k] + 1
-        there = on_line + live.height + k if last else on_line + k + 1
-        if board[k]:
-            rows.append((board_node[int(starts[k])], here, 0.0, freq[k], "board", int(seg_ids[k])))
-            rows.append((again_node[int(starts[k])], here, 0.0, freq[k], "board again", int(seg_ids[k])))
-        rows.append((here, there, minutes[k], np.inf, "ride", int(seg_ids[k])))
-        if alight[k]:
-            rows.append((there, off_node[int(ends[k])], 0.0, np.inf, "alight", int(seg_ids[k])))
-    edges = pl.DataFrame(
-        rows,
-        schema={
-            "tail": pl.Int64,
-            "head": pl.Int64,
-            "minutes": pl.Float64,
-            "freq": pl.Float64,
-            "kind": pl.String,
-            "segment_id": pl.Int64,
-        },
-        orient="row",
-    )
-    return edges.with_columns(pl.int_range(1, pl.len() + 1).alias("link_id")), dest_node
+    every = pl.concat(
+        [
+            edges("access", walk.access[0], waits(walk.access[1]), walk.access[2]),
+            edges("egress", gets_off(walk.egress[0]), dest_node + positions(zones, walk.egress[1]), walk.egress[2]),
+            edges("transfer", gets_off(walk.transfer[0]), waits_again(walk.transfer[1]), walk.transfer[2]),
+            edges("board", waits(starts), here, freq=freq, **of).filter(board),
+            edges("board again", waits_again(starts), here, freq=freq, **of).filter(board),
+            edges("ride", here, there, live["minutes"], **of),
+            edges("alight", there, gets_off(ends), **of).filter(alight),
+        ]
+    ).sort("piece", maintain_order=True)  # the walks, then each piece's edges in the order above
+    return every.drop("piece").with_columns(pl.int_range(1, pl.len() + 1).alias("link_id")), dest_node
 
 
 @dataclass

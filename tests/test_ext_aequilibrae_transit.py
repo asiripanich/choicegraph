@@ -9,6 +9,7 @@ import polars as pl
 import pytest
 
 from choicegraph.extensions.aequilibrae.transit import (
+    Walks,
     check,
     check_skims,
     graph_edges,
@@ -94,6 +95,48 @@ def test_walks_reach_stops_within_the_distance_and_a_stop_reaches_itself():
         (20, 20),
         (30, 30),
     ]  # the stops are more than half a mile apart
+
+
+def test_a_graphs_edges_are_the_walks_and_then_each_pieces_in_the_lines_order():
+    """A runs 10 -> 20 -> 30, misses a piece and runs 10 -> 30, B runs 20 -> 10 and C does not run."""
+    seg = pl.DataFrame(
+        [
+            (4, "B", 0, 20, 10, True, True, 7.0, 20.0),
+            (3, "A", 3, 10, 30, True, False, 6.0, 10.0),
+            (1, "A", 0, 10, 20, True, True, 4.0, 10.0),
+            (2, "A", 1, 20, 30, False, True, 5.0, 10.0),
+            (5, "C", 0, 10, 40, True, True, 9.0, 0.0),
+        ],
+        schema=["segment_id", "line", "seq", "from_node", "to_node", "board", "alight", "minutes", "headway_AM"],
+        orient="row",
+    )
+    walk = [([1, 2], [10, 20], [5.0, 6.0]), ([20, 30], [2, 1], [5.0, 7.0]), ([20], [20], [0.0])]
+    edges, dest = graph_edges(seg, "AM", Walks(*(tuple(map(np.array, w)) for w in walk)), np.array([1, 2]), wait=0.5)
+    # stops 10, 20 and 30: riders from a zone wait at nodes 3 to 5, those who changed at 6 to 8, and get off at 9 to 11;
+    # trips end at 12 and 13; the pieces start at 14 to 17, and those at a line's (or a gap's) end go on to 19 to 21
+    inf = np.inf
+    assert dest == 12
+    assert edges.columns == ["tail", "head", "minutes", "freq", "kind", "segment_id", "link_id"]
+    assert edges.rows() == [
+        (1, 3, 5.0, inf, "access", 0, 1),
+        (2, 4, 6.0, inf, "access", 0, 2),
+        (10, 13, 5.0, inf, "egress", 0, 3),
+        (11, 12, 7.0, inf, "egress", 0, 4),
+        (10, 7, 0.0, inf, "transfer", 0, 5),
+        (3, 14, 0.0, 0.2, "board", 1, 6),
+        (6, 14, 0.0, 0.2, "board again", 1, 7),
+        (14, 15, 4.0, inf, "ride", 1, 8),
+        (15, 10, 0.0, inf, "alight", 1, 9),
+        (15, 19, 5.0, inf, "ride", 2, 10),
+        (19, 11, 0.0, inf, "alight", 2, 11),
+        (3, 16, 0.0, 0.2, "board", 3, 12),
+        (6, 16, 0.0, 0.2, "board again", 3, 13),
+        (16, 20, 6.0, inf, "ride", 3, 14),
+        (4, 17, 0.0, 0.1, "board", 4, 15),
+        (7, 17, 0.0, 0.1, "board again", 4, 16),
+        (17, 21, 7.0, inf, "ride", 4, 17),
+        (21, 9, 0.0, inf, "alight", 4, 18),
+    ]
 
 
 @needs_aequilibrae
