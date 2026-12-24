@@ -49,9 +49,6 @@ def main(argv=None):
         header=o.header or f"from ActivitySim's {Path(o.spec).name}",
     )
     path = got.write(o.out)
-    text = path.read_text()
-    if text.startswith("'# ': "):  # the importer's header key, as a plain comment
-        path.write_text("# " + text[len("'# ': ") :])
     print(f"{path}: {got.rows} rows, {len(got.skipped)} skipped")
     for label, expr, why in got.skipped:
         print(f"  skipped {label}: {expr}  ({why})")

@@ -213,13 +213,12 @@ def import_model(
     spec_csv = cfgs.path(yml.get("SPEC")) if yml.get("SPEC") else None
     if over.get("cdap"):
         constants = {**cfgs.yaml("constants"), **(yml.get("CONSTANTS") or {})}
-        indiv, n_inter, withs = cdap.import_cdap(
+        indiv, n_inter, step.with_ = cdap.import_cdap(
             yml, cfgs, constants=constants, names=column_names(unit, tables), folder=folder
         )
         step.rows, step.unconverted = indiv.rows, len(indiv.skipped)
         report.add_rows(asim, str(yml["INDIV_AND_HHSIZE1_SPEC"]), indiv.skipped)
         step.note = f"{n_inter} interaction rows; cdap.yaml, cdap_indiv.yaml, cdap_extra.yaml and cdap.csv"
-        step.with_ = withs[0]
         return
     if over.get("accessibility"):
         constants = {**cfgs.yaml("constants"), **(yml.get("CONSTANTS") or {})}
@@ -264,7 +263,7 @@ def import_model(
     template = None
     if yml.get("COEFFICIENT_TEMPLATE"):
         template = imp.read_template(cfgs.path(yml["COEFFICIENT_TEMPLATE"]))
-    elif yml.get("LEGACY_COEFFICIENTS") and cfgs.path(yml["LEGACY_COEFFICIENTS"]) is not None:
+    elif yml.get("LEGACY_COEFFICIENTS"):
         # ARC's coefficient file: one column of numbers per segment, read by name inside an `@` expression
         template = imp.read_template(cfgs.path(yml["LEGACY_COEFFICIENTS"]))
     links = column_names(unit, tables)

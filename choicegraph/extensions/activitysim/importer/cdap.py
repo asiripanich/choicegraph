@@ -85,7 +85,7 @@ def _flag_reads(text: str) -> str:
 
 def import_cdap(
     yml: dict, cfgs: Configs, *, constants: dict, names: dict, folder: Path
-) -> tuple[imp.Imported, int, list]:
+) -> tuple[imp.Imported, int, dict]:
     """Write cdap.yaml, cdap_indiv.yaml, cdap_extra.yaml and cdap.csv into `folder`.
 
     Returns the individual model's Imported (rows and skipped rows for the report), how many
@@ -153,5 +153,4 @@ def import_cdap(
         (folder / "cdap_extra.yaml").write_text(
             _flag_reads(imp.dump_yaml(fixed_proportions(prop_csv, constants, names)))
         )
-    step_with = {"workers": persons.get("WORKER") or [], "children": persons.get("CHILD") or []}
-    return indiv, len(rows), [step_with]
+    return indiv, len(rows), {"workers": persons.get("WORKER") or [], "children": persons.get("CHILD") or []}

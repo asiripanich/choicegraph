@@ -235,9 +235,7 @@ class _Annot(imp._Translate):
             return self.counted(node, f.id)
         if isinstance(f, ast.Attribute) and f.attr == "lookup" and ast.unparse(f.value).endswith("skim_dict"):
             return self.skim(node)
-        if isinstance(f, ast.Attribute) and f.attr in ("fillna",) and ".groupby(" in text:
-            return self.visit(f.value)
-        if isinstance(f, ast.Attribute) and f.attr == "reindex" and ".groupby(" in text:
+        if isinstance(f, ast.Attribute) and f.attr in ("fillna", "reindex") and ".groupby(" in text:
             return self.visit(f.value)
         if isinstance(f, ast.Attribute) and f.attr in ("sum", "size") and isinstance(f.value, ast.Call):
             return self.grouped(node)

@@ -40,12 +40,10 @@ def _chain(column: str, pairs: Sequence[tuple[Any, str]], test: str) -> str:
 
 
 def tdd_columns(cfgs: Configs, parts: list[str]) -> dict[str, str]:
-    """The derived columns of the tdd_alts table: the duration; with a logsum also the skim periods of the
+    """The derived columns of the tdd_alts table that a logsum reads: the duration, the skim periods of the
     start and end hours and, for each tour type, the duration the logsum is computed for (from each
     period's representative start and end in tour_departure_and_duration_segments.csv)."""
     out = {"duration": "end - start"}
-    if not parts:
-        return out
     periods = period_edges(cfgs)
     for column, hour in (("out_period", "start"), ("in_period", "end")):
         out[column] = _chain(hour, [(hi, repr(label)) for hi, label in periods], "<=")
@@ -66,11 +64,11 @@ def tdd_columns(cfgs: Configs, parts: list[str]) -> dict[str, str]:
     return out
 
 
-def logsum(got: imp.Imported, yml: dict, part: str, *, segments: bool = True, stem_file: str | None = None) -> bool:
+def logsum(got: imp.Imported, yml: dict, part: str, *, segments: bool = True) -> bool:
     """Rewrite the spec's `mode_choice_logsum` as the engine's logsum of the tour mode choice, computed
     for each alternative's periods, and for the periods' representative duration where the configs give one (segments),
     else the alternative's own, as ActivitySim does. False when the spec has no such row."""
-    file = str(stem_file or yml.get("LOGSUM_SETTINGS") or "tour_mode_choice.yaml")
+    file = str(yml.get("LOGSUM_SETTINGS") or "tour_mode_choice.yaml")
     stem = Path(file).stem
     util = [u.replace("chooser.mode_choice_logsum", f"logsum.{stem}") for u in got.yaml["utilities"]]
     if not any(f"logsum.{stem}" in u for u in util):
