@@ -495,19 +495,16 @@ class StepChecks:
                 f"declare and no earlier step makes{near(n, known)}"
             )
 
-    def _table_of(self, model: ChoiceModel, ns: str) -> str | None:
-        """The entity a spec's namespace stands for: person.age -> persons; household.income from
-        a vehicle, by the link vehicles.household (through any number of one-target links)."""
-        if ns == "chooser":
-            return model.choosers
-        if ns in ZONE_NS:
-            return "zones"
-        if ns == "alt":
-            return model.alternatives_from
+    def _tables_of(self, model: ChoiceModel, refs: Iterable[Ref]) -> dict[str, str | None]:
+        """The table each namespace of refs stands for in a spec (None: no table): person.age -> persons;
+        household.income from a vehicle, by the link vehicles.household (through any number of one-target links)."""
+        own: dict[str, str | None] = {"chooser": model.choosers, "alt": model.alternatives_from}
+        own |= dict.fromkeys(ZONE_NS, "zones")
         if model.choosers in self.decl.entities:  # as a run finds them: a link that is not there has no table
-            reached = relations_of(self.decl, model.choosers).get(ns)
-            return None if reached is None else reached[0]
-        return self.aliases.get(ns)
+            others = {ns: table for ns, (table, _) in relations_of(self.decl, model.choosers).items()}
+        else:
+            others = self.aliases
+        return {ns: own[ns] if ns in own else others.get(ns) for ns in {r.ns for r in refs}}
 
     def _no_link(self, chooser: str, ref: Ref) -> str:
         """What to say of hh.cars when no link from the choosers is called hh, with the links that have the column."""
@@ -521,7 +518,9 @@ class StepChecks:
 
     def check_codes(self, where: str, model: ChoiceModel) -> None:
         """Comparisons in a spec with a value the column never holds (person.ptype == 9)."""
-        coded = {r for r in model.requires() if self.decl.codes_of(self._table_of(model, r.ns) or "", r.name)}
+        refs = model.requires()
+        tables = self._tables_of(model, refs)
+        coded = {r for r in refs if self.decl.codes_of(tables[r.ns] or "", r.name)}
         exprs = [e for a in model.alternatives for e in (a.available, *(t.expr for t in a.terms))]
         exprs += [model.filter, *model.effective.values()]
         # by value_key, not by the text: an attribute it names can stand for another formula in each alternative
@@ -529,15 +528,16 @@ class StepChecks:
             for node, value in cexpr.compared(e.tree):
                 if not (isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)):
                     continue
-                entity = self._table_of(model, node.value.id)
+                entity = tables.get(node.value.id)
                 for problem in self.decl.code_problem(entity or "", node.attr, value, ast.unparse(node)):
                     line = f"{where} {model.name}: {e.source!r} {problem}"
                     if line not in self.g.problems:
                         self.report(line)
 
     def check_refs(self, where: str, model: ChoiceModel, refs) -> None:
+        tables = self._tables_of(model, refs)
         for r in sorted(refs, key=lambda r: (r.ns, r.name)):
-            entity = self._table_of(model, r.ns)
+            entity = tables[r.ns]
             if entity is None and r.ns in SKIM_NS:
                 self.touched.read("skims", [r.skim])
             elif entity is None and r.ns not in ("alt", *GIVEN_NS) and model.choosers in self.decl.entities:
