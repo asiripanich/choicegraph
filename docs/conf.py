@@ -19,8 +19,8 @@ ROOT = DOCS.parent
 
 project = "choicegraph"
 release = version = tomllib.loads((ROOT / "pyproject.toml").read_text())["project"]["version"]  # the package's own
-author = "choicegraph contributors"
-copyright = "2026, choicegraph contributors"
+author = "Amarin"
+copyright = "2026, Amarin"
 
 extensions = [
     "myst_parser",
