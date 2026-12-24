@@ -46,7 +46,8 @@ from .core.choices.models import overlay_constants
 from .core.packages.columns import to_markdown
 from .core.packages.extensions import package_roots
 from .core.lint.graph import describe
-from .core.launch import NotRun, RunRequest, execute, option_pairs, package_list, run_each, say_extends, say_local
+from .core.launch import NotRun, RunRequest, execute, option_pairs, package_list, say_extends, say_local
+from .core.side_by_side import run_each
 from .core.world.catalog import INPUTS_OPTION, SKIMS_OPTION
 from .core.settings.options import check as check_options
 from .core.packages.phases import PHASES
