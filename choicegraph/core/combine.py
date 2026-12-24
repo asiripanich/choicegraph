@@ -171,29 +171,16 @@ def _finish(job: Job, skipped: dict, before: list[Path], saves: list[Path], loop
     else:
         base, only, sums = before[0], {}, {}
     project = Project._load(base, only=only, run_dir=folder if saving else None)
-    project._save_state = save_state
-    if not saving:  # the shared phase's save was a checkpoint: it has run nothing of what is left
-        project._upto = None
     loaded = project.declarations  # the steps of the project that runs them (a step is found by identity)
     if looped is not None:
         assert plan.loop is not None  # `looped` is what a loop in passes leaves
-        # no block ran the once-steps: the packages and steps as a run on one process has them
-        tables_only = [name for name in project.packages if not loaded.packages[name].steps]
-        project._ran = list(dict.fromkeys([*tables_only, *(name for name, _ in project.plan.steps)]))
-        project._made.update(looped.made)
-        project._matrices.update(looped.averages)  # what the loop's last pass left for the steps that read it
-        for row in looped.rows:
-            project.log._record_loop(run=project.run_id, loop=plan.loop.name, **row)
-        for average in looped.averages.values():
-            project.log._record_demand(project.run_id, average)
+        project._take_loop(plan.loop.name, looped.rows, looped.averages, looped.made)
     for planned in plan.in_phase(BLOCKS):
         if plan.loop is not None and plan.loop.holds(planned.position):
             continue  # the loop's sums were added up, pass by pass, by the process that ran its once-steps
         loaded.packages[planned.package].steps[planned.index].sum_blocks(project, saves)
     for planned in plan.in_phase(COMBINE):
-        pkg = loaded.packages[planned.package]
-        with project.progress.step(pkg, planned.index):
-            project._run_once(pkg, pkg.steps[planned.index], job.mode)
+        project._run_once(planned.package, planned.index)
     if saving:
         for planned in plan.in_phase(BLOCKS):
             step = loaded.packages[planned.package].steps[planned.index]

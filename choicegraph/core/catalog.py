@@ -207,7 +207,7 @@ class SkimCatalog:
                 )
         return problems
 
-    def set_versions(self, records: list[dict], keep: int | None = 2) -> None:
+    def set_versions(self, records: list[dict]) -> None:
         """Make the versions exactly these records (version_records of another process: a run in blocks keeps the
         list, core.passes), every one borrowed so that this catalog deletes none of them."""
         self._versions = []
@@ -215,8 +215,6 @@ class SkimCatalog:
         problems = self.reopen(records)
         if problems:
             raise DataError(problems[0])
-        if keep is not None:
-            self._versions = self._versions[-keep:]
 
     def as_read_at(self, iteration: int | None) -> SkimCatalog:
         """A copy whose skims are those a step read at skim version `iteration`

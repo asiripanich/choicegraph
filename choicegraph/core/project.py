@@ -26,6 +26,7 @@ Each package runs its steps in order. A model step logs every choice, then
 from __future__ import annotations
 
 import contextlib
+import copy
 import inspect
 import shutil
 import tempfile
@@ -35,6 +36,7 @@ from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+import numpy as np
 import polars as pl
 
 from .._near import near
@@ -80,7 +82,7 @@ from .reasons import (
     parse_reasons,
 )
 from .store import World
-from .team import ALONE, Team
+from .team import ALONE, Carried, Team
 from .summaries import Summary, compute_all
 from .options import (
     FLAGS,
@@ -148,9 +150,7 @@ class Project:
         self.name = (
             run_id  # what run.json calls the run (a run carried on from a checkpoint is named by its own folder)
         )
-        self._config_kept: Path | None = (
-            None  # the run folder whose config/ is already this project's (the CLI wrote it)
-        )
+        self.config_kept: Path | None = None  # the run folder whose config/ is already this project's (launch wrote it)
         self.started = runs.now()
         self._t0 = time.perf_counter()
         self._models = Models(decl, self.declarations)
@@ -203,7 +203,7 @@ class Project:
                 function(self.world, packages=self.packages, **given)
             if self.options.get(SAMPLE_OPTION) is not None and HOUSEHOLDS not in decl.inputs and not decl.data:
                 raise SpecError("sample: picks households, and inputs: names no file for households")
-            if (decl.inputs or decl.data) and not team.alone:
+            if not team.alone:
                 self._keep_share()
             if decl.inputs or decl.data:
                 check_inputs(self.world)
@@ -211,9 +211,9 @@ class Project:
                 check_needed(self.world, self.graph)
 
     def _keep_share(self) -> None:
-        """Part 1 on several processes: keep this process's households and what belongs to them, for an input adapter that
-        did not take its share through world.sample, and make the skipped-households limit one for the whole run: its
-        total is the households' weight over every process."""
+        """In the shared phase on several processes: keep this process's households and what belongs to them, for an input
+        adapter that did not take its share through world.sample, and make the skipped-households limit one for the
+        whole run: its total is the households' weight over every process."""
         world = self.world
         if HOUSEHOLDS in world._rows:
             table = world._rows[HOUSEHOLDS]
@@ -710,6 +710,19 @@ class Project:
                 return rate
         return 1.0
 
+    def _part(self, rows: dict[str, np.ndarray], links: dict[str, np.ndarray]) -> "Project":
+        """The project with some rows of these tables and some pairs of these links only (`World._part`), which are
+        True in `rows` and `links`: a copy that shares everything else."""
+        part = copy.copy(self)
+        part.world = self.world._part(rows, links)
+
+        def keys(entity: str) -> pl.Series | None:
+            key = self.declarations.entities[entity].key
+            return part.world.snapshot().columns(entity, set())[key] if entity in rows else None
+
+        part._held = self._held.part(keys)
+        return part
+
     def _sandbox(self) -> "Project":
         """A project with the same packages, seed and skims and an empty world: a place to
         run this project's steps on made-up rows (ActivitySim's proto population) without
@@ -809,12 +822,33 @@ class Project:
         wanted = s.wanted(name) if s.kind == "python" else set(s.columns())
         return self.view(name, columns=None if wanted is None else frozenset(wanted))
 
-    def _run_once(self, pkg: PackageDecl, step: StepDecl, mode: str = "micro") -> None:
+    # ---------------------------------------------------------------- for a run in blocks (core.blocks)
+    def _run_once(self, package: str, index: int) -> None:
         """A python step that changes nothing in the world, run on its own: what a run in blocks puts off until
-        every block has finished (core.blocks)."""
+        every block has finished."""
+        if package not in self._ran:
+            self._enter(package, self._mode)
+        pkg = self.declarations.packages[package]
+        step = pkg.steps[index]
         assert isinstance(step, PythonStep)
-        saved_resume.note(self, step)
-        step.call(replace(StepContext(self, pkg, step, mode), contract=self._contract(step)))
+        with self.progress.step(pkg, index, self._loop):
+            saved_resume.note(self, step)
+            step.call(replace(StepContext(self, pkg, step, self._mode), contract=self._contract(step)))
+
+    def _take_loop(
+        self, name: str, rows: list[dict], averages: dict[str, OdMatrices], made: dict[str, saved_resume.Made]
+    ) -> None:
+        """Take over a loop that ran in passes (core.passes), of which no block's save tells: its row for every pass,
+        the averages that its last pass left, and what its steps were made of. Every step before the combine phase has
+        run, those that no block ran too."""
+        tables_only = [p for p in self.packages if not self.declarations.packages[p].steps]
+        self._ran = list(dict.fromkeys([*tables_only, *(p for p, _ in self.plan.steps)]))
+        self._made.update(made)
+        self._matrices.update(averages)
+        for row in rows:
+            self.log._record_loop(run=self.run_id, loop=name, **row)
+        for average in averages.values():
+            self.log._record_demand(self.run_id, average)
 
     # ---------------------------------------------------------------- storage
     def save(self, folder: str | Path | None = None, reuse: Any = None, final: bool = True) -> Path:
@@ -839,7 +873,7 @@ class Project:
         streamed = self.log.folder is not None and folder.resolve() in self.log.folder.resolve().parents
         # (log._stream_to: the choices of this run are in the folder already)
         replaced = runs.prepare(folder, protect=read_from) if whole and not streamed else None
-        self._config_kept = None  # what an earlier save wrote there is set aside
+        self.config_kept = None  # what an earlier save wrote there is set aside
         try:
             for part in (OUTPUTS, SKIMS) if whole else (SKIMS,):  # what the steps wrote as they ran
                 if (self.run_dir / part).is_dir():
@@ -852,6 +886,14 @@ class Project:
         if replaced is not None:
             replaced.delete()
         return folder
+
+    def _save_stopped(self, folder: Path, at: int, reuse: Any) -> None:
+        """Save the project as stopped before position `at` of the plan, while the run goes on (core.checkpoints)."""
+        was, self._upto = self._upto, (at, False)
+        try:
+            self.save(folder, reuse=reuse)
+        finally:
+            self._upto = was
 
     def _save(self, folder: Path, reuse: Any, final: bool) -> Path:
         folder.mkdir(parents=True, exist_ok=True)
@@ -911,9 +953,9 @@ class Project:
                 result.shadow.write_parquet(where.shadow / f"{model}.parquet")
         if self._upto is not None or not final:  # a checkpoint: summaries need a finished run
             return folder
-        if self._config_kept is None or self._config_kept.resolve() != folder.resolve():
+        if self.config_kept is None or self.config_kept.resolve() != folder.resolve():
             runs.write_config(self.decl, folder)
-            self._config_kept = folder
+            self.config_kept = folder
         self._write_results(folder)
         return folder
 
@@ -947,16 +989,16 @@ class Project:
         *,
         only: dict[str, set[str] | None] | None = None,
         run_dir: str | Path | None = None,
-        skims: list[dict] | None = None,
+        carried: Carried | None = None,
     ) -> "Project":
         """load, for a run in blocks.
 
         only: the tables to read and the columns of each besides its key and links (None: every column); the
         other tables are left out (what the summaries and tables of a run in blocks read, core.combine).
         run_dir: where the project writes files; the project's runs/<run id> by default.
-        skims: the skim versions to lay over the skims instead of the run's own (core.passes)."""
+        carried: what the phases before this one leave besides their saves (core.team)."""
         return cls._open(
-            Path(folder), None if run_dir is None else Path(run_dir), None, project, only=only, skims=skims
+            Path(folder), None if run_dir is None else Path(run_dir), None, project, only=only, carried=carried
         )[0]
 
     @classmethod
@@ -980,7 +1022,7 @@ class Project:
         team: Team = ALONE,
         shared: bool = False,
         keep_log: bool = False,
-        skims: list[dict] | None = None,
+        carried: Carried | None = None,
     ) -> "Project":
         """resume, for a run in blocks.
 
@@ -991,7 +1033,7 @@ class Project:
         shared: the same for a project that holds every household (the shared phase of a pass, core.passes): its log starts empty.
         keep_log: a block whose log carries on from the checkpoint's (hard links to its files), for a step that reads
         the choices of a step the block ran before the checkpoint (the steps after a loop in blocks).
-        skims: the skim versions to lay over the skims instead of the checkpoint's own."""
+        carried: what the phases before this one leave besides their saves (core.team)."""
         folder = Path(folder)
         temporary = into is None
         into = Path(tempfile.mkdtemp(prefix="choicegraph-resume-")) if into is None else Path(into)
@@ -999,7 +1041,7 @@ class Project:
             raise SpecError(f"resume: {folder} is the checkpoint; give another folder to write the rest of the run to")
         try:
             project, meta = cls._open(
-                folder, into, Layout(into).log, team=team, shared=shared, keep_log=keep_log, skims=skims
+                folder, into, Layout(into).log, team=team, shared=shared, keep_log=keep_log, carried=carried
             )
             if project._upto is None:
                 raise SpecError(
@@ -1018,7 +1060,6 @@ class Project:
             if temporary:
                 shutil.rmtree(into, ignore_errors=True)
             raise
-        project._mode = meta["state"].get("mode", "micro")
         if temporary:
             project._write_to_scratch(into)
         shadow = Layout.of(folder).shadow
@@ -1036,7 +1077,7 @@ class Project:
         only: dict[str, set[str] | None] | None = None,
         shared: bool = False,
         keep_log: bool = False,
-        skims: list[dict] | None = None,
+        carried: Carried | None = None,
     ) -> "tuple[Project, dict]":
         meta = runs.read(folder)
         if "saved_run" not in meta:  # written when the run is saved, at its end
@@ -1067,9 +1108,13 @@ class Project:
             build=False,
             run_dir=run_dir,
             team=team,
-            graph=None,  # nothing is built here, so nothing asks for it; the caller hands one over when it has it
         )
-        project.settings = (meta.get("state") or {}).get("project", project.settings)
+        saved = meta.get("state")  # None: a run saved before state was kept, which can be read but not resumed
+        if saved is not None:
+            project.settings = saved.get("project", project.settings)
+            project._mode, project._ran = saved.get("mode", "micro"), list(saved["ran"])
+            project._made = saved_resume.noted(saved)
+            project._upto = None if saved["upto"] is None else (saved["upto"][0], saved["upto"][1])
         catalog, zones = project.world.skim_catalog, project.world.zones  # from project.yaml's skims:
         here = Layout.of(folder)
         share = project.world._slice  # a block's share of the households, as the team made it
@@ -1095,7 +1140,12 @@ class Project:
         project._saved_from = here.shadow  # the folder a call reads the run's shadow prices from
         project._saved_run = folder
         project._held = saved_state.Held(project.declarations, meta["views"])
-        saved_state.read(project, folder, meta, project.world._share, only, skims)
+        if saved is not None:
+            versions = None if carried is None else carried.versions
+            saved_state.read(project, folder, saved, project.world._share, only, versions)
+        if carried is not None:
+            project._loop = carried.loop
+            project._skip.carry(carried.skip_total, carried.skipped)
         return project, meta
 
 

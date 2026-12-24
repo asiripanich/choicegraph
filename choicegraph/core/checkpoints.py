@@ -143,12 +143,8 @@ class Writer:
             return None  # the loop's averaged matrices are not saved, so a run could not go on from here
         self.seq += 1
         folder = self.root / f"{self.seq:03d}_{pkg}_{label}"
-        was, project._upto = project._upto, (done, False)
         reuse = self.reuse
-        try:
-            project.save(folder, reuse=reuse)
-        finally:
-            project._upto = was
+        project._save_stopped(folder, done, reuse)
         (folder / "checkpoint.json").write_text(
             json.dumps(
                 {

@@ -30,7 +30,6 @@ held widened whole, and the step holds one chunk above the world, whatever the n
 
 from __future__ import annotations
 
-import copy
 import re
 import shutil
 import warnings
@@ -194,17 +193,9 @@ class Chunks:
         """The project as it would be with chunk c's households only (their persons, tours and trips): a copy
         that shares every table of other households' rows and every table of no household's, so derived columns
         and link hops are worked out for these rows alone."""
-        sliced = copy.copy(project)
-        sliced.world = project.world._part(
+        return project._part(
             {name: ids == c for name, ids in self.ids.items()}, {name: ids == c for name, ids in self.links.items()}
         )
-
-        def keys(entity: str) -> pl.Series | None:
-            key = project.declarations.entities[entity].key
-            return sliced.world.snapshot().columns(entity, set())[key] if entity in self.ids else None
-
-        sliced._held = project._held.part(keys)
-        return sliced
 
 
 def household_chunks(project: Project, chunk_mb: float) -> Chunks:

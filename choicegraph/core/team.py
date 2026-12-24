@@ -46,6 +46,8 @@ if TYPE_CHECKING:
     from .block_plan import Plan
     from .board import Board
     from .launch import RunRequest
+    from .loop import LoopState
+    from .phase_work import PhaseResult
     from .progress import At
 
 
@@ -165,6 +167,16 @@ def add(values: list) -> Any:
 
 
 @dataclass(frozen=True)
+class Carried:
+    """What the phases of a run in blocks that are over leave to the next one, besides what they saved."""
+
+    skip_total: float  # the weight of the region's households, before any was skipped
+    skipped: frozenset[int]  # the households skipped so far, which a save made before that still holds
+    versions: list[dict]  # the skim versions (SkimCatalog.version_records)
+    loop: LoopState | None = None  # the loop that runs in passes (core.passes), begun on this pass; None outside it
+
+
+@dataclass(frozen=True)
 class Job:
     """What every process of a run in blocks is told. The hub makes one for the run (core.blocks), and gives each phase a
     copy with its own place and counts (`dataclasses.replace`)."""
@@ -179,11 +191,10 @@ class Job:
     out: Path | None = None  # the folder the run is saved in; None: it is not saved
     warm: Warm = COLD  # where a scenario's loop and its shadow prices start
     specs: Path | None = None  # the file of the specs the hub parsed and compiled (`hand_over_specs`)
-    skip_total: float = 0.0  # the weight of the region's households before any is skipped, as the first phase says it
     # ---- of one phase
     place: str = ""  # what the log and the errors call it: shared phase; pass 2, once
     within: str = ""  # the part of the run's folder that it saves in: that of a pass of a loop (core.passes)
-    skipped: int = 0  # the households skipped before it, which its count goes on from
+    carried: Carried | None = None  # from the phases before it; None: it is the first
     steps: int | None = None  # the steps each of its processes runs
     verbose: bool = False  # a line for every step on the console
     live: bool = False  # the hub draws a screen, so what a process prints goes to it, to put above
@@ -196,6 +207,11 @@ class Job:
     @property
     def mode(self) -> str:
         return self.request.mode or "micro"
+
+    @property
+    def skipped(self) -> int:
+        """The households skipped before the phase, which its count goes on from."""
+        return 0 if self.carried is None else len(self.carried.skipped)
 
     @property
     def log(self) -> Path | None:
@@ -461,11 +477,10 @@ def _stop_all(conns: list[Connection], ranks: set[int], why: str) -> None:
 
 
 # --------------------------------------------------------------------------- the blocks, a process each
-def run_blocks(job: Job, work: Work, board: Board) -> list[dict]:
+def run_blocks(job: Job, work: Callable[[int, int, Job, Team], PhaseResult], board: Board) -> list[PhaseResult]:
     """Run `work(rank, job.blocks, job, team)` for every block, `job.at_once` alive at a time (a spawned process each,
     so its memory goes back when it ends), with a `BlockTeam` each.
-    The first to fail stops the others and its error is raised here. Returns what each block returned, by block: a dict
-    with the most memory the block held, "peak"."""
+    The first to fail stops the others and its error is raised here. Returns what each block returned, by block."""
     blocks, at_once, label = job.blocks, job.at_once, job.place
     skipped = SPAWN.Value("q", job.skipped)
     env = threads_for(at_once)
@@ -477,7 +492,7 @@ def run_blocks(job: Job, work: Work, board: Board) -> list[dict]:
     assert board.phase_now is not None
     board.phase_now.blocks = (0, blocks)
     took: list[float] = []  # seconds, of the blocks that ended
-    results: dict[int, dict] = {}
+    results: dict[int, PhaseResult] = {}
     try:
         os.environ.update(env)
         while waiting or alive:
@@ -512,7 +527,7 @@ def run_blocks(job: Job, work: Work, board: Board) -> list[dict]:
                     results[rank] = value
                     del alive[rank]
                     proc.join(timeout=30)
-                    peak = value["peak"]
+                    peak = value.peak
                     took.append(time.perf_counter() - began)
                     board.gone(f"b{rank + 1}")
                     board.phase_now.blocks = (len(results), blocks)

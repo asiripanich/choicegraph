@@ -297,31 +297,26 @@ def rebase(records: list[dict], old: Path, new: Path) -> list[dict]:
 def read(
     project: Project,
     folder: Path,
-    meta: dict,
+    saved: dict,
     keep: dict[str, np.ndarray] | None = None,
     only: dict[str, set[str] | None] | None = None,
     versions: list[dict] | None = None,
 ) -> None:
-    """Put saved state back into a loaded project. Skim versions that are gone are a warning.
+    """Put the state that run.json and the files beside it hold back into a loaded project.
     keep: the keys of the rows a block of households holds, by table (core.share): the state of other
     rows is left out.
-    versions: the skim versions to lay over the skims instead of the ones the save lists (a run in blocks keeps its
-    own list, which the passes after the save have moved on from)."""
-    saved = meta.get("state")
-    if saved is None:  # a run saved before state was kept
-        return
-    upto = saved["upto"]
-    project._upto = None if upto is None else (int(upto[0]), bool(upto[1]))
-    project._ran = list(saved["ran"])
-    project._made = resume.noted(saved)
+    versions: the skim versions to lay over the skims, every one of which has to be there, instead of the ones the save
+    lists, of which those that are gone are a warning (a run in blocks keeps its own list, which moves on after a save)."""
     project._held.read(folder / "state", saved, keep or {}, only)
     if not project._team.alone and saved["skims"] not in (None, now := project.world.skim_catalog.digest()):
         raise DataError(
             f"the skim store changed while the run was going (it was {saved['skims']} and is now {now}), so the "
             "blocks would not all read the same skims; run it again"
         )
-    records = saved["skim_versions"] if versions is None else versions
-    records = [{**v, "folder": str(runs.absolute(v["folder"], folder))} for v in records]
+    if versions is not None:
+        project.world.skim_catalog.set_versions(versions)
+        return
+    records = [{**v, "folder": str(runs.absolute(v["folder"], folder))} for v in saved["skim_versions"]]
     problems = project.world.skim_catalog.reopen(records)
     if problems:
         warnings.warn(

@@ -1,5 +1,6 @@
 """A checkpoint (run_until(..., save=folder)) can be resumed: the run on from it equals one that never stopped."""
 
+import json
 import shutil
 from pathlib import Path
 
@@ -110,6 +111,18 @@ def test_a_finished_run_is_not_a_checkpoint(city, tmp_path):
     cg = choicegraph.open(city, options={"households": 30})
     cg.simulate()
     cg.save(tmp_path / "done")
+    with pytest.raises(SpecError, match="finished run"):
+        choicegraph.resume(tmp_path / "done")
+
+
+def test_a_run_saved_without_its_state_can_be_read_but_not_resumed(city, tmp_path):
+    cg = choicegraph.open(city, options={"households": 30})
+    cg.simulate()
+    cg.save(tmp_path / "done")
+    meta = json.loads((tmp_path / "done" / "run.json").read_text())
+    del meta["state"]
+    (tmp_path / "done" / "run.json").write_text(json.dumps(meta))
+    assert choicegraph.load(tmp_path / "done").log.count() == cg.log.count() > 0
     with pytest.raises(SpecError, match="finished run"):
         choicegraph.resume(tmp_path / "done")
 

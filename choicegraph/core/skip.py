@@ -13,7 +13,7 @@ from contextlib import contextmanager
 from contextvars import ContextVar
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING, Iterator
+from typing import TYPE_CHECKING, Iterable, Iterator
 
 import polars as pl
 
@@ -103,8 +103,19 @@ class Skipper:
         self._total: float | None = None
 
     @property
+    def ids(self) -> frozenset[int]:
+        """The households skipped."""
+        return frozenset(self._skipped)
+
+    @property
     def skipped(self) -> int:
         return len(self._skipped)
+
+    def carry(self, total: float, skipped: Iterable[int]) -> None:
+        """Go on from what the phases of a run in blocks before this one counted: the weight of the whole region's
+        households, and the households skipped, which leave the tables if a save made before that still holds them."""
+        self._total, self._skipped = total, set(skipped)
+        self.remove()
 
     def total(self) -> float:
         """The households' weight (their count, with no weight column), over every household of the run."""
@@ -117,8 +128,8 @@ class Skipper:
         return float(table["weight"].sum()) if "weight" in table.columns else float(table.height)
 
     def share_total(self, team) -> None:
-        """Part 1 on several processes: add up the households' weight over the processes now, while every process is at
-        this call, because skipping asks for it when a process finds a household to skip, and the others are not
+        """In the shared phase on several processes: add up the households' weight over them now, while every one is at
+        this call, because skipping asks for it when one process finds a household to skip, and the others are not
         waiting."""
         self._total = float(team.sum("skip: weight of the households", self._weight()))
 

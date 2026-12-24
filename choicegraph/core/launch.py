@@ -463,7 +463,7 @@ def _walk(request: RunRequest, project: Project, saved: Saved, mode: str, go: Ca
     from .progress import rows_to, working
 
     project.name = saved.name
-    project._config_kept = None if saved.folder is None or saved.checkpoint else saved.folder
+    project.config_kept = None if saved.folder is None or saved.checkpoint else saved.folder
     project.warm = warm_start(request, project, mode, saved.folder)
     every = _checkpoints(request, project.decl)
     if every.on and not request.until:

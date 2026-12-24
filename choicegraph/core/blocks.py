@@ -31,7 +31,7 @@ from .combine import finish
 from .layout import block_saves, shared_saves
 from .memory import PeakWatch
 from .passes import run_passes
-from .phase_work import Block, Outcome, run_shared, shared
+from .phase_work import Block, Outcome, run_shared, shared, together
 from .phases import BLOCKS, COMBINE, SHARED
 from .skip import skipped_share
 from .team import Job, hand_over_specs, run_blocks
@@ -94,22 +94,20 @@ def _run_phases(job: Job, board: Board) -> Outcome:
         first = run_shared(replace(job, place="shared phase"), shared, board, procs)
     seconds["shared"] = round(time.perf_counter() - t0, 1)
     peaks["shared"] = watch.peak  # the hub and the process that runs the shared phase
-    board.say(f"shared done in {seconds['shared']} s ({first['steps']} steps)")
-    skipped = len(first["skipped_ids"])
+    board.say(f"shared done in {seconds['shared']} s ({len(first.steps)} steps)")
     # ---- the blocks phase
     t1 = time.perf_counter()
     board.phase("blocks", len(plan.in_phase(BLOCKS)) + len(plan.in_phase(COMBINE)))  # it passes those it puts off
     before = shared_saves(job.folder, procs)
-    task = replace(job, skipped=skipped, skip_total=first["skip_total"])
     with PeakWatch() as watch:
-        results = run_blocks(task, Block(before), board)
+        results = run_blocks(replace(job, carried=first.carried), Block(before), board)
+    done = together(results)
     seconds["blocks"] = round(time.perf_counter() - t1, 1)
     peaks["blocks"] = watch.peak  # the hub and the blocks alive together, summed
-    skipped += sum(len(r["skipped_ids"]) for r in results)
     # ---- the combine phase
     t2 = time.perf_counter()
     board.phase("combine", len(plan.in_phase(COMBINE)))
-    told = skipped_share(skipped, first["skip_total"])
+    told = skipped_share(len(done.carried.skipped), done.carried.skip_total)
     with PeakWatch() as watch:
         finish(job, told, before, block_saves(job.folder, job.blocks), lambda at: board.tell("", at))
     seconds["combine"] = round(time.perf_counter() - t2, 1)
@@ -117,15 +115,15 @@ def _run_phases(job: Job, board: Board) -> Outcome:
     return Outcome(
         job.blocks,
         job.at_once,
-        first["rows"] + sum(r["rows"] for r in results),
+        first.rows + done.rows,
         {k: (None if v is None else v / 1e9) for k, v in peaks.items()},
         told,
-        results[0]["slowest"],
+        "",
         job.out,
         seconds,
-        first["households"],
-        [None if r["peak"] is None else r["peak"] / 1e9 for r in results],
-        [r["households"] for r in results],
+        first.households,
+        [None if r.peak is None else r.peak / 1e9 for r in results],
+        [r.households for r in results],
         shared_procs=procs,
     )
 
