@@ -7,6 +7,10 @@ making tour rows from frequencies, numbering tours, publishing a measure. Steps
 use Polars. [Write your own step](write-your-own-step.md) walks through a tested example,
 from the `.py` file to the run, and shows what a run in blocks allows.
 
+**Coming from ActivitySim:** a step is like a function with `@workflow.step`, except that it says which tables and
+columns it reads and writes. So `lint` can check the run before it starts, and a run in blocks knows where
+the step may go. [This table](write-your-own-step.md#6-coming-from-activitysim) maps each ActivitySim call.
+
 `package.yaml` lists the step by its name, and `models/<step>.yaml` holds its settings: the
 function, and what it touches.
 
