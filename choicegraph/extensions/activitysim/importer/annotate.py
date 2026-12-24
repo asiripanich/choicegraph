@@ -59,8 +59,13 @@ class Annotated:
     aggregates: dict[str, dict[str, str]] = field(default_factory=dict)  # table -> {column: expression}
     skipped: list[tuple[str, str, str]] = field(default_factory=list)  # (target, expression, reason)
     draws: dict[str, str] = field(default_factory=dict)  # a column drawn once per row -> its stream name
-    implied: dict[str, dict[str, str]] = field(default_factory=dict)
+    implied: dict[str, str] = field(default_factory=dict)  # columns the expressions needed that the table has not
     rows: int = 0
+
+    @property
+    def columns(self) -> dict[str, str]:
+        """Every derived column the table gets, in the order they are written."""
+        return {**self.implied, **self.derived}
 
 
 class _Annot(imp._Translate):
@@ -770,13 +775,10 @@ def _write_out(name: str, old: ast.AST, table: str, state: State, result: Annota
                 texts[key] = ast.unparse(imp.inlined(tree, name, old))
 
 
-def translate_file(
-    csv: str,
-    table: str,
-    state: State,
-    result: Annotated,
-) -> None:
-    """The rows of one annotate CSV, in order, added to result and to state's columns."""
+def translate_file(csv: str, table: str, state: State, into: Annotated | None = None) -> Annotated:
+    """What the rows of one annotate CSV make of `table`, in order; the columns are added to state too. into: what the
+    table's files before this one gave, which this one's rows read, change and add to."""
+    result = into if into is not None else Annotated()
     df = pl.read_csv(csv, infer_schema=False, comment_prefix=None, truncate_ragged_lines=True)
     df = df.rename({c: c.strip() for c in df.columns})
     for r in df.iter_rows(named=True):
@@ -845,4 +847,5 @@ def translate_file(
         state.assigned.add((table, target))
         state.columns.setdefault(table, set()).add(target)
         result.derived[target] = text
-    result.aggregates, result.draws, result.implied = state.aggregates, state.draws, state.implied
+    result.aggregates, result.draws, result.implied = state.aggregates, state.draws, state.implied.get(table, {})
+    return result

@@ -244,6 +244,31 @@ def test_a_column_annotate_starts_at_a_number_and_a_model_sets_is_reported(tmp_p
     assert "auto_ownership_input" not in (out / "project.yaml").read_text()
 
 
+def test_a_trip_purpose_reads_what_the_annotate_files_and_its_own_counts_make(tmp_path):
+    """A column that annotate_persons.csv changes is read as it leaves it, and a count of the household's persons is a
+    column of the household."""
+    configs = make_configs(tmp_path / "configs")
+    (configs / "settings.yaml").write_text(SETTINGS.replace("  - write_tables\n", "  - trip_purpose\n"))
+    for name, text in {
+        "initialize_households.yaml": ANNOTATE_YAML + "  - {tablename: persons, annotate: {SPEC: annotate_persons}}\n",
+        "annotate_persons.csv": 'Description,Target,Expression\n,age,"np.where(persons.age > 90, 90, persons.age)"\n',
+        "trip_purpose.yaml": "PROBS_SPEC: shares.csv\npreprocessor: {SPEC: trip_purpose_pre}\n",
+        "trip_purpose_pre.csv": "Description,Target,Expression\n"
+        ',how_old,"reindex(persons.age, df.person_id)"\n'
+        ",_COUNT,\"lambda exp, persons: persons.query(exp).groupby('household_id').size()\"\n"
+        ",kids,\"reindex_i(_COUNT('age < 16', persons), df.household_id)\"\n",
+        "shares.csv": "primary_purpose,work\nwork,1\n",
+    }.items():
+        (configs / name).write_text(text)
+    out = tmp_path / "out"
+    import_project([configs], out)
+    entities = yaml.safe_load((out / "packages/activitysim/entities.yaml").read_text())["entities"]
+    assert entities["persons"]["derived"]["age"] == "where(age_input > 90, 90, age_input)"
+    assert entities["households"]["derived"]["n_age_16"] == "count(members, age < 16)"
+    spec = yaml.safe_load((out / "packages/activitysim/models/trip_purpose.yaml").read_text())
+    assert spec["prepare"]["derived"] == {"how_old": "person.age", "kids": "person.household.n_age_16"}
+
+
 OUTPUT_TABLES = """
 output_tables:
   action: include

@@ -3,12 +3,16 @@ columns each table has, so a spec's plain column names find their table."""
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
 
 import re
 
 import polars as pl
 
+from .annotate import Annotated, State, translate_file
 from .configs import Configs
 from .report import Report
 
@@ -22,7 +26,7 @@ class Tables:
     draws: dict[str, str] = field(default_factory=dict)  # households column -> the name of its standard normal draw
     columns: dict[str, list[str]] = field(default_factory=dict)  # table -> its columns, the key first
     input_columns: dict[str, set[str]] = field(default_factory=dict)  # the ones the input file has
-    annotate: dict[str, list[tuple[str, str]]] = field(default_factory=dict)  # table -> [(csv name, table it reads)]
+    annotate: dict[str, list[tuple[str, str]]] = field(default_factory=dict)  # table -> [(csv name, its path)]
     constants: dict = field(default_factory=dict)  # constants.yaml and settings as setting:name, for expressions
     known: dict[str, set[str]] = field(default_factory=dict)  # every table's columns, with the extension's and models'
     renames: dict[str, dict[str, str]] = field(default_factory=dict)  # input columns read as <name>_input
@@ -38,6 +42,29 @@ class Tables:
     aliases: dict[tuple[str, str], str] = field(default_factory=dict)  # (table, column) -> the column it copies
     dest_logsum: dict[str, str] = field(default_factory=dict)  # location model -> DEST_CHOICE_LOGSUM_COLUMN_NAME
     discovered: dict[str, list[str]] = field(default_factory=dict)  # table -> columns an expression read from those
+
+    def preprocess(
+        self, csv: Path, unit: str, constants: dict | None, adds: Iterable[str] = (), **more: Any
+    ) -> Annotated:
+        """The columns a model's preprocessor CSV makes of its choosers (`unit`), from every table as the annotate files
+        run so far leave it. What it counts for a tour's person or household becomes a column of that table.
+        constants: the model's own CONSTANTS; adds: the columns its python hook makes; more: other fields of State."""
+        columns = {t: set(c) for t, c in self.known.items()}
+        columns.setdefault(unit, set()).update(adds)
+        state = State(
+            constants={**self.constants, **(constants or {})},
+            columns=columns,
+            renames=self.renames,
+            assigned=set(self.assigned),
+            open=self.open,
+            discovered=self.discovered,
+            aliases=self.aliases,
+            **more,
+        )
+        made = translate_file(str(csv), unit, state)
+        for parent, aggs in made.aggregates.items():
+            self.agg_derived.setdefault(parent, {}).update(aggs)
+        return made
 
 
 def targets(csv: str | None) -> list[str]:
@@ -140,9 +167,9 @@ def read_tables(cfgs: Configs, settings: dict, report: Report) -> Tables:
             )
     _check_files(cfgs, settings, out, report)
     for init in ("initialize_landuse", "initialize_households"):
-        for annotate in cfgs.yaml(init).get("annotate_tables") or []:
-            spec = annotate.get("annotate") or {}
-            table = TABLES.get(annotate.get("tablename"), annotate.get("tablename"))
+        for entry in cfgs.yaml(init).get("annotate_tables") or []:
+            spec = entry.get("annotate") or {}
+            table = TABLES.get(entry.get("tablename"), entry.get("tablename"))
             csv = cfgs.path(spec.get("SPEC"))
             if csv is not None:
                 out.annotate.setdefault(table, []).append((str(spec["SPEC"]), str(csv)))

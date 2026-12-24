@@ -285,8 +285,7 @@ def import_model(
             constants={**tables.constants, **(yml.get("CONSTANTS") or {})},
             columns={"tdd_alts": {"start", "end", "duration"}},
         )
-        alts_result = annotate.Annotated()
-        annotate.translate_file(str(cfgs.path(alts_pre["SPEC"])), "tdd_alts", alts_state, alts_result)
+        alts_result = annotate.translate_file(str(cfgs.path(alts_pre["SPEC"])), "tdd_alts", alts_state)
         tables.alt_derived.setdefault("tdd_alts", {}).update(alts_result.derived)
         names |= {c: f"alt.{c}" for c in alts_result.derived}
         report.add_rows(asim, str(alts_pre["SPEC"]), alts_result.skipped)
@@ -299,34 +298,23 @@ def import_model(
     if pre.get("SPEC") and not over.get("mode"):
         pre_csv = cfgs.path(pre["SPEC"])
         if pre_csv is not None:
-            state = annotate.State(
-                constants={**tables.constants, **(yml.get("CONSTANTS") or {})},
-                columns={t: set(c) for t, c in tables.known.items()},
-                renames=tables.renames,
-                open=tables.open,
-                discovered=tables.discovered,
-                aliases=tables.aliases,
+            result = tables.preprocess(
+                pre_csv,
+                unit,
+                yml.get("CONSTANTS"),
+                adds=(over.get("windows") or {}).get("adds", []),
                 skim_ends=tuple(over["skim_ends"].values()) if over.get("skim_ends") else None,
                 skim_pairs={k: (v[0], v[1]) for k, v in (over.get("skim_pairs") or {}).items()},
-                assigned=set(tables.assigned),
                 skip=set((over.get("windows") or {}).get("skip", [])) | set(over.get("skip") or []),
                 periods=_periods(cfgs),
                 accessibility=set(targets(str(cfgs.path("accessibility.csv"))))
                 if cfgs.path("accessibility.csv")
                 else set(),
             )
-            result = annotate.Annotated()
-            state.columns.setdefault(unit, set()).update((over.get("windows") or {}).get("adds", []))
-            annotate.translate_file(str(pre_csv), unit, state, result)
-            prepare = {**state.implied.get(unit, {}), **result.derived}
+            prepare = result.columns
             for column in result.derived:  # a column that the preprocessor makes hides the person's of the same name
                 if column in links and names.get(column) == links[column]:
                     del names[column]
-            for (
-                parent,
-                aggs,
-            ) in result.aggregates.items():  # counts the preprocessor reads off the tour's person or household
-                tables.agg_derived.setdefault(parent, {}).update(aggs)
             report.add_rows(asim, pre_csv.name, result.skipped)
             skipped += result.skipped
             step.rows += result.rows
@@ -590,17 +578,8 @@ def _import_probabilities(
     skipped: list = []
     pre_csv = cfgs.path((yml.get("preprocessor") or {}).get("SPEC"))
     if pre_csv is not None:
-        state = annotate.State(
-            constants={**tables.constants, **(yml.get("CONSTANTS") or {})},
-            columns={t: set(c) for t, c in tables.known.items()},
-            renames=tables.renames,
-            open=tables.open,
-            discovered=tables.discovered,
-            aliases=tables.aliases,
-        )
-        result = annotate.Annotated()
-        annotate.translate_file(str(pre_csv), unit, state, result)
-        derived = {**state.implied.get(unit, {}), **result.derived, **derived}
+        result = tables.preprocess(pre_csv, unit, yml.get("CONSTANTS"))
+        derived = {**result.columns, **derived}
         skipped = result.skipped
         step.rows, step.unconverted = result.rows, len(skipped)
         report.add_rows(asim, pre_csv.name, skipped)
@@ -1185,8 +1164,6 @@ def annotate_tables(
     """Every annotate file as the derived columns of its table: {table: {column: expression}}.
 
     An input column that an annotate file assigns (ActivitySim's pstudent) is read as `<column>_input`."""
-    from .annotate import Annotated, translate_file
-
     constants = {
         **cfgs.yaml("constants"),
         **{f"setting:{k}": v for k, v in settings.items()},
@@ -1224,16 +1201,14 @@ def annotate_tables(
             columns[table].add(f"{column}_input")
     out: dict[str, dict[str, str]] = {}
     for table, csvs in tables.annotate.items():
-        result = Annotated()
+        result = annotate.Annotated()
         for csv_name, path in csvs:
-            before = (len(result.derived), result.rows, len(result.skipped))
-            translate_file(path, table, state, result)
-            rows = result.rows - before[1]
-            bad = result.skipped[before[2] :]
-            report.models.append(ModelLine(csv_name, "", rows, len(bad), f"annotate of {table}"))
+            rows, skipped = result.rows, len(result.skipped)
+            annotate.translate_file(path, table, state, into=result)
+            bad = result.skipped[skipped:]
+            report.models.append(ModelLine(csv_name, "", result.rows - rows, len(bad), f"annotate of {table}"))
             report.add_rows(csv_name, csv_name, bad)
-        got = {**state.implied.get(table, {}), **result.derived}
-        out[table] = got
+        out[table] = result.columns
         for parent, aggs in result.aggregates.items():
             out.setdefault(parent, {}).update(aggs)
         for column, stream in result.draws.items():
