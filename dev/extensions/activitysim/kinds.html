@@ -1,0 +1,754 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="../../">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="Index" href="../../genindex.html"><link rel="search" title="Search" href="../../search.html"><link rel="next" title="Road and transit assignment with AequilibraE" href="../aequilibrae.html"><link rel="prev" title="Final tables" href="final-tables.html">
+        <link rel="canonical" href="https://cg.amarin.dev/dev/extensions/activitysim/kinds.html">
+        <link rel="prefetch" href="../../_static/logo/choicegraph-light.svg" as="image">
+        <link rel="prefetch" href="../../_static/logo/choicegraph-dark.svg" as="image">
+
+    <link rel="shortcut icon" href="../../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
+        <title>Kinds - choicegraph 0.1.0</title>
+      <link rel="stylesheet" type="text/css" href="../../_static/pygments.css?v=d111a655" />
+    <link rel="stylesheet" type="text/css" href="../../_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="../../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../../_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="../../_static/showcase.css?v=a57fbe77" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #f2f2f2;
+  --color-code-foreground: #1e1e1e;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="../../index.html"><div class="brand">choicegraph 0.1.0</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><div class="sidebar-scroll"><a class="sidebar-brand" href="../../index.html">
+  <div class="sidebar-logo-container">
+    <img class="sidebar-logo only-light" src="../../_static/logo/choicegraph-light.svg" alt="Light Logo"/>
+    <img class="sidebar-logo only-dark" src="../../_static/logo/choicegraph-dark.svg" alt="Dark Logo"/>
+  </div>
+  
+  
+</a><p class="cg-version">Version 0.1.0</p>
+<div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../../search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Get started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../install.html">Install</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../quickstart.html">Quickstart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../activitysim-users.html">Coming from ActivitySim</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../status.html">Status</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Examples</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../mtc-loop.html">Run the MTC loop example</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../examples.html">Examples</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../import-activitysim.html">Import your ActivitySim configs</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../../models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../models/spec.html">Choice model specs</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../models/coefficients.html">Coefficients</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../models/prepare.html">Preparing data for a model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../models/group-and-scheduling.html">Group choices and scheduling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../models/shadow-pricing.html">Shadow pricing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../models/summaries.html">Summaries and targets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../models/write-your-own-step.html">Write your own step</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../models/steps.html">Python steps</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../models/call.html">Calling one model</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Run it</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../concepts/packages.html">Projects and packages</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../models/inputs.html">Inputs and constants</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../scenarios.html">Scenarios</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../models/loops.html">Demand and supply loops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../workers-memory-chunks.html">Workers, memory and chunks</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../cli.html">Command line</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">How it works</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../../concepts/index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../concepts/entities.html">Entities and links</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../concepts/choice-log.html">The choice log</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../concepts/micro-fractional.html">Micro and fractional runs</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../../skims.html">The skim store</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../two-zone.html">Two zone levels</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../why-faster.html">Why choicegraph is faster</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../performance.html">Performance and parity</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Model reference</span></p>
+<ul class="current">
+<li class="toctree-l1 current has-children"><a class="reference internal" href="index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" checked="" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="coverage.html">Coverage of ActivitySim 1.6.0</a></li>
+<li class="toctree-l2"><a class="reference internal" href="location-models.html">Location models and accessibility</a></li>
+<li class="toctree-l2"><a class="reference internal" href="vehicles.html">Vehicles</a></li>
+<li class="toctree-l2"><a class="reference internal" href="school-escorting.html">School escorting</a></li>
+<li class="toctree-l2"><a class="reference internal" href="tours.html">Tour scheduling, cross-border and joint tours</a></li>
+<li class="toctree-l2"><a class="reference internal" href="stops-and-trips.html">Stops and trips</a></li>
+<li class="toctree-l2"><a class="reference internal" href="final-tables.html">Final tables</a></li>
+<li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Kinds</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../../api/index.html">API reference</a><input aria-label="Toggle navigation of API reference" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../../api/run.html">Run and read a project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../api/model.html">Compute one model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../api/step.html">Write your own step</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../api/extend.html">Write an extension</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../api/skims.html">Skim store</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../../api/engine.html">Engine</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Developer guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../develop/index.html">Developer guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../develop/kernels.html">Kernels</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../develop/workflow.html">Making a change</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../develop/extensions.html">Writing an extension</a></li>
+</ul>
+
+</div>
+</div>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          <div class="view-this-page">
+  <a class="muted-link" href="https://github.com/asiripanich/choicegraph/blob/main/docs/extensions/activitysim/kinds.md?plain=true" title="View this page">
+    <svg><use href="#svg-eye"></use></svg>
+    <span class="visually-hidden">View this page</span>
+  </a>
+</div><div class="edit-this-page">
+  <a class="muted-link" href="https://github.com/asiripanich/choicegraph/edit/main/docs/extensions/activitysim/kinds.md" rel="edit" title="Edit this page">
+    <svg><use href="#svg-pencil"></use></svg>
+    <span class="visually-hidden">Edit this page</span>
+  </a>
+</div><div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section class="tex2jax_ignore mathjax_ignore" id="kinds">
+<h1>Kinds<a class="headerlink" href="#kinds" title="Link to this heading">¶</a></h1>
+<section id="accessibility">
+<h2>accessibility<a class="headerlink" href="#accessibility" title="Link to this heading">¶</a></h2>
+<p>Zone columns summed over every destination zone, as ActivitySim's
+compute_accessibility writes them: for each zone, log(1 + the sum over destinations)
+of each column's expression. The project's spec uses the usual grammar. Each option
+is a column, and its utility is the expression for one origin and destination, with
+<code class="docutils literal notranslate"><span class="pre">od.X</span></code> out at <code class="docutils literal notranslate"><span class="pre">period</span></code>, <code class="docutils literal notranslate"><span class="pre">do.X</span></code> back at <code class="docutils literal notranslate"><span class="pre">back_period</span></code> and <code class="docutils literal notranslate"><span class="pre">dest.X</span></code> the destination's
+columns. Columns at other periods go in a second spec:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">model</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">accessibility_peak</span>
+<span class="nt">unit</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">zones</span>
+<span class="nt">od</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">orig</span><span class="p">:</span><span class="w"> </span><span class="nv">chooser.zone_id</span><span class="p p-Indicator">,</span><span class="nt"> period</span><span class="p">:</span><span class="w"> </span><span class="nv">AM</span><span class="p p-Indicator">,</span><span class="nt"> back_period</span><span class="p">:</span><span class="w"> </span><span class="nv">PM</span><span class="p p-Indicator">}</span>
+<span class="nt">coefficients</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">accessibility.csv</span><span class="w">          </span><span class="c1"># the constants: dispersion_auto, ...</span>
+<span class="nt">attributes</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">auPkRetail</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">auto_jobs</span><span class="p">:</span><span class="w"> </span><span class="nv">dest.RETEMPN</span><span class="p p-Indicator">}</span>
+<span class="w">  </span><span class="nt">auPkTotal</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">auto_jobs</span><span class="p">:</span><span class="w"> </span><span class="nv">dest.TOTEMP</span><span class="p p-Indicator">}</span>
+<span class="nt">alternatives</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">auPkRetail</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">auPkTotal</span><span class="p p-Indicator">]</span>
+<span class="nt">utilities</span><span class="p">:</span>
+<span class="w">  </span><span class="p p-Indicator">-</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">auto_jobs * exp((od.SOVTOLL_TIME + do.SOVTOLL_TIME) * p.dispersion_auto)</span>
+</pre></div>
+</div>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># models/accessibility_peak.yaml, at its top</span>
+<span class="nt">use</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">accessibility</span>
+</pre></div>
+</div>
+<p>The columns go on the zones. Nothing is chosen, so the step logs nothing.</p>
+</section>
+<section id="allocation">
+<h2>allocation<a class="headerlink" href="#allocation" title="Link to this heading">¶</a></h2>
+<p>Which of the household's vehicles each tour uses, as ActivitySim's vehicle_allocation
+picks it. The spec's alternatives are the vehicles by number, <code class="docutils literal notranslate"><span class="pre">veh_num1</span></code> to <code class="docutils literal notranslate"><span class="pre">veh_numN</span></code>,
+then <code class="docutils literal notranslate"><span class="pre">non_hh_veh</span></code>. The spec runs once for each occupancy level in <code class="docutils literal notranslate"><span class="pre">with:</span> <span class="pre">levels</span></code>, with
+the level in the choosers' <code class="docutils literal notranslate"><span class="pre">occup</span></code> column, which the spec's <code class="docutils literal notranslate"><span class="pre">prepare:</span></code> block declares
+(<code class="docutils literal notranslate"><span class="pre">occup:</span> <span class="pre">1</span></code>) and the kind sets. Each level is logged as <code class="docutils literal notranslate"><span class="pre">&lt;model&gt;_&lt;level&gt;</span></code> and written to
+the tours column <code class="docutils literal notranslate"><span class="pre">&lt;prefix&gt;_&lt;level&gt;</span></code> (prefix <code class="docutils literal notranslate"><span class="pre">vehicle_occup</span></code> by default; 3.5 becomes
+<code class="docutils literal notranslate"><span class="pre">3_5</span></code>): the chosen vehicle's <code class="docutils literal notranslate"><span class="pre">&lt;body_type&gt;_&lt;age&gt;_&lt;fuel_type&gt;</span></code> from the vehicles table, or
+<code class="docutils literal notranslate"><span class="pre">non_hh_veh</span></code>. A declared tours column is stored; any other lasts for the run.</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># models/vehicle_allocation.yaml, at its top</span>
+<span class="nt">with</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">levels</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">1</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">3.5</span><span class="p p-Indicator">]}</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">keep:</span> <span class="pre">[auto_operating_cost]</span></code> also writes those columns of the chosen vehicle, such as
+<code class="docutils literal notranslate"><span class="pre">vehicle_occup_1_auto_operating_cost</span></code>, for later models to read; they are null for
+<code class="docutils literal notranslate"><span class="pre">non_hh_veh</span></code>.</p>
+</section>
+<section id="cdap">
+<h2>cdap<a class="headerlink" href="#cdap" title="Link to this heading">¶</a></h2>
+<p>ActivitySim's daily activity pattern. The project's spec is a <code class="docutils literal notranslate"><span class="pre">type:</span> <span class="pre">activitysim.joint</span></code> model
+(see <a class="reference internal" href="../../models/group-and-scheduling.html"><span class="std std-doc">group choices</span></a>) with its member and
+overflow specs beside it. Only the first <code class="docutils literal notranslate"><span class="pre">max_members</span></code> members of a household
+interact, so the kind first ranks the members into the spec's <code class="docutils literal notranslate"><span class="pre">order:</span></code> column as
+ActivitySim's <code class="docutils literal notranslate"><span class="pre">assign_cdap_rank</span></code> does: up to 2 workers (by person type), up to 3
+children (by person type), a random <code class="docutils literal notranslate"><span class="pre">max_members</span></code> of the household, then the rest,
+the youngest first within each group. The step names the person types:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># models/cdap.yaml, at its top</span>
+<span class="nt">with</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">workers</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">1</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">2</span><span class="p p-Indicator">],</span><span class="nt"> children</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">6</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">7</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">8</span><span class="p p-Indicator">]}</span><span class="w">   </span><span class="c1"># ActivitySim's PERSON_TYPE_MAP</span>
+</pre></div>
+</div>
+<p>The choice goes to <code class="docutils literal notranslate"><span class="pre">persons.cdap_activity</span></code>, which the MTC project declares, so its
+household counts (<code class="docutils literal notranslate"><span class="pre">num_travel_active</span></code> and the others from <code class="docutils literal notranslate"><span class="pre">annotate_households_cdap.csv</span></code>)
+read it.</p>
+<p>With a <code class="docutils literal notranslate"><span class="pre">group_option:</span></code> in the spec (ActivitySim's <code class="docutils literal notranslate"><span class="pre">ADD_JOINT_TOUR_UTILITY</span></code>), the kind also
+writes whether each household takes the joint tour option to <code class="docutils literal notranslate"><span class="pre">households.has_joint_tour</span></code>
+(1 or 0). The MTC project's cdap.yaml carries the option as a commented block, since
+prototype_mtc runs without it; uncomment it to run it. Its member spec
+<code class="docutils literal notranslate"><span class="pre">cdap_joint_tour.yaml</span></code> and coefficients <code class="docutils literal notranslate"><span class="pre">cdap_joint_tour.csv</span></code> come from SANDAG ABM3's
+<code class="docutils literal notranslate"><span class="pre">cdap_joint_tour_coefficients.csv</span></code>. On 2,000 MTC households over 3 seeds, every joint
+utility matches ActivitySim's for households of 2 to 5 members (largest difference 7e-15),
+with the two inputs below at 0 on both sides.
+Two terms are left at 0: shopping accessibility, which comes from disaggregate
+accessibility (off in the MTC project), and the work tour logsum, which nothing feeds CDAP yet.</p>
+</section>
+<section id="departures">
+<h2>departures<a class="headerlink" href="#departures" title="Link to this heading">¶</a></h2>
+<p>The hour each trip leaves (ActivitySim's trip_scheduling in departure mode). The spec is a
+<code class="docutils literal notranslate"><span class="pre">probabilities:</span></code> table with one column per hour from <code class="docutils literal notranslate"><span class="pre">first_hour</span></code>; its filter must pick
+exactly the trips that draw (not the first trip out, the last trip back or a subtour's
+trips, which leave at their tour's hour). Trips draw out in trip number order and back in
+reverse, each within the hours its tour and the trip before it leave open; a direction
+with a failed trip draws again, up to <code class="docutils literal notranslate"><span class="pre">max_iterations</span></code> times. It runs in micro mode only.</p>
+<p>With <code class="docutils literal notranslate"><span class="pre">relative:</span> <span class="pre">true</span></code> (ActivitySim's relative mode, which SANDAG's ABM3 uses) a trip draws how many periods it leaves
+after the trip before it, not its hour, and <code class="docutils literal notranslate"><span class="pre">first_hour</span></code> is the periods the first column stands for. Both directions go in
+trip number order, no trip fails, and the spec can read the trip's window as the chooser columns <code class="docutils literal notranslate"><span class="pre">earliest</span></code> and <code class="docutils literal notranslate"><span class="pre">latest</span></code>.</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">trip_scheduling</span><span class="p">:</span><span class="w">                     </span><span class="c1"># the extension's models.yaml</span>
+<span class="w">  </span><span class="nt">choosers</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">trips</span>
+<span class="w">  </span><span class="nt">filter</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">&gt;</span>
+<span class="w">    </span><span class="no">tour.tour_category != 'atwork' and not chooser.school_escort</span>
+<span class="w">    </span><span class="no">and ((chooser.outbound and chooser.trip_num &gt; 1)</span>
+<span class="w">         </span><span class="no">or (not chooser.outbound and chooser.trip_num &lt; chooser.trip_count))</span>
+<span class="w">  </span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">departures</span>
+<span class="w">  </span><span class="nt">as</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">depart</span>
+</pre></div>
+</div>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># models/trip_scheduling.yaml, at its top</span>
+<span class="nt">with</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">first_hour</span><span class="p">:</span><span class="w"> </span><span class="nv">5</span><span class="p p-Indicator">,</span><span class="nt"> max_iterations</span><span class="p">:</span><span class="w"> </span><span class="nv">100</span><span class="p p-Indicator">}</span><span class="w">      </span><span class="c1"># SANDAG's: {first_hour: 0, relative: true}</span>
+</pre></div>
+</div>
+</section>
+<section id="generation">
+<h2>generation<a class="headerlink" href="#generation" title="Link to this heading">¶</a></h2>
+<p>A frequency choice that makes new rows, such as tours. Each alternative stands for
+counts of row types, read from an alternatives table (see Alternatives tables) whose
+<code class="docutils literal notranslate"><span class="pre">alt</span></code> column holds the spec's alternative labels:</p>
+<div class="table-wrapper docutils container">
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>alt</p></th>
+<th class="head"><p>work</p></th>
+<th class="head"><p>school</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>work1</p></td>
+<td><p>1</p></td>
+<td><p>0</p></td>
+</tr>
+<tr class="row-odd"><td><p>work_and_school</p></td>
+<td><p>1</p></td>
+<td><p>1</p></td>
+</tr>
+</tbody>
+</table>
+</div>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># models/my_tour_frequency.yaml, at its top</span>
+<span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">activitysim.generation</span>
+<span class="nt">with</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">makes</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">tours</span><span class="w">                 </span><span class="c1"># entity of the new rows</span>
+<span class="w">  </span><span class="nt">link</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">person</span><span class="w">                 </span><span class="c1"># link from the new rows to the choosers, or</span>
+<span class="w">                               </span><span class="c1"># {person: point_person}: a link that takes the chooser's column</span>
+<span class="w">  </span><span class="nt">counts</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">mtf_alts</span><span class="w">             </span><span class="c1"># the alternatives table with the counts; left out, the spec's one table (files:)</span>
+<span class="w">  </span><span class="nt">types</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">work</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">school</span><span class="p p-Indicator">]</span><span class="w">        </span><span class="c1"># count columns, in the order rows are numbered</span>
+<span class="w">  </span><span class="nt">columns</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">type</span><span class="p">:</span><span class="w"> </span><span class="nv">tour_type</span><span class="p p-Indicator">,</span><span class="nt"> num</span><span class="p">:</span><span class="w"> </span><span class="nv">tour_num</span><span class="p p-Indicator">,</span><span class="nt"> count</span><span class="p">:</span><span class="w"> </span><span class="nv">tour_count</span><span class="p p-Indicator">,</span>
+<span class="nt">            type_num</span><span class="p">:</span><span class="w"> </span><span class="nv">tour_type_num</span><span class="p p-Indicator">,</span><span class="nt"> type_count</span><span class="p">:</span><span class="w"> </span><span class="nv">tour_type_count</span><span class="p p-Indicator">}</span>
+<span class="w">  </span><span class="nt">set</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">tour_category</span><span class="p">:</span><span class="w"> </span><span class="nv">mandatory</span><span class="p p-Indicator">}</span>
+<span class="w">  </span><span class="nt">links</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">destination</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">work</span><span class="p">:</span><span class="w"> </span><span class="nv">workplace_zone_id</span><span class="p p-Indicator">,</span><span class="nt"> school</span><span class="p">:</span><span class="w"> </span><span class="nv">school_zone_id</span><span class="p p-Indicator">}}</span><span class="w">   </span><span class="c1"># optional</span>
+<span class="w">  </span><span class="nt">add</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">1</span><span class="w">                       </span><span class="c1"># optional: rows each type gets beyond its count</span>
+<span class="w">  </span><span class="nt">last</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">purpose</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">out</span><span class="p">:</span><span class="w"> </span><span class="nv">primary_purpose</span><span class="p p-Indicator">,</span><span class="nt"> in</span><span class="p">:</span><span class="w"> </span><span class="nv">return_purpose</span><span class="p p-Indicator">}}</span><span class="w">   </span><span class="c1"># optional</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">links:</span></code> gives each new row a link, by its type, from the chooser's links: a work
+tour's destination is the person's work zone, as ActivitySim sets it. Columns the new
+rows' table declares but the kind doesn't fill (a tour's start and end) start empty.
+<code class="docutils literal notranslate"><span class="pre">type_values:</span></code> gives the value the type column stores for each type, where the table
+does not hold the type's name: stop_frequency's types are <code class="docutils literal notranslate"><span class="pre">out</span></code> and <code class="docutils literal notranslate"><span class="pre">in</span></code> (the count
+columns of its alternatives file), and <code class="docutils literal notranslate"><span class="pre">type_values:</span> <span class="pre">{out:</span> <span class="pre">true,</span> <span class="pre">in:</span> <span class="pre">false}</span></code> makes
+the column <code class="docutils literal notranslate"><span class="pre">trips.outbound</span></code>, ActivitySim's, a boolean. <code class="docutils literal notranslate"><span class="pre">links:</span></code> and <code class="docutils literal notranslate"><span class="pre">last:</span></code> still name
+the types.
+<code class="docutils literal notranslate"><span class="pre">link:</span> <span class="pre">{person:</span> <span class="pre">point_person}</span></code> links the new rows to whatever the chooser's column
+names, so a household's joint tours belong to its point person. The kind runs the
+spec's <code class="docutils literal notranslate"><span class="pre">prepare:</span></code> block first, so that column can come from it.</p>
+<p>The extension defines <code class="docutils literal notranslate"><span class="pre">activitysim.mandatory_tour_frequency</span></code> with all of these
+options but <code class="docutils literal notranslate"><span class="pre">counts:</span></code>, and the MTC project's spec has one table (<code class="docutils literal notranslate"><span class="pre">files:</span> <span class="pre">{mtf_alts:</span> <span class="pre">...}</span></code>), so the step needs no
+settings: <code class="docutils literal notranslate"><span class="pre">mandatory_tour_frequency</span></code> in package.yaml is all of it.</p>
+<p><code class="docutils literal notranslate"><span class="pre">slots:</span></code> takes the place of <code class="docutils literal notranslate"><span class="pre">types:</span></code> when each alternative lists its rows one at a
+time, as joint tour frequency with composition's alternatives do. Each key names a
+column of the new rows, with the alternatives' columns that hold it (one per slot) and
+what each code means. The key that <code class="docutils literal notranslate"><span class="pre">columns:</span> <span class="pre">type:</span></code> names decides which slots make a
+row; the other keys fill the same slot's row. Rows are numbered in slot order, as
+ActivitySim's create_joint_tours numbers them. <code class="docutils literal notranslate"><span class="pre">extend:</span></code> and <code class="docutils literal notranslate"><span class="pre">add:</span></code> need <code class="docutils literal notranslate"><span class="pre">types:</span></code>.</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">slots</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">tour_type</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">columns</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">purpose1</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">purpose2</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">values</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">5</span><span class="p">:</span><span class="w"> </span><span class="nv">shopping</span><span class="p p-Indicator">,</span><span class="nt"> 6</span><span class="p">:</span><span class="w"> </span><span class="nv">othmaint</span><span class="p p-Indicator">,</span><span class="nt"> 7</span><span class="p">:</span><span class="w"> </span><span class="nv">eatout</span><span class="p p-Indicator">,</span><span class="nt"> 8</span><span class="p">:</span><span class="w"> </span><span class="nv">social</span><span class="p p-Indicator">,</span><span class="nt"> 9</span><span class="p">:</span><span class="w"> </span><span class="nv">othdiscr</span><span class="p p-Indicator">}</span>
+<span class="w">  </span><span class="nt">composition</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">columns</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">party1</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">party2</span><span class="p p-Indicator">]</span>
+<span class="w">    </span><span class="nt">values</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">1</span><span class="p">:</span><span class="w"> </span><span class="nv">adults</span><span class="p p-Indicator">,</span><span class="nt"> 2</span><span class="p">:</span><span class="w"> </span><span class="nv">children</span><span class="p p-Indicator">,</span><span class="nt"> 3</span><span class="p">:</span><span class="w"> </span><span class="nv">mixed</span><span class="p p-Indicator">}</span>
+</pre></div>
+</div>
+<p>When the spec chooses among a table (<code class="docutils literal notranslate"><span class="pre">alternatives_from:</span> <span class="pre">nmtf_alts</span></code>), <code class="docutils literal notranslate"><span class="pre">counts:</span></code> can be
+left out: the table's columns named in <code class="docutils literal notranslate"><span class="pre">types:</span></code> are the counts. <code class="docutils literal notranslate"><span class="pre">extend:</span></code> is
+ActivitySim's extend_tour_counts: for a chooser whose total is 1 to 4, each type at its
+largest count across the alternatives may get up to two more rows, drawn from a
+probabilities file in the package (beside the spec; it holds
+probabilities, like a coefficients file, not alternatives) with the <code class="docutils literal notranslate"><span class="pre">by:</span></code> chooser columns,
+<code class="docutils literal notranslate"><span class="pre">nonmandatory_tour_type</span></code> (the type's place in <code class="docutils literal notranslate"><span class="pre">types:</span></code>, from 1) and the cumulative
+<code class="docutils literal notranslate"><span class="pre">0_tours</span></code>, <code class="docutils literal notranslate"><span class="pre">1_tours</span></code> and <code class="docutils literal notranslate"><span class="pre">2_tours</span></code>. A model whose <code class="docutils literal notranslate"><span class="pre">types:</span></code> the extension sets takes another
+order of them from <code class="docutils literal notranslate"><span class="pre">order:</span></code> in the step's <code class="docutils literal notranslate"><span class="pre">with:</span></code>, for a project whose file counts the types
+in another order. It runs in micro mode only:</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># models/non_mandatory_tour_frequency.yaml, at its top</span>
+<span class="nt">with</span><span class="p">:</span>
+<span class="w">  </span><span class="nt">extend</span><span class="p">:</span>
+<span class="w">    </span><span class="nt">probs</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">non_mandatory_tour_frequency_extension_probs.csv</span>
+<span class="w">    </span><span class="nt">by</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">ptype</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">has_mandatory_tour</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">has_joint_tour</span><span class="p p-Indicator">]</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">add:</span> <span class="pre">1</span></code> gives each type one row more than its count, as stop frequency's trips: a tour
+leg has one trip more than it has stops. <code class="docutils literal notranslate"><span class="pre">last:</span></code> gives the last row of each type a column
+from the chooser's columns, by type, and leaves the other rows empty: a leg's last trip
+takes the tour's purpose. <code class="docutils literal notranslate"><span class="pre">columns:</span></code> needs <code class="docutils literal notranslate"><span class="pre">type</span></code>; the numbering columns
+are optional. In a micro run each
+chooser gets the rows of its chosen alternative. In a fractional run a segment gets
+the rows of every alternative, each weighted by the segment's weight times the
+alternative's probability.</p>
+</section>
+<section id="leg-departures">
+<span id="leg_departures"></span><h2>leg_departures<a class="headerlink" href="#leg-departures" title="Link to this heading">¶</a></h2>
+<p>The hour each trip leaves, from the hours its tour gave each leg (ARC's
+trip_departure_choice). The first trip out leaves at the tour's start and the last trip
+out <code class="docutils literal notranslate"><span class="pre">leg_duration</span></code> hours later; the first trip back leaves <code class="docutils literal notranslate"><span class="pre">leg_duration</span></code> hours before
+the tour's end and the last at its end. The spec computes utilities for each trip in between for every
+number of hours at the stop before it, among a grid of <code class="docutils literal notranslate"><span class="pre">stop_time_duration</span></code> values; its
+filter picks those trips and its <code class="docutils literal notranslate"><span class="pre">prepare:</span></code> block gives every trip its leg's hours as
+<code class="docutils literal notranslate"><span class="pre">leg_duration</span></code>. Each leg then draws one way to split its hours among its stops, with a utility that is
+the sum of its trips' utilities, and each trip leaves when the stops before it on the leg
+are done. As in ActivitySim the splits are ordered by name (0_10_2 before 0_1_11). It runs
+in micro mode only and takes no <code class="docutils literal notranslate"><span class="pre">with:</span></code> options.</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">trip_departure_choice</span><span class="p">:</span><span class="w">               </span><span class="c1"># the extension's models.yaml</span>
+<span class="w">  </span><span class="nt">choosers</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">trips</span>
+<span class="w">  </span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">leg_departures</span>
+<span class="w">  </span><span class="nt">as</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">depart</span>
+</pre></div>
+</div>
+<p>The project lists <code class="docutils literal notranslate"><span class="pre">trip_departure_choice</span></code>, and its spec has
+<code class="docutils literal notranslate"><span class="pre">alternatives_from:</span> <span class="pre">{grid:</span> <span class="pre">{stop_time_duration:</span> <span class="pre">0..23}}</span></code>.</p>
+</section>
+<section id="location">
+<h2>location<a class="headerlink" href="#location" title="Link to this heading">¶</a></h2>
+<p>School and workplace location, with ActivitySim's shadow pricing
+(<code class="docutils literal notranslate"><span class="pre">shadow_pricing.yaml</span></code>) when the spec's <code class="docutils literal notranslate"><span class="pre">shadow_pricing:</span></code> block has a <code class="docutils literal notranslate"><span class="pre">method:</span></code>. The block's
+settings and their defaults are ActivitySim's names in lower case: <code class="docutils literal notranslate"><span class="pre">method</span></code>
+(ctramp, daysim or simulation), <code class="docutils literal notranslate"><span class="pre">max_iterations</span></code> (5), <code class="docutils literal notranslate"><span class="pre">size_threshold</span></code> (10),
+<code class="docutils literal notranslate"><span class="pre">target_threshold</span></code> (20), <code class="docutils literal notranslate"><span class="pre">percent_tolerance</span></code> (5), <code class="docutils literal notranslate"><span class="pre">fail_threshold</span></code> (10), <code class="docutils literal notranslate"><span class="pre">damping</span></code>
+(1), <code class="docutils literal notranslate"><span class="pre">daysim_absolute_tolerance</span></code> (50) and <code class="docutils literal notranslate"><span class="pre">daysim_percent_tolerance</span></code> (10).
+<code class="docutils literal notranslate"><span class="pre">method:</span> <span class="pre">expected</span></code> runs the core's method instead, with the core's options
+(<a class="reference internal" href="../../models/shadow-pricing.html"><span class="std std-doc">shadow pricing</span></a>). ActivitySim's methods take
+<code class="docutils literal notranslate"><span class="pre">balance:</span> <span class="pre">match</span></code> only.</p>
+<p><code class="docutils literal notranslate"><span class="pre">with:</span> <span class="pre">{keep:</span> <span class="pre">{workplace_modechoice_logsum:</span> <span class="pre">tour_mode_choice}}</span></code> also stores, on each
+chooser, that logsum of the spec's <code class="docutils literal notranslate"><span class="pre">logsums:</span></code> at the zone chosen
+(<code class="docutils literal notranslate"><span class="pre">MODE_CHOICE_LOGSUM_COLUMN_NAME</span></code>), for a later model to read.</p>
+<ul class="simple">
+<li><p>ctramp multiplies each zone's size term by a factor that starts at 1 and becomes
+factor × (1 + (target / modelled − 1) × damping). The spec's size term must be
+log(1 + target) with coefficient 1, as in ActivitySim's specs; the factor then
+adds log(1 + factor × target) − log(1 + target) to the utility.</p></li>
+<li><p>daysim adds an adjustment that starts at 0 and moves by log(goal / modelled), the
+goal being the target held within the two daysim tolerances.</p></li>
+<li><p>simulation closes zones whose share of the choices is above their share of the
+target (adjustment −999, never reopened), and the choosers there choose again,
+each with chance 1 − target share / modelled share. Segments with the same target
+count together. It needs micro mode.</p></li>
+</ul>
+<p>The adjustment applies to the sample model too, is explained as the term
+<code class="docutils literal notranslate"><span class="pre">shadow_price</span></code>. The step's result carries the prices and the fit by segment and zone
+(<code class="docutils literal notranslate"><span class="pre">result.shadow</span></code>), and a saved run keeps them in <code class="docutils literal notranslate"><span class="pre">state/shadow_prices/&lt;model&gt;.parquet</span></code>.</p>
+<p><strong>Reading a simulation result.</strong> Compare shares, never headcounts:</p>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">target</span></code> is the spec's target as written, not scaled to the number of choosers, and it
+repeats on every segment that shares it, while <code class="docutils literal notranslate"><span class="pre">modelled</span></code> is one segment's choosers. So
+add <code class="docutils literal notranslate"><span class="pre">modelled</span></code> over the segments that share a target, take that target once, and compare
+each zone's share of the two totals. Target totals that differ from the number of
+choosers are harmless: MTC's workplace targets are 90% of jobs, and the factor cancels
+in the shares.</p></li>
+<li><p>A <code class="docutils literal notranslate"><span class="pre">value</span></code> of −999 on nearly every zone is the usual end: a zone closes once it is at its
+share or above (within <code class="docutils literal notranslate"><span class="pre">percent_tolerance</span></code>), and never reopens.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">converged</span></code> is false when more than <code class="docutils literal notranslate"><span class="pre">fail_threshold</span></code> percent of zones are more than
+<code class="docutils literal notranslate"><span class="pre">percent_tolerance</span></code> percent off their share (zones with a target of <code class="docutils literal notranslate"><span class="pre">target_threshold</span></code>
+or less are not judged). It does not say how far off they are, so a near miss and a bad
+fit look the same. Zones left short can stay short: the method only moves people out of
+full zones, and cannot pull them into a particular one.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">fail_threshold</span></code> and <code class="docutils literal notranslate"><span class="pre">percent_tolerance</span></code> also decide when the iterations stop, so
+changing them can change choices, not only the flag.</p></li>
+</ul>
+<p><strong>Samples.</strong> ctramp and daysim scale each segment's targets to the number of people
+choosing, so they also fit a run on a sample of households. ActivitySim does this only
+with <code class="docutils literal notranslate"><span class="pre">SCALE_SIZE_TABLE</span></code>; <code class="docutils literal notranslate"><span class="pre">scale_targets:</span> <span class="pre">false</span></code> compares the targets as given, its
+default. The simulation method compares shares and needs no scaling.</p>
+<p><strong>Saved prices.</strong> ctramp and daysim start from prices already found, when there are any:</p>
+<ul class="simple">
+<li><p>inside a <a class="reference internal" href="../../models/loops.html"><span class="std std-doc">loop</span></a>, each iteration starts from the prices of the
+one before. Every iteration uses the same draws, so if the skims didn't change, the
+choices don't either;</p></li>
+<li><p>a run starts from an earlier run's prices when it names that run's folder, relative to
+the project: <code class="docutils literal notranslate"><span class="pre">choicegraph</span> <span class="pre">run</span> <span class="pre">.</span> <span class="pre">--option</span> <span class="pre">shadow_prices=runs/base</span></code>. Several scenarios
+can read one base run at the same time.</p></li>
+</ul>
+<p>A zone or segment the saved prices don't have starts as usual. <code class="docutils literal notranslate"><span class="pre">max_iterations_saved</span></code>
+limits the iterations from saved prices (ActivitySim's <code class="docutils literal notranslate"><span class="pre">MAX_ITERATIONS_SAVED</span></code>); left
+out, it is <code class="docutils literal notranslate"><span class="pre">max_iterations</span></code>, and the step stops as soon as the fit is good enough.</p>
+<p>The simulation method always starts afresh. It closes zones once they are over their
+share, and most are closed by the end, so its last state says nothing about where the
+next run should start.</p>
+</section>
+<section id="od">
+<h2>od<a class="headerlink" href="#od" title="Link to this heading">¶</a></h2>
+<p>Each tour's origin and destination together (ActivitySim's tour_od_choice). The spec
+chooses among zones from the origin in the chooser column its <code class="docutils literal notranslate"><span class="pre">od</span></code> block names
+(<code class="docutils literal notranslate"><span class="pre">od:</span> <span class="pre">{orig:</span> <span class="pre">chooser.origin}</span></code>); the kind runs it once for every zone where the zones
+column <code class="docutils literal notranslate"><span class="pre">origins</span></code> is true or above 0, with that zone in the column, and each tour draws
+one of all the (origin, destination) pairs from a single logit. With <code class="docutils literal notranslate"><span class="pre">sample:</span></code> the
+sample spec is run from every origin, each tour draws sample.size pairs from all of
+them at once, and the spec computes utilities for the drawn pairs with the correction for sampling, as
+ActivitySim samples its od pairs. The choice sets the tours links <code class="docutils literal notranslate"><span class="pre">origin</span></code> and
+<code class="docutils literal notranslate"><span class="pre">destination</span></code> (with: can name others) and is logged as <code class="docutils literal notranslate"><span class="pre">&lt;origin&gt;_&lt;destination&gt;</span></code>; with
+<code class="docutils literal notranslate"><span class="pre">home</span></code>, each household moves to its first tour's origin. Micro mode only; the spec has
+no nests.</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># models/tour_od_choice.yaml, at its top</span>
+<span class="nt">with</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">origins</span><span class="p">:</span><span class="w"> </span><span class="nv">is_port_of_entry</span><span class="p p-Indicator">,</span><span class="nt"> origin</span><span class="p">:</span><span class="w"> </span><span class="nv">origin</span><span class="p p-Indicator">,</span><span class="nt"> destination</span><span class="p">:</span><span class="w"> </span><span class="nv">destination</span><span class="p p-Indicator">,</span><span class="nt"> home</span><span class="p">:</span><span class="w"> </span><span class="nv">home_zone_id</span><span class="p p-Indicator">}</span>
+</pre></div>
+</div>
+</section>
+<section id="participation">
+<h2>participation<a class="headerlink" href="#participation" title="Link to this heading">¶</a></h2>
+<p>Who goes on each joint tour. The kind makes the candidates itself (each member of the
+household of the tour's person whom the tour's composition allows) as
+<code class="docutils literal notranslate"><span class="pre">joint_tour_participants</span></code> rows, runs the spec on them (unit <code class="docutils literal notranslate"><span class="pre">joint_tour_participants</span></code>), and draws
+again for the tours whose party doesn't fit until each fits or <code class="docutils literal notranslate"><span class="pre">max_iterations</span></code> is
+reached. It runs in micro mode only, and reads <code class="docutils literal notranslate"><span class="pre">persons.adult</span></code> and <code class="docutils literal notranslate"><span class="pre">persons.PNUM</span></code>.</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="c1"># at the top of a spec of your own; activitysim.joint_tour_participation has these already</span>
+<span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">activitysim.participation</span>
+<span class="nt">with</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">participate</span><span class="p">:</span><span class="w"> </span><span class="nv">participate</span><span class="p p-Indicator">,</span><span class="nt"> max_iterations</span><span class="p">:</span><span class="w"> </span><span class="nv">5000</span><span class="p p-Indicator">}</span><span class="w">   </span><span class="c1"># the alternative that means going</span>
+</pre></div>
+</div>
+<p>With <code class="docutils literal notranslate"><span class="pre">force:</span> <span class="pre">true</span></code>, a tour whose party still doesn't fit after <code class="docutils literal notranslate"><span class="pre">max_iterations</span></code> draws takes
+every candidate who could go (a probability above 0), in place of an error.</p>
+</section>
+<section id="start-end">
+<span id="start_end"></span><h2>start_end<a class="headerlink" href="#start-end" title="Link to this heading">¶</a></h2>
+<p>Each tour's start and end, from a spec whose alternatives are named <code class="docutils literal notranslate"><span class="pre">&lt;start&gt;_&lt;end&gt;</span></code>
+(ActivitySim's tour_scheduling_probabilistic, whose table names its columns that way).
+The kind runs the spec as any other, sets the tours' start, end and duration, and logs
+the chosen name. Micro mode only; no <code class="docutils literal notranslate"><span class="pre">with:</span></code> options.</p>
+</section>
+<section id="stops">
+<h2>stops<a class="headerlink" href="#stops" title="Link to this heading">¶</a></h2>
+<p>Each stop's zone, one round at a time (ActivitySim's trip_destination). Trips choose
+in ascending order of the <code class="docutils literal notranslate"><span class="pre">round</span></code> column; each round starts the trip with the same <code class="docutils literal notranslate"><span class="pre">leg</span></code>
+columns and the next round number at the zone chosen (its <code class="docutils literal notranslate"><span class="pre">next</span></code> link). The rounds work
+on one table of the trips, so only the round's trips are prepared and the derived columns
+that read the <code class="docutils literal notranslate"><span class="pre">next</span></code> link are worked out again for them; the zones become the trips' link
+(<code class="docutils literal notranslate"><span class="pre">link:</span></code>) and the <code class="docutils literal notranslate"><span class="pre">next</span></code> links once, after the last round. A trip with no zone available fails as in ActivitySim: it keeps
+its destination, the next trip starts where it started, and the trip's <code class="docutils literal notranslate"><span class="pre">failed</span></code> column
+is set (the chooser table must declare <code class="docutils literal notranslate"><span class="pre">failed</span></code> if any stop fails). It runs in micro
+mode only.</p>
+<div class="highlight-yaml notranslate"><div class="highlight"><pre><span></span><span class="nt">trip_destination</span><span class="p">:</span><span class="w">                    </span><span class="c1"># the extension's models.yaml</span>
+<span class="w">  </span><span class="nt">choosers</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">trips</span>
+<span class="w">  </span><span class="nt">filter</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">chooser.trip_num &lt; chooser.trip_count</span>
+<span class="w">  </span><span class="nt">kind</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">stops</span>
+<span class="w">  </span><span class="nt">link</span><span class="p">:</span><span class="w"> </span><span class="l l-Scalar l-Scalar-Plain">destination</span>
+<span class="w">  </span><span class="nt">with</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">{</span><span class="nt">round</span><span class="p">:</span><span class="w"> </span><span class="nv">trip_num</span><span class="p p-Indicator">,</span><span class="nt"> leg</span><span class="p">:</span><span class="w"> </span><span class="p p-Indicator">[</span><span class="nv">tour</span><span class="p p-Indicator">,</span><span class="w"> </span><span class="nv">outbound</span><span class="p p-Indicator">],</span><span class="nt"> next</span><span class="p">:</span><span class="w"> </span><span class="nv">origin</span><span class="p p-Indicator">}</span>
+</pre></div>
+</div>
+</section>
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="../aequilibrae.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">Road and transit assignment with AequilibraE</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="final-tables.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">Final tables</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2026, Amarin
+            </div>
+            Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
+            
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">Kinds</a><ul>
+<li><a class="reference internal" href="#accessibility">accessibility</a></li>
+<li><a class="reference internal" href="#allocation">allocation</a></li>
+<li><a class="reference internal" href="#cdap">cdap</a></li>
+<li><a class="reference internal" href="#departures">departures</a></li>
+<li><a class="reference internal" href="#generation">generation</a></li>
+<li><a class="reference internal" href="#leg-departures">leg_departures</a></li>
+<li><a class="reference internal" href="#location">location</a></li>
+<li><a class="reference internal" href="#od">od</a></li>
+<li><a class="reference internal" href="#participation">participation</a></li>
+<li><a class="reference internal" href="#start-end">start_end</a></li>
+<li><a class="reference internal" href="#stops">stops</a></li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="../../_static/documentation_options.js?v=01f34227"></script>
+    <script src="../../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../../_static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="../../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../../_static/copybutton.js?v=a5fa425f"></script>
+    <script src="../../_static/versions.js?v=312e0c1a"></script>
+    </body>
+</html>

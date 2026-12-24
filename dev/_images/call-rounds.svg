@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 270" font-family="sans-serif" font-size="12">
+  <text x="10" y="18" font-weight="bold" fill="#333">A call on a model that chooses in rounds runs its round loop on a copy</text>
+  <rect x="10" y="30" width="200" height="130" rx="8" fill="#f2f2f2" stroke="#999"/>
+  <text x="110" y="50" text-anchor="middle" font-weight="bold">the project (never changed)</text>
+  <text x="110" y="72" text-anchor="middle">windows, chains, tables, log</text>
+  <text x="110" y="94" text-anchor="middle" fill="#555">copied: windows, chains</text>
+  <text x="110" y="112" text-anchor="middle" fill="#555">shared: index, tables, log</text>
+  <path d="M210 95h40" stroke="#555" stroke-width="2"/>
+  <rect x="250" y="30" width="460" height="130" rx="8" fill="#e8eef7" stroke="#4a6fa5"/>
+  <text x="480" y="50" text-anchor="middle" font-weight="bold">scratch copy</text>
+  <g text-anchor="middle">
+    <rect x="270" y="64" width="90" height="34" rx="5" fill="#fff" stroke="#4a6fa5"/><text x="315" y="85">round 1</text>
+    <rect x="380" y="64" width="90" height="34" rx="5" fill="#fff" stroke="#4a6fa5"/><text x="425" y="85">round 2</text>
+    <rect x="490" y="64" width="90" height="34" rx="5" fill="#fff" stroke="#4a6fa5"/><text x="535" y="85">round 3</text>
+  </g>
+  <path d="M360 81h20M470 81h20" stroke="#4a6fa5"/>
+  <text x="480" y="122" text-anchor="middle" fill="#4a6fa5">each round's bound model goes to the call: utilities, probabilities, shares</text>
+  <text x="480" y="142" text-anchor="middle" fill="#4a6fa5">then it is let go, so one round's cells are in memory at a time</text>
+  <rect x="10" y="180" width="700" height="76" rx="8" fill="#eaf5ea" stroke="#3c8d40"/>
+  <text x="360" y="200" text-anchor="middle" font-weight="bold">forced: the log holds the step's choices</text>
+  <text x="360" y="220" text-anchor="middle">windows and chains first set back to what earlier steps left,</text>
+  <text x="360" y="238" text-anchor="middle">then each round takes the logged choice, not a draw</text>
+</svg>

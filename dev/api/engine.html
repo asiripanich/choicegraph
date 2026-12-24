@@ -1,0 +1,1147 @@
+<!doctype html>
+<html class="no-js" lang="en" data-content_root="../">
+  <head><meta charset="utf-8">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta name="color-scheme" content="light dark"><meta name="viewport" content="width=device-width, initial-scale=1" />
+<link rel="index" title="Index" href="../genindex.html"><link rel="search" title="Search" href="../search.html"><link rel="next" title="Developer guide" href="../develop/index.html"><link rel="prev" title="Skim store" href="skims.html">
+        <link rel="canonical" href="https://cg.amarin.dev/dev/api/engine.html">
+        <link rel="prefetch" href="../_static/logo/choicegraph-light.svg" as="image">
+        <link rel="prefetch" href="../_static/logo/choicegraph-dark.svg" as="image">
+
+    <link rel="shortcut icon" href="../_static/mark-light.svg"><!-- Generated with Sphinx 9.0.4 and Furo 2025.12.19 -->
+        <title>Engine - choicegraph 0.1.0</title>
+      <link rel="stylesheet" type="text/css" href="../_static/pygments.css?v=d111a655" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo.css?v=7bdb33bb" />
+    <link rel="stylesheet" type="text/css" href="../_static/copybutton.css?v=76b2166b" />
+    <link rel="stylesheet" type="text/css" href="../_static/styles/furo-extensions.css?v=8dab3a3b" />
+    <link rel="stylesheet" type="text/css" href="../_static/showcase.css?v=a57fbe77" />
+    
+    
+
+
+<style>
+  body {
+    --color-code-background: #f2f2f2;
+  --color-code-foreground: #1e1e1e;
+  
+  }
+  @media not print {
+    body[data-theme="dark"] {
+      --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  
+    }
+    @media (prefers-color-scheme: dark) {
+      body:not([data-theme="light"]) {
+        --color-code-background: #202020;
+  --color-code-foreground: #d0d0d0;
+  
+      }
+    }
+  }
+</style></head>
+  <body>
+    
+    <script>
+      document.body.dataset.theme = localStorage.getItem("theme") || "auto";
+    </script>
+    
+
+<svg xmlns="http://www.w3.org/2000/svg" style="display: none;">
+  <symbol id="svg-toc" viewBox="0 0 24 24">
+    <title>Contents</title>
+    <svg stroke="currentColor" fill="currentColor" stroke-width="0" viewBox="0 0 1024 1024">
+      <path d="M408 442h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8zm-8 204c0 4.4 3.6 8 8 8h480c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8H408c-4.4 0-8 3.6-8 8v56zm504-486H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zm0 632H120c-4.4 0-8 3.6-8 8v56c0 4.4 3.6 8 8 8h784c4.4 0 8-3.6 8-8v-56c0-4.4-3.6-8-8-8zM115.4 518.9L271.7 642c5.8 4.6 14.4.5 14.4-6.9V388.9c0-7.4-8.5-11.5-14.4-6.9L115.4 505.1a8.74 8.74 0 0 0 0 13.8z"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-menu" viewBox="0 0 24 24">
+    <title>Menu</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-menu">
+      <line x1="3" y1="12" x2="21" y2="12"></line>
+      <line x1="3" y1="6" x2="21" y2="6"></line>
+      <line x1="3" y1="18" x2="21" y2="18"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-arrow-right" viewBox="0 0 24 24">
+    <title>Expand</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="feather-chevron-right">
+      <polyline points="9 18 15 12 9 6"></polyline>
+    </svg>
+  </symbol>
+  <symbol id="svg-sun" viewBox="0 0 24 24">
+    <title>Light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="feather-sun">
+      <circle cx="12" cy="12" r="5"></circle>
+      <line x1="12" y1="1" x2="12" y2="3"></line>
+      <line x1="12" y1="21" x2="12" y2="23"></line>
+      <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+      <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+      <line x1="1" y1="12" x2="3" y2="12"></line>
+      <line x1="21" y1="12" x2="23" y2="12"></line>
+      <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+      <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon" viewBox="0 0 24 24">
+    <title>Dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-moon">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M12 3c.132 0 .263 0 .393 0a7.5 7.5 0 0 0 7.92 12.446a9 9 0 1 1 -8.313 -12.454z" />
+    </svg>
+  </symbol>
+  <symbol id="svg-sun-with-moon" viewBox="0 0 24 24">
+    <title>Auto light/dark, in light mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path style="opacity: 50%" d="M 5.411 14.504 C 5.471 14.504 5.532 14.504 5.591 14.504 C 3.639 16.319 4.383 19.569 6.931 20.352 C 7.693 20.586 8.512 20.551 9.25 20.252 C 8.023 23.207 4.056 23.725 2.11 21.184 C 0.166 18.642 1.702 14.949 4.874 14.536 C 5.051 14.512 5.231 14.5 5.411 14.5 L 5.411 14.504 Z"/>
+      <line x1="14.5" y1="3.25" x2="14.5" y2="1.25"/>
+      <line x1="14.5" y1="15.85" x2="14.5" y2="17.85"/>
+      <line x1="10.044" y1="5.094" x2="8.63" y2="3.68"/>
+      <line x1="19" y1="14.05" x2="20.414" y2="15.464"/>
+      <line x1="8.2" y1="9.55" x2="6.2" y2="9.55"/>
+      <line x1="20.8" y1="9.55" x2="22.8" y2="9.55"/>
+      <line x1="10.044" y1="14.006" x2="8.63" y2="15.42"/>
+      <line x1="19" y1="5.05" x2="20.414" y2="3.636"/>
+      <circle cx="14.5" cy="9.55" r="3.6"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-moon-with-sun" viewBox="0 0 24 24">
+    <title>Auto light/dark, in dark mode</title>
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round"
+      class="icon-custom-derived-from-feather-sun-and-tabler-moon">
+      <path d="M 8.282 7.007 C 8.385 7.007 8.494 7.007 8.595 7.007 C 5.18 10.184 6.481 15.869 10.942 17.24 C 12.275 17.648 13.706 17.589 15 17.066 C 12.851 22.236 5.91 23.143 2.505 18.696 C -0.897 14.249 1.791 7.786 7.342 7.063 C 7.652 7.021 7.965 7 8.282 7 L 8.282 7.007 Z"/>
+      <line style="opacity: 50%" x1="18" y1="3.705" x2="18" y2="2.5"/>
+      <line style="opacity: 50%" x1="18" y1="11.295" x2="18" y2="12.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="4.816" x2="14.464" y2="3.964"/>
+      <line style="opacity: 50%" x1="20.711" y1="10.212" x2="21.563" y2="11.063"/>
+      <line style="opacity: 50%" x1="14.205" y1="7.5" x2="13.001" y2="7.5"/>
+      <line style="opacity: 50%" x1="21.795" y1="7.5" x2="23" y2="7.5"/>
+      <line style="opacity: 50%" x1="15.316" y1="10.184" x2="14.464" y2="11.036"/>
+      <line style="opacity: 50%" x1="20.711" y1="4.789" x2="21.563" y2="3.937"/>
+      <circle style="opacity: 50%" cx="18" cy="7.5" r="2.169"/>
+    </svg>
+  </symbol>
+  <symbol id="svg-pencil" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-pencil-code">
+      <path d="M4 20h4l10.5 -10.5a2.828 2.828 0 1 0 -4 -4l-10.5 10.5v4" />
+      <path d="M13.5 6.5l4 4" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+  <symbol id="svg-eye" viewBox="0 0 24 24">
+    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      stroke-width="1" stroke-linecap="round" stroke-linejoin="round" class="icon-tabler-eye-code">
+      <path stroke="none" d="M0 0h24v24H0z" fill="none" />
+      <path d="M10 12a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" />
+      <path
+        d="M11.11 17.958c-3.209 -.307 -5.91 -2.293 -8.11 -5.958c2.4 -4 5.4 -6 9 -6c3.6 0 6.6 2 9 6c-.21 .352 -.427 .688 -.647 1.008" />
+      <path d="M20 21l2 -2l-2 -2" />
+      <path d="M17 17l-2 2l2 2" />
+    </svg>
+  </symbol>
+</svg>
+
+<input type="checkbox" class="sidebar-toggle" name="__navigation" id="__navigation" aria-label="Toggle site navigation sidebar">
+<input type="checkbox" class="sidebar-toggle" name="__toc" id="__toc" aria-label="Toggle table of contents sidebar">
+<label class="overlay sidebar-overlay" for="__navigation"></label>
+<label class="overlay toc-overlay" for="__toc"></label>
+
+<a class="skip-to-content muted-link" href="#furo-main-content">Skip to content</a>
+
+
+
+<div class="page">
+  <header class="mobile-header">
+    <div class="header-left">
+      <label class="nav-overlay-icon" for="__navigation">
+        <span class="icon"><svg><use href="#svg-menu"></use></svg></span>
+      </label>
+    </div>
+    <div class="header-center">
+      <a href="../index.html"><div class="brand">choicegraph 0.1.0</div></a>
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle-container theme-toggle-header">
+        <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+          <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+          <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+          <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+          <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+        </button>
+      </div>
+      <label class="toc-overlay-icon toc-header-icon" for="__toc">
+        <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+      </label>
+    </div>
+  </header>
+  <aside class="sidebar-drawer">
+    <div class="sidebar-container">
+      
+      <div class="sidebar-sticky"><div class="sidebar-scroll"><a class="sidebar-brand" href="../index.html">
+  <div class="sidebar-logo-container">
+    <img class="sidebar-logo only-light" src="../_static/logo/choicegraph-light.svg" alt="Light Logo"/>
+    <img class="sidebar-logo only-dark" src="../_static/logo/choicegraph-dark.svg" alt="Dark Logo"/>
+  </div>
+  
+  
+</a><p class="cg-version">Version 0.1.0</p>
+<div id="cg-versions" class="cg-versions"></div><form class="sidebar-search-container" method="get" action="../search.html" role="search">
+  <input class="sidebar-search" placeholder="Search" name="q" aria-label="Search">
+  <input type="hidden" name="check_keywords" value="yes">
+  <input type="hidden" name="area" value="default">
+</form>
+<div id="searchbox"></div><div class="sidebar-tree">
+  <p class="caption" role="heading"><span class="caption-text">Get started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../install.html">Install</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../quickstart.html">Quickstart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../activitysim-users.html">Coming from ActivitySim</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../status.html">Status</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Examples</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../mtc-loop.html">Run the MTC loop example</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../examples.html">Examples</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Build your model</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../import-activitysim.html">Import your ActivitySim configs</a></li>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../models/index.html">Writing a model</a><input aria-label="Toggle navigation of Writing a model" class="toctree-checkbox" id="toctree-checkbox-1" name="toctree-checkbox-1" role="switch" type="checkbox"/><label for="toctree-checkbox-1"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../models/spec.html">Choice model specs</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/coefficients.html">Coefficients</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/prepare.html">Preparing data for a model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/group-and-scheduling.html">Group choices and scheduling</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/shadow-pricing.html">Shadow pricing</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/summaries.html">Summaries and targets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/write-your-own-step.html">Write your own step</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/steps.html">Python steps</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../models/call.html">Calling one model</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Run it</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../concepts/packages.html">Projects and packages</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../models/inputs.html">Inputs and constants</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../scenarios.html">Scenarios</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../models/loops.html">Demand and supply loops</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../workers-memory-chunks.html">Workers, memory and chunks</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../cli.html">Command line</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">How it works</span></p>
+<ul>
+<li class="toctree-l1 has-children"><a class="reference internal" href="../concepts/index.html">Concepts</a><input aria-label="Toggle navigation of Concepts" class="toctree-checkbox" id="toctree-checkbox-2" name="toctree-checkbox-2" role="switch" type="checkbox"/><label for="toctree-checkbox-2"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../concepts/entities.html">Entities and links</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../concepts/choice-log.html">The choice log</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../concepts/micro-fractional.html">Micro and fractional runs</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../skims.html">The skim store</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../two-zone.html">Two zone levels</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../why-faster.html">Why choicegraph is faster</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../performance.html">Performance and parity</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Model reference</span></p>
+<ul class="current">
+<li class="toctree-l1 has-children"><a class="reference internal" href="../extensions/activitysim/index.html">ActivitySim models</a><input aria-label="Toggle navigation of ActivitySim models" class="toctree-checkbox" id="toctree-checkbox-3" name="toctree-checkbox-3" role="switch" type="checkbox"/><label for="toctree-checkbox-3"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/coverage.html">Coverage of ActivitySim 1.6.0</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/location-models.html">Location models and accessibility</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/vehicles.html">Vehicles</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/school-escorting.html">School escorting</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/tours.html">Tour scheduling, cross-border and joint tours</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/stops-and-trips.html">Stops and trips</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/final-tables.html">Final tables</a></li>
+<li class="toctree-l2"><a class="reference internal" href="../extensions/activitysim/kinds.html">Kinds</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="../extensions/aequilibrae.html">Road and transit assignment with AequilibraE</a></li>
+<li class="toctree-l1 current has-children"><a class="reference internal" href="index.html">API reference</a><input aria-label="Toggle navigation of API reference" checked="" class="toctree-checkbox" id="toctree-checkbox-4" name="toctree-checkbox-4" role="switch" type="checkbox"/><label for="toctree-checkbox-4"><span class="icon"><svg><use href="#svg-arrow-right"></use></svg></span></label><ul class="current">
+<li class="toctree-l2"><a class="reference internal" href="run.html">Run and read a project</a></li>
+<li class="toctree-l2"><a class="reference internal" href="model.html">Compute one model</a></li>
+<li class="toctree-l2"><a class="reference internal" href="step.html">Write your own step</a></li>
+<li class="toctree-l2"><a class="reference internal" href="extend.html">Write an extension</a></li>
+<li class="toctree-l2"><a class="reference internal" href="skims.html">Skim store</a></li>
+<li class="toctree-l2 current current-page"><a class="current reference internal" href="#">Engine</a></li>
+</ul>
+</li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Developer guide</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../develop/index.html">Developer guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../develop/kernels.html">Kernels</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../develop/workflow.html">Making a change</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../develop/extensions.html">Writing an extension</a></li>
+</ul>
+
+</div>
+</div>
+      </div>
+      
+    </div>
+  </aside>
+  <div class="main">
+    <div class="content">
+      <div class="article-container">
+        <a href="#" class="back-to-top muted-link">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+            <path d="M13 20h-2V8l-5.5 5.5-1.42-1.42L12 4.16l7.92 7.92-1.42 1.42L13 8v12z"></path>
+          </svg>
+          <span>Back to top</span>
+        </a>
+        <div class="content-icon-container">
+          <div class="view-this-page">
+  <a class="muted-link" href="https://github.com/asiripanich/choicegraph/blob/main/docs/api/engine.md?plain=true" title="View this page">
+    <svg><use href="#svg-eye"></use></svg>
+    <span class="visually-hidden">View this page</span>
+  </a>
+</div><div class="edit-this-page">
+  <a class="muted-link" href="https://github.com/asiripanich/choicegraph/edit/main/docs/api/engine.md" rel="edit" title="Edit this page">
+    <svg><use href="#svg-pencil"></use></svg>
+    <span class="visually-hidden">Edit this page</span>
+  </a>
+</div><div class="theme-toggle-container theme-toggle-content">
+            <button class="theme-toggle" aria-label="Toggle Light / Dark / Auto color theme">
+              <svg class="theme-icon-when-auto-light"><use href="#svg-sun-with-moon"></use></svg>
+              <svg class="theme-icon-when-auto-dark"><use href="#svg-moon-with-sun"></use></svg>
+              <svg class="theme-icon-when-dark"><use href="#svg-moon"></use></svg>
+              <svg class="theme-icon-when-light"><use href="#svg-sun"></use></svg>
+            </button>
+          </div>
+          <label class="toc-overlay-icon toc-content-icon" for="__toc">
+            <span class="icon"><svg><use href="#svg-toc"></use></svg></span>
+          </label>
+        </div>
+        <article role="main" id="furo-main-content">
+          <section class="tex2jax_ignore mathjax_ignore" id="engine">
+<h1>Engine<a class="headerlink" href="#engine" title="Link to this heading">¶</a></h1>
+<p>For tools that compile and run a spec without a project. Projects do this for you, and an extension imports from <a class="reference internal" href="extend.html"><span class="std std-doc"><code class="docutils literal notranslate"><span class="pre">choicegraph.extend</span></code></span></a>.</p>
+<p>This page is internal: it changes without notice. Import these from their modules (<code class="docutils literal notranslate"><span class="pre">choicegraph.engine</span></code>, <code class="docutils literal notranslate"><span class="pre">choicegraph.spec</span></code>, <code class="docutils literal notranslate"><span class="pre">choicegraph.data</span></code>, <code class="docutils literal notranslate"><span class="pre">choicegraph.rng</span></code>, <code class="docutils literal notranslate"><span class="pre">choicegraph.shadow</span></code>), not from the top-level <code class="docutils literal notranslate"><span class="pre">choicegraph</span></code>.</p>
+<dl class="py function">
+<dt class="sig sig-object py" id="choicegraph.spec.load_spec">
+<span class="sig-prename descclassname"><span class="pre">choicegraph.spec.</span></span><span class="sig-name descname"><span class="pre">load_spec</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">filter</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">folders</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/spec.html#load_spec"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.spec.load_spec" title="Link to this definition">¶</a></dt>
+<dd><p>The spec at path. filter: an extra chooser filter (an extension model's, which
+says which of its choosers choose), joined to the spec's own filter with and.
+name: the model's name in place of the spec's (the extension model's, so two
+models sharing one spec are logged apart).
+folders: where the files it names are looked up (<cite>named_file</cite>); beside the spec when left out.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>path</strong> (<em>str</em><em> | </em><em>Path</em>)</p></li>
+<li><p><strong>filter</strong> (<em>str</em><em> | </em><em>None</em>)</p></li>
+<li><p><strong>name</strong> (<em>str</em><em> | </em><em>None</em>)</p></li>
+<li><p><strong>folders</strong> (<em>tuple</em><em>[</em><em>Path</em><em>, </em><em>...</em><em>]</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="#choicegraph.spec.ChoiceModel" title="choicegraph.spec.ChoiceModel"><em>ChoiceModel</em></a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="choicegraph.spec.parse_spec">
+<span class="sig-prename descclassname"><span class="pre">choicegraph.spec.</span></span><span class="sig-name descname"><span class="pre">parse_spec</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">raw</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">find</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;class</span> <span class="pre">'pathlib.Path'&gt;</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/spec.html#parse_spec"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.spec.parse_spec" title="Link to this definition">¶</a></dt>
+<dd><p>The spec in raw; find gives the file of a probabilities: table by its name in the spec.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>raw</strong> (<em>dict</em>)</p></li>
+<li><p><strong>find</strong> (<em>Callable</em><em>[</em><em>[</em><em>str</em><em>]</em><em>, </em><em>Path</em><em>]</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="#choicegraph.spec.ChoiceModel" title="choicegraph.spec.ChoiceModel"><em>ChoiceModel</em></a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="choicegraph.spec.ChoiceModel">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">choicegraph.spec.</span></span><span class="sig-name descname"><span class="pre">ChoiceModel</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'str'</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">choosers</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'str'</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">alternatives</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">'tuple[Alternative</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">...]'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">nests</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">'tuple[Nest</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">...]'</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">filter</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'Expr</span> <span class="pre">|</span> <span class="pre">None'</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">od</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'dict'</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">alternatives_from</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'str</span> <span class="pre">|</span> <span class="pre">None'</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">coefficients</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'str</span> <span class="pre">|</span> <span class="pre">None'</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">effective</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'dict'</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">notes</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">'tuple[str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">...]'</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shadow_pricing</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'ShadowPrice</span> <span class="pre">|</span> <span class="pre">None'</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">logsum_inputs</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'dict'</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">alternatives_table</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'pl.DataFrame</span> <span class="pre">|</span> <span class="pre">None'</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sequence</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'Sequence</span> <span class="pre">|</span> <span class="pre">None'</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">allow_zero_probs</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'bool'</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">logsums</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'dict'</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">prepare</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'Prepare</span> <span class="pre">|</span> <span class="pre">None'</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sample</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'Sample</span> <span class="pre">|</span> <span class="pre">None'</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">reasons</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'Reasons</span> <span class="pre">|</span> <span class="pre">None'</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">files</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'dict'</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">attributes</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'dict'</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">constants</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'Constants</span> <span class="pre">|</span> <span class="pre">None'</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">written</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">'tuple[str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">...]'</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">keys</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">'dict[str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">Key]'</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">folders</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">'tuple[Path</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">...]'</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/spec.html#ChoiceModel"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.spec.ChoiceModel" title="Link to this definition">¶</a></dt>
+<dd><dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>name</strong> (<em>str</em>)</p></li>
+<li><p><strong>choosers</strong> (<em>str</em>)</p></li>
+<li><p><strong>alternatives</strong> (<em>tuple</em><em>[</em><em>Alternative</em><em>, </em><em>...</em><em>]</em>)</p></li>
+<li><p><strong>nests</strong> (<em>tuple</em><em>[</em><em>Nest</em><em>, </em><em>...</em><em>]</em>)</p></li>
+<li><p><strong>filter</strong> (<em>Expr</em><em> | </em><em>None</em>)</p></li>
+<li><p><strong>od</strong> (<em>dict</em>)</p></li>
+<li><p><strong>alternatives_from</strong> (<em>str</em><em> | </em><em>None</em>)</p></li>
+<li><p><strong>coefficients</strong> (<em>str</em><em> | </em><em>None</em>)</p></li>
+<li><p><strong>effective</strong> (<em>dict</em>)</p></li>
+<li><p><strong>notes</strong> (<em>tuple</em><em>[</em><em>str</em><em>, </em><em>...</em><em>]</em>)</p></li>
+<li><p><strong>shadow_pricing</strong> (<em>ShadowPrice</em><em> | </em><em>None</em>)</p></li>
+<li><p><strong>logsum_inputs</strong> (<em>dict</em>)</p></li>
+<li><p><strong>alternatives_table</strong> (<em>pl.DataFrame</em><em> | </em><em>None</em>)</p></li>
+<li><p><strong>sequence</strong> (<em>Sequence</em><em> | </em><em>None</em>)</p></li>
+<li><p><strong>allow_zero_probs</strong> (<em>bool</em>)</p></li>
+<li><p><strong>logsums</strong> (<em>dict</em>)</p></li>
+<li><p><strong>prepare</strong> (<em>Prepare</em><em> | </em><em>None</em>)</p></li>
+<li><p><strong>sample</strong> (<em>Sample</em><em> | </em><em>None</em>)</p></li>
+<li><p><strong>reasons</strong> (<em>Reasons</em><em> | </em><em>None</em>)</p></li>
+<li><p><strong>files</strong> (<em>dict</em>)</p></li>
+<li><p><strong>attributes</strong> (<em>dict</em>)</p></li>
+<li><p><strong>constants</strong> (<em>Constants</em><em> | </em><em>None</em>)</p></li>
+<li><p><strong>written</strong> (<em>tuple</em><em>[</em><em>str</em><em>, </em><em>...</em><em>]</em>)</p></li>
+<li><p><strong>keys</strong> (<em>dict</em><em>[</em><em>str</em><em>, </em><em>Key</em><em>]</em>)</p></li>
+<li><p><strong>folders</strong> (<em>tuple</em><em>[</em><em>Path</em><em>, </em><em>...</em><em>]</em>)</p></li>
+</ul>
+</dd>
+</dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.spec.ChoiceModel.parameter_names">
+<span class="sig-name descname"><span class="pre">parameter_names</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/spec.html#ChoiceModel.parameter_names"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.spec.ChoiceModel.parameter_names" title="Link to this definition">¶</a></dt>
+<dd><p>Names the coefficients file must provide.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>set[str]</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.spec.ChoiceModel.requires">
+<span class="sig-name descname"><span class="pre">requires</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/spec.html#ChoiceModel.requires"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.spec.ChoiceModel.requires" title="Link to this definition">¶</a></dt>
+<dd><p>Every data reference the model needs, derived from the expressions.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>set[<em>Ref</em>]</p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="choicegraph.engine.load_coefficients">
+<span class="sig-prename descclassname"><span class="pre">choicegraph.engine.</span></span><span class="sig-name descname"><span class="pre">load_coefficients</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">path</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#load_coefficients"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.load_coefficients" title="Link to this definition">¶</a></dt>
+<dd><p>A coefficients CSV as one value per row: name, index, value, alt.</p>
+<p>The CSV has columns name, index (optional), value, one column per alternative the
+spec names, and note (optional). A row fills value, for a coefficient read as
+p.name, or alternative columns, for one read as p.name[alt]; a blank cell means
+the term does not enter that alternative.</p>
+<p>index holds the values a parameter is indexed by, one per key in the order the
+spec writes them, joined with &quot;/&quot;: &quot;work/peak&quot; for p.asc[chooser.purpose,
+chooser.period, alt]. &quot;*&quot; matches any value of its key, a lone &quot;*&quot; matches any
+index, and &quot;walk|bike&quot; matches either value. The most specific row (fewest &quot;*&quot;)
+wins, separately for each alternative.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>path</strong> (<em>str</em><em> | </em><em>Path</em>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><em>DataFrame</em></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py function">
+<dt class="sig sig-object py" id="choicegraph.engine.compile_model">
+<span class="sig-prename descclassname"><span class="pre">choicegraph.engine.</span></span><span class="sig-name descname"><span class="pre">compile_model</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">spec</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">coefficients</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">submodels</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#compile_model"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.compile_model" title="Link to this definition">¶</a></dt>
+<dd><p>The spec with its coefficients (and the project's constants it reads, <cite>spec.constants</cite>). A spec read from a
+file is compiled once for each content of its files and constants; every call gets its own copy, with its own
+sub-models.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>spec</strong> (<a class="reference internal" href="#choicegraph.spec.ChoiceModel" title="choicegraph.spec.ChoiceModel"><em>ChoiceModel</em></a>)</p></li>
+<li><p><strong>submodels</strong> (<em>dict</em><em>[</em><em>str</em><em>, </em><a class="reference internal" href="#choicegraph.engine.CompiledModel" title="choicegraph.engine.CompiledModel"><em>CompiledModel</em></a><em>] </em><em>| </em><em>None</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="#choicegraph.engine.CompiledModel" title="choicegraph.engine.CompiledModel"><em>CompiledModel</em></a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="choicegraph.engine.CompiledModel">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">choicegraph.engine.</span></span><span class="sig-name descname"><span class="pre">CompiledModel</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">spec</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'ChoiceModel'</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">coefficients</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'pl.DataFrame'</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">submodels</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="pre">&quot;dict[str</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">'CompiledModel']&quot;</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">warnings</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'list[str]'</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">allow_stranded</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'bool'</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">False</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">declared</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'ChoiceModel</span> <span class="pre">|</span> <span class="pre">None'</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">constants</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'pl.DataFrame'</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">&lt;factory&gt;</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">text_values</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'frozenset[str]'</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">frozenset()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#CompiledModel"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.CompiledModel" title="Link to this definition">¶</a></dt>
+<dd><dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>spec</strong> (<a class="reference internal" href="#choicegraph.spec.ChoiceModel" title="choicegraph.spec.ChoiceModel"><em>ChoiceModel</em></a>)</p></li>
+<li><p><strong>coefficients</strong> (<em>DataFrame</em>)</p></li>
+<li><p><strong>submodels</strong> (<em>dict</em><em>[</em><em>str</em><em>, </em><a class="reference internal" href="#choicegraph.engine.CompiledModel" title="choicegraph.engine.CompiledModel"><em>CompiledModel</em></a><em>]</em>)</p></li>
+<li><p><strong>warnings</strong> (<em>list</em><em>[</em><em>str</em><em>]</em>)</p></li>
+<li><p><strong>allow_stranded</strong> (<em>bool</em>)</p></li>
+<li><p><strong>declared</strong> (<a class="reference internal" href="#choicegraph.spec.ChoiceModel" title="choicegraph.spec.ChoiceModel"><em>ChoiceModel</em></a><em> | </em><em>None</em>)</p></li>
+<li><p><strong>constants</strong> (<em>DataFrame</em>)</p></li>
+<li><p><strong>text_values</strong> (<em>frozenset</em><em>[</em><em>str</em><em>]</em>)</p></li>
+</ul>
+</dd>
+</dl>
+<dl class="py property">
+<dt class="sig sig-object py" id="choicegraph.engine.CompiledModel.coef_names">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">coef_names</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">list</span><span class="p"><span class="pre">[</span></span><span class="pre">str</span><span class="p"><span class="pre">]</span></span></span><a class="headerlink" href="#choicegraph.engine.CompiledModel.coef_names" title="Link to this definition">¶</a></dt>
+<dd><p>the columns of the per-chooser beta matrix.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Effective coefficient keys</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.engine.CompiledModel.parameter">
+<span class="sig-name descname"><span class="pre">parameter</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">key</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">()</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#CompiledModel.parameter"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.CompiledModel.parameter" title="Link to this definition">¶</a></dt>
+<dd><p>Value of parameter <cite>name</cite> at index <cite>key</cite>; the most specific match wins.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>name</strong> (<em>str</em>)</p></li>
+<li><p><strong>key</strong> (<em>tuple</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>float</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.engine.CompiledModel.cell">
+<span class="sig-name descname"><span class="pre">cell</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">item</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#CompiledModel.cell"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.CompiledModel.cell" title="Link to this definition">¶</a></dt>
+<dd><p>The values of the coefficients one alternative's term reads, for spec show:
+&quot;1&quot; for a term with none, &quot;by chooser.purpose&quot; for one that varies by data.
+A term that reads several names each one.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>item</strong> (<em>AST</em>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>str</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.engine.CompiledModel.coefficient_table">
+<span class="sig-name descname"><span class="pre">coefficient_table</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">name</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#CompiledModel.coefficient_table"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.CompiledModel.coefficient_table" title="Link to this definition">¶</a></dt>
+<dd><p>Parameter <cite>name</cite> as the spec reads it: for p.name[..., alt],
+one row per value of its other keys (a value the CSV names, or * for any
+other) and one column per alternative; otherwise its CSV rows.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>name</strong> (<em>str</em>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><em>DataFrame</em></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.engine.CompiledModel.with_constants">
+<span class="sig-name descname"><span class="pre">with_constants</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">changes</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#CompiledModel.with_constants"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.CompiledModel.with_constants" title="Link to this definition">¶</a></dt>
+<dd><p>The same model with other values for some of the project's constants ({name: number or table}), as
+<cite>Constants.with_changes</cite> checks them. Its sub-models read the same constants. No kernel is compiled
+again: a constant is read from the parameter path, with the coefficients.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>changes</strong> (<em>dict</em>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="#choicegraph.engine.CompiledModel" title="choicegraph.engine.CompiledModel"><em>CompiledModel</em></a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.engine.CompiledModel.with_coefficients">
+<span class="sig-name descname"><span class="pre">with_coefficients</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">coefficients</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">submodels</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#CompiledModel.with_coefficients"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.CompiledModel.with_coefficients" title="Link to this definition">¶</a></dt>
+<dd><p>Same spec, new coefficients (and, when given, new sub-models): used by calibration loops.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>submodels</strong> (<em>dict</em><em>[</em><em>str</em><em>, </em><a class="reference internal" href="#choicegraph.engine.CompiledModel" title="choicegraph.engine.CompiledModel"><em>CompiledModel</em></a><em>] </em><em>| </em><em>None</em>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="#choicegraph.engine.CompiledModel" title="choicegraph.engine.CompiledModel"><em>CompiledModel</em></a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.engine.CompiledModel.bind">
+<span class="sig-name descname"><span class="pre">bind</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ctx</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">choosers</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">apply_filter</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shadow</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">draws</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">picks</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sample_method</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">terms</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skip_stranded</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#CompiledModel.bind"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.CompiledModel.bind" title="Link to this definition">¶</a></dt>
+<dd><p>The model on these choosers. unit names the table the choosers are rows of
+when it is not the spec's own: a tour mode model evaluated for each person and
+zone, as the logsum of a location model, binds to persons. draws is the random
+stream a model with sample: draws its alternatives from; picks is instead a
+sample drawn outside the model, (times each alternative was drawn, its
+probability in the sample), both (choosers, alternatives), for a model kind
+that samples over more than one model run, such as origin-destination pairs.
+sample_method is how a spec whose sample: names no method draws (replacement
+when left out). terms=False is the caller's promise never to ask this bind for the
+value of a term (reasons, the design array, a recompute): the utilities of a model over
+an alternatives table then come from a compiled kernel, which makes none of them.
+skip_stranded: choosers with no available alternative do not stop the bind; the error
+that would have stopped it is kept as <cite>stranded_error</cite>, for the caller to drop them.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>ctx</strong> (<em>DataContext</em>)</p></li>
+<li><p><strong>choosers</strong> (<em>DataFrame</em><em> | </em><em>None</em>)</p></li>
+<li><p><strong>apply_filter</strong> (<em>bool</em>)</p></li>
+<li><p><strong>shadow</strong> (<a class="reference internal" href="#choicegraph.shadow.ShadowPrices" title="choicegraph.shadow.ShadowPrices"><em>ShadowPrices</em></a><em> | </em><em>None</em>)</p></li>
+<li><p><strong>unit</strong> (<em>str</em><em> | </em><em>None</em>)</p></li>
+<li><p><strong>draws</strong> (<em>StepStream</em><em> | </em><em>None</em>)</p></li>
+<li><p><strong>picks</strong> (<em>tuple</em><em>[</em><em>ndarray</em><em>, </em><em>ndarray</em><em>] </em><em>| </em><em>None</em>)</p></li>
+<li><p><strong>sample_method</strong> (<em>str</em><em> | </em><em>None</em>)</p></li>
+<li><p><strong>terms</strong> (<em>bool</em>)</p></li>
+<li><p><strong>skip_stranded</strong> (<em>bool</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="#choicegraph.engine.BoundModel" title="choicegraph.engine.BoundModel"><em>BoundModel</em></a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.engine.CompiledModel.keeps">
+<span class="sig-name descname"><span class="pre">keeps</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ctx</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">df</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#CompiledModel.keeps"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.CompiledModel.keeps" title="Link to this definition">¶</a></dt>
+<dd><p>Which rows of df the spec's filter: keeps (all of them with no filter).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>ctx</strong> (<em>DataContext</em>)</p></li>
+<li><p><strong>df</strong> (<em>DataFrame</em>)</p></li>
+<li><p><strong>unit</strong> (<em>str</em><em> | </em><em>None</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><em>ndarray</em></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.engine.CompiledModel.simulate">
+<span class="sig-name descname"><span class="pre">simulate</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ctx</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">streams</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">chunk_size</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">method</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'eet'</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shadow</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#CompiledModel.simulate"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.CompiledModel.simulate" title="Link to this definition">¶</a></dt>
+<dd><p>Bind and simulate in chunks. Results are identical for any chunk size.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>ctx</strong> (<em>DataContext</em>)</p></li>
+<li><p><strong>streams</strong> (<a class="reference internal" href="#choicegraph.rng.RandomStreams" title="choicegraph.rng.RandomStreams"><em>RandomStreams</em></a>)</p></li>
+<li><p><strong>chunk_size</strong> (<em>int</em><em> | </em><em>None</em>)</p></li>
+<li><p><strong>method</strong> (<em>str</em>)</p></li>
+<li><p><strong>shadow</strong> (<a class="reference internal" href="#choicegraph.shadow.ShadowPrices" title="choicegraph.shadow.ShadowPrices"><em>ShadowPrices</em></a><em> | </em><em>None</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><em>DataFrame</em></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.engine.CompiledModel.utility_kernel">
+<span class="sig-name descname"><span class="pre">utility_kernel</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#CompiledModel.utility_kernel"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.CompiledModel.utility_kernel" title="Link to this definition">¶</a></dt>
+<dd><p>(plan, kernel) of the utilities of this model over an alternatives table, or the
+reason it has none (utility_plan says why); asked once for each set of values the
+data showed to be text (<cite>text_values</cite>: a comparison of them is a given).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>tuple | str</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.engine.CompiledModel.sample_kernel">
+<span class="sig-name descname"><span class="pre">sample_kernel</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#CompiledModel.sample_kernel"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.CompiledModel.sample_kernel" title="Link to this definition">¶</a></dt>
+<dd><p><cite>utility_kernel</cite> for the kernel that draws the sample of a sample model: the
+utilities over every zone, their probabilities and the draws, in one pass. A model
+whose utilities read a sub-model's logsum or a timetable has none: the engine works
+those out, and it computes such a model with the utility kernel.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>tuple | str</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.engine.CompiledModel.row_kernel">
+<span class="sig-name descname"><span class="pre">row_kernel</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#CompiledModel.row_kernel"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.CompiledModel.row_kernel" title="Link to this definition">¶</a></dt>
+<dd><p>(plan, kernel) of the utilities of this model with named alternatives, the reason it has
+none (logsum_plan says why), or None when it is not worth one (<cite>worth_a_row_kernel</cite>); asked once.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>tuple | str | None</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.engine.CompiledModel.kernel_logsums">
+<span class="sig-name descname"><span class="pre">kernel_logsums</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">ctx</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">choosers</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">row</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">zone_ids</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">zone</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">varies</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'dest'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#CompiledModel.kernel_logsums"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.CompiledModel.kernel_logsums" title="Link to this definition">¶</a></dt>
+<dd><p>This model's logsum for each pair (choosers[row[q]], zone_ids[zone[q]]) from its
+compiled kernel: what bind(...).logsums() gives for those choosers with od.dest set
+to the zone (with varies=&quot;orig&quot;: od.orig, for a logsum from the zone), to rounding.
+None when the model or the data has no kernel (logsum_plan says which), and the
+caller computes its utilities with NumPy.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>ctx</strong> (<em>DataContext</em>)</p></li>
+<li><p><strong>choosers</strong> (<em>DataFrame</em>)</p></li>
+<li><p><strong>row</strong> (<em>ndarray</em>)</p></li>
+<li><p><strong>zone_ids</strong> (<em>ndarray</em>)</p></li>
+<li><p><strong>zone</strong> (<em>ndarray</em>)</p></li>
+<li><p><strong>unit</strong> (<em>str</em><em> | </em><em>None</em>)</p></li>
+<li><p><strong>varies</strong> (<em>str</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><em>ndarray</em> | None</p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="choicegraph.engine.BoundModel">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">choicegraph.engine.</span></span><span class="sig-name descname"><span class="pre">BoundModel</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">compiled</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">ctx</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">choosers</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">build</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">unit</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">draws</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">picks</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">shadow</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">sample_method</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">terms</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">skip_stranded</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">False</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#BoundModel"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.BoundModel" title="Link to this definition">¶</a></dt>
+<dd><dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>compiled</strong> (<a class="reference internal" href="#choicegraph.engine.CompiledModel" title="choicegraph.engine.CompiledModel"><em>CompiledModel</em></a>)</p></li>
+<li><p><strong>ctx</strong> (<em>DataContext</em>)</p></li>
+<li><p><strong>choosers</strong> (<em>pl.DataFrame</em>)</p></li>
+<li><p><strong>build</strong> (<em>bool</em>)</p></li>
+<li><p><strong>unit</strong> (<em>str</em><em> | </em><em>None</em>)</p></li>
+<li><p><strong>draws</strong> (<em>StepStream</em><em> | </em><em>None</em>)</p></li>
+<li><p><strong>picks</strong> (<em>tuple</em><em>[</em><em>np.ndarray</em><em>, </em><em>np.ndarray</em><em>] </em><em>| </em><em>None</em>)</p></li>
+<li><p><strong>shadow</strong> (<a class="reference internal" href="#choicegraph.shadow.ShadowPrices" title="choicegraph.shadow.ShadowPrices"><em>ShadowPrices</em></a><em> | </em><em>None</em>)</p></li>
+<li><p><strong>sample_method</strong> (<em>str</em><em> | </em><em>None</em>)</p></li>
+<li><p><strong>terms</strong> (<em>bool</em>)</p></li>
+<li><p><strong>skip_stranded</strong> (<em>bool</em>)</p></li>
+</ul>
+</dd>
+</dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.engine.BoundModel.recomputed">
+<span class="sig-name descname"><span class="pre">recomputed</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">compiled</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">changed</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#BoundModel.recomputed"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.BoundModel.recomputed" title="Link to this definition">¶</a></dt>
+<dd><p>This bind with other coefficients: the same choosers and data, and every value
+worked out from data alone kept. changed names the parameters whose values differ;
+what read one of them (a term that has a parameter inside it, a coefficient, a
+parameter lookup) is worked out again, and the utilities are summed again.
+The spec's terms must be those of this bind's own spec (same alternatives, terms and
+coefficient keys): a blank cell filled or emptied changes them, and needs a new bind.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>compiled</strong> (<a class="reference internal" href="#choicegraph.engine.CompiledModel" title="choicegraph.engine.CompiledModel"><em>CompiledModel</em></a>)</p></li>
+<li><p><strong>changed</strong> (<em>set</em><em>[</em><em>str</em><em>]</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="#choicegraph.engine.BoundModel" title="choicegraph.engine.BoundModel"><em>BoundModel</em></a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="choicegraph.engine.BoundModel.kept_mb">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">kept_mb</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">float</span></span><a class="headerlink" href="#choicegraph.engine.BoundModel.kept_mb" title="Link to this definition">¶</a></dt>
+<dd><p>Megabytes of term values this bind keeps, which recomputed reuses.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="choicegraph.engine.BoundModel.X">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">X</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">ndarray</span></span><a class="headerlink" href="#choicegraph.engine.BoundModel.X" title="Link to this definition">¶</a></dt>
+<dd><p>The design array (choosers, alternatives, coefficients), for estimation and
+tests. Simulation never builds it: for a tour mode model it is 95% zeros.</p>
+</dd></dl>
+
+<dl class="py property">
+<dt class="sig sig-object py" id="choicegraph.engine.BoundModel.beta">
+<span class="property"><span class="k"><span class="pre">property</span></span><span class="w"> </span></span><span class="sig-name descname"><span class="pre">beta</span></span><span class="property"><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="pre">ndarray</span></span><a class="headerlink" href="#choicegraph.engine.BoundModel.beta" title="Link to this definition">¶</a></dt>
+<dd><p>one column per key in spec.effective.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>Effective coefficients per chooser</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.engine.BoundModel.contrasts">
+<span class="sig-name descname"><span class="pre">contrasts</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">P</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rows</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">cols</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#BoundModel.contrasts"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.BoundModel.contrasts" title="Link to this definition">¶</a></dt>
+<dd><p>For each coefficient, its term at alternative cols[i] for chooser rows[i] minus the
+term's expected value under P: what the choice log keeps as reasons. Coefficients
+that are zero throughout are left out.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>P</strong> (<em>ndarray</em>)</p></li>
+<li><p><strong>rows</strong> (<em>ndarray</em>)</p></li>
+<li><p><strong>cols</strong> (<em>ndarray</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>dict[str, <em>ndarray</em>]</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.engine.BoundModel.sample_correction">
+<span class="sig-name descname"><span class="pre">sample_correction</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#BoundModel.sample_correction"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.BoundModel.sample_correction" title="Link to this definition">¶</a></dt>
+<dd><p>log(times drawn / probability of a draw) of each drawn alternative, which the
+utilities carry so that choosing among a sample matches choosing among them all.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><em>ndarray</em></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.engine.BoundModel.utilities">
+<span class="sig-name descname"><span class="pre">utilities</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">shadow</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#BoundModel.utilities"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.BoundModel.utilities" title="Link to this definition">¶</a></dt>
+<dd><p>Utilities per chooser and alternative. Shadow prices, when bound, are
+added as their own term; shadow=False leaves the price out but keeps
+zones with a zero target unavailable (used to strip it from logsums).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>shadow</strong> (<em>bool</em>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><em>ndarray</em></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.engine.BoundModel.shadow_segments">
+<span class="sig-name descname"><span class="pre">shadow_segments</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#BoundModel.shadow_segments"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.BoundModel.shadow_segments" title="Link to this definition">¶</a></dt>
+<dd><p>Shadow price segment label of every chooser (&quot;*&quot; when unsegmented).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><em>ndarray</em></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.engine.BoundModel.shadow_supply_rows">
+<span class="sig-name descname"><span class="pre">shadow_supply_rows</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">segments</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#BoundModel.shadow_supply_rows"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.BoundModel.shadow_supply_rows" title="Link to this definition">¶</a></dt>
+<dd><p>The spec's shadow_pricing.supply per segment and zone, shape (segments, zones),
+unscaled. The supply is evaluated for one chooser of each segment, since it may
+differ only by segment and zone; a segment with no chooser gets zeros.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><em>ndarray</em></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.engine.BoundModel.with_shadow">
+<span class="sig-name descname"><span class="pre">with_shadow</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">prices</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#BoundModel.with_shadow"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.BoundModel.with_shadow" title="Link to this definition">¶</a></dt>
+<dd><p>The same bound model with other shadow prices. The terms and
+the utilities without shadow prices are shared, so each shadow price
+iteration is only a softmax and a sum.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>prices</strong> (<a class="reference internal" href="#choicegraph.shadow.ShadowPrices" title="choicegraph.shadow.ShadowPrices"><em>ShadowPrices</em></a><em> | </em><em>None</em>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="#choicegraph.engine.BoundModel" title="choicegraph.engine.BoundModel"><em>BoundModel</em></a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.engine.BoundModel.logsums">
+<span class="sig-name descname"><span class="pre">logsums</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">shadow</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#BoundModel.logsums"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.BoundModel.logsums" title="Link to this definition">¶</a></dt>
+<dd><p>Logsum per chooser. shadow=False strips shadow prices from it (appraisal).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>shadow</strong> (<em>bool</em>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><em>ndarray</em></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.engine.BoundModel.probabilities_and_logsums">
+<span class="sig-name descname"><span class="pre">probabilities_and_logsums</span></span><span class="sig-paren">(</span><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#BoundModel.probabilities_and_logsums"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.BoundModel.probabilities_and_logsums" title="Link to this definition">¶</a></dt>
+<dd><p>(probabilities(), logsums()) from one pass over the nests: both start from the same
+inclusive values.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p>tuple[<em>ndarray</em>, <em>ndarray</em>]</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.engine.BoundModel.choose">
+<span class="sig-name descname"><span class="pre">choose</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">streams</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">method</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">'eet'</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#BoundModel.choose"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.BoundModel.choose" title="Link to this definition">¶</a></dt>
+<dd><p>Chosen alternative per row, as a NumPy array aligned to the choosers.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>streams</strong> (<a class="reference internal" href="#choicegraph.rng.RandomStreams" title="choicegraph.rng.RandomStreams"><em>RandomStreams</em></a><em> | </em><em>StepStream</em>)</p></li>
+<li><p><strong>method</strong> (<em>str</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><em>ndarray</em></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.engine.BoundModel.pick_with_errors">
+<span class="sig-name descname"><span class="pre">pick_with_errors</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">stream</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">rows</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#BoundModel.pick_with_errors"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.BoundModel.pick_with_errors" title="Link to this definition">¶</a></dt>
+<dd><p>Explicit error terms: each chooser's column with the highest utility plus error,
+and the margin it won by (rng.pick_with_errors). An error is keyed by the chooser
+and by the alternative: a row of a table by its id, a named one by its name.
+rows: only these choosers (positions or a mask), as when a few draw again.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>stream</strong> (<em>StepStream</em>)</p></li>
+<li><p><strong>rows</strong> (<em>ndarray</em><em> | </em><em>None</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p>tuple[<em>ndarray</em>, <em>ndarray</em>]</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.engine.BoundModel.explain">
+<span class="sig-name descname"><span class="pre">explain</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">chooser_id</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">errors</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">None</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/engine.html#BoundModel.explain"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.engine.BoundModel.explain" title="Link to this definition">¶</a></dt>
+<dd><p>Term-by-term utility breakdown for one chooser.</p>
+<p>errors: the stream a choice with explicit error terms drew from (pick_with_errors).
+Each available alternative then gets two more rows: its error term, and
+&quot;= utility + error&quot;, which is highest for the alternative the chooser took.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>errors</strong> (<em>StepStream</em><em> | </em><em>None</em>)</p>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><em>DataFrame</em></p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="choicegraph.rng.RandomStreams">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">choicegraph.rng.</span></span><span class="sig-name descname"><span class="pre">RandomStreams</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">seed</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/rng.html#RandomStreams"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.rng.RandomStreams" title="Link to this definition">¶</a></dt>
+<dd><p>Entry point: one per model run.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><p><strong>seed</strong> (<em>int</em>)</p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py class">
+<dt class="sig sig-object py" id="choicegraph.shadow.ShadowPrices">
+<span class="property"><span class="k"><span class="pre">class</span></span><span class="w"> </span></span><span class="sig-prename descclassname"><span class="pre">choicegraph.shadow.</span></span><span class="sig-name descname"><span class="pre">ShadowPrices</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">zone_ids</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'np.ndarray'</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">segments</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'tuple[str,</span> <span class="pre">...]'</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">values</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'np.ndarray'</span></span></span></em>, <em class="sig-param"><span class="n"><span class="pre">in_sample</span></span><span class="p"><span class="pre">:</span></span><span class="w"> </span><span class="n"><span class="s"><span class="pre">'bool'</span></span></span><span class="w"> </span><span class="o"><span class="pre">=</span></span><span class="w"> </span><span class="default_value"><span class="pre">True</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/shadow.html#ShadowPrices"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.shadow.ShadowPrices" title="Link to this definition">¶</a></dt>
+<dd><dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>zone_ids</strong> (<em>ndarray</em>)</p></li>
+<li><p><strong>segments</strong> (<em>tuple</em><em>[</em><em>str</em><em>, </em><em>...</em><em>]</em>)</p></li>
+<li><p><strong>values</strong> (<em>ndarray</em>)</p></li>
+<li><p><strong>in_sample</strong> (<em>bool</em>)</p></li>
+</ul>
+</dd>
+</dl>
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.shadow.ShadowPrices.update">
+<span class="sig-name descname"><span class="pre">update</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">modelled</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">targets</span></span></em>, <em class="sig-param"><span class="n"><span class="pre">damping</span></span><span class="o"><span class="pre">=</span></span><span class="default_value"><span class="pre">1.0</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/shadow.html#ShadowPrices.update"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.shadow.ShadowPrices.update" title="Link to this definition">¶</a></dt>
+<dd><p>sp += damping * ln(T / A). Zero-target zones stay unavailable; a zone
+with a target but no modelled attractions keeps its price (it cannot be
+reached, and no constant will change that).</p>
+<dl class="field-list simple">
+<dt class="field-odd">Parameters<span class="colon">:</span></dt>
+<dd class="field-odd"><ul class="simple">
+<li><p><strong>modelled</strong> (<em>ndarray</em>)</p></li>
+<li><p><strong>targets</strong> (<em>ndarray</em>)</p></li>
+<li><p><strong>damping</strong> (<em>float</em>)</p></li>
+</ul>
+</dd>
+<dt class="field-even">Return type<span class="colon">:</span></dt>
+<dd class="field-even"><p><a class="reference internal" href="#choicegraph.shadow.ShadowPrices" title="choicegraph.shadow.ShadowPrices"><em>ShadowPrices</em></a></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.shadow.ShadowPrices.segment_codes">
+<span class="sig-name descname"><span class="pre">segment_codes</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">labels</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/shadow.html#ShadowPrices.segment_codes"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.shadow.ShadowPrices.segment_codes" title="Link to this definition">¶</a></dt>
+<dd><p>Row index into <cite>values</cite> for each label; every label must be known.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><em>ndarray</em></p>
+</dd>
+</dl>
+</dd></dl>
+
+<dl class="py method">
+<dt class="sig sig-object py" id="choicegraph.shadow.ShadowPrices.aligned">
+<span class="sig-name descname"><span class="pre">aligned</span></span><span class="sig-paren">(</span><em class="sig-param"><span class="n"><span class="pre">zone_ids</span></span></em><span class="sig-paren">)</span><a class="reference internal" href="../_modules/choicegraph/shadow.html#ShadowPrices.aligned"><span class="viewcode-link"><span class="pre">[source]</span></span></a><a class="headerlink" href="#choicegraph.shadow.ShadowPrices.aligned" title="Link to this definition">¶</a></dt>
+<dd><p><cite>values</cite> with columns in the given zone order.</p>
+<dl class="field-list simple">
+<dt class="field-odd">Return type<span class="colon">:</span></dt>
+<dd class="field-odd"><p><em>ndarray</em></p>
+</dd>
+</dl>
+</dd></dl>
+
+</dd></dl>
+
+</section>
+
+        </article>
+      </div>
+      <footer>
+        
+        <div class="related-pages">
+          <a class="next-page" href="../develop/index.html">
+              <div class="page-info">
+                <div class="context">
+                  <span>Next</span>
+                </div>
+                <div class="title">Developer guide</div>
+              </div>
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+            </a>
+          <a class="prev-page" href="skims.html">
+              <svg class="furo-related-icon"><use href="#svg-arrow-right"></use></svg>
+              <div class="page-info">
+                <div class="context">
+                  <span>Previous</span>
+                </div>
+                
+                <div class="title">Skim store</div>
+                
+              </div>
+            </a>
+        </div>
+        <div class="bottom-of-page">
+          <div class="left-details">
+            <div class="copyright">
+                Copyright &#169; 2026, Amarin
+            </div>
+            Made with <a href="https://www.sphinx-doc.org/">Sphinx</a> and <a class="muted-link" href="https://pradyunsg.me">@pradyunsg</a>'s
+            
+            <a href="https://github.com/pradyunsg/furo">Furo</a>
+            
+          </div>
+          <div class="right-details">
+            
+          </div>
+        </div>
+        
+      </footer>
+    </div>
+    <aside class="toc-drawer">
+      
+      
+      <div class="toc-sticky toc-scroll">
+        <div class="toc-title-container">
+          <span class="toc-title">
+            On this page
+          </span>
+        </div>
+        <div class="toc-tree-container">
+          <div class="toc-tree">
+            <ul>
+<li><a class="reference internal" href="#">Engine</a><ul>
+<li><a class="reference internal" href="#choicegraph.spec.load_spec"><code class="docutils literal notranslate"><span class="pre">load_spec()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.spec.parse_spec"><code class="docutils literal notranslate"><span class="pre">parse_spec()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.spec.ChoiceModel"><code class="docutils literal notranslate"><span class="pre">ChoiceModel</span></code></a><ul>
+<li><a class="reference internal" href="#choicegraph.spec.ChoiceModel.parameter_names"><code class="docutils literal notranslate"><span class="pre">ChoiceModel.parameter_names()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.spec.ChoiceModel.requires"><code class="docutils literal notranslate"><span class="pre">ChoiceModel.requires()</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#choicegraph.engine.load_coefficients"><code class="docutils literal notranslate"><span class="pre">load_coefficients()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.engine.compile_model"><code class="docutils literal notranslate"><span class="pre">compile_model()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.engine.CompiledModel"><code class="docutils literal notranslate"><span class="pre">CompiledModel</span></code></a><ul>
+<li><a class="reference internal" href="#choicegraph.engine.CompiledModel.coef_names"><code class="docutils literal notranslate"><span class="pre">CompiledModel.coef_names</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.engine.CompiledModel.parameter"><code class="docutils literal notranslate"><span class="pre">CompiledModel.parameter()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.engine.CompiledModel.cell"><code class="docutils literal notranslate"><span class="pre">CompiledModel.cell()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.engine.CompiledModel.coefficient_table"><code class="docutils literal notranslate"><span class="pre">CompiledModel.coefficient_table()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.engine.CompiledModel.with_constants"><code class="docutils literal notranslate"><span class="pre">CompiledModel.with_constants()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.engine.CompiledModel.with_coefficients"><code class="docutils literal notranslate"><span class="pre">CompiledModel.with_coefficients()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.engine.CompiledModel.bind"><code class="docutils literal notranslate"><span class="pre">CompiledModel.bind()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.engine.CompiledModel.keeps"><code class="docutils literal notranslate"><span class="pre">CompiledModel.keeps()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.engine.CompiledModel.simulate"><code class="docutils literal notranslate"><span class="pre">CompiledModel.simulate()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.engine.CompiledModel.utility_kernel"><code class="docutils literal notranslate"><span class="pre">CompiledModel.utility_kernel()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.engine.CompiledModel.sample_kernel"><code class="docutils literal notranslate"><span class="pre">CompiledModel.sample_kernel()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.engine.CompiledModel.row_kernel"><code class="docutils literal notranslate"><span class="pre">CompiledModel.row_kernel()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.engine.CompiledModel.kernel_logsums"><code class="docutils literal notranslate"><span class="pre">CompiledModel.kernel_logsums()</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#choicegraph.engine.BoundModel"><code class="docutils literal notranslate"><span class="pre">BoundModel</span></code></a><ul>
+<li><a class="reference internal" href="#choicegraph.engine.BoundModel.recomputed"><code class="docutils literal notranslate"><span class="pre">BoundModel.recomputed()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.engine.BoundModel.kept_mb"><code class="docutils literal notranslate"><span class="pre">BoundModel.kept_mb</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.engine.BoundModel.X"><code class="docutils literal notranslate"><span class="pre">BoundModel.X</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.engine.BoundModel.beta"><code class="docutils literal notranslate"><span class="pre">BoundModel.beta</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.engine.BoundModel.contrasts"><code class="docutils literal notranslate"><span class="pre">BoundModel.contrasts()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.engine.BoundModel.sample_correction"><code class="docutils literal notranslate"><span class="pre">BoundModel.sample_correction()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.engine.BoundModel.utilities"><code class="docutils literal notranslate"><span class="pre">BoundModel.utilities()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.engine.BoundModel.shadow_segments"><code class="docutils literal notranslate"><span class="pre">BoundModel.shadow_segments()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.engine.BoundModel.shadow_supply_rows"><code class="docutils literal notranslate"><span class="pre">BoundModel.shadow_supply_rows()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.engine.BoundModel.with_shadow"><code class="docutils literal notranslate"><span class="pre">BoundModel.with_shadow()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.engine.BoundModel.logsums"><code class="docutils literal notranslate"><span class="pre">BoundModel.logsums()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.engine.BoundModel.probabilities_and_logsums"><code class="docutils literal notranslate"><span class="pre">BoundModel.probabilities_and_logsums()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.engine.BoundModel.choose"><code class="docutils literal notranslate"><span class="pre">BoundModel.choose()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.engine.BoundModel.pick_with_errors"><code class="docutils literal notranslate"><span class="pre">BoundModel.pick_with_errors()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.engine.BoundModel.explain"><code class="docutils literal notranslate"><span class="pre">BoundModel.explain()</span></code></a></li>
+</ul>
+</li>
+<li><a class="reference internal" href="#choicegraph.rng.RandomStreams"><code class="docutils literal notranslate"><span class="pre">RandomStreams</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.shadow.ShadowPrices"><code class="docutils literal notranslate"><span class="pre">ShadowPrices</span></code></a><ul>
+<li><a class="reference internal" href="#choicegraph.shadow.ShadowPrices.update"><code class="docutils literal notranslate"><span class="pre">ShadowPrices.update()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.shadow.ShadowPrices.segment_codes"><code class="docutils literal notranslate"><span class="pre">ShadowPrices.segment_codes()</span></code></a></li>
+<li><a class="reference internal" href="#choicegraph.shadow.ShadowPrices.aligned"><code class="docutils literal notranslate"><span class="pre">ShadowPrices.aligned()</span></code></a></li>
+</ul>
+</li>
+</ul>
+</li>
+</ul>
+
+          </div>
+        </div>
+      </div>
+      
+      
+    </aside>
+  </div>
+</div><script src="../_static/documentation_options.js?v=01f34227"></script>
+    <script src="../_static/doctools.js?v=fd6eb6e6"></script>
+    <script src="../_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="../_static/scripts/furo.js?v=46bd48cc"></script>
+    <script src="../_static/clipboard.min.js?v=a7894cd8"></script>
+    <script src="../_static/copybutton.js?v=a5fa425f"></script>
+    <script src="../_static/versions.js?v=312e0c1a"></script>
+    </body>
+</html>
