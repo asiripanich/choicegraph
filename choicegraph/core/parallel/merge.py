@@ -12,7 +12,8 @@ saved run in the folder `choicegraph run --out` names, by what each holds:
     skipped households                            stacked
 
 Rows keep no order across blocks (households are dealt out by a keyed draw), so a reader sorts by
-key where it needs an order. A choice file keeps its block in its name: log/choices/iteration=0/model=M/block-2.parquet.
+key where it needs an order. Who writes a part of a save puts it together: core.world.log for the choice log, core.saved.state
+for what a run holds besides.
 """
 
 from __future__ import annotations
@@ -26,10 +27,8 @@ import polars as pl
 from ..packages.decl import Declarations
 from ..saved import runs, state
 from ..world.layout import Layout
-from ..world.log import TABLES
+from ..world.log import ChoiceLog
 from ..tables.stack import stack_files
-
-SMALL = ("skims.parquet", "loop.parquet", "demand.parquet", "shadow_rounds.parquet")
 
 
 def merge(
@@ -42,7 +41,7 @@ def merge(
     out.mkdir(parents=True, exist_ok=True)
     where = Layout(out)
     _world([Layout(p, flat=True).world for p in saves], where.world, decl, partitioned)
-    _log([Layout(p, flat=True) for p in [*(before or []), *saves]], where)
+    ChoiceLog._merge([Layout(p, flat=True).log for p in [*(before or []), *saves]], where.log, where.record)
     metas = [runs.read(p) for p in saves]
     meta = metas[0]
     views: dict[tuple[str, str], dict] = {}
@@ -77,37 +76,6 @@ def _world(saves: list[Path], out: Path, decl: Declarations, partitioned: frozen
         for name, k in json.loads((p / "keys.json").read_text()).items():
             keys[name] = max(keys.get(name, 0), int(k))
     (out / "keys.json").write_text(json.dumps(keys))
-
-
-# --------------------------------------------------------------------------- the choice log
-def _log(saves: list[Layout], where: Layout) -> None:
-    out = where.log
-    for kind in TABLES:
-        if (out / kind).exists():
-            shutil.rmtree(out / kind)
-        for rank, save in enumerate(p.log for p in saves):
-            for path in sorted((save / kind).glob("iteration=*/model=*/*.parquet")):
-                target = out / kind / path.parent.parent.name / path.parent.name / f"block-{rank}.parquet"
-                target.parent.mkdir(parents=True, exist_ok=True)
-                shutil.move(str(path), str(target))
-    models: dict = {}
-    for p in saves:
-        for name, info in json.loads((p.log / "models.json").read_text()).items():
-            models.setdefault(name, info)
-    out.mkdir(parents=True, exist_ok=True)
-    (out / "models.json").write_text(json.dumps(models, indent=1))
-    for (
-        name
-    ) in SMALL:  # the same in every block: the skims read, the loops' passes, the matrices (when there is a loop)
-        if (saves[0].log / name).exists():
-            target = where.record if name == "loop.parquet" else out
-            target.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(saves[0].log / name, target / name)
-    skims = [pl.read_parquet(p.log / "skims.parquet") for p in saves]  # what each save's models read
-    if len(skims) > 1:
-        pl.concat(skims).unique(subset=["run", "model"], keep="first", maintain_order=True).write_parquet(
-            out / "skims.parquet"
-        )
 
 
 # --------------------------------------------------------------------------- small files

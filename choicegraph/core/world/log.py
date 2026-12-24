@@ -117,6 +117,8 @@ class ChoiceLog:
         log/reasons/iteration=0/model=tour_mode/part.parquet
         log/models.json, log/skims.parquet
 
+    A run in blocks has a file from each block there, block-N.parquet (_merge).
+
     The loops' iterations (loop.parquet) go to `record_to`, a run's outputs folder, where that is not set beside
     the choices; their final matrices (demand.parquet) always go beside the choices. Each is written only when
     the run has a loop. The rounds of each model's shadow pricing (shadow_rounds.parquet) go beside the choices
@@ -151,9 +153,7 @@ class ChoiceLog:
         (a run's outputs folder; default beside the choices)."""
         folder = Path(folder)
         self._record_to = Path(record) if record is not None else None
-        for kind in TABLES:
-            if (folder / kind).exists():
-                shutil.rmtree(folder / kind)  # a new run in an old run's folder starts clean
+        drop_choices(folder)  # a new run in an old run's folder starts clean
         self._write_all(folder)
         self.folder, self._parts = folder, {}
         self._write_meta()
@@ -452,9 +452,7 @@ class ChoiceLog:
             self._record_to = record or self._record_to
             self._write_meta()
             return
-        for kind in TABLES:
-            if (folder / kind).exists():
-                shutil.rmtree(folder / kind)
+        drop_choices(folder)
         folder.mkdir(parents=True, exist_ok=True)
         if self.folder is not None:
             for kind in TABLES:
@@ -472,10 +470,7 @@ class ChoiceLog:
         """Only the small tables: the skims read, the loops' iterations and their final
         matrices, and the shadow pricing rounds. An earlier run's choices and reasons in folder are removed."""
         folder = Path(folder)
-        for kind in TABLES:
-            if (folder / kind).exists():
-                shutil.rmtree(folder / kind)
-        (folder / "models.json").unlink(missing_ok=True)
+        drop_choices(folder)
         folder.mkdir(parents=True, exist_ok=True)
         self._write_small(folder, Path(record) if record is not None else None)
 
@@ -497,6 +492,31 @@ class ChoiceLog:
             shutil.rmtree(folder)
         cls.load(whole, record)._save(folder, link, outputs)
         return cls.load(folder, outputs)
+
+    @staticmethod
+    def _merge(saves: list[Path], folder: Path, record: Path) -> None:
+        """Make the logs that the parts of a run in blocks streamed to `saves` one log in `folder`, with its
+        loop.parquet in `record`. The files of choices and reasons are moved, not read: a model's folder has one from
+        each part that logged it, block-N.parquet. The loops, their matrices and the shadow pricing rounds are the
+        same in every part, and so are the skims that a model read."""
+        drop_choices(folder)
+        folder.mkdir(parents=True, exist_ok=True)
+        models: dict = {}
+        for rank, save in enumerate(saves):
+            for kind in TABLES:
+                for path in _files(save, kind, None):
+                    target = folder / path.relative_to(save).with_name(f"block-{rank}.parquet")
+                    target.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.move(path, target)
+            for model, info in json.loads((save / "models.json").read_text()).items():
+                models.setdefault(model, info)
+        (folder / "models.json").write_text(json.dumps(models, indent=1))
+        for name, where in (("loop", record), ("demand", folder), ("shadow_rounds", folder)):
+            if (saves[0] / f"{name}.parquet").exists():
+                where.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(saves[0] / f"{name}.parquet", where)
+        skims = pl.concat([pl.read_parquet(save / "skims.parquet") for save in saves])
+        skims.unique(subset=["run", "model"], keep="first", maintain_order=True).write_parquet(folder / "skims.parquet")
 
     @classmethod
     def load(cls, folder: str | Path, record: str | Path | None = None) -> "ChoiceLog":
@@ -528,6 +548,14 @@ class ChoiceLog:
 
 
 TABLES = ("choices", "reasons")
+
+
+def drop_choices(folder: Path) -> None:
+    """Take the choices and reasons out of a log's folder, and leave its small tables."""
+    for kind in TABLES:
+        if (folder / kind).exists():
+            shutil.rmtree(folder / kind)
+    (folder / "models.json").unlink(missing_ok=True)
 
 
 def _whole(labels) -> bool:

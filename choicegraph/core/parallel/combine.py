@@ -28,6 +28,7 @@ from ..packages.phases import BLOCKS, COMBINE
 from .merge import merge, read_skipped, read_steps, write_skipped
 from ..project import Project
 from ..world.links import partitioned_entities
+from ..world.log import drop_choices
 from ..choices.skip import skipped_share
 from ..world.store import World
 from ..tables.summaries import Summary, merged, partial, whole_region
@@ -203,6 +204,4 @@ def _finish(job: Job, before: list[Path], saves: list[Path], looped: Looped | No
         if not save_state:  # as a run on one process leaves it: the small tables only
             here = Layout(folder)
             shutil.rmtree(here.world, ignore_errors=True)
-            for kind in ("choices", "reasons"):
-                shutil.rmtree(here.log / kind, ignore_errors=True)
-            (here.log / "models.json").unlink(missing_ok=True)
+            drop_choices(here.log)
