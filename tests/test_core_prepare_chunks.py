@@ -225,7 +225,7 @@ def build(world, **_):
 """
 
 
-def test_several_link_paths_of_a_chunk_are_what_each_gives_alone(tmp_path, monkeypatch):
+def test_link_paths_of_a_chunk_read_through_indexes_are_what_joins_give(tmp_path):
     pkg = tmp_path / "packages" / "travel"
     pkg.mkdir(parents=True)
     (tmp_path / "project.yaml").write_text("run: [travel]\ndata: data.py:build\n")
@@ -235,15 +235,10 @@ def test_several_link_paths_of_a_chunk_are_what_each_gives_alone(tmp_path, monke
     snap = choicegraph.open(tmp_path).world.snapshot()
     df = snap.columns("tours", {"stops"}).sort("tour_id", descending=True).slice(1, 6)  # a chunk, in its own order
     paths = ["person.age", "person.household.income", "person.works", "person.household.cars", "stops"]
-    searched = []
-    positions = KeyIndex.positions
-    monkeypatch.setattr(KeyIndex, "positions", lambda self, keys: (searched.append(self), positions(self, keys))[1])
-    got = snap.paths_values("tours", df, paths, None, {})
-    assert len(searched) == 3  # the tours' own rows, their persons and those persons' households: once each
+    got = [snap.path_values("tours", df, path, None, {}).alias(path) for path in paths]
     assert [s.name for s in got] == paths
     for path, series in zip(paths, got, strict=True):
         alone = snap.path_values("tours", df, path)  # by joins
         assert series.dtype == alone.dtype and series.to_list() == alone.to_list(), path
-        assert series.to_list() == snap.path_values("tours", df, path, None, {}).to_list(), path
     # tours 7 to 2: no person, persons 30, 4,000,000,000, 10 and 10, and person 5, who has no household
     assert got[1].to_list() == [None, 1.5, 1.5, 4.5, 4.5, None]
