@@ -7,9 +7,12 @@ import pytest
 
 import choicegraph
 from choicegraph import cli
+from choicegraph.core.depends import ALL
+from choicegraph.core.graph import describe
 from choicegraph.core.project_decl import ProjectDecl
 from choicegraph.core.status import _Light, status
-from citydata import copy_city
+from choicegraph.core.trace import trace
+from citydata import CITY, copy_city
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
@@ -226,3 +229,16 @@ def test_trace_says_which_steps_write_and_read_a_column(tmp_path, capsys, monkey
         "travel.make_tours",
         "travel.tour_mode",
     ]
+
+
+def test_trace_tells_a_column_that_a_step_names_from_one_it_meets_in_the_whole_table():
+    """firm_location's spec names columns of buildings, and its then: function reads the whole table."""
+    g, decl = describe(CITY), ProjectDecl.load(CITY).declarations()
+    for t in g.touched:  # the whole table first: the order of a set is another in each process
+        t.reads = sorted(t.reads, key=lambda pair: pair[1] != ALL)
+
+    def whole(column: str) -> bool:
+        return next(u.whole for u in trace(g, f"buildings.{column}", decl).read if u.step == "landuse.firm_location")
+
+    columns = ("price", "use", "vacant_floorspace", "zone", "floorspace")
+    assert [c for c in columns if whole(c)] == ["floorspace"]

@@ -248,8 +248,8 @@ $ choicegraph trace tours.tour_mode examples/mtc_small
 
 Says where a column comes from and which steps use it: the steps that write it and the steps that
 read it, in run order, from what each step declares it reads and writes. No data is loaded. A step
-that adds rows to a table or reads all of it is marked "(the whole table)", and a step in a loop says
-so. A model writes its choices to the chooser table's column of its name. A column that no table declares and no step
+that adds rows to a table or reads all of it, and does not name the column too, is marked "(the whole
+table)", and a step in a loop says so. A model writes its choices to the chooser table's column of its name. A column that no table declares and no step
 names is refused with the nearest names. `--json` prints the lists.
 In the [interactive page](#the-interactive-page), `graph.html#trace=tours.tour_mode` opens on the
 column's table.

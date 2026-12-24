@@ -59,15 +59,11 @@ def trace(g: SystemGraph, target: str, decl: Declarations) -> Trace:
     named = {f"{table}.{c}" for table, c in chosen}
     for t in g.touched:
         n = g.nodes[t.step]
-        number = n.order or 0
         for pairs, into in ((t.writes, out.written), (t.reads, out.read)):
-            for w, c in pairs:
-                named.add(f"{w}.{c}")
-                if w == "log" and c in choices and c == name:
-                    w = where
-                if w == where and c in (name, ALL):
-                    into.append(Use(f"{t.package}.{n.label}", number, t.loop, c == ALL))
-                    break
+            named |= {f"{w}.{c}" for w, c in pairs}
+            by_name = (where, name) in pairs or (name in choices and ("log", name) in pairs)
+            if by_name or (where, ALL) in pairs:
+                into.append(Use(f"{t.package}.{n.label}", n.order or 0, t.loop, whole=not by_name))
     if where in decl.entities:
         out.derived = decl.entities[where].derived.get(name)
     columns = named | {f"{table}.{c}" for table in decl.entities for c in known(decl, {}, table)}
