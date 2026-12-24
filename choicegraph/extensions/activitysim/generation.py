@@ -217,7 +217,6 @@ def make_rows(result, per: np.ndarray, opts: dict) -> pl.DataFrame:
     types, cols = opts["types"], opts["columns"]
     n = per.sum(axis=1)
     cells = per.ravel()  # one count per (logged row, type), row by row
-    total = int(cells.sum())
     # the columns are made one at a time and kept in the smallest type that holds them (counts and 1.. numbers
     # are small), so no more than a few arrays of one value per new row are alive at once
     out: dict = {"_parent": np.repeat(result.keys, n), "weight": np.repeat(result.weight, n)}
@@ -226,28 +225,32 @@ def make_rows(result, per: np.ndarray, opts: dict) -> pl.DataFrame:
     out["_type"] = pl.Series(types, dtype=pl.String).gather(type_idx)
     shown = opts.get("type_values")
     out[cols["type"]] = pl.Series([shown[t] for t in types]).gather(type_idx) if shown else out["_type"]
-    type_num = _within(np.cumsum(cells) - cells, cells, total)
+    type_num, type_count = numbers(cells), np.repeat(cells.astype(np.int16), cells)
+    span = (KEY_ROWS - 1) // len(types)  # each type's share of a chooser's key numbers; 0 marks a row past it
+    out["_ordinal"] = np.where(type_num <= span, type_idx.astype(np.int32) * span + type_num, 0).astype(np.int32)
+    return _numbered(out, opts, n, type_num, type_count)
+
+
+def numbers(count: np.ndarray) -> np.ndarray:
+    """1.. within each run of `count` rows, as Int16 (a run is short)."""
+    start = (np.cumsum(count) - count).astype(np.int32)
+    return (np.arange(count.sum(), dtype=np.int32) - np.repeat(start, count) + 1).astype(np.int16)
+
+
+def _numbered(out: dict, opts: dict, n: np.ndarray, type_num: np.ndarray, type_count: np.ndarray) -> pl.DataFrame:
+    """The new rows with their numbers, in the columns that columns: names, and the values of set:.
+    n: the rows of each logged choice; type_num and type_count: each row's number within its type, of how many."""
+    cols = opts["columns"]
     if "num" in cols:
-        out[cols["num"]] = _within(np.cumsum(n) - n, n, total)
+        out[cols["num"]] = numbers(n)
     if "count" in cols:
         out[cols["count"]] = np.repeat(n.astype(np.int16), n)
     if "type_num" in cols:
         out[cols["type_num"]] = type_num
-    type_count = np.repeat(cells.astype(np.int16), cells)
     if "type_count" in cols:
         out[cols["type_count"]] = type_count
     out["_last"] = type_num == type_count
-    span = (KEY_ROWS - 1) // len(types)  # each type's share of a chooser's key numbers; 0 marks a row past it
-    out["_ordinal"] = np.where(type_num <= span, type_idx.astype(np.int32) * span + type_num, 0).astype(np.int32)
-    df = pl.DataFrame(out)
-    for c, v in (opts.get("set") or {}).items():
-        df = df.with_columns(pl.lit(v).alias(c))
-    return df
-
-
-def _within(start: np.ndarray, count: np.ndarray, total: int) -> np.ndarray:
-    """1.. within each run of `count` rows, the runs starting at `start` (row numbers), as Int16 (a run is short)."""
-    return (np.arange(total, dtype=np.int32) - np.repeat(start.astype(np.int32), count) + 1).astype(np.int16)
+    return pl.DataFrame(out).with_columns(pl.lit(v).alias(c) for c, v in (opts.get("set") or {}).items())
 
 
 def make_slot_rows(result, slots: dict[str, np.ndarray], opts: dict) -> pl.DataFrame:
@@ -255,41 +258,19 @@ def make_slot_rows(result, slots: dict[str, np.ndarray], opts: dict) -> pl.DataF
 
     slots: column name -> (logged rows x slots) values, None where the slot makes no row;
     the type column's None marks the empty slots."""
-    cols = opts["columns"]
-    typ = slots[cols["type"]]
+    typ = slots[opts["columns"]["type"]]
     filled = typ != None  # noqa: E711  (elementwise on the object array)
-    n = filled.sum(axis=1)
     i, j = np.nonzero(filled)  # row-major: logged row, then slot order
     types = typ[i, j].astype(str)
-    out: dict = {"_parent": result.keys[i], "weight": result.weight[i], cols["type"]: types, "_type": types}
-    for name, v in slots.items():
-        if name != cols["type"]:
-            out[name] = v[i, j]
-    num = np.arange(len(i)) - np.repeat(np.cumsum(n) - n, n) + 1
-    type_num, type_count = np.zeros(len(i), int), np.zeros(len(i), int)
+    out: dict = {"_parent": result.keys[i], "weight": result.weight[i], "_type": types}
+    out |= {name: types if v is typ else v[i, j] for name, v in slots.items()}
+    out["_ordinal"] = np.where(j + 1 < KEY_ROWS, j + 1, 0)  # the slot's place; 0 marks a slot past the key numbers
+    type_num, type_count = np.zeros(len(i), np.int16), np.zeros(len(i), np.int16)
     for t in np.unique(types):
         m = types == t
-        rows_m = i[m]
-        # 1.. within the type, per logged row, in slot order
-        first = np.r_[True, rows_m[1:] != rows_m[:-1]]
-        start = np.flatnonzero(first)
-        tn = np.arange(m.sum()) - np.repeat(start, np.diff(np.r_[start, m.sum()])) + 1
-        type_num[m] = tn
-        type_count[m] = np.repeat(np.diff(np.r_[start, m.sum()]), np.diff(np.r_[start, m.sum()]))
-    if "num" in cols:
-        out[cols["num"]] = num
-    if "count" in cols:
-        out[cols["count"]] = np.repeat(n, n)
-    if "type_num" in cols:
-        out[cols["type_num"]] = type_num
-    if "type_count" in cols:
-        out[cols["type_count"]] = type_count
-    out["_last"] = type_num == type_count
-    out["_ordinal"] = np.where(j + 1 < KEY_ROWS, j + 1, 0)  # the slot's place; 0 marks a slot past the key numbers
-    df = pl.DataFrame(out)
-    for c, v in (opts.get("set") or {}).items():
-        df = df.with_columns(pl.lit(v).alias(c))
-    return df
+        count = np.unique(i[m], return_counts=True)[1]  # of the type in each logged row that has it
+        type_num[m], type_count[m] = numbers(count), np.repeat(count, count)
+    return _numbered(out, opts, filled.sum(axis=1), type_num, type_count)
 
 
 def options(model, given, decl) -> dict:
@@ -395,7 +376,7 @@ def _slots(step, model, opts, labels, chosen) -> dict[str, np.ndarray]:
     """Each logged row's slot values, by column: (logged rows x slots), None where empty."""
     slots = opts["slots"]
     need = [c for slot in slots.values() for c in slot["columns"]]
-    t, _ = _alternatives(step, model, opts, labels, need)
+    t = _alternatives(step, model, opts, labels, need)
     typ = opts["columns"]["type"]
     filled = None
     out = {}
@@ -411,7 +392,7 @@ def _slots(step, model, opts, labels, chosen) -> dict[str, np.ndarray]:
     return out
 
 
-def _alternatives(step, model, opts, labels, need) -> tuple[pl.DataFrame, str]:
+def _alternatives(step, model, opts, labels, need) -> pl.DataFrame:
     """The alternatives' columns need, one row per label in order, from the counts table (or
     the spec's alternatives table): its alt column holds the labels, or else its key does."""
     table = opts["counts"]
@@ -427,12 +408,12 @@ def _alternatives(step, model, opts, labels, need) -> tuple[pl.DataFrame, str]:
     absent = sorted(set(labels) - set(t["alt"]))
     if absent:
         raise SpecError(f"{model.name}: {where} has no row for alternatives {absent}")
-    return pl.DataFrame({"alt": labels}).join(t, on="alt", how="left", maintain_order="left"), where
+    return pl.DataFrame({"alt": labels}).join(t, on="alt", how="left", maintain_order="left")
 
 
 def _counts(step, model, opts, labels) -> np.ndarray:
     """(alternatives x types) counts, in the order of labels."""
-    t, _ = _alternatives(step, model, opts, labels, opts["types"])
+    t = _alternatives(step, model, opts, labels, opts["types"])
     return t.select(opts["types"]).to_numpy().astype(np.int64)
 
 

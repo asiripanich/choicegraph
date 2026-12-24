@@ -27,6 +27,8 @@ import polars as pl
 
 from choicegraph.extend import SpecError
 
+from .generation import numbers
+
 CARS = "auto_ownership"  # the households column auto_ownership's as: makes
 
 
@@ -40,7 +42,7 @@ def initialize_vehicles(ctx) -> None:
     parent = np.repeat(hh["household_id"].to_numpy(), n)
     if not parent.size:
         return
-    num = np.concatenate([np.arange(1, k + 1) for k in n])
+    num = numbers(n)
     df = pl.DataFrame({"vehicle_id": parent * 10 + num, "vehicle_num": num})
     if "weight" in hh.columns:
         df = df.with_columns(pl.Series("weight", np.repeat(hh["weight"].to_numpy(), n)))
