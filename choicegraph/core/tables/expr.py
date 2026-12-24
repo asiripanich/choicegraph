@@ -21,7 +21,6 @@ store before the expression runs, so they never reach this module.
 from __future__ import annotations
 
 import ast
-import functools
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, NamedTuple, cast
 
@@ -32,6 +31,7 @@ from ..._near import near
 from ...expressions import apply_polars, function_names
 from ...narrow import wide_type
 from ...errors import SpecError
+from ...spec_files import until_forgotten
 from ...spec_tree import CONSTANT, child_nodes
 
 if TYPE_CHECKING:
@@ -42,7 +42,7 @@ _FUNCS = function_names() | {"skim"}  # skim reads a table, so it is not in the 
 AGGREGATES = {"count", "sum", "any", "mean"}
 
 
-@functools.lru_cache(maxsize=None)
+@until_forgotten
 def parse(source: str, where: str = "") -> ast.AST:
     """The checked tree of an expression. Trees are shared between callers: read them, never change them."""
     text = " ".join(str(source).split())
@@ -109,7 +109,7 @@ def _is_constant(node: ast.AST) -> bool:
     return isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == CONSTANT
 
 
-@functools.lru_cache(maxsize=None)
+@until_forgotten
 def _constants_read(tree: ast.AST) -> frozenset[str]:
     return frozenset(n.attr for n in _walk(tree) if isinstance(n, ast.Attribute) and _is_constant(n))
 
@@ -167,7 +167,7 @@ def _lookup_table(shown: str, table: dict):
 
 # What an expression reads is asked of the same (shared, never changed) trees many times: for every chunk of every
 # step, and by each aggregate for every formula of its table. The answers are kept per tree; callers get their own copy.
-@functools.lru_cache(maxsize=None)
+@until_forgotten
 def _aggregates(tree: ast.AST) -> tuple[ast.Call, ...]:
     return tuple(
         n for n in _walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in AGGREGATES
@@ -179,7 +179,7 @@ def aggregates(tree: ast.AST) -> list[ast.Call]:
     return list(_aggregates(tree))
 
 
-@functools.lru_cache(maxsize=None)
+@until_forgotten
 def _inside_aggregates(tree: ast.AST) -> frozenset[int]:
     """ids of nodes inside an aggregate's arguments (they read another table)."""
     return frozenset(id(c) for a in _aggregates(tree) for arg in a.args for c in _walk(arg))
@@ -193,14 +193,14 @@ class Reads(NamedTuple):
     paths: frozenset[str]
 
 
-@functools.lru_cache(maxsize=None)
+@until_forgotten
 def reads(source: str, where: str = "") -> Reads:
     """`names`, `aggregates` and `paths` of a formula, worked out once per text (the trees are shared)."""
     tree = parse(source, where)
     return Reads(frozenset(names(tree)), tuple(aggregates(tree)), frozenset(paths(tree)))
 
 
-@functools.lru_cache(maxsize=None)
+@until_forgotten
 def _names(tree: ast.AST) -> frozenset[str]:
     skip = _inside_aggregates(tree)
     called = {id(n.func) for n in _walk(tree) if isinstance(n, ast.Call)} | skip
@@ -215,7 +215,7 @@ def names(tree: ast.AST) -> set[str]:
     return set(_names(tree))
 
 
-@functools.lru_cache(maxsize=None)
+@until_forgotten
 def _paths(tree: ast.AST) -> frozenset[str]:
     out = set()
     inner = set(_inside_aggregates(tree))

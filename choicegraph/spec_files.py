@@ -1,13 +1,14 @@
 """The files that specs are in: finding, reading and keeping them.
 
 `load_spec` gives the model of a file, and parses it again only when a file it was read from has other content. The
-parsed specs and compiled models of a process (`kept`) can be handed to the processes it starts. `named_file` says where
-a file that a spec names is, and `files_of_spec` which files its choices come from.
+parsed specs and compiled models of a process (`kept`) can be handed to the processes it starts, and `forget` drops them.
+`named_file` says where a file that a spec names is, and `files_of_spec` which files its choices come from.
 """
 
 from __future__ import annotations
 
 import copy
+import functools
 import pickle
 import hashlib
 import re
@@ -19,7 +20,7 @@ from pathlib import Path
 from typing import Any, TypeVar
 
 from .errors import SpecError
-from .spec import ChoiceModel, parse_spec
+from .spec import _ALTERNATIVES, ChoiceModel, parse_spec
 
 T = TypeVar("T")
 
@@ -164,6 +165,26 @@ def _kept_spec(path: Path, filter: str | None, name: str | None, folders: tuple[
 
 
 _KEPT: dict[tuple, tuple] = {}  # key -> (the files it was built from with their digests, the value)
+_ANSWERS: list = []  # the caches `until_forgotten` made
+F = TypeVar("F", bound=Callable)
+
+
+def until_forgotten(function: F) -> F:
+    """`function` with every answer it gives kept, for what is worked out from the text of a project's files: its
+    answers go when `forget` is called."""
+    cached: Any = functools.lru_cache(maxsize=None)(function)
+    _ANSWERS.append(cached)
+    return cached
+
+
+def forget() -> None:
+    """Drop the parsed specs, compiled models and expressions this process keeps for the files it read. A run reads one
+    project and has no need of it; a process that opens hundreds, such as a test run, would hold them all to its end,
+    millions of objects for every full garbage collection to walk."""
+    _KEPT.clear()
+    _ALTERNATIVES.clear()
+    for cached in _ANSWERS:
+        cached.cache_clear()
 
 
 def file_digest(path: str | Path) -> str | None:
