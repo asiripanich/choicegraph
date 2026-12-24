@@ -17,8 +17,8 @@ from choicegraph.shadow import ShadowPrices
 from choicegraph.spec import parse_spec
 from choicegraph.spec_files import load_spec
 from choicegraph.errors import DataError
-from choicegraph.data import DataContext, PeriodGroups
-from choicegraph.evaluator import Evaluator, factorise
+from choicegraph.data import DataContext, PeriodGroups, factorise
+from choicegraph.evaluator import Evaluator
 from choicegraph.spec_tree import Ref
 from toy_data import MODE7, SPECS, build_context, build_fractional_context
 
@@ -296,6 +296,17 @@ def test_text_is_coded_in_the_order_numpy_sorts_it(values):
     found, at = factorise(column)
     assert found.tolist() == labels.tolist() and found.dtype.kind == "U"
     assert at.tolist() == codes.tolist() and at.dtype == np.int64
+
+
+def test_periods_are_grouped_alike_however_they_are_given():
+    labels = ["AM", "PM", "AM", "EA"]
+    for given in (labels, np.array(labels), np.array(labels, dtype=object)):
+        groups = PeriodGroups.of(given, (4,))
+        assert groups.labels.tolist() == ["AM", "EA", "PM"] and groups.codes.tolist() == [0, 2, 0, 1]
+    one = PeriodGroups.of("AM", (2, 3))
+    assert one.labels.tolist() == ["AM"] and one.codes.tolist() == [[0, 0, 0]] * 2
+    wide = PeriodGroups.of(np.array([["PM"], ["AM"]], dtype=object), (2, 3))
+    assert wide.codes.tolist() == [[1, 1, 1], [0, 0, 0]]
 
 
 def test_numbers_are_coded_in_the_order_of_the_numbers():

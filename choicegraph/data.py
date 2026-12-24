@@ -148,6 +148,20 @@ def gather_od(m: "np.ndarray | CodedMatrix", o: np.ndarray, d: np.ndarray, rows:
         gather(np.asarray(m), o, d, rows, out)
 
 
+def factorise(values: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """(the distinct values as text, in the order of the numbers or of the text; the position in them of each value)."""
+    if values.dtype.kind == "O":  # a text column: Polars finds the few distinct texts and sorts only those
+        text = pl.Series(values)
+        if text.dtype == pl.String and not text.null_count():
+            distinct = text.unique().sort()
+            coded = text.cast(pl.Enum(distinct)).to_physical().to_numpy()
+            return distinct.to_numpy().astype(str), coded.astype(np.int64)
+    if values.dtype.kind not in "iub":
+        values = values.astype(str)
+    labels, codes = np.unique(values, return_inverse=True)
+    return labels.astype(str), codes.ravel()
+
+
 class PeriodGroups:
     """Time periods factorised once (tuned): labels plus an integer code per row."""
 
@@ -160,8 +174,8 @@ class PeriodGroups:
         """The periods of an array of this shape: one label for all of it, an array of labels, or groups made before."""
         if isinstance(period, PeriodGroups):
             return period if period.codes.shape == shape else period.broadcast(shape)
-        period = np.asarray(period).astype(str)
-        labels, codes = np.unique(period, return_inverse=True)
+        period = np.asarray(period)
+        labels, codes = factorise(period.ravel())
         return cls(labels, np.broadcast_to(codes.reshape(period.shape), shape))
 
     def broadcast(self, shape):

@@ -37,7 +37,8 @@ import numpy as np
 
 from . import no_alternative
 from .errors import DataError
-from .evaluator import Evaluator, factorise
+from .data import factorise
+from .evaluator import Evaluator
 from .kernels.report import computed
 from .no_alternative import BlankUtilities, NoAlternative, blank_availability
 from .rng import PARALLEL_PICK_MIN, StepStream, alt_keys, sample_rows, tally

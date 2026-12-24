@@ -17,7 +17,7 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 import polars as pl
 
-from .data import DataContext, PeriodGroups, Skims
+from .data import DataContext, PeriodGroups, Skims, factorise
 from .errors import DataError, SpecError
 from .expressions import apply_numpy
 from .kernels.report import computed
@@ -66,20 +66,6 @@ def _leg_lookup(skims: Skims, name: str, o: np.ndarray, d: np.ndarray, period) -
         o_ok, d_ok = np.asarray(o)[ok].astype(np.int64), np.asarray(d)[ok].astype(np.int64)
         out[ok] = skims.lookup(name, o_ok, d_ok, PeriodGroups(per.labels, per.codes[ok]))
     return out
-
-
-def factorise(values: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """(the distinct values as text, in the order of the numbers or of the text; the position in them of each value)."""
-    if values.dtype.kind == "O":  # a text column: Polars finds the few distinct texts and sorts only those
-        text = pl.Series(values)
-        if text.dtype == pl.String and not text.null_count():
-            distinct = text.unique().sort()
-            coded = text.cast(pl.Enum(distinct)).to_physical().to_numpy()
-            return distinct.to_numpy().astype(str), coded.astype(np.int64)
-    if values.dtype.kind not in "iub":
-        values = values.astype(str)
-    labels, codes = np.unique(values, return_inverse=True)
-    return labels.astype(str), codes.ravel()
 
 
 def varies_for(sub: ChoiceModel, given: dict, id_column: str | None = None) -> str | None:
