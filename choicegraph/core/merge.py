@@ -21,12 +21,10 @@ import json
 import shutil
 from pathlib import Path
 
-import numpy as np
 import polars as pl
 
 from .decl import Declarations
-from . import runs
-from . import state as state_files
+from . import runs, state
 from .layout import Layout
 from .log import TABLES
 from .stack import stack_files
@@ -51,8 +49,7 @@ def merge(
     for view in (v for m in metas for v in m["views"]):
         views.setdefault((view["entity"], view["column"]), view)
     meta["views"] = list(views.values())
-    meta["state"] = _state(saves, out, [m["state"] for m in metas], partitioned)
-    meta["state"]["skim_versions"] = state_files.rebase(meta["state"]["skim_versions"], saves[0], out)
+    meta["state"] = state.merge(saves, [m["state"] for m in metas], out, partitioned)
     _shadow(Layout(saves[0], flat=True), where)
     return meta
 
@@ -113,50 +110,7 @@ def _log(saves: list[Layout], where: Layout) -> None:
         )
 
 
-# --------------------------------------------------------------------------- state
-_TIMETABLE_ARRAYS = ("owners", "alt_ids", "starts", "ends", "periods", "windows")
-
-
-def _state(saves: list[Path], out: Path, states: list[dict], partitioned: frozenset[str]) -> dict:
-    """Put the saves' state files together in out, and return what its run.json says of them. states: what the saves'
-    say. A step may return early in a block where it has nothing to do, so an attached table, a timetable or a chain is
-    put together from the saves that have it."""
-    state = out / "state"
-    for old in ("extra", "chains"):  # an earlier save of this folder; state/world and state/log are the new run's
-        shutil.rmtree(state / old, ignore_errors=True)
-    (state / "timetables.npz").unlink(missing_ok=True)
-    extra: dict[str, list[Path]] = {}
-    chains: dict[tuple, list[Path]] = {}
-    timetables: dict[tuple, list[list[np.ndarray]]] = {}
-    n = len(_TIMETABLE_ARRAYS)
-    for folder, saved in zip((p / "state" for p in saves), states):
-        for entity in saved["extra"]:
-            extra.setdefault(entity, []).append(folder / "extra" / f"{entity}.parquet")
-        for c, key in enumerate(saved["chains"]):
-            chains.setdefault(tuple(key), []).append(folder / "chains" / f"{c}.parquet")
-        if saved["timetables"]:
-            with np.load(folder / "timetables.npz") as z:
-                for t, key in enumerate(saved["timetables"]):
-                    timetables.setdefault(tuple(key), []).append([z[f"arr_{t * n + k}"] for k in range(n)])
-    for entity, files in extra.items():
-        stack_files(files if entity in partitioned else files[:1], state / "extra" / f"{entity}.parquet", fill=True)
-    arrays: list[np.ndarray] = []
-    for key, found in timetables.items():
-        owners, *alternatives, windows = found[0]
-        if key[0] in partitioned:
-            owners, windows = (np.concatenate([own[k] for own in found]) for k in (0, -1))
-        arrays += [owners, *alternatives, windows]
-    if arrays:
-        state.mkdir(parents=True, exist_ok=True)
-        np.savez(state / "timetables.npz", *arrays)
-    for c, (key, files) in enumerate(chains.items()):
-        (state / "chains").mkdir(parents=True, exist_ok=True)
-        frames = [pl.read_parquet(f) for f in (files if key[0] in partitioned else files[:1])]
-        whole = pl.concat(frames, how="vertical_relaxed").sort("key")  # a Chain's keys are sorted
-        whole.write_parquet(state / "chains" / f"{c}.parquet")
-    return {**states[0], "extra": list(extra), "timetables": list(timetables), "chains": list(chains)}
-
-
+# --------------------------------------------------------------------------- small files
 def _shadow(first: Layout, where: Layout) -> None:
     if first.shadow.exists():
         if where.shadow.exists():

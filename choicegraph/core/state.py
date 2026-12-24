@@ -16,12 +16,15 @@ that is small and not tables in run.json under "state":
 
 Not saved: the loop's averaged matrices (a checkpoint inside a loop cannot be carried on from) and
 random streams (a draw depends only on the seed, the step and the chooser).
+
+This module alone knows these files: a run in blocks puts its blocks' states together with `merge`.
 """
 
 from __future__ import annotations
 
 import warnings
 from collections.abc import Callable, Iterable
+from dataclasses import replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -34,6 +37,7 @@ from ..timetable import Timetable
 from . import resume, runs
 from .decl import Declarations
 from .rounds import Chain
+from .stack import stack_files
 
 if TYPE_CHECKING:
     from .project import Project
@@ -164,7 +168,7 @@ class Held:
         # six arrays per timetable, in the order of _TIMETABLE_ARRAYS
         arrays = [np.asarray(getattr(tt, name)) for tt in self.timetables.values() for name in _TIMETABLE_ARRAYS]
         if arrays:
-            state.mkdir(exist_ok=True)
+            state.mkdir(parents=True, exist_ok=True)
             np.savez(state / "timetables.npz", *arrays)
         elif (state / "timetables.npz").exists():
             (state / "timetables.npz").unlink()
@@ -220,6 +224,48 @@ def write(project: Project, folder: Path) -> dict:
         "skims": project.world.skim_catalog.digest(),
         "skim_versions": _versions_in(project, folder),
     }
+
+
+def merge(saves: list[Path], states: list[dict], out: Path, partitioned: frozenset[str]) -> dict:
+    """Put the state files of a run in blocks together under out/state, and return what run.json says of them. saves,
+    states: the folder of each block's save and what its run.json says; partitioned: the tables whose rows the blocks
+    share out (every block holds the others whole). A step may return early in a block where it has nothing to do, so a
+    table of columns, a timetable or a chain is put together from the blocks that have it."""
+    whole = Held(Declarations())
+    extra: dict[str, list[Path]] = {}
+    timetables: dict[tuple[str, str], list[Timetable]] = {}
+    chains: dict[tuple[str, str | None, str], list[Chain]] = {}
+    for folder, saved in zip(saves, states):
+        for entity in saved["extra"]:
+            extra.setdefault(entity, []).append(folder / "state" / "extra" / f"{entity}.parquet")
+        block = Held(Declarations())
+        block.read(folder / "state", saved, {}, only={})  # the tables of columns are stacked as files, not held
+        for key, tt in block.timetables.items():
+            timetables.setdefault(key, []).append(tt)
+        for chained, last in block.chains.items():
+            chains.setdefault(chained, []).append(last)
+
+    def rows(table: str, found: list) -> list:
+        return found if table in partitioned else found[:1]
+
+    for key, windows in timetables.items():
+        windows = rows(key[0], windows)
+        whole.timetables[key] = replace(
+            windows[0],
+            owners=np.concatenate([tt.owners for tt in windows]),
+            windows=np.concatenate([tt.windows for tt in windows]),
+        )
+    for chained, lasts in chains.items():
+        lasts = rows(chained[0], lasts)
+        whole.chains[chained] = Chain()
+        whole.chains[chained].update(
+            np.concatenate([c.keys for c in lasts]), np.concatenate([c.positions for c in lasts])
+        )
+    named = whole.write(out / "state")
+    for entity, files in extra.items():
+        stack_files(rows(entity, files), out / "state" / "extra" / f"{entity}.parquet", fill=True)
+    versions = rebase(states[0]["skim_versions"], saves[0], out)  # every block has the same
+    return {**states[0], **named, "extra": list(extra), "skim_versions": versions}
 
 
 def _versions_in(project: Project, folder: Path) -> list[dict]:
