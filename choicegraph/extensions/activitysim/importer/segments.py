@@ -28,9 +28,9 @@ from choicegraph._yaml import load_yaml
 TERM = re.compile(r"^p\.(\w+)(\[alt\])?(?: \* (.+))?$", re.S)
 
 
-def _lit(x: str) -> str:
-    """A segment value as a literal: whole numbers stay numbers, text is quoted."""
-    return x if re.fullmatch(r"-?\d+", x) else repr(x)
+def _value(segment: str) -> int | str:
+    """A segment as its column holds it: a whole number is a number."""
+    return int(segment) if re.fullmatch(r"-?\d+", segment) else segment
 
 
 def terms(utilities: list) -> list[tuple[str, bool, str | None]]:
@@ -111,7 +111,7 @@ def merge(specs: dict[str, dict], tables: dict[str, pl.DataFrame], by: str) -> t
 
 def segment_key(by: str, segments: list[str]) -> dict:
     """The keys: entry for the column the segments are read from."""
-    return {by.split(".")[-1]: {"from": by, "values": segments}}
+    return {by.split(".")[-1]: {"from": by, "values": [_value(x) for x in segments]}}
 
 
 def combine(specs: dict[str, dict], tables: dict[str, pl.DataFrame], by: str) -> tuple[dict, pl.DataFrame]:
@@ -132,11 +132,11 @@ def combine(specs: dict[str, dict], tables: dict[str, pl.DataFrame], by: str) ->
             continue
         if len(by_expr) == 2 and None in by_expr:  # the segments name every value of BY
             expr = next(e for e in by_expr if e is not None)
-            availability[alt] = " or ".join(f"{by} == {_lit(x)}" for x in by_expr[None]) + f" or ({expr})"
+            availability[alt] = " or ".join(f"{by} == {_value(x)!r}" for x in by_expr[None]) + f" or ({expr})"
             continue
         parts: list[str] = []
         for cond, ss in by_expr.items():
-            who = " or ".join(f"{by} == {_lit(x)}" for x in ss)
+            who = " or ".join(f"{by} == {_value(x)!r}" for x in ss)
             parts.append(f"({who})" if cond is None else f"(({who}) and ({cond}))")
         availability[alt] = " or ".join(parts)
     spec = {k: v for k, v in first.items() if k not in ("utilities", "availability")}

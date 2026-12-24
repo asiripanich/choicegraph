@@ -67,6 +67,20 @@ def test_segments_share_a_term_and_get_a_row_each(tmp_path, segments):
     assert compile_model(merged, table)
 
 
+def test_a_segment_that_is_a_whole_number_is_a_number():
+    key = asim_segments.segment_key("chooser.ptype", ["1", "2", "other"])
+    assert key == {"ptype": {"from": "chooser.ptype", "values": [1, 2, "other"]}}
+
+
+def test_alternatives_are_renamed_everywhere(tmp_path):
+    got = _import(tmp_path, nests=_nests(0.7))
+    got.rename_alternatives({"walk": "foot", "bus": 2})
+    assert got.yaml["alternatives"] == ["car", 2, "foot"]
+    assert got.yaml["availability"] == {"foot": "not (chooser.age > 90)"}
+    assert got.yaml["nests"] == {"motor": ["car", "2"]}
+    assert got.coefficients.columns == ["name", "index", "value", "car", "2", "foot"]
+
+
 def test_a_coefficient_template_becomes_a_key(tmp_path):
     template = {"coef_ivt": {"work": "coef_ivt", "school": -0.3}}
     got = _import(tmp_path, template=template, segment="chooser.purpose")

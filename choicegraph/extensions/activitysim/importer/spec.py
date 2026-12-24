@@ -30,6 +30,7 @@ import ast
 import copy
 import math
 import re
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
@@ -96,6 +97,15 @@ class Imported:
     header: str = ""  # a comment above the spec: the file it comes from
     labels: list = field(default_factory=list)  # the label of the row each utility term comes from
     conditions: list = field(default_factory=list)  # what makes each of `unavailable` unavailable, as an expression
+
+    def rename_alternatives(self, new: Mapping[str, str | int]) -> None:
+        """Every place that names an alternative says its new name: {old: new}."""
+        self.yaml["alternatives"] = [new.get(a, a) for a in self.yaml["alternatives"]]
+        if "availability" in self.yaml:
+            self.yaml["availability"] = {new.get(a, a): v for a, v in self.yaml["availability"].items()}
+        if "nests" in self.yaml:  # NL: the members of a nest are alternatives too
+            self.yaml["nests"] = {k: [str(new.get(a, a)) for a in v] for k, v in self.yaml["nests"].items()}
+        self.coefficients = self.coefficients.rename({a: str(b) for a, b in new.items()}, strict=False)
 
     def text(self) -> str:
         """The spec as its YAML file has it."""

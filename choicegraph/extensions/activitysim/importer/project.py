@@ -391,17 +391,10 @@ def import_model(
                 [column] if column else None,
             )
             if column:  # every segment's column is the one alternative, alt
-                one.yaml["alternatives"] = ["alt"]
-                if "availability" in one.yaml:
-                    one.yaml["availability"] = {"alt": next(iter(one.yaml["availability"].values()))}
-                one.coefficients = one.coefficients.rename(
-                    {column: "alt"} if column in one.coefficients.columns else {}
-                )
+                one.rename_alternatives({column: "alt"})
             specs[value], frames[value] = one.yaml, one.coefficients
             parts.append(one)
         merged, table = segments.combine(specs, frames, f"chooser.{seg_col}")
-        values = [int(v) if re.fullmatch(r"-?\d+", v) else v for v in specs]
-        merged["keys"] = {seg_col: {"from": f"chooser.{seg_col}", "values": values}}
         skipped_rows: list = []
         for o in parts:  # the rows a segment could not convert, each once
             skipped_rows += [s for s in o.skipped if s not in skipped_rows]
@@ -700,15 +693,7 @@ def _finish(got: imp.Imported, entry: dict, tables: Tables, wiring: dict, over: 
     if strip:
         alts = got.yaml["alternatives"]
         if all(re.fullmatch(rf"{strip}\d+(?:plus)?", a) for a in alts):  # car3plus is 3
-            rename = {a: int(re.findall(r"\d+", a)[0]) for a in alts}
-            got.yaml["alternatives"] = list(rename.values())
-            got.coefficients = got.coefficients.rename(
-                {a: str(i) for a, i in rename.items() if a in got.coefficients.columns}
-            )
-            if "availability" in got.yaml:
-                got.yaml["availability"] = {rename.get(k, k): v for k, v in got.yaml["availability"].items()}
-            if "nests" in got.yaml:  # NL: the members of a nest are alternatives too
-                got.yaml["nests"] = {k: [str(rename.get(m, m)) for m in v] for k, v in got.yaml["nests"].items()}
+            got.rename_alternatives({a: int(re.findall(r"\d+", a)[0]) for a in alts})
 
 
 def _wire(
@@ -716,12 +701,8 @@ def _wire(
 ) -> None:
     """What wiring.yaml says about this model: renamed alternatives, the spec keys no config file holds
     (filter, files, sequence ...), and the files those keys name, copied beside the spec."""
-    rename = over.get("alternatives_rename") or {}
-    if rename:
-        got.yaml["alternatives"] = [rename.get(a, a) for a in got.yaml["alternatives"]]
-        got.coefficients = got.coefficients.rename({a: b for a, b in rename.items() if a in got.coefficients.columns})
-        if "availability" in got.yaml:
-            got.yaml["availability"] = {rename.get(k, k): v for k, v in got.yaml["availability"].items()}
+    if rename := over.get("alternatives_rename"):
+        got.rename_alternatives(rename)
     for name in over.get("copy") or []:  # files a step reads that no spec names
         src = cfgs.path(name)
         if src is None:
