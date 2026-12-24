@@ -33,6 +33,7 @@ what later steps in the loop read.
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import NamedTuple
@@ -40,8 +41,11 @@ from typing import NamedTuple
 import numpy as np
 import polars as pl
 
-from ..errors import DataError
+from .._near import near
+from .._yaml import read_yaml
+from ..errors import DataError, SpecError
 
+OD_MATRICES = "od_matrices"  # the step's key, and what its matrices go by: od_matrices.NAME
 DEMAND_SCHEMA = {
     "run": pl.String,
     "name": pl.String,
@@ -51,6 +55,124 @@ DEMAND_SCHEMA = {
     "destination": pl.Int64,
     "trips": pl.Float64,
 }
+_KEYS = {
+    "name",
+    "from",
+    "mode",
+    "mode_column",
+    "origin",
+    "destination",
+    "period",
+    "weight",
+    "expand",
+    "classes",
+    "description",
+}
+_CLASS_KEYS = ("modes", "occupancy", "where", "from")
+
+
+def _class_keys(where: str, name: str, c: dict, shared: bool) -> None:
+    """Refuse a key that od_matrices doesn't know. shared: the classes are in a file that an assignment step reads
+    too, with keys of its own (its step refuses the ones it doesn't know), so only a misspelt key is refused here."""
+    for k in c:
+        if k in _CLASS_KEYS:
+            continue
+        meant = near(k, _CLASS_KEYS)
+        if meant or not shared:
+            raise SpecError(
+                f"{where}: od_matrices class {name} has an unknown key {k!r}{meant or f'; it takes {sorted(_CLASS_KEYS)}'}"
+            )
+
+
+def settings(s: dict, where: str, find: Callable[[str], Path | None]) -> tuple[str, dict]:
+    """An od_matrices step as written, checked: the matrices' name, and the settings that `sum_trips` and the step
+    read. find: a file by the name the step gives it."""
+    extra = set(s) - {OD_MATRICES, "description"}
+    if extra:
+        raise SpecError(f"{where}: an od_matrices step holds its settings inside od_matrices:, not {sorted(extra)}")
+    body = s[OD_MATRICES]
+    if not isinstance(body, dict):
+        raise SpecError(f"{where}: od_matrices: must be a mapping (from, origin, destination, classes)")
+    unknown = set(body) - _KEYS
+    if unknown:
+        raise SpecError(f"{where}: od_matrices has unknown keys {sorted(unknown)}; it takes {sorted(_KEYS)}")
+    for k in ("from", "origin", "destination", "classes"):
+        if k not in body:
+            raise SpecError(f"{where}: od_matrices needs {k}:")
+    for k in ("from", "origin", "destination", "mode", "mode_column", "weight"):
+        if k in body and not isinstance(body[k], str):
+            raise SpecError(f"{where}: od_matrices {k}: names one table, column or model")
+    if "mode" in body and "mode_column" in body:
+        raise SpecError(f"{where}: od_matrices takes mode: (a model) or mode_column: (a column), not both")
+    expand = body.get("expand", True)
+    if not isinstance(expand, bool):
+        raise SpecError(f"{where}: od_matrices expand: is true or false, not {expand!r}")
+    name = str(body.get("name", "demand"))
+    if not name.isidentifier():
+        raise SpecError(f"{where}: od_matrices name {name!r} must be a plain name such as demand")
+    period = body.get("period")
+    origin, destination = body["origin"], body["destination"]
+    if period is None or isinstance(period, str):  # one leg
+        legs = [(origin, destination, period)]
+    elif isinstance(period, dict) and set(period) == {"outbound", "return"}:
+        legs = [(origin, destination, str(period["outbound"])), (destination, origin, str(period["return"]))]
+    else:
+        raise SpecError(
+            f"{where}: od_matrices period: is a column, or {{outbound: column, return: column}} for a "
+            f"tour's two legs (the return leg runs destination to origin)"
+        )
+    classes = body["classes"]
+    shared = isinstance(classes, str)
+    if isinstance(classes, str):  # supply.yaml#classes
+        file, _, key = classes.partition("#")
+        path = find(file)
+        if path is None or not key:
+            raise SpecError(f"{where}: od_matrices classes: {classes!r} should name file.yaml#key in the package")
+        classes = (read_yaml(path) or {}).get(key)
+        if classes is None:
+            raise SpecError(f"{where}: od_matrices classes: {file} has no {key}:")
+    if not isinstance(classes, dict) or not classes:
+        raise SpecError(f"{where}: od_matrices classes: maps each class to its modes, {{car: {{modes: [DRIVE]}}}}")
+    table = body["from"]
+    mine = {}
+    for cls, c in classes.items():
+        if not isinstance(c, dict):
+            raise SpecError(f"{where}: od_matrices class {cls}: must be a mapping (modes, occupancy)")
+        _class_keys(where, cls, c, shared)
+        if c.get("from", table) != table:  # summed by the od_matrices step that reads its own table
+            continue
+        modes = c.get("modes")
+        modes = [] if modes is None else [modes] if isinstance(modes, str) else [str(m) for m in modes]
+        if modes and "mode" not in body and "mode_column" not in body:
+            raise SpecError(
+                f"{where}: od_matrices class {cls} lists modes; name the mode model with mode:, or the column with mode_column:"
+            )
+        occupancy = c.get("occupancy") or {}
+        if not isinstance(occupancy, dict) or not all(
+            str(m) in modes and isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0
+            for m, v in occupancy.items()
+        ):
+            raise SpecError(
+                f"{where}: od_matrices class {cls}: occupancy: maps some of its modes to people per vehicle above 0"
+            )
+        only = c.get("where")
+        if only is not None and not isinstance(only, str):
+            raise SpecError(f"{where}: od_matrices class {cls}: where: names a true or false column of {table}")
+        mine[str(cls)] = {"modes": modes, "occupancy": {str(m): float(v) for m, v in occupancy.items()}}
+        if only is not None:
+            mine[str(cls)]["where"] = only
+    if not mine:
+        raise SpecError(f"{where}: od_matrices: no class is summed from {table}")
+    return name, {
+        "from": table,
+        "mode": body.get("mode"),
+        "mode_column": body.get("mode_column"),
+        "weight": body.get("weight"),
+        "expand": expand,
+        "legs": legs,
+        "classes": mine,
+        "description": body.get("description", s.get("description", "")),
+    }
 
 
 class Cells(NamedTuple):

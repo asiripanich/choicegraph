@@ -34,7 +34,8 @@ from dataclasses import dataclass, field
 import polars as pl
 
 from ..errors import SpecError
-from .decl import OD_MATRICES, Declarations
+from .decl import Declarations
+from .matrices import OD_MATRICES
 
 LOG = "log"
 SKIMS = "skims"  # writes: skims.CAR_TIME

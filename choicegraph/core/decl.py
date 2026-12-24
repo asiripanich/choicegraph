@@ -47,12 +47,11 @@ import ast
 import hashlib
 import json
 from collections.abc import Iterator
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from pathlib import Path
 from types import ModuleType
 from typing import TYPE_CHECKING, ClassVar
 
-from .._near import near
 from .._yaml import SOLVE_KEYS, STEP_KEYS, model_file, read_yaml
 from ..errors import SpecError
 from ..spec import file_names
@@ -60,8 +59,9 @@ from ..yaml_lines import at_file, key_lines, shown
 from . import expr as cexpr
 from .columns import CheckDecl, ColumnDecl, merge, parse_attrs, parse_checks
 from .entity_files import merge_files
-from . import step_changes
+from . import matrices, step_changes
 from .extensions import extension_model, find_step, installed, offers
+from .matrices import OD_MATRICES
 from .own_code import load_file
 from .phases import InBlocks
 from .runplan import STAGE_ID, check_labels
@@ -217,9 +217,6 @@ class StepDecl:
         """The package's Python file that holds `module.function`."""
         name = (function or "").rpartition(".")[0]
         return project.declarations.packages[self.package].find(f"{name}.py") if name else None
-
-
-OD_MATRICES = "od_matrices"
 
 
 @dataclass
@@ -521,7 +518,7 @@ def _by_name(pkg: PackageDecl, label: str, where: str, stage: str = "", *, added
 def _read_step(pkg: PackageDecl, s: object, where: str, folder: str = "", solve: object = _AS_WRITTEN) -> StepDecl:
     """A step as written (a mapping) checked and read. folder: where its file names start from in the package.
     solve: what project.yaml's steps: changes in how the spec's shadow prices are found (None: no shadow prices)."""
-    from .steps import ModelStep, PythonStep, ShippedStep  # here to avoid an import cycle
+    from .steps import MatricesStep, ModelStep, PythonStep, ShippedStep  # here to avoid an import cycle
 
     def beside(rel: str) -> Path | None:
         return pkg.find(f"{folder}{rel}")
@@ -544,7 +541,8 @@ def _read_step(pkg: PackageDecl, s: object, where: str, folder: str = "", solve:
     if solve is not _AS_WRITTEN:
         raise SpecError(f"{where}: shadow_pricing: is for a model step")
     if OD_MATRICES in s:
-        return replace(_od_step(pkg.name, s, where, beside), folder=folder)
+        name, settings = matrices.settings(s, where, beside)
+        return MatricesStep(pkg.name, name, settings, folder=folder)
     made = ShippedStep if "use" in s else PythonStep
     return made(pkg.name, s["python"], _settings(s, "python", where), folder=folder, folders=tuple(pkg.roots))
 
@@ -809,129 +807,6 @@ def _check_read(pkg: PackageDecl, steps: list[StepDecl]) -> None:
                     f"{pkg.name}: {st.label}: nothing reads {', '.join(f'{k}:' for k in unread)} in {shown(path)}, since "
                     f"package.yaml writes the step out; list the step by its name alone, {path.stem}, or move them there"
                 )
-
-
-OD_KEYS = {
-    "name",
-    "from",
-    "mode",
-    "mode_column",
-    "origin",
-    "destination",
-    "period",
-    "weight",
-    "expand",
-    "classes",
-    "description",
-}
-
-
-CLASS_KEYS = ("modes", "occupancy", "where", "from")
-
-
-def _class_keys(where: str, name: str, c: dict, shared: bool) -> None:
-    """Refuse a key that od_matrices doesn't know. shared: the classes are in a file that an assignment step reads
-    too, with keys of its own (its step refuses the ones it doesn't know), so only a misspelt key is refused here."""
-    for k in c:
-        if k in CLASS_KEYS:
-            continue
-        meant = near(k, CLASS_KEYS)
-        if meant or not shared:
-            raise SpecError(
-                f"{where}: od_matrices class {name} has an unknown key {k!r}{meant or f'; it takes {sorted(CLASS_KEYS)}'}"
-            )
-
-
-def _od_step(package: str, s: dict, where: str, find) -> StepDecl:
-    """od_matrices: sums the rows of a table into origin-destination matrices by class and period."""
-    from .steps import MatricesStep  # here to avoid an import cycle
-
-    extra = set(s) - {OD_MATRICES, "description"}
-    if extra:
-        raise SpecError(f"{where}: an od_matrices step holds its settings inside od_matrices:, not {sorted(extra)}")
-    body = s[OD_MATRICES]
-    if not isinstance(body, dict):
-        raise SpecError(f"{where}: od_matrices: must be a mapping (from, origin, destination, classes)")
-    unknown = set(body) - OD_KEYS
-    if unknown:
-        raise SpecError(f"{where}: od_matrices has unknown keys {sorted(unknown)}; it takes {sorted(OD_KEYS)}")
-    for k in ("from", "origin", "destination", "classes"):
-        if k not in body:
-            raise SpecError(f"{where}: od_matrices needs {k}:")
-    for k in ("from", "origin", "destination", "mode", "mode_column", "weight"):
-        if k in body and not isinstance(body[k], str):
-            raise SpecError(f"{where}: od_matrices {k}: names one table, column or model")
-    if "mode" in body and "mode_column" in body:
-        raise SpecError(f"{where}: od_matrices takes mode: (a model) or mode_column: (a column), not both")
-    expand = body.get("expand", True)
-    if not isinstance(expand, bool):
-        raise SpecError(f"{where}: od_matrices expand: is true or false, not {expand!r}")
-    name = str(body.get("name", "demand"))
-    if not name.isidentifier():
-        raise SpecError(f"{where}: od_matrices name {name!r} must be a plain name such as demand")
-    period = body.get("period")
-    origin, destination = body["origin"], body["destination"]
-    if period is None or isinstance(period, str):  # one leg
-        legs = [(origin, destination, period)]
-    elif isinstance(period, dict) and set(period) == {"outbound", "return"}:
-        legs = [(origin, destination, str(period["outbound"])), (destination, origin, str(period["return"]))]
-    else:
-        raise SpecError(
-            f"{where}: od_matrices period: is a column, or {{outbound: column, return: column}} for a "
-            f"tour's two legs (the return leg runs destination to origin)"
-        )
-    classes = body["classes"]
-    shared = isinstance(classes, str)
-    if isinstance(classes, str):  # supply.yaml#classes
-        file, _, key = classes.partition("#")
-        path = find(file)
-        if path is None or not key:
-            raise SpecError(f"{where}: od_matrices classes: {classes!r} should name file.yaml#key in the package")
-        classes = (read_yaml(path) or {}).get(key)
-        if classes is None:
-            raise SpecError(f"{where}: od_matrices classes: {file} has no {key}:")
-    if not isinstance(classes, dict) or not classes:
-        raise SpecError(f"{where}: od_matrices classes: maps each class to its modes, {{car: {{modes: [DRIVE]}}}}")
-    table = body["from"]
-    mine = {}
-    for cls, c in classes.items():
-        if not isinstance(c, dict):
-            raise SpecError(f"{where}: od_matrices class {cls}: must be a mapping (modes, occupancy)")
-        _class_keys(where, cls, c, shared)
-        if c.get("from", table) != table:  # summed by the od_matrices step that reads its own table
-            continue
-        modes = [str(m) for m in _as_list(c.get("modes"))]
-        if modes and "mode" not in body and "mode_column" not in body:
-            raise SpecError(
-                f"{where}: od_matrices class {cls} lists modes; name the mode model with mode:, or the column with mode_column:"
-            )
-        occupancy = c.get("occupancy") or {}
-        if not isinstance(occupancy, dict) or not all(
-            str(m) in modes and isinstance(v, (int, float)) and not isinstance(v, bool) and v > 0
-            for m, v in occupancy.items()
-        ):
-            raise SpecError(
-                f"{where}: od_matrices class {cls}: occupancy: maps some of its modes to people per vehicle above 0"
-            )
-        only = c.get("where")
-        if only is not None and not isinstance(only, str):
-            raise SpecError(f"{where}: od_matrices class {cls}: where: names a true or false column of {table}")
-        mine[str(cls)] = {"modes": modes, "occupancy": {str(m): float(v) for m, v in occupancy.items()}}
-        if only is not None:
-            mine[str(cls)]["where"] = only
-    if not mine:
-        raise SpecError(f"{where}: od_matrices: no class is summed from {table}")
-    options = {
-        "from": table,
-        "mode": body.get("mode"),
-        "mode_column": body.get("mode_column"),
-        "weight": body.get("weight"),
-        "expand": expand,
-        "legs": legs,
-        "classes": mine,
-        "description": body.get("description", s.get("description", "")),
-    }
-    return MatricesStep(package, name, options)
 
 
 def _extension_step(s: dict, where: str, find, ext_step) -> dict:

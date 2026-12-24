@@ -29,7 +29,7 @@ from multiprocessing.connection import Connection, wait
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
-from .decl import OD_MATRICES
+from .matrices import OD_MATRICES
 from .summaries import whole_region
 from .phases import BLOCKS, COMBINE, ONCE, SHARED
 from .progress import PeakWatch

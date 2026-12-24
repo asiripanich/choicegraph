@@ -15,8 +15,8 @@ target, its settings, and the file and line that hold them) and lists the questi
     joins, sum_blocks, join_blocks
     run                                   do it
 
-A new type of step is a class here and its keys in core.decl. Code elsewhere may pick out the model steps
-(`PackageDecl.models`), but asks a step its questions and never what type it is.
+A new type of step is a class here and its keys in core.decl (those of od_matrices: in core.matrices). Code elsewhere
+may pick out the model steps (`PackageDecl.models`), but asks a step its questions and never what type it is.
 """
 
 from __future__ import annotations
@@ -52,10 +52,10 @@ from .choice import (
     specs_of,
 )
 from .contract import Contract, parse
-from .decl import OD_MATRICES, WEIGHT, Declarations, StepDecl
+from .decl import WEIGHT, Declarations, StepDecl
 from .extensions import ExtensionStep, find_kind, find_step
 from .log import choice_column
-from .matrices import OdMatrices, sum_trips
+from .matrices import OD_MATRICES, OdMatrices, sum_trips
 from .phases import COMBINE, ONCE, InBlocks
 from .reasons import logging_reasons
 from .skip import skipping

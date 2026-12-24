@@ -21,8 +21,9 @@ from ..yaml_lines import shown
 from . import expr as cexpr
 from .choice import constants_of
 from .contract import LOG, Contract
-from .decl import OD_MATRICES, Declarations, PackageDecl, StepDecl
+from .decl import Declarations, PackageDecl, StepDecl
 from .depends import ALL, Touched, label, read_by
+from .matrices import OD_MATRICES
 from .store import relations_of
 
 if TYPE_CHECKING:

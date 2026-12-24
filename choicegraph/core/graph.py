@@ -36,12 +36,13 @@ from ..yaml_lines import shown
 from . import expr as cexpr
 from .constants import Constants
 from .catalog import store_folders
-from .decl import OD_MATRICES, Declarations, PackageDecl
+from .decl import Declarations, PackageDecl
 from .step_checks import StepChecks, known, read_at, read_code, step_id, table_id, these
 from .runplan import DEFAULT_FLOW, RunPlan, make_run_plan
 from .depends import ALL, Dependency, Need, Touched, dependencies, label, needed_from_inputs
 from .extensions import package_roots
 from .inputs import InputDecl, input_problems, need_notes, need_problems
+from .matrices import OD_MATRICES
 from .model_files import model_files
 from .problems import Problem
 from .unread import missing_files, packages_never_run, unread_rows
