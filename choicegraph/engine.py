@@ -34,6 +34,7 @@ import polars as pl
 
 from .data import PeriodGroups, DataContext, DataError, Skims
 from .no_alternative import (
+    SHOWN,
     BlankUtilities,
     NoAlternative,
     blank_availability,
@@ -85,7 +86,7 @@ LOGSUM_ROWS = 2**15  # rows a logsum sub-model computes utilities for at once: b
 # (logsum_plan, logsum_numba). Fewer are quicker in NumPy than loading the kernel.
 KERNEL_MIN_PAIRS = 4096
 BLANK_STOPS = True  # a blank (NaN) utility stops the bind; tests that compare engines on NaN turn it off
-BLANK_PAIRS_SHOWN = 200  # pairs of a logsum kernel with blank utilities that NumPy computes again, to name the term
+STOP_ROWS = 1000  # choosers, or pairs, a kernel can't choose for that NumPy computes again, to name the term or clause
 # chooser and alternative cells from which a model over an alternatives table gets its utilities
 # from a compiled kernel (utility_plan, utility_numba). Fewer are quicker in NumPy.
 UTILITY_KERNEL_MIN_CELLS = 2**16
@@ -743,13 +744,24 @@ class CompiledModel:
             if error is not None:
                 raise error
 
+    def stop_for(
+        self, ctx: DataContext, unit: str | None, ids: np.ndarray, some: pl.DataFrame, kind: type[NoAlternative]
+    ) -> DataError:
+        """The stop for choosers `ids`, whose utilities a kernel, or a sample drawn by large zones, found blank or all
+        closed (`kind`). NumPy computes `some` of them again, which names the term or the clause."""
+        try:
+            self.bind(ctx, some, apply_filter=False, unit=unit)
+        except NoAlternative as exc:
+            return type(exc)(exc.model, exc.unit, ids, exc.rows)
+        return DataError(f"{self.spec.name}: {len(ids)} choosers {kind.what}, e.g. ids {ids[:SHOWN].tolist()}")
+
     def _blank_pairs(self, ctx, choosers, row, zone_ids, zone, unit, varies, blank: np.ndarray) -> DataError:
         """The stop for the pairs of a logsum kernel that came out NaN or +inf: NumPy computes utilities for the first
         of them, which names the term; the choosers are all those of the pairs."""
         ids = choosers[ctx.id_column(unit or self.spec.choosers)].to_numpy()[row[blank]]
         key = self.spec.od.get(varies)
         if isinstance(key, Ref) and key.ns == "chooser":
-            first = blank[:BLANK_PAIRS_SHOWN]
+            first = blank[:STOP_ROWS]
             frame = choosers[row[first]].with_columns(pl.Series(key.name, zone_ids[zone[first]]))
             try:
                 self.bind(ctx, frame, apply_filter=False, unit=unit)
@@ -1350,21 +1362,24 @@ class BoundModel:
                 self.spec.sample.size,
                 None if prices is None else (prices[0], prices[1][lo : lo + len(reps)]),
             )
-            blank = navail < 0  # the kernel counts -1 for a chooser with a blank or infinite utility
-            if BLANK_STOPS and blank.any():  # NumPy computes the first of them, and names the term
-                sampler.bind(self.ctx, self.choosers[reps[blank][:BLANK_PAIRS_SHOWN]], apply_filter=False, unit=unit)
-                raise DataError(f"{sampler.spec.name}: {int(blank.sum())} choosers have blank utilities (NaN)")
-            stranded = navail == 0  # nothing available, or nothing with a utility above -inf
-            if stranded.any() and not (self._skip_stranded or getattr(sampler, "allow_stranded", False)):
-                why = self.choosers[reps[stranded]]
-                sampler.bind(self.ctx, why, apply_filter=False, unit=unit, terms=False)  # stops, and says why
-                raise DataError(
-                    f"{sampler.spec.name}: {int(stranded.sum())} choosers have no available "
-                    f"alternative, e.g. ids {sb.ids[stranded][:5].tolist()}"
-                )
+            # the kernel counts -1 for a chooser with a blank or infinite utility, and 0 for one with nothing
+            # available, or nothing with a utility above -inf
+            self._stop_drawing(sampler, reps, navail < 0, navail == 0)
             blocks.append((rows, at, counts, prob))
         computed(sampler.spec.name, len(first) * self.J, kernel=True)
         return blocks
+
+    def _stop_drawing(self, sampler: CompiledModel, rows: np.ndarray, blank: np.ndarray, closed: np.ndarray) -> None:
+        """Stop for the choosers at `rows` (`blank` and `closed` are masks over them) whose utilities in the sample
+        model are blank, or who have nothing to draw. A bind that goes on past those gives them an empty sample."""
+        kind: type[NoAlternative]
+        if BLANK_STOPS and blank.any():
+            at, kind = rows[blank], BlankUtilities
+        elif closed.any() and not (self._skip_stranded or sampler.allow_stranded):
+            at, kind = rows[closed], NoAlternative
+        else:
+            return
+        raise sampler.stop_for(self.ctx, self.unit, self.ids[at], self.choosers[at[:STOP_ROWS]], kind)
 
     def _computed_alike(
         self, sampler: CompiledModel, shadow: ShadowPrices | None

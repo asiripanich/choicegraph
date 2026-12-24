@@ -88,8 +88,6 @@ def split(spec: ChoiceModel, skims: TwoZoneSkims) -> Split | str:
 def draw(parts: Split, sampler: CompiledModel, main: BoundModel, uniform, shadow=None) -> Drawn:
     """Draws for the choosers of `main`, the model the sample is for. uniform(ids, k):
     the stream's draws. shadow: the model's shadow prices, which the sample draws with."""
-    from .engine import DataError
-
     skims = main.ctx.skims
     assert isinstance(skims, TwoZoneSkims) and main.spec.sample is not None
     size = min(main.J, main.spec.sample.size)
@@ -105,13 +103,11 @@ def draw(parts: Split, sampler: CompiledModel, main: BoundModel, uniform, shadow
     out = [np.empty((main.n, size), t) for t in (np.int64, np.int64, np.float64)]
     for lo in range(0, main.n, step):
         rows = slice(lo, min(lo + step, main.n))
-        A, B, group, open_large, seats = _utilities(parts, sampler, main, rows, first, order, prices, segment)
+        A, B, group, open_large, seats, top = _utilities(
+            parts, sampler, main, rows, first, order, starts, prices, segment
+        )
+        main._stop_drawing(sampler, np.arange(main.n)[rows], ~(top < np.inf), np.isneginf(top))
         count = np.einsum("nt,nt->n", open_large, np.add.reduceat(seats, starts[:-1], axis=1)[group], dtype=np.int64)
-        if not count.all() and not sampler.allow_stranded:
-            raise DataError(
-                f"{sampler.spec.name}: {int((count == 0).sum())} choosers have no available "
-                f"alternative, e.g. ids {main.ids[rows][count == 0][:5].tolist()}"
-            )
         drawn = np.where(count > 0, count if main.spec.sample.cap_at_available else main.J, 1).clip(max=size)
         found = _pick(A, B, group, starts, uniform(main.ids[rows], size))
         for a, b in zip(out, tally(order[found[0]], found[1], drawn, main.J), strict=True):
@@ -119,10 +115,10 @@ def draw(parts: Split, sampler: CompiledModel, main: BoundModel, uniform, shadow
     return Drawn(*out)
 
 
-def _utilities(parts: Split, sampler, main, rows, first, order, prices, segment):
+def _utilities(parts: Split, sampler, main, rows, first, order, starts, prices, segment):
     """(A by chooser and large zone, B by group and small zone in `order`, each chooser's
-    group, the large zones available to each chooser, the small ones to each group); -inf
-    where unavailable."""
+    group, the large zones available to each chooser, the small ones to each group, each chooser's largest
+    utility before the prices); -inf where unavailable."""
     from .engine import BoundModel
 
     def total(bound, terms, available, J):
@@ -157,9 +153,17 @@ def _utilities(parts: Split, sampler, main, rows, first, order, prices, segment)
     by_small = BoundModel(sampler, main.ctx, choosers[one], build=False, unit=main.unit)
     with np.errstate(invalid="ignore", divide="ignore"):
         B, seats = (a[:, order] for a in total(by_small, parts.small, parts.small_available, main.J))
+    group = group.ravel()
+    with np.errstate(invalid="ignore"):
+        U = A + np.maximum.reduceat(B, starts[:-1], axis=1)[group]  # of the best small zone in each large one
+    top = U.max(axis=1)
+    if not (top < np.inf).all():  # a blank in one level is none where the other closes the zone
+        shut = ~(open_large & np.logical_or.reduceat(seats, starts[:-1], axis=1)[group])
+        top = np.where(shut, -np.inf, U).max(axis=1)
+        A[shut], B[~(B < np.inf)] = -np.inf, -np.inf
     if prices is not None:
         B = B + prices[segment[rows][one]]
-    return A, B, group.ravel(), open_large, seats
+    return A, B, group, open_large, seats, top
 
 
 def _first_above(c: np.ndarray, row: np.ndarray, lo: np.ndarray, hi: np.ndarray, x: np.ndarray) -> np.ndarray:
