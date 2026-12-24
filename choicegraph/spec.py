@@ -178,6 +178,16 @@ def split_period(name: str) -> tuple[str, str | None]:
 
 
 @dataclass(frozen=True)
+class ParamRead:
+    """One read of a parameter: p.name, or p.name[key, ...]."""
+
+    text: str  # as the spec writes it, with an alternative in place of alt: equal texts read the same value
+    name: str
+    index: tuple[Any, ...]  # its keys: a Ref for data, else the value the spec writes (the alternative, for [alt])
+    by_alt: bool  # whether the last key was [alt]: the coefficients CSV then has a column per alternative
+
+
+@dataclass(frozen=True)
 class Expr:
     """A validated expression. Data expressions may contain fixed parameters."""
 
@@ -455,21 +465,24 @@ class ChoiceModel:
     def effective_keys(self) -> list[str]:
         return sorted(self.effective)
 
+    @functools.cached_property
+    def param_reads(self) -> tuple[ParamRead, ...]:
+        """Every different p.name and p.name[...] of the coefficients, the data they multiply (a Box-Cox lambda),
+        the availability and the filter."""
+        trees = [e.tree for e in self.effective.values()]
+        trees += [t.expr.tree for a in self.alternatives for t in a.terms]
+        trees += [a.available.tree for a in self.alternatives if a.available is not None]
+        trees += [] if self.filter is None else [self.filter.tree]
+        found: dict[str, ParamRead] = {}
+        for tree in trees:
+            for read in param_reads_in(tree):
+                found.setdefault(read.text, read)
+        return tuple(found.values())
+
     def parameter_names(self) -> set[str]:
         """Names the coefficients file must provide."""
-        names: set[str] = set()
-        for e in self.effective.values():
-            names |= e.params
-        for a in self.alternatives:
-            for t in a.terms:
-                names |= t.expr.params
-            if a.available is not None:
-                names |= a.available.params
-        if self.shadow_pricing:
-            names |= self.shadow_pricing.supply.params
-        if self.filter:
-            names |= self.filter.params
-        return names
+        names = {read.name for read in self.param_reads}
+        return names | self.shadow_pricing.supply.params if self.shadow_pricing else names
 
     def requires(self) -> set[Ref]:
         """Every data reference the model needs, derived from the expressions."""
@@ -2052,6 +2065,36 @@ def _index_nodes(node) -> list:
         return []
     s = node.slice
     return list(s.elts) if isinstance(s, ast.Tuple) else [s]
+
+
+def param_read(node) -> ParamRead:
+    """What a p.name or p.name[...] node reads, kept on the node: a run asks for it at every bind."""
+    read = getattr(node, "_read", None)
+    if read is None:
+        idx = _index_nodes(node)
+        keys = tuple(i.value if isinstance(i, ast.Constant) else Ref(i.value.id, i.attr) for i in idx)
+        by_alt = any(hasattr(i, "_alt") for i in idx)
+        read = node._read = ParamRead(ast.unparse(node), _param_name(node), keys, by_alt)
+    return read
+
+
+def param_reads_in(tree: ast.AST) -> list[ParamRead]:
+    """Every read of a parameter in tree, also inside the attributes it reads (a constant, c.name, can be
+    there; each shared attribute tree is searched once and its answer kept on it)."""
+    out: list[ParamRead] = []
+    stack = [tree]
+    while stack:
+        node = stack.pop()
+        if node is not tree and getattr(node, "_local_key", None) is not None:
+            found = getattr(node, "_reads", None)
+            if found is None:
+                found = node._reads = param_reads_in(node)  # type: ignore[attr-defined]
+            out += found
+        elif _is_param_leaf(node):
+            out.append(param_read(node))
+        else:
+            stack += child_nodes(node)
+    return out
 
 
 def _walk_cached(node, attr, leaf_fn):

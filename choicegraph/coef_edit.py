@@ -24,9 +24,8 @@ from pathlib import Path
 import polars as pl
 
 from ._near import near
-from .engine import ALT_COLUMN, SAMPLE_KEY, KEY_SEP, CompiledModel, _param_name, _param_nodes, index_patterns
+from .engine import ALT_COLUMN, SAMPLE_KEY, KEY_SEP, CompiledModel, index_patterns
 from .errors import SpecError
-from .spec import _index_nodes
 
 _KEY = re.compile(r"^\s*([A-Za-z_]\w*)\s*(?:\[(.*)\])?\s*$")
 _COLUMNS = {"name": pl.String, "index": pl.String, "value": pl.Float64, ALT_COLUMN: pl.String}
@@ -38,10 +37,9 @@ Reads = dict[str, tuple[bool, set[int]]]  # name -> (read with [alt], how many k
 def reads_of(spec) -> Reads:
     """How a spec reads each of its coefficients."""
     out: Reads = {}
-    for node in _param_nodes(spec):
-        elts = _index_nodes(node)
-        by_alt, lengths = out.get(_param_name(node), (False, set()))
-        out[_param_name(node)] = (by_alt or any(hasattr(e, "_alt") for e in elts), lengths | {len(elts)})
+    for read in spec.param_reads:
+        by_alt, lengths = out.get(read.name, (False, set()))
+        out[read.name] = (by_alt or read.by_alt, lengths | {len(read.index)})
     return out
 
 

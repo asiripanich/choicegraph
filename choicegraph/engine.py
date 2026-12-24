@@ -67,10 +67,11 @@ from .spec import (
     ChoiceModel,
     Ref,
     Term,
-    _index_nodes,
-    _param_name,
+    _is_param_leaf,
     is_constant_name,
     kept,
+    param_read,
+    param_reads_in,
     prune,
 )
 from .expressions import apply_numpy
@@ -426,29 +427,23 @@ class CompiledModel:
         self._memo[memo_key] = best
         return best
 
-    def _index_values(self, node: ast.expr) -> tuple:
+    def _index_values(self, index: Any) -> tuple:
         """What one index of a parameter can be before data is read: the constant, the
         values its key declares, or (None,) for a value only the data knows."""
-        if isinstance(node, ast.Constant):
-            return (str(node.value),)
-        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name):
-            ref = Ref(node.value.id, node.attr)
-            for key in self.spec.keys.values():
-                if key.ref == ref and key.values:
-                    return key.values
-        return (None,)
+        if not isinstance(index, Ref):
+            return (str(index),)
+        return next((k.values for k in self.spec.keys.values() if k.ref == index and k.values), (None,))
 
     def _check_resolves(self) -> None:
         """Every parameter the spec indexes by alternatives only has a row for each
         alternative it is used at, and one indexed by data has rows that can match
         those alternatives; the rest is checked when data is bound."""
         missing: list[str] = []
-        for node in _param_nodes(self.spec):
-            name = _param_name(node)
+        for read in self.spec.param_reads:
+            name = read.name
             if name not in self._patterns:
                 continue  # reported by compile_model
-            choices = [self._index_values(e) for e in _index_nodes(node)]
-            for fixed in itertools.product(*choices):  # each declared value of a key
+            for fixed in itertools.product(*map(self._index_values, read.index)):  # each declared value of a key
                 if all(f is not None for f in fixed):
                     try:
                         self.parameter(name, fixed)
@@ -477,19 +472,15 @@ class CompiledModel:
         "1" for a term with none, "by chooser.purpose" for one that varies by data.
         A term that reads several names each one."""
         out = []
-        names = []
-        for node in _param_nodes_in(item):
-            names.append(_param_name(node))
-            idx = _index_nodes(node)
-            varies = [ast.unparse(e) for e in idx if not isinstance(e, ast.Constant)]
+        reads = param_reads_in(item)
+        for read in reads:
+            varies = [str(k) for k in read.index if isinstance(k, Ref)]
             if varies:
                 out.append(f"by {', '.join(varies)}")
             else:
-                out.append(
-                    f"{self.parameter(_param_name(node), tuple(str(e.value) for e in idx if isinstance(e, ast.Constant))):g}"
-                )
+                out.append(f"{self.parameter(read.name, tuple(map(str, read.index))):g}")
         if len(out) > 1:
-            out = [f"{n} {v}" for n, v in zip(names, out, strict=True)]
+            out = [f"{read.name} {v}" for read, v in zip(reads, out, strict=True)]
         return ", ".join(out) or "1"
 
     def coefficient_table(self, name: str) -> pl.DataFrame:
@@ -498,31 +489,22 @@ class CompiledModel:
         other) and one column per alternative; otherwise its CSV rows."""
         if name not in self._patterns:
             raise SpecError(f"{self.spec.name}: no parameter {name!r} in the coefficients file")
-        layout = None
-        for node in _param_nodes(self.spec):
-            elts = _index_nodes(node)
-            if _param_name(node) == name and any(hasattr(e, "_alt") for e in elts):
-                layout = [None if hasattr(e, "_alt") else ast.unparse(e) for e in elts]
-                break
-        if layout is None:
+        index = next((r.index for r in self.spec.param_reads if r.name == name and r.by_alt), None)
+        if index is None:
             rows = self.coefficients.filter(pl.col("name") == name)
             return rows.select("index", "value")
-        keys = [i for i, k in enumerate(layout) if k is not None]
-        values = {
-            i: sorted({p[i] for p, _ in self._patterns[name] if len(p) == len(layout) and p[i] != ANY}) + [ANY]
-            for i in keys
+        keys = index[:-1]  # the last is the alternative
+        patterns = [p for p, _ in self._patterns[name] if len(p) == len(index)]
+        values = [sorted({p[i] for p in patterns} - {ANY}) + [ANY] for i in range(len(keys))]
+        combos = list(itertools.product(*values))
+        out: dict[str, list] = {
+            str(k) if isinstance(k, Ref) else repr(k): [c[i] for c in combos] for i, k in enumerate(keys)
         }
-        combos: list[tuple] = [()]
-        for i in keys:
-            combos = [c + (v,) for c in combos for v in values[i]]
-        out: dict[str, list] = {str(layout[i]): [c[n] for c in combos] for n, i in enumerate(keys)}
         for alt in self.spec.alternative_names:
             col: list[float | None] = []
             for combo in combos:
-                given = iter(combo)
-                key = tuple(alt if k is None else next(given) for k in layout)
                 try:
-                    col.append(self.parameter(name, key))
+                    col.append(self.parameter(name, (*combo, alt)))
                 except SpecError:
                     col.append(None)
             out[alt] = col
@@ -845,19 +827,9 @@ def _constant_table(spec: ChoiceModel, wanted: set[str]) -> pl.DataFrame:
         raise SpecError(
             f"{spec.name}: reads {shown}, but there is no constants.yaml: the spec runs in a project that has one"
         )
-    reads: dict[str, tuple[bool, set[int]]] = {}  # name -> (read by [alt], how many keys each read gives)
-    for node in _param_nodes(spec):
-        name = _param_name(node)
-        if name not in wanted:
-            continue
-        elts = _index_nodes(node)
-        by_alt = any(hasattr(e, "_alt") for e in elts)
-        seen_alt, lengths = reads.get(name, (by_alt, set()))
-        if seen_alt != by_alt:
-            raise SpecError(f"{spec.name}: {name} is read both with [alt] and without; use two names")
-        reads[name] = (by_alt, lengths | {len(elts)})
     wanted_alt: dict[str, bool] = {}
-    for name, (by_alt, lengths) in sorted(reads.items()):
+    for name, by_alt in sorted(_read_by_alt(spec, wanted).items()):
+        lengths = {len(r.index) for r in spec.param_reads if r.name == name}  # how many keys each read gives
         short = name[len(CONSTANT_PREFIX) :]
         if short not in constants.values:
             raise SpecError(f"{spec.name}: reads {name}, which constants.yaml does not have{constants.near(short)}")
@@ -877,19 +849,22 @@ def _constant_table(spec: ChoiceModel, wanted: set[str]) -> pl.DataFrame:
     return pl.DataFrame(rows, schema=_COEF_SCHEMA, orient="row")
 
 
+def _read_by_alt(spec: ChoiceModel, names: set[str]) -> dict[str, bool]:
+    """Which of these parameters the spec reads, each with whether it reads it with [alt]."""
+    out: dict[str, bool] = {}
+    for read in spec.param_reads:
+        if read.name in names and out.setdefault(read.name, read.by_alt) != read.by_alt:
+            shown = read.name if is_constant_name(read.name) else f"p.{read.name}"
+            raise SpecError(f"{spec.name}: {shown} is read both with [alt] and without; use two names")
+    return out
+
+
 def _blank_cells(spec: ChoiceModel, table: pl.DataFrame, needed: set[str]) -> set[tuple[str, str]]:
     """The (name, alternative) of every p.name[..., alt] with no cell for that
     alternative in any row, after checking that each coefficient fills value or
     alternative columns as the spec reads it."""
     where = Path(spec.coefficients).name if spec.coefficients else f"{spec.name} coefficients"
-    by_alt: dict[str, bool] = {}
-    for node in _param_nodes(spec):
-        name = _param_name(node)
-        column = any(hasattr(i, "_alt") for i in _index_nodes(node))
-        if by_alt.setdefault(name, column) != column:
-            raise SpecError(f"{spec.name}: p.{name} is read both with [alt] and without; use two names")
-    for name in needed - set(by_alt):
-        by_alt[name] = False  # read by shadow_pricing or a nest
+    by_alt = dict.fromkeys(needed, False) | _read_by_alt(spec, needed)  # shadow_pricing: reads some with no [alt]
     alts = spec.alternative_names
     filled: dict[str, set[str]] = {}
     for name, index, _, column in table.iter_rows():
@@ -920,24 +895,23 @@ def _check_key_values(spec: ChoiceModel, table: pl.DataFrame) -> None:
     declared = {k.ref: (name, k.values) for name, k in spec.keys.items() if k.values}
     if not declared:
         return
-    reads: dict[str, set[tuple]] = {}  # parameter -> the refs of its index, in each place it is read
-    for node in _param_nodes(spec):
-        refs = tuple(
-            Ref(e.value.id, e.attr) if isinstance(e, ast.Attribute) and isinstance(e.value, ast.Name) else None
-            for e in _index_nodes(node)
-        )
-        if refs:
-            reads.setdefault(_param_name(node), set()).add(refs)
+    reads: dict[str, list[tuple]] = {}  # parameter -> its keys, in each place it is read
+    for read in spec.param_reads:
+        if read.index:
+            reads.setdefault(read.name, []).append(read.index)
+    checked = {  # parameter -> the declared key at each place of its index; None where it has none or its reads differ
+        name: [declared.get(at[0]) if len(set(at)) == 1 else None for at in zip(*places)]
+        for name, places in reads.items()
+        if len({len(index) for index in places}) == 1
+    }
     where = Path(spec.coefficients).name if spec.coefficients else f"{spec.name} coefficients"
     for name, index, _, column in table.iter_rows():
-        places = reads.get(name, set())
+        declares = checked.get(name, [])
         for pattern in index_patterns(index, f"{where}: {name}"):
             keys = (*pattern, column) if column else pattern
-            for i, value in enumerate(keys):
-                at = {refs[i] if len(refs) == len(keys) else None for refs in places}
-                ref = at.pop() if len(at) == 1 else None
-                if ref in declared and value != ANY and value not in declared[ref][1]:
-                    key, values = declared[ref]
+            for value, by in zip(keys, declares if len(declares) == len(keys) else ()):
+                if by is not None and value != ANY and value not in by[1]:
+                    key, values = by
                     raise SpecError(
                         f"{where}: row {name},{index} names {value!r}, which is not one of keys.{key}.values: "
                         f"{list(values)}"
@@ -970,53 +944,6 @@ def check_nest_scales(spec: ChoiceModel, scales: dict[str, np.ndarray]) -> None:
 def _span(values: np.ndarray) -> str:
     lo, hi = float(np.min(values)), float(np.max(values))
     return f"{lo:g}" if lo == hi else f"{lo:g} to {hi:g}"
-
-
-def _param_nodes_in(tree: ast.AST):
-    """Every p.name and p.name[...] in tree, also inside the attributes it reads (a constant, c.name, can be
-    there; each shared attribute tree is searched once and its answer kept on it)."""
-    stack = [tree]
-    while stack:
-        node = stack.pop()
-        if node is not tree and getattr(node, "_local_key", None) is not None:
-            found = getattr(node, "_param_nodes", None)
-            if found is None:
-                found = tuple(_param_nodes_in(node))
-                node._param_nodes = found  # type: ignore[attr-defined]
-            yield from found
-            continue
-        leaf = node.value if isinstance(node, ast.Subscript) else node
-        if isinstance(leaf, ast.Attribute) and isinstance(leaf.value, ast.Name) and leaf.value.id == "p":
-            yield node
-            if isinstance(node, ast.Subscript):
-                stack.append(node.slice)
-            continue
-        stack.extend(ast.iter_child_nodes(node))
-
-
-def _param_text(node: ast.AST) -> str:
-    """ast.unparse of a p.name or p.name[...] node, kept on it: a big spec asks for it of the same nodes many times."""
-    text = getattr(node, "_text", None)
-    if text is None:
-        text = node._text = ast.unparse(node)  # type: ignore[attr-defined]
-    return text
-
-
-def _param_nodes(spec: ChoiceModel):
-    """Every p.name and p.name[...] the spec reads: in its coefficients and inside data
-    transforms (a Box-Cox lambda)."""
-    trees = [e.tree for e in spec.effective.values()]
-    trees += [t.expr.tree for a in spec.alternatives for t in a.terms]
-    trees += [a.available.tree for a in spec.alternatives if a.available is not None]
-    if spec.filter is not None:
-        trees.append(spec.filter.tree)
-    seen = set()
-    for tree in trees:
-        for node in _param_nodes_in(tree):
-            key = _param_text(node)
-            if key not in seen:
-                seen.add(key)
-                yield node
 
 
 # ---------------------------------------------------------------- bound model
@@ -1759,9 +1686,7 @@ class BoundModel:
             return node.value
         if isinstance(node, ast.List):  # after in and not in
             return ast.literal_eval(node)
-        if isinstance(node, ast.Subscript) or (
-            isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == "p"
-        ):
+        if _is_param_leaf(node):
             return self._param(node, template)
         if isinstance(node, ast.Attribute):
             assert isinstance(node.value, ast.Name)
@@ -1986,21 +1911,14 @@ class BoundModel:
     def _param(self, node, template: bool):
         """Parameter values per chooser: p.name, or p.name[i, ...] indexed by
         alternatives (constants) and data (looked up per chooser)."""
-        sub = node if isinstance(node, ast.Subscript) else None
-        leaf = sub.value if sub else node
-        assert isinstance(leaf, ast.Attribute)
-        name = leaf.attr
-        idx = []
-        if sub is not None:
-            elts = sub.slice.elts if isinstance(sub.slice, ast.Tuple) else [sub.slice]
-            for e in elts:
-                if isinstance(e, ast.Constant):
-                    idx.append((np.array([str(e.value)]), np.zeros(self.n, dtype=np.int64)))
-                else:
-                    assert isinstance(e, ast.Attribute) and isinstance(e.value, ast.Name)
-                    idx.append(self._factor(Ref(e.value.id, e.attr)))
-        cache_key = ("param", _param_text(node))
+        read = param_read(node)
+        name = read.name
+        cache_key = ("param", read.text)
         if cache_key not in self._cache:
+            idx = [
+                self._factor(k) if isinstance(k, Ref) else (np.array([str(k)]), np.zeros(self.n, dtype=np.int64))
+                for k in read.index
+            ]
             if not idx:
                 values = np.broadcast_to(self.compiled.parameter(name, ()), (self.n,))
             else:

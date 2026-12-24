@@ -4,7 +4,7 @@ import pytest
 
 from choicegraph import SpecError
 from choicegraph.engine import compile_model
-from choicegraph.spec import parse_spec
+from choicegraph.spec import Ref, parse_spec
 from choicegraph.schema import problems
 
 
@@ -43,6 +43,27 @@ def test_a_key_stands_for_its_data_reference(keys):
     ]
     assert named.effective_keys() == written.effective_keys()
     assert compile_model(named, _table(*FULL))
+
+
+def test_param_reads_are_the_different_reads_of_each_parameter_with_their_keys():
+    m = parse_spec(
+        _raw(
+            SHORT,
+            ["p.b[purpose, 2] * time", "p.asc[purpose, alt]", "p.asc[purpose, alt] * boxcox(chooser.x, p.lam)"],
+            attributes={"time": "c.speed * chooser.x"},
+            availability={"bus": "chooser.x > c.speed"},
+        )
+    )
+    purpose = Ref("chooser", "tour_purpose")
+    assert {(r.name, r.index, r.by_alt) for r in m.param_reads} == {
+        ("b", (purpose, 2), False),
+        ("asc", (purpose, "car"), True),
+        ("asc", (purpose, "bus"), True),
+        ("lam", (), False),
+        ("c.speed", (), False),
+    }
+    assert len({r.text for r in m.param_reads}) == len(m.param_reads) == 5
+    assert m.parameter_names() == {"b", "asc", "lam", "c.speed"}
 
 
 def test_declared_values_need_a_row_each():
