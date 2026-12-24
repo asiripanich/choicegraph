@@ -496,6 +496,23 @@ def _one_strategy(edges, dest_node, zones, usable, measures, ride_share, perceiv
     return out
 
 
+def needs_aequilibrae(where: str) -> None:
+    """Get AequilibraE ready for a step, or say plainly that it is missing."""
+    os.environ.setdefault("AEQ_SHOW_PROGRESS", "FALSE")  # its progress bars would fill a run's output
+    try:
+        import aequilibrae  # noqa: F401 - only to see that it is there
+    except ImportError as e:
+        raise DataError(f"{where}: needs AequilibraE (install choicegraph[aequilibrae])") from e
+
+
+def skim_zones(step: StepContext, where: str) -> np.ndarray:
+    """The zones trips start and end in, in the order of the skims."""
+    skims = step.project.world.current_skims()
+    if skims is None:
+        raise DataError(f"{where}: the project has no skims to take the zones from")
+    return np.asarray(skims.whole.zone_ids)
+
+
 def lines_and_walks(
     step: StepContext, where: str, periods, walk: dict, zones: np.ndarray
 ) -> tuple[pl.DataFrame, Walks]:
@@ -585,16 +602,8 @@ def assign_transit(step: StepContext) -> None:
     """Assign the transit trip matrices a loop summed to the lines (see the module)."""
     where = f"{step.package.name}.{step.step.label}"
     opts = step.options
-    check(where, opts)
-    os.environ.setdefault("AEQ_SHOW_PROGRESS", "FALSE")  # its progress bars would fill a run's output
-    try:
-        import aequilibrae  # noqa: F401 - only to say plainly that it is missing
-    except ImportError as e:
-        raise DataError(f"{where}: needs AequilibraE (install choicegraph[aequilibrae])") from e
-    skims = step.project.world.current_skims()
-    if skims is None:
-        raise DataError(f"{where}: the project has no skims to take the zones from")
-    zones = np.asarray(skims.whole.zone_ids).astype(np.int64)
+    needs_aequilibrae(where)
+    zones = skim_zones(step, where).astype(np.int64)
     segments, near = lines_and_walks(step, where, opts["periods"], opts["walk"], zones)
     demand = step.matrices(opts["matrices"])
     strange = sorted({c for c, _ in demand.keys()} - set(opts["classes"]))

@@ -47,16 +47,23 @@ takes that link's time in the period plus the piece's delay; the others keep the
 
 from __future__ import annotations
 
-import os
 import warnings
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 import numpy as np
 import polars as pl
 
-from choicegraph.extend import DataError, Layout, SpecError, StepContext
+from choicegraph.extend import DataError, Layout, OdMatrices, SpecError, StepContext
 
-from .transit import check_skims, lines_and_walks, skim_names, skim_transit, with_road_times
+from .transit import (
+    check_skims,
+    lines_and_walks,
+    needs_aequilibrae,
+    skim_names,
+    skim_transit,
+    skim_zones,
+    with_road_times,
+)
 
 MODES = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"  # AequilibraE's mode letters, one per class
 _SETTINGS = {"periods", "links", "bpr", "classes", "algorithm", "gap", "max_iterations", "cores"}
@@ -189,116 +196,96 @@ def skim(roads: Roads, cls: RoadClass, time: np.ndarray, sums: dict[str, np.ndar
     return out
 
 
+@dataclass
+class _Links:
+    """The links table, sorted by link, and what the settings make of its columns."""
+
+    table: pl.DataFrame
+    opts: dict
+    where: str  # what a message starts with
+
+    def column(self, name, what: str) -> np.ndarray:
+        """A column of links, or one number for them all."""
+        if isinstance(name, (int, float)) and not isinstance(name, bool):
+            return np.full(self.table.height, float(name))
+        if name not in self.table.columns:
+            raise DataError(f"{self.where}: {what}: links has no column {name!r}")
+        s = self.table[name]
+        if s.null_count():
+            raise DataError(f"{self.where}: {what}: {s.null_count()} links have no {name}")
+        return s.to_numpy().astype(np.float64)
+
+    def roads(self, zones: np.ndarray) -> Roads:
+        """The empty network, with the capacity of an hour."""
+        a, b = self.table["from_node"].to_numpy(), self.table["to_node"].to_numpy()
+        missing = sorted(set(zones.tolist()) - set(a.tolist()) - set(b.tolist()))
+        if missing:
+            raise DataError(f"{self.where}: no link reaches zones {missing[:5]}")
+        time, capacity = (self.column(self.opts["links"][what], what) for what in ("time", "capacity"))
+        alpha, beta = (self.column(self.opts["bpr"][what], f"bpr {what}") for what in ("alpha", "beta"))
+        return Roads(a, b, time, capacity, alpha, beta, zones)
+
+    def classes(self, period: str, demand: OdMatrices | None, n_zones: int) -> list[RoadClass]:
+        """The classes in the period, with their trips (none without demand)."""
+        out, scale = [], float(self.opts.get("scale", 1))
+        for name, c in self.opts["classes"].items():
+            trips = None if demand is None else demand.get((name, period))
+            out.append(
+                RoadClass(
+                    name,
+                    np.zeros((n_zones, n_zones)) if trips is None else trips * scale,
+                    self.column(_for(c.get("cost", 0), period), f"{name} cost"),
+                    self.column(_for(c.get("closed", 0), period), f"{name} closed") > 0,
+                    float(c.get("pce", 1)),
+                )
+            )
+        return out
+
+
 def assign_roads(step: StepContext) -> None:
     """Assign the matrices a loop summed and write the congested skims (see the module)."""
     where = f"{step.package.name}.{step.step.label}"
     opts = step.options
-    _check(where, opts)
-    os.environ.setdefault("AEQ_SHOW_PROGRESS", "FALSE")  # its progress bars would fill a run's output
-    try:
-        import aequilibrae  # noqa: F401 - only to say plainly that it is missing
-    except ImportError as e:
-        raise DataError(f"{where}: needs AequilibraE (install choicegraph[aequilibrae])") from e
-
-    links = step.table("links").sort("link_id")
-    if not links.height:
+    needs_aequilibrae(where)
+    links = _Links(step.table("links").sort("link_id"), opts, where)
+    if not links.table.height:
         raise DataError(f"{where}: the links table is empty")
-
-    def column(name, what: str) -> np.ndarray:
-        """A column of links, or one number for them all."""
-        if isinstance(name, (int, float)) and not isinstance(name, bool):
-            return np.full(links.height, float(name))
-        if name not in links.columns:
-            raise DataError(f"{where}: {what}: links has no column {name!r}")
-        s = links[name]
-        if s.null_count():
-            raise DataError(f"{where}: {what}: {s.null_count()} links have no {name}")
-        return s.to_numpy().astype(np.float64)
-
-    demand = step.matrices(opts["matrices"]) if "matrices" in opts else None
-    if demand is not None:
-        packages = step.project.declarations.packages.values()
-        summed = next(p.matrices[opts["matrices"]] for p in packages if opts["matrices"] in p.matrices).options[
-            "classes"
-        ]
-        strange = sorted(set(opts["classes"]) - set(summed))
-        if strange:
-            raise DataError(
-                f"{where}: od_matrices.{opts['matrices']} has no classes {strange}; it has {sorted(summed)}"
-            )
-        strange = sorted({p for c, p in demand.keys() if c in opts["classes"]} - set(opts["periods"]))
-        if strange:
-            raise DataError(f"{where}: the matrices hold trips in periods {strange}, which periods: does not list")
+    demand = _demand(step, opts, where) if "matrices" in opts else None
     run = {k: opts[k] for k in ("algorithm", "max_iterations", "cores")} | {"gap": float(opts["gap"])}
-    flows, results = [], []
-    skims = step.project.world.current_skims()
-    if skims is None:
-        raise DataError(f"{where}: the project has no skims to take the zones from")
-    zones = np.asarray(skims.whole.zone_ids)
-    distance = column(opts["links"]["distance"], "distance") if "distance" in opts["links"] else None
+    zones = skim_zones(step, where)
+    distance = links.column(opts["links"]["distance"], "distance") if "distance" in opts["links"] else None
     transit = opts.get("transit")
     if transit is not None:
-        segments, near = lines_and_walks(step, where, list(opts["periods"]), transit["walk"], zones.astype(np.int64))
-        per_minute = float(transit.get("per_minute", 1))
+        lines = lines_and_walks(step, where, list(opts["periods"]), transit["walk"], zones.astype(np.int64))
+    flows, results = [], []
     with step.write_skims() as w:
-        ends = np.concatenate([links["from_node"].to_numpy(), links["to_node"].to_numpy()])
-        missing = sorted(set(zones.tolist()) - set(ends.tolist()))
-        if missing:
-            raise DataError(f"{where}: no link reaches zones {missing[:5]}")
+        empty = links.roads(zones)
         for period, hours in opts["periods"].items():
-            roads = Roads(
-                links["from_node"].to_numpy(),
-                links["to_node"].to_numpy(),
-                column(opts["links"]["time"], "time"),
-                column(opts["links"]["capacity"], "capacity") * hours,
-                column(opts["bpr"]["alpha"], "bpr alpha"),
-                column(opts["bpr"]["beta"], "bpr beta"),
-                zones,
-            )
+            roads = replace(empty, capacity=empty.capacity * hours)
             for what, values in (("time", roads.time), ("capacity", roads.capacity)):
                 if not (values > 0).all():
                     raise DataError(f"{where}: {what}: {int((~(values > 0)).sum())} links are not above 0")
-            classes = []
-            for name, c in opts["classes"].items():
-                trips = demand.get((name, period)) if demand is not None else None
-                classes.append(
-                    RoadClass(
-                        name,
-                        np.zeros((len(zones),) * 2) if trips is None else trips * float(opts.get("scale", 1)),
-                        column(_for(c.get("cost", 0), period), f"{name} cost"),
-                        column(_for(c.get("closed", 0), period), f"{name} closed") > 0,
-                        float(c.get("pce", 1)),
-                    )
-                )
+            classes = links.classes(period, demand, len(zones))
             done = equilibrium(roads, classes, **run)
-            results.append(done)
             if done.gap > run["gap"]:
                 warnings.warn(
                     f"{where}: {period}: the assignment stopped after {done.iterations} iterations at a gap of "
                     f"{done.gap:.1e}, above gap: {run['gap']:.1e}; raise max_iterations:",
                     stacklevel=2,
                 )
-            volume = sum((c.pce * done.volumes[c.name] for c in classes), np.zeros(links.height))
-            flows.append(
-                links.select("link_id", "from_node", "to_node").with_columns(
-                    pl.lit(period).alias("period"),
-                    pl.Series("time", done.time),
-                    pl.Series("volume", volume),
-                    pl.Series("volume_to_capacity", volume / roads.capacity),
-                    *([pl.Series("distance", distance)] if distance is not None else []),
-                    *(pl.Series(f"volume_{k}", v) for k, v in done.volumes.items()),
-                )
-            )
+            results.append(done)
+            flows.append(_flows(links.table, period, roads, classes, done, distance))
             for c in classes:
                 names = opts["classes"][c.name]["skims"]
-                sums = {m: done.time if m == "time" else column(m, f"{c.name} skims") for m in names}
+                sums = {m: done.time if m == "time" else links.column(m, f"{c.name} skims") for m in names}
                 for measure, m in skim(roads, c, done.time, sums, opts["cores"]).items():
                     w.add(names[measure], period, m)
             if transit is not None:  # the lines on the roads as assigned: a bus on a road takes its time
-                timed = {period: with_road_times(segments, links["link_id"].to_numpy(), done.time, where)}
+                segments, near = lines
+                timed = {period: with_road_times(segments, links.table["link_id"].to_numpy(), done.time, where)}
                 for (_, name), found in skim_transit(timed, near, zones.astype(np.int64), transit, int(opts["cores"])):
                     for measure, names in transit["classes"][name]["skims"].items():  # written as each is found
-                        m = found[measure] * (1.0 if measure == "boardings" else per_minute)
+                        m = found[measure] * (1.0 if measure == "boardings" else float(transit.get("per_minute", 1)))
                         for skim_name in skim_names(names):
                             w.add(skim_name, period, m)
     if demand is None:
@@ -315,12 +302,43 @@ def assign_roads(step: StepContext) -> None:
         )
 
 
+def _demand(step: StepContext, opts: dict, where: str) -> OdMatrices:
+    """The matrices the step loads, which have every class of the settings and no period the settings leave out."""
+    name = opts["matrices"]
+    demand = step.matrices(name)
+    packages = step.project.declarations.packages.values()
+    summed = next(p.matrices[name] for p in packages if name in p.matrices).options["classes"]
+    strange = sorted(set(opts["classes"]) - set(summed))
+    if strange:
+        raise DataError(f"{where}: od_matrices.{name} has no classes {strange}; it has {sorted(summed)}")
+    strange = sorted({p for c, p in demand.keys() if c in opts["classes"]} - set(opts["periods"]))
+    if strange:
+        raise DataError(f"{where}: the matrices hold trips in periods {strange}, which periods: does not list")
+    return demand
+
+
+def _flows(
+    links: pl.DataFrame, period: str, roads: Roads, classes: list[RoadClass], done: Loaded, distance: np.ndarray | None
+) -> pl.DataFrame:
+    """The links' times and volumes in the period, as links.parquet holds them."""
+    volume = sum((c.pce * done.volumes[c.name] for c in classes), np.zeros(links.height))
+    return links.select("link_id", "from_node", "to_node").with_columns(
+        pl.lit(period).alias("period"),
+        pl.Series("time", done.time),
+        pl.Series("volume", volume),
+        pl.Series("volume_to_capacity", volume / roads.capacity),
+        *([pl.Series("distance", distance)] if distance is not None else []),
+        *(pl.Series(f"volume_{k}", v) for k, v in done.volumes.items()),
+    )
+
+
 def _for(name, period: str):
     """A column name with its {period} filled in."""
     return name.replace("{period}", period) if isinstance(name, str) else name
 
 
-def _check(where: str, opts: dict) -> None:
+def check(where: str, opts: dict) -> None:
+    """Check the settings of assign and free_flow."""
     missing, unknown = sorted(_SETTINGS - set(opts)), sorted(set(opts) - _SETTINGS - _OPTIONAL)
     if missing or unknown:
         raise SpecError(f"{where}: with: needs {missing or 'nothing more'} and has unknown keys {unknown or 'none'}")

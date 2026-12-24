@@ -16,7 +16,7 @@ from citydata import copy_city
 from choicegraph.core.graph import describe
 from choicegraph.core.steps import ShippedStep
 from choicegraph.errors import DataError, SpecError
-from choicegraph.extensions.aequilibrae.roads import RoadClass, Roads, _check, equilibrium, skim
+from choicegraph.extensions.aequilibrae.roads import RoadClass, Roads, check, equilibrium, skim
 
 CITY = Path(__file__).resolve().parent / "data" / "city"
 # skipped on a Mac only: on Linux a missing AequilibraE must fail, not skip
@@ -152,9 +152,9 @@ def settings(**changes) -> dict:
     ],
 )
 def test_bad_settings_are_refused(changes, error):
-    _check("p.assign", settings())
+    check("p.assign", settings())
     with pytest.raises(SpecError, match=error):
-        _check("p.assign", settings(**changes))
+        check("p.assign", settings(**changes))
 
 
 # ------------------------------------------------------------------ in a project

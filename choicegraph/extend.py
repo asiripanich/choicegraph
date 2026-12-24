@@ -10,7 +10,8 @@ Settled: `Kind`, `never`, `ExtensionStep`, `StepContext`, `ChoiceResult`, `SpecE
 `ShadowPrices`. The other names serve the shipped extensions first, and change with them.
 
 - Declare: `Kind`, `never`, `ExtensionStep`, `SpecError` (the project's files are wrong), `DataError` (its data is).
-- Run a step: `StepContext`, `ChoiceResult`, `METHOD`, `combine`, `extension_model`, `Layout` (the run folder).
+- Run a step: `StepContext`, `OdMatrices` (what `step.matrices` gives), `ChoiceResult`, `METHOD`, `combine`,
+  `extension_model`, `Layout` (the run folder).
 - Draw: `RandomStreams`, `StepStream`, `alt_keys`, `pick`, `pick_counts`, `pick_with_errors`.
 - Compute utilities in a way of its own: `compile_model`, `CompiledModel`, `BoundModel`, `DataContext`, `check_bind`,
   `as_coef_table`, `logsumexp`, `softmax`, `apply_numpy`, `row_chunks`, `WORKING_COPIES`, `KEY_ROWS`, `SAMPLE_KEY`, `widen`.
@@ -28,6 +29,7 @@ from .core.choice import METHOD, WORKING_COPIES, ChoiceResult, ExtensionModel, c
 from .spec import ChoiceModel
 from .core.extensions import ExtensionStep, Kind, extension_model, never
 from .core.layout import Layout
+from .core.matrices import OdMatrices
 from .core.shadow_targets import ShadowTargets
 from .core.step_context import StepContext
 from .core.store import KEY_ROWS
@@ -69,6 +71,7 @@ __all__ = [
     "ExtensionStep",
     "Kind",
     "Layout",
+    "OdMatrices",
     "RandomStreams",
     "ShadowPrices",
     "ShadowTargets",
