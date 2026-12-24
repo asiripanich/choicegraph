@@ -13,8 +13,8 @@ folders by who reads them:
                 starts from them), checkpoints/NNN_package_step/
 
 Deleting `state/` keeps every output. A checkpoint, and each part of a run in blocks, is a small saved
-run with the inner layout it always had: world/, log/, state/ (extra, chains), shadow_prices/ at its own top
-(`flat`); a run holds its checkpoints in state/checkpoints.
+run with the inner layout it always had: world/, log/, state/ (extra, chains, matrices, skims), shadow_prices/ at its own
+top (`flat`), and outputs/ with what the steps before it wrote; a run holds its checkpoints in state/checkpoints.
 """
 
 from __future__ import annotations

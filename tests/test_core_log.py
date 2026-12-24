@@ -229,6 +229,23 @@ def test_save_and_load(world, tmp_path):
     assert again.models == log.models
 
 
+def test_the_logs_of_blocks_become_one(world, tmp_path):
+    parts = [tmp_path / "shared", tmp_path / "a", tmp_path / "b"]
+    for part, options in zip(parts, [(), (0, 2, 2, 1), (1, 1, 1, 1)]):
+        log = ChoiceLog(world)
+        log._stream_to(part)
+        if options:
+            _modes(log, options=options)
+    ChoiceLog._merge(parts, tmp_path / "whole", tmp_path / "outputs")
+    whole = ChoiceLog.load(tmp_path / "whole", tmp_path / "outputs")
+    assert whole.view("tour_mode")["tour_mode"].to_list() == ["car", "walk", "walk", *["bus"] * 5]
+    assert whole.reasons.height == 16
+    of_model = tmp_path / "whole" / "choices" / "iteration=0" / "model=tour_mode"
+    assert sorted(p.name for p in of_model.iterdir()) == ["block-1.parquet", "block-2.parquet"]
+    assert not list(tmp_path.glob("[ab]/choices/**/*.parquet"))  # moved
+    assert not (tmp_path / "outputs").exists()  # no loop
+
+
 @pytest.fixture
 def family(tmp_path):
     root = tmp_path / "f"
