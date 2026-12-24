@@ -157,6 +157,8 @@ def _classes(body: dict, where: str, find: Callable[[str], Path | None]) -> dict
 def _class(c: dict, at: str, body: dict) -> dict:
     """What a class sums, checked: the modes it counts, their occupancy, and the column that picks its rows."""
     modes = c.get("modes")
+    if not isinstance(modes, (str, list, type(None))):
+        raise SpecError(f"{at}: modes: is a mode, or a list of modes")
     modes = [] if modes is None else [modes] if isinstance(modes, str) else [str(m) for m in modes]
     if modes and "mode" not in body and "mode_column" not in body:
         raise SpecError(f"{at} lists modes; name the mode model with mode:, or the column with mode_column:")

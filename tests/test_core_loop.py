@@ -395,6 +395,7 @@ def test_the_grammar_rejects_bad_settings(tmp_path):
         "classes: supply.yaml#flows": "supply.yaml has no flows:",
         "classes: {all: x}": "class all: must be a mapping",
         "classes: {bike: {mode: [BIKE]}}, mode: m": "class bike has an unknown key 'mode'; did you mean 'modes'",
+        "classes: {bike: {modes: 3}}, mode: m": "class bike: modes: is a mode, or a list of modes",
         "classes: {bike: {modes: [BIKE], colour: red}}, mode: m": "unknown key 'colour'; it takes",
         "classes: []": "maps each class to its modes",
     }
