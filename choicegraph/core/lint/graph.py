@@ -120,6 +120,10 @@ class SystemGraph:
         each model's kernel."""
         return list(dict.fromkeys(line for make in self.make_details for line in make()))
 
+    def __getstate__(self) -> dict:
+        """What a process of a run is handed: all but what makes `details`, which holds the models."""
+        return {**vars(self), "make_details": []}
+
     def add(self, *args, **kw) -> None:
         node = Node(*args, **kw)
         self.nodes.setdefault(node.id, node)

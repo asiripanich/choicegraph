@@ -3,6 +3,7 @@ step, `kernels=require`, and `lint` naming the sub-models that have no kernel pl
 kernels run as plain Python here (the `plain` fixture), which gives the same numbers."""
 
 import logging
+import pickle
 import re
 import sys
 from pathlib import Path
@@ -170,3 +171,11 @@ def test_lint_names_the_sub_models_with_no_plan(tmp_path):
     (note,) = [n for n in g.details if "kernel plan" in n]
     assert "tour_destination: logsum.tour_mode has no kernel plan" in note
     assert "od.dest is not a chooser column" in note
+
+
+def test_a_described_project_can_be_handed_to_a_process(tmp_path):
+    """A run in blocks gives each of its processes the graph, without the lines on kernels that lint prints."""
+    g = describe(project(tmp_path / "ok"))
+    handed = pickle.loads(pickle.dumps(g))
+    assert handed.nodes == g.nodes and handed.depends == g.depends and handed.touched == g.touched
+    assert g.details and not handed.details
