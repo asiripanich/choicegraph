@@ -19,7 +19,7 @@ import polars as pl
 
 from .errors import DataError as DataError
 from .narrow import is_narrow, wide_numpy, widen_series
-from .spec import Ref, SKIM_NS
+from .spec_tree import Ref, SKIM_NS
 
 
 class RowIndex:

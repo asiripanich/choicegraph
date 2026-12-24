@@ -10,7 +10,8 @@ import pytest
 from choicegraph import DataError, SpecError
 from choicegraph.engine import compile_model
 from choicegraph.rng import RandomStreams
-from choicegraph.spec import load_spec, parse_spec
+from choicegraph.spec import parse_spec
+from choicegraph.spec_files import load_spec
 from toy_data import SPECS, build_context
 
 

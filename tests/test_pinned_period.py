@@ -15,7 +15,7 @@ sys.path[:0] = [str(HERE.parent), str(HERE.parent / "examples"), str(HERE)]
 
 from choicegraph.engine import compile_model
 from choicegraph.spec import parse_spec
-from choicegraph.spec import split_period  # noqa: E402
+from choicegraph.spec_tree import split_period  # noqa: E402
 from choicegraph.utility_plan import plan_utilities, utility_data  # noqa: E402
 from test_utility_kernel import _both, _equal, plain  # noqa: E402, F401
 from test_utility_plan import COEFS, OD, _engine_uncomputed, _model, ctx  # noqa: E402, F401

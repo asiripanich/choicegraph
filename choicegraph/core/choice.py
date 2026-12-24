@@ -45,20 +45,9 @@ from ..errors import DataError, SpecError
 from ..engine import BIND_GATE, OPEN, BoundModel, CompiledModel, compile_model, keeping_sample_rows
 from ..rng import RandomStreams, alt_keys, pick, pick_with_errors
 from ..yaml_lines import at_file
-from ..spec import (
-    AT,
-    CONSTANT_PREFIX,
-    ChoiceModel,
-    FUNCTIONS,
-    PARAM,
-    is_constant_name,
-    load_spec,
-    model_name,
-    named_file,
-    reused,
-    template_alternative,
-    utility_terms,
-)
+from ..spec import ChoiceModel, model_name, template_alternative, utility_terms
+from ..spec_files import load_spec, named_file, reused
+from ..spec_tree import AT, CONSTANT_PREFIX, FUNCTIONS, PARAM, is_constant_name
 from . import expr as cexpr
 from .extensions import find_spec_type
 from .progress import counted

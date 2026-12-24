@@ -7,7 +7,7 @@ import pytest
 import choicegraph
 from choicegraph.core.graph import describe
 from choicegraph.errors import SpecError
-from choicegraph.spec import load_spec
+from choicegraph.spec_files import load_spec
 
 ENTITIES = """
 entities:

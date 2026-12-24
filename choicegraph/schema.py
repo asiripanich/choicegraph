@@ -24,7 +24,8 @@ from ._near import near
 from ._yaml import SOLVE_KEYS, read_yaml, split_step
 from .core.capacity import MODES
 from .errors import SpecError
-from .spec import ALT_LEGS, LEG_KEYS, SAMPLE_METHODS, SEQUENCE_KEYS
+from .spec import LEG_KEYS, SAMPLE_METHODS, SEQUENCE_KEYS
+from .spec_tree import ALT_LEGS
 
 NO_FORM = "is not one of the forms this key takes"
 DRAFT = "http://json-schema.org/draft-07/schema#"

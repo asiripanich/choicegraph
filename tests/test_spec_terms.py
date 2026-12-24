@@ -6,7 +6,8 @@ from choicegraph import SpecError
 from choicegraph.spec import parse_spec
 from choicegraph.core.choice import parse_entity_choice
 from choicegraph.schema import problems
-from choicegraph.spec import load_spec, split_terms
+from choicegraph.spec import split_terms
+from choicegraph.spec_files import load_spec
 
 DESCRIBED = "one list of terms for every alternative; p.name[alt] is a CSV column per alternative"
 

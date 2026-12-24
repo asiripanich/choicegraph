@@ -39,7 +39,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, NamedTuple
 
 from ..errors import SpecError
-from ..spec import CONSTANT_PREFIX
+from ..spec_tree import CONSTANT_PREFIX
 from . import expr as cexpr
 from . import runplan
 from .decl import StepDecl

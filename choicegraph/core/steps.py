@@ -32,7 +32,9 @@ import polars as pl
 
 from ..errors import DataError, SpecError
 from ..no_alternative import NoAlternative
-from ..spec import SKIM_NS, ChoiceModel, Ref, files_of_spec, with_named_specs
+from ..spec import ChoiceModel
+from ..spec_files import files_of_spec, with_named_specs
+from ..spec_tree import SKIM_NS, Ref
 from ..twozone import TwoZoneSkims
 from ..yaml_lines import at_file
 from . import expected

@@ -14,11 +14,12 @@ import pytest
 
 from choicegraph.engine import compile_model
 from choicegraph.shadow import ShadowPrices
-from choicegraph.spec import load_spec, parse_spec
+from choicegraph.spec import parse_spec
+from choicegraph.spec_files import load_spec
 from choicegraph.errors import DataError
 from choicegraph.data import DataContext, PeriodGroups
 from choicegraph.engine import BoundModel
-from choicegraph.spec import Ref
+from choicegraph.spec_tree import Ref
 from toy_data import MODE7, SPECS, build_context, build_fractional_context
 
 

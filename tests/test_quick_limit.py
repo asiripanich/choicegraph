@@ -22,11 +22,11 @@ def test_a_full_garbage_collection_is_not_charged_to_the_test_that_set_it_off():
 
 
 def test_a_test_module_forgets_the_specs_it_parsed(tmp_path):
-    from choicegraph import spec
+    from choicegraph import spec_files
     from citydata import copy_city
 
     city = copy_city(tmp_path / "city", "travel")
-    spec.load_spec(city / "packages" / "travel" / "models" / "tour_mode.yaml")
-    assert spec._KEPT
+    spec_files.load_spec(city / "packages" / "travel" / "models" / "tour_mode.yaml")
+    assert spec_files._KEPT
     conftest._forget_parsed()
-    assert not spec._KEPT
+    assert not spec_files._KEPT

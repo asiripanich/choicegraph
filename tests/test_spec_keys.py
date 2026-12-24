@@ -4,7 +4,8 @@ import pytest
 
 from choicegraph import SpecError
 from choicegraph.engine import compile_model
-from choicegraph.spec import Ref, parse_spec
+from choicegraph.spec import parse_spec
+from choicegraph.spec_tree import Ref
 from choicegraph.schema import problems
 
 

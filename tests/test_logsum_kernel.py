@@ -17,10 +17,11 @@ import pytest
 
 from choicegraph.engine import compile_model
 from choicegraph.rng import RandomStreams
-from choicegraph.spec import load_spec, parse_spec
+from choicegraph.spec import parse_spec
+from choicegraph.spec_files import load_spec
 from choicegraph import _cache, engine, kernel_report, kernel_runtime, logsum_numba, logsum_plan
 from choicegraph.data import DataContext, Skims
-from choicegraph.spec import Ref
+from choicegraph.spec_tree import Ref
 from choicegraph.kernel_plan import LEGS, Leg, NotPlanned
 from choicegraph.logsum_plan import LogsumInputs, plan_logsums, varies_for
 from choicegraph.no_alternative import BlankUtilities, NoAlternative

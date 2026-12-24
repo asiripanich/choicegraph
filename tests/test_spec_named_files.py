@@ -10,7 +10,7 @@ import choicegraph
 from choicegraph.cli import main
 from choicegraph.core.graph import describe
 from choicegraph.core.project_decl import ProjectDecl
-from choicegraph.spec import load_spec
+from choicegraph.spec_files import load_spec
 from citydata import copy_city
 
 DEST = """\

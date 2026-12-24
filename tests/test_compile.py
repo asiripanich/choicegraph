@@ -15,7 +15,8 @@ import pytest
 from choicegraph import SkimStore, _cache, logsum_numba, logsum_plan
 from choicegraph.engine import compile_model
 from choicegraph.skimstore import SkimStoreWriter
-from choicegraph.spec import load_spec, parse_spec
+from choicegraph.spec import parse_spec
+from choicegraph.spec_files import load_spec
 from choicegraph.cli import main as cli
 from choicegraph.compile_kernels import find
 from choicegraph.logsum_plan import plan_logsums
@@ -169,7 +170,7 @@ def test_scenarios_that_start_together_compile_a_new_kernel_once(tmp_path):
     code = (
         "import sys\n"
         f"sys.path.insert(0, {str(TESTS)!r})\n"
-        "from choicegraph import logsum_numba\nfrom choicegraph.spec import load_spec\n"
+        "from choicegraph import logsum_numba\nfrom choicegraph.spec_files import load_spec\n"
         "from choicegraph.logsum_plan import plan_logsums\n"
         "from toy_data import SPECS\n"
         "seconds, compiled = logsum_numba.warm(plan_logsums(load_spec(SPECS / 'tour_mode.yaml')))\n"
@@ -274,7 +275,7 @@ def test_a_check_looks_at_the_cache_and_compiles_nothing(tmp_path):
     code = (
         "import sys\n"
         f"sys.path.insert(0, {str(TESTS)!r})\n"
-        "from choicegraph import kernel_runtime, logsum_numba\nfrom choicegraph.spec import load_spec\n"
+        "from choicegraph import kernel_runtime, logsum_numba\nfrom choicegraph.spec_files import load_spec\n"
         "from choicegraph.logsum_plan import plan_logsums\n"
         "from toy_data import SPECS\n"
         "plan = plan_logsums(load_spec(SPECS / 'tour_mode.yaml'))\n"

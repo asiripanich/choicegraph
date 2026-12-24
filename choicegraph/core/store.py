@@ -42,7 +42,7 @@ from ..errors import DataError
 from ..data import DataContext, RowIndex, Skims
 from ..narrow import label_type, narrow, narrowable
 from ..rng import RandomStreams
-from ..spec import NAMESPACES, PARAM
+from ..spec_tree import NAMESPACES, PARAM
 from . import expr as cexpr
 from .catalog import SkimCatalog, SkimSource
 from .decl import HOUSEHOLDS, WEIGHT, Declarations, EntityDecl, LinkDecl

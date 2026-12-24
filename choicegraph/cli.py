@@ -462,7 +462,7 @@ def _load_spec_in_project(path):
     from .core.choice import overlay_constants
     from .core.extensions import package_roots
     from .core.project_decl import ProjectDecl
-    from .spec import load_spec
+    from .spec_files import load_spec
 
     path = Path(path).resolve()
     home = next((f for f in path.parents if (f / "project.yaml").exists()), None)

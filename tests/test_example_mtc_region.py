@@ -10,7 +10,7 @@ import pytest
 import yaml
 
 from choicegraph.core import extends
-from choicegraph.core.expected import Solve
+from choicegraph.core.capacity import Solve
 from choicegraph.core.graph import describe
 from choicegraph.core.project_decl import ProjectDecl
 

@@ -12,7 +12,8 @@ from choicegraph.engine import SAMPLE_KEY, compile_model
 from choicegraph.no_alternative import BlankUtilities, InfiniteUtilities, NoAlternative
 from choicegraph.rng import RandomStreams
 from choicegraph.shadow import ShadowPrices
-from choicegraph.spec import Ref, parse_spec
+from choicegraph.spec import parse_spec
+from choicegraph.spec_tree import Ref
 from test_zone_sampling import OD, _dest, _mode, _sampler
 from toy_data import build_context
 

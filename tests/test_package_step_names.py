@@ -11,7 +11,8 @@ import pytest
 
 from choicegraph import schema
 from choicegraph._yaml import read_spec_yaml
-from choicegraph.core.decl import SpecError, load_package
+from choicegraph.core.decl import load_package
+from choicegraph.errors import SpecError
 from choicegraph.core.steps import MatricesStep, ModelStep, PythonStep, ShippedStep
 
 PRICED = "model: x\nalternatives_from: zones\nshadow_pricing: {method: simulation, supply: dest.jobs}\n"

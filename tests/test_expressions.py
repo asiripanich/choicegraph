@@ -325,7 +325,7 @@ def test_the_kernel_reads_the_list_after_in(ctx, plain, name):  # noqa: F811
 
 
 def test_entity_expressions_and_specs_allow_the_same_functions():
-    from choicegraph.spec import FUNCTIONS as SPEC_FUNCTIONS
+    from choicegraph.spec_tree import FUNCTIONS as SPEC_FUNCTIONS
 
     assert SPEC_FUNCTIONS == set(FUNCTIONS) == expr._FUNCS - {"skim"}
     with pytest.raises(SpecError, match="unknown function"):

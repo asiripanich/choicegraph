@@ -34,7 +34,7 @@ from typing import TYPE_CHECKING
 
 from .._yaml import read_yaml
 from ..errors import SpecError
-from ..spec import ALT, CONSTANT, CONSTANT_PREFIX, FUNCTIONS, NAMESPACES, PARAM
+from ..spec_tree import ALT, CONSTANT, CONSTANT_PREFIX, FUNCTIONS, NAMESPACES, PARAM
 
 if TYPE_CHECKING:
     from .extends import Layer

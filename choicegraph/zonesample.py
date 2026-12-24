@@ -22,7 +22,8 @@ from typing import TYPE_CHECKING
 import numpy as np
 
 from .rng import tally
-from .spec import SKIM_NS, ChoiceModel, Expr, Ref
+from .spec import ChoiceModel
+from .spec_tree import SKIM_NS, Expr, Ref
 from .twozone import TwoZoneSkims
 
 if TYPE_CHECKING:

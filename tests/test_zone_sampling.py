@@ -12,7 +12,7 @@ from choicegraph.spec import parse_spec
 from choicegraph.errors import DataError
 from choicegraph.engine import SAMPLE_KEY
 from choicegraph.rng import RandomStreams
-from choicegraph.spec import load_sample_spec, load_spec
+from choicegraph.spec_files import load_sample_spec, load_spec
 from toy_data import build_context
 
 OD = {"orig": "chooser.home_zone", "period": "chooser.period"}

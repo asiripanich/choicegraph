@@ -12,7 +12,8 @@ from choicegraph.data import DataContext
 from choicegraph.engine import SAMPLE_KEY, compile_model
 from choicegraph.no_alternative import BlankAvailability, BlankUtilities
 from choicegraph.rng import RandomStreams
-from choicegraph.spec import load_spec, parse_spec
+from choicegraph.spec import parse_spec
+from choicegraph.spec_files import load_spec
 from test_zone_sampling import OD, _dest
 from toy_data import build_context
 

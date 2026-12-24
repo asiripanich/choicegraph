@@ -58,7 +58,8 @@ from .kernel_plan import (
     by_periods,
     coefficient_rows,
 )
-from .spec import ChoiceModel, Ref
+from .spec import ChoiceModel
+from .spec_tree import Ref
 
 _NOT_ROW = {"alt", "logsum", "dp", "ov", "vd", "dv", "vo"}
 

@@ -32,7 +32,7 @@ from .._near import near
 from ..expressions import apply_polars, function_names
 from ..narrow import wide_type
 from ..errors import SpecError
-from ..spec import CONSTANT, child_nodes
+from ..spec_tree import CONSTANT, child_nodes
 
 if TYPE_CHECKING:
     from .constants import Constants

@@ -24,7 +24,8 @@ Settled: `Kind`, `never`, `ExtensionStep`, `StepContext`, `ChoiceResult`, `SpecE
 from ._yaml import read_spec_yaml, read_yaml
 from .core import expected, expr, outputs
 from .core.capacity import Solve
-from .core.choice import METHOD, WORKING_COPIES, ChoiceModel, ChoiceResult, ExtensionModel, combine, row_chunks
+from .core.choice import METHOD, WORKING_COPIES, ChoiceResult, ExtensionModel, combine, row_chunks
+from .spec import ChoiceModel
 from .core.extensions import ExtensionStep, Kind, extension_model, never
 from .core.layout import Layout
 from .core.step_context import StepContext
@@ -47,7 +48,7 @@ from .rng import RandomStreams, StepStream, alt_keys, pick, pick_counts, pick_wi
 from .schema import BOOL, INT, STR, described, obj
 from .shadow import ShadowPrices, same_targets
 from .omx import write_omx
-from .spec import load_spec, named_file
+from .spec_files import load_spec, named_file
 
 __all__ = [
     "BOOL",

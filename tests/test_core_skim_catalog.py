@@ -9,7 +9,7 @@ import pytest
 
 import choicegraph
 from citydata import copy_city
-from choicegraph.core.blocks import BlockTeam
+from choicegraph.core.team import BlockTeam
 from choicegraph.core.catalog import SkimCatalog, SkimSource, build_catalog, parse_catalog
 from choicegraph.core.log import ChoiceLog
 from choicegraph.core.project import Project

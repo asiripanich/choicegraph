@@ -36,7 +36,7 @@ from choicegraph.engine import SAMPLE_KEY
 from choicegraph.extensions.activitysim.cdap import cdap_rank
 from choicegraph.extensions.activitysim.generation import make_rows
 from choicegraph.extensions.activitysim.participation import candidates, fits
-from choicegraph.spec import Ref
+from choicegraph.spec_tree import Ref
 
 PROJECT = Path(choicegraph.__file__).parent / "extensions/activitysim/projects/sandag"
 REFERENCE = "test/regress/reference-pipeline-hh100.parquetpipeline"

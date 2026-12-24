@@ -57,23 +57,21 @@ from .rng import (
     sample_rows,
 )
 from .shadow import ALL, ShadowPrices
-from .spec import (
+from .spec import SAMPLE_METHODS, ChoiceModel, prune
+from .spec_files import kept
+from .spec_tree import (
     CONSTANT_PREFIX,
-    SAMPLE_METHODS,
     SCALE,
     ALT,
     SKIM_NS,
     VIA_NS,
-    ChoiceModel,
     Ref,
     Term,
     attribute_key,
     is_param_leaf,
     is_constant_name,
-    kept,
     param_read,
     param_reads_in,
-    prune,
 )
 from .expressions import apply_numpy
 from .kernel_report import computed, given, refused

@@ -8,7 +8,7 @@ import pytest
 from choicegraph import SkimStore, convert_omx, export_omx
 from choicegraph.engine import compile_model
 from choicegraph.skimstore import SkimStoreWriter
-from choicegraph.spec import load_spec
+from choicegraph.spec_files import load_spec
 from choicegraph.data import CodedMatrix, DataContext
 from choicegraph.skimstore import MAX_CODES, store_digest, sync_store
 from test_logsum_kernel import _binds, ctx, plain  # noqa: F401

@@ -19,11 +19,11 @@ import numpy as np
 import polars as pl
 
 from .errors import DataError
-from .spec import AT
+from .spec_tree import AT
 
 if TYPE_CHECKING:
     from .engine import BoundModel
-    from .spec import Ref, Term
+    from .spec_tree import Ref, Term
 
 SHOWN = 5  # clauses in an error message, ids in an error message
 CLAUSE_CHARS = 110

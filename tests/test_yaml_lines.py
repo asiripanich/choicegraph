@@ -8,7 +8,7 @@ import pytest
 from choicegraph.core.graph import describe
 from choicegraph.core.project_decl import ProjectDecl
 from choicegraph.errors import SpecError
-from choicegraph.spec import load_spec
+from choicegraph.spec_files import load_spec
 from choicegraph.yaml_lines import at_file, key_lines, locate
 
 CITY = Path(__file__).resolve().parent / "data" / "city"

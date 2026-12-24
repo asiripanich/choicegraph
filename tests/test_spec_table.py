@@ -14,7 +14,7 @@ from choicegraph.engine import compile_model, load_coefficients
 from choicegraph.spec import parse_spec
 from choicegraph.cli import main as cli
 from choicegraph.engine import BoundModel
-from choicegraph.spec import Ref
+from choicegraph.spec_tree import Ref
 from toy_data import build_context
 
 ALTS = ["car", "bus", "walk"]

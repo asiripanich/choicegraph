@@ -28,7 +28,8 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from ..errors import SpecError
-from ..spec import SKIM_NS, reuse_loaded_specs, with_named_specs
+from ..spec_files import reuse_loaded_specs, with_named_specs
+from ..spec_tree import SKIM_NS
 from .._near import near
 from .._yaml import NOT_YAML
 from ..schema import NO_FORM

@@ -192,7 +192,7 @@ def hand_over_specs(job: Job) -> Path | None:
     the run ends; None when there was nothing to write.
     The processes of the shared phase do not take it: they read few of the specs, so holding them all would
     cost them more memory than the parsing costs time."""
-    from ..spec import save_kept
+    from ..spec_files import save_kept
 
     handle, name = tempfile.mkstemp(prefix="choicegraph-specs-", suffix=".pkl")
     os.close(handle)
@@ -207,7 +207,7 @@ def take_specs(job: Job) -> None:
     """In a block's process: take over the specs the hub parsed and compiled, if it wrote any."""
     name = job.extra.get(SPECS)
     if name:
-        from ..spec import take_kept
+        from ..spec_files import take_kept
 
         take_kept(name)
 

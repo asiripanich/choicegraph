@@ -134,7 +134,7 @@ def test_initialize_vehicles_makes_one_row_per_car():
 
 def test_joint_tour_frequency_composition_spec_compiles():
     from choicegraph.engine import compile_model
-    from choicegraph.spec import load_spec
+    from choicegraph.spec_files import load_spec
 
     model = load_spec(MTC / "packages/activitysim/models/joint_tour_frequency_composition.yaml")
     assert model.alternatives_from == "jtfc_alts"

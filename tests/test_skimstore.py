@@ -15,7 +15,7 @@ from choicegraph.data import DataContext, Skims
 from choicegraph.engine import compile_model
 from choicegraph.omx import make_store, omx_changed, write_omx
 from choicegraph.skimstore import SkimStoreWriter, store_digest, sync_store
-from choicegraph.spec import load_spec
+from choicegraph.spec_files import load_spec
 
 h5py = pytest.importorskip("h5py")
 

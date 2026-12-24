@@ -34,7 +34,8 @@ from .skimstore import SkimStore
 from . import kernel_runtime, logsum_numba, utility_numba
 from .kernel_plan import NotPlanned, read_only
 from .logsum_plan import LogsumPlan, plan_logsums, varies_for, worth_a_row_kernel
-from .spec import ChoiceModel, Ref
+from .spec import ChoiceModel
+from .spec_tree import Ref
 from .utility_plan import UtilityPlan, plan_utilities
 
 MAX_PROCESSES = 4  # compiles at once by default: each needs about 0.7 GB

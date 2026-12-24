@@ -14,7 +14,9 @@ from typing import TYPE_CHECKING
 
 from .._near import near
 from ..errors import SpecError
-from ..spec import SKIM_NS, ChoiceModel, Ref, load_logsum_spec, load_sample_spec
+from ..spec import ChoiceModel
+from ..spec_tree import SKIM_NS, Ref
+from ..spec_files import load_logsum_spec, load_sample_spec
 from ..kernel_plan import NotPlanned
 from ..utility_plan import GIVEN_NS
 from ..yaml_lines import shown

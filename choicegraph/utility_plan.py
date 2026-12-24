@@ -71,7 +71,9 @@ from .kernel_plan import (
     by_periods,
     coefficient_rows,
 )
-from .spec import ALT, PARAM, VIA_NS, ChoiceModel
+from .spec import ChoiceModel
+from .spec_tree import ALT
+from .spec_tree import PARAM, VIA_NS
 
 ALT_KIND = "alt"  # the kind and the tag of a value per row of the alternatives table
 TABLE_KIND = "table"  # the tag of a value read from a table of (distinct row values) by (table rows)

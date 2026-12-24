@@ -20,7 +20,9 @@ import numpy as np
 
 from .data import CodedMatrix
 from .expressions import BINARY, BOOLEAN, COMPARE, FUNCTIONS, UNARY, Op
-from .spec import Alternative, ChoiceModel, Ref, index_nodes, is_param_leaf, split_period
+from .spec import Alternative, ChoiceModel
+from .spec_tree import Ref
+from .spec_tree import index_nodes, is_param_leaf, split_period
 
 # The skim legs a kernel reads: namespace -> (from, to, period). An end is "alt", the zone
 # being computed (a logsum's pair, a model's alternative), or the name of a chooser's zone

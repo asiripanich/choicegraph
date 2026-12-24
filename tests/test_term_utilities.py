@@ -15,7 +15,7 @@ from choicegraph import engine
 from choicegraph.rng import RandomStreams
 from choicegraph.engine import BoundModel
 from choicegraph.engine import compile_model
-from choicegraph.spec import load_spec
+from choicegraph.spec_files import load_spec
 from toy_data import SPECS, build_context
 
 

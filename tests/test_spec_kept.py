@@ -6,7 +6,7 @@ import pytest
 
 from choicegraph.engine import compile_model
 from choicegraph.errors import SpecError
-from choicegraph.spec import load_spec
+from choicegraph.spec_files import load_spec
 
 SPEC = """
 model: mode
@@ -91,7 +91,7 @@ def _fail(*_, **__):
 
 def test_what_one_process_parsed_and_compiled_another_takes_over(spec, tmp_path, monkeypatch):
     from choicegraph import engine
-    from choicegraph import spec as specs
+    from choicegraph import spec_files as specs
 
     monkeypatch.setattr(specs, "_KEPT", {})
     saved = tmp_path / "specs.pkl"
@@ -110,7 +110,7 @@ def test_what_one_process_parsed_and_compiled_another_takes_over(spec, tmp_path,
 
 
 def test_a_file_of_specs_that_cannot_be_written_or_read_only_costs_the_parsing(spec, tmp_path, monkeypatch):
-    from choicegraph import spec as specs
+    from choicegraph import spec_files as specs
 
     monkeypatch.setattr(specs, "_KEPT", {("mine",): ((), lambda: 1)})  # an extension's spec that cannot be pickled
     assert not specs.save_kept(tmp_path / "specs.pkl") and not (tmp_path / "specs.pkl").exists()
@@ -123,7 +123,7 @@ def test_a_file_of_specs_that_cannot_be_written_or_read_only_costs_the_parsing(s
 def test_a_block_starts_with_the_specs_the_hub_parsed_and_compiled(spec, tmp_path, monkeypatch):
     import multiprocessing
 
-    from choicegraph import spec as specs
+    from choicegraph import spec_files as specs
     from choicegraph.core import blocks
     from choicegraph.core.team import SPECS, Job, hand_over_specs
 

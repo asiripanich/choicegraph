@@ -10,7 +10,8 @@ import pytest
 
 import choicegraph
 from choicegraph.engine import compile_model
-from choicegraph.spec import load_spec, parse_spec
+from choicegraph.spec import parse_spec
+from choicegraph.spec_files import load_spec
 from choicegraph.data import DataContext
 from choicegraph.extensions.activitysim import escorting
 from choicegraph.errors import SpecError

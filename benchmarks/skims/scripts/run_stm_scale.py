@@ -23,7 +23,7 @@ from choicegraph import SkimStore
 from choicegraph.data import DataContext, Skims
 from choicegraph.engine import compile_model
 from choicegraph.rng import RandomStreams
-from choicegraph.spec import load_spec
+from choicegraph.spec_files import load_spec
 
 SPECS = ROOT / "benchmarks" / "skims" / "specs"
 PERIODS = ["AM", "IP", "PM", "EV", "NT"]
