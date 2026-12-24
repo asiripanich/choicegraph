@@ -16,6 +16,7 @@ from typing import Any
 import numpy as np
 import polars as pl
 
+from ...data import RowIndex
 from ...engine import BoundModel, CompiledModel
 from ...zonesample import keeping_sample_rows
 from ...rng import RandomStreams, pick
@@ -271,11 +272,9 @@ def _logged_positions(tap: Tap, ids: np.ndarray, option_values: np.ndarray) -> n
     """The column of option_values each chooser's logged option is, -1 where the log has none."""
     if tap.logged is None or option_values.ndim != 1 or not len(ids):
         return None
-    got = pl.DataFrame({"key": ids}).join(tap.logged, on="key", how="left", maintain_order="left")["option"]
-    order = np.argsort(option_values, kind="stable")
-    at = np.clip(np.searchsorted(option_values[order], got.fill_null(0).to_numpy()), 0, len(order) - 1)
-    pos = order[at]
-    return np.where(got.is_null().to_numpy() | (option_values[pos] != got.fill_null(0).to_numpy()), -1, pos)
+    column = RowIndex(option_values).find(tap.logged["option"].to_numpy())
+    row = RowIndex(tap.logged["key"].to_numpy()).find(ids)
+    return np.append(column, -1)[row]  # row -1, a chooser with no logged choice, is the one at the end
 
 
 def choices_from(

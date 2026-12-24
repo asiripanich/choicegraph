@@ -43,6 +43,7 @@ import polars as pl
 
 from ..._near import near
 from ..._yaml import read_yaml
+from ...data import RowIndex
 from ...errors import DataError, SpecError
 
 OD_MATRICES = "od_matrices"  # the step's key, and what its matrices go by: od_matrices.NAME
@@ -311,22 +312,19 @@ def sum_trips(
     between. whole, with two zone levels: the large zones the matrices are between, and
     the position among them of each zone in zone_ids."""
     zone_ids = np.asarray(zone_ids)
-    n = len(zone_ids)
-    order = np.argsort(zone_ids, kind="stable")
-    sorted_ids = zone_ids[order]
+    zones = RowIndex(zone_ids)
 
     def positions(column: str, values: pl.Series) -> np.ndarray:
         if values.null_count():
             raise DataError(f"{where}: {values.null_count()} rows of {options['from']} have no {column}")
         v = values.to_numpy()
-        i = np.searchsorted(sorted_ids, v).clip(0, n - 1)
-        bad = sorted_ids[i] != v
-        if bad.any():
+        at = zones.find(v)
+        if (at < 0).any():
             raise DataError(
                 f"{where}: {options['from']}.{column} holds zones that are not in the skims: "
-                f"{sorted(set(v[bad].tolist()))[:5]}"
+                f"{sorted(set(v[at < 0].tolist()))[:5]}"
             )
-        return order[i] if whole is None else whole[1][order[i]]
+        return at if whole is None else whole[1][at]
 
     if modes is not None:
         rows = rows.drop("weight", "mode", strict=False).join(modes, left_on=key, right_on="key", how="inner")
