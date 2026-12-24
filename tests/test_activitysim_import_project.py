@@ -119,6 +119,29 @@ def test_a_person_model_reads_its_household_by_link_name(tmp_path):
     assert "p.coef_county[alt] * (chooser.county == 3)" in free["utilities"]
 
 
+def test_a_tour_model_reads_the_configs_periods_and_its_persons_columns(tmp_path):
+    """The persons and tours files list no columns, so a column that a spec reads is one of a file: the persons' here."""
+    configs = make_configs(tmp_path / "configs")
+    models = SETTINGS.replace("  - free_parking\n", "  - free_parking\n  - tour_mode_choice_simulate\n")
+    tables = "  - tablename: tours\n    filename: tours.csv\n    index_col: tour_id\n"
+    (configs / "settings.yaml").write_text(models.replace("    keep_columns: [household_id, age]\n", "") + tables)
+    (configs / "network_los.yaml").write_text("skim_time_periods: {periods: [0, 10, 24], labels: [AM, PM]}\n")
+    (configs / "free_parking.csv").write_text(FREE_SPEC.replace("@df.age > 60", "@df.is_member"))
+    (configs / "tour_mode_choice.yaml").write_text("SPEC: tmc.csv\nCOEFFICIENTS: free_parking_coefficients.csv\n")
+    (configs / "tmc.csv").write_text(
+        "Label,Description,Expression,car,bus\nutil_a,a,df.is_member,coef_age,0\nutil_b,b,df.has_bike,coef_age,0\n"
+    )
+    import_project([configs], tmp_path / "out", name="small")
+    package = tmp_path / "out/packages/activitysim"
+    derived = yaml.safe_load((package / "models/tour_mode_choice.yaml").read_text())["prepare"]["derived"]
+    assert derived["out_period"] == "where(start <= 10, 'AM', 'PM')"
+    assert derived["in_period"] == "where(end <= 10, 'AM', 'PM')"
+    assert derived["is_member"] == "person.is_member"
+    entities = yaml.safe_load((package / "entities.yaml").read_text())["entities"]
+    assert "is_member" in entities["persons"]["attrs"]
+    assert "has_bike" in entities["tours"]["attrs"] and "is_member" not in entities["tours"]["attrs"]
+
+
 def test_rows_left_are_in_the_report_and_lint_fails(tmp_path, capsys):
     out = tmp_path / "out"
     report = import_project([make_configs(tmp_path / "configs")], out, name="small")

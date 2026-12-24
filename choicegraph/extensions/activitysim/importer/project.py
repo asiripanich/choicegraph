@@ -957,7 +957,7 @@ def _discover_inputs(models: Path, tables: Tables) -> None:
             set(entity.get("attrs") or []) | set(entity.get("links") or {}) | set(entity.get("derived") or {})
         )
         have[table] |= set(tables.done.get(table, ())) | set(tables.agg_derived.get(table, {}))
-    later: list[tuple[str, str]] = []  # a persons or households model's chooser.X: the table's own, or a parent's
+    later: list[tuple[str, str]] = []  # a model's chooser.X: its table's own column, or a parent's
     for path in sorted(models.glob("*.yaml")):
         text = path.read_text()
         spec = load_yaml(text) or {}
