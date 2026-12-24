@@ -74,15 +74,6 @@ def _tries_options(given: dict, find: Find, where: str) -> dict[str, Any]:
     return opts
 
 
-def _tries_check(options: dict, decl, known) -> list[str]:
-    labels = {s.label for p in decl.packages.values() for s in p.models}
-    return [
-        f"with: {k}: {options[k]!r} is not a model step of the project"
-        for k in ("purpose", "destination")
-        if str(options[k]) not in labels
-    ]
-
-
 def _distance_options(given: dict, find: Find, where: str) -> dict[str, Any]:
     opts = _settings("trip_distances", ("columns",), ("columns",), summaries.SAYS)(given, find, where)
     columns = opts["columns"]
@@ -122,7 +113,12 @@ def _accessibility_options(given: dict, find: Find, where: str) -> dict[str, Any
         raise SpecError(
             f"{where}: activitysim.disaggregate_accessibility: origins: link: names a link such as households.home_zone_id"
         )
-    if not isinstance(opts["columns"], dict) or not opts["columns"]:
+    columns = opts["columns"]
+    if (
+        not isinstance(columns, dict)
+        or not columns
+        or not all(isinstance(how, dict) and "step" in how for how in columns.values())
+    ):
         raise SpecError(
             f"{where}: activitysim.disaggregate_accessibility: columns: maps each households column to {{step: ...}}"
         )
@@ -199,7 +195,7 @@ STEPS = {
         lambda options: ["trips", "log"],
         lambda options: ["trips", "log"],
         "another try for the legs whose stops found no zone; what still fails is dropped",
-        check=_tries_check,
+        check=trips.check,
     ),
     "write_trip_matrices": ExtensionStep(
         matrices.write_trip_matrices,
@@ -223,6 +219,7 @@ STEPS = {
         lambda options: ["zones", "households"],
         _accessibility_writes,
         "destination choice logsums of made-up households in each zone, averaged onto the households",
+        check=disaggregate.check,
         skims=_skims_of_nearest,
     ),
     "nearest_external_station": ExtensionStep(

@@ -28,7 +28,7 @@ import re
 
 import numpy as np
 
-from choicegraph.extend import DataError, Layout, SpecError, StepContext, write_omx
+from choicegraph.extend import DataError, SpecError, StepContext, write_omx
 
 KEYS = ("matrices", "files", "tables", "periods", "mapping", "named")  # its with:
 _FIELD = re.compile(r"\{(\w*)\}")
@@ -61,15 +61,9 @@ def options(given: dict, find, where: str) -> dict:
     }
 
 
-def _classes(declarations, name: str) -> dict | None:
-    """The classes of the od_matrices step that sums `name`, or None when no step does."""
-    found = next((p.matrices[name] for p in declarations.packages.values() if name in p.matrices), None)
-    return None if found is None else found.options["classes"]
-
-
 def check(opts: dict, decl, known) -> list[str]:
     """What lint says about the settings: the od_matrices step they name and the classes their tables name."""
-    classes = _classes(decl, opts["matrices"])
+    classes = decl.matrix_classes(opts["matrices"])
     if classes is None:
         return [f"with: matrices: no od_matrices step sums {opts['matrices']!r}"]
     return [
@@ -84,7 +78,7 @@ def write_trip_matrices(step: StepContext) -> None:
     opts = step.options  # checked by options()
     name = opts["matrices"]
     od = step.matrices(name)
-    classes = _classes(step.project.declarations, name)  # so that a class with no trips is written too
+    classes = step.declarations.matrix_classes(name)  # so that a class with no trips is written too
     assert classes is not None  # lint and the run's check of reads: say so before
     by_period = "files" in opts
     if by_period:  # one file a period, a matrix a class
@@ -114,8 +108,7 @@ def write_trip_matrices(step: StepContext) -> None:
 
     zones = np.asarray(od.zone_ids)
     n = len(zones)
-    folder = Layout(step.project.run_dir).of_package(step.package.name)
-    folder.mkdir(parents=True, exist_ok=True)
+    folder = step.outputs
     mapping = opts["mapping"]
     for file, period, tables in jobs:
 

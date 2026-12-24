@@ -81,11 +81,7 @@ def test_children_are_dropped_off_nearest_school_first_and_picked_up_farthest_fi
     }
     tables["households"] = tables["households"].with_columns(pl.lit(9).alias(link) for _, link in escorting.STAGES)
     keys = {"households": "hh", "tours": "tour", "escort_alts": "Alt"}
-    entities = {name: types.SimpleNamespace(key=key) for name, key in keys.items()}
-    ctx = types.SimpleNamespace(
-        table=tables.__getitem__,
-        project=types.SimpleNamespace(declarations=types.SimpleNamespace(entities=entities)),
-    )
+    ctx = types.SimpleNamespace(table=tables.__getitem__, key=keys.__getitem__)
     tours = pl.DataFrame({"tour": [11, 12, 13], "person": [1, 2, 3], "destination": [21, 22, 23]}).with_columns(
         tour_type=pl.lit("school"), tour_category=pl.lit("mandatory"), tour_num=1, start=8, end=15
     )

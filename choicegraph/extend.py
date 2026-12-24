@@ -9,9 +9,10 @@ missing here is added here.
 Settled: `Kind`, `never`, `ExtensionStep`, `StepContext`, `ChoiceResult`, `SpecError`, `DataError`, `RandomStreams` and
 `ShadowPrices`. The other names serve the shipped extensions first, and change with them.
 
-- Declare: `Kind`, `never`, `ExtensionStep`, `SpecError` (the project's files are wrong), `DataError` (its data is).
+- Declare: `Kind`, `never`, `ExtensionStep`, `SpecError` (the project's files are wrong), `DataError` (its data is),
+  `Declarations` (the tables, links and packages of the project, which a check of settings is given).
 - Run a step: `StepContext`, `OdMatrices` (what `step.matrices` gives), `ChoiceResult`, `METHOD`, `combine`,
-  `extension_model`, `Layout` (the run folder).
+  `extension_model`, `Layout` (a run's folder, or the save of a block of one).
 - Draw: `RandomStreams`, `StepStream`, `alt_keys`, `pick`, `pick_counts`, `pick_with_errors`.
 - Compute utilities in a way of its own: `compile_model`, `CompiledModel`, `Evaluator`, `DataContext`, `check_bind`,
   `as_coef_table`, `logsumexp`, `softmax`, `apply_numpy`, `row_chunks`, `WORKING_COPIES`, `KEY_ROWS`, `SAMPLE_KEY`, `widen`.
@@ -29,6 +30,7 @@ from .core.choice import METHOD, ChoiceResult, combine
 from .core.chunks import WORKING_COPIES, row_chunks
 from .core.models import ExtensionModel
 from .spec import ChoiceModel
+from .core.decl import Declarations
 from .core.extensions import ExtensionStep, Kind, extension_model, never
 from .core.layout import Layout
 from .core.matrices import OdMatrices
@@ -68,6 +70,7 @@ __all__ = [
     "CompiledModel",
     "DataContext",
     "DataError",
+    "Declarations",
     "Evaluator",
     "ExtensionModel",
     "ExtensionStep",

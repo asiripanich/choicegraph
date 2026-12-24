@@ -1069,6 +1069,11 @@ class Declarations:
         """The link `name` declared on `entity` (persons, household), or None."""
         return self.links.get(f"{entity}.{name}")
 
+    def matrix_classes(self, name: str) -> dict[str, Any] | None:
+        """The classes of the od_matrices step that sums `name`, with their settings, or None when no step does."""
+        step = next((p.matrices[name] for p in self.packages.values() if name in p.matrices), None)
+        return None if step is None else step.options["classes"]
+
     def one_links(self, entity: str) -> list[LinkDecl]:
         return [link for link in self.links.values() if link.source == entity and not link.many]
 

@@ -7,6 +7,7 @@ import polars as pl
 import pytest
 
 import choicegraph
+from choicegraph.core.graph import describe
 from choicegraph.errors import SpecError
 from choicegraph.extensions.activitysim import disaggregate
 
@@ -213,6 +214,12 @@ def test_logsums_errors(tmp_path):
     cg = choicegraph.open(make(tmp_path))
     with pytest.raises(SpecError, match="needs the spec's sample"):
         cg.model("shop_place", sample=3)
+
+
+def test_lint_names_the_step_that_is_not_there(tmp_path):
+    step = STEP.replace("step: shop_place,", "step: nowhere,", 1)
+    problems = describe(make(tmp_path, step=step)).problems
+    assert any("columns: shop_access: step 'nowhere' is not a model step of the project" in p for p in problems)
 
 
 @pytest.mark.parametrize(

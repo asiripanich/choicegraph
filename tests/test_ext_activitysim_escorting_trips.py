@@ -110,7 +110,7 @@ def test_pure_escort_pick_up_chain_joins_up_from_the_tours_destination():
     from choicegraph.extensions.activitysim.escorting import _pure_escort_tours
 
     ctx = SimpleNamespace(
-        project=SimpleNamespace(declarations=SimpleNamespace(entities={"tours": SimpleNamespace(key="tour_id")})),
+        key={"tours": "tour_id"}.get,
         world=SimpleNamespace(add_rows=lambda *a: None),
         new_keys=lambda name, chauffeur, num: chauffeur * 100 + num,
     )

@@ -179,7 +179,7 @@ KIND = Kind(run=location, options=options, writes=writes, plain=True, call_input
 
 def _logsum_at(step, compiled, prepared, final: ChoiceResult, name: str) -> np.ndarray:
     """Sub-model `name`'s logsum for each chooser at the zone it chose."""
-    key, to = step.project.declarations.entities[compiled.spec.choosers].key, compiled.submodels[name].spec.od["dest"]
+    key, to = step.key(compiled.spec.choosers), compiled.submodels[name].spec.od["dest"]
     chosen = pl.DataFrame({key: final.keys, to.name: final.options})
     rows = chosen.select(key).join(prepared.rows, on=key, how="left", maintain_order="left")
     # a chooser's logsum is one row of the sub-model's alternatives and its terms: in chunks of the step's chunk_mb
@@ -239,7 +239,7 @@ class _ShadowPricing:
             again = self._update(final, modelled, i)
             if again is None:  # everyone chooses again, on the same draws
                 final = self.prepared.run(self.compiled, shadow=self._prices())
-            elif self.step.project._team.sum("shadow: choosers to move", len(again)):
+            elif self.step.team.sum("shadow: choosers to move", len(again)):
                 if again:  # this worker's share of them
                     moving = self.prepared.only(again)
                     res = moving.run(self.compiled, shadow=self._prices(), stream=f"{name}_{i}")
@@ -346,7 +346,7 @@ class _ShadowPricing:
         at = positions(self.targets.zone_ids, final.options)  # each chooser's zone, as a column
         of = self.targets.segment_of(final.keys)
         again: list = []
-        stream = self.step.project.streams.step(f"{self.compiled.spec.name}.shadow_{i}")
+        stream = self.step.streams.step(f"{self.compiled.spec.name}.shadow_{i}")
         for s, d in enumerate(self.targets.target):
             m = self._together(M, s)
             with np.errstate(divide="ignore", invalid="ignore"):

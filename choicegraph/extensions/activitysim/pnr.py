@@ -119,11 +119,11 @@ class _Capacity:
     def __init__(self, step, model, compiled, prepared, pnr, where):
         self.step, self.model, self.compiled, self.prepared, self.pnr = step, model, compiled, prepared, pnr
         choosers = prepared.rows
-        decl = step.project.declarations
+        decl = step.declarations
         lots = [s for s in decl.packages[step.step.package].steps if s.options.get("use") == LOT_MODEL]
         if len(lots) != 1:
             raise SpecError(f"{where}: pnr: reruns the package's {LOT_MODEL} step; the package has {len(lots)}")
-        self.lot_model, self.lot_compiled = step.project._compiled(lots[0])
+        _, self.lot_model, self.lot_compiled = step.other_step(f"{lots[0].package}.{lots[0].label}")
         self.zones = self.lot_model.alternatives_from
         self.link = decl.link(model.choosers, lots[0].options["link"])
         self.key = decl.entities[model.choosers].key
@@ -198,7 +198,7 @@ class _Capacity:
             return ranked.filter(pl.col("rank") <= pl.col("over")).select(self.key, "lot")
         rate = (pl.col("over") / pl.col("count")).clip(0, 1).fill_nan(0)
         at_full = at_full.with_columns(rate.alias("rate"))
-        stream = self.step.project.streams.step(f"{self.lot_model.name}.resample_{i}")
+        stream = self.step.streams.step(f"{self.lot_model.name}.resample_{i}")
         u = stream.uniform(at_full[self.key].to_numpy().astype(np.int64))[:, 0]
         return at_full.filter(pl.Series(u >= 1 - at_full["rate"].to_numpy())).select(self.key, "lot")
 

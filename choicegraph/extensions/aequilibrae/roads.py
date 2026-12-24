@@ -53,7 +53,7 @@ from dataclasses import dataclass, field, replace
 import numpy as np
 import polars as pl
 
-from choicegraph.extend import DataError, Layout, OdMatrices, SpecError, StepContext
+from choicegraph.extend import DataError, OdMatrices, SpecError, StepContext
 
 from .transit import (
     check_skims,
@@ -291,9 +291,7 @@ def assign_roads(step: StepContext) -> None:
     if demand is None:
         return
     out = pl.concat(flows)
-    folder = Layout(step.project.run_dir).of_package(step.package.name)
-    folder.mkdir(parents=True, exist_ok=True)
-    out.write_parquet(folder / "links.parquet")
+    out.write_parquet(step.outputs / "links.parquet")
     if step.loop:
         step.report(
             gap=max(r.gap for r in results),
@@ -306,8 +304,8 @@ def _demand(step: StepContext, opts: dict, where: str) -> OdMatrices:
     """The matrices the step loads, which have every class of the settings and no period the settings leave out."""
     name = opts["matrices"]
     demand = step.matrices(name)
-    packages = step.project.declarations.packages.values()
-    summed = next(p.matrices[name] for p in packages if name in p.matrices).options["classes"]
+    summed = step.declarations.matrix_classes(name)
+    assert summed is not None  # step.matrices found what the step sums
     strange = sorted(set(opts["classes"]) - set(summed))
     if strange:
         raise DataError(f"{where}: od_matrices.{name} has no classes {strange}; it has {sorted(summed)}")

@@ -39,7 +39,7 @@ def accessibility(step, model, compiled):
             f"leave out alternatives_from, every {zones} row is a destination"
         )
     table = step.table(zones)
-    key = step.project.declarations.entities[zones].key
+    key = step.key(zones)
     data = step.snapshot.context(zones, choosers=table, table=step.table)
     out = {key: table[key]}
     for alt in model.alternatives:

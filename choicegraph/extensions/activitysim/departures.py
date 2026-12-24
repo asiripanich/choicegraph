@@ -83,7 +83,7 @@ def departures(step, model, compiled):
     rows = np.full(trips.height, -1)  # each trip's row of P, -1 for the trips that do not draw
     rows[positions(trips["trip_id"].to_numpy(), ids)] = np.arange(len(ids))
 
-    depart = schedule(trips, P, rows, hours, opts["max_iterations"], step.project.streams, model.name)
+    depart = schedule(trips, P, rows, hours, opts["max_iterations"], step.streams, model.name)
     return _result(model, trips, depart)
 
 
@@ -104,7 +104,7 @@ def _result(model, trips, depart) -> ChoiceResult:
 
 def relative(step, model, trips, offsets, where) -> tuple[np.ndarray, np.ndarray]:
     """Each trip's hour and probability in relative mode, in the trips' order: one draw a trip, round by round."""
-    decl = step.project.declarations
+    decl = step.declarations
     key = decl.entities["trips"].key
     table = step.table("trips")
     t = {c: trips[c].to_numpy() for c in trips.columns}
@@ -113,7 +113,7 @@ def relative(step, model, trips, offsets, where) -> tuple[np.ndarray, np.ndarray
     earliest, latest = t["earliest"].astype(np.int64), t["latest"].astype(np.int64)
     hour, prob = np.full(len(ids), -1, dtype=np.int64), np.zeros(len(ids))
     hour[fixed], prob[fixed] = t["tour_hour"][fixed], 1.0
-    u = step.project.streams.step(f"{model.name}.i1")
+    u = step.streams.step(f"{model.name}.i1")
     columns = list(model.prepare.lookup.columns)
 
     def draw(sel):
@@ -168,7 +168,7 @@ KIND = Kind(run=departures, options=options, reads=reads, meets=never)
 def legs(step) -> pl.DataFrame:
     """trip_id, tour, outbound, trip_num, trip_count, tour_hour, earliest, latest, fixed:
     each trip with the hours its tour allows (ActivitySim's set_tour_hour)."""
-    decl = step.project.declarations
+    decl = step.declarations
     tkey = decl.entities["tours"].key
     tours = step.table("tours", small=True)  # as stored: the columns below are the ones the trips are given
     trips = step.table("trips", small=True)

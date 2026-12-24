@@ -33,7 +33,7 @@ from .log import LOOP_COLUMNS, ChoiceLog
 from .matrices import OdMatrices
 from .steps import ModelStep
 from .store import World
-from .team import Team
+from .team import BlockTeam, Team
 
 if TYPE_CHECKING:
     from .project import Project
@@ -314,6 +314,28 @@ class StepContext:
         """The step's own settings: what its file gives it under ``with:``, checked and completed by the extension that
         ships its kind or step."""
         return self.step.own_options(self.project.declarations)
+
+    @property
+    def declarations(self) -> Declarations:
+        """The tables, links, constants and packages the project declares: `step.declarations.entities["tours"].attrs`,
+        `step.declarations.link("tours", "person")`."""
+        return self.project.declarations
+
+    def key(self, table: str) -> str:
+        """The name of the table's key column."""
+        return self.declarations.entities[table].key
+
+    @property
+    def outputs(self) -> Path:
+        """The folder the step writes its files in: its package's, among the run's outputs. It is there when asked for.
+        In a run in blocks, a step whose files the combine phase joins (`ExtensionStep.join`) writes to a folder of
+        its block's own."""
+        team, at = self.team, Layout(self.project.run_dir)
+        if isinstance(team, BlockTeam) and self.step.joins():
+            at = Layout(team.save_dir, flat=True)
+        folder = at.of_package(self.package.name)
+        folder.mkdir(parents=True, exist_ok=True)
+        return folder
 
     @property
     def world(self) -> World:

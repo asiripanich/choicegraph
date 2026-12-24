@@ -48,7 +48,7 @@ from typing import Any
 import numpy as np
 import polars as pl
 
-from choicegraph.extend import DataError, Layout, SpecError, StepContext, positions
+from choicegraph.extend import DataError, SpecError, StepContext, positions
 
 _SETTINGS = {"matrices", "periods", "classes", "walk", "cores"}
 _OPTIONAL = {"wait", "scale", "buses", "perceived", "ride_share", "key_within"}
@@ -507,7 +507,7 @@ def needs_aequilibrae(where: str) -> None:
 
 def skim_zones(step: StepContext, where: str) -> np.ndarray:
     """The zones trips start and end in, in the order of the skims."""
-    skims = step.project.world.current_skims()
+    skims = step.world.current_skims()
     if skims is None:
         raise DataError(f"{where}: the project has no skims to take the zones from")
     return np.asarray(skims.whole.zone_ids)
@@ -558,7 +558,7 @@ def access_by_stop(segments: pl.DataFrame, stops: np.ndarray, access: float, by_
 def assigned_times(step: StepContext, where: str) -> dict[str, tuple[np.ndarray, np.ndarray]]:
     """Each period's road times (link ids, minutes) from the links.parquet the package's road assignment
     (aequilibrae.assign) wrote last in the run folder's outputs."""
-    path = Layout(step.project.run_dir).of_package(step.package.name) / "links.parquet"
+    path = step.outputs / "links.parquet"
     if not path.exists():
         raise DataError(
             f"{where}: buses: assigned takes the road times of the package's road assignment, but {path} "
@@ -656,9 +656,7 @@ def assign_transit(step: StepContext) -> None:
         segments.select(c for c in first if c not in ("period", "minutes")), on="segment_id", how="left"
     )
     table = table.select(*first, pl.exclude(first))
-    folder = Layout(step.project.run_dir).of_package(step.package.name)
-    folder.mkdir(parents=True, exist_ok=True)
-    table.write_parquet(folder / "transit.parquet")
+    table.write_parquet(step.outputs / "transit.parquet")
     lost = sum(stranded.values())
     if lost > 0:
         warnings.warn(

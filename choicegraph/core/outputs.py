@@ -391,8 +391,9 @@ def join_tables(
     format: str,
     package: str,
 ) -> None:
-    """The combine phase of a run in blocks: each table's file from the blocks' files, one block after another (a table
-    every block holds whole, as block 0 wrote it)."""
+    """The combine phase of a run in blocks: the package's files in the run's `folder`, each table's from the blocks'
+    files, one block after another (a table every block holds whole, as block 0 wrote it)."""
+    folder = Layout(folder).of_package(package)
     folder.mkdir(parents=True, exist_ok=True)
     for spec in tables.values():
         table = spec["table"]

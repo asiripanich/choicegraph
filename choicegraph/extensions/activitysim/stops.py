@@ -81,7 +81,7 @@ def plan(step, model, compiled) -> Plan:
     link_name = step.step.options.get("link")
     if not link_name:
         raise SpecError(f"{where}: names no link: for the chosen zone (e.g. destination)")
-    decl = step.project.declarations
+    decl = step.declarations
     chooser = model.choosers
     out_link, next_link = decl.link(chooser, link_name), decl.link(chooser, opts["next"])
     if out_link is None:
@@ -174,7 +174,7 @@ def choose(step, model, compiled, p: Plan, rows: pl.DataFrame, changed: frozense
 def _reading(step, p: Plan, columns: frozenset[str] | set[str]) -> dict[str, Any]:
     """The chooser's derived columns that read any of `columns`, directly or through other
     derived columns, as parsed formulas."""
-    derived = step.project.declarations.entities[p.chooser].derived
+    derived = step.declarations.entities[p.chooser].derived
     trees = {n: cexpr.parse(src, f"{p.chooser}.{n}") for n, src in derived.items()}
     hit: dict[str, Any] = {}
     grew = True
@@ -195,8 +195,8 @@ def _reading(step, p: Plan, columns: frozenset[str] | set[str]) -> dict[str, Any
 
 def _derive(step, p: Plan, df: pl.DataFrame, stale: dict[str, Any], snap, table, indexes: dict) -> pl.DataFrame:
     """The derived columns in `stale` worked out again over the rows of df."""
-    skims = step.project.world.current_skims()
-    constants = step.project.declarations.constants
+    skims = step.world.current_skims()
+    constants = step.declarations.constants
     pending = dict(stale)
     while pending:
         ready = [n for n, tree in pending.items() if not cexpr.names(tree) & set(pending)]
@@ -266,7 +266,7 @@ def _subset(res: ChoiceResult, keep: np.ndarray) -> ChoiceResult:
 
 
 def _mark_failed(step, chooser: str, keys: pl.Series, ids: np.ndarray) -> None:
-    if "failed" not in step.project.declarations.entities[chooser].attrs:
+    if "failed" not in step.declarations.entities[chooser].attrs:
         if ids.size:
             raise SpecError(
                 f"{chooser}: {ids.size} stops found no zone (e.g. {ids[:5].tolist()}); "

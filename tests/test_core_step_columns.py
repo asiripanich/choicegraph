@@ -236,6 +236,14 @@ def test_a_sandbox_computes_with_the_models_on_made_up_rows_and_leaves_the_run_a
     assert cg.view("persons")["person_id"].to_list() == [1, 2, 3, 4]
 
 
+def test_a_step_is_told_the_declarations_its_keys_and_where_its_files_go(tmp_path):
+    cg = project(tmp_path, ["senior"])
+    pkg = cg.declarations.packages["p"]
+    step = StepContext(cg, pkg, pkg.steps[0], "micro")
+    assert step.declarations is cg.declarations and step.key("persons") == "person_id"
+    assert step.outputs == cg.run_dir / "outputs" / "p" and step.outputs.is_dir()
+
+
 def _got(root):
     """What the python steps of the project saw, from its steps module (they ran in this process)."""
 

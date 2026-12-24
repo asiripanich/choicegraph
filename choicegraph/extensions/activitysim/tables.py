@@ -16,7 +16,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from choicegraph.extend import ExtensionStep, Layout, SpecError, read_yaml, outputs
+from choicegraph.extend import ExtensionStep, SpecError, StepContext, read_yaml, outputs
 
 TABLES = "models/write_tables.yaml"  # the step's file, as a model's spec is models/<model>.yaml
 
@@ -44,30 +44,20 @@ def _options(given: dict, find: Callable[[str], Path | None], where: str) -> dic
     return {"tables": outputs.parse_tables(raw, where), "format": form, "chunk_mb": chunk}
 
 
-def _folder(project, package: str) -> Path:
-    """Where this process writes: the package's folder in the run's outputs, or a block's own save of it."""
-    team = project._team
-    where = Layout(project.run_dir) if team.alone else Layout(team.save_dir, flat=True)
-    return where.of_package(package)
-
-
-def _run(step) -> None:
+def _run(step: StepContext) -> None:
     options = step.options
-    project = step.project
     outputs.write_tables(
-        project,
+        step.project,
         options["tables"],
-        _folder(project, step.package.name),
+        step.outputs,
         format=options["format"],
         chunk_mb=options["chunk_mb"],
-        joined=project._team.alone,
+        joined=step.team.alone,
     )
 
 
 def _join(options: dict[str, Any], saves: list[Path], folder: Path, partitioned: frozenset[str], package: str) -> None:
-    outputs.join_tables(
-        options["tables"], saves, Layout(folder).of_package(package), partitioned, options["format"], package
-    )
+    outputs.join_tables(options["tables"], saves, folder, partitioned, options["format"], package)
 
 
 WRITE_TABLES = ExtensionStep(

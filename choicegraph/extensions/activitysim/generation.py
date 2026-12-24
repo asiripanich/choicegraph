@@ -85,7 +85,7 @@ _COLUMNS = {"type", "num", "count", "type_num", "type_count"}
 
 def generation(step, model, compiled):
     opts = step.options
-    entities = step.project.declarations.entities
+    entities = step.declarations.entities
     # the columns of the choosers the new rows copy or count from: all that is kept of them after the run
     prepared = step.prepare(model)
     key = entities[model.choosers].key
@@ -108,7 +108,7 @@ def generation(step, model, compiled):
         rows = make_rows(result, per, opts)
         del per, counts
     if rows.height:
-        entity = step.project.declarations.entities[opts["makes"]]
+        entity = step.declarations.entities[opts["makes"]]
         keys = step.new_keys(opts["makes"], rows["_parent"].to_numpy(), _ordinals(step, model, rows))
         new = rows.drop("_parent", "_last", "_ordinal", "_type").with_columns(pl.Series(entity.key, keys))
         at = _rows_at(step, model, choosers, rows)
@@ -176,7 +176,7 @@ def _link(opts) -> tuple[str, str | None]:
 
 def _rows_at(step, model, choosers, rows) -> np.ndarray:
     """Each new row's chooser, as a row number of choosers."""
-    key = step.project.declarations.entities[model.choosers].key
+    key = step.key(model.choosers)
     return positions(choosers[key].to_numpy(), rows["_parent"].to_numpy())
 
 
@@ -396,7 +396,7 @@ def _alternatives(step, model, opts, labels, need) -> pl.DataFrame:
     the spec's alternatives table): its alt column holds the labels, or else its key does."""
     table = opts["counts"]
     t = step.table(table)
-    key = step.project.declarations.entities[table].key
+    key = step.key(table)
     where = f"the {table} table"
     if key == "alt" or "alt" not in t.columns:
         t = t.with_columns(pl.col(key).cast(pl.String).alias("alt"))
@@ -450,7 +450,7 @@ def _extend(step, model, opts, choosers, result, per, most) -> np.ndarray:
         cum = p.select(_EXTEND).to_numpy().astype(float)
         if np.isnan(cum).any():
             raise SpecError(f"{where} {ext['probs']} has no row for some {typ} choosers' {by}")
-        u = step.project.streams.step(f"{model.name}.extend.{typ}").uniform(result.keys[rows])[:, 0]
+        u = step.streams.step(f"{model.name}.extend.{typ}").uniform(result.keys[rows])[:, 0]
         per[rows, i] += (u[:, None] >= cum[:, :2]).sum(axis=1)
     return per
 

@@ -51,7 +51,7 @@ def initialize_vehicles(ctx) -> None:
 
 def scale_operating_cost(ctx) -> None:
     mean = ctx.options["mean"]  # checked by the step's options (steps.py)
-    key = ctx.project.declarations.entities["vehicles"].key
+    key = ctx.key("vehicles")
     cost = ctx.table("vehicles").select(key, "auto_operating_cost")
     if cost.height:
         scaled = pl.col("auto_operating_cost") * (mean / pl.col("auto_operating_cost").mean())

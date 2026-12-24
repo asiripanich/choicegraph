@@ -81,7 +81,7 @@ def test_scale_operating_cost_gives_the_mean_asked_for():
     ctx = SimpleNamespace(
         options={"mean": 30.0},
         package=SimpleNamespace(name="activitysim"),
-        project=SimpleNamespace(declarations=SimpleNamespace(entities={"vehicles": SimpleNamespace(key="vehicle_id")})),
+        key={"vehicles": "vehicle_id"}.get,
         table=lambda name: pl.DataFrame({"vehicle_id": [1, 2], "auto_operating_cost": [10.0, 30.0]}),
         world=SimpleNamespace(update=lambda name, df: stored.update({name: df})),
     )

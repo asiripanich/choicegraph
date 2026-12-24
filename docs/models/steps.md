@@ -135,6 +135,9 @@ def make_tours(step):
 | `step.draw(name, keys)` | keyed random numbers, one per key |
 | `step.publish(measure, table)` | publish a measure for other packages |
 | `step.log` | the choice log |
+| `step.key(name)` | the name of a table's key column |
+| `step.declarations` | the tables, links and constants the project declares: `step.declarations.entities["tours"].attrs` |
+| `step.outputs` | the folder for files the step writes: `outputs/<package>/` in the run's folder |
 
 ### Keys of new rows
 

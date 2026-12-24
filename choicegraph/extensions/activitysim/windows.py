@@ -44,22 +44,22 @@ OVERLAPS = {
 
 
 def household_overlaps(ctx, households: pl.DataFrame) -> pl.DataFrame:
-    key = ctx.project.declarations.entities["households"].key
+    key = ctx.key("households")
     by = _by_household(ctx).rename({"household": key})
     return _fill(households.select(key).join(by, on=key, how="left", maintain_order="left"))
 
 
 def tour_overlaps(ctx, tours: pl.DataFrame) -> pl.DataFrame:
-    key = ctx.project.declarations.entities["tours"].key
-    pkey = ctx.project.declarations.entities["persons"].key
-    persons = _read(ctx, "persons", {"household"}).select(pl.col(pkey).alias("person"), "household")
+    key = ctx.key("tours")
+    pkey = ctx.key("persons")
+    persons = ctx.table("persons", {"household"}).select(pl.col(pkey).alias("person"), "household")
     out = tours.select(key, "person").join(persons, on="person", how="left", maintain_order="left")
     out = out.join(_by_household(ctx), on="household", how="left", maintain_order="left")
     return _fill(out.drop("person", "household"))
 
 
 def participant_overlaps(ctx, participants: pl.DataFrame) -> pl.DataFrame:
-    key = ctx.project.declarations.entities["joint_tour_participants"].key
+    key = ctx.key("joint_tour_participants")
     pairs = _overlapping_pairs(ctx)
     either = pl.concat(
         [
@@ -73,7 +73,7 @@ def participant_overlaps(ctx, participants: pl.DataFrame) -> pl.DataFrame:
 
 
 def person_windows(ctx, persons: pl.DataFrame) -> pl.DataFrame:
-    key = ctx.project.declarations.entities["persons"].key
+    key = ctx.key("persons")
     ids = persons[key].to_numpy()
     free = free_hours(ids, _person_tours(ctx), _hours(ctx))
     return pl.DataFrame({key: ids, "max_window": longest_run(free)})
@@ -87,22 +87,13 @@ def person_free_periods(ctx, person_ids: np.ndarray, first: int, last: int) -> n
 
 def _person_tours(ctx) -> pl.DataFrame:
     """person, start, end of every tour a person leads or goes on."""
-    tkey = ctx.project.declarations.entities["tours"].key
-    tours = _read(ctx, "tours", {"person", "start", "end"}).select(tkey, "person", "start", "end")
-    if "joint_tour_participants" not in ctx.project.declarations.entities:
+    tkey = ctx.key("tours")
+    tours = ctx.table("tours", {"person", "start", "end"}).select(tkey, "person", "start", "end")
+    if "joint_tour_participants" not in ctx.declarations.entities:
         return tours.drop(tkey)
-    joint = _read(ctx, "joint_tour_participants", {"tour", "person"}).select("tour", "person")
+    joint = ctx.table("joint_tour_participants", {"tour", "person"}).select("tour", "person")
     joint = joint.join(tours.select(pl.col(tkey).alias("tour"), "start", "end"), on="tour", how="inner").drop("tour")
     return pl.concat([tours.drop(tkey), joint.select(tours.drop(tkey).columns)], how="vertical_relaxed")
-
-
-def _read(ctx, entity: str, columns: set[str]) -> pl.DataFrame:
-    """The entity with the key, its links and these columns: the other derived columns are not worked out
-    and nothing else is widened, as ctx.table does for every column of a table a step reads whole."""
-    if ctx.contract is not None:
-        ctx.contract.read(entity)
-    derived = columns & set(ctx.project.declarations.entities[entity].derived)
-    return ctx.project.view(entity, derived, frozenset(columns))
 
 
 def _fill(df: pl.DataFrame) -> pl.DataFrame:
@@ -127,11 +118,11 @@ def _wide(pairs: pl.DataFrame, by: str) -> pl.DataFrame:
 
 def _overlapping_pairs(ctx) -> pl.DataFrame:
     """Each pair of members of a household: household, the two persons, kind and overlap."""
-    pkey = ctx.project.declarations.entities["persons"].key
-    e = ctx.project.declarations.entities["persons"]
+    pkey = ctx.key("persons")
+    e = ctx.declarations.entities["persons"]
     if "adult" not in e.attrs and "adult" not in e.derived:
         raise SpecError("windows.household_overlaps reads persons.adult; declare it (age >= 18)")
-    persons = _read(ctx, "persons", {"household", "adult"}).rename({pkey: "person_id"})
+    persons = ctx.table("persons", {"household", "adult"}).rename({pkey: "person_id"})
     hours = _hours(ctx)
     free = free_hours(persons["person_id"].to_numpy(), _person_tours(ctx), hours)
     pairs = _pairs(persons.select("person_id", "household", "adult").with_columns(pl.int_range(pl.len()).alias("row")))

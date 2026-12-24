@@ -43,6 +43,26 @@ def test_an_extension_imports_from_extend_alone(path):
     assert not outside, f"import these from choicegraph.extend (add them there if they are missing): {outside}"
 
 
+# what a step says of the run itself, which StepContext has no word of its own for: write_tables is handed the project
+OF_THE_PROJECT = {"options", "run_id", "sample_rate"}
+
+
+@pytest.mark.parametrize("path", _files(), ids=lambda p: "/".join(p.parts[-2:]))
+def test_an_extension_uses_the_step_and_no_private_name(path):
+    private, past = [], []
+    for node in ast.walk(ast.parse(path.read_text())):
+        if not isinstance(node, ast.Attribute):
+            continue
+        own = isinstance(node.value, ast.Name) and node.value.id in ("self", "cls")
+        if node.attr.startswith("_") and not node.attr.startswith("__") and not own:
+            private.append(f"{node.lineno}: {ast.unparse(node)}")
+        reached = isinstance(node.value, ast.Attribute) and node.value.attr == "project"
+        if reached and node.attr not in OF_THE_PROJECT:
+            past.append(f"{node.lineno}: {ast.unparse(node)}")
+    assert not private, f"these are private to the module they are in: {private}"
+    assert not past, f"use the step's own members (core/step_context.py): {past}"
+
+
 def test_every_name_is_public_and_described():
     assert not [n for n in extend.__all__ if n.startswith("_") or not hasattr(extend, n)]
     assert not [n for n in extend.__all__ if f"`{n}`" not in extend.__doc__]

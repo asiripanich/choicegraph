@@ -64,7 +64,7 @@ def allocation(step, model, compiled):
     # each chunk of tours is prepared once and bound once for each level, which is set in the column the spec's
     # prepare: block names (as a placeholder, which the level replaces)
     variants = [{opts["column"]: float(level)} for level in levels]
-    draws = [step.project.streams.step(f"{model.name}_{_suffix(level)}") for level in levels]
+    draws = [step.streams.step(f"{model.name}_{_suffix(level)}") for level in levels]
     eet = METHOD.get() == "eet"  # an error per tour and vehicle, new at each level (its own stream)
     parts: list[list[ChoiceResult]] = [[] for _ in levels]
     # the kind asks for no term values (it keeps no reasons), so a model worth one may compute in a kernel
@@ -111,7 +111,7 @@ KIND = Kind(run=allocation, options=options, writes=writes, reads=reads, meets=n
 
 def _homes(step, model, tours: pl.DataFrame) -> pl.DataFrame:
     """The tours' key and household (their person's)."""
-    entities = step.project.declarations.entities
+    entities = step.declarations.entities
     persons = step.table("persons", small=True).select(
         pl.col(entities["persons"].key).cast(pl.Int64).alias("person"), pl.col("household").cast(pl.Int64)
     )
@@ -136,7 +136,7 @@ def _vehicles(step, n: int, keep=()) -> pl.DataFrame:
 
 def _write(step, homes, vehicles, result: ChoiceResult, column: str, keep=()) -> None:
     """Give the tours the type and the kept columns of the vehicle each chose."""
-    entity = step.project.declarations.entities[result.chooser]
+    entity = step.declarations.entities[result.chooser]
     picked = (
         pl.DataFrame({entity.key: result.keys, "vehicle_num": result.options + 1})
         .join(homes, on=entity.key, how="left")

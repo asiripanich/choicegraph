@@ -57,6 +57,11 @@ def test_a_step_says_what_it_reads_writes_and_the_skims_it_needs_from_its_settin
             {"templates": {}, "origins": {"link": "home"}, "columns": {}, "nearest": {"skim": "D"}},
             r"names a link",
         ),
+        (
+            "disaggregate_accessibility",
+            {"templates": {}, "origins": {"link": "hh.home"}, "columns": {"a": {}}, "nearest": {"skim": "D"}},
+            r"columns: maps each households column to \{step: ...\}",
+        ),
     ],
 )
 def test_settings_are_checked_when_the_package_is_read(name, given, match):

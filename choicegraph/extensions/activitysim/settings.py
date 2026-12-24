@@ -6,7 +6,7 @@ from __future__ import annotations
 from collections.abc import Collection
 from typing import Any
 
-from choicegraph.extend import SpecError
+from choicegraph.extend import Declarations, SpecError
 
 
 def takes(given: dict[str, Any], allowed: Collection[str], says: str, needs: Collection[str] = ()) -> None:
@@ -26,6 +26,12 @@ def whole(given: dict[str, Any], key: str, least: int = 0) -> None:
     value = given.get(key, least)
     if isinstance(value, bool) or not isinstance(value, int) or value < least:
         raise SpecError(f"with: {key}: is a whole number, {least} or more, not {value!r}")
+
+
+def not_model_steps(decl: Declarations, named: dict[str, str]) -> list[str]:
+    """What is wrong with settings that name a model step of the project. named: the setting -> the name it gives."""
+    steps = {s.label for p in decl.packages.values() for s in p.models}
+    return [f"{at} {name!r} is not a model step of the project" for at, name in named.items() if name not in steps]
 
 
 def yes_no(given: dict[str, Any], key: str) -> None:

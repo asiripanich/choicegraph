@@ -150,7 +150,7 @@ def _split(col: str) -> pl.Expr:
 
 
 def _keys(ctx, *names: str) -> list[str]:
-    return [ctx.project.declarations.entities[n].key for n in names]
+    return [ctx.key(n) for n in names]
 
 
 def tours(ctx) -> None:

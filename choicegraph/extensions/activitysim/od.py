@@ -79,7 +79,7 @@ def od(step, model, compiled):
         )
     if spec.nests:
         raise SpecError(f"{where}: the pairs are one multinomial logit, so the spec has no nests")
-    decl = step.project.declarations
+    decl = step.declarations
     zones = step.table("zones")
     zkey = decl.entities["zones"].key
     if opts["origins"] not in zones.columns:
@@ -97,8 +97,8 @@ def od(step, model, compiled):
     alt_ids = np.asarray(zones[zkey].to_numpy())
     O = len(origins)
     pair_keys = _pair_keys(np.repeat(origins, J), np.tile(alt_ids, O), where) if METHOD.get() == "eet" else None
-    sample_draws = step.project.streams.step(f"{model.name}.sample") if spec.sample else None
-    draws = step.project.streams.step(f"{model.name}")
+    sample_draws = step.streams.step(f"{model.name}.sample") if spec.sample else None
+    draws = step.streams.step(f"{model.name}")
     if spec.sample and spec.sample.method == "poisson":
         raise SpecError(
             f"{model.name}: this kind draws its origin and destination pairs with replacement; "
@@ -120,7 +120,7 @@ def od(step, model, compiled):
     ids = result.keys
     o, d = origins.to_numpy()[result.options // J], alt_ids[result.options % J]
 
-    world = step.project.world
+    world = step.world
     world.link(decl.link("tours", opts["origin"]).id, ids, o)
     world.link(decl.link("tours", opts["destination"]).id, ids, d)
     if opts["home"]:
@@ -185,7 +185,7 @@ def _choose(compiled, data, choosers, origins: pl.Series, J: int, sample_draws, 
 
 def _move_home(step, home, tour_ids: np.ndarray, origin: np.ndarray) -> None:
     """Each tour's household to its tour's origin; a household's first tour decides."""
-    decl = step.project.declarations
+    decl = step.declarations
     snap = step.snapshot
     tours = snap.columns("tours", set()).select(pl.col(decl.entities["tours"].key).alias("tour"), "person")
     persons = snap.columns("persons", set()).select(pl.col(decl.entities["persons"].key).alias("person"), "household")
@@ -198,7 +198,7 @@ def _move_home(step, home, tour_ids: np.ndarray, origin: np.ndarray) -> None:
     )
     if first["household"].null_count():
         raise SpecError(f"{home.name}: some tours have no person in a household")
-    step.project.world.link(home.id, first["household"].to_numpy(), first["zone"].to_numpy())
+    step.world.link(home.id, first["household"].to_numpy(), first["zone"].to_numpy())
 
 
 def _pair_keys(origins: np.ndarray, destinations: np.ndarray, where: str) -> np.ndarray:

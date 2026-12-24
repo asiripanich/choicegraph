@@ -89,7 +89,7 @@ KIND = Kind(run=participation, options=options, writes=writes, reads=reads, meet
 
 def candidates(step) -> pl.DataFrame:
     """participant_id, tour_id, person_id, adult, composition: each eligible member of each joint tour."""
-    decl = step.project.declarations
+    decl = step.declarations
     tkey, pkey = decl.entities["tours"].key, decl.entities["persons"].key
     tours = step.table("tours").filter(pl.col("tour_category") == "joint")
     persons = step.table("persons")
@@ -167,7 +167,7 @@ def _until_parties_fit(cand, yes: int, max_iterations: int, name: str, where: st
 
 
 def _keep_participants(step, cand, going_ids) -> None:
-    decl = step.project.declarations
+    decl = step.declarations
     tkey = decl.entities["tours"].key
     going = cand.filter(pl.col("participant_id").is_in(going_ids)).sort("tour_id", "person_id")
     going = going.with_columns(pl.int_range(1, pl.len() + 1).over("tour_id").alias("participant_num"))

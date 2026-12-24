@@ -52,11 +52,11 @@ def cdap(step, model, compiled):
         if col not in members.columns:
             raise SpecError(f"{where}: ranking members reads {model.choosers}.{col}, which is missing")
     members = members.filter(pl.col(sp.group).is_not_null())
-    key = step.project.declarations.entities[model.choosers].key
+    key = step.key(model.choosers)
     # cdap_rank breaks a tie (equal age and type) by position, so fix the position by key:
     # the same households then rank the same whatever order their persons were read in.
     members = members.sort(key)
-    u = step.project.streams.step(f"{sp.name}.rank").uniform(members[key].to_numpy())[:, 0]
+    u = step.streams.step(f"{sp.name}.rank").uniform(members[key].to_numpy())[:, 0]
     rank = cdap_rank(
         members[sp.group].to_numpy(),
         members[sp.member_type].to_numpy(),
@@ -68,14 +68,14 @@ def cdap(step, model, compiled):
     )
     members = members.with_columns(pl.Series(sp.order, rank))
     data = step.snapshot.context(model.choosers, choosers=members, table=step.table)
-    result = run_joint(model, compiled, data, members, streams=step.project.streams, kind=step.mode)
+    result = run_joint(model, compiled, data, members, streams=step.streams, kind=step.mode)
     if sp.option is not None:
         _store_option(step, model, result.groups, where)
     return result
 
 
 def _store_option(step, model, groups, where: str) -> None:
-    decl = step.project.declarations
+    decl = step.declarations
     link = decl.link(model.choosers, model.spec.group)
     if link is None or link.target != "households":
         raise SpecError(f"{where}: group_option stores households.{OPTION_COLUMN}, so group: is the household link")

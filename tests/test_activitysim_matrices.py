@@ -6,10 +6,10 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
+from choicegraph.core.decl import Declarations
 from choicegraph.core.matrices import Cells, OdMatrices
 from choicegraph.errors import DataError, SpecError
-from choicegraph.extensions.activitysim.matrices import options as checked
-from choicegraph.extensions.activitysim.matrices import write_trip_matrices
+from choicegraph.extensions.activitysim.matrices import options as checked, write_trip_matrices
 
 h5py = pytest.importorskip("h5py")
 
@@ -17,16 +17,13 @@ h5py = pytest.importorskip("h5py")
 def step(tmp_path: Path, files: dict | None = None, **more) -> SimpleNamespace:
     od = OdMatrices("trips", np.array([10, 20]), {("car", "AM"): Cells(np.array([1]), np.array([2.0]))})
     od_step = SimpleNamespace(options={"classes": {"car": {}, "walk": {}}})
-    project = SimpleNamespace(
-        run_dir=tmp_path,
-        declarations=SimpleNamespace(packages={"p": SimpleNamespace(matrices={"trips": od_step})}),
-    )
     given = {"matrices": "trips", **({"files": files} if files is not None else {}), **more}
     options = checked(given, lambda rel: None, "p.steps[1]")  # as the package's use: step is read
     return SimpleNamespace(
         step=SimpleNamespace(label="write_trip_matrices"),
         options=options,
-        project=project,
+        declarations=Declarations(packages={"p": SimpleNamespace(matrices={"trips": od_step})}),
+        outputs=tmp_path,
         package=SimpleNamespace(name="p"),
         matrices=lambda name: od,
     )
@@ -34,10 +31,10 @@ def step(tmp_path: Path, files: dict | None = None, **more) -> SimpleNamespace:
 
 def test_each_period_gets_a_file_holding_every_class(tmp_path):
     write_trip_matrices(step(tmp_path, {"AM": "am.omx", "PM": "pm.omx"}))
-    with h5py.File(tmp_path / "outputs" / "p" / "am.omx") as f:
+    with h5py.File(tmp_path / "am.omx") as f:
         assert list(f["lookup/zone_number"]) == [10, 20]
         assert f["data/car_AM"][0, 1] == 2 and f["data/walk_AM"][:].sum() == 0
-    with h5py.File(tmp_path / "outputs" / "p" / "pm.omx") as f:
+    with h5py.File(tmp_path / "pm.omx") as f:
         assert sorted(f["data"]) == ["car_PM", "walk_PM"]
 
 
@@ -54,18 +51,18 @@ def test_tables_group_matrices_by_file_and_name_them_apart_from_their_class(tmp_
             tables={"cars_{period}_low.omx": {"SOV": "car"}, "walk_{period}.omx": {"WALK": "walk", "FOOT": "walk"}},
         )
     )
-    with h5py.File(tmp_path / "outputs" / "p" / "cars_AM_low.omx") as f:
+    with h5py.File(tmp_path / "cars_AM_low.omx") as f:
         assert list(f["data"]) == ["SOV_AM"] and f["data/SOV_AM"][0, 1] == 2
-    with h5py.File(tmp_path / "outputs" / "p" / "cars_PM_low.omx") as f:
+    with h5py.File(tmp_path / "cars_PM_low.omx") as f:
         assert f["data/SOV_PM"][:].sum() == 0  # no trips in the period: zeros
-    with h5py.File(tmp_path / "outputs" / "p" / "walk_PM.omx") as f:
+    with h5py.File(tmp_path / "walk_PM.omx") as f:
         assert sorted(f["data"]) == ["FOOT_PM", "WALK_PM"]
 
 
 def test_a_file_can_spell_the_period_its_own_way_and_leave_it_out_of_the_matrix_names(tmp_path):
     more = {"periods": {"AM": "am", "PM": "pm"}, "tables": {"auto_{period}.omx": {"SOV": "car"}}, "named": "{table}"}
     write_trip_matrices(step(tmp_path, **more))
-    with h5py.File(tmp_path / "outputs" / "p" / "auto_am.omx") as f:
+    with h5py.File(tmp_path / "auto_am.omx") as f:
         assert list(f["data"]) == ["SOV"] and f["data/SOV"][0, 1] == 2
 
 

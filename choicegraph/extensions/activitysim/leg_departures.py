@@ -80,7 +80,7 @@ def leg_departures(step, model, compiled):
     keys = trips["trip_id"].to_numpy()
     rows = np.full(len(keys), -1)  # each trip's row of U, -1 for the fixed ones
     rows[positions(keys, ids)] = np.arange(len(ids))
-    stops, prob, margin = _choose(trips, U, rows, step.project.streams.step(f"{model.name}"))
+    stops, prob, margin = _choose(trips, U, rows, step.streams.step(f"{model.name}"))
     depart = _departs(trips, stops)
     return ChoiceResult(
         model.name, model.choosers, keys, depart, prob, np.zeros(len(keys)), np.ones(len(keys)), "micro", margin=margin
@@ -89,7 +89,7 @@ def leg_departures(step, model, compiled):
 
 def _trips(step, kept) -> pl.DataFrame:
     """trip_id, tour, outbound, trip_num, trip_count, leg_duration, start, end, fixed. None of them blank."""
-    decl = step.project.declarations
+    decl = step.declarations
     key = decl.entities["trips"].key
     tours = step.table("tours").select(pl.col(decl.entities["tours"].key).cast(pl.Int64).alias("tour"), "start", "end")
     trips = (
