@@ -343,7 +343,7 @@ def test_a_write_keeps_the_derived_columns_that_do_not_read_it(world):
 def test_a_part_of_the_world_has_its_own_derived_columns(world):
     world.link("firms.sites", [1, 2, 2], [1, 2, 3])
     whole = world.snapshot().table("buildings")
-    part = world.part({"buildings": np.array([False, True, True])}, {"firms.sites": np.array([True, False, True])})
+    part = world._part({"buildings": np.array([False, True, True])}, {"firms.sites": np.array([True, False, True])})
     assert part.snapshot().table("buildings").equals(whole[1:])
     assert part.snapshot().links("firms.sites").rows() == [(1, 1), (2, 3)]
     assert part._rows["firms"] is world._rows["firms"]  # what is not named is shared

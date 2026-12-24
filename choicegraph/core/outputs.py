@@ -194,7 +194,7 @@ class Chunks:
         that shares every table of other households' rows and every table of no household's, so derived columns
         and link hops are worked out for these rows alone."""
         sliced = copy.copy(project)
-        sliced.world = project.world.part(
+        sliced.world = project.world._part(
             {name: ids == c for name, ids in self.ids.items()}, {name: ids == c for name, ids in self.links.items()}
         )
         sliced._extra = {}

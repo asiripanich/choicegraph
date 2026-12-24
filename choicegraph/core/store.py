@@ -662,7 +662,7 @@ class World:
             self._snapshot = Snapshot(self)
         return self._snapshot
 
-    def part(self, rows: dict[str, np.ndarray], links: dict[str, np.ndarray]) -> World:
+    def _part(self, rows: dict[str, np.ndarray], links: dict[str, np.ndarray]) -> World:
         """This world with only the rows and the pairs of links to many rows that these masks keep, to read from: what
         they do not name is shared, and derived columns are worked out for its rows alone and not kept."""
 

@@ -70,6 +70,7 @@ def _bind(model, ctx, terms, drawn=None):
     bound = BoundModel(model, ctx, ctx.table("tours"), build=False, terms=terms)
     if drawn is not None:
         bound._hold_drawn(drawn)
+        bound.picks, bound.pick_prob = np.ones(drawn.shape, np.int64), np.ones(drawn.shape)  # no correction
     bound._compute_utilities()
     return bound
 

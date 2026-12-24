@@ -92,7 +92,7 @@ def make(tmp_path, seed=3, tdc=TDC):
     (pkg / "entities.yaml").write_text(ENTITIES)
     (pkg / "package.yaml").write_text(
         "package: travel\nsteps:\n"
-        "  - model: models/tsc.yaml\n    choosers: tours\n    link: leg_schedule\n"
+        "  - model: models/tsc.yaml\n    link: leg_schedule\n"
         "  - model: models/tdc.yaml\n    kind: activitysim.leg_departures\n    as: depart\n"
     )
     (pkg / "models" / "tsc.yaml").write_text(TSC)
