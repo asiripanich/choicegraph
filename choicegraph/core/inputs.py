@@ -42,6 +42,7 @@ from typing import Any
 
 import polars as pl
 
+from .._near import near
 from ..data import DataError
 from ..spec import SpecError
 from .catalog import inputs_folder, skims_folder
@@ -88,10 +89,8 @@ def parse_inputs(raw: object, where: str) -> dict[str, InputDecl]:
         if unknown and unknown[0] in MOVED:
             raise SpecError(f"{at}: no {unknown[0]}: here; {MOVED[unknown[0]]}")
         if unknown:
-            close = difflib.get_close_matches(unknown[0], KEYS, n=1)
             raise SpecError(
-                f"{at}: no key {unknown[0]!r}"
-                + (f"; did you mean {close[0]!r}?" if close else f"; the keys are {', '.join(KEYS)}")
+                f"{at}: no key {unknown[0]!r}" + near(unknown[0], KEYS, f"; the keys are {', '.join(KEYS)}")
             )
         if "file" not in entry and "python" not in entry:
             raise SpecError(f"{at}: needs a file: (or a python: function that makes the table)")
@@ -267,10 +266,9 @@ def _links(world, table: str, d: InputDecl, df: pl.DataFrame, at: str) -> dict[s
     one = {link.name for link in world.decl.one_links(table)}
     for name in d.links:
         if name not in one:
-            close = difflib.get_close_matches(name, sorted(one), n=1)
             raise SpecError(
                 f"{at}.links: {table} has no one-target link {name!r}"
-                + (f"; did you mean {close[0]!r}?" if close else f"; its links are {', '.join(sorted(one)) or 'none'}")
+                + near(name, one, f"; its links are {', '.join(sorted(one)) or 'none'}")
             )
     out = {}
     for name in sorted(one):
@@ -308,11 +306,7 @@ def input_problems(entries: dict[str, InputDecl], decl, folders: Sequence[Path],
         one = sorted(link.name for link in decl.one_links(table))
         for name in d.links:
             if name not in one:
-                close = difflib.get_close_matches(name, one, n=1)
-                out.append(
-                    f"{at}.links: {table} has no one-target link {name!r}"
-                    + (f"; did you mean {close[0]!r}?" if close else "")
-                )
+                out.append(f"{at}.links: {table} has no one-target link {name!r}{near(name, one)}")
         fills = {*entity.columns, *one, *(f"{link}_id" for link in one), *d.links.values()}  # as _link_column has it
         for column in d.rename.values():
             if column not in fills and not d.python:

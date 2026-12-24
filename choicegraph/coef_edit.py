@@ -18,12 +18,12 @@ the sample model; the rest is a key as above (`logsum.mode.asc[walk]`).
 
 from __future__ import annotations
 
-import difflib
 import re
 from pathlib import Path
 
 import polars as pl
 
+from ._near import near
 from .engine import ALT_COLUMN, SAMPLE_KEY, KEY_SEP, CompiledModel, _param_name, _param_nodes, index_patterns
 from .spec import SpecError, _index_nodes
 
@@ -68,10 +68,7 @@ def _parse(model: str, table: pl.DataFrame, reads: Reads, alternatives: list[str
     rows = []
     for name, keys, value in pairs:
         if name not in have:
-            close = difflib.get_close_matches(name, have, n=1)
-            raise SpecError(
-                f"{model}: no coefficient {name!r}" + (f"; did you mean {close[0]!r}?" if close else f"; have {have}")
-            )
+            raise SpecError(f"{model}: no coefficient {name!r}{near(name, have, f'; have {have}')}")
         by_alt, lengths = reads.get(name, (False, set()))
         parts = [k.strip() for k in keys.split(KEY_SEP)] if keys.strip() else []
         if lengths and len(parts) not in lengths:
@@ -83,10 +80,9 @@ def _parse(model: str, table: pl.DataFrame, reads: Reads, alternatives: list[str
         if by_alt:
             alt = parts.pop()
             if alt not in alternatives:
-                close = difflib.get_close_matches(alt, alternatives, n=1)
                 raise SpecError(
                     f"{model}: {name}[{keys}] ends in {alt!r}, which is not an alternative"
-                    + (f"; did you mean {close[0]!r}?" if close else f": {list(alternatives)}")
+                    + near(alt, alternatives, f": {list(alternatives)}")
                 )
         rows.append((name, KEY_SEP.join(parts), float(value), alt))
     if len({(n, i, a) for n, i, _, a in rows}) != len(rows):
@@ -142,11 +138,8 @@ def _route(compiled: CompiledModel, changes) -> tuple[object, dict[str, object]]
         if name.startswith("logsum.") or name.startswith("sample."):
             head = name.removeprefix("logsum.").partition(".")[0] if name.startswith("logsum.") else "sample"
             have = [v for k, v in shown.items()]
-            close = difflib.get_close_matches(f"logsum.{head}", have, n=1)
-            raise SpecError(
-                f"{spec.name}: no sub-model for {name!r}"
-                + (f"; did you mean {close[0]!r}?" if close else f"; have {have}")
-            )
+            hint = near(f"logsum.{head}", have, f"; have {have}")
+            raise SpecError(f"{spec.name}: no sub-model for {name!r}{hint}")
         return None, name
 
     own: dict = {}

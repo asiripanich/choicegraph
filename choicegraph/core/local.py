@@ -17,12 +17,12 @@ Precedence: project.yaml < local.yaml < scenario file < the command's own flags.
 
 from __future__ import annotations
 
-import difflib
 from collections.abc import Collection
 from dataclasses import dataclass, field
 from pathlib import Path
 
 from .. import _cores
+from .._near import near
 from .._yaml import read_yaml
 from ..spec import SpecError
 from .budget import parse_memory
@@ -69,9 +69,7 @@ def read(root: str | Path, known: Collection[str] | None = None) -> Local:
     if known is not None:
         for key in options:
             if key not in known:
-                close = difflib.get_close_matches(key, list(known), n=1)
-                hint = f"; did you mean {close[0]!r}?" if close else ""
-                raise SpecError(f"{path}: option {key!r} is not one of project.yaml's options{hint}")
+                raise SpecError(f"{path}: option {key!r} is not one of project.yaml's options{near(key, known)}")
     for key in (INPUTS_OPTION, SKIMS_OPTION, "runs_dir"):
         if raw.get(key) is not None and not isinstance(raw[key], str):
             raise SpecError(f"{path}: {key}: is a folder, not {raw[key]!r}")

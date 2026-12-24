@@ -30,6 +30,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from .._near import closest
 from ..spec import SpecError
 
 if TYPE_CHECKING:
@@ -386,10 +387,9 @@ def _check_ref(declarations: "Declarations", ref: Ref, have: set[str], declared:
     if ref.package not in declarations.packages:
         if ref.package in have or ref.package in declared:
             return  # declared but not loaded: a project run on some of its packages
-        near = difflib.get_close_matches(ref.package, list(declared), n=3)
         raise SpecError(
             f"run: {ref} names package {ref.package!r}, which the project does not have"
-            + (f"; closest: {', '.join(near)}" if near else f"; the project's packages: {', '.join(declared)}")
+            + closest(ref.package, declared, f"; the project's packages: {', '.join(declared)}")
         )
     pkg = declarations.packages[ref.package]
     if ref.stage is not None and ref.stage not in pkg.stage_ids:

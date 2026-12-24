@@ -2,12 +2,12 @@
 
 from __future__ import annotations
 
-import difflib
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 
+from .._near import closest
 from ..spec import SpecError
 from .choice import (
     METHODS,
@@ -138,11 +138,8 @@ class ProjectDecl:
             packages = packages_of(flows)
             name = flow or next(iter(flows))
             if name not in flows:
-                near = difflib.get_close_matches(name, list(flows), n=3)
-                raise SpecError(
-                    f"project.yaml: no flow {name!r} under run:"
-                    + (f"; closest: {', '.join(near)}" if near else f"; flows: {', '.join(flows)}")
-                )
+                hint = closest(name, flows, f"; flows: {', '.join(flows)}")
+                raise SpecError(f"project.yaml: no flow {name!r} under run:{hint}")
             run = flows[name]
             if "base_year" in raw:
                 raise SpecError("base_year: a run is one year and has no year; delete base_year:")

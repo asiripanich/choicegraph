@@ -16,7 +16,6 @@ of its own (`PackageDecl.changed`). A saved run's config/ holds it as a package 
 
 from __future__ import annotations
 
-import difflib
 import hashlib
 import os
 import time
@@ -27,6 +26,7 @@ import polars as pl
 
 from ..spec import ChoiceModel, SpecError, load_logsum_spec, load_sample_spec
 from ..yaml_lines import key_lines
+from .._near import closest, near
 from .choice import EntityChoice, ExtensionModel
 from .decl import PackageDecl
 
@@ -97,11 +97,8 @@ def unknown(rows: Rows, packages: dict[str, PackageDecl]) -> list[str]:
     out = []
     for model in rows:
         if model not in labels:
-            near = difflib.get_close_matches(model, labels, n=3)
-            out.append(
-                f"{rows[model][-1][1]}: {KEY}.{model}: the project has no model {model}"
-                + (f"; closest: {', '.join(near)}" if near else "")
-            )
+            at = f"{rows[model][-1][1]}: {KEY}.{model}"
+            out.append(f"{at}: the project has no model {model}{closest(model, labels)}")
     return out
 
 
@@ -155,8 +152,7 @@ def _parts(model, target, prefix: str, changes: pl.DataFrame, pkg: PackageDecl, 
     for name in changes["name"].unique(maintain_order=True):
         path = next((p for p in specs if name in names[p]), None)
         if path is None:
-            near = difflib.get_close_matches(name, sorted(set().union(*names.values())), n=1)
-            raise SpecError(f"{where}: no coefficient {name!r}" + (f"; did you mean {near[0]!r}?" if near else ""))
+            raise SpecError(f"{where}: no coefficient {name!r}{near(name, set().union(*names.values()))}")
         yield specs[path], path, changes.filter(pl.col("name") == name)
 
 

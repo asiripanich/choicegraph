@@ -39,10 +39,10 @@ opens.
 
 from __future__ import annotations
 
-import difflib
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
+from .._near import closest
 from ..spec import SpecError
 
 KEY = "steps"  # the project.yaml key
@@ -114,10 +114,9 @@ def full_names(raw: dict, names: Callable[[], dict[str, Names]]) -> dict:
                     f"write {' or '.join(f'{p}.{label}' for p in owners)}"
                 )
             if not owners and len(have) > 1:
-                near = difflib.get_close_matches(label, [s for n in have.values() for s in n.listed], n=3)
                 raise SpecError(
                     f"project.yaml: steps: {label}: no package of run: has a step {label!r}"
-                    + (f"; closest: {', '.join(near)}" if near else "")
+                    + closest(label, [s for n in have.values() for s in n.listed])
                     + f"; to add one, write its package too, such as {next(iter(have))}.{label}"
                 )
             label = f"{(owners or list(have))[0]}.{label}"
@@ -143,10 +142,9 @@ def parse(raw: object, packages: Iterable[str], where: str = "project.yaml") -> 
         if not package or not label:
             raise SpecError(f"{here}: name the step as <package>.<step>, such as activitysim.school_location")
         if package not in packages:
-            near = difflib.get_close_matches(package, packages, n=3)
             raise SpecError(
                 f"{here}: run: names no package {package!r}"
-                + (f"; closest: {', '.join(near)}" if near else f"; packages: {', '.join(packages)}")
+                + closest(package, packages, f"; packages: {', '.join(packages)}")
             )
         if change is not None:
             _check(change, package, here)
@@ -252,20 +250,17 @@ def arrange(
                 to = next((i for i, it in enumerate(items) if it.stage == target), None)
                 if to is None:
                     stages = list(dict.fromkeys(it.stage for it in items))
-                    near = difflib.get_close_matches(target, stages, n=3)
                     raise SpecError(
                         f"{here}: first_in: package {package} has no stage {target!r}"
-                        + (f"; closest: {', '.join(near)}" if near else f"; its stages: {', '.join(stages)}")
+                        + closest(target, stages, f"; its stages: {', '.join(stages)}")
                     )
                 item.stage = target
             else:
                 anchor = next((i for i, it in enumerate(items) if it.label == target), None)
                 if anchor is None:
-                    names = [it.label for it in items]
-                    near = difflib.get_close_matches(target, names, n=3)
                     raise SpecError(
                         f"{here}: {key}: package {package} has no step {target!r} here"
-                        + (f"; closest: {', '.join(near)}" if near else "")
+                        + closest(target, [it.label for it in items])
                         + " (steps: moves and adds steps in the order it writes them)"
                     )
                 item.stage = items[anchor].stage
@@ -299,9 +294,8 @@ def unknown(package: str, left: Iterable[str], labels: list[str]) -> SpecError:
     """The error for changes that named no step of the package."""
     lines = []
     for label in left:
-        near = difflib.get_close_matches(label, labels, n=3)
         lines.append(
             f"project.yaml: steps: {package}.{label}: package {package} has no step {label!r}"
-            + (f"; closest: {', '.join(near)}" if near else f"; its steps: {', '.join(labels)}")
+            + closest(label, labels, f"; its steps: {', '.join(labels)}")
         )
     return SpecError("\n".join(lines))

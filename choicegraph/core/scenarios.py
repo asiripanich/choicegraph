@@ -27,7 +27,6 @@ runs its parent's scenarios.
 
 from __future__ import annotations
 
-import difflib
 import re
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -35,6 +34,7 @@ from typing import TYPE_CHECKING
 
 import polars as pl
 
+from .._near import closest, near
 from .._yaml import read_yaml
 from ..spec import SpecError
 from ..yaml_lines import key_lines
@@ -107,17 +107,8 @@ def read(chain: list[Layer], name: str) -> Scenario:
     path = extends.find(chain, rel)
     if path is None:
         have = names(chain)
-        near = difflib.get_close_matches(name, have, n=3)
-        raise SpecError(
-            f"--scenario {name}: the project has no {rel}"
-            + (
-                f"; closest: {', '.join(near)}"
-                if near
-                else f"; it has {', '.join(have)}"
-                if have
-                else "; write the file, listing only what the scenario changes"
-            )
-        )
+        others = f"; it has {', '.join(have)}" if have else "; write the file, listing only what the scenario changes"
+        raise SpecError(f"--scenario {name}: the project has no {rel}{closest(name, have, others)}")
     where = f"{FOLDER}/{name}.yaml"
     raw = read_yaml(path)
     if not isinstance(raw, dict) or not raw:
@@ -126,11 +117,7 @@ def read(chain: list[Layer], name: str) -> Scenario:
         if key in FIXED:
             raise SpecError(f"{where}: {key}: cannot change in a scenario: {FIXED[key]}")
         if key not in KEYS:
-            close = difflib.get_close_matches(str(key), KEYS, n=1)
-            raise SpecError(
-                f"{where}: no key {key!r}"
-                + (f"; did you mean {close[0]!r}?" if close else f"; a scenario holds {', '.join(KEYS)}")
-            )
+            raise SpecError(f"{where}: no key {key!r}" + near(key, KEYS, f"; a scenario holds {', '.join(KEYS)}"))
     for key in ("constants", "coefficients", "inputs", "options"):
         if key in raw and not isinstance(raw[key], dict):
             raise SpecError(f"{where}: {key}: is a mapping, not {raw[key]!r}")
