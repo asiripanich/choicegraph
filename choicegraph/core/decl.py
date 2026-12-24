@@ -316,7 +316,7 @@ class PackageDecl:
 
 
 DEFAULT_CHUNK_MB = 256.0  # the memory budget of a model step where project.yaml gives none
-# what a call and write_tables work in where chunk_mb: is null: that lets a step take one chunk, and these never do
+# that of a call and of write_tables where chunk_mb: is null, which gives a step one chunk: these are always cut
 STREAM_CHUNK_MB = 256.0
 
 
