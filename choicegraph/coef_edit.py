@@ -18,7 +18,6 @@ the sample model; the rest is a key as above (`logsum.mode.asc[walk]`).
 
 from __future__ import annotations
 
-import ast
 import difflib
 import re
 from pathlib import Path
@@ -26,7 +25,7 @@ from pathlib import Path
 import polars as pl
 
 from .engine import ALT_COLUMN, SAMPLE_KEY, KEY_SEP, CompiledModel, _param_name, _param_nodes, index_patterns
-from .spec import SpecError
+from .spec import SpecError, _index_nodes
 
 _KEY = re.compile(r"^\s*([A-Za-z_]\w*)\s*(?:\[(.*)\])?\s*$")
 _COLUMNS = {"name": pl.String, "index": pl.String, "value": pl.Float64, ALT_COLUMN: pl.String}
@@ -39,9 +38,7 @@ def reads_of(spec) -> Reads:
     """How a spec reads each of its coefficients."""
     out: Reads = {}
     for node in _param_nodes(spec):
-        elts = []
-        if isinstance(node, ast.Subscript):
-            elts = list(node.slice.elts) if isinstance(node.slice, ast.Tuple) else [node.slice]
+        elts = _index_nodes(node)
         by_alt, lengths = out.get(_param_name(node), (False, set()))
         out[_param_name(node)] = (by_alt or any(hasattr(e, "_alt") for e in elts), lengths | {len(elts)})
     return out

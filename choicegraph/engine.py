@@ -67,6 +67,7 @@ from .spec import (
     Ref,
     SpecError,
     Term,
+    _index_nodes,
     _param_name,
     is_constant_name,
     kept,
@@ -445,10 +446,7 @@ class CompiledModel:
             name = _param_name(node)
             if name not in self._patterns:
                 continue  # reported by compile_model
-            elts = []
-            if isinstance(node, ast.Subscript):
-                elts = list(node.slice.elts) if isinstance(node.slice, ast.Tuple) else [node.slice]
-            choices = [self._index_values(e) for e in elts]
+            choices = [self._index_values(e) for e in _index_nodes(node)]
             for fixed in itertools.product(*choices):  # each declared value of a key
                 if all(f is not None for f in fixed):
                     try:
@@ -481,9 +479,7 @@ class CompiledModel:
         names = []
         for node in _param_nodes_in(item):
             names.append(_param_name(node))
-            idx = []
-            if isinstance(node, ast.Subscript):
-                idx = node.slice.elts if isinstance(node.slice, ast.Tuple) else [node.slice]
+            idx = _index_nodes(node)
             varies = [ast.unparse(e) for e in idx if not isinstance(e, ast.Constant)]
             if varies:
                 out.append(f"by {', '.join(varies)}")
@@ -503,11 +499,10 @@ class CompiledModel:
             raise SpecError(f"{self.spec.name}: no parameter {name!r} in the coefficients file")
         layout = None
         for node in _param_nodes(self.spec):
-            if isinstance(node, ast.Subscript) and _param_name(node) == name:
-                elts = list(node.slice.elts) if isinstance(node.slice, ast.Tuple) else [node.slice]
-                if any(hasattr(e, "_alt") for e in elts):
-                    layout = [None if hasattr(e, "_alt") else ast.unparse(e) for e in elts]
-                    break
+            elts = _index_nodes(node)
+            if _param_name(node) == name and any(hasattr(e, "_alt") for e in elts):
+                layout = [None if hasattr(e, "_alt") else ast.unparse(e) for e in elts]
+                break
         if layout is None:
             rows = self.coefficients.filter(pl.col("name") == name)
             return rows.select("index", "value")
@@ -843,9 +838,7 @@ def _constant_table(spec: ChoiceModel, wanted: set[str]) -> pl.DataFrame:
         name = _param_name(node)
         if name not in wanted:
             continue
-        elts = []
-        if isinstance(node, ast.Subscript):
-            elts = list(node.slice.elts) if isinstance(node.slice, ast.Tuple) else [node.slice]
+        elts = _index_nodes(node)
         by_alt = any(hasattr(e, "_alt") for e in elts)
         seen_alt, lengths = reads.get(name, (by_alt, set()))
         if seen_alt != by_alt:
@@ -880,12 +873,7 @@ def _blank_cells(spec: ChoiceModel, table: pl.DataFrame, needed: set[str]) -> se
     by_alt: dict[str, bool] = {}
     for node in _param_nodes(spec):
         name = _param_name(node)
-        idx = (
-            node.slice.elts
-            if isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Tuple)
-            else ([node.slice] if isinstance(node, ast.Subscript) else [])
-        )
-        column = any(hasattr(i, "_alt") for i in idx)
+        column = any(hasattr(i, "_alt") for i in _index_nodes(node))
         if by_alt.setdefault(name, column) != column:
             raise SpecError(f"{spec.name}: p.{name} is read both with [alt] and without; use two names")
     for name in needed - set(by_alt):
@@ -922,14 +910,12 @@ def _check_key_values(spec: ChoiceModel, table: pl.DataFrame) -> None:
         return
     reads: dict[str, set[tuple]] = {}  # parameter -> the refs of its index, in each place it is read
     for node in _param_nodes(spec):
-        if not isinstance(node, ast.Subscript):
-            continue
-        elts = node.slice.elts if isinstance(node.slice, ast.Tuple) else [node.slice]
         refs = tuple(
             Ref(e.value.id, e.attr) if isinstance(e, ast.Attribute) and isinstance(e.value, ast.Name) else None
-            for e in elts
+            for e in _index_nodes(node)
         )
-        reads.setdefault(_param_name(node), set()).add(refs)
+        if refs:
+            reads.setdefault(_param_name(node), set()).add(refs)
     where = Path(spec.coefficients).name if spec.coefficients else f"{spec.name} coefficients"
     for name, index, _, column in table.iter_rows():
         places = reads.get(name, set())
