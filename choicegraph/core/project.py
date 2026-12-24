@@ -168,17 +168,25 @@ class Project:
         self._walking: RunPlan | None = None  # the plan being walked now
         self._heading: str | None = None  # the package the last step run belongs to
         self._solo: dict[str, RunPlan] = {}  # a package's own plan, for one that run: does not name
-        # --option save.reasons=all sets whose reasons are kept for this run, over project and models
-        override = data_options.pop(REASONS_OPTION, None)
+        # what the command sets for this run of what project.yaml and the models say; no option of the project's own
+        self._given = {
+            k: data_options.pop(k)
+            for k in (REASONS_OPTION, KERNELS_OPTION, SKIP_OPTION, STATE_OPTION)
+            if k in data_options
+        }
+        override = self._given.get(REASONS_OPTION)  # --option save.reasons=all: whose reasons are kept
         self._reasons_override = None if override is None else parse_reasons(override, f"--option {REASONS_OPTION}")
-        self._kernels_required = parse_kernels(data_options.pop(KERNELS_OPTION, None))
-        skip = data_options.pop(SKIP_OPTION, None)  # --option skip_failed_households=10 or 0.01%
+        self._kernels_required = parse_kernels(self._given.get(KERNELS_OPTION))
+        skip = self._given.get(SKIP_OPTION)  # --option skip_failed_households=10 or 0.01%
         self._skip = Skipper(
             self, decl.skip_failed_households if skip is None else parse_skip_limit(skip, f"--option {SKIP_OPTION}")
         )
-        self._save_state = decl.save.keeps_state(data_options.pop(STATE_OPTION, None))  # --option save.state=false
+        self._save_state = decl.save.keeps_state(self._given.get(STATE_OPTION))  # --option save.state=false
         self.options = {**decl.options, **data_options}
         self._data_options = frozenset(data_options)  # the options this run was given, over the files'
+        self._option_sources = {
+            k: "--option" if k in data_options else decl.option_sources.get(k, "--option") for k in self.options
+        }
         self.world.skim_catalog = build_catalog(decl.skims, decl.root, self.options)
         if build:
             if team.alone:  # a run of its own, starting: its skims are those of the OMX files as they are now
@@ -920,10 +928,7 @@ class Project:
                 "extends": [layer.label for layer in self.decl.chain[1:]],  # the projects this one extends
                 "saved_run": self._save_state,
                 "options": self.options,
-                "option_sources": {
-                    k: "--option" if k in self._data_options else self.decl.option_sources.get(k, "--option")
-                    for k in self.options
-                },
+                "option_sources": self._option_sources,
                 SKIP_OPTION: str(self._skip.limit),
                 "skipped": self._skip.summary(),
                 "sample_rates": self.world.sample_rates,
@@ -1018,8 +1023,7 @@ class Project:
         """resume, for a run in blocks.
 
         team: a block of a run in blocks (core.steps.team.BlockTeam): the project then holds the block's share of the
-        households only, its log starts empty (the choices before the checkpoint stay in the checkpoint's log),
-        and what it saves has the world and the log, whatever save: {state:} says.
+        households only, and its log starts empty (the choices before the checkpoint stay in the checkpoint's log).
 
         shared: the same for a project that holds every household (the shared phase of a pass, core.parallel.passes):
         its log starts empty. keep_log: a block whose log carries on from the checkpoint's (hard links to its files),
@@ -1081,6 +1085,7 @@ class Project:
             )
         kept = folder / runs.CONFIG  # a checkpoint is read against the live project, whose edits resume checks
         use = kept if kept.is_dir() and not Layout.of(folder).flat else None
+        saved = meta.get("state")  # None: a run saved before state was kept, which can be read but not resumed
         project = cls(
             ProjectDecl.load(
                 Path(inputs) if inputs else runs.project_of(folder, meta),
@@ -1090,17 +1095,13 @@ class Project:
                 seed=meta.get("seed"),  # the run may have been given --seed
             ),
             meta["packages"],
-            {
-                **meta["options"],
-                **({SKIP_OPTION: meta[SKIP_OPTION]} if meta.get(SKIP_OPTION, "none") != "none" else {}),
-                **({} if team.alone and not shared else {STATE_OPTION: True}),  # a block is merged from its files
-            },
+            {**meta["options"], **(saved or {}).get("given", {}), STATE_OPTION: True},  # it kept its state, to be read
             run_id=meta["run_id"],
             build=False,
             run_dir=run_dir,
             team=team,
         )
-        saved = meta.get("state")  # None: a run saved before state was kept, which can be read but not resumed
+        project._option_sources = meta["option_sources"]
         if saved is not None:
             project.settings = saved.get("project", project.settings)
             project._mode, project._ran = saved.get("mode", "micro"), list(saved["ran"])

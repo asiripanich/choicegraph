@@ -10,6 +10,7 @@ part that is small and not tables in run.json under "state":
     state/timetables.npz                     the windows, one set of arrays per timetable
     state/chains/<n>.parquet                 key, pos: the last choice of each chain
     run.json state.upto                      the step the run stopped before (run_until), or null
+    run.json state.given                     what the command set for the run over project.yaml (--option save.reasons)
     run.json state.skim_versions             the skim versions written, reopened from their folders (relative to
                                              the run folder when they are inside the run's own folders)
     run.json state.reads, state.steps        what the steps run so far read (core.saved.resume), checked on resume
@@ -37,6 +38,7 @@ from ...timetable import Timetable
 from . import resume, runs
 from ..packages.decl import Declarations
 from ..choices.rounds import Chain
+from ..settings.options import STATE_OPTION
 from ..tables.stack import stack_files
 
 if TYPE_CHECKING:
@@ -217,6 +219,7 @@ def write(project: Project, folder: Path) -> dict:
     """Write the state files under folder/state and return what run.json keeps of it."""
     return {
         **resume.record(project),
+        "given": {k: v for k, v in project._given.items() if k != STATE_OPTION},
         "mode": project._mode,
         "upto": project._upto,
         "ran": list(project._ran),

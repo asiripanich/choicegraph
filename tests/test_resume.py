@@ -59,6 +59,20 @@ def test_a_resumed_run_equals_one_that_never_stopped(city, tmp_path):
     assert_same(resumed, whole)
 
 
+def test_a_resumed_run_keeps_what_the_command_set_for_the_run(city, tmp_path):
+    """--option save.reasons=none and kernels=require are no options of the project's, whose own say otherwise."""
+    given = {"households": 40, "save.reasons": "none", "kernels": "require", "skip_failed_households": "none"}
+    project = city / "project.yaml"
+    project.write_text(project.read_text() + "skip_failed_households: 3\n")
+    choicegraph.open(city, options=given).run_until("tour_mode", save=tmp_path / "ck")
+    resumed = choicegraph.resume(tmp_path / "ck").finish()
+    assert resumed.log.count() > 0 and resumed.log.reasons.height == 0
+    assert resumed._kernels_required and not resumed._skip.limit.on
+    resumed.save(tmp_path / "whole")
+    sources = json.loads((tmp_path / "whole" / "run.json").read_text())["option_sources"]
+    assert sources == {"households": "--option", "firms": "project.yaml"}
+
+
 def test_the_checkpoint_is_left_as_it_was_and_can_be_resumed_again(city, tmp_path):
     choicegraph.open(city, options={"households": 40}).run_until("tour_mode", save=tmp_path / "ck")
     before = sorted(

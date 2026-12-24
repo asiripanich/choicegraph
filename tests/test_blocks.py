@@ -301,10 +301,14 @@ def test_a_python_summary_that_names_a_whole_table_works_in_blocks_as_in_one_pie
 def test_the_city_in_blocks_is_the_city_in_one_piece(tmp_path, blocks_at_once):
     n, k = blocks_at_once
     project = city_project(tmp_path)
-    one = whole_run(project, tmp_path / "one")
-    outcome = blocks.run(RunRequest(project, quiet=True), plan_of(project), n, k, out=tmp_path / "many")
+    given = {"save.reasons": "10%"}  # over project.yaml's save: {reasons: all}
+    one = whole_run(project, tmp_path / "one", **given)
+    request = RunRequest(project, options=given, quiet=True)
+    outcome = blocks.run(request, plan_of(project), n, k, out=tmp_path / "many")
     many = load(tmp_path / "many")
     assert outcome.blocks == n and outcome.rows == one.log.count() > 1000
+    assert many.log.reasons.height > 0
+    assert_frame_equal(*(cg.log.reasons.sort("model", "key", "option", "term") for cg in (one, many)))
     for table, key in (("households", "hh_id"), ("persons", "person_id"), ("tours", "tour_id")):
         assert_frame_equal(one.world.snapshot().raw(table).sort(key), many.world.snapshot().raw(table).sort(key))
     assert_frame_equal(
