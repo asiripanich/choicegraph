@@ -20,7 +20,8 @@ from typing import TYPE_CHECKING, Sequence
 import polars as pl
 
 from . import resume, runs
-from .blocks import BLOCKS, COMBINE, Plan, block_folder, shared_folders
+from .blocks import Plan, block_folder, shared_folders
+from .phases import BLOCKS, COMBINE
 from .decl import Declarations, StepDecl
 from .layout import Layout
 from .options import STATE_OPTION

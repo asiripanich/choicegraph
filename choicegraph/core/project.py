@@ -44,20 +44,16 @@ from ..no_alternative import NoAlternative
 from ..kernel_report import collecting
 from ..narrow import narrow_frame
 from ..rng import RandomStreams
-from ..engine import SAMPLE_KEY
 from ..spec import ChoiceModel
-from ..spec_files import load_logsum_spec, load_sample_spec
 from ..timetable import Timetable
 from .rounds import Chain, inside_timetable, owner_link, run_rounds, timetable_for
 from .choice import (
     ChoiceResult,
     ChoiceSummary,
     EntityChoice,
-    ExtensionModel,
     combine,
     compile_any,
     overlay_constants,
-    specs_of,
     noting_all_at_once,
 )
 from . import resume as saved_resume
@@ -74,13 +70,13 @@ from .decl import (
     WEIGHT,
     StepDecl,
 )
-from .constants import Constants
 from .depends import node_id
 from .warm import WarmStart
 from ..yaml_lines import at_file
 from .checks import check_inputs, check_needed
 from .inputs import adapter, load_inputs
 from .model_files import model_files, read_model_files
+from .models import _logsum_models, _overlay_coefficients
 from .log import ChoiceLog
 from .matrices import Msa, OdMatrices
 from .progress import Progress, memory
@@ -110,47 +106,6 @@ if TYPE_CHECKING:
     from .log import Explanation
 
 KINDS = ("micro", "fractional")
-
-
-def _overlay_coefficients(model: ChoiceModel | EntityChoice | ExtensionModel, pkg: PackageDecl, spec_path: str) -> None:
-    """The specs read the coefficients files whose rows the project changes (core.coefficient_rows)."""
-    if not pkg.changed:
-        return
-    for spec in specs_of(model):
-        if not spec.coefficients:
-            continue
-        rel = pkg.relative(spec_path).parent / Path(spec.coefficients).name
-        found = pkg.changed.get(rel)
-        if found is not None:
-            object.__setattr__(spec, "coefficients", str(found.resolve()))
-
-
-def _logsum_models(model, pkg: PackageDecl, constants: Constants, seen: tuple[str, ...] = ()) -> dict:
-    """The compiled models whose logsums a spec reads (logsums: name: file.yaml), each
-    with its own logsum models and the project's coefficients overlay."""
-    if isinstance(model, (EntityChoice, ExtensionModel)):
-        return {}
-    wanted = sorted({r.name for r in model.requires() if r.ns == "logsum"})
-    missing = [n for n in wanted if n not in model.logsums]
-    if missing:
-        raise SpecError(
-            f"{model.name}: reads logsum.{missing[0]}; name its spec under logsums:, "
-            f"e.g. logsums: {{{missing[0]}: {missing[0]}.yaml}}"
-        )
-    out = {}
-    for name, path in model.logsums.items():
-        if name in seen:
-            raise SpecError(f"{model.name}: logsums go round in a loop through {name}")
-        sub = load_logsum_spec(model, name)
-        _overlay_coefficients(sub, pkg, path)
-        overlay_constants(sub, constants)
-        out[name] = compile_any(sub, _logsum_models(sub, pkg, constants, (*seen, model.name)))
-    if model.sample:
-        sub = load_sample_spec(model)
-        _overlay_coefficients(sub, pkg, model.sample.spec)
-        overlay_constants(sub, constants)
-        out[SAMPLE_KEY] = compile_any(sub, _logsum_models(sub, pkg, constants, (*seen, model.name)))
-    return out
 
 
 class Project:

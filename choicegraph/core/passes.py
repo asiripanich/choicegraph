@@ -34,21 +34,8 @@ from typing import TYPE_CHECKING
 import polars as pl
 
 from .board import Board
-from .blocks import (
-    BLOCKS,
-    COMBINE,
-    ONCE,
-    SHARED,
-    Outcome,
-    Plan,
-    Planned,
-    _shared,
-    _together,
-    block_folder,
-    cut_threads,
-    run_blocks,
-    shared_folders,
-)
+from .blocks import Outcome, Plan, Planned, _shared, _together, block_folder, cut_threads, run_blocks, shared_folders
+from .phases import BLOCKS, COMBINE, ONCE, SHARED
 from .depends import node_id
 from .layout import Layout
 from .matrices import OdMatrices
