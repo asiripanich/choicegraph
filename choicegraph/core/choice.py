@@ -29,7 +29,6 @@ runs log probabilities.
 from __future__ import annotations
 
 import ast
-import functools
 import re
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager, nullcontext
@@ -43,7 +42,7 @@ import polars as pl
 
 from .._yaml import read_spec_yaml
 from ..data import DataError
-from ..engine import BIND_GATE, OPEN, CompiledModel, compile_model, keeping_sample_rows
+from ..engine import BIND_GATE, OPEN, BoundModel, CompiledModel, compile_model, keeping_sample_rows
 from ..rng import RandomStreams, alt_keys, pick, pick_with_errors
 from ..yaml_lines import at_file
 from ..spec import (
@@ -391,6 +390,38 @@ class ChoiceResult:
     margin: np.ndarray | None = None  # method: eet: how far ahead of the runner-up each choice came
     kept: pl.DataFrame | None = None  # run_prepared(keep=...): the key and the named chooser columns, one row per key
 
+    @classmethod
+    def empty(cls, model: str, chooser: str, kind: str = "micro", **fields: Any) -> ChoiceResult:
+        """The result of a model that nobody chose in."""
+        ids, values = np.empty(0, np.int64), np.empty(0)
+        return cls(model, chooser, ids, ids, values, values, values, kind, **fields)
+
+    @classmethod
+    def joined(cls, parts: list[ChoiceResult]) -> ChoiceResult:
+        """The choices of one model's chunks or rounds as one result (same alternatives in every part)."""
+        first = parts[0]
+        if len(parts) == 1:
+            return first
+        rows = lambda name: np.concatenate([getattr(p, name) for p in parts])
+        reasons = [p.reasons for p in parts if p.reasons is not None]
+        kept = [p.kept for p in parts if p.kept is not None]
+        return cls(
+            first.model,
+            first.chooser,
+            rows("keys"),
+            rows("options"),
+            rows("prob"),
+            rows("logsum"),
+            rows("weight"),
+            first.kind,
+            labels=first.labels,
+            alternatives=first.alternatives,
+            reasons=pl.concat(reasons) if reasons else None,
+            alt_ids=first.alt_ids,
+            margin=rows("margin") if all(p.margin is not None for p in parts) else None,
+            kept=pl.concat(kept) if kept else None,
+        )
+
     def summary(self) -> ChoiceSummary:
         """The part Project.results keeps after the rows are logged."""
         return ChoiceSummary(
@@ -420,18 +451,21 @@ class ChoiceResult:
 NOTHING = 1e-12
 
 
-def _reasons(bound, fixed, P, rows, cols, fixed_name: str, extra: dict | None = None) -> pl.DataFrame:
+def _reasons(bound: BoundModel, P, rows, cols, extra: dict | None = None) -> pl.DataFrame:
     """Per logged row, each term's value at the option minus its expected value.
     Only the choosers in rows are summed over, so a sampled log costs a sample's work.
     A term that adds nothing to a row is left out of it, whatever it does in other rows,
     so the rows do not depend on which choosers run together (chunked).
-    fixed_name: what to call fixed, the terms without a coefficient (_fixed_name)."""
+    extra: what was added to the bound model's utilities, by the name it goes by: (values, whether each is
+    an alternative's)."""
+    fixed, own = _apart(bound)
+    fixed_name = _fixed_name(bound.compiled)
     cols_out = {_strip(k): v for k, v in bound.contrasts(P, rows, cols).items()}
     if fixed is not None and np.any(fixed):
         need, inv = np.unique(rows, return_inverse=True)
         Pn = P[need]
         cols_out[fixed_name] = fixed[rows, cols] - np.einsum("nj,nj->n", np.where(Pn > 0, fixed[need], 0), Pn)[inv]
-    for n, (vals, by_alt) in (extra or {}).items():  # e.g. the capacity constant, or shadow prices
+    for n, (vals, by_alt) in {**own, **(extra or {})}.items():  # e.g. the capacity constant, or shadow prices
         if by_alt and np.ndim(vals) == 2:  # per chooser and alternative
             v = vals[rows, cols] - np.einsum("nj,nj->n", P[rows], vals[rows])
         else:
@@ -459,7 +493,7 @@ def _reasons(bound, fixed, P, rows, cols, fixed_name: str, extra: dict | None = 
     )
 
 
-def _apart(bound) -> tuple[Any, dict]:
+def _apart(bound: BoundModel) -> tuple[Any, dict]:
     """(the utility's own terms without a coefficient, the reasons that go by a name of their own): the correction
     of a sample and the shadow prices."""
     fixed, extra = bound.fixed, {}
@@ -486,8 +520,7 @@ def reasons_of(bound, choices: pl.DataFrame) -> pl.DataFrame:
     if not len(rows):
         return pl.DataFrame(schema={"key": pl.Int64, "option": pl.Int64, "term": pl.String, "value": pl.Float64})
     P, _ = bound.probabilities_and_logsums()
-    fixed, extra = _apart(bound)
-    r = _reasons(bound, fixed, P, rows, cols, _fixed_name(bound.compiled), extra)
+    r = _reasons(bound, P, rows, cols)
     at = r["row"].to_numpy()
     return pl.DataFrame({"key": here["key"].gather(at), "option": here["option"].gather(at)}).with_columns(
         r["term"], r["value"]
@@ -503,6 +536,12 @@ def _fixed_name(compiled: CompiledModel) -> str:
     such as a zone size log(1 + p.size * dest.jobs), when the alternatives have the same one."""
     found = {t.source.split(AT)[0] for a in compiled.spec.alternatives for t in a.terms if t.coef is None} - {"0"}
     return found.pop() if len(found) == 1 else "terms without a coefficient"
+
+
+def weights_of(bound: BoundModel) -> np.ndarray:
+    """The weight of each chooser of a bound model: 1 where their table has no weight column."""
+    choosers = bound.choosers
+    return choosers["weight"].to_numpy().astype(float) if "weight" in choosers.columns else np.ones(bound.n)
 
 
 def _draw(P: np.ndarray, keys: np.ndarray, streams: RandomStreams, model: str) -> np.ndarray:
@@ -528,7 +567,7 @@ def choosing(method: str) -> Iterator[None]:
 class Tap:
     """A call (core.replay) looking over a model step's shoulder as it runs.
 
-    see(bound) is given the BoundModel of every chooser group run_named computes utilities for (a round, a chunk of
+    see(bound) is given the BoundModel of every chooser group a model computes utilities for (a round, a chunk of
     one), before anything is drawn. logged, a table of key and option, makes micro choices come
     out as those the log holds in place of a draw (a finished run's choices, so the rounds after
     them see what the run saw); a chooser it has no row for is drawn as usual."""
@@ -562,72 +601,73 @@ def _logged_positions(tap: Tap, ids: np.ndarray, option_values: np.ndarray) -> n
 
 
 def _finish(
-    model,
-    chooser,
-    bound_ids,
-    P,
-    LS,
-    w,
-    kind,
-    streams,
-    bound,
-    fixed,
-    fixed_name: str,
-    option_values,
-    extra=None,
-    redraw=None,
+    bound: BoundModel,
+    P: np.ndarray,
+    LS: np.ndarray,
+    *,
+    kind: str,
+    streams: RandomStreams,
+    option_values: np.ndarray,
+    errors: Callable,
+    extra: dict | None = None,
+    redraw: Callable | None = None,
     stream: str | None = None,
-    errors=None,
-    **kw,
+    **fields: Any,
 ) -> ChoiceResult:
-    """errors: (stream, rows) -> (columns, margins), the model's pick with explicit error
+    """The bound choosers' choices from their probabilities P and logsums LS, drawn (micro) or not (fractional).
+    option_values: what each alternative is logged as, (alternatives,) or (choosers, alternatives).
+    errors: (stream, rows) -> (columns, margins), the model's pick with explicit error
     terms for those rows (all of them when rows is None). It is used for a micro choice
     under method: eet. redraw(again, choices, ids, P) -> choices lets a kind draw some
     choices again: again(name, rows) gives those rows' choices from the stream `name`,
-    by the method in use; P is the choice probabilities, for what is available."""
+    by the method in use; P is the choice probabilities, for what is available.
+    stream: where the draws come from (the model's name when None). extra: see _reasons.
+    fields: what else the ChoiceResult says."""
+    model, chooser = bound.spec.name, bound.spec.choosers
+    ids, w = bound.ids.astype(np.int64), weights_of(bound)
     margin = None
     if kind == "micro":
-        eet = errors is not None and METHOD.get() == "eet"
+        eet = METHOD.get() == "eet"
         tap = TAP.get()
-        forced = None if tap is None else _logged_positions(tap, bound_ids, np.asarray(option_values))
+        forced = None if tap is None else _logged_positions(tap, ids, option_values)
         if forced is not None:  # the run's own choices, as a call on a finished run replays it
             j = forced
             if (forced < 0).any():  # no logged choice: drawn, as the run would
-                j = np.where(forced < 0, _draw(P, bound_ids, streams, stream or model), forced)
+                j = np.where(forced < 0, _draw(P, ids, streams, stream or model), forced)
         elif eet:
             j, margin = errors(streams.step(model), None)  # one stream, whatever the iteration
         else:
-            j = _draw(P, bound_ids, streams, stream or model)
+            j = _draw(P, ids, streams, stream or model)
         if redraw is not None:  # a kind draws some choices again (participation retries)
 
             def again(name: str, rows: np.ndarray) -> np.ndarray:
                 draws = streams.step(name)
                 if not eet:
-                    return pick(P[rows], draws.uniform(bound_ids[rows])[:, 0])
+                    return pick(P[rows], draws.uniform(ids[rows])[:, 0])
                 assert margin is not None
                 picked, margin[rows] = errors(draws, rows)
                 return picked
 
-            j = redraw(again, j, bound_ids, P)
-        rows = np.arange(len(bound_ids))
+            j = redraw(again, j, ids, P)
+        rows = np.arange(len(ids))
         weight = w
     elif kind == "fractional":
         rows, j = np.nonzero(P > 0)
         weight = w[rows] * P[rows, j]
     else:
         raise ValueError("mode must be 'micro' or 'fractional'")
-    keep = keep_mask(chooser, bound_ids[rows])  # whose reasons the log keeps (save: reasons:)
+    keep = keep_mask(chooser, ids[rows])  # whose reasons the log keeps (save: reasons:)
     rr, jr = (rows, j) if keep is None else (rows[keep], j[keep])
     # (choosers, columns) when each chooser holds alternatives of their own (two zone levels)
     value = lambda r, c: option_values[c] if option_values.ndim == 1 else option_values[r, c]
-    r = _reasons(bound, fixed, P, rr, jr, fixed_name, extra)
+    r = _reasons(bound, P, rr, jr, extra)
     reasons = r.with_columns(
-        key=pl.Series(bound_ids[rr]).gather(r["row"]), option=pl.Series(value(rr, jr)).gather(r["row"])
+        key=pl.Series(ids[rr]).gather(r["row"]), option=pl.Series(value(rr, jr)).gather(r["row"])
     ).drop("row")
     return ChoiceResult(
         model,
         chooser,
-        bound_ids[rows],
+        ids[rows],
         value(rows, j),
         P[rows, j],
         LS[rows],
@@ -635,12 +675,12 @@ def _finish(
         kind,
         reasons=reasons,
         margin=margin,
-        **kw,
+        **fields,
     )
 
 
 # A model step's memory budget in MB (project.yaml chunk_mb:, or the step's own),
-# set by the project around the whole step, so every kind that runs run_named chunks.
+# set by the project around the whole step, so the models of every kind run in chunks.
 CHUNK_MB: ContextVar[float | None] = ContextVar("chunk_mb", default=None)
 WORKING_COPIES = 12  # choosers x alternatives arrays: utilities, probabilities, sample, products
 
@@ -769,39 +809,6 @@ def noting_all_at_once() -> Iterator[list[str]]:
         ALL_AT_ONCE.reset(token)
 
 
-def _concat_results(parts: list[ChoiceResult]) -> ChoiceResult:
-    """Chunks of one model's choices as one result (same alternatives in every chunk)."""
-    first = parts[0]
-    reasons = [p.reasons for p in parts if p.reasons is not None]
-    return ChoiceResult(
-        first.model,
-        first.chooser,
-        np.concatenate([p.keys for p in parts]),
-        np.concatenate([p.options for p in parts]),
-        np.concatenate([p.prob for p in parts]),
-        np.concatenate([p.logsum for p in parts]),
-        np.concatenate([p.weight for p in parts]),
-        first.kind,
-        labels=first.labels,
-        alternatives=first.alternatives,
-        reasons=pl.concat(reasons) if reasons else None,
-        alt_ids=first.alt_ids,
-        margin=np.concatenate([p.margin for p in parts]) if first.margin is not None else None,
-        kept=pl.concat([p.kept for p in parts if p.kept is not None]) if first.kept is not None else None,
-    )
-
-
-def _chunker(run: Callable) -> Callable:
-    """A function of core's chunker: the binds inside are its own (engine.BIND_GATE)."""
-
-    @functools.wraps(run)
-    def wrapped(*args, **kw):
-        with opened():
-            return run(*args, **kw)
-
-    return wrapped
-
-
 def _stream(compiled: CompiledModel, streams: RandomStreams, kind: str, stream: str | None) -> tuple[bool, str, Any]:
     """(with error terms, the name the draws come from, the sample's draws or None) of a run of the model."""
     # with error terms every run of the model draws from one stream, so a chooser
@@ -812,137 +819,56 @@ def _stream(compiled: CompiledModel, streams: RandomStreams, kind: str, stream: 
     return eet, sname, streams.step(f"{sname}.sample") if sampled else None
 
 
-@_chunker
-def run_named(
+def _run_chunk(
     compiled: CompiledModel,
     ctx,
     choosers: pl.DataFrame,
     *,
     streams: RandomStreams,
-    kind: str = "micro",
-    weight: str = "weight",
-    entity: str | None = None,
-    redraw=None,
-    together: str | None = None,
-    shadow=None,
-    stream: str | None = None,
+    kind: str,
+    entity: str | None,
+    redraw: Callable | None,
+    stream: str,
+    **bind,
 ) -> ChoiceResult:
-    """A model with named alternatives (any spec the engine reads).
-
-    entity names the table a destination model's alternatives come from
-    (alternatives_from: zones). The choice is then logged as that entity's key,
-    like a choice among entities, so a step can move each chooser with link:.
-
-    redraw(again, choices, ids, P) -> choices lets a model kind draw some micro choices
-    again before they are logged and explained: again(name, rows) gives those rows'
-    choices from the stream `name`, by Monte Carlo or with error terms as the run does.
-    A redraw that looks at several choosers at once needs them in one chunk: together
-    names the chooser column they share (a joint tour's candidates: tour), with their
-    rows next to each other.
-
-    shadow: shadow prices (choicegraph.shadow.ShadowPrices) for a spec with a
-    shadow_pricing block, added to the utilities of the model and its sample model
-    and explained as the term shadow_price. stream: the name the draws come from,
-    when a kind runs the model more than once (each shadow price iteration).
-
-    Inside chunked(mb), the choosers run in chunks that fit mb megabytes. Every draw is
-    keyed by chooser, so the choices are the same for any chunk size.
-    """
-    eet, sname, draws = _stream(compiled, streams, kind, stream)
-    mb = CHUNK_MB.get()
-    if mb and choosers.height > 1:
-        rows = chunk_rows(compiled, ctx, choosers, mb, draws=draws, shadow=shadow)
-        if rows < choosers.height:
-            with chunked(None), keeping_sample_rows():
-                parts = [
-                    run_named(
-                        compiled,
-                        ctx,
-                        part,
-                        streams=streams,
-                        kind=kind,
-                        weight=weight,
-                        entity=entity,
-                        redraw=redraw,
-                        shadow=shadow,
-                        stream=stream,
-                    )
-                    for part in _chunks(choosers, rows, together)
-                ]
-            return _concat_results(parts)
-    # with error terms a sample that names no method is a Poisson sample: a zone stays in
-    # or out of a chooser's sample whatever happens to the other zones
-    # a chunk none of whose choosers has reasons kept asks for no term values, so a model over an
-    # alternatives table computes its utilities in a compiled kernel (keep_mask is None outside a project: all kept)
+    """run_prepared for one chunk of prepared choosers. bind: what the model is bound with (engine.CompiledModel.bind)."""
+    id_column = ctx.id_column(compiled.spec.choosers)
     zero = compiled.spec.allow_zero_probs  # stranded choosers make no choice and are left out
     skips = zero or (SKIPPER.get() is not None and not compiled.allow_stranded)  # skip_failed_households is on
 
-    def bind(rows: pl.DataFrame):
-        keep = keep_mask(compiled.spec.choosers, rows[ctx.id_column(compiled.spec.choosers)].to_numpy())
-        return compiled.bind(
-            ctx,
-            rows,
-            draws=draws,
-            shadow=shadow,
-            sample_method="poisson" if eet else None,
-            terms=keep is None or bool(keep.any()),
-            skip_stranded=skips,
-        )
+    def bound_to(rows: pl.DataFrame) -> BoundModel:
+        # a chunk none of whose choosers has reasons kept asks for no term values, so a model over an
+        # alternatives table computes its utilities in a compiled kernel (keep_mask is None outside a project: all kept)
+        keep = keep_mask(compiled.spec.choosers, rows[id_column].to_numpy())
+        return compiled.bind(ctx, rows, terms=keep is None or bool(keep.any()), skip_stranded=skips, **bind)
 
-    bound = bind(choosers)
+    bound = bound_to(choosers)
     while bound.stranded_error is not None:  # their households are skipped: the rest choose as they would have
         if zero and not isinstance(bound.stranded_error, BlankUtilities):
-            choosers = _without(choosers, ctx.id_column(compiled.spec.choosers), bound.stranded_error.ids)
+            choosers = _without(choosers, id_column, bound.stranded_error.ids)
         else:
-            choosers = skip_choosers(choosers, ctx.id_column(compiled.spec.choosers), bound.stranded_error)
-        bound = bind(choosers)  # again, for the other kind of stop (no alternative, blank utilities)
+            choosers = skip_choosers(choosers, id_column, bound.stranded_error)
+        bound = bound_to(choosers)  # again, for the other kind of stop (no alternative, blank utilities)
     if (tap := TAP.get()) is not None and tap.see is not None:
         tap.see(bound)
     P, LS = bound.probabilities_and_logsums()
-    fixed, extra = _apart(bound)
-    w = bound.choosers[weight].to_numpy().astype(float) if weight in bound.choosers.columns else np.ones(bound.n)
-    ids = bound.ids.astype(np.int64)
     if entity is not None:
-        alt_ids = bound.alt_ids.astype(np.int64)
-        return _finish(
-            compiled.spec.name,
-            compiled.spec.choosers,
-            ids,
-            P,
-            LS,
-            w,
-            kind,
-            streams,
-            bound,
-            fixed,
-            _fixed_name(compiled),
-            alt_ids,
-            extra,
-            redraw=redraw,
-            stream=sname,
-            errors=bound.pick_with_errors,
-            alternatives=entity,
-            alt_ids=bound.every_alt_id.astype(np.int64),
-        )
-    labels = [str(a) for a in bound.alt_names]
+        options = bound.alt_ids.astype(np.int64)
+        fields = {"alternatives": entity, "alt_ids": bound.every_alt_id.astype(np.int64)}
+    else:
+        options = np.arange(bound.J)
+        fields = {"labels": [str(a) for a in bound.alt_names]}
     return _finish(
-        compiled.spec.name,
-        compiled.spec.choosers,
-        ids,
+        bound,
         P,
         LS,
-        w,
-        kind,
-        streams,
-        bound,
-        fixed,
-        _fixed_name(compiled),
-        np.arange(len(labels)),
-        extra,
-        labels=labels,
-        redraw=redraw,
-        stream=sname,
+        kind=kind,
+        streams=streams,
+        option_values=options,
         errors=bound.pick_with_errors,
+        redraw=redraw,
+        stream=stream,
+        **fields,
     )
 
 
@@ -973,15 +899,6 @@ def chunk_slices(
     return cut(rows, max(per, 1), together) or [rows]  # no rows: one empty chunk, so the model still runs
 
 
-def prepared_chunks(
-    compiled: CompiledModel, prepare: Prepare, rows: pl.DataFrame, *, together: str | None = None, **bind
-) -> Iterator[tuple[pl.DataFrame, Any]]:
-    """(prepared choosers, data context) for the rows a chunk at a time; nothing larger than a chunk
-    is prepared."""
-    for part in counted(chunk_slices(compiled, prepare, rows, together=together, **bind)):
-        yield prepare(part)
-
-
 def model_chunks(
     compiled: CompiledModel,
     prepare: Prepare,
@@ -1000,7 +917,8 @@ def model_chunks(
     for each mapping of column to value, set on the prepared chunk (`bound.variant` is its number), so a
     kind that runs the model several ways on the same rows (an occupancy level) prepares them once."""
     with opened():  # while each chunk is worked on, too: its sub-models bind as utilities are asked for
-        for choosers, ctx in prepared_chunks(compiled, prepare, rows, together=together, **bind):
+        for part in counted(chunk_slices(compiled, prepare, rows, together=together, **bind)):
+            choosers, ctx = prepare(part)
             kept = choosers.select(ctx.id_column(compiled.spec.choosers), *keep) if keep else None
             for i, values in enumerate(variants or [{}]):
                 one = choosers.with_columns(pl.lit(v).alias(c) for c, v in values.items()) if values else choosers
@@ -1010,7 +928,7 @@ def model_chunks(
                 del bound, one  # the next is made while no bound model is held here
 
 
-@_chunker
+@opened()
 def run_prepared(
     compiled: CompiledModel,
     prepare: Prepare,
@@ -1020,24 +938,41 @@ def run_prepared(
     kind: str = "micro",
     keep: Sequence[str] = (),
     entity: str | None = None,
-    redraw=None,
+    redraw: Callable | None = None,
     together: str | None = None,
     shadow=None,
     stream: str | None = None,
 ) -> ChoiceResult:
-    """run_named over chooser rows that are prepared one chunk at a time: each chunk is sliced,
+    """The choices of a model with named alternatives (any spec the engine reads), over chooser rows that
+    are prepared one chunk at a time: each chunk (one that fits the step's chunk_mb) is sliced,
     prepared (`prepare(rows) -> (choosers, context)`), bound and chosen, and what leaves a chunk is
     its choices and the columns in `keep` (prepare: columns too), so nothing the size of the whole
     table is made. Every draw is keyed by chooser, so the choices are the same for any chunk size.
-    `result.kept` holds the key and the `keep` columns of the rows that were chosen for."""
-    _, _, draws = _stream(compiled, streams, kind, stream)
+    `result.kept` holds the key and the `keep` columns of the rows that were chosen for.
+
+    entity names the table a destination model's alternatives come from
+    (alternatives_from: zones). The choice is then logged as that entity's key,
+    like a choice among entities, so a step can move each chooser with link:.
+
+    redraw(again, choices, ids, P) -> choices lets a model kind draw some micro choices
+    again before they are logged and explained: again(name, rows) gives those rows'
+    choices from the stream `name`, by Monte Carlo or with error terms as the run does.
+    A redraw that looks at several choosers at once needs them in one chunk: together
+    names the chooser column they share (a joint tour's candidates: tour), with their
+    rows next to each other.
+
+    shadow: shadow prices (choicegraph.shadow.ShadowPrices) for a spec with a
+    shadow_pricing block, added to the utilities of the model and its sample model
+    and explained as the term shadow_price. stream: the name the draws come from,
+    when a kind runs the model more than once (each shadow price iteration)."""
+    eet, stream, draws = _stream(compiled, streams, kind, stream)
     slices = chunk_slices(compiled, prepare, rows, together=together, draws=draws, shadow=shadow)
     parts: list[ChoiceResult] = []
     # with more than one chunk, the sample rows of a group of like choosers serve the chunks after the first
     with chunked(None), keeping_sample_rows() if len(slices) > 1 else nullcontext():  # the sizes are decided
         for part in counted(slices):
             choosers, ctx = prepare(part)
-            res = run_named(
+            res = _run_chunk(
                 compiled,
                 ctx,
                 choosers,
@@ -1045,14 +980,18 @@ def run_prepared(
                 kind=kind,
                 entity=entity,
                 redraw=redraw,
-                shadow=shadow,
                 stream=stream,
+                draws=draws,
+                shadow=shadow,
+                # with error terms a sample that names no method is a Poisson sample: a zone stays in
+                # or out of a chooser's sample whatever happens to the other zones
+                sample_method="poisson" if eet else None,
             )
             if keep:
                 res.kept = _kept_rows(choosers, ctx.id_column(compiled.spec.choosers), res.keys, keep)
             parts.append(res)
             del choosers, ctx
-    return parts[0] if len(parts) == 1 else _concat_results(parts)
+    return ChoiceResult.joined(parts)
 
 
 def _kept_rows(choosers: pl.DataFrame, key: str, keys: np.ndarray, keep: Sequence[str]) -> pl.DataFrame:
@@ -1117,17 +1056,8 @@ def run_entity(
         raise DataError(f"{model.name}: no {model.alternatives} pass the filter {model.alt_filter!r}")
     alternatives = _with_measures(model.name, model.measures, alternatives, model.alternatives, world)
     if not choosers.height:
-        return ChoiceResult(
-            model.name,
-            model.chooser,
-            np.empty(0, np.int64),
-            np.empty(0, np.int64),
-            np.empty(0),
-            np.empty(0),
-            np.empty(0),
-            kind,
-            alternatives=model.alternatives,
-            alt_ids=alternatives[akey].to_numpy(),
+        return ChoiceResult.empty(
+            model.name, model.chooser, kind, alternatives=model.alternatives, alt_ids=alternatives[akey].to_numpy()
         )
     ctx = snap.context(
         model.chooser, choosers=choosers, alternatives=model.alternatives, alt_table=alternatives, table=table
@@ -1135,18 +1065,16 @@ def run_entity(
     # choosers given: they may be rows of the alternatives' entity
     if model.shadow_pricing is None:  # in chunks of choosers that fit the step's chunk_mb
         parts = [
-            _entity_part(model, compiled, bound, alternatives, streams, kind)
-            for bound in bound_chunks(compiled, ctx, choosers)
+            _entity_part(model, bound, alternatives, streams, kind) for bound in bound_chunks(compiled, ctx, choosers)
         ]
-        return parts[0] if len(parts) == 1 else _concat_results(parts)
+        return ChoiceResult.joined(parts)
     with all_at_once("shadow pricing needs every chooser's utilities"):
-        return _entity_part(model, compiled, compiled.bind(ctx, choosers), alternatives, streams, kind, solve, start)
+        return _entity_part(model, compiled.bind(ctx, choosers), alternatives, streams, kind, solve, start)
 
 
 def _entity_part(
     model: EntityChoice,
-    compiled,
-    bound,
+    bound: BoundModel,
     alternatives: pl.DataFrame,
     streams,
     kind: str,
@@ -1156,7 +1084,6 @@ def _entity_part(
     """The choices of the choosers bound (all of them when the model has shadow prices)."""
     U0 = bound.utilities()
     alt_ids = bound.alt_ids.astype(np.int64)
-    w = bound.choosers["weight"].to_numpy().astype(float)
     cap_result, extra = None, None
     if model.shadow_pricing is not None:
         cap, how = model.shadow_pricing, solve or Solve()
@@ -1168,7 +1095,7 @@ def _entity_part(
             begin = np.array([was.get(int(a), 0.0) for a in alt_ids.tolist()])
         cap_result = balance(
             U0,
-            size * w,
+            size * weights_of(bound),
             supply,
             cap.balance,
             damping=how.damping,
@@ -1190,25 +1117,19 @@ def _entity_part(
     P, LS = e / s, (m + np.log(s))[:, 0]
     ids = bound.ids.astype(np.int64)
     return _finish(
-        model.name,
-        model.chooser,
-        ids,
+        bound,
         P,
         LS,
-        w,
-        kind,
-        streams,
-        bound,
-        bound.fixed,
-        _fixed_name(compiled),
-        alt_ids,
-        extra,
-        alternatives=model.alternatives,
-        capacity=cap_result,
-        alt_ids=alt_ids,
+        kind=kind,
+        streams=streams,
+        option_values=alt_ids,
         errors=lambda draws, rows: pick_with_errors(  # an error per chooser and entity, by their keys
             U if rows is None else U[rows], ids if rows is None else ids[rows], alt_keys(alt_ids), draws
         ),
+        extra=extra,
+        alternatives=model.alternatives,
+        capacity=cap_result,
+        alt_ids=alt_ids,
     )
 
 

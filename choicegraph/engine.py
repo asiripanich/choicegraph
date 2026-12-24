@@ -325,7 +325,7 @@ def _leg_lookup(skims: Skims, name: str, o: np.ndarray, d: np.ndarray, period) -
     return out
 
 
-# Inside a model step a model is bound only by core's chunker (core.choice: run_named,
+# Inside a model step a model is bound only by core's chunker (core.choice: run_prepared,
 # bound_chunks, row_chunks, all_at_once; cg.model's own streams), so every step keeps to its
 # chunk_mb. The value: None outside a model step (a notebook, a python step: any bind goes),
 # the step's name inside one (a bind is refused), OPEN inside the chunker.

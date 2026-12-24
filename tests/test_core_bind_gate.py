@@ -75,19 +75,14 @@ def test_extensions_bind_only_where_listed():
 
 
 KIND = """
-from choicegraph.core.choice import run_named
 from choicegraph.core.extensions import Kind, never
-
-
-def _choose(step, compiled, choosers, data):
-    return run_named(compiled, data, choosers, streams=step.project.streams, kind=step.mode)
 
 
 def alone(step, model, compiled):  # binds the model to every chooser itself
     choosers = step.table(model.choosers)
     data = step.snapshot.context(model.choosers, choosers=choosers, table=step.table)
     compiled.bind(data, choosers).utilities()
-    return _choose(step, compiled, choosers, data)
+    return step.run(model, compiled)
 
 
 def chunked(step, model, compiled):
@@ -95,7 +90,7 @@ def chunked(step, model, compiled):
     data = step.snapshot.context(model.choosers, choosers=choosers, table=step.table)
     for bound in step.chunks(compiled, data, choosers):
         bound.utilities()
-    return _choose(step, compiled, choosers, data)
+    return step.run(model, compiled)
 
 
 def together(step, model, compiled):
@@ -103,7 +98,7 @@ def together(step, model, compiled):
     data = step.snapshot.context(model.choosers, choosers=choosers, table=step.table)
     with step.all_at_once("the test needs every tour"):
         compiled.bind(data, choosers).utilities()
-    return _choose(step, compiled, choosers, data)
+    return step.run(model, compiled)
 
 
 KINDS = {name: Kind(run=f, meets=never) for name, f in {"alone": alone, "chunked": chunked, "together": together}.items()}

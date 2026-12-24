@@ -3,8 +3,24 @@
 import shutil
 from pathlib import Path
 
+from choicegraph.core.choice import ChoiceResult
+
 CITY = Path(__file__).resolve().parent / "data" / "city"
 PACKAGES = ("travel", "landuse", "housing")
+
+
+def chunk_counts(monkeypatch) -> list[int]:
+    """The number of chunks (or rounds) of each model that runs from now on in more than one, as they are joined."""
+    seen: list[int] = []
+    joined = ChoiceResult.joined
+
+    def counting(parts):
+        if len(parts) > 1:
+            seen.append(len(parts))
+        return joined(parts)
+
+    monkeypatch.setattr(ChoiceResult, "joined", counting)
+    return seen
 
 
 def copy_city(dest: Path, *packages: str) -> Path:

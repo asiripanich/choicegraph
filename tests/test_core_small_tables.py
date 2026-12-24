@@ -5,7 +5,7 @@ narrow integer near its type's limit and an Enum label give what their wide form
 import polars as pl
 
 import choicegraph
-from choicegraph.core import choice
+from citydata import chunk_counts
 
 ENTITIES = """
 entities:
@@ -72,9 +72,7 @@ def _persons(root):
 
 
 def test_a_narrow_value_through_a_link_and_a_label_compute_as_their_wide_forms_do(tmp_path, monkeypatch):
-    seen: list[int] = []
-    concat = choice._concat_results
-    monkeypatch.setattr(choice, "_concat_results", lambda parts: (seen.append(len(parts)), concat(parts))[1])
+    seen = chunk_counts(monkeypatch)
     whole = _persons(make(tmp_path / "whole"))
     small = _persons(make(tmp_path / "small", chunk=0.003))
     assert seen and max(seen) > 5  # the second run was in many chunks

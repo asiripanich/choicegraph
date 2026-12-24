@@ -8,7 +8,8 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.core import choice, extensions
+from citydata import chunk_counts
+from choicegraph.core import extensions
 from choicegraph.core.store import KeyIndex
 
 ENTITIES = """
@@ -132,16 +133,9 @@ def _run(root):
     return cg
 
 
-def _chunks(monkeypatch):
-    seen: list[int] = []
-    concat = choice._concat_results
-    monkeypatch.setattr(choice, "_concat_results", lambda parts: (seen.append(len(parts)), concat(parts))[1])
-    return seen
-
-
 def test_choices_do_not_depend_on_chunk_size(tmp_path, monkeypatch):
     whole = _run(make(tmp_path / "whole")).view("persons").sort("person_id")
-    seen = _chunks(monkeypatch)
+    seen = chunk_counts(monkeypatch)
     cg = _run(make(tmp_path / "small", chunk=0.003))
     small = cg.view("persons").sort("person_id")
     assert seen and min(seen) > 10  # both models ran in many chunks

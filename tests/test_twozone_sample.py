@@ -10,7 +10,7 @@ from choicegraph.data import DataContext
 from choicegraph.engine import compile_model
 from choicegraph.skimstore import SkimStoreWriter
 from choicegraph.spec import parse_spec
-from choicegraph.core.choice import choosing, chunked, run_named
+from choicegraph.core.choice import choosing, chunked, run_prepared
 from choicegraph.data import DataError
 from choicegraph.engine import SAMPLE_KEY
 from choicegraph.no_alternative import BlankUtilities, InfiniteUtilities, NoAlternative
@@ -186,8 +186,8 @@ def test_shadow_prices_are_drawn_with(skims):
 @pytest.mark.parametrize("method", ["monte_carlo", "eet"])
 def test_a_model_step_logs_the_same_choices_and_reasons(skims, method):
     model = place()
-    run = lambda s: run_named(  # noqa: E731
-        model, make(s), make(s).table("tours"), streams=RandomStreams(4), entity="zones"
+    run = lambda s: run_prepared(  # noqa: E731
+        model, lambda tours: (tours, make(s)), make(s).table("tours"), streams=RandomStreams(4), entity="zones"
     )
     with choosing(method):
         two, full = (run(s) for s in skims)

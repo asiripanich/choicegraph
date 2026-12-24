@@ -37,7 +37,7 @@ from ..spec import ChoiceModel, SpecError
 from . import expected
 from . import expr as cexpr
 from .capacity import Solve, balance
-from .choice import EntityChoice, _with_measures, chunk_rows, cut, opened, reasons_of
+from .choice import EntityChoice, _with_measures, chunk_rows, cut, opened, reasons_of, weights_of
 from .decl import PackageDecl
 from .extensions import find_kind
 from .steps import ModelStep
@@ -259,10 +259,9 @@ class ModelCall:
         if cap is not None:  # the constants a run settles on, from these tables
             assert alts is not None
             U0 = bound.utilities()
-            w = bound.choosers["weight"].to_numpy().astype(float) if "weight" in bound.choosers.columns else 1.0
             size = bound.choosers[cap.demand].to_numpy().astype(float) if cap.demand else 1.0
             supply = alts[cap.supply].to_numpy().astype(float)
-            demand = np.broadcast_to(size * w, (bound.n,))
+            demand = size * weights_of(bound)
             how = Solve.of_step(self.step.options, self.spec.name)
             result = balance(
                 U0, demand, supply, cap.balance, damping=how.damping, tol=how.tolerance, max_iter=how.max_iterations

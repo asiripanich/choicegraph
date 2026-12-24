@@ -405,18 +405,7 @@ def run_joint(
     members = members.filter(pl.col(sp.group).is_not_null())
     labels = list(sp.member_alternatives)
     if not members.height:
-        none = np.array([], dtype=np.int64)
-        return ChoiceResult(
-            sp.name,
-            model.choosers,
-            none,
-            none,
-            none.astype(float),
-            none.astype(float),
-            none.astype(float),
-            kind,
-            labels=labels,
-        )
+        return ChoiceResult.empty(sp.name, model.choosers, kind, labels=labels)
     eet = METHOD.get() == "eet"
     stream = streams.step(sp.name)
     parts = [

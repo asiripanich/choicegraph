@@ -8,6 +8,7 @@ import polars as pl
 import pytest
 
 import choicegraph
+from citydata import chunk_counts, copy_city
 from choicegraph.core import choice, local, step_context
 from choicegraph.core.decl import DEFAULT_CHUNK_MB
 from choicegraph.core.project_decl import ProjectDecl
@@ -57,21 +58,9 @@ def _choices(root):
     return cg.log.frame.sort("model", "key").select("model", "key", "option", "prob", "logsum")
 
 
-def _count_chunks(monkeypatch):
-    seen: list[int] = []
-    concat = choice._concat_results
-
-    def counting(parts):
-        seen.append(len(parts))
-        return concat(parts)
-
-    monkeypatch.setattr(choice, "_concat_results", counting)
-    return seen
-
-
 def test_any_chunk_size_gives_the_same_choices(tmp_path, monkeypatch):
     whole = _choices(_project(tmp_path / "whole"))
-    seen = _count_chunks(monkeypatch)
+    seen = chunk_counts(monkeypatch)
     small = _choices(_project(tmp_path / "small", chunk=0.004))
     assert seen and min(seen) > 10  # both models ran in many chunks
     assert small.equals(whole)
@@ -169,7 +158,7 @@ def test_reasons_leave_out_unavailable_alternatives_and_count_choosers_with_one(
 
     # a chunk whose choosers all have one alternative still counts as explained
     (root / "local.yaml").write_text("chunk_mb: 0.00001\n")
-    seen = _count_chunks(monkeypatch)
+    seen = chunk_counts(monkeypatch)
     small = choicegraph.open(root)
     small.run_package("travel")
     assert max(seen) == 100  # one chooser each
@@ -177,7 +166,7 @@ def test_reasons_leave_out_unavailable_alternatives_and_count_choosers_with_one(
 
 
 def test_a_steps_own_budget_wins_and_null_turns_chunking_off(tmp_path, monkeypatch):
-    seen = _count_chunks(monkeypatch)
+    seen = chunk_counts(monkeypatch)
     _choices(_project(tmp_path / "off", chunk=0.004, step_chunk="null"))
     assert len(seen) == 1  # only mode chunked; place ran whole
     seen.clear()
@@ -186,7 +175,7 @@ def test_a_steps_own_budget_wins_and_null_turns_chunking_off(tmp_path, monkeypat
 
 
 def test_steps_have_a_budget_unless_the_project_turns_it_off(tmp_path, monkeypatch):
-    seen = _count_chunks(monkeypatch)
+    seen = chunk_counts(monkeypatch)
     monkeypatch.setattr(local, "DEFAULT_CHUNK_MB", 0.004)
     _choices(_project(tmp_path / "default"))
     assert len(seen) == 2 and min(seen) > 10
@@ -196,7 +185,7 @@ def test_steps_have_a_budget_unless_the_project_turns_it_off(tmp_path, monkeypat
 
 
 def test_a_budget_above_the_choosers_runs_one_chunk(tmp_path, monkeypatch):
-    seen = _count_chunks(monkeypatch)
+    seen = chunk_counts(monkeypatch)
     _choices(_project(tmp_path, chunk=1000))
     assert seen == []
 
@@ -234,8 +223,6 @@ def test_urban_city_chunked_matches_whole():
 
 
 def _housing(root, chunk, priced=True, households=600):
-    from citydata import copy_city
-
     copy_city(root, "travel", "housing")
     spec = root / "packages" / "housing" / "models" / "residential_location.yaml"
     if not priced:
@@ -252,7 +239,7 @@ def _housing(root, chunk, priced=True, households=600):
 def test_a_choice_among_entities_runs_in_chunks_with_the_same_choices(tmp_path, monkeypatch):
     # 200 households keep it well inside the quick-suite limit on a slow CI machine, and still give many chunks
     _, whole = _housing(tmp_path / "whole", "null", priced=False, households=200)
-    seen = _count_chunks(monkeypatch)
+    seen = chunk_counts(monkeypatch)
     _, small = _housing(tmp_path / "small", 0.004, priced=False, households=200)
     assert seen and max(seen) > 3 and whole.height > 0
     assert small.equals(whole)

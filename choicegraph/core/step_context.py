@@ -419,7 +419,7 @@ class StepContext:
         """Run the model on its choosers, one chunk at a time: ``prepare(model, rows, table=table).run(
         compiled, **options)``. `keep` names chooser columns (prepare: columns too) to hand back in
         `result.kept` with the key, for the rows chosen for. `together` names a column of `rows` whose runs
-        of equal values stay in one chunk. `entity`, `redraw`, `shadow` and `stream` are run_named's."""
+        of equal values stay in one chunk. `entity`, `redraw`, `shadow` and `stream` are run_prepared's."""
         return self.prepare(model, rows, table=table).run(compiled, **options)
 
     def model_chunks(

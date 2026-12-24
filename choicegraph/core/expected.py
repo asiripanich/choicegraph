@@ -56,7 +56,7 @@ from ..data import DataError
 from ..shadow import ShadowPrices, same_targets
 from ..spec import SpecError
 from .capacity import Solve
-from .choice import ChoiceResult, _stream
+from .choice import ChoiceResult, _stream, weights_of
 from .layout import Layout
 
 METHOD = "expected"
@@ -219,10 +219,9 @@ def _hold(ctx, compiled, prepared) -> tuple[list[_Held], np.ndarray, dict[str, n
         if new:
             for segment, row in zip(new, bound.shadow_supply_rows(new), strict=True):
                 supply[segment] = row
-        w = bound.choosers["weight"].to_numpy() if "weight" in bound.choosers.columns else np.ones(bound.n)
         U = np.asarray(bound.utilities(shadow=False), np.float32)
         cols = None if bound.drawn is None else np.asarray(bound.drawn, np.int32)
-        held.append(_Held(np.asarray(bound.ids, np.int64), U, cols, labels, np.asarray(w, np.float32)))
+        held.append(_Held(np.asarray(bound.ids, np.int64), U, cols, labels, weights_of(bound).astype(np.float32)))
         del bound
     assert zone_ids is not None  # model_chunks binds at least one (empty) chunk
     return held, zone_ids, supply

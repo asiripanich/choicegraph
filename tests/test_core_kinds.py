@@ -13,16 +13,13 @@ from choicegraph.spec import SpecError
 
 
 KIND = """
-from choicegraph.core.choice import run_named
 from choicegraph.core.extensions import Kind, never
 
 CALLS = []
 
 def plain(step, model, compiled):
-    choosers = step.table(model.choosers)
-    data = step.snapshot.context(model.choosers, choosers=choosers, table=step.table)
     CALLS.append(dict(step.step.options["with"]))
-    return run_named(compiled, data, choosers, streams=step.project.streams, kind=step.mode)
+    return step.run(model, compiled)
 
 
 def flag(step, model, compiled):

@@ -209,7 +209,8 @@ def run_rounds(
         res = run_prepared(compiled, round_chunk, df, streams=streams, kind="micro", keep=read)
         if len(res.keys) == 0:
             continue
-        chosen = res.kept.with_columns(_pos=pl.Series(res.options))  # the key and `read`, as the choices have them
+        assert res.kept is not None  # the key and `read`, as the choices have them; not held after the round
+        chosen, res.kept = res.kept.with_columns(_pos=pl.Series(res.options)), None
         if members is None:
             tt.assign(chosen[seq.timetable].to_numpy(), chosen["_pos"].to_numpy())
         else:
@@ -224,35 +225,5 @@ def run_rounds(
 def combine(parts: list[ChoiceResult], spec, labels=None, alternatives=None) -> ChoiceResult:
     """The rounds' results as one record of the model (no rounds: an empty one)."""
     if not parts:
-        none = np.array([], dtype=np.int64)
-        return ChoiceResult(
-            spec.name,
-            spec.choosers,
-            none,
-            none,
-            none.astype(float),
-            none.astype(float),
-            none.astype(float),
-            "micro",
-            labels=labels,
-            alternatives=alternatives,
-        )
-    first = parts[0]
-    cat = lambda name: np.concatenate([getattr(p, name) for p in parts])
-    reasons = None
-    if all(p.reasons is not None for p in parts):
-        reasons = pl.concat([p.reasons for p in parts if p.reasons is not None])
-    return ChoiceResult(
-        first.model,
-        first.chooser,
-        cat("keys"),
-        cat("options"),
-        cat("prob"),
-        cat("logsum"),
-        cat("weight"),
-        "micro",
-        labels=first.labels,
-        alternatives=first.alternatives,
-        reasons=reasons,
-        margin=cat("margin") if all(p.margin is not None for p in parts) else None,
-    )
+        return ChoiceResult.empty(spec.name, spec.choosers, labels=labels, alternatives=alternatives)
+    return ChoiceResult.joined(parts)

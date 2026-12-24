@@ -4,7 +4,7 @@ value read through a link, a python function), and the choices are the same for 
 import pytest
 
 import choicegraph
-from choicegraph.core import choice
+from citydata import chunk_counts
 
 ENTITIES = """
 entities:
@@ -135,9 +135,7 @@ def _run(root):
 
 def test_rounds_choose_the_same_in_any_chunk_size(tmp_path, monkeypatch):
     whole = _run(make(tmp_path / "whole"))
-    seen: list[int] = []
-    concat = choice._concat_results
-    monkeypatch.setattr(choice, "_concat_results", lambda parts: (seen.append(len(parts)), concat(parts))[1])
+    seen = chunk_counts(monkeypatch)
     small = _run(make(tmp_path / "small", chunk=0.001))
     assert seen and max(seen) > 5  # the rounds ran in many chunks
     for table, by in (("tours", "tour_id"), ("vehicles", "vehicle_id")):
