@@ -21,7 +21,8 @@ from choicegraph.spec import load_spec, parse_spec
 from choicegraph import _cache, engine, kernel_report, logsum_numba, logsum_plan
 from choicegraph.data import DataContext, Skims
 from choicegraph.spec import Ref
-from choicegraph.logsum_plan import LogsumInputs, LEGS, Leg, NotPlanned, plan_logsums, varies_for
+from choicegraph.kernel_plan import LEGS, Leg, NotPlanned
+from choicegraph.logsum_plan import LogsumInputs, plan_logsums, varies_for
 from choicegraph.no_alternative import BlankUtilities, NoAlternative
 from toy_data import SPECS, build_context
 

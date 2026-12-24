@@ -54,7 +54,7 @@ import numpy as np
 
 from .kernel_source import CELL, TOP, ValueWriter
 from . import logsum_numba
-from .logsum_plan import ALT_END, Value, example_legs
+from .kernel_plan import ALT_END, Value, example_legs
 from .utility_plan import (
     ALT_KIND,
     TABLE_KIND,

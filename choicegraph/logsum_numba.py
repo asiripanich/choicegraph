@@ -50,8 +50,9 @@ import numpy as np
 from numba.core.dispatcher import Dispatcher
 
 from . import _cache
+from .kernel_plan import Value, example_legs
 from .kernel_source import CELL, TOP, ValueWriter
-from .logsum_plan import LogsumInputs, LogsumPlan, Value, example_legs
+from .logsum_plan import LogsumInputs, LogsumPlan
 
 _HEADER = '''"""Written by choicegraph.logsum_numba; do not edit."""
 import numpy as np

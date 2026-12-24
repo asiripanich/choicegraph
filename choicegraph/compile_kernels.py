@@ -33,7 +33,8 @@ from .core.project import Project
 from .engine import SAMPLE_KEY, CompiledModel
 from .skimstore import SkimStore
 from . import logsum_numba, utility_numba
-from .logsum_plan import LogsumPlan, NotPlanned, plan_logsums, varies_for, worth_a_row_kernel
+from .kernel_plan import NotPlanned
+from .logsum_plan import LogsumPlan, plan_logsums, varies_for, worth_a_row_kernel
 from .spec import ChoiceModel, Ref
 from .utility_plan import UtilityPlan, plan_utilities
 

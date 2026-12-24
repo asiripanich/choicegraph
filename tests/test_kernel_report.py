@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 
 import choicegraph  # noqa: E402
-from choicegraph import engine, kernel_report, logsum_plan  # noqa: E402
+from choicegraph import engine, kernel_plan, kernel_report, logsum_plan  # noqa: E402
 from choicegraph.core.graph import describe  # noqa: E402
 from choicegraph.core.project_decl import parse_kernels  # noqa: E402
 from choicegraph.errors import SpecError  # noqa: E402
@@ -117,7 +117,7 @@ def test_a_run_shows_the_engine_of_each_step(tmp_path, plain, caplog, monkeypatc
 
 def _refuse(monkeypatch, why="a term nobody can read"):
     def refuse(spec, varies="dest"):
-        raise logsum_plan.NotPlanned(why)
+        raise kernel_plan.NotPlanned(why)
 
     monkeypatch.setattr(logsum_plan, "plan_logsums", refuse)
 

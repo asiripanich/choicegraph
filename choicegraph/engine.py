@@ -75,6 +75,7 @@ from .spec import (
 )
 from .expressions import apply_numpy
 from .kernel_report import computed, given, refused
+from .kernel_plan import NotPlanned
 from .logsum_plan import varies_for
 from .twozone import TwoZoneSkims
 
@@ -381,7 +382,7 @@ class CompiledModel:
             for p, v in ps:
                 self._by_first.setdefault((n, p[0] if p else None), []).append((p, v))
         self._memo: dict[tuple, float] = {}
-        self._coef_rows: dict[tuple, dict[tuple, np.ndarray]] = {}  # logsum_plan.coefficient_rows keeps its rows here
+        self._coef_rows: dict[tuple, dict[tuple, np.ndarray]] = {}  # kernel_plan.coefficient_rows keeps its rows here
         self._check_resolves()
 
     @property
@@ -645,7 +646,7 @@ class CompiledModel:
         if (kind, self.text_values) not in cache:
             try:
                 from . import utility_numba
-                from .utility_plan import NotPlanned, plan_utilities
+                from .utility_plan import plan_utilities
 
                 plan = plan_utilities(self.spec, self.text_values)
                 if kind == "sample" and plan.givens:
@@ -662,7 +663,7 @@ class CompiledModel:
         if not hasattr(self, "_row_kernel"):
             try:
                 from .logsum_numba import row_kernel
-                from .logsum_plan import NotPlanned, plan_logsums, worth_a_row_kernel
+                from .logsum_plan import plan_logsums, worth_a_row_kernel
 
                 plan = plan_logsums(self.spec)
                 self._row_kernel: tuple | str | None = (plan, row_kernel(plan)) if worth_a_row_kernel(plan) else None
@@ -685,7 +686,7 @@ class CompiledModel:
         to the zone (with varies="orig": od.orig, for a logsum from the zone), to rounding.
         None when the model or the data has no kernel (logsum_plan says which), and the
         caller computes its utilities with NumPy."""
-        from .logsum_plan import NotPlanned, inputs, plan_logsums
+        from .logsum_plan import inputs, plan_logsums
 
         kernels = self.__dict__.setdefault("_logsum_kernels", {})
         if varies not in kernels:
@@ -1833,7 +1834,7 @@ class BoundModel:
         """(plan, kernel, inputs) of this bind for the kernel `kernel_of` asks the model for, or
         None when the model or the data has no kernel (utility_plan says which; `report` tells the
         run, which `kernels=require` makes an error)."""
-        from .utility_plan import NotPlanned, TextValue, utility_inputs
+        from .utility_plan import TextValue, utility_inputs
 
         while True:
             found = kernel_of()
@@ -1885,7 +1886,7 @@ class BoundModel:
         (logsum_numba.row_kernel) scores each chooser at its own od.dest. It gives the arrays in
         the layout NumPy does, `linear` and `fixed` by columns, which the sums over alternatives
         that follow depend on for their rounding."""
-        from .logsum_plan import NotPlanned, own_inputs
+        from .logsum_plan import own_inputs
 
         found = self.compiled.row_kernel()
         if found is None:  # a model too plain to be worth compiling: NumPy, which is not a refusal

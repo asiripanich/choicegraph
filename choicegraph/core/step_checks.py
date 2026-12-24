@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING
 from .._near import near
 from ..errors import SpecError
 from ..spec import SKIM_NS, ChoiceModel, Ref, load_logsum_spec, load_sample_spec
+from ..kernel_plan import NotPlanned
 from ..utility_plan import GIVEN_NS
 from ..yaml_lines import shown
 from . import expr as cexpr
@@ -356,7 +357,6 @@ class StepChecks:
         comparison of text), which a spec author may want to know are not compiled."""
         if not model.alternatives_from:
             return
-        from ..logsum_plan import NotPlanned
         from ..utility_plan import plan_utilities
 
         try:
@@ -402,7 +402,7 @@ class StepChecks:
         """Say, from the specs alone, when a sub-model whose logsum a model reads has no
         kernel plan: a run then computes its utilities in NumPy, shows engine numpy in steps.csv with this
         reason, and stops under --option kernels=require."""
-        from ..logsum_plan import NotPlanned, plan_logsums
+        from ..logsum_plan import plan_logsums
 
         planned = self.g.logsum_plans.get(id(sub))
         if planned is None or planned[0] is not sub:

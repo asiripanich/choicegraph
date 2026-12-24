@@ -26,7 +26,7 @@ from choicegraph.shadow import ShadowPrices
 from choicegraph.spec import parse_spec
 from choicegraph.engine import SAMPLE_KEY, BoundModel  # noqa: E402
 from choicegraph.kernel_report import KernelRefused, collecting  # noqa: E402
-from choicegraph.logsum_plan import NotPlanned  # noqa: E402
+from choicegraph.kernel_plan import NotPlanned  # noqa: E402
 from choicegraph import logsum_numba  # noqa: E402
 from choicegraph.utility_numba import source  # noqa: E402
 from choicegraph.utility_plan import plan_utilities, utility_inputs  # noqa: E402

@@ -18,7 +18,7 @@ from collections import defaultdict
 from collections.abc import Iterable
 
 from .expressions import OPERATIONS
-from .logsum_plan import Value
+from .kernel_plan import Value
 
 # How a kernel reads a skim cell. A leg is a float32 matrix, or a tuple (codes, values) of a coded
 # one: Numba picks the branch when it compiles for the leg's type (a branch on isinstance is
