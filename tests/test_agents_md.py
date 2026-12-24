@@ -17,7 +17,7 @@ def test_a_class_name_the_code_does_not_have_is_named_with_its_line():
     spec = importlib.util.spec_from_file_location("update_agents_md", SCRIPT)
     script = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(script)
-    text = "`World.load`, `World._rows` and `Save.state` exist\n`World.in_slice` and `Gone.away` do not; README.md is a file"
+    text = "`World.load`, `World._rows`, `Save.state` and README.md exist\n`World.in_slice` and `Gone.away` do not"
     assert script.unknown_names(text) == [
         "AGENTS.md line 2 names World.in_slice, which choicegraph/ does not have (class World has no in_slice)",
         "AGENTS.md line 2 names Gone.away, which choicegraph/ does not have (no class Gone)",

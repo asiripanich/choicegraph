@@ -146,7 +146,8 @@ def render(text: str) -> str:
 
 
 def unknown_names(text: str) -> list[str]:
-    """A problem for each ``Class.name`` in the text that choicegraph/ does not have, with its line."""
+    """A problem for each ``Class.name`` in the text that choicegraph/ does not have, with its line. An inherited
+    name counts as missing: the text names the class that defines it."""
     found = [(n, *m) for n, line in enumerate(text.splitlines(), 1) for m in CLASS_NAME.findall(line)]
     classes = dict.fromkeys((cls for _, cls, _ in found), "")  # the source of every class of that name
     for path in (ROOT / "choicegraph").rglob("*.py"):
