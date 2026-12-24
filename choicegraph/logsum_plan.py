@@ -49,17 +49,16 @@ from .kernel_plan import (
     PAIR,
     ROW,
     ZONE,
+    KernelPlan,
     Leg,
     NotPlanned,
+    Planner,
     Value,
-    _as_floats,
-    _index_refs,
-    _Values,
-    by_columns,
+    as_columns,
+    by_periods,
     coefficient_rows,
-    period_sets,
 )
-from .spec import ChoiceModel, Ref, split_period
+from .spec import ChoiceModel, Ref
 
 _NOT_ROW = {"alt", "logsum", "dp", "ov", "vd", "dv", "vo"}
 
@@ -78,19 +77,14 @@ class NestPlan:
 
 
 @dataclass
-class LogsumPlan:
+class LogsumPlan(KernelPlan):
     """What a backend compiles, and what `inputs` evaluates for it."""
 
-    model: str
     varies: str = "dest"  # the od: end the zone being computed takes: dest, or orig for a logsum from the zone
-    rows: list[ast.AST] = field(default_factory=list)  # one value per chooser
     zones: list[ast.AST] = field(default_factory=list)  # one value per destination zone
-    legs: list[Leg] = field(default_factory=list)
-    coefs: list[str] = field(default_factory=list)  # keys of the spec's effective coefficients
     alternatives: list[AltPlan] = field(default_factory=list)
     nests: list[NestPlan] = field(default_factory=list)
     root: tuple[tuple[str, int], ...] = ()  # what the root sums, in the engine's order
-    index_refs: tuple[Ref, ...] = ()  # the data the coefficients are indexed by
 
 
 @dataclass
@@ -105,11 +99,14 @@ class LogsumInputs:
     row_values: np.ndarray  # (choosers, len(plan.rows))
     zone_values: np.ndarray  # (zones, len(plan.zones))
     coefs: np.ndarray  # (groups, len(plan.coefs))
-    skims: tuple  # for each leg, its matrix, or a coded one's (codes, values) (`leg_arrays`)
+    skims: tuple  # for each leg, its matrix, or a coded one's (codes, values) (`kernel_plan.by_periods`)
 
 
-class _Planner(_Values):
+class _LogsumPlanner(Planner):
     """The plan of a model with named alternatives: a logsum for each pair of chooser and zone."""
+
+    NOT_READ = "not read by a logsum kernel"
+    plan: LogsumPlan
 
     def __init__(self, spec: ChoiceModel, varies: str = "dest"):
         dest = spec.od.get("dest")
@@ -122,11 +119,8 @@ class _Planner(_Values):
         self.varies = varies
         zone_ref = orig if varies == "orig" else dest
         self.zone_column = zone_ref.name if isinstance(zone_ref, Ref) else None  # the chooser column the zone replaces
-        self.plan = LogsumPlan(spec.name, varies)
-        super().__init__(spec, self.plan.rows, self.plan.zones, self.plan.coefs)
-        self._leg: dict[Leg, int] = {}
-
-    NOT_READ = "not read by a logsum kernel"
+        plan = LogsumPlan(spec.name, varies=varies)
+        super().__init__(spec, plan, plan.zones)
 
     def _attribute_kind(self, node: ast.Attribute, ns: str) -> str:
         if ns in LEGS and (self.dest is None or self.spec.od.get("orig") is None):
@@ -138,21 +132,15 @@ class _Planner(_Values):
         if ns == self.varies or (ns == "chooser" and node.attr == self.zone_column):
             return ZONE
         if ns in _NOT_ROW:
-            self._refuse(node, "not read by a logsum kernel")
+            self._refuse(node, self.NOT_READ)
         return ROW
 
-    def _skim(self, node: ast.Attribute) -> Value:
-        assert isinstance(node.value, ast.Name)
-        frm, to, period = LEGS[node.value.id]
+    def _leg_of(self, ns: str) -> Leg:
+        frm, to, period = LEGS[ns]
         if self.varies == "orig":  # "orig" now names the chooser's fixed zone (its dest) and ALT the varying origin
             swap = {"orig": ALT_END, ALT_END: "orig"}
             frm, to = swap.get(frm, frm), swap.get(to, to)
-        name, pinned = split_period(node.attr)
-        leg = Leg(name, frm, to, period, pinned=pinned)
-        if leg not in self._leg:
-            self._leg[leg] = len(self.plan.legs)
-            self.plan.legs.append(leg)
-        return ("skim", self._leg[leg])
+        return Leg("", frm, to, period)
 
     # ---- the model -------------------------------------------------------
     def build(self) -> LogsumPlan:
@@ -162,9 +150,7 @@ class _Planner(_Values):
         if spec.kind == "probabilities":
             raise NotPlanned("a model with probabilities has no utilities")
         for alt in spec.alternatives:
-            terms = tuple((None if t.coef is None else self.coef(t.coef), self.value(t.expr.tree)) for t in alt.terms)
-            available = None if alt.available is None else self.value(alt.available.tree)
-            plan.alternatives.append(AltPlan(alt.name, available, terms))
+            plan.alternatives.append(AltPlan(alt.name, *self.alternative(alt)))
         names = {a.name: ("alt", j) for j, a in enumerate(spec.alternatives)}
         names.update({n.name: ("nest", k) for k, n in enumerate(spec.nests)})
         for nest in spec.nests:
@@ -172,12 +158,7 @@ class _Planner(_Values):
         nested = {m for n in spec.nests for m in n.members}
         order = [a.name for a in spec.alternatives] + [n.name for n in spec.nests]
         plan.root = tuple(names[m] for m in order if m not in nested)
-        if (
-            any(leg.period == "back_period" and not leg.pinned for leg in plan.legs)
-            and spec.od.get("back_period") is None
-        ):
-            raise NotPlanned("a return leg needs od.back_period")
-        plan.index_refs = _index_refs(spec, plan.coefs)
+        self.finish()
         return plan
 
 
@@ -199,7 +180,7 @@ def worth_a_row_kernel(plan: LogsumPlan) -> bool:
 def plan_logsums(spec: ChoiceModel, varies: str = "dest") -> LogsumPlan:
     """The plan of spec's logsum for a zone that takes the od: end `varies` (dest, or orig),
     or NotPlanned with the reason."""
-    return _Planner(spec, varies).build()
+    return _LogsumPlanner(spec, varies).build()
 
 
 def varies_for(sub: ChoiceModel, given: dict, id_column: str | None = None) -> str | None:
@@ -268,37 +249,33 @@ def _parts(
     from .engine import BoundModel
     from .twozone import TwoZoneSkims
 
-    compiled, ctx, unit = bound.compiled, bound.ctx, bound.unit
-    spec: ChoiceModel = compiled.spec
-    skims = ctx.skims
+    n, skims, varying = bound.n, bound.ctx.skims, bound.spec.od.get(plan.varies)
     if isinstance(skims, TwoZoneSkims) or (plan.legs and skims is None):
         raise NotPlanned("the skims are not whole matrices")
-    n, varying = bound.n, spec.od.get(plan.varies)
 
-    row_values = by_columns(n, (_as_floats(bound._eval(tree, False), n, tree) for tree in plan.rows), len(plan.rows))
-
-    zone_values = np.empty((len(zone_ids), len(plan.zones)))
+    row_values = as_columns(plan.rows, lambda tree: bound._eval(tree, False), n)
+    zone_values = np.empty((len(zone_ids), 0))
     if plan.zones:
         assert varying is not None  # a plan with zone values reads them, which the planner refuses without od.dest
         at_zones = bound.choosers[np.zeros(len(zone_ids), dtype=np.int64)].with_columns(
             pl.Series(varying.name, zone_ids)
         )
-        by_zone = BoundModel(compiled, ctx, at_zones, build=False, unit=unit)
-        for k, tree in enumerate(plan.zones):
-            zone_values[:, k] = _as_floats(by_zone._eval(tree, False), len(zone_ids), tree)
+        by_zone = BoundModel(bound.compiled, bound.ctx, at_zones, build=False, unit=bound.unit)
+        zone_values = as_columns(plan.zones, lambda tree: by_zone._eval(tree, False), len(zone_ids))
 
-    group, coefs = coefficient_rows(compiled, ctx, bound, plan.index_refs, plan.coefs, unit)
+    group, coefs = coefficient_rows(plan, bound.compiled, bound)
 
     if skims is not None and plan.legs:
         fixed = bound._od("dest" if plan.varies == "orig" else "orig")  # the chooser's own end of each pair
         orig, dest_pos = skims.positions(fixed), skims.positions(zone_ids)
     else:
         orig, dest_pos = np.zeros(n, dtype=np.int64), np.zeros(len(zone_ids), dtype=np.int64)
-    combo, matrices = period_sets(plan.legs, bound, skims)
 
-    def one(rows: np.ndarray, zones: np.ndarray, c: int) -> LogsumInputs:
-        ints = lambda a: np.ascontiguousarray(a, dtype=np.int64)
-        return LogsumInputs(
+    ints = lambda a: np.ascontiguousarray(a, dtype=np.int64)
+    parts = []
+    for pairs, matrices in by_periods(plan, bound, row):
+        rows, zones = (row, zone) if len(pairs) == len(row) else (row[pairs], zone[pairs])
+        arrays = LogsumInputs(
             ints(rows),
             ints(zones),
             ints(orig),
@@ -307,16 +284,7 @@ def _parts(
             row_values,
             zone_values,
             coefs,
-            matrices(c) if plan.legs else (),
+            matrices,
         )
-
-    used = np.unique(combo)
-    if len(used) == 1:
-        return [(np.arange(len(row)), one(row, zone, int(used[0])))]
-    of_pair = combo[row]
-    parts = []
-    for c in used.tolist():
-        pairs = np.flatnonzero(of_pair == c)
-        if len(pairs):
-            parts.append((pairs, one(row[pairs], zone[pairs], c)))
+        parts.append((pairs, arrays))
     return parts

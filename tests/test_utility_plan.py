@@ -23,9 +23,8 @@ from choicegraph.errors import DataError
 from choicegraph.data import DataContext, Skims  # noqa: E402
 from choicegraph.engine import BoundModel  # noqa: E402
 from choicegraph.expressions import OPERATIONS  # noqa: E402
-from choicegraph.kernel_plan import Leg, NotPlanned  # noqa: E402
+from choicegraph.kernel_plan import Leg, NotPlanned, TextValue  # noqa: E402
 from choicegraph.utility_plan import (  # noqa: E402
-    TextValue,
     UtilityPlan,
     plan_utilities,
     reads_a_column,

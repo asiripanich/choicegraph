@@ -1,25 +1,26 @@
-"""What the plans of the two kernels share: a spec's expressions sorted by what they vary with, and
-the arrays a kernel reads for them.
+"""What the plans of the two kernels share: how a spec's expressions become values of a plan, and
+how the data becomes the arrays a kernel reads.
 
-`logsum_plan` and `utility_plan` each say what their kernel loops over, which names are values of a
-chooser, of an alternative or of a skim, and which models they refuse. How an expression becomes a
-value of the plan (`_Values`), one slot for expressions that read alike, the rows of coefficients, the
-matrices of each combination of periods and how a skim store's matrices reach a kernel are here.
-Nothing here knows Numba.
+`logsum_plan` and `utility_plan` say what their kernel loops over, what each name of a spec varies
+with and which models they refuse. Hidden from them here: sorting an expression by what it varies
+with, one place for expressions that read alike (`Planner`); a value for each row as numbers
+(`as_columns`); the rows of coefficients and which of them a model keeps (`coefficient_rows`); the
+combinations of periods, and the form a skim store's matrices are read in (`by_periods`,
+`example_legs`). Nothing here knows Numba.
 """
 
 from __future__ import annotations
 
 import ast
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field, replace
 from typing import Any, NoReturn
 
 import numpy as np
 
-from .data import CodedMatrix, DataContext
+from .data import CodedMatrix
 from .expressions import BINARY, BOOLEAN, COMPARE, FUNCTIONS, UNARY, Op
-from .spec import ChoiceModel, Ref, _index_nodes, _is_param_leaf
+from .spec import Alternative, ChoiceModel, Ref, _index_nodes, _is_param_leaf, split_period
 
 # The skim legs a kernel reads: namespace -> (from, to, period). An end is "alt", the zone
 # being computed (a logsum's pair, a model's alternative), or the name of a chooser's zone
@@ -40,7 +41,16 @@ Value = tuple  # ("const", 1.0) | ("row", k) | ("zone", k) | ("skim", k) | ("coe
 
 
 class NotPlanned(Exception):
-    """The model uses something a logsum plan does not cover."""
+    """The model or its data has something no kernel reads: the text says what."""
+
+
+class TextValue(NotPlanned):
+    """The value of an expression the engine works out for a kernel is text, which a kernel cannot read as a
+    number. `plan_utilities` plans again with `text=keys`: the comparisons of these values become givens."""
+
+    def __init__(self, tree: ast.AST):
+        super().__init__(f"{ast.unparse(tree)}: not a number")
+        self.keys = frozenset({ast.dump(tree)})
 
 
 @dataclass(frozen=True)
@@ -55,26 +65,58 @@ class Leg:
     pinned: str | None = None  # a period the skim is fixed to (od.CAR_TIME__MD), whatever the chooser's periods are
 
 
-class _Values:
-    """What a plan's planner does with an expression, whatever the plan is for: sort each
-    sub-expression by what it varies with, and write it as a value. A subclass says which
-    names are rows, which are per alternative and which are skims."""
+@dataclass
+class KernelPlan:
+    """What every plan holds of the model its kernel computes; a value of the plan names a row of `rows`, a leg
+    or a coefficient by its place."""
+
+    model: str
+    rows: list[ast.AST] = field(default_factory=list)  # one value per chooser
+    legs: list[Leg] = field(default_factory=list)
+    coefs: list[str] = field(default_factory=list)  # keys of the spec's effective coefficients
+    # the data the coefficients are indexed by (p.b[chooser.purpose]): it chooses each chooser's row of coefficients
+    # (`coefficient_rows`), and a kernel never reads it
+    index_refs: tuple[Ref, ...] = ()
+
+
+class Planner:
+    """Fills a plan with the alternatives of a spec: `alternative` gives the values of one, and `finish` ends the
+    plan. Each sub-expression is sorted by what it varies with and written as a value; two that read alike have one
+    place in the plan. A subclass says what a name varies with (`_attribute_kind`) and which leg a skim is
+    read along (`_leg_of`)."""
 
     ALT = ZONE  # the kind of a value that varies with the alternative only
+    NOT_READ = "not read by a kernel"
 
-    def __init__(self, spec: ChoiceModel, rows: list[ast.AST], alts: list[ast.AST], coefs: list[str]):
-        self.spec = spec
-        self._rows, self._alts, self.coefs = rows, alts, coefs  # the plan's own lists, filled as values are found
+    def __init__(self, spec: ChoiceModel, plan: KernelPlan, alts: list[ast.AST]):
+        self.spec, self.plan = spec, plan
+        self._alts = alts  # the plan's own list of values per alternative, filled as they are found
         self._row: dict[int, int] = {}
         self._alt: dict[int, int] = {}
+        self._leg: dict[Leg, int] = {}
         self._shaped: dict[int, int] = {}  # id of a tree -> its shape
         self._shapes: dict[tuple, int] = {}
         self._coef: dict[str, int] = {}
-        self._given: dict[int, int] = {}
-        self._givens: list[ast.AST] = []  # the plan's own list, when it has givens
         self._kind: dict[int, str] = {}
         self._value: dict[int, Value] = {}
         self._keep: list[ast.AST] = []  # trees whose id() is a key above
+
+    # ---- the model -------------------------------------------------------
+    def alternative(self, alt: Alternative) -> tuple[Value | None, tuple[tuple[int | None, Value], ...]]:
+        """(its availability, None for always; its terms in spec order, each a coefficient, None for 1, and a value)."""
+        terms = tuple((None if t.coef is None else self.coef(t.coef), self.value(t.expr.tree)) for t in alt.terms)
+        return None if alt.available is None else self.value(alt.available.tree), terms
+
+    def finish(self) -> None:
+        """What the plan takes from the whole of its legs and coefficients."""
+        plan, spec = self.plan, self.spec
+        if (
+            any(leg.period == "back_period" and not leg.pinned for leg in plan.legs)
+            and spec.od.get("back_period") is None
+        ):
+            raise NotPlanned("a return leg needs od.back_period")
+        refs = {ref for name in plan.coefs for ref in spec.effective[name].refs}
+        plan.index_refs = tuple(sorted(refs, key=str))
 
     # ---- what a tree varies with ---------------------------------------
     def kind(self, node: ast.AST) -> str:
@@ -110,6 +152,11 @@ class _Values:
         return PAIR  # a given is a value for each chooser and alternative: anything around it varies with both
 
     def _attribute_kind(self, node: ast.Attribute, ns: str) -> str:
+        """What `ns.X` varies with; one that varies with both (PAIR) is a skim."""
+        raise NotImplementedError
+
+    def _leg_of(self, ns: str) -> Leg | None:
+        """The leg the skim `ns.X` is read along, with no name yet."""
         raise NotImplementedError
 
     def _refuse(self, node: ast.AST, why: str) -> NoReturn:
@@ -128,7 +175,7 @@ class _Values:
         if isinstance(node, ast.Constant):
             return ("const", self._number(node))
         if kind == ROW:
-            return ("row", self._slot(self._row, self._rows, node))
+            return ("row", self._slot(self._row, self.plan.rows, node))
         if kind == self.ALT:
             return (self.ALT, self._slot(self._alt, self._alts, node))
         if kind == GIVEN:
@@ -157,14 +204,20 @@ class _Values:
                 return self._scalar(fn, [v(a) for a in node.args], node)
         return self._refuse(node, self.NOT_READ)
 
-    NOT_READ = "not read by a kernel"
-
     def _lift(self, node: ast.AST) -> Value:
-        """node as a value the engine works out for each chooser and column ("given")."""
-        return ("given", self._slot(self._given, self._givens, node))
+        """The value of a node of kind GIVEN, for a plan that has them."""
+        raise NotImplementedError
 
     def _skim(self, node: ast.Attribute) -> Value:
-        raise NotImplementedError
+        assert isinstance(node.value, ast.Name)
+        along = self._leg_of(node.value.id)
+        assert along is not None
+        name, pinned = split_period(node.attr)
+        leg = replace(along, name=name, pinned=pinned)
+        if leg not in self._leg:
+            self._leg[leg] = len(self.plan.legs)
+            self.plan.legs.append(leg)
+        return ("skim", self._leg[leg])
 
     def _scalar(self, op: Op, args: list[Value], node: ast.AST) -> Value:
         """An operation as a value. An operation on any number of values is applied to
@@ -196,9 +249,7 @@ class _Values:
         value = node.value if isinstance(node, ast.Constant) else None
         if isinstance(value, bool) or (isinstance(value, (int, float)) and not isinstance(value, bool)):
             return float(value)
-        return self._refuse(node, self.TEXT)
-
-    TEXT = "text in a value that differs by origin and destination"
+        return self._refuse(node, "text in a value that differs by origin and destination")
 
     def _shape(self, node: ast.AST) -> int:
         """A number for the tree's structure: two trees that read alike have one. A model's
@@ -228,31 +279,23 @@ class _Values:
 
     def coef(self, name: str) -> int:
         if name not in self._coef:
-            self._coef[name] = len(self.coefs)
-            self.coefs.append(name)
+            self._coef[name] = len(self.plan.coefs)
+            self.plan.coefs.append(name)
         return self._coef[name]
 
 
-def _index_refs(spec: ChoiceModel, coefs: list[str]) -> tuple[Ref, ...]:
-    """The data the coefficients are indexed by."""
-    refs: set[Ref] = set()
-    for name in coefs:
-        refs |= spec.effective[name].refs
-    return tuple(sorted(refs, key=str))
-
-
 # ---------------------------------------------------------------- the arrays
-def by_columns(n: int, columns: Any, width: int) -> np.ndarray:
-    """The (n, width) array, in C order, whose column k is the kth array of `columns`. Each is written
-    as a row of the transpose and the whole transposed once, which takes a third of the time of writing
-    them into strided columns."""
-    transposed = np.empty((width, n))
-    for k, column in enumerate(columns):
-        transposed[k] = column
+def as_columns(trees: list[ast.AST], value_of: Callable[[ast.AST], Any], n: int) -> np.ndarray:
+    """The (n, len(trees)) array, in C order, of `value_of` each expression: a number for each of n rows, or one
+    for all of them. Raises TextValue when a value is text. Each column is written as a row of the transpose
+    and the whole transposed once, which takes a third of the time of writing them into strided columns."""
+    transposed = np.empty((len(trees), n))
+    for k, tree in enumerate(trees):
+        transposed[k] = _as_numbers(value_of(tree), tree)
     return np.ascontiguousarray(transposed.T)
 
 
-def _as_floats(value: Any, n: int, tree: ast.AST) -> np.ndarray:
+def _as_numbers(value: Any, tree: ast.AST) -> np.ndarray:
     a = np.asarray(value)
     if a.dtype.kind not in "biuf":
         # `not` or `where` over a column with nulls gives objects holding numbers; a null
@@ -262,36 +305,34 @@ def _as_floats(value: Any, n: int, tree: ast.AST) -> np.ndarray:
                 raise ValueError
             a = a.astype(float)
         except (TypeError, ValueError):
-            raise NotPlanned(f"{ast.unparse(tree)}: not a number") from None
-    return np.broadcast_to(a.astype(float), (n,))
+            raise TextValue(tree) from None
+    return a
 
 
 # the most combinations of the data a model's coefficients are indexed by that a model keeps rows for
 COEF_ROWS_KEPT = 4096
 
 
-def coefficient_rows(
-    compiled: Any, ctx: DataContext, bound: Any, refs: tuple[Ref, ...], names: list[str], unit: str | None
-) -> tuple[np.ndarray, np.ndarray]:
-    """(each chooser's row of coefs, coefs): the effective coefficients `names` of `compiled`
-    differ only with the data `refs` they are indexed by, so there is one row for each
+def coefficient_rows(plan: KernelPlan, compiled: Any, bound: Any) -> tuple[np.ndarray, np.ndarray]:
+    """(each chooser's row of coefs, coefs): the coefficients of the plan, as `compiled` (the plan's model, with any
+    coefficients) has them, differ only with the data they are indexed by, so there is one row for each
     combination of it among the choosers of `bound`. A combination's row is worked out once
     and kept on the model, for the chunks of choosers that follow: a chunk only works out the
     combinations it has that no earlier chunk did. The nest scales of a new row are checked."""
     from .engine import BoundModel, check_nest_scales
 
-    factors = [bound._factor(ref) for ref in refs]
+    factors = [bound._factor(ref) for ref in plan.index_refs]
     code = np.zeros(bound.n, dtype=np.int64)
     for labels, codes in factors:
         code = code * len(labels) + codes
     _, first, group = np.unique(code, return_index=True, return_inverse=True)
     keys = [tuple(str(labels[codes[i]]) for labels, codes in factors) for i in first.tolist()]
-    kept = compiled._coef_rows.setdefault((tuple(names), refs, unit), {})
+    kept = compiled._coef_rows.setdefault((tuple(plan.coefs), plan.index_refs, bound.unit), {})
     new = [j for j, key in enumerate(keys) if key not in kept]
     if new:
-        one_each = BoundModel(compiled, ctx, bound.choosers[first[new]], build=False, unit=unit)
-        rows = np.empty((len(new), len(names)))
-        for k, name in enumerate(names):
+        one_each = BoundModel(compiled, bound.ctx, bound.choosers[first[new]], build=False, unit=bound.unit)
+        rows = np.empty((len(new), len(plan.coefs)))
+        for k, name in enumerate(plan.coefs):
             rows[:, k] = one_each._coef(name)
         check_nest_scales(compiled.spec, {nest.scale: one_each._coef(nest.scale) for nest in compiled.spec.nests})
         for r, j in enumerate(new):
@@ -302,46 +343,47 @@ def coefficient_rows(
     elif keys:
         coefs = np.stack([kept[key] for key in keys])
     else:
-        coefs = np.empty((0, len(names)))
+        coefs = np.empty((0, len(plan.coefs)))
     return group.ravel(), coefs
 
 
-def period_sets(
-    legs: list[Leg], bound: Any, skims: Any, transposed: Callable[[Leg], bool] | None = None
-) -> tuple[np.ndarray, Callable[[int], tuple[np.ndarray, ...]]]:
-    """(each chooser's combination of periods, the legs' matrices for a combination): a
-    kernel reads one matrix for each leg, so it runs once for each combination of the
-    outbound and return periods that the choosers have. A leg that `transposed` names is
-    given as its transpose (`Skims.transposed`), for a kernel that reads it by its second
-    zone first."""
-    free = [
-        leg for leg in legs if not leg.pinned
-    ]  # a leg fixed to a period (od.X__MD) never changes with the choosers'
-    out_period = bound._od("period") if any(leg.period != "back_period" for leg in free) else None
-    back_period = bound._od("back_period") if any(leg.period == "back_period" for leg in free) else None
+def by_periods(
+    plan: KernelPlan, bound: Any, row: np.ndarray | None = None, transposed: Callable[[Leg], bool] | None = None
+) -> list[tuple[np.ndarray, tuple]]:
+    """The calls of a kernel: [(which pairs, the matrix of each leg for them)]. Pair q is of chooser row[q] of
+    `bound`, or of chooser q without `row`. A kernel reads one matrix for each leg, so it runs once for each
+    combination of the outbound and return periods among the pairs. The matrices are read where a skim store
+    has them: a float32 matrix, or the (codes, values) of a coded one. A leg that `transposed` names is given as
+    its transpose (`Skims.transposed`), for a kernel that reads it by its second zone first."""
+    skims = bound.ctx.skims
+    free = {leg.period for leg in plan.legs if not leg.pinned}  # a leg fixed to a period (od.X__MD) never changes
+    periods: dict[str, Any] = {key: bound._od(key) for key in ("period", "back_period") if key in free}
     combo = np.zeros(bound.n, dtype=np.int64)
-    if out_period is not None:
-        combo = out_period.codes.astype(np.int64)
-    if back_period is not None:
-        combo = combo * len(back_period.labels) + back_period.codes
-    n_back = 1 if back_period is None else len(back_period.labels)
+    for groups in periods.values():
+        combo = combo * len(groups.labels) + groups.codes
+    used = np.unique(combo).tolist()
+    if len(used) == 1:
+        found = [np.arange(bound.n if row is None else len(row))]
+    else:
+        of_pair = combo if row is None else combo[row]
+        found = [np.flatnonzero(of_pair == c) for c in used]
 
-    def matrices(c: int) -> tuple[np.ndarray, ...]:
-        assert skims is not None
-        out = back = ""
-        if out_period is not None:
-            out = back = str(out_period.labels[c // n_back])
-        if back_period is not None:
-            back = str(back_period.labels[c % n_back])
-        read = lambda leg: (  # noqa: E731
-            skims.transposed if transposed is not None and transposed(leg) else skims.matrix
-        )(leg.name, leg.pinned or (back if leg.period == "back_period" else out))
-        return tuple(leg_arrays(read(leg)) for leg in legs)
+    def matrix(leg: Leg, chooser: int) -> Any:
+        read = skims.transposed if transposed is not None and transposed(leg) else skims.matrix
+        if leg.pinned:
+            return _leg_arrays(read(leg.name, leg.pinned))
+        groups = periods[leg.period]
+        return _leg_arrays(read(leg.name, str(groups.labels[groups.codes[chooser]])))
 
-    return combo, matrices
+    calls = []
+    for pairs in found:
+        if len(pairs):
+            chooser = pairs[0] if row is None else row[pairs[0]]  # one of them tells the periods of all
+            calls.append((pairs, tuple(matrix(leg, chooser) for leg in plan.legs)))
+    return calls
 
 
-def leg_arrays(m: Any) -> Any:
+def _leg_arrays(m: Any) -> Any:
     """What a kernel reads a leg's matrix from, without a copy: a skim store's matrix is read where it
     is, read-only (a float32 matrix, or the tuple (codes, values) of a coded one); anything else is
     copied to float64. The type of a leg is part of what Numba compiles a kernel for, so the store
@@ -364,20 +406,21 @@ def leg_arrays(m: Any) -> Any:
     return np.ascontiguousarray(m, dtype=np.float64)
 
 
-def example_legs(plan: Any, coding: Mapping[str, str] | None = None) -> tuple:
+def example_legs(plan: KernelPlan, coding: Mapping[str, str] | None = None) -> tuple:
     """The legs of the types a run gives a kernel of `plan` for a skim store: float32 matrices, and
     `coding` (skim name -> "uint8" or "uint16", as `SkimStore.coding` gives it) the coded ones."""
 
     def one(leg: Leg) -> Any:
-        matrix = _readonly(np.zeros((1, 1), dtype=np.float32))
+        matrix = read_only(np.zeros((1, 1), dtype=np.float32))
         kind = (coding or {}).get(leg.name)
         if kind is None:
             return matrix
-        return _readonly(np.zeros((1, 1), dtype=kind)), _readonly(np.zeros(1, dtype=np.float32))
+        return read_only(np.zeros((1, 1), dtype=kind)), read_only(np.zeros(1, dtype=np.float32))
 
     return tuple(one(leg) for leg in plan.legs)
 
 
-def _readonly(a: np.ndarray) -> np.ndarray:
+def read_only(a: np.ndarray) -> np.ndarray:
+    """`a`, closed to writing as a skim store's arrays are: Numba compiles for that too."""
     a.flags.writeable = False
     return a

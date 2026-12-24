@@ -75,7 +75,7 @@ from .spec import (
 )
 from .expressions import apply_numpy
 from .kernel_report import computed, given, refused
-from .kernel_plan import NotPlanned
+from .kernel_plan import NotPlanned, TextValue
 from .logsum_plan import varies_for
 from .twozone import TwoZoneSkims
 
@@ -1834,7 +1834,7 @@ class BoundModel:
         """(plan, kernel, inputs) of this bind for the kernel `kernel_of` asks the model for, or
         None when the model or the data has no kernel (utility_plan says which; `report` tells the
         run, which `kernels=require` makes an error)."""
-        from .utility_plan import TextValue, utility_inputs
+        from .utility_plan import utility_inputs
 
         while True:
             found = kernel_of()

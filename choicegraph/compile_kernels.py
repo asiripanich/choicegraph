@@ -33,7 +33,7 @@ from .core.project import Project
 from .engine import SAMPLE_KEY, CompiledModel
 from .skimstore import SkimStore
 from . import logsum_numba, utility_numba
-from .kernel_plan import NotPlanned
+from .kernel_plan import NotPlanned, read_only
 from .logsum_plan import LogsumPlan, plan_logsums, varies_for, worth_a_row_kernel
 from .spec import ChoiceModel, Ref
 from .utility_plan import UtilityPlan, plan_utilities
@@ -205,10 +205,6 @@ def _helper_call(helper: Helper) -> tuple[object, tuple]:
     `twozone.PairSkim.overlay`, `rng.pick` and `rng.sample_rows`): skims as a store holds them, read-only; the
     rest writable and contiguous."""
     from . import _gather, _pick
-
-    def read_only(a: np.ndarray) -> np.ndarray:
-        a.flags.writeable = False
-        return a
 
     ints, floats = np.zeros(1, dtype=np.int64), np.zeros((1, 1))
     values = read_only(np.zeros(1, dtype=np.float32))
