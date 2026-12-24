@@ -1118,7 +1118,8 @@ class Snapshot:
         k = self.world._entity(target).key
         if indexes is not None:
             return self._index(indexes, target, t).values(t[last], keys).alias(last)
-        return pl.DataFrame({k: keys}).join(t.select(k, last), on=k, how="left", maintain_order="left")[last]
+        rows = t.select(pl.col(k).alias("_at"), last)  # the path may end at the key itself
+        return pl.DataFrame({"_at": keys}).join(rows, on="_at", how="left", maintain_order="left")[last]
 
     def _resolved(self, name: str, path: str, table) -> tuple[list, str]:
         """A link path's links and the column it ends at (see path_values)."""
@@ -1179,7 +1180,8 @@ class Snapshot:
             lasts = list(dict.fromkeys(last for _, last in found))
             t = self.columns(target, set(lasts))
             k = self.world._entity(target).key
-            joined = pl.DataFrame({k: keys}).join(t.select(k, *lasts), on=k, how="left", maintain_order="left")
+            rows = t.select(pl.col(k).alias("_at"), *lasts)
+            joined = pl.DataFrame({"_at": keys}).join(rows, on="_at", how="left", maintain_order="left")
             for p, last in found:
                 extra[p] = joined[last]
 

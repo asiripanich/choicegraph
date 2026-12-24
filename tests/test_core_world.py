@@ -52,6 +52,44 @@ def test_snapshot_reads_links_and_derived_paths(world):
     assert "weight" not in b.columns  # a weight of 1.0 on every row is not stored
 
 
+def _derived_from(tmp_path, zones="{}", buildings="{}", firms="{}") -> World:
+    """Two zones, three buildings (the second in no zone) and three firms (the last in no building), with these
+    derived columns."""
+    root = _pkg(
+        tmp_path,
+        f"""
+entities:
+  zones: {{key: zone_id, attrs: [rent], derived: {zones}}}
+  buildings: {{key: bldg_id, attrs: [floorspace], derived: {buildings}, links: {{zone: {{to: zones, back: buildings}}}}}}
+  firms: {{key: firm_id, attrs: [employees], derived: {firms}, links: {{building: {{to: buildings}}}}}}
+""",
+    )
+    decl = Declarations()
+    decl.add(load_package(root))
+    w = World(decl)
+    w.add("zones", pl.DataFrame({"zone_id": [1, 2], "rent": [10.0, 20.0]}))
+    w.add("buildings", pl.DataFrame({"bldg_id": [1, 2, 3], "floorspace": [50.0, 150.0, 300.0]}))
+    w.link("buildings.zone", [1, 3], [1, 2])
+    w.add("firms", pl.DataFrame({"firm_id": [1, 2, 3], "employees": [5.0, 9.0, 1.0]}))
+    w.link("firms.building", [1, 2], [3, 2])
+    return w
+
+
+def test_a_link_path_may_end_at_the_key_of_its_table(tmp_path):
+    world = _derived_from(
+        tmp_path,
+        buildings="{z: zone.zone_id}",
+        firms="{b: building.bldg_id, z: building.zone.zone_id, both: building.zone.zone_id + building.zone.rent}",
+    )
+    assert world.snapshot().table("buildings")["z"].to_list() == [1, None, 2]
+    firms = world.snapshot().table("firms")  # one link is missing for the last firm, the second one for the second
+    assert firms["b"].to_list() == [3, 2, None]
+    assert firms["z"].to_list() == [2, None, None]
+    assert firms["both"].to_list() == [22.0, None, None]  # beside another column of that table
+    world.link("buildings.zone", [1], [7])  # a zone that has no row
+    assert world.snapshot().table("buildings")["z"].to_list() == [None, None, 2]
+
+
 def test_a_one_target_link_is_a_column_of_its_table_from_the_first_add(world):
     stored = world.snapshot()._stored("firms")
     assert stored.columns == ["firm_id", "employees", "building"]  # the many-link has no column
