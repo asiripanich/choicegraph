@@ -109,8 +109,6 @@ ROOT = "root"  # under nests:, the alternatives and nests that are in no other
 ALT = "alt"  # in utilities, p.asc[alt]: the coefficients CSV has a column per alternative
 _RESERVED_ALTERNATIVES = ("name", "index", "value", "note", ALT)  # coefficients CSV columns
 AT = " @ "  # explain lines, and an [alt] coefficient's key, end in " @ <alternative>"
-# Earlier names for od and do: rejected with an error that names the new one. The one stated
-# exception to "no shims" (AGENTS.md): it accepts nothing, it only says what replaced the name.
 FUNCTIONS = function_names()  # one table for every evaluator: expressions.py
 
 _ALLOWED_NODES = (

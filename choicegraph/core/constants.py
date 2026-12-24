@@ -28,7 +28,7 @@ import difflib
 import functools
 import hashlib
 import json
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -49,11 +49,6 @@ Value = Number | dict[str, Number]  # a number, or a table keyed by code (always
 def parameter(name: str) -> str:
     """The name a constant has among a model's parameters: `c.costPerMile`."""
     return PREFIX + name
-
-
-def reserved(name: str) -> bool:
-    """A name a constant, attribute, key or column of a spec cannot have, because `c.` is read as a constant."""
-    return name == NAME
 
 
 @dataclass(frozen=True)
@@ -121,9 +116,6 @@ class Constants:
             else:
                 rows.append((parameter(name), "", float(value), ""))
         return rows
-
-
-EMPTY = Constants()
 
 
 def _value(value: object, where: str) -> Value:
@@ -210,11 +202,3 @@ def dump(constants: Constants) -> str:
         width=120,
     )
     return f"# the project's constants resolved over the projects it extends\n{body}"
-
-
-def only(constants: Constants, names: set[str]) -> Constants:
-    return replace(
-        constants,
-        values={n: v for n, v in constants.values.items() if n in names},
-        origins={n: o for n, o in constants.origins.items() if n in names},
-    )

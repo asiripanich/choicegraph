@@ -608,7 +608,6 @@ _BODIES = {
     "project": PROJECT,
     "package": PACKAGE,
     "entities": ENTITIES_FILE,
-    "model": _PLAIN_MODEL,
     "extension_models": EXTENSION_MODELS,
     "summaries": SUMMARIES,
     "constants": CONSTANTS,
@@ -733,12 +732,13 @@ def problems(data, kind: str) -> list[str]:
     """How data, a parsed YAML file of this kind, breaks its schema: one line each,
     starting with the key's dotted path."""
     data = {} if data is None else data
-    body = _BODIES[kind]
     if kind == "model" and isinstance(data, dict) and data and not set(split_step(data)[1]) - {"classes"}:
         body = STEP_FILE
     elif kind == "model":  # only the extension the spec's type names is loaded
         own = data.get("type") if isinstance(data, dict) else None
         body = _model_body(own if isinstance(own, str) and "." in own else False)
+    else:
+        body = _BODIES[kind]
     return [f"{_path(p)}: {msg}" if p else msg for p, msg in _problems(data, body, ())]
 
 
