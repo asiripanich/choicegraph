@@ -28,6 +28,7 @@ import polars as pl
 from choicegraph.extend import Kind, SpecError, never
 
 from . import settings
+from .generation import numbers
 from .joint import run_joint
 
 _KEYS = ("workers", "children")
@@ -115,18 +116,19 @@ def cdap_rank(group, ptype, age, u, workers, children, max_members: int) -> np.n
     def first(mask, by, k):  # the first k of each group in `mask`, ordered by `by`
         idx = pos[mask]
         idx = idx[np.lexsort((idx, by[idx], group[idx]))]
-        g = group[idx]
-        start = np.r_[0, np.flatnonzero(g[1:] != g[:-1]) + 1]
-        within = np.arange(len(idx)) - np.repeat(start, np.diff(np.r_[start, len(idx)]))
-        return idx[within < k]
+        return idx[numbers(_sizes(group[idx])) <= k]
 
     cat[first(np.isin(ptype, workers), ptype, 2)] = 1
     cat[first(np.isin(ptype, children), ptype, 3)] = 2
     picked = first(np.ones(n, bool), u, max_members)
     cat[picked[cat[picked] == 9]] = 3
     order = np.lexsort((pos, age, cat, group))
-    g = group[order]
-    start = np.r_[0, np.flatnonzero(g[1:] != g[:-1]) + 1]
     rank = np.empty(n, np.int64)
-    rank[order] = np.arange(n) - np.repeat(start, np.diff(np.r_[start, n])) + 1
+    rank[order] = numbers(_sizes(group[order]))
     return rank
+
+
+def _sizes(group: np.ndarray) -> np.ndarray:
+    """The rows of each group, where the rows of a group are next to each other."""
+    start = np.r_[0, np.flatnonzero(group[1:] != group[:-1]) + 1]
+    return np.diff(np.r_[start, len(group)])
