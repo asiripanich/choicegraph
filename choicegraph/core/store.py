@@ -99,8 +99,8 @@ class KeyIndex:
         )
 
 
-def _all_different(values: np.ndarray) -> bool:
-    """Whether no value is there twice (Polars hashes: several times faster than np.unique on large arrays)."""
+def _all_different(values: np.ndarray | pl.Series) -> bool:
+    """Whether no value is there twice (n_unique: several times faster than np.unique or is_duplicated on large arrays)."""
     return bool(pl.Series(values).n_unique() == len(values))
 
 
@@ -435,7 +435,7 @@ class World:
             df = df.select(e.columns).with_columns(pl.col(WEIGHT).cast(pl.Float64))
             if (df[WEIGHT] < 0).any():
                 raise DataError(f"{name}: negative weights")
-        if df[e.key].is_duplicated().any():
+        if not _all_different(df[e.key]):
             raise DataError(f"{name}: key {e.key!r} has duplicates")
         df = df.with_columns(pl.col(e.key).cast(pl.Int64))
         return df.with_columns(narrow(df[c]) for c in df.columns if c != e.key and narrowable(df[c].dtype))

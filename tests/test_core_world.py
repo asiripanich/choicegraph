@@ -216,6 +216,13 @@ def test_unknown_columns_and_entities_are_refused(world):
         world.add("cars", pl.DataFrame({"car_id": [1]}))
 
 
+def test_a_key_given_twice_is_refused(world):
+    with pytest.raises(DataError, match="firms: key 'firm_id' has duplicates"):
+        world.add("firms", pl.DataFrame({"firm_id": [7, 8, 7], "employees": [1.0, 2.0, 3.0]}))
+    with pytest.raises(DataError, match="firms: key 'firm_id' has duplicates"):
+        world.update("firms", pl.DataFrame({"firm_id": [1, 1], "employees": [1.0, 2.0]}))
+
+
 def test_declarations_must_fit_together(tmp_path):
     a = _pkg(tmp_path, "entities:\n  zones: {key: zone_id}\n", "a")
     b = _pkg(tmp_path, "entities:\n  zones: {key: zone}\n", "b")
