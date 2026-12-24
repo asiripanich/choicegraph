@@ -47,6 +47,7 @@ import polars as pl
 import yaml
 
 from choicegraph.extensions.activitysim.importer import spec as imp
+from choicegraph.extensions.activitysim.importer.coefficients import Coefficients
 from choicegraph.extensions.activitysim.importer.translator import Translator, call
 
 STAGES = ("outbound", "inbound", "outbound_cond")
@@ -198,7 +199,7 @@ def stage_spec(cfg: Path, stage: str, settings: dict, out: Path, source: str) ->
     derived = preprocessor(cfg / f"{pre}.csv", constants)
     prev = {f"{c}_{s}": f"escort_{s}.{c}" for s in ("outbound", "inbound") for c in ALT_COLS}
     spec_csv = cfg / settings[f"{stage.upper()}_SPEC"]
-    coefs = imp.read_coefficients(cfg / settings[f"{stage.upper()}_COEFFICIENTS"])
+    coefs = Coefficients.read(cfg / settings[f"{stage.upper()}_COEFFICIENTS"])
     raw = pl.read_csv(spec_csv, infer_schema=False, truncate_ragged_lines=True)
     tmp = out / f".{stage}_spec.csv"
     raw.with_columns(pl.col("Expression").map_elements(_spec_text, return_dtype=pl.String)).write_csv(tmp)

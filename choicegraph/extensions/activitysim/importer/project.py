@@ -29,6 +29,7 @@ from choicegraph.errors import SpecError
 
 from . import accessibility, annotate, cdap, location, scheduling, segments, unread
 from . import spec as imp
+from .coefficients import Coefficients
 from .configs import Configs, extension_yaml
 from .outputs import STEPS as OUTPUTS
 from .outputs import add_outputs
@@ -255,18 +256,13 @@ def import_model(
         raise ImportError_(
             f"{', '.join(missing)} not found in the configs folders (a folder that this one inherits from? --configs-dir)"
         )
-    if (yml.get("COEFFICIENT_TEMPLATE") or yml.get("LEGACY_COEFFICIENTS")) and not over.get("segment"):
+    # ARC's legacy file is a template too: a column of numbers per segment, read by name inside an `@` expression
+    template = yml.get("COEFFICIENT_TEMPLATE") or yml.get("LEGACY_COEFFICIENTS")
+    if template and not over.get("segment"):
         raise ImportError_("a coefficient template needs the column that segments it (wiring.yaml segment:)")
-    coef_csv = cfgs.path(yml.get("COEFFICIENTS")) if yml.get("COEFFICIENTS") else None
-    coefs = imp.read_coefficients(coef_csv) if coef_csv else {}
+    coefs = Coefficients.read(cfgs.path(yml.get("COEFFICIENTS")), cfgs.path(template), over.get("segment"))
     constants = {**cfgs.yaml("constants"), **(yml.get("CONSTANTS") or {})}
     constants |= {f"setting:{k}": v for k, v in cfgs.settings().items() if isinstance(v, (int, float, str, bool))}
-    template = None
-    if yml.get("COEFFICIENT_TEMPLATE"):
-        template = imp.read_template(cfgs.path(yml["COEFFICIENT_TEMPLATE"]))
-    elif yml.get("LEGACY_COEFFICIENTS"):
-        # ARC's coefficient file: one column of numbers per segment, read by name inside an `@` expression
-        template = imp.read_template(cfgs.path(yml["LEGACY_COEFFICIENTS"]))
     links = column_names(unit, tables)
     names = {**links, **(over.get("names") or {})}
     if yml.get("ALT_DEST_COL_NAME"):  # a destination choice's spec reads the alternative zone by this column name
@@ -349,7 +345,7 @@ def import_model(
                 constants,
                 {**chooser_names, **mode.get("names", {})},
                 flags=flags,
-                coefficients=imp.coefficient_expressions(coefs, template, over.get("segment")),  # ARC's reads some
+                coefficients=coefs.expressions(),  # ARC's reads some
             )
             skip = mode.get("skip", [])  # rows that the prepare: block below gives
             made = imp.import_preprocessor(pre_csv, translator, skip)
@@ -382,11 +378,7 @@ def import_model(
             column = e.get("NAME") if over.get("segment_columns") else None  # the spec column that is this segment's
             one = run(
                 named_csv if named else cfgs.path(e.get("SPEC") or yml.get("SPEC")),
-                named[e["NAME"]]
-                if named
-                else imp.read_coefficients(cfgs.path(e["COEFFICIENTS"]))
-                if e.get("COEFFICIENTS")
-                else {},
+                Coefficients(named[e["NAME"]]) if named else Coefficients.read(cfgs.path(e.get("COEFFICIENTS"))),
                 [column] if column else None,
             )
             if column:  # every segment's column is the one alternative, alt
@@ -406,19 +398,17 @@ def import_model(
             header=parts[0].header,
         )
 
-    def run(csv: Path | None, coefficients: dict | None = None, alts: list | None = None) -> imp.Imported:
+    def run(csv: Path | None, coefficients: Coefficients = coefs, alts: list | None = None) -> imp.Imported:
         assert csv is not None
         return imp.import_spec(
             csv,
-            coefficients if coefficients is not None else coefs,
+            coefficients,
             alternatives=alts,
             model=label,
             unit=unit,
             constants=constants,
             names=names,
             nests=yml.get("NESTS"),
-            template=template,
-            segment=over.get("segment"),
             header=f"from ActivitySim's {csv.name}",
             derived=made.attributes,
             flags=flags,

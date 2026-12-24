@@ -21,6 +21,7 @@ from pathlib import Path
 import yaml
 
 from choicegraph.extensions.activitysim.importer import spec as imp
+from choicegraph.extensions.activitysim.importer.coefficients import Coefficients
 
 
 def main(argv=None):
@@ -40,7 +41,7 @@ def main(argv=None):
     od = dict(n.split("=", 1) for n in o.od) or None
     got = imp.import_spec(
         o.spec,
-        imp.read_coefficients(o.coefficients),
+        Coefficients.read(o.coefficients),
         model=o.model,
         unit=o.unit,
         constants=consts,

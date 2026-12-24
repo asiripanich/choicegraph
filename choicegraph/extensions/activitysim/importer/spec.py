@@ -21,10 +21,9 @@ from pathlib import Path
 import polars as pl
 import yaml
 
+from .coefficients import Coefficients
 from .configs import expression_rows
-from .translator import ImportError_, Translator, attribute, call, inlined, isin
-
-UNAVAILABLE = -999.0
+from .translator import ImportError_, Translator, inlined
 
 
 @dataclass
@@ -130,11 +129,6 @@ def read_spec(path) -> pl.DataFrame:
     return df.filter(pl.col(lab).is_null() | ~pl.col(lab).str.strip_chars().str.starts_with("#"))
 
 
-def read_coefficients(path) -> dict:
-    df = pl.read_csv(path, infer_schema=False, comment_prefix="#")
-    return {r["coefficient_name"].strip(): float(r["value"]) for r in df.iter_rows(named=True) if r["coefficient_name"]}
-
-
 def name_cells(spec_csv, columns: list[str], folder) -> tuple[Path, dict[str, dict]]:
     """A spec whose columns hold the coefficients as numbers (ARC's trip_departure_choice: a column per direction),
     written to `folder` with each row's numbers named after the row, the same name in every column, so the columns
@@ -160,33 +154,15 @@ def name_cells(spec_csv, columns: list[str], folder) -> tuple[Path, dict[str, di
     return out, values
 
 
-def coefficient_expressions(coefs: dict, template: dict | None, segment: str | None) -> dict[str, ast.expr]:
-    """What an expression reads that names a coefficient: its number, or a template's number for the segment."""
-    out: dict[str, ast.expr] = {c: ast.Constant(v) for c, v in coefs.items()}
-    for c, cells in (template or {}).items():
-        assert segment is not None
-        segments: dict[float, list] = {}
-        for k, t in cells.items():
-            segments.setdefault(coefs[t] if isinstance(t, str) else t, []).append(ast.Constant(k))
-        *rest, (value, _) = sorted(segments.items(), key=lambda kv: len(kv[1]))  # the most common number is the default
-        expr: ast.expr = ast.Constant(value)
-        for value, those in reversed(rest):
-            expr = call("where", isin(attribute(*segment.split(".", 1)), those), ast.Constant(value), expr)
-        out[c] = expr
-    return out
-
-
 def import_spec(
     spec_csv,
-    coefs,
+    coefs: Coefficients,
     *,
     model: str,
     unit: str,
     constants: dict | None = None,
     names: dict | None = None,
     nests: dict | None = None,
-    template: dict | None = None,
-    segment: str | None = None,
     alternatives: list | None = None,
     alternatives_from: str | None = None,
     alt_name: str = "alt",
@@ -198,9 +174,6 @@ def import_spec(
 ) -> Imported:
     """Import a simple_simulate (alternatives as columns) or interaction spec (one Coefficient column).
 
-    coefs:     coefficient name -> value (read_coefficients)
-    template:  coefficient name -> {segment value -> coefficient name or number}
-    segment:   chooser column that indexes templated coefficients (e.g. chooser.tour_purpose)
     names:     column name -> 'ns.column' (e.g. {'start': 'alt.start', 'size_term': 'dest.size_work'})
     nests:     ActivitySim NESTS block (nested logit)
 
@@ -220,9 +193,7 @@ def import_spec(
     cells: list[tuple[str, ast.AST, dict]] = []  # (row label, data, {alternative: (coefficient, factor)})
     unavail: dict[str, list] = {a: [] for a in alts}
     converted: list[tuple] = []  # (row label, alternative, coefficient or number, segments or None for all)
-    translator = Translator(
-        constants or {}, names, flags=flags, coefficients=coefficient_expressions(coefs, template, segment)
-    )
+    translator = Translator(constants or {}, names, flags=flags, coefficients=coefs.expressions())
     translator.made = {name: ast.Name(name, ast.Load()) for name in derived or {}}
     skipped = []
     rows = 0
@@ -252,50 +223,29 @@ def import_spec(
             cell = cell.strip()
             if not cell:
                 continue
-            factor = None
-            fm = re.match(r"^([-+]?\d*\.?\d+)\s*\*\s*([A-Za-z_]\w*)$", cell)
-            if fm:  # "2 * coef_x": the factor goes on the data side
-                factor, cell = float(fm.group(1)), fm.group(2)
-            try:
-                value = float(cell)
-                coef = None
-            except ValueError:
-                coef, value = cell, None
-            if coef is not None and template is None and coef not in coefs:
-                raise ImportError_(f"{model}: coefficient {coef!r} not in the coefficients file")
-            if (value is not None and value <= UNAVAILABLE) or (
-                coef is not None and template is None and coefs[coef] <= UNAVAILABLE
-            ):
+            coef, factor = _cell(cell)
+            if isinstance(coef, str):
+                cell = coef
+                if coef not in coefs:
+                    raise ImportError_(f"{model}: coefficient {coef!r} not in the coefficients file")
+            low = coefs.unavailable(coef)
+            if low is None:  # in every segment
                 unavail[a].append(tree)
                 converted.append((label, a, cell, None))
                 continue
-            if coef is not None and template is not None and coef in template and segment:
-                low = sorted(k for k in template[coef] if _seg_value(coef, k, coefs, template) <= UNAVAILABLE)
-                if low and len(low) == len(template[coef]):  # unavailable in every segment
-                    unavail[a].append(tree)
-                    converted.append((label, a, coef, None))
-                    continue
-                if low:  # unavailable in some segments: the row is a term for the others
-                    seg_expr = ast.parse(segment, mode="eval").body
-                    assert isinstance(tree, ast.expr)
-                    both: list[ast.expr] = [tree, isin(seg_expr, [ast.Constant(k) for k in low])]
-                    unavail[a].append(ast.BoolOp(ast.And(), both))
-                    converted.append((label, a, coef, tuple(low)))
-            if value is not None:
-                if value != 0:
-                    row[a] = (value, 1)
-                continue
-            if factor is not None and factor == int(factor):
-                factor = int(factor)
-            row[a] = (coef, 1 if factor is None else factor)
+            if low:  # unavailable in some segments: the row is a term for the others
+                unavail[a].append(ast.BoolOp(ast.And(), [tree, coefs.in_segments(low)]))
+                converted.append((label, a, cell, low))
+            if coef != 0:
+                row[a] = coef, factor
         if row:
             cells.append((label, tree, row))
 
     listed = alts if not (interaction or alternatives_from) else []
-    key = segment.split(".")[1] if segment else None  # the name the coefficients index by
+    key = coefs.segment.split(".")[1] if coefs.segment else None  # the name the coefficients index by
     if key in (derived or {}):
-        key = segment
-    utilities, labels, rows_out = _terms_and_rows(cells, listed, coefs, template, key)
+        key = coefs.segment
+    utilities, labels, rows_out = _terms_and_rows(cells, listed, coefs, key)
 
     def fmt(terms) -> list:
         """The utility as written: one term per item."""
@@ -307,9 +257,8 @@ def import_spec(
     if od:
         out["od"] = od
     out["coefficients"] = f"{model}.csv"
-    segments = sorted({k for v in (template or {}).values() for k in v})
-    if segments and key != segment:
-        out["keys"] = {key: {"from": segment, "values": segments}}
+    if coefs.segments and key != coefs.segment:
+        out["keys"] = {key: {"from": coefs.segment, "values": coefs.segments}}
     if derived:  # keep only what the utilities reach
         text = " ".join(map(str, fmt(utilities))) + " " + " ".join(ast.unparse(t) for a in alts for t in unavail[a])
         keep: set[str] = set()
@@ -335,37 +284,25 @@ def import_spec(
         # ActivitySim nest coefficients are relative to the parent nest; choicegraph scales are
         # absolute (Daly form). The absolute scale of a nest is the product down its path.
         flat = {}
-
-        def nest_value(coef, seg=None):
-            if not isinstance(coef, str):
-                return float(coef)
-            if template is not None and coef in template and seg is not None:
-                t = template[coef][seg]
-                return coefs[t] if isinstance(t, str) else float(t)
-            return coefs[coef]
-
-        segs = sorted({k for v in (template or {}).values() for k in v}) or [None]
-        templated = template is not None and any(
-            isinstance(n, dict) and n.get("coefficient") in template for n in _nest_nodes(nests)
-        )
+        segments: list = coefs.segments or [None]
 
         def walk(node, path, depth=0):
             if isinstance(node, str):
                 return node
             name, coef = node["name"], node["coefficient"]
             here = path + [coef]
-            if depth == 0 and any(nest_value(coef, sg) != 1 for sg in segs):
-                given = ", ".join(f"{v:g}" for v in sorted({nest_value(coef, sg) for sg in segs}))
+            if depth == 0 and (scales := {coefs.value(coef, seg) for seg in segments}) != {1}:
+                given = ", ".join(f"{v:g}" for v in sorted(scales))
                 skipped.append(
                     ("NESTS", f"{name}: {given}", "the coefficient of the top nest: divide every term by it")
                 )
             members = [walk(ch, here, depth + 1) for ch in node["alternatives"]]
             if depth > 0:
                 by_segment = set()
-                for sg in segs if templated else [None]:
+                for seg in segments:
                     v = 1.0
                     for c in here:
-                        v *= nest_value(c, sg)
+                        v *= coefs.value(c, seg)
                     by_segment.add(v)
                 if len(by_segment) > 1:
                     raise NotImplementedError(f"nest {name}: its scale differs by segment, and a nest has one p.mu row")
@@ -393,17 +330,21 @@ def import_spec(
     )
 
 
-def _seg_value(coef: str, seg, coefs: dict, template: dict) -> float:
-    target = template[coef][seg]
-    return coefs[target] if isinstance(target, str) else float(target)
+def _cell(text: str) -> tuple[str | float, float]:
+    """The coefficient, a name or a number, that a spec's cell gives, and the factor in front of it: "2 * coef_x"."""
+    if m := re.match(r"^([-+]?\d*\.?\d+)\s*\*\s*([A-Za-z_]\w*)$", text):
+        factor = float(m[1])
+        return m[2], int(factor) if factor.is_integer() else factor
+    try:
+        return float(text), 1
+    except ValueError:
+        return text, 1
 
 
-def _terms_and_rows(cells, listed, coefs, template, key) -> tuple[list[ast.AST], list[str], list[dict]]:
+def _terms_and_rows(cells, listed, coefs: Coefficients, key) -> tuple[list[ast.AST], list[str], list[dict]]:
     """One term, its label and the coefficient rows for each spec row. `listed` are the
     alternatives that can have a column of their own (none for a table of alternatives
     or an interaction spec, which has one Coefficient column)."""
-    template = template or {}
-    segs = sorted({k for v in template.values() for k in v})
     groups = []  # (label, data, factor, {alternative: coefficient name or number})
     for label, tree, row in cells:
         by_factor: dict = {}
@@ -435,14 +376,6 @@ def _terms_and_rows(cells, listed, coefs, template, key) -> tuple[list[ast.AST],
         taken[name] = cells_of
         return name
 
-    def value(coef, seg) -> float:
-        if not isinstance(coef, str):
-            return float(coef)
-        if coef in template:
-            target = template[coef][seg]
-            return coefs[target] if isinstance(target, str) else float(target)
-        return coefs[coef]
-
     terms, rows_out, written = [], [], set()
 
     def term(par, data, factor):
@@ -455,7 +388,7 @@ def _terms_and_rows(cells, listed, coefs, template, key) -> tuple[list[ast.AST],
 
     for label, tree, factor, those in groups:
         first = next(iter(those.values()))
-        keyed = any(isinstance(c, str) and c in template for c in those.values())
+        keyed = any(coefs.by_segment(c) for c in those.values())
         keys: list[ast.expr] = [ast.Name(key, ast.Load())] if keyed else []
         if plain(those) and not isinstance(first, str) and len(set(those.values())) == 1:  # the same number
             term(ast.Constant(first), tree, factor)
@@ -473,40 +406,11 @@ def _terms_and_rows(cells, listed, coefs, template, key) -> tuple[list[ast.AST],
         if name in written:
             continue
         written.add(name)
-        for seg in segs if keyed else [None]:
+        for seg in coefs.segments if keyed else [None]:
             row = {"name": name, "index": "" if seg is None else str(seg), "value": None}
             if columns is None:
-                row["value"] = value(first, seg)
+                row["value"] = coefs.value(first, seg)
             else:
-                row |= {a: value(c, seg) for a, c in columns.items()}
+                row |= {a: coefs.value(c, seg) for a, c in columns.items()}
             rows_out.append(row)
     return terms, [label for label, *_ in groups], rows_out
-
-
-def _nest_nodes(node):
-    if isinstance(node, dict):
-        yield node
-        for ch in node["alternatives"]:
-            yield from _nest_nodes(ch)
-
-
-def read_template(path) -> dict:
-    """coefficient template: name -> {segment -> target name or number}; blank cells mean 'same name'."""
-    df = pl.read_csv(path, infer_schema=False, comment_prefix="#")
-    segs = [c for c in df.columns if c != "coefficient_name"]
-    out: dict = {}
-    for r in df.iter_rows(named=True):
-        name = (r["coefficient_name"] or "").strip()
-        if not name:
-            continue
-        cells = {s: (r[s] or "").strip() for s in segs}
-        if not any(cells.values()):
-            continue
-        out[name] = {}
-        for s, v in cells.items():
-            target = v or name
-            try:
-                out[name][s] = float(target)
-            except ValueError:
-                out[name][s] = target
-    return out

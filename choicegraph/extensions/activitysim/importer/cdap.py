@@ -18,6 +18,7 @@ from pathlib import Path
 import polars as pl
 
 from . import spec as imp
+from .coefficients import Coefficients
 from .configs import Configs, extension_yaml
 from .translator import ImportError_, Translator
 
@@ -100,7 +101,7 @@ def import_cdap(
     )  # ActivitySim's default name
     if indiv_csv is None or coef_csv is None or inter_csv is None:
         raise ImportError_("cdap needs INDIV_AND_HHSIZE1_SPEC, COEFFICIENTS and INTERACTION_COEFFICIENTS files")
-    coefs = imp.read_coefficients(coef_csv)
+    coefs = Coefficients.read(coef_csv)
     indiv = imp.import_spec(
         indiv_csv,
         coefs,
@@ -121,11 +122,11 @@ def import_cdap(
     for r in rows:  # a coefficient cell that is a number (MWCOG) is its own named coefficient
         if re.fullmatch(r"[-+]?\d*\.?\d+(e[-+]?\d+)?", r["coef"], re.IGNORECASE):
             name = "coef_" + r["coef"].replace("-", "neg").replace("+", "").replace(".", "_")
-            coefs[name] = float(r["coef"])
+            coefs.values[name] = float(r["coef"])
             r["coef"] = name
     shared = pl.DataFrame(
-        [{"name": r["coef"], "index": "", "value": float(coefs[r["coef"]])} for r in rows if r["coef"] in coefs]
-        + [{"name": c, "index": "", "value": float(v)} for c, v in coefs.items() if c.startswith("coef_joint")],
+        [{"name": r["coef"], "index": "", "value": coefs.value(r["coef"])} for r in rows if r["coef"] in coefs]
+        + [{"name": c, "index": "", "value": v} for c, v in coefs.values.items() if c.startswith("coef_joint")],
         schema={"name": pl.String, "index": pl.String, "value": pl.Float64},
     ).unique(subset=["name"], keep="first", maintain_order=True)
     table = pl.concat(

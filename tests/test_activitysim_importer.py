@@ -13,6 +13,7 @@ from choicegraph.spec import parse_spec
 from choicegraph.extensions.activitysim.importer import cdap
 from choicegraph.extensions.activitysim.importer import segments as asim_segments
 from choicegraph.extensions.activitysim.importer import spec as imp
+from choicegraph.extensions.activitysim.importer.coefficients import Coefficients
 from choicegraph.extensions.activitysim.importer.translator import ImportError_, Translator
 
 SPEC = """Label,Description,Expression,car,bus,walk
@@ -26,9 +27,13 @@ util_zero,nothing,age,0,0,0
 COEFS = {"coef_ivt": -0.1, "coef_asc_bus": 0.4, "coef_asc_walk": 0.6, "coef_cars": -0.3}
 
 
-def _import(tmp_path, coefs=COEFS, **extra):
+def _import(tmp_path, coefs=COEFS, template=None, **extra):
     (tmp_path / "s.csv").write_text(SPEC)
-    return imp.import_spec(tmp_path / "s.csv", coefs, model="m", unit="tours", **extra)
+    return imp.import_spec(tmp_path / "s.csv", _coefficients(coefs, template), model="m", unit="tours", **extra)
+
+
+def _coefficients(coefs, template=None):
+    return Coefficients(dict(coefs), template or {}, "chooser.purpose" if template else None)
 
 
 def test_a_row_is_a_term_and_its_cells_a_csv_row(tmp_path):
@@ -84,12 +89,34 @@ def test_alternatives_are_renamed_everywhere(tmp_path):
 
 def test_a_coefficient_template_becomes_a_key(tmp_path):
     template = {"coef_ivt": {"work": "coef_ivt", "school": -0.3}}
-    got = _import(tmp_path, template=template, segment="chooser.purpose")
+    got = _import(tmp_path, template=template)
     assert got.yaml["keys"] == {"purpose": {"from": "chooser.purpose", "values": ["school", "work"]}}
     assert got.yaml["utilities"][0] == "p.coef_ivt[purpose] * chooser.time"
     ivt = got.coefficients.filter(pl.col("name") == "coef_ivt")
     assert dict(zip(ivt["index"], ivt["value"], strict=True)) == {"school": -0.3, "work": -0.1}
     assert compile_model(parse_spec(got.yaml), got.coefficients)
+
+
+def test_a_models_coefficient_files(tmp_path):
+    (tmp_path / "c.csv").write_text("coefficient_name,value,constrain\n# old,1,F\ncoef_ivt,-0.1,F\n coef_no ,-999,T\n")
+    (tmp_path / "t.csv").write_text(
+        "coefficient_name,work,school,shop\ncoef_ivt,,,-0.3\ncoef_x,coef_no,-1,coef_ivt\ncoef_no,,,\n"
+    )
+    coefs = Coefficients.read(tmp_path / "c.csv", tmp_path / "t.csv", "chooser.purpose")
+    assert coefs.segments == ["school", "shop", "work"]
+    assert [coefs.value("coef_ivt", s) for s in coefs.segments] == [-0.1, -0.3, -0.1]  # a blank cell: its own name
+    assert coefs.unavailable("coef_x") == ("work",) and coefs.unavailable("coef_ivt") == ()
+    reads = {name: ast.unparse(tree) for name, tree in coefs.expressions().items()}
+    assert reads["coef_ivt"] == "where(chooser.purpose == 'shop', -0.3, -0.1)" and reads["coef_no"] == "-999.0"
+    assert "coef_none" not in coefs and "coef_x" in coefs
+    alone = Coefficients.read(tmp_path / "c.csv")
+    assert alone.segments == [] and alone.unavailable("coef_no") is None and alone.unavailable(-1000.0) is None
+
+
+def test_a_cell_that_names_no_coefficient_is_an_error(tmp_path):
+    for template in (None, {"coef_ivt": {"work": -0.2}}):
+        with pytest.raises(ImportError_, match="coefficient 'coef_cars' not in the coefficients file"):
+            _import(tmp_path, {k: v for k, v in COEFS.items() if k != "coef_cars"}, template)
 
 
 def _nests(inner):
@@ -110,7 +137,7 @@ def test_a_nest_is_its_members_and_a_mu_row(tmp_path):
 def test_a_nest_scale_that_differs_by_segment_is_refused(tmp_path):
     template = {"coef_motor": {"work": 0.7, "school": 0.5}}
     with pytest.raises(NotImplementedError, match="differs by segment"):
-        _import(tmp_path, nests=_nests("coef_motor"), template=template, segment="chooser.purpose")
+        _import(tmp_path, nests=_nests("coef_motor"), template=template)
 
 
 def test_a_coefficient_that_is_unavailable_in_some_segments_becomes_availability(tmp_path):
@@ -118,17 +145,15 @@ def test_a_coefficient_that_is_unavailable_in_some_segments_becomes_availability
         "Label,Description,Expression,car,bus\nutil_x,x,age > 20,coef_x,0\nutil_ivt,t,time,coef_ivt,coef_ivt\n"
     )
     template = {"coef_x": {"work": -999.0, "school": -0.5}, "coef_ivt": {"work": "coef_ivt", "school": "coef_ivt"}}
-    got = imp.import_spec(
-        tmp_path / "s.csv", {"coef_ivt": -0.1}, model="m", unit="tours", template=template, segment="chooser.purpose"
-    )
+    coefs = _coefficients({"coef_ivt": -0.1}, template)
+    got = imp.import_spec(tmp_path / "s.csv", coefs, model="m", unit="tours")
     assert got.yaml["availability"] == {"car": "not (chooser.age > 20 and chooser.purpose == 'work')"}
     assert got.unavailable == [("util_x", "car", "coef_x", ("work",))]
     assert any("coef_x" in t for t in got.yaml["utilities"])  # still a term for the other segment
 
     everywhere = {"coef_x": {"work": -999.0, "school": -999.0}, "coef_ivt": template["coef_ivt"]}
-    got = imp.import_spec(
-        tmp_path / "s.csv", {"coef_ivt": -0.1}, model="m", unit="tours", template=everywhere, segment="chooser.purpose"
-    )
+    coefs = _coefficients({"coef_ivt": -0.1}, everywhere)
+    got = imp.import_spec(tmp_path / "s.csv", coefs, model="m", unit="tours")
     assert got.yaml["availability"] == {"car": "not (chooser.age > 20)"}
     assert got.unavailable == [("util_x", "car", "coef_x", None)]
     assert not any("coef_x" in t for t in got.yaml["utilities"])
@@ -189,7 +214,7 @@ def test_a_row_with_no_coefficient_in_any_column_is_no_term_and_is_not_translate
         "util_ivt,time,time,coef_ivt,coef_ivt\n"
         'util_blank,nothing,"@reindex(land_use.area_type, df.dest_taz) < 2",,\n'
     )
-    got = imp.import_spec(tmp_path / "s.csv", COEFS, model="m", unit="tours")
+    got = imp.import_spec(tmp_path / "s.csv", Coefficients(COEFS), model="m", unit="tours")
     assert got.skipped == []
     assert got.yaml["utilities"] == ["p.coef_ivt * chooser.time"]
 
@@ -204,7 +229,7 @@ def test_a_number_coefficient_is_a_coefficient_of_its_own_when_segments_merge(tm
     specs, tables = {}, {}
     for seg, extra in (("a", "\nutil_fixed,fixed,0.5 * (age > 3),coef_ivt,,"), ("b", "")):
         (tmp_path / f"{seg}.csv").write_text(SPEC.splitlines()[0] + "\n" + SPEC.splitlines()[1] + extra + "\n")
-        got = imp.import_spec(tmp_path / f"{seg}.csv", COEFS, model="m", unit="tours")
+        got = imp.import_spec(tmp_path / f"{seg}.csv", Coefficients(COEFS), model="m", unit="tours")
         specs[seg], tables[seg] = got.yaml, got.coefficients
     specs["a"]["utilities"].append("0.5 * (chooser.age > 3)")
     utilities, table = asim_segments.merge(specs, tables, "chooser.purpose")
