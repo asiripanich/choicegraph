@@ -31,10 +31,10 @@ from typing import Any
 import numpy as np
 import polars as pl
 
-from choicegraph.core.graph import describe
-from choicegraph.core.memory import memory
+from choicegraph.core.lint.graph import describe
+from choicegraph.machine.memory import memory
 from choicegraph.core.project import Project
-from choicegraph.core.project_decl import ProjectDecl
+from choicegraph.core.settings.project_decl import ProjectDecl
 
 NEWEST = pl.CompatLevel.newest()
 SKIP_TYPES = (

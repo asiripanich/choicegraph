@@ -9,10 +9,10 @@ import pytest
 
 import choicegraph
 from citydata import copy_city
-from choicegraph.core.catalog import SkimCatalog, SkimSource, build_catalog, parse_catalog
-from choicegraph.core.log import ChoiceLog
+from choicegraph.core.world.catalog import SkimCatalog, SkimSource, build_catalog, parse_catalog
+from choicegraph.core.world.log import ChoiceLog
 from choicegraph.core.project import Project
-from choicegraph.core.team import BlockTeam
+from choicegraph.core.steps.team import BlockTeam
 from choicegraph.errors import DataError, SpecError
 from choicegraph.data import Skims
 from choicegraph.omx import export_omx
@@ -138,7 +138,7 @@ def test_the_choice_log_records_the_skims_each_model_read(tmp_path):
 
 
 def test_the_mtc_starter_makes_its_store_beside_the_omx_file():
-    from choicegraph.core.project_decl import ProjectDecl
+    from choicegraph.core.settings.project_decl import ProjectDecl
 
     root = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "mtc"
     decl = ProjectDecl.load(root)

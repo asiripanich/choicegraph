@@ -5,8 +5,8 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.core.choice import ChoiceResult
-from choicegraph.core.log import ChoiceLog, choice_column
+from choicegraph.core.choices.choice import ChoiceResult
+from choicegraph.core.world.log import ChoiceLog, choice_column
 from test_core_prepare import MODEL, make
 
 

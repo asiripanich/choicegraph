@@ -6,8 +6,8 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from choicegraph.core.decl import Declarations
-from choicegraph.core.matrices import Cells, OdMatrices
+from choicegraph.core.packages.decl import Declarations
+from choicegraph.core.tables.matrices import Cells, OdMatrices
 from choicegraph.errors import DataError, SpecError
 from choicegraph.extensions.activitysim.matrices import options as checked, write_trip_matrices
 

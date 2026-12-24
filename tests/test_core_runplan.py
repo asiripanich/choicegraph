@@ -4,10 +4,10 @@ import pytest
 
 import choicegraph
 from citydata import copy_city, copy_loop
-from choicegraph.core import runplan
-from choicegraph.core.decl import load_package
-from choicegraph.core.depends import Touched
-from choicegraph.core.graph import describe
+from choicegraph.core.packages import runplan
+from choicegraph.core.packages.decl import load_package
+from choicegraph.core.packages.depends import Touched
+from choicegraph.core.lint.graph import describe
 from choicegraph.errors import SpecError
 
 
@@ -63,8 +63,8 @@ def test_run_until_inside_a_loop_says_so_and_holds_the_stop(tmp_path):
 
 
 def test_a_step_context_knows_the_loop_that_runs_it(tmp_path):
-    from choicegraph.core.loop import LoopState
-    from choicegraph.core.step_context import StepContext
+    from choicegraph.core.steps.loop import LoopState
+    from choicegraph.core.steps.step_context import StepContext
 
     cg = choicegraph.open(copy_loop(tmp_path / "loop"), options={"households": 20})
     pkg = cg.declarations.packages["travel"]

@@ -38,7 +38,7 @@ import numpy as np
 from . import no_alternative
 from .errors import DataError
 from .evaluator import Evaluator, factorise
-from .kernel_report import computed
+from .kernels.report import computed
 from .no_alternative import BlankUtilities, NoAlternative, blank_availability
 from .rng import PARALLEL_PICK_MIN, StepStream, alt_keys, sample_rows, tally
 from .shadow import ShadowPrices
@@ -279,7 +279,7 @@ class _Sampling:
             found = sampler.kernel_inputs("sample", values, report=False)
             if found is None:
                 return None
-            from .utility_numba import PoissonDraws  # only now: Numba is loaded for a kernel alone
+            from .kernels.utility_numba import PoissonDraws  # only now: Numba is loaded for a kernel alone
 
             _, run, inputs = found
             rows, starts = groups.members(lo, lo + len(one))
@@ -363,12 +363,12 @@ class _Sampling:
         probability Q of a draw and k draws."""
         keys, draws = alt_keys(self.main.alt_ids), self.draws
         if Q.size >= PARALLEL_PICK_MIN:  # compiled, on all cores: the same draws without (n, J) temporaries
-            from . import _eet
+            from .kernels import eet
 
             take, q = np.empty(Q.shape, dtype=np.int64), np.empty(Q.shape)
             Q64 = np.ascontiguousarray(Q, dtype=np.float64)
             flags = np.empty(len(Q), dtype=np.uint8)
-            _eet.poisson_take(
+            eet.poisson_take(
                 Q64, np.asarray(k, dtype=np.int64), np.asarray(ids).astype(np.uint64), keys, draws.key, take, q, flags
             )
             empty = np.flatnonzero(flags)

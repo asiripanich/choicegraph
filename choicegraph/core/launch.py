@@ -15,36 +15,27 @@ from functools import partial
 from pathlib import Path
 from typing import Any, TextIO
 
-from .. import _cores
+from ..machine import cores as _cores
 from ..errors import DataError, SpecError
-from . import (
-    blocks,
-    budget,
-    checkpoints,
-    coefficient_rows,
-    extends,
-    failure,
-    interrupt,
-    local,
-    runlog,
-    runs,
-    seeds,
-    warm,
-)
-from .block_plan import Plan, make_plan
-from .board import Board
-from .graph import SystemGraph, describe
-from .layout import Layout
-from .memory import memory, parse_memory
-from .options import given as given_options
-from .progress import parse_heartbeat, rows_to, working
+from .parallel import blocks, budget
+from .saved import checkpoints, runs, seeds, warm
+from .settings import coefficient_rows, extends, local
+from .reporting import failure, runlog
+from ..machine import interrupt
+from .parallel.block_plan import Plan, make_plan
+from .reporting.board import Board
+from .lint.graph import SystemGraph, describe
+from .world.layout import Layout
+from ..machine.memory import memory, parse_memory
+from .settings.options import given as given_options
+from .reporting.progress import parse_heartbeat, rows_to, working
 from .project import Project
-from .project_decl import ProjectDecl
-from .runplan import LoopEntry
-from .screen import wanted
+from .settings.project_decl import ProjectDecl
+from .packages.runplan import LoopEntry
+from .reporting.screen import wanted
 from .side_by_side import Machine, Run, run_all
-from .seeds import Record as SeedsRecord
-from .save import Checkpoint, parse_checkpoints
+from .saved.seeds import Record as SeedsRecord
+from .settings.save import Checkpoint, parse_checkpoints
 from .status import checkpoint_before_stale, format_text, status
 
 
@@ -608,8 +599,8 @@ ONE_PIECE = ("until", "checkpoint", "checkpoint_keep")  # what only a run in one
 
 
 def _split(request: RunRequest, memory: float | None, workers: int | str | None) -> _Split | None:
-    """Whether the run goes in blocks, by the memory it may use (core.budget): None to run in one piece. A run in one
-    piece that fits the budget is not announced unless the budget was asked for (`--memory`, `memory:`).
+    """Whether the run goes in blocks, by the memory it may use (core.parallel.budget): None to run in one piece. A run
+    in one piece that fits the budget is not announced unless the budget was asked for (`--memory`, `memory:`).
     `--workers N` runs N blocks at once, in blocks even when one piece would fit; `--blocks` overrides the number of
     blocks."""
     if request.blocks is not None and request.blocks < 1:
@@ -721,7 +712,7 @@ def _divide(
 
 
 def _in_blocks(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_ready, *, split: _Split) -> _Done:
-    """The project in three phases (core.blocks), each in processes of its own."""
+    """The project in three phases (core.parallel.blocks), each in processes of its own."""
     kernels_ready()  # compiled before the blocks start, so that they do not all compile
     mode = request.mode or "micro"
     print(f"running {decl.name} ({mode}) in {split.blocks} blocks, {split.at_once} at once", flush=True)
@@ -761,7 +752,7 @@ def _in_blocks(request: RunRequest, decl: ProjectDecl, saved: Saved, kernels_rea
 
 # ----------------------------------------------------------------------------------------- shared pieces
 def warm_start(request: RunRequest, project: Project, mode: str, into: Path | None) -> warm.Warm:
-    """Where a scenario's loop and its shadow prices start (core.warm). Says so on the run's first lines."""
+    """Where a scenario's loop and its shadow prices start (core.saved.warm). Says so on the run's first lines."""
     found, lines = warm.find(
         project.decl,
         project.packages,
@@ -796,7 +787,7 @@ def compile_ahead(request: RunRequest):
     """Start compiling the kernels the cache lacks, in the background, while the run loads its data
     (`--no-compile` skips it). None when the store cannot be built or looked at: then the kernels
     compile when a step first needs them."""
-    from ..compile_kernels import start  # here: it loads Numba, 0.2 s that the commands which run no model do without
+    from .compile_kernels import start  # here: it loads Numba, 0.2 s that the commands which run no model do without
 
     try:
         return start(Project(request.decl(), request.packages, request.options, build=False))
@@ -812,7 +803,7 @@ def heartbeat(request: RunRequest, decl: ProjectDecl) -> float | None:
 
 class Saved:
     """Where a run is saved, and the run.json that says how it is going: running when it starts,
-    then finished, failed or stopped (core.runs). No folder when the run is not saved (--no-save)."""
+    then finished, failed or stopped (core.saved.runs). No folder when the run is not saved (--no-save)."""
 
     def __init__(self, request: RunRequest, decl: ProjectDecl, protect: tuple[Path, ...] = ()):
         if request.name:
@@ -844,7 +835,7 @@ class Saved:
 
     def begin(self) -> None:
         """Set the run this one replaces aside, say so, and write run.json as running. run.log keeps what
-        is printed from here (core.runlog)."""
+        is printed from here (core.reporting.runlog)."""
         if self.folder is None:
             return
         say_local(self.root)
@@ -910,8 +901,8 @@ class Saved:
         self.failed(exc)  # also Polars' PanicException, which is no Exception
 
     def failed(self, exc: BaseException) -> None:
-        """Say where the run stopped and why (core.failure), mark it failed, and keep the traceback in run.log. A run
-        that is not saved prints it, unless the error's text says all."""
+        """Say where the run stopped and why (core.reporting.failure), mark it failed, and keep the traceback in
+        run.log. A run that is not saved prints it, unless the error's text says all."""
         sys.stdout.flush()
         print(failure.report(exc, self.root), file=sys.stderr, flush=True)
         trace, offered = failure.trace(exc), not failure.of(exc).expected

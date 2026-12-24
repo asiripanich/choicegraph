@@ -2,8 +2,8 @@
 cores allow.
 
 Each run is a process of its own. Another one starts only while the runs going and the next one, each at its
-estimate, fit the budget (`--memory`, `memory:`, or the memory available). The estimate is core.budget's for a run in
-one piece. Once a run has finished, the most that one of them really took replaces it, so a project the figures
+estimate, fit the budget (`--memory`, `memory:`, or the memory available). The estimate is core.parallel.budget's for a
+run in one piece. Once a run has finished, the most that one of them really took replaces it, so a project the figures
 misjudge is corrected after its first run. A project whose households can't be counted runs its first one alone.
 When two do not fit, the runs go one after another, each with the whole budget and every core.
 
@@ -22,9 +22,9 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import IO
 
-from .._spawn import python
+from ..machine.spawn import python
 from ..errors import SpecError
-from . import runs
+from .saved import runs
 
 SPARE = 0.9  # runs at once keep 10% of the budget spare: they reach their peaks at much the same steps
 LAST_LINES = 15  # of the console of a run that failed

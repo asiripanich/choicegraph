@@ -1,10 +1,11 @@
 """`choicegraph copy STEP`: put one step's files into the project, to edit them there.
 
 A project that extends another reads its parent's files, and a file with the same path in its own `packages/` is read
-in place of the parent's (core.extends). This copies the files of one step there: `models/<step>.yaml` and the CSV with
-its numbers (its coefficients, or its table of probabilities), as far as they are not the project's own already. The
-other files the spec names (its sample's spec, its logsums, its table of alternatives) stay the parent's, and are found
-there (spec.named_file); a spec among them is copied by its own name, `choicegraph copy school_location_sample`.
+in place of the parent's (core.settings.extends). This copies the files of one step there: `models/<step>.yaml` and the
+CSV with its numbers (its coefficients, or its table of probabilities), as far as they are not the project's own
+already. The other files the spec names (its sample's spec, its logsums, its table of alternatives) stay the parent's,
+and are found there (spec.named_file); a spec among them is copied by its own name, `choicegraph copy
+school_location_sample`.
 """
 
 from __future__ import annotations
@@ -17,8 +18,8 @@ from pathlib import Path
 from .._near import near
 from .._yaml import read_yaml
 from ..errors import SpecError
-from .decl import MODELS, PackageDecl
-from .steps import ModelStep
+from .packages.decl import MODELS, PackageDecl
+from .steps.steps import ModelStep
 
 
 @dataclass
@@ -79,7 +80,7 @@ def _start(pkg: PackageDecl, label: str) -> Path | None:
 def copy(project: str | Path, name: str) -> Copied:
     """Copy the files of the step `name` (`tour_mode_choice`, or `activitysim.tour_mode_choice` where two packages
     have it) into the project's own `packages/`."""
-    from .project_decl import ProjectDecl
+    from .settings.project_decl import ProjectDecl
 
     decl = ProjectDecl.load(project)
     packages = decl.declarations().packages

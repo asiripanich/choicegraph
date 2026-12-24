@@ -22,8 +22,8 @@ sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 
 from choicegraph.engine import compile_model
 from choicegraph.spec import parse_spec
-from choicegraph.core import expr  # noqa: E402
-from choicegraph.core.constants import Constants  # noqa: E402
+from choicegraph.core.tables import expr  # noqa: E402
+from choicegraph.core.tables.constants import Constants  # noqa: E402
 from choicegraph.data import DataContext  # noqa: E402
 from choicegraph.expressions import BINARY, BOOLEAN, COMPARE, FUNCTIONS, NODES, OPERATIONS, UNARY  # noqa: E402
 from choicegraph.errors import SpecError  # noqa: E402

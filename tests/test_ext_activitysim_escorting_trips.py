@@ -10,7 +10,7 @@ import pytest
 
 import choicegraph
 from choicegraph.core.project import Project
-from choicegraph.core.project_decl import ProjectDecl
+from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.extensions.activitysim.escorting import _bundle_trips
 
 MTC = Path(choicegraph.__file__).parent / "extensions/activitysim/projects/mtc"

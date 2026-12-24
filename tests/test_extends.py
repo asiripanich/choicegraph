@@ -9,10 +9,10 @@ import yaml
 
 import choicegraph
 from choicegraph.cli import main
-from choicegraph.core import extends
-from choicegraph.core.graph import describe
-from choicegraph.core.project_decl import ProjectDecl
-from choicegraph.core.reasons import NONE
+from choicegraph.core.settings import extends
+from choicegraph.core.lint.graph import describe
+from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.choices.reasons import NONE
 from choicegraph.errors import SpecError
 from citydata import copy_city
 

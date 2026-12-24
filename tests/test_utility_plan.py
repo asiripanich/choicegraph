@@ -26,8 +26,8 @@ from choicegraph.engine import BoundModel  # noqa: E402
 from choicegraph.evaluator import Evaluator  # noqa: E402
 from choicegraph.zonesample import Drawn  # noqa: E402
 from choicegraph.expressions import OPERATIONS  # noqa: E402
-from choicegraph.kernel_plan import Leg, NotPlanned, TextValue  # noqa: E402
-from choicegraph.utility_plan import (  # noqa: E402
+from choicegraph.kernels.plan import Leg, NotPlanned, TextValue  # noqa: E402
+from choicegraph.kernels.utility_plan import (
     UtilityPlan,
     plan_utilities,
     reads_a_column,

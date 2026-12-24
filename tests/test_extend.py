@@ -60,7 +60,7 @@ def test_an_extension_uses_the_step_and_no_private_name(path):
         if reached and node.attr not in OF_THE_PROJECT:
             past.append(f"{node.lineno}: {ast.unparse(node)}")
     assert not private, f"these are private to the module they are in: {private}"
-    assert not past, f"use the step's own members (core/step_context.py): {past}"
+    assert not past, f"use the step's own members (core/steps/step_context.py): {past}"
 
 
 def test_every_name_is_public_and_described():

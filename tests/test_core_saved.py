@@ -10,8 +10,8 @@ import pytest
 
 import choicegraph
 from citydata import copy_city, copy_loop
-from choicegraph.core.depends import Touched, later_writes
-from choicegraph.core.rounds import Chain
+from choicegraph.core.packages.depends import Touched, later_writes
+from choicegraph.core.choices.rounds import Chain
 from choicegraph.timetable import Timetable
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"

@@ -5,7 +5,7 @@
 
 The run writes ActivitySim's final tables (final_households.parquet and the rest) to outputs/<package>, only when
 its `run:` includes this step. The package's models/write_tables.yaml says which tables and columns, in ActivitySim's
-names and order (core.outputs describes it). `with:`, at the top of that file, is only for what differs:
+names and order (core.steps.outputs describes it). `with:`, at the top of that file, is only for what differs:
 `format: csv` (default parquet), `chunk_mb:`, or `tables:` another file. In a run in blocks each block
 runs the step on its own households and the combine phase puts the blocks' files one after another.
 """

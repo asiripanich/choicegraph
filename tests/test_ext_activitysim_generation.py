@@ -7,7 +7,7 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.core.graph import describe
+from choicegraph.core.lint.graph import describe
 from choicegraph.errors import SpecError
 
 ALTS = "  mtf_alts: {key: row, attrs: [alt, work, school]}\n"  # the counts table
@@ -483,7 +483,7 @@ def test_rows_are_numbered_within_each_choice_and_each_type():
 def test_model_files_read_once_and_must_agree(tmp_path):
     from types import SimpleNamespace
 
-    from choicegraph.core.model_files import model_files
+    from choicegraph.core.world.model_files import model_files
 
     a, b = str(tmp_path / "a.csv"), str(tmp_path / "b.csv")
     spec = lambda files: SimpleNamespace(files=files)  # noqa: E731 - a stand-in model

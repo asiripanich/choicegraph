@@ -8,8 +8,8 @@ import pytest
 
 import choicegraph
 from citydata import copy_city
-from choicegraph.core import extensions
-from choicegraph.core.graph import describe
+from choicegraph.core.packages import extensions
+from choicegraph.core.lint.graph import describe
 from choicegraph.errors import SpecError
 
 

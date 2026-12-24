@@ -2,7 +2,7 @@
 
 import polars as pl
 
-from choicegraph.core.inputs import input_file, read_input
+from choicegraph.core.world.inputs import input_file, read_input
 
 
 def add_workplaces(world, table, workplaces, inputs_dir):

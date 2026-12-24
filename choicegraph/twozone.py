@@ -45,7 +45,7 @@ class PairSkim:
         if not len(self.dest):
             return
         if o.size >= PARALLEL_GATHER_MIN:
-            from ._gather import overlay
+            from .kernels.gather import overlay
 
             overlay(
                 np.asarray(self.start),

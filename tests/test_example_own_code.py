@@ -12,9 +12,9 @@ import pytest
 import yaml
 from polars.testing import assert_frame_equal
 
-from choicegraph.core.graph import describe
+from choicegraph.core.lint.graph import describe
 from choicegraph.core.project import Project
-from choicegraph.core.project_decl import ProjectDecl
+from choicegraph.core.settings.project_decl import ProjectDecl
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples" / "own_code"
 PACKAGE = EXAMPLE / "packages" / "mysteps"

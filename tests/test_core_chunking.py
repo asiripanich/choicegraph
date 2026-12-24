@@ -9,9 +9,11 @@ import pytest
 
 import choicegraph
 from citydata import chunk_counts, copy_city
-from choicegraph.core import choice, chunks, local, step_context
-from choicegraph.core.decl import DEFAULT_CHUNK_MB
-from choicegraph.core.project_decl import ProjectDecl
+from choicegraph.core.choices import choice, chunks
+from choicegraph.core.settings import local
+from choicegraph.core.steps import step_context
+from choicegraph.core.packages.decl import DEFAULT_CHUNK_MB
+from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import SpecError
 
 CITY = Path(__file__).resolve().parent / "data" / "city"

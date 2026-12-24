@@ -139,7 +139,7 @@ def gather_od(m: "np.ndarray | CodedMatrix", o: np.ndarray, d: np.ndarray, rows:
         else:
             out[rows] = m[o[rows], d[rows]]
         return
-    from ._gather import gather, gather_coded  # Numba is loaded only for large lookups
+    from .kernels.gather import gather, gather_coded  # Numba is loaded only for large lookups
 
     o, d, rows = (np.ascontiguousarray(a, dtype=np.int64) for a in (o, d, rows))
     if isinstance(m, CodedMatrix):

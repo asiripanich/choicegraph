@@ -1,0 +1,625 @@
+"""Call one model on its own: what it would compute utilities for on the tables as they stand now.
+
+    cg = choicegraph.open("examples/mtc_small")
+    cg.run_until("tour_mode_choice")           # the steps before it, nothing after
+    m = cg.model("tour_mode_choice")           # a ModelCall
+    m.probabilities()                          # key, alternative, prob
+    m.shares(by="tour_type")                   # sum of weight x prob, share within each tour type
+
+A call reuses the functions a run uses up to the point where the run draws a choice, so it
+computes exactly the utilities a run computes, and then stops: nothing is drawn, logged or written to
+the world, so calling twice gives the same answer. Every result is a long Polars table, one
+row per chooser and alternative, keyed by the chooser table's own key, so it joins back to
+`cg.view(table)`.
+
+A destination model computes utilities for every zone by default, in chunks that fit the step's chunk_mb, so
+many choosers over thousands of zones never sit in memory at once: logsums() and shares()
+stream over the choosers, and utilities() and probabilities() take the choosers (keys=) they
+are asked for.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import functools
+import warnings
+from dataclasses import replace
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+import numpy as np
+import polars as pl
+
+from ... import coef_edit
+from ...errors import DataError, SpecError
+from ...engine import SAMPLE_KEY, BoundModel, CompiledModel
+from ...spec import ChoiceModel
+from ..choices import entity_choice, expected
+from ..choices.capacity import Solve
+from ..choices.choice import reasons_of
+from ..choices.chunks import chunk_rows, cut, opened
+from ..choices.entity_choice import EntityChoice
+from ..packages.decl import STREAM_CHUNK_MB, PackageDecl
+from ..packages.extensions import find_kind
+from .steps import ModelStep
+
+if TYPE_CHECKING:
+    from ..project import Project
+
+MAX_CELLS = 20_000_000  # chooser x zone cells utilities() or probabilities() will return in one table
+
+
+class ModelCall:
+    """One model step, bound to the chooser rows and tables as they stand.
+
+    Built by `Project.model(name)`. The tables are read when the first result is asked
+    for and kept, so later results (and a later run on the same project) do not change it."""
+
+    def __init__(
+        self,
+        project: Project,
+        pkg: PackageDecl,
+        step: ModelStep,
+        model: ChoiceModel,
+        compiled: CompiledModel,
+        entity: EntityChoice | None = None,
+        shadow: Any = "run",
+    ):
+        self.project, self.package, self.step = project, pkg, step
+        self.spec, self.compiled, self.entity, self.shadow = model, compiled, entity, shadow
+        self.only: pl.Series | None = None  # the keys of the choosers to read, of a finished run (None: all it logged)
+        self.warnings: list[str] = []  # what a finished run's tables cannot say exactly
+
+    @functools.cached_property
+    def _streamed(self) -> bool:
+        """A destination model that computes utilities for every zone: its choosers go through in chunks, never all at once."""
+        return bool(self.spec.alternatives_from) and self.spec.sample is None and self.entity is None
+
+    @functools.cached_property
+    def _replayed(self) -> bool:
+        """A model that chooses in rounds, each seeing what the rounds before chose: computed by
+        running its round loop on scratch state (core.steps.replay), not by one bind."""
+        return self.spec.sequence is not None
+
+    @functools.cached_property
+    def _key(self) -> str:
+        return self.project.declarations.entities[self.spec.choosers].key
+
+    # ---------------------------------------------------------------- binding
+    @functools.cached_property
+    def _logged(self) -> pl.DataFrame | None:
+        """The model's choices of this run when the run is over, else None. A finished
+        run holds the tables as the run ended; the log says which rows chose and which skims they read."""
+        p = self.project
+        if p._upto is not None or self.spec.name not in p.log.models:
+            return None
+        keys = p.log.choices(self.spec.name, run=p.run_id, columns=["key"])["key"]
+        if self.only is not None and not self._replayed:  # the rounds need every chooser
+            keys = keys.filter(keys.is_in(self.only.implode()))
+        return None if not keys.len() else keys.to_frame()
+
+    @contextlib.contextmanager
+    def _skims_as_read(self):
+        """The skims as the model read them in the run, for a finished run."""
+        p, rec = self.project, None
+        if self._logged is not None:
+            rec = p.log.skims_read(p.run_id, self.spec.name)
+        if rec is None:
+            yield
+            return
+        catalog, wanted = p.world.skim_catalog, rec.get("iteration")
+        as_read = catalog.as_read_at(wanted)
+        if wanted and not any(v.iteration == wanted for v in as_read.versions()):
+            self.note(
+                f"{self.spec.name} read skim version {wanted} in the run, which is not on disk "
+                f"({rec.get('version')}); it has its utilities computed on the skims it has"
+            )
+        p.world.skim_catalog = as_read
+        try:
+            yield
+        finally:
+            p.world.skim_catalog = catalog
+
+    def note(self, text: str) -> None:
+        """Warn the caller, and keep the text in `warnings`."""
+        self.warnings.append(text)
+        warnings.warn(text, stacklevel=4)
+
+    def _warn_later_columns(self) -> None:
+        """A finished run: columns that steps after the model wrote, which the model reads, hold
+        what they ended as, not what the model saw."""
+        from ..packages.depends import later_writes, node_id
+
+        p = self.project
+        g = p.graph
+        at = next(
+            (
+                i
+                for i, t in enumerate(g.touched)
+                if t.step == node_id(self.package.name, self.package.steps.index(self.step))
+            ),
+            None,
+        )
+        if at is None:
+            return
+        found = later_writes(p.declarations, g.touched, at)
+        found.pop(
+            f"{self.spec.choosers} rows", None
+        )  # more rows of the chooser table: only the logged ones have their utilities computed
+        if self._replayed:  # the windows the model read are put back from the log's choices (core.steps.replay)
+            found = {k: v for k, v in found.items() if not k.endswith(" time windows")}
+        if found:
+            said = {
+                node_id(pkg, i): f"{pkg}.{s.label}"
+                for pkg, d in p.declarations.packages.items()
+                for i, s in enumerate(d.steps)
+            }
+            shown = "; ".join(
+                f"{name} (written by {', '.join(dict.fromkeys(said.get(s, s) for s in steps))})"
+                for name, steps in sorted(found.items())
+            )
+            self.note(
+                f"{self.spec.name} has its utilities computed on the tables as the run ended, and steps after it wrote what it reads: {shown}"
+            )
+        elif self.spec.prepare is not None and self.spec.prepare.python:
+            self.note(f"{self.spec.name}: its prepare: python function may read columns that later steps wrote")
+
+    @functools.cached_property
+    def _prepared(self) -> tuple:
+        """(data context, the chooser rows it computes utilities for, the alternatives table of an entity choice):
+        the prepare: columns made, a finished run's rows limited to those that chose, the filter
+        applied once. The rows are bound in whole or in chunks."""
+        from .step_context import StepContext
+
+        p, model = self.project, self.spec
+        ctx = StepContext(p, self.package, self.step, "micro")
+        if self._logged is not None:
+            self._warn_later_columns()
+        logged = None if self._logged is None else self._logged.rename({"key": self._key})
+        with self._skims_as_read():
+            if self.entity is not None:
+                return entity_choice.inputs(ctx, self.entity, logged)
+            if self._replayed:  # rounds prepare their rows a round (and a chunk) at a time (core.steps.replay)
+                rows = ctx.table(model.choosers)
+                data = p.world.snapshot().context(
+                    model.choosers, choosers=rows, table=ctx.table, also=model.alternatives_entity
+                )
+            else:
+                rows, data = ctx.prepare(model, table=ctx.table).ready()
+            if logged is not None:  # a finished run: the rows that chose, not the ones made since
+                rows = rows.join(logged, on=self._key, how="semi", maintain_order="left")
+                data = data.with_table(model.choosers, rows)
+            if self._replayed:  # the rounds bind each group themselves, with the windows they have then
+                return data, rows, None
+            problems = data.check(rows, model.requires(), set(self.compiled.submodels))
+            if problems:
+                raise DataError(f"{model.name}: data does not meet the spec:\n  " + "\n  ".join(problems))
+            rows = rows.filter(pl.Series(self.compiled.keeps(data, rows)))
+            return data, rows, None
+
+    @functools.cached_property
+    def _extra(self) -> dict:
+        """What the step's kind binds besides the spec (its call_inputs hook): shadow prices."""
+        kind = self.step.options.get("kind")
+        hook = find_kind(kind).call_inputs if kind else None
+        if not kind and "shadow_pricing" in self.step.options and self.entity is None:
+            hook = expected.call_inputs  # the core's own shadow prices on a zone model
+        if hook is None:
+            if not (self.shadow is None or (isinstance(self.shadow, str) and self.shadow == "run")):
+                raise SpecError(f"{self.spec.name}: shadow= is for a step whose kind has shadow prices")
+            return {}
+        return hook(self, self.shadow)
+
+    @functools.cached_property
+    def _bind_kw(self) -> dict:
+        p, model = self.project, self.spec
+        draws = p.streams.step(f"{model.name}.sample") if model.sample else None
+        method = "poisson" if p.decl.method == "eet" else None  # the sample a run takes under method: eet
+        return {"apply_filter": False, "draws": draws, "sample_method": method, **self._extra}
+
+    def _bind(self, rows: pl.DataFrame) -> BoundModel:
+        """The model on these rows, its utilities worked out while the skims are the ones it read."""
+        with self._skims_as_read(), opened():  # cg.model streams its own chunks
+            bound = self.compiled.bind(self._prepared[0], rows, **self._bind_kw)
+            bound.utilities()
+        return bound
+
+    @functools.cached_property
+    def _bound(self) -> BoundModel:
+        """Every chooser at once: a model that is not streamed (named alternatives, a sample of
+        zones, a choice among entities)."""
+        _, rows, alts = self._prepared
+        bound = self._bind(rows)
+        if self.entity is not None and self.entity.shadow_pricing is not None:
+            how = Solve.of_step(self.step.options, self.spec.name)
+            found = entity_choice.prices(self.entity, bound, alts, how)  # what a run settles on, from these tables
+            bound._U0 = bound.utilities() + found.constants[None, :]
+        return bound
+
+    @functools.cached_property
+    def _probe(self) -> BoundModel:
+        """One chooser bound, for the alternatives a streamed model has."""
+        return self._bind(self._prepared[1].head(1))
+
+    def _pieces(self, rows: pl.DataFrame) -> list[pl.DataFrame]:
+        """The rows in chunks that fit the step's chunk_mb (a chooser's own cells and a few more)."""
+        mb = self.project._step_chunk_mb(self.step) or STREAM_CHUNK_MB
+        n = rows.height
+        if n > 1:
+            with self._skims_as_read(), opened():
+                n = chunk_rows(self.compiled, self._prepared[0], rows, mb, **self._bind_kw)
+        return cut(rows, n, None) or [rows]
+
+    def _parts(self, keys=None):
+        """The BoundModels that hold the choosers whose utilities are computed (those with these keys): one for a model
+        that is not streamed, one per chunk for a streamed one, bound as they are asked for."""
+        if not self._streamed:
+            yield self._bound
+            return
+        rows = self._prepared[1]
+        if keys is not None:
+            rows = rows.filter(pl.col(self._key).is_in(keys))
+        for part in self._pieces(rows):
+            yield self._bind(part)
+
+    def _each(self, make, keys=None) -> list:
+        """make(bound) for each bound part of the call, in order: the one bound model, the chunks of
+        a streamed one, or each round of a model that chooses in rounds."""
+        if self._replayed:
+            from .replay import replay
+
+            return replay(self, make)
+        return [make(b) for b in self._parts(keys)]
+
+    def _chooser_keys(self, keys) -> np.ndarray | None:
+        """The keys asked for, checked against the choosers the model computes utilities for."""
+        if keys is None:
+            return None
+        asked = np.unique(np.atleast_1d(np.asarray(keys)))
+        have = self._prepared[1][self._key].to_numpy() if self._streamed or self._replayed else self._bound.ids
+        missing = np.setdiff1d(asked, have)
+        if missing.size:
+            raise DataError(
+                f"{self.spec.name}: no chooser with key {missing[0]} among the rows it computes utilities for"
+            )
+        return asked
+
+    def _guard(self, keys) -> None:
+        """utilities() and probabilities() of a streamed model for every chooser may not fit in memory."""
+        if self._streamed and not self._replayed and keys is None:
+            cells = self._prepared[1].height * len(self._probe.alt_names)
+            if cells > MAX_CELLS:
+                raise DataError(
+                    f"{self.spec.name}: {self._prepared[1].height:,} choosers over {len(self._probe.alt_names):,} "
+                    f"zones are {cells:,} rows, more than the {MAX_CELLS:,} one table holds here; "
+                    f"ask for some choosers with keys=[...], or use logsums() or shares(), which stream"
+                )
+
+    @property
+    def choosers(self) -> pl.DataFrame:
+        """The chooser rows the model computes utilities for: the table with its prepare: columns, after its filter."""
+        return self._prepared[1] if self._streamed or self._replayed else self._bound.choosers
+
+    @property
+    def alternatives(self) -> list:
+        """The alternatives' names (a destination model's zone ids)."""
+        if self._replayed:
+            data, _, _ = self._prepared
+            table, name = self.spec.alternatives_table, self.spec.alternatives_from
+            assert name is not None
+            if table is not None:
+                return list(table[name])
+            return list(data.table(name)[data.id_column(name)])
+        return list((self._probe if self._streamed else self._bound).alt_names)
+
+    # ---------------------------------------------------------------- results
+    @staticmethod
+    def _long(b: BoundModel) -> tuple[pl.DataFrame, np.ndarray, np.ndarray]:
+        """(key and alternative of every cell, its row and column): one row per chooser and
+        place. A model that draws a sample has one place per draw, with the zone each holds."""
+        rows = np.repeat(np.arange(b.n), b.J)
+        cols = np.tile(np.arange(b.J), b.n)
+        alt = (
+            np.asarray(b.alt_names)[cols] if b.drawn is None and not b.spec.alternatives_from else b._ids_at(rows, cols)
+        )
+        return pl.DataFrame({"key": b.ids.astype(np.int64)[rows], "alternative": alt}), rows, cols
+
+    @staticmethod
+    def _only(frame: pl.DataFrame, keys) -> pl.DataFrame:
+        return frame if keys is None else frame.filter(pl.col("key").is_in(keys))
+
+    def _frames(self, make, keys) -> pl.DataFrame:
+        """make(bound) for each bound part, as one table, for the choosers asked for."""
+        keys = self._chooser_keys(keys)
+        out = [self._only(part, keys) for part in self._each(make, keys)]
+        return out[0] if len(out) == 1 else pl.concat(out)
+
+    def utilities(self, nests: bool = False, keys=None) -> pl.DataFrame:
+        """key, alternative, utility, available. An alternative a chooser cannot take has no
+        utility (null). nests=True adds a row per nest with its inclusive value.
+
+        keys limits it to those choosers (a list of keys of the chooser table). A destination
+        model that computes utilities for every zone has a row per chooser and zone, so asking for all of
+        many choosers is an error that says so."""
+        self._guard(keys := self._chooser_keys(keys))
+
+        def make(b: BoundModel) -> pl.DataFrame:
+            cells, _, _ = self._long(b)
+            U = b.utilities()
+            out = cells.with_columns(
+                utility=pl.Series(np.where(np.isfinite(U), U, np.nan).ravel(), nan_to_null=True),
+                available=pl.Series(np.isfinite(U).ravel()),
+            )
+            if nests and b.spec.nests:
+                iv = b.inclusive_values(U)
+                rows = [
+                    pl.DataFrame(
+                        {
+                            "key": b.ids.astype(np.int64),
+                            "alternative": [n.name] * b.n,
+                            "utility": pl.Series(
+                                np.where(np.isfinite(iv[n.name]), iv[n.name], np.nan), nan_to_null=True
+                            ),
+                            "available": np.isfinite(iv[n.name]),
+                        }
+                    )
+                    for n in b.spec.nests
+                ]
+                out = pl.concat([out.with_columns(pl.col("alternative").cast(pl.String)), *rows])
+            return out
+
+        return self._frames(make, keys)
+
+    def probabilities(self, keys=None) -> pl.DataFrame:
+        """key, alternative, prob: the alternatives each chooser has some chance of. keys limits
+        it to those choosers, as for utilities()."""
+        self._guard(keys := self._chooser_keys(keys))
+
+        def make(b: BoundModel) -> pl.DataFrame:
+            cells, _, _ = self._long(b)
+            out = cells.with_columns(prob=pl.Series(b.probabilities().ravel()))
+            return (
+                out.filter(pl.col("prob") > 0)
+                .group_by("key", "alternative", maintain_order=True)
+                .agg(pl.col("prob").sum())
+            )
+
+        return self._frames(make, keys)
+
+    def logsums(self, shadow: bool = True, keys=None) -> pl.DataFrame:
+        """key, logsum. shadow=False strips shadow prices, as appraisal needs. A destination
+        model's logsum runs through its choosers in chunks."""
+        return self._frames(lambda b: pl.DataFrame({"key": b.ids.astype(np.int64), "logsum": b.logsums(shadow)}), keys)
+
+    def _tally(self, by, weight, variance: bool = False) -> tuple[list[str], pl.DataFrame]:
+        """(the group columns, one row per group and alternative with the sum of weight x
+        probability, and with variance=True the variance of that sum when each chooser
+        picks one alternative: the sum of weight squared x p x (1 - p))."""
+        have = self.choosers.columns
+        groups = [by] if isinstance(by, str) else list(by or [])
+        missing = [c for c in groups if c not in have]
+        if missing:
+            raise DataError(f"{self.spec.name}: by {missing} are not columns of {self.spec.choosers}")
+        if weight is not None and weight not in have and weight != "weight":
+            raise DataError(f"{self.spec.name}: weight {weight!r} is not a column of {self.spec.choosers}")
+        column = weight if weight is not None and weight in have else None
+        sums = [pl.col("weight").sum()] + ([pl.col("var").sum()] if variance else [])
+
+        def make(b: BoundModel) -> pl.DataFrame:
+            w = b._weights(column) if column else np.ones(b.n)
+            cells, rows, _ = self._long(b)
+            P = b.probabilities().ravel()
+            cols = {
+                **{c: b.choosers[c].to_numpy()[rows] for c in groups},
+                "alternative": cells["alternative"],
+                "weight": w[rows] * P,
+            }
+            if variance:
+                cols["var"] = w[rows] ** 2 * P * (1 - P)
+            return pl.DataFrame(cols).filter(pl.col("weight") > 0).group_by([*groups, "alternative"]).agg(sums)
+
+        parts = self._each(make)
+        out = parts[0] if len(parts) == 1 else pl.concat(parts).group_by([*groups, "alternative"]).agg(sums)
+        return groups, out
+
+    def shares(self, by: str | list[str] | None = None, weight: str | None = "weight") -> pl.DataFrame:
+        """by..., alternative, weight, share: the sum of weight x probability of each
+        alternative within each group of choosers, and its share of the group's total.
+
+        by names chooser columns (the table's own or its prepare: columns); left out, one
+        group of all choosers. weight is a chooser column; a table without a `weight`
+        column counts every chooser once, as a run does. A destination model adds up chunk
+        by chunk, so it holds one chunk's cells at a time."""
+        groups, out = self._tally(by, weight)
+        total = pl.col("weight").sum().over(groups) if groups else pl.col("weight").sum()
+        return out.with_columns(share=pl.col("weight") / total).sort([*groups, "alternative"])
+
+    def check(self, by: str | list[str] | None = None, weight: str | None = "weight") -> pl.DataFrame:
+        """by..., alternative, analytic, simulated, z: the shares the model's probabilities
+        give (analytic) against the shares of the choices the run drew and logged (simulated),
+        and how many standard deviations apart they are.
+
+        A micro run draws one alternative per chooser, so the simulated count of an alternative
+        in a group is a sum of independent draws whose variance is the sum of
+        weight^2 x p x (1 - p); z is the difference in shares over that spread. Beyond about 3
+        in size, with many rows of the table, is something wrong: probabilities and draws
+        disagree, or the tables are not what the model saw. A fractional run logs the expected
+        values, so its z is 0. z is empty for a share with no spread (a certain choice).
+
+        Needs the run's choices in the log, so it works on a finished run (`choicegraph.load`,
+        or a project that has run past the step). On a call made with other coefficients it
+        says how far the logged choices are from what those coefficients give. A model with a
+        sample of zones is compared in the sample the run drew; a model that computes utilities for every zone
+        streams, as shares() does."""
+        if self._logged is None:
+            raise DataError(
+                f"{self.spec.name}: check() compares with the choices the run logged, and "
+                f"this project has none; run it past the step, or open a finished run with choicegraph.load(folder)"
+            )
+        p = self.project
+        groups, tally = self._tally(by, weight, variance=True)
+        logged = p.log.choices(self.spec.name, run=p.run_id, columns=["model", "key", "option", "weight"])
+        picked = p.log.labelled(logged).select(
+            pl.col("key").alias(self._key), pl.col("label").alias("_alt"), pl.col("weight").alias("_w")
+        )
+        rows = self.choosers.select(self._key, *groups)
+        picked = picked.join(rows, on=self._key, how="inner")
+        picked = picked.group_by([*groups, "_alt"]).agg(pl.col("_w").sum().alias("_n"))
+        tally = tally.with_columns(_alt=pl.col("alternative").cast(pl.String))
+        both = tally.join(picked, on=[*groups, "_alt"], how="full", coalesce=True)
+        kind = tally["alternative"].dtype
+        both = both.with_columns(
+            pl.col("alternative").fill_null(pl.col("_alt").cast(kind)),  # chosen, but with no chance of it
+            pl.col("weight").fill_null(0.0),
+            pl.col("var").fill_null(0.0),
+            pl.col("_n").fill_null(0.0),
+        )
+        total = lambda c: pl.col(c).sum().over(groups) if groups else pl.col(c).sum()
+        both = both.with_columns(
+            analytic=pl.col("weight") / total("weight"),
+            simulated=pl.col("_n") / total("_n"),
+            _sd=pl.col("var").sqrt() / total("weight"),
+        )
+        z = (
+            pl.when(pl.col("_sd") > 1e-12)
+            .then((pl.col("simulated") - pl.col("analytic")) / pl.col("_sd"))
+            .otherwise(None)
+        )
+        return (
+            both.with_columns(z=z)
+            .select(*groups, "alternative", "analytic", "simulated", "z")
+            .sort(*groups, "alternative")
+        )
+
+    def terms(self, keys) -> pl.DataFrame:
+        """key, alternative, term, coefficient, beta, x, value, available, probability: each
+        term of the utility of these choosers, with its coefficient, its data x and
+        its contribution (value = beta x x); the "= utility" row of an alternative sums them."""
+        out = []
+        for k in np.atleast_1d(keys):
+            self._chooser_keys(k)
+
+            def explain(b: BoundModel, k=k):
+                if not (b.ids == k).any():
+                    return None
+                one = b.explain(int(k))
+                if b.spec.alternatives_from:  # explain names a zone as text; the results name it as its id is stored
+                    one = one.with_columns(
+                        pl.col("alternative").cast(pl.Series(np.asarray(b.alt_ids).ravel()[:1]).dtype)
+                    )
+                return one
+
+            one = next(o for o in self._each(explain, [k]) if o is not None)
+            out.append(one.with_columns(key=pl.lit(int(k), dtype=pl.Int64)).rename({"contribution": "value"}))
+        return pl.concat(out).select("key", pl.all().exclude("key"))
+
+    def reasons(self, choices: pl.DataFrame) -> pl.DataFrame:
+        """key, option, term, value: why these choosers (key) chose these options of the log, term by term: the
+        term at the option less its expected value over all options, as a run with `save: reasons:` keeps it."""
+        if self.entity is not None:
+            raise SpecError(f"{self.spec.name}: a choice among entities keeps its reasons only as it runs")
+        asked = choices.select("key", "option").unique(maintain_order=True)
+        return pl.concat(self._each(lambda b: reasons_of(b, asked), asked["key"].implode()))
+
+    def with_coefficients(self, changes) -> ModelCall:
+        """The same call with other coefficients, with utilities computed again without reading the tables or
+        skims again: `m.with_coefficients({"asc[work/walk]": 0.3, "b_cost": -0.2})`.
+
+        changes is a dict keyed the way the spec reads a coefficient, in the slash form of the
+        CSV's index (the last key of p.x[..., alt] is the alternative), or a Polars table with
+        columns name, index and value; see choicegraph.coef_edit. A coefficient of a model this
+        one reads the logsum of, or draws its sample with, is `logsum.<name>.<coefficient>` or
+        `sample.<coefficient>`. A name or alternative the spec does not have is an error that
+        names the closest one. The result is the same, to the last bit, as a call on a copy of
+        the CSV with those values.
+
+        What is worked out from data alone is kept (kept_mb says how much); a term that has a
+        parameter inside it is worked out again, as is everything that depends on a changed
+        value and anything not known to be free of one. When that would keep more than the
+        step's chunk_mb, or the model computes utilities for every zone in chunks, or reads other models,
+        nothing is kept and the new call binds afresh."""
+        new, table = coef_edit.edit(self.compiled, changes)
+        return self._again(new, coef_edit.changed_names(self.compiled.coefficients, table))
+
+    def with_constants(self, changes: dict) -> ModelCall:
+        """The same call with other values for some of the project's constants, `m.with_constants({"costPerMile":
+        25})`: a number, or a table (`{1: 5.5, 2: 9.5}`) for a constant that is one. A name the project does not
+        have is an error that names the closest one, and so is a number for a table. No kernel is compiled
+        again, and utilities are computed again as `with_coefficients` does: only what reads a changed constant."""
+        new = self.compiled.with_constants(changes)
+        return self._again(new, coef_edit.changed_names(self.compiled.constants, new.constants))
+
+    def _again(self, new: CompiledModel, changed: set[str]) -> ModelCall:
+        """This call with `new` in place of its compiled model, and what it computed kept where it does not
+        read a parameter in `changed`."""
+        out = ModelCall(self.project, self.package, self.step, self.spec, new, self.entity, self.shadow)
+        if self._streamed or self._replayed:  # bound in chunks or rounds: computed afresh, with nothing kept
+            return out
+        old, now = self._bound, None
+        shape = lambda c: ([(t.coef, t.source) for a in c.spec.alternatives for t in a.terms], sorted(c.spec.effective))
+        budget = self.project._step_chunk_mb(self.step)
+        if shape(new) == shape(self.compiled) and not (budget and old.kept_mb > budget):
+            try:
+                now = old.recomputed(new, changed)
+            except SpecError:
+                now = None  # a destination model, a choice among entities or one with sub-models: bind again
+        if now is not None:
+            out.__dict__["_bound"] = now
+        return out
+
+    @property
+    def kept_mb(self) -> float:
+        """Megabytes of values kept for recomputing after a coefficient change (none for a
+        destination model computed in chunks)."""
+        return 0.0 if self._streamed or self._replayed else self._bound.kept_mb
+
+    def save_coefficients(self, path: str | Path) -> Path:
+        """Write the coefficients as a CSV in the layout specs read (name, index, value, one
+        column per alternative), so a calibration result stays a CSV. Notes are not kept."""
+        return coef_edit.write_csv(self.compiled.coefficients, self.spec.alternative_names, path)
+
+    def coefficients(self, of: str | None = None) -> pl.DataFrame:
+        """name, index, value, alt: the coefficients as the model reads them (alt is blank
+        for a value that applies to every alternative), with the extension's overlay.
+        of="logsum.<name>" or "sample" gives those of a model this one reads."""
+        if of is None:
+            return self.compiled.coefficients
+        name = SAMPLE_KEY if of == "sample" else of.removeprefix("logsum.")
+        if name not in self.compiled.submodels:
+            have = ["sample" if n == SAMPLE_KEY else f"logsum.{n}" for n in self.compiled.submodels]
+            raise SpecError(f"{self.spec.name}: no sub-model {of!r}; have {have}")
+        return self.compiled.submodels[name].coefficients
+
+
+# ---------------------------------------------------------------------------- opening
+def open_call(project: Project, name: str, sample: int | str | None, shadow: Any = "run") -> ModelCall:
+    """`Project.model`: find the step, check the model can have its utilities computed alone, and bind nothing yet."""
+    pkg, step = project._step(name)
+    assert isinstance(step, ModelStep)  # the steps it looks among
+    model, compiled = project._compiled(step)
+    kind = step.options.get("kind")
+    plain_kind = kind is None or find_kind(kind).plain
+    entity = None
+    if isinstance(model, EntityChoice):
+        entity, model = model, model.spec
+    if not isinstance(model, ChoiceModel) or not plain_kind:
+        what = kind or type(model).__name__
+        raise SpecError(f"{pkg.name}.{step.label}: a step of {what} cannot be called on its own yet")
+    destination = bool(model.alternatives_from) and entity is None
+    if sample is None:
+        sample = "all" if destination else "run"
+    if sample != "run":
+        if not destination:
+            raise SpecError(f"{model.name}: sample= is for a destination model (alternatives_from)")
+        if sample == "all":
+            drawn = None
+        elif isinstance(sample, int) and not isinstance(sample, bool) and sample > 0:
+            if model.sample is None:
+                raise SpecError(f"{model.name}: a sample of {sample} needs the spec's sample: model to draw from")
+            drawn = replace(model.sample, size=int(sample))
+        else:
+            raise SpecError(f"{model.name}: sample= is 'all', 'run' or a number of draws, not {sample!r}")
+        if drawn != model.sample:
+            model = replace(model, sample=drawn)
+            compiled = project._models.compile(model, step)
+    return ModelCall(project, pkg, step, model, compiled, entity, shadow)

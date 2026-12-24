@@ -6,8 +6,8 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.core import expected
-from choicegraph.core.graph import describe
+from choicegraph.core.choices import expected
+from choicegraph.core.lint.graph import describe
 from choicegraph.errors import SpecError
 
 from test_ext_activitysim_shadow import TARGETS, counts, make

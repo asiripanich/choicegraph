@@ -74,8 +74,8 @@ from .spec_tree import (
 if TYPE_CHECKING:
     import polars as pl
 
-    from .core.constants import Constants
-    from .core.reasons import Reasons
+    from .core.tables.constants import Constants
+    from .core.choices.reasons import Reasons
 
 _MODEL_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
 LEG_KEYS = ("orig", "dest", "period", "back_period", "primary", "via")  # of od:; primary: dp.; via: ov. vd. dv. vo.
@@ -289,7 +289,8 @@ class ChoiceModel:
     files: dict = field(default_factory=dict)
     # the tree of each attribute, {name: {alternative: tree}}; None where it is 0
     attribute_trees: dict = field(default_factory=dict, compare=False, repr=False)
-    # the project's constants (core.constants.Constants) c.name reads; set by the project, None for a spec on its own
+    # the project's constants (core.tables.constants.Constants) c.name reads; set by the project, None for a spec on its
+    # own
     constants: Constants | None = field(default=None, compare=False, repr=False)
 
     # ---- introspection used by the engine and by tooling -----------------
@@ -574,7 +575,7 @@ def _parse_shadow_price(raw, where: str, names: _View, keys: dict[str, Key]) -> 
     unknown = set(raw) - set(SHADOW_KEYS)
     if unknown:
         raise SpecError(f"{where}.shadow_pricing: unknown keys {sorted(unknown)}")
-    from .core.capacity import check_balance
+    from .core.choices.capacity import check_balance
 
     balance = check_balance(raw.get("balance", "match"), f"{where}.shadow_pricing")
     supply = Expr.of(parse_expr(raw["supply"], f"{where}.shadow_pricing.supply", names, keys=keys))
@@ -1024,7 +1025,7 @@ def _parse_model_reasons(value, where: str):
     """A model's own reasons: (all, none, 1%, {households: [...]}), or None for the project's."""
     if value is None:
         return None
-    from .core.reasons import parse_reasons  # here to avoid an import cycle
+    from .core.choices.reasons import parse_reasons  # here to avoid an import cycle
 
     return parse_reasons(value, where)
 
@@ -1097,7 +1098,7 @@ def _parse_prepare(raw, where: str) -> Prepare | None:
     unknown = set(raw) - set(PREPARE_KEYS)
     if unknown:
         raise SpecError(f"{where}: unknown keys {sorted(unknown)}; use derived:, python: and adds:")
-    from .core import expr as cexpr  # here to avoid an import cycle
+    from .core.tables import expr as cexpr  # here to avoid an import cycle
 
     derived = {}
     for name, src in (raw.get("derived") or {}).items():
@@ -1173,7 +1174,7 @@ def build_grid(raw: dict, id_name: str, where: str):
     column, which is named after the template alternative (for example tdd).
     """
     import polars as pl
-    from .core import expr as cexpr
+    from .core.tables import expr as cexpr
 
     unknown = set(raw) - set(GRID_KEYS)
     if unknown:

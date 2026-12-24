@@ -3,10 +3,10 @@
 import pytest
 
 from citydata import copy_city
-from choicegraph.core import runs
-from choicegraph.core.graph import describe
-from choicegraph.core.project_decl import ProjectDecl
-from choicegraph.core.runplan import DEFAULT_FLOW, Ref, parse_flows
+from choicegraph.core.saved import runs
+from choicegraph.core.lint.graph import describe
+from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.packages.runplan import DEFAULT_FLOW, Ref, parse_flows
 from choicegraph.errors import SpecError
 
 

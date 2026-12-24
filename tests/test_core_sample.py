@@ -120,8 +120,8 @@ def test_expand_is_true_or_false(tmp_path):
 
 
 def test_keys_need_not_be_sorted_or_start_at_one():
-    from choicegraph.core.decl import Declarations, EntityDecl
-    from choicegraph.core.store import World
+    from choicegraph.core.packages.decl import Declarations, EntityDecl
+    from choicegraph.core.world.store import World
 
     world = World(Declarations(entities={"households": EntityDecl("households", "hh")}))
     df = pl.DataFrame({"hh": [900, 5, 70, 41]})

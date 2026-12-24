@@ -1,4 +1,4 @@
-"""Which engine computed what (kernel_report): the counts and reasons a run keeps for each
+"""Which engine computed what (kernels.report): the counts and reasons a run keeps for each
 step, `kernels=require`, and `lint` naming the sub-models that have no kernel plan. The
 kernels run as plain Python here (the `plain` fixture), which gives the same numbers."""
 
@@ -13,9 +13,10 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 
 import choicegraph  # noqa: E402
-from choicegraph import engine, kernel_plan, kernel_report, logsum_plan  # noqa: E402
-from choicegraph.core.graph import describe  # noqa: E402
-from choicegraph.core.project_decl import parse_kernels  # noqa: E402
+from choicegraph import engine
+from choicegraph.kernels import plan, report as kernel_report, logsum_plan  # noqa: E402
+from choicegraph.core.lint.graph import describe  # noqa: E402
+from choicegraph.core.settings.project_decl import parse_kernels  # noqa: E402
 from choicegraph.errors import SpecError  # noqa: E402
 from test_core_logsums import project  # noqa: E402
 from test_logsum_kernel import A_Z, OD, _every_pair, _model, ctx, plain  # noqa: E402,F401  (fixtures)
@@ -117,7 +118,7 @@ def test_a_run_shows_the_engine_of_each_step(tmp_path, plain, caplog, monkeypatc
 
 def _refuse(monkeypatch, why="a term nobody can read"):
     def refuse(spec, varies="dest"):
-        raise kernel_plan.NotPlanned(why)
+        raise plan.NotPlanned(why)
 
     monkeypatch.setattr(logsum_plan, "plan_logsums", refuse)
 

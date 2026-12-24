@@ -1,0 +1,525 @@
+"""The model system as a graph, read from a project folder without its data.
+
+    g = describe("examples/mtc_small")
+    g.problems                 # what `choicegraph lint` reports
+    core.lint.render: to_mermaid(g), to_dot(g), to_json(g), to_svg(g), to_html(g)
+
+Nodes are entities, models, python steps, published measures and the skims.
+Edges are the links between entities, who chooses (chooser) from what
+(alternatives), what a step writes (a view column, a moved link, an update),
+what a package publishes and who reads it, and the run order inside each
+package. A python step's edges are what it names under reads: and writes: in
+package.yaml; its code is read with `ast`, not run, and calls such as
+step.table("firms") or world.update("buildings", ...) that touch something it does
+not name are problems.
+
+The SVG is laid out here (lanes per package in run order, entities on the
+right, inputs on the left), so drawing needs no Graphviz and no network. The HTML page
+(graph_page/) draws `g.depends` instead: which steps feed which, stage by stage.
+"""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Collection, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass, field, replace
+from pathlib import Path
+from typing import TYPE_CHECKING, Any
+
+from ...errors import SpecError
+from ...spec_files import reuse_loaded_specs, with_named_specs
+from ...spec_tree import SKIM_NS
+from ..._near import near
+from ..._yaml import NOT_YAML
+from ...schema import NO_FORM, check
+from ...yaml_lines import shown
+from ..tables import expr as cexpr
+from ..tables.constants import Constants
+from ..world.catalog import store_folders
+from ..packages.decl import Declarations, PackageDecl
+from ..steps.step_checks import StepChecks, known, measure_id, read_at, read_code, table_id, these
+from ..packages.runplan import DEFAULT_FLOW, RunPlan, make_run_plan
+from ..packages.depends import ALL, Dependency, Need, Touched, dependencies, label, needed_from_inputs, node_id
+from ..packages.extensions import package_roots
+from ..world.inputs import InputDecl, input_problems, need_notes, need_problems
+from ..tables.matrices import OD_MATRICES
+from ..world.model_files import model_files
+from .problems import Problem
+from .unread import missing_files, packages_never_run, unread_rows
+
+if TYPE_CHECKING:
+    from ..settings.project_decl import ProjectDecl
+
+
+@dataclass
+class Node:
+    id: str
+    kind: str  # entity | model | python | measure | skims
+    label: str
+    package: str | None = None
+    order: int | None = None  # step number inside its package
+    detail: list[str] = field(default_factory=list)
+    stage: str | None = None  # the stage a step belongs to (stage: in package.yaml)
+    writes: list[str] = field(default_factory=list)  # what a step writes, column by column
+    position: int | None = None  # where the step runs in the whole run (the plan's order, then the rest)
+
+
+@dataclass
+class Edge:
+    src: str
+    dst: str
+    kind: str  # link | chooser | alternatives | writes | publishes | reads | uses | skims | next
+    label: str = ""
+    dashed: bool = False
+
+
+@dataclass
+class SystemGraph:
+    name: str
+    run: list[str]
+    packages: list[str]
+    plan: RunPlan = field(default_factory=RunPlan)  # the steps a run runs, in order (core.packages.runplan)
+    order_text: str = ""  # the plan on one line
+    flow: str = DEFAULT_FLOW  # the flow of run: drawn (project.yaml's run:)
+    descriptions: dict[str, str] = field(default_factory=dict)
+    nodes: dict[str, Node] = field(default_factory=dict)
+    edges: list[Edge] = field(default_factory=list)
+    depends: list[Dependency] = field(default_factory=list)  # step to step, worked out in depends.py
+    touched: list[Touched] = field(default_factory=list)  # what each step reads and writes, in run order
+    needs: list[Need] = field(default_factory=list)  # what the inputs must fill, in the order steps first read it
+    problems: list[Problem] = field(default_factory=list)  # each is its text, and says its step, file and line
+    notes: list[str] = field(default_factory=list)  # lint prints these; they don't fail it
+    details: list[str] = field(default_factory=list)  # how the engine will compute it: `lint --verbose` prints these
+    constants: Constants = field(default_factory=Constants)  # constants.yaml of the project and its parents
+    constants_read: set[str] = field(default_factory=set)  # names of the constants (c.name) something reads
+    spec_files: dict[str, list[Path]] = field(default_factory=dict)  # model step's id -> the spec files it reads
+    not_loaded: list[str] = field(default_factory=list)  # model steps whose spec does not load
+    # id of a logsum sub-model -> (the model, why it has no kernel plan or None): many steps read one logsum
+    logsum_plans: dict[int, tuple] = field(default_factory=dict, repr=False)
+    _about: str | None = field(default=None, repr=False)  # the step being read (about)
+
+    def add(self, *args, **kw) -> None:
+        node = Node(*args, **kw)
+        self.nodes.setdefault(node.id, node)
+
+    def add_skims(self) -> None:
+        self.add("skims", "skims", "skims", detail=["level of service by origin, destination and period"])
+
+    def edge(self, *args, **kw) -> None:
+        e = Edge(*args, **kw)
+        if e.src in self.nodes and e.dst in self.nodes and e not in self.edges:
+            self.edges.append(e)
+
+    @contextmanager
+    def about(self, step: str) -> Iterator[None]:
+        """What is reported inside is about this step (its node's id)."""
+        before, self._about = self._about, step
+        try:
+            yield
+        finally:
+            self._about = before
+
+    def report(self, *problems: str) -> None:
+        """Add problems, each about the step being read unless it says another."""
+        for p in problems:
+            said = p if isinstance(p, Problem) else Problem(p)
+            self.problems.append(said if said.step or not self._about else said.of(step=self._about))
+
+    def problems_of(self, step: str) -> list[Problem]:
+        """The problems of one step (its node's id): those about it, and those in the spec files it reads."""
+        specs = {shown(f) for f in self.spec_files.get(step, ())}
+        return [p for p in self.problems if p.step == step or p.file in specs]
+
+    @property
+    def packages_in_order(self) -> list[str]:
+        """The packages as a run runs them: those of the plan first, then the others."""
+        return list(dict.fromkeys([*self.run, *self.packages]))
+
+    @property
+    def run_order(self) -> str:
+        return self.order_text or " → ".join(self.run)
+
+
+# ===================================================================== describe
+def _schema_problems(folders: list[Path], decl: Declarations, names: list[str]) -> list[str]:
+    """Unknown keys and wrong shapes in project.yaml and constants.yaml (and those of each project it extends), each
+    package's package.yaml and entities.yaml, and the spec of every model step with the specs it names, by file and
+    line."""
+    files: list[tuple[Path, str]] = [(Path(f) / "project.yaml", "project") for f in folders]
+    files += [(Path(f) / "constants.yaml", "constants") for f in folders]
+    for name in names:
+        try:
+            roots = package_roots(folders, name)
+        except SpecError:
+            continue  # reported when the package is loaded
+        for fname, kind in (
+            ("package.yaml", "package"),
+            ("entities.yaml", "entities"),
+            ("models/summaries.yaml", "summaries"),
+        ):
+            # entities.yaml of every folder (each adds to the one below); any other file, the first
+            found = [r / fname for r in roots if (r / fname).exists()]
+            files += [(f, kind) for f in (found if kind == "entities" else found[:1])]
+    for pkg in decl.packages.values():
+        files += [(f, "model") for st in pkg.models for f in with_named_specs(st.target, st.folders)]
+        # a step listed by name keeps its settings in its own file, which may hold something else than a spec
+        files += [(Path(st.file), "step") for st in pkg.steps if st.folder and st.file]
+    seen: set[Path] = set()
+    out: list[str] = []
+    for f, kind in files:
+        if f.resolve() not in seen and f.exists():
+            seen.add(f.resolve())
+            out += check(f, kind)
+    return out
+
+
+def describe(
+    root: str | Path,
+    packages: list[str] | None = None,
+    options: dict | None = None,
+    config: str | Path | None = None,
+    flow: str | None = None,
+    scenario: str | None = None,
+) -> SystemGraph:
+    """Read project.yaml, the packages and their models into a graph. Problems
+    that need no data are collected in .problems rather than raised, so a broken
+    project still draws. flow: which of project.yaml's flows of run: to draw (None: the first).
+    scenario: a file of scenarios/ to apply (core.settings.scenarios); its coefficient changes are checked too."""
+    with reuse_loaded_specs():
+        return _describe(root, packages, options, config, flow, scenario)
+
+
+def _models(decl: Declarations) -> list[tuple[Path, Any]]:
+    """(spec file, model) of every model step whose spec loads; the step's own node reports one that does not."""
+    out = []
+    for pkg in decl.packages.values():
+        for step in pkg.models:
+            try:
+                out.append((Path(step.target), step.load()))
+            except (SpecError, OSError, KeyError, TypeError, ValueError):
+                continue
+    return out
+
+
+def _spec_files(g: SystemGraph, decl: Declarations) -> dict[str, InputDecl]:
+    """An inputs: entry for each table that a model spec names under files: (core.world.model_files)."""
+    try:
+        found = model_files([(path.name, model) for path, model in _models(decl)])
+    except SpecError as exc:
+        g.report(str(exc))
+        return {}
+    return {t: InputDecl(t, file=path, comment="#", number_rows=True) for t, (path, _) in found.items()}
+
+
+def _describe(
+    root: str | Path,
+    packages: list[str] | None,
+    options: dict | None,
+    config: str | Path | None = None,
+    flow: str | None = None,
+    scenario: str | None = None,
+) -> SystemGraph:
+    from ..settings.options import problems as option_problems
+    from ..settings.project_decl import ProjectDecl
+
+    pdecl = ProjectDecl.load(root, config, flow, scenario)
+    names = packages or pdecl.packages
+    whole = set(names) == set(pdecl.packages)  # some of them alone may lack a table, or leave a constant unread
+    all_options = {**pdecl.options, **(options or {})}
+    g = SystemGraph(pdecl.name if whole else f"{pdecl.name}: {', '.join(names)}", [], list(names))
+    g.report(*option_problems(options or {}, pdecl))
+    g.constants = pdecl.constants
+    decl, failed = _load(g, pdecl, names)
+    in_files = [p.located() for p in g.problems]  # all there is to say when a package does not load
+    g.report(*decl.check(pdecl.constants))
+    g.constants_read |= decl.constants_read
+    try:
+        plan = make_run_plan(decl, pdecl.run, names, packages=pdecl.packages)
+    except SpecError as exc:
+        g.report(str(exc))
+        plan = make_run_plan(decl, None, names, packages=pdecl.packages)  # so that the rest is still checked
+    g.plan, g.run, g.order_text = plan, plan.packages, plan.order(decl)
+    g.flow = pdecl.flow
+    g.descriptions = {n: p.description for n, p in decl.packages.items()}
+
+    _draw_tables(g, decl)
+    checks, made = _describe_steps(g, decl)
+    for pkg in decl.packages.values():
+        _check_summaries(g, decl, pkg, made)
+    if whole:
+        _check_settings(checks)
+    for m in decl.measures.values():
+        if not any(e.kind == "publishes" and e.dst == measure_id(m.qualified) for e in g.edges):
+            g.report(f"measure {m.qualified}: no step of {m.package} publishes it")
+    g.report(*_skim_problems(g, all_options, pdecl, checks.values()))
+    if whole:
+        g.report(*input_problems(pdecl.inputs, decl, pdecl.folders, all_options))
+        g.report(*packages_never_run(pdecl.config, names))
+        g.notes += missing_files(pdecl.inputs, pdecl.skims, pdecl.root, all_options)
+        g.notes += unread_rows((model for _, model in _models(decl)), pdecl.root)
+        g.notes += [
+            f"constants.yaml ({pdecl.constants.origins[n]}): c.{n} is read by nothing"
+            for n in pdecl.constants
+            if n not in g.constants_read
+        ]
+    g.problems = [_at_step(p, checks) for p in g.problems]
+    g.touched = _put_in_order(g, checks)
+    g.depends = dependencies(decl, g.touched)
+    if failed:  # what is left would complain of tables, columns and constants that the package has
+        g.problems = _once(in_files)
+        g.notes = [f"nothing else was checked, since {these('package', failed)} did not load"]
+        return g
+    _check_loops(g)
+    g.needs = [replace(n, first=g.nodes[n.first].label) for n in needed_from_inputs(decl, g.touched)]
+    if whole:
+        _check_needs(g, decl, pdecl, all_options)
+    g.problems = _once(g.problems)
+    return g
+
+
+def _load(g: SystemGraph, pdecl: ProjectDecl, names: list[str]) -> tuple[Declarations, list[str]]:
+    """What the packages declare, and the packages that do not load. Reports what is wrong with their files."""
+    from ..settings import coefficient_rows
+
+    decl = Declarations(constants=pdecl.constants)
+    failed: dict[str, str] = {}  # the packages that do not load, and why
+    for name in names:
+        try:
+            decl.add(pdecl.load_package(name))
+        except (SpecError, OSError) as exc:
+            failed[name] = str(exc)
+    if set(decl.packages) == set(pdecl.packages):
+        g.report(*coefficient_rows.unknown(pdecl.coefficient_rows, decl.packages))
+    wrong = _schema_problems(pdecl.folders, decl, names)
+    for name, why in failed.items():  # the schema and the loader find the same slip: keep the one that says more
+        file = Problem(why).located().file
+        same = [p for p in wrong if file and p.startswith(f"{file}:")]
+        if all(NO_FORM in p for p in same):
+            wrong = [p for p in wrong if p not in same]
+            wrong.append(f"package {name}: {why}")
+    g.report(*wrong)
+    return decl, list(failed)
+
+
+def _draw_tables(g: SystemGraph, decl: Declarations) -> None:
+    """The tables, the links between them, and the measures that packages publish."""
+    for e in decl.entities.values():
+        detail = [f"key {e.key}"]
+        if e.attrs:
+            detail.append("attrs: " + ", ".join(e.attrs))
+        if e.derived:
+            detail.append("derived: " + ", ".join(e.derived))
+        if e.weight:
+            detail.append("weighted rows")
+        if e.alias:
+            detail.append(f"in specs: {e.alias}")
+        used = sorted({f"{n}@{p}" for src in e.derived.values() for n, p in cexpr.skims_used(cexpr.parse(src))})
+        if used:
+            detail.append("derived from skims: " + ", ".join(used))
+        g.add(table_id(e.name), "entity", e.name, detail=detail)
+        if used:  # derived columns that read skims (skim(...))
+            g.add_skims()
+            g.edge("skims", table_id(e.name), "skims", ", ".join(used))
+    for link in decl.links.values():
+        g.edge(
+            table_id(link.source),
+            table_id(link.target),
+            "link",
+            link.name + (" (many)" if link.many else ""),
+        )
+    for m in decl.measures.values():
+        g.add(
+            measure_id(m.qualified),
+            "measure",
+            m.qualified,
+            m.package,
+            detail=[f"by {m.key}" + (f" and {', '.join(m.by)}" if m.by else ""), f"published by {m.package}"],
+        )
+
+
+def _describe_steps(g: SystemGraph, decl: Declarations) -> tuple[dict[str, StepChecks], dict[str, set[str]]]:
+    """Draw every step, and report what does not fit in it and in its package's reads:. What each step was checked
+    with, by its node's id, and the columns that steps make, by table."""
+    aliases = {e.alias: e.name for e in decl.entities.values() if e.alias}
+    made: dict[str, set[str]] = {}  # columns that steps make: table -> names (as:, attach)
+    checks: dict[str, StepChecks] = {}  # in the packages' order
+    for pkg in decl.packages.values():
+        for i, step in enumerate(pkg.steps):
+            sid, lp = node_id(pkg.name, i), g.plan.loop_of_step(pkg.name, i)
+            t = Touched(sid, pkg.name, lp.name if lp else None, g.plan.position(pkg.name, i) is not None)
+            checks[sid] = StepChecks(g, decl, pkg, i, t, aliases, made)
+            with g.about(sid):
+                step.before(checks[sid])
+    for pkg in decl.packages.values():
+        for i, step in enumerate(pkg.steps):
+            sid = node_id(pkg.name, i)
+            with g.about(sid):
+                step.describe(checks[sid])
+            loop = g.plan.loop_of_step(pkg.name, i)
+            if loop is not None:
+                until = f" until demand changes under {loop.demand_change:g}" if loop.demand_change else ""
+                g.nodes[sid].detail.append(f"in loop {loop.name}: repeats up to {loop.max_iterations} times{until}")
+        for r in pkg.reads:
+            read_by = {g.nodes[e.dst].package for e in g.edges if e.kind == "reads" and e.src == measure_id(r)}
+            if measure_id(r) in g.nodes and pkg.name not in read_by:
+                g.report(f"package {pkg.name} lists {r} under reads but no model in it reads it")
+    return checks, made
+
+
+def _put_in_order(g: SystemGraph, checks: dict[str, StepChecks]) -> list[Touched]:
+    """Give each step its place in the run, its stage and what it writes, and join it to the next one of its package.
+    What the steps read and write, in that order: the run's steps, then those of packages it leaves out."""
+    in_order = [node_id(p, i) for p, i in g.plan.steps]
+    rest = [sid for p in g.packages_in_order for sid, c in checks.items() if c.pkg.name == p and sid not in in_order]
+    ordered = [checks[sid] for sid in [*in_order, *rest]]
+    for k, c in enumerate(ordered):  # the page draws the boxes in this order
+        node = g.nodes[c.sid]
+        node.position, node.stage = k, c.step.stage
+        node.writes = sorted(label(*w) for w in c.touched.writes if w[0] != "log")
+    for one in (in_order, rest):
+        for a, b in zip(one, one[1:]):
+            if checks[a].pkg is checks[b].pkg:
+                g.edge(a, b, "next")
+    return [c.touched for c in ordered]
+
+
+def _check_loops(g: SystemGraph) -> None:
+    """What a loop needs to be worth repeating."""
+    touched = {t.step: t for t in g.touched}
+    for lp in g.plan.loops:
+        inside = {node_id(*g.plan.steps[k]) for k in range(lp.first, lp.last + 1)}
+        if lp.demand_change is not None and not any(
+            table == OD_MATRICES for sid in inside for table, _ in touched[sid].writes
+        ):
+            g.report(
+                f"run: loop {lp.name}: until: demand_change measures the trips an od_matrices step sums, and no step "
+                f"in the loop is one; add one inside the loop, or take until: out"
+            )
+        if not any(d.feedback and d.src in inside and d.dst in inside for d in g.depends):
+            g.notes.append(
+                f"loop {lp.name}: no step in it writes skims or a measure that an earlier step of it reads, "
+                f"so nothing feeds back from one pass to the next"
+            )
+
+
+def _check_needs(g: SystemGraph, decl: Declarations, pdecl: ProjectDecl, options: dict) -> None:
+    """Whether the inputs hold what the steps read before any step writes it (g.needs)."""
+    entries = dict(pdecl.inputs)
+    if entries:  # the files the specs name (files:) fill their tables too
+        g.details += need_notes(g.needs)
+        entries.update(_spec_files(g, decl))
+    missing = need_problems(g.needs, g.nodes, entries, decl, pdecl.root, options, bool(pdecl.data))
+    if g.not_loaded and missing:  # a column such a step writes would look like one the inputs lack
+        g.notes.append(
+            f"inputs: their columns were not checked, since the spec of {these('step', g.not_loaded)} did not load"
+        )
+    else:
+        g.problems += [Problem(p).located() for p in missing]
+
+
+def _once(problems: list[Problem]) -> list[Problem]:
+    """Each problem once. A file that is not valid YAML, or holds a value of the wrong type, is found by its schema
+    check and again by every step that reads it: the plain line, `file:line: ...`, stands for them all."""
+    out = []
+    for p in problems:
+        at, bad, what = p.partition(NOT_YAML)
+        out.append(p.of(f"{at.split(': ')[0]}: {NOT_YAML}{what}") if bad else p)
+    said = set(out)
+
+    def repeats(p: Problem) -> bool:
+        """Whether p is another problem with more names between its place and what it says."""
+        place, *rest = p.split(": ")
+        return any(": ".join([place, *rest[k:]]) in said for k in range(1, len(rest)))
+
+    return [p for p in dict.fromkeys(out) if not repeats(p)]
+
+
+def _skim_problems(g: SystemGraph, options: dict, pdecl, checks: Collection[StepChecks]) -> list[Problem]:
+    """Skims that steps read and no store holds. Only the stores' manifests are read,
+    and only when every store project.yaml names is there."""
+    manifests = [store / "manifest.json" for store in store_folders(pdecl.skims, pdecl.root, options)]
+    if not manifests or not all(m.exists() for m in manifests):
+        return []
+    have = {e["name"] for m in manifests for e in json.loads(m.read_text())["matrices"]}
+    have |= {name for c in checks for where, name in c.touched.writes if where == "skims"}
+    readers: dict[str, list[StepChecks]] = {}  # skim -> the steps that read it
+    for c in checks:
+        for where, name in c.touched.reads:
+            if where == "skims" and name not in have and name != ALL:
+                readers.setdefault(name, []).append(c)
+    # a slip in a spec that nine steps read is one problem, at the spec's line, not nine
+    found: dict[tuple[str, str | None, tuple[str, ...]], list[str]] = {}  # (file:line, step, labels) -> skims
+    for name, steps in sorted(readers.items()):
+        places: dict[tuple[str, str | None], list[str]] = {}  # a spec's line, or a step whose spec does not name it
+        for c in steps:
+            files = g.spec_files.get(c.sid, ())
+            texts = [*(f"{side}.{name}" for side in SKIM_NS), name]
+            at = next((at for text in texts if (at := read_at(text, files))), "")
+            place = (at, None) if at else (c.where, c.sid)
+            places.setdefault(place, []).append(g.nodes[c.sid].label)
+        for (at, step), labels in places.items():
+            found.setdefault((at, step, tuple(labels)), []).append(name)
+    return [
+        Problem(
+            f"{at}: reads skims that no store holds: {', '.join(names)}"
+            f"{near(names[0], have) if len(names) == 1 else ''} (read by {these('step', labels)})",
+            step=step,
+        )
+        for (at, step, labels), names in found.items()
+    ]
+
+
+def _check_settings(checks: dict[str, StepChecks]) -> None:
+    """What the extension steps of the run say about the names in their settings."""
+    for sid, c in checks.items():
+        with c.g.about(sid):
+            c.report(*(f"{c.pkg.name}.{c.step.label}: {p}" for p in c.step.check_settings(c)))
+
+
+def _at_step(problem: Problem, checks: dict[str, StepChecks]) -> Problem:
+    """The problem with its file and line in front: those its text names (a line of a model spec), else those of the
+    step it is about."""
+    return problem.located(checks[problem.step].step.at) if problem.step else problem.located()
+
+
+def _check_summaries(g: SystemGraph, decl: Declarations, pkg: PackageDecl, made: dict[str, set[str]]) -> None:
+    """models/summaries.yaml: its tables are declared, its columns are there after the run
+    and its Python functions exist."""
+    for s in pkg.summaries.values():
+        where = f"{pkg.name}/models/summaries.yaml: summaries.{s.name}"
+        for table in s.tables() if s.kind == "python" else [s.table]:
+            if table not in decl.entities:
+                g.report(f"{where}: {table!r} is not a declared table")
+        for table in s.tables():  # a python summary that names columns (trips.auto_distance)
+            if table in decl.entities:
+                have = known(decl, made, table)
+                for col in sorted(s.wanted(table) or ()):
+                    if col not in have:
+                        g.report(f"{where}: reads {table}.{col}, which {table} does not declare and no step makes")
+        for other in s.summaries:
+            if other not in pkg.summaries:
+                g.report(f"{where}: summaries: names {other!r}, which {pkg.name}'s summaries.yaml does not have")
+            elif s.name in _summaries_under(pkg, other):
+                g.report(f"{where}: summaries: {other} takes {s.name}, so neither can be worked out first")
+        if s.function is not None:
+            if not read_code(pkg, s.function).found:
+                g.report(f"{where}: python function {s.function!r} not found in the package folder")
+        elif s.table in decl.entities:
+            have = known(decl, made, s.table)
+            for col in s.columns():
+                if col not in have:
+                    g.report(f"{where}: reads {s.table}.{col}, which {s.table} does not declare and no step makes")
+
+
+def _summaries_under(pkg: PackageDecl, name: str) -> set[str]:
+    """The summaries that summary `name` takes, and the ones those take, and so on."""
+    out: set[str] = set()
+    todo = [name]
+    while todo:
+        s = pkg.summaries.get(todo.pop())
+        for other in s.summaries if s is not None else ():
+            if other not in out:
+                out.add(other)
+                todo.append(other)
+    return out

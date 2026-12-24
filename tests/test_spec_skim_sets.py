@@ -9,7 +9,7 @@ import pytest
 from choicegraph import SpecError
 from choicegraph.spec import parse_spec
 from choicegraph.cli import main
-from choicegraph.core.graph import describe
+from choicegraph.core.lint.graph import describe
 from choicegraph.schema import problems
 from choicegraph.skimstore import SkimStoreWriter
 
@@ -105,7 +105,7 @@ def test_lint_checks_skim_names_against_the_stores(tmp_path, capsys):
 
 
 def _city_skims(root):
-    from choicegraph.core.models import load_model
+    from choicegraph.core.choices.models import load_model
     from choicegraph.spec_tree import SKIM_NS
 
     for path in root.glob("packages/*/models/*.yaml"):

@@ -4,10 +4,10 @@ import numpy as np
 import polars as pl
 import pytest
 
-from choicegraph.core.choice import ChoiceResult
-from choicegraph.core.decl import Declarations, load_package
-from choicegraph.core.log import ChoiceLog
-from choicegraph.core.store import World
+from choicegraph.core.choices.choice import ChoiceResult
+from choicegraph.core.packages.decl import Declarations, load_package
+from choicegraph.core.world.log import ChoiceLog
+from choicegraph.core.world.store import World
 from choicegraph.errors import SpecError
 
 
@@ -296,7 +296,7 @@ def test_household_filter_needs_choosers_that_link_to_households(family):
 
 
 def test_explain_lists_each_choice_only_for_a_few(family):
-    from choicegraph.core import log as log_module
+    from choicegraph.core.world import log as log_module
 
     q = family.where(model="survival")
     assert len(q.explain().text.splitlines()) == 4

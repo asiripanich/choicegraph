@@ -4,7 +4,7 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.core.graph import describe
+from choicegraph.core.lint.graph import describe
 from choicegraph.errors import SpecError
 
 ENTITIES = """

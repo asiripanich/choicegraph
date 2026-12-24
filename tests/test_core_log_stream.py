@@ -8,8 +8,8 @@ import numpy as np
 import polars as pl
 
 import choicegraph
-from choicegraph.core.choice import ChoiceResult
-from choicegraph.core.log import ChoiceLog
+from choicegraph.core.choices.choice import ChoiceResult
+from choicegraph.core.world.log import ChoiceLog
 
 CITY = Path(__file__).resolve().parent / "data" / "city"
 

@@ -1,5 +1,5 @@
-"""Checks of a step's `with:` settings, for the kinds' `options` functions (core.extensions.Kind) and the shipped steps'.
-Each raises SpecError in words that start at the setting; who calls says which step it is."""
+"""Checks of a step's `with:` settings, for the kinds' `options` functions (core.packages.extensions.Kind) and the
+shipped steps'. Each raises SpecError in words that start at the setting; who calls says which step it is."""
 
 from __future__ import annotations
 

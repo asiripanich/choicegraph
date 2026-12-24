@@ -8,7 +8,7 @@ import pytest
 
 import choicegraph
 from choicegraph.cli import main
-from choicegraph.core import runs
+from choicegraph.core.saved import runs
 from citydata import copy_city, copy_loop
 
 OPT = ["--option", "households=30", "-q", "--no-compile"]
@@ -251,8 +251,8 @@ def test_a_run_folder_moved_away_opens_with_its_config_and_the_inputs_named(city
 
 
 def test_the_config_copy_holds_every_adapter_file_the_project_names(tmp_path):
-    from choicegraph.core.inputs import InputDecl
-    from choicegraph.core.project_decl import ProjectDecl
+    from choicegraph.core.world.inputs import InputDecl
+    from choicegraph.core.settings.project_decl import ProjectDecl
 
     root = tmp_path / "p"
     (root / "packages" / "a").mkdir(parents=True)

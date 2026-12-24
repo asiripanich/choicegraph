@@ -8,8 +8,8 @@ import pytest
 import choicegraph
 from citydata import copy_city, copy_loop
 from choicegraph.cli import main
-from choicegraph.core.checkpoints import find
-from choicegraph.core.save import Checkpoint, parse_checkpoints
+from choicegraph.core.saved.checkpoints import find
+from choicegraph.core.settings.save import Checkpoint, parse_checkpoints
 from choicegraph.errors import SpecError
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"

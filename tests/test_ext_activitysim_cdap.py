@@ -4,7 +4,7 @@ import numpy as np
 import polars as pl
 
 import choicegraph
-from choicegraph.core.graph import describe
+from choicegraph.core.lint.graph import describe
 from choicegraph.extensions.activitysim.cdap import cdap_rank
 
 

@@ -171,7 +171,7 @@ def test_the_default_is_to_stop(tmp_path):
 
 
 def test_the_limit_is_read_as_a_count_a_share_or_none():
-    from choicegraph.core.skip import NONE, SkipLimit, parse_skip_limit
+    from choicegraph.core.choices.skip import NONE, SkipLimit, parse_skip_limit
 
     assert parse_skip_limit(None, "w") == NONE and parse_skip_limit("none", "w") == NONE
     assert parse_skip_limit(10, "w") == SkipLimit(count=10) and parse_skip_limit("10", "w") == SkipLimit(count=10)

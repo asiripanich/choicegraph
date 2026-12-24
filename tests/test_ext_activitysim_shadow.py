@@ -7,8 +7,8 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.core.choice import ChoiceResult
-from choicegraph.core.graph import describe
+from choicegraph.core.choices.choice import ChoiceResult
+from choicegraph.core.lint.graph import describe
 from choicegraph.extensions.activitysim.location import merge_results
 from choicegraph.errors import DataError, SpecError
 

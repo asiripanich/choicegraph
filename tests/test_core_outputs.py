@@ -12,12 +12,12 @@ from blockdata import city_project, whole_run
 from citydata import copy_loop
 from choicegraph import DataError, SpecError
 from choicegraph.cli import main as cli
-from choicegraph.core import blocks
-from choicegraph.core.graph import describe
+from choicegraph.core.parallel import blocks
+from choicegraph.core.lint.graph import describe
 from choicegraph.core.launch import RunRequest
-from choicegraph.core.outputs import parse_tables
-from choicegraph.core.phases import BLOCKS
-from choicegraph.core.project_decl import ProjectDecl
+from choicegraph.core.steps.outputs import parse_tables
+from choicegraph.core.packages.phases import BLOCKS
+from choicegraph.core.settings.project_decl import ProjectDecl
 
 EXAMPLES = Path(__file__).resolve().parents[1] / "examples"
 
@@ -118,7 +118,7 @@ def test_only_is_false_unless_the_file_says_true():
 def test_fill_writes_a_number_for_an_empty_link_and_a_name_ending_in_id_is_kept(tmp_path):
     from types import SimpleNamespace
 
-    from choicegraph.core.outputs import column_of, fill_of, written_name
+    from choicegraph.core.steps.outputs import column_of, fill_of, written_name
 
     assert fill_of("fill(work_zone, -1)") == ("work_zone", -1) and fill_of("work_zone") is None
     assert column_of("fill(work_zone, -1)") == "work_zone" and column_of("age") == "age"

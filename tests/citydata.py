@@ -3,7 +3,7 @@
 import shutil
 from pathlib import Path
 
-from choicegraph.core.choice import ChoiceResult
+from choicegraph.core.choices.choice import ChoiceResult
 
 CITY = Path(__file__).resolve().parent / "data" / "city"
 PACKAGES = ("travel", "landuse", "housing")

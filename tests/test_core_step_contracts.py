@@ -5,9 +5,9 @@ import pytest
 
 import choicegraph
 from citydata import CITY, copy_city
-from choicegraph.core.decl import load_package
-from choicegraph.core.graph import describe
-from choicegraph.core.steps import PythonStep
+from choicegraph.core.packages.decl import load_package
+from choicegraph.core.lint.graph import describe
+from choicegraph.core.steps.steps import PythonStep
 from choicegraph.errors import SpecError
 
 

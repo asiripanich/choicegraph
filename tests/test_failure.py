@@ -1,4 +1,5 @@
-"""A run that fails says where: the block or phase, the step, and the line of the project's own Python (core.failure)."""
+"""A run that fails says where: the block or phase, the step, and the line of the project's own Python
+(core.reporting.failure)."""
 
 import contextlib
 import json
@@ -12,9 +13,10 @@ from blockdata import empty_job
 from citydata import copy_city, copy_loop
 
 from choicegraph.cli import main
-from choicegraph.core import failure, interrupt
+from choicegraph.core.reporting import failure
+from choicegraph.machine import interrupt
 from choicegraph.core.project import Project
-from choicegraph.core.processes import run_alone
+from choicegraph.core.parallel.processes import run_alone
 from choicegraph.errors import TeamError
 
 OPT = ["--option", "households=30", "--no-compile"]
@@ -109,7 +111,7 @@ def test_a_ctrl_c_that_a_library_loses_stops_the_run_at_the_next_step(city, ctrl
 
 
 def _dies(rank, size, job, team):
-    from choicegraph.core import progress
+    from choicegraph.core.reporting import progress
 
     progress._working["tell"](progress.At("travel", "accessibility", 2, 9, 0.0))
     os._exit(3)

@@ -13,7 +13,7 @@ import test_ext_activitysim_participation as participation
 import test_ext_activitysim_pnr_capacity as pnr
 import test_ext_activitysim_shadow as location
 import test_ext_activitysim_stops as stops
-from choicegraph.core.graph import describe
+from choicegraph.core.lint.graph import describe
 
 GEN = generation.WITH[:-1]  # the closing brace left off, for one setting more
 GOING = "{participate: participate, max_iterations: 5"

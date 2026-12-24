@@ -8,8 +8,8 @@ import yaml
 
 import choicegraph
 from choicegraph.cli import main
-from choicegraph.core.graph import describe
-from choicegraph.core.project_decl import ProjectDecl
+from choicegraph.core.lint.graph import describe
+from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.spec_files import load_spec
 from citydata import copy_city
 

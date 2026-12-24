@@ -10,7 +10,7 @@
       runs.csv               time, peak memory, households skipped and loop passes of each run
       compare.json           which two runs, the households left out, and what the runs were told differently
 
-Runs with several seeds (run --seeds N, core.seeds) are compared seed by seed, and the tables above then hold the
+Runs with several seeds (run --seeds N, core.saved.seeds) are compared seed by seed, and the tables above then hold the
 means over the seeds, with the 95% range of each change in <value>_low and <value>_high (low and high in trips.csv and
 the others; empty with fewer than 3 seeds). seeds.csv has the totals of each seed.
 
@@ -43,12 +43,13 @@ import numpy as np
 import polars as pl
 
 from ..errors import SpecError
-from . import runs, scenarios, seeds
-from .extends import Layer
-from .layout import Layout
+from .saved import runs, seeds
+from .settings import scenarios
+from .settings.extends import Layer
+from .world.layout import Layout
 
 if TYPE_CHECKING:
-    from .scenarios import Scenario
+    from .settings.scenarios import Scenario
 
 FOLDER = "compare"
 SHOWN = 6  # edits that one line names
@@ -265,7 +266,8 @@ def told_differently(a: Side, b: Side) -> list[str]:
 
 def edited_between(a: Side, b: Side) -> list[str]:
     """What the two runs read that is not the same and that no scenario changes: files, constants, the settings of a
-    step and those of the whole run, from the record each run keeps (core.resume). The data itself is not in it."""
+    step and those of the whole run, from the record each run keeps (core.saved.resume). The data itself is not in
+    it."""
     was, now = (s.meta.get("state") or {} for s in (a, b))
     if "project" not in was or "project" not in now:
         return []  # a run from before these were kept
@@ -417,7 +419,7 @@ def _over_seeds(scenario: Path, base: Path, anyway: bool) -> Comparison:
 
 def mean_of(frames: list[pl.DataFrame], *, zero: bool = False) -> pl.DataFrame:
     """One side by side table from the same table of each seed: the mean of every value, and after each change the
-    range it lies in (core.seeds.interval). zero: a group that a seed has no rows of counts 0 in that seed."""
+    range it lies in (core.saved.seeds.interval). zero: a group that a seed has no rows of counts 0 in that seed."""
     keys = _keys_of(frames[0])
     positional = not keys
     if positional:
@@ -444,7 +446,7 @@ def mean_of(frames: list[pl.DataFrame], *, zero: bool = False) -> pl.DataFrame:
 # --------------------------------------------------------------------------- summaries
 def _summaries(side: Side) -> dict:
     """The summaries the run declared, by name, as its own config/ has them (empty when it cannot be read)."""
-    from .project_decl import ProjectDecl
+    from .settings.project_decl import ProjectDecl
 
     try:
         config = side.folder / runs.CONFIG
@@ -470,16 +472,16 @@ def _written(side: Side) -> dict[str, pl.DataFrame]:
 
 def _recomputed(side: Side, households: set[int]) -> dict[str, pl.DataFrame]:
     """The run's summaries worked out again without these households."""
-    from .combine import needed
+    from .parallel.combine import needed
     from .project import Project
-    from .links import end_households, partitioned_entities
+    from .world.links import end_households, partitioned_entities
 
     if not side.meta.get("saved_run", True):
         raise SpecError(
             f"{side.folder} was run with save: {{state: false}}, so its summaries cannot be worked out again "
             f"without the {len(households)} households a run skipped; run it again saving the run"
         )
-    from .project_decl import ProjectDecl
+    from .settings.project_decl import ProjectDecl
 
     decl = ProjectDecl.load(
         runs.project_of(side.folder, side.meta),

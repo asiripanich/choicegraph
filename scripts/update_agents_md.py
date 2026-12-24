@@ -9,7 +9,8 @@ and ``<!-- END GENERATED: name -->``:
 - ``map``: one line per folder. Top-level folders, packages under choicegraph/ and
   project folders (holding project.yaml) must be listed; descriptions are kept from
   the file, lines for paths that no longer exist are dropped, and new folders get a
-  placeholder that has to be replaced by hand.
+  placeholder that has to be replaced by hand. A folder of core, kernels or machine is
+  described by the first line of its own docstring.
 
 Everything outside the blocks is written by hand; ``--check`` also lists each ``Class.name``
 there that choicegraph/ does not have. Run from anywhere:
@@ -34,6 +35,7 @@ import yaml
 ROOT = Path(__file__).resolve().parent.parent
 AGENTS = ROOT / "AGENTS.md"
 PLACEHOLDER = "(describe this folder)"
+CODE_FOLDERS = ("choicegraph/core", "choicegraph/kernels", "choicegraph/machine")
 BLOCK = re.compile(r"(<!-- BEGIN GENERATED: (\w+) -->\n)(.*?)(<!-- END GENERATED: \2 -->)", re.S)
 CLASS_NAME = re.compile(r"(?<![\w./])([A-Z][a-z]\w*)\.(\w+)")  # World.load, but not AGENTS.md or a path's Name.ext
 
@@ -131,6 +133,10 @@ def folder_map(current: str) -> str:
         path, _, note = line.partition(" ")
         if path and _exists(path):
             entries[path] = note.strip().removeprefix("# ")
+    for path in CODE_FOLDERS:  # these say what they hold in their own docstring
+        for init in (ROOT / path).glob("**/__init__.py"):
+            if doc := ast.get_docstring(ast.parse(init.read_text(encoding="utf-8"))):
+                entries[f"{init.parent.relative_to(ROOT).as_posix()}/"] = doc.splitlines()[0]
     for path in _required_folders():
         entries.setdefault(path, PLACEHOLDER)
     return _code(sorted(entries.items()))

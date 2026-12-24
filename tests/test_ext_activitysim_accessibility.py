@@ -5,7 +5,7 @@ import pytest
 
 import choicegraph
 from citydata import copy_city
-from choicegraph.core.graph import describe
+from choicegraph.core.lint.graph import describe
 
 
 SPEC = """model: access

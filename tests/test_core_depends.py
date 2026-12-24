@@ -1,4 +1,4 @@
-"""Step dependencies (core/depends.py) and the stages steps belong to (stage:)."""
+"""Step dependencies (core/packages/depends.py) and the stages steps belong to (stage:)."""
 
 import json
 import re
@@ -7,9 +7,9 @@ from pathlib import Path
 import pytest
 from citydata import CITY, copy_city
 
-from choicegraph.core.decl import load_package
-from choicegraph.core.graph import describe
-from choicegraph.core.render import to_json
+from choicegraph.core.packages.decl import load_package
+from choicegraph.core.lint.graph import describe
+from choicegraph.core.lint.render import to_json
 from choicegraph.errors import SpecError
 
 ROOT = Path(__file__).resolve().parents[1]

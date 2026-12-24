@@ -7,9 +7,9 @@ import yaml
 import choicegraph
 from choicegraph import DataError, SpecError
 from choicegraph.cli import main as cli
-from choicegraph.core.checks import column_problems
-from choicegraph.core.columns import ColumnDecl, parse_attrs, parse_checks
-from choicegraph.core.graph import describe
+from choicegraph.core.world.checks import column_problems
+from choicegraph.core.packages.columns import ColumnDecl, parse_attrs, parse_checks
+from choicegraph.core.lint.graph import describe
 
 ENTITIES = """
 entities:

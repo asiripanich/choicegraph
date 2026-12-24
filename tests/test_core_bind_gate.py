@@ -11,7 +11,7 @@ import pytest
 
 import choicegraph
 from citydata import copy_city
-from choicegraph.core import extensions
+from choicegraph.core.packages import extensions
 from choicegraph.errors import SpecError
 from choicegraph.testing import assert_chunking
 
@@ -78,7 +78,7 @@ def test_extensions_bind_only_where_listed():
 
 
 KIND = """
-from choicegraph.core.extensions import Kind, never
+from choicegraph.core.packages.extensions import Kind, never
 
 
 def alone(step, model, compiled):  # binds the model to every chooser itself
@@ -146,7 +146,7 @@ def test_a_kind_binds_in_chunks_or_all_at_once_with_a_reason(city):
 
 
 def test_outside_a_model_step_a_bind_is_free():
-    from choicegraph.core.chunks import gated, opened
+    from choicegraph.core.choices.chunks import gated, opened
     from choicegraph.engine import BIND_GATE, check_bind
 
     check_bind("m")  # a notebook, a python step

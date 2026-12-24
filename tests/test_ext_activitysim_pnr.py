@@ -4,7 +4,7 @@ computed through the legs via the lot (ActivitySim's test_park_and_ride_models.p
 import numpy as np
 
 import choicegraph
-from choicegraph.core.graph import describe
+from choicegraph.core.lint.graph import describe
 
 ENTITIES = """
 entities:
@@ -101,7 +101,7 @@ def test_a_second_choice_round_keeps_what_the_result_carried():
     capacity, alt_ids, groups and shadow survive (its own copy dropped them)."""
     import polars as pl
 
-    from choicegraph.core.choice import ChoiceResult
+    from choicegraph.core.choices.choice import ChoiceResult
     from choicegraph.extensions.activitysim import pnr
 
     def res(keys, options, **extra):

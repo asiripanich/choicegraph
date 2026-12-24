@@ -17,7 +17,7 @@ footprint of every alternative. `feature(name, owners)` returns a (rows x
 alternatives) array. A DataContext exposes it to specs as a namespace
 (`tt.fits`, `tt.adjacent_before`, ...) through `DataContext.timetables`; the
 spec says nothing about where the windows come from (person, joint tour, parent
-tour). The rounds are core/rounds.py, which writes each choice's footprint to
+tour). The rounds are core/choices/rounds.py, which writes each choice's footprint to
 the timetable before the next round reads it.
 
 The states follow ActivitySim's core/timetable.py so results can be compared

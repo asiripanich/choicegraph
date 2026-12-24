@@ -3,7 +3,7 @@
 import pytest
 
 import choicegraph
-from choicegraph.core.graph import describe
+from choicegraph.core.lint.graph import describe
 from choicegraph.errors import SpecError
 
 ENTITIES = """
@@ -174,7 +174,7 @@ def test_float_sum_and_mean_do_not_depend_on_row_order(tmp_path):
 
 def test_batch_size_does_not_change_aggregates(tmp_path, monkeypatch):
     """Batches of one aggregate give the same columns as the default batch."""
-    from choicegraph.core import store
+    from choicegraph.core.world import store
 
     def run(batch):
         monkeypatch.setattr(store, "AGGREGATE_BATCH", batch)

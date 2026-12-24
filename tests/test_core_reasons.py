@@ -8,8 +8,8 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.core import reasons as R
-from choicegraph.core.reasons import Reasons, parse_reasons
+from choicegraph.core.choices import reasons as R
+from choicegraph.core.choices.reasons import Reasons, parse_reasons
 from choicegraph.errors import SpecError
 
 CITY = Path(__file__).resolve().parent / "data" / "city"

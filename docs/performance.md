@@ -245,7 +245,7 @@ runs on one process, and the run prints that the shared phase alone is over the 
 beside its estimate, which phase set the peak, and the memory a household took in the busiest block, so that a
 budget can be set with the real figure.
 
-The estimates are lines through measured runs of the MTC region (`FIGURES` in `core/budget.py`: a block costs 0.45 GB
+The estimates are lines through measured runs of the MTC region (`FIGURES` in `core/parallel/budget.py`: a block costs 0.45 GB
 and 12 KB a household until its steps fill their chunks, then 1.7 GB and 5 KB a household). They are meant to be a
 little high, and a project whose steps are bigger or smaller than MTC's will see the real figures differ.
 

@@ -151,7 +151,8 @@ def _forget_parsed() -> None:
     project, but a test worker reads hundreds from temporary folders, and the ActivitySim imports alone would
     leave millions of objects for every full garbage collection after them to walk."""
     from choicegraph import spec_files
-    from choicegraph.core import expr, store
+    from choicegraph.core.tables import expr
+    from choicegraph.core.world import store
 
     spec_files._KEPT.clear()
     store._inner_reads.cache_clear()

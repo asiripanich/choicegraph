@@ -1,4 +1,4 @@
-"""Scenarios: scenarios/<name>.yaml, the project run with a few things changed (core.scenarios)."""
+"""Scenarios: scenarios/<name>.yaml, the project run with a few things changed (core.settings.scenarios)."""
 
 import json
 import shutil
@@ -11,9 +11,9 @@ import yaml
 import choicegraph
 from choicegraph.cli import main
 from choicegraph.core import side_by_side
-from choicegraph.core.extends import config_rows
-from choicegraph.core.graph import describe
-from choicegraph.core.project_decl import ProjectDecl
+from choicegraph.core.settings.extends import config_rows
+from choicegraph.core.lint.graph import describe
+from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.status import status
 from choicegraph.errors import SpecError
 from citydata import Ended, copy_city, copy_loop

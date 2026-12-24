@@ -31,44 +31,28 @@ from typing import Any
 
 import polars as pl
 
-from . import __version__, _cache, _cores, _limits, schema
+from . import __version__, schema
+from .kernels import cache
+from .machine import cores, limits
 from ._near import near
-from .core import (
-    agent_skills,
-    budget,
-    compare,
-    extends,
-    interrupt,
-    new,
-    own_files,
-    render,
-    runs,
-    seeds,
-    status,
-    trace,
-    why,
-)
-from .core.block_plan import make_plan
-from .core.models import overlay_constants
-from .core.columns import to_markdown
-from .core.extensions import package_roots
-from .core.graph import describe
-from .core.launch import (
-    NotRun,
-    RunRequest,
-    execute,
-    option_pairs,
-    package_list,
-    run_each,
-    say_extends,
-    say_local,
-)
-from .core.catalog import INPUTS_OPTION, SKIMS_OPTION
-from .core.options import check as check_options
-from .core.phases import PHASES
+from .core import agent_skills, compare, new, own_files, status
+from .core.parallel import budget
+from .core.settings import extends
+from .machine import interrupt
+from .core.lint import render, trace
+from .core.saved import runs, seeds, why
+from .core.parallel.block_plan import make_plan
+from .core.choices.models import overlay_constants
+from .core.packages.columns import to_markdown
+from .core.packages.extensions import package_roots
+from .core.lint.graph import describe
+from .core.launch import NotRun, RunRequest, execute, option_pairs, package_list, run_each, say_extends, say_local
+from .core.world.catalog import INPUTS_OPTION, SKIMS_OPTION
+from .core.settings.options import check as check_options
+from .core.packages.phases import PHASES
 from .core.project import Project
-from .core.project_decl import ProjectDecl
-from .core.warm import base_name
+from .core.settings.project_decl import ProjectDecl
+from .core.saved.warm import base_name
 from .engine import compile_model
 from .errors import ChoicegraphError, DataError, SpecError
 from .spec_files import load_spec
@@ -308,8 +292,8 @@ def cmd_config(args) -> int:
 
 
 def _lint_blocks(args, g) -> int:
-    """`lint --blocks`: the phase each step runs in under blocks (core.blocks), what that run would refuse, and the blocks
-    the memory budget would pick."""
+    """`lint --blocks`: the phase each step runs in under blocks (core.parallel.blocks), what that run would refuse, and
+    the blocks the memory budget would pick."""
     packages, options = package_list(args.packages), option_pairs(args.option, "--option")
     decl = ProjectDecl.load(args.project, flow=args.flow, scenario=args.scenario)
     plan = make_plan(Project(decl, packages, options, build=False), g)
@@ -327,7 +311,16 @@ def _lint_blocks(args, g) -> int:
 
 
 def cmd_compile(args) -> int:
-    from .compile_kernels import Helper, Kernel, built_coding, compile_all, compiled_models, find, helpers, store_coding
+    from .core.compile_kernels import (
+        Helper,
+        Kernel,
+        built_coding,
+        compile_all,
+        compiled_models,
+        find,
+        helpers,
+        store_coding,
+    )
 
     options = option_pairs(args.option, "--option")
     problems = describe(args.project, package_list(args.packages), options, flow=args.flow).problems
@@ -353,7 +346,7 @@ def cmd_compile(args) -> int:
         ]
         for k in listed:
             print(f"  {names(k)}: {k.what}")
-        print(f"{len(kernels)} kernels and their helpers, kept in {_cache.folder()}")
+        print(f"{len(kernels)} kernels and their helpers, kept in {cache.folder()}")
         return 0
     try:
         coding, unbuilt = built_coding(project)  # as a run does: a kernel is built for the types of its skims
@@ -378,7 +371,7 @@ def cmd_compile(args) -> int:
         print(f"stopped: a kernel did not compile: {type(exc).__name__}: {exc}", file=sys.stderr, flush=True)
         failed = 1
     print(
-        f"{fresh} of {len(todo)} kernels compiled in {time.perf_counter() - start:.1f} s, kept in {_cache.folder()}; "
+        f"{fresh} of {len(todo)} kernels compiled in {time.perf_counter() - start:.1f} s, kept in {cache.folder()}; "
         "a run on this machine now loads them (a new CPU model compiles them again)"
     )
     return failed
@@ -553,7 +546,7 @@ CORES_HELP = (
 
 
 def _data_flags(parser: argparse.ArgumentParser) -> None:
-    """--sample, --inputs-dir and --skims-dir: local.yaml's keys, for one command (options, core.options)."""
+    """--sample, --inputs-dir and --skims-dir: local.yaml's keys, for one command (options, core.settings.options)."""
 
     def folder(name: str):
         return lambda text: f"{name}={Path(text).expanduser().absolute()}"
@@ -940,7 +933,7 @@ def build_parser() -> argparse.ArgumentParser:
 def _wanted_cores(args) -> int | None:
     """The cores a run or compile may use: `--cores`, else `cores:` in local.yaml (None: not asked for)."""
     if getattr(args, "cores", None) is not None:
-        return _cores.parse(args.cores, "--cores")
+        return cores.parse(args.cores, "--cores")
     if args.command in ("run", "compile") and args.project:
         try:
             return ProjectDecl.load(args.project, flow=args.flow).cores
@@ -952,7 +945,7 @@ def _wanted_cores(args) -> int | None:
 def main(argv: list[str] | None = None) -> int:
     """Run the command line. The exit code: 0 it did what was asked; 1 the run failed, or a check (lint, status) found
     something; 2 the command was refused and nothing was done; 130 Ctrl-C. Errors go to stderr."""
-    _limits.raise_open_file_limit()  # before any store is opened: each matrix holds a file handle
+    limits.raise_open_file_limit()  # before any store is opened: each matrix holds a file handle
     args = build_parser().parse_args(argv)
     args.argv = list(sys.argv[1:] if argv is None else argv)  # a run of several scenarios runs each with it
     for stream in (sys.stdout, sys.stderr):  # graph labels use arrows; Windows pipes default to cp1252
@@ -963,7 +956,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         _find_what_was_left_out(args)
         if args.command in ("run", "compile"):
-            code, note = _cores.apply(_wanted_cores(args), sys.argv[1:] if argv is None else None)
+            code, note = cores.apply(_wanted_cores(args), sys.argv[1:] if argv is None else None)
             if code is not None:  # the command ran again, with every thread pool sized to --cores
                 return code
             if note:

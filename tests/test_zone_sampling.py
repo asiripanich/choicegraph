@@ -214,7 +214,7 @@ def test_the_sample_model_must_choose_among_the_same_zones_for_the_same_choosers
 
 def test_a_project_step_draws_its_sample(tmp_path, monkeypatch):
     import choicegraph
-    from choicegraph.core.graph import describe
+    from choicegraph.core.lint.graph import describe
 
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
@@ -430,7 +430,7 @@ def test_explain_draws_the_sample_the_runs_method_drew(ctx):
 @pytest.mark.slow  # compiles the Numba kernel
 def test_a_large_poisson_sample_draws_the_same_zones_compiled(ctx, monkeypatch):
     """Past PARALLEL_PICK_MIN cells the poisson sample runs compiled, with the same draws."""
-    from choicegraph import _eet
+    from choicegraph.kernels import eet as _eet
     from choicegraph.rng import alt_keys
 
     model, draws = _poisson(ctx, method="poisson")

@@ -9,8 +9,8 @@ import pytest
 
 import choicegraph
 from citydata import chunk_counts
-from choicegraph.core import extensions
-from choicegraph.core.store import KeyIndex
+from choicegraph.core.packages import extensions
+from choicegraph.core.world.store import KeyIndex
 
 ENTITIES = """
 entities:
@@ -74,7 +74,7 @@ def build(world, **_):
 
 KINDS = """
 import polars as pl
-from choicegraph.core.extensions import Kind, never
+from choicegraph.core.packages.extensions import Kind, never
 
 SEEN = []
 

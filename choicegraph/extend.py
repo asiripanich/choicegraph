@@ -24,19 +24,20 @@ Settled: `Kind`, `never`, `ExtensionStep`, `StepContext`, `ChoiceResult`, `SpecE
 """
 
 from ._yaml import read_spec_yaml, read_yaml
-from .core import expected, outputs
-from .core.capacity import Solve
-from .core.choice import METHOD, ChoiceResult, combine
-from .core.chunks import WORKING_COPIES, row_chunks
-from .core.models import ExtensionModel
+from .core.choices import expected
+from .core.steps import outputs
+from .core.choices.capacity import Solve
+from .core.choices.choice import METHOD, ChoiceResult, combine
+from .core.choices.chunks import WORKING_COPIES, row_chunks
+from .core.choices.models import ExtensionModel
 from .spec import ChoiceModel
-from .core.decl import Declarations
-from .core.extensions import ExtensionStep, Kind, extension_model, never
-from .core.layout import Layout
-from .core.matrices import OdMatrices
-from .core.shadow_targets import ShadowTargets
-from .core.step_context import StepContext
-from .core.store import KEY_ROWS
+from .core.packages.decl import Declarations
+from .core.packages.extensions import ExtensionStep, Kind, extension_model, never
+from .core.world.layout import Layout
+from .core.tables.matrices import OdMatrices
+from .core.choices.shadow_targets import ShadowTargets
+from .core.steps.step_context import StepContext
+from .core.world.store import KEY_ROWS
 from .errors import DataError, SpecError
 from .data import DataContext, positions
 from .engine import (

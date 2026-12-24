@@ -64,8 +64,8 @@ from .spec_tree import (
     is_constant_name,
     param_reads_in,
 )
-from .kernel_report import computed, given, refused
-from .kernel_plan import NotPlanned, TextValue
+from .kernels.report import computed, given, refused
+from .kernels.plan import NotPlanned, TextValue
 from .evaluator import Evaluator
 from .zonesample import Drawn, draw, keeping_sample_rows
 
@@ -266,7 +266,7 @@ def _ties(name: str, rows: list[tuple[tuple, str]], where: str) -> list[str]:
 
 
 # ---------------------------------------------------------------- compile
-# Inside a model step a model is bound only by core's chunker (core.choice.run_prepared, core.chunks:
+# Inside a model step a model is bound only by core's chunker (core.choices.choice.run_prepared, core.choices.chunks:
 # bound_chunks, row_chunks, all_at_once; cg.model's own streams), so every step keeps to its
 # chunk_mb. The value: None outside a model step (a notebook, a python step: any bind goes),
 # the step's name inside one (a bind is refused), OPEN inside the chunker.
@@ -322,7 +322,7 @@ class CompiledModel:
             for p, v in ps:
                 self._by_first.setdefault((n, p[0] if p else None), []).append((p, v))
         self._memo: dict[tuple, float] = {}
-        self._coef_rows: dict[tuple, dict[tuple, np.ndarray]] = {}  # kernel_plan.coefficient_rows keeps its rows here
+        self._coef_rows: dict[tuple, dict[tuple, np.ndarray]] = {}  # kernels.plan.coefficient_rows keeps its rows here
         self._check_resolves()
 
     @property
@@ -574,8 +574,8 @@ class CompiledModel:
         cache = self.__dict__.setdefault("_utility_kernels", {})
         if (kind, self.text_values) not in cache:
             try:
-                from . import utility_numba
-                from .utility_plan import plan_utilities
+                from .kernels import utility_numba
+                from .kernels.utility_plan import plan_utilities
 
                 plan = plan_utilities(self.spec, self.text_values)
                 if kind == "sample" and plan.givens:
@@ -594,7 +594,7 @@ class CompiledModel:
         """(plan, kernel, its inputs for the choosers of `values`) of the "utilities" or the "sample" kernel, or
         None when the model or the data has none (utility_plan says which; `report` tells the
         run, which `kernels=require` makes an error)."""
-        from .utility_plan import utility_inputs
+        from .kernels.utility_plan import utility_inputs
 
         while not isinstance(found := self._kernel(kind), str):
             plan, run = found
@@ -617,8 +617,8 @@ class CompiledModel:
         none (logsum_plan says why), or None when it is not worth one (`worth_a_row_kernel`); asked once."""
         if not hasattr(self, "_row_kernel"):
             try:
-                from .logsum_numba import row_kernel
-                from .logsum_plan import plan_logsums, worth_a_row_kernel
+                from .kernels.logsum_numba import row_kernel
+                from .kernels.logsum_plan import plan_logsums, worth_a_row_kernel
 
                 plan = plan_logsums(self.spec)
                 self._row_kernel: tuple | str | None = (plan, row_kernel(plan)) if worth_a_row_kernel(plan) else None
@@ -690,12 +690,12 @@ class CompiledModel:
         to the zone (with varies="orig": od.orig, for a logsum from the zone), to rounding.
         None when the model or the data has no kernel (logsum_plan says which), and the
         caller computes its utilities with NumPy."""
-        from .logsum_plan import inputs, plan_logsums
+        from .kernels.logsum_plan import inputs, plan_logsums
 
         kernels = self.__dict__.setdefault("_logsum_kernels", {})
         if varies not in kernels:
             try:
-                from .logsum_numba import kernel
+                from .kernels.logsum_numba import kernel
 
                 plan = plan_logsums(self.spec, varies)
                 kernels[varies] = (plan, kernel(plan))  # or why there is none
@@ -993,8 +993,10 @@ class BoundModel(Evaluator):
         self.terms = terms
         self._skip_stranded = skip_stranded
         self.stranded_error: NoAlternative | None = None  # the stop a skip_stranded bind went on past
-        self.kept: pl.DataFrame | None = None  # core.chunks.model_chunks: columns of the chunk's rows before the filter
-        self.variant = 0  # core.chunks.model_chunks: which of the kind's variants of the chunk this is
+        self.kept: pl.DataFrame | None = (
+            None  # core.choices.chunks.model_chunks: columns of the chunk's rows before the filter
+        )
+        self.variant = 0  # core.choices.chunks.model_chunks: which of the kind's variants of the chunk this is
         self.shadow: ShadowPrices | None = None
         self._sp_term: np.ndarray | None = None
         self.warm_skims()
@@ -1107,7 +1109,7 @@ class BoundModel(Evaluator):
             linear, fixed, avail = self._numpy_utilities()
             # every model chosen from counts, so that a step that computes utilities never shows a blank engine: the
             # bind asked for no terms (a logsum sub-model's rows are counted where it is called), and a model too
-            # small to be worth a kernel is plain numpy, a refused one gets its note (kernel_report.refused)
+            # small to be worth a kernel is plain numpy, a refused one gets its note (kernels.report.refused)
             if self.spec.alternatives_from or not self.terms:
                 computed(self.spec.name, self.n * self.J, kernel=False)
         if self.picks is not None:  # sample: drawn alternatives only, with the correction
@@ -1167,7 +1169,7 @@ class BoundModel(Evaluator):
         (logsum_numba.row_kernel) scores each chooser at its own od.dest. It gives the arrays in
         the layout NumPy does, `linear` and `fixed` by columns, which the sums over alternatives
         that follow depend on for their rounding."""
-        from .logsum_plan import own_inputs
+        from .kernels.logsum_plan import own_inputs
 
         found = self.compiled.row_kernel()
         if found is None:  # a model too plain to be worth compiling: NumPy, which is not a refusal

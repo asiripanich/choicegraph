@@ -13,19 +13,19 @@
   <rect class="cg-cmd" x="24" y="304" width="300" height="64" rx="10"/>
   <text class="cg-name" x="38" y="329" text-anchor="start">Compiled kernel</text>
   <text class="cg-sub" x="38" y="348" text-anchor="start">Numba machine code, compiled once and run on</text>
-  <text class="cg-sub" x="38" y="364" text-anchor="start">every core by kernel_runtime.py</text>
+  <text class="cg-sub" x="38" y="364" text-anchor="start">every core by runtime.py</text>
   <rect class="cg-box" x="24" y="400" width="300" height="64" rx="10"/>
   <text class="cg-mono" x="38" y="425" text-anchor="start">engine.BoundModel</text>
   <text class="cg-sub" x="38" y="444" text-anchor="start">asks the kernel first, falls back to NumPy,</text>
-  <text class="cg-sub" x="38" y="460" text-anchor="start">reports which one ran (kernel_report.py)</text>
+  <text class="cg-sub" x="38" y="460" text-anchor="start">reports which one ran (report.py)</text>
   <rect class="cg-box" x="460" y="304" width="276" height="64" rx="10"/>
   <text class="cg-name" x="474" y="329" text-anchor="start">Cache folder</text>
-  <text class="cg-sub" x="474" y="348" text-anchor="start">_cache.py: one file per kernel,</text>
+  <text class="cg-sub" x="474" y="348" text-anchor="start">cache.py: one file per kernel,</text>
   <text class="cg-sub" x="474" y="364" text-anchor="start">named by the hash of its source</text>
   <path class="cg-arrow" d="M174.0,82 L174.0,110" marker-end="url(#cg-knhead)"/>
   <text class="cg-code" x="186.0" y="100.0" text-anchor="start">utility_plan.py, logsum_plan.py</text>
   <path class="cg-arrow" d="M174.0,178 L174.0,206" marker-end="url(#cg-knhead)"/>
-  <text class="cg-code" x="186.0" y="196.0" text-anchor="start">kernel_source.py</text>
+  <text class="cg-code" x="186.0" y="196.0" text-anchor="start">source.py</text>
   <path class="cg-arrow" d="M174.0,274 L174.0,302" marker-end="url(#cg-knhead)"/>
   <text class="cg-code" x="186.0" y="292.0" text-anchor="start">utility_numba.py, logsum_numba.py</text>
   <path class="cg-arrow" d="M174.0,370 L174.0,398" marker-end="url(#cg-knhead)"/>

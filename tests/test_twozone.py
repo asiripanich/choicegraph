@@ -8,15 +8,15 @@ import pytest
 
 
 import choicegraph
-import choicegraph._gather
+import choicegraph.kernels.gather
 from choicegraph import SkimStore
 from choicegraph.data import DataContext
 from choicegraph.engine import compile_model
 from choicegraph.skimstore import SkimStoreWriter
 from choicegraph.spec import parse_spec
-from choicegraph.core.catalog import build_catalog, parse_catalog
-from choicegraph.core.graph import describe
-from choicegraph.core.matrices import sum_trips
+from choicegraph.core.world.catalog import build_catalog, parse_catalog
+from choicegraph.core.lint.graph import describe
+from choicegraph.core.tables.matrices import sum_trips
 from choicegraph.errors import DataError
 from choicegraph.data import PARALLEL_GATHER_MIN, PeriodGroups
 from choicegraph.skimstore import store_digest, sync_store
@@ -119,7 +119,7 @@ def test_lookups_equal_skims_copied_out_to_every_pair(two, copied):
 
 def test_the_search_for_large_lookups_finds_the_same_pairs(two, copied, monkeypatch):
     # as plain Python; the slow test below compiles it
-    monkeypatch.setattr("choicegraph._gather.overlay", choicegraph._gather.overlay.py_func)
+    monkeypatch.setattr("choicegraph.kernels.gather.overlay", choicegraph.kernels.gather.overlay.py_func)
     monkeypatch.setattr("choicegraph.twozone.PARALLEL_GATHER_MIN", 1)
     o, d = np.repeat(SMALL, 12), np.tile(SMALL, 12)
     for name in ("DISTWALK", "BIKE", "MINUTES"):
@@ -135,10 +135,10 @@ def test_large_lookups_run_the_compiled_search(two, copied):
 
 
 def test_compile_builds_the_search_for_the_types_a_lookup_gives_it(folders, two, monkeypatch):
-    from choicegraph.compile_kernels import Helper, _helper_call, helpers
+    from choicegraph.core.compile_kernels import Helper, _helper_call, helpers
 
     given = []
-    monkeypatch.setattr("choicegraph._gather.overlay", lambda *args: given.append(args))
+    monkeypatch.setattr("choicegraph.kernels.gather.overlay", lambda *args: given.append(args))
     monkeypatch.setattr("choicegraph.twozone.PARALLEL_GATHER_MIN", 1)
     two.lookup("DISTWALK", SMALL[:, None], SMALL, "AM")
     types = lambda args: [numba.typeof(a) for a in args]

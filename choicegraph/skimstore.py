@@ -56,8 +56,8 @@ from typing import Any
 
 import numpy as np
 
-from ._locks import lock_file
-from ._limits import ensure_open_files
+from .machine.locks import lock_file
+from .machine.limits import ensure_open_files
 from .errors import DataError
 from .data import CodedMatrix, Skims
 

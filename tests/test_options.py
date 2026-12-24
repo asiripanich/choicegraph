@@ -6,8 +6,8 @@ import pytest
 
 import choicegraph
 from choicegraph import cli
-from choicegraph.core import options
-from choicegraph.core.project_decl import ProjectDecl
+from choicegraph.core.settings import options
+from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import SpecError
 from citydata import copy_city
 from mtcdata import copy_starter

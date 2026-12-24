@@ -5,14 +5,14 @@ from pathlib import Path
 import pytest
 
 import choicegraph
-from choicegraph.core.graph import describe
-from choicegraph.core.steps import ModelStep
+from choicegraph.core.lint.graph import describe
+from choicegraph.core.steps.steps import ModelStep
 
 MTC = Path(choicegraph.__file__).parent / "extensions" / "activitysim" / "projects" / "mtc"
 
 
 def test_starter_project_runs_activitysim_models_in_order():
-    from choicegraph.core.project_decl import ProjectDecl
+    from choicegraph.core.settings.project_decl import ProjectDecl
 
     decl = ProjectDecl.load(MTC)
     assert decl.packages == ["activitysim"]
@@ -67,7 +67,7 @@ def test_starter_project_runs_activitysim_models_in_order():
 
 
 def test_use_step_takes_the_extensions_definition():
-    from choicegraph.core.project_decl import ProjectDecl
+    from choicegraph.core.settings.project_decl import ProjectDecl
 
     decl = ProjectDecl.load(MTC)
     steps = {s.label: s for s in decl.declarations(decl.packages).packages["activitysim"].steps}
@@ -80,7 +80,7 @@ def test_use_step_takes_the_extensions_definition():
 
 
 def test_vehicle_type_choice_chooses_one_vehicle_at_a_time():
-    from choicegraph.core.project_decl import ProjectDecl
+    from choicegraph.core.settings.project_decl import ProjectDecl
 
     decl = ProjectDecl.load(MTC)
     step = next(
@@ -90,8 +90,8 @@ def test_vehicle_type_choice_chooses_one_vehicle_at_a_time():
 
 
 def test_mandatory_tour_frequency_reads_the_projects_counts_table():
-    from choicegraph.core.models import load_model
-    from choicegraph.core.project_decl import ProjectDecl
+    from choicegraph.core.choices.models import load_model
+    from choicegraph.core.settings.project_decl import ProjectDecl
 
     decl = ProjectDecl.load(MTC)
     steps = decl.declarations(decl.packages).packages["activitysim"].steps
@@ -109,8 +109,8 @@ def test_initialize_vehicles_makes_one_row_per_car(tmp_path):
 
     import polars as pl
 
-    from choicegraph.core.decl import Declarations, load_package
-    from choicegraph.core.store import World
+    from choicegraph.core.packages.decl import Declarations, load_package
+    from choicegraph.core.world.store import World
     from choicegraph.extensions.activitysim.vehicles import initialize_vehicles
 
     (tmp_path / "package.yaml").write_text(
@@ -174,7 +174,7 @@ def test_cdap_joint_tour_option_swaps_in_cleanly(tmp_path):
 def test_disaggregate_accessibility_is_ready_to_list_and_fits_the_projects_tables(tmp_path):
     import polars as pl
 
-    from choicegraph.core.project_decl import ProjectDecl
+    from choicegraph.core.settings.project_decl import ProjectDecl
 
     (tmp_path / "project.yaml").write_text(
         "extends: activitysim/mtc\nsteps:\n"

@@ -181,7 +181,7 @@ with:
 ```
 
 A step that many projects share belongs in an extension, as one of its `STEPS` (`ExtensionStep`,
-`core/extensions.py`): its settings are checked when the project is linted, it says what it reads and
+`core/packages/extensions.py`): its settings are checked when the project is linted, it says what it reads and
 writes from them, and a package lists it by name, with only its `with:`. The
 activitysim extension's steps between its models (`initialize_vehicles`, the school
 escorting steps, `write_trip_matrices` and the others) are such steps.

@@ -12,11 +12,11 @@ import pytest
 
 import choicegraph
 from citydata import copy_loop
-from choicegraph.core import progress
-from choicegraph.core.decl import PackageDecl
-from choicegraph.core.steps import PythonStep
-from choicegraph.core.memory import memory
-from choicegraph.core.progress import Progress, logger, rows_to
+from choicegraph.core.reporting import progress
+from choicegraph.core.packages.decl import PackageDecl
+from choicegraph.core.steps.steps import PythonStep
+from choicegraph.machine.memory import memory
+from choicegraph.core.reporting.progress import Progress, logger, rows_to
 
 
 def project(tmp_path):

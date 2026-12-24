@@ -19,12 +19,13 @@ from choicegraph.engine import compile_model
 from choicegraph.rng import RandomStreams
 from choicegraph.spec import parse_spec
 from choicegraph.spec_files import load_spec
-from choicegraph import _cache, engine, kernel_report, kernel_runtime, logsum_numba, logsum_plan
+from choicegraph.kernels import cache, report as kernel_report, runtime, logsum_numba, logsum_plan
+from choicegraph import engine
 from choicegraph.data import DataContext, Skims
 from choicegraph.spec_tree import Ref
-from choicegraph.kernel_plan import Leg, NotPlanned
+from choicegraph.kernels.plan import Leg, NotPlanned
 from choicegraph.evaluator import varies_for
-from choicegraph.logsum_plan import LogsumInputs, plan_logsums
+from choicegraph.kernels.logsum_plan import LogsumInputs, plan_logsums
 from choicegraph.no_alternative import BlankUtilities, NoAlternative
 from toy_data import SPECS, build_context
 
@@ -52,7 +53,7 @@ def _plain(text, function="compute"):
 @pytest.fixture
 def plain(monkeypatch):
     """Kernels run as plain Python, for any number of pairs."""
-    monkeypatch.setattr(kernel_runtime, "_load", _plain)
+    monkeypatch.setattr(runtime, "_load", _plain)
     monkeypatch.setattr(engine, "KERNEL_MIN_PAIRS", 0)
 
 
@@ -457,11 +458,11 @@ def test_rows_fall_back_to_numpy_when_the_plan_refuses(ctx, plain, monkeypatch):
 def test_compiled_kernel_matches_the_engine(ctx, monkeypatch, tmp_path):
     """The same source through Numba, on every thread, kept in the cache folder. Numba's
     exp and log are the C library's, numpy's may be its own, so the match is to rounding."""
-    monkeypatch.setattr(_cache, "_FOLDER", tmp_path)  # a folder of its own for the source it writes
+    monkeypatch.setattr(cache, "_FOLDER", tmp_path)  # a folder of its own for the source it writes
     (tmp_path / "kernels").mkdir()
-    monkeypatch.setattr(kernel_runtime, "_SLICE", (64, 64))  # several slices, so the threads run
+    monkeypatch.setattr(runtime, "_SLICE", (64, 64))  # several slices, so the threads run
     monkeypatch.setattr(logsum_numba, "_SORT_MIN", 64)
-    monkeypatch.setattr(kernel_runtime, "_LOADED", {})  # another test may have loaded this kernel
+    monkeypatch.setattr(runtime, "_LOADED", {})  # another test may have loaded this kernel
     mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
     tours = ctx.table("tours")
     zone_ids, row, zone = _every_pair(ctx, tours.height)
@@ -475,9 +476,9 @@ def test_compiled_kernel_matches_the_engine(ctx, monkeypatch, tmp_path):
 
 @pytest.mark.slow
 def test_compiled_kernel_with_the_origin_varying_matches_the_engine(ctx, monkeypatch, tmp_path):
-    monkeypatch.setattr(_cache, "_FOLDER", tmp_path)
+    monkeypatch.setattr(cache, "_FOLDER", tmp_path)
     (tmp_path / "kernels").mkdir()
-    monkeypatch.setattr(kernel_runtime, "_LOADED", {})
+    monkeypatch.setattr(runtime, "_LOADED", {})
     mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))
     tours = ctx.table("tours")
     zone_ids, row, zone = _every_pair(ctx, tours.height)
@@ -597,7 +598,7 @@ def _same(numpy_, kernel):
 @pytest.fixture
 def rows(monkeypatch):
     """The utilities of named alternatives run as plain Python kernels, for any number of cells."""
-    monkeypatch.setattr(kernel_runtime, "_load", _plain)
+    monkeypatch.setattr(runtime, "_load", _plain)
     monkeypatch.setattr(engine, "UTILITY_KERNEL_MIN_CELLS", 1)
     monkeypatch.setattr(logsum_plan, "ROW_KERNEL_MIN_WORK", 0)  # the toy models are far smaller than the rule asks
 
@@ -716,11 +717,11 @@ def test_the_logsums_and_the_utilities_are_one_function():
 def test_compiled_utilities_match_the_engine(ctx, monkeypatch, tmp_path):
     """The utilities loop through Numba on every thread, from the module the logsum loop is in: it
     compiles the same functions once, and gives the arrays the NumPy engine does."""
-    monkeypatch.setattr(_cache, "_FOLDER", tmp_path)
+    monkeypatch.setattr(cache, "_FOLDER", tmp_path)
     (tmp_path / "kernels").mkdir()
-    monkeypatch.setattr(kernel_runtime, "_SLICE", (16, 16))  # several slices, so the threads run
+    monkeypatch.setattr(runtime, "_SLICE", (16, 16))  # several slices, so the threads run
     monkeypatch.setattr(logsum_numba, "_SORT_MIN", 16)
-    monkeypatch.setattr(kernel_runtime, "_LOADED", {})
+    monkeypatch.setattr(runtime, "_LOADED", {})
     monkeypatch.setattr(engine, "UTILITY_KERNEL_MIN_CELLS", 1)
     monkeypatch.setattr(logsum_plan, "ROW_KERNEL_MIN_WORK", 0)
     mode = compile_model(load_spec(SPECS / "tour_mode.yaml"))

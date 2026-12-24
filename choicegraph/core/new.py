@@ -1,7 +1,7 @@
 """`choicegraph new NAME`: make a project folder from a starter.
 
 The new project's project.yaml holds `extends: <starter>` and nothing else, so it keeps only what it changes and every
-fix to the starter reaches it (core.extends); `choicegraph copy STEP` brings in the files of a step to edit
+fix to the starter reaches it (core.settings.extends); `choicegraph copy STEP` brings in the files of a step to edit
 (core.own_files). With `copy_it=True` it gets all the starter's files instead (project.yaml, adapters, and the specs and
 coefficients under packages/), resolved the way a run's config/ is (a starter that extends another is flattened).
 Either way the folder also gets `inputs/` (with a note on which files go there), `runs/` and a `.gitignore`.
@@ -18,9 +18,10 @@ from pathlib import Path
 import yaml
 
 from ..errors import SpecError
-from . import extends, extensions
-from .catalog import parse_catalog
-from .runs import CONFIG, write_config
+from .settings import extends
+from .packages import extensions
+from .world.catalog import parse_catalog
+from .saved.runs import CONFIG, write_config
 
 GITIGNORE = "inputs/\nruns/\nlocal.yaml\n.choicegraph/\n__pycache__/\n"
 
@@ -77,7 +78,7 @@ def make(name: str | Path, source: str = "mtc", copy_it: bool = False) -> Path:
     folder.mkdir(parents=True, exist_ok=True)
     try:
         if copy_it:
-            from .project_decl import ProjectDecl
+            from .settings.project_decl import ProjectDecl
 
             with tempfile.TemporaryDirectory() as tmp:
                 write_config(ProjectDecl.load(start), tmp)

@@ -4,7 +4,7 @@ import pytest
 
 from choicegraph import SpecError
 from choicegraph.spec import parse_spec, split_terms
-from choicegraph.core.entity_choice import parse_entity_choice
+from choicegraph.core.choices.entity_choice import parse_entity_choice
 from choicegraph.schema import problems
 from choicegraph.spec_files import load_spec
 

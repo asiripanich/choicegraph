@@ -3,8 +3,8 @@
 import polars as pl
 import pytest
 
-from choicegraph.core.decl import Declarations, load_package
-from choicegraph.core.store import World
+from choicegraph.core.packages.decl import Declarations, load_package
+from choicegraph.core.world.store import World
 from choicegraph.errors import DataError, SpecError
 
 ENTITIES = """

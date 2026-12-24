@@ -1,11 +1,11 @@
 """Small projects for the tests of runs in blocks (tests/test_blocks.py, tests/test_budget.py): a workplace choice with
 shadow prices, and the test city with a step that writes a file."""
 
-from choicegraph.core.block_plan import Plan
+from choicegraph.core.parallel.block_plan import Plan
 from choicegraph.core.launch import RunRequest
 from choicegraph.core.project import Project, load
-from choicegraph.core.project_decl import ProjectDecl
-from choicegraph.core.processes import Job
+from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.parallel.processes import Job
 from citydata import copy_city
 
 # ------------------------------------------------------------------ a tiny project with shadow prices

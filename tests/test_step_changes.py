@@ -5,9 +5,10 @@ from pathlib import Path
 import pytest
 import yaml
 
-from choicegraph.core import extends, step_changes
-from choicegraph.core.graph import describe
-from choicegraph.core.project_decl import ProjectDecl
+from choicegraph.core.settings import extends
+from choicegraph.core.packages import step_changes
+from choicegraph.core.lint.graph import describe
+from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import SpecError
 from citydata import copy_city
 
@@ -132,7 +133,7 @@ def test_the_mtc_starter_drops_one_setting_without_a_copy_of_its_package_yaml(tm
 
 
 def test_a_saved_runs_config_reads_the_same_changed_steps(tmp_path, parent):
-    from choicegraph.core import runs
+    from choicegraph.core.saved import runs
 
     child = child_of(parent, tmp_path / "c", steps={"travel.tour_mode": {"chunk_mb": 64}})
     config = runs.write_config(ProjectDecl.load(child), tmp_path / "run")

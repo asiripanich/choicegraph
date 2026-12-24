@@ -13,8 +13,8 @@ import pytest
 
 import choicegraph
 from citydata import copy_city
-from choicegraph.core.graph import describe
-from choicegraph.core.steps import ShippedStep
+from choicegraph.core.lint.graph import describe
+from choicegraph.core.steps.steps import ShippedStep
 from choicegraph.errors import DataError, SpecError
 from choicegraph.extensions.aequilibrae.roads import RoadClass, Roads, check, equilibrium, skim
 
@@ -286,7 +286,7 @@ CLASSES = """classes:
 
 
 def aequilibrae_package(tmp_path: Path, steps: str):
-    from choicegraph.core.decl import load_package
+    from choicegraph.core.packages.decl import load_package
 
     pkg = tmp_path / "packages" / "aequilibrae"
     pkg.mkdir(parents=True)

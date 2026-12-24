@@ -1,0 +1,208 @@
+"""The combine phase of a run in blocks (core.parallel.blocks): the whole region, from the blocks' saves.
+
+    merge         the tables, the log and the state of the blocks' saves stacked file by file (core.parallel.merge)
+    sums          what each block added up for its own households: the trip matrices, added in block order
+    once          the python steps that change nothing in the world, put off until now
+    tables        the files the steps that write tables left in each block, one block after another
+    results       the summaries: those each block added up for its households (`write_sums`) put together, the others
+                  from the columns they read
+
+No household table is held whole: the saved run is read with only the tables and columns that the steps put off and
+the summaries that the blocks could not add up read (`needed`).
+"""
+
+from __future__ import annotations
+
+import shutil
+from pathlib import Path
+from typing import TYPE_CHECKING, Sequence
+
+import polars as pl
+
+from ..saved import resume, runs, state
+from ..reporting import runlog
+from ..packages.decl import Declarations, StepDecl
+from ..world.layout import Layout
+from ..settings.options import STATE_OPTION
+from ..packages.phases import BLOCKS, COMBINE
+from .merge import merge, read_skipped, read_steps, write_skipped
+from ..project import Project
+from ..world.links import partitioned_entities
+from ..choices.skip import skipped_share
+from ..world.store import World
+from ..tables.summaries import Summary, merged, partial, whole_region
+from ..reporting.progress import Tell
+from .processes import Job
+
+if TYPE_CHECKING:
+    from .passes import Looped
+
+
+def blockwise(s: Summary, decl: Declarations, partitioned: frozenset[str]) -> bool:
+    """Whether each block adds up its share of summary `s` (`write_sums`), for the combine phase to put together."""
+    return s.kind != "python" and s.table in partitioned and whole_region(s, decl, partitioned) is None
+
+
+def write_sums(project: Project, folder: Path) -> None:
+    """A block's share of every summary blocks add up, of the packages it ran: sums/summaries/<package>/<name>.parquet
+    in its save `folder`, from its own households' rows."""
+    decl = project.declarations
+    partitioned = partitioned_entities(decl)
+    skims = project.world.current_skims()
+    for name in project._ran:
+        pkg = decl.packages[name]
+        for s in pkg.summaries.values():
+            if blockwise(s, decl, partitioned) and s.table is not None:
+                out = _sums_file(folder, name, s.name)
+                out.parent.mkdir(parents=True, exist_ok=True)
+                rows = project._summary_table(s, s.table)
+                partial(s, rows, skims, f"{name}.summaries.{s.name}", decl.constants).write_parquet(out)
+
+
+def read_sums(decl: Declarations, packages: list[str], saves: list[Path]) -> dict[str, dict[str, pl.DataFrame]]:
+    """package -> name -> the summary, put together from what every block added up. A summary a block did not add up
+    (its package ran in no block) is left out, for the combine phase to work out from the columns it reads."""
+    partitioned = partitioned_entities(decl)
+    out: dict[str, dict[str, pl.DataFrame]] = {}
+    for name in packages:
+        for s in decl.packages[name].summaries.values():
+            files = [_sums_file(p, name, s.name) for p in saves]
+            if saves and blockwise(s, decl, partitioned) and all(f.exists() for f in files):
+                out.setdefault(name, {})[s.name] = merged(s, [pl.read_parquet(f) for f in files])
+    return out
+
+
+def _sums_file(save: Path, package: str, name: str) -> Path:
+    return Path(save) / "sums" / "summaries" / package / f"{name}.parquet"
+
+
+def needed(
+    decl: Declarations,
+    packages: list[str],
+    done: dict[str, dict[str, pl.DataFrame]] | None = None,
+    steps: Sequence[StepDecl] = (),
+) -> dict[str, set[str] | None]:
+    """The tables and columns the combine phase reads. A summary names the columns it reads (and, of a derived column, the
+    columns that is worked out from); a python summary that names a table alone reads it whole, with the columns every
+    derived column of it is worked out from. done: the summaries the blocks added up
+    (`read_sums`), which read nothing here. steps: those put off to this phase, which read each of their tables whole."""
+    world = World(decl)
+    want: dict[str, set[str] | None] = {}
+
+    def reads(entity: str, c: str) -> None:
+        """What derived column `c` of `entity` is worked out from."""
+        for r in world._derived_reads(entity, c):
+            if r.startswith("rows:"):
+                add(r[5:], set())
+            elif r.startswith("link:"):
+                add(r[5:].partition(".")[0], set())  # the table that holds the link: its links come with it
+            else:
+                ent, _, col = r.partition(".")
+                add(ent, {col})
+
+    def add(entity: str, columns: set[str] | None) -> None:
+        if columns is None:
+            if entity in want and want[entity] is None:
+                return
+            want[entity] = None
+            for c in decl.entities[entity].derived:  # a whole table: every derived column too, and what it reads
+                reads(entity, c)
+            return
+        have = want.setdefault(entity, set())
+        if have is None:
+            return
+        for c in columns:
+            if c in decl.entities[entity].derived:
+                reads(entity, c)
+            else:
+                have.add(c)
+
+    for step in steps:
+        for t in step.contract(decl)[0].reads:
+            if t in decl.entities:
+                add(t, None)
+    for name in packages:
+        for s in decl.packages[name].summaries.values():
+            if s.name in (done or {}).get(name, {}):
+                continue
+            if s.kind == "python":
+                for t in s.tables():
+                    add(t, s.wanted(t))
+            elif s.table in decl.entities:
+                add(s.table, set(s.columns()))
+    return want
+
+
+def finish(job: Job, before: list[Path], saves: list[Path], tell: Tell, looped: Looped | None = None) -> None:
+    """Put the saves together in the run's folder, unless the run is not saved, then do what blocks left for the whole.
+    before: the shared phase's saves, whose choices were made before the blocks began. saves: the blocks' own. tell: called
+    with the steps run here as they go (core.reporting.board). looped: what a loop that ran in passes left
+    (core.parallel.passes)."""
+    with runlog.phase("combine phase", job.log, tell):
+        _finish(job, before, saves, looped)
+
+
+def _finish(job: Job, before: list[Path], saves: list[Path], looped: Looped | None) -> None:
+    plan, folder, saving, carried = job.plan, job.folder, job.out is not None, job.carried
+    assert carried is not None  # the phases before this one ran
+    decl = job.request.decl()
+    declarations = decl.declarations(job.request.packages)
+    save_state = decl.save.keeps_state(job.request.options.get(STATE_OPTION))
+    if saving:
+        meta = merge(saves, folder, declarations, partitioned_entities(declarations), before=before)
+        if looped is None:
+            skipped, steps = read_skipped([*before, *saves]), [read_steps(before), read_steps(saves)]
+        else:  # the passes before the last are gone, and no block saw the last skim version
+            skipped, steps = looped.skipped, looped.steps
+            meta["state"]["upto"] = None  # the blocks stopped before the steps after the loop; the run did not
+            meta["state"]["skim_versions"] = state.rebase(carried.versions, folder, folder)
+        write_skipped(skipped, folder)
+        if rows := [f for f in steps if f is not None]:
+            pl.concat(rows, how="diagonal_relaxed").write_csv(Layout(folder).steps)
+        meta["skipped"] = skipped_share(len(carried.skipped), carried.skip_total)
+        meta["project"] = runs.project_ref(decl.root, folder)  # the first block's was written for its own folder
+        if not (folder / runs.CONFIG).exists():
+            runs.write_config(decl, folder)
+        meta["name"] = job.name
+        meta.update(job.warm.record())
+        meta["status"] = "checkpoint"  # the caller marks it finished once the run is whole
+        meta["saved_run"] = True  # until the project is loaded to work out its summaries
+        runs.write(folder, meta)
+        base = folder
+        packages = job.request.packages or decl.packages
+        sums = read_sums(declarations, packages, saves)
+        later = [declarations.packages[p.package].steps[p.index] for p in plan.in_phase(COMBINE)]
+        only = needed(declarations, packages, sums, later)
+    else:
+        base, only, sums = before[0], {}, {}
+    project = Project._load(base, only=only, run_dir=folder if saving else None)
+    loaded = project.declarations  # the steps of the project that runs them (a step is found by identity)
+    if looped is not None:
+        assert plan.loop is not None  # `looped` is what a loop in passes leaves
+        project._take_loop(plan.loop.name, looped.rows, looped.averages, looped.made)
+    for planned in plan.in_phase(BLOCKS):
+        if plan.loop is not None and plan.loop.holds(planned.position):
+            continue  # the loop's sums were added up, pass by pass, by the process that ran its once-steps
+        loaded.packages[planned.package].steps[planned.index].sum_blocks(project, saves)
+    for planned in plan.in_phase(COMBINE):
+        project._run_once(planned.package, planned.index)
+    if saving:
+        for planned in plan.in_phase(BLOCKS):
+            step = loaded.packages[planned.package].steps[planned.index]
+            step.join_blocks(saves, folder, partitioned_entities(declarations))
+        project._write_results(folder, sums)
+        if looped is not None:
+            told = resume.record(project)
+            meta["state"].update(ran=project._ran, **{k: told[k] for k in ("reads", "settings", "constants")})
+        meta["saved_run"] = save_state
+        runs.write(folder, meta)
+    del project
+    if saving:
+        for name in ("blocks", "shared", "passes", "tail"):
+            shutil.rmtree(folder / name, ignore_errors=True)
+        if not save_state:  # as a run on one process leaves it: the small tables only
+            here = Layout(folder)
+            shutil.rmtree(here.world, ignore_errors=True)
+            for kind in ("choices", "reasons"):
+                shutil.rmtree(here.log / kind, ignore_errors=True)
+            (here.log / "models.json").unlink(missing_ok=True)

@@ -38,7 +38,7 @@ packages = ["cg_av"]
 `kind: av.target_share` finds the installed extension `av`, imports `cg_av`, and takes `target_share` from its
 `KINDS`. `use: aequilibrae.assign` takes `assign` from `STEPS` the same way. choicegraph's own extensions
 (`activitysim`, `aequilibrae`) need no entry point: they are found in choicegraph's `extensions` folder.
-The search is `core/extensions.find_kind` and `find_step`: entry points first, then the built-ins.
+The search is `core.packages.extensions.find_kind` and `find_step`: entry points first, then the built-ins.
 A name that nothing registers is an error that lists what is installed.
 
 A project does not name the extension in `run:` to use a kind or a step of it. A package that an

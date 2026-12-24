@@ -17,7 +17,7 @@ import yaml
 
 from .. import __version__
 from ..errors import SpecError
-from .runs import find_project
+from .saved.runs import find_project
 
 PACKAGE = "choicegraph.skills"
 STAMP = "choicegraph-version"

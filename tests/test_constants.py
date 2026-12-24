@@ -13,10 +13,11 @@ import yaml
 
 import choicegraph
 from choicegraph import cli
-from choicegraph.core import constants as constants_file, expr as cexpr, extends
-from choicegraph.core.constants import Constants
-from choicegraph.core.graph import describe
-from choicegraph.core.project_decl import ProjectDecl
+from choicegraph.core.tables import constants as constants_file, expr as cexpr
+from choicegraph.core.settings import extends
+from choicegraph.core.tables.constants import Constants
+from choicegraph.core.lint.graph import describe
+from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.status import status
 from choicegraph.data import DataContext
 from choicegraph.engine import compile_model
@@ -445,7 +446,7 @@ def test_changing_a_constant_makes_no_new_kernel(tmp_path):
     proj = named_city(tmp_path / "city")
     code = (
         "import sys\n"
-        "from choicegraph import logsum_plan\n"
+        "from choicegraph.kernels import logsum_plan\n"
         "from choicegraph.cli import main\n"
         "logsum_plan.ROW_KERNEL_MIN_WORK = 0\n"  # the toy model is smaller than one worth a kernel
         "sys.exit(main(['compile', sys.argv[1]]))\n"

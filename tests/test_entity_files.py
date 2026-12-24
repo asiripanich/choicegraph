@@ -3,9 +3,9 @@
 import pytest
 import yaml
 
-from choicegraph.core import extends
-from choicegraph.core.project_decl import ProjectDecl
-from choicegraph.core.runs import write_config
+from choicegraph.core.settings import extends
+from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.saved.runs import write_config
 from choicegraph.errors import SpecError
 from citydata import copy_city
 from test_extends import child_of

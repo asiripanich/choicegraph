@@ -20,7 +20,7 @@ import polars as pl
 from .data import DataContext, PeriodGroups, Skims
 from .errors import DataError, SpecError
 from .expressions import apply_numpy
-from .kernel_report import computed
+from .kernels.report import computed
 from .shadow import ALL, ShadowPrices
 from .spec import ChoiceModel
 from .spec_tree import (

@@ -18,7 +18,7 @@ from pathlib import Path
 import yaml
 
 from choicegraph._yaml import load_yaml
-from choicegraph.core.extensions import find_step
+from choicegraph.core.packages.extensions import find_step
 from choicegraph.errors import SpecError
 
 from . import unread

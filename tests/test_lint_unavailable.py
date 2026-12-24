@@ -7,7 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path[:0] = [str(ROOT), str(ROOT / "examples")]
 
-from choicegraph.core.graph import describe  # noqa: E402
+from choicegraph.core.lint.graph import describe  # noqa: E402
 from test_core_logsums import project  # noqa: E402
 
 

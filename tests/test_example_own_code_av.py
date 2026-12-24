@@ -11,15 +11,15 @@ import pytest
 from polars.testing import assert_frame_equal
 
 import choicegraph
-from choicegraph.core import blocks
-from choicegraph.core.block_plan import make_plan
-from choicegraph.core.models import load_model
-from choicegraph.core.extensions import find_kind
-from choicegraph.core.graph import describe
+from choicegraph.core.parallel import blocks
+from choicegraph.core.parallel.block_plan import make_plan
+from choicegraph.core.choices.models import load_model
+from choicegraph.core.packages.extensions import find_kind
+from choicegraph.core.lint.graph import describe
 from choicegraph.core.launch import RunRequest
-from choicegraph.core.phases import SHARED
+from choicegraph.core.packages.phases import SHARED
 from choicegraph.core.project import Project, load
-from choicegraph.core.project_decl import ProjectDecl
+from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import SpecError
 
 import cg_av

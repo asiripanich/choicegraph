@@ -1,6 +1,6 @@
 """What an edit made stale in a saved run: `choicegraph status RUN`.
 
-A run records, for every step it ran, a hash of the files the step read (core.resume, run.json
+A run records, for every step it ran, a hash of the files the step read (core.saved.resume, run.json
 state.reads). Status hashes those files again, without loading any data, and marks a step stale when
 
     - one of its own files changed, appeared or is gone (its spec, any file that one names, a Python module); a copy
@@ -11,7 +11,7 @@ state.reads). Status hashes those files again, without loading any data, and mar
     - its package's entities.yaml changed,
     - a constant it reads changed (constants.yaml, c.name; the run kept each step's constants by value),
     - it is new, or
-    - a step it depends on is stale (the columns that pass between steps, core.depends).
+    - a step it depends on is stale (the columns that pass between steps, core.packages.depends).
 
 A step in a loop that is stale makes the whole loop stale, since the iterations feed each other.
 Not hashed: the input data and the skims, so a change to them is not seen. A run that another version of choicegraph
@@ -27,10 +27,10 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from ..errors import SpecError
-from . import resume, runs
-from .depends import node_id
-from .models import Models
-from .runplan import first_change, make_run_plan, saved as saved_plan
+from .saved import resume, runs
+from .packages.depends import node_id
+from .choices.models import Models
+from .packages.runplan import first_change, make_run_plan, saved as saved_plan
 
 
 @dataclass
@@ -66,8 +66,8 @@ def status(
     """Compare a saved run with the project as it is now. flow: the flow of run: to compare with (None: the flow
     the run ran, so an edit that moves a stage to another flow shows as a changed run order). scenario: the
     scenario to compare with (None: the one the run ran, if any)."""
-    from .graph import describe
-    from .project_decl import ProjectDecl
+    from .lint.graph import describe
+    from .settings.project_decl import ProjectDecl
 
     folder = Path(run)
     meta = runs.read(folder)
@@ -209,7 +209,7 @@ def format_text(s: Status) -> str:
 def checkpoint_before_stale(run: str | Path, st: Status) -> Path | None:
     """The latest checkpoint of a run that holds only steps that are not stale, or None when no
     checkpoint is early enough. `st` is status(run) with something stale."""
-    from .checkpoints import checkpoints_of
+    from .saved.checkpoints import checkpoints_of
 
     first = st.order.index((st.stale[0].package, st.stale[0].step))
     best = None

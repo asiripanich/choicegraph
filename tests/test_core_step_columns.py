@@ -9,9 +9,9 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.core.contract import Contract
-from choicegraph.core.step_context import StepContext
-from choicegraph.core.graph import describe
+from choicegraph.core.packages.contract import Contract
+from choicegraph.core.steps.step_context import StepContext
+from choicegraph.core.lint.graph import describe
 from choicegraph.errors import DataError, SpecError
 
 ENTITIES = """

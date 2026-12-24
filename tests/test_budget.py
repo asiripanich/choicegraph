@@ -1,13 +1,15 @@
-"""The memory budget (core.budget): how many blocks of households, and how many at once, fit the memory a run is given."""
+"""The memory budget (core.parallel.budget): how many blocks of households, and how many at once, fit the memory a run
+is given."""
 
 from dataclasses import replace
 
 import polars as pl
 import pytest
 
-from choicegraph.core import blocks, budget, memory
-from choicegraph.core.hub import Outcome
-from choicegraph.core.project_decl import ProjectDecl
+from choicegraph.core.parallel import blocks, budget
+from choicegraph.machine import memory
+from choicegraph.core.parallel.hub import Outcome
+from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.errors import SpecError
 from test_blocks import plan_of, shadow_with_tours
 from blockdata import city_project
@@ -320,7 +322,8 @@ def test_shared_processes_divide_the_blocks_the_budget_rounds_up_and_the_user_is
     plan.shared_alone = "capacity"
     assert plan.shared_processes(4, 8) == 1
     plan.shared_alone = ""
-    # the budget's own pick is rounded up and says so; a --blocks the user gave is not, and the shared phase uses fewer processes
+    # the budget's own pick is rounded up and says so; a --blocks the user gave is not, and the shared phase uses fewer
+    # processes
     picked = budget.pick(2_875_192, gb(16.0), plan=plan, cores=16)
     assert (picked.blocks, picked.at_once) == (28, 7) and any("rounded up from 24 to 28" in n for n in picked.notes)
     fixed = budget.pick(2_875_192, gb(16.0), plan=plan, cores=16, blocks=26, at_once=4)

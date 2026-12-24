@@ -10,8 +10,8 @@ from citydata import CITY, copy_city
 from choicegraph import coef_edit
 from dataclasses import replace
 
-from choicegraph.core import call
-from choicegraph.core.call import ModelCall
+from choicegraph.core.steps import call
+from choicegraph.core.steps.call import ModelCall
 from choicegraph.errors import DataError, SpecError
 
 

@@ -9,7 +9,7 @@ import pytest
 import polars as pl
 
 import choicegraph
-from choicegraph.core.graph import describe
+from choicegraph.core.lint.graph import describe
 
 SPEC = Path(__file__).parent / "data" / "parking_location"
 

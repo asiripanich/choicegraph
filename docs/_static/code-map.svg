@@ -1,53 +1,67 @@
-<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 520" role="img" aria-label="Where the code lives. The command line and the Python API call the project, which runs steps. A step goes through the spec compiler, plans and generated kernels, the choice engine, or an extension kind. All of them read and write the world store, the choice log and the skim store.">
+<svg class="cg-flow" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 664" role="img" aria-label="Where the code lives, as layers that import only from those below. The command line and the Python API are on top, then the modules of core for each command, runs in blocks, the project, saved runs and lint, steps, settings, choices, the world store, packages and tables. Extensions use core through choicegraph.extend, and every layer may use reporting. Below core is the library of choice models, with the kernels and the machine.">
   <defs><marker id="cg-codehead" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="cg-head" d="M0,0 L10,5 L0,10 z"/></marker></defs>
-  <rect class="cg-box" x="40" y="20" width="680" height="56" rx="10"/>
-  <text class="cg-name" x="54" y="45">Command line and Python API</text>
-  <text class="cg-sub" x="54" y="65">cli.py: lint, graph, compile, run, explain   ·   cg.run, cg.open, cg.model, cg.resume</text>
-  <rect class="cg-cmd" x="40" y="112" width="680" height="72" rx="10"/>
-  <text class="cg-name" x="54" y="137">Project: core/project.py</text>
-  <text class="cg-sub" x="54" y="157">reads project.yaml and packages (project_decl.py, decl.py), runs steps in order (runplan.py, steps.py),</text>
-  <text class="cg-sub" x="54" y="173">draws and lints them (graph.py, step_checks.py), loops demand and supply, blocks (blocks.py, phases.py)</text>
-  <rect class="cg-box" x="40" y="220" width="216" height="136" rx="10"/>
-  <text class="cg-name" x="54" y="245">Specs to kernels</text>
-  <text class="cg-sub" x="54" y="265">spec.py: YAML to model IR</text>
-  <text class="cg-sub" x="54" y="281">expressions.py: every function</text>
-  <text class="cg-sub" x="54" y="297">*_plan.py: what to compute</text>
-  <text class="cg-sub" x="54" y="313">*_numba.py: generated Numba</text>
-  <text class="cg-sub" x="54" y="329">compile_kernels.py, _cache.py</text>
-  <rect class="cg-box" x="272" y="220" width="216" height="136" rx="10"/>
-  <text class="cg-name" x="286" y="245">Choosing</text>
-  <text class="cg-sub" x="286" y="265">core/choice.py: runs a model</text>
-  <text class="cg-sub" x="286" y="281">  on the snapshot, in chunks</text>
-  <text class="cg-sub" x="286" y="297">engine.py: CompiledModel,</text>
-  <text class="cg-sub" x="286" y="313">  BoundModel, NumPy path</text>
-  <text class="cg-sub" x="286" y="329">rng.py: keyed random draws</text>
-  <rect class="cg-box" x="504" y="220" width="216" height="136" rx="10"/>
-  <text class="cg-name" x="518" y="245">Kinds (extensions)</text>
-  <text class="cg-sub" x="518" y="265">extensions/activitysim/*.py:</text>
-  <text class="cg-sub" x="518" y="281">  location, generation, stops,</text>
-  <text class="cg-sub" x="518" y="297">  cdap, allocation ...</text>
-  <text class="cg-sub" x="518" y="313">core/rounds.py: scheduling</text>
-  <text class="cg-sub" x="518" y="329">extensions/aequilibrae: roads</text>
-  <rect class="cg-box" x="40" y="392" width="216" height="104" rx="10"/>
-  <text class="cg-name" x="54" y="417">World store</text>
-  <text class="cg-sub" x="54" y="437">core/store.py: the tables</text>
-  <text class="cg-sub" x="54" y="453">core/decl.py: entities, links</text>
-  <text class="cg-sub" x="54" y="469">core/expr.py: derived columns</text>
-  <rect class="cg-box" x="272" y="392" width="216" height="104" rx="10"/>
-  <text class="cg-name" x="286" y="417">Choice log</text>
-  <text class="cg-sub" x="286" y="437">core/log.py: one record</text>
-  <text class="cg-sub" x="286" y="453">core/outputs.py, summaries.py</text>
-  <text class="cg-sub" x="286" y="469">core/matrices.py: OD trips</text>
-  <rect class="cg-box" x="504" y="392" width="216" height="104" rx="10"/>
-  <text class="cg-name" x="518" y="417">Skim store</text>
-  <text class="cg-sub" x="518" y="437">skimstore.py: mapped skims.bin</text>
-  <text class="cg-sub" x="518" y="453">core/catalog.py: which version</text>
-  <text class="cg-sub" x="518" y="469">twozone.py: small zones</text>
-  <path class="cg-arrow" d="M380,76 L380,110" marker-end="url(#cg-codehead)"/>
-  <path class="cg-arrow" d="M148,184 L148,218" marker-end="url(#cg-codehead)"/>
-  <path class="cg-arrow" d="M380,184 L380,218" marker-end="url(#cg-codehead)"/>
-  <path class="cg-arrow" d="M612,184 L612,218" marker-end="url(#cg-codehead)"/>
-  <path class="cg-arrow" d="M148,356 L148,390" marker-end="url(#cg-codehead)"/>
-  <path class="cg-arrow" d="M380,356 L380,390" marker-end="url(#cg-codehead)"/>
-  <path class="cg-arrow" d="M612,356 L612,390" marker-end="url(#cg-codehead)"/>
+  <rect class="cg-box" x="40" y="16" width="680" height="48" rx="10"/>
+  <text class="cg-name" x="54" y="45">cli.py, choicegraph.run</text>
+  <text class="cg-sub" x="262" y="45">the command line and the Python API</text>
+  <path class="cg-arrow" d="M270,64 L270,86" marker-end="url(#cg-codehead)"/>
+  <rect class="cg-box" x="40" y="88" width="500" height="36" rx="10"/>
+  <text class="cg-name" x="54" y="111">core/*.py</text>
+  <text class="cg-sub" x="212" y="111">a module per command: launch.py, compare.py, new.py ...</text>
+  <rect class="cg-box" x="40" y="128" width="500" height="36" rx="10"/>
+  <text class="cg-name" x="54" y="151">core/parallel/</text>
+  <text class="cg-sub" x="212" y="151">one run in blocks of households, on several processes</text>
+  <rect class="cg-cmd" x="40" y="168" width="500" height="36" rx="10"/>
+  <text class="cg-name" x="54" y="191">core/project.py</text>
+  <text class="cg-sub" x="212" y="191">Project: one run, step by step</text>
+  <rect class="cg-box" x="40" y="208" width="500" height="36" rx="10"/>
+  <text class="cg-name" x="54" y="231">core/saved/, core/lint/</text>
+  <text class="cg-sub" x="212" y="231">runs on disk; the graph of the system and its problems</text>
+  <rect class="cg-box" x="40" y="248" width="500" height="36" rx="10"/>
+  <text class="cg-name" x="54" y="271">core/steps/</text>
+  <text class="cg-sub" x="212" y="271">the types of step, and what a step is given</text>
+  <rect class="cg-box" x="40" y="288" width="500" height="36" rx="10"/>
+  <text class="cg-name" x="54" y="311">core/settings/</text>
+  <text class="cg-sub" x="212" y="311">project.yaml, local.yaml and scenarios</text>
+  <rect class="cg-box" x="40" y="328" width="500" height="36" rx="10"/>
+  <text class="cg-name" x="54" y="351">core/choices/</text>
+  <text class="cg-sub" x="212" y="351">running a model on rows: chunks, rounds, shadow prices</text>
+  <rect class="cg-box" x="40" y="368" width="500" height="36" rx="10"/>
+  <text class="cg-name" x="54" y="391">core/world/</text>
+  <text class="cg-sub" x="212" y="391">the tables, the skims and the choice log of a run</text>
+  <rect class="cg-box" x="40" y="408" width="500" height="36" rx="10"/>
+  <text class="cg-name" x="54" y="431">core/packages/</text>
+  <text class="cg-sub" x="212" y="431">declarations: tables, links, steps and their order</text>
+  <rect class="cg-box" x="40" y="448" width="500" height="36" rx="10"/>
+  <text class="cg-name" x="54" y="471">core/tables/</text>
+  <text class="cg-sub" x="212" y="471">formulas, summaries and trip matrices</text>
+  <rect class="cg-box" x="560" y="88" width="160" height="196" rx="10"/>
+  <text class="cg-name" x="574" y="113">extensions/</text>
+  <text class="cg-sub" x="574" y="133">the kinds of model and</text>
+  <text class="cg-sub" x="574" y="149">steps that ship with it:</text>
+  <text class="cg-sub" x="574" y="165">activitysim/ (location,</text>
+  <text class="cg-sub" x="574" y="181">tours, CDAP, vehicles ...)</text>
+  <text class="cg-sub" x="574" y="197">aequilibrae/ (roads,</text>
+  <text class="cg-sub" x="574" y="213">transit)</text>
+  <text class="cg-sub" x="574" y="245">Models import only from</text>
+  <text class="cg-sub" x="574" y="261">choicegraph.extend.</text>
+  <rect class="cg-box" x="560" y="300" width="160" height="184" rx="10"/>
+  <text class="cg-name" x="574" y="325">core/reporting/</text>
+  <text class="cg-sub" x="574" y="345">what a run says: the</text>
+  <text class="cg-sub" x="574" y="361">screen, run.log, times</text>
+  <text class="cg-sub" x="574" y="377">and errors. Every layer</text>
+  <text class="cg-sub" x="574" y="393">may use it.</text>
+  <path class="cg-arrow" d="M270,484 L270,506" marker-end="url(#cg-codehead)"/>
+  <path class="cg-arrow" d="M640,484 L640,506" marker-end="url(#cg-codehead)"/>
+  <rect class="cg-box" x="40" y="508" width="680" height="84" rx="10"/>
+  <text class="cg-name" x="54" y="533">choicegraph/*.py: choice models without a project</text>
+  <text class="cg-sub" x="54" y="554">spec.py: a YAML spec, read and checked</text>
+  <text class="cg-sub" x="380" y="554">skimstore.py, twozone.py: skims, mapped from disk</text>
+  <text class="cg-sub" x="54" y="572">engine.py: a spec on rows of choosers</text>
+  <text class="cg-sub" x="380" y="572">rng.py: draws keyed by chooser</text>
+  <rect class="cg-box" x="40" y="600" width="330" height="48" rx="10"/>
+  <text class="cg-name" x="54" y="620">kernels/</text>
+  <text class="cg-sub" x="54" y="637">specs to Numba source, compiled once and cached</text>
+  <rect class="cg-box" x="390" y="600" width="330" height="48" rx="10"/>
+  <text class="cg-name" x="404" y="620">machine/</text>
+  <text class="cg-sub" x="404" y="637">cores, memory, new processes, file locks</text>
 </svg>

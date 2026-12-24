@@ -8,9 +8,9 @@ import yaml
 
 import choicegraph
 from choicegraph.cli import main
-from choicegraph.core import resume
-from choicegraph.core.graph import describe
-from choicegraph.core.project_decl import ProjectDecl
+from choicegraph.core.saved import resume
+from choicegraph.core.lint.graph import describe
+from choicegraph.core.settings.project_decl import ProjectDecl
 from choicegraph.core.status import status
 from choicegraph.engine import load_coefficients
 from choicegraph.errors import SpecError

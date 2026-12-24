@@ -6,9 +6,9 @@ import numpy as np
 import polars as pl
 import pytest
 
-from choicegraph.core.decl import Declarations, load_package
-from choicegraph.core.links import end_households, household_links
-from choicegraph.core.store import World, child_keys
+from choicegraph.core.packages.decl import Declarations, load_package
+from choicegraph.core.world.links import end_households, household_links
+from choicegraph.core.world.store import World, child_keys
 from choicegraph.errors import DataError, SpecError
 
 

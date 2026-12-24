@@ -172,7 +172,7 @@ class ModelsFolder:
         model = str(step["use"]).partition(".")[2]
         body = extension_yaml("models.yaml")["models"].get(model) or {}
         spec = Path(str(step.get("spec", ""))).stem
-        name = spec if spec and "filter" not in body else model  # as core.decl.StepDecl.label
+        name = spec if spec and "filter" not in body else model  # as core.packages.decl.StepDecl.label
         settings = {
             **({"use": model} if name != model else {}),
             **({"spec": f"{spec}.yaml"} if spec and spec not in (name, body.get("spec")) else {}),

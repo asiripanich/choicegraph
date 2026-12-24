@@ -8,9 +8,9 @@ import pytest
 import yaml
 
 import choicegraph
-from choicegraph.core.decl import load_package
-from choicegraph.core.extensions import package_roots
-from choicegraph.core.steps import PythonStep
+from choicegraph.core.packages.decl import load_package
+from choicegraph.core.packages.extensions import package_roots
+from choicegraph.core.steps.steps import PythonStep
 from choicegraph.extensions.activitysim import STEPS
 from choicegraph.errors import SpecError
 
@@ -71,7 +71,7 @@ def test_settings_are_checked_when_the_package_is_read(name, given, match):
 
 @pytest.mark.slow  # lints every MTC model, about 6 s
 def test_lint_names_the_step_a_retry_or_a_matrix_file_points_at(tmp_path):
-    from choicegraph.core.graph import describe
+    from choicegraph.core.lint.graph import describe
 
     project = tmp_path / "p"
     project.mkdir()

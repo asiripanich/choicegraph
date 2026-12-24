@@ -6,9 +6,9 @@ import numpy as np
 import polars as pl
 import pytest
 
-from choicegraph.core.capacity import Solve
-from choicegraph.core.choice import choosing
-from choicegraph.core.entity_choice import _choices, parse_entity_choice, prices
+from choicegraph.core.choices.capacity import Solve
+from choicegraph.core.choices.choice import choosing
+from choicegraph.core.choices.entity_choice import _choices, parse_entity_choice, prices
 from choicegraph.data import DataContext
 from choicegraph.engine import SAMPLE_KEY, compile_model
 from choicegraph.no_alternative import BlankUtilities, InfiniteUtilities, NoAlternative

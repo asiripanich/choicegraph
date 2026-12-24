@@ -125,7 +125,7 @@ def test_with_names_the_two_steps(tmp_path):
 
 
 def test_the_world_is_written_once_however_many_tries_there_are(tmp_path, monkeypatch):
-    from choicegraph.core.store import World
+    from choicegraph.core.world.store import World
 
     def writes(tries):
         count = {"n": 0}

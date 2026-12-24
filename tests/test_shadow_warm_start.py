@@ -1,5 +1,5 @@
 """Shadow prices start warm: a scenario's run from the prices its base run saved, each zone only where its target
-is the same in the scenario (core.warm.find, shadow.same_targets); a choice among entities in a loop from
+is the same in the scenario (core.saved.warm.find, shadow.same_targets); a choice among entities in a loop from
 the prices of its iteration before."""
 
 import json
@@ -8,7 +8,7 @@ import numpy as np
 import polars as pl
 
 from choicegraph.cli import main
-from choicegraph.core.shadow_targets import ShadowTargets
+from choicegraph.core.choices.shadow_targets import ShadowTargets
 from choicegraph.shadow import same_targets
 
 from test_core_shadow_expected import core
@@ -115,7 +115,7 @@ def test_the_location_kind_starts_ctramp_from_the_base_and_simulation_afresh(tmp
 
 def test_a_choice_among_entities_in_a_loop_starts_from_the_iteration_before(tmp_path, monkeypatch):
     import choicegraph
-    from choicegraph.core.step_context import StepContext
+    from choicegraph.core.steps.step_context import StepContext
 
     from citydata import PACKAGES, copy_city
 

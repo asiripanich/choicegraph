@@ -1,4 +1,4 @@
-"""The live screen of a run on a terminal (core.screen), drawn from its board."""
+"""The live screen of a run on a terminal (core.reporting.screen), drawn from its board."""
 
 import contextlib
 import io
@@ -11,9 +11,9 @@ import pytest
 from citydata import copy_city, copy_loop
 
 from choicegraph.cli import main
-from choicegraph.core import screen
-from choicegraph.core.board import Board
-from choicegraph.core.progress import At
+from choicegraph.core.reporting import screen
+from choicegraph.core.reporting.board import Board
+from choicegraph.core.reporting.progress import At
 
 OPT = ["--option", "households=30", "--no-compile"]
 
@@ -156,5 +156,5 @@ def test_blocks_send_what_they_print_to_the_screen(tmp_path, terminal):
 
 
 def test_the_command_starts_without_rich():
-    code = "import sys, choicegraph.cli, choicegraph.core.screen; print('rich' in sys.modules)"
+    code = "import sys, choicegraph.cli, choicegraph.core.reporting.screen; print('rich' in sys.modules)"
     assert subprocess.run([sys.executable, "-c", code], capture_output=True, text=True).stdout == "False\n"

@@ -1,4 +1,4 @@
-"""A run in blocks (core.blocks): the shared phase on every household together, blocks that load their share of
+"""A run in blocks (core.parallel.blocks): the shared phase on every household together, blocks that load their share of
 the save and leave, the combine phase over the blocks' saves. The run is the run of one process, whatever the number of blocks."""
 
 import json
@@ -10,17 +10,18 @@ import polars as pl
 import pytest
 from polars.testing import assert_frame_equal
 
-from choicegraph.core import blocks, combine, state
-from choicegraph.core.block_plan import make_plan
-from choicegraph.core.decl import Declarations, EntityDecl
-from choicegraph.core.graph import describe
+from choicegraph.core.parallel import blocks, combine
+from choicegraph.core.saved import state
+from choicegraph.core.parallel.block_plan import make_plan
+from choicegraph.core.packages.decl import Declarations, EntityDecl
+from choicegraph.core.lint.graph import describe
 from choicegraph.core.launch import RunRequest
-from choicegraph.core.phase_work import Block
-from choicegraph.core.phases import BLOCKS, COMBINE, ONCE, SHARED
+from choicegraph.core.parallel.phase_work import Block
+from choicegraph.core.packages.phases import BLOCKS, COMBINE, ONCE, SHARED
 from choicegraph.core.project import Project, load
-from choicegraph.core.project_decl import ProjectDecl
-from choicegraph.core.rounds import Chain
-from choicegraph.core.state import Held
+from choicegraph.core.settings.project_decl import ProjectDecl
+from choicegraph.core.choices.rounds import Chain
+from choicegraph.core.saved.state import Held
 from choicegraph.timetable import Timetable
 from citydata import copy_city, copy_loop
 from blockdata import CITY_STEPS, ENTITIES, NOTE, city_project, empty_job, shadow_project, solved, whole_run
@@ -439,8 +440,8 @@ def test_a_column_of_a_whole_table_that_adds_up_households_is_refused_in_blocks(
 
 
 def test_a_phase_that_holds_every_household_runs_in_one_process_and_gives_back_its_answer_or_its_error(tmp_path):
-    from choicegraph.core.processes import run_alone
-    from choicegraph.core.team import ALONE
+    from choicegraph.core.parallel.processes import run_alone
+    from choicegraph.core.steps.team import ALONE
     from choicegraph.errors import DataError
 
     job = empty_job(tmp_path)
@@ -459,7 +460,7 @@ def test_a_misspelt_part_of_a_job_is_an_error_where_it_is_made_and_not_in_a_proc
 
 @pytest.mark.slow
 def test_a_team_of_processes_adds_up_gathers_and_runs_once_and_stops_on_different_calls(tmp_path):
-    from choicegraph.core.processes import run_team
+    from choicegraph.core.parallel.processes import run_team
     from choicegraph.errors import TeamError
 
     job = empty_job(tmp_path)
@@ -528,7 +529,7 @@ def test_lint_shows_the_stage_of_every_step(tmp_path, capsys):
 
 # ------------------------------------------------------------------ the phases
 def test_files_stack_with_one_type_per_column_and_a_weight_in_all_or_none(tmp_path):
-    from choicegraph.core.stack import stack_files
+    from choicegraph.core.tables.stack import stack_files
 
     a = pl.DataFrame(
         {"id": [1, 2], "n": pl.Series([1, 2], dtype=pl.Int8), "k": pl.Series(["x", "y"], dtype=pl.Enum(["x", "y"]))}
@@ -548,7 +549,7 @@ def test_files_stack_with_one_type_per_column_and_a_weight_in_all_or_none(tmp_pa
 
 
 def test_a_table_that_only_some_blocks_made_is_stacked_from_those(tmp_path):
-    from choicegraph.core.merge import _world
+    from choicegraph.core.parallel.merge import _world
 
     saves = [tmp_path / "0", tmp_path / "1"]
     for k, save in enumerate(saves):
@@ -613,7 +614,7 @@ def test_the_state_that_only_some_blocks_have_is_put_together_from_those(tmp_pat
 
 
 def test_matrices_save_and_load(tmp_path):
-    from choicegraph.core.matrices import Cells, OdMatrices
+    from choicegraph.core.tables.matrices import Cells, OdMatrices
 
     m = OdMatrices(
         "demand",
@@ -632,8 +633,8 @@ def test_matrices_save_and_load(tmp_path):
 def test_a_block_adds_nothing_up_with_the_others_and_runs_nothing_once(tmp_path):
     import multiprocessing as mp
 
-    from choicegraph.core.matrices import Cells, OdMatrices
-    from choicegraph.core.team import BlockTeam
+    from choicegraph.core.tables.matrices import Cells, OdMatrices
+    from choicegraph.core.steps.team import BlockTeam
     from choicegraph.errors import TeamError
 
     team = BlockTeam(1, 3, tmp_path / "block", mp.get_context("spawn").Value("q", 5))
@@ -649,7 +650,7 @@ def test_a_block_adds_nothing_up_with_the_others_and_runs_nothing_once(tmp_path)
 
 @pytest.mark.slow
 def test_a_block_loads_its_share_of_a_saved_world_and_the_shares_are_the_world(tmp_path):
-    from choicegraph.core.store import World
+    from choicegraph.core.world.store import World
 
     project = city_project(tmp_path)
     whole_run(project, tmp_path / "one")

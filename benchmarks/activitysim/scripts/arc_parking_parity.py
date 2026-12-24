@@ -22,9 +22,9 @@ import polars as pl
 
 from choicegraph.core.project import Project
 
-from choicegraph.core.project_decl import ProjectDecl
+from choicegraph.core.settings.project_decl import ProjectDecl
 
-from choicegraph.core.step_context import StepContext
+from choicegraph.core.steps.step_context import StepContext
 
 asim, data_dir, spec_dir = (Path(a) for a in sys.argv[1:4])
 work = Path(tempfile.mkdtemp())

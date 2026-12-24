@@ -84,7 +84,7 @@ def test_a_call_before_the_step_has_run_is_refused_with_what_to_do(tmp_path):
 
 
 def test_tiny_chunks_give_the_same_results(tmp_path, done):
-    from choicegraph.core.chunks import chunked
+    from choicegraph.core.choices.chunks import chunked
 
     first = probabilities(done.model("vehicle_kind")).sort("key", "option")
     with chunked(0.000001):

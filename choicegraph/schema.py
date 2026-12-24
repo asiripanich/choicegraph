@@ -556,7 +556,7 @@ def _with_step(body: dict) -> dict:
 def _model_body(extensions: bool | str = True) -> dict:
     """The schema of a model's file: a core spec, or an extension's own `type: <ext>.<type>`, with the step's settings
     (extensions: every installed one, False for none, or the one type that is named)."""
-    from .core.extensions import spec_types
+    from .core.packages.extensions import spec_types
 
     body = _with_step(_PLAIN_MODEL)
     if extensions:
@@ -611,7 +611,7 @@ SUMMARY = obj(
 )
 SUMMARIES = obj({"summaries": {"type": "object", "additionalProperties": SUMMARY}})
 
-# constants.yaml: a name is a number, or a table of numbers keyed by code (core.constants)
+# constants.yaml: a name is a number, or a table of numbers keyed by code (core.tables.constants)
 CONSTANTS = {
     "type": "object",
     "description": "named constants, read in specs and formulas as c.name: a number, or a table of numbers by code",

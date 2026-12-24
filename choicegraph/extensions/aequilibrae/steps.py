@@ -1,5 +1,5 @@
 """The steps the extension ships, for a package's `use: aequilibrae.assign`,
-`use: aequilibrae.free_flow` and `use: aequilibrae.transit_assign` (see core.extensions, "Extension steps")."""
+`use: aequilibrae.free_flow` and `use: aequilibrae.transit_assign` (see core.packages.extensions, "Extension steps")."""
 
 from __future__ import annotations
 
