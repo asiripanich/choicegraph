@@ -342,7 +342,6 @@ def _file_columns(path: Path, comment: str | None) -> list[str] | None:
 
 def need_problems(
     needs,
-    graph_nodes,
     entries: dict[str, InputDecl],
     decl,
     root: Path,
@@ -356,12 +355,11 @@ def need_problems(
     out = []
     for table, found in needs_by_table(needs).items():
         at = f"project.yaml: inputs.{table}"
-        first = lambda n: graph_nodes[n.first].label if n.first in graph_nodes else n.first  # noqa: E731
         d = entries.get(table)
         if d is None:
             names = ", ".join(n.column for n in found[:5])
             out.append(
-                f"project.yaml: inputs: no entry fills {table}, whose {names} are read first by {first(found[0])}"
+                f"project.yaml: inputs: no entry fills {table}, whose {names} are read first by {found[0].first}"
             )
             continue
         if d.python is not None or d.file is None:
@@ -382,7 +380,7 @@ def need_problems(
             if column not in have:
                 close = difflib.get_close_matches(column, sorted(have), n=1)
                 out.append(
-                    f"{at}: {path.name} has no {column!r}, which {first(n)} reads"
+                    f"{at}: {path.name} has no {column!r}, which {n.first} reads"
                     + (
                         f"; did you mean {close[0]!r}? Rename it under rename:"
                         if close

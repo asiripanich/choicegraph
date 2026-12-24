@@ -409,7 +409,7 @@ def _check_needs(g: SystemGraph, decl: Declarations, pdecl: ProjectDecl, options
     if entries:  # the files the specs name (files:) fill their tables too
         g.details += need_notes(g.needs)
         entries.update(_spec_files(g, decl))
-    missing = need_problems(g.needs, g.nodes, entries, decl, pdecl.root, options, bool(pdecl.data))
+    missing = need_problems(g.needs, entries, decl, pdecl.root, options, bool(pdecl.data))
     if g.not_loaded and missing:  # a column such a step writes would look like one the inputs lack
         g.notes.append(
             f"inputs: their columns were not checked, since the spec of {these('step', g.not_loaded)} did not load"
