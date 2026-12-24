@@ -385,7 +385,7 @@ class ModelCall:
                 available=pl.Series(np.isfinite(U).ravel()),
             )
             if nests and b.spec.nests:
-                iv = b._inclusive(U)[0]
+                iv = b.inclusive_values(U)
                 rows = [
                     pl.DataFrame(
                         {

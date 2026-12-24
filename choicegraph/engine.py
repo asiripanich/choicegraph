@@ -64,7 +64,6 @@ from .spec import (
     SKIM_NS,
     VIA_NS,
     ChoiceModel,
-    Nest,
     Ref,
     SpecError,
     Term,
@@ -2133,35 +2132,31 @@ class BoundModel:
                 )
         return out
 
-    def _tree(self):
+    # ---- nests -----------------------------------------------------------
+    def _nests(self) -> list[tuple[str, tuple[str, ...], np.ndarray]]:
+        """(name, members, each chooser's scale) of the root, whose name is "" and scale 1, and of every nest,
+        each after the one it is a member of."""
         nests = {n.name: n for n in self.spec.nests}
         nested = {m for n in self.spec.nests for m in n.members}
-        roots = [m for m in list(self.alt_names) + list(nests) if m not in nested]
-        return nests, roots
+        out: list[tuple[str, tuple[str, ...], np.ndarray]] = []
+        todo = [("", tuple(m for m in (*self.alt_names, *nests) if m not in nested), np.ones(self.n))]
+        while todo:
+            out.append(todo.pop())
+            todo += [(m, nests[m].members, self._coef(nests[m].scale)) for m in out[-1][1] if m in nests]
+        return out
 
-    def _inclusive(self, U):
-        """Inclusive values for every node (alternatives and nests)."""
-        nests, roots = self._tree()
+    def inclusive_values(self, U: np.ndarray) -> dict[str, np.ndarray]:
+        """The inclusive value of each alternative (its utility in U) and nest, by name, and of the root (""):
+        the logsum."""
         iv = {a: U[:, j] for j, a in enumerate(self.alt_names)}
-        root = logsumexp(np.stack([self._visit(r, iv, nests) for r in roots], 1))
-        return iv, root, nests, roots
-
-    # Recursion goes through methods, not nested functions: a recursive closure
-    # refers to itself, so every array it captured (utilities, probabilities)
-    # stayed alive until Python's cycle collector happened to run. In a chunked
-    # destination run that held about 0.5 GB per chunk at 5,000 zones.
-    def _visit(self, name, iv, nests):
-        if name in iv:
-            return iv[name]
-        nest: Nest = nests[name]
-        mu = self._coef(nest.scale)
-        iv[name] = mu * logsumexp(np.stack([self._visit(m, iv, nests) for m in nest.members], 1) / mu[:, None])
-        return iv[name]
+        for name, members, mu in reversed(self._nests()):
+            iv[name] = mu * logsumexp(np.stack([iv[m] for m in members], 1) / mu[:, None])
+        return iv
 
     def logsums(self, shadow: bool = True) -> np.ndarray:
         """Logsum per chooser. shadow=False strips shadow prices from it (appraisal)."""
         U = self.utilities(shadow)
-        return self._inclusive(U)[1] if self.spec.nests else logsumexp(U)
+        return self.inclusive_values(U)[""] if self.spec.nests else logsumexp(U)
 
     def probabilities(self) -> np.ndarray:
         return self.probabilities_and_logsums()[0]
@@ -2174,43 +2169,28 @@ class BoundModel:
             lse = logsumexp(U)
             with np.errstate(invalid="ignore"):
                 return np.nan_to_num(np.exp(U - lse[:, None])), lse
-        iv, root, nests, roots = self._inclusive(U)
-        P = np.zeros((self.n, self.J))
-        col = {a: j for j, a in enumerate(self.alt_names)}
-        for r in roots:
-            self._descend(r, np.ones(self.n), root, 1.0, iv, nests, col, P)
-        return P, root
-
-    def _descend(self, name, p, parent_iv, parent_mu, iv, nests, col, P):
-        with np.errstate(invalid="ignore"):
-            p_here = p * np.exp((iv[name] - parent_iv) / parent_mu)
-        p_here = np.nan_to_num(p_here)
-        if name in col:
-            P[:, col[name]] = p_here
-        else:
-            nest = nests[name]
-            for m in nest.members:
-                self._descend(m, p_here, iv[name], self._coef(nest.scale), iv, nests, col, P)
+        iv, p = self.inclusive_values(U), {"": np.ones(self.n)}
+        P, col = np.zeros((self.n, self.J)), {a: j for j, a in enumerate(self.alt_names)}
+        for name, members, mu in self._nests():
+            for m in members:
+                with np.errstate(invalid="ignore"):
+                    p_m = np.nan_to_num(p[name] * np.exp((iv[m] - iv[name]) / mu))
+                if m in col:
+                    P[:, col[m]] = p_m
+                else:
+                    p[m] = p_m
+        return P, iv[""]
 
     def _nest_keys(self) -> NestKeys | None:
         """The nests as the error-term pick reads them: parents before their nests."""
         if not self.spec.nests:
             return None
-        nests, roots = self._tree()
-        order: list[str] = []
-        parent: dict[str, int] = {}
-        todo = [(r, -1) for r in roots if r in nests]
-        while todo:
-            name, up = todo.pop()
-            parent[name] = up
-            order.append(name)
-            todo += [(m, len(order) - 1) for m in nests[name].members if m in nests]
-        at = {name: k for k, name in enumerate(order)}
-        holds = {m: at[name] for name in order for m in nests[name].members}
+        nests = self._nests()[1:]  # all but the root
+        holds = {m: k for k, (_, members, _) in enumerate(nests) for m in members}
         return NestKeys(
-            [parent[name] for name in order],
-            np.stack([self._coef(nests[name].scale) for name in order], axis=1),
-            nest_keys(order),
+            [holds.get(name, -1) for name, _, _ in nests],
+            np.stack([mu for _, _, mu in nests], axis=1),
+            nest_keys([name for name, _, _ in nests]),
             [holds.get(a, -1) for a in self.alt_names],
         )
 
