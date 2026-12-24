@@ -129,6 +129,10 @@ def table_id(name: str) -> str:
     return f"e:{name}"
 
 
+def measure_id(name: str) -> str:
+    return f"m:{name}"
+
+
 def these(what: str, names) -> str:
     """package a; packages a and b; steps a, b and 4 more."""
     names = list(dict.fromkeys(names))
@@ -242,7 +246,7 @@ class StepChecks:
             if name in self.decl.entities:
                 self.g.edge(table_id(name), self.sid, "uses", "reads")
             elif name in self.decl.measures:
-                self.g.edge(f"m:{name}", self.sid, "reads", name.split(".")[-1])
+                self.g.edge(measure_id(name), self.sid, "reads", name.split(".")[-1])
             elif name.startswith(f"{OD_MATRICES}."):
                 maker = next((n.id for n in self.g.nodes.values() if n.kind == "python" and n.label == name), None)
                 if maker is not None:
@@ -293,7 +297,7 @@ class StepChecks:
             )
             names.append(", ".join(label(ent, w) for w in what))
         for m in sorted(c.measures):
-            self.g.edge(self.sid, f"m:{m}", "publishes", "publishes")
+            self.g.edge(self.sid, measure_id(m), "publishes", "publishes")
         if c.skims:  # a skim version: the models after it read these
             self.g.add_skims()
             self.g.edge(self.sid, "skims", "writes", ", ".join(sorted(c.skims)), dashed=True)

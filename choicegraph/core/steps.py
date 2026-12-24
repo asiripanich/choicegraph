@@ -62,7 +62,7 @@ from .matrices import OD_MATRICES, OdMatrices, sum_trips
 from .phases import COMBINE, ONCE, InBlocks
 from .reasons import logging_reasons
 from .skip import skipping
-from .step_checks import MODELS, table_id
+from .step_checks import MODELS, measure_id, table_id
 from .team import OD_SUM
 
 # the way out for a python step that reads a divided table and changes nothing or writes a whole table
@@ -260,7 +260,7 @@ class ModelStep(StepDecl):
         if alts:
             g.edge(checks.sid, table_id(alts), "alternatives", "from")
         for ref in model.measures if isinstance(model, EntityChoice) else ():
-            g.edge(f"m:{ref.measure}", checks.sid, "reads", ref.measure.split(".")[-1])
+            g.edge(measure_id(ref.measure), checks.sid, "reads", ref.measure.split(".")[-1])
         if any(r.ns in SKIM_NS for r in refs):
             g.add_skims()
             g.edge("skims", checks.sid, "skims")

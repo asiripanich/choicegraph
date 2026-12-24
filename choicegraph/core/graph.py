@@ -38,7 +38,7 @@ from . import expr as cexpr
 from .constants import Constants
 from .catalog import store_folders
 from .decl import Declarations, PackageDecl
-from .step_checks import StepChecks, known, read_at, read_code, table_id, these
+from .step_checks import StepChecks, known, measure_id, read_at, read_code, table_id, these
 from .runplan import DEFAULT_FLOW, RunPlan, make_run_plan
 from .depends import ALL, Dependency, Need, Touched, dependencies, label, needed_from_inputs, node_id
 from .extensions import package_roots
@@ -250,7 +250,7 @@ def _describe(
     if whole:
         _check_settings(checks)
     for m in decl.measures.values():
-        if not any(e.kind == "publishes" and e.dst == f"m:{m.qualified}" for e in g.edges):
+        if not any(e.kind == "publishes" and e.dst == measure_id(m.qualified) for e in g.edges):
             g.report(f"measure {m.qualified}: no step of {m.package} publishes it")
     g.report(*_skim_problems(g, all_options, pdecl, checks.values()))
     if whole:
@@ -330,7 +330,7 @@ def _draw_tables(g: SystemGraph, decl: Declarations) -> None:
         )
     for m in decl.measures.values():
         g.add(
-            f"m:{m.qualified}",
+            measure_id(m.qualified),
             "measure",
             m.qualified,
             m.package,
@@ -361,8 +361,8 @@ def _describe_steps(g: SystemGraph, decl: Declarations) -> tuple[dict[str, StepC
                 until = f" until demand changes under {loop.demand_change:g}" if loop.demand_change else ""
                 g.nodes[sid].detail.append(f"in loop {loop.name}: repeats up to {loop.max_iterations} times{until}")
         for r in pkg.reads:
-            read_by = {g.nodes[e.dst].package for e in g.edges if e.kind == "reads" and e.src == f"m:{r}"}
-            if f"m:{r}" in g.nodes and pkg.name not in read_by:
+            read_by = {g.nodes[e.dst].package for e in g.edges if e.kind == "reads" and e.src == measure_id(r)}
+            if measure_id(r) in g.nodes and pkg.name not in read_by:
                 g.report(f"package {pkg.name} lists {r} under reads but no model in it reads it")
     return checks, made
 

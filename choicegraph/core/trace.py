@@ -52,7 +52,7 @@ def trace(g: SystemGraph, target: str, decl: Declarations) -> Trace:
     """The steps of the drawn project that write and read the column `target`. decl: the tables it declares."""
     where, name = parse(target)
     out = Trace(target)
-    chooser = {e.dst: e.src.removeprefix("e:") for e in g.edges if e.kind == "chooser"}
+    chooser = {e.dst: g.nodes[e.src].label for e in g.edges if e.kind == "chooser"}
     # a model's choices are the column of its chooser table that carries the model's name
     chosen = {(chooser[t.step], c) for t in g.touched for w, c in t.writes if w == "log" and t.step in chooser}
     choices = {c for table, c in chosen if table == where}
