@@ -41,16 +41,13 @@ def _settings(assigns: bool) -> Callable[[dict, Callable[[str], Path | None], st
             extra = sorted({"matrices", "scale"} & set(opts))
             if extra:
                 raise SpecError(f"{where}: aequilibrae.free_flow assigns no trips, so it takes no {', '.join(extra)}")
-        roads.check(f"{where} ({name})", opts)
-        return opts
+        return roads.check(f"{where} ({name})", opts)
 
     return options
 
 
 def _transit_settings(given: dict, find: Callable[[str], Path | None], where: str) -> dict:
-    opts = _classes(dict(given), find, where)
-    transit.check(f"{where} (transit_assign)", opts)
-    return opts
+    return transit.check(f"{where} (transit_assign)", _classes(dict(given), find, where))
 
 
 def _reads(opts: dict[str, Any]) -> list[str]:

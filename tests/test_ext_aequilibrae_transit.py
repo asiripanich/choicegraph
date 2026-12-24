@@ -189,7 +189,9 @@ def test_bad_settings_are_refused(changes, error):
         "walk": {"speed": 3, "access": 0.75, "transfer": 0.75},
         "cores": 1,
     }
-    check("p.transit_assign", good)
+    left_out = {"wait": 0.5, "ride_share": 0, "key_within": 0, "scale": 1}
+    assert check("p.transit_assign", good) == good | left_out
+    assert check("p.transit_assign", good | {"wait": 0.3})["wait"] == 0.3
     with pytest.raises(SpecError, match=error):
         check("p.transit_assign", {k: v for k, v in {**good, **changes}.items() if v is not None})
 
@@ -199,9 +201,12 @@ MEASURES += ["access", "egress", "transfer_walk", "boardings"]
 
 
 def skims(classes: dict, seg: pl.DataFrame | None = None, **more) -> dict:
-    near = walks(WALKS, ZONES, np.array([10, 20, 30]), speed=3, access=0.5, transfer=0.5)
-    settings = {"classes": {k: {"lines": v, "skims": dict.fromkeys(MEASURES, "X")} for k, v in classes.items()}}
-    settings.update(more)
+    """classes: the lines of each, or more of its settings."""
+    walk = {"speed": 3, "access": 0.5, "transfer": 0.5}
+    near = walks(WALKS, ZONES, np.array([10, 20, 30]), **walk)
+    given = {k: v if isinstance(v, dict) else {"lines": v} for k, v in classes.items()}
+    given = {k: {**c, "skims": {m: f"{k} {m}" for m in MEASURES}} for k, c in given.items()}
+    settings = check_skims("p.assign", {"classes": given, "walk": walk, **more})
     return dict(skim_transit(segments() if seg is None else seg, "AM", near, ZONES, settings, cores=2))
 
 
@@ -283,10 +288,8 @@ def test_a_class_takes_its_key_lines_alone_where_they_come_close():
     # a quarter of riders take B (heavy rail): under ride_share 0.5 the best strategy has no rail time; B
     # alone (a 15-minute wait for it) feels 11.25 minutes longer than taking the first to come
     def rail(within: float) -> dict:
-        near = walks(WALKS, ZONES, np.array([10, 20, 30]), speed=3, access=0.5, transfer=0.5)
-        c = {"lines": ["local", "heavy_rail"], "key": ["heavy_rail"], "skims": dict.fromkeys(MEASURES, "X")}
-        settings = {"classes": {"rail": c}, "ride_share": 0.5, "key_within": within}
-        return dict(skim_transit(segments(), "AM", near, ZONES, settings, cores=2))["rail"]
+        c = {"lines": ["local", "heavy_rail"], "key": ["heavy_rail"]}
+        return skims({"rail": c}, ride_share=0.5, key_within=within)["rail"]
 
     close = rail(12.0)
     assert close["in_vehicle on heavy_rail"][0, 1] == pytest.approx(15) and close["first_wait"][0, 1] == pytest.approx(
@@ -335,6 +338,6 @@ def test_bad_transit_skim_settings_are_refused(changes, error):
         "walk": {"speed": 3, "access": 0.75, "transfer": 0.75},
         "per_minute": 100,
     }
-    check_skims("p.assign", good)
+    assert check_skims("p.assign", good) == good | {"wait": 0.5, "ride_share": 0, "key_within": 0}
     with pytest.raises(SpecError, match=error):
         check_skims("p.assign", {k: v for k, v in {**good, **changes}.items() if v is not None})

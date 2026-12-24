@@ -227,7 +227,7 @@ class _Links:
 
     def classes(self, period: str, demand: OdMatrices | None, n_zones: int) -> list[RoadClass]:
         """The classes in the period, with their trips (none without demand)."""
-        out, scale = [], float(self.opts.get("scale", 1))
+        out, scale = [], float(self.opts["scale"])
         for name, c in self.opts["classes"].items():
             trips = None if demand is None else demand.get((name, period))
             out.append(
@@ -286,7 +286,7 @@ def assign_roads(step: StepContext) -> None:
                 skims = skim_transit(timed, period, near, zones.astype(np.int64), transit, int(opts["cores"]))
                 for name, found in skims:
                     for measure, names in transit["classes"][name]["skims"].items():  # written as each is found
-                        m = found[measure] * (1.0 if measure == "boardings" else float(transit.get("per_minute", 1)))
+                        m = found[measure] * (1.0 if measure == "boardings" else float(transit["per_minute"]))
                         for skim_name in skim_names(names):
                             w.add(skim_name, period, m)
     if demand is None:
@@ -336,8 +336,8 @@ def _for(name, period: str):
     return name.replace("{period}", period) if isinstance(name, str) else name
 
 
-def check(where: str, opts: dict) -> None:
-    """Check the settings of assign and free_flow."""
+def check(where: str, opts: dict) -> dict:
+    """The settings of assign and free_flow, checked and complete."""
     missing, unknown = sorted(_SETTINGS - set(opts)), sorted(set(opts) - _SETTINGS - _OPTIONAL)
     if missing or unknown:
         raise SpecError(f"{where}: with: needs {missing or 'nothing more'} and has unknown keys {unknown or 'none'}")
@@ -363,10 +363,11 @@ def check(where: str, opts: dict) -> None:
             raise SpecError(f"{where}: two classes write the skims {twice}")
         written |= set(c["skims"].values())
     if "transit" in opts:
-        check_skims(where, opts["transit"])
+        opts = {**opts, "transit": check_skims(where, opts["transit"])}
         twice = sorted(written & set(transit_skim_names(opts)))
         if twice:
             raise SpecError(f"{where}: a road class and a transit class both write the skims {twice}")
+    return {"scale": 1.0, **opts}
 
 
 def transit_skim_names(opts: dict) -> list[str]:

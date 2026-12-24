@@ -50,11 +50,11 @@ import polars as pl
 from choicegraph.extend import DataError, SpecError, StepContext, positions
 
 _SETTINGS = {"matrices", "periods", "classes", "walk", "cores"}
-_OPTIONAL = {"wait", "scale", "buses", "perceived", "ride_share", "key_within"}
+_DEFAULTS = {"wait": 0.5, "ride_share": 0.0, "key_within": 0.0}  # the settings that may be left out
+_OPTIONAL = {*_DEFAULTS, "scale", "buses", "perceived"}
 _WALK = {"speed", "access", "transfer"}
 BATCH = 256  # walks worked out at a time: 256 x the walk network's nodes of distances
 SEGMENT_COLUMNS = ["line", "type", "seq", "from_node", "to_node", "board", "alight", "minutes"]
-WAIT = 0.5  # wait: when the settings leave it out
 WALK = ["access", "egress", "transfer"]  # the edges where riders walk
 BOARD = ["board", "board again"]  # the edges where riders board: from a zone, and after changing lines
 
@@ -207,7 +207,7 @@ def riding(settings: dict, name: str) -> Riding:
     c = settings["classes"][name]
     base, own = settings.get("perceived") or {}, c.get("perceived") or {}
     perceived = {**base, **own, "ride": {**(base.get("ride") or {}), **(own.get("ride") or {})}}
-    share, within = float(settings.get("ride_share", 0.0)), float(settings.get("key_within", 0.0))
+    share, within = float(settings["ride_share"]), float(settings["key_within"])
     return Riding(c.get("lines"), perceived, c.get("key"), share, within)
 
 
@@ -526,9 +526,9 @@ def assigned_times(step: StepContext, where: str) -> dict[str, tuple[np.ndarray,
 def skim_transit(
     segments: pl.DataFrame, period: str, near: Walks, zones: np.ndarray, settings: dict, cores: int
 ) -> Iterator[tuple[str, dict[str, np.ndarray]]]:
-    """Each class's skims in a period (settings: classes with skims:, wait), as (class, {measure: matrix}), one at a
+    """Each class's skims in a period (settings: what check_skims returns), as (class, {measure: matrix}), one at a
     time so that each can be written before the next is found. `segments` have that period's minutes."""
-    graph = transit_graph(segments, period, near, zones, float(settings.get("wait", WAIT)))
+    graph = transit_graph(segments, period, near, zones, float(settings["wait"]))
     for name, c in settings["classes"].items():
         yield name, transit_skims(graph, riding(settings, name), list(c["skims"]), cores)[0]
 
@@ -556,7 +556,7 @@ def assign_transit(step: StepContext) -> None:
             raise DataError(f"{where}: buses: assigned, but the road assignment has no period {period}")
         return with_road_times(segments, *road[period], where)
 
-    scale, wait, cores = float(opts.get("scale", 1)), float(opts.get("wait", WAIT)), int(opts["cores"])
+    scale, wait, cores = float(opts["scale"]), float(opts["wait"]), int(opts["cores"])
     out: list[pl.DataFrame] = []
     stranded: dict[str, float] = {}
     for period in opts["periods"]:
@@ -618,8 +618,8 @@ def _by_segment(edges: pl.DataFrame, riders: dict[str, np.ndarray], period: str)
     return out.with_columns(pl.exclude("segment_id").fill_null(0.0), pl.lit(period).alias("period")).sort("segment_id")
 
 
-def check(where: str, opts: dict) -> None:
-    """Check transit_assign's settings."""
+def check(where: str, opts: dict) -> dict:
+    """transit_assign's settings, checked and complete."""
     missing, unknown = sorted(_SETTINGS - set(opts)), sorted(set(opts) - _SETTINGS - _OPTIONAL)
     if missing or unknown:
         raise SpecError(f"{where}: with: needs {missing or 'nothing more'} and has unknown keys {unknown or 'none'}")
@@ -630,15 +630,16 @@ def check(where: str, opts: dict) -> None:
         raise SpecError(f"{where}: buses: is `assigned` (the road times the road assignment found), or left out")
     if "scale" in opts and not (_number(opts["scale"]) and opts["scale"] > 0):
         raise SpecError(f"{where}: scale: is a number above 0")
-    _check_common(where, opts, skims=False)
+    return {"scale": 1.0, **_check_common(where, opts, skims=False)}
 
 
 _SKIM_SETTINGS = {"classes", "walk"}
-_SKIM_OPTIONAL = {"wait", "per_minute", "ride_share", "key_within", "perceived"}
+_SKIM_OPTIONAL = {*_DEFAULTS, "per_minute", "perceived"}
 
 
-def check_skims(where: str, opts) -> None:
-    """Check the transit: settings of a road assignment, which skims the lines on the roads it assigned."""
+def check_skims(where: str, opts) -> dict:
+    """The transit: settings of a road assignment, which skims the lines on the roads it assigned, checked and
+    complete."""
     if not isinstance(opts, dict):
         raise SpecError(f"{where}: transit: is a mapping with classes:, walk: and wait:")
     missing, unknown = sorted(_SKIM_SETTINGS - set(opts)), sorted(set(opts) - _SKIM_SETTINGS - _SKIM_OPTIONAL)
@@ -646,10 +647,10 @@ def check_skims(where: str, opts) -> None:
         raise SpecError(f"{where}: transit: needs {missing or 'nothing more'} and has unknown keys {unknown or 'none'}")
     if "per_minute" in opts and not (_number(opts["per_minute"]) and opts["per_minute"] > 0):
         raise SpecError(f"{where}: transit: per_minute: is a number above 0 (100 for MTC's hundredths of a minute)")
-    _check_common(f"{where} transit:", opts, skims=True)
+    return {"per_minute": 1.0, **_check_common(f"{where} transit:", opts, skims=True)}
 
 
-def _check_common(where: str, opts: dict, skims: bool) -> None:
+def _check_common(where: str, opts: dict, skims: bool) -> dict:
     walk = opts["walk"]
     shape = "{speed: 3, access: 0.75, transfer: 0.75}, each a number above 0"
     if not isinstance(walk, dict) or not _WALK <= set(walk) or set(walk) - _WALK - {"access_by_type"}:
@@ -701,6 +702,7 @@ def _check_common(where: str, opts: dict, skims: bool) -> None:
             if twice:
                 raise SpecError(f"{where}: two measures write the skims {twice}")
             written |= set(names)
+    return {**_DEFAULTS, **opts}
 
 
 def _check_perceived(where: str, p) -> None:
