@@ -1339,6 +1339,20 @@ def _alternative(
     return Alternative(name, tuple(t for ts in terms for t in ts), available, trees, terms)
 
 
+def template_alternative(
+    name: str, utility: str, available: str | None, where: str, available_where: str
+) -> tuple[Alternative, dict[str, Expr]]:
+    """The one alternative of a model that chooses among the rows of a table, from its utility and availability as
+    text, and its effective coefficients."""
+    effective: dict[str, Expr] = {}
+    tree = _parse_expr(utility, where, {}, None, set())
+    avail = None
+    if available is not None:
+        a_tree = _parse_expr(available, available_where, {}, None, set())
+        avail = Expr(_unparse(a_tree), a_tree)
+    return _alternative(name, [(tree, _terms(tree, effective, None))], avail), effective
+
+
 def prune(model: "ChoiceModel", blank: set[tuple[str, str]]) -> "ChoiceModel":
     """model without the p.name[..., alt] of every (name, alternative) in blank: the
     coefficients CSV has no cell there, so the terms they multiply don't enter."""

@@ -48,21 +48,15 @@ from ..rng import RandomStreams, alt_keys, pick, pick_with_errors
 from ..yaml_lines import at_file
 from ..spec import (
     AT,
-    Alternative,
     ChoiceModel,
-    Expr,
     FUNCTIONS,
     PARAM,
     SpecError,
-    Term,
-    _is_one,
-    _linearise,
-    _param_key,
-    _parse_expr,
     load_spec,
     model_name,
     named_file,
     reused,
+    template_alternative,
     utility_terms,
 )
 from . import expr as cexpr
@@ -146,7 +140,6 @@ class _Rewrite(ast.NodeTransformer):
     def __init__(self, where: str):
         self.where = where
         self.measures: list[MeasureRef] = []
-        self.bare: set[str] = set()
 
     def visit_Call(self, node):
         f = node.func
@@ -173,7 +166,6 @@ class _Rewrite(ast.NodeTransformer):
                     break
             else:
                 self.measures.append(ref)
-            self.bare.add(ref.at)
             return ast.copy_location(ast.Attribute(ast.Name("dest", ast.Load()), ref.column, ast.Load()), node)
         return self.generic_visit(node)
 
@@ -183,7 +175,6 @@ class _Rewrite(ast.NodeTransformer):
     def visit_Name(self, node):
         if node.id in FUNCTIONS or node.id == PARAM:
             return node
-        self.bare.add(node.id)
         return ast.copy_location(ast.Attribute(ast.Name("dest", ast.Load()), node.id, ast.Load()), node)
 
 
@@ -192,44 +183,27 @@ def _entity_spec(
 ) -> tuple[ChoiceModel, list[MeasureRef]]:
     """One template alternative over the alternatives' rows: bare names read the
     alternative, chooser.x the chooser, package.measure(attr) a published measure."""
-    text = " + ".join(f"({u})" for u in utility_terms(utility, where))
-    try:
-        tree = ast.parse(" ".join(text.split()), mode="eval").body
-    except SyntaxError as exc:
-        raise SpecError(f"{where}: cannot parse: {exc.msg}") from None
     rw = _Rewrite(where)
-    tree = ast.fix_missing_locations(rw.visit(tree))
-    body = _parse_expr(ast.unparse(tree), where, {}, None, set())
-    avail = None
-    if available is not None:
-        a_where = f"{name}.available"
+
+    def rewritten(text: str, at: str) -> str:
         try:
-            a_tree = ast.parse(" ".join(str(available).split()), mode="eval").body
+            tree = ast.parse(" ".join(text.split()), mode="eval").body
         except SyntaxError as exc:
-            raise SpecError(f"{a_where}: cannot parse: {exc.msg}") from None
-        a_tree = ast.fix_missing_locations(rw.visit(a_tree))
-        a_node = _parse_expr(ast.unparse(a_tree), a_where, {}, None, set())
-        avail = Expr(ast.unparse(a_node), a_node)
-    effective: dict[str, Expr] = {}
-    grouped: dict[str | None, list[ast.expr]] = {}
-    for p_node, d_node in _linearise(body):
-        key = None
-        if p_node is not None:
-            key = _param_key(p_node)
-            effective.setdefault(key, Expr(key, p_node))
-        grouped.setdefault(key, []).append(d_node)
-    terms = []
-    for key, parts in grouped.items():
-        data = parts[0]
-        for extra in parts[1:]:
-            data = ast.BinOp(data, ast.Add(), extra)
-        data = ast.fix_missing_locations(data)
-        shown = ast.unparse(data) if key is None else (key if _is_one(data) else f"{key} * {ast.unparse(data)}")
-        terms.append(Term(key, Expr(ast.unparse(data), data), shown))
+            raise SpecError(f"{at}: cannot parse: {exc.msg}") from None
+        return ast.unparse(rw.visit(tree))
+
+    a_where = f"{name}.available"
+    alternative, effective = template_alternative(
+        ALT,
+        rewritten(" + ".join(f"({u})" for u in utility_terms(utility, where)), where),
+        None if available is None else rewritten(str(available), a_where),
+        where,
+        a_where,
+    )
     spec = ChoiceModel(
         name=name,
         choosers=chooser,
-        alternatives=(Alternative(ALT, tuple(terms), avail, (body,)),),
+        alternatives=(alternative,),
         alternatives_from=alts,
         coefficients=coefficients,
         effective=effective,

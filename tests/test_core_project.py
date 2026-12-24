@@ -35,6 +35,28 @@ def test_entity_choice_values_come_from_a_coefficient_csv(tmp_path):
     assert compile_any(load_model(spec)).parameter("rent", ()) == -0.01
 
 
+@pytest.mark.parametrize(
+    "term, shown",
+    [
+        ("p.b * (floorspace + 1)", "b * (dest.floorspace + 1)"),
+        ("p.k * boxcox(age, c.lam)", "k * boxcox(dest.age, c.lam)"),
+        ("p.a", "a"),
+        ("floorspace / 2", "dest.floorspace / 2"),
+    ],
+)
+def test_entity_choice_shows_its_terms_as_they_are_read(term, shown):
+    raw = {
+        "model": "m",
+        "chooser": "firms",
+        "alternatives": "buildings",
+        "utility": [term],
+        "available": "cost < c.cap",
+    }
+    (alternative,) = parse_entity_choice(raw).spec.alternatives
+    assert [t.source for t in alternative.terms] == [shown]
+    assert alternative.available.source == "dest.cost < c.cap"
+
+
 def test_entity_choice_grammar():
     m = parse_entity_choice(
         {
