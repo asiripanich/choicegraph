@@ -14,9 +14,10 @@ from __future__ import annotations
 
 import ast
 import re
-from collections.abc import Collection, Mapping
+from collections.abc import Callable, Collection, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 import polars as pl
 import yaml
@@ -48,11 +49,7 @@ class Imported:
     labels: list = field(default_factory=list)  # the label of the row each utility term comes from
 
     def insert(self, keys: dict, after: str = "") -> None:
-        """More keys for the spec: after its od:, or its unit: when it has no od:, or after the key given."""
-        after = after or ("od" if "od" in self.yaml else "unit")
-        at = list(self.yaml).index(after) + 1
-        items = list(self.yaml.items())
-        self.yaml = dict([*items[:at], *keys.items(), *items[at:]])
+        self.yaml = with_keys(self.yaml, keys, after)
 
     def rename_alternatives(self, new: Mapping[str, str | int]) -> None:
         """Every place that names an alternative says its new name: {old: new}."""
@@ -63,19 +60,22 @@ class Imported:
             self.yaml["nests"] = {k: [str(new.get(a, a)) for a in v] for k, v in self.yaml["nests"].items()}
         self.coefficients = self.coefficients.rename({a: str(b) for a, b in new.items()}, strict=False)
 
-    def text(self) -> str:
-        """The spec as its YAML file has it."""
-        return (f"# {self.header}\n" if self.header else "") + dump_yaml(self.yaml)
 
-    def write(self, folder: str | Path, name: str | None = None) -> Path:
-        folder = Path(folder)
-        folder.mkdir(parents=True, exist_ok=True)
-        name = name or self.yaml["model"]
-        self.yaml["coefficients"] = f"{name}.csv"
-        path = folder / f"{name}.yaml"
-        path.write_text(self.text())
-        self.coefficients.write_csv(folder / f"{name}.csv")
-        return path
+def with_keys(spec: dict, keys: dict, after: str = "") -> dict:
+    """The spec with these keys after its od:, or its unit: when it has no od:, or after the key given."""
+    after = after or ("od" if "od" in spec else "unit")
+    rest = [(key, value) for key, value in spec.items() if key not in keys]
+    at = [key for key, _ in rest].index(after) + 1
+    return dict([*rest[:at], *keys.items(), *rest[at:]])
+
+
+def change_strings(node: Any, change: Callable[[str], str]) -> Any:
+    """The yaml structure with every string that is a value changed."""
+    if isinstance(node, dict):
+        return {key: change_strings(value, change) for key, value in node.items()}
+    if isinstance(node, list):
+        return [change_strings(value, change) for value in node]
+    return change(node) if isinstance(node, str) else node
 
 
 class _Block(str):
@@ -86,14 +86,8 @@ yaml.add_representer(_Block, lambda dumper, text: dumper.represent_scalar("tag:y
 
 
 def dump_yaml(d: dict) -> str:
-    def blocks(v):
-        if isinstance(v, dict):
-            return {k: blocks(x) for k, x in v.items()}
-        if isinstance(v, list):
-            return [blocks(x) for x in v]
-        return _Block(v) if isinstance(v, str) and len(v) > 100 else v
-
-    return yaml.dump(blocks(d), sort_keys=False, width=110, allow_unicode=True)
+    blocks = change_strings(d, lambda text: _Block(text) if len(text) > 100 else text)
+    return yaml.dump(blocks, sort_keys=False, width=110, allow_unicode=True)
 
 
 @dataclass

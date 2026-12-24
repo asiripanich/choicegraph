@@ -13,12 +13,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import polars as pl
-import yaml
 
 from . import accessibility, cdap, location, scheduling, segments
 from . import spec as imp
 from .coefficients import Coefficients
 from .configs import Configs
+from .folder import ModelsFolder
 from .periods import Periods
 from .report import ModelLine, Report
 from .tables import Tables, targets
@@ -67,7 +67,7 @@ class Import:
     tables: Tables
     report: Report
     wiring: dict  # wiring.yaml
-    folder: Path  # the project's models folder
+    folder: ModelsFolder
 
 
 class Model:
@@ -130,7 +130,7 @@ class Model:
         self._wire(got)
         if got.skipped or self.skipped:
             got.yaml["not_imported"] = _reasons([*self.skipped, *got.skipped])
-        got.write(self.folder, self.label)
+        self.folder.add_spec(got)
 
     def _count(self, file: str, rows: int, skipped: list, unavailable: Iterable[imp.Unavailable] = ()) -> None:
         """The rows of one file, in the report."""
@@ -158,9 +158,7 @@ class Model:
         self._count(csv.name, rows, skipped)
         if skipped:
             spec["not_imported"] = _reasons(skipped)
-        (self.folder / f"{self.label}.yaml").write_text(
-            "# from ActivitySim's accessibility.csv\n" + imp.dump_yaml(spec)
-        )
+        self.folder.add(self.label, spec, "from ActivitySim's accessibility.csv")
 
     def _probabilities(self) -> None:
         """A model that draws from a table of observed shares (trip_purpose, trip_scheduling): there are no
@@ -178,16 +176,14 @@ class Model:
             derived = {**result.columns, **derived}
             skipped = result.skipped
             self._count(pre_csv.name, result.rows, skipped)
-        (self.folder / src.name).write_bytes(src.read_bytes())
+        self.folder.add_file(src.name, src.read_bytes())
         out: dict = {"model": self.label, "unit": self.unit}
         if derived:
             out["prepare"] = {"derived": derived}
         out["probabilities"] = {"table": src.name, **{k: v for k, v in spec.items() if k in ("match", "between")}}
         if skipped:
             out["not_imported"] = _reasons(skipped)
-        (self.folder / f"{self.label}.yaml").write_text(
-            f"# from ActivitySim's {src.name}\n" + yaml.dump(out, sort_keys=False, width=110)
-        )
+        self.folder.add(self.label, out, f"from ActivitySim's {src.name}", folded=True)
         self.line.note = f"{src.name} copied as the table of shares"
         self.line.with_ = {k: yml[v] for k, v in (spec.get("with") or {}).items() if v in yml}
 
@@ -306,7 +302,7 @@ class Model:
             )
             made = imp.import_preprocessor(csv, translator, mode.get("skip", []))  # skip: the prepare: block gives them
             if tours:
-                self.tables.not_tour.update(made.not_tour)
+                self.folder.not_tour.update(made.not_tour)
             self._count(csv.name, len(made.attributes) + len(made.skipped), made.skipped)
             self.skipped += made.skipped
             self.attributes, reach = made.attributes, made.reach
@@ -389,7 +385,7 @@ class Model:
             if sample.skipped:
                 sample.yaml["not_imported"] = _reasons(sample.skipped)
             self._count(sample_csv.name, sample.rows, sample.skipped, sample.unavailable)
-            (self.folder / f"{self.model}_sample.yaml").write_text(sample.text())
+            self.folder.add(f"{self.model}_sample", sample.yaml, sample.header)
 
     def _trip_destination(self, got: imp.Imported, sample: imp.Imported | None) -> bool:
         """A stop's destination: the trip's purposes and two logsums. Returns whether it corrects for its sample."""
@@ -404,7 +400,7 @@ class Model:
             sample.insert({k: top[k] for k in ("alternatives_from", "od")})
             sample.yaml["model"] = f"{self.model}_sample"
             sample.yaml["coefficients"] = f"{self.model}_sample.csv"  # its rows carry numbers, named by their labels
-            sample.coefficients.write_csv(self.folder / f"{self.model}_sample.csv")
+            self.folder.add_file(f"{self.model}_sample.csv", sample.coefficients)
         return corrected
 
     def _zone_destination(self, got: imp.Imported, sample: imp.Imported | None) -> bool:
@@ -412,7 +408,7 @@ class Model:
         whether it corrects for its sample."""
         cfgs, yml = self.cfgs, self.yml
         if yml.get("DEST_CHOICE_LOGSUM_COLUMN_NAME"):
-            self.tables.dest_logsum[self.label] = str(yml["DEST_CHOICE_LOGSUM_COLUMN_NAME"])
+            self.folder.logsum_names[self.label] = str(yml["DEST_CHOICE_LOGSUM_COLUMN_NAME"])
         # ActivitySim's atwork_subtour_destination sets the selector in its code
         at_work = "atwork" if self.model == "atwork_subtour_destination" else None
         selector = yml.get("SIZE_TERM_SELECTOR") or yml.get("MODEL_SELECTOR") or at_work
@@ -508,8 +504,8 @@ class Model:
         """What wiring.yaml says of the spec: its origin zone, its alternatives' names, the keys no config file holds
         (filter, files, sequence ...), and the files those keys name, copied beside the spec."""
         over, unit = self.over, self.unit
-        if "orig." in str(got.yaml) and "od" not in got.yaml and unit in self.origins:
-            got.insert({"od": {"orig": self.origins[unit]}})
+        if "orig." in str(got.yaml) and unit in self.origins:
+            got.insert({"od": got.yaml.get("od", {"orig": self.origins[unit]})}, after="unit")
         alternatives = got.yaml["alternatives"]
         if (strip := over.get("alternatives_strip")) and all(
             re.fullmatch(rf"{strip}\d+(?:plus)?", a) for a in alternatives
@@ -548,9 +544,9 @@ class Model:
         """A file that the step reads, beside its spec. key: what names it in wiring.yaml."""
         src = self.cfgs.path(name)
         if src is not None:
-            (self.folder / name).write_bytes(src.read_bytes())
+            self.folder.add_file(name, src.read_bytes())
         elif name in scheduling.GENERATED:  # ActivitySim's python makes it, not a config file
-            scheduling.GENERATED[name](self.cfgs).write_csv(self.folder / name)
+            self.folder.add_file(name, scheduling.GENERATED[name](self.cfgs))
         else:
             self.report.notes.append(f"{self.asim}: {name} (wiring.yaml {key}:) is not in the configs folders")
 
@@ -565,10 +561,6 @@ def _bracketed(test: str) -> str:
     return f"({test})" if " or " in test else test
 
 
-def _replace_text(node, old: str, new: str):
-    """The yaml structure with `old` replaced by `new` in every string."""
-    if isinstance(node, dict):
-        return {k: _replace_text(v, old, new) for k, v in node.items()}
-    if isinstance(node, list):
-        return [_replace_text(v, old, new) for v in node]
-    return node.replace(old, new) if isinstance(node, str) else node
+def _replace_text(spec: dict, old: str, new: str) -> dict:
+    """The spec with `old` replaced by `new` in every string."""
+    return imp.change_strings(spec, lambda text: text.replace(old, new))

@@ -3,7 +3,7 @@
     choicegraph import activitysim CONFIGS_DIR OUT_DIR [--configs-dir MORE ...]
 
 settings.yaml's `models:` is the run order. Each model with a step in ../models.yaml becomes
-`use: activitysim.<model>` with its spec and coefficients imported (spec.py); the others
+`use: activitysim.<model>` with its spec and coefficients imported (model.py); the others
 are listed in the report. A step whose spec has rows the importer could not convert carries
 `not_imported:`, so `choicegraph lint` fails until those are written by hand: the report
 (import_report.md) lists each row with the reason.
@@ -22,15 +22,14 @@ from choicegraph.core.extensions import find_step
 from choicegraph.errors import SpecError
 
 from . import unread
-from . import spec as imp
-from .annotate import LINKS
 from .configs import Configs, extension_yaml
+from .folder import ModelsFolder
 from .model import Import, Model, Planned, parts_of
 from .outputs import STEPS as OUTPUTS
-from .outputs import add_outputs
+from .outputs import add_outputs, add_trip_columns
 from .periods import MTC, Periods
 from .report import ModelLine, Report
-from .tables import CHOOSER_PARENTS, Tables, read_tables
+from .tables import read_tables
 from .translator import UNREADABLE
 
 
@@ -48,7 +47,7 @@ def import_project(config_dirs: list, out: str | Path, name: str | None = None) 
         raise SpecError(f"{out} already exists and is not empty: give a new folder name")
     report = Report()
     tables = read_tables(cfgs, settings, report)
-    run = Import(cfgs, tables, report, load_yaml(_wiring_text(cfgs)), out / "packages" / "activitysim" / "models")
+    run = Import(cfgs, tables, report, load_yaml(_wiring_text(cfgs)), ModelsFolder())
     plan = _plan(settings, run)
     models = [p for p in plan if p.shipped is None]
 
@@ -60,17 +59,16 @@ def import_project(config_dirs: list, out: str | Path, name: str | None = None) 
     assigns = {p.asim: _add_annotate_files(p, run) for p in models}
     tables.run_annotate_files(cfgs, settings, report)
 
-    run.folder.mkdir(parents=True, exist_ok=True)
     steps: list[dict] = []
     for p in plan:
         steps += _steps_of(p, {m.model for m in models}, run)
         tables.assigned |= assigns.get(p.asim, set())  # a model's preprocessor runs before its own annotate files
     first = cfgs.dirs[0]
     name = name or re.sub(r"\W+", "_", (first.parent if first.name == "configs" else first).name)
-    _write_project(out, name, tables, steps, cfgs, report)
+    entities = _write_project(out, name, steps, run)
     unread.notes(cfgs, {p.asim: p.yml for p in plan}, report)
     report.constants = cfgs.constants.finish(out)  # constants.yaml: the numbers the written files read as c.name
-    add_outputs(out, cfgs, settings, tables, report)
+    add_outputs(out, entities, cfgs, settings, tables, report)
     report.write(out)
     return report
 
@@ -133,7 +131,7 @@ def _steps_of(planned: Planned, models: set[str], run: Import) -> list[dict]:
         try:
             Model(run, planned, line, part).convert()
         except UNREADABLE as exc:
-            _stub(run.folder / f"{label}.yaml", label, unit, str(exc))
+            run.folder.add(label, {"model": label, "unit": unit, "not_imported": [str(exc)]}, folded=True)
             line.note = f"not imported: {exc}"
         report.models.append(line)
         run.tables.done.setdefault(unit, set()).update(planned.writes)
@@ -153,99 +151,63 @@ def _wiring_text(cfgs: Configs) -> str:
     return re.sub(r"\{period:(\w+)\}", lambda m: periods.expression(m[1]), text)
 
 
-def _insert_after(d: dict, key: str, new: dict) -> dict:
-    out: dict = {}
-    for k, v in d.items():
-        out[k] = v
-        if k == key:
-            out.update(new)
-    return out
-
-
-def _stub(path: Path, model: str, unit: str, why: str) -> None:
-    path.write_text(yaml.dump({"model": model, "unit": unit, "not_imported": [why]}, sort_keys=False, width=110))
-
-
-def _by_name(models: Path, step: dict) -> str:
-    """The name package.yaml lists a step by. What the step says beyond its name goes to the top of
-    models/<name>.yaml: the model's spec, or a file of the step's own."""
-    model = str(step["use"]).partition(".")[2]
-    body = extension_yaml("models.yaml")["models"].get(model) or {}
-    spec = Path(str(step.get("spec", ""))).stem
-    name = spec if spec and "filter" not in body else model  # as core.decl.StepDecl.label
-    head = {
-        **({"use": model} if name != model else {}),
-        **({"spec": f"{spec}.yaml"} if spec and spec not in (name, body.get("spec")) else {}),
-        **({"with": step["with"]} if step.get("with") else {}),
-    }
-    if head:
-        file = models / f"{name}.yaml"
-        text = file.read_text() if file.exists() else ""
-        file.write_text(yaml.dump(head, sort_keys=False, width=110) + ("\n" + text if text else ""))
-    return name
-
-
-def _write_project(
-    out: Path,
-    name: str,
-    tables: Tables,
-    steps: list,
-    cfgs: Configs,
-    report: Report,
-) -> None:
-    data = out / "packages" / "activitysim"  # the tables' columns add to the extension's entities.yaml
-    data.mkdir(parents=True, exist_ok=True)
-    _store_destination_logsums(data / "models", tables, steps)
-    _discover_inputs(data / "models", tables)
-    _complete_chooser_columns(data / "models", tables)
-    entities = tables.entities(report)
-    (data / "entities.yaml").write_text(
-        "# columns of the input tables (settings.yaml input_table_list) and what models write on them\n"
-        + yaml.dump({"entities": entities}, sort_keys=False, width=110)
+def _write_project(out: Path, name: str, steps: list[dict], run: Import) -> dict[str, dict]:
+    """The project's files. Returns the tables of its entities.yaml."""
+    names = run.folder.complete(run.tables, steps)
+    entities = run.tables.entities(run.report)
+    add_trip_columns(entities, run.cfgs)
+    package = out / "packages" / "activitysim"
+    run.folder.write(package / "models")
+    _write(
+        package / "entities.yaml",  # its columns add to the extension's entities.yaml
+        "columns of the input tables (settings.yaml input_table_list) and what models write on them",
+        {"entities": entities},
     )
-    (data / "package.yaml").write_text(
-        "# ActivitySim's models in the imported project's order. A step's settings and spec are in models/<step>.yaml.\n"
-        + yaml.dump(
-            {"steps": {"models": [_by_name(data / "models", step) for step in steps]}}, sort_keys=False, width=110
-        )
+    _write(
+        package / "package.yaml",
+        "ActivitySim's models in the imported project's order. A step's settings and spec are in models/<step>.yaml.",
+        {"steps": {"models": names}},
     )
-    project: dict = {
-        "name": name,
-        "run": ["activitysim"],
-        "method": "monte_carlo",
-        "inputs": tables.inputs,
-    }
-    taz = cfgs.yaml("network_los").get("taz_skims")
+    project: dict = {"name": name, "run": ["activitysim"], "method": "monte_carlo", "inputs": run.tables.inputs}
+    if (skims := _skims(out, run)) is not None:
+        project["skims"] = skims
+    configs = ", ".join(str(d) for d in run.cfgs.dirs)
+    _write(
+        out / "project.yaml",
+        f"imported from ActivitySim configs {configs}; import_report.md says what is left",
+        project,
+    )
+    return entities
+
+
+def _write(path: Path, comment: str, body: dict) -> None:
+    path.write_text(f"# {comment}\n" + yaml.dump(body, sort_keys=False, width=110))
+
+
+def _skims(out: Path, run: Import) -> str | dict | None:
+    """project.yaml's skims:, from network_los.yaml. A two zone system's come with an adapter that writes them."""
+    los, report = run.cfgs.yaml("network_los"), run.report
+    data = run.cfgs.dirs[0].parent / "data"  # where ActivitySim's examples have their files
+    taz = los.get("taz_skims")
     omx = taz.get("omx") if isinstance(taz, dict) else taz
-    if isinstance(omx, str) and "*" in omx:  # a pattern: the files of the example's data folder that it matches
-        found = (
-            sorted(f.name for f in (cfgs.dirs[0].parent / "data").glob(omx))
-            if (cfgs.dirs[0].parent / "data").is_dir()
-            else []
-        )
-        if found:
-            project["skims"] = {"store": "skims", "omx": found}
-            report.notes.append(
-                f"network_los taz_skims is the pattern {omx}: it matched {', '.join(found)} next to the configs"
-            )
-        else:
-            report.notes.append(
-                f"network_los taz_skims is the pattern {omx}: name the skims files under skims: in project.yaml"
-            )
-    elif isinstance(omx, str):
-        project["skims"] = omx
-    los = cfgs.yaml("network_los")
-    if int(los.get("zone_system") or 1) == 2:
-        _two_zone(project, tables, cfgs, los, out, report)
-    elif int(los.get("zone_system") or 1) != 1:
+    skims: str | dict | None = omx if isinstance(omx, str) else None
+    if isinstance(omx, str) and "*" in omx:  # a pattern: the files of the data folder that it matches
+        found = sorted(f.name for f in data.glob(omx)) if data.is_dir() else []
+        says = f"it matched {', '.join(found)} next to the configs"
+        if not found:
+            says = "name the skims files under skims: in project.yaml"
+        report.notes.append(f"network_los taz_skims is the pattern {omx}: {says}")
+        skims = {"store": "skims", "omx": found} if found else None
+    system = int(los.get("zone_system") or 1)
+    if system == 2:
+        (out / "adapters.py").write_text(TWO_ZONE_ADAPTER)
+        return _two_zones(los.get("maz_to_maz") or {}, [omx] if isinstance(omx, str) else list(omx or []), data, run)
+    if system != 1:
         report.notes.append(
             f"network_los.yaml has `zone_system: {los['zone_system']}`, which choicegraph does not have: the project "
             "reads one set of zones"
         )
-    (out / "project.yaml").write_text(
-        f"# imported from ActivitySim configs {', '.join(str(d) for d in cfgs.dirs)}; import_report.md says what is left\n"
-        + yaml.dump(project, sort_keys=False, width=110)
-    )
+    return skims
 
 
 TWO_ZONE_ADAPTER = '''"""The two zone system of network_los.yaml (zone_system: 2): the first run writes the skim stores, one between large
@@ -270,178 +232,26 @@ def write_skims(world, table, *, inputs_dir, skims_dir, zone_skims, ignore_skims
 '''
 
 
-def _two_zone(project: dict, tables: Tables, cfgs: Configs, los: dict, out: Path, report: Report) -> None:
-    """A two zone system: the zones table writes both skim stores on the first run (adapters.py), and the skims
-    are read by ActivitySim's rule for two zones (the pair's own value, else the large zones')."""
-    taz = los.get("taz_skims")
-    omx = taz.get("omx") if isinstance(taz, dict) else taz
-    data = cfgs.dirs[0].parent / "data"
+def _two_zones(maz: dict, taz_files: list[str], data: Path, run: Import) -> dict:
+    """The skims: of a two zone system: the zones table writes both skim stores on the first run (adapters.py), and the
+    skims are read by ActivitySim's rule for two zones (the pair's own value, else the large zones')."""
+    report = run.report
     pairs: dict[str, list[str]] = {}
-    for name in (los.get("maz_to_maz") or {}).get("tables") or []:
+    for name in maz.get("tables") or []:
         header = (data / name).open().readline().strip().split(",") if (data / name).exists() else []
         pairs[name] = [c for c in header if c not in ("OMAZ", "DMAZ")]
         if not pairs[name]:
             report.notes.append(
                 f"maz_to_maz table {name}: name its skim columns under pair_skims in inputs.zones.args of project.yaml"
             )
-    if (los.get("maz_to_maz") or {}).get("max_blend_distance"):
+    if maz.get("max_blend_distance"):
         report.notes.append("maz_to_maz max_blend_distance is not applied: choicegraph reads a pair's own value")
-    zones = tables.inputs["zones"]
-    zones["python"] = "adapters.py:write_skims"
-    zones["args"] = {
-        "zone_skims": [omx] if isinstance(omx, str) else list(omx or []),
-        "ignore_skims": [],
-        "pair_skims": pairs,
+    run.tables.inputs["zones"] |= {
+        "python": "adapters.py:write_skims",
+        "args": {"zone_skims": taz_files, "ignore_skims": [], "pair_skims": pairs},
     }
-    project["skims"] = {"store": "skims/large", "small_zones": "skims/small"}
-    (out / "adapters.py").write_text(TWO_ZONE_ADAPTER)
     report.notes.append(
         "two zone system: the zones' TAZ column says each small zone's large zone; the first run writes both skim "
         "stores from the skims files and the maz_to_maz tables (adapters.py)"
     )
-
-
-_READS = (  # (table, how a written spec names a column of it)
-    ("zones", re.compile(r"\b(?:dest|orig)\.(\w+)")),
-    ("persons", re.compile(r"\bperson\.(\w+)")),
-    ("households", re.compile(r"\b(?:person\.)?household\.(\w+)")),
-)
-
-
-def _store_destination_logsums(models: Path, tables: Tables, steps: list) -> None:
-    """A location model's DEST_CHOICE_LOGSUM_COLUMN_NAME, when a later spec reads it (MWCOG's work from home reads
-    workplace_location_logsum): the step stores the model's logsum there (with: logsum_as:)."""
-    if not tables.dest_logsum:
-        return
-    texts = {p.name: p.read_text() for p in models.glob("*.yaml")}
-    for step in steps:
-        label = Path(str(step.get("spec", ""))).stem
-        name = tables.dest_logsum.get(label)
-        if name is None:
-            continue
-        reads = any(re.search(rf"\bchooser\.{re.escape(name)}\b", t) for k, t in texts.items() if k != f"{label}.yaml")
-        if reads:
-            step.setdefault("with", {})["logsum_as"] = name
-            unit = (load_yaml(texts.get(f"{label}.yaml", "")) or {}).get("unit")
-            if unit and name not in tables.written.get(unit, []):
-                tables.written.setdefault(unit, []).append(name)
-            tables.done.setdefault(str(unit), set()).add(name)
-
-
-def _discover_inputs(models: Path, tables: Tables) -> None:
-    """Columns the written specs read of an input table whose settings list no columns (MWCOG's files have
-    whatever the file has): they are the file's, and entities.yaml declares them."""
-    if not tables.open:
-        return
-    later: list[tuple[str, str]] = []  # a model's chooser.X: its table's own column, or a parent's
-    for path in sorted(models.glob("*.yaml")):
-        text = path.read_text()
-        spec = load_yaml(text) or {}
-        prepare = spec.get("prepare") or {}
-        # a python hook's columns (the time windows' overlaps) are the step's own, not the input file's
-        made = set(prepare.get("derived") or {}) | set(prepare.get("adds") or []) | set(spec.get("names") or {})
-        reads: list[tuple[str, str]] = []
-        for table, pattern in _READS:
-            reads += [(table, c) for c in pattern.findall(text)]
-        unit = spec.get("unit")
-        if unit in tables.open:
-            later += [(unit, c) for c in re.findall(r"\bchooser\.(\w+)", text) if c not in made]
-        for table, column in reads:
-            if table in tables.open and column not in tables.all_columns(table) and not column.startswith("_"):
-                tables.discovered.setdefault(table, []).append(column)
-    later.sort(key=lambda read: read[0] in LINKS)  # a person's last: its household may be found to have the column
-    for table, column in later:
-        found = column in tables.all_columns(table) or tables.through(table, column)
-        if not found and not column.startswith("_"):
-            tables.discovered.setdefault(table, []).append(column)
-
-
-def _logsum_columns_of(spec: dict, specs: dict) -> dict[str, str]:
-    """The columns the specs of a model's logsums make for their own choosers (a prepare: column, or an attribute
-    that reads the zones the logsum's od: names), written for the model's chooser. ActivitySim's logsum calculation
-    leaves them on the chooser's table, where a spec after it reads them (destination_in_cbd)."""
-    made: dict[str, str] = {}
-    for logsum in (spec.get("logsums") or {}).values():
-        other = specs.get(str(logsum)) or {}
-        if other.get("unit") != spec.get("unit"):
-            continue
-        made.update(((other.get("prepare") or {}).get("derived")) or {})
-        od = other.get("od") or {}
-        zones = {"orig": od.get("orig"), "dest": od.get("dest")}
-        for name, expr in (other.get("attributes") or {}).items():
-            text = str(expr)
-            for ns, source in zones.items():
-                if source is None or not str(source).startswith("chooser."):
-                    continue
-                text = re.sub(rf"\b{ns}\.", f"{str(source)[len('chooser.') :]}.", text)
-            if re.search(r"\b(orig|dest|od|do)\.", text) or re.search(r"\b(alt|p|c)\.", text):
-                continue  # reads the pair of zones, an alternative or a coefficient: not a column of the chooser
-            made.setdefault(name, text.replace("chooser.", ""))
-    return made
-
-
-def _complete_chooser_columns(models: Path, tables: Tables) -> None:
-    """A spec, and the specs of the logsums it computes, read `chooser.X` for columns that ActivitySim's merged
-    tables have on the chooser (a tour's person's age, its household's size): the columns are prepare: columns
-    that reach them through the links, when the chooser's own table has no such column."""
-    texts = {p.name: p.read_text() for p in models.glob("*.yaml")}
-    specs = {name: load_yaml(text) or {} for name, text in texts.items()}
-    members = {  # the specs a joint model reads its members' utilities from: they have no prepare:, so a column they
-        # need of the household is read through the link (household.hht)
-        str(f)
-        for spec in specs.values()
-        if spec.get("type") == "activitysim.joint"
-        for f in (spec.get("member_model"), spec.get("overflow_model"))
-        if f
-    }
-    for name, spec in specs.items():
-        unit = spec.get("unit")
-        if not isinstance(unit, str) or unit not in CHOOSER_PARENTS or name.endswith("_sample.yaml"):
-            continue
-        derived = dict(((spec.get("prepare") or {}).get("derived")) or {})
-        own = tables.all_columns(unit) | set(derived)
-        reads = set(re.findall(r"\bchooser\.(\w+)", texts[name]))
-        fixed: dict[str, dict[str, float]] = {}  # a person's logsum has what the preprocessor sets for non-tours
-        for key, logsum in (spec.get("logsums") or {}).items() if unit == "persons" else ():
-            for c in set(re.findall(r"\bchooser\.(\w+)", texts.get(str(logsum), ""))) & set(tables.not_tour):
-                fixed.setdefault(key, {})[c] = tables.not_tour[c]
-        if fixed:
-            logsum_inputs = {k: dict(v) for k, v in (spec.get("logsum_inputs") or {}).items()}
-            for key, values in fixed.items():
-                logsum_inputs.setdefault(key, {}).update(values)
-            spec = _insert_after(
-                {k: v for k, v in spec.items() if k != "logsum_inputs"}, "logsums", {"logsum_inputs": logsum_inputs}
-            )
-        for logsum in (spec.get("logsums") or {}).values():  # what the logsum's own spec reads of this chooser
-            given = {c for inputs in (spec.get("logsum_inputs") or {}).values() for c in inputs}
-            reads |= {c for c in re.findall(r"\bchooser\.(\w+)", texts.get(str(logsum), ""))} - given
-        add = {}
-        borrowed = _logsum_columns_of(spec, specs)
-        for c in sorted(reads - own):
-            if (
-                c == "tour_type" and "tour_purpose" in derived
-            ):  # a location choice's logsum reads its purpose as tour_type
-                add[c] = derived["tour_purpose"]
-                continue
-            if c in borrowed:  # a column the logsum's preprocessor makes, which ActivitySim leaves on the chooser
-                add[c] = borrowed[c]
-                continue
-            if reach := tables.through(unit, c):
-                add[c] = reach
-        if not add and not fixed:
-            continue
-        if name in members:
-            text = texts[name]
-            for column, through in add.items():
-                text = re.sub(rf"\bchooser\.{column}\b", through, text)
-            (models / name).write_text(text)
-            continue
-        head = "".join(line + "\n" for line in texts[name].splitlines() if line.startswith("#"))
-        if add:
-            prepare = dict(spec.get("prepare") or {})
-            prepare["derived"] = {**derived, **add}
-            if "prepare" in spec:
-                spec["prepare"] = prepare
-            else:
-                spec = _insert_after(spec, "od" if "od" in spec else "unit", {"prepare": prepare})
-        (models / name).write_text(head + imp.dump_yaml(spec))
+    return {"store": "skims/large", "small_zones": "skims/small"}

@@ -39,10 +39,6 @@ class Tables:
     written: dict[str, list[str]] = field(default_factory=dict)  # table -> the columns the project's models write
     done: dict[str, set[str]] = field(default_factory=dict)  # table -> the columns the models imported so far write
     needed: dict[str, dict[str, str]] = field(default_factory=dict)  # table -> the derived columns models read of it
-    not_tour: dict[str, float] = field(
-        default_factory=dict
-    )  # a mode choice column that a logsum's person has as a fixed number
-    dest_logsum: dict[str, str] = field(default_factory=dict)  # location model -> DEST_CHOICE_LOGSUM_COLUMN_NAME
     # what the expressions of every file share (annotate.State)
     constants: dict = field(default_factory=dict)  # constants.yaml and settings as setting:name
     known: dict[str, set[str]] = field(default_factory=dict)  # table -> the columns an expression can name
@@ -186,6 +182,12 @@ class Tables:
         for parent, aggs in made.aggregates.items():
             self.need(parent, aggs)
         return made
+
+    def discover(self, table: str, column: str) -> None:
+        """A spec reads this column. One that a table with no list of columns in the settings is not known to have is
+        the input file's."""
+        if table in self.open and column not in self.all_columns(table) and not column.startswith("_"):
+            self.discovered.setdefault(table, []).append(column)
 
     def need(self, table: str, columns: dict[str, str]) -> None:
         """A model reads these columns of a table, which each expression gives."""

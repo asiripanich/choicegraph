@@ -16,7 +16,6 @@ from typing import Any
 import polars as pl
 import yaml
 
-from choicegraph._yaml import load_yaml
 from choicegraph.core.decl import Declarations
 from choicegraph.core.outputs import column_of, logsum_of, parse_tables, path_of, problems_of
 from choicegraph.core.project_decl import ProjectDecl
@@ -55,12 +54,14 @@ class _Skip(Exception):
     """Why an output is not made: a line of the report."""
 
 
-def add_outputs(out: Path, cfgs: Configs, settings: dict, tables: Tables, report: Report) -> None:
-    """The steps that write the run's outputs, at the end of the package's list, with the files they read."""
+def add_outputs(
+    out: Path, entities: dict[str, dict], cfgs: Configs, settings: dict, tables: Tables, report: Report
+) -> None:
+    """The steps that write the run's outputs, at the end of the package's list, with the files they read. entities: the
+    tables of the project's entities.yaml."""
     package = out / "packages" / "activitysim"
     asked = {m for m in settings.get("models") or [] if m in STEPS}
     try:
-        _trip_columns(package, cfgs)
         decl = ProjectDecl.load(out).declarations()
     except SpecError as exc:
         why = f"not made: the project does not load yet ({exc})"
@@ -73,7 +74,7 @@ def add_outputs(out: Path, cfgs: Configs, settings: dict, tables: Tables, report
         (
             "write_tables",
             bool(settings.get("output_tables")) or "write_tables" in asked,
-            lambda: _tables(out, decl, settings, tables, report),
+            lambda: _tables(package, entities, decl, settings, tables, report),
         ),
         ("summarize", True, lambda: _summaries(out, decl, "summarize" in asked)),
     ]
@@ -112,21 +113,15 @@ def _known(decl, table: str) -> set[str]:
 
 
 # ===================================================================== a trip's columns
-def _trip_columns(package: Path, cfgs: Configs) -> None:
-    """The derived columns of trips the outputs read, added to entities.yaml where the import made none of that name:
-    the period a trip leaves in, by the hours of write_trip_matrices.yaml, and two of its tour's columns."""
-    path = package / "entities.yaml"
-    text = path.read_text()
-    body = load_yaml(text)
-    entities = body["entities"]
+def add_trip_columns(entities: dict[str, dict], cfgs: Configs) -> None:
+    """The derived columns of trips the outputs read, added to the tables of entities.yaml where the import made none of
+    that name: the period a trip leaves in, by the hours of write_trip_matrices.yaml, and two of its tour's columns."""
     trips = entities.setdefault("trips", {"key": "trip_id"})
     have = set(trips.get("attrs") or []) | set(trips.get("derived") or {})
     add = {c: e for c, e in TRIP_COLUMNS.items() if c not in have}
     if PERIOD not in have and (periods := _periods(cfgs)):
         add[PERIOD] = _period_of(periods)
     trips["derived"] = {**(trips.get("derived") or {}), **add}
-    comment = "".join(line for line in text.splitlines(keepends=True) if line.startswith("#"))
-    path.write_text(comment + yaml.dump(body, sort_keys=False, width=110))
 
 
 def _config(cfgs: Configs) -> dict:
@@ -281,7 +276,9 @@ def _fields(cfgs: Configs, config: dict, periods: dict, report: Report) -> dict[
 
 
 # ===================================================================== the final tables
-def _tables(out: Path, decl: Declarations, settings: dict, tables: Tables, report: Report) -> tuple[str, list[str]]:
+def _tables(
+    package: Path, entities: dict[str, dict], decl: Declarations, settings: dict, tables: Tables, report: Report
+) -> tuple[str, list[str]]:
     given = settings.get("output_tables") or {}
     names: list[str] = []
     for t in given.get("tables") or []:
@@ -290,7 +287,6 @@ def _tables(out: Path, decl: Declarations, settings: dict, tables: Tables, repor
     models = {str(s.label) for p in decl.packages.values() for s in p.models}
     if given.get("action") == "skip" or not names:  # every table but these
         names = [n for n in starter if n not in names]
-    own = load_yaml((out / "packages/activitysim/entities.yaml").read_text())["entities"]
     prefix = str(given.get("prefix", "final_"))
     made = sorted({*tables.attached.get(ZONES, ()), *tables.written.get(ZONES, [])})  # what the run writes on the zones
     body: dict[str, dict] = {}
@@ -307,7 +303,7 @@ def _tables(out: Path, decl: Declarations, settings: dict, tables: Tables, repor
         if key not in columns:
             columns.insert(0, key)
         listed = {c if isinstance(c, str) else next(iter(c)) for c in columns}
-        mine = own.get(entity) or {}
+        mine = entities.get(entity) or {}
         helpers = {*tables.needed.get(entity, ()), *((PERIOD, *TRIP_COLUMNS) if entity == "trips" else ())}
         helpers |= {c for c in mine.get("derived") or () if c.startswith("n_")}  # the import's own names for counts
         rest = [c for c in (*(mine.get("attrs") or ()), *(mine.get("derived") or ())) if c not in {*listed, *helpers}]
@@ -325,7 +321,7 @@ def _tables(out: Path, decl: Declarations, settings: dict, tables: Tables, repor
         raise _Skip("settings.yaml's output_tables names no table of the project")
     form = "csv" if given.get("file_type") == "csv" else "parquet"
     _dump(
-        out / "packages/activitysim/models" / TABLES_FILE,
+        package / "models" / TABLES_FILE,
         "# settings.yaml's output_tables, in ActivitySim's column names. A link is written as <link>_id. Without only: true a\n"
         "# table has every other column too, such as the counts the import made for the models' terms.\n",
         {**({"with": {"format": form}} if form == "csv" else {}), **body},

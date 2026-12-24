@@ -22,6 +22,7 @@ import yaml
 
 from choicegraph.extensions.activitysim.importer import spec as imp
 from choicegraph.extensions.activitysim.importer.coefficients import Coefficients
+from choicegraph.extensions.activitysim.importer.folder import ModelsFolder
 
 
 def main(argv=None):
@@ -49,8 +50,10 @@ def main(argv=None):
         od=od,
         header=o.header or f"from ActivitySim's {Path(o.spec).name}",
     )
-    path = got.write(o.out)
-    print(f"{path}: {got.rows} rows, {len(got.skipped)} skipped")
+    folder = ModelsFolder()
+    folder.add_spec(got)
+    folder.write(Path(o.out))
+    print(f"{Path(o.out) / o.model}.yaml: {got.rows} rows, {len(got.skipped)} skipped")
     for label, expr, why in got.skipped:
         print(f"  skipped {label}: {expr}  ({why})")
 
