@@ -42,12 +42,12 @@ import yaml
 from .._yaml import load_yaml
 from ..rng import StepStream, _key
 from ..spec import SpecError
+from .decl import HOUSEHOLDS, Declarations, LinkDecl
 
 if TYPE_CHECKING:
     from .store import World
 
 SAMPLE_STREAM = StepStream(_key("log.reasons"))  # its own stream: the same households whatever the seed
-ROOT = "households"  # what a sample is drawn over, when the packages declare it
 _PERCENT = re.compile(r"^\s*(\d+(?:\.\d+)?)\s*%\s*$")
 
 
@@ -139,84 +139,66 @@ class Scope:
         """The keys of entity that get reasons (None: sample the choosers' own keys)."""
         decl = self.world.decl
         if self.setting.mode == "sample":
-            hops = link_path(decl, entity, ROOT) if ROOT in decl.entities and entity in decl.entities else None
+            hops = link_path(decl, entity, HOUSEHOLDS) if {HOUSEHOLDS, entity} <= decl.entities.keys() else None
             if not hops:  # households themselves, or no link to them
                 return None
-            keys, roots = self._linked(entity, hops)
+            keys, roots = _linked(self.world, entity, hops)
             linked = roots.is_not_null().to_numpy()
             picked = self._draw(roots.fill_null(0).to_numpy()) < self.setting.share
             return keys[linked & picked]
-        out = []
-        for target, wanted in self.setting.ids.items():
-            hops = link_path(decl, entity, target) if entity in decl.entities else None
-            if hops is None:
-                continue  # these choosers are not linked to that entity
-            keys, roots = self._linked(entity, hops)
-            hit = roots.is_in(pl.Series(wanted, dtype=pl.Int64).implode()).fill_null(False).to_numpy()
-            out.append(keys[hit])
+        found = [linked_keys(self.world, entity, target, wanted) for target, wanted in self.setting.ids.items()]
+        out = [keys for keys in found if keys is not None]  # None: these choosers are not linked to that entity
         return np.unique(np.concatenate(out)) if out else np.empty(0, np.int64)
 
-    def _linked(self, entity: str, hops: list[str]) -> tuple[np.ndarray, pl.Series]:
-        return _linked(self.world, entity, hops)
 
-
-def _linked(world: World, entity: str, hops: list[str]) -> tuple[np.ndarray, pl.Series]:
+def _linked(world: World, entity: str, hops: list[LinkDecl]) -> tuple[np.ndarray, pl.Series]:
     """Every row of entity, with the key it reaches through the links in hops."""
     # columns(..., set()) has the links but no derived columns: those may read skims,
     # which a saved run does not have
     snap = world.snapshot()
-    decl = world.decl
-    key = decl.entities[entity].key
-    t = snap.columns(entity, set())
-    cur = t.select(pl.col(key).alias("_row"), pl.col(key).alias("_at"))
-    source = entity
-    for name in hops:
-        link = decl.link(source, name)
-        assert link is not None
-        k = decl.entities[source].key
-        step = snap.columns(source, set()).select(pl.col(k).alias("_at"), pl.col(name).alias("_next"))
-        cur = cur.join(step, on="_at", how="left").drop("_at").rename({"_next": "_at"})
-        source = link.target
-    return cur["_row"].to_numpy().astype(np.int64), cur["_at"].cast(pl.Int64)
+    rows = snap.columns(entity, set())
+    return rows[world.decl.entities[entity].key].to_numpy(), snap.walk(entity, rows, hops)
 
 
 def households_of(world: World, entity: str, ids) -> dict[int, int] | None:
     """The household of each of these rows of entity ({id: household id}), by the links
     the packages declare; None for an entity with no link path to households."""
     decl = world.decl
-    if ROOT not in decl.entities or entity not in decl.entities:
+    if not {HOUSEHOLDS, entity} <= decl.entities.keys():
         return None
-    hops = link_path(decl, entity, ROOT)
+    hops = link_path(decl, entity, HOUSEHOLDS)
     if hops is None:
         return None
-    keys, roots = _linked(world, entity, hops)
-    want = pl.Series(np.asarray(ids, np.int64)).implode()
-    hit = pl.Series(keys).is_in(want) & roots.is_not_null()
-    mask = hit.to_numpy()
-    return dict(zip(keys[mask].tolist(), roots.filter(pl.Series(mask)).to_list(), strict=True))
+    snap, key = world.snapshot(), decl.entities[entity].key
+    rows = snap.columns(entity, set()).filter(pl.col(key).is_in(pl.Series(np.asarray(ids, np.int64)).implode()))
+    roots = snap.walk(entity, rows, hops)
+    return {i: h for i, h in zip(rows[key].to_list(), roots.to_list(), strict=True) if h is not None}
 
 
-def partitioned_entities(decl) -> frozenset[str]:
+def household_links(decl: Declarations) -> dict[str, LinkDecl]:
+    """Every table linked to households (persons, tours, trips, vehicles), with its first link on the shortest way
+    there. A table comes after the one its link goes to, so one pass over them finds the rows of some households."""
+    paths = {e: link_path(decl, e, HOUSEHOLDS) for e in decl.entities if e != HOUSEHOLDS}
+    return {e: hops[0] for e, hops in sorted(paths.items(), key=lambda at: len(at[1] or ())) if hops}
+
+
+def partitioned_entities(decl: Declarations) -> frozenset[str]:
     """The tables a run in blocks divides between them: households and every table linked
     to them (persons, tours, trips, vehicles). The others (zones, alternatives) are whole in every block."""
-    if ROOT not in decl.entities:
-        return frozenset()
-    return frozenset(e for e in decl.entities if link_path(decl, e, ROOT) is not None)
+    return frozenset({HOUSEHOLDS, *household_links(decl)}) if HOUSEHOLDS in decl.entities else frozenset()
 
 
 def end_households(world: World, households) -> None:
     """End these households and everything that belongs to them (their persons, tours and trips, by the
     links the packages declare) in the world."""
-    households = set(households)
-    if not households:
+    if not len(households):
         return
-    found = {}
-    for entity in world.decl.entities:  # find them all first: ending a household ends the links to it
-        if link_path(world.decl, entity, ROOT) is None:
-            continue
-        keys = linked_keys(world, entity, ROOT, households)
-        if keys is not None and len(keys):
-            found[entity] = keys
+    snap = world.snapshot()
+    found = {HOUSEHOLDS: pl.Series(list(households), dtype=pl.Int64)}
+    for entity, link in household_links(world.decl).items():  # find them all first: ending a row ends the links to it
+        rows = snap.columns(entity, set())
+        mine = rows[link.name].is_in(found[link.target].implode())
+        found[entity] = rows[world.decl.entities[entity].key].filter(mine)
     for entity, keys in found.items():
         world.remove(entity, keys)
 
@@ -240,21 +222,21 @@ def linked_keys(world: World, entity: str, target: str, ids) -> np.ndarray | Non
     return keys[hit]
 
 
-def link_path(decl, entity: str, target: str) -> list[str] | None:
-    """Link names from entity to target through links to one row (shortest), or None."""
+def link_path(decl: Declarations, entity: str, target: str) -> list[LinkDecl] | None:
+    """The links to one row that lead from entity to target (the shortest way), or None."""
     if entity == target:
         return []
-    frontier: list[tuple[str, list[str]]] = [(entity, [])]
+    frontier: list[tuple[str, list[LinkDecl]]] = [(entity, [])]
     seen = {entity}
     while frontier:
         nxt = []
         for e, path in frontier:
             for link in decl.one_links(e):
                 if link.target == target:
-                    return [*path, link.name]
+                    return [*path, link]
                 if link.target not in seen:
                     seen.add(link.target)
-                    nxt.append((link.target, [*path, link.name]))
+                    nxt.append((link.target, [*path, link]))
         frontier = nxt
     return None
 

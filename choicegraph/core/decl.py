@@ -75,6 +75,7 @@ if TYPE_CHECKING:
     from .steps import ModelStep
 
 WEIGHT = "weight"
+HOUSEHOLDS = "households"  # the entity a run in blocks divides, and a skipped household ends
 
 
 @dataclass

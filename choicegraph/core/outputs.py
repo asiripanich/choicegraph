@@ -44,9 +44,10 @@ import polars as pl
 
 from ..narrow import wide_type
 from ..spec import SpecError
+from .decl import HOUSEHOLDS
 from .layout import Layout
 from .progress import counted
-from .reasons import ROOT, link_path, partitioned_entities
+from .reasons import household_links
 
 if TYPE_CHECKING:
     from .project import Project
@@ -221,43 +222,32 @@ class Chunks:
 def household_chunks(project: Project, chunk_mb: float) -> Chunks:
     """Deal the households into chunks that fit `chunk_mb` (each stored byte of a household, with its persons,
     tours and trips, takes WORK bytes to work its derived columns out)."""
-    world, decl = project.world, project.declarations
-    held = partitioned_entities(decl)
-    if ROOT not in decl.entities or ROOT not in world._rows or not held:
+    decl = project.declarations
+    if HOUSEHOLDS not in decl.entities:
         return Chunks(1)
-    homes = world._rows[ROOT]
-    per_household = sum(world._rows[e].estimated_size() for e in held if e in world._rows) / max(1, homes.height)
+    snap, held, links = project.world.snapshot(), project.world.memory(), household_links(decl)
+    homes = snap.columns(HOUSEHOLDS, set())[decl.entities[HOUSEHOLDS].key]
+    per_household = sum(held.get(f"entity:{e}", 0) for e in (HOUSEHOLDS, *links)) / max(1, homes.len())
     per = max(1, int(chunk_mb * 1e6 / (WORK * max(per_household, 1.0))))
-    n = max(1, -(-homes.height // per))
+    n = max(1, -(-homes.len() // per))
     if n == 1:
         return Chunks(1)
-    key = decl.entities[ROOT].key
-    order = np.argsort(homes[key].to_numpy(), kind="stable")
-    chunk = np.empty(homes.height, dtype=np.int32)
-    chunk[order] = np.arange(homes.height) // per
-    tagged = {ROOT: pl.DataFrame({key: homes[key], "_chunk": pl.Series(chunk)})}
-    out = Chunks(n, {ROOT: chunk})
-    for entity in sorted((e for e in held if e != ROOT), key=lambda e: len(link_path(decl, e, ROOT) or ())):
-        rows = world._rows.get(entity)
-        if rows is None:
-            continue
-        hops = link_path(decl, entity, ROOT)
-        assert hops is not None
-        parent = decl.link(entity, hops[0]).target  # type: ignore[union-attr]
-        found = rows.select(pl.col(hops[0]).alias("_p")).join(
-            tagged[parent].rename({decl.entities[parent].key: "_p"}), on="_p", how="left", maintain_order="left"
-        )["_chunk"]
-        ids = found.fill_null(0).to_numpy().astype(np.int32)
-        out.ids[entity] = ids
-        tagged[entity] = pl.DataFrame(
-            {decl.entities[entity].key: rows[decl.entities[entity].key], "_chunk": pl.Series(ids)}
-        )
+    chunk = np.empty(homes.len(), dtype=np.int32)
+    chunk[np.argsort(homes.to_numpy(), kind="stable")] = np.arange(homes.len()) // per
+    out = Chunks(n, {HOUSEHOLDS: chunk})
+
+    def of_rows(entity: str, keys: pl.Series) -> np.ndarray:
+        """The chunk of the row of `entity` that each key names (the first chunk for none)."""
+        tags = pl.DataFrame({"key": snap.columns(entity, set())[decl.entities[entity].key], "chunk": out.ids[entity]})
+        found = pl.DataFrame({"key": keys}).join(tags, on="key", how="left", maintain_order="left")["chunk"]
+        return found.fill_null(0).to_numpy()
+
+    for entity, link in links.items():
+        if f"entity:{entity}" in held:  # rows were added to it
+            out.ids[entity] = of_rows(link.target, snap.columns(entity, set())[link.name])
     for name, link in decl.links.items():
-        if link.many and name in world._links and link.source in tagged:
-            source_key = decl.entities[link.source].key
-            pairs = world._links[name].select(pl.col("source").alias(source_key))
-            joined = pairs.join(tagged[link.source], on=source_key, how="left", maintain_order="left")
-            out.links[name] = joined["_chunk"].fill_null(0).to_numpy().astype(np.int32)
+        if link.many and link.source in out.ids:
+            out.links[name] = of_rows(link.source, snap.links(name)["source"])
     return out
 
 

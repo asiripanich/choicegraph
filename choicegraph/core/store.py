@@ -43,9 +43,7 @@ from ..rng import RandomStreams
 from ..spec import NAMESPACES, PARAM
 from . import expr as cexpr
 from .catalog import SkimCatalog, SkimSource
-from .decl import WEIGHT, Declarations, EntityDecl
-
-HOUSEHOLDS = "households"  # the entity a run in blocks divides, and a skipped household ends
+from .decl import HOUSEHOLDS, WEIGHT, Declarations, EntityDecl, LinkDecl
 
 # A key made from a parent: parent * KEY_BASE + maker * KEY_ROWS + ordinal (child_keys)
 KEY_BASE = 1000
@@ -1102,7 +1100,7 @@ class Snapshot:
         joins the whole table. own: df holds all the rows of `name` as this snapshot does (a derived column's
         rows), so the keys a path's first links lead to are kept for the next path that starts the same."""
         hops, last = self._resolved(name, path, table)
-        keys = self._walk(name, df, path, hops, indexes, own)
+        keys = self.walk(name, df, hops, indexes, own)
         target = hops[-1].target if hops else name
         t = self.columns(target, {last})
         if last not in t.columns and table is not None:
@@ -1127,13 +1125,14 @@ class Snapshot:
             raise DataError(f"{name}: link path {path!r} does not resolve")
         return resolved
 
-    def _walk(self, name: str, df: pl.DataFrame, path: str, hops: list, indexes: dict | None, own: bool) -> pl.Series:
-        """The keys of the rows that a path's links lead to, for each row of df (see path_values)."""
+    def walk(
+        self, name: str, df: pl.DataFrame, hops: list[LinkDecl], indexes: dict | None = None, own: bool = False
+    ) -> pl.Series:
+        """The key that these links, one after another, lead to from each row of df, rows of `name`: its own key for
+        no links, null where a link is (indexes and own: see path_values)."""
         keys = df[hops[0].name] if hops else df[self.world._entity(name).key]
-        walked = path.split(".")[:1]
-        for link in hops[1:]:
-            walked.append(link.name)
-            memo = (name, tuple(walked))
+        for i, link in enumerate(hops[1:], 2):
+            memo = (name, tuple(h.name for h in hops[:i]))
             if own and memo in self._hopped:
                 keys = self._hopped[memo]
                 continue
@@ -1165,7 +1164,7 @@ class Snapshot:
                 extra[found[0][0]] = self.path_values(name, df, found[0][0], own=True)
                 continue
             hops = decl.resolve_path(name, found[0][0])[0]  # type: ignore[index]
-            keys = self._walk(name, df, found[0][0], hops, None, True)
+            keys = self.walk(name, df, hops, own=True)
             target = hops[-1].target if hops else name
             lasts = list(dict.fromkeys(last for _, last in found))
             t = self.columns(target, set(lasts))

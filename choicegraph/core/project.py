@@ -68,6 +68,7 @@ from . import state as saved_state
 from .catalog import build_catalog
 from .contract import Contract
 from .decl import (
+    HOUSEHOLDS,
     PackageDecl,
     WEIGHT,
     StepDecl,
@@ -92,7 +93,7 @@ from .reasons import (
     link_path,
     parse_reasons,
 )
-from .store import HOUSEHOLDS, World
+from .store import World
 from .team import ALONE, Team
 from .summaries import Summary, compute_all
 from .options import FLAGS, KERNELS_OPTION, REASONS_OPTION, SAMPLE_OPTION, STATE_OPTION

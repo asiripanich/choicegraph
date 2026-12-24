@@ -6,6 +6,7 @@ import polars as pl
 import pytest
 
 from choicegraph.core.decl import Declarations, load_package
+from choicegraph.core.reasons import end_households, household_links
 from choicegraph.core.store import World, child_keys
 from choicegraph.data import DataError
 from choicegraph.spec import SpecError
@@ -113,6 +114,45 @@ def test_removing_a_target_nulls_the_links_to_it_and_drops_the_pairs(world):
     assert world.snapshot().links("firms.sites").height == 0
     world.remove("firms", [999])  # a key with no row is left alone
     assert world.snapshot().raw("firms")["firm_id"].to_list() == [2]
+
+
+def test_ending_households_takes_everything_linked_to_them(tmp_path):
+    root = _pkg(
+        tmp_path,
+        """
+entities:
+  trips: {key: trip_id, links: {tour: {to: tours}}}
+  tours: {key: tour_id, links: {person: {to: persons}, vehicle: {to: vehicles}}}
+  zones: {key: zone_id}
+  vehicles: {key: vehicle_id, links: {household: {to: households}}}
+  persons: {key: person_id, links: {household: {to: households}}}
+  households: {key: household_id, links: {home: {to: zones}}}
+""",
+    )
+    decl = Declarations()
+    decl.add(load_package(root))
+    assert list(household_links(decl)) == ["vehicles", "persons", "tours", "trips"]
+    w = World(decl)
+    for name, n in {"zones": 1, "households": 3, "persons": 3, "vehicles": 3, "tours": 4, "trips": 5}.items():
+        w.add(name, pl.DataFrame({decl.entities[name].key: range(1, n + 1)}))
+    w.link("households.home", [1, 2, 3], [1, 1, 1])
+    w.link("persons.household", [1, 2, 3], [1, 2, 3])
+    w.link("vehicles.household", [1, 2, 3], [1, 2, 3])
+    w.link("tours.person", [1, 2, 3], [1, 2, 3])  # tour 4 is no one's
+    w.link("tours.vehicle", [1, 2, 3], [2, 2, 3])  # tour 1 is made in the car of the household that ends
+    w.link("trips.tour", [1, 2, 3, 4], [1, 2, 2, 4])
+
+    def left():
+        return {name: w._rows[name][decl.entities[name].key].to_list() for name in w._rows}
+
+    end_households(w, {2})
+    want = {"households": [1, 3], "persons": [1, 3], "vehicles": [1, 3], "tours": [1, 3, 4], "trips": [1, 4, 5]}
+    assert left() == {"zones": [1], **want}
+    assert w._rows["tours"]["vehicle"].to_list() == [None, 3, None]
+    w.add("persons", pl.DataFrame({"person_id": [9]}))  # a step that makes rows for a household already gone
+    w.link("persons.household", [9], [2])
+    end_households(w, {2})
+    assert left() == {"zones": [1], **want}
 
 
 def test_rows_added_again_replace_the_earlier_ones_and_their_links(world):

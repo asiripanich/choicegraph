@@ -46,9 +46,9 @@ from .._near import near
 from ..data import DataError
 from ..spec import SpecError
 from .catalog import inputs_folder, skims_folder
+from .decl import HOUSEHOLDS
 from .options import INPUTS_OPTION, SAMPLE_OPTION, SKIMS_OPTION
 from .own_code import load_file
-from .store import HOUSEHOLDS
 
 KEYS = ("file", "rename", "comment", "number_rows", "links", "python", "args")
 # what an entry held once, and where it is now

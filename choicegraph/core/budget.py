@@ -201,9 +201,10 @@ def count_households(decl: ProjectDecl, options: dict) -> int | None:
     loading it. None when the project does not say (an adapter or a data function makes the table)."""
     import polars as pl
 
+    from .decl import HOUSEHOLDS
     from .inputs import read_input, sample_file, table_file
     from .options import SAMPLE_OPTION
-    from .store import HOUSEHOLDS, parse_sample
+    from .store import parse_sample
 
     options = {**decl.options, **options}  # project.yaml's options (through extends:), then --option on top
     entry = decl.inputs.get(HOUSEHOLDS)

@@ -19,6 +19,7 @@ import polars as pl
 
 from ..no_alternative import NoAlternative
 from ..spec import SpecError
+from .decl import HOUSEHOLDS
 from .layout import Layout
 from .reasons import end_households, households_of
 
@@ -27,7 +28,6 @@ if TYPE_CHECKING:
 
 OPTION = "skip_failed_households"
 FILE = "skipped_households.parquet"
-ROOT = "households"
 COLUMNS = {
     "household": pl.Int64,
     "model": pl.String,
@@ -108,7 +108,7 @@ class Skipper:
         return self._total
 
     def _weight(self) -> float:
-        table = self.project.world.snapshot().raw(ROOT)
+        table = self.project.world.snapshot().raw(HOUSEHOLDS)
         return float(table["weight"].sum()) if "weight" in table.columns else float(table.height)
 
     def share_total(self, team) -> None:

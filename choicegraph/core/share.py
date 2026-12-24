@@ -14,30 +14,25 @@ from pathlib import Path
 import numpy as np
 import polars as pl
 
-from .decl import Declarations
-from .reasons import ROOT, link_path
+from .decl import HOUSEHOLDS, Declarations
+from .reasons import household_links
 
 
 def share_keys(folder: Path, decl: Declarations, in_slice: Callable[[np.ndarray], np.ndarray]) -> dict[str, np.ndarray]:
     """entity -> the keys of its rows in the share, for households and every table linked to them."""
-    if ROOT not in decl.entities:
+    if HOUSEHOLDS not in decl.entities:
         return {}
     files = Path(folder) / "entity"
-    key = decl.entities[ROOT].key
-    households = pl.read_parquet(files / f"{ROOT}.parquet", columns=[key])[key].to_numpy().astype(np.int64)
-    keep: dict[str, np.ndarray] = {ROOT: households[in_slice(households)]}
-    paths = {e: link_path(decl, e, ROOT) for e in decl.entities if e != ROOT}
-    for entity, hops in sorted(((e, h) for e, h in paths.items() if h is not None), key=lambda x: len(x[1])):
-        link = decl.link(entity, hops[0])
-        assert link is not None
+    key = decl.entities[HOUSEHOLDS].key
+    households = pl.read_parquet(files / f"{HOUSEHOLDS}.parquet", columns=[key])[key].to_numpy().astype(np.int64)
+    keep: dict[str, np.ndarray] = {HOUSEHOLDS: households[in_slice(households)]}
+    for entity, link in household_links(decl).items():
         file = files / f"{entity}.parquet"
-        if not file.exists():
+        parent = keep.get(link.target)
+        if parent is None or not file.exists():
             continue
         ekey = decl.entities[entity].key
-        table = pl.read_parquet(file, columns=[ekey, hops[0]])
-        parent = keep.get(link.target)
-        if parent is None:
-            continue
-        mine = table.filter(pl.col(hops[0]).is_in(pl.Series(parent).implode()))
+        table = pl.read_parquet(file, columns=[ekey, link.name])
+        mine = table.filter(pl.col(link.name).is_in(pl.Series(parent).implode()))
         keep[entity] = np.sort(mine[ekey].to_numpy().astype(np.int64))
     return keep
