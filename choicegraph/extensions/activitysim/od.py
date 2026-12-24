@@ -9,6 +9,7 @@ mode logsum from that origin; each tour then chooses among every (origin, destin
 pair. With `sample:` the pairs are sampled as ActivitySim does: the sample model is run
 for every origin, each tour draws sample.size pairs from all of them at once, and the
 model computes utilities for the drawn pairs only, each with the correction for how often it was drawn.
+A tour that can go nowhere from one origin takes a pair of another; a tour with no pair at all stops the run.
 
 The origins are the zones where the zones column `origins` is true or above 0 (SANDAG's
 ORIG_FILTER, original_MAZ > 0, as a zones column). The choice sets the tours' links
@@ -33,6 +34,7 @@ from choicegraph.extend import (
     SAMPLE_KEY,
     WORKING_COPIES,
     ChoiceResult,
+    DataError,
     Kind,
     SpecError,
     combine,
@@ -83,6 +85,9 @@ def od(step, model, compiled):
     if not len(origins):
         raise SpecError(f"{where}: no zone has {opts['origins']} set, so no tour can start anywhere")
 
+    # a bind is one origin's pairs: a tour with none of them open may have a pair of another origin
+    for m in (compiled, *compiled.submodels.values()):
+        m.allow_stranded = True
     prepared = step.prepare(model)
     J = zones.height
     alt_ids = np.asarray(zones[zkey].to_numpy())
@@ -107,7 +112,7 @@ def od(step, model, compiled):
     result = combine(parts, spec)
     stranded = result.keys[~np.isfinite(result.logsum)]
     if stranded.size:
-        raise SpecError(f"{where}: {stranded.size} tours have no available pair, e.g. {stranded[:5].tolist()}")
+        raise DataError(f"{where}: {stranded.size} tours have no available pair, e.g. {stranded[:5].tolist()}")
     ids = result.keys
     o, d = origins.to_numpy()[result.options // J], alt_ids[result.options % J]
 
@@ -147,7 +152,9 @@ def _choose(compiled, data, choosers, origins: pl.Series, J: int, sample_draws, 
         sampler = compiled.submodels[SAMPLE_KEY]
         Q = softmax(np.hstack([sampler.bind(data, df, apply_filter=False).utilities() for df in at]))
         k = min(spec.sample.size, Q.shape[1])
-        picks = (pick_counts(Q, sample_draws.uniform(ids, k)), Q)
+        counts = pick_counts(Q, sample_draws.uniform(ids, k))
+        counts[~Q.any(axis=1)] = 0  # a tour with no pair to draw from drew the first pair, which is no draw
+        picks = (counts, Q)
         del Q
     U = np.empty((len(ids), O * J))
     for i, df in enumerate(at):

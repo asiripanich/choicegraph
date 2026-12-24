@@ -7,7 +7,7 @@ import polars as pl
 import pytest
 
 import choicegraph
-from choicegraph.errors import SpecError
+from choicegraph.errors import DataError, SpecError
 
 ENTITIES = """
 entities:
@@ -82,7 +82,9 @@ STEPS = """
 """
 
 
-def make(tmp_path, od=OD, with_="{origins: poe, home: home_zone}", probs=PROBS, seed=1, sample=None, extra=""):
+def make(
+    tmp_path, od=OD, with_="{origins: poe, home: home_zone}", probs=PROBS, seed=1, sample=None, sampler=OD, extra=""
+):
     pkg = tmp_path / "packages" / "travel"
     (pkg / "models").mkdir(parents=True)
     (tmp_path / "project.yaml").write_text(f"seed: {seed}\ndata: data.py:build\nrun: [travel]\n{extra}")
@@ -90,7 +92,7 @@ def make(tmp_path, od=OD, with_="{origins: poe, home: home_zone}", probs=PROBS, 
     (pkg / "entities.yaml").write_text(ENTITIES)
     if sample:
         od += f"sample: {{size: {sample}, spec: od_sample.yaml}}\n"
-        (pkg / "models" / "od_sample.yaml").write_text(OD.replace("tour_od_choice", "tour_od_choice_sample"))
+        (pkg / "models" / "od_sample.yaml").write_text(sampler.replace("tour_od_choice", "tour_od_choice_sample"))
     (pkg / "models" / "od.yaml").write_text(od)
     (pkg / "models" / "probs.csv").write_text(probs)
     (pkg / "models" / "schedule.yaml").write_text(SCHEDULE)
@@ -147,6 +149,45 @@ def test_a_sample_of_pairs_is_drawn_from_every_origin_at_once(tmp_path):
     assert set(got) <= set(exp)
     # sampled with the same utilities and corrected, the shares stay near the full logit
     assert sum(abs(got.get(k, 0) - p) for k, p in exp.items()) / 2 < 0.05
+
+
+MODE = """
+model: mode
+unit: tours
+od: {orig: chooser.origin, dest: chooser.destination}
+prepare: {derived: {origin: 1, destination: 1}}
+alternatives: [car]
+utilities: [0.1 * dest.x]
+availability:
+  car: chooser.purpose_id == 0 or orig.bonus > 0
+"""
+
+
+@pytest.mark.parametrize("closed_by, sample", [("availability", None), ("availability", 4), ("mode", None)])
+def test_a_tour_with_nothing_open_from_one_origin_takes_a_pair_of_another(tmp_path, closed_by, sample):
+    # from zone 1, whose bonus is 0, a tour of purpose 1 can go nowhere: no zone is open to it, or no mode goes there
+    if closed_by == "mode":
+        od = OD.replace("  - orig.bonus\n", "  - orig.bonus\n  - logsum.mode\n") + "logsums: {mode: mode.yaml}\n"
+    else:
+        od = OD.replace("dest.size > 0", "dest.size > 0 and (chooser.purpose_id == 0 or orig.bonus > 0)")
+    proj = make(tmp_path, od=od, sample=sample, sampler=od)
+    (proj / "packages" / "travel" / "models" / "mode.yaml").write_text(MODE)
+    _, tours = run(proj)
+    one, zero = (tours.filter(pl.col("purpose_id") == k) for k in (1, 0))
+    assert set(one["origin"]) == {2} and set(zero["origin"]) == {1, 2}
+    if closed_by == "availability":
+        exp = {k: p for k, p in expected().items() if k[0] == 2}
+        got, total = shares(one), sum(exp.values())
+        assert sum(abs(got.get(k, 0) - p / total) for k, p in exp.items()) / 2 < 0.06
+
+
+@pytest.mark.parametrize("sample", [None, 4])
+@pytest.mark.parametrize("method", ["eet", "monte_carlo"])
+def test_a_tour_with_no_open_pair_from_any_origin_stops_the_run(tmp_path, sample, method):
+    shut = OD.replace("dest.size > 0", "dest.size > 0 and chooser.tour_id != 7")
+    od = shut if sample is None else OD.partition("availability:")[0]  # shut in the sample's spec alone
+    with pytest.raises(DataError, match=r"1 tours have no available pair, e\.g\. \[7\]"):
+        run(make(tmp_path, od=od, sample=sample, sampler=shut, extra=f"method: {method}\n"))
 
 
 @pytest.mark.parametrize("method", ["eet", "monte_carlo"])
