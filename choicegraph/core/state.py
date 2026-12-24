@@ -232,20 +232,20 @@ def _versions_in(project: Project, folder: Path) -> list[dict]:
         if project._temporary and inside in where.parents:  # save took it along, to the same place
             shown = str(where.relative_to(inside))
         else:
-            shown = runs.relative_to(where, folder) if where == inside or inside in where.parents else str(where)
+            shown = _shown(where, inside, folder)
         out.append({**v, "folder": shown})
     return out
+
+
+def _shown(where: Path, inside: Path, folder: Path) -> str:
+    return runs.relative_to(where, folder) if where == inside or inside in where.parents else str(where)
 
 
 def rebase(records: list[dict], old: Path, new: Path) -> list[dict]:
     """Skim version records written for run folder `old`, written again for `new` (the parts of a run in
-    blocks become one run in another folder)."""
-    out = []
-    for v in records:
-        where = runs.absolute(v["folder"], old)
-        shown = v["folder"] if Path(v["folder"]).is_absolute() else runs.relative_to(where, new)
-        out.append({**v, "folder": shown})
-    return out
+    blocks become one run in another folder): a version in `new` is relative to it, whatever its record says."""
+    inside = new.resolve()
+    return [{**v, "folder": _shown(runs.absolute(v["folder"], old).resolve(), inside, new)} for v in records]
 
 
 def read(

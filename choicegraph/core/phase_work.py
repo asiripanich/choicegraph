@@ -75,31 +75,30 @@ def run_shared(job: Job, work: Work, board: Board, processes: int) -> dict:
 
 def shared(rank: int, size: int, job: Job, team: Team) -> dict:
     """Every household, or a keyed share of them on each of several processes: the steps up to where the blocks start.
-    With a loop in passes, the steps before the loop, which run once whatever they are; each pass starts from what they
-    left."""
+    With a loop in passes, the steps before the loop, which run once whatever they are (a loop among them runs whole);
+    each pass starts from what they left."""
     where = shared_saves(job.folder, size)[rank]
-    loop, request = job.plan.loop, job.request
+    plan, request = job.plan, job.request
+    assert plan.split is not None  # a plan with no split runs in one piece
+    stop = plan.split.position if plan.loop is None else plan.loop.first
     project = Project(
         request.decl(),
         request.packages,
         {**request.options, STATE_OPTION: True},  # the blocks start from the state, kept in the run or not
         run_id=job.run_id,
-        run_dir=where / "run" if loop is None else job.folder,
+        run_dir=job.folder if rank == 0 else where / "run",  # what several processes write is the same in each
         team=team,
-        graph=job.plan.graph,
+        graph=plan.graph,
     )
     project._warm_prices = job.warm_prices
     project.log._stream_to(where / "log")
     if size > 1 and project._skip._total is None:  # a project with no inputs: every process still adds its share up
         project._skip.share_total(team)
     skip_total = project._skip.total()  # the whole region's weight, before any household is skipped
-    if loop is None:
-        split = job.plan.split
-        assert split is not None  # a plan with no split runs in one piece
-        project._run_until_at(project.declarations.packages[split.package], split.index, mode=job.mode, save=where)
-    else:
-        _run_to(project, loop.first, job.mode)
-        project.save(where)
+    project._mode = job.mode
+    project._walk(project.plan, 0, stop, job.mode)
+    project._upto = (stop, False)
+    project.save(where)
     return {
         **_counts(project),
         "skip_total": skip_total,

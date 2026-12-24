@@ -19,7 +19,7 @@ from typing import TYPE_CHECKING, Sequence
 
 import polars as pl
 
-from . import resume, runlog, runs
+from . import resume, runlog, runs, state
 from .decl import Declarations, StepDecl
 from .layout import Layout
 from .options import STATE_OPTION
@@ -223,16 +223,7 @@ def _looped_files(looped: Looped, meta: dict, folder: Path) -> None:
     if looped.steps:
         pl.concat(looped.steps, how="diagonal_relaxed").write_csv(Layout(folder).steps)
     meta["state"]["upto"] = None  # the blocks stopped before the steps after the loop; the run did not
-    inside = folder.resolve()
-    meta["state"]["skim_versions"] = [
-        {
-            **v,
-            "folder": runs.relative_to(Path(v["folder"]), folder)
-            if Path(v["folder"]).resolve() == inside or inside in Path(v["folder"]).resolve().parents
-            else v["folder"],
-        }
-        for v in looped.versions
-    ]
+    meta["state"]["skim_versions"] = state.rebase(looped.versions, folder, folder)
 
 
 def _steps(firsts: list[Path], saves: list[Path], out: Path) -> None:

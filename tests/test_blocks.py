@@ -858,6 +858,59 @@ def test_a_loop_in_blocks_records_the_steps_that_no_block_ran(tmp_path):
         assert summaries[0] == summaries[1] != {}
 
 
+TOLL = '''
+
+def toll(step):
+    """Writes longer car times to every zone, and a file in the run folder."""
+    n = step.table("zones").height
+    with step.write_skims() as w:
+        for period in ("AM", "IP"):
+            w.add("car_time", period, np.full((n, n), 9.0))
+    (step.project.run_dir / "toll.txt").write_text("9.0")
+'''
+TOLL_STEP = """python: steps.toll
+    description: writes longer car times
+    reads: [zones]
+    writes: [skims.car_time]
+"""
+
+
+@pytest.mark.slow
+def test_what_a_step_of_the_shared_phase_writes_is_in_the_run(tmp_path):
+    project = city_project(tmp_path)
+    travel = project / "packages" / "travel"
+    (travel / "package.yaml").write_text(CITY_STEPS.replace("steps:\n", f"steps:\n  - {TOLL_STEP}", 1))
+    with (travel / "steps.py").open("a") as f:
+        f.write(TOLL)
+    plan = plan_of(project)
+    assert not plan.problems and [str(s) for s in plan.in_phase(SHARED)] == ["travel.toll"]
+    one = whole_run(project, tmp_path / "one")
+    blocks.run(RunRequest(project, quiet=True), plan, 2, 2, out=tmp_path / "many")
+    (tmp_path / "many").rename(tmp_path / "moved")  # the skims are named from the run's folder
+    many = load(tmp_path / "moved")
+    check_loop_run(one, many, [("tours", "tour_id")])
+    assert (tmp_path / "moved" / "toll.txt").read_text() == "9.0"
+
+
+@pytest.mark.slow
+def test_a_loop_before_the_loop_in_blocks_runs_whole(tmp_path):
+    project = loop_with_shared_phase(tmp_path)
+    package, run = project / "packages" / "travel" / "package.yaml", project / "project.yaml"
+    text = package.read_text().replace("stage: demand_supply", "stage: places")
+    package.write_text(
+        text.replace("  - python: steps.make_tours", "  - stage: demand_supply\n    python: steps.make_tours")
+    )
+    first = "run:\n  - loop: {name: places, max_iterations: 3, steps: [travel.places]}\n"
+    run.write_text(run.read_text().replace("run:\n", first).replace("max_iterations: 12", "max_iterations: 2"))
+    plan = plan_of(project)
+    assert not plan.problems and plan.loop.name == "demand_supply"
+    one = whole_run(project, tmp_path / "one")
+    outcome = blocks.run(RunRequest(project, quiet=True), plan, 2, 2, out=tmp_path / "many")
+    many = load(tmp_path / "many")
+    assert one.log.loops.filter(loop="places").height == 3 and outcome.rows == one.log.count() > 1000
+    check_loop_run(one, many, [("persons", "person_id"), ("tours", "tour_id")])
+
+
 @pytest.mark.slow
 # only the cases that take a different path: three shared processes, and a block count they do not divide
 @pytest.mark.parametrize("method, blocks_at_once", [("simulation", (6, 3)), ("ctramp", (5, 2))])
