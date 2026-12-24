@@ -171,11 +171,11 @@ def add(values: list) -> Any:
 @dataclass(frozen=True)
 class Job:
     """What every process of a run in blocks is told. The hub makes one for the run (core.blocks), and gives each phase a
-    copy with its own place, folder and counts (`dataclasses.replace`)."""
+    copy with its own place and counts (`dataclasses.replace`)."""
 
     request: RunRequest  # what was asked for: the project, its packages and options, the flow, the scenario, the seed
     plan: Plan  # the phase of every step, and the described system, which a process need not describe again
-    folder: Path  # every phase saves under it: the run's folder, or that of a pass of a loop (core.passes)
+    folder: Path  # the run's: a scratch folder when the run is not saved
     run_id: str  # in the choice log
     name: str  # in run.json
     blocks: int = 1
@@ -187,10 +187,16 @@ class Job:
     skip_total: float = 0.0  # the weight of the region's households before any is skipped, as the first phase says it
     # ---- of one phase
     place: str = ""  # what the log and the errors call it: shared phase; pass 2, once
+    within: str = ""  # the part of the run's folder that it saves in: that of a pass of a loop (core.passes)
     skipped: int = 0  # the households skipped before it, which its count goes on from
     steps: int | None = None  # the steps each of its processes runs
     verbose: bool = False  # a line for every step on the console
     live: bool = False  # the hub draws a screen, so what a process prints goes to it, to put above
+
+    @property
+    def base(self) -> Path:
+        """What the phase saves under (core.layout)."""
+        return self.folder / self.within
 
     @property
     def mode(self) -> str:
@@ -562,5 +568,5 @@ def _block_main(rank: int, conn: Connection, skipped, job: Job, work: Work) -> N
         _cut_threads(job.at_once)
         if job.specs is not None:
             take_kept(job.specs)
-        team = BlockTeam(rank, job.blocks, block_saves(job.folder, job.blocks)[rank], skipped)
+        team = BlockTeam(rank, job.blocks, block_saves(job.base, job.blocks)[rank], skipped)
         conn.send(("done", "", work(rank, job.blocks, job, team)))

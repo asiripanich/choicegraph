@@ -893,6 +893,30 @@ def test_what_a_step_of_the_shared_phase_writes_is_in_the_run(tmp_path):
 
 
 @pytest.mark.slow
+@pytest.mark.parametrize("made", ["skims", "matrices"])
+def test_what_the_shared_phase_of_a_pass_makes_is_the_loops(tmp_path, made):
+    project = loop_with_shared_phase(tmp_path)
+    travel, run = project / "packages" / "travel", project / "project.yaml"
+    head, place, tours, mode, matrices, assign, *_ = LOOP_WITH_PART_1.split("  - ")
+    stage = "stage: demand_supply\n    "
+    place = place.removeprefix(stage)  # the last step where households meet
+    steps = {
+        "skims": [TOLL_STEP, place, tours, mode, matrices, assign],
+        "matrices": [tours, mode, matrices, place, TOLL_STEP],
+    }[made]
+    (travel / "package.yaml").write_text("  - ".join([head, stage + steps[0], *steps[1:]]))
+    with (travel / "steps.py").open("a") as f:
+        f.write(TOLL)
+    run.write_text(run.read_text().replace("  - travel.outputs\n", ""))
+    one = whole_run(project, tmp_path / "one")
+    outcome = blocks.run(RunRequest(project, quiet=True), plan_of(project), 2, 2, out=tmp_path / "many")
+    many = load(tmp_path / "many")
+    assert outcome.loop_passes == len(one.log.loops) >= 2 and outcome.rows == one.log.count() > 1000
+    check_loop_run(one, many, [("persons", "person_id"), ("tours", "tour_id")])
+    assert (tmp_path / "many" / "toll.txt").exists()
+
+
+@pytest.mark.slow
 def test_a_loop_before_the_loop_in_blocks_runs_whole(tmp_path):
     project = loop_with_shared_phase(tmp_path)
     package, run = project / "packages" / "travel" / "package.yaml", project / "project.yaml"

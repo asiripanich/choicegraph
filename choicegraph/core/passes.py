@@ -40,14 +40,10 @@ from .merge import merge_steps, read_skipped, read_steps
 from .phase_work import Block, OncePass, Outcome, SharedPass, Turn, run_shared, shared
 from .phases import BLOCKS, COMBINE, ONCE, SHARED
 from .progress import PeakWatch
+from .project import _LoopState
 from .resume import Made
 from .skip import skipped_share
 from .team import Job, run_alone, run_blocks
-
-
-def _versions_gone(before: list[dict], after: list[dict]) -> list[Path]:
-    kept = {v["folder"] for v in after}
-    return [Path(v["folder"]) for v in before if v["folder"] not in kept]
 
 
 @dataclass
@@ -63,6 +59,14 @@ class Looped:
     skipped: list[pl.DataFrame] = field(default_factory=list)  # the records of the households skipped
     skipped_ids: set[int] = field(default_factory=set)
     passes: list[dict] = field(default_factory=list)  # for the report: seconds and peak of each phase of each pass
+
+    def keep_versions(self, versions: list[dict]) -> None:
+        """The skim versions as a phase leaves them: its catalog keeps the newest few, and the files of the others go."""
+        kept = {v["folder"] for v in versions}
+        for v in self.versions:
+            if v["folder"] not in kept:
+                shutil.rmtree(v["folder"], ignore_errors=True)
+        self.versions = versions
 
 
 def _frame(rows: list[dict]) -> pl.DataFrame:
@@ -95,8 +99,8 @@ def run_passes(job: Job, board: Board) -> Outcome:
     plan has a loop that runs in blocks)."""
     plan, lp = job.plan, job.plan.loop
     assert lp is not None
-    folder = job.folder.resolve()
-    job = replace(job, folder=folder)
+    job = replace(job, folder=job.folder.resolve())
+    folder = job.folder
     shared_steps = plan.steps_in(SHARED, "in")
     inside = plan.steps_in(BLOCKS, "in")
     once = plan.steps_in(ONCE, "in")
@@ -127,7 +131,8 @@ def run_passes(job: Job, board: Board) -> Outcome:
         looped.versions = [*looped.versions, {"iteration": n, "folder": str(here), "digest": job.warm.digest}]
     looped.skipped_ids = set(first["skipped_ids"])
     prices: Path | None = None
-    msa: dict[str, Msa] = {}
+    msa: dict[str, Msa] = {}  # the loop's matrices, averaged over the passes so far
+    together: set[str] = set()  # those of them that a step of the shared phase adds up
     saves: list[Path] = []
     results: list[dict] = []
     rows_last = 0
@@ -136,9 +141,9 @@ def run_passes(job: Job, board: Board) -> Outcome:
         k += 1
         board.loop_pass(f"pass {k}")
         began = time.perf_counter()
-        pass_base = folder / "passes" / str(k)
-        in_pass = replace(job, folder=pass_base)
-        turn = Turn(k, looped.versions, frozenset(looped.skipped_ids))
+        in_pass = replace(job, within=f"passes/{k}")
+        state = _LoopState(lp, k)
+        skipped = frozenset(looped.skipped_ids)
         record: dict = {"pass": k}
         saves = [start]
         rows_last = 0
@@ -146,11 +151,15 @@ def run_passes(job: Job, board: Board) -> Outcome:
         if shared_steps:
             board.phase(f"pass {k}, shared", len(shared_steps))
             t = time.perf_counter()
+            state.msa = {n: msa[n] for n in together}
+            turn = Turn(state, looped.versions, skipped)
             work = SharedPass(start, turn, lp.first + len(shared_steps), prices)
             task = replace(in_pass, place=f"pass {k}, shared phase", skipped=len(looped.skipped_ids))
             with PeakWatch() as watch:
                 got = run_shared(task, work, board, procs)
-            saves = shared_saves(pass_base, procs)
+            state, together = got["state"], set(got["state"].msa)
+            looped.keep_versions(got["versions"])
+            saves = shared_saves(in_pass.base, procs)
             prices = saves[0]  # every process works out the same prices: the next pass reads process 0's
             record["shared"] = (round(time.perf_counter() - t, 1), watch.peak)
             seconds["shared"] += record["shared"][0]
@@ -158,7 +167,7 @@ def run_passes(job: Job, board: Board) -> Outcome:
             board.say(f"pass {k}, shared done in {record['shared'][0]} s")
             looped.skipped_ids |= set(got["skipped_ids"])
             rows_last += got["rows"]
-            _take(looped, saves, pass_base / "steps-shared" if procs > 1 else None)
+            _take(looped, saves, in_pass.base / "steps-shared" if procs > 1 else None)
         # ---- the blocks phase
         results = []
         if inside:
@@ -166,7 +175,7 @@ def run_passes(job: Job, board: Board) -> Outcome:
             t = time.perf_counter()
             block = Block(
                 saves,
-                turn,
+                Turn(_LoopState(lp, k, block=True), looped.versions, skipped),
                 stop=min([s.position for s in once], default=lp.last + 1),  # the steps for the whole region wait
                 # The combine phase adds up the sums of the last blocks to run. With steps after the loop, those are not
                 # these, and a summary may read a column those steps make.
@@ -175,34 +184,45 @@ def run_passes(job: Job, board: Board) -> Outcome:
             task = replace(in_pass, place=f"pass {k}, ", skipped=len(looped.skipped_ids))
             with PeakWatch() as watch:
                 results = run_blocks(task, block, board)
-            saves = block_saves(pass_base, job.blocks)
+            saves = block_saves(in_pass.base, job.blocks)
             record["blocks"] = (round(time.perf_counter() - t, 1), watch.peak)
             seconds["blocks"] += record["blocks"][0]
             keep("blocks", record["blocks"][1])
             for r in results:
                 looped.skipped_ids |= set(r["skipped_ids"])
                 rows_last += r["rows"]
-            _take(looped, saves, pass_base / "steps")
+            _take(looped, saves, in_pass.base / "steps")
         # ---- once a pass, for the whole region
         board.phase(f"pass {k}, once", len(once))
         t = time.perf_counter()
+        state.msa = {**msa, **state.msa}
+        turn = Turn(state, looped.versions, skipped)
         with PeakWatch() as watch:
-            got = run_alone(replace(job, place=f"pass {k}, once"), OncePass(start, turn, saves, msa), board=board)
-        msa = got["msa"]
+            got = run_alone(replace(job, place=f"pass {k}, once"), OncePass(start, turn, saves), board=board)
+        state = got["state"]
+        msa = state.msa
         record["once a pass"] = (round(time.perf_counter() - t, 1), watch.peak)
         seconds["once a pass"] += record["once a pass"][0]
         keep("loop once-steps", watch.peak)
-        for gone in _versions_gone(looped.versions, got["versions"]):  # the catalog keeps the newest few
-            shutil.rmtree(gone, ignore_errors=True)
-        looped.versions, looped.made = got["versions"], got["made"]
-        looped.rows.append({"iteration": k, **got["row"]})
+        looped.keep_versions(got["versions"])
+        looped.made = got["made"]
         looped.steps.append(_frame(got["steps"]))
-        done = got["done"]
+        change = state.change()
+        done = lp.demand_change is not None and change is not None and change < lp.demand_change
+        looped.rows.append(
+            {
+                "iteration": k,
+                "demand_change": change,
+                "trips": state.trips(),
+                "skim_change": state.skim_change,
+                "converged": done,
+                "reported": state.reported,
+            }
+        )
         if k > 1:  # the pass is whole: the one before it is not needed
             shutil.rmtree(folder / "passes" / str(k - 1), ignore_errors=True)
         record["seconds"] = round(time.perf_counter() - began, 1)
         looped.passes.append(record)
-        change = got["row"]["demand_change"]
         said = ([] if change is None else [f"demand changed {change:.2%}"]) + (
             ["the demand has settled"] if done else []
         )
@@ -214,9 +234,9 @@ def run_passes(job: Job, board: Board) -> Outcome:
     if tail:
         board.phase("after the last pass, blocks", len(tail) + len(plan.steps_in(COMBINE, "after")))
         t = time.perf_counter()
-        turn = Turn(k, looped.versions, frozenset(looped.skipped_ids), after=True)
+        turn = Turn(None, looped.versions, frozenset(looped.skipped_ids))
         block = Block(saves, turn, keep_log=bool(inside))
-        task = replace(job, folder=folder / "tail", place="after the loop, ", skipped=len(looped.skipped_ids))
+        task = replace(job, within="tail", place="after the loop, ", skipped=len(looped.skipped_ids))
         pass_results = results
         with PeakWatch() as watch:
             results = run_blocks(task, block, board)
@@ -224,17 +244,17 @@ def run_passes(job: Job, board: Board) -> Outcome:
         keep("blocks", watch.peak)
         if inside:  # the tail blocks' logs carry on from the pass's blocks' logs: their rows are the tail's
             rows_last -= sum(r["rows"] for r in pass_results)
-        saves = block_saves(folder / "tail", job.blocks)
+        saves = block_saves(task.base, job.blocks)
         for r in results:
             looped.skipped_ids |= set(r["skipped_ids"])
             rows_last += r["rows"]
-        _take(looped, saves, folder / "tail" / "steps")
+        _take(looped, saves, task.base / "steps")
     # ---- the combine phase
     board.phase("combine", len(plan.in_phase(COMBINE)))
     t = time.perf_counter()
-    skipped = skipped_share(len(looped.skipped_ids), job.skip_total)
+    told = skipped_share(len(looped.skipped_ids), job.skip_total)
     with PeakWatch() as watch:
-        finish(job, skipped, before, saves, lambda at: board.tell("", at), looped)
+        finish(job, told, before, saves, lambda at: board.tell("", at), looped)
     seconds["combine"] = round(time.perf_counter() - t, 1)
     keep("combine", watch.peak)
     seconds = {k_: round(v, 1) for k_, v in seconds.items()}
@@ -244,7 +264,7 @@ def run_passes(job: Job, board: Board) -> Outcome:
         job.at_once,
         first["rows"] + rows_last,
         {k_: (None if v is None else v / 1e9) for k_, v in peaks.items()},
-        skipped,
+        told,
         "",
         folder if job.out else None,
         seconds,

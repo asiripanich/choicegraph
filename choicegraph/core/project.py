@@ -1261,12 +1261,11 @@ def open(  # noqa: A001
 class _LoopState:
     """What one running loop keeps between its iterations."""
 
-    def __init__(self, loop: PlanLoop, block: bool = False):
+    def __init__(self, loop: PlanLoop, k: int = 0, block: bool = False):
         self.loop = loop
         self.block = block  # a block of a run in blocks: it runs one pass's steps and sees no other pass (core.passes)
         self.msa: dict[str, Msa] = {}
-        self.iteration = 0
-        self.begin(0)
+        self.begin(k)
 
     def begin(self, k: int) -> None:
         self.iteration = k
