@@ -11,7 +11,7 @@ import yaml
 
 from choicegraph.cli import main
 from choicegraph.core.compare import compare, mean_of, road_totals, side_by_side, transit_totals
-from choicegraph.skimstore import write_omx
+from choicegraph.omx import write_omx
 from choicegraph.errors import SpecError
 from citydata import Ended, copy_city
 

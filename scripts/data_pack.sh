@@ -157,7 +157,7 @@ build() {
 
   t=$SECONDS; say "skim store (the engine's own conversion)"
   rm -rf "$out/skims"
-  "${run[@]}" -c 'import sys; from choicegraph.skimstore import convert_omx; convert_omx([sys.argv[1]], sys.argv[2])' "$cache/skims.omx" "$out/skims"
+  "${run[@]}" -c 'import sys; from choicegraph import convert_omx; convert_omx([sys.argv[1]], sys.argv[2])' "$cache/skims.omx" "$out/skims"
   say "skim store $((SECONDS - t)) s"
 
   t=$SECONDS; say "road network"

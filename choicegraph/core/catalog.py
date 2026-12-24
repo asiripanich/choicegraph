@@ -51,7 +51,8 @@ class SkimSource:
 
     def open(self) -> Skims:
         if self.skims is None:
-            from ..skimstore import SkimStore, make_store
+            from ..omx import make_store
+            from ..skimstore import SkimStore
 
             assert self.store is not None
             if not self.built():
@@ -73,7 +74,7 @@ class SkimSource:
         on, and in a saved run, the store is read as it is."""
         if self.store is None or self.skims is not None or not self.omx:
             return
-        from ..skimstore import make_store, omx_changed
+        from ..omx import make_store, omx_changed
 
         if omx_changed(self.store, self.omx):
             files = ", ".join(str(p) for p in self.omx)

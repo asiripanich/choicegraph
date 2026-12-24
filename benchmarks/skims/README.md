@@ -68,7 +68,7 @@ Mode shares are identical to 4 decimals.
 
 ## The skim store
 
-Code: `choicegraph/skimstore.py`. Tests: `tests/test_skimstore.py`, 16 tests (they need `h5py`, which the `test` and `omx` extras install).
+Code: `choicegraph/skimstore.py` and `choicegraph/omx.py`. Tests: `tests/test_skimstore.py`, 16 tests (they need `h5py`, which the `test` and `omx` extras install).
 
 ```python
 from choicegraph import convert_omx, SkimStore, export_omx

@@ -15,7 +15,8 @@ from choicegraph.core.log import ChoiceLog
 from choicegraph.core.project import Project
 from choicegraph.errors import DataError, SpecError
 from choicegraph.data import Skims
-from choicegraph.skimstore import SkimStoreWriter, export_omx, store_digest
+from choicegraph.omx import export_omx
+from choicegraph.skimstore import SkimStoreWriter, store_digest
 
 
 def store(folder, zones, scale=1.0):
@@ -76,7 +77,7 @@ def test_stores_and_files_are_in_the_folders_a_run_names_and_omx_converts_on_fir
         made.append((paths, folder))
         store(folder, [1, 2])
 
-    monkeypatch.setattr("choicegraph.skimstore.convert_omx", fake_convert)
+    monkeypatch.setattr("choicegraph.omx.convert_omx", fake_convert)
     entry = parse_catalog("skims.omx", "p")
     cat = build_catalog(entry, tmp_path, {"skims_dir": "fast", "inputs_dir": "in"})
     assert not made  # nothing opens until a model needs it
@@ -94,7 +95,7 @@ def test_build_stores_converts_the_omx_ahead_of_the_first_model(tmp_path, monkey
         made.append(folder)
         store(folder, [1, 2])
 
-    monkeypatch.setattr("choicegraph.skimstore.convert_omx", fake_convert)
+    monkeypatch.setattr("choicegraph.omx.convert_omx", fake_convert)
     cat = build_catalog(("store", ["skims.omx"], None), tmp_path, {})
     cat.build_stores()
     cat.build_stores()  # built: opened already

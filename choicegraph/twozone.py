@@ -131,7 +131,7 @@ class SmallZonesWriter:
         self._entries: list[dict] = []
         self._files: list[str] = []
         self._lists = 0
-        self.source: list[dict] = []  # the files the skims are from (skimstore.file_records)
+        self.source: list[dict] = []  # the files the skims are from (omx.file_records)
 
     def _save(self, name: str, array: np.ndarray) -> None:
         np.save(self.folder / name, array)
@@ -192,7 +192,7 @@ def write_two_zone_store(
     file or the zones changed (``overwrite`` writes them always).
 
     folder/large is a store of the OMX files' skims between the large zones the model has
-    zones in (``skimstore.convert_omx``, so each matrix is checked for what float32
+    zones in (``omx.convert_omx``, so each matrix is checked for what float32
     storage changed; ``ignore`` lists name patterns to leave out). folder/small holds each
     small zone's large zone (``zones`` and ``large_zones``, one of each per small zone) and
     the skims of each CSV in ``pairs`` ({file: its columns}), with a row per pair of small
@@ -200,7 +200,8 @@ def write_two_zone_store(
     """
     import polars as pl
 
-    from .skimstore import convert_omx, file_records, files_changed, writing
+    from .omx import convert_omx, file_records, files_changed
+    from .skimstore import writing
 
     folder = Path(folder)
     zones, large_zones = np.asarray(zones), np.asarray(large_zones)

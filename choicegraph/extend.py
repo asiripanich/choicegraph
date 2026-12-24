@@ -46,7 +46,7 @@ from .narrow import widen
 from .rng import RandomStreams, StepStream, alt_keys, pick, pick_counts, pick_with_errors
 from .schema import BOOL, INT, STR, described, obj
 from .shadow import ShadowPrices, same_targets
-from .skimstore import write_omx
+from .omx import write_omx
 from .spec import load_spec, named_file
 
 __all__ = [

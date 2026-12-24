@@ -10,10 +10,11 @@ import pytest
 
 from toy_data import SPECS, build_context
 
-from choicegraph import DataError, SkimStore, convert_omx, export_omx, skimstore
+from choicegraph import DataError, SkimStore, convert_omx, export_omx, omx as omx_files
 from choicegraph.data import DataContext, Skims
 from choicegraph.engine import compile_model
-from choicegraph.skimstore import SkimStoreWriter, make_store, omx_changed, store_digest, sync_store, write_omx
+from choicegraph.omx import make_store, omx_changed, write_omx
+from choicegraph.skimstore import SkimStoreWriter, store_digest, sync_store
 from choicegraph.spec import load_spec
 
 h5py = pytest.importorskip("h5py")
@@ -241,14 +242,14 @@ def test_a_store_is_made_again_only_when_its_files_changed(omx, tmp_path):
 
 def test_one_of_several_that_want_a_store_makes_it_and_the_others_wait(omx, tmp_path, monkeypatch):
     path, mats, _ = omx
-    made, convert = [], skimstore.convert_omx
+    made, convert = [], omx_files.convert_omx
 
     def slowly(*args, **kwargs):
         made.append(1)
         time.sleep(0.1)  # the others ask meanwhile
         return convert(*args, **kwargs)
 
-    monkeypatch.setattr(skimstore, "convert_omx", slowly)
+    monkeypatch.setattr(omx_files, "convert_omx", slowly)
     with ThreadPoolExecutor(4) as pool:
         list(pool.map(lambda _: make_store(tmp_path / "store", [path]), range(4)))
     assert len(made) == 1

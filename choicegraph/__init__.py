@@ -10,7 +10,8 @@ except _NotInstalled:  # run from a source tree that is not installed
 
 from . import _cache  # noqa: F401  first: it points Numba at its cache before any kernel is defined
 from .errors import ChoicegraphError, DataError, SpecError
-from .skimstore import SkimStore, convert_omx, export_omx
+from .omx import convert_omx, export_omx
+from .skimstore import SkimStore
 from .core.store import World
 from .core.log import ChoiceLog
 from .core.launch import NotRun, RunResult, run
