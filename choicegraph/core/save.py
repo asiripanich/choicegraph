@@ -17,6 +17,7 @@ from dataclasses import dataclass, field
 from ..spec import SpecError
 from .checkpoints import Checkpoint
 from .checkpoints import parse as parse_checkpoints
+from .options import STATE_OPTION
 from .reasons import NONE, Reasons, parse_reasons
 
 KEY = "save"
@@ -28,6 +29,10 @@ class Save:
     reasons: Reasons = NONE  # whose reasons the choice log keeps
     state: bool = True  # keep the world and the choice log
     checkpoints: Checkpoint = field(default_factory=Checkpoint)  # the checkpoints written as the run goes
+
+    def keeps_state(self, option: object) -> bool:
+        """Whether a run keeps its state. option: its --option save.state, or None."""
+        return self.state if option is None else parse_state(option, f"--option {STATE_OPTION}")
 
 
 def parse(raw: object, where: str) -> Save:

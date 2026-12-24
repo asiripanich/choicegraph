@@ -80,7 +80,6 @@ from .checks import check_inputs, check_needed
 from .inputs import adapter, load_inputs
 from .model_files import model_files, read_model_files
 from .log import ChoiceLog
-from .save import parse_state
 from .matrices import Msa, OdMatrices
 from .progress import Progress, memory
 from .runplan import PlanLoop, Ref, RunPlan, make_run_plan
@@ -246,8 +245,7 @@ class Project:
         self._skip = Skipper(
             self, decl.skip_failed_households if skip is None else parse_skip_limit(skip, f"--option {SKIP_OPTION}")
         )
-        state = data_options.pop(STATE_OPTION, None)  # --option save.state=false
-        self._save_state = decl.save.state if state is None else parse_state(state, f"--option {STATE_OPTION}")
+        self._save_state = decl.save.keeps_state(data_options.pop(STATE_OPTION, None))  # --option save.state=false
         self.options = {**decl.options, **data_options}
         self._data_options = frozenset(data_options)  # the options this run was given, over the files'
         self.world.skim_catalog = build_catalog(decl.skims, decl.root, self.options)

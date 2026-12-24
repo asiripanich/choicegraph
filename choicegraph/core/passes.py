@@ -41,6 +41,7 @@ from .blocks import (
     SHARED,
     Outcome,
     Plan,
+    Planned,
     _shared,
     _together,
     block_folder,
@@ -135,9 +136,7 @@ def _once(rank: int, size: int, job: Job, team) -> dict:
     from .project import Project, _LoopState
 
     inside = job.extra["inside"]
-    project = Project._load(
-        inside["base"], only=_tables_read(job, inside["once"]), run_dir=job.run_dir, skims=inside["versions"]
-    )
+    project = Project._load(inside["base"], only=inside["tables"], run_dir=job.run_dir, skims=inside["versions"])
     if job.extra.get("graph") is not None:
         project.graph = job.extra["graph"]
     plan = project.plan
@@ -368,6 +367,7 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
             "saves": [str(p) for p in saves] if inside else [],
             "blocks": [(s.package, s.index) for s in inside],
             "once": [(s.package, s.index) for s in once],
+            "tables": _tables_read(plan, once),
         }
         with PeakWatch() as watch:
             got = run_alone(
@@ -480,14 +480,10 @@ def run_passes(folder: Path, job: Job, plan: Plan, blocks: int, at_once: int, sa
     )
 
 
-def _tables_read(job: Job, once: list) -> dict[str, set[str] | None]:
+def _tables_read(plan: Plan, once: list[Planned]) -> dict[str, set[str] | None]:
     """The tables the steps that run once a pass read, every column of each: what the process that runs them loads
-    of the save (a household table is never one of them: the plan refuses it)."""
-    from .project_decl import ProjectDecl
-
-    declarations = ProjectDecl.load(job.project).declarations(job.packages)
-    only: dict[str, set[str] | None] = {}
-    for name, i in once:
-        found, _ = declarations.packages[name].steps[i].contract(declarations)
-        only.update({t: None for t in found.reads if t in declarations.entities})
-    return only
+    of the save (a household table is never one of them: the plan refuses it). What else they read, such as
+    od_matrices, is no table there."""
+    assert plan.graph is not None
+    steps = {f"s:{s.package}:{s.index}" for s in once}
+    return {table: None for t in plan.graph.touched if t.step in steps for table, _ in t.reads}

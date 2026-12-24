@@ -24,6 +24,7 @@ from . import resume, runs
 from .blocks import BLOCKS, COMBINE, Plan, block_folder, shared_folders
 from .decl import Declarations, StepDecl
 from .layout import Layout
+from .options import STATE_OPTION
 from .merge import merge, merge_skipped, merge_steps, read_steps
 from .reasons import partitioned_entities
 from .store import World
@@ -172,8 +173,7 @@ def _finish(
 
     decl = ProjectDecl.load(job.project, flow=job.flow, scenario=job.scenario, seed=job.seed)
     declarations = decl.declarations(job.packages)
-    user = job.extra["options"]
-    save_state = Project(decl, job.packages, user, build=False)._save_state  # as the user set it, not as the blocks ran
+    save_state = decl.save.keeps_state(job.extra["options"].get(STATE_OPTION))  # as the user set it, not as blocks ran
     firsts = shared_folders(folder, int(job.extra.get("shared_procs", 1)))  # the shared phase's saves: one, or one each
     shared = firsts[0]
     if saves is None:
