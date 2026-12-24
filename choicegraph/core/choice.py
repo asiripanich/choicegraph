@@ -48,7 +48,6 @@ from ..engine import (
     BoundModel,
     CompiledModel,
     compile_model,
-    keeping_sample_rows,
     probabilities_and_logsums,
 )
 from ..rng import RandomStreams, alt_keys, pick, pick_with_errors
@@ -62,6 +61,7 @@ from .progress import counted
 from .capacity import CapacityResult, EntityShadowPrice, Solve, balance
 from .reasons import keep_mask
 from ..no_alternative import BlankUtilities, closed_by_prices
+from ..zonesample import keeping_sample_rows
 from .skip import SKIPPER, skip_choosers
 
 _TARGET = re.compile(r"^\s*([A-Za-z_]\w*)\s*(?:\[(.*)\])?\s*$")

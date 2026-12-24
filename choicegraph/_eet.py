@@ -111,7 +111,7 @@ def argmax_with_nested_errors(U, ids, keys, step_key, nest_parent, nest_mu, nest
 
 @numba.njit(parallel=True, cache=True, nogil=True)
 def poisson_take(Q, k, ids, keys, step_key, take, q, empty):
-    """Poisson sample of alternatives (BoundModel._poisson_sample) for large problems.
+    """Poisson sample of alternatives (zonesample) for large problems.
     q[i, j] = 1 - (1 - Q[i, j]) ** k[i] is the chance that alternative j is in chooser
     i's sample of k[i] (1 when Q is 1), and take[i, j] = 1 when i's own uniform for j
     (StepStream.uniform with j's key) falls below it. Row by row in parallel, so no

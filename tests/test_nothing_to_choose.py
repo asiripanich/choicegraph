@@ -113,7 +113,7 @@ def test_a_sampled_model_that_reads_a_logsum_says_who_has_nothing_to_choose(ctx,
     monkeypatch.setattr("choicegraph.no_alternative.DIAGNOSE_CELLS", cells)
     draws = RandomStreams(1).step("s")
     whole = sampled_with_logsum([DIST, "logsum.mode"]).bind(ctx, draws=draws)
-    far = ~((whole._resolve(Ref("od", "dist"), True) < 5) & (whole.picks > 0)).any(axis=1)
+    far = ~((whole.resolve(Ref("od", "dist"), True) < 5) & (whole.picks > 0)).any(axis=1)
     assert 0 < far.sum() < N
     model = sampled_with_logsum([DIST, "logsum.mode"], availability={"zone": "od.dist < 5"})
     with pytest.raises(NoAlternative, match=f"place: {far.sum()} choosers have no available alternative") as e:

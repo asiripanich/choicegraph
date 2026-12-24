@@ -22,7 +22,7 @@ from ..shadow import same_targets
 from .layout import Layout
 
 if TYPE_CHECKING:
-    from ..engine import BoundModel
+    from ..evaluator import Evaluator
     from .choice import ChoiceResult
     from .step_context import StepContext
 
@@ -43,8 +43,8 @@ class ShadowTargets:
         self._labels: list[np.ndarray] = []
         self._supply: dict[str, np.ndarray] = {}
 
-    def add(self, bound: BoundModel) -> None:
-        """Note the segment of each of the bound model's choosers, and the targets of the segments new to it."""
+    def add(self, bound: Evaluator) -> None:
+        """Note the segment of each of the model's choosers, and the targets of the segments new to it."""
         labels = bound.shadow_segments().astype(str)
         self.zone_ids = np.asarray(bound.every_alt_id)
         self._keys.append(np.asarray(bound.ids, np.int64))

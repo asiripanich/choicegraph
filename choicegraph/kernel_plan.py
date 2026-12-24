@@ -19,6 +19,7 @@ from typing import Any, NoReturn
 import numpy as np
 
 from .data import CodedMatrix
+from .evaluator import Evaluator
 from .expressions import BINARY, BOOLEAN, COMPARE, FUNCTIONS, UNARY, Op
 from .spec import Alternative, ChoiceModel
 from .spec_tree import Ref
@@ -305,15 +306,15 @@ def _as_numbers(value: Any, tree: ast.AST) -> np.ndarray:
 COEF_ROWS_KEPT = 4096
 
 
-def coefficient_rows(plan: KernelPlan, compiled: Any, bound: Any) -> tuple[np.ndarray, np.ndarray]:
+def coefficient_rows(plan: KernelPlan, compiled: Any, bound: Evaluator) -> tuple[np.ndarray, np.ndarray]:
     """(each chooser's row of coefs, coefs): the coefficients of the plan, as `compiled` (the plan's model, with any
     coefficients) has them, differ only with the data they are indexed by, so there is one row for each
     combination of it among the choosers of `bound`. A combination's row is worked out once
     and kept on the model, for the chunks of choosers that follow: a chunk only works out the
     combinations it has that no earlier chunk did. The nest scales of a new row are checked."""
-    from .engine import BoundModel, check_nest_scales
+    from .engine import check_nest_scales
 
-    factors = [bound._factor(ref) for ref in plan.index_refs]
+    factors = [bound.factor(ref) for ref in plan.index_refs]
     code = np.zeros(bound.n, dtype=np.int64)
     for labels, codes in factors:
         code = code * len(labels) + codes
@@ -322,11 +323,11 @@ def coefficient_rows(plan: KernelPlan, compiled: Any, bound: Any) -> tuple[np.nd
     kept = compiled._coef_rows.setdefault((tuple(plan.coefs), plan.index_refs, bound.unit), {})
     new = [j for j, key in enumerate(keys) if key not in kept]
     if new:
-        one_each = BoundModel(compiled, bound.ctx, bound.choosers[first[new]], build=False, unit=bound.unit)
+        one_each = Evaluator(compiled, bound.ctx, bound.choosers[first[new]], bound.unit)
         rows = np.empty((len(new), len(plan.coefs)))
         for k, name in enumerate(plan.coefs):
-            rows[:, k] = one_each._coef(name)
-        check_nest_scales(compiled.spec, {nest.scale: one_each._coef(nest.scale) for nest in compiled.spec.nests})
+            rows[:, k] = one_each.coef(name)
+        check_nest_scales(compiled.spec, {nest.scale: one_each.coef(nest.scale) for nest in compiled.spec.nests})
         for r, j in enumerate(new):
             if len(kept) < COEF_ROWS_KEPT:
                 kept[keys[j]] = rows[r]
@@ -340,16 +341,16 @@ def coefficient_rows(plan: KernelPlan, compiled: Any, bound: Any) -> tuple[np.nd
 
 
 def by_periods(
-    plan: KernelPlan, bound: Any, row: np.ndarray | None = None, transposed: Callable[[Leg], bool] | None = None
+    plan: KernelPlan, bound: Evaluator, row: np.ndarray | None = None, transposed: Callable[[Leg], bool] | None = None
 ) -> list[tuple[np.ndarray, tuple]]:
     """The calls of a kernel: [(which pairs, the matrix of each leg for them)]. Pair q is of chooser row[q] of
     `bound`, or of chooser q without `row`. A kernel reads one matrix for each leg, so it runs once for each
     combination of the outbound and return periods among the pairs. The matrices are read where a skim store
     has them: a float32 matrix, or the (codes, values) of a coded one. A leg that `transposed` names is given as
     its transpose (`Skims.transposed`), for a kernel that reads it by its second zone first."""
-    skims = bound.ctx.skims
+    skims: Any = bound.ctx.skims
     free = {leg.period for leg in plan.legs if not leg.pinned}  # a leg fixed to a period (od.X__MD) never changes
-    periods: dict[str, Any] = {key: bound._od(key) for key in ("period", "back_period") if key in free}
+    periods: dict[str, Any] = {key: bound.od(key) for key in ("period", "back_period") if key in free}
     combo = np.zeros(bound.n, dtype=np.int64)
     for groups in periods.values():
         combo = combo * len(groups.labels) + groups.codes

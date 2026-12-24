@@ -241,7 +241,7 @@ def prices_from(saved: pl.DataFrame, bound, term=as_terms) -> ShadowPrices:
 def call_inputs(call, shadow, term=as_terms) -> dict:
     """What a call on a step with shadow prices binds besides the spec: the prices the run settled on (the
     last choice of every chooser used them; with the simulation method only those who chose last did)."""
-    from ..engine import BoundModel
+    from ..evaluator import Evaluator
 
     spec = call.spec
     if shadow is None:
@@ -273,4 +273,4 @@ def call_inputs(call, shadow, term=as_terms) -> dict:
             f"the call computes utilities for every chooser on the first sample and the final prices, so it is not their last choice"
         )
     data, rows, _ = call._prepared
-    return {"shadow": prices_from(saved, BoundModel(call.compiled, data, rows, build=False), term)}
+    return {"shadow": prices_from(saved, Evaluator(call.compiled, data, rows), term)}

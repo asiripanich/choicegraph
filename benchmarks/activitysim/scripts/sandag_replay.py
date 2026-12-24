@@ -482,7 +482,7 @@ def location(step_name: str, column: str, logsum: str, segment: str):
                 targets.update({g: rows.get(g, next(iter(rows.values()))) for g in set(of.values())})
             u = np.array([rand(int(i), 1)[0] for i in ids])
             got = choose(bound.probabilities(), u)
-            tour = bound._submodel_logsum("tour_mode_choice", True)
+            tour = bound.submodel_logsum("tour_mode_choice", True)
             for k, i in enumerate(ids.tolist()):
                 zone[i], mode_logsum[i] = int(got[k]), float(tour[k, got[k]])
 

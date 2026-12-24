@@ -6,7 +6,7 @@ import polars as pl
 import pytest
 
 
-from choicegraph import SpecError
+from choicegraph import SpecError, zonesample
 from choicegraph.engine import compile_model
 from choicegraph.spec import parse_spec
 from choicegraph.errors import DataError
@@ -138,7 +138,7 @@ def test_the_sample_model_computes_like_choosers_once(ctx, monkeypatch):
     monkeypatch.setattr(engine.CompiledModel, "bind", bind)
     whole = model.bind(ctx, draws=draws)
     assert computed == [pairs]
-    monkeypatch.setattr(engine, "SAMPLE_BLOCK_MB", 0)  # a block of one group
+    monkeypatch.setattr(zonesample, "SAMPLE_BLOCK_MB", 0)  # a block of one group
     blocks = model.bind(ctx, draws=draws)
     assert computed[1:] == [1] * pairs
     alone = [model.bind(ctx, tours[i : i + 1], draws=draws) for i in (0, 7, 2999)]
@@ -173,7 +173,7 @@ def test_a_run_in_chunks_computes_each_group_once(ctx, monkeypatch):
     assert sum(computed) == pairs and len(computed) <= 6
     del computed[:]
     monkeypatch.setattr(
-        engine, "SAMPLE_BLOCK_MB", 0
+        zonesample, "SAMPLE_BLOCK_MB", 0
     )  # no room to keep a row: every chunk computes utilities for its groups
     assert model.simulate(ctx, RandomStreams(9), chunk_size=500).equals(whole)
     assert sum(computed) > 3 * pairs
@@ -214,7 +214,6 @@ def test_the_sample_model_must_choose_among_the_same_zones_for_the_same_choosers
 
 def test_a_project_step_draws_its_sample(tmp_path, monkeypatch):
     import choicegraph
-    from choicegraph.engine import BoundModel
     from choicegraph.core.graph import describe
 
     pkg = tmp_path / "packages" / "travel"
@@ -247,8 +246,8 @@ def test_a_project_step_draws_its_sample(tmp_path, monkeypatch):
     assert abs((option == 5).mean() - 5 / 15) < 0.03
     # with error terms a sample that names no method is a poisson sample
     used = []
-    real = BoundModel._poisson_sample
-    monkeypatch.setattr(BoundModel, "_poisson_sample", lambda self, *a: used.append(1) or real(self, *a))
+    real = zonesample._Sampling.poisson_draws
+    monkeypatch.setattr(zonesample._Sampling, "poisson_draws", lambda self, *a: used.append(1) or real(self, *a))
     cg.run_package("travel")
     assert not used
     (tmp_path / "project.yaml").write_text((tmp_path / "project.yaml").read_text().replace("monte_carlo", "eet"))
@@ -408,6 +407,17 @@ def test_a_chooser_with_one_zone_to_draw_takes_it_without_a_warning(ctx):
     )
 
 
+def test_explain_shows_the_sample_a_caller_drew(ctx):
+    model = compile_model(_dest(PLACE, sample=4), {"b_dist": -0.3}, {SAMPLE_KEY: _sampler()})
+    zones = ctx.table("zones")["zone_id"].to_list()
+    counts = np.zeros((ctx.table("tours").height, len(zones)), dtype=np.int64)
+    counts[:, 1:4] = 1
+    bound = model.bind(ctx, picks=(counts, np.full(counts.shape, 0.2)))
+    table = bound.explain(bound.ids[3]).filter(pl.col("term") == "= utility")
+    assert table.filter(pl.col("available"))["alternative"].to_list() == [str(z) for z in zones[1:4]]
+    assert np.allclose(table["contribution"], bound.utilities()[3])
+
+
 def test_explain_draws_the_sample_the_runs_method_drew(ctx):
     model, draws = _poisson(ctx)  # the spec names no method
     bound = model.bind(ctx, draws=draws, sample_method="poisson")
@@ -420,13 +430,12 @@ def test_explain_draws_the_sample_the_runs_method_drew(ctx):
 @pytest.mark.slow  # compiles the Numba kernel
 def test_a_large_poisson_sample_draws_the_same_zones_compiled(ctx, monkeypatch):
     """Past PARALLEL_PICK_MIN cells the poisson sample runs compiled, with the same draws."""
-    import choicegraph.engine as engine
     from choicegraph import _eet
     from choicegraph.rng import alt_keys
 
     model, draws = _poisson(ctx, method="poisson")
     small = model.bind(ctx, draws=draws)
-    monkeypatch.setattr(engine, "PARALLEL_PICK_MIN", 1)
+    monkeypatch.setattr(zonesample, "PARALLEL_PICK_MIN", 1)
     large = model.bind(ctx, draws=draws)
     assert (large.picks == small.picks).all() and np.allclose(large.pick_prob, small.pick_prob, rtol=1e-12, atol=0)
     # the kernel against StepStream.uniform, with zones certain, impossible and very unlikely

@@ -234,9 +234,9 @@ def test_min_and_max_take_any_number_of_values_in_polars():
 @pytest.fixture(autouse=True)
 def nan_is_compared(monkeypatch):
     """These tests compare engines on blank (NaN) values too, so one must not stop the bind."""
-    from choicegraph import engine as _engine
+    from choicegraph import no_alternative
 
-    monkeypatch.setattr(_engine, "BLANK_STOPS", False)
+    monkeypatch.setattr(no_alternative, "BLANK_STOPS", False)
 
 
 # ---------------------------------------------------------------- the NumPy engine

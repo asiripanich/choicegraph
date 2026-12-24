@@ -18,7 +18,7 @@ from choicegraph.spec import parse_spec
 from choicegraph.spec_files import load_spec
 from choicegraph.errors import DataError
 from choicegraph.data import DataContext, PeriodGroups
-from choicegraph.engine import BoundModel
+from choicegraph.evaluator import Evaluator
 from choicegraph.spec_tree import Ref
 from toy_data import MODE7, SPECS, build_context, build_fractional_context
 
@@ -34,7 +34,7 @@ class _RawPeriods(np.ndarray):
 def _reference_od(self, key):
     value = self.spec.od.get(key)
     if isinstance(value, Ref):
-        out = self._resolve(value, template=False)
+        out = self.resolve(value, template=False)
     else:
         out = np.full(self.n, value)
     return np.asarray(out).view(_RawPeriods) if key in ("period", "back_period") else out
@@ -50,7 +50,7 @@ def _reference_param(self, node, template):
             if isinstance(e, ast.Constant):
                 idx.append(np.full(self.n, str(e.value), dtype=object))
             else:
-                idx.append(self._resolve(Ref(e.value.id, e.attr), template=False).astype(str).astype(object))
+                idx.append(self.resolve(Ref(e.value.id, e.attr), template=False).astype(str).astype(object))
     cache_key = ("param", ast.unparse(node))
     if cache_key not in self._cache:
         if not idx:
@@ -75,8 +75,8 @@ def _results(model, ctx):
 def _check_same(model, ctx, monkeypatch):
     fast = _results(model, ctx)
     with monkeypatch.context() as m:
-        m.setattr(BoundModel, "_od", _reference_od)
-        m.setattr(BoundModel, "_param", _reference_param)
+        m.setattr(Evaluator, "od", _reference_od)
+        m.setattr(Evaluator, "_param", _reference_param)
         ref = _results(model, ctx)
     for key in fast:
         assert np.array_equal(fast[key], ref[key], equal_nan=True), key
@@ -239,21 +239,21 @@ def test_skims_to_every_alternative_read_as_a_block_are_the_cells_read_one_by_on
 ):
     ctx, model = _zone_context(coded), _zone_model(period, back_period, TERMS)
     read = []
-    block = BoundModel._skim_block
+    block = Evaluator._skim_block
 
     def counted(self, ref, per, outbound):
         out = block(self, ref, per, outbound)
         read.append((str(ref), out is not None))
         return out
 
-    monkeypatch.setattr(BoundModel, "_skim_block", counted)
+    monkeypatch.setattr(Evaluator, "_skim_block", counted)
     fast = model.bind(ctx).utilities()
     as_block = {name for name, done in read if done}
     legs = {name for name, _ in read}
     assert legs == {"od.time", "do.time", "od_back.time", "do_out.time", "od.time__IP", "do.time__IP"}
     assert as_block >= {"od.time__IP", "do.time__IP"}  # a fixed period is one period whatever the choosers'
     assert (as_block == legs) == blocks
-    monkeypatch.setattr(BoundModel, "_skim_block", lambda *a: None)
+    monkeypatch.setattr(Evaluator, "_skim_block", lambda *a: None)
     assert np.array_equal(fast, model.bind(ctx).utilities())
     assert fast.shape == (40, 6)
 
@@ -264,7 +264,7 @@ def test_legs_to_every_via_zone_read_as_a_block_are_the_cells_read_one_by_one(mo
     model = _zone_model("chooser.am", "IP", ["ov.time", "2 * vd.time", "4 * dv.time", "8 * vo.time"], **ends)
     ctx = _zone_context(coded)
     fast = model.bind(ctx).utilities()
-    monkeypatch.setattr(BoundModel, "_skim_block", lambda *a: None)
+    monkeypatch.setattr(Evaluator, "_skim_block", lambda *a: None)
     assert np.array_equal(fast, model.bind(ctx).utilities())
 
 
@@ -281,7 +281,7 @@ def test_two_zone_levels_are_never_read_as_a_block():
     wrapped = Wrapped(inner.zone_ids, inner._m)
     bound = model.bind(DataContext(ctx.tables, ctx.ids, {}, wrapped, "zones"))
     ref = next(r for r in model.spec.requires() if r.ns == "od")
-    assert bound._skim_block(ref, bound._od("period"), True) is None
+    assert bound._skim_block(ref, bound.od("period"), True) is None
     assert np.array_equal(bound.utilities(), model.bind(ctx).utilities())
 
 

@@ -155,7 +155,7 @@ def test_split_utilities_equal_the_expression_as_written(ctx, mode7):
     b = mode7.bind(ctx)
     U = b.utilities()
     for j, alt in enumerate(mode7.spec.alternatives):
-        direct = np.broadcast_to(np.asarray(b._eval(alt.utility.tree, False), float), (b.n,))
+        direct = np.broadcast_to(np.asarray(b.eval(alt.utility.tree, False), float), (b.n,))
         ok = b.avail[:, j]
         assert np.allclose(U[ok, j], direct[ok], rtol=1e-12, atol=1e-12), alt.name
 
@@ -189,7 +189,7 @@ def test_boxcox_parameter_is_applied_when_bound(ctx, mode7):
         )
     ).bind(ctx)
     k_a, k_b = (mode7.coef_names.index(c) for c in ("asc[hh.income_group,alt] @ walk", "b_walk_dist[alt] @ walk"))
-    dist = b._resolve(next(r for r in mode7.spec.requires() if str(r) == "od.dist"), False)
+    dist = b.resolve(next(r for r in mode7.spec.requires() if str(r) == "od.dist"), False)
     expected = flat.beta[ok, k_a] + flat.beta[ok, k_b] * np.log(dist[ok])  # lambda = 0 -> log
     assert np.allclose(flat.utilities()[ok, walk], expected)
     assert not np.allclose(flat.utilities()[ok, walk], b.utilities()[ok, walk])

@@ -73,8 +73,8 @@ import polars as pl
 
 from choicegraph.extend import (
     WORKING_COPIES,
-    BoundModel,
     ChoiceResult,
+    Evaluator,
     Kind,
     ShadowPrices,
     ShadowTargets,
@@ -186,7 +186,7 @@ def _logsum_at(step, compiled, prepared, final: ChoiceResult, name: str) -> np.n
     per_row = 8 * len(compiled.submodels[name].spec.alternative_names) * (2 * WORKING_COPIES)
     return np.concatenate(
         [
-            BoundModel(compiled, data, part, build=False)._submodel_logsum(name, False)
+            Evaluator(compiled, data, part).submodel_logsum(name, False)
             for part, data in prepared.with_rows(rows).row_chunks(per_row, replace=chosen)
         ]
     )
@@ -218,7 +218,7 @@ class _ShadowPricing:
         self.targets = ShadowTargets(step, name, self.method)
         for choosers, data in prepared.row_chunks(1024):
             kept = choosers.filter(pl.Series(compiled.keeps(data, choosers)))
-            self.targets.add(BoundModel(compiled, data, kept, build=False))
+            self.targets.add(Evaluator(compiled, data, kept))
         self.targets.agree()
         # ctramp: size factors, else utility adjustments
         self.values = np.full(self.targets.target.shape, 1.0 if self.method == "ctramp" else 0.0)

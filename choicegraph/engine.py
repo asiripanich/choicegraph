@@ -17,13 +17,11 @@ destination logsums have a generated Numba kernel (logsum_plan.py, logsum_numba.
 from __future__ import annotations
 
 import ast
-import contextlib
 import difflib
 import functools
 import itertools
 import copy
 from contextvars import ContextVar
-import warnings
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from collections.abc import Callable
@@ -34,6 +32,7 @@ import polars as pl
 
 from .errors import DataError, SpecError
 from .data import DataContext
+from . import no_alternative
 from .no_alternative import (
     SHOWN,
     BlankUtilities,
@@ -45,7 +44,6 @@ from .no_alternative import (
     diagnose_blank,
 )
 from .rng import (
-    PARALLEL_PICK_MIN,
     NestKeys,
     RandomStreams,
     StepStream,
@@ -54,16 +52,13 @@ from .rng import (
     nest_keys,
     pick,
     pick_with_errors,
-    sample_rows,
 )
 from .shadow import ShadowPrices
-from .spec import SAMPLE_METHODS, ChoiceModel, prune
+from .spec import ChoiceModel, prune
 from .spec_files import kept
 from .spec_tree import (
     CONSTANT_PREFIX,
     SCALE,
-    ALT,
-    SKIM_NS,
     Ref,
     Term,
     is_constant_name,
@@ -72,7 +67,7 @@ from .spec_tree import (
 from .kernel_report import computed, given, refused
 from .kernel_plan import NotPlanned, TextValue
 from .evaluator import Evaluator
-from .twozone import TwoZoneSkims
+from .zonesample import Drawn, draw, keeping_sample_rows
 
 # where a destination model's compiled sample model (sample: spec:) sits among its sub-models
 SAMPLE_KEY = "@sample"
@@ -82,31 +77,9 @@ LOGSUM_ROWS = 2**15  # rows a logsum sub-model computes utilities for at once: b
 # chooser and zone pairs from which a location model's logsums run in the compiled kernel
 # (logsum_plan, logsum_numba). Fewer are quicker in NumPy than loading the kernel.
 KERNEL_MIN_PAIRS = 4096
-BLANK_STOPS = True  # a blank (NaN) utility stops the bind; tests that compare engines on NaN turn it off
-STOP_ROWS = 1000  # choosers, or pairs, a kernel can't choose for that NumPy computes again, to name the term or clause
 # chooser and alternative cells from which a model over an alternatives table gets its utilities
 # from a compiled kernel (utility_plan, utility_numba). Fewer are quicker in NumPy.
 UTILITY_KERNEL_MIN_CELLS = 2**16
-SAMPLE_FUSED_ROWS = 1 << 15  # groups of like choosers the sample kernel draws for at a time: its memory is theirs
-SAMPLE_BLOCK_MB = (
-    128  # working memory of the sample model, which computes utilities for every zone for a block of choosers
-)
-# the sample model's rows kept from one chunk of choosers to the next (keeping_sample_rows)
-_SAMPLE_ROWS: ContextVar[dict | None] = ContextVar("sample_rows", default=None)
-
-
-@contextlib.contextmanager
-def keeping_sample_rows():
-    """Inside, a model run in chunks keeps the rows its sample model worked out: the
-    probabilities of every zone for one group of like choosers (the same home zone and
-    segment, say). A later chunk with choosers of that group draws from the row kept, so
-    the sample model computes utilities for a group once in the run, not once in each chunk. Only for one
-    model on one set of data and shadow prices; it keeps up to SAMPLE_BLOCK_MB."""
-    token = _SAMPLE_ROWS.set({})
-    try:
-        yield
-    finally:
-        _SAMPLE_ROWS.reset(token)
 
 
 # ---------------------------------------------------------------- coefficients
@@ -527,31 +500,39 @@ class CompiledModel:
         that would have stopped it is kept as `stranded_error`, for the caller to drop them."""
         check_bind(self.spec.name)
         df = ctx.table(self.spec.choosers) if choosers is None else choosers
-        problems = ctx.check(df, self.spec.requires(), set(self.submodels))
-        if problems:
-            raise DataError(f"{self.spec.name}: data does not meet the spec:\n  " + "\n  ".join(problems))
+        self.check_data(ctx, df)
         if self.spec.filter is not None and apply_filter:
             df = df.filter(pl.Series(self.keeps(ctx, df, unit)))
-        bound = BoundModel(
-            self,
-            ctx,
-            df,
-            unit=unit,
-            draws=draws,
-            picks=picks,
-            shadow=shadow,
-            sample_method=sample_method,
-            terms=terms,
-            skip_stranded=skip_stranded,
-        )
+        sample = None
+        if picks is not None:
+            if not self.spec.sample:
+                raise SpecError(f"{self.spec.name}: picks are a sample, so the spec needs sample:")
+            sample = Drawn(None, *map(np.asarray, picks))
+        elif self.spec.sample:
+            if draws is None:
+                raise DataError(
+                    f"{self.spec.name}: samples its alternatives, so it needs random draws "
+                    f"(bind(..., draws=streams.step(...)))"
+                )
+            sampler = self.submodels.get(SAMPLE_KEY)
+            if sampler is None:
+                raise SpecError(f"{self.spec.name}: names a sample model, but none was compiled with it")
+            prices = shadow if shadow is not None and shadow.in_sample else None
+            sample = draw(Evaluator(self, ctx, df, unit), sampler, draws, sample_method, prices, skip_stranded)
+        bound = BoundModel(self, ctx, df, unit, sample, terms, skip_stranded)
         return bound.with_shadow(shadow) if shadow is not None else bound
+
+    def check_data(self, ctx: DataContext, choosers: pl.DataFrame) -> None:
+        """Stop when the tables or the skims lack something the spec reads."""
+        problems = ctx.check(choosers, self.spec.requires(), set(self.submodels))
+        if problems:
+            raise DataError(f"{self.spec.name}: data does not meet the spec:\n  " + "\n  ".join(problems))
 
     def keeps(self, ctx: DataContext, df: pl.DataFrame, unit: str | None = None) -> np.ndarray:
         """Which rows of df the spec's filter: keeps (all of them with no filter)."""
         if self.spec.filter is None:
             return np.ones(df.height, dtype=bool)
-        pre = BoundModel(self, ctx, df, build=False, unit=unit)
-        return np.asarray(pre._eval(self.spec.filter.tree, template=False), dtype=bool)
+        return np.asarray(Evaluator(self, ctx, df, unit).eval(self.spec.filter.tree, template=False), dtype=bool)
 
     def simulate(
         self,
@@ -604,6 +585,32 @@ class CompiledModel:
             except NotPlanned as exc:
                 cache[kind, self.text_values] = str(exc)
         return cache[kind, self.text_values]
+
+    def worth_a_kernel(self, cells: int) -> bool:
+        """Whether a compiled kernel pays for the utilities of this many cells, chooser by row of a table."""
+        return bool(self.spec.alternatives_from) and cells >= UTILITY_KERNEL_MIN_CELLS
+
+    def kernel_inputs(self, kind: str, values: Evaluator, report: bool = True) -> tuple | None:
+        """(plan, kernel, its inputs for the choosers of `values`) of the "utilities" or the "sample" kernel, or
+        None when the model or the data has none (utility_plan says which; `report` tells the
+        run, which `kernels=require` makes an error)."""
+        from .utility_plan import utility_inputs
+
+        while not isinstance(found := self._kernel(kind), str):
+            plan, run = found
+            try:
+                return plan, run, utility_inputs(plan, values)
+            except TextValue as exc:  # plan again: a comparison of text is a given
+                if exc.keys <= self.text_values:
+                    found = str(exc)
+                    break
+                self.text_values = self.text_values | exc.keys
+            except NotPlanned as exc:
+                found = str(exc)
+                break
+        if report:
+            refused(self.spec.name, found)
+        return None
 
     def row_kernel(self) -> tuple | str | None:
         """(plan, kernel) of the utilities of this model with named alternatives, the reason it has
@@ -709,7 +716,7 @@ class CompiledModel:
             out[pairs], bad = run(arrays)
             stranded += bad
         blank = ~(out < np.inf)  # NaN or +inf
-        if BLANK_STOPS and blank.any():
+        if no_alternative.BLANK_STOPS and blank.any():
             raise self._stop_pairs(ctx, choosers, row, zone_ids, zone, unit, varies, blank, BlankUtilities)
         if stranded and not self.allow_stranded:
             raise self._stop_pairs(ctx, choosers, row, zone_ids, zone, unit, varies, np.isneginf(out), NoAlternative)
@@ -720,16 +727,14 @@ class CompiledModel:
         """Stop when a missing value decides an availability of one of these pairs (see blank_availability). The pairs
         are looked at only when a column that the availability reads has a missing value."""
         key = self.spec.od.get(varies)
-        if not BLANK_STOPS or all(a.available is None for a in self.spec.alternatives):
-            return
         if not (isinstance(key, Ref) and key.ns == "chooser"):
             return
         # a relation is read through the chooser's own columns, and a zone's columns by the pairs' zones
-        refs = blank_refs(BoundModel(self, ctx, choosers, build=False, unit=unit))
+        refs = blank_refs(Evaluator(self, ctx, choosers, unit))
         for lo in range(0, len(row) if refs else 0, KERNEL_ROWS):
             at = slice(lo, lo + KERNEL_ROWS)
             frame = choosers[row[at]].with_columns(pl.Series(key.name, zone_ids[zone[at]]))
-            error = blank_availability(BoundModel(self, ctx, frame, build=False, unit=unit), refs)
+            error = blank_availability(Evaluator(self, ctx, frame, unit), refs)
             if error is not None:
                 raise error
 
@@ -761,7 +766,7 @@ class CompiledModel:
         assert isinstance(key, Ref)  # the chooser column of the zone: a model without one has no kernel
         at = np.flatnonzero(bad)
         ids = np.unique(choosers[ctx.id_column(unit or self.spec.choosers)].to_numpy()[row[at]])
-        first = at[:STOP_ROWS]
+        first = at[: no_alternative.STOP_ROWS]
         some = choosers[row[first]].with_columns(pl.Series(key.name, zone_ids[zone[first]]))
         return self.stop_for(ctx, unit, ids, some, kind)
 
@@ -963,27 +968,28 @@ def _span(values: np.ndarray) -> str:
 
 # ---------------------------------------------------------------- bound model
 class BoundModel(Evaluator):
+    """A model on a set of choosers: their utilities, and what follows from them."""
+
     def __init__(
         self,
         compiled: CompiledModel,
         ctx: DataContext,
         choosers: pl.DataFrame,
-        build: bool = True,
         unit: str | None = None,
-        draws: StepStream | None = None,
-        picks: tuple[np.ndarray, np.ndarray] | None = None,
-        shadow: ShadowPrices | None = None,
-        sample_method: str | None = None,
+        sample: Drawn | None = None,
         terms: bool = True,
         skip_stranded: bool = False,
     ):
-        """skip_stranded: see CompiledModel.bind. terms: whether the value of a term may be asked for (see CompiledModel.bind).
-        shadow: prices the sample model (sample:) draws with too, as in ActivitySim,
-        whose sample spec carries the same shadow price terms; with_shadow adds them
-        to this model's own utilities."""
-        super().__init__(compiled, ctx, choosers, unit)
-        self._draws = draws  # kept so explain can draw one chooser's sample again
-        self._sample_method = sample_method
+        """sample: the alternatives each chooser holds, in place of every one; terms, skip_stranded: see
+        CompiledModel.bind."""
+        if sample is None:
+            super().__init__(compiled, ctx, choosers, unit)
+        else:
+            super().__init__(compiled, ctx, choosers, unit, sample.at, sample.counts)
+            if sample.counts.shape != (self.n, self.J) or sample.prob.shape != (self.n, self.J):
+                raise DataError(f"{self.spec.name}: picks must be (choosers, alternatives), {(self.n, self.J)}")
+        self._sample = sample
+        self.pick_prob = None if sample is None else sample.prob
         self.terms = terms
         self._skip_stranded = skip_stranded
         self.stranded_error: NoAlternative | None = None  # the stop a skip_stranded bind went on past
@@ -991,33 +997,16 @@ class BoundModel(Evaluator):
         self.variant = 0  # core.choice.model_chunks: which of the kind's variants of the chunk this is
         self.shadow: ShadowPrices | None = None
         self._sp_term: np.ndarray | None = None
-        self._U0: np.ndarray | None = None
-        if build:
-            if picks is not None:
-                if not self.spec.sample:
-                    raise SpecError(f"{self.spec.name}: picks are a sample, so the spec needs sample:")
-                counts, prob = (np.asarray(a) for a in picks)
-                if counts.shape != (self.n, self.J) or prob.shape != (self.n, self.J):
-                    raise DataError(f"{self.spec.name}: picks must be (choosers, alternatives), {(self.n, self.J)}")
-                self.picks, self.pick_prob = counts, prob
-            elif self.spec.sample:
-                self._draw_sample(draws, unit, shadow if shadow is None or shadow.in_sample else None)
-            self._warm_skims()
-            self._check_availability()
-            self._compute_utilities()
-
-    def _check_availability(self) -> None:
-        """Stop when a missing value decides whether an alternative is available."""
-        if BLANK_STOPS and any(a.available is not None for a in self.spec.alternatives):
-            # a bind that keeps no terms keeps no columns either: a view has a cache of its own
-            error = blank_availability(self if self.terms else self._rows(0, self.n))
-            if error is not None:
-                self._stop(error)
+        self.warm_skims()
+        # a bind that keeps no terms keeps no columns either
+        if (error := blank_availability(self if terms else self.take(slice(None)))) is not None:
+            self._stop(error)
+        self._compute_utilities()
 
     def _compute_utilities(self) -> None:
         """Sum the terms into the utilities `utilities()` gives, and stop when a chooser can't choose."""
         linear, self.fixed, self.avail = self._accumulate()
-        check_nest_scales(self.spec, {n.scale: self._coef(n.scale) for n in self.spec.nests})
+        check_nest_scales(self.spec, {n.scale: self.coef(n.scale) for n in self.spec.nests})
         self._U0 = np.where(self.avail, linear + self.fixed, -np.inf)
         # each chooser's largest utility says whether they can choose, in one pass over the sum. Without the stop
         # their probabilities would all be 0, and the first alternative would be picked: NaN is a blank utility,
@@ -1026,7 +1015,7 @@ class BoundModel(Evaluator):
         top = self._U0.max(axis=1, initial=-np.inf)
         if np.isfinite(top).all():
             return
-        if BLANK_STOPS and (np.isnan(top) | (top == np.inf)).any():
+        if no_alternative.BLANK_STOPS and (np.isnan(top) | (top == np.inf)).any():
             self._stop(diagnose_blank(self, np.isnan(self._U0), self._U0 == np.inf))
         self._stop_stranded(top, lambda stranded: diagnose(self, stranded))
 
@@ -1074,7 +1063,6 @@ class BoundModel(Evaluator):
         new.__dict__.pop("beta", None)
         new.compiled, new.spec = compiled, compiled.spec
         new._cache = {k: v for k, v in self._cache.items() if not stale(k)}
-        new._U0 = None
         new._compute_utilities()
         return new
 
@@ -1090,258 +1078,6 @@ class BoundModel(Evaluator):
                 held[id(base)] = base.nbytes
         return sum(held.values()) / 1e6
 
-    def _draw_sample(self, draws: StepStream | None, unit: str | None, shadow: ShadowPrices | None = None) -> None:
-        """Each chooser draws sample.size alternatives, with replacement, from the
-        sample model's probabilities, never more than there are alternatives. With
-        sample.cap_at_available, never more than the alternatives the sample model
-        makes available to them (ActivitySim drops zones with no size before it sets
-        the sample size). Alternatives not drawn become unavailable.
-
-        With the poisson method each alternative is in the sample on its own draw, keyed
-        by the chooser and the alternative, with the probability it had of being drawn at
-        least once: q = 1 - (1 - prob) ** draws. picks is then 1 and pick_prob is q, so
-        the correction is -log(q). A chooser left with an empty sample takes the
-        alternatives the sample model likes best, as many as they would have drawn."""
-        if draws is None:
-            raise DataError(
-                f"{self.spec.name}: samples its alternatives, so it needs random draws "
-                f"(bind(..., draws=streams.step(...)))"
-            )
-        sampler = self.compiled.submodels.get(SAMPLE_KEY)
-        if sampler is None:
-            raise SpecError(f"{self.spec.name}: names a sample model, but none was compiled with it")
-        assert self.spec.sample is not None
-        poisson = (self.spec.sample.method or self._sample_method or SAMPLE_METHODS[0]) == "poisson"
-        if isinstance(self.ctx.skims, TwoZoneSkims) and self.spec.alternatives_from == self.ctx.zones:
-            from . import zonesample
-
-            # a Poisson sample draws every zone on its own, so it computes utilities for every small zone
-            parts = (
-                "a Poisson sample draws each zone on its own"
-                if poisson
-                else zonesample.split(sampler.spec, self.ctx.skims)
-            )
-            if isinstance(parts, zonesample.Split):
-                drawn = zonesample.draw(parts, sampler, self, draws.uniform, shadow)
-                self._hold_drawn(drawn.at)
-                self.picks, self.pick_prob = np.where(drawn.prob > 0, drawn.counts, 0), drawn.prob
-                return
-            warnings.warn(
-                f"{self.spec.name}: its sample model {sampler.spec.name} computes utilities for all {self.J} zones for every "
-                f"chooser, not the large zones: {parts}",
-                stacklevel=2,
-            )
-        # the sample model computes utilities for every zone, but only once for the choosers that get the same utilities,
-        # a block of them at a time; the model itself then holds only the zones drawn
-        group, first, names = self._computed_alike(sampler, shadow)
-        found = _SAMPLE_ROWS.get()
-        shared = found is not None and names is not None
-        kept: dict = found if found is not None else {}
-        room = int(SAMPLE_BLOCK_MB * 2**20 // (8 * self.J))  # rows the run may keep
-        order = np.argsort(group, kind="stable")
-        ends = np.searchsorted(group[order], np.arange(len(first) + 1))
-        # the prices stay (segments, zones); a block of groups takes its rows from them below, so no row per chooser is held
-        prices = None if shadow is None else shadow.aligned(self.alt_ids)
-        seg = None if shadow is None else self._price_rows(shadow)
-        size, cap = min(self.J, self.spec.sample.size), self.spec.sample.cap_at_available
-        step = max(int(SAMPLE_BLOCK_MB * 2**20 // (8 * 10 * self.J)), 1)
-        fused = self._fused_sample(
-            sampler,
-            draws,
-            unit,
-            first,
-            order,
-            ends,
-            cap,
-            poisson,
-            None if prices is None or seg is None else (prices, seg[first]),
-        )
-        blocks: list[tuple[np.ndarray, ...]] = [] if fused is None else fused
-        for lo in range(0, len(first) if fused is None else 0, step):
-            one = first[lo : lo + step]
-            # named with the sample model too: a logsum model inside may draw a sample of its own
-            mine_names = [(id(sampler), *name) for name in names[lo : lo + step]] if shared and names else []
-            new = np.array([i for i, name in enumerate(mine_names) if name not in kept], dtype=np.int64)
-            if not shared:
-                new = np.arange(len(one))
-            Q, k = np.empty((len(one), self.J)), np.empty(len(one), dtype=np.int64)
-            if len(new):
-                sb = sampler.bind(
-                    self.ctx,
-                    self.choosers[one[new]],
-                    apply_filter=False,
-                    unit=unit,
-                    terms=False,
-                    skip_stranded=self._skip_stranded,  # they get an empty sample, and this model's bind says so
-                )
-                if isinstance(sb.stranded_error, BlankUtilities):
-                    raise sb.stranded_error
-                if len(sb.alt_ids) != self.J or (sb.alt_ids != self.alt_ids).any():
-                    raise DataError(f"{self.spec.name}: the sample model's alternatives differ from the model's")
-                if prices is not None and seg is not None:  # the model's prices, by its own segments
-                    sb.utilities()
-                    sb._sp_term = prices[seg[one[new]]]
-                Q[new] = sb.probabilities()
-                count = sb.avail.sum(axis=1) if cap else np.full(len(new), self.J)
-                k[new] = np.clip(count, 1, self.spec.sample.size)  # nothing available: one draw, of nothing
-            if shared:
-                fresh = set(new.tolist())
-                for i, name in enumerate(mine_names):
-                    if i not in fresh:
-                        Q[i], k[i] = kept[name]
-                    elif len(kept) < room:
-                        kept[name] = (Q[i].copy(), int(k[i]))
-            rows = order[ends[lo] : ends[lo + len(one)]]
-            mine = group[rows] - lo
-            if not poisson:
-                blocks.append((rows, *sample_rows(Q, mine, draws.uniform(self.ids[rows], size), k[mine])))
-                continue
-            for b in range(0, len(rows), step):  # one number per chooser and zone: a block of choosers
-                r, g = rows[b : b + step], mine[b : b + step]
-                take, q = self._poisson_sample(draws, Q[g], k[g], self.ids[r])
-                at_row, zone = np.nonzero(take)
-                place = np.arange(len(zone)) - np.searchsorted(at_row, np.arange(len(r)))[at_row]
-                shape = len(r), int(np.max(place, initial=0)) + 1
-                za, zc, zq = np.zeros(shape, np.int64), np.zeros(shape, np.int64), np.zeros(shape)
-                za[at_row, place], zc[at_row, place], zq[at_row, place] = zone, 1, q[at_row, zone]
-                blocks.append((r, za, zc, zq))
-        width = max((part[1].shape[1] for part in blocks), default=size)
-        at, picks, prob = (
-            np.zeros((self.n, width), np.int64),
-            np.zeros((self.n, width), np.int64),
-            np.zeros((self.n, width)),
-        )
-        for rows, a, c, q in blocks:
-            at[rows, : a.shape[1]], picks[rows, : a.shape[1]], prob[rows, : a.shape[1]] = a, c, q
-        self._hold_drawn(at)
-        # a chooser with nothing to draw from draws the first column, with probability 0: that is no draw
-        self.picks, self.pick_prob = np.where(prob > 0, picks, 0), prob
-
-    def _fused_sample(
-        self,
-        sampler: CompiledModel,
-        draws: StepStream,
-        unit: str | None,
-        first: np.ndarray,
-        order: np.ndarray,
-        ends: np.ndarray,
-        cap: bool,
-        poisson: bool,
-        prices: tuple[np.ndarray, np.ndarray] | None,
-    ) -> list[tuple[np.ndarray, ...]] | None:
-        """The sample, from the compiled kernel that computes the sample model over every zone and
-        draws in the same pass (utility_numba.sample_kernel): for each block of groups of like
-        choosers, (their rows, the zones drawn, how many times each and its probability), which is
-        what `sample_rows` (or `_poisson_sample`) gives for the probabilities of the same zones.
-        `prices` is the shadow prices, (segments, zones), and each group's segment. Nothing of size
-        (choosers, zones) is held, and a group's utilities are worked out once for all its choosers.
-        None when the sample model has no such kernel, there are too few cells to pay, or the data
-        has none (the caller computes it as before, which tells the run why)."""
-        assert self.spec.sample is not None
-        if len(first) * self.J < UTILITY_KERNEL_MIN_CELLS or not sampler.spec.alternatives_from:
-            return None
-        problems = self.ctx.check(self.choosers, sampler.spec.requires(), set(sampler.submodels))
-        if problems:
-            raise DataError(f"{sampler.spec.name}: data does not meet the spec:\n  " + "\n  ".join(problems))
-        size = min(self.J, self.spec.sample.size)
-        keys = alt_keys(self.alt_ids)
-        blocks: list[tuple[np.ndarray, ...]] = []
-        for lo in range(0, len(first), SAMPLE_FUSED_ROWS):
-            reps = first[lo : lo + SAMPLE_FUSED_ROWS]
-            sb = BoundModel(sampler, self.ctx, self.choosers[reps], unit=unit, terms=False, build=False)
-            if len(sb.alt_ids) != self.J or (sb.alt_ids != self.alt_ids).any():
-                raise DataError(f"{self.spec.name}: the sample model's alternatives differ from the model's")
-            sb._warm_skims()
-            sb._check_availability()
-            found = sb._kernel_inputs(sampler.sample_kernel, report=False)
-            if found is None:
-                return None
-            from .utility_numba import PoissonDraws  # only now: Numba is loaded for a kernel alone
-
-            _, run, inputs = found
-            rows = order[ends[lo] : ends[lo + len(reps)]]
-            navail, at, counts, prob = run(
-                inputs,
-                ends[lo : lo + len(reps) + 1] - ends[lo],
-                PoissonDraws(self.ids[rows], keys, draws.key) if poisson else draws.uniform(self.ids[rows], size),
-                cap,
-                self.spec.sample.size,
-                None if prices is None else (prices[0], prices[1][lo : lo + len(reps)]),
-            )
-            # the kernel counts -1 for a chooser with a blank or infinite utility, and 0 for one with nothing
-            # available, or nothing with a utility above -inf
-            self._stop_drawing(sampler, reps, navail < 0, navail == 0)
-            blocks.append((rows, at, counts, prob))
-        computed(sampler.spec.name, len(first) * self.J, kernel=True)
-        return blocks
-
-    def _stop_drawing(self, sampler: CompiledModel, rows: np.ndarray, blank: np.ndarray, closed: np.ndarray) -> None:
-        """Stop for the choosers at `rows` (`blank` and `closed` are masks over them) whose utilities in the sample
-        model are blank, or who have nothing to draw. A bind that goes on past those gives them an empty sample."""
-        kind: type[NoAlternative]
-        if BLANK_STOPS and blank.any():
-            at, kind = rows[blank], BlankUtilities
-        elif closed.any() and not (self._skip_stranded or sampler.allow_stranded):
-            at, kind = rows[closed], NoAlternative
-        else:
-            return
-        raise sampler.stop_for(self.ctx, self.unit, self.ids[at], self.choosers[at[:STOP_ROWS]], kind)
-
-    def _computed_alike(
-        self, sampler: CompiledModel, shadow: ShadowPrices | None
-    ) -> tuple[np.ndarray, np.ndarray, list[tuple] | None]:
-        """The choosers that get the same utilities from the sample model, those with the same value of every
-        chooser column it reads (and the same shadow price segment): (each chooser's
-        group, one chooser of each group, each group's values, which name it in any
-        chunk of choosers). A sample model that reads a logsum or a timetable computes utilities for each
-        chooser on their own, and its groups have no names."""
-        pre = BoundModel(sampler, self.ctx, self.choosers, build=False, unit=self.unit)
-        columns = [] if shadow is None else [self._price_rows(shadow)]
-        for ref in sorted(sampler.spec.requires(), key=str):
-            if ref.ns in ("dest", "orig", ALT, *SKIM_NS):  # by zone, or by the origin and period od: names
-                continue
-            if ref.ns != "chooser" and ref.ns not in self.ctx.relations:
-                return np.arange(self.n), np.arange(self.n), None
-            columns.append(np.asarray(pre._resolve(ref, template=False)))
-        code = np.zeros(self.n, dtype=np.int64)
-        for values in columns:
-            inv = np.unique(values if values.dtype.kind in "iubf" else values.astype(str), return_inverse=True)[1]
-            code = np.unique(code * (int(np.max(inv, initial=0)) + 1) + inv.ravel(), return_inverse=True)[1].ravel()
-        _, first, group = np.unique(code, return_index=True, return_inverse=True)
-        names = (
-            list(zip(*[values[first].tolist() for values in columns], strict=True)) if columns else [()] * len(first)
-        )
-        return group.ravel(), first, names
-
-    def _poisson_sample(
-        self, draws: StepStream, Q: np.ndarray, k: np.ndarray, ids: np.ndarray
-    ) -> tuple[np.ndarray, np.ndarray]:
-        keys = alt_keys(self.alt_ids)
-        if Q.size >= PARALLEL_PICK_MIN:  # compiled, on all cores: the same draws without (n, J) temporaries
-            from . import _eet
-
-            take, q = np.empty(Q.shape, dtype=np.int64), np.empty(Q.shape)
-            Q64 = np.ascontiguousarray(Q, dtype=np.float64)
-            flags = np.empty(len(Q), dtype=np.uint8)
-            _eet.poisson_take(
-                Q64, np.asarray(k, dtype=np.int64), np.asarray(ids).astype(np.uint64), keys, draws.key, take, q, flags
-            )
-            empty = np.flatnonzero(flags)
-        else:
-            with np.errstate(divide="ignore"):  # Q of 1: log(0), and q comes out 1
-                q = -np.expm1(k[:, None] * np.log1p(-np.minimum(Q, 1.0)))  # 1 - (1 - Q) ** k; exact for small Q
-            q = np.where(Q >= 1.0, 1.0, q)
-            take = (draws.uniform(ids, keys) < q).astype(np.int64)
-            empty = np.flatnonzero(~take.any(axis=1) & (Q > 0).any(axis=1))
-        if len(empty):  # rare: no draw passed. Take the k most likely, as if they were certain
-            order = np.argsort(-Q[empty], axis=1, kind="stable")
-            top = (np.arange(self.J)[None, :] < k[empty, None]) & (np.take_along_axis(Q[empty], order, axis=1) > 0)
-            fallback = np.zeros((len(empty), self.J), dtype=bool)
-            np.put_along_axis(fallback, order, top, axis=1)
-            take[empty] = fallback
-            q[empty] = np.where(fallback, 1.0, q[empty])
-        return take, q
-
     # ---- design ----------------------------------------------------------
     def _term_values(self):
         """Every utility term in turn, as (alternatives it enters, coefficient key or None,
@@ -1356,7 +1092,7 @@ class BoundModel(Evaluator):
                 key = ("term", term.expr.value_key)  # a term several alternatives share is worked out once
                 value = None if template else self._cache.get(key)
                 if value is None:
-                    value = np.broadcast_to(np.asarray(self._eval(term.expr.tree, template), dtype=float), shape)
+                    value = np.broadcast_to(np.asarray(self.eval(term.expr.tree, template), dtype=float), shape)
                     if not template:
                         self._cache[key] = value
                 yield cols, term.coef, value
@@ -1393,41 +1129,14 @@ class BoundModel(Evaluator):
                 if coef is None:
                     fixed[:, cols] += value
                 else:
-                    beta = self._coef(coef)
+                    beta = self.coef(coef)
                     linear[:, cols] += value * (beta[:, None] if template else beta)
         for j, alt in enumerate(self.spec.alternatives):
             if alt.available is not None:
                 avail[:, slice(None) if template else j] &= np.broadcast_to(
-                    np.asarray(self._eval(alt.available.tree, template), dtype=bool), shape
+                    np.asarray(self.eval(alt.available.tree, template), dtype=bool), shape
                 )
         return linear, fixed, avail
-
-    def _kernel_inputs(self, kernel_of: Callable[[], tuple | str], report: bool = True) -> tuple | None:
-        """(plan, kernel, inputs) of this bind for the kernel `kernel_of` asks the model for, or
-        None when the model or the data has no kernel (utility_plan says which; `report` tells the
-        run, which `kernels=require` makes an error)."""
-        from .utility_plan import utility_inputs
-
-        while True:
-            found = kernel_of()
-            if isinstance(found, str):
-                if report:
-                    refused(self.spec.name, found)
-                return None
-            plan, run = found
-            try:
-                return plan, run, utility_inputs(plan, self)
-            except TextValue as exc:  # plan again: a comparison of text is a given
-                known = self.compiled.text_values
-                if exc.keys <= known:
-                    if report:
-                        refused(self.spec.name, str(exc))
-                    return None
-                self.compiled.text_values = known | exc.keys
-            except NotPlanned as exc:
-                if report:
-                    refused(self.spec.name, str(exc))
-                return None
 
     def _kernel_utilities(self) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
         """(linear, fixed, available) from the compiled kernel of a model over an alternatives
@@ -1440,7 +1149,7 @@ class BoundModel(Evaluator):
             return None
         if not self.spec.alternatives_from:
             return self._named_utilities(cells)
-        found = self._kernel_inputs(self.compiled.utility_kernel)
+        found = self.compiled.kernel_inputs("utilities", self)
         if found is None:
             return None
         plan, run, inputs = found
@@ -1504,7 +1213,7 @@ class BoundModel(Evaluator):
         keys = self.compiled.coef_names
         beta = np.empty((self.n, len(keys)))
         for k, key in enumerate(keys):
-            beta[:, k] = self._coef(key)
+            beta[:, k] = self.coef(key)
         return beta
 
     def contrasts(self, P: np.ndarray, rows: np.ndarray, cols: np.ndarray) -> dict[str, np.ndarray]:
@@ -1538,7 +1247,7 @@ class BoundModel(Evaluator):
         out = {}
         for coef in self.compiled.coef_names:
             if coef in at:
-                r = (at[coef] - expected[coef][inv]) * self._coef(coef)[rows]
+                r = (at[coef] - expected[coef][inv]) * self.coef(coef)[rows]
                 if np.any(r):
                     out[coef] = r
         return out
@@ -1560,7 +1269,6 @@ class BoundModel(Evaluator):
         """Utilities per chooser and alternative. Shadow prices, when bound, are
         added as their own term; shadow=False leaves the price out but keeps
         zones with a zero target unavailable (used to strip it from logsums)."""
-        assert self._U0 is not None  # summed when the model was bound
         if self._sp_term is None:
             return self._U0
         if shadow:
@@ -1570,7 +1278,7 @@ class BoundModel(Evaluator):
     # ---- shadow pricing --------------------------------------------------
     def _shadow_term(self, prices: ShadowPrices) -> np.ndarray:
         """Each chooser's shadow price per alternative, by the chooser's segment."""
-        values, codes = prices.aligned(self.every_alt_id), self._price_rows(prices)
+        values, codes = prices.aligned(self.every_alt_id), self.price_rows(prices)
         return values[codes] if self.drawn is None else values[codes[:, None], self.drawn]
 
     def with_shadow(self, prices: ShadowPrices | None) -> "BoundModel":
@@ -1579,21 +1287,23 @@ class BoundModel(Evaluator):
         iteration is only a softmax and a sum."""
         if prices is not None and self.spec.shadow_pricing is None:
             raise SpecError(f"{self.spec.name}: shadow prices given but the spec has no shadow_pricing block")
-        if not hasattr(self, "avail"):
-            raise SpecError("with_shadow needs a fully bound model")
-        self.utilities()  # make sure the shared base is computed
-        out = copy.copy(self)
-        out.shadow = prices
         if prices is None:
-            out._sp_term = None
+            out = self.priced(None)
         else:
-            out._sp_term = self._shadow_term(prices)
+            term = self._shadow_term(prices)
+            out = self.priced(term)
             if self.stranded_error is None and np.isneginf(prices.values).any():  # a price can close every zone left
-                term = out._sp_term
                 out._stop_stranded(
                     out.utilities().max(axis=1, initial=-np.inf),
                     lambda stranded: closed_by_prices(out, stranded, term),
                 )
+        out.shadow = prices
+        return out
+
+    def priced(self, term: np.ndarray | None) -> "BoundModel":
+        """The same bound model with this shadow price for each chooser and alternative, in place of any it has."""
+        out = copy.copy(self)
+        out._sp_term = term
         return out
 
     # ---- nests -----------------------------------------------------------
@@ -1606,7 +1316,7 @@ class BoundModel(Evaluator):
         todo = [("", tuple(m for m in (*self.alt_names, *nests) if m not in nested), np.ones(self.n))]
         while todo:
             out.append(todo.pop())
-            todo += [(m, nests[m].members, self._coef(nests[m].scale)) for m in out[-1][1] if m in nests]
+            todo += [(m, nests[m].members, self.coef(nests[m].scale)) for m in out[-1][1] if m in nests]
         return out
 
     def inclusive_values(self, U: np.ndarray) -> dict[str, np.ndarray]:
@@ -1702,15 +1412,9 @@ class BoundModel(Evaluator):
         errors: the stream a choice with explicit error terms drew from (pick_with_errors).
         Each available alternative then gets two more rows: its error term, and
         "= utility + error", which is highest for the alternative the chooser took."""
-        # a sample is keyed by chooser, so the chooser alone draws the sample they had
-        one = self.compiled.bind(
-            self.ctx,
-            self.choosers.filter(pl.col(self.id_col) == chooser_id),
-            apply_filter=False,
-            shadow=self.shadow,
-            draws=self._draws,
-            sample_method=self._sample_method,
-        )
+        at = np.flatnonzero(self.ids == chooser_id)
+        sample = None if self._sample is None else self._sample.take(at)
+        one = BoundModel(self.compiled, self.ctx, self.choosers[at], self.unit, sample).with_shadow(self.shadow)
         template = bool(self.spec.alternatives_from)
         U, P = one.utilities()[0], one.probabilities()[0]
         E = None
@@ -1720,8 +1424,8 @@ class BoundModel(Evaluator):
 
         def read(term: Term) -> tuple[Term, float, np.ndarray]:
             """The term, its coefficient and its value for each alternative."""
-            beta = 1.0 if term.coef is None else float(one._coef(term.coef)[0])
-            x = np.asarray(one._eval(term.expr.tree, template), dtype=float)
+            beta = 1.0 if term.coef is None else float(one.coef(term.coef)[0])
+            x = np.asarray(one.eval(term.expr.tree, template), dtype=float)
             return term, beta, np.broadcast_to(x, (1, one.J))[0]
 
         terms = [[read(t) for t in alt.terms] for alt in self.spec.alternatives]  # the rows of a table share theirs

@@ -25,12 +25,13 @@ from choicegraph.rng import RandomStreams
 from choicegraph.shadow import ShadowPrices
 from choicegraph.spec import parse_spec
 from choicegraph.engine import SAMPLE_KEY, BoundModel  # noqa: E402
+from choicegraph.evaluator import Evaluator  # noqa: E402
 from choicegraph.kernel_report import KernelRefused, collecting  # noqa: E402
 from choicegraph.kernel_plan import NotPlanned  # noqa: E402
-from choicegraph import kernel_runtime  # noqa: E402
+from choicegraph import kernel_runtime, zonesample  # noqa: E402
 from choicegraph.utility_numba import source  # noqa: E402
 from choicegraph.utility_plan import plan_utilities, utility_inputs  # noqa: E402
-from test_utility_plan import CASES, COEFS, OD, _drawn, _model, _spec, ast_text, ctx  # noqa: E402, F401
+from test_utility_plan import CASES, COEFS, OD, _drawn, _model, _spec, ast_text, ctx, held  # noqa: E402, F401
 from test_timetable import tdd_alts  # noqa: E402
 from test_zone_sampling import PLACE, _dest, _mode, _sampler  # noqa: E402
 from choicegraph.data import DataContext  # noqa: E402
@@ -40,9 +41,9 @@ from choicegraph.timetable import Timetable  # noqa: E402
 @pytest.fixture(autouse=True)
 def nan_is_compared(monkeypatch):
     """These tests compare engines on blank (NaN) values too, so one must not stop the bind."""
-    from choicegraph import engine as _engine
+    from choicegraph import no_alternative
 
-    monkeypatch.setattr(_engine, "BLANK_STOPS", False)
+    monkeypatch.setattr(no_alternative, "BLANK_STOPS", False)
 
 
 def _plain(text, function="logsums"):
@@ -67,12 +68,7 @@ def plain(monkeypatch):
 
 def _bind(model, ctx, terms, drawn=None):
     """The model on every tour, computed with or without term values, on all rows or the rows `drawn`."""
-    bound = BoundModel(model, ctx, ctx.table("tours"), build=False, terms=terms)
-    if drawn is not None:
-        bound._hold_drawn(drawn)
-        bound.picks, bound.pick_prob = np.ones(drawn.shape, np.int64), np.ones(drawn.shape)  # no correction
-    bound._compute_utilities()
-    return bound
+    return BoundModel(model, ctx, ctx.table("tours"), sample=held(drawn), terms=terms)
 
 
 def _both(model, ctx, drawn=None):
@@ -407,7 +403,7 @@ def test_the_arrays_of_a_warm_up_have_the_types_of_a_run(ctx, monkeypatch):
     monkeypatch.setattr(kernel_runtime.CompiledKernel, "warm", warm)
     monkeypatch.setattr(kernel_runtime, "_load", _plain)
     utility_numba.warm(plan)
-    bound = BoundModel(model, ctx, ctx.table("tours"), build=False, terms=False)
+    bound = Evaluator(model, ctx, ctx.table("tours"))
     shape = bound.n, bound.J
     utility_numba.kernel(plan)(
         utility_inputs(plan, bound), np.empty(shape), np.empty(shape), np.empty(shape, dtype=bool)
@@ -445,10 +441,10 @@ def test_a_sub_model_logsum_is_a_given_inside_larger_expressions(ctx, plain):
 
 def test_a_logsum_given_reaches_the_kernel_as_a_slice_of_the_binds_own_array(ctx, plain):
     model = _logsum_model()
-    bound = BoundModel(model, ctx, ctx.table("tours"), build=False, terms=False)
+    bound = Evaluator(model, ctx, ctx.table("tours"))
     plan = plan_utilities(model.spec)
     data = utility_plan.utility_data(plan, bound)
-    whole = bound._eval(plan.givens[0], True)
+    whole = bound.eval(plan.givens[0], True)
     (block,) = data.givens.block(5, 12)
     assert np.shares_memory(block, whole) and np.array_equal(block, whole[5:12])
 
@@ -533,7 +529,7 @@ def test_timetable_features_are_givens_and_a_block_boundary_changes_nothing(plai
     }
 
     def bind(terms):
-        return BoundModel(model, ctx, ctx.table("tours"), build=True, terms=terms)
+        return BoundModel(model, ctx, ctx.table("tours"), terms=terms)
 
     blocks = []
     real = utility_plan.Givens.block
@@ -567,7 +563,7 @@ def test_warm_up_arrays_with_givens_have_the_types_of_a_run(ctx, monkeypatch):
     monkeypatch.setattr(kernel_runtime.CompiledKernel, "warm", warm)
     monkeypatch.setattr(kernel_runtime, "_load", _plain)
     utility_numba.warm(plan)
-    bound = BoundModel(model, ctx, ctx.table("tours"), build=False, terms=False)
+    bound = Evaluator(model, ctx, ctx.table("tours"))
     shape = bound.n, bound.J
     utility_numba.kernel(plan)(
         utility_inputs(plan, bound), np.empty(shape), np.empty(shape), np.empty(shape, dtype=bool)
@@ -682,7 +678,7 @@ def _sample_model(utilities=None, availability=None, priced=False, **sample):
 def _bound(model, ctx, kernel: bool, monkeypatch, fused: bool = True):
     monkeypatch.setattr(engine, "UTILITY_KERNEL_MIN_CELLS", 1 if kernel else 10**12)
     if not fused:
-        monkeypatch.setattr(BoundModel, "_fused_sample", lambda *a, **k: None)
+        monkeypatch.setattr(zonesample._Sampling, "compiled", lambda *a: None)
     return model.bind(ctx, draws=RandomStreams(5).step("place.sample"))
 
 
@@ -703,10 +699,15 @@ def test_the_sample_kernel_draws_the_sample_the_engine_draws(ctx, plain, monkeyp
 
 def test_the_sample_kernel_draws_for_every_chooser_of_a_group_of_like_choosers(ctx, plain, monkeypatch):
     model = _sample_model(["p.b_dist * dest.jobs / 1000"])
-    bound = BoundModel(model, ctx, ctx.table("tours"), build=False)
-    _, first, _ = bound._computed_alike(model.submodels[SAMPLE_KEY], None)
-    assert 1 < len(first) < bound.n  # the sample model computes fewer rows than there are choosers
+    real, rows = engine.CompiledModel.kernel_inputs, {}
+
+    def spy(self, kind, values, **more):
+        rows[kind] = values.n
+        return real(self, kind, values, **more)
+
+    monkeypatch.setattr(engine.CompiledModel, "kernel_inputs", spy)
     fused, numpy_ = _bound(model, ctx, True, monkeypatch), _bound(model, ctx, False, monkeypatch)
+    assert 1 < rows["sample"] < fused.n  # the sample model computes fewer rows than there are choosers
     assert np.array_equal(fused.drawn, numpy_.drawn) and np.array_equal(fused.picks, numpy_.picks)
 
 
@@ -742,8 +743,8 @@ def test_the_sample_kernel_draws_poisson_samples_and_adds_shadow_prices_as_the_e
 ):
     available = "dest.jobs > 1000 or chooser.x > 0.5"
     model, prices = _sample_model(FEW, available, priced, cap_at_available=cap), _prices(ctx) if priced else None
-    real, ran = BoundModel._fused_sample, []
-    monkeypatch.setattr(BoundModel, "_fused_sample", lambda *a: ran.append(real(*a)) or ran[-1])
+    real, ran = zonesample._Sampling.compiled, []
+    monkeypatch.setattr(zonesample._Sampling, "compiled", lambda *a: ran.append(real(*a)) or ran[-1])
     fused, numpy_ = _with_and_without(model, ctx, monkeypatch, method, prices)
     assert ran[0] is not None and ran[1] is None
     _same_sample(fused, numpy_)
@@ -801,7 +802,7 @@ def test_the_arrays_of_a_sample_and_table_warm_up_have_the_types_of_a_run(ctx, m
     monkeypatch.setattr(kernel_runtime, "_load", _plain)
     utility_numba.warm_sample(plan)
     utility_numba.warm(plan)
-    bound = BoundModel(model, ctx, ctx.table("tours"), build=False, terms=False)
+    bound = Evaluator(model, ctx, ctx.table("tours"))
     shape = bound.n, bound.J
     inputs = utility_inputs(plan, bound)
     utility_numba.kernel(plan)(inputs, np.empty(shape), np.empty(shape), np.empty(shape, dtype=bool))

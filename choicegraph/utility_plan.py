@@ -37,7 +37,7 @@ reads stay small.
 
 Whether a model holds every row of the table or only the rows each chooser drew is not in
 the plan: the alternative in column c of chooser i is row `drawn[i, c]` of the table when
-the bind has `BoundModel.drawn`, and row c otherwise.
+the bind has `Evaluator.drawn`, and row c otherwise.
 
 Text is a given when a comparison shows it: a string in a comparison with a value that
 varies with both choosers and alternatives, or, where only the data shows it (a chooser
@@ -56,6 +56,7 @@ from typing import Any, cast
 
 import numpy as np
 
+from .evaluator import Evaluator, has_zone
 from .kernel_plan import (
     ALT_END,
     GIVEN,
@@ -118,7 +119,7 @@ class Givens:
     text) are worked out a block of choosers at a time, so a model with many of them never
     holds more than `GIVEN_BLOCK_BYTES` of them at once."""
 
-    def __init__(self, plan: UtilityPlan, bound):
+    def __init__(self, plan: UtilityPlan, bound: Evaluator):
         self.trees, self.bound = plan.givens, bound
         self.whole = [self._is_logsum(t) for t in self.trees]  # kept by the bind: its own array
         held = sum(1 for w in self.whole if not w)
@@ -138,10 +139,10 @@ class Givens:
         view = None
         for tree, whole in zip(self.trees, self.whole):
             if whole:
-                value = self._floats(bound._eval(tree, True), bound.n, tree)[first:last]
+                value = self._floats(bound.eval(tree, True), bound.n, tree)[first:last]
             else:
-                view = view or bound._rows(first, last)
-                value = self._floats(view._eval(tree, True), last - first, tree)
+                view = view or bound.take(slice(first, last))
+                value = self._floats(view.eval(tree, True), last - first, tree)
             value = np.ascontiguousarray(value)
             if value.flags.writeable:  # one type for Numba: a slice of the bind's own array is read-only too
                 value = value.view()
@@ -309,26 +310,23 @@ def plan_utilities(spec: ChoiceModel, text: frozenset[str] = frozenset()) -> Uti
 def _positions(skims, zones: np.ndarray, whole: bool) -> np.ndarray:
     """Where each zone is in the skims. A leg that may have no zone at an end (a tour with no
     park and ride lot) gives -1 there; any other leg with a zone the skims lack is an error."""
-    from .evaluator import _has_zone
-
     zones = np.asarray(zones)
     if whole:
         return skims.positions(zones)
-    ok = _has_zone(zones)
+    ok = has_zone(zones)
     out = np.full(zones.shape, -1, dtype=np.int64)
     if ok.any():
         out[ok] = skims.positions(zones[ok].astype(np.int64))
     return out
 
 
-def utility_data(plan: UtilityPlan, bound) -> UtilityData:
-    """The arrays a kernel reads for the choosers of `bound`, a BoundModel of the plan's model
-    (a bind, or `BoundModel(..., build=False)`): everything but the coefficients. A bind that
+def utility_data(plan: UtilityPlan, bound: Evaluator) -> UtilityData:
+    """The arrays a kernel reads for the choosers of `bound`, a bind or an evaluator of the plan's model:
+    everything but the coefficients. One that
     holds only the rows each chooser drew (`bound.drawn`) says so in the result.
 
     Raises NotPlanned when a value turns out to be text, or the skims are not whole matrices
     (two zone levels)."""
-    from .engine import BoundModel
     from .twozone import TwoZoneSkims
 
     compiled, ctx, n = bound.compiled, bound.ctx, bound.n
@@ -336,18 +334,18 @@ def utility_data(plan: UtilityPlan, bound) -> UtilityData:
     if plan.legs and (skims is None or isinstance(skims, TwoZoneSkims)):  # a model with no leg reads no skim
         raise NotPlanned("the skims are not whole matrices")
 
-    row_values = as_columns(plan.rows, lambda tree: bound._eval(tree, False), n)
+    row_values = as_columns(plan.rows, lambda tree: bound.eval(tree, False), n)
 
     # one value per row of the table: a bind of one chooser that holds the whole table
     table = bound.every_alt_id
-    one = BoundModel(compiled, ctx, bound.choosers[:1], build=False, unit=bound.unit)
-    of_table = lambda tree: np.broadcast_to(np.asarray(one._eval(tree, True)), (1, len(table)))[0]
+    one = Evaluator(compiled, ctx, bound.choosers[:1], bound.unit)
+    of_table = lambda tree: np.broadcast_to(np.asarray(one.eval(tree, True)), (1, len(table)))[0]
     alt_values = as_columns(plan.alts, of_table, len(table))
 
     ends = np.empty((n, len(plan.ends)), dtype=np.int64)
     for k, key in enumerate(plan.ends):
         whole = any(not leg.partial and key in (leg.frm, leg.to) for leg in plan.legs)
-        ends[:, k] = _positions(skims, bound._od(key), whole)
+        ends[:, k] = _positions(skims, bound.od(key), whole)
     uses_alt = any(ALT_END in (leg.frm, leg.to) for leg in plan.legs)
     alt_pos = _positions(skims, table, True) if uses_alt else np.zeros(len(table), dtype=np.int64)
 
@@ -358,13 +356,13 @@ def utility_data(plan: UtilityPlan, bound) -> UtilityData:
     )
 
 
-def utility_coefficients(plan: UtilityPlan, compiled, bound) -> UtilityCoefs:
+def utility_coefficients(plan: UtilityPlan, compiled, bound: Evaluator) -> UtilityCoefs:
     """The coefficients of `compiled` (the plan's model, with any coefficients) for the
     choosers of `bound`. Calling this again with other coefficients is all a caller does
     when only coefficients change."""
     return UtilityCoefs(*coefficient_rows(plan, compiled, bound))
 
 
-def utility_inputs(plan: UtilityPlan, bound) -> UtilityInputs:
+def utility_inputs(plan: UtilityPlan, bound: Evaluator) -> UtilityInputs:
     """`utility_data` and `utility_coefficients` of the bind's own model."""
     return UtilityInputs(utility_data(plan, bound), utility_coefficients(plan, bound.compiled, bound))

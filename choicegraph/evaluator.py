@@ -12,7 +12,6 @@ terms are written once for every row of an alternatives table. Such a value has 
 from __future__ import annotations
 
 import ast
-import copy
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -40,7 +39,7 @@ if TYPE_CHECKING:
     from .engine import CompiledModel
 
 
-def _has_zone(a: np.ndarray) -> np.ndarray:
+def has_zone(a: np.ndarray) -> np.ndarray:
     if a.dtype.kind in "iu":
         return np.ones(a.shape, dtype=bool)
     if a.dtype.kind == "f":
@@ -57,7 +56,7 @@ def _pinned(ref: Ref, period: PeriodGroups, shape: tuple[int, ...]) -> PeriodGro
 
 def _leg_lookup(skims: Skims, name: str, o: np.ndarray, d: np.ndarray, period) -> np.ndarray:
     """A skim between two ends, NaN where an end has no zone (a tour without a lot)."""
-    ok = _has_zone(np.asarray(o)) & _has_zone(np.asarray(d))
+    ok = has_zone(np.asarray(o)) & has_zone(np.asarray(d))
     if ok.all():
         return skims.lookup(name, o, d, period)
     out = np.full(np.shape(o), np.nan)
@@ -82,7 +81,26 @@ def varies_for(sub: ChoiceModel, given: dict, id_column: str | None = None) -> s
 
 
 class Evaluator:
-    def __init__(self, compiled: CompiledModel, ctx: DataContext, choosers: pl.DataFrame, unit: str | None = None):
+    """The values of one model's references and expressions for a set of choosers.
+
+    `eval` gives an expression's value, `resolve` a reference's, `coef` that of one of the spec's coefficients, `od` what
+    the spec's od: block names and `factor` a column as labels and codes. Each is worked out when it is first asked for
+    and kept; `take` gives an evaluator of some of the choosers that keeps its own."""
+
+    def __init__(
+        self,
+        compiled: CompiledModel,
+        ctx: DataContext,
+        choosers: pl.DataFrame,
+        unit: str | None = None,
+        drawn: np.ndarray | None = None,
+        picks: np.ndarray | None = None,
+    ):
+        """unit names the table the choosers are rows of when it is not the spec's own.
+
+        A model over a table has its rows as alternatives, or only the rows `drawn`: (choosers, alternatives) of
+        them, each chooser's own, or (alternatives,), the same for all. picks: (choosers, alternatives), how many
+        times each was drawn into a sample; the logsum of another model is worked out only for the ones that were."""
         if compiled.spec.alternatives_table is not None:  # the spec's own alternatives (grid:)
             name = compiled.spec.alternatives_from
             assert name is not None
@@ -94,49 +112,30 @@ class Evaluator:
         self.ids = choosers[self.id_col].to_numpy()
         self.n = choosers.height
         self._cache: dict[tuple, Any] = {}
+        self.picks = picks
+        self.every_alt_id: Any = None  # the ids of the whole table
+        self.alt_names: tuple = self.spec.alternative_names
         if self.spec.alternatives_from:
-            zones = ctx.table(self.spec.alternatives_from)
-            self.alt_ids = zones[ctx.id_column(self.spec.alternatives_from)].to_numpy()
-            self.alt_names = tuple(self.alt_ids.tolist())
-        else:
-            self.alt_names = self.spec.alternative_names
+            table = ctx.table(self.spec.alternatives_from)
+            self.alt_ids = self.every_alt_id = table[ctx.id_column(self.spec.alternatives_from)].to_numpy()
+            if drawn is None:
+                self.alt_names = tuple(self.alt_ids.tolist())
+            else:
+                self.alt_ids = self.every_alt_id[drawn]
+                self.alt_names = tuple(range(drawn.shape[-1]))  # a column holds other rows for each chooser
         self.J = len(self.alt_names)
-        # a model that draws its own sample holds only the zones each chooser drew, as rows
-        # of the alternatives table, (n, J) like alt_ids; every_alt_id is the whole table's
-        self.drawn: np.ndarray | None = None
-        self.every_alt_id: Any = getattr(self, "alt_ids", None)
-        self.picks: np.ndarray | None = None  # times each alternative was drawn (sample:)
-        self.pick_prob: np.ndarray | None = None  # its probability in the sample model
+        self.drawn = None if drawn is None else np.broadcast_to(drawn, (self.n, self.J))
 
-    def _hold_drawn(self, at: np.ndarray) -> None:
-        """Keep only the alternatives drawn: column k of row i is row at[i, k] of the table."""
-        self.drawn, self.alt_ids = at, self.alt_ids[at]
-        self.J = at.shape[1]
-        self.alt_names = tuple(range(self.J))  # columns hold different zones in each row
-
-    def _rows(self, first: int, last: int) -> Evaluator:
-        """A view of choosers first..last of this bind, for evaluating references to their data:
-        it shares everything else and has a cache of its own (its values are those of these
-        choosers only). Its utilities are not computed."""
-        return self._take(slice(first, last))
-
-    def _take(self, at: slice | np.ndarray) -> Evaluator:
-        """`_rows` for any choosers (their positions)."""
-        view = copy.copy(self)
-        view.choosers, view.ids = self.choosers[at], self.ids[at]
-        view.n = len(view.ids)
-        view._cache = {}
-        if self.drawn is not None:
-            view.drawn, view.alt_ids = self.drawn[at], self.alt_ids[at]
-        if self.picks is not None and self.pick_prob is not None:
-            view.picks, view.pick_prob = self.picks[at], self.pick_prob[at]
-        return view
+    def take(self, at: slice | np.ndarray) -> Evaluator:
+        """The same for some of the choosers (their positions), with values of its own: these are not kept here."""
+        cut = lambda a: None if a is None else a[at]
+        return Evaluator(self.compiled, self.ctx, self.choosers[at], self.unit, cut(self.drawn), cut(self.picks))
 
     def _per_row(self, values: np.ndarray) -> np.ndarray:
         """Values per alternative as (1, J), or the (n, J) of a model that holds only drawn ones."""
         return values if values.ndim == 2 else values[None, :]
 
-    def _warm_skims(self) -> None:
+    def warm_skims(self) -> None:
         """Ask a lazy skim store to read, up front, the skims this step declares
         for the periods its choosers use (a no-op for in-memory skims)."""
         warm = getattr(self.ctx.skims, "warm", None)
@@ -149,7 +148,7 @@ class Evaluator:
         periods: set[str] = set()
         for key in ("period", "back_period"):
             if self.spec.od.get(key) is not None:
-                periods.update(str(label) for label in self._od(key).labels)
+                periods.update(str(label) for label in self.od(key).labels)
         if names:
             warm(names, periods or None)
         for period in {r.pinned for r in refs if r.pinned}:  # a skim fixed to one period reads only that one
@@ -162,11 +161,11 @@ class Evaluator:
         one period among the choosers, origins that are not whole numbers, or skims with no whole matrix (two
         zone levels) or that are not `Skims` (a wrapper with its own `lookup`)."""
         skims = self._skims(ref)
-        if self.drawn is not None or self.alt_ids.ndim != 1:
+        if self.alt_ids.ndim != 1:
             return None
         if not isinstance(skims, Skims) or skims.whole is not skims or not isinstance(period, PeriodGroups):
             return None
-        orig = np.asarray(self._od("orig"))
+        orig = np.asarray(self.od("orig"))
         if orig.ndim != 1 or orig.dtype.kind not in "iu":
             return None
         if ref.pinned is not None:
@@ -185,24 +184,25 @@ class Evaluator:
             raise DataError(f"{self.spec.name}: {ref} reads a skim, but the data context has no skims")
         return self.ctx.skims
 
-    def _od(self, key: str):
+    def od(self, key: str) -> Any:
+        """What the spec's od: block gives each chooser for `key`: a zone, or for a period a PeriodGroups."""
         if key in ("period", "back_period"):  # tuned: grouped once, reused per skim
             ck = ("od_groups", key)
             if ck not in self._cache:
                 value = self.spec.od.get(key)
-                raw = self._resolve(value, template=False) if isinstance(value, Ref) else np.full(self.n, value)
+                raw = self.resolve(value, template=False) if isinstance(value, Ref) else np.full(self.n, value)
                 labels, codes = np.unique(np.asarray(raw).astype(str), return_inverse=True)
                 self._cache[ck] = PeriodGroups(labels, codes.ravel())
             return self._cache[ck]
         value = self.spec.od.get(key)
         if isinstance(value, Ref):
-            return self._resolve(value, template=False)
+            return self.resolve(value, template=False)
         return np.full(self.n, value, dtype=object)
 
     def _leg(self, ref: Ref, template: bool) -> np.ndarray:
         """The skim `ref` between the ends of its leg, for each chooser or for each of their alternatives."""
         frm, to, key = leg_by_alternative(ref.ns, self.spec.od) if template else LEGS[ref.ns]
-        period = self._od(key)
+        period = self.od(key)
         if {frm, to} == {"orig", ALT} and (block := self._skim_block(ref, period, frm == "orig")) is not None:
             return block
         shape = (self.n, self.J) if template else (self.n,)
@@ -210,7 +210,7 @@ class Evaluator:
         def zones(end: str) -> np.ndarray:
             if end == ALT:
                 return np.broadcast_to(self._per_row(self.alt_ids), shape)
-            own = self._od(end)
+            own = self.od(end)
             return np.broadcast_to(own[:, None] if template else own, shape)
 
         o, d = zones(frm), zones(to)
@@ -219,7 +219,8 @@ class Evaluator:
             return _leg_lookup(skims, ref.skim, o, d, period)
         return skims.lookup(ref.skim, o, d, period)
 
-    def _resolve(self, ref: Ref, template: bool) -> np.ndarray:
+    def resolve(self, ref: Ref, template: bool) -> np.ndarray:
+        """The value of a reference, such as od.car_time or person.age."""
         key = (ref, template)
         if key in self._cache:
             return self._cache[key]
@@ -230,12 +231,12 @@ class Evaluator:
         elif ref.ns in ctx.relations:
             out = col(ctx.related(self.choosers, ref.ns, ref.name))
         elif ref.ns == "orig":
-            out = col(ctx.zone_values(ref.name, self._od("orig")))
+            out = col(ctx.zone_values(ref.name, self.od("orig")))
         elif ref.ns == "dest":
             if template:
                 out = self._per_row(ctx.zone_values(ref.name, self.alt_ids))
             else:
-                out = ctx.zone_values(ref.name, self._od("dest"))
+                out = ctx.zone_values(ref.name, self.od("dest"))
         elif ref.ns in LEGS:
             out = self._leg(ref, template)
         elif ref.ns == "alt":  # a column of the alternatives table
@@ -252,7 +253,7 @@ class Evaluator:
                 raise DataError(f"{ref}: the timetable's alternatives differ from {self.spec.alternatives_from}")
             out = tt.feature(ref.name, self.choosers[owner].to_numpy())
         elif ref.ns == "logsum":
-            out = self._submodel_logsum(ref.name, template)
+            out = self.submodel_logsum(ref.name, template)
         else:
             raise DataError(f"cannot resolve {ref}")
         self._cache[key] = out
@@ -264,9 +265,11 @@ class Evaluator:
 
     def _ids_at(self, rows: np.ndarray, cols: np.ndarray) -> np.ndarray:
         """The alternative's id in each (row, column)."""
-        return self.alt_ids[cols] if self.drawn is None else self.alt_ids[rows, cols]
+        return self.every_alt_id[self._table_rows(rows, cols)]
 
-    def _submodel_logsum(self, name: str, template: bool) -> np.ndarray:
+    def submodel_logsum(self, name: str, template: bool) -> np.ndarray:
+        """The logsum of sub-model `name` for each chooser, or for each of their alternatives: the sub-model's
+        destination is then the alternative, or what logsum_inputs: sets is read from it."""
         sub = self.compiled.submodels[name]
         given = getattr(self.spec, "logsum_inputs", {}).get(name) or {}
         inputs = {col: v for col, v in given.items() if isinstance(v, Ref)}
@@ -327,7 +330,8 @@ class Evaluator:
 
         return sub.row_logsums(self.ctx, self.n * K, each).reshape(self.n, K)[:, inverse]
 
-    def _eval(self, node: ast.AST, template: bool):
+    def eval(self, node: ast.AST, template: bool) -> Any:
+        """The value of an expression."""
         key = attribute_key(node)  # an attribute is evaluated once per bind
         if key is not None:
             ck = ("local", key, template)
@@ -337,7 +341,7 @@ class Evaluator:
         return self._eval_node(node, template)
 
     def _eval_node(self, node: ast.AST, template: bool):
-        ev = lambda n: self._eval(n, template)
+        ev = lambda n: self.eval(n, template)
         if isinstance(node, ast.Constant):
             return node.value
         if isinstance(node, ast.List):  # after in and not in
@@ -346,7 +350,7 @@ class Evaluator:
             return self._param(node, template)
         if isinstance(node, ast.Attribute):
             assert isinstance(node.value, ast.Name)
-            return self._resolve(Ref(node.value.id, node.attr), template)
+            return self.resolve(Ref(node.value.id, node.attr), template)
         if isinstance(node, ast.BinOp | ast.UnaryOp | ast.BoolOp | ast.Compare | ast.Call):
             return apply_numpy(node, ev)  # operators and functions: one table, expressions.py
         raise SpecError(f"unsupported node {type(node).__name__}")
@@ -359,7 +363,7 @@ class Evaluator:
         cache_key = ("param", read.text)
         if cache_key not in self._cache:
             idx = [
-                self._factor(k) if isinstance(k, Ref) else (np.array([str(k)]), np.zeros(self.n, dtype=np.int64))
+                self.factor(k) if isinstance(k, Ref) else (np.array([str(k)]), np.zeros(self.n, dtype=np.int64))
                 for k in read.index
             ]
             if not idx:
@@ -389,11 +393,11 @@ class Evaluator:
         values = self._cache[cache_key]
         return values[:, None] if template else values
 
-    def _factor(self, ref: Ref):
+    def factor(self, ref: Ref) -> tuple[np.ndarray, np.ndarray]:
         """(labels, codes) for a data reference, computed once per bind (tuned)."""
         key = ("factor", ref)
         if key not in self._cache:
-            values = np.asarray(self._resolve(ref, template=False))
+            values = np.asarray(self.resolve(ref, template=False))
             if values.dtype.kind in "iub":  # sort the numbers, then write out only the distinct ones
                 labels, codes = np.unique(values, return_inverse=True)
                 labels = labels.astype(str)
@@ -402,11 +406,11 @@ class Evaluator:
             self._cache[key] = (labels, codes.ravel())
         return self._cache[key]
 
-    def _coef(self, name: str) -> np.ndarray:
+    def coef(self, name: str) -> np.ndarray:
         """One effective coefficient per chooser (a view of one number where it doesn't vary)."""
         key = ("coef", name)
         if key not in self._cache:
-            value = np.asarray(self._eval(self.spec.effective[name].tree, False), dtype=float)
+            value = np.asarray(self.eval(self.spec.effective[name].tree, False), dtype=float)
             self._cache[key] = np.broadcast_to(value, (self.n,))
         return self._cache[key]
 
@@ -417,14 +421,14 @@ class Evaluator:
             raise SpecError(f"{self.spec.name}: the spec has no shadow_pricing block")
         if sp.segment is None:
             return np.array([ALL]), np.zeros(self.n, dtype=np.int64)
-        return self._factor(sp.segment)
+        return self.factor(sp.segment)
 
     def shadow_segments(self) -> np.ndarray:
         """Shadow price segment label of every chooser ("*" when unsegmented)."""
         labels, codes = self._segments()
         return labels.astype(object)[codes]
 
-    def _price_rows(self, prices: ShadowPrices) -> np.ndarray:
+    def price_rows(self, prices: ShadowPrices) -> np.ndarray:
         """The row of `prices` for each chooser, by their segment."""
         labels, codes = self._segments()
         return prices.segment_codes(labels)[codes]
@@ -442,7 +446,7 @@ class Evaluator:
         rows = [first[str(s)] for s in segments if str(s) in first]
         if rows:
             one = Evaluator(self.compiled, self.ctx, self.choosers[rows], self.unit)
-            T = np.broadcast_to(np.asarray(one._eval(sp.supply.tree, True), float), (len(rows), one.J))
+            T = np.broadcast_to(np.asarray(one.eval(sp.supply.tree, True), float), (len(rows), one.J))
             at = [i for i, s in enumerate(segments) if str(s) in first]
             out[at] = T
         if not np.isfinite(out).all() or (out < 0).any():

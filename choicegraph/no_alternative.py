@@ -28,6 +28,8 @@ if TYPE_CHECKING:
 
 SHOWN = 5  # clauses in an error message, ids in an error message
 CLAUSE_CHARS = 110
+BLANK_STOPS = True  # a blank (NaN) utility stops the bind; tests that compare engines on NaN turn it off
+STOP_ROWS = 1000  # choosers, or pairs, a kernel can't choose for that NumPy computes again, to name the term or clause
 
 
 class NoAlternative(DataError):
@@ -120,7 +122,7 @@ def diagnose(bound: "Evaluator", stranded: np.ndarray) -> NoAlternative:
     infinity (a boolean mask over its choosers). Only those rows are evaluated again, clause by clause."""
     spec = bound.spec
     rows = np.flatnonzero(stranded)
-    sub = bound._take(rows)
+    sub = bound.take(rows)
     template = bool(spec.alternatives_from)
     n, J = len(rows), bound.J
     # one (n, J) mask per clause: a named alternative's clause concerns its column only
@@ -130,7 +132,7 @@ def diagnose(bound: "Evaluator", stranded: np.ndarray) -> NoAlternative:
         if alt.available is None:
             continue
         for node in clauses(alt.available.tree):
-            value = np.asarray(sub._eval(node, template), dtype=bool)
+            value = np.asarray(sub.eval(node, template), dtype=bool)
             mask = np.ones((n, J), dtype=bool)
             if template:
                 mask &= value[:, None] if value.ndim == 1 else value
@@ -159,7 +161,6 @@ def diagnose(bound: "Evaluator", stranded: np.ndarray) -> NoAlternative:
 def closed_by_prices(bound: "BoundModel", stranded: np.ndarray, prices: np.ndarray) -> NoAlternative:
     """The error for the rows of bound whose every alternative with a utility has a shadow price of minus
     infinity, the price of one with no supply. `prices`: (choosers, alternatives), or one row for all choosers."""
-    assert bound._U0 is not None
     rows = np.flatnonzero(stranded)
     price = np.broadcast_to(prices, bound._U0.shape)[rows]
     masks = [~np.isneginf(price), ~np.isneginf(bound._U0[rows])]
@@ -209,10 +210,10 @@ def _term_value(view: "Evaluator", term: "Term", template: bool) -> np.ndarray:
     (choosers,) of a named alternative."""
     shape = (view.n, view.J) if template else (view.n,)
     with np.errstate(all="ignore"):
-        value = np.broadcast_to(np.asarray(view._eval(term.expr.tree, template), dtype=float), shape)
+        value = np.broadcast_to(np.asarray(view.eval(term.expr.tree, template), dtype=float), shape)
         if term.coef is None:
             return value
-        beta = view._coef(term.coef)
+        beta = view.coef(term.coef)
         return value * (beta[:, None] if template else beta)
 
 
@@ -286,7 +287,7 @@ def diagnose_blank(bound: "Evaluator", blank: np.ndarray, infinite: np.ndarray) 
         part = blank[lo : lo + block]
         if part.any():
             hi = lo + len(part)
-            view = bound._rows(lo, hi)
+            view = bound.take(slice(lo, hi))
             parts.append(_blank_terms(view, part, bound.ids[lo:hi], bool(spec.alternatives_from), unit, bad))
     table = pl.concat(parts) if parts else pl.DataFrame(schema=_BLANK_SCHEMA)
     return error(spec.name, unit, bound.ids[blank.any(axis=1)], table)
@@ -306,7 +307,7 @@ def _blank_terms(
         for term in alt.terms:
             if not todo.any():
                 break
-            beta_bad = None if term.coef is None else np.isnan(view._coef(term.coef))
+            beta_bad = None if term.coef is None else np.isnan(view.coef(term.coef))
             hit = bad(_term_value(view, term, template)) & cells
             hit = (hit.any(axis=1) if template else hit) & todo
             if not hit.any():
@@ -314,7 +315,7 @@ def _blank_terms(
             flags: list[tuple[str, np.ndarray]] = []
             for ref in sorted(term.expr.refs, key=str):
                 try:
-                    column = np.asarray(view._resolve(ref, template))
+                    column = np.asarray(view.resolve(ref, template))
                 except Exception:  # noqa: BLE001 - a reference that cannot be read again is left out of the reasons
                     continue
                 column = np.broadcast_to(column, shape)
@@ -375,6 +376,8 @@ def _values_read(view: "Evaluator", node: ast.AST) -> set[tuple[str, str]]:
 def blank_refs(view: "Evaluator") -> set["Ref"]:
     """The columns the spec's availability: needs that have a missing value, for these choosers or in the table of
     zones or alternatives. (Not skims, whose matrices are not searched, nor logsums, which stop a run themselves.)"""
+    if not BLANK_STOPS:
+        return set()
     spec, ctx, out = view.spec, view.ctx, set()
     rules = [a.available for a in spec.alternatives if a.available is not None]
     read = {found for rule in rules for found in _values_read(view, rule.tree)}
@@ -385,7 +388,7 @@ def blank_refs(view: "Evaluator") -> set["Ref"]:
             table = spec.alternatives_from if ref.ns == "alt" else ctx.zones
             blank = table is not None and _has_blank(ctx.table(table)[ref.name])
         elif ref.ns in ctx.relations:
-            blank = bool(_blank(np.asarray(view._resolve(ref, False))).any())
+            blank = bool(_blank(np.asarray(view.resolve(ref, False))).any())
         else:
             continue
         if blank:
@@ -403,13 +406,13 @@ def _undecided(view: "Evaluator", node: ast.AST, template: bool, refs: set["Ref"
         return _undecided(view, n, template, refs)
 
     def true(n: ast.AST) -> np.ndarray:
-        return np.asarray(view._eval(n, template), dtype=bool)
+        return np.asarray(view.eval(n, template), dtype=bool)
 
     if isinstance(node, ast.Attribute):
         ref = next(
             (r for r in refs if isinstance(node.value, ast.Name) and (r.ns, r.name) == (node.value.id, node.attr)), None
         )
-        return np.zeros((), dtype=bool) if ref is None else _blank(np.asarray(view._resolve(ref, template)))
+        return np.zeros((), dtype=bool) if ref is None else _blank(np.asarray(view.resolve(ref, template)))
     if isinstance(node, ast.BoolOp):
         stop = isinstance(node.op, ast.Or)  # the value that decides the whole: true for or, false for and
         blank, decided = np.zeros((), dtype=bool), np.zeros((), dtype=bool)
@@ -446,7 +449,7 @@ def blank_availability(bound: "Evaluator", refs: set["Ref"] | None = None) -> Bl
     found: list[tuple[int, str, str, str]] = []
     block = max(1, DIAGNOSE_CELLS // max(bound.J, 1))
     for lo in range(0, bound.n, block):
-        view = bound._rows(lo, min(lo + block, bound.n))
+        view = bound.take(slice(lo, lo + block))
         shape = (view.n, view.J) if template else (view.n,)
         todo = np.ones(view.n, dtype=bool)
         for alt in spec.alternatives:
@@ -462,7 +465,7 @@ def blank_availability(bound: "Evaluator", refs: set["Ref"] | None = None) -> Bl
                     continue
                 gone = {
                     str(ref) if ref.ns != "chooser" else f"{unit}.{ref.name}": np.broadcast_to(
-                        _blank(np.asarray(view._resolve(ref, template))), shape
+                        _blank(np.asarray(view.resolve(ref, template))), shape
                     )
                     & hit
                     for ref in sorted(refs, key=str)

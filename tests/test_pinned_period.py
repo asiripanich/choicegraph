@@ -23,9 +23,9 @@ from test_utility_plan import COEFS, OD, _engine_uncomputed, _model, ctx  # noqa
 
 @pytest.fixture(autouse=True)
 def nan_is_compared(monkeypatch):
-    from choicegraph import engine as _engine
+    from choicegraph import no_alternative
 
-    monkeypatch.setattr(_engine, "BLANK_STOPS", False)
+    monkeypatch.setattr(no_alternative, "BLANK_STOPS", False)
 
 
 def _at(ctx, name, period, orig, dest):

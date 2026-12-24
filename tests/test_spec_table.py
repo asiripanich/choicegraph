@@ -13,7 +13,7 @@ from choicegraph import SpecError
 from choicegraph.engine import compile_model, load_coefficients
 from choicegraph.spec import parse_spec
 from choicegraph.cli import main as cli
-from choicegraph.engine import BoundModel
+from choicegraph.evaluator import Evaluator
 from choicegraph.spec_tree import Ref
 from toy_data import build_context
 
@@ -45,7 +45,7 @@ CSV = coefs(
 
 
 def _value(bound, text):
-    return bound._resolve(Ref(*text.split(".")), False)
+    return bound.resolve(Ref(*text.split(".")), False)
 
 
 def test_a_column_per_alternative_and_one_value_for_all(ctx):
@@ -94,14 +94,14 @@ def test_explain_shows_each_term_at_its_alternative(ctx):
 
 def test_a_term_that_is_the_same_everywhere_is_worked_out_once(ctx, monkeypatch):
     seen = []
-    real = BoundModel._eval_node
+    real = Evaluator._eval_node
 
     def spy(self, node, template):
         if ast.unparse(node) == "(hh.cars + 1) * 2":
             seen.append(node)
         return real(self, node, template)
 
-    monkeypatch.setattr(BoundModel, "_eval_node", spy)
+    monkeypatch.setattr(Evaluator, "_eval_node", spy)
     compile_model(spec(TERMS), CSV).bind(ctx)
     assert len(seen) == 1  # not once per alternative
 

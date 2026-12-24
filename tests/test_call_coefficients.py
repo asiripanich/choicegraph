@@ -6,7 +6,8 @@ import pytest
 import choicegraph
 from citydata import CITY, copy_city
 from choicegraph import coef_edit
-from choicegraph.engine import BoundModel, compile_model, load_coefficients
+from choicegraph.engine import compile_model, load_coefficients
+from choicegraph.evaluator import Evaluator
 from choicegraph.errors import SpecError
 from choicegraph.spec_files import load_spec
 
@@ -53,9 +54,9 @@ def test_a_change_works_the_data_again_only_for_terms_that_read_the_changed_valu
     m = stopped(project(tmp_path))
     m.probabilities()
     seen = []
-    real = BoundModel._eval
+    real = Evaluator.eval
     monkeypatch.setattr(
-        BoundModel, "_eval", lambda self, node, template: (seen.append(id(node)), real(self, node, template))[1]
+        Evaluator, "eval", lambda self, node, template: (seen.append(id(node)), real(self, node, template))[1]
     )
 
     def terms_worked(changes):

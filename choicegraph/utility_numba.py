@@ -241,7 +241,7 @@ def sample(first, last, rows, R, A, alt_pos, ends, group, B, S, TB, tcode, mstar
 # what follows the loop over the zones of one chooser: the engine's logsumexp, probabilities and
 # running shares, then each of the chooser's like choosers draws from them (rng.sample_rows). Shadow
 # prices are added first, as BoundModel.utilities adds them. A Poisson sample (`keys` is given) takes
-# each zone on a draw of its own, as BoundModel._poisson_sample does: `took` counts the zones, also
+# each zone on a draw of its own, as NumPy does (zonesample): `took` counts the zones, also
 # those there was no room for
 _SAMPLE_TAIL = """navail[i] = -1 if not top < np.inf else (n_ok if top > -np.inf else 0)
 if prices.shape[0] > 0:

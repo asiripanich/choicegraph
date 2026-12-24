@@ -23,6 +23,8 @@ from choicegraph.spec_files import load_spec
 from choicegraph.errors import DataError
 from choicegraph.data import DataContext, Skims  # noqa: E402
 from choicegraph.engine import BoundModel  # noqa: E402
+from choicegraph.evaluator import Evaluator  # noqa: E402
+from choicegraph.zonesample import Drawn  # noqa: E402
 from choicegraph.expressions import OPERATIONS  # noqa: E402
 from choicegraph.kernel_plan import Leg, NotPlanned, TextValue  # noqa: E402
 from choicegraph.utility_plan import (  # noqa: E402
@@ -39,9 +41,9 @@ from toy_data import build_context  # noqa: E402
 @pytest.fixture(autouse=True)
 def nan_is_compared(monkeypatch):
     """These tests compare engines on blank (NaN) values too, so one must not stop the bind."""
-    from choicegraph import engine as _engine
+    from choicegraph import no_alternative
 
-    monkeypatch.setattr(_engine, "BLANK_STOPS", False)
+    monkeypatch.setattr(no_alternative, "BLANK_STOPS", False)
 
 
 OD = {
@@ -168,11 +170,12 @@ def evaluate(plan: UtilityPlan, data, coefs, n: int, columns: int):
 def _engine(model, ctx, rows=None, drawn=None):
     """The model's own three arrays, on all rows of its table or on the rows `drawn` holds."""
     tours = ctx.table("tours")
-    bound = BoundModel(model, ctx, tours if rows is None else tours[rows], build=False)
-    if drawn is not None:
-        bound._hold_drawn(drawn)
-    bound._compute_utilities()
-    return bound
+    return BoundModel(model, ctx, tours if rows is None else tours[rows], sample=held(drawn))
+
+
+def held(drawn):
+    """A sample of the rows `drawn` that corrects no utility: each drawn once, with probability 1."""
+    return None if drawn is None else Drawn(drawn, np.ones(drawn.shape, np.int64), np.ones(drawn.shape))
 
 
 def _same_as_engine(model, ctx, drawn=None):
@@ -326,7 +329,7 @@ def test_a_string_in_a_comparison_with_a_mixed_value_is_a_given():
 
 
 def _engine_uncomputed(model, ctx):
-    return BoundModel(model, ctx, ctx.table("tours"), build=False)
+    return Evaluator(model, ctx, ctx.table("tours"))
 
 
 # ---------------------------------------------------------------- the arrays, against the engine
@@ -443,7 +446,7 @@ def test_a_combination_of_the_data_the_coefficients_are_indexed_by_is_worked_out
     plan = plan_utilities(spec)
 
     def asked(model, rows):
-        return utility_coefficients(plan, model, BoundModel(model, ctx, tours[rows], build=False))
+        return utility_coefficients(plan, model, Evaluator(model, ctx, tours[rows]))
 
     whole = asked(compile_model(spec, coefficients), np.arange(tours.height))
     model = compile_model(spec, coefficients)
@@ -452,7 +455,7 @@ def test_a_combination_of_the_data_the_coefficients_are_indexed_by_is_worked_out
     assert len(model._coef_rows[(tuple(plan.coefs), plan.index_refs, None)]) == len(purposes)
     for chunk, rows in ((first, np.arange(half)), (second, np.arange(half, tours.height))):  # as the one bind gave
         assert np.array_equal(chunk.coefs[chunk.group], whole.coefs[whole.group][rows])
-    monkeypatch.setattr(BoundModel, "_coef", lambda *a: pytest.fail("a kept row was worked out again"))
+    monkeypatch.setattr(Evaluator, "coef", lambda *a: pytest.fail("a kept row was worked out again"))
     again = asked(model, np.arange(half, tours.height))
     assert np.array_equal(again.coefs[again.group], second.coefs[second.group])
 
@@ -467,12 +470,12 @@ def test_a_via_end_with_no_zone_is_minus_one_and_a_missing_zone_elsewhere_is_an_
     assert (data.ends[:, 1] >= 0).all()
     bad = ctx.table("tours").with_columns(home_zone=pl.lit(9999))
     with pytest.raises(DataError, match="not in skim zone system"):  # od.dist may not lack a zone, as in the engine
-        utility_data(plan, BoundModel(model, ctx.with_table("tours", bad, "tour_id"), bad, build=False))
+        utility_data(plan, Evaluator(model, ctx.with_table("tours", bad, "tour_id"), bad))
 
 
 def test_no_choosers_no_parts(ctx):
     model = _model(["p.b * dest.jobs", "p.c * od.dist"])
-    bound = BoundModel(model, ctx, ctx.table("tours")[:0], build=False)
+    bound = Evaluator(model, ctx, ctx.table("tours")[:0])
     data = utility_data(plan_utilities(model.spec), bound)
     assert data.parts == [] and data.row_values.shape[0] == 0 and data.alt_values.shape == (8, 1)
 

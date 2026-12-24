@@ -13,7 +13,7 @@ Settled: `Kind`, `never`, `ExtensionStep`, `StepContext`, `ChoiceResult`, `SpecE
 - Run a step: `StepContext`, `OdMatrices` (what `step.matrices` gives), `ChoiceResult`, `METHOD`, `combine`,
   `extension_model`, `Layout` (the run folder).
 - Draw: `RandomStreams`, `StepStream`, `alt_keys`, `pick`, `pick_counts`, `pick_with_errors`.
-- Compute utilities in a way of its own: `compile_model`, `CompiledModel`, `BoundModel`, `DataContext`, `check_bind`,
+- Compute utilities in a way of its own: `compile_model`, `CompiledModel`, `Evaluator`, `DataContext`, `check_bind`,
   `as_coef_table`, `logsumexp`, `softmax`, `apply_numpy`, `row_chunks`, `WORKING_COPIES`, `KEY_ROWS`, `SAMPLE_KEY`, `widen`.
 - Read a spec format of its own (`SPEC_TYPES`): `ExtensionModel`, `ChoiceModel`, `load_spec`, `named_file` (a file the spec
   names, from the package's folders), `read_spec_yaml` (a model's file without the step's settings), `read_yaml`, and the schema pieces `obj`, `described`, `STR`, `INT`, `BOOL`.
@@ -37,7 +37,6 @@ from .errors import DataError, SpecError
 from .data import DataContext, positions
 from .engine import (
     SAMPLE_KEY,
-    BoundModel,
     CompiledModel,
     as_coef_table,
     check_bind,
@@ -45,6 +44,7 @@ from .engine import (
     logsumexp,
     softmax,
 )
+from .evaluator import Evaluator
 from .expressions import apply_numpy
 from .narrow import widen
 from .rng import RandomStreams, StepStream, alt_keys, pick, pick_counts, pick_with_errors
@@ -61,12 +61,12 @@ __all__ = [
     "SAMPLE_KEY",
     "STR",
     "WORKING_COPIES",
-    "BoundModel",
     "ChoiceModel",
     "ChoiceResult",
     "CompiledModel",
     "DataContext",
     "DataError",
+    "Evaluator",
     "ExtensionModel",
     "ExtensionStep",
     "Kind",

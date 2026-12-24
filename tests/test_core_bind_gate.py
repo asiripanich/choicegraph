@@ -27,16 +27,19 @@ ALLOWED = {
     ("activitysim/joint.py", "BoundJoint.__init__"): "member and option models, inside the joint model's bind",
     ("activitysim/joint.py", "BoundJoint._overflow_bound"): "overflow members, inside the joint model's bind",
     ("activitysim/od.py", "_choose"): "each chunk of tours from row_chunks",
-    ("activitysim/location.py", "_logsum_at"): "build=False, its sub-model bound per chunk from row_chunks",
+    (
+        "activitysim/location.py",
+        "_logsum_at",
+    ): "no utilities of its own, its sub-model computed per chunk from row_chunks",
     (
         "activitysim/location.py",
         "_ShadowPricing.__init__",
-    ): "build=False: shadow segments and targets, no utilities, per chunk from row_chunks",
+    ): "shadow segments and targets, no utilities, per chunk from row_chunks",
 }
 
 
 def _binds(path: Path) -> list[tuple[str, int]]:
-    """The functions of a module that call .bind( or build BoundModel/BoundJoint, with the line."""
+    """The functions of a module that call .bind( or build an Evaluator, a BoundModel or a BoundJoint, with the line."""
     found, stack = [], []
 
     class Visit(ast.NodeVisitor):
@@ -51,7 +54,7 @@ def _binds(path: Path) -> list[tuple[str, int]]:
         def visit_Call(self, node):
             f = node.func
             name = f.attr if isinstance(f, ast.Attribute) else f.id if isinstance(f, ast.Name) else None
-            if name in ("bind", "BoundModel", "BoundJoint"):
+            if name in ("bind", "Evaluator", "BoundModel", "BoundJoint"):
                 found.append((".".join(stack), node.lineno))
             self.generic_visit(node)
 

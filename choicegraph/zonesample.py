@@ -1,7 +1,18 @@
-"""Draw a sample of small zones without computing utilities for each of them for each chooser.
+"""Draw the alternatives that a model with sample: chooses among, by the probabilities of its sample model.
 
-When every term of the sample model reads either skims between large zones or columns of
-the destination, and never both, the utility of small zone j in large zone T is
+`draw` is the one way in. It hides how the sample comes about without holding the utilities of every zone for
+every chooser at once, in whichever of three ways the model and its data allow:
+
+- by large zones, with two zone levels (below);
+- in a compiled kernel that works out the utilities of every zone and draws from them in the same pass
+  (utility_numba.sample_kernel);
+- in NumPy, a block of choosers at a time.
+
+The last two compute the sample model once for each group of choosers who get the same utilities from it. The draws
+are keyed by chooser, so a chooser has the same sample in any chunk of choosers.
+
+By large zones: when every term of the sample model reads either skims between large
+zones or columns of the destination, and never both, the utility of small zone j in large zone T is
 
     A(chooser, T) + B(group, j)
 
@@ -16,21 +27,48 @@ zone (docs/two-zone.md).
 
 from __future__ import annotations
 
+import contextlib
+import warnings
+from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 import numpy as np
 
-from .rng import tally
-from .spec import ChoiceModel
-from .spec_tree import SKIM_NS, Expr, Ref
+from . import no_alternative
+from .errors import DataError
+from .evaluator import Evaluator
+from .kernel_report import computed
+from .no_alternative import BlankUtilities, NoAlternative, blank_availability
+from .rng import PARALLEL_PICK_MIN, StepStream, alt_keys, sample_rows, tally
+from .shadow import ShadowPrices
+from .spec import SAMPLE_METHODS, ChoiceModel
+from .spec_tree import ALT, SKIM_NS, Expr, Ref
 from .twozone import TwoZoneSkims
 
 if TYPE_CHECKING:
-    from .engine import BoundModel, CompiledModel
+    from .engine import CompiledModel
 
-BLOCK_MB = 64  # working memory of one block of choosers
+BLOCK_MB = 64  # working memory of one block of choosers who draw by large zones
+SAMPLE_BLOCK_MB = 128  # the same when NumPy computes the utilities of every zone; also what a run keeps of them
+SAMPLE_FUSED_ROWS = 1 << 15  # groups of like choosers the sample kernel draws for at a time: its memory is theirs
 _PLACE = ("dest", "alt")  # columns of a small zone
+# the sample model's rows kept from one chunk of choosers to the next (keeping_sample_rows)
+_SAMPLE_ROWS: ContextVar[dict | None] = ContextVar("sample_rows", default=None)
+
+
+@contextlib.contextmanager
+def keeping_sample_rows():
+    """Inside, a model run in chunks keeps the rows its sample model worked out: the
+    probabilities of every zone for one group of like choosers (the same home zone and
+    segment, say). A later chunk with choosers of that group draws from the row kept, so
+    the sample model computes utilities for a group once in the run, not once in each chunk. Only for one
+    model on one set of data and shadow prices; it keeps up to SAMPLE_BLOCK_MB."""
+    token = _SAMPLE_ROWS.set({})
+    try:
+        yield
+    finally:
+        _SAMPLE_ROWS.reset(token)
 
 
 @dataclass
@@ -42,16 +80,6 @@ class Split:
     small: list[tuple[str | None, Expr]]
     large_available: Expr | None
     small_available: Expr | None
-
-
-@dataclass
-class Drawn:
-    """Each chooser's draws, in the order of the alternatives table: a zone drawn several
-    times holds one column with its count, and the spare columns have count 0."""
-
-    at: np.ndarray  # (choosers, size) rows of the alternatives table
-    counts: np.ndarray
-    prob: np.ndarray  # the zone's probability in the sample model
 
 
 def split(spec: ChoiceModel, skims: TwoZoneSkims) -> Split | str:
@@ -86,85 +114,353 @@ def split(spec: ChoiceModel, skims: TwoZoneSkims) -> Split | str:
     return "it reads a logsum" if other else out
 
 
-def draw(parts: Split, sampler: CompiledModel, main: BoundModel, uniform, shadow=None) -> Drawn:
-    """Draws for the choosers of `main`, the model the sample is for. uniform(ids, k):
-    the stream's draws. shadow: the model's shadow prices, which the sample draws with."""
-    skims = main.ctx.skims
-    assert isinstance(skims, TwoZoneSkims) and main.spec.sample is not None
-    size = min(main.J, main.spec.sample.size)
-    at_large = skims.large_at[skims.positions(main.alt_ids)]
-    _, first, inverse = np.unique(at_large, return_index=True, return_inverse=True)
-    rank = np.argsort(np.argsort(first))[inverse.ravel()]  # large zones in the order the table meets them
-    order = np.argsort(rank, kind="stable")
-    first = np.sort(first)  # a small zone of each large one: all read the same large-zone skims
-    starts = np.searchsorted(rank[order], np.arange(len(first) + 1))
-    prices = None if shadow is None else shadow.aligned(main.alt_ids)[:, order]
-    segment = None if shadow is None else main._price_rows(shadow)
-    step = max(int(BLOCK_MB * 2**20 // (8 * 6 * len(first))), 1)
-    out = [np.empty((main.n, size), t) for t in (np.int64, np.int64, np.float64)]
-    for lo in range(0, main.n, step):
-        rows = slice(lo, min(lo + step, main.n))
-        A, B, group, open_large, seats, top = _utilities(
-            parts, sampler, main, rows, first, order, starts, prices, segment
+@dataclass
+class Drawn:
+    """The alternatives each chooser holds: one drawn several times has one column with its count, and a spare
+    column has count 0."""
+
+    at: np.ndarray | None  # (choosers, size) rows of the alternatives table, in its order; None: column j is row j
+    counts: np.ndarray  # how many times each was drawn
+    prob: np.ndarray  # its probability in the sample model
+
+    def take(self, rows: np.ndarray) -> Drawn:
+        """The draws of these choosers (their positions)."""
+        return Drawn(None if self.at is None else self.at[rows], self.counts[rows], self.prob[rows])
+
+
+def draw(
+    main: Evaluator,
+    sampler: CompiledModel,
+    draws: StepStream,
+    method: str | None = None,
+    shadow: ShadowPrices | None = None,
+    skip_stranded: bool = False,
+) -> Drawn:
+    """Each chooser of `main`, the model the sample is for, draws sample.size alternatives, with
+    replacement, from the probabilities of `sampler`, its sample model, never more than there are alternatives.
+    With sample.cap_at_available, never more than the alternatives the sample model
+    makes available to them (ActivitySim drops zones with no size before it sets
+    the sample size).
+
+    With the poisson method each alternative is in the sample on its own draw, keyed
+    by the chooser and the alternative, with the probability it had of being drawn at
+    least once: q = 1 - (1 - prob) ** draws. Its count is then 1 and its probability q, so
+    the correction is -log(q). A chooser left with an empty sample takes the
+    alternatives the sample model likes best, as many as they would have drawn.
+
+    method: how a spec whose sample: names none draws. shadow: prices the sample model draws with too, as in
+    ActivitySim, whose sample spec carries the same shadow price terms.
+    skip_stranded: choosers with nothing to draw from get an empty sample instead of stopping the draw."""
+    drawn = _Sampling(main, sampler, draws, method, shadow, skip_stranded).sample()
+    # a chooser with nothing to draw from draws the first column, with probability 0: that is no draw
+    drawn.counts = np.where(drawn.prob > 0, drawn.counts, 0)
+    return drawn
+
+
+@dataclass
+class _Groups:
+    """The choosers who get the same utilities from the sample model."""
+
+    first: np.ndarray  # one chooser of each group
+    order: np.ndarray  # the choosers, group by group
+    ends: np.ndarray  # where each group starts in `order`, and the end of the last
+    names: list[tuple] | None  # the values that name each group in any chunk of choosers; None when nothing does
+
+    def members(self, lo: int, hi: int) -> tuple[np.ndarray, np.ndarray]:
+        """The choosers of groups lo to hi, group by group, and where each group starts among them."""
+        ends = self.ends[lo : hi + 1]
+        return self.order[ends[0] : ends[-1]], ends - ends[0]
+
+
+class _Sampling:
+    """One call of `draw`: what its three ways share."""
+
+    def __init__(
+        self,
+        main: Evaluator,
+        sampler: CompiledModel,
+        draws: StepStream,
+        method: str | None,
+        shadow: ShadowPrices | None,
+        skip_stranded: bool,
+    ):
+        spec = main.spec.sample
+        assert spec is not None
+        self.main, self.sampler, self.draws, self.skip_stranded = main, sampler, draws, skip_stranded
+        self.poisson = (spec.method or method or SAMPLE_METHODS[0]) == "poisson"
+        self.most, self.cap = spec.size, spec.cap_at_available
+        self.size = min(main.J, spec.size)
+        # the prices, (segments, zones), and each chooser's row of them: no row of prices per chooser is held
+        self.prices = None if shadow is None else (shadow.aligned(main.alt_ids), main.price_rows(shadow))
+
+    def sample(self) -> Drawn:
+        main, spec = self.main, self.sampler.spec
+        if isinstance(main.ctx.skims, TwoZoneSkims) and main.spec.alternatives_from == main.ctx.zones:
+            # a Poisson sample draws every zone on its own, so it computes utilities for every small zone
+            parts = "a Poisson sample draws each zone on its own" if self.poisson else split(spec, main.ctx.skims)
+            if isinstance(parts, Split):
+                return self.by_large_zones(parts, main.ctx.skims)
+            warnings.warn(
+                f"{main.spec.name}: its sample model {spec.name} computes utilities for all {main.J} zones for every "
+                f"chooser, not the large zones: {parts}",
+                stacklevel=2,
+            )
+        groups = self.like_choosers()
+        blocks = self.compiled(groups)
+        if blocks is None:
+            blocks = self.in_blocks(groups)
+        width = max((part[1].shape[1] for part in blocks), default=self.size)
+        shape = main.n, width
+        out = np.zeros(shape, np.int64), np.zeros(shape, np.int64), np.zeros(shape)
+        for rows, *block in blocks:
+            for whole, part in zip(out, block, strict=True):
+                whole[rows, : part.shape[1]] = part
+        return Drawn(*out)
+
+    def stop(self, rows: np.ndarray, blank: np.ndarray, closed: np.ndarray) -> None:
+        """Stop for the choosers at `rows` (`blank` and `closed` are masks over them) whose utilities in the sample
+        model are blank, or who have nothing to draw, unless those are skipped."""
+        kind: type[NoAlternative]
+        if no_alternative.BLANK_STOPS and blank.any():
+            at, kind = rows[blank], BlankUtilities
+        elif closed.any() and not (self.skip_stranded or self.sampler.allow_stranded):
+            at, kind = rows[closed], NoAlternative
+        else:
+            return
+        main = self.main
+        raise self.sampler.stop_for(
+            main.ctx, main.unit, main.ids[at], main.choosers[at[: no_alternative.STOP_ROWS]], kind
         )
-        main._stop_drawing(sampler, np.arange(main.n)[rows], ~(top < np.inf), np.isneginf(top))
-        count = np.einsum("nt,nt->n", open_large, np.add.reduceat(seats, starts[:-1], axis=1)[group], dtype=np.int64)
-        drawn = np.where(count > 0, count if main.spec.sample.cap_at_available else main.J, 1).clip(max=size)
-        found = _pick(A, B, group, starts, uniform(main.ids[rows], size))
-        for a, b in zip(out, tally(order[found[0]], found[1], drawn, main.J), strict=True):
-            a[rows] = b
-    return Drawn(*out)
 
+    # ---- every zone, once for a group of like choosers ---------------------
+    def like_choosers(self) -> _Groups:
+        """The choosers with the same value of every chooser column the sample model reads (and the same shadow price
+        segment). A sample model that reads a logsum or a timetable computes utilities for each chooser on their
+        own, and its groups have no names."""
+        main = self.main
+        values = Evaluator(self.sampler, main.ctx, main.choosers, main.unit)
+        if not np.array_equal(values.every_alt_id, main.alt_ids):
+            raise DataError(f"{main.spec.name}: the sample model's alternatives differ from the model's")
+        columns = [] if self.prices is None else [self.prices[1]]
+        for ref in sorted(self.sampler.spec.requires(), key=str):
+            if ref.ns in ("dest", "orig", ALT, *SKIM_NS):  # by zone, or by the origin and period od: names
+                continue
+            if ref.ns != "chooser" and ref.ns not in main.ctx.relations:
+                every = np.arange(main.n)
+                return _Groups(every, every, np.arange(main.n + 1), None)
+            columns.append(np.asarray(values.resolve(ref, template=False)))
+        code = np.zeros(main.n, dtype=np.int64)
+        for column in columns:
+            inv = np.unique(column if column.dtype.kind in "iubf" else column.astype(str), return_inverse=True)[1]
+            code = np.unique(code * (int(np.max(inv, initial=0)) + 1) + inv.ravel(), return_inverse=True)[1].ravel()
+        _, first, group = np.unique(code, return_index=True, return_inverse=True)
+        names = list(zip(*[c[first].tolist() for c in columns], strict=True)) if columns else [()] * len(first)
+        order = np.argsort(group.ravel(), kind="stable")
+        return _Groups(first, order, np.searchsorted(group.ravel()[order], np.arange(len(first) + 1)), names)
 
-def _utilities(parts: Split, sampler, main, rows, first, order, starts, prices, segment):
-    """(A by chooser and large zone, B by group and small zone in `order`, each chooser's
-    group, the large zones available to each chooser, the small ones to each group, each chooser's largest
-    utility before the prices); -inf where unavailable."""
-    from .engine import BoundModel
+    def compiled(self, groups: _Groups) -> list[tuple[np.ndarray, ...]] | None:
+        """The sample, from the compiled kernel that computes the sample model over every zone and
+        draws in the same pass (utility_numba.sample_kernel): for each block of groups of like
+        choosers, (their rows, the zones drawn, how many times each and its probability). Nothing of size
+        (choosers, zones) is held. None when the sample model has no such kernel, there are too few cells
+        to pay, or the data has none (`in_blocks` then computes it, which tells the run why)."""
+        main, sampler, cells = self.main, self.sampler, len(groups.first) * self.main.J
+        if not sampler.worth_a_kernel(cells):
+            return None
+        sampler.check_data(main.ctx, main.choosers)
+        keys = alt_keys(main.alt_ids)
+        blocks: list[tuple[np.ndarray, ...]] = []
+        for lo in range(0, len(groups.first), SAMPLE_FUSED_ROWS):
+            one = groups.first[lo : lo + SAMPLE_FUSED_ROWS]
+            values = Evaluator(sampler, main.ctx, main.choosers[one], main.unit)
+            values.warm_skims()
+            if (error := blank_availability(values.take(slice(None)))) is not None:  # its columns are not kept
+                raise error
+            found = sampler.kernel_inputs("sample", values, report=False)
+            if found is None:
+                return None
+            from .utility_numba import PoissonDraws  # only now: Numba is loaded for a kernel alone
 
-    def total(bound, terms, available, J):
-        U = np.zeros((bound.n, J))
-        for coef, expr in terms:
-            x = np.asarray(bound._eval(expr.tree, True), dtype=float)
-            if coef is not None:
-                b = np.asarray(bound._eval(sampler.spec.effective[coef].tree, False), dtype=float)
-                x = x * np.broadcast_to(b, (bound.n,))[:, None]
-            U += x
-        ok = np.ones(U.shape, dtype=bool)
-        if available is not None:
-            bound._check_availability()
-            ok &= np.asarray(bound._eval(available.tree, True), dtype=bool)
-        return np.where(ok, U, -np.inf), ok
+            _, run, inputs = found
+            rows, starts = groups.members(lo, lo + len(one))
+            ids = main.ids[rows]
+            navail, at, counts, prob = run(
+                inputs,
+                starts,
+                PoissonDraws(ids, keys, self.draws.key) if self.poisson else self.draws.uniform(ids, self.size),
+                self.cap,
+                self.most,
+                None if self.prices is None else (self.prices[0], self.prices[1][one]),
+            )
+            # the kernel counts -1 for a chooser with a blank or infinite utility, and 0 for one with nothing
+            # available, or nothing with a utility above -inf
+            self.stop(one, navail < 0, navail == 0)
+            blocks.append((rows, at, counts, prob))
+        computed(sampler.spec.name, cells, kernel=True)
+        return blocks
 
-    choosers = main.choosers[rows]
-    by_large = BoundModel(sampler, main.ctx, choosers, build=False, unit=main.unit)
-    by_large.alt_ids, by_large.J = main.alt_ids[first], len(first)
-    with np.errstate(invalid="ignore", divide="ignore"):
-        A, open_large = total(by_large, parts.large, parts.large_available, len(first))
-    # the choosers who share every value the small-zone terms read get the same utilities for every zone
-    refs: set[Ref] = set()
-    for coef, expr in parts.small:
-        refs |= expr.refs | (sampler.spec.effective[coef].refs if coef is not None else frozenset())
-    refs |= parts.small_available.refs if parts.small_available is not None else frozenset()
-    codes = [by_large._factor(r)[1] for r in sorted(refs, key=str) if r.ns not in _PLACE]
-    if segment is not None:
-        codes.append(segment[rows])
-    codes.append(np.zeros(choosers.height, np.int64))
-    _, one, group = np.unique(np.stack(codes, axis=1), axis=0, return_index=True, return_inverse=True)
-    by_small = BoundModel(sampler, main.ctx, choosers[one], build=False, unit=main.unit)
-    with np.errstate(invalid="ignore", divide="ignore"):
-        B, seats = (a[:, order] for a in total(by_small, parts.small, parts.small_available, main.J))
-    group = group.ravel()
-    with np.errstate(invalid="ignore"):
-        U = A + np.maximum.reduceat(B, starts[:-1], axis=1)[group]  # of the best small zone in each large one
-    top = U.max(axis=1)
-    if not (top < np.inf).all():  # a blank in one level is none where the other closes the zone
-        shut = ~(open_large & np.logical_or.reduceat(seats, starts[:-1], axis=1)[group])
-        top = np.where(shut, -np.inf, U).max(axis=1)
-        A[shut], B[~(B < np.inf)] = -np.inf, -np.inf
-    if prices is not None:
-        B = B + prices[segment[rows][one]]
-    return A, B, group, open_large, seats, top
+    def in_blocks(self, groups: _Groups) -> list[tuple[np.ndarray, ...]]:
+        """The sample as `compiled` gives it, from a bind of the sample model for a block of groups at a time."""
+        main, sampler, J = self.main, self.sampler, self.main.J
+        kept, room = _SAMPLE_ROWS.get(), int(SAMPLE_BLOCK_MB * 2**20 // (8 * J))  # rows the run may keep
+        if kept is None or groups.names is None:
+            kept, room = {}, 0
+        # named with the sample model too: a logsum model inside may draw a sample of its own
+        names = [(id(sampler), *name) for name in groups.names or [()] * len(groups.first)]
+        step = max(int(SAMPLE_BLOCK_MB * 2**20 // (8 * 10 * J)), 1)
+        blocks: list[tuple[np.ndarray, ...]] = []
+        for lo in range(0, len(groups.first), step):
+            one = groups.first[lo : lo + step]
+            Q, k = np.empty((len(one), J)), np.empty(len(one), dtype=np.int64)
+            new = []
+            for i, name in enumerate(names[lo : lo + step]):
+                if name in kept:
+                    Q[i], k[i] = kept[name]
+                else:
+                    new.append(i)
+            if new:
+                Q[new], k[new] = self.probabilities(one[new])
+                for i in new[: max(room - len(kept), 0)]:
+                    kept[names[lo + i]] = (Q[i].copy(), int(k[i]))
+            rows, starts = groups.members(lo, lo + len(one))
+            mine = np.repeat(np.arange(len(one)), np.diff(starts))
+            if not self.poisson:
+                uniform = self.draws.uniform(main.ids[rows], self.size)
+                blocks.append((rows, *sample_rows(Q, mine, uniform, k[mine])))
+                continue
+            for b in range(0, len(rows), step):  # one number per chooser and zone: a block of choosers
+                r, g = rows[b : b + step], mine[b : b + step]
+                take, q = self.poisson_draws(Q[g], k[g], main.ids[r])
+                at_row, zone = np.nonzero(take)
+                place = np.arange(len(zone)) - np.searchsorted(at_row, np.arange(len(r)))[at_row]
+                shape = len(r), int(np.max(place, initial=0)) + 1
+                za, zc, zq = np.zeros(shape, np.int64), np.zeros(shape, np.int64), np.zeros(shape)
+                za[at_row, place], zc[at_row, place], zq[at_row, place] = zone, 1, q[at_row, zone]
+                blocks.append((r, za, zc, zq))
+        return blocks
+
+    def probabilities(self, choosers: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """(the sample model's probability of every zone, how many draws) for these choosers."""
+        main = self.main
+        bound = self.sampler.bind(
+            main.ctx,
+            main.choosers[choosers],
+            apply_filter=False,
+            unit=main.unit,
+            terms=False,
+            skip_stranded=self.skip_stranded,  # they get an empty sample, and the model's own bind says so
+        )
+        if isinstance(bound.stranded_error, BlankUtilities):
+            raise bound.stranded_error
+        count = bound.avail.sum(axis=1) if self.cap else np.full(bound.n, main.J)  # none: one draw, of nothing
+        if self.prices is not None:  # the model's prices, by its own segments
+            values, segment = self.prices
+            bound = bound.priced(values[segment[choosers]])
+        return bound.probabilities(), np.clip(count, 1, self.most)
+
+    def poisson_draws(self, Q: np.ndarray, k: np.ndarray, ids: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+        """(whether each alternative is in each chooser's Poisson sample, 0 or 1; its probability of that), for the
+        probability Q of a draw and k draws."""
+        keys, draws = alt_keys(self.main.alt_ids), self.draws
+        if Q.size >= PARALLEL_PICK_MIN:  # compiled, on all cores: the same draws without (n, J) temporaries
+            from . import _eet
+
+            take, q = np.empty(Q.shape, dtype=np.int64), np.empty(Q.shape)
+            Q64 = np.ascontiguousarray(Q, dtype=np.float64)
+            flags = np.empty(len(Q), dtype=np.uint8)
+            _eet.poisson_take(
+                Q64, np.asarray(k, dtype=np.int64), np.asarray(ids).astype(np.uint64), keys, draws.key, take, q, flags
+            )
+            empty = np.flatnonzero(flags)
+        else:
+            with np.errstate(divide="ignore"):  # Q of 1: log(0), and q comes out 1
+                q = -np.expm1(k[:, None] * np.log1p(-np.minimum(Q, 1.0)))  # 1 - (1 - Q) ** k; exact for small Q
+            q = np.where(Q >= 1.0, 1.0, q)
+            take = (draws.uniform(ids, keys) < q).astype(np.int64)
+            empty = np.flatnonzero(~take.any(axis=1) & (Q > 0).any(axis=1))
+        if len(empty):  # rare: no draw passed. Take the k most likely, as if they were certain
+            order = np.argsort(-Q[empty], axis=1, kind="stable")
+            top = np.arange(Q.shape[1]) < k[empty, None]
+            top &= np.take_along_axis(Q[empty], order, axis=1) > 0
+            fallback = np.zeros(top.shape, dtype=bool)
+            np.put_along_axis(fallback, order, top, axis=1)
+            take[empty] = fallback
+            q[empty] = np.where(fallback, 1.0, q[empty])
+        return take, q
+
+    # ---- by large zones -----------------------------------------------------
+    def by_large_zones(self, parts: Split, skims: TwoZoneSkims) -> Drawn:
+        main = self.main
+        at_large = skims.large_at[skims.positions(main.alt_ids)]
+        _, first, inverse = np.unique(at_large, return_index=True, return_inverse=True)
+        rank = np.argsort(np.argsort(first))[inverse.ravel()]  # large zones in the order the table meets them
+        order = np.argsort(rank, kind="stable")
+        first = np.sort(first)  # a small zone of each large one: all read the same large-zone skims
+        starts = np.searchsorted(rank[order], np.arange(len(first) + 1))
+        step = max(int(BLOCK_MB * 2**20 // (8 * 6 * len(first))), 1)
+        out = [np.empty((main.n, self.size), t) for t in (np.int64, np.int64, np.float64)]
+        for lo in range(0, main.n, step):
+            rows = slice(lo, min(lo + step, main.n))
+            A, B, group, open_large, seats, top = self.level_utilities(parts, rows, first, order, starts)
+            self.stop(np.arange(main.n)[rows], ~(top < np.inf), np.isneginf(top))
+            count = np.einsum(
+                "nt,nt->n", open_large, np.add.reduceat(seats, starts[:-1], axis=1)[group], dtype=np.int64
+            )
+            drawn = np.where(count > 0, count if self.cap else main.J, 1).clip(max=self.size)
+            found = _pick(A, B, group, starts, self.draws.uniform(main.ids[rows], self.size))
+            for a, b in zip(out, tally(order[found[0]], found[1], drawn, main.J), strict=True):
+                a[rows] = b
+        return Drawn(*out)
+
+    def level_utilities(
+        self, parts: Split, rows: slice, first: np.ndarray, order: np.ndarray, starts: np.ndarray
+    ) -> tuple[np.ndarray, ...]:
+        """(A by chooser and large zone, B by group and small zone in `order`, each chooser's
+        group, the large zones available to each chooser, the small ones to each group, each chooser's largest
+        utility before the prices); -inf where unavailable."""
+        main, sampler = self.main, self.sampler
+
+        def total(values: Evaluator, terms: list, available: Expr | None) -> tuple[np.ndarray, np.ndarray]:
+            U = np.zeros((values.n, values.J))
+            for coef, expr in terms:
+                x = np.asarray(values.eval(expr.tree, True), dtype=float)
+                U += x if coef is None else x * values.coef(coef)[:, None]
+            ok = np.ones(U.shape, dtype=bool)
+            if available is not None:
+                if (error := blank_availability(values)) is not None:
+                    raise error
+                ok &= np.asarray(values.eval(available.tree, True), dtype=bool)
+            return np.where(ok, U, -np.inf), ok
+
+        choosers = main.choosers[rows]
+        by_large = Evaluator(sampler, main.ctx, choosers, main.unit, drawn=first)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            A, open_large = total(by_large, parts.large, parts.large_available)
+        # the choosers who share every value the small-zone terms read get the same utilities for every zone
+        refs: set[Ref] = set()
+        for coef, expr in parts.small:
+            refs |= expr.refs | (sampler.spec.effective[coef].refs if coef is not None else frozenset())
+        refs |= parts.small_available.refs if parts.small_available is not None else frozenset()
+        codes = [by_large.factor(r)[1] for r in sorted(refs, key=str) if r.ns not in _PLACE]
+        if self.prices is not None:
+            codes.append(self.prices[1][rows])
+        codes.append(np.zeros(choosers.height, np.int64))
+        _, one, group = np.unique(np.stack(codes, axis=1), axis=0, return_index=True, return_inverse=True)
+        by_small = Evaluator(sampler, main.ctx, choosers[one], main.unit)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            B, seats = (a[:, order] for a in total(by_small, parts.small, parts.small_available))
+        group = group.ravel()
+        with np.errstate(invalid="ignore"):
+            U = A + np.maximum.reduceat(B, starts[:-1], axis=1)[group]  # of the best small zone in each large one
+        top = U.max(axis=1)
+        if not (top < np.inf).all():  # a blank in one level is none where the other closes the zone
+            shut = ~(open_large & np.logical_or.reduceat(seats, starts[:-1], axis=1)[group])
+            top = np.where(shut, -np.inf, U).max(axis=1)
+            A[shut], B[~(B < np.inf)] = -np.inf, -np.inf
+        if self.prices is not None:
+            values, segment = self.prices
+            B = B + values[:, order][segment[rows][one]]
+        return A, B, group, open_large, seats, top
 
 
 def _first_above(c: np.ndarray, row: np.ndarray, lo: np.ndarray, hi: np.ndarray, x: np.ndarray) -> np.ndarray:

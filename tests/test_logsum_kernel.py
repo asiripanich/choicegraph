@@ -253,7 +253,7 @@ def test_which_logsum_inputs_take_the_zone_as_the_origin():
 
 
 def test_every_operation_reads_as_the_engine_reads_it(ctx, plain, monkeypatch):
-    monkeypatch.setattr("choicegraph.engine.BLANK_STOPS", False)  # one of them divides by zero
+    monkeypatch.setattr("choicegraph.no_alternative.BLANK_STOPS", False)  # one of them divides by zero
     m = _model(
         [
             "is_a * p.b * where(od.asym > 10 and not (do.asym < 5 or chooser.x > 1), od.dist, -do.dist)",
@@ -575,11 +575,7 @@ def _binds(model, ctx, choosers=None):
     """(the NumPy bind, the kernel's) of a model on every chooser: terms are kept, or promised never to be asked."""
     out = []
     for terms in (True, False):
-        bound = engine.BoundModel(
-            model, ctx, ctx.table("tours") if choosers is None else choosers, build=False, terms=terms
-        )
-        bound._compute_utilities()
-        out.append(bound)
+        out.append(engine.BoundModel(model, ctx, ctx.table("tours") if choosers is None else choosers, terms=terms))
     return out
 
 
@@ -612,8 +608,7 @@ def test_a_nested_mode_choice_gets_the_engines_utilities_from_the_kernel(ctx, ro
     numpy_, kernel = _binds(mode, ctx)
     assert (~numpy_.avail).any() and numpy_.avail.any()
     with kernel_report.collecting() as report:
-        fresh = engine.BoundModel(mode, ctx, ctx.table("tours"), build=False, terms=False)
-        fresh._compute_utilities()
+        engine.BoundModel(mode, ctx, ctx.table("tours"), terms=False)
     assert report.kernel == {"tour_mode": numpy_.n * numpy_.J} and not report.numpy
     _same(numpy_, kernel)
 
@@ -650,7 +645,7 @@ def test_a_plain_model_is_not_worth_a_kernel(ctx, rows, monkeypatch):
     assert not logsum_plan.worth_a_row_kernel(plan_logsums(plain_model.spec))
     assert logsum_plan.worth_a_row_kernel(plan_logsums(heavy.spec))
     with kernel_report.collecting(require=True) as report:
-        engine.BoundModel(plain_model, ctx, ctx.table("tours"), build=False, terms=False)._compute_utilities()
+        engine.BoundModel(plain_model, ctx, ctx.table("tours"), terms=False)
     # its rows count as NumPy's, which the step shows as plain `numpy`; it never had a kernel, so no refusal and no note
     assert not report.kernel and report.numpy == {"m": 240} and not report.why
     assert report.row()["engine"] == "numpy" and report.row()["kernel_note"] is None
@@ -686,12 +681,11 @@ def test_a_stranded_chooser_has_no_alternative_in_the_kernel_as_in_numpy(ctx, ro
 def test_a_model_the_plan_refuses_is_scored_in_numpy_and_says_so(ctx, rows):
     m = _model(["is_a * p.b * dp.dist", "is_z * p.b"], od={**OD, "primary": "chooser.home_zone"}, **A_Z)
     with kernel_report.collecting() as report:
-        bound = engine.BoundModel(m, ctx, ctx.table("tours"), build=False, terms=False)
-        bound._compute_utilities()
+        engine.BoundModel(m, ctx, ctx.table("tours"), terms=False)
     assert "dp.dist" in report.why["m"] and not report.kernel
     with pytest.raises(kernel_report.KernelRefused):
         with kernel_report.collecting(require=True):
-            engine.BoundModel(m, ctx, ctx.table("tours"), build=False, terms=False)._compute_utilities()
+            engine.BoundModel(m, ctx, ctx.table("tours"), terms=False)
 
 
 @pytest.mark.parametrize("method", ["monte_carlo", "eet"])
@@ -733,6 +727,6 @@ def test_compiled_utilities_match_the_engine(ctx, monkeypatch, tmp_path):
     numpy_, kernel = _binds(mode, ctx)
     assert (~kernel.avail).any()
     _same(numpy_, kernel)
-    kernel_rows = engine.BoundModel(mode, ctx, ctx.table("tours"), build=False, terms=False)
-    kernel_rows._compute_utilities()  # a second bind: the compiled kernel is found, not compiled again
+    # a second bind: the compiled kernel is found, not compiled again
+    engine.BoundModel(mode, ctx, ctx.table("tours"), terms=False)
     assert len(list((tmp_path / "kernels").glob("choicegraph_kernel_*.py"))) == 1

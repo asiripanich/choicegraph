@@ -41,8 +41,8 @@ from typing import Any
 import numpy as np
 import polars as pl
 
-from .errors import DataError
 from .data import DataContext
+from .evaluator import Evaluator
 from .kernel_plan import (
     ALT_END,
     PAIR,
@@ -195,24 +195,18 @@ def inputs(
 
     Raises NotPlanned when a value turns out to be text, or the skims are not plain
     matrices (two zone levels)."""
-    from .engine import BoundModel
-
     spec: ChoiceModel = compiled.spec
     varying = spec.od.get(plan.varies)
     if varying is None:
         raise NotPlanned("a logsum over zones needs od.dest")
     zone_ids = np.asarray(zone_ids)
     choosers = choosers.with_columns(pl.lit(zone_ids[0]).alias(varying.name))  # no row value reads it
-    problems = ctx.check(choosers, spec.requires(), set(compiled.submodels))
-    if problems:
-        raise DataError(f"{spec.name}: data does not meet the spec:\n  " + "\n  ".join(problems))
-    bound = BoundModel(compiled, ctx, choosers, build=False, unit=unit)
-    return _parts(plan, bound, row, zone_ids, zone)
+    compiled.check_data(ctx, choosers)
+    return _parts(plan, Evaluator(compiled, ctx, choosers, unit), row, zone_ids, zone)
 
 
-def own_inputs(plan: LogsumPlan, bound: Any) -> list[tuple[np.ndarray, LogsumInputs]]:
-    """The arrays for the choosers of `bound` (a bind of the plan's model, or
-    `BoundModel(..., build=False)`), each at its own od.dest, as `inputs` makes them for a
+def own_inputs(plan: LogsumPlan, bound: Evaluator) -> list[tuple[np.ndarray, LogsumInputs]]:
+    """The arrays for the choosers of `bound`, each at its own od.dest, as `inputs` makes them for a
     model that is chosen from, not computed per zone. A model with no od: has no zone: its
     plan reads no skim and no zone value. The pairs are the choosers, in order."""
     assert plan.varies == "dest"
@@ -227,29 +221,28 @@ def own_inputs(plan: LogsumPlan, bound: Any) -> list[tuple[np.ndarray, LogsumInp
 
 
 def _parts(
-    plan: LogsumPlan, bound: Any, row: np.ndarray, zone_ids: np.ndarray, zone: np.ndarray
+    plan: LogsumPlan, bound: Evaluator, row: np.ndarray, zone_ids: np.ndarray, zone: np.ndarray
 ) -> list[tuple[np.ndarray, LogsumInputs]]:
-    from .engine import BoundModel
     from .twozone import TwoZoneSkims
 
     n, skims, varying = bound.n, bound.ctx.skims, bound.spec.od.get(plan.varies)
     if isinstance(skims, TwoZoneSkims) or (plan.legs and skims is None):
         raise NotPlanned("the skims are not whole matrices")
 
-    row_values = as_columns(plan.rows, lambda tree: bound._eval(tree, False), n)
+    row_values = as_columns(plan.rows, lambda tree: bound.eval(tree, False), n)
     zone_values = np.empty((len(zone_ids), 0))
     if plan.zones:
         assert varying is not None  # a plan with zone values reads them, which the planner refuses without od.dest
         at_zones = bound.choosers[np.zeros(len(zone_ids), dtype=np.int64)].with_columns(
             pl.Series(varying.name, zone_ids)
         )
-        by_zone = BoundModel(bound.compiled, bound.ctx, at_zones, build=False, unit=bound.unit)
-        zone_values = as_columns(plan.zones, lambda tree: by_zone._eval(tree, False), len(zone_ids))
+        by_zone = Evaluator(bound.compiled, bound.ctx, at_zones, bound.unit)
+        zone_values = as_columns(plan.zones, lambda tree: by_zone.eval(tree, False), len(zone_ids))
 
     group, coefs = coefficient_rows(plan, bound.compiled, bound)
 
     if skims is not None and plan.legs:
-        fixed = bound._od("dest" if plan.varies == "orig" else "orig")  # the chooser's own end of each pair
+        fixed = bound.od("dest" if plan.varies == "orig" else "orig")  # the chooser's own end of each pair
         orig, dest_pos = skims.positions(fixed), skims.positions(zone_ids)
     else:
         orig, dest_pos = np.zeros(n, dtype=np.int64), np.zeros(len(zone_ids), dtype=np.int64)
