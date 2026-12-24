@@ -13,7 +13,7 @@ from toy_data import SPECS, build_context
 from choicegraph import DataError, SkimStore, convert_omx, export_omx, skimstore
 from choicegraph.data import DataContext, Skims
 from choicegraph.engine import compile_model
-from choicegraph.skimstore import SkimStoreWriter, make_store, omx_changed, store_digest, sync_store
+from choicegraph.skimstore import SkimStoreWriter, make_store, omx_changed, store_digest, sync_store, write_omx
 from choicegraph.spec import load_spec
 
 h5py = pytest.importorskip("h5py")
@@ -145,6 +145,29 @@ def test_export_back_to_omx_round_trips(omx, tmp_path):
         assert np.array_equal(f["lookup/zone_number"][:], zones)
         assert f["data/CAR_TIME__AM"].compression == "gzip" and f["data/CAR_TIME__AM"].chunks
         assert np.allclose(f["data/CAR_TIME__AM"][:], mats["CAR_TIME__AM"], rtol=1e-6)
+
+
+def test_write_omx_gives_back_every_cell(tmp_path):
+    """The chunks are compressed outside HDF5, so what it reads must be the matrices, bit for bit."""
+    rng = np.random.default_rng(0)
+    Z = 150  # two chunks of 64 rows and a part of one
+    trips = np.zeros((Z, Z))
+    trips[3, 5] = trips[140, 149] = 2.0  # nothing in the second chunk
+    mats = {
+        "trips": trips,
+        "odd": np.where(rng.random((Z, Z)) < 0.5, -0.0, np.nan),
+        "counts": rng.integers(-300, 300, (Z, Z)).astype(np.int16),
+        "columns": np.asfortranarray(rng.random((Z, Z), dtype=np.float32)),
+    }
+    out = write_omx(tmp_path / "trips.omx", np.arange(1, Z + 1), mats.items(), mapping="TAZ")
+    with h5py.File(out, "r") as f:
+        assert list(f["lookup/TAZ"]) == list(range(1, Z + 1)) and list(f.attrs["SHAPE"]) == [Z, Z]
+        for name, m in mats.items():
+            ds = f["data"][name]
+            assert ds[()].dtype == m.dtype and ds[()].tobytes() == m.tobytes(), name
+            assert (ds.chunks, ds.compression, ds.compression_opts, ds.shuffle) == ((64, Z), "gzip", 1, True)
+    with pytest.raises(DataError, match=r"half has shape \(75, 150\), expected \(150, 150\)"):
+        write_omx(tmp_path / "half.omx", np.arange(1, Z + 1), [("half", trips[::2])])
 
 
 def test_half_written_store_is_not_a_store(tmp_path):

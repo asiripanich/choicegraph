@@ -53,6 +53,13 @@ def available() -> int:
     return cap if cap is not None else machine()
 
 
+def threads() -> int:
+    """The threads this process may use: its share of `available()` where blocks run side by side, which each
+    block cuts Numba's threads to when it starts."""
+    numba = sys.modules.get("numba")
+    return numba.get_num_threads() if numba else available()
+
+
 def parse(value: object, where: str) -> int | None:
     """`--cores` or `cores:` as a number of cores, at least 1; None when not given."""
     if value is None:

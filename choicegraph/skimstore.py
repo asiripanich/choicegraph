@@ -40,6 +40,7 @@ any period asked for.
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import mmap
@@ -50,12 +51,14 @@ import time
 import pickle
 import subprocess
 import sys
+import zlib
 from collections.abc import Iterator, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime
 from fnmatch import fnmatch
+from itertools import repeat
 from pathlib import Path
 from typing import Any
 
@@ -1004,19 +1007,48 @@ def export_omx(store: SkimStore | str | Path, path: str | Path, *, mapping: str 
 
 def write_omx(path: str | Path, zone_ids, tables, *, mapping: str = "zone_number") -> Path:
     """Write (name, matrix) pairs, one at a time, as a standard OMX file (chunked, gzip). For matrices a
-    step has in memory (ActivitySim's trip matrices): no skim store is made on the way."""
+    step has in memory (ActivitySim's trip matrices): no skim store is made on the way.
+
+    The chunks are compressed here, on this process's threads: HDF5 would compress them one after the other,
+    which is nearly all the time a file takes."""
     import h5py
 
     zone_ids = np.asarray(zone_ids)
     Z = len(zone_ids)
-    with h5py.File(path, "w") as f:
+    rows = min(64, Z)  # of a chunk
+    with h5py.File(path, "w") as f, ThreadPoolExecutor(_capped.threads()) as pool:
         f.attrs["OMX_VERSION"] = np.bytes_("0.2")
         f.attrs["SHAPE"] = np.array([Z, Z], np.int32)
         f.create_group("lookup").create_dataset(mapping, data=zone_ids)
         g = f.create_group("data")
         for key, m in tables:
-            g.create_dataset(key, data=m, chunks=(min(64, Z), Z), compression="gzip", compression_opts=1, shuffle=True)
+            m = np.asarray(m)
+            if m.shape != (Z, Z):
+                raise DataError(f"{path}: {key} has shape {m.shape}, expected {(Z, Z)}")
+            ds = g.create_dataset(
+                key, m.shape, m.dtype, chunks=(rows, Z), compression="gzip", compression_opts=1, shuffle=True
+            )
+            firsts = range(0, Z, rows)
+            chunks = pool.map(_packed_chunk, [m[i : i + rows] for i in firsts], repeat(rows * Z * m.itemsize))
+            for first, chunk in zip(firsts, chunks):
+                ds.id.write_direct_chunk((first, 0), chunk)
     return Path(path)
+
+
+def _packed_chunk(rows: np.ndarray, size: int) -> bytes:
+    """Rows of a matrix as HDF5 stores a chunk of `size` bytes under its shuffle and gzip filters: the first byte
+    of every cell, then every second byte and so on, compressed. Rows the matrix does not fill are 0."""
+    cells = np.ascontiguousarray(rows).view(np.uint8)
+    if not cells.any():  # most chunks of a trip matrix
+        return _zero_chunk(size)
+    planes = np.zeros((rows.itemsize, size // rows.itemsize), np.uint8)
+    planes[:, : rows.size] = cells.reshape(-1, rows.itemsize).T
+    return zlib.compress(planes, 1)
+
+
+@functools.lru_cache(maxsize=1)
+def _zero_chunk(size: int) -> bytes:
+    return zlib.compress(bytes(size), 1)
 
 
 def store_digest(folder: str | Path) -> str:

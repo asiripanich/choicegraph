@@ -94,6 +94,18 @@ def test_the_blocks_share_the_cap_not_the_machine(capped, uncapped, monkeypatch)
     assert budget.cores_at_once() == 1
 
 
+def test_a_process_uses_the_threads_a_block_cut_numba_to(uncapped):
+    import numba
+
+    before = numba.get_num_threads()
+    try:
+        numba.set_num_threads(1)
+        assert _cores.threads() == 1
+    finally:
+        numba.set_num_threads(before)
+    assert _cores.threads() == before
+
+
 def test_threads_the_user_set_themselves_are_left_alone_without_a_cap(uncapped, monkeypatch):
     monkeypatch.setenv("NUMBA_NUM_THREADS", "2")
     monkeypatch.setenv("MKL_NUM_THREADS", "3")
