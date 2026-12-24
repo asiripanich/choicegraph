@@ -50,7 +50,7 @@ def parse(source: str, where: str = "") -> ast.AST:
         tree = ast.parse(text, mode="eval").body
     except SyntaxError as exc:
         raise SpecError(f"{where}: cannot parse {text!r}: {exc.msg}") from None
-    for node in ast.walk(tree):
+    for node in _walk(tree):
         if isinstance(node, ast.Call):
             if not isinstance(node.func, ast.Name) or node.func.id not in _FUNCS | AGGREGATES or node.keywords:
                 name = ast.unparse(node.func)
@@ -66,7 +66,7 @@ def parse(source: str, where: str = "") -> ast.AST:
                 if any(
                     isinstance(c, ast.Call) and isinstance(c.func, ast.Name) and c.func.id in AGGREGATES
                     for a in node.args[1:]
-                    for c in ast.walk(a)
+                    for c in _walk(a)
                 ):
                     raise SpecError(f"{where}: an aggregate cannot hold another aggregate: {text!r}")
             if node.func.id == "skim" and (
@@ -111,7 +111,7 @@ def _is_constant(node: ast.AST) -> bool:
 
 @functools.lru_cache(maxsize=None)
 def _constants_read(tree: ast.AST) -> frozenset[str]:
-    return frozenset(n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute) and _is_constant(n))
+    return frozenset(n.attr for n in _walk(tree) if isinstance(n, ast.Attribute) and _is_constant(n))
 
 
 def constants_read(tree: ast.AST) -> set[str]:
@@ -170,9 +170,7 @@ def _lookup_table(shown: str, table: dict):
 @functools.lru_cache(maxsize=None)
 def _aggregates(tree: ast.AST) -> tuple[ast.Call, ...]:
     return tuple(
-        n
-        for n in ast.walk(tree)
-        if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in AGGREGATES
+        n for n in _walk(tree) if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id in AGGREGATES
     )
 
 
@@ -184,7 +182,7 @@ def aggregates(tree: ast.AST) -> list[ast.Call]:
 @functools.lru_cache(maxsize=None)
 def _inside_aggregates(tree: ast.AST) -> frozenset[int]:
     """ids of nodes inside an aggregate's arguments (they read another table)."""
-    return frozenset(id(c) for a in _aggregates(tree) for arg in a.args for c in ast.walk(arg))
+    return frozenset(id(c) for a in _aggregates(tree) for arg in a.args for c in _walk(arg))
 
 
 class Reads(NamedTuple):
@@ -205,10 +203,10 @@ def reads(source: str, where: str = "") -> Reads:
 @functools.lru_cache(maxsize=None)
 def _names(tree: ast.AST) -> frozenset[str]:
     skip = _inside_aggregates(tree)
-    called = {id(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call)} | skip
-    inner = {id(c) for a in ast.walk(tree) if isinstance(a, ast.Attribute) for c in ast.walk(a.value)}
+    called = {id(n.func) for n in _walk(tree) if isinstance(n, ast.Call)} | skip
+    inner = {id(c) for a in _walk(tree) if isinstance(a, ast.Attribute) for c in _walk(a.value)}
     return frozenset(
-        n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and id(n) not in called and id(n) not in inner
+        n.id for n in _walk(tree) if isinstance(n, ast.Name) and id(n) not in called and id(n) not in inner
     )
 
 
@@ -221,11 +219,11 @@ def names(tree: ast.AST) -> set[str]:
 def _paths(tree: ast.AST) -> frozenset[str]:
     out = set()
     inner = set(_inside_aggregates(tree))
-    for n in ast.walk(tree):
+    for n in _walk(tree):
         if isinstance(n, ast.Attribute) and id(n) not in inner:
             if not _is_constant(n):  # c.name is a constant, not a link path
                 out.add(ast.unparse(n))
-            inner |= {id(c) for c in ast.walk(n.value)}
+            inner |= {id(c) for c in _walk(n.value)}
     return frozenset(out)
 
 
@@ -266,7 +264,7 @@ def skims_used(tree: ast.AST) -> set[tuple[str, str]]:
     """(name, period) of every skim() an expression reads."""
     return {
         (str(cast(ast.Constant, n.args[0]).value), str(cast(ast.Constant, n.args[1]).value))
-        for n in ast.walk(tree)
+        for n in _walk(tree)
         if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "skim"
     }
 

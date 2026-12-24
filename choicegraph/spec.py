@@ -347,7 +347,12 @@ class ChoiceModel:
         return {read.name for read in self.param_reads}
 
     def requires(self) -> set[Ref]:
-        """Every data reference the model needs, derived from the expressions."""
+        """Every data reference the model needs."""
+        return set(self._refs)
+
+    @functools.cached_property
+    def _refs(self) -> set[Ref]:
+        """What `requires` gives, derived from the expressions."""
         refs: set[Ref] = set()
         for a in self.alternatives:
             for t in a.terms:

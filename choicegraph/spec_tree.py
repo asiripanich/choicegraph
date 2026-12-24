@@ -164,7 +164,7 @@ class Term:
 
 
 # ---------------------------------------------------------------- from text to a tree
-_ALLOWED_NODES = (
+_ALLOWED_NODES = {
     ast.Expression,
     ast.BinOp,
     ast.UnaryOp,
@@ -198,7 +198,7 @@ _ALLOWED_NODES = (
     ast.In,
     ast.NotIn,
     ast.List,  # only after in and not in
-)
+}
 
 
 class Names(Protocol):
@@ -364,7 +364,7 @@ def _check_expr(body: ast.AST, where: str, text: str) -> None:
     for node in _walk_own(body):
         if isinstance(node, ast.Name):
             names.append(node)
-        if not isinstance(node, _ALLOWED_NODES):
+        if type(node) not in _ALLOWED_NODES:
             raise SpecError(f"{where}: '{type(node).__name__}' is not allowed in specs: {text!r}")
         if isinstance(node, ast.Compare):
             for op, right in zip(node.ops, node.comparators, strict=True):
@@ -466,7 +466,7 @@ def terms_at(
     tree = _with_params(tree, own)
     out = []
     for t in terms:
-        if _with_params(t.expr.tree, own) is not t.expr.tree:  # p.name[alt] inside the data (a Box-Cox lambda)
+        if t.expr.params and _with_params(t.expr.tree, own) is not t.expr.tree:  # p.name[alt] in a Box-Cox lambda
             return tree, terms_of(tree, effective, alt)
         key = t.coef
         if key is not None and AT in key:
@@ -780,8 +780,9 @@ def _ref_leaf(n):
 def child_nodes(n: ast.AST) -> list[ast.AST]:
     """ast.iter_child_nodes(n) as a list, in the same order, without the Load/Store contexts (they hold nothing).
     Spec trees are walked millions of times on a big spec; the generators of ast were most of that time."""
-    out = []
-    for name in _child_fields(n):
+    out: list[ast.AST] = []
+    fields = _CHILD_FIELDS.get(type(n))
+    for name in _child_fields(n) if fields is None else fields:
         v = getattr(n, name, None)
         if isinstance(v, ast.AST):
             if not isinstance(v, ast.expr_context):
