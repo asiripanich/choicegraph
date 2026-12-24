@@ -34,11 +34,11 @@ from .. import coef_edit
 from ..errors import DataError, SpecError
 from ..engine import SAMPLE_KEY, BoundModel, CompiledModel
 from ..spec import ChoiceModel
-from . import expected, expr as cexpr
-from .capacity import Solve, balance
-from .choice import reasons_of, weights_of
+from . import entity_choice, expected
+from .capacity import Solve
+from .choice import reasons_of
 from .chunks import chunk_rows, cut, opened
-from .entity_choice import EntityChoice, _with_measures
+from .entity_choice import EntityChoice
 from .decl import STREAM_CHUNK_MB, PackageDecl
 from .extensions import find_kind
 from .steps import ModelStep
@@ -173,16 +173,17 @@ class ModelCall:
 
         p, model = self.project, self.spec
         ctx = StepContext(p, self.package, self.step, "micro")
-        snap = p.world.snapshot()
         if self._logged is not None:
             self._warn_later_columns()
         logged = None if self._logged is None else self._logged.rename({"key": self._key})
         with self._skims_as_read():
             if self.entity is not None:
-                return self._entity_inputs(ctx, snap, logged)
+                return entity_choice.inputs(ctx, self.entity, logged)
             if self._replayed:  # rounds prepare their rows a round (and a chunk) at a time (core.replay)
                 rows = ctx.table(model.choosers)
-                data = snap.context(model.choosers, choosers=rows, table=ctx.table, also=model.alternatives_entity)
+                data = p.world.snapshot().context(
+                    model.choosers, choosers=rows, table=ctx.table, also=model.alternatives_entity
+                )
             else:
                 rows, data = ctx.prepare(model, table=ctx.table).ready()
             if logged is not None:  # a finished run: the rows that chose, not the ones made since
@@ -195,27 +196,6 @@ class ModelCall:
                 raise DataError(f"{model.name}: data does not meet the spec:\n  " + "\n  ".join(problems))
             rows = rows.filter(pl.Series(self.compiled.keeps(data, rows)))
             return data, rows, None
-
-    def _entity_inputs(self, ctx, snap, logged) -> tuple:
-        """What run_entity computes utilities for: the chooser table and the alternatives' table, each after its
-        filter, with the measures the utilities read."""
-        m = self.entity
-        assert m is not None
-        choosers, alts = ctx.table(m.chooser), ctx.table(m.alternatives)
-        constants = self.project.declarations.constants
-        if logged is not None:
-            choosers = choosers.join(logged, on=self._key, how="semi", maintain_order="left")
-        if m.chooser_filter:
-            choosers = choosers.filter(
-                cexpr.to_polars(cexpr.parse(m.chooser_filter), schema=choosers.schema, constants=constants)
-            )
-        if m.alt_filter:
-            alts = alts.filter(cexpr.to_polars(cexpr.parse(m.alt_filter), schema=alts.schema, constants=constants))
-        if not alts.height:
-            raise DataError(f"{m.name}: no {m.alternatives} pass the filter {m.alt_filter!r}")
-        alts = _with_measures(m.name, m.measures, alts, m.alternatives, self.project.world)
-        data = snap.context(m.chooser, choosers=choosers, alternatives=m.alternatives, alt_table=alts, table=ctx.table)
-        return data, choosers, alts
 
     @functools.cached_property
     def _extra(self) -> dict:
@@ -250,18 +230,10 @@ class ModelCall:
         zones, a choice among entities)."""
         _, rows, alts = self._prepared
         bound = self._bind(rows)
-        cap = self.entity.shadow_pricing if self.entity is not None else None
-        if cap is not None:  # the constants a run settles on, from these tables
-            assert alts is not None
-            U0 = bound.utilities()
-            size = bound.choosers[cap.demand].to_numpy().astype(float) if cap.demand else 1.0
-            supply = alts[cap.supply].to_numpy().astype(float)
-            demand = size * weights_of(bound)
+        if self.entity is not None and self.entity.shadow_pricing is not None:
             how = Solve.of_step(self.step.options, self.spec.name)
-            result = balance(
-                U0, demand, supply, cap.balance, damping=how.damping, tol=how.tolerance, max_iter=how.max_iterations
-            )
-            bound._U0 = U0 + result.constants[None, :]
+            found = entity_choice.prices(self.entity, bound, alts, how)  # what a run settles on, from these tables
+            bound._U0 = bound.utilities() + found.constants[None, :]
         return bound
 
     @functools.cached_property

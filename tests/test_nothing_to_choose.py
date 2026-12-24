@@ -6,8 +6,9 @@ import numpy as np
 import polars as pl
 import pytest
 
+from choicegraph.core.capacity import Solve
 from choicegraph.core.choice import choosing
-from choicegraph.core.entity_choice import _entity_part, parse_entity_choice
+from choicegraph.core.entity_choice import _choices, parse_entity_choice, prices
 from choicegraph.data import DataContext
 from choicegraph.engine import SAMPLE_KEY, compile_model
 from choicegraph.no_alternative import BlankUtilities, InfiniteUtilities, NoAlternative
@@ -160,6 +161,6 @@ def test_households_whose_dwellings_have_no_room_stop_the_run():
     )
     keys = {"households": "household_id", "dwellings": "dwelling_id"}
     data = DataContext({"households": homes, "dwellings": dwellings}, keys, zones="dwellings")
-    compiled = compile_model(model.spec, {"b": -1.0})
+    bound = compile_model(model.spec, {"b": -1.0}).bind(data, homes)
     with choosing("eet"), pytest.raises(NoAlternative, match=r"home: 4 choosers .* ids \[7, 8, 9, 10\]"):
-        _entity_part(model, compiled.bind(data, homes), dwellings, RandomStreams(1), "micro")
+        _choices(model, bound, RandomStreams(1), "micro", prices(model, bound, dwellings, Solve()))

@@ -278,7 +278,7 @@ def _logged_positions(tap: Tap, ids: np.ndarray, option_values: np.ndarray) -> n
     return np.where(got.is_null().to_numpy() | (option_values[pos] != got.fill_null(0).to_numpy()), -1, pos)
 
 
-def _finish(
+def choices_from(
     bound: BoundModel,
     P: np.ndarray,
     LS: np.ndarray,
@@ -414,7 +414,7 @@ def _run_chunk(
     else:
         options = np.arange(bound.J)
         fields = {"labels": [str(a) for a in bound.alt_names]}
-    return _finish(
+    return choices_from(
         bound,
         P,
         LS,

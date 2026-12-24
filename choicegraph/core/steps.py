@@ -38,11 +38,11 @@ from ..spec_files import files_of_spec, with_named_specs
 from ..spec_tree import SKIM_NS, Ref
 from ..twozone import TwoZoneSkims
 from ..yaml_lines import at_file
-from . import expected, rounds
+from . import entity_choice, expected, rounds
 from .capacity import Solve
 from .choice import ChoiceResult, choosing
 from .chunks import chunked, gated
-from .entity_choice import EntityChoice, run_entity
+from .entity_choice import EntityChoice
 from .models import ExtensionModel, compile_any, constants_of, load_model, overlay_constants, specs_of
 from .contract import Contract, parse
 from .decl import WEIGHT, Declarations, StepDecl
@@ -415,26 +415,13 @@ class ModelStep(StepDecl):
         """What the model chose; None when its kind wrote columns and chose nothing."""
         project = ctx.project
         model, compiled = project._compiled(self)
-        snap = project.world.snapshot()
         if "kind" in self.options:  # an extension's model kind runs the project's spec
             self.own_options(project.declarations)  # a bad setting stops the step here, whatever the kind reads
             return find_kind(self.options["kind"]).run(ctx, model, compiled)
         if isinstance(model, ExtensionModel):
             raise SpecError(f"{model.name}: {self.target} is run by a model kind; name one with kind: in the step")
         if isinstance(model, EntityChoice):
-            return run_entity(
-                model,
-                compiled,
-                snap,
-                ctx.table(model.chooser),
-                ctx.table(model.alternatives),
-                project.world,
-                streams=ctx.streams,
-                kind=ctx.mode,
-                table=ctx.table,
-                solve=Solve.of_step(self.options, model.name),
-                start=_entity_start(ctx.iteration_before(model.name)) if model.shadow_pricing is not None else None,
-            )
+            return entity_choice.choose(ctx, model, compiled)
         if "shadow_pricing" in self.options:
             if model.alternatives_from is None or model.sequence is not None:
                 raise SpecError(f"{model.name}: shadow_pricing: is for a destination model (alternatives_from: zones)")
@@ -829,12 +816,3 @@ def _submodels(compiled: Any) -> Iterator[ChoiceModel]:
 
 def _resolved(paths: list) -> list[Path]:
     return list(dict.fromkeys(Path(p).resolve() for p in paths if p))
-
-
-def _entity_start(before) -> tuple[np.ndarray, np.ndarray] | None:
-    """A choice among entities in a loop starts from the prices its iteration before found (alternative keys and
-    prices), so a later iteration needs few rounds; None in the first iteration and outside a loop."""
-    cap = None if before is None else before.capacity
-    if cap is None or before.alt_ids is None or len(before.alt_ids) != len(cap.constants):
-        return None
-    return np.asarray(before.alt_ids, np.int64), np.asarray(cap.constants, float)

@@ -19,24 +19,25 @@ from __future__ import annotations
 import ast
 import re
 from dataclasses import dataclass, field, replace
+from typing import TYPE_CHECKING
 
 import numpy as np
 import polars as pl
 
+from ..data import DataContext
+from ..engine import BoundModel, CompiledModel, probabilities_and_logsums
 from ..errors import DataError, SpecError
-from ..engine import (
-    BoundModel,
-    CompiledModel,
-    probabilities_and_logsums,
-)
+from ..no_alternative import closed_by_prices
 from ..rng import RandomStreams, alt_keys, pick_with_errors
 from ..spec import ChoiceModel, model_name, template_alternative, utility_terms
 from ..spec_tree import FUNCTIONS, PARAM
 from . import expr as cexpr
-from .choice import ChoiceResult, _finish, weights_of
+from .capacity import CapacityResult, EntityShadowPrice, Solve, balance
+from .choice import ChoiceResult, ChoiceSummary, choices_from, weights_of
 from .chunks import all_at_once, bound_chunks
-from .capacity import EntityShadowPrice, Solve, balance
-from ..no_alternative import closed_by_prices
+
+if TYPE_CHECKING:
+    from .step_context import StepContext
 
 _TARGET = re.compile(r"^\s*([A-Za-z_]\w*)\s*(?:\[(.*)\])?\s*$")
 ALT = "_alt"
@@ -236,96 +237,95 @@ def _with_measures(name: str, measures, table: pl.DataFrame, entity: str, world)
     return table
 
 
-def run_entity(
-    model: EntityChoice,
-    compiled: CompiledModel,
-    snap,
-    choosers: pl.DataFrame,
-    alternatives: pl.DataFrame,
-    world,
-    *,
-    streams: RandomStreams,
-    kind: str = "micro",
-    table=None,
-    solve: Solve | None = None,
-    start: tuple[np.ndarray, np.ndarray] | None = None,
-) -> ChoiceResult:
-    """A choice among entities, with shadow prices when the spec has a shadow_pricing: block
-    (solved as `solve` says: the block's method: and its settings). `start`: (alternative keys, prices) to start
-    from, a loop's iteration before; an alternative it does not hold starts at 0."""
-    decl = world.decl
-    akey = decl.entities[model.alternatives].key
-    if model.chooser_filter:
-        choosers = choosers.filter(
-            cexpr.to_polars(cexpr.parse(model.chooser_filter), schema=choosers.schema, constants=decl.constants)
-        )
-    if model.alt_filter:
-        alternatives = alternatives.filter(
-            cexpr.to_polars(cexpr.parse(model.alt_filter), schema=alternatives.schema, constants=decl.constants)
-        )
+def inputs(
+    ctx: StepContext, model: EntityChoice, only: pl.DataFrame | None = None
+) -> tuple[DataContext, pl.DataFrame, pl.DataFrame]:
+    """(data context, choosers, alternatives): what the model computes utilities for, the two tables after their filters,
+    with the measures the utilities read as columns of the alternatives. The choosers are bound as they are given, not
+    read from the context, since they may be rows of the alternatives' table.
+    only: a table with the keys of the choosers wanted (default: all)."""
+    world = ctx.project.world
+    choosers, alternatives = ctx.table(model.chooser), ctx.table(model.alternatives)
+    if only is not None:
+        choosers = choosers.join(only, on=world.decl.entities[model.chooser].key, how="semi", maintain_order="left")
+    choosers, alternatives = (
+        table
+        if keep is None
+        else table.filter(cexpr.to_polars(cexpr.parse(keep), schema=table.schema, constants=world.decl.constants))
+        for table, keep in ((choosers, model.chooser_filter), (alternatives, model.alt_filter))
+    )
     if not alternatives.height:
         raise DataError(f"{model.name}: no {model.alternatives} pass the filter {model.alt_filter!r}")
     alternatives = _with_measures(model.name, model.measures, alternatives, model.alternatives, world)
-    if not choosers.height:
-        return ChoiceResult.empty(
-            model.name, model.chooser, kind, alternatives=model.alternatives, alt_ids=alternatives[akey].to_numpy()
-        )
-    ctx = snap.context(
-        model.chooser, choosers=choosers, alternatives=model.alternatives, alt_table=alternatives, table=table
+    data = world.snapshot().context(
+        model.chooser, choosers=choosers, alternatives=model.alternatives, alt_table=alternatives, table=ctx.table
     )
-    # choosers given: they may be rows of the alternatives' entity
+    return data, choosers, alternatives
+
+
+def prices(
+    model: EntityChoice, bound: BoundModel, alternatives: pl.DataFrame, how: Solve, start: np.ndarray | None = None
+) -> CapacityResult:
+    """The constant of each alternative that makes the demand of all the choosers, bound together, fit its supply
+    (the spec's shadow_pricing:). start: the constants to start from (default: 0)."""
+    cap = model.shadow_pricing
+    assert cap is not None  # the caller asks only for a spec that has the block
+    size = bound.choosers[cap.demand].to_numpy().astype(float) if cap.demand else 1.0
+    return balance(
+        bound.utilities(),
+        size * weights_of(bound),
+        alternatives[cap.supply].to_numpy().astype(float),
+        cap.balance,
+        damping=how.damping,
+        tol=how.tolerance,
+        max_iter=how.max_iterations,
+        start=start,
+    )
+
+
+def choose(ctx: StepContext, model: EntityChoice, compiled: CompiledModel) -> ChoiceResult:
+    """The choices of the step's choice among entities, with shadow prices when the spec has a shadow_pricing: block.
+    The step's own block says how they are solved, and a loop's iteration starts from the prices of the one before, so
+    it needs few rounds."""
+    how = Solve.of_step(ctx.step.options, model.name)
+    data, choosers, alternatives = inputs(ctx, model)
+    if not choosers.height:
+        ids = alternatives[ctx.project.declarations.entities[model.alternatives].key].to_numpy()
+        return ChoiceResult.empty(model.name, model.chooser, ctx.mode, alternatives=model.alternatives, alt_ids=ids)
     if model.shadow_pricing is None:  # in chunks of choosers that fit the step's chunk_mb
-        parts = [
-            _entity_part(model, bound, alternatives, streams, kind) for bound in bound_chunks(compiled, ctx, choosers)
-        ]
-        return ChoiceResult.joined(parts)
+        chunks = bound_chunks(compiled, data, choosers)
+        return ChoiceResult.joined([_choices(model, bound, ctx.streams, ctx.mode) for bound in chunks])
     with all_at_once("shadow pricing needs every chooser's utilities"):
-        return _entity_part(model, compiled.bind(ctx, choosers), alternatives, streams, kind, solve, start)
+        bound = compiled.bind(data, choosers)
+        found = prices(model, bound, alternatives, how, _start(ctx.iteration_before(model.name), bound.alt_ids))
+        return _choices(model, bound, ctx.streams, ctx.mode, found)
 
 
-def _entity_part(
-    model: EntityChoice,
-    bound: BoundModel,
-    alternatives: pl.DataFrame,
-    streams,
-    kind: str,
-    solve: Solve | None = None,
-    start: tuple[np.ndarray, np.ndarray] | None = None,
+def _start(before: ChoiceSummary | None, alt_ids: np.ndarray) -> np.ndarray | None:
+    """The prices these alternatives had in the loop's iteration before, 0 for one that was not there; None in the first
+    iteration and outside a loop."""
+    cap = None if before is None else before.capacity
+    if before is None or cap is None or before.alt_ids is None or len(before.alt_ids) != len(cap.constants):
+        return None
+    was = dict(zip(before.alt_ids.astype(np.int64).tolist(), cap.constants.tolist(), strict=True))
+    return np.array([was.get(a, 0.0) for a in alt_ids.astype(np.int64).tolist()])
+
+
+def _choices(
+    model: EntityChoice, bound: BoundModel, streams: RandomStreams, kind: str, found: CapacityResult | None = None
 ) -> ChoiceResult:
-    """The choices of the choosers bound (all of them when the model has shadow prices)."""
-    U0 = bound.utilities()
-    alt_ids = bound.alt_ids.astype(np.int64)
-    cap_result, extra = None, None
-    if model.shadow_pricing is not None:
-        cap, how = model.shadow_pricing, solve or Solve()
-        size = bound.choosers[cap.demand].to_numpy().astype(float) if cap.demand else np.ones(bound.n)
-        supply = alternatives[cap.supply].to_numpy().astype(float)
-        begin = None
-        if start is not None:  # the prices of the loop's iteration before, by alternative key
-            was = dict(zip(np.asarray(start[0], np.int64).tolist(), np.asarray(start[1], float).tolist(), strict=True))
-            begin = np.array([was.get(int(a), 0.0) for a in alt_ids.tolist()])
-        cap_result = balance(
-            U0,
-            size * weights_of(bound),
-            supply,
-            cap.balance,
-            damping=how.damping,
-            tol=how.tolerance,
-            max_iter=how.max_iterations,
-            start=begin,
-        )
-        c = np.where(np.isfinite(cap_result.constants), cap_result.constants, 0.0)
-        extra = {"shadow_price": (c, True)}
-        U = U0 + cap_result.constants[None, :]
-    else:
-        U = U0
+    """The choices of the choosers bound, at the shadow prices found."""
+    U, extra = bound.utilities(), None
+    if found is not None:
+        U = U + found.constants[None, :]
+        extra = {"shadow_price": (np.where(np.isfinite(found.constants), found.constants, 0.0), True)}
     P, LS = probabilities_and_logsums(U)
     closed = np.isneginf(LS)
     if closed.any():  # the bind stopped for utilities of -inf, so prices closed what was left
-        assert cap_result is not None
-        raise closed_by_prices(bound, closed, cap_result.constants)
-    ids = bound.ids.astype(np.int64)
-    return _finish(
+        assert found is not None
+        raise closed_by_prices(bound, closed, found.constants)
+    ids, alt_ids = bound.ids.astype(np.int64), bound.alt_ids.astype(np.int64)
+    return choices_from(
         bound,
         P,
         LS,
@@ -337,6 +337,6 @@ def _entity_part(
         ),
         extra=extra,
         alternatives=model.alternatives,
-        capacity=cap_result,
+        capacity=found,
         alt_ids=alt_ids,
     )

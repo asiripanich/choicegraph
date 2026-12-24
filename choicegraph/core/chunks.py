@@ -15,11 +15,7 @@ from typing import Any
 import numpy as np
 import polars as pl
 
-from ..engine import (
-    BIND_GATE,
-    OPEN,
-    CompiledModel,
-)
+from ..engine import BIND_GATE, OPEN, CompiledModel
 from .progress import counted
 
 # A model step's memory budget in MB (project.yaml chunk_mb:, or the step's own),
