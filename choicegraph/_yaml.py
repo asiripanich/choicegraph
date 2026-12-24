@@ -86,6 +86,12 @@ def load_yaml(text: str) -> Any:
     return yaml.load(text, Loader=_Loader)  # noqa: S506 - a safe loader, C or Python
 
 
+def load_foreign_yaml(text: str) -> Any:
+    """yaml.safe_load, by the C parser where PyYAML has it, for another tool's file: a key written twice keeps its last
+    value, which that tool reads."""
+    return yaml.load(text, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))  # noqa: S506 - a safe loader
+
+
 def split_step(raw: dict) -> tuple[dict, dict, dict]:
     """A model's file in its three parts: the step's settings, the spec, and how the spec's shadow prices are found."""
     settings = {k: v for k, v in raw.items() if k in STEP_KEYS}

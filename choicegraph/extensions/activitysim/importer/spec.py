@@ -112,25 +112,22 @@ class Imported:
         return path
 
 
+class _Block(str):
+    """A long string, which its YAML file has as a | block."""
+
+
+yaml.add_representer(_Block, lambda dumper, text: dumper.represent_scalar("tag:yaml.org,2002:str", text, style="|"))
+
+
 def dump_yaml(d: dict) -> str:
-    class Folded(str):
-        pass
-
-    def rep(dumper, data):
-        return dumper.represent_scalar("tag:yaml.org,2002:str", data, style="|")
-
-    yaml.add_representer(Folded, rep)
-
-    def fold(v):
+    def blocks(v):
         if isinstance(v, dict):
-            return {k: fold(x) for k, x in v.items()}
+            return {k: blocks(x) for k, x in v.items()}
         if isinstance(v, list):
-            return [fold(x) for x in v]
-        if isinstance(v, str) and len(v) > 100:
-            return Folded(v)
-        return v
+            return [blocks(x) for x in v]
+        return _Block(v) if isinstance(v, str) and len(v) > 100 else v
 
-    return yaml.dump(fold(d), sort_keys=False, width=110, allow_unicode=True)
+    return yaml.dump(blocks(d), sort_keys=False, width=110, allow_unicode=True)
 
 
 # ---------------------------------------------------------------- expressions

@@ -10,19 +10,20 @@ from __future__ import annotations
 
 import re
 from collections.abc import Callable
-from importlib import resources
 from pathlib import Path
 from typing import Any
 
 import polars as pl
 import yaml
 
+from choicegraph._yaml import load_yaml
+from choicegraph.core.decl import Declarations
 from choicegraph.core.outputs import column_of, logsum_of, parse_tables, path_of, problems_of
 from choicegraph.core.project_decl import ProjectDecl
 from choicegraph.core.summaries import Summary, parse_summaries
 from choicegraph.spec import SpecError
 
-from .configs import Configs, load_yaml_file
+from .configs import Configs, extension_yaml, load_yaml_file
 from .report import ModelLine, Report
 from .tables import TABLES, Tables
 
@@ -30,7 +31,7 @@ TABLES_FILE = "write_tables.yaml"
 MATRICES_FILE = "trip_matrices.yaml"
 SUMMARIES_FILE = "summaries.yaml"
 STEPS = ("write_trip_matrices", "write_tables", "summarize")  # ActivitySim's names for what is made here
-STARTER = "projects/mtc/packages/activitysim/models"
+STARTER = "projects/mtc/packages/activitysim/models"  # the MTC starter's, whose columns are named as ActivitySim's
 ZONES = "zones"
 # ActivitySim's tables that a choicegraph run keeps in another form
 ELSEWHERE = {"checkpoints": "the run folder's steps.csv lists the steps"}
@@ -60,7 +61,7 @@ def add_outputs(out: Path, cfgs: Configs, settings: dict, tables: Tables, writte
     asked = {m for m in settings.get("models") or [] if m in STEPS}
     try:
         _trip_columns(package, cfgs)
-        ProjectDecl.load(out).declarations()
+        decl = ProjectDecl.load(out).declarations()
     except SpecError as exc:
         why = f"not made: the project does not load yet ({exc})"
         report.outputs.append(why)
@@ -72,9 +73,9 @@ def add_outputs(out: Path, cfgs: Configs, settings: dict, tables: Tables, writte
         (
             "write_tables",
             bool(settings.get("output_tables")) or "write_tables" in asked,
-            lambda: _tables(out, settings, tables, written, report),
+            lambda: _tables(out, decl, settings, tables, written, report),
         ),
-        ("summarize", True, lambda: _summaries(out, "summarize" in asked)),
+        ("summarize", True, lambda: _summaries(out, decl, "summarize" in asked)),
     ]
     for asim, wanted, make in makers:
         if not wanted:
@@ -101,13 +102,6 @@ def add_outputs(out: Path, cfgs: Configs, settings: dict, tables: Tables, writte
             )
 
 
-def _shipped(name: str) -> dict:
-    """A file of the MTC starter's models, whose columns are named as ActivitySim names them."""
-    return yaml.safe_load(
-        resources.files("choicegraph.extensions.activitysim").joinpath(f"{STARTER}/{name}").read_text()
-    )
-
-
 def _dump(path: Path, comment: str, body: Any) -> None:
     path.write_text(comment + yaml.dump(body, sort_keys=False, width=110, default_flow_style=None))
 
@@ -123,7 +117,7 @@ def _trip_columns(package: Path, cfgs: Configs) -> None:
     the period a trip leaves in, by the hours of write_trip_matrices.yaml, and two of its tour's columns."""
     path = package / "entities.yaml"
     text = path.read_text()
-    body = yaml.safe_load(text)
+    body = load_yaml(text)
     entities = body["entities"]
     trips = entities.setdefault("trips", {"key": "trip_id"})
     have = set(trips.get("attrs") or []) | set(trips.get("derived") or {})
@@ -287,17 +281,18 @@ def _fields(cfgs: Configs, config: dict, periods: dict, report: Report) -> dict[
 
 
 # ===================================================================== the final tables
-def _tables(out: Path, settings: dict, tables: Tables, written: dict, report: Report) -> tuple[str, list[str]]:
+def _tables(
+    out: Path, decl: Declarations, settings: dict, tables: Tables, written: dict, report: Report
+) -> tuple[str, list[str]]:
     given = settings.get("output_tables") or {}
     names: list[str] = []
     for t in given.get("tables") or []:
         names.append(str(t.get("tablename") if isinstance(t, dict) else t))
-    shipped = _shipped(TABLES_FILE)
-    decl = ProjectDecl.load(out).declarations()
+    starter = extension_yaml(f"{STARTER}/{TABLES_FILE}")
     models = {str(s.label) for p in decl.packages.values() for s in p.models}
     if given.get("action") == "skip" or not names:  # every table but these
-        names = [n for n in shipped if n not in names]
-    own = yaml.safe_load((out / "packages/activitysim/entities.yaml").read_text())["entities"]
+        names = [n for n in starter if n not in names]
+    own = load_yaml((out / "packages/activitysim/entities.yaml").read_text())["entities"]
     prefix = str(given.get("prefix", "final_"))
     made = sorted({*tables.attached.get(ZONES, ()), *written.get(ZONES, [])})  # what the run writes on the zones
     body: dict[str, dict] = {}
@@ -309,7 +304,7 @@ def _tables(out: Path, settings: dict, tables: Tables, written: dict, report: Re
             continue
         entry: dict[str, Any] = {"table": entity} if entity != name else {}
         known = _known(decl, entity)
-        columns = [c for c in (shipped.get(name) or {}).get("columns") or [] if _has(c, entity, decl, known, models)]
+        columns = [c for c in (starter.get(name) or {}).get("columns") or [] if _has(c, entity, decl, known, models)]
         key = decl.entities[entity].key
         if key not in columns:
             columns.insert(0, key)
@@ -322,7 +317,7 @@ def _tables(out: Path, settings: dict, tables: Tables, written: dict, report: Re
             if not made:
                 report.outputs.append("write_tables: accessibility is not written: no step makes it")
                 continue
-            order = [c for c in shipped[name]["columns"] if c in made]
+            order = [c for c in starter[name]["columns"] if c in made]
             columns, rest = [key, *order, *(c for c in made if c not in order)], []
         elif name == "land_use":  # the zones without what the run writes on them, which is the table above
             columns, rest = [c for c in columns if c not in made], [c for c in rest if c not in made]
@@ -350,17 +345,16 @@ def _has(column: str | dict, entity: str, decl, known: set[str], models: set[str
 
 
 # ===================================================================== the summaries
-def _summaries(out: Path, asked: bool) -> tuple[str, list[str]]:
+def _summaries(out: Path, decl: Declarations, asked: bool) -> tuple[str, list[str]]:
     """The starter's summaries that read only what this project has."""
-    decl = ProjectDecl.load(out).declarations()
-    shipped = _shipped(SUMMARIES_FILE)["summaries"]
-    parsed: dict[str, Summary] = parse_summaries({"summaries": shipped}, SUMMARIES_FILE)
+    starter = extension_yaml(f"{STARTER}/{SUMMARIES_FILE}")["summaries"]
+    parsed: dict[str, Summary] = parse_summaries({"summaries": starter}, SUMMARIES_FILE)
     kept = {}
     for name, s in parsed.items():
         if s.kind != "python" and s.table in decl.entities:
             known = _known(decl, s.table)
             if all(c in known for c in s.columns()):
-                kept[name] = shipped[name]
+                kept[name] = starter[name]
     if not kept:
         raise _Skip("no summary of the MTC starter fits the project's columns")
     lines = "".join(

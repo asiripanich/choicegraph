@@ -12,14 +12,12 @@ four files of the extension's `activitysim.joint` kind.
 from __future__ import annotations
 
 import re
-from importlib import resources
 from pathlib import Path
 
 import polars as pl
-import yaml
 
 from . import spec as imp
-from .configs import Configs
+from .configs import Configs, extension_yaml
 
 
 def interactions(csv: Path) -> list[dict]:
@@ -69,12 +67,10 @@ def fixed_proportions(csv: Path, constants: dict, names: dict) -> dict:
 
 def _flags() -> set[str]:
     """The persons columns a model writes as a yes or no for its choosers only (work_from_home): null for the rest."""
-    text = resources.files("choicegraph.extensions.activitysim").joinpath("models.yaml").read_text()
-    models = (yaml.safe_load(text) or {}).get("models") or yaml.safe_load(text)
     return {
         str(col)
-        for entry in models.values()
-        if isinstance(entry, dict) and isinstance(entry.get("as"), dict) and entry.get("choosers") == "persons"
+        for entry in extension_yaml("models.yaml")["models"].values()
+        if isinstance(entry.get("as"), dict) and entry.get("choosers") == "persons"
         for col in entry["as"]
     }
 
@@ -112,7 +108,7 @@ def import_cdap(
         header="from ActivitySim's cdap_indiv_and_hhsize1.csv",
     )
     indiv.yaml["coefficients"] = "cdap.csv"
-    if "orig." in imp.dump_yaml(indiv.yaml):  # zone columns of the person's home zone
+    if "orig." in str(indiv.yaml):  # zone columns of the person's home zone
         indiv.yaml = {
             **{k: indiv.yaml[k] for k in ("model", "type", "unit") if k in indiv.yaml},
             "od": {"orig": "chooser.home_zone_id"},

@@ -8,10 +8,14 @@ not set come from the next one.
 
 from __future__ import annotations
 
+from functools import cache
+from importlib import resources
 from pathlib import Path
 
 import polars as pl
 import yaml
+
+from choicegraph._yaml import load_foreign_yaml, load_yaml
 
 from .constants import Book
 
@@ -63,10 +67,16 @@ def load_yaml_file(path: Path) -> dict:
     """A yaml file as a dict; ActivitySim's jinja-style `%` lines and tabs are not read."""
     text = path.read_text()
     try:
-        return yaml.safe_load(text) or {}
+        return load_foreign_yaml(text) or {}
     except yaml.YAMLError:
         kept = "\n".join(line for line in text.splitlines() if not line.lstrip().startswith("%"))
-        return yaml.safe_load(kept.replace("\t", "    ")) or {}
+        return load_foreign_yaml(kept.replace("\t", "    ")) or {}
+
+
+@cache
+def extension_yaml(name: str) -> dict:
+    """A YAML file of the activitysim extension. It is read once and shared, so do not change what this returns."""
+    return load_yaml((resources.files("choicegraph.extensions.activitysim") / name).read_text())
 
 
 def expression_rows(csv: str | Path) -> list[tuple[str, str]]:

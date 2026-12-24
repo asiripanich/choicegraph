@@ -152,6 +152,11 @@ def test_the_first_configs_folder_wins_and_settings_inherit(tmp_path):
     assert "sample" not in project and "options" not in project  # every household
 
 
+def test_a_key_written_twice_in_a_config_keeps_its_last_value(tmp_path):
+    (tmp_path / "m.yaml").write_text("SPEC: a.csv\nLOGIT_TYPE: MNL\nSPEC: b.csv\n")
+    assert Configs([tmp_path]).yaml("m") == {"SPEC": "b.csv", "LOGIT_TYPE": "MNL"}
+
+
 def test_the_import_command(tmp_path, capsys):
     configs = make_configs(tmp_path / "configs")
     assert cli(["import", "activitysim", str(configs), str(tmp_path / "out"), "--name", "small"]) == 0

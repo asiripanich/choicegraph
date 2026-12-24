@@ -23,12 +23,13 @@ from pathlib import Path
 import polars as pl
 import yaml
 
+from choicegraph._yaml import load_yaml
 from choicegraph.core.extensions import find_step
 from choicegraph.spec import SpecError
 
 from . import accessibility, annotate, cdap, location, scheduling, segments, unread
 from . import spec as imp
-from .configs import Configs
+from .configs import Configs, extension_yaml
 from .outputs import STEPS as OUTPUTS
 from .outputs import add_outputs
 from .report import ModelLine, Report
@@ -39,10 +40,6 @@ PARENTS = {
     "tours": {"persons": "person"},
     "trips": {"tours": "tour", "persons": "person"},
 }  # a chooser table -> the tables its links reach, by link name
-
-
-def _data(name: str) -> dict:
-    return yaml.safe_load(resources.files("choicegraph.extensions.activitysim").joinpath(name).read_text())
 
 
 def outputs(entry: dict) -> list[str]:
@@ -76,8 +73,8 @@ def import_project(config_dirs: list, out: str | Path, name: str | None = None) 
     if out.exists() and (not out.is_dir() or any(out.iterdir())):
         raise SpecError(f"{out} already exists and is not empty: give a new folder name")
     report = Report()
-    wiring = yaml.safe_load(_wiring_text(cfgs))
-    ext = _data("models.yaml")["models"]
+    wiring = load_yaml(_wiring_text(cfgs))
+    ext = extension_yaml("models.yaml")["models"]
     name = name or re.sub(
         r"\W+", "_", cfgs.dirs[0].parent.name if cfgs.dirs[0].name == "configs" else cfgs.dirs[0].name
     )
@@ -545,7 +542,7 @@ def import_model(
             pblock["derived"] = prepare
         got.yaml = _insert_after(got.yaml, "od" if "od" in got.yaml else "unit", {"prepare": pblock})
     _finish(got, entry, tables, wiring, over)
-    if not yml.get("LOGSUM_SETTINGS") and "chooser.mode_choice_logsum" in yaml.dump(got.yaml):
+    if not yml.get("LOGSUM_SETTINGS") and "chooser.mode_choice_logsum" in str(got.yaml):
         # ActivitySim computes mode_choice_logsum only for a model with LOGSUM_SETTINGS; elsewhere the column is not
         # there to read, and a row that reads it can only be evaluated as nothing
         got.yaml = _replace_text(got.yaml, "chooser.mode_choice_logsum", "0")
@@ -608,7 +605,7 @@ def _household_columns(spec: dict, prepare: dict, unit: str, tables: Tables) -> 
     ActivitySim's merged tables have them: the link of a link is a prepare: column."""
     if unit not in ("tours", "trips", "joint_tour_participants"):
         return {}
-    text = yaml.dump(spec)
+    text = str(spec)
     own = set(tables.columns.get(unit, [])) | set(prepare)
     out: dict[str, str] = {}
     if unit == "joint_tour_participants":  # ActivitySim's participants: the persons' columns, merged
@@ -668,7 +665,7 @@ def column_names(unit: str, tables: Tables) -> dict[str, str]:
     """Plain column name -> `namespace.column`, for the columns a chooser of this table does not hold
     itself: its parent tables by link name (household.income, tour.tour_type) and the zones (orig.TOTHH)."""
     names: dict[str, str] = {}
-    entities = _data("entities.yaml")["entities"]
+    entities = extension_yaml("entities.yaml")["entities"]
     own = (
         set(tables.columns.get(unit, []))
         | set((entities.get(unit) or {}).get("attrs") or [])
@@ -695,9 +692,8 @@ def column_names(unit: str, tables: Tables) -> dict[str, str]:
 
 def _finish(got: imp.Imported, entry: dict, tables: Tables, wiring: dict, over: dict) -> None:
     """The spec's od: block, when it reads zone columns, and alternatives named by numbers."""
-    text = yaml.dump(got.yaml)
     unit = got.yaml["unit"]
-    if "orig." in text:
+    if "orig." in str(got.yaml):
         origin = (wiring.get("origin") or {}).get(unit)
         if origin:
             got.yaml = _insert_after(got.yaml, "unit", {"od": {"orig": origin}})
@@ -736,7 +732,7 @@ def _wire(
     for old, new in (over.get("rewrite") or {}).items():  # a name the spec reads that is not a column of anything
         got.yaml = _replace_text(got.yaml, old, new)
     spec = dict(over.get("spec") or {})
-    if "{max_duration}" in yaml.dump(spec):  # the longest tour the start-and-end alternatives allow
+    if "{max_duration}" in str(spec):  # the longest tour the start-and-end alternatives allow
         spec = _replace_text(spec, "{max_duration}", str(scheduling.max_duration(cfgs)))
     for column, extra in (over.get("exclude") or {}).items():  # a model that ran before this one marks who is left out
         if column in tables.done.get(got.yaml["unit"], set()) and spec.get("filter"):
@@ -794,7 +790,7 @@ def _by_name(models: Path, step: dict) -> str:
     """The name package.yaml lists a step by. What the step says beyond its name goes to the top of
     models/<name>.yaml: the model's spec, or a file of the step's own."""
     model = str(step["use"]).partition(".")[2]
-    body = _data("models.yaml")["models"].get(model) or {}
+    body = extension_yaml("models.yaml")["models"].get(model) or {}
     spec = Path(str(step.get("spec", ""))).stem
     name = spec if spec and "filter" not in body else model  # as core.decl.StepDecl.label
     head = {
@@ -833,17 +829,16 @@ def _write_project(
     _discover_inputs(data / "models", tables)
     _complete_chooser_columns(data / "models", tables)
     entities: dict = {}
-    links = {t: set(e.get("links") or {}) for t, e in _data("entities.yaml")["entities"].items()}
+    links = {t: set(e.get("links") or {}) for t, e in extension_yaml("entities.yaml")["entities"].items()}
     for table, columns in tables.columns.items():
         columns = [*columns, *(c for c in dict.fromkeys(tables.discovered.get(table, [])) if c not in columns)]
         ids = {f"{link}_id" for link in links.get(table, ())} - {
-            (_data("entities.yaml")["entities"].get(table) or {}).get("key")
+            (extension_yaml("entities.yaml")["entities"].get(table) or {}).get("key")
         }
         in_links = links.get(table, set()) | ids | set((tables.inputs.get(table) or {}).get("links", {}).values())
+        annotated = _annotated(tables, table)
         declared = [
-            c
-            for c in columns
-            if c not in _annotated(tables, table) and c not in in_links and c not in tables.attached.get(table, ())
+            c for c in columns if c not in annotated and c not in in_links and c not in tables.attached.get(table, ())
         ]
         key = declared[0] if declared else None
         attrs: list | dict = [c for c in declared[1:]] + [c for c in written.get(table, []) if c not in declared]
@@ -856,10 +851,10 @@ def _write_project(
         table,
         aggs,
     ) in tables.agg_derived.items():  # columns of a household or person that a model's preprocessor counts
-        base = (_data("entities.yaml")["entities"].get(table) or {}).get("key")
+        base = (extension_yaml("entities.yaml")["entities"].get(table) or {}).get("key")
         entities.setdefault(table, {"key": base}).setdefault("derived", {}).update(aggs)
     for table, made in tables.alt_derived.items():  # an alternatives table's columns that models read
-        entities[table] = {"key": _data("entities.yaml")["entities"][table]["key"], "derived": made}
+        entities[table] = {"key": extension_yaml("entities.yaml")["entities"][table]["key"], "derived": made}
     (data / "entities.yaml").write_text(
         "# columns of the input tables (settings.yaml input_table_list) and what models write on them\n"
         + yaml.dump({"entities": entities}, sort_keys=False, width=110)
@@ -1001,7 +996,7 @@ def _store_destination_logsums(models: Path, tables: Tables, steps: list, writte
         reads = any(re.search(rf"\bchooser\.{re.escape(name)}\b", t) for k, t in texts.items() if k != f"{label}.yaml")
         if reads:
             step.setdefault("with", {})["logsum_as"] = name
-            unit = (yaml.safe_load(texts.get(f"{label}.yaml", "")) or {}).get("unit")
+            unit = (load_yaml(texts.get(f"{label}.yaml", "")) or {}).get("unit")
             if unit and name not in written.get(unit, []):
                 written.setdefault(unit, []).append(name)
             tables.done.setdefault(str(unit), set()).add(name)
@@ -1013,7 +1008,7 @@ def _discover_inputs(models: Path, tables: Tables) -> None:
     if not tables.open:
         return
     have = {t: set(tables.known.get(t, ())) | set(tables.columns.get(t, ())) for t in tables.open}
-    ext = _data("entities.yaml")["entities"]
+    ext = extension_yaml("entities.yaml")["entities"]
     for table in tables.open:
         entity = ext.get(table) or {}
         have[table] |= (
@@ -1023,7 +1018,7 @@ def _discover_inputs(models: Path, tables: Tables) -> None:
     later: list[tuple[str, str]] = []  # a persons or households model's chooser.X: the table's own, or a parent's
     for path in sorted(models.glob("*.yaml")):
         text = path.read_text()
-        spec = yaml.safe_load(text) or {}
+        spec = load_yaml(text) or {}
         prepare = spec.get("prepare") or {}
         # a python hook's columns (the time windows' overlaps) are the step's own, not the input file's
         made = set(prepare.get("derived") or {}) | set(prepare.get("adds") or []) | set(spec.get("names") or {})
@@ -1074,8 +1069,8 @@ def _complete_chooser_columns(models: Path, tables: Tables) -> None:
     tables have on the chooser (a tour's person's age, its household's size): the columns are prepare: columns
     that reach them through the links, when the chooser's own table has no such column."""
     texts = {p.name: p.read_text() for p in models.glob("*.yaml")}
-    specs = {name: yaml.safe_load(text) or {} for name, text in texts.items()}
-    entities = _data("entities.yaml")["entities"]
+    specs = {name: load_yaml(text) or {} for name, text in texts.items()}
+    entities = extension_yaml("entities.yaml")["entities"]
     members = {  # the specs a joint model reads its members' utilities from: they have no prepare:, so a column they
         # need of the household is read through the link (household.hht)
         str(f)
@@ -1174,7 +1169,7 @@ def annotate_tables(
         **{f"setting:{k}": v for k, v in settings.items()},
     }
     columns = {t: set(c) | set(written.get(t, [])) for t, c in tables.columns.items()}
-    for table, entity in _data("entities.yaml")["entities"].items():  # tours, trips ...: the extension's
+    for table, entity in extension_yaml("entities.yaml")["entities"].items():  # tours, trips ...: the extension's
         columns.setdefault(table, set()).update(entity.get("attrs") or [])
         columns[table].update(entity.get("links") or {})
     tables.constants, tables.known, tables.renames = constants, columns, {}

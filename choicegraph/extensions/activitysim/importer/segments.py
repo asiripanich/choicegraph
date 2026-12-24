@@ -23,6 +23,8 @@ from pathlib import Path
 import polars as pl
 import yaml
 
+from choicegraph._yaml import load_yaml
+
 TERM = re.compile(r"^p\.(\w+)(\[alt\])?(?: \* (.+))?$", re.S)
 
 
@@ -155,7 +157,7 @@ def main(argv=None):
     specs, tables = {}, {}
     for seg, d in segs:
         (y,) = Path(d).glob("*.yaml")
-        specs[seg] = yaml.safe_load(y.read_text())
+        specs[seg] = load_yaml(y.read_text())
         tables[seg] = pl.read_csv(next(Path(d).glob("*.csv")), schema_overrides={"index": pl.String})
     spec, table = combine(specs, tables, o.by)
     out = Path(o.out)
