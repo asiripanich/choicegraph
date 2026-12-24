@@ -155,6 +155,7 @@ examples
 
 import-activitysim
 models/index
+estimation
 ```
 
 ```{toctree}

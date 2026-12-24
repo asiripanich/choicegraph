@@ -19,6 +19,7 @@ import polars as pl
 import yaml
 
 from . import spec as imp
+from . import ties
 from .configs import Configs
 
 
@@ -119,10 +120,12 @@ def import_cdap(
             **{k: v for k, v in indiv.yaml.items() if k not in ("model", "type", "unit")},
         }
     rows = interactions(inter_csv)
+    numbered: set[str] = set()  # the coefficients named for a number: fixed
     for r in rows:  # a coefficient cell that is a number (MWCOG) is its own named coefficient
         if re.fullmatch(r"[-+]?\d*\.?\d+(e[-+]?\d+)?", r["coef"], re.IGNORECASE):
             name = "coef_" + r["coef"].replace("-", "neg").replace("+", "").replace(".", "_")
             coefs[name] = float(r["coef"])
+            numbered.add(name)
             r["coef"] = name
     shared = pl.DataFrame(
         [{"name": r["coef"], "index": "", "value": float(coefs[r["coef"]])} for r in rows if r["coef"] in coefs]
@@ -133,6 +136,18 @@ def import_cdap(
         [indiv.coefficients, shared.filter(~pl.col("name").is_in(indiv.coefficients["name"].implode()))], how="diagonal"
     )
     table.write_csv(folder / "cdap.csv")
+    held: frozenset[str] = getattr(coefs, "held", frozenset())
+    indiv.coefficients = table  # the one file the spec and the interactions share
+    indiv.sources = pl.concat(
+        [
+            indiv.sources,
+            ties.records(
+                (n, "", "", n, n in held or n in numbered)
+                for n in shared["name"]
+                if n not in set(indiv.sources["name"])
+            ),
+        ]
+    )
     (folder / "cdap_indiv.yaml").write_text(_flag_reads(indiv.text()))
     persons = yml.get("PERSON_TYPE_MAP") or {}
     members = {

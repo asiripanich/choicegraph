@@ -22,6 +22,7 @@ uv run mypy                                                        # mypy on cho
 uv run pytest -q --runslow --cov                                   # tests with coverage; a manual CI job fails below the floor in pyproject.toml
 uv run choicegraph graph PROJECT                                   # draw the model system: entities, links, models, inputs and run order
 uv run choicegraph lint PROJECT                                    # check declarations, models, links and measures without loading data
+uv run choicegraph estimate NAME PROJECT                           # experimental: fit a model's coefficients to what a survey's people chose
 uv run choicegraph config PROJECT                                  # print what project.yaml resolves to, each value with the file it came from (no run)
 uv run choicegraph list PROJECT                                    # list the project's saved runs: name, status, time, memory, households, disk
 uv run choicegraph compare RUN PROJECT                             # a scenario's run beside its base run: summaries, trips, roads, time and memory
@@ -74,7 +75,7 @@ Agent skills (`choicegraph/skills/<name>/SKILL.md`, in the wheel) are for the ag
 the docs pages they read, copied as plain Markdown, and the help of every command: never edit it, change `docs/` or the parser and run `python scripts/update_skills.py`
 (`tests/test_skills.py` fails while it is stale and checks that each spec example lints and each `choicegraph ...` a skill names exists). `.claude/skills/<name>` links to the
 package copy, so this repo's agents use the same skills.
-Importing ActivitySim configs: `choicegraph import activitysim CONFIGS_DIR OUT_DIR` (`extensions/activitysim/importer/`: `spec.py` converts one spec, `project.py` a whole folder, `annotate.py` annotate and preprocessor CSVs,
+Importing ActivitySim configs: `choicegraph import activitysim CONFIGS_DIR OUT_DIR` (`extensions/activitysim/importer/`: `spec.py` converts one spec, `project.py` a whole folder, `annotate.py` annotate and preprocessor CSVs, `ties.py` which cells are one ActivitySim coefficient and which it holds fixed (`<model>.parameters.yaml`),
 `wiring.yaml` holds what ActivitySim's names and configs don't say). Porting one ActivitySim model: `benchmarks/activitysim/scripts/asim_spec.py` turns a spec
 CSV and its coefficients into a choicegraph spec and CSV (one term per row, one CSV
 column per alternative), and
@@ -141,7 +142,15 @@ ones below (`core/entity_files.py`: keys agree, columns, derived columns, links 
 `packages/activitysim/entities.yaml` (the starters do) or a road network's in `packages/aequilibrae/entities.yaml` without copying the extension's file. Never make a
 package only to carry columns. A project changes one step's settings with `steps: {<package>.<label>: {...}}` in project.yaml
 (`core/step_changes.py`, merged into the step as JSON merge patch, null deletes), never by copying a `package.yaml`.
+An estimation (`estimations/NAME/estimation.yaml`, `core/estimation.py`) calls each listed model on a survey project's tables with `project.model`: nothing is drawn, and
+the models need not be in the survey's package.yaml (`ProjectDecl.estimated`). A bundle (`core/bundle.py`) must give the engine's utilities from its files alone (`tests/test_estimation.py`).
+`core/fit.py` fits bundles (likelihood, derivatives, limits, errors; knows no project), and `core/estimate.py` is all around it: which cells are one number, what is held and why, the report,
+the scenario `<name>_estimated` and `--accept`. A coefficients file has one set of cells, so models that read one file are fitted together. Models are fitted in the order of `models:` (`estimation.run`): a bundle is written after the
+fits whose values its logsums read (`Plan.needs`, `Project._change_coefficients`), and a wrong order is refused (`Plan.wrong`). Destinations go through `core/fit_zones.py`, which reads the
+bundle's files at each step and must give `fit.Data`'s numbers (`tests/test_estimate_destination.py`): never hold every zone's rows. `sample: N` under a model writes a sample of zones instead: `BoundModel._with_observed` puts the
+observed zone in once more than it was drawn, always, which is what `sample_correction` needs for draws with replacement (a fit draws no other way); its draws are not the run's (`ModelCall.design`). A nest's scale is a limit to those inside it (`fit._step`); a size term's weights are fitted by their logs, one held as the unit (`estimate._units`), from tables the bundle has beside its rows (`bundle.size_terms`). Derivatives are analytic: check a change against differences (`tests/test_fit.py`).
 Named numbers are `constants.yaml` at a project's root (`core/constants.py`), merged along `extends:` (nearest wins per name), read as `c.name` / `c.name[code or alt]` in specs and entity expressions.
+`parameters:` in a settings file (calibration, estimation) says which coefficients may change: `core/parameters.py` parses the block (row patterns, `group:`, `move:`, `bounds:`, `keep_sign:`), picks the cells of the models' coefficient tables into groups (one number each: a shift to add, or a tie to set) and writes them as `coefficients:` rows. Read it there; do not write a second parser.
 `c.x` is rewritten to a parameter leaf `p.c.x` so constants ride the parameter-slot path (changing one never recompiles a kernel); they are not coefficients (`CompiledModel.constants`, never calibrated). Call `with_constants`, not `with_coefficients`.
 
 ## Locked rules

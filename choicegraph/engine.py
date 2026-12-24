@@ -26,7 +26,7 @@ from contextvars import ContextVar
 import warnings
 from dataclasses import dataclass, field, replace
 from pathlib import Path
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from typing import Any
 
 import numpy as np
@@ -89,6 +89,7 @@ BLANK_PAIRS_SHOWN = 200  # pairs of a logsum kernel with blank utilities that Nu
 # chooser and alternative cells from which a model over an alternatives table gets its utilities
 # from a compiled kernel (utility_plan, utility_numba). Fewer are quicker in NumPy.
 UTILITY_KERNEL_MIN_CELLS = 2**16
+MOST_CORRECTION = 60.0  # the correction for a sample goes no higher, as in ActivitySim
 SAMPLE_FUSED_ROWS = 1 << 15  # groups of like choosers the sample kernel draws for at a time: its memory is theirs
 SAMPLE_BLOCK_MB = (
     128  # working memory of the sample model, which computes utilities for every zone for a block of choosers
@@ -392,23 +393,8 @@ class CompiledModel:
         memo_key = (name, tuple(key))
         if memo_key in self._memo:
             return self._memo[memo_key]
-        if memo_key in self._exact:  # no wildcard: the most specific match
-            self._memo[memo_key] = self._exact[memo_key]
-            return self._exact[memo_key]
-        first = key[0] if key else None
-        candidates = (
-            self._by_first.get((name, first), [])
-            + self._by_first.get((name, ANY), [])
-            + ([] if first is None else self._by_first.get((name, None), []))
-        )
-        best, best_wild = None, None
-        for pattern, value in candidates:
-            wild = _wildness(pattern, len(key))
-            if wild is None or not _covers(pattern, tuple(map(str, key))):
-                continue
-            if best_wild is None or wild < best_wild:
-                best, best_wild = value, wild
-        if best is None:
+        pattern = self._match(name, tuple(key))
+        if pattern is None:
             shown = f"{name}[{', '.join(map(str, key))}]" if key else name
             row = f"{name},{KEY_SEP.join(map(str, key))}" if key else name
             if is_constant_name(name):
@@ -420,8 +406,48 @@ class CompiledModel:
                 f"{self.spec.name}: no value for {shown} in the coefficients file; add a row {row},<value> "
                 f"(or a row with * to cover it, such as {name},*,0)"
             )
-        self._memo[memo_key] = best
+        self._memo[memo_key] = self._exact[(name, pattern)]
+        return self._memo[memo_key]
+
+    def _match(self, name: str, key: tuple) -> tuple | None:
+        """The keys, as the coefficients file writes them, that give parameter `name` its value at `key`: the most
+        specific match."""
+        if (name, key) in self._exact:  # no wildcard: the most specific match
+            return key
+        first = key[0] if key else None
+        candidates = (
+            self._by_first.get((name, first), [])
+            + self._by_first.get((name, ANY), [])
+            + ([] if first is None else self._by_first.get((name, None), []))
+        )
+        best, best_wild = None, None
+        for pattern, _ in candidates:
+            wild = _wildness(pattern, len(key))
+            if wild is None or not _covers(pattern, tuple(map(str, key))):
+                continue
+            if best_wild is None or wild < best_wild:
+                best, best_wild = pattern, wild
         return best
+
+    @functools.cached_property
+    def values(self) -> pl.DataFrame:
+        """Every value a parameter can take: the rows of `coefficients`, then those of the project's `constants`."""
+        return pl.concat([self.coefficients, self.constants.select(self.coefficients.columns)])
+
+    @functools.cached_property
+    def _row_of(self) -> dict[tuple, int]:
+        out = {}
+        for i, (n, idx, _, column) in enumerate(self.values.iter_rows()):
+            for keys in index_patterns(idx, n):
+                out[(n, (*keys, column) if column else keys)] = i
+        return out
+
+    def value_row(self, name: str, key: tuple = ()) -> int:
+        """Which row of `values` gives parameter `name` its value at index `key`."""
+        self.parameter(name, key)  # an error when none does
+        pattern = self._match(name, tuple(key))
+        assert pattern is not None
+        return self._row_of[(name, pattern)]
 
     def _index_values(self, node: ast.expr) -> tuple:
         """What one index of a parameter can be before data is read: the constant, the
@@ -566,6 +592,7 @@ class CompiledModel:
         sample_method: str | None = None,
         terms: bool = True,
         skip_stranded: bool = False,
+        observed: np.ndarray | None = None,
     ) -> "BoundModel":
         """The model on these choosers. unit names the table the choosers are rows of
         when it is not the spec's own: a tour mode model evaluated for each person and
@@ -579,7 +606,9 @@ class CompiledModel:
         value of a term (reasons, the design array, a recompute): the utilities of a model over
         an alternatives table then come from a compiled kernel, which makes none of them.
         skip_stranded: choosers with no available alternative do not stop the bind; the error
-        that would have stopped it is kept as `stranded_error`, for the caller to drop them."""
+        that would have stopped it is kept as `stranded_error`, for the caller to drop them.
+        observed: the row of the alternatives table each chooser is known to have chosen, which makes the sample one
+        to fit coefficients to (`BoundModel._with_observed`)."""
         check_bind(self.spec.name)
         df = ctx.table(self.spec.choosers) if choosers is None else choosers
         problems = ctx.check(df, self.spec.requires(), set(self.submodels))
@@ -598,6 +627,7 @@ class CompiledModel:
             sample_method=sample_method,
             terms=terms,
             skip_stranded=skip_stranded,
+            observed=observed,
         )
         return bound.with_shadow(shadow) if shadow is not None else bound
 
@@ -1035,8 +1065,9 @@ class BoundModel:
         sample_method: str | None = None,
         terms: bool = True,
         skip_stranded: bool = False,
+        observed: np.ndarray | None = None,
     ):
-        """skip_stranded: see CompiledModel.bind. terms: whether the value of a term may be asked for (see CompiledModel.bind).
+        """skip_stranded, observed: see CompiledModel.bind. terms: whether the value of a term may be asked for (see CompiledModel.bind).
         shadow: prices the sample model (sample:) draws with too, as in ActivitySim,
         whose sample spec carries the same shadow price terms; with_shadow adds them
         to this model's own utilities."""
@@ -1055,6 +1086,7 @@ class BoundModel:
         self._sample_method = sample_method
         self.terms = terms
         self._skip_stranded = skip_stranded
+        self._observed = observed
         self.stranded_error: NoAlternative | None = None  # the stop a skip_stranded bind went on past
         self.kept: pl.DataFrame | None = None  # core.choice.model_chunks: columns of the chunk's rows before the filter
         self.variant = 0  # core.choice.model_chunks: which of the kind's variants of the chunk this is
@@ -1183,7 +1215,10 @@ class BoundModel:
         by the chooser and the alternative, with the probability it had of being drawn at
         least once: q = 1 - (1 - prob) ** draws. picks is then 1 and pick_prob is q, so
         the correction is -log(q). A chooser left with an empty sample takes the
-        alternatives the sample model likes best, as many as they would have drawn."""
+        alternatives the sample model likes best, as many as they would have drawn.
+
+        A sample to fit coefficients to (observed) has sample.size draws with replacement, whatever
+        the spec says of the way to draw: the correction for the observed alternative is that of such draws."""
         if draws is None:
             raise DataError(
                 f"{self.spec.name}: samples its alternatives, so it needs random draws "
@@ -1193,7 +1228,9 @@ class BoundModel:
         if sampler is None:
             raise SpecError(f"{self.spec.name}: names a sample model, but none was compiled with it")
         assert self.spec.sample is not None
-        poisson = (self.spec.sample.method or self._sample_method or SAMPLE_METHODS[0]) == "poisson"
+        to_fit = self._observed is not None
+        poisson = (self.spec.sample.method or self._sample_method or SAMPLE_METHODS[0]) == "poisson" and not to_fit
+        cap = self.spec.sample.cap_at_available and not to_fit
         if isinstance(self.ctx.skims, TwoZoneSkims) and self.spec.alternatives_from == self.ctx.zones:
             from . import zonesample
 
@@ -1204,9 +1241,8 @@ class BoundModel:
                 else zonesample.split(sampler.spec, self.ctx.skims)
             )
             if isinstance(parts, zonesample.Split):
-                drawn = zonesample.draw(parts, sampler, self, draws.uniform, shadow)
-                self._hold_drawn(drawn.at)
-                self.picks, self.pick_prob = np.where(drawn.prob > 0, drawn.counts, 0), drawn.prob
+                drawn = zonesample.draw(parts, sampler, self, draws.uniform, cap, shadow)
+                self._hold_sample(sampler, drawn.at, drawn.counts, drawn.prob)
                 return
             warnings.warn(
                 f"{self.spec.name}: its sample model {sampler.spec.name} computes utilities for all {self.J} zones for every "
@@ -1225,7 +1261,7 @@ class BoundModel:
         # the prices stay (segments, zones); a block of groups takes its rows from them below, so no row per chooser is held
         prices = None if shadow is None else shadow.aligned(self.alt_ids)
         seg = None if shadow is None else shadow.segment_codes(self.shadow_segments())
-        size, cap = min(self.J, self.spec.sample.size), self.spec.sample.cap_at_available
+        size = min(self.J, self.spec.sample.size)
         step = max(int(SAMPLE_BLOCK_MB * 2**20 // (8 * 10 * self.J)), 1)
         fused = self._fused_sample(
             sampler,
@@ -1295,9 +1331,44 @@ class BoundModel:
         )
         for rows, a, c, q in blocks:
             at[rows, : a.shape[1]], picks[rows, : a.shape[1]], prob[rows, : a.shape[1]] = a, c, q
-        self._hold_drawn(at)
+        self._hold_sample(sampler, at, picks, prob)
+
+    def _hold_sample(self, sampler: CompiledModel, at: np.ndarray, picks: np.ndarray, prob: np.ndarray) -> None:
+        """Keep only the alternatives of the sample: rows `at` of the table, how many times each was drawn and its
+        probability in the sample model."""
         # a chooser with nothing to draw from draws the first column, with probability 0: that is no draw
-        self.picks, self.pick_prob = np.where(prob > 0, picks, 0), prob
+        picks = np.where(prob > 0, picks, 0)
+        if self._observed is not None:
+            at, picks, prob = self._with_observed(sampler, self._observed, at, picks, prob)
+        self._hold_drawn(at)
+        self.picks, self.pick_prob = picks, prob
+
+    def _with_observed(
+        self, sampler: CompiledModel, observed: np.ndarray, at: np.ndarray, picks: np.ndarray, prob: np.ndarray
+    ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """The sample with the alternative each chooser was observed to choose, for a fit.
+
+        The observed one is put in once more, whether it was drawn or not. The chance that a chooser who chose i has
+        this sample is then in proportion to (times i is in it) / (probability of i), so with log of that added to the
+        utilities (`sample_correction`) the choice among the sample tells the coefficients of the choice among them
+        all. Put in only when it was not drawn, the ones drawn would count too little.
+
+        One the sample model gives no chance stays out: no draw could have shown it beside another choice."""
+        hit = (at == observed[:, None]) & (picks > 0)
+        extra, chance = np.zeros(self.n, np.int64), np.zeros(self.n)
+        todo = np.flatnonzero(~hit.any(axis=1) & (picks > 0).any(axis=1))
+        if len(todo):
+            # its probability comes from that of one that was drawn: their ratio is exp of the difference in utility
+            drawn = prob[todo].argmax(axis=1)
+            two = BoundModel(sampler, self.ctx, self.choosers[todo], build=False, unit=self.unit, skip_stranded=True)
+            two._hold_drawn(np.stack([at[todo, drawn], observed[todo]], axis=1))
+            two._warm_skims()
+            two._compute_utilities()
+            U = two.utilities()
+            q = prob[todo, drawn] * np.exp(U[:, 1] - U[:, 0])
+            chance[todo] = np.where(q > np.exp(-MOST_CORRECTION), q, 0.0)
+            extra = (chance > 0).astype(np.int64)
+        return np.c_[at, observed], np.c_[picks + hit, extra], np.c_[prob, chance]
 
     def _fused_sample(
         self,
@@ -1969,7 +2040,8 @@ class BoundModel:
 
     @property
     def corrected(self) -> bool:
-        return self.picks is not None and (self.spec.sample is None or self.spec.sample.correction)
+        to_fit = self._observed is not None
+        return self.picks is not None and (self.spec.sample is None or self.spec.sample.correction or to_fit)
 
     def sample_correction(self) -> np.ndarray:
         """log(times drawn / probability of a draw) of each drawn alternative, which the
@@ -1977,11 +2049,29 @@ class BoundModel:
         assert self.picks is not None and self.pick_prob is not None
         drawn = self.picks > 0
         with np.errstate(divide="ignore"):
-            return np.where(drawn, np.minimum(np.log(self.picks / np.where(drawn, self.pick_prob, 1.0)), 60.0), 0.0)
+            return np.where(
+                drawn, np.minimum(np.log(self.picks / np.where(drawn, self.pick_prob, 1.0)), MOST_CORRECTION), 0.0
+            )
 
     def _param(self, node, template: bool):
         """Parameter values per chooser: p.name, or p.name[i, ...] indexed by
         alternatives (constants) and data (looked up per chooser)."""
+        cache_key = ("param", _param_text(node))
+        if cache_key not in self._cache:
+            self._cache[cache_key] = self._per_key(node, self.compiled.parameter, float)
+        values = self._cache[cache_key]
+        return values[:, None] if template else values
+
+    def value_rows(self, more: Iterable[ast.AST] = ()) -> dict[str, np.ndarray]:
+        """For estimation: each parameter the effective coefficients read, as the spec writes it, and the row of
+        `CompiledModel.values` that gives each chooser its value. more: other parameters of the spec to say it of."""
+        nodes = [n for key in self.compiled.coef_names for n in _param_nodes_in(self.spec.effective[key].tree)]
+        nodes += more
+        found = {_param_text(n): n for n in nodes}
+        return {text: self._per_key(n, self.compiled.value_row, np.int64) for text, n in found.items()}
+
+    def _per_key(self, node, value: Callable[[str, tuple], float], dtype: Any) -> np.ndarray:
+        """value(name, key) of a p.name or p.name[i, ...] node, at the key each chooser has."""
         sub = node if isinstance(node, ast.Subscript) else None
         leaf = sub.value if sub else node
         assert isinstance(leaf, ast.Attribute)
@@ -1995,34 +2085,28 @@ class BoundModel:
                 else:
                     assert isinstance(e, ast.Attribute) and isinstance(e.value, ast.Name)
                     idx.append(self._factor(Ref(e.value.id, e.attr)))
-        cache_key = ("param", _param_text(node))
-        if cache_key not in self._cache:
-            if not idx:
-                values = np.broadcast_to(self.compiled.parameter(name, ()), (self.n,))
-            else:
-                # tuned: mixed-radix integer code per chooser, one parameter lookup per distinct key
-                code = np.zeros(self.n, dtype=np.int64)
-                for labels, inv in idx:
-                    code = code * len(labels) + inv
-                size = int(np.prod([len(labels) for labels, _ in idx], dtype=float))
-                if size <= max(self.n, 1024):  # few possible keys: index a table of them, no sort
-                    uniq, inverse = np.flatnonzero(np.bincount(code, minlength=size)), code
-                    lookup = np.empty(size)
-                    at = uniq
-                else:
-                    uniq, inverse = np.unique(code, return_inverse=True)
-                    lookup = np.empty(len(uniq))
-                    at = np.arange(len(uniq))
-                for i, c in zip(at.tolist(), uniq.tolist()):
-                    key = []
-                    for labels, _ in reversed(idx):
-                        c, r = divmod(int(c), len(labels))
-                        key.append(str(labels[r]))
-                    lookup[i] = self.compiled.parameter(name, tuple(reversed(key)))
-                values = lookup[inverse.ravel()] if self.n else np.empty(0)
-            self._cache[cache_key] = values
-        values = self._cache[cache_key]
-        return values[:, None] if template else values
+        if not idx:
+            return np.broadcast_to(np.asarray(value(name, ()), dtype), (self.n,))
+        # tuned: mixed-radix integer code per chooser, one parameter lookup per distinct key
+        code = np.zeros(self.n, dtype=np.int64)
+        for labels, inv in idx:
+            code = code * len(labels) + inv
+        size = int(np.prod([len(labels) for labels, _ in idx], dtype=float))
+        if size <= max(self.n, 1024):  # few possible keys: index a table of them, no sort
+            uniq, inverse = np.flatnonzero(np.bincount(code, minlength=size)), code
+            lookup = np.empty(size, dtype)
+            at = uniq
+        else:
+            uniq, inverse = np.unique(code, return_inverse=True)
+            lookup = np.empty(len(uniq), dtype)
+            at = np.arange(len(uniq))
+        for i, c in zip(at.tolist(), uniq.tolist()):
+            key = []
+            for labels, _ in reversed(idx):
+                c, r = divmod(int(c), len(labels))
+                key.append(str(labels[r]))
+            lookup[i] = value(name, tuple(reversed(key)))
+        return lookup[inverse.ravel()] if self.n else np.empty(0, dtype)
 
     def _factor(self, ref: Ref):
         """(labels, codes) for a data reference, computed once per bind (tuned)."""

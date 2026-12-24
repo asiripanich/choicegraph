@@ -19,6 +19,7 @@ from pathlib import Path
 import polars as pl
 
 from . import spec as imp
+from . import ties
 from .configs import Configs
 
 SIZE = "chooser.size_term"  # as spec.py writes the column; a trip's is by its purpose, size_terms.get(zone, purpose)
@@ -79,10 +80,12 @@ def destination(got: imp.Imported, yml: dict, cfgs: Configs, *, selector: str | 
         raise imp.ImportError_("a destination spec with a column per segment needs CHOOSER_SEGMENT_COLUMN_NAME")
     if by_segment and key:  # one spec column per segment: the coefficient is indexed by it
         got.coefficients = to_long(got.coefficients, index_of)
+        got.sources = ties.to_long(got.sources, index_of)
         got.yaml["utilities"] = [_by_key(u, str(segment_col)) for u in got.yaml["utilities"]]
         got.yaml["keys"] = {segment_col: {**key, "values": [_number(i) for i in index_of.values()]}}
     elif one_column:
         got.coefficients = to_long(got.coefficients, {alts[0]: ""})
+        got.sources = ties.to_long(got.sources, {alts[0]: ""})
         got.yaml["utilities"] = [u.replace("[alt]", "") for u in got.yaml["utilities"]]
     elif len(names) > 1 and key:
         got.yaml["keys"] = {segment_col: {**key, "values": [_number(i) for i in index_of.values()]}}
@@ -110,6 +113,7 @@ def trip_destination(got: imp.Imported, yml: dict, cfgs: Configs) -> bool:
     }
     # a column per primary purpose -> rows by it
     got.coefficients = to_long(got.coefficients, {a: a for a in alts}).with_columns(pl.col("index").fill_null(""))
+    got.sources = ties.to_long(got.sources, {a: a for a in alts})
     got.yaml["utilities"] = [_by_key(u, "primary_purpose") for u in got.yaml["utilities"]]
     size = _size(got, sizes, index_of, "purpose", "the selector 'trip'")
     corrected = _rewrite(got, size, "primary_purpose", {a: a for a in alts}, None)
@@ -135,7 +139,9 @@ def _size(
         for n, w in sizes.items()
         for c in columns
     ]
-    got.coefficients = pl.concat([got.coefficients, pl.DataFrame(rows, schema=got.coefficients.schema)])
+    size_rows = pl.DataFrame(rows, schema=got.coefficients.schema)
+    got.coefficients = pl.concat([got.coefficients, size_rows])
+    got.sources = pl.concat([got.sources, ties.size_cells(size_rows)])
     return " + ".join(f"p.size_{c}{index} * dest.{c}" for c in columns), _available(sizes, index_of, key)
 
 

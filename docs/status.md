@@ -54,6 +54,9 @@ region with the road assignment loop.
 
 - **Import ActivitySim configs.** [`choicegraph import activitysim`](import-activitysim.md) makes a project from a
   configs folder. Its report lists what is not converted yet.
+- **Estimation (experimental).** [`choicegraph estimate NAME`](estimation.md) fits plain and nested logit models
+  to a survey, with their nest scales and size terms, and destinations over every zone or a sample. Models in
+  rounds are not fitted yet.
 
 ## Not yet
 

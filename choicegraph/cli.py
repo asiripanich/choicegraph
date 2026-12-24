@@ -11,6 +11,7 @@ choicegraph run     examples/mtc_small --mode fractional
 choicegraph new     my_project --from mtc              # a project that extends the MTC starter (--copy: with all its files)
 choicegraph copy    tour_mode_choice                   # one step's files, into the project this folder is in
 choicegraph list                                       # the saved runs of the project this folder is in
+choicegraph estimate mode_2023                         # fit coefficients to what a survey's people chose
 choicegraph trace   tours.tour_mode                    # the steps that write and read a column
 choicegraph explain base tour_mode_choice --where household=72220
 choicegraph explain runs/base tour_mode_choice --shares
@@ -22,6 +23,7 @@ choicegraph schema  examples/mtc_small --vscode         # JSON Schemas for edito
 from __future__ import annotations
 
 import argparse
+import functools
 import json
 import os
 import sys
@@ -232,6 +234,8 @@ def cmd_lint(args) -> int:
 
     say_local(args.project)
     _say_skills(args.project)
+    if args.estimation:
+        return _lint_estimation(args)
     g = describe(
         args.project,
         package_list(args.packages),
@@ -283,6 +287,72 @@ def cmd_lint(args) -> int:
     for p in g.problems:
         print(f"  - {p}")
     return 1
+
+
+def _lint_estimation(args) -> int:
+    """Whether the estimation can write its bundles, from the survey project's files alone."""
+    from .core import estimation
+    from .core.problems import Problem
+
+    found = estimation.survey(args.project, args.estimation)
+    for n in [*found.graph.notes, *found.graph.details] if args.verbose else found.missing:
+        print(f"  - {n}")
+    if not found.problems and found.plan is not None and found.plan.groups and (why := found.plan.wrong()):
+        found.problems.append(Problem(f"{found.estimation.at('models')}: {why}"))
+    if found.problems:
+        return _say_problems(found)
+    for line in found.lines():
+        print(line)
+    print(
+        f"{args.estimation}: no problems (names, links and columns checked; data is not loaded). "
+        f"`choicegraph estimate {args.estimation}` checks each observed choice"
+    )
+    return 0
+
+
+def _say_problems(found) -> int:
+    n = len(found.problems)
+    print(f"{found.estimation.name}: {n} problem{'s' if n > 1 else ''}")
+    for p in found.problems:
+        print(f"  - {p}")
+    return 1
+
+
+def cmd_estimate(args) -> int:
+    """Write the bundle of every model of an estimation and fit its coefficients to them."""
+    from .core import estimate, estimation, runs
+    from .core.project_decl import ProjectDecl
+    from .data import DataError
+
+    say_local(args.project)
+    if args.accept:
+        decl = ProjectDecl.load(args.project)
+        for line in estimate.accept(decl, args.name, runs.run_folder(args.project, args.name) / estimation.OUT):
+            print(line)
+        return 0
+    found = estimation.survey(args.project, args.name)
+    if found.problems:
+        return _say_problems(found)
+    if not args.bundle_only:
+        estimate.need_parameters(found)
+        estimate.check_scenario(args.project, args.name)
+    for line in found.lines():
+        print(line, flush=True)
+    try:
+        done = estimation.run(found, args.project, functools.partial(print, flush=True), fit=not args.bundle_only)
+    except DataError as exc:
+        print(f"choicegraph estimate: {exc}", file=sys.stderr)
+        return 1
+    print(f"wrote {done.folder if args.bundle_only else done.folder / 'report.md'}")
+    empty = [w.model for w in done.written if not w.written]
+    if empty:
+        print(f"no chooser could be used for {', '.join(empty)}; the reasons are above and in left_out.parquet")
+    if done.scenario is not None:
+        print(
+            f"wrote {done.scenario}: run the project with the new values by --scenario {done.scenario.stem}, or make "
+            f"them its own with `choicegraph estimate {args.name} --accept`"
+        )
+    return 1 if empty or not all(lot.converged for lot in done.lots) else 0
 
 
 def cmd_config(args) -> int:
@@ -688,7 +758,29 @@ def build_parser() -> argparse.ArgumentParser:
         help="also list the files the project replaces and adds, what the kernels are given from NumPy, and what the "
         "inputs must hold",
     )
+    lint.add_argument(
+        "--estimation",
+        metavar="NAME",
+        help="check estimations/NAME/estimation.yaml and its survey project instead: that each model can be computed "
+        "alone, that the survey's files hold what was observed, and which coefficients would be fitted",
+    )
     lint.set_defaults(fn=cmd_lint)
+
+    es = sub.add_parser("estimate", help="experimental: fit a model's coefficients to what a survey's people chose")
+    es.add_argument("name", help="the estimation: estimations/NAME/estimation.yaml")
+    es.add_argument("project", nargs="?", help="project folder (default: the project this folder is in)")
+    how = es.add_mutually_exclusive_group()
+    how.add_argument(
+        "--bundle-only",
+        action="store_true",
+        help="write what each model computes from the survey to runs/NAME/estimation/ and stop, with nothing fitted",
+    )
+    how.add_argument(
+        "--accept",
+        action="store_true",
+        help="make the values of the last fit the project's own: its rows go under coefficients: in project.yaml",
+    )
+    es.set_defaults(fn=cmd_estimate)
 
     cfg = sub.add_parser(
         "config", help="print what project.yaml resolves to, each value with the file it came from (no run)"
