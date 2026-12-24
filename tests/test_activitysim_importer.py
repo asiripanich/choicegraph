@@ -14,6 +14,8 @@ from choicegraph.extensions.activitysim.importer import cdap
 from choicegraph.extensions.activitysim.importer import segments as asim_segments
 from choicegraph.extensions.activitysim.importer import spec as imp
 from choicegraph.extensions.activitysim.importer.coefficients import Coefficients
+from choicegraph.extensions.activitysim.importer.configs import Configs
+from choicegraph.extensions.activitysim.importer.periods import Periods
 from choicegraph.extensions.activitysim.importer.translator import ImportError_, Translator
 
 SPEC = """Label,Description,Expression,car,bus,walk
@@ -356,3 +358,17 @@ def test_a_commented_out_row_of_cdaps_fixed_proportions_is_not_read(tmp_path):
         "M": "0.8 * (chooser.ptype == 1)",
         "N": "0.2 * (chooser.ptype == 1)",
     }
+
+
+def test_an_hour_is_in_the_skim_period_it_ends(tmp_path):
+    (tmp_path / "network_los.yaml").write_text(
+        "skim_time_periods: {periods: [0, 3, 6, 11, 24], labels: [NT, NT, AM, NT]}\n"  # neighbours with one label
+    )
+    periods = Periods.read(Configs([tmp_path]))
+    assert [periods.label(h) for h in (0, 3, 6, 7, 11, 12, 24)] == ["NT", "NT", "NT", "AM", "AM", "NT", "NT"]
+    assert periods.expression("start") == "where(start <= 6, 'NT', where(start <= 11, 'AM', 'NT'))"
+    with pytest.raises(ImportError_, match="hour 25 is in no skim period"):
+        periods.label(25)
+    (tmp_path / "network_los.yaml").write_text("zone_system: 1\n")
+    with pytest.raises(ImportError_, match="has no skim_time_periods"):
+        Periods.read(Configs([tmp_path])).expression("start")

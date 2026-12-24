@@ -3,51 +3,28 @@ mandatory tour's spec reads (ActivitySim's `mode_choice_logsum`, computed for ev
 
 from __future__ import annotations
 
-from collections.abc import Sequence
 from pathlib import Path
-from typing import Any
 
 import polars as pl
 
 from . import spec as imp
 from .configs import Configs
+from .periods import Periods, by_value
 from .translator import ImportError_
 
 SEGMENTS_FILE = "tour_departure_and_duration_segments.csv"
-
-
-def period_edges(cfgs: Configs) -> list[tuple[int, str]]:
-    """The skim periods of network_los.yaml as (last hour, label): ActivitySim puts an hour in the period
-    it ends (3 < hour <= 5), and neighbours with one label are one period."""
-    spec = cfgs.yaml("network_los").get("skim_time_periods") or {}
-    edges, labels = spec.get("periods") or [], spec.get("labels") or []
-    if not edges or len(edges) != len(labels) + 1:
-        raise ImportError_("network_los.yaml has no skim_time_periods")
-    out: list[tuple[int, str]] = []
-    for hi, label in zip(edges[1:], labels):
-        if out and out[-1][1] == label:
-            out[-1] = (int(hi), str(label))
-        else:
-            out.append((int(hi), str(label)))
-    return out
-
-
-def _chain(column: str, pairs: Sequence[tuple[Any, str]], test: str) -> str:
-    """where(column <= 5, 'EA', where(column <= 9, 'AM', ... 'EV')): the last pair is the else."""
-    expr = pairs[-1][1]
-    for key, value in reversed(pairs[:-1]):
-        expr = f"where({column} {test} {key if isinstance(key, int) else repr(key)}, {value}, {expr})"
-    return expr
 
 
 def tdd_columns(cfgs: Configs, parts: list[str]) -> dict[str, str]:
     """The derived columns of the tdd_alts table that a logsum reads: the duration, the skim periods of the
     start and end hours and, for each tour type, the duration the logsum is computed for (from each
     period's representative start and end in tour_departure_and_duration_segments.csv)."""
-    out = {"duration": "end - start"}
-    periods = period_edges(cfgs)
-    for column, hour in (("out_period", "start"), ("in_period", "end")):
-        out[column] = _chain(hour, [(hi, repr(label)) for hi, label in periods], "<=")
+    periods = Periods.read(cfgs)
+    out = {
+        "duration": "end - start",
+        "out_period": periods.expression("start"),
+        "in_period": periods.expression("end"),
+    }
     path = cfgs.path(SEGMENTS_FILE)
     if path is None:  # ARC's: each alternative's own duration is read (logsum below)
         return out
@@ -57,11 +34,10 @@ def tdd_columns(cfgs: Configs, parts: list[str]) -> dict[str, str]:
         if not mine:
             raise ImportError_(f"{SEGMENTS_FILE} has no rows for {part} tours")
         try:
-            end = [(label, str(int(mine[label]["end"]))) for _, label in periods]
-            start = [(label, str(int(mine[label]["start"]))) for _, label in periods]
+            start, end = ([(label, str(int(mine[label][c]))) for _, label in periods.ends] for c in ("start", "end"))
         except KeyError as exc:
             raise ImportError_(f"{SEGMENTS_FILE} has no {part} row for period {exc}") from None
-        out[f"ls_duration_{part}"] = f"{_chain('in_period', end, '==')}\n- {_chain('out_period', start, '==')}"
+        out[f"ls_duration_{part}"] = f"{by_value('in_period', end)}\n- {by_value('out_period', start)}"
     return out
 
 

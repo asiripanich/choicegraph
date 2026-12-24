@@ -29,19 +29,15 @@ from choicegraph.errors import SpecError
 
 from . import accessibility, annotate, cdap, location, scheduling, segments, unread
 from . import spec as imp
+from .annotate import LINKS
 from .coefficients import Coefficients
 from .configs import Configs, extension_yaml
 from .outputs import STEPS as OUTPUTS
 from .outputs import add_outputs
+from .periods import MTC, Periods
 from .report import ModelLine, Report
 from .tables import TABLES, Tables, identity_targets, read_tables, self_reads, targets
 from .translator import UNREADABLE, ImportError_, Translator
-
-PARENTS = {
-    "persons": {"households": "household"},
-    "tours": {"persons": "person"},
-    "trips": {"tours": "tour", "persons": "person"},
-}  # a chooser table -> the tables its links reach, by link name
 
 
 def outputs(entry: dict) -> list[str]:
@@ -304,7 +300,7 @@ def import_model(
                 skim_ends=tuple(over["skim_ends"].values()) if over.get("skim_ends") else None,
                 skim_pairs={k: (v[0], v[1]) for k, v in (over.get("skim_pairs") or {}).items()},
                 skip=set((over.get("windows") or {}).get("skip", [])) | set(over.get("skip") or []),
-                periods=_periods(cfgs),
+                periods=Periods.read(cfgs),
                 accessibility=set(targets(str(cfgs.path("accessibility.csv"))))
                 if cfgs.path("accessibility.csv")
                 else set(),
@@ -605,27 +601,13 @@ def _household_columns(spec: dict, prepare: dict, unit: str, tables: Tables) -> 
     return out
 
 
-_MTC_PERIODS = [(5, "EA"), (9, "AM"), (14, "MD"), (18, "PM"), (24, "EV")]
-
-
 def _wiring_text(cfgs: Configs) -> str:
-    """wiring.yaml, with its skim period chains (written for MTC's five periods) made of the configs' own
-    network_los.yaml skim_time_periods."""
+    """wiring.yaml, whose {period:column} is the skim period of the hour in that column."""
     text = (resources.files(__package__) / "wiring.yaml").read_text()
-    periods = _periods(cfgs)
-    if not periods:
-        return text
-    for column in ("start", "end", "depart"):
-        mtc = scheduling._chain(column, [(hi, repr(label)) for hi, label in _MTC_PERIODS], "<=")
-        text = text.replace(mtc, scheduling._chain(column, [(hi, repr(label)) for hi, label in periods], "<="))
-    return text
-
-
-def _periods(cfgs: Configs) -> list[tuple[int, str]]:
-    try:
-        return scheduling.period_edges(cfgs)
-    except ImportError_:
-        return []
+    periods = Periods.read(cfgs)
+    if not periods.ends:
+        periods = MTC
+    return re.sub(r"\{period:(\w+)\}", lambda m: periods.expression(m[1]), text)
 
 
 def _logsum_columns(spec: dict, tables: Tables, owner: str, unit: str) -> dict[str, str]:
@@ -652,6 +634,9 @@ def column_names(unit: str, tables: Tables) -> dict[str, str]:
         | set((entities.get(unit) or {}).get("attrs") or [])
         | tables.done.get(unit, set())
     )
+    links = LINKS.get(unit, {})
+    if unit == "joint_tour_participants":  # the chooser holds these itself: _complete_chooser_columns
+        links = {}
     parents = {  # a parent's columns include what the models before this one wrote to it
         t: (
             link,
@@ -659,7 +644,8 @@ def column_names(unit: str, tables: Tables) -> dict[str, str]:
             | set((entities.get(t) or {}).get("attrs") or [])
             | tables.done.get(t, set()),
         )
-        for t, link in PARENTS.get(unit, {}).items()
+        for t, link in links.items()
+        if "." not in link
     }
     for table, (link, columns) in parents.items():
         for column in sorted(columns):
@@ -926,22 +912,9 @@ def _two_zone(project: dict, tables: Tables, cfgs: Configs, los: dict, out: Path
     )
 
 
-CHOOSER_PARENTS = {  # a chooser's table -> the tables whose columns ActivitySim merges onto it, nearest first
-    "households": [("zones", "home_zone_id")],  # persons_merged and the tables after it carry the home zone's columns
-    "persons": [("households", "household"), ("zones", "household.home_zone_id")],
-    "tours": [("persons", "person"), ("households", "person.household"), ("zones", "person.household.home_zone_id")],
-    "trips": [
-        ("tours", "tour"),
-        ("persons", "person"),
-        ("households", "person.household"),
-        ("zones", "person.household.home_zone_id"),
-    ],
-    "joint_tour_participants": [
-        ("persons", "person"),
-        ("tours", "tour"),
-        ("households", "person.household"),
-        ("zones", "person.household.home_zone_id"),
-    ],
+CHOOSER_PARENTS = {  # a chooser's table -> the tables it reads through links: LINKS, and the home zone's columns
+    "households": {"zones": "home_zone_id"},
+    **{table: {**links, "zones": f"{links['households']}.home_zone_id"} for table, links in LINKS.items()},
 }
 
 _READS = (  # (table, how a written spec names a column of it)
@@ -1001,9 +974,8 @@ def _discover_inputs(models: Path, tables: Tables) -> None:
             if table in tables.open and column not in have[table] and not column.startswith("_"):
                 have[table].add(column)
                 tables.discovered.setdefault(table, []).append(column)
-    parents = {"persons": ("households", "zones"), "households": ("zones",)}
     for table, column in later:
-        above = set().union(*(have.get(t, set()) for t in parents.get(table, ())))
+        above = set().union(*(have.get(t, set()) for t in CHOOSER_PARENTS.get(table, ())))
         if column not in have[table] and column not in above and not column.startswith("_"):
             have[table].add(column)
             tables.discovered.setdefault(table, []).append(column)
@@ -1089,7 +1061,7 @@ def _complete_chooser_columns(models: Path, tables: Tables) -> None:
             if c in borrowed:  # a column the logsum's preprocessor makes, which ActivitySim leaves on the chooser
                 add[c] = borrowed[c]
                 continue
-            for parent, link in CHOOSER_PARENTS[unit]:
+            for parent, link in CHOOSER_PARENTS[unit].items():
                 have = (
                     set(tables.columns.get(parent, ()))
                     | set(tables.discovered.get(parent, ()))

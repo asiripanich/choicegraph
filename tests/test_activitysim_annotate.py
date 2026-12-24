@@ -3,6 +3,7 @@
 import pytest
 
 from choicegraph.extensions.activitysim.importer import annotate
+from choicegraph.extensions.activitysim.importer.periods import Periods
 
 COLUMNS = {
     "persons": {"age", "ptype", "pemploy", "pstudent", "workplace_zone_id", "is_worker", "adult"},
@@ -178,7 +179,7 @@ def test_a_tour_reads_counts_of_its_household_and_person_and_the_period_of_an_ho
     state = annotate.State(
         constants={"ADULT": 16},
         columns=columns,
-        periods=[(5, "EA"), (9, "AM"), (24, "PM")],
+        periods=Periods(3, ((5, "EA"), (9, "AM"), (24, "PM"))),
         skim_ends=("person.home_zone_id", "destination"),
     )
     result = annotate.translate_file(str(csv), "tours", state)

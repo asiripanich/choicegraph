@@ -20,11 +20,11 @@ import polars as pl
 
 from . import spec as imp
 from .configs import Configs
+from .periods import Periods, by_value
 from .translator import ImportError_
 
-SIZE = (
-    "chooser.size_term"  # as translator.py writes the column; a trip's is by its purpose, size_terms.get(zone, purpose)
-)
+# as translator.py writes the column; a trip's is by its purpose, size_terms.get(zone, purpose)
+SIZE = "chooser.size_term"
 _SIZE = r"chooser\.size_term\b(?: \* chooser\.shadow_price_size_term_adjustment\b)?"
 SHADOW_PRICE = "chooser.shadow_price_utility_adjustment"
 CORRECTION = "log(chooser.pick_count / chooser.prob)"
@@ -282,17 +282,6 @@ def _available(sizes: dict, index_of: dict, segment_col: str | None) -> str:
     return expr + " > 0"
 
 
-def period_label(cfgs: Configs, hour: int) -> str:
-    """The skim period (network_los.yaml skim_time_periods) that an hour of the day falls in: ActivitySim puts
-    an hour in the period it ends, so hour 5 is in (3, 5]."""
-    spec = cfgs.yaml("network_los").get("skim_time_periods") or {}
-    edges, labels = spec.get("periods") or [], spec.get("labels") or []
-    for label, lo, hi in zip(labels, edges, edges[1:]):
-        if lo < hour <= hi or (hour == lo == edges[0]):
-            return str(label)
-    raise ImportError_(f"hour {hour} is in no skim period of network_los.yaml")
-
-
 def top_keys(yml: dict, cfgs: Configs, *, unit: str, model: str) -> dict:
     """The spec keys a destination choice has beside its utilities: who chooses, from where, how."""
     top: dict = {}
@@ -337,6 +326,7 @@ def chooser_block(
     orig = str(yml.get("CHOOSER_ORIG_COL_NAME", "home_zone_id"))
     if unit == "tours":  # a tour starts where its person is
         orig = f"person.{yml.get('ORIG_ZONE_ID') or orig}"
+    periods = Periods.read(cfgs)
     block: dict = {"tour_purpose": expr, "origin": orig}
     inputs: dict = {}
     if unit == "persons":
@@ -344,16 +334,16 @@ def chooser_block(
     if by_segment:
         col = "tour_type" if unit == "tours" else str(segment_col)
         out_h, in_h = yml["OUT_PERIOD"], yml["IN_PERIOD"]
-        block["out_period"] = _where_segment(col, {k: f"'{period_label(cfgs, int(v))}'" for k, v in out_h.items()})
-        block["in_period"] = _where_segment(col, {k: f"'{period_label(cfgs, int(v))}'" for k, v in in_h.items()})
-        durations = {k: str(int(in_h[k]) - int(out_h[k])) for k in out_h if k in in_h}
-        block["duration"] = _where_segment(col, durations)  # logsum_inputs: holds constants only
+        block["out_period"] = by_value(col, ((k, repr(periods.label(int(v)))) for k, v in out_h.items()))
+        block["in_period"] = by_value(col, ((k, repr(periods.label(int(v)))) for k, v in in_h.items()))
+        durations = [(k, str(int(in_h[k]) - int(out_h[k]))) for k in out_h if k in in_h]
+        block["duration"] = by_value(col, durations)  # logsum_inputs: holds constants only
         if unit == "persons":  # ARC's mode choice reads df.start/df.end when it has them (a tour's)
-            block["start"] = _where_segment(col, {k: str(int(v)) for k, v in out_h.items()})
-            block["end"] = _where_segment(col, {k: str(int(v)) for k, v in in_h.items()})
+            block["start"] = by_value(col, ((k, str(int(v))) for k, v in out_h.items()))
+            block["end"] = by_value(col, ((k, str(int(v))) for k, v in in_h.items()))
     elif out_hour is not None and in_hour is not None:
-        block["out_period"] = f"'{period_label(cfgs, out_hour)}'"
-        block["in_period"] = f"'{period_label(cfgs, in_hour)}'"
+        block["out_period"] = repr(periods.label(out_hour))
+        block["in_period"] = repr(periods.label(in_hour))
         if unit == "persons":
             block["duration"] = in_hour - out_hour
             block["start"], block["end"] = out_hour, in_hour
@@ -365,15 +355,6 @@ def chooser_block(
         inputs["number_of_participants"] = 1
         block.pop("number_of_participants", None)
     return block, inputs
-
-
-def _where_segment(col: str, by_segment: dict[str, str]) -> str:
-    """where(col == 'a', x, where(col == 'b', y, z)): one expression per segment, the last one the default."""
-    items = [(str(k), v) for k, v in by_segment.items()]
-    expr = items[-1][1]
-    for key, value in reversed(items[:-1]):
-        expr = f"where({col} == '{key}', {value}, {expr})"
-    return expr
 
 
 def _one(value) -> int | None:

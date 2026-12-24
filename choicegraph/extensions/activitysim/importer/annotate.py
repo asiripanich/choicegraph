@@ -26,24 +26,18 @@ from dataclasses import dataclass, field
 
 from .configs import expression_rows
 from .constants import plain
+from .periods import Periods
 from .translator import UNREADABLE, ImportError_, Translator, call, inlined, parse, skim_of
 
 CHILDREN = {"households": ("persons", "members"), "persons": ("tours", "tours")}  # table -> (child table, name)
-PARENTS = {  # (table, parent table) -> the link that reaches the parent
-    ("persons", "households"): "household",
-    ("households", "zones"): "home_zone_id",
-    ("persons", "zones"): "home_zone_id",
-    ("tours", "persons"): "person",
-    ("tours", "households"): "person.household",
-    ("tours", "zones"): "destination",
-    ("trips", "tours"): "tour",
-    ("trips", "persons"): "person",
-    ("trips", "households"): "person.household",
-    ("joint_tour_participants", "persons"): "person",  # ActivitySim's `participants`: persons merged with the tour
-    ("joint_tour_participants", "tours"): "tour",
-    ("joint_tour_participants", "households"): "person.household",
+LINKS = {  # table -> the tables that ActivitySim merges onto it, nearest first, and the links that reach each
+    "persons": {"households": "household"},
+    "tours": {"persons": "person", "households": "person.household"},
+    "trips": {"tours": "tour", "persons": "person", "households": "person.household"},
+    "joint_tour_participants": {"persons": "person", "tours": "tour", "households": "person.household"},
 }
-ASIM_TABLE = {"land_use": "zones"}
+# table -> the zone whose land_use columns a row of it reads
+ZONE = {"households": "home_zone_id", "persons": "home_zone_id", "tours": "destination"}
 TOUR_ALIASES = (
     "joint_tours",
     "non_mandatory_tours",
@@ -99,15 +93,15 @@ class _Annot(Translator):
         )
 
     def _table(self, node) -> str | None:
-        if isinstance(node, ast.Name) and node.id in ("persons", "households", "land_use", "tours", "trips"):
-            return ASIM_TABLE.get(node.id, node.id)
+        if isinstance(node, ast.Name) and node.id in ("persons", "households", "tours", "trips"):
+            return node.id
         if isinstance(node, ast.Name) and node.id == "participants":  # joint_tour_participation's chooser table
             return "joint_tour_participants"
         if isinstance(node, ast.Name) and (node.id == "df" or (node.id == "alt_tdd" and self.table == "tdd_alts")):
             return self.table  # the chooser table of a model's preprocessor (ARC names the alternatives alt_tdd)
         if isinstance(node, ast.Name) and node.id in TOUR_ALIASES and self.table == "tours":
             return "tours"
-        if isinstance(node, ast.Name) and node.id == "accessibility":
+        if isinstance(node, ast.Name) and node.id in ("land_use", "accessibility"):
             return "zones"
         return None
 
@@ -141,7 +135,7 @@ class _Annot(Translator):
             if table == "tours" and name == "composition":  # empty on tours that are not joint, as ActivitySim has it
                 return ast.parse("where(tour_category == 'joint', composition, '')", mode="eval").body
             return ast.Name(self.state.rename(table, name), ast.Load())
-        link = PARENTS.get((self.table, table))
+        link = ZONE.get(self.table) if table == "zones" else LINKS.get(self.table, {}).get(table)
         if link is None:
             raise ImportError_(f"{table}.{name} from {self.table}")
         if not self.state.discover(table, name):
@@ -153,8 +147,8 @@ class _Annot(Translator):
         merged choosers (tours_merged) hold it: person.age, person.household.auto_ownership."""
         if name in self.state.accessibility and self.table in ("tours", "trips"):  # the person's home zone's
             return _link("person.household.home_zone_id", name)
-        for (child, parent), link in PARENTS.items():
-            if child == self.table and parent != "zones" and name in self.state.columns.get(parent, set()):
+        for parent, link in LINKS.get(self.table, {}).items():
+            if name in self.state.columns.get(parent, set()):
                 return _link(link, self.state.rename(parent, name))
         return None
 
@@ -206,12 +200,9 @@ class _Annot(Translator):
             case ast.Call(ast.Attribute(_, "lognormal_for_df")):
                 return self.lognormal(node)
             case ast.Call(ast.Attribute(_, "skim_time_period_label"), [hour]):
-                return self.period_label(hour)
-            case ast.Call(ast.Attribute(ast.Name("np"), "zeros" | "ones" as name), [size, *_]) if ast.unparse(
-                size
-            ).startswith(
-                "len("
-            ):  # np.zeros(len(persons)): a column of one value, which the rows after it overlay with np.where
+                return ast.parse(self.state.periods.expression(ast.unparse(self.visit(hour))), mode="eval").body
+            case ast.Call(ast.Attribute(ast.Name("np"), "zeros" | "ones" as name), [ast.Call(ast.Name("len")), *_]):
+                # np.zeros(len(persons)): a column of one value, which the rows after it overlay with np.where
                 return ast.Constant(int(name == "ones"))
         return super()._special(node)
 
@@ -338,17 +329,6 @@ class _Annot(Translator):
                 return Replace().visit(copy.deepcopy(defs[node.id])) if node.id in defs else node
 
         return Replace().visit(copy.deepcopy(tree))
-
-    def period_label(self, hour):
-        """network_los.skim_time_period_label(hour): the period an hour ends in (3 < hour <= 5 is EA)."""
-        if not self.state.periods:
-            raise ImportError_("network_los.yaml has no skim_time_periods")
-        text = ast.unparse(self.visit(hour))
-        pairs = [(hi, repr(label)) for hi, label in self.state.periods]
-        expr = pairs[-1][1]
-        for hi, label in reversed(pairs[:-1]):
-            expr = f"where({text} <= {hi}, {label}, {expr})"
-        return ast.parse(expr, mode="eval").body
 
     def counted_for_owner(self, src):
         """What a tour's merged row holds of its household or person: a count of the household's persons
@@ -509,7 +489,7 @@ class State:
     renames: dict[str, dict[str, str]] = field(default_factory=dict)  # table -> {input column: its _input name}
     temps: dict[str, ast.expr] = field(default_factory=dict)
     defs: dict[str, ast.expr] = field(default_factory=dict)  # the columns this file made, to read inside a count
-    periods: list[tuple[int, str]] = field(default_factory=list)  # network_los skim periods: (last hour, label)
+    periods: Periods = Periods()
     accessibility: set[str] = field(default_factory=set)  # the zone columns the accessibility model makes
     skip: set[str] = field(default_factory=set)  # targets a python hook makes (wiring.yaml windows:), not translated
     skim_ends: tuple[str, str] | None = None  # the zones od_skims[...] reads, as expressions: (origin, destination)
