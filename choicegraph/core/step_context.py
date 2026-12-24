@@ -357,10 +357,8 @@ class StepContext:
         if found is not None and all(was is now for was, now in zip(found[0], stamp)):
             table = found[1]
         else:
-            named = None if whole else p._named_columns(self.package, self.step)
-            read = None if whole else p._named_reads(self.package, self.step)
-            columns = None if read is None else read.get(entity, frozenset())
-            table = p.view(entity, None if named is None else set(named.get(entity, ())), columns, wide=False)
+            derived, columns = (None, None) if whole else p._step_reads.given(self.step, entity)
+            table = p.view(entity, derived, columns, wide=False)
             self._tables[at] = (stamp, table)
         return table if small else widen(table)
 

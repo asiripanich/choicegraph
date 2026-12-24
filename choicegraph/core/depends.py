@@ -20,18 +20,26 @@ reads the table), so it meets every name there.
 A skim or measure read in a loop before it is written holds the last iteration's. Those
 are feedback: the only dependencies that point back in the run order.
 
+A run asks the same notes, through StepReads, which columns of a table to hand a step and which derived columns to
+keep for the steps after it.
+
 Not known here: what a `prepare: python:` function reads besides the columns it is given.
 """
 
 from __future__ import annotations
 
 import ast
-from collections.abc import Iterable
+import re
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
 
-from ..errors import SpecError
+from ..errors import DataError, SpecError
 from . import expr as cexpr
-from .decl import Declarations
+from .decl import Declarations, StepDecl
+
+if TYPE_CHECKING:
+    from .runplan import RunPlan
 
 ALL = "*"
 Names = set[tuple[str, str]]
@@ -126,53 +134,90 @@ def stored(decl: Declarations, names: Names) -> Names:
     return out
 
 
-def later_reads(decl: Declarations, steps: list[Touched]) -> list[frozenset[tuple[str, str]]]:
-    """The derived columns that steps[k:] read by name, for every k (and the empty set at
-    len(steps)): (entity, column) pairs, including the derived columns a read one passes
-    through. A table read whole (ALL) names none of its derived columns."""
-    out = [frozenset[tuple[str, str]]()] * (len(steps) + 1)
-    for k in reversed(range(len(steps))):
-        found = {
-            (entity, name)
-            for entity, name in stored(decl, steps[k].reads)
-            if entity in decl.entities and name in decl.entities[entity].derived
-        }
-        out[k] = out[k + 1] | found
-    return out
+class StepReads:
+    """What the steps of a run read of its tables, from what describe noted of each: the columns a step is given, and
+    the derived columns worth keeping while it runs and after it.
 
+    touched: the steps in run order; none when the project does not describe cleanly. For a step that is not among
+    them every answer is None: every column."""
 
-def derived_by_entity(decl: Declarations, step: Touched) -> dict[str, frozenset[str]]:
-    """The derived columns `step` reads by name, the columns they are worked out from
-    included, by entity."""
-    out: dict[str, set[str]] = {}
-    for entity, name in stored(decl, step.reads):
-        if entity in decl.entities and name in decl.entities[entity].derived:
-            out.setdefault(entity, set()).add(name)
-    return {e: frozenset(cols) for e, cols in out.items()}
+    def __init__(self, decl: Declarations, touched: Sequence[Touched] = ()):
+        self._decl = decl
+        self._places = {t.step: k for k, t in enumerate(touched)}
+        # of each step: entity -> the columns it names, a derived one with those it is worked out from (ALL: the table)
+        self._names: list[dict[str, set[str]]] = []
+        for t in touched:
+            names: dict[str, set[str]] = {}
+            for entity, name in stored(decl, t.reads):
+                if entity in decl.entities:
+                    names.setdefault(entity, set()).add(name)
+            self._names.append(names)
+        # (entity, derived column) of those the steps from each place on name; none after the last
+        self._later = [frozenset[tuple[str, str]]()] * (len(touched) + 1)
+        for k in reversed(range(len(touched))):
+            named = {
+                (e, d) for e, names in self._names[k].items() for d in names.intersection(decl.entities[e].derived)
+            }
+            self._later[k] = self._later[k + 1] | named
 
+    def _index(self, step: StepDecl) -> int | None:
+        """The step's place in its package."""
+        return next((i for i, s in enumerate(self._decl.packages[step.package].steps) if s is step), None)
 
-def columns_by_entity(decl: Declarations, step: Touched) -> dict[str, frozenset[str] | None]:
-    """Every column `step` reads by name, stored or derived, by entity; None for a table it reads
-    whole (ALL). An entity the step does not name is not there."""
-    out: dict[str, set[str] | None] = {}
-    for entity, name in stored(decl, step.reads):
-        if entity not in decl.entities:
-            continue
-        if name == ALL:
-            out[entity] = None
-        elif out.get(entity, set()) is not None:
-            out.setdefault(entity, set()).add(name)  # type: ignore[union-attr]
-    return {e: None if cols is None else frozenset(cols) for e, cols in out.items()}
+    def _place(self, package: str, index: int | None) -> int | None:
+        """The step's place in the run order."""
+        return self._places.get(node_id(package, index))
 
+    def given(self, step: StepDecl, entity: str) -> tuple[set[str] | None, frozenset[str] | None]:
+        """What the entity's table holds when the step is given it, as Project.view takes it: the derived columns worked
+        out for it, and all its columns besides the key, the links and the weight (None: a table read whole)."""
+        at = self._place(step.package, self._index(step))
+        if at is None:
+            return None, None
+        names = self._names[at].get(entity)
+        if names is None:
+            return set(), frozenset()
+        return names.intersection(self._decl.entities[entity].derived), None if ALL in names else frozenset(names)
 
-def whole_reads(decl: Declarations, step: Touched) -> frozenset[tuple[str, str]]:
-    """Every derived column of the tables that `step` reads whole (ALL)."""
-    return frozenset(
-        (entity, d)
-        for entity, name in step.reads
-        if name == ALL and entity in decl.entities
-        for d in decl.entities[entity].derived
-    )
+    def wanted(self, step: StepDecl, plan: RunPlan, after: bool) -> frozenset[tuple[str, str]] | None:
+        """The derived columns (entity, column) that the step (after: the steps after it) and every step later in the
+        run order read by name; the world keeps only these between snapshots. A step in a loop of the plan counts the
+        loop's steps as later until the loop ends. While a step runs it also keeps every derived column of the tables
+        it reads whole, so that one that writes and reads again does not work them all out each time."""
+        index = self._index(step)
+        here = self._place(step.package, index)
+        if here is None or index is None:
+            return None
+        position = plan.position(step.package, index)
+        loop = None if position is None else plan.loop_of(position)
+        at: int | None = here + after
+        if position is not None and loop is not None and (position < loop.last or not after):
+            at = self._place(*plan.steps[loop.first])
+        if at is None:
+            return None
+        if after:
+            return self._later[at]
+        whole = [e for e, names in self._names[here].items() if ALL in names]
+        return self._later[at] | {(e, d) for e in whole for d in self._decl.entities[e].derived}
+
+    def left_out(self, step: StepDecl, exc: Exception) -> Exception:
+        """A model step is given the columns describe lists for it (stored and derived) and no others.
+        When it then lacks one, say so, naming the step, the table and the column, instead of a bare
+        missing column: a column that describe does not list is a gap in what the spec, kind or hook
+        declares."""
+        text = str(exc)
+        for entity, e in self._decl.entities.items():
+            _, given = self.given(step, entity)
+            if given is None:
+                continue
+            for c in (*e.attrs, *e.derived):
+                if c not in given and re.search(rf"[\"']{re.escape(c)}[\"']", text):
+                    return DataError(
+                        f"{step.package}.{step.label}: {entity}.{c} is a column the step is not given, because "
+                        f"nothing declares that it reads it (the spec, or the kind's reads); "
+                        f"declare the read so lint, the run order and the tables agree ({text})"
+                    )
+        return exc
 
 
 def later_writes(decl: Declarations, steps: list[Touched], at: int) -> dict[str, list[str]]:

@@ -97,11 +97,11 @@ def test_a_model_step_is_given_only_the_derived_columns_it_reads(tmp_path):
 def test_a_derived_column_the_step_was_not_given_is_named_with_its_step_and_table(tmp_path):
     cg = project(tmp_path, ["senior"])
     pkg = cg.declarations.packages["p"]
-    left = cg._left_out(pkg, pkg.steps[0], DataError("chooser.young: no column 'young' on the chooser table"))
+    left = cg._step_reads.left_out(pkg.steps[0], DataError("chooser.young: no column 'young' on the chooser table"))
     assert isinstance(left, DataError)
     assert "p.m0: persons.young" in str(left) and "declare the read" in str(left)
     other = DataError("no column 'nobody' on persons")  # not a derived column: left as it was
-    assert cg._left_out(pkg, pkg.steps[0], other) is other
+    assert cg._step_reads.left_out(pkg.steps[0], other) is other
 
 
 def test_a_spec_reads_a_derived_column_of_a_linked_table_by_the_links_name(tmp_path):

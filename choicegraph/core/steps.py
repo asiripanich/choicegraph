@@ -22,6 +22,7 @@ may pick out the model steps (`PackageDecl.models`), but asks a step its questio
 from __future__ import annotations
 
 import inspect
+import re
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, replace
 from pathlib import Path
@@ -403,7 +404,7 @@ class ModelStep(StepDecl):
             except NoAlternative as exc:
                 raise project._explain_stop(exc) from None
             except (DataError, pl.exceptions.ColumnNotFoundError) as exc:
-                raise project._left_out(ctx.package, self, exc) from exc
+                raise project._step_reads.left_out(self, exc) from exc
             finally:
                 project._skip.flush()
             project._skip.remove()  # the households this step skipped leave every table
@@ -515,6 +516,13 @@ class ModelStep(StepDecl):
             project.world.link(link.id, moved["key"].to_numpy(), moved["new"].to_numpy())
 
 
+def _columns_now(project: Project, entity: str) -> set[str]:
+    """The columns the entity's table has as the run stands, besides its key and its weight."""
+    e = project.declarations.entities[entity]
+    links = (link.name for link in project.declarations.one_links(entity))
+    return {*e.attrs, *e.derived, *links, *project._held.columns(entity)}
+
+
 @dataclass
 class PythonStep(StepDecl):
     """`python:`, a function of the package: a table step when its first argument names a table it reads, otherwise
@@ -624,7 +632,23 @@ class PythonStep(StepDecl):
             else:
                 ctx.project._team.once(f"step {ctx.package.name}.{self.label}", lambda: self.call(ctx))
         except (DataError, pl.exceptions.ColumnNotFoundError) as exc:
-            raise ctx.project._left_out_python(self, c, exc) from exc
+            raise self._left_out(ctx.project, c, exc) from exc
+
+    def _left_out(self, project: Project, c: Contract, exc: Exception) -> Exception:
+        """A step that reads a table by column (reads: [persons.age]) is given those columns and no
+        others. When it then lacks one, say so, naming the step, the table and the column, instead of a bare
+        missing column: name it under reads:, or read the table whole."""
+        text = str(exc)
+        asked = re.sub(r"valid columns: \[[^\]]*\]", "", text)  # polars lists the columns that are there
+        for entity, named in c.read_columns.items():
+            for col in sorted(_columns_now(project, entity) - named):
+                if re.search(rf"[\"']{re.escape(col)}[\"']", asked):
+                    return DataError(
+                        f"{c.where}: {entity}.{col} is a column the step is not given, because reads: names "
+                        f"{', '.join(f'{entity}.{n}' for n in sorted(named))} and not {entity}.{col}; "
+                        f"add {entity}.{col} to reads:, or read {entity} whole ({text})"
+                    )
+        return exc
 
     def _after_every_block(self, c: Contract) -> bool:
         """Whether a block of a run in blocks puts the step off until every block has finished: one that writes skims
@@ -671,8 +695,7 @@ class PythonStep(StepDecl):
             if c.columns_read(table) is None:
                 have = set(ctx.table(table).columns)
             else:  # read by column: the table's columns, without reading them all
-                links = (link.name for link in project.declarations.one_links(table))
-                have = {ent.key, WEIGHT, *ent.attrs, *ent.derived, *links, *project._held.columns(table)}
+                have = _columns_now(project, table) | {ent.key, WEIGHT}
             keep = [col for col in df.columns if col in ent.attrs or col not in have]
         else:
             wanted = c.columns[table]

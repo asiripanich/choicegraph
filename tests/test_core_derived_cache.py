@@ -1,7 +1,11 @@
 """The world keeps a derived column between snapshots only while a step still to run reads it."""
 
+from dataclasses import replace
+
 from polars.testing import assert_frame_equal
 
+from choicegraph.core.depends import StepReads
+from choicegraph.core.runplan import LoopDecl, PlanLoop
 from choicegraph.core.store import World
 from test_core_step_columns import project
 
@@ -62,6 +66,19 @@ def test_a_step_that_reads_a_whole_table_keeps_its_derived_columns_while_it_runs
         "elder",
     }  # the step runs: it may read the table again after a write
     assert wanted[1] == {"senior"}  # it has run: only what a later step names stays
+
+
+def test_a_step_in_a_loop_counts_the_loops_steps_as_later_until_the_loop_ends(tmp_path):
+    cg = project(tmp_path, ["adult", "senior", "young"])
+    adult, senior, _ = cg.declarations.packages["p"].steps
+    plan = replace(cg.plan, loops=[PlanLoop(LoopDecl("again", 2), 0, 1)])
+    reads = StepReads(cg.declarations, cg.graph.touched)
+
+    def after(step):
+        return {d for _, d in reads.wanted(step, plan, after=True)}
+
+    assert after(adult) == {"adult", "senior", "young"}  # the loop's first step may run again
+    assert after(senior) == {"young"}  # the last one is dropped when it ends: the loop starts from its tables again
 
 
 def test_a_dropped_column_is_worked_out_again_with_the_same_values(tmp_path):

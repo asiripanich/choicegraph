@@ -27,7 +27,6 @@ from __future__ import annotations
 
 import contextlib
 import inspect
-import re
 import shutil
 import tempfile
 import time
@@ -57,13 +56,13 @@ from .checkpoints import Writer, link_file, parse as parse_checkpoint
 from .layout import OUTPUTS, SKIMS, Layout
 from .catalog import build_catalog
 from .contract import Contract
+from .depends import StepReads
 from .decl import (
     HOUSEHOLDS,
     PackageDecl,
     WEIGHT,
     StepDecl,
 )
-from .depends import node_id
 from .warm import WarmStart
 from ..yaml_lines import at_file
 from .checks import check_inputs, check_needed
@@ -173,11 +172,7 @@ class Project:
         self._matrices: dict[str, OdMatrices] = {}  # name -> od_matrices steps read
         self._loop: _LoopState | None = None  # the loop running now
         self._graph: SystemGraph | None = graph  # describe() of this project, made when first needed
-        self._places: dict[str, int] | None = None  # step id -> its place in the run order ({}: no clean describe)
-        self._later: list[frozenset[tuple[str, str]]] = []  # derived columns read from each step on
-        self._whole: list[frozenset[tuple[str, str]]] = []  # derived columns of the tables each step reads whole
-        self._read: list[dict[str, frozenset[str] | None]] = []  # entity -> every column each step reads by name
-        self._named: list[dict[str, frozenset[str]]] = []  # entity -> derived columns each step reads by name
+        self._step_reads_made: StepReads | None = None  # _step_reads, made from the graph when first needed
         self._mode = "micro"  # micro or fractional, as the steps run so far ran
         self._checkpoints: Writer | None = None  # saves a checkpoint after the steps wanted (checkpoint_to)
         self._carried_shadow: Path | None = None  # a resumed checkpoint's shadow_prices/, kept in what is saved next
@@ -254,7 +249,7 @@ class Project:
 
     @graph.setter
     def graph(self, graph: "SystemGraph") -> None:
-        self._graph, self._places = graph, None
+        self._graph, self._step_reads_made = graph, None
 
     @property
     def plan(self) -> RunPlan:
@@ -278,110 +273,16 @@ class Project:
             )
         return self._solo[package]
 
-    def _plan(self) -> bool:
-        """Work out, once, from the described system what each step reads: False (and nothing
-        planned) when the project does not describe cleanly, so every column is worked out and kept."""
-        if self._places is None:
+    @property
+    def _step_reads(self) -> StepReads:
+        """What each step reads of the tables; every column when the project does not describe cleanly."""
+        if self._step_reads_made is None:
             try:
                 g = self.graph
             except (SpecError, DataError, OSError, KeyError, ValueError):
                 g = None
-            if g is None or g.problems:
-                self._places = {}
-            else:
-                from .depends import columns_by_entity, derived_by_entity, later_reads, whole_reads
-
-                decl = self.declarations
-                self._places = {t.step: k for k, t in enumerate(g.touched)}
-                self._later = later_reads(decl, g.touched)
-                self._whole = [whole_reads(decl, t) for t in g.touched]
-                self._named = [derived_by_entity(decl, t) for t in g.touched]
-                self._read = [columns_by_entity(decl, t) for t in g.touched]
-        return bool(self._places)
-
-    def _place(self, pkg: PackageDecl, step: StepDecl | int) -> int | None:
-        """Where a step of the package stands in the run order of the described system."""
-        i = step if isinstance(step, int) else next((k for k, s in enumerate(pkg.steps) if s is step), None)
-        if i is None or not self._plan() or self._places is None:
-            return None
-        return self._places.get(node_id(pkg.name, i))
-
-    def _named_columns(self, pkg: PackageDecl, step: StepDecl) -> dict[str, frozenset[str]] | None:
-        """The derived columns of each entity that a model step reads by name, the columns
-        they are worked out from included (entity -> columns); the tables the step is given
-        hold these and no others. None (every column) when the project does not describe cleanly."""
-        at = self._place(pkg, step)
-        return None if at is None else self._named[at]
-
-    def _named_reads(self, pkg: PackageDecl, step: StepDecl) -> dict[str, frozenset[str] | None] | None:
-        """Every column of each entity that a model step reads by name, stored and derived (entity ->
-        columns; None for a table read whole). The tables the step is given hold these, the key, the
-        links and the weight, and no others. None (every column) when the project does not describe cleanly."""
-        at = self._place(pkg, step)
-        return None if at is None else self._read[at]
-
-    def _left_out(self, pkg: PackageDecl, step: StepDecl, exc: Exception) -> Exception:
-        """A model step is given the columns describe lists for it (stored and derived) and no others.
-        When it then lacks one, say so, naming the step, the table and the column, instead of a bare
-        missing column: a column that describe does not list is a gap in what the spec, kind or hook
-        declares."""
-        read = self._named_reads(pkg, step)
-        if read is None:
-            return exc
-        text = str(exc)
-        for entity, e in self.declarations.entities.items():
-            given = read.get(entity, frozenset())
-            if given is None:  # the whole table
-                continue
-            for c in (*e.attrs, *e.derived):
-                if c not in given and re.search(rf"[\"']{re.escape(c)}[\"']", text):
-                    return DataError(
-                        f"{pkg.name}.{step.label}: {entity}.{c} is a column the step is not given, because "
-                        f"nothing declares that it reads it (the spec, or the kind's reads); "
-                        f"declare the read so lint, the run order and the tables agree ({text})"
-                    )
-        return exc
-
-    def _left_out_python(self, step: StepDecl, c: Contract, exc: Exception) -> Exception:
-        """A python step that reads a table by column (reads: [persons.age]) is given those columns and no
-        others. When it then lacks one, say so, naming the step, the table and the column, instead of a bare
-        missing column: name it under reads:, or read the table whole."""
-        text = str(exc)
-        asked = re.sub(r"valid columns: \[[^\]]*\]", "", text)  # polars lists the columns that are there
-        for entity, named in c.read_columns.items():
-            e = self.declarations.entities[entity]
-            candidates = {*e.attrs, *e.derived, *(link.name for link in self.declarations.one_links(entity))}
-            candidates |= self._held.columns(entity)
-            for col in sorted(candidates - named - {e.key}):
-                if re.search(rf"[\"']{re.escape(col)}[\"']", asked):
-                    return DataError(
-                        f"{c.where}: {entity}.{col} is a column the step is not given, because reads: names "
-                        f"{', '.join(f'{entity}.{n}' for n in sorted(named))} and not {entity}.{col}; "
-                        f"add {entity}.{col} to reads:, or read {entity} whole ({text})"
-                    )
-        return exc
-
-    def _derived_wanted(self, pkg: PackageDecl, i: int, after: bool) -> frozenset[tuple[str, str]] | None:
-        """The derived columns (entity, column) that step i of the package (after: the steps
-        after it) and every step later in the run order read by name; the world keeps only
-        these between snapshots. A step in a loop counts the loop's steps as later until the
-        loop ends. While a step runs it also keeps every derived column of the tables it reads
-        whole, so that one that writes and reads again does not work them all out each time.
-        None (keep everything) when the project does not describe cleanly."""
-        here = self._place(pkg, i)
-        if here is None:
-            return None
-        plan = self._walking or self.plan
-        here_at = plan.position(pkg.name, i)
-        loop = None if here_at is None else plan.loop_of(here_at)
-        if here_at is not None and loop is not None and (here_at < loop.last or not after):
-            first, index = plan.steps[loop.first]
-            at = self._place(self.declarations.packages[first], index)
-        else:
-            at = here + after
-        if at is None:
-            return None
-        return self._later[at] if after else self._later[at] | self._whole[here]
+            self._step_reads_made = StepReads(self.declarations, () if g is None or g.problems else g.touched)
+        return self._step_reads_made
 
     # ---------------------------------------------------------------- models
     def _compiled(self, step: ModelStep) -> tuple[Any, Any]:
@@ -670,16 +571,17 @@ class Project:
 
     def _run_logged(self, pkg: PackageDecl, i: int, mode: str) -> ChoiceResult | None:
         """Run step i of the package, and log its time and memory (core.progress)."""
-        self.world._keep_derived(self._derived_wanted(pkg, i, after=False))
+        step, plan = pkg.steps[i], self._walking or self.plan
+        self.world._keep_derived(self._step_reads.wanted(step, plan, after=False))
         with (
             self.progress.step(pkg, i) as row,
             collecting(self._kernels_required) as engines,
             noting_all_at_once() as reasons,
         ):
             try:
-                result = self._run_step(pkg, pkg.steps[i], mode)
+                result = self._run_step(pkg, step, mode)
             finally:
-                self.world._keep_derived(self._derived_wanted(pkg, i, after=True))
+                self.world._keep_derived(self._step_reads.wanted(step, plan, after=True))
             if result is not None:
                 row["rows"] = len(result.keys)
             row.update(engines.row())
