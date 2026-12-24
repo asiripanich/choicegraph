@@ -779,7 +779,7 @@ def translate_file(csv: str, table: str, state: State, into: Annotated | None = 
     table's files before this one gave, which this one's rows read, change and add to."""
     result = into if into is not None else Annotated()
     for target, expr in expression_rows(csv):
-        if not expr or target in state.skip:  # the python hook of the step makes it
+        if not expr or target in state.skip:  # skip: the python hook of the step makes it
             continue
         result.rows += 1
         try:

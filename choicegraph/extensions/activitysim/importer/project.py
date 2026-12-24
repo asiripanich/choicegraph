@@ -16,6 +16,7 @@ import copy
 import re
 import shutil
 import tempfile
+from dataclasses import dataclass
 from importlib import resources
 from pathlib import Path
 
@@ -52,6 +53,16 @@ def outputs(entry: dict) -> list[str]:
     return [str(as_)] if as_ else []
 
 
+@dataclass
+class Planned:
+    """A model of settings.yaml that becomes a step."""
+
+    asim: str  # ActivitySim's name
+    model: str  # the extension's model, or "" for a step the extension ships whole
+    over: dict  # what wiring.yaml says of the model
+    yml: dict  # its yaml, whose name may be wiring.yaml's, ActivitySim's or the extension's
+
+
 def import_project(config_dirs: list, out: str | Path, name: str | None = None) -> Report:
     cfgs = Configs(config_dirs)
     out = Path(out)
@@ -72,7 +83,7 @@ def import_project(config_dirs: list, out: str | Path, name: str | None = None) 
     )
     tables = read_tables(cfgs, settings, report)
 
-    plan: list[tuple[str, str]] = []  # (ActivitySim's name, the extension's model)
+    plan: list[Planned] = []
     for asim in settings.get("models") or []:
         if asim in OUTPUTS:  # made last (add_outputs)
             continue
@@ -81,17 +92,16 @@ def import_project(config_dirs: list, out: str | Path, name: str | None = None) 
             continue
         model = wiring["aliases"].get(asim, asim)
         if asim in (wiring.get("extension_steps") or {}):  # a step the extension ships whole, not a spec
-            plan.append((asim, ""))
-            continue
-        if model not in ext:
+            model = ""
+        elif model not in ext:
             report.models.append(ModelLine(asim, "", 0, 0, "no choicegraph step for this model yet"))
             continue
-        plan.append((asim, model))
+        over = (wiring.get("models") or {}).get(model, {})
+        yml = cfgs.yaml(over.get("yaml") or asim) or cfgs.yaml(asim) or cfgs.yaml(model)
+        plan.append(Planned(asim, model, over, yml))
 
     written: dict[str, list[str]] = {}  # table -> the columns models write
-    for _, model in plan:
-        if not model:
-            continue
+    for model in (p.model for p in plan if p.model):
         table = ext[model]["choosers"]
         written.setdefault(table, []).extend(c for c in outputs(ext[model]) if c not in written.get(table, []))
     for table, columns in written.items():  # an input column that a model also writes is that model's input
@@ -106,29 +116,29 @@ def import_project(config_dirs: list, out: str | Path, name: str | None = None) 
             tables.columns[table] = [c if c != column else f"{column}_input" for c in tables.columns[table]]
 
     assigns: dict[str, set[tuple[str, str]]] = {}  # model -> the (table, column) pairs its own annotate files give
-    for asim, _model in plan:  # annotate_persons: and annotate_households: blocks of a model's yaml
-        if not _model:
+    for p in plan:  # annotate_persons: and annotate_households: blocks of a model's yaml
+        if not p.model:
             continue
-        yml = cfgs.yaml(asim) or cfgs.yaml(_model)
         for key, table in (("annotate_persons", "persons"), ("annotate_households", "households")):
-            csv = cfgs.path((yml.get(key) or {}).get("SPEC"))
+            csv = cfgs.path((p.yml.get(key) or {}).get("SPEC"))
             if csv is not None:
-                tables.annotate.setdefault(table, []).append((str(yml[key]["SPEC"]), str(csv)))
+                tables.annotate.setdefault(table, []).append((str(p.yml[key]["SPEC"]), str(csv)))
                 have = tables.columns.setdefault(table, [])
                 have += [t for t in targets(str(csv)) if t not in have]
-                assigns.setdefault(asim, set()).update((table, t) for t in targets(str(csv)))
+                assigns.setdefault(p.asim, set()).update((table, t) for t in targets(str(csv)))
     notes = annotate_tables(cfgs, settings, tables, report, written)
 
     models_dir = out / "packages" / "activitysim" / "models"
     models_dir.mkdir(parents=True, exist_ok=True)
     steps = []
     before: set[tuple[str, str]] = set()
-    for asim, model in plan:
+    for p in plan:
+        asim, model, over = p.asim, p.model, p.over
         tables.assigned |= before  # a model's preprocessor runs before its own annotate files
         before = assigns.get(asim, set())
         if not model:  # extension_steps: in wiring.yaml; max_iterations is the model's MAX_ITERATIONS setting
             pstep = copy.deepcopy(wiring["extension_steps"][asim])
-            tries = (cfgs.yaml(asim) or {}).get("MAX_ITERATIONS")
+            tries = p.yml.get("MAX_ITERATIONS")
             if tries is not None and "max_iterations" in (pstep.get("with") or {}):
                 pstep["with"]["max_iterations"] = int(tries)
             shipped = find_step(pstep["use"])
@@ -138,19 +148,16 @@ def import_project(config_dirs: list, out: str | Path, name: str | None = None) 
             )
             steps.append(pstep)
             continue
-        same = ((wiring.get("models") or {}).get(model) or {}).get("same_as")
-        if same and any(m == same for _, m in plan):  # one spec for both, as ActivitySim runs one yaml twice
+        same = over.get("same_as")
+        if same and any(other.model == same for other in plan):  # one spec for both, as ActivitySim runs one yaml twice
             report.models.append(ModelLine(asim, model, 0, 0, f"uses the spec of {same}"))
             steps.append({"use": f"activitysim.{model}", "spec": f"models/{same}.yaml"})
             continue
-        over = (wiring.get("models") or {}).get(model, {})
-        for part in _parts_of(over, cfgs.yaml(over.get("yaml") or asim) or cfgs.yaml(asim) or cfgs.yaml(model)) or [
-            None
-        ]:  # a model ActivitySim segments into specs: one step each
+        for part in _parts_of(over, p.yml) or [None]:  # a model ActivitySim segments into specs: one step each
             label = f"{model}_{part}" if part else model
             line = ModelLine(asim, label, 0, 0)
             try:
-                import_model(line, asim, model, ext[model], cfgs, tables, wiring, models_dir, report, part=part)
+                import_model(line, p, ext[model], cfgs, tables, wiring, models_dir, report, part=part)
             except imp.UNREADABLE as exc:
                 _stub(models_dir / f"{label}.yaml", label, ext[model]["choosers"], str(exc))
                 line.note = f"not imported: {exc}"
@@ -161,7 +168,7 @@ def import_project(config_dirs: list, out: str | Path, name: str | None = None) 
                 step["with"] = line.with_
             steps.append({**step, **(over.get("step") or {})})
     _write_project(out, name, tables, written, steps, cfgs, notes, report)
-    unread.notes(cfgs, [asim for asim, _ in plan], report)
+    unread.notes(cfgs, {p.asim: p.yml for p in plan}, report)
     report.constants = cfgs.constants.finish(out)  # constants.yaml: the numbers the written files read as c.name
     add_outputs(out, cfgs, settings, tables, written, report)
     report.write(out)
@@ -185,8 +192,7 @@ def _parts_of(over: dict, yml: dict) -> dict:
 
 def import_model(
     step: ModelLine,
-    asim: str,
-    model: str,
+    planned: Planned,
     entry: dict,
     cfgs: Configs,
     tables: Tables,
@@ -198,9 +204,8 @@ def import_model(
     """One model's spec and coefficients into folder/<model>.yaml and .csv, and its rows counted on `step`, its line of
     the report. A model whose yaml lists a spec per tour type (SPEC_SEGMENTS: work, school) is imported once per
     `part`, as <model>_<part>. Raises (imp.UNREADABLE) why a model cannot be converted."""
+    asim, model, over, yml = planned.asim, planned.model, planned.over, planned.yml
     unit = entry["choosers"]
-    over = (wiring.get("models") or {}).get(model, {})
-    yml = cfgs.yaml(over.get("yaml") or asim) or cfgs.yaml(asim) or cfgs.yaml(model)
     if "SPEC" not in yml and "SPECIFICATION" in yml:  # ARC's trip_departure_choice names it so
         yml = {**yml, "SPEC": yml["SPECIFICATION"]}
     label = step.step

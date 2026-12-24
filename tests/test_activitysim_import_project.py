@@ -269,6 +269,21 @@ def test_a_trip_purpose_reads_what_the_annotate_files_and_its_own_counts_make(tm
     assert spec["prepare"]["derived"] == {"how_old": "person.age", "kids": "person.household.n_age_16"}
 
 
+def test_a_models_yaml_of_another_name_is_read_whole(tmp_path):
+    """settings.yaml's names are not always the yaml's: auto_ownership_simulate reads auto_ownership.yaml, and
+    atwork_subtour_scheduling reads tour_scheduling_atwork.yaml."""
+    configs = make_configs(tmp_path / "configs")
+    (configs / "settings.yaml").write_text(SETTINGS.replace("  - write_tables\n", "  - atwork_subtour_scheduling\n"))
+    (configs / "auto_ownership.yaml").write_text(AUTO_YAML + "MY_OWN: 3\n")
+    (configs / "tour_scheduling_atwork.yaml").write_text("annotate_persons: {SPEC: annotate_persons_atwork}\n")
+    (configs / "annotate_persons_atwork.csv").write_text("Description,Target,Expression\n,old,persons.age > 60\n")
+    out = tmp_path / "out"
+    report = import_project([configs], out)
+    assert "auto_ownership_simulate: the import does not read `MY_OWN: 3`" in report.notes
+    persons = yaml.safe_load((out / "packages/activitysim/entities.yaml").read_text())["entities"]["persons"]
+    assert persons["derived"] == {"old": "age > 60"}
+
+
 OUTPUT_TABLES = """
 output_tables:
   action: include
