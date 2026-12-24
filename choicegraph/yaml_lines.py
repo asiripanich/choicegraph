@@ -5,8 +5,7 @@ its first colon: ``tour_mode.nests.auto: ...`` or ``travel.steps[2]: ...``. When
 spec file fails to load or compile, :func:`at_file` finds the deepest key of that path
 in the YAML and puts the file and line in front of the message:
 ``packages/travel/models/tour_mode.yaml:41: tour_mode.nests.auto: ...``. A message
-that names no key there gets the file alone. The YAML is read again only when an
-error is raised, so loading costs nothing extra.
+that names no key there gets the file alone.
 """
 
 from __future__ import annotations
@@ -19,6 +18,7 @@ from pathlib import Path
 
 import yaml
 
+from ._yaml import compose
 from .spec import SpecError
 
 _TOKEN = re.compile(r"\[(\d+)\]|([^.\[\]]+)")
@@ -28,7 +28,7 @@ def key_lines(text: str) -> dict[tuple, int]:
     """The 1-based line of every key and list item in a YAML document, by its path."""
     out: dict[tuple, int] = {}
     try:
-        root = yaml.compose(text)
+        root = compose(text)
     except yaml.YAMLError:
         return out
 

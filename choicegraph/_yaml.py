@@ -92,6 +92,11 @@ def load_foreign_yaml(text: str) -> Any:
     return yaml.load(text, Loader=getattr(yaml, "CSafeLoader", yaml.SafeLoader))  # noqa: S506 - a safe loader
 
 
+def compose(text: str) -> yaml.Node | None:
+    """The document as YAML nodes, which know the lines they are on. A key written twice is no error here."""
+    return yaml.compose(text, Loader=_Loader)
+
+
 def split_step(raw: dict) -> tuple[dict, dict, dict]:
     """A model's file in its three parts: the step's settings, the spec, and how the spec's shadow prices are found."""
     settings = {k: v for k, v in raw.items() if k in STEP_KEYS}
