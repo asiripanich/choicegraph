@@ -38,7 +38,7 @@ from ..spec_files import files_of_spec, with_named_specs
 from ..spec_tree import SKIM_NS, Ref
 from ..twozone import TwoZoneSkims
 from ..yaml_lines import at_file
-from . import expected
+from . import expected, rounds
 from .capacity import Solve
 from .choice import (
     ChoiceResult,
@@ -449,14 +449,11 @@ class ModelStep(StepDecl):
             if model.alternatives_from is None or model.sequence is not None:
                 raise SpecError(f"{model.name}: shadow_pricing: is for a destination model (alternatives_from: zones)")
             return expected.solve(ctx, model, compiled, Solve.of_step(self.options, model.name))
-        if model.sequence is not None and model.sequence.timetable is None:
-            return project._run_plain_rounds(model, compiled, ctx)
         chooser = model.choosers
         if chooser not in project.declarations.entities:
             raise SpecError(f"{model.name}: chooser {chooser!r} is not a declared entity")
         if model.sequence is not None:
-            prep = ctx.prepare(model)
-            return project._run_rounds(model, compiled, snap, prep.ready, prep.rows, ctx)
+            return rounds.choose(ctx, model, compiled)
         return ctx.run(model, compiled)
 
     def _keep(self, ctx: StepContext, result: ChoiceResult) -> None:

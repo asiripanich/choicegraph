@@ -109,3 +109,31 @@ def test_joint_tours_and_subtours_replay_too(tmp_path, model):  # the joint tour
     cg.simulate()
     got = chosen_probability(cg, model)
     assert got.height == 1 and np.allclose(got["prob"], got["prob_call"], rtol=0, atol=1e-12)
+
+
+def test_a_chain_of_subtours_starts_empty_in_a_call(tmp_path):  # the first round reads no choice of a later one
+    from test_core_sequence import make_group
+
+    root = make_group(tmp_path, kinds=("work", "atwork"))
+    data = root / "data.py"
+    data.write_text(
+        data.read_text()
+        .replace(
+            '[10, 50, 60], "kind": ["work", "joint", "atwork"]', '[10, 60, 61], "kind": ["work", "atwork", "atwork"]'
+        )
+        .replace('"tour_num": [1, 1, 1]', '"tour_num": [1, 1, 2]')
+        .replace('world.link("tours.tour_household", [50], [1])', "")
+        .replace('world.link("tours.participants", [50, 50], [1, 2])', "")
+        .replace("[60], [10]", "[60, 61], [10, 10]")
+    )
+    spec = root / "packages" / "travel" / "models" / "atwork.yaml"
+    spec.write_text(
+        spec.read_text()
+        .replace("inside: [start, end],", "inside: [start, end], carry: [start, end],")
+        .replace("  - p.b_free", "  - -p.b_dur * (alt.start < chooser.end_previous)\n  - p.b_free")
+    )
+    cg = choicegraph.open(root)
+    cg.simulate()
+    got = chosen_probability(cg, "atwork")
+    assert got["key"].to_list() == [60, 61] and got["prob"].max() < 1 - 1e-6
+    assert np.allclose(got["prob"], got["prob_call"], rtol=0, atol=1e-12)

@@ -591,7 +591,14 @@ class StepContext:
     def keep_columns(self, model: ChoiceModel, keys, values: dict) -> None:
         """Keep columns of the choosers of `model` that a kind computed with its choice (a logsum), for the rows
         `keys`: a column the table declares is stored in it, any other is kept for the run."""
-        self.project._keep(model, keys, values)
+        e = self.project.declarations.entities[model.choosers]
+        new = pl.DataFrame({e.key: keys, **values})
+        stored = [c for c in values if c in e.attrs]
+        if stored:
+            self.project.world.update(model.choosers, new.select(e.key, *stored))
+        rest = [c for c in values if c not in e.attrs]
+        if rest:  # another step may have kept them for other rows
+            self.project._held.fill(model.choosers, new.select(e.key, *rest))
 
     def timetable(self, owner: str, alternatives: str) -> Timetable:
         """The time windows of `owner` (e.g. persons) over the start-end table

@@ -657,6 +657,18 @@ class World:
         world._wanted = frozenset()
         return world
 
+    def _copy(self) -> World:
+        """This world to write to: this one stays as it is. No table is ever changed in place, so the tables are shared,
+        with the derived columns worked out so far."""
+        world = copy.copy(self)
+        world._rows, world._links, world._measures = dict(self._rows), dict(self._links), dict(self._measures)
+        world._max_key, world._versions, world._derived = (
+            dict(self._max_key),
+            dict(self._versions),
+            dict(self._derived),
+        )
+        return world
+
     # ---------------------------------------------------------------- storage
     def save(self, folder: str | Path, reuse: Any = None) -> None:
         """Every entity (with its one-target links as columns), many-link and measure, one parquet file each.

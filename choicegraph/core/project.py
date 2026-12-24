@@ -43,12 +43,10 @@ from ..no_alternative import NoAlternative
 from ..kernel_report import collecting
 from ..rng import RandomStreams
 from ..spec import ChoiceModel
-from .rounds import Chain, inside_timetable, owner_link, run_rounds, timetable_for
 from .choice import (
     ChoiceResult,
     ChoiceSummary,
     EntityChoice,
-    combine,
     noting_all_at_once,
 )
 from . import resume as saved_resume, runs, state as saved_state
@@ -696,15 +694,14 @@ class Project:
 
     @contextlib.contextmanager
     def _scratch(self):
-        """Tables a call may write to (the rounds of a model keep what they chose on the chooser rows);
-        put back on exit."""
-        world, held = self.world._checkpoint(), self._held
-        self._held = held.copy()
+        """What steps change in the tables is a copy that a call may write to (the rounds of a model keep what they
+        chose on the chooser rows); the project's own is back on exit."""
+        world, held = self.world, self._held
+        self.world, self._held = world._copy(), held.copy()
         try:
             yield
         finally:
-            self.world._restore(world)
-            self._held = held
+            self.world, self._held = world, held
 
     def _keep_matrices(self, step: StepDecl, raw: OdMatrices) -> None:
         """The matrices of an od_matrices step, once every household's trips are added up: scaled by the share
@@ -763,102 +760,6 @@ class Project:
         if problems:
             raise SpecError("\n  ".join(problems))
         return c
-
-    def _round_setup(self, model, snap, ctx: "StepContext", held: saved_state.Held) -> tuple:
-        """What a timetable `sequence:` model's rounds work on: (the owners' windows, the alternatives
-        table, the (owner, member) rows of a many link, the chains' last choices).
-        The windows and chains are those of `held`, made there the first time."""
-        if ctx.mode != "micro":
-            raise SpecError(
-                f"{model.name}: sequence: chooses round by round, each round seeing the "
-                f"windows the one before filled, so it runs in micro mode only"
-            )
-        seq = model.sequence
-        link = owner_link(model, self.declarations)
-        owner = link.target
-        own_key = self.declarations.entities[owner].key
-        table = model.alternatives_from
-        # alternatives from a table like tdd_alts
-        alts = model.alternatives_table if model.alternatives_table is not None else ctx.table(table)
-        alt_id = table if model.alternatives_table is not None else self.declarations.entities[table].key
-        if seq.inside:  # only the owner's own span is free
-            tt = inside_timetable(alts, alt_id, ctx.table(owner), own_key, seq.inside, model.name)
-        else:
-            owners = snap.columns(owner, set())[own_key].to_numpy()
-            tt = timetable_for(held.timetables, (owner, model.alternatives_from), alts, alt_id, owners, model.name)
-        members = None
-        if link.many:
-            members = snap.links(link.id).select(pl.col("source").alias("owner"), pl.col("target").alias("member"))
-        last = held.chains.setdefault((model.choosers, seq.previous_by, model.alternatives_from), Chain())
-        return tt, alts, members, last
-
-    def _run_rounds(self, model, compiled, snap, prepare, rows: pl.DataFrame, ctx: "StepContext") -> ChoiceResult:
-        """A `sequence:` model: round by round, on the windows of the timetable owner. `rows` are the
-        choosers without their prepare: columns, which each chunk of a round is given by `prepare`."""
-        tt, alts, members, last = self._round_setup(model, snap, ctx, self._held)
-        result = run_rounds(
-            compiled,
-            prepare,
-            rows,
-            tt,
-            alts,
-            streams=ctx.streams,
-            id_col=self.declarations.entities[model.choosers].key,
-            members=members,
-            last=last,
-        )
-        if model.sequence.keep and len(result.keys):  # the chosen times, on the chooser rows
-            self._keep(model, result.keys, {c: alts[c].to_numpy()[result.options] for c in model.sequence.keep})
-        return result
-
-    def _run_plain_rounds(self, model, compiled, ctx: "StepContext") -> ChoiceResult:
-        """A `sequence:` model without a timetable: round by round, each round preparing
-        the choosers afresh after the round before stored its kept columns."""
-        if ctx.mode != "micro":
-            raise SpecError(
-                f"{model.name}: sequence: chooses round by round, each round seeing the "
-                f"choices the one before made, so it runs in micro mode only"
-            )
-        chooser, seq = model.choosers, model.sequence
-        if chooser not in self.declarations.entities:
-            raise SpecError(f"{model.name}: chooser {chooser!r} is not a declared entity")
-        first = ctx.table(chooser)
-        if seq.rounds not in first.columns:
-            raise SpecError(f"{model.name}: sequence reads chooser column {seq.rounds!r}, which {chooser} lacks")
-        entity = model.alternatives_entity
-        values = sorted(first[seq.rounds].drop_nulls().unique().to_list())
-        del first
-        parts = []
-        for r in values:
-            # the table as the rounds before left it: a round's rows are cut out of it, and only they are prepared
-            rows = ctx.table(chooser).filter(pl.col(seq.rounds) == r)
-            res = ctx.run(model, compiled, rows)
-            del rows
-            if len(res.keys) == 0:
-                continue
-            if seq.keep:
-                alts = model.alternatives_table if entity is None else ctx.table(entity)
-                alt_id = model.alternatives_from if entity is None else self.declarations.entities[entity].key
-                got = (
-                    pl.DataFrame({alt_id: res.options})
-                    .with_columns(pl.col(alt_id).cast(alts[alt_id].dtype))
-                    .join(alts.select(alt_id, *seq.keep), on=alt_id, how="left", maintain_order="left")
-                )
-                self._keep(model, res.keys, {c: got[c] for c in seq.keep})
-            parts.append(res)
-        return combine(parts, model)
-
-    def _keep(self, model, keys, values: dict) -> None:
-        """A sequence's kept columns on the chooser rows: the ones the chooser entity
-        declares are stored in the world, the others kept for the run."""
-        e = self.declarations.entities[model.choosers]
-        new = pl.DataFrame({e.key: keys, **values})
-        stored = [c for c in values if c in e.attrs]
-        if stored:
-            self.world.update(model.choosers, new.select(e.key, *stored))
-        rest = [c for c in values if c not in e.attrs]
-        if rest:
-            self._held.fill(model.choosers, new.select(e.key, *rest))  # another step may have kept them for other rows
 
     def view(
         self,

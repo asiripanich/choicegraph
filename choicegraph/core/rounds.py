@@ -9,9 +9,9 @@ before it chose in two ways:
 * `<col>_previous` columns on the chooser rows, filled from the last choice in
   the same chain (`previous_by`), for example `end_previous`.
 
-A sequence without a timetable (a household's vehicles, one at a time) is run by
-the project instead: each round makes the choosers' prepare: columns again after
-the round before stored its kept columns, so no windows are involved.
+A sequence without a timetable (a household's vehicles, one at a time) has no windows:
+each round makes the choosers' prepare: columns again after the round before stored
+its kept columns.
 
 The windows belong to the project, one timetable per owner entity
 and alternatives table, so later scheduling steps (joint, then
@@ -26,13 +26,20 @@ the rounds are logged together as one record of the model.
 
 from __future__ import annotations
 
+from collections.abc import Iterable
+from typing import TYPE_CHECKING
 
 import numpy as np
 import polars as pl
 
 from ..errors import SpecError
+from ..spec import ChoiceModel
+from ..spec import Sequence as SequenceSpec
 from ..timetable import Timetable
 from .choice import ChoiceResult, combine, run_prepared
+
+if TYPE_CHECKING:
+    from .step_context import StepContext
 
 
 def owner_link(model, decl):
@@ -148,76 +155,227 @@ class Chain:
         )
 
 
-def run_rounds(
-    compiled,
-    prepare,
-    rows: pl.DataFrame,
-    tt: Timetable,
-    alts: pl.DataFrame,
-    *,
-    streams,
-    id_col: str,
-    members: pl.DataFrame | None = None,
-    last: Chain | None = None,
-) -> ChoiceResult:
-    """Choose round by round, filling `tt` and the `<carry>_previous` columns as it goes.
+def choose(ctx: StepContext, model: ChoiceModel, compiled, rows: pl.DataFrame | None = None) -> ChoiceResult:
+    """The choices of a model with a `sequence:`, made round by round. What the rounds after a choice read of it is the
+    project's, so the steps after this one read it too: the windows and chains it fills and the columns it keeps.
+    rows: the choosers, without the model's prepare: columns (default: the step's table)."""
+    seq = _sequence(model)
+    if ctx.mode != "micro":
+        seen = "windows the one before filled" if seq.timetable else "choices the one before made"
+        raise SpecError(
+            f"{model.name}: sequence: chooses round by round, each round seeing the {seen}, so it runs in micro mode only"
+        )
+    return (_on_windows if seq.timetable else _on_the_table)(ctx, model, compiled, rows)
 
-    rows: the chooser rows as the table has them, without the model's prepare: columns. A round takes its
-    rows, and each chunk of them is given its `<carry>_previous` columns and its prepare: columns (prepare(rows, after=...)
-    -> (prepared choosers, data context), PreparedRows.ready), so nothing the size of the whole table
-    is prepared; the windows a chunk reads are set on its own context.
-    members: (owner, member) rows when the timetable link goes to many rows: each round
-    reads the union of the members' windows and the choice fills every member's.
-    last: previous_by key -> chosen position, kept by the caller so that later steps on
-    the same chains continue them (a work step, then a school step); filled as it goes."""
-    spec = compiled.spec
-    seq = spec.sequence
+
+def rewind(ctx: StepContext, model: ChoiceModel, before: Iterable[ChoiceModel]) -> None:
+    """Set what choose() reads back to what it was when the model's step ran, from the choices the run logged: the
+    windows and chains hold those of the models `before` it, and the columns the model keeps are empty.
+    This changes what the project holds, so it is for a copy (Project._scratch)."""
+    seq = _sequence(model)
+    log, run = ctx.project.log, ctx.project.run_id
+    if seq.timetable is None:
+        chose = log.choices(model.name).filter(pl.col("run") == run)["key"]
+        _empty(ctx, model, chose)
+        return
+    decl = ctx.project.declarations
+    chain, windows = _chain(ctx, model), _windows_key(model, decl)
+    chain.clear()
+    if windows is not None:
+        tt = _windows(ctx, model)
+        tt.windows[:] = 0
+    for m in before:
+        filled = windows is not None and _windows_key(m, decl) == windows
+        continued = _chain_key(m) == _chain_key(model)
+        if not (filled or continued) or m.name not in log.models:
+            continue
+        logged = log.choices(m.name).filter(pl.col("run") == run).select("key", "option")
+        if not logged.height:
+            continue
+        table = ctx.table(m.choosers)
+        key = pl.col(decl.entities[m.choosers].key).alias("key")
+        if filled:
+            whose = _members(ctx, m)
+            if whose is None:
+                owner = pl.col(str(_sequence(m).timetable)).alias("owner")
+                fills = logged.join(table.select(key, owner), on="key", how="left", maintain_order="left")
+            else:  # a joint tour may have no members
+                fills = logged.join(whose, on="key", how="inner", maintain_order="left")
+            # not assign(), which takes one choice per owner: these are the choices of all the model's rounds
+            np.bitwise_or.at(tt.windows, tt.rows(fills["owner"].to_numpy()), tt.fp[fills["option"].to_numpy()])
+        if continued:
+            by = str(seq.previous_by)
+            if by not in table.columns:
+                raise SpecError(
+                    f"{model.name}: its chain column {by!r} is not a column of {m.choosers}, "
+                    f"so the chains before it cannot be rebuilt from the log"
+                )
+            # in logged order: the last one stands
+            links = logged.join(
+                table.select(key, pl.col(by).alias("chain")), on="key", how="left", maintain_order="left"
+            )
+            chain.update(links["chain"].to_numpy(), links["option"].to_numpy())
+
+
+def _sequence(model: ChoiceModel) -> SequenceSpec:
+    assert model.sequence is not None  # only a model that chooses in rounds comes here
+    return model.sequence
+
+
+# ---------------------------------------------------------------- what the rounds share with other steps
+def _windows_key(model: ChoiceModel, decl) -> tuple[str, str] | None:
+    """(the entity that owns the windows, the alternatives): the models with the same key read and fill the same
+    windows. None when no other model does: those inside a span (inside:), and a sequence without a timetable."""
+    seq = _sequence(model)
+    return None if seq.inside or not seq.timetable else (owner_link(model, decl).target, str(model.alternatives_from))
+
+
+def _chain_key(model: ChoiceModel) -> tuple[str, str | None, str]:
+    """(choosers, previous_by, alternatives): the models with the same key continue the same chains."""
+    return model.choosers, _sequence(model).previous_by, str(model.alternatives_from)
+
+
+def _windows(ctx: StepContext, model: ChoiceModel) -> Timetable:
+    """The windows the model's rounds read and fill: the project's, empty the first time a model asks for them, or
+    the model's own when only the owner's span is free (inside:)."""
+    seq, decl, world = _sequence(model), ctx.project.declarations, ctx.project.world
+    owner = owner_link(model, decl).target
+    own_key = decl.entities[owner].key
+    alts, alt_id = _alternatives(ctx, model)
+    if seq.inside:
+        return inside_timetable(alts, alt_id, ctx.table(owner), own_key, seq.inside, model.name)
+    owners = world.snapshot().columns(owner, set())[own_key].to_numpy()
+    key = (owner, str(model.alternatives_from))
+    return timetable_for(ctx.project._held.timetables, key, alts, alt_id, owners, model.name)
+
+
+def _chain(ctx: StepContext, model: ChoiceModel) -> Chain:
+    """The last choice of each of the model's chains, which the models before it on them began."""
+    return ctx.project._held.chains.setdefault(_chain_key(model), Chain())
+
+
+def _members(ctx: StepContext, model: ChoiceModel) -> pl.DataFrame | None:
+    """(key, owner) rows of a timetable link to many rows: a joint tour and each of its participants. None for a link
+    to one row, which is a column of the choosers."""
+    link = owner_link(model, ctx.project.declarations)
+    if not link.many:
+        return None
+    links = ctx.project.world.snapshot().links(link.id)
+    return links.select(pl.col("source").alias("key"), pl.col("target").alias("owner"))
+
+
+def _alternatives(ctx: StepContext, model: ChoiceModel) -> tuple[pl.DataFrame, str]:
+    """The alternatives' table and its id column: one the project declares, or the spec's own (grid:)."""
+    entity = model.alternatives_entity
+    if entity is not None:
+        return ctx.table(entity), ctx.project.declarations.entities[entity].key
+    assert model.alternatives_table is not None and model.alternatives_from is not None
+    return model.alternatives_table, model.alternatives_from
+
+
+# ---------------------------------------------------------------- the two forms
+def _on_windows(ctx: StepContext, model: ChoiceModel, compiled, rows: pl.DataFrame | None) -> ChoiceResult:
+    """Rounds that read and fill the owners' windows and the chains.
+
+    A round takes its rows, and each chunk of them is given its `<carry>_previous` columns and its prepare: columns,
+    so nothing the size of the whole table is prepared; the windows a chunk reads are set on its own context. With a
+    timetable link to many rows, a round reads the union of the members' windows and the choice fills every member's."""
+    prep, seq = ctx.prepare(model, rows), _sequence(model)
+    rows = prep.rows
+    tt, members, last = _windows(ctx, model), _members(ctx, model), _chain(ctx, model)
+    alts, _ = _alternatives(ctx, model)
+    key = ctx.project.declarations.entities[model.choosers].key
     if seq.rounds not in rows.columns:
-        raise SpecError(f"{spec.name}: sequence reads chooser column {seq.rounds!r}, which {spec.choosers} lacks")
-    prepared = set(spec.prepare.columns) if spec.prepare is not None else set()
+        raise SpecError(f"{model.name}: sequence reads chooser column {seq.rounds!r}, which {model.choosers} lacks")
+    prepared = set(model.prepare.columns) if model.prepare is not None else set()
     clash = [c for c in seq.previous_columns if c in rows.columns or c in prepared]
     if clash:
-        raise SpecError(f"{spec.name}: sequence fills {clash}, which {spec.choosers} already has")
+        raise SpecError(f"{model.name}: sequence fills {clash}, which {model.choosers} already has")
     carry = {c: alts[c].to_numpy() for c in seq.carry}
-    if members is None:
-        windows = {"tt": (tt, seq.timetable)}
-    last = Chain() if last is None else last  # previous_by key -> chosen position
-    read = list(
-        dict.fromkeys([seq.previous_by] + ([seq.timetable] if members is None else []))
-    )  # columns the rounds read
+    chain, owner = str(seq.previous_by), str(seq.timetable)
+    read = list(dict.fromkeys([chain, owner] if members is None else [chain]))  # the chooser columns the rounds read
+
+    def add_carry(choosers: pl.DataFrame) -> pl.DataFrame:
+        for col in read:
+            if col not in choosers.columns:
+                raise SpecError(f"{model.name}: sequence reads chooser column {col!r}, which {model.choosers} lacks")
+        prev = last.get(choosers[chain].to_numpy())  # ActivitySim: first alternative
+        return choosers.with_columns(**{f"{c}_previous": pl.Series(v[prev]) for c, v in carry.items()})
+
+    def round_chunk(part: pl.DataFrame):
+        choosers, data = prep.ready(part, after=add_carry)
+        windows, whose = tt, owner
+        if members is not None:  # the union of the participants' windows
+            ids = choosers[key]
+            m = members.filter(pl.col("key").is_in(ids.implode()))
+            windows, whose = tt.union(ids.to_numpy(), m["key"].to_numpy(), m["owner"].to_numpy(), tt), key
+        data.timetables = {**data.timetables, "tt": (windows, whose)}
+        return choosers, data
+
     parts: list[ChoiceResult] = []
     for r in sorted(rows[seq.rounds].drop_nulls().unique().to_list()):
         df = rows.filter(pl.col(seq.rounds) == r)
-
-        def add_carry(choosers: pl.DataFrame) -> pl.DataFrame:
-            for col in read:
-                if col not in choosers.columns:
-                    raise SpecError(f"{spec.name}: sequence reads chooser column {col!r}, which {spec.choosers} lacks")
-            prev = last.get(choosers[seq.previous_by].to_numpy())  # ActivitySim: first alternative
-            return choosers.with_columns(**{f"{c}_previous": pl.Series(v[prev]) for c, v in carry.items()})
-
-        def round_chunk(part: pl.DataFrame):
-            choosers, ctx = prepare(part, after=add_carry)
-            if members is not None:  # the union of the participants' windows
-                ids = choosers[id_col]
-                m = members.filter(pl.col("owner").is_in(ids.implode()))
-                group = tt.union(ids.to_numpy(), m["owner"].to_numpy(), m["member"].to_numpy(), tt)
-                ctx.timetables = {**ctx.timetables, "tt": (group, id_col)}
-            else:
-                ctx.timetables = {**ctx.timetables, **windows}
-            return choosers, ctx
-
-        res = run_prepared(compiled, round_chunk, df, streams=streams, kind="micro", keep=read)
+        res = run_prepared(compiled, round_chunk, df, streams=ctx.streams, kind="micro", keep=read)
         if len(res.keys) == 0:
             continue
         assert res.kept is not None  # the key and `read`, as the choices have them; not held after the round
         chosen, res.kept = res.kept.with_columns(_pos=pl.Series(res.options)), None
         if members is None:
-            tt.assign(chosen[seq.timetable].to_numpy(), chosen["_pos"].to_numpy())
+            tt.assign(chosen[owner].to_numpy(), chosen["_pos"].to_numpy())
         else:
-            m = members.filter(pl.col("owner").is_in(df[id_col].implode()))
-            fill = m.join(chosen.select(pl.col(id_col).alias("owner"), "_pos"), on="owner", how="inner")
-            tt.assign(fill["member"].to_numpy(), fill["_pos"].to_numpy())
-        last.update(chosen[seq.previous_by].to_numpy(), chosen["_pos"].to_numpy())
+            m = members.filter(pl.col("key").is_in(df[key].implode()))
+            fill = m.join(chosen.select(pl.col(key).alias("key"), "_pos"), on="key", how="inner")
+            tt.assign(fill["owner"].to_numpy(), fill["_pos"].to_numpy())
+        last.update(chosen[chain].to_numpy(), chosen["_pos"].to_numpy())
         parts.append(res)
-    return combine(parts, spec, labels=[str(a) for a in tt.alt_ids])
+    result = combine(parts, model, labels=[str(a) for a in tt.alt_ids])
+    if seq.keep and len(result.keys):  # the chosen times, on the chooser rows
+        ctx.keep_columns(model, result.keys, {c: alts[c].to_numpy()[result.options] for c in seq.keep})
+    return result
+
+
+def _on_the_table(ctx: StepContext, model: ChoiceModel, compiled, rows: pl.DataFrame | None) -> ChoiceResult:
+    """Rounds without a timetable: each prepares its choosers from the table as the round before left it, with the
+    columns that one kept."""
+    chooser, seq = model.choosers, _sequence(model)
+    key = ctx.project.declarations.entities[chooser].key
+
+    def now() -> pl.DataFrame:
+        table = ctx.table(chooser)
+        return table if rows is None else table.join(rows.select(key), on=key, how="semi", maintain_order="left")
+
+    first = now()
+    if seq.rounds not in first.columns:
+        raise SpecError(f"{model.name}: sequence reads chooser column {seq.rounds!r}, which {chooser} lacks")
+    values = sorted(first[seq.rounds].drop_nulls().unique().to_list())
+    del first
+    parts = []
+    for r in values:  # a round's rows are cut out of the table, and only they are prepared
+        res = ctx.run(model, compiled, now().filter(pl.col(seq.rounds) == r))
+        if len(res.keys) == 0:
+            continue
+        if seq.keep:
+            alts, alt_id = _alternatives(ctx, model)
+            got = (
+                pl.DataFrame({alt_id: res.options})
+                .with_columns(pl.col(alt_id).cast(alts[alt_id].dtype))
+                .join(alts.select(alt_id, *seq.keep), on=alt_id, how="left", maintain_order="left")
+            )
+            ctx.keep_columns(model, res.keys, {c: got[c] for c in seq.keep})
+        parts.append(res)
+    return combine(parts, model)
+
+
+def _empty(ctx: StepContext, model: ChoiceModel, keys: pl.Series) -> None:
+    """Empty the columns the model keeps in these rows of its choosers."""
+    p, keep = ctx.project, _sequence(model).keep
+    e = p.declarations.entities[model.choosers]
+    stored = [c for c in keep if c in e.attrs]
+    if stored:
+        now = p.view(model.choosers)
+        rows = now.filter(pl.col(e.key).is_in(keys.implode())).select(
+            e.key, *(pl.lit(None, dtype=now.schema[c]).alias(c) for c in stored)
+        )
+        if rows.height:
+            p.world.update(model.choosers, rows)
+    p._held.clear(model.choosers, keys, [c for c in keep if c not in e.attrs])

@@ -95,3 +95,11 @@ def test_tiny_chunks_give_the_same_results(tmp_path, done):
 def test_shares_logsums_and_terms_work_on_vehicles(done):
     m = done.model("vehicle_kind")
     assert m.shares().height and m.logsums().height == 6 and m.terms([11]).height
+
+
+def test_a_vehicle_added_after_the_run_has_no_probabilities(done):  # the call answers for the choices the run made
+    late = pl.DataFrame({"vehicle_id": [40], "vehicle_num": [1], "kind": pl.Series([None], dtype=pl.Int64)})
+    done.world.add_rows("vehicles", late, {"household": [2]})
+    m = done.model("vehicle_kind")
+    assert sorted(m.choosers["vehicle_id"].to_list()) == [10, 11, 20, 30, 31, 32]
+    assert probabilities(m)["key"].unique().sort().to_list() == [10, 11, 20, 30, 31, 32]

@@ -30,6 +30,7 @@ import numpy as np
 import polars as pl
 
 import choicegraph
+from choicegraph.core import rounds
 from choicegraph.core.step_context import StepContext
 from choicegraph.core.steps import PythonStep
 from choicegraph.engine import SAMPLE_KEY
@@ -672,15 +673,14 @@ def schedule(step_name: str, skips: dict[str, int]):
         for name, skip in skips.items():
             step = next(s for s in pkg.steps if s.label == name)
             spec, compiled = cg._compiled(step)
-            ctx, snap = StepContext(cg, pkg, step, "micro"), cg.world.snapshot()
+            ctx = StepContext(cg, pkg, step, "micro")
             choosers = ctx.table(spec.choosers)  # the rounds prepare their rows themselves
             if skip:
                 draws = wait_draws("tours", step_name, choosers["tour_id"].to_numpy())
                 choosers = choosers.with_columns(pl.Series(c, v) for c, v in draws.items())
-            prep = ctx.prepare(spec, choosers)
             cg.streams = ActivitySimStreams("tours", step_name, skip)
             try:
-                result = cg._run_rounds(spec, compiled, snap, prep.ready, prep.rows, ctx)
+                result = rounds.choose(ctx, spec, compiled, choosers)
             finally:
                 cg.streams = streams
             times = ctx.table("tdd_alts")[result.options].select(our_start="start", our_end="end")
