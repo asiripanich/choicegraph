@@ -88,10 +88,12 @@ class Held:
         self.attach(entity, df)
 
     def fill(self, entity: str, df: pl.DataFrame) -> None:
-        """attach() for some of the rows: where every one of the columns is there already, the others keep theirs."""
-        have = self._frames.get(entity)
-        if have is not None and set(df.columns) <= set(have.columns):
-            df = have.select(df.columns).update(df, on=self._key(entity), how="full")
+        """attach() for some of the rows: the others keep what these columns held."""
+        key, have = self._key(entity), self._frames.get(entity)
+        there = [c for c in df.columns if have is not None and c in have.columns]
+        if have is not None and len(there) > 1:  # the key and another
+            filled = have.select(there).update(df.select(there), on=key, how="full")
+            df = filled.join(df.select(key, pl.exclude(there)), on=key, how="left", maintain_order="left")
         self.attach(entity, df)
 
     def clear(self, entity: str, keys: pl.Series, columns: Iterable[str]) -> None:
