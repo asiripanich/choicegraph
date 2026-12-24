@@ -715,15 +715,11 @@ class CompiledModel:
         for pairs, arrays in parts:
             out[pairs], bad = run(arrays)
             stranded += bad
+        blank = ~(out < np.inf)  # NaN or +inf
+        if BLANK_STOPS and blank.any():
+            raise self._stop_pairs(ctx, choosers, row, zone_ids, zone, unit, varies, blank, BlankUtilities)
         if stranded and not self.allow_stranded:
-            ids = choosers[ctx.id_column(unit or self.spec.choosers)].to_numpy()[row[np.isneginf(out)]]
-            raise DataError(
-                f"{self.spec.name}: {stranded} choosers have no available alternative, e.g. ids {ids[:5].tolist()}"
-            )
-        if BLANK_STOPS and not out.sum() < np.inf:  # NaN or +inf (+inf and -inf also sum to NaN)
-            blank = np.flatnonzero(~(out < np.inf))
-            if blank.size:
-                raise self._blank_pairs(ctx, choosers, row, zone_ids, zone, unit, varies, blank)
+            raise self._stop_pairs(ctx, choosers, row, zone_ids, zone, unit, varies, np.isneginf(out), NoAlternative)
         computed(self.spec.name, len(row), kernel=True)
         return out
 
@@ -755,22 +751,15 @@ class CompiledModel:
             return type(exc)(exc.model, exc.unit, ids, exc.rows)
         return DataError(f"{self.spec.name}: {len(ids)} choosers {kind.what}, e.g. ids {ids[:SHOWN].tolist()}")
 
-    def _blank_pairs(self, ctx, choosers, row, zone_ids, zone, unit, varies, blank: np.ndarray) -> DataError:
-        """The stop for the pairs of a logsum kernel that came out NaN or +inf: NumPy computes utilities for the first
-        of them, which names the term; the choosers are all those of the pairs."""
-        ids = choosers[ctx.id_column(unit or self.spec.choosers)].to_numpy()[row[blank]]
-        key = self.spec.od.get(varies)
-        if isinstance(key, Ref) and key.ns == "chooser":
-            first = blank[:STOP_ROWS]
-            frame = choosers[row[first]].with_columns(pl.Series(key.name, zone_ids[zone[first]]))
-            try:
-                self.bind(ctx, frame, apply_filter=False, unit=unit)
-            except BlankUtilities as exc:
-                return type(exc)(exc.model, exc.unit, np.unique(ids), exc.rows)
-        return DataError(
-            f"{self.spec.name}: {blank.size} (chooser, zone) pairs have blank (NaN) or infinite utilities, "
-            f"e.g. choosers {np.unique(ids)[:5].tolist()}"
-        )
+    def _stop_pairs(self, ctx, choosers, row, zone_ids, zone, unit, varies, bad, kind) -> DataError:
+        """`stop_for` the choosers of the pairs of a logsum kernel that the mask `bad` marks."""
+        key = self.spec.od[varies]
+        assert isinstance(key, Ref)  # a chooser column, or the model has no plan
+        at = np.flatnonzero(bad)
+        ids = np.unique(choosers[ctx.id_column(unit or self.spec.choosers)].to_numpy()[row[at]])
+        first = at[:STOP_ROWS]
+        some = choosers[row[first]].with_columns(pl.Series(key.name, zone_ids[zone[first]]))
+        return self.stop_for(ctx, unit, ids, some, kind)
 
 
 def compile_model(

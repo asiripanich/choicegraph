@@ -19,9 +19,10 @@ from choicegraph.engine import compile_model
 from choicegraph.rng import RandomStreams
 from choicegraph.spec import load_spec, parse_spec
 from choicegraph import _cache, engine, kernel_report, logsum_numba, logsum_plan
-from choicegraph.data import DataContext, DataError, Skims
+from choicegraph.data import DataContext, Skims
 from choicegraph.spec import Ref
 from choicegraph.logsum_plan import LogsumInputs, LEGS, Leg, NotPlanned, plan_logsums, varies_for
+from choicegraph.no_alternative import BlankUtilities, NoAlternative
 from toy_data import SPECS, build_context
 
 OD = {
@@ -291,22 +292,38 @@ def test_nests_of_eight_or_more_add_up_in_numpys_order(ctx, plain):
         assert np.array_equal(got, _by_numpy(m, ctx, tours, zone_ids, row, zone))
 
 
+def _both_stop(kind, m, ctx, tours):
+    """The errors the kernel and NumPy raise for every pair of tour and zone, checked to say the same."""
+    zone_ids, row, zone = _every_pair(ctx, tours.height)
+    with pytest.raises(kind) as kernel:
+        m.kernel_logsums(ctx, tours, row, zone_ids, zone)
+    with pytest.raises(kind) as numpy_:
+        _by_numpy(m, ctx, tours, zone_ids, row, zone)
+    assert kernel.type is numpy_.type and kernel.value.rows.equals(numpy_.value.rows)
+    assert kernel.value.ids.tolist() == np.unique(numpy_.value.ids).tolist()  # NumPy names a tour once for each zone
+    return str(kernel.value)
+
+
 @pytest.mark.filterwarnings("ignore:divide by zero")  # the plain kernel's log of no alternatives
 def test_a_chooser_with_no_alternative_is_reported(ctx, plain):
     m = _model(
         ["is_a * p.b * od.dist", "is_z * p.b * do.dist"], availability={"a": "od.dist < 0", "z": "chooser.x > 9"}, **A_Z
     )
-    tours = ctx.table("tours")
-    zone_ids, row, zone = _every_pair(ctx, tours.height)
-    with pytest.raises(DataError, match="m: 960 choosers have no available alternative, e.g. ids"):
-        m.kernel_logsums(ctx, tours, row, zone_ids, zone)
+    text = _both_stop(NoAlternative, m, ctx, ctx.table("tours"))
+    assert "m: 120 choosers have no available alternative, e.g. ids" in text and "od.dist < 0 (a) leaves 1 of 2" in text
+
+
+@pytest.mark.filterwarnings("ignore:divide by zero")
+@pytest.mark.filterwarnings("ignore:invalid value")
+def test_a_blank_utility_is_reported_before_a_chooser_with_no_alternative(ctx, plain):
+    m = _model(["is_a * p.b * log(chooser.x)", "is_z * p.b * do.dist"], availability={"z": "chooser.x > 9"}, **A_Z)
+    tours = ctx.table("tours").with_columns(x=pl.Series([0.0, -1.0, 1.0] * 40))
+    assert "m: 40 choosers have blank utilities" in _both_stop(BlankUtilities, m, ctx, tours)
 
 
 @pytest.mark.filterwarnings("ignore:invalid value")
 def test_blank_utilities_are_reported_with_the_term(ctx, plain):
     """A term that is NaN for an available alternative is a stop, not a logsum of nothing."""
-    from choicegraph.no_alternative import BlankUtilities
-
     m = _model(["is_a * p.b * od.dist", "is_z * p.b * log(chooser.x)"], **A_Z)  # log of a negative x
     tours = ctx.table("tours")
     zone_ids, row, zone = _every_pair(ctx, tours.height)
