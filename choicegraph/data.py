@@ -77,33 +77,27 @@ class CodedMatrix:
 
 
 PARALLEL_GATHER_MIN = 200_000  # rows; below this numpy's single-threaded gather is quicker than starting threads
-_gather_kernel = None
-_gather_coded_kernel = None
 
 
 def gather_od(m: "np.ndarray | CodedMatrix", o: np.ndarray, d: np.ndarray, rows: np.ndarray, out: np.ndarray) -> None:
-    """out[rows] = m[o[rows], d[rows]], on all cores for large row sets.
+    """out[rows] = m[o[rows], d[rows]], on all cores for large row sets. rows: positions in order, each once.
 
     A large OD lookup is one random read per row from a matrix far bigger than
     the CPU cache, so it waits on memory, and several cores wait in parallel.
     12M lookups at 5,000 zones: 1.5 s with numpy on one core."""
-    global _gather_kernel, _gather_coded_kernel
     if rows.size < PARALLEL_GATHER_MIN:
-        out[rows] = m[o[rows], d[rows]]
+        if rows.size == out.size:  # every row, as when all are in one period: nothing to pick
+            out[:] = m[o, d]
+        else:
+            out[rows] = m[o[rows], d[rows]]
         return
+    from ._gather import gather, gather_coded  # Numba is loaded only for large lookups
+
     o, d, rows = (np.ascontiguousarray(a, dtype=np.int64) for a in (o, d, rows))
     if isinstance(m, CodedMatrix):
-        if _gather_coded_kernel is None:
-            from ._gather import gather_coded
-
-            _gather_coded_kernel = gather_coded
-        _gather_coded_kernel(np.asarray(m.codes), np.asarray(m.values), o, d, rows, out)
-        return
-    if _gather_kernel is None:
-        from ._gather import gather  # imported only for large lookups
-
-        _gather_kernel = gather
-    _gather_kernel(np.asarray(m), o, d, rows, out)
+        gather_coded(np.asarray(m.codes), np.asarray(m.values), o, d, rows, out)
+    else:
+        gather(np.asarray(m), o, d, rows, out)
 
 
 class PeriodGroups:
@@ -113,15 +107,22 @@ class PeriodGroups:
         self.labels, self.codes = np.asarray(labels), np.asarray(codes)
         self._rows = None
 
+    @classmethod
+    def of(cls, period, shape: tuple[int, ...]) -> "PeriodGroups":
+        """The periods of an array of this shape: one label for all of it, an array of labels, or groups made before."""
+        if isinstance(period, PeriodGroups):
+            return period if period.codes.shape == shape else period.broadcast(shape)
+        period = np.asarray(period).astype(str)
+        labels, codes = np.unique(period, return_inverse=True)
+        return cls(labels, np.broadcast_to(codes.reshape(period.shape), shape))
+
     def broadcast(self, shape):
         return PeriodGroups(self.labels, np.broadcast_to(self.codes.reshape(-1, *([1] * (len(shape) - 1))), shape))
 
     def rows(self):
         if self._rows is None:
             flat = self.codes.ravel()
-            order = np.argsort(flat, kind="stable")
-            bounds = np.searchsorted(flat[order], np.arange(len(self.labels) + 1))
-            self._rows = [(str(self.labels[i]), order[bounds[i] : bounds[i + 1]]) for i in range(len(self.labels))]
+            self._rows = [(str(label), np.flatnonzero(flat == i)) for i, label in enumerate(self.labels)]
         return self._rows
 
 
@@ -181,19 +182,13 @@ class Skims:
         return self.gather(name, self.positions(orig), self.positions(dest), period)
 
     def gather(self, name: str, o: np.ndarray, d: np.ndarray, period) -> np.ndarray:
-        """lookup() for zones given as positions (arrays of one shape)."""
-        if isinstance(period, PeriodGroups):  # tuned path: no per-call string sort
-            out, of, df = np.empty(o.size, dtype=float), o.ravel(), d.ravel()
-            for label, rows in period.rows():
-                if len(rows):
-                    gather_od(self.matrix(name, label), of, df, rows, out)
-            return out.reshape(o.shape)
-        period = np.broadcast_to(np.asarray(period, dtype=object), o.shape)
-        out = np.empty(o.shape, dtype=float)
-        for p in np.unique(period):
-            mask = period == p
-            out[mask] = self.matrix(name, p)[o[mask], d[mask]]
-        return out
+        """lookup() for zones given as positions."""
+        o, d = np.broadcast_arrays(o, d)
+        out, of, df = np.empty(o.size, dtype=float), o.ravel(), d.ravel()
+        for label, rows in PeriodGroups.of(period, o.shape).rows():
+            if len(rows) or not o.size:  # a lookup of no rows still refuses a skim that is not there
+                gather_od(self.matrix(name, label), of, df, rows, out)
+        return out.reshape(o.shape)
 
 
 def _has_period(skims: "Skims", period: str) -> bool:
@@ -288,6 +283,7 @@ class DataContext:
         problems = []
         chooser_cols = set(choosers.columns)
         zone_cols = set(self.table(self.zones).columns) if self.zones in self.tables else set()
+        skims = set() if self.skims is None else self.skims.names()
         for r in sorted(refs, key=str):
             if r.ns == "chooser" and r.name not in chooser_cols:
                 problems.append(f"{r}: no column {r.name!r} on the chooser table")
@@ -303,7 +299,7 @@ class DataContext:
                         problems.append(f"{r}: no column {r.name!r} on {table}")
             elif r.ns in ("orig", "dest") and r.name not in zone_cols:
                 problems.append(f"{r}: no column {r.name!r} on {self.zones}")
-            elif r.ns in SKIM_NS and (self.skims is None or r.skim not in self.skims.names()):
+            elif r.ns in SKIM_NS and r.skim not in skims:
                 problems.append(f"{r}: no skim named {r.skim!r}")
             elif r.ns in SKIM_NS and r.pinned and self.skims is not None and not _has_period(self.skims, r.pinned):
                 problems.append(f"{r}: the skims have no period {r.pinned!r} (they have {self.skims.periods()})")

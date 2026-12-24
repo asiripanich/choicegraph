@@ -15,7 +15,7 @@ import pytest
 from choicegraph.engine import compile_model
 from choicegraph.shadow import ShadowPrices
 from choicegraph.spec import load_spec, parse_spec
-from choicegraph.data import DataContext, PeriodGroups
+from choicegraph.data import DataContext, DataError, PeriodGroups
 from choicegraph.engine import BoundModel
 from choicegraph.spec import Ref
 from toy_data import MODE7, SPECS, build_context, build_fractional_context
@@ -131,6 +131,12 @@ def test_indexed_coefficients_match_the_reference(tmp_path, monkeypatch, ages):
 
 
 # ---------------------------------------------------------------- skim lookups
+def _cells(skims, name, orig, dest, period):
+    """A lookup one cell at a time, straight from the matrices."""
+    zones = list(zip(skims.positions(orig).ravel(), skims.positions(dest).ravel(), period.ravel()))
+    return np.array([skims.matrix(name, p)[o, d] for o, d, p in zones]).reshape(orig.shape)
+
+
 def test_grouped_period_lookup_equals_row_by_row(ctx):
     skims = ctx.skims
     rng = np.random.default_rng(11)
@@ -140,8 +146,18 @@ def test_grouped_period_lookup_equals_row_by_row(ctx):
     labels, codes = np.unique(period, return_inverse=True)
     groups = PeriodGroups(labels, codes)
     for name in sorted(skims.names()):
-        direct = skims.lookup(name, orig, dest, period)
+        direct = _cells(skims, name, orig, dest, period)
         assert np.array_equal(skims.lookup(name, orig, dest, groups), direct), name
+        assert np.array_equal(skims.lookup(name, orig, dest, period), direct), name  # a label for each row
+        one = np.full(n, labels[0])
+        assert np.array_equal(skims.lookup(name, orig, dest, labels[0]), _cells(skims, name, orig, dest, one)), name
+
+
+def test_a_lookup_refuses_a_period_the_skims_lack(ctx):
+    one = ctx.skims.zone_ids[:1]
+    for zones in (one, one[:0]):  # a lookup of no rows too
+        with pytest.raises(DataError, match="skim 'car_time' has no period 'XX'"):
+            ctx.skims.lookup("car_time", zones, zones, "XX")
 
 
 def test_grouped_period_lookup_broadcasts_over_alternatives(ctx):
@@ -155,7 +171,7 @@ def test_grouped_period_lookup_broadcasts_over_alternatives(ctx):
     o = np.broadcast_to(orig[:, None], shape)
     d = np.broadcast_to(skims.zone_ids[None, :], shape)
     fast = skims.lookup("car_time", o, d, PeriodGroups(labels, codes).broadcast(shape))
-    slow = skims.lookup("car_time", o, d, np.broadcast_to(period[:, None], shape))
+    slow = _cells(skims, "car_time", o, d, np.broadcast_to(period[:, None], shape))
     assert fast.shape == shape
     assert np.array_equal(fast, slow)
 

@@ -64,7 +64,7 @@ import numpy as np
 from . import _cores as _capped
 from ._cache import lock_file
 from ._limits import ensure_open_files
-from .data import CodedMatrix, DataError, PeriodGroups, Skims
+from .data import CodedMatrix, DataError, Skims
 
 ALIGN = 16384  # each matrix starts at a multiple of this many bytes in skims.bin
 VALUES_ALIGN = 64  # and each table of values at a multiple of this
@@ -205,21 +205,6 @@ class SkimStore(IndexedSkims):
                 found.flags.writeable = False
             held[key] = CodedMatrix(found, matrix.values) if isinstance(matrix, CodedMatrix) else found
         return held[key]
-
-    def gather(self, name: str, o: np.ndarray, d: np.ndarray, period) -> np.ndarray:
-        if isinstance(period, PeriodGroups):  # periods factorised once per bind
-            return super().gather(name, o, d, period)
-        period = np.asarray(period)
-        if period.ndim == 0:
-            return self.matrix(name, str(period))[o, d].astype(float)
-        period = np.broadcast_to(period, o.shape)
-        labels, code = np.unique(period.ravel(), return_inverse=True)
-        code = code.reshape(o.shape)
-        out = np.empty(o.shape, dtype=float)
-        for k, p in enumerate(labels):
-            mask = code == k
-            out[mask] = self.matrix(name, str(p))[o[mask], d[mask]]
-        return out
 
     # -- run planning -----------------------------------------------------
     def keys_for(self, names=None, periods=None) -> list[tuple[str, str]]:

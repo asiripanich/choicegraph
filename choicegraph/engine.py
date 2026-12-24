@@ -319,9 +319,9 @@ def _leg_lookup(skims: Skims, name: str, o: np.ndarray, d: np.ndarray, period) -
         return skims.lookup(name, o, d, period)
     out = np.full(np.shape(o), np.nan)
     if ok.any():
-        per = period.labels[period.codes] if isinstance(period, PeriodGroups) else np.broadcast_to(period, ok.shape)
+        per = PeriodGroups.of(period, ok.shape)
         o_ok, d_ok = np.asarray(o)[ok].astype(np.int64), np.asarray(d)[ok].astype(np.int64)
-        out[ok] = skims.lookup(name, o_ok, d_ok, np.broadcast_to(per, ok.shape)[ok])
+        out[ok] = skims.lookup(name, o_ok, d_ok, PeriodGroups(per.labels, per.codes[ok]))
     return out
 
 
