@@ -1,6 +1,6 @@
 """Which rows of a saved world belong to one block of households (core.blocks).
 
-A block holds a keyed share of the households (`World.in_slice`) and everything that belongs
+A block holds a keyed share of the households (`World._in_slice`) and everything that belongs
 to them: their persons, tours and trips, by the links the packages declare. `share_keys` works
 out the keys of those rows from the saved files, reading only each table's key and its first link,
 so that a block loads its own rows and never the other blocks'.

@@ -11,7 +11,8 @@ and ``<!-- END GENERATED: name -->``:
   the file, lines for paths that no longer exist are dropped, and new folders get a
   placeholder that has to be replaced by hand.
 
-Everything outside the blocks is written by hand. Run from anywhere:
+Everything outside the blocks is written by hand; ``--check`` also lists each ``Class.name``
+there that choicegraph/ does not have. Run from anywhere:
 
     python scripts/update_agents_md.py          # rewrite AGENTS.md
     python scripts/update_agents_md.py --check  # exit 1 if AGENTS.md is stale (tests run this)
@@ -34,6 +35,7 @@ ROOT = Path(__file__).resolve().parent.parent
 AGENTS = ROOT / "AGENTS.md"
 PLACEHOLDER = "(describe this folder)"
 BLOCK = re.compile(r"(<!-- BEGIN GENERATED: (\w+) -->\n)(.*?)(<!-- END GENERATED: \2 -->)", re.S)
+CLASS_NAME = re.compile(r"(?<![\w./])([A-Z][a-z]\w*)\.(\w+)")  # World.load, but not AGENTS.md or a path's Name.ext
 
 
 def _code(lines: list[tuple[str, str]]) -> str:
@@ -143,6 +145,26 @@ def render(text: str) -> str:
     return BLOCK.sub(fill, text)
 
 
+def unknown_names(text: str) -> list[str]:
+    """A problem for each ``Class.name`` in the text that choicegraph/ does not have, with its line."""
+    found = [(n, *m) for n, line in enumerate(text.splitlines(), 1) for m in CLASS_NAME.findall(line)]
+    classes = dict.fromkeys((cls for _, cls, _ in found), "")  # the source of every class of that name
+    for path in (ROOT / "choicegraph").rglob("*.py"):
+        source = path.read_text(encoding="utf-8")
+        if classes.keys().isdisjoint(re.findall(r"^class (\w+)", source, re.M)):
+            continue  # parsing every file takes seconds
+        for node in ast.parse(source).body:
+            if isinstance(node, ast.ClassDef) and node.name in classes:
+                classes[node.name] += (ast.get_source_segment(source, node) or "") + "\n"
+    problems = []
+    for n, cls, name in found:
+        # a method or a field in the class's body, or an attribute its methods use
+        if not re.search(rf"^    (def )?{name}\b|\bself\.{name}\b", classes[cls], re.M):
+            why = f"class {cls} has no {name}" if classes[cls] else f"no class {cls}"
+            problems.append(f"AGENTS.md line {n} names {cls}.{name}, which choicegraph/ does not have ({why})")
+    return problems
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--check", action="store_true", help="fail if AGENTS.md is stale instead of rewriting it")
@@ -155,6 +177,7 @@ def main(argv: list[str] | None = None) -> int:
             problems.append("AGENTS.md is stale: run python scripts/update_agents_md.py and commit the result")
         if PLACEHOLDER in new:
             problems.append(f"AGENTS.md map has a new folder marked {PLACEHOLDER}: describe it in a few words")
+        problems += unknown_names(text)
         for p in problems:
             print(p, file=sys.stderr)
         return 1 if problems else 0
