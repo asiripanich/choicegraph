@@ -74,7 +74,7 @@ from __future__ import annotations
 
 import ast
 import itertools
-from dataclasses import dataclass
+from dataclasses import InitVar, dataclass, field
 from pathlib import Path
 
 import numpy as np
@@ -117,6 +117,107 @@ UNAVAILABLE = -999.0
 MAX_JOINT_ALTERNATIVES = 1 << 16
 
 
+# ---------------------------------------------------------------- count expressions
+_NODES = (
+    ast.Expression,
+    ast.BoolOp,
+    ast.And,
+    ast.Or,
+    ast.UnaryOp,
+    ast.Not,
+    ast.USub,
+    ast.Compare,
+    ast.Eq,
+    ast.NotEq,
+    ast.Lt,
+    ast.LtE,
+    ast.Gt,
+    ast.GtE,
+    ast.Call,
+    ast.Name,
+    ast.Attribute,
+    ast.Constant,
+    ast.Load,
+    ast.BinOp,
+    ast.Add,
+    ast.Sub,
+    ast.Mult,
+)
+
+
+@dataclass(frozen=True)
+class CountExpression:
+    """A rule over a combination of member alternatives, written with counts: n('M') is how many members have M,
+    n('M', member.adult) how many of those are adults, and group.<col> a column that a group's members share.
+    `where` starts the message about an expression that is none of these."""
+
+    text: str
+    alternatives: tuple[str, ...]
+    where: InitVar[str]
+    _tree: ast.expr = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self, where: str) -> None:
+        try:
+            tree = ast.parse(self.text, mode="eval")
+        except SyntaxError as exc:
+            raise SpecError(f"{where}.constraint: {exc}") from None
+        placed = set()  # the names and attributes that a node above them has checked
+        for node in ast.walk(tree):  # a node comes before those inside it
+            wrong = None
+            if not isinstance(node, _NODES):
+                wrong = f"{type(node).__name__} is not allowed"
+            elif isinstance(node, ast.Call):
+                func, first = node.func, node.args[0] if node.args else None
+                if not (isinstance(func, ast.Name) and func.id in ("n", "where")):
+                    wrong = "only n(alt[, member.col]) and where() can be called"
+                elif func.id == "n":
+                    known = isinstance(first, ast.Constant) and str(first.value) in self.alternatives
+                    if not known or len(node.args) > 2 or not all(isinstance(a, ast.Attribute) for a in node.args[1:]):
+                        wrong = "n() takes a member alternative and an optional member.<col>"
+                    placed |= {id(a) for a in node.args[1:]}
+                placed.add(id(func))
+            elif isinstance(node, ast.Attribute):
+                if not (isinstance(node.value, ast.Name) and node.value.id in ("member", "group")):
+                    wrong = "data must be member.<col> or group.<col>"
+                elif node.value.id == "member" and id(node) not in placed:
+                    wrong = "member.<col> only inside n()"
+                placed.add(id(node.value))
+            elif isinstance(node, ast.Name) and id(node) not in placed:
+                wrong = f"unknown name {node.id!r}"
+            if wrong:
+                raise SpecError(f"{where}.constraint: {wrong}")
+        object.__setattr__(self, "_tree", tree.body)
+
+    def __str__(self) -> str:
+        return self.text
+
+    @property
+    def reads(self) -> set[str]:
+        """The member columns it reads, as member.<col> or group.<col>."""
+        return {node.attr for node in ast.walk(self._tree) if isinstance(node, ast.Attribute)}
+
+    def holds(self, combinations: np.ndarray, members: pl.DataFrame, rows: np.ndarray) -> np.ndarray:
+        """Where it holds, (groups, combinations). combinations: the place of each member's alternative among the
+        alternatives (combinations, members of a group); rows: the rows of `members` that are each group's (groups,
+        members of a group)."""
+        shape = (len(rows), len(combinations))
+
+        def value(node):
+            if isinstance(node, ast.Constant):
+                return node.value
+            if isinstance(node, ast.Attribute):  # of the group: its first member's
+                return members[node.attr].gather(rows[:, 0]).to_numpy()[:, None]
+            if isinstance(node, ast.Call) and node.func.id == "n":
+                chosen = combinations == self.alternatives.index(str(node.args[0].value))
+                if len(node.args) == 1:
+                    return np.broadcast_to(chosen.sum(axis=1)[None, :], shape)
+                flag = members[node.args[1].attr].to_numpy()[rows].astype(float)
+                return flag @ chosen.T.astype(float)
+            return apply_numpy(node, value)  # the operators every evaluator shares: expressions.py
+
+        return np.broadcast_to(np.asarray(value(self._tree), dtype=bool), shape)
+
+
 @dataclass(frozen=True)
 class Interaction:
     alt: str
@@ -132,9 +233,9 @@ class Interaction:
 @dataclass(frozen=True)
 class GroupOption:
     label: str
-    requires: str | None = None
+    requires: CountExpression | None = None
     member_model: str | None = None
-    terms: tuple[tuple[str, str], ...] = ()  # (when, coef)
+    terms: tuple[tuple[CountExpression, str], ...] = ()  # (when, coef)
     skip_all_members: bool = False  # all_members interactions leave the option's alternatives out
 
 
@@ -152,12 +253,20 @@ class JointSpec:
     interactions: tuple[Interaction, ...] = ()
     interactions_min_group: int = 1
     overflow_model: str | None = None
-    constraint: str | None = None
+    constraint: CountExpression | None = None
     coefficients: str | None = None
     option: GroupOption | None = None
 
     def parameter_names(self) -> set[str]:
         return {r.coef for r in self.interactions} | {c for _, c in (self.option.terms if self.option else ())}
+
+    def expression_reads(self) -> set[str]:
+        """The member columns the count expressions read, in the constraint and in the group option's requires and
+        terms."""
+        rules = [self.constraint]
+        if self.option is not None:
+            rules += [self.option.requires, *(when for when, _ in self.option.terms)]
+        return set().union(*(rule.reads for rule in rules if rule is not None))
 
 
 # ---------------------------------------------------------------- spec
@@ -198,9 +307,7 @@ def parse_joint_spec(raw: dict) -> JointSpec:
         if ident in seen:
             raise SpecError(f"{where}: interaction {r} is given twice")
         seen.add(ident)
-    constraint = raw.get("constraint")
-    if constraint:
-        _check_constraint(constraint, alts, where)
+    constraint = CountExpression(raw["constraint"], alts, where) if raw.get("constraint") else None
     option = _parse_option(raw.get("group_option"), alts, where)
     return JointSpec(
         name=where,
@@ -231,21 +338,19 @@ def _parse_option(raw, alts, where: str) -> GroupOption | None:
         or set(raw) - {"label", "requires", "member_model", "terms", "skip_all_members"}
     ):
         raise SpecError(f"{w}: takes label (required), requires, member_model, terms and skip_all_members")
-    if raw.get("requires"):
-        _check_constraint(str(raw["requires"]), alts, f"{w}.requires")
+    requires = CountExpression(str(raw["requires"]), alts, f"{w}.requires") if raw.get("requires") else None
     terms = []
     for i, t in enumerate(raw.get("terms") or []):
         if not isinstance(t, dict) or set(t) != {"when", "coef"}:
             raise SpecError(f"{w}.terms[{i}]: each term is {{when: <count expression>, coef: <name>}}")
-        _check_constraint(str(t["when"]), alts, f"{w}.terms[{i}]")
-        coef = str(t["coef"])
-        terms.append((str(t["when"]), coef[2:] if coef.startswith("p.") else coef))
+        when, coef = CountExpression(str(t["when"]), alts, f"{w}.terms[{i}]"), str(t["coef"])
+        terms.append((when, coef[2:] if coef.startswith("p.") else coef))
     if not raw.get("member_model") and not terms:
         raise SpecError(f"{w}: needs member_model or terms, or the option adds nothing")
     skip = raw.get("skip_all_members", False)
     if not isinstance(skip, bool):
         raise SpecError(f"{w}.skip_all_members: true or false")
-    return GroupOption(str(raw["label"]), raw.get("requires"), raw.get("member_model"), tuple(terms), skip)
+    return GroupOption(str(raw["label"]), requires, raw.get("member_model"), tuple(terms), skip)
 
 
 def load_joint_spec(path: str | Path, folders: tuple[Path, ...] = ()) -> JointSpec:
@@ -371,23 +476,10 @@ class JointModel(ExtensionModel):
             for col in (sp.order, sp.member_type):
                 if col and col not in known | self.filled_by_kind():
                     problems.append(f"reads {self.choosers}.{col}, which {self.choosers} does not declare")
-            for col in sorted(self.expression_reads() - self.filled_by_kind()):
+            for col in sorted(sp.expression_reads() - self.filled_by_kind()):
                 if col not in known:
                     problems.append(f"reads {self.choosers}.{col}, which {self.choosers} does not declare")
-        return detail, problems, {c for c in (sp.group, sp.member_type, sp.order) if c} | self.expression_reads()
-
-    def expression_reads(self) -> set[str]:
-        """The member columns the count expressions read: member.<col> and group.<col> in
-        the constraint and in the group option's requires and terms."""
-        sp, op = self.spec, self.spec.option
-        sources = [sp.constraint, *((op.requires, *(w for w, _ in op.terms)) if op else ())]
-        return {
-            node.attr
-            for src in sources
-            if src
-            for node in ast.walk(ast.parse(src, mode="eval"))
-            if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
-        }
+        return detail, problems, {c for c in (sp.group, sp.member_type, sp.order) if c} | sp.expression_reads()
 
 
 def run_joint(
@@ -447,57 +539,6 @@ def _joint_part(model: JointModel, bound, members: pl.DataFrame, stream) -> Choi
         groups=groups,
         margin=t["margin"].to_numpy() if eet else None,
     )
-
-
-# ---------------------------------------------------------------- constraint expressions
-_C_NODES = (
-    ast.Expression,
-    ast.BoolOp,
-    ast.And,
-    ast.Or,
-    ast.UnaryOp,
-    ast.Not,
-    ast.USub,
-    ast.Compare,
-    ast.Eq,
-    ast.NotEq,
-    ast.Lt,
-    ast.LtE,
-    ast.Gt,
-    ast.GtE,
-    ast.Call,
-    ast.Name,
-    ast.Attribute,
-    ast.Constant,
-    ast.Load,
-    ast.BinOp,
-    ast.Add,
-    ast.Sub,
-    ast.Mult,
-)
-
-
-def _check_constraint(src: str, alts, where: str) -> None:
-    try:
-        tree = ast.parse(src, mode="eval")
-    except SyntaxError as exc:
-        raise SpecError(f"{where}.constraint: {exc}") from None
-    for node in ast.walk(tree):
-        if not isinstance(node, _C_NODES):
-            raise SpecError(f"{where}.constraint: {type(node).__name__} is not allowed")
-        if isinstance(node, ast.Call):
-            if not (isinstance(node.func, ast.Name) and node.func.id in ("n", "where")):
-                raise SpecError(f"{where}.constraint: only n(alt[, member.col]) and where() can be called")
-            if node.func.id == "n":
-                a = node.args[0] if node.args else None
-                if not (isinstance(a, ast.Constant) and str(a.value) in alts) or len(node.args) > 2:
-                    raise SpecError(f"{where}.constraint: n() takes a member alternative and an optional member.<col>")
-        if isinstance(node, ast.Attribute) and not (
-            isinstance(node.value, ast.Name) and node.value.id in ("member", "group")
-        ):
-            raise SpecError(f"{where}.constraint: data must be member.<col> or group.<col>")
-        if isinstance(node, ast.Name) and node.id not in ("n", "where", "member", "group"):
-            raise SpecError(f"{where}.constraint: unknown name {node.id!r}")
 
 
 # ---------------------------------------------------------------- compile / bind
@@ -687,7 +728,7 @@ class BoundJoint:
                 if closed.any():
                     avail[:, takes[a]] &= ~closed
         if self.spec.constraint:
-            avail &= self._constraint(s)
+            avail &= self._holds(s, self.spec.constraint)
         op = self.spec.option
         if op is not None:
             opt = self.classes[s]["option"]
@@ -695,13 +736,13 @@ class BoundJoint:
                 U[:, opt] += self._member_part(s, self.option_utilities)[:, opt]
             for when, coef in op.terms:
                 beta = self.compiled.coefficients[coef]
-                hit = self._constraint(s, when) & opt[None, :]
+                hit = self._holds(s, when) & opt[None, :]
                 if beta <= UNAVAILABLE:
                     avail &= ~hit
                 else:
                     U += np.where(hit, beta, 0.0)
             if op.requires:
-                avail &= ~opt[None, :] | self._constraint(s, op.requires)
+                avail &= ~opt[None, :] | self._holds(s, op.requires)
         if np.isnan(U.sum()) and (blank := avail & np.isnan(U)).any():  # (-inf and +inf also sum to NaN)
             raise DataError(
                 f"{self.spec.name}: {int(blank.any(axis=1).sum())} groups have blank utilities (NaN), "
@@ -717,36 +758,10 @@ class BoundJoint:
         self._U[s] = U
         return U
 
-    def _constraint(self, s: int, src: str | None = None) -> np.ndarray:
-        """Where a count expression (the spec's constraint, or src) holds: (groups, alternatives)."""
-        c, sp = self.classes[s], self.spec
-        alt_ix = {a: i for i, a in enumerate(sp.member_alternatives)}
-        first = self.modelled[c["rows"][:, 0]] if len(c["groups"]) else self.modelled.head(0)
-
-        def ev(node):
-            if isinstance(node, ast.Expression):
-                return ev(node.body)
-            if isinstance(node, ast.Constant):
-                return node.value
-            if isinstance(node, ast.Attribute):
-                if node.value.id == "group":
-                    return first[node.attr].to_numpy()[:, None]
-                raise SpecError(f"{sp.name}.constraint: member.<col> only inside n()")
-            if isinstance(node, ast.Call) and node.func.id == "n":  # the count of members who chose an alternative
-                chosen = c["alts"] == alt_ix[str(node.args[0].value)]  # (J, s)
-                if len(node.args) == 1:
-                    return np.broadcast_to(chosen.sum(axis=1)[None, :], (len(c["groups"]), len(c["alts"])))
-                col = node.args[1].attr
-                flag = self.modelled[col].to_numpy()[c["rows"]].astype(float)  # (G, s)
-                return flag @ chosen.T.astype(float)
-            if isinstance(node, ast.Call | ast.BoolOp | ast.UnaryOp | ast.BinOp | ast.Compare):
-                return apply_numpy(node, ev)  # the operators every evaluator shares: expressions.py
-            raise SpecError(f"{sp.name}.constraint: unsupported {type(node).__name__}")
-
-        src = src or sp.constraint
-        assert src is not None
-        res = ev(ast.parse(src, mode="eval"))
-        return np.broadcast_to(np.asarray(res, dtype=bool), (len(c["groups"]), len(c["alts"])))
+    def _holds(self, s: int, rule: CountExpression) -> np.ndarray:
+        """Where a count expression of the spec holds: (groups, alternatives)."""
+        c = self.classes[s]
+        return rule.holds(c["alts"], self.modelled, c["rows"])
 
     # ---- outputs ------------------------------------------------------------
     def probabilities(self, s: int) -> np.ndarray:
@@ -897,7 +912,7 @@ class BoundJoint:
                         a = sp.member_alternatives[c["alts"][k, i]]
                         rows.append((labels[k], f"{op.label}: member {mids[i]} ({a})", float(Uo[i, c["alts"][k, i]])))
             for when, coef in op.terms:
-                hit = self._constraint(s, when)[g]
+                hit = self._holds(s, when)[g]
                 for k in opt[hit[opt]]:
                     rows.append((labels[k], f"{op.label}: {when} * {coef}", self.compiled.coefficients[coef]))
         U, P = self.utilities(s)[g], self.probabilities(s)[g]

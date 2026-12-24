@@ -202,6 +202,12 @@ def test_choose_is_reproducible_and_keyed_on_group():
 def test_spec_errors():
     with pytest.raises(SpecError):
         joint(constraint="__import__('os')")
+    with pytest.raises(SpecError, match=r"j\.constraint: member\.<col> only inside n\(\)"):
+        joint(constraint="n('M') > member.adult")
+    with pytest.raises(SpecError, match=r"j\.group_option\.requires\.constraint: unknown name 'n'"):
+        joint(group_option={"label": "J", "member_model": "mem", "requires": "n > 1"})
+    with pytest.raises(SpecError, match=r"n\(\) takes a member alternative and an optional member"):
+        joint(constraint="n('M', 2) > 1")
     with pytest.raises(SpecError):
         compile_joint(joint(member_alternatives=["A", "B"]), member_model())
     with pytest.raises(SpecError, match="too many"):
@@ -277,7 +283,7 @@ def test_check_lists_the_member_columns_the_count_expressions_read():
     from choicegraph.extensions.activitysim.joint import JointModel
 
     model = JointModel(option_joint(), member_model().spec)
-    assert model.expression_reads() == {"adult"}
+    assert model.spec.expression_reads() == {"adult"}
     _, problems, reads = model.check({"household_id", "rank", "ptype", "adult"}, "person_id")
     assert problems == [] and {"adult", "ptype", "household_id"} <= reads
     _, problems, _ = model.check({"household_id", "rank", "ptype"}, "person_id")
