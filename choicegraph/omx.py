@@ -109,8 +109,7 @@ def convert_omx(
     * ``codes="exact"`` keeps the matrices of a skim (all its periods) as integer codes and a
       table of each one's values when none has more than 65,536 distinct values
       (``SkimStoreWriter.encode``); every cell reads back the same float32. This is done once
-      every matrix is written (the store holds them all as float32 meanwhile). ``codes="off"``
-      keeps every matrix float32.
+      a skim's matrices are all written as float32. ``codes="off"`` keeps every matrix float32.
     * Records, per matrix, the largest change float32 storage made, so a
       modeller can see that nothing important was lost.
     * Converts a skim (all its periods) at a time, ``workers`` skims at once in separate
